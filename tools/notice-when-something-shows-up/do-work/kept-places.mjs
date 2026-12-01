@@ -10,7 +10,7 @@
 // copy kept one place in the kept folder (one folder per account and tool), and with places_in two copies that name one
 // database refused each other, and four databases were each given the same carried-in place. So the key starts with the
 // wake's own id, which the engine hands each run in its task (`cause.wake`, the copy id `<declared id>/<name>` for a
-// copy; trillion-rust src/wake.rs, the cause it hands the runner; the row's run gives it as `--wake`):
+// copy; trillion-rust tools/wake/src/mod.rs, the cause it hands the runner; the row's run gives it as `--wake`):
 // "keep-noticing-row-changes/notes|waiter:row-changes@where::something-changed". A run that no wake started (a direct
 // tools:run) has no wake, and keeps under the key without one, as before.
 //
@@ -108,8 +108,13 @@ const CLAIM_SQL = `UPDATE ${PLACES_TABLE} SET version = version + 1, kept_at = c
   WHERE tool = $1 AND kept_as = $2 AND version = $3::bigint RETURNING version::text AS version`;
 const FIRST_SQL = `INSERT INTO ${PLACES_TABLE} (tool, kept_as, place, version, kept_on, kept_by_run) VALUES ($1, $2, $3::jsonb, 1, $4, $5)
   ON CONFLICT (tool, kept_as) DO NOTHING RETURNING version::text AS version`;
-const WRITE_SQL = `UPDATE ${PLACES_TABLE} SET place = $3::jsonb, version = version + 1, kept_at = clock_timestamp(), kept_on = $5, kept_by_run = $6
-  WHERE tool = $1 AND kept_as = $2 AND version = $4::bigint AND kept_by_run = $6 RETURNING version::text AS version`;
+const MOVE_PLACE_SQL = `UPDATE ${PLACES_TABLE} SET place = $3::jsonb, version = version + 1, kept_at = clock_timestamp(), kept_on = $5, kept_by_run = $6
+  WHERE tool = $1 AND kept_as = $2 AND version = $4::bigint AND kept_by_run = $6`;
+const RETURN_PLACE_VERSION = ' RETURNING version::text AS version';
+const WRITE_SQL = MOVE_PLACE_SQL + RETURN_PLACE_VERSION;
+// A state-only commit checkpoint must reach disk before slot feedback, too.
+const WRITE_DURABLE_SQL = MOVE_PLACE_SQL + " AND set_config('synchronous_commit', 'on', true) = 'on'" + RETURN_PLACE_VERSION;
+const WRITE_OBSERVATION_SQL = `SELECT version FROM watcher_parity.keep_observation($1, $2, $3::jsonb, $4::bigint, $5, $6, $7::jsonb)`;
 const HOLDER_SQL = `SELECT version::text AS version, kept_at, kept_on, kept_by_run FROM ${PLACES_TABLE} WHERE tool = $1 AND kept_as = $2`;
 const READ_MOVE_SQL = `SELECT version::text AS version, kept_at, kept_on, kept_by_run, place IS NOT DISTINCT FROM $3::jsonb AS same_place
   FROM ${PLACES_TABLE} WHERE tool = $1 AND kept_as = $2`;
@@ -123,7 +128,7 @@ function connectionLost(error) {
 }
 
 /** What parts the wake from the rest of a kept key. No wake id holds it (a copy's name is lowercase letters, digits and
- *  hyphens, trillion-rust src/wake.rs `copied`), so a key with a wake is never taken for one without. */
+ *  hyphens, trillion-rust tools/wake/src/mod.rs `copied`), so a key with a wake is never taken for one without. */
 export const WAKE_SEPARATOR = '|';
 
 /** Whether `place` may be a waiter's whose facts name `where` (`accepts` for a store's read): one that names no `where`
@@ -320,12 +325,17 @@ export function databasePlaces({ client, reconnect, tool, where, keptOn, run, fa
     async read(keptAs, carriedFrom = null, options = {}) {
       return claim(keptAs, carriedFrom, options);
     },
-    async write(keptAs, value) {
+    async write(keptAs, value, { receipt, durable } = {}) {
       if (taken.has(keptAs)) throw taken.get(keptAs);
       if (!held.has(keptAs)) await claim(keptAs);
-      const place = JSON.stringify(value);
+      // Keep the exact receipt in the new place as well, so the existing
+      // reconnect readback proves the entire atomic write, without re-telling.
+      const place = JSON.stringify(receipt ? { ...value, parity_receipt: receipt } : value);
       const version = held.get(keptAs);
-      const [written] = await move(keptAs, WRITE_SQL, [tool, keptAs, place, version, keptOn, run], { version, by: run, place });
+      const params = [tool, keptAs, place, version, keptOn, run];
+      if (receipt) params.push(JSON.stringify(receipt));
+      const sql = receipt ? WRITE_OBSERVATION_SQL : (durable ? WRITE_DURABLE_SQL : WRITE_SQL);
+      const [written] = await move(keptAs, sql, params, { version, by: run, place });
       if (written) {
         held.set(keptAs, written.version);
         return;

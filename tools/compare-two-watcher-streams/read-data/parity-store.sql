@@ -34,6 +34,40 @@ CREATE TABLE IF NOT EXISTS watcher_parity.captures (
   ))
 );
 
+-- A fresh durable capture binds each side to a stable checkpoint key. It
+-- can be armed before either worker starts and opened after both are ready.
+-- Existing captures still require both original sessions and byte frontiers.
+ALTER TABLE watcher_parity.captures
+  ADD COLUMN IF NOT EXISTS durable_keepers jsonb,
+  ALTER COLUMN old_run DROP NOT NULL,
+  ALTER COLUMN shadow_run DROP NOT NULL,
+  ALTER COLUMN opened_at DROP NOT NULL,
+  ALTER COLUMN open_key DROP NOT NULL;
+DO $receipt_mode$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'watcher_parity.captures'::regclass
+                 AND conname = 'watcher_parity_receipt_mode') THEN
+    ALTER TABLE watcher_parity.captures ADD CONSTRAINT watcher_parity_receipt_mode CHECK (
+      CASE WHEN durable_keepers IS NULL THEN
+        num_nonnulls(old_run, shadow_run, opened_at, open_key) = 4
+      ELSE
+        coalesce(jsonb_typeof(durable_keepers#>'{old,key}') = 'string'
+          AND jsonb_typeof(durable_keepers#>'{shadow,key}') = 'string'
+          AND jsonb_typeof(durable_keepers#>'{old,role}') = 'string'
+          AND jsonb_typeof(durable_keepers#>'{shadow,role}') = 'string'
+          AND durable_keepers#>>'{old,key}' <> ''
+          AND durable_keepers#>>'{shadow,key}' <> ''
+          AND durable_keepers#>>'{old,role}' <> ''
+          AND durable_keepers#>>'{shadow,role}' <> ''
+          AND durable_keepers#>>'{old,key}' <> durable_keepers#>>'{shadow,key}', false)
+        AND (opened_at IS NULL) = (open_key IS NULL)
+        AND (opened_at IS NOT NULL OR closed_at IS NULL)
+      END
+    );
+  END IF;
+END;
+$receipt_mode$;
+
 CREATE TABLE IF NOT EXISTS watcher_parity.receipts (
   capture text NOT NULL REFERENCES watcher_parity.captures(id) ON DELETE CASCADE,
   side text NOT NULL CHECK (side IN ('old', 'shadow')),
@@ -58,7 +92,8 @@ BEGIN
   SET revision = c.revision + 1, cursors = next_cursors, failure = gap,
       old_observed = c.old_observed + (SELECT count(*) FROM jsonb_array_elements(page) j WHERE j->>'side' = 'old'),
       shadow_observed = c.shadow_observed + (SELECT count(*) FROM jsonb_array_elements(page) j WHERE j->>'side' = 'shadow')
-  WHERE c.id = capture_id AND c.revision = expected_revision AND c.failure IS NULL AND c.verdict = 'collecting'
+  WHERE c.id = capture_id AND c.durable_keepers IS NULL
+    AND c.revision = expected_revision AND c.failure IS NULL AND c.verdict = 'collecting'
     AND (next_cursors #>> '{old,after}')::bigint >= (c.cursors #>> '{old,after}')::bigint
     AND (next_cursors #>> '{shadow,after}')::bigint >= (c.cursors #>> '{shadow,after}')::bigint
     AND jsonb_typeof(next_cursors #> '{old,tail}') = 'string'
@@ -82,13 +117,125 @@ BEGIN
 END;
 $$;
 
+-- One database statement moves the versioned checkpoint and the receipt.
+-- An old process that lost ownership can no longer append proof. Recovery
+-- of a lost reply is a read of the committed checkpoint and exact receipt,
+-- never a second observation. A second successful move of a key is counted.
+CREATE OR REPLACE FUNCTION watcher_parity.keep_observation(
+  tool_name text, keeper text, next_place jsonb, expected_version bigint,
+  computer text, worker text, receipt jsonb
+) RETURNS TABLE(version text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO pg_catalog, pg_temp AS $$
+DECLARE
+  capture watcher_parity.captures%ROWTYPE;
+  side_name text := receipt->>'side';
+  event_key text := receipt->>'key';
+  event_position bigint;
+  advanced bigint;
+BEGIN
+  SELECT c.* INTO STRICT capture FROM watcher_parity.captures c
+    WHERE c.id = receipt->>'capture' FOR UPDATE;
+  IF tool_name <> 'tool:notice-when-something-shows-up'
+      OR side_name IS NULL OR side_name NOT IN ('old', 'shadow')
+      OR capture.durable_keepers#>>ARRAY[side_name, 'key'] IS DISTINCT FROM keeper
+      OR capture.durable_keepers#>>ARRAY[side_name, 'role'] IS DISTINCT FROM session_user::text
+      OR capture.failure IS NOT NULL
+      OR capture.source IS DISTINCT FROM receipt->>'source'
+      OR capture.source IS DISTINCT FROM next_place#>>'{payload,where}'
+      OR event_key IS DISTINCT FROM next_place#>>'{payload,key}'
+      OR receipt IS DISTINCT FROM next_place->'parity_receipt'
+      OR event_key IS NULL OR event_key !~ ':[1-9][0-9]*:[1-9][0-9]*$'
+      OR left(event_key, length(current_database()) + 1) <> current_database() || ':' THEN
+    RAISE EXCEPTION 'This observation does not belong to the durable comparison and checkpoint';
+  END IF;
+  event_position := split_part(event_key, ':', -1)::bigint;
+  IF (side_name = 'old' AND (
+        (next_place#>>'{state,after,txid}', next_place#>>'{state,after,position}')
+          IS DISTINCT FROM (split_part(event_key, ':', -2), event_position::text)
+        OR next_place#>>'{state,parity_capture}' IS DISTINCT FROM capture.id))
+      OR (side_name = 'shadow' AND (
+        next_place#>>'{state,logical_replication,pending,key}' IS DISTINCT FROM event_key
+        OR next_place#>>'{state,logical_replication,cutover_capture}' IS DISTINCT FROM capture.id)) THEN
+    RAISE EXCEPTION 'The checkpoint does not name the observed source position';
+  END IF;
+
+  -- The source may have asynchronous commits as its session default. Do
+  -- not allow slot feedback to outrun a proof that is still only in memory.
+  PERFORM set_config('synchronous_commit', 'on', true);
+  UPDATE public.kept_waiter_places p
+  SET place = next_place, version = p.version + 1, kept_at = clock_timestamp(), kept_on = computer
+  WHERE p.tool = tool_name AND p.kept_as = keeper AND p.version = expected_version AND p.kept_by_run = worker
+  RETURNING p.version INTO advanced;
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+
+  IF capture.open_key IS NOT NULL AND event_position >= split_part(capture.open_key, ':', -1)::bigint
+      AND (capture.close_key IS NULL OR event_position <= split_part(capture.close_key, ':', -1)::bigint) THEN
+    IF capture.verdict <> 'collecting' THEN
+      RAISE EXCEPTION 'An in-window event cannot be observed after this comparison was sealed';
+    END IF;
+    INSERT INTO watcher_parity.receipts AS kept
+      (capture, side, event_key, position, event_id, digest, outcome, observations, conflict)
+    VALUES (capture.id, side_name, event_key, event_position, receipt->>'event_id',
+            receipt->>'digest', receipt->>'outcome', 1, false)
+    ON CONFLICT ON CONSTRAINT receipts_pkey DO UPDATE
+      SET observations = kept.observations + 1,
+          conflict = kept.conflict OR ((kept.event_id, kept.digest, kept.outcome)
+            IS DISTINCT FROM (excluded.event_id, excluded.digest, excluded.outcome));
+    UPDATE watcher_parity.captures c SET
+      old_observed = c.old_observed + CASE WHEN side_name = 'old' THEN 1 ELSE 0 END,
+      shadow_observed = c.shadow_observed + CASE WHEN side_name = 'shadow' THEN 1 ELSE 0 END
+    WHERE c.id = capture.id;
+  END IF;
+  RETURN QUERY SELECT advanced::text;
+END;
+$$;
+
+-- Open only once both stable places are initialized, while observation
+-- writes are fenced by the same capture lock. The marker and its window
+-- become visible together. The database owner supplies mark_boundary.
+CREATE OR REPLACE FUNCTION watcher_parity.open_durable(capture_id text)
+RETURNS TABLE(event_key text, emitted_at timestamptz)
+LANGUAGE plpgsql SET search_path TO pg_catalog, pg_temp AS $$
+DECLARE
+  capture watcher_parity.captures%ROWTYPE;
+  marker record;
+BEGIN
+  SELECT c.* INTO STRICT capture FROM watcher_parity.captures c
+    WHERE c.id = capture_id AND c.durable_keepers IS NOT NULL
+      AND c.failure IS NULL AND c.verdict = 'collecting' FOR UPDATE;
+  IF capture.open_key IS NOT NULL THEN
+    RETURN QUERY SELECT capture.open_key, capture.opened_at;
+    RETURN;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.kept_waiter_places p WHERE p.tool = 'tool:notice-when-something-shows-up'
+      AND p.kept_as = capture.durable_keepers#>>'{old,key}'
+      AND p.place#>>'{state,parity_capture}' = capture_id
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.kept_waiter_places p WHERE p.tool = 'tool:notice-when-something-shows-up'
+      AND p.kept_as = capture.durable_keepers#>>'{shadow,key}'
+      AND p.place#>>'{state,logical_replication,cutover_capture}' = capture_id
+      AND p.place#>>'{state,logical_replication,committed_at}' IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'Both durable comparison checkpoints must be ready before opening';
+  END IF;
+  SELECT * INTO STRICT marker FROM watcher_parity.mark_boundary(capture_id, 'open');
+  UPDATE watcher_parity.captures c SET open_key = marker.event_key, opened_at = marker.emitted_at
+    WHERE c.id = capture_id;
+  RETURN QUERY SELECT marker.event_key, marker.emitted_at;
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION watcher_parity.report(capture_id text) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path TO pg_catalog, pg_temp AS $$
 WITH capture AS MATERIALIZED (
   SELECT c.*, coalesce(
     c.failure IS NULL AND c.closed_at >= c.opened_at + interval '24 hours'
-    AND (c.cursors #>> '{old,after}')::bigint >= c.old_through_byte
-    AND (c.cursors #>> '{shadow,after}')::bigint >= c.shadow_through_byte, false) AS drained
+    AND (c.durable_keepers IS NOT NULL OR (
+      (c.cursors #>> '{old,after}')::bigint >= c.old_through_byte
+      AND (c.cursors #>> '{shadow,after}')::bigint >= c.shadow_through_byte)), false) AS drained
   FROM watcher_parity.captures c WHERE c.id = capture_id
 ), in_window AS MATERIALIZED (
   SELECT r.* FROM capture c JOIN watcher_parity.receipts r ON r.capture = c.id

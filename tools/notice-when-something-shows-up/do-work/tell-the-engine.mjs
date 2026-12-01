@@ -4,7 +4,7 @@ import { realpathSync } from 'node:fs';
 //
 // The noticer run as a Workshop tool: the same resident emitter (emit-arrival-fact.mjs) with a carrier that tells the
 // person's engine each fact at its door's `wake:arrive`, instead of appending a record to the retired runtime. A wake
-// whose `on: {fact: {kind, from: ["run"], match}}` hears it starts its tool (trillion-rust src/wake.rs).
+// whose `on: {fact: {kind, from: ["run"], match}}` hears it starts its tool (trillion-rust tools/wake/src/mod.rs).
 //
 // - The waiter rows come from the run's input ({waiters: [...]}, the same descriptor rows things-to-store-and-run.json
 //   ships), never from a store: which waiters run is the person's own DATA, given to the run.
@@ -13,7 +13,7 @@ import { realpathSync } from 'node:fs';
 // - A fact is a few short text fields: kind (the waiter's change_kind), event_id and the payload's scalar fields as
 //   text, observed_identity's flattened in; nested lists stay out. The event id is the waiter's address and the
 //   transition's own event key when it names one (a due time's instant: `clock::due@1794986100000`), so telling it
-//   again after a restart is the same fact and the engine admits it once (src/wake.rs `fact`, its marker). Without
+//   again after a restart is the same fact and the engine admits it once (tools/wake/src/mod.rs `fact`, its marker). Without
 //   one it is the address, when this run started and how many facts it has told for that waiter: unique without
 //   keeping anything.
 // - Given a kept folder (`--keep <folder>`: the row's `invoke.kept_folder`, one folder per account and tool that lasts
@@ -63,7 +63,7 @@ import { makeHashCodeHexFromJson, requestKeyForEngine } from '../../content-iden
 const DESCRIPTOR_FD = 3;
 const ARRIVE = 'wake:arrive';
 const LIST = 'wake:list';
-/** The most payload fields one fact carries (the engine's fact inbox, trillion-rust src/wake/host-events.json max_fields). */
+/** The most payload fields one fact carries (the engine's fact inbox, trillion-rust tools/wake/src/host-events.json max_fields). */
 const MOST_FIELDS = 8;
 const CHANGE_FIELDS = ['where', 'place', 'change', 'at', 'key', 'before', 'after', 'by'];
 /** How long one door call may take and which refusals are told again: DATA, each with its why (door-call.json). */
@@ -149,7 +149,7 @@ export async function operateOverDoor(door, method, input, requestKey, { fetchIm
 }
 
 /** The door's code for a fact it had no room for now (its waiting facts, its owed facts or its book are full,
- *  trillion-rust src/wake.rs `Failure::Full`): the fact is fine and is told again later. */
+ *  trillion-rust tools/wake/src/mod.rs `Failure::Full`): the fact is fine and is told again later. */
 export const ROOM_FULL_CODE = 'owed_full';
 
 /** The error a refused fact throws: the engine's words, and `roomFull` when the door had no room for it now, so a teller
@@ -198,6 +198,12 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
   if (parity?.capture_only !== undefined && (typeof parity.capture_only !== 'boolean' || parity.side !== 'old')) {
     throw new Error('Only the old side of a watcher comparison can set capture_only.');
   }
+  if (parity?.durable !== undefined && typeof parity.durable !== 'boolean') {
+    throw new Error('A watcher comparison must name durable as true or false.');
+  }
+  if (parity?.durable && (places.kind !== 'database' || (parity.side === 'old' && !parity.capture_only))) {
+    throw new Error('Durable comparison needs a database checkpoint store and a capture-only old side.');
+  }
   let calls = 0;
   const told = new Map();
   /** Each waiter's {payload, state}, by kept key, as this run last read or kept it. */
@@ -223,9 +229,9 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
   }
   /** Keeps `value` under `as`: in memory only once the store kept it, so a refused write leaves the place where it was. A
    *  place another run holds is said once, and its waiter tells nothing more (`writeRecord`). */
-  async function remember(as, value, waiterRef) {
+  async function remember(as, value, waiterRef, receipt) {
     try {
-      await places.write(as, value);
+      await places.write(as, value, parity?.durable ? { durable: true, receipt } : undefined);
     } catch (error) {
       if (error?.placeTaken && !takenFrom.has(waiterRef ?? as)) {
         takenFrom.set(waiterRef ?? as, error);
@@ -274,6 +280,7 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
   return {
     answer,
     durableState,
+    durableParityCapture: parity?.durable ? parity.capture : null,
     async scanUnderPath() { return { entries: waiters }; },
     /** The waiter's place; `where` is the vault name its facts name (its connection), the only place it takes a place from. */
     async readCurrent(addressLabel, waiterRef, where = null) {
@@ -295,19 +302,21 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
       const comparisonOnly = parity?.capture_only === true || (parity?.side === 'shadow' && !promoted);
       const filtered = fact.kind === 'something-changed' && record.filterDelivery === true;
       if (!filtered && (!comparisonOnly || fact.kind !== 'something-changed')) await arrive(fact, record.writeTag);
+      let receipt;
       if (parity && !promoted && fact.kind === 'something-changed') {
         const fields = CHANGE_FIELDS.map(name => fact.payload[name] ?? null);
         if (record.writeTag != null) fields.push(record.writeTag);
         if (!fact.payload.where || !fact.payload.key || fact.payload.key !== record.eventKey) {
           throw new Error('A watcher comparison fact needs a source and its stable change key.');
         }
-        say(JSON.stringify({
+        receipt = {
           watcher_parity: 1, capture: parity.capture, side: parity.side, source: fact.payload.where,
           key: fact.payload.key, event_id: fact.event_id, digest: makeHashCodeHexFromJson(fields).slice(3), outcome: filtered ? 'filtered' : 'accepted',
-        }));
+        };
+        if (!parity.durable) say(JSON.stringify(receipt));
       }
       const state = record.state === undefined ? before?.state ?? null : record.state;
-      await remember(as, { payload: record.payload, state }, record.waiterRef);
+      await remember(as, { payload: record.payload, state }, record.waiterRef, parity?.durable ? receipt : undefined);
     },
     hearing,
     /** The switched-on wakes that hear facts of `kind` (wake:list), each as the engine lists it. */

@@ -52,12 +52,12 @@ function client(changes) {
   };
   return stand;
 }
-const run = async (stand, { state = null, tell = async () => true, stopAfter = 1, settings = {}, troubles = null, now = undefined } = {}) => {
+const run = async (stand, { state = null, tell = async () => true, stopAfter = 1, settings = {}, troubles = null, now = undefined, durableParityCapture } = {}) => {
   const control = new AbortController();
   const told = [];
   let kept = null;
   const done = watchForTransitions({ look_again_seconds: 3600, from_the_start: true, ...settings }, {
-    connection: 'postgresql://made-up', connect: async () => stand, signal: control.signal, state, now,
+    connection: 'postgresql://made-up', connect: async () => stand, signal: control.signal, state, now, durableParityCapture,
     onTrouble: troubles ? async trouble => { troubles.push(trouble); return true; } : undefined,
     keepState: async value => { kept = value; },
     onTransition: async transition => { const ok = await tell(transition); if (ok !== false) told.push(transition); if (told.length >= stopAfter) control.abort(); return ok; },
@@ -335,6 +335,20 @@ test('an empty table starts at its beginning, a kept place is resumed, and from_
   const all = await run(client([change(1, 1), change(2, 2)]), { stopAfter: 2, settings: { from_the_start: true } });
   await all.done;
   assert.deepEqual(all.told.map(item => item.event_key), ['p_made_up:1:1', 'p_made_up:2:2'], 'from_the_start tells every change');
+});
+
+test('a durable legacy comparison keeps its empty starting place across restart', async () => {
+  const options = { durableParityCapture: 'fresh-capture', settings: { from_the_start: false } };
+  const first = await run(client([]), options);
+  await new Promise(resolve => setImmediate(resolve));
+  first.control.abort();
+  await first.done;
+  assert.deepEqual(first.kept(), { after: null, parity_capture: options.durableParityCapture });
+  const stand = client([change(1, 1)]);
+  const resumed = await run(stand, { ...options, state: first.kept() });
+  await resumed.done;
+  assert.deepEqual(resumed.told.map(item => item.event_key), ['p_made_up:1:1']);
+  assert.ok(!stand.asked.includes('NOW'), 'the first change after arming survives the process restart');
 });
 
 test('a connection refused at start is a crash, not a clean end, so the caller exits non-zero', async () => {

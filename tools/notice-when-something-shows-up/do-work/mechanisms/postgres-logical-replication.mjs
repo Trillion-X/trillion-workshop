@@ -392,6 +392,9 @@ export async function watchForTransitions(settings = {}, handlers) {
   const own = settingsOf(settings);
   const { signal, onTransition, onTrouble, keepState } = handlers;
   if (signal?.aborted) return;
+  if (handlers.durableParityCapture && own.cutoverCapture !== handlers.durableParityCapture) {
+    throw trouble("replication-settings", "The durable comparison and logical stream must name the same capture.");
+  }
   if (handlers.durableState === false || typeof keepState !== "function" || typeof onTransition !== "function") {
     throw trouble("replication-settings", "The replication watcher needs a durable start boundary and a recipient that confirms receipt.");
   }

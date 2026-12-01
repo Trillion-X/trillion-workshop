@@ -1,5 +1,5 @@
 {
-  "kind": "tool-rows",
+  "kind": "tool-cards",
   "record_set": "notice-when-something-shows-up",
   "what_this_is": "The noticer as a Workshop tool: kept running by its wake, it tells the engine one fact per thing that showed up or went away.",
   "records": [
@@ -41,6 +41,7 @@
           "trillion-workshop/check-consent-to-an-introduction",
           "trillion-workshop/choose-and-publish-screen-looks",
           "trillion-workshop/command-palette",
+          "trillion-workshop/compare-each-device-copy-with-the-store-and-settle-conflicts",
           "trillion-workshop/composition-scene-renderer",
           "trillion-workshop/computer-programs",
           "trillion-workshop/connect-a-service-and-seal-its-key",
@@ -77,7 +78,6 @@
           "trillion-workshop/introduce-two-people",
           "trillion-workshop/judge-words",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
-          "trillion-workshop/keep-copies-in-step",
           "trillion-workshop/keep-lists-of-rows",
           "trillion-workshop/keep-records-only-my-devices-can-read",
           "trillion-workshop/know-the-projects-on-this-computer",
@@ -251,6 +251,10 @@
                 "capture_only": {
                   "type": "boolean",
                   "description": "Record old-side digests and checkpoints without routing changes during a comparison on a source with no standing watcher."
+                },
+                "durable": {
+                  "type": "boolean",
+                  "description": "For a fresh comparison whose owner registered both checkpoint keys in the same PostgreSQL store, keep receipts with the checkpoint across restarts. Requires places_in and capture_only on the old side."
                 }
               },
               "description": "Log a digest of each projected change. The old side tells the engine unless capture_only is set. The shadow side keeps its own place and records the digest until its cutover."
@@ -1259,6 +1263,7 @@
           "trillion-workshop/check-consent-to-an-introduction",
           "trillion-workshop/choose-and-publish-screen-looks",
           "trillion-workshop/command-palette",
+          "trillion-workshop/compare-each-device-copy-with-the-store-and-settle-conflicts",
           "trillion-workshop/composition-scene-renderer",
           "trillion-workshop/computer-programs",
           "trillion-workshop/connect-a-service-and-seal-its-key",
@@ -1295,7 +1300,6 @@
           "trillion-workshop/introduce-two-people",
           "trillion-workshop/judge-words",
           "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
-          "trillion-workshop/keep-copies-in-step",
           "trillion-workshop/keep-lists-of-rows",
           "trillion-workshop/keep-records-only-my-devices-can-read",
           "trillion-workshop/know-the-projects-on-this-computer",

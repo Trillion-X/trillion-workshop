@@ -69,7 +69,7 @@ const MECHANISM_LEAF_NAME = /^[a-z][a-z0-9-]*\.mjs$/;
 /** This tool, as a waiter's trouble names it: a stopped wake's fact names its tool, and a waiter's trouble is told the
  *  same way (tool, wake, cause, said), so what tells the person a wake stopped can hear it too. */
 export const THIS_TOOL = "tool:notice-when-something-shows-up";
-/** A fact field holds at most 1,024 bytes (trillion-rust src/wake/host-events.json max_value_bytes). */
+/** A fact field holds at most 1,024 bytes (trillion-rust tools/wake/src/host-events.json max_value_bytes). */
 const SAID_BYTES = 1000;
 
 /** The fact a waiter's trouble is told as: a waiter that cannot see what it watches is not reachable, the same fact a
@@ -692,6 +692,7 @@ async function startWaiter({ carrier, resolved, signal, nowMs, onWriteOutcome, c
     credentialMounted: declared.credential_name ? Number.isInteger(declared.credential_fd) : runs === undefined ? undefined : Boolean(runs),
     keepState: (state) => carrier.keepState?.(emitted.address_label, state, declared.waiter_ref),
     durableState: carrier.durableState,
+    durableParityCapture: carrier.durableParityCapture,
     // A folder of this waiter's own that outlasts the run, when the carrier keeps one (a linked device's session lives
     // there); null otherwise.
     folder: carrier.folderFor ? carrier.folderFor(declared.waiter_ref) : null,

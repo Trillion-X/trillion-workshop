@@ -91,7 +91,7 @@ export const MECHANISM_REF = "package::notice-when-something-shows-up::mechanism
 const NAME = /^[a-z_][a-z0-9_]*$/;
 const HELD_BACK_LOOK_LIMIT = 64;
 const REPLAY_PLACE = /^(\d+):(\d+)$/;
-// A told fact holds at most 1,024 bytes a field (the engine's fact inbox, src/wake/host-events.json); a value longer than this is left out.
+// A told fact holds at most 1,024 bytes a field (the engine's fact inbox, tools/wake/src/host-events.json); a value longer than this is left out.
 export const CARRIED_BYTES = 1000;
 // A change's kind in the fact's own words: the store's INSERT, UPDATE and DELETE become added, changed and removed.
 export const changeOf = (op) => ({ INSERT: "added", UPDATE: "changed", DELETE: "removed" })[op] ?? String(op).toLowerCase();
@@ -311,6 +311,10 @@ export async function watchForTransitions(settings, handlers) {
   const own = readSettings(settings);
   const signal = handlers.signal;
   const keepState = handlers.keepState ?? (async () => {});
+  const parityCapture = handlers.durableParityCapture;
+  if (parityCapture && (own.from_the_start || own.replay_from !== null || own.replay_after !== null || own.dry_run)) {
+    throw new Error("A durable legacy comparison uses its own forward-only checkpoint.");
+  }
   const connection = handlers.connection ?? readGivenCredential(handlers, own.connection_fd);
   let client;
   try {
@@ -353,10 +357,14 @@ export async function watchForTransitions(settings, handlers) {
       state = live;
       await keepState(state);
     }
-    if (state.after === null && !own.from_the_start) {
-      const newest = (await client.query(nowSql(own.table))).rows?.[0];
-      if (newest) {
-        state = { ...state, after: placeOf(newest) };
+    if (parityCapture && state.parity_capture !== undefined && state.parity_capture !== parityCapture) {
+      throw new Error("The legacy checkpoint belongs to another durable comparison.");
+    }
+    if (state.parity_capture === undefined && (parityCapture || (state.after === null && !own.from_the_start))) {
+      const newest = state.after === null ? (await client.query(nowSql(own.table))).rows?.[0] : undefined;
+      if (newest || parityCapture) {
+        state = { ...state, after: newest ? placeOf(newest) : state.after };
+        if (parityCapture) state.parity_capture = parityCapture;
         await keepState(state);
       }
     }

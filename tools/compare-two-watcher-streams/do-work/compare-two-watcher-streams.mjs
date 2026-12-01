@@ -97,6 +97,7 @@ async function readSide(readPage, key, capture, side, maxPages) {
 export async function collectParity(captureId, store, supplied = null) {
   const capture = await store.readCapture(captureId);
   if (!capture) throw new Error('The pursuit has no capture with this id');
+  if (capture.durable) return store.report(captureId);
   if (capture.failure || capture.verdict !== 'collecting') return store.report(captureId);
   // A page from another revision may be a retry after a successful commit.
   // It says nothing about whether the current revision lost output.
@@ -130,7 +131,9 @@ function storeOverDoor(door, credentialName) {
   };
   return {
     async readCapture(id) {
-      return query('select source, old_run, shadow_run, revision, cursors, failure, verdict, closed_at from watcher_parity.captures where id = $1', [id]);
+      return query(`select source, old_run, shadow_run, revision, cursors, failure, verdict, closed_at,
+        to_jsonb(c)->>'durable_keepers' is not null as durable
+        from watcher_parity.captures c where id = $1`, [id]);
     },
     async keep(id, revision, cursors, receipts, failure) {
       const row = await query('select watcher_parity.keep_page($1, $2, $3::jsonb, $4::jsonb, $5) as kept',
