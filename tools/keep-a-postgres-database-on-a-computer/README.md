@@ -6,7 +6,7 @@ PostgreSQL's own files for a computer row: the server unit, its access file, and
 
 - `serve-postgres.service`: the server unit (a row's unit `template`).
 - `prepare-a-database-unit.mjs`: the unit's `prepare`. It turns the unit's `reach` into the listen line, the access file, and the ports they open, and a unit's `grants` into the SQL file that gives a login its rights.
-- `scripts/set-up-postgres-role.sh`, `scripts/back-up-postgres.sh`, `scripts/restore-a-postgres-backup.sh`, `scripts/copy-backups-to-a-second-place.sh`, `scripts/restore-a-backup-on-a-spare-computer.sh`, `scripts/copy-a-database.sh`, `scripts/remove-from-the-store.sh`: a `run-a-script` unit's `script`.
+- `scripts/set-up-postgres-role.sh`, `scripts/back-up-postgres.sh`, `scripts/restore-a-postgres-backup.sh`, `scripts/copy-backups-to-a-second-place.sh`, `scripts/restore-a-backup-on-a-spare-computer.sh`, `scripts/copy-a-database.sh`, `scripts/remove-from-the-store.sh`, `scripts/dump-a-schema-to-the-backup-store.sh`: a `run-a-script` unit's `script`. The last one keeps one schema before it is dropped. It runs pg_dump in custom format on `DATABASE` and `SCHEMA`, and `wal-g st put` puts the dump at `STORE_PATH` in the backup store. Then `wal-g st get` reads it back, and the run fails unless the copy is as large as the dump. Its last journal line gives the bytes kept and the tables `pg_restore --list` finds.
 - `do-work/pause-a-databases-writers.mjs`: the apply request that pauses, or resumes, a moving database's writers on its old server, from the move's pointers row.
 - `test/a-database-unit.test.mjs`: these files rendered by start-a-computer from a made-up row.
 
