@@ -37,6 +37,7 @@ before(async () => {
   await admin.query(`CREATE ROLE ${OWNER} LOGIN CREATEROLE PASSWORD '${OWNER_PW}'`);
   await admin.query(`CREATE ROLE ${READER} LOGIN PASSWORD '${READER_PW}'`);
   await admin.query(`CREATE DATABASE p_example OWNER ${OWNER}`);
+  await admin.query("ALTER DATABASE p_example SET workflow.cause_setting = 'fixture.cause'");
   await admin.end();
   const own = new pg.Client({ connectionString: ownerConnection });
   await own.connect();
@@ -89,6 +90,27 @@ test('a statement answers its columns, rows and count, and params fill $1', asyn
   assert.deepEqual(answer, { columns: ['n', 'word'], rows: [{ n: 7, word: 'seven' }], row_count: 1 });
   const version = await runSql({ connection: ownerConnection, input: { sql: 'SELECT version()' } });
   assert.match(version.rows[0].version, /^PostgreSQL 18/);
+});
+
+test('an engine cause follows a single statement and batch but cannot come from caller input', async () => {
+  const cause = 'a'.repeat(64);
+  const sql = "SELECT nullif(current_setting('fixture.cause', true), '') AS cause";
+  const request = { credential_name: 'fixture', sql, cause: 'b'.repeat(64) };
+  const onWake = await runSql({ connection: ownerConnection, input: request, cause });
+  assert.equal(onWake.rows[0].cause, cause);
+  const direct = await runSql({ connection: ownerConnection, input: request });
+  assert.equal(direct.rows[0].cause, null);
+  const batch = await runSql({ connection: ownerConnection, cause, input: {
+    statements: [{ sql }, { sql: 'SELECT * FROM absent_relation' }, { sql }],
+  } });
+  assert.equal(batch.rows[0].rows[0].cause, cause);
+  assert.ok(batch.rows[1].error);
+  assert.equal(batch.rows[2].rows[0].cause, cause);
+  await runSql({ connection: ownerConnection, cause, input: { sql: 'VACUUM public.tasks' } });
+  assert.equal((await runSql({ connection: ownerConnection, input: request })).rows[0].cause, null);
+  await assert.rejects(runSql({ connection: ownerConnection, cause: "not-a-key", input: request }), /valid cause key/);
+  assert.deepEqual(row.invoke.stdin.cause, { fill: { from: 'task', field: 'cause.key' } });
+  assert.deepEqual(row.invoke.stdin.input, { fill: { from: 'input' } });
 });
 
 test('a statement with no params is still sent as one prepared statement, and the server refuses two commands', async () => {

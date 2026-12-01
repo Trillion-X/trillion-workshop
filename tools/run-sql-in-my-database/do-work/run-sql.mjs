@@ -84,6 +84,13 @@ const runOne = async (client, text, values = []) => {
 };
 
 // The use a step declares for its statement ({ purpose, surface }, text): absent means no use is bound.
+// The descriptor supplies the trusted task cause. The database owner chooses
+// its custom setting name. An unconfigured database keeps no cause setting.
+const keepCause = (client, cause, local) =>
+  runOne(client, `SELECT pg_catalog.set_config(name, $1, $2)
+    FROM (SELECT pg_catalog.current_setting('workflow.cause_setting', true) AS name) AS owner
+    WHERE name ~ '^[a-z][a-z0-9_]*[.]cause$'`, [cause, local]);
+
 const usedOf = use => {
   if (use === undefined) return undefined;
   if (use === null || typeof use !== 'object' || Array.isArray(use) || Object.keys(use).length !== 2
@@ -93,9 +100,10 @@ const usedOf = use => {
 
 // One statement inside a transaction that first claims the run's use ticket: the database checks the engine's signature and
 // the ticket's end, and binds its use to this transaction alone, so the row rules read this statement's use and nothing else.
-const runUnderTicket = async (client, shape, ticket) => {
+const runUnderTicket = async (client, shape, ticket, cause) => {
   await runOne(client, 'BEGIN');
   try {
+    if (cause) await keepCause(client, cause, true);
     await runOne(client, 'SELECT * FROM use_binding.claim_use($1)', [ticket]);
     const answer = await runOne(client, shape.sql, shape.params);
     // A named fence table is read in the same transaction as the claim: whether it has row rules, the purpose this use claimed,
@@ -119,9 +127,10 @@ const runUnderTicket = async (client, shape, ticket) => {
 // The answer keeps the one answer shape: one row per statement, in order ({ statement, columns, rows, row_count } or
 // { statement, error }), and `refused`, how many the database refused.
 const MAX_STATEMENTS = 200;
-const runInOneTransaction = async (client, shape, ticket) => {
+const runInOneTransaction = async (client, shape, ticket, cause) => {
   await runOne(client, 'BEGIN');
   try {
+    if (cause) await keepCause(client, cause, true);
     if (ticket) await runOne(client, 'SELECT * FROM use_binding.claim_use($1)', [ticket]);
     const rows = [];
     for (const [statement, { sql, params }] of shape.statements.entries()) {
@@ -441,16 +450,25 @@ const connectionOf = connection => {
 // Runs the request as the connection's login. `connect` makes a connected client (a test hands its own); the client is
 // always closed. A server error is the server's own text; the connection string is removed from any text first. `ticket` is
 // the engine's use ticket (descriptor 5) and `heldValue` a recipe's held value (descriptor 6).
-export async function runSql({ connection, roleConnection = '', ticket = '', heldValue = '', input, usedMs, connect = connectTo }) {
+export async function runSql({ connection, roleConnection = '', ticket = '', heldValue = '', input, cause, usedMs, connect = connectTo }) {
   connectionOf(connection);
   const shape = shapeOf(input);
   if (shape.kind === 'sql' && shape.fence !== undefined && !shape.use) throw new Error('fence is answered under a use: give use with it, so the claim the fence reports is the run\'s own.');
   if (shape.kind !== 'recipe' && shape.use && !ticket) throw new Error("A use is bound only by the engine's ticket: give database, so the computer opens it with the database's reader login and hands this run the ticket of its use.");
   if (shape.kind === 'recipe') heldValueOf(shape, heldValue);
+  if (cause !== undefined && cause !== null && (typeof cause !== 'string' || !/^[0-9a-f]{64}$/.test(cause))) {
+    throw new Error("The engine's task does not carry a valid cause key.");
+  }
   const client = await connect(connection, timeLimitOf(input.statement_timeout_ms, usedMs));
   try {
-    if (shape.kind === 'sql') return ticket ? await runUnderTicket(client, shape, ticket) : await runOne(client, shape.sql, shape.params);
-    if (shape.kind === 'statements') return await runInOneTransaction(client, shape, ticket);
+    if (shape.kind === 'sql' && ticket) return await runUnderTicket(client, shape, ticket, cause);
+    if (shape.kind === 'statements') return await runInOneTransaction(client, shape, ticket, cause);
+    if (shape.kind === 'sql') {
+      // The client belongs to this call and is closed below. Give this connection a
+      // cause so ordinary single statements still support VACUUM and concurrent DDL.
+      if (cause) await keepCause(client, cause, false);
+      return await runOne(client, shape.sql, shape.params);
+    }
     return await runRecipe(client, shape, connection, roleConnection, heldValue);
   } finally {
     await client.end().catch(() => {});
@@ -567,7 +585,8 @@ export function refusalLine(error, ...connections) {
 if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])) {
   let connection = '', roleConnection = '', ticket = '', heldValue = '';
   try {
-    const input = JSON.parse(readFileSync(0, 'utf8'));
+    const request = JSON.parse(readFileSync(0, 'utf8'));
+    const { input, cause } = process.argv[2] === '--task-input' ? request : { input: request };
     // A request that names no connection is refused before any descriptor is read: the engine mounts descriptor 3 only for a
     // named one, and an unmounted descriptor may never answer, so the run would wait out its deadline.
     if (!namesTarget(input)) throw new Error('no credential_name (or other target) in the input: give credential_name (the name of the held connection) or database (the name of one of the databases). No connection was opened.');
@@ -577,7 +596,7 @@ if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpath
     // runtime itself opened (Node's own event queue), and reading that would wait for ever.
     if (input?.use !== undefined && input.use !== null && typeof input.database === 'string') ticket = held(TICKET_DESCRIPTOR);
     if (typeof input?.value_credential_name === 'string' && input.value_credential_name !== '') heldValue = held(HELD_VALUE_DESCRIPTOR);
-    console.log(JSON.stringify(await runSql({ connection, roleConnection, ticket, heldValue, input })));
+    console.log(JSON.stringify(await runSql({ connection, roleConnection, ticket, heldValue, input, cause })));
   } catch (error) {
     console.error(sayWithout(error, connection, roleConnection, ticket, heldValue));
     process.exitCode = 1;

@@ -255,11 +255,20 @@
           "stdout": "json",
           "run": [
             "node",
-            "/opt/run-sql-in-my-database/do-work/run-sql.mjs"
+            "/opt/run-sql-in-my-database/do-work/run-sql.mjs",
+            "--task-input"
           ],
           "stdin": {
-            "fill": {
-              "from": "input"
+            "input": {
+              "fill": {
+                "from": "input"
+              }
+            },
+            "cause": {
+              "fill": {
+                "from": "task",
+                "field": "cause.key"
+              }
             }
           },
           "files": {
