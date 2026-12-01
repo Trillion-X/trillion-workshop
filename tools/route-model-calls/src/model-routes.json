@@ -15,21 +15,10 @@
     "file-organization": { "priority": 4, "route": { "wait_seconds": 40, "take_within_seconds": 10 } },
     "awareness": { "priority": 9, "route": { "wait_seconds": 150, "take_within_seconds": 30 } },
     "check-judge": { "priority": 2, "routes": ["calling-ai", "this-computer"], "opt_in_routes": ["picked"], "picked_model": { "anthropic": "claude-haiku-4-5", "openai": "gpt-5-mini", "google": "gemini-3.5-flash-lite" }, "_what": "The check judge answers one yes-or-no verdict per check. The AI calling Trillion judges the checks it was handed itself first, at no cost (calling-ai: decide_in_one_pass takes its verdicts), and only the checks it left are asked of the person's computer. The person's picked service is a route of this job only when the person opted in for it (opt_in_routes, listed in the person's model_opt_ins fact): then it is asked after the calling AI, on the cheapest model that service sells (each has a price row in src/api-spend.json, so the spend budget counts it), before the computer. Without an opt-in nothing is sent to a key, and a check nothing answers is taken unjudged. 2026-10-08 a decision of 15 steps took minutes because every verdict waited in the Mac's queue." },
-    "outcome-judge": { "priority": 2, "role": "cheap", "_what": "`role` (and optionally `effort`) names the loadout the device route asks for this job (loadouts below, src/model-routes.mjs modelsFor): the job asks those models in that order instead of its models in records/local-model-records.json." }
+    "outcome-judge": { "priority": 2 }
   },
   "classify": [
     { "id": "this-computer", "kind": "device", "tool_id": "tool:ask-a-model", "wait_seconds": 40, "take_within_seconds": 10 }
   ],
-  "loadouts": {
-    "_what": "Model choice as role loadouts: a profile maps each role (general, cheap, structured, and any role a row adds) to the models to try in order, primary first and fallbacks after, as ids of records/local-model-records.json (local-model-server rows). The person's effort picks the profile, not a model name: `efforts` maps an effort to a profile id and `default_effort` is used when none is given. `credit_ceilings` is the most credits one request of a profile should cost, carried to the asker as a hint (`credit_ceiling` from modelsFor; null when a profile names none): nothing here enforces spending, and every shipped profile asks only models on the person's own computer, so 0. A job names its loadout with `role` (and `effort`) in `jobs`. A new role, profile or effort is a row here (src/model-routes.mjs modelsFor).",
-    "default_effort": "standard",
-    "efforts": { "simple": "light", "standard": "standard", "extended": "strong" },
-    "credit_ceilings": { "light": 0, "standard": 0, "strong": 0 },
-    "profiles": {
-      "light": { "general": ["ollama-gemma3-4b"], "cheap": ["ollama-gemma3-4b"], "structured": ["ollama-gemma3-4b"] },
-      "standard": { "general": ["ollama-gemma3-4b", "ollama-qwen2.5-14b"], "cheap": ["ollama-gemma3-4b"], "structured": ["ollama-gemma3-4b", "ollama-qwen2.5-14b"] },
-      "strong": { "general": ["ollama-qwen2.5-14b", "ollama-gemma3-4b"], "cheap": ["ollama-gemma3-4b"], "structured": ["ollama-qwen2.5-14b", "ollama-gemma3-4b"] }
-    }
-  },
   "waiting": { "_what": "Work that needed a model and found none answering (a story, a privacy rewrite, an outcome check) waits and runs again by itself (src/model-waits.mjs): first after first_seconds, each later try twice as far out up to longest_seconds, never dropped; batch is how many run at one alarm, one after another.", "first_seconds": 300, "longest_seconds": 21600, "batch": 4, "said": "No model of yours answered just now, so this waits and is done by itself when one does." }
 }
