@@ -57,12 +57,19 @@ A record line (keyed by the folder's name):
    of the folder's contents, it is a depth-1, blob-less fetch. Then a sparse checkout of only the folder and `git archive`
    of its files, read by the content-identity owner. The identity must equal the pointer's `files_blake3`; a commit id
    names every file in it, so the files and the record are the same bytes whichever way they came.
-3. A folder's needs are the tools its own files import, read by the same parser as the rewrite
-   (`read-data/project-files.ts` `foldersReached`); nothing else is a need, and no pointer or card lists them. Every
+3. A folder's needs are the tools its own runtime files import (a test file is never a need: `isTestFile`), read by the
+   same parser as the rewrite (`read-data/project-files.ts` `foldersReached`); nothing else is a need, and no pointer or
+   card lists them. A loose file of the tools folder a runtime file imports (`tools/json-expansion.mjs`: a name with an
+   extension, which a tool folder never has) is a need too: its copy is the folder `<name without extension>/` holding the
+   one file, and the request is written `<import root><name>/<file>`. Every
    reached tool comes in the same add: from a registry, its pointer of that repository and folder; beside a direct
    pointer, the sibling folder of the same commit. A reached tool the registry holds no pointer for is refused
    `not-in-registry`, naming it. A copy that takes only a pointer's `paths` needs only what those files import. Needs that
    loop (two tools that import each other) come in one add and copy each folder once.
+   A test file of a new copy comes in only when everything it imports, code or data (`testReach`), is in the closure after
+   this add: a request that leaves the tools folder, names a tool or loose file outside the closure, or names a file a copy
+   does not hold leaves the test out, and so does a request of another test that was left out. The answer's `tests_left_out`
+   lists each one with that import as the file writes it. A pointer's `paths` still narrows the files first.
 4. Every copied code file (.ts, .tsx, .mjs, .js and the other JavaScript and TypeScript kinds) is written as it belongs in
    the project, by one rule (`read-data/project-files.ts` `projectModule`, which tool:keep-tool-copies-in-step imports):
    a relative request that leaves the file's own tool for another tool (static import, export from, dynamic `import()`,

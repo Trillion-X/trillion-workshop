@@ -1,14 +1,14 @@
 // Adding a tool also adds the sibling folders its files import. The caller's native Node package exports the recorded import
 // names, so hash-content-with-blake3 can reach content-identity and hash "abc" to the published BLAKE3 vector.
-// content-identity's own tests import tools/workflows, which this project does not copy, so its pointer takes only the
-// files it runs (`paths`), as a registry pointer does; the whole folder needs workflows, which this registry does not hold.
+// content-identity's own tests import tools/workflows, which this project does not copy; the closure follows runtime imports
+// only, so the whole folder is copied and those tests are named in tests_left_out.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { add } from '../do-work/add.ts';
-import { manifestIdentity, tarFiles } from '../../content-identity/read-data/manifest.mjs';
+import { tarFiles } from '../../content-identity/read-data/manifest.mjs';
 import { emptyProject, makeRegistry, makeRepo, originAddress } from './fixtures.ts';
 
 const workshop = resolve(import.meta.dirname, '../../..');
@@ -22,17 +22,11 @@ test('a tool\'s needs come with it and its sibling imports resolve', async () =>
   const { repo, commit } = makeRepo(files, 'trillion-workshop');
   const registry = makeRegistry(repo, commit, ['hash-content-with-blake3', 'content-identity']);
   const project = emptyProject();
-  const whole = await add({ project, tool: 'hash-content-with-blake3', from: registry });
-  assert.deepEqual(whole.refused.map(r => [r.tool, r.why]), [['content-identity', 'not-in-registry']]);
-  assert.match(whole.refused[0].said, /files import tools\/workflows/);
-  const pointers = join(registry, 'tools-in-this-registry.json');
-  const held = JSON.parse(readFileSync(pointers, 'utf8'));
-  const folder = 'tools/content-identity/';
-  const paths = Object.keys(files).filter(path => path.startsWith(folder) && !path.startsWith(`${folder}test/`)).map(path => path.slice(folder.length)).sort();
-  held.tools['content-identity'] = { ...held.tools['content-identity'], paths,
-    files_blake3: manifestIdentity(paths.map(path => [path, Buffer.from(files[folder + path])])) };
-  writeFileSync(pointers, `${JSON.stringify(held, null, 2)}\n`);
   const output = await add({ project, tool: 'hash-content-with-blake3', from: registry });
+  // content-identity's own tests import tools/workflows, which is no runtime need of it and not in this registry: its tests stay
+  // out, each naming that import, and the whole folder is copied without a pointer that narrows its files.
+  assert.ok(output.tests_left_out.length > 0, 'content-identity has tests that reach tools/workflows');
+  assert.ok(output.tests_left_out.every(one => one.tool === 'content-identity' && /workflows/u.test(one.import)), JSON.stringify(output.tests_left_out));
   assert.deepEqual(output.refused, []);
   assert.deepEqual(output.added.map(a => a.tool).sort(), ['content-identity', 'hash-content-with-blake3']);
   const record = JSON.parse(readFileSync(join(project, 'where-each-tool-comes-from.json'), 'utf8'));

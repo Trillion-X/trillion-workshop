@@ -20,10 +20,12 @@
 //      borrowed by path, never copied into it or changed.
 //   5. One fetch per (repo, commit): a second folder of the same commit is read from the same objects. The network is
 //      used only for a commit no named clone holds, or when the clone lacks some contents the folder needs.
+//   6. A path whose last name has an extension is a loose file of the tools folder: its one file is the folder's, named as
+//      the file (read-data/project-files.ts isLooseFile).
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { tarFiles, fileDigest, identityOfDigests } from '../../content-identity/read-data/manifest.mjs';
 import { isInsidePath, type Hex64 } from './registry.ts';
 import { gitEnv, runGit } from './git-access.ts';
@@ -101,11 +103,14 @@ export class FetchedCommit {
   }
 
   private read(path: string, paths?: string[]): Fetched {
-    const listed = run(this.dir, ['ls-tree', '-r', '-z', this.commit, '--', `${path}/`]).toString('utf8').split('\0').filter(Boolean)
+    // A loose file of the tools folder (`tools/json-expansion.mjs`: a name with an extension, which a tool folder never has) is the
+    // one file at the path, named as the file inside its copy's folder.
+    const loose = basename(path).includes('.');
+    const listed = run(this.dir, ['ls-tree', '-r', '-z', this.commit, '--', loose ? path : `${path}/`]).toString('utf8').split('\0').filter(Boolean)
       .map(line => { const [meta, name] = line.split('\t'); const [mode, type] = meta.split(' '); return { mode, type, name }; });
     const regular = listed.filter(entry => entry.type === 'blob' && (entry.mode === '100644' || entry.mode === '100755'));
     if (regular.length === 0) throw new NotAtCommit(`${path} holds no files at ${this.commit}.`);
-    const inside = (name: string) => name.slice(path.length + 1);
+    const inside = (name: string) => (loose ? basename(name) : name.slice(path.length + 1));
     const wanted = paths ? new Set(paths) : null;
     const chosen = wanted ? regular.filter(entry => wanted.has(inside(entry.name))) : regular;
     if (wanted && chosen.length !== wanted.size) {
