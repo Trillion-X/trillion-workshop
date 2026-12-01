@@ -220,7 +220,17 @@ test('the tool entry point consumes a supplied native page and requests only its
     resource: '@own-records', tools_resource: '@tools', capability: 'test-context',
   }));
   assert.equal((await closed)[0], 0, await errors);
-  const report = JSON.parse(await output).result;
+  const raw = JSON.parse(await output);
+  assert.equal(row.result_selector, '$.result');
+  const report = raw.result;
+  assert.equal(row.output_schema.type, 'object');
+  for (const field of row.output_schema.required) {
+    assert.ok(Object.hasOwn(report, field), `selected report needs ${field}`);
+  }
+  for (const [field, shape] of Object.entries(row.output_schema.properties)) {
+    assert.equal(typeof report[field], shape.type);
+  }
+  assert.equal(report.capture, capture);
   assert.equal(report.status, 'collecting');
   assert.equal(report.old_after, page.next);
   assert.equal(report.shadow_after, 0);
