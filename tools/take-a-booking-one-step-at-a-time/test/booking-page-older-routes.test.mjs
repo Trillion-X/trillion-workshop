@@ -106,7 +106,9 @@ test('answers with no form: the welcome, the email, every question, the review a
     // A piece names its step on hover and takes the person back to it; a piece past the furthest step reached takes no press.
     const pieces = page.locator('[data-step-piece]');
     await pieces.nth(2).hover();
-    await page.getByRole('tooltip').filter({ hasText: "1. Player's Age" }).first().waitFor({ timeout: 5000 });
+    const tip = page.getByRole('tooltip').filter({ hasText: "Player's Age" }).first();
+    await tip.waitFor({ timeout: 5000 });
+    assert.doesNotMatch(await tip.innerText(), /\d/, 'a piece names its step with no number');
     await pieces.nth(2).click();
     await heading("Player's Age");
     assert.equal(await pieces.nth(5).getAttribute('aria-disabled'), 'true');

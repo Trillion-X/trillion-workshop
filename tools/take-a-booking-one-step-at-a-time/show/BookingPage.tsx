@@ -284,7 +284,7 @@ export function View({ page, title, timezone, duration_minutes, questions, words
     else if (step === TIME) void run(loadDays);
     else if (step === CONFIRM && chosen) setScreen({ kind: 'confirm', slot: chosen });
   };
-  const names = [words.welcome_step, words.email_step, ...questions.map((item, index) => stepNameOf(index + 1, answers.find(({ next }) => next.position === item.position)?.next.prompt ?? item.prompt)), words.review_step, words.time_step, words.confirm_step];
+  const names = [words.welcome_step, words.email_step, ...questions.map(item => stepNameOf(answers.find(({ next }) => next.position === item.position)?.next.prompt ?? item.prompt)), words.review_step, words.time_step, words.confirm_step];
   const pieces: Pieces = { count, names, reached, onJump: screen.kind === 'booked' ? undefined : jump };
 
   const sendAnswer = (given: Answer) => {

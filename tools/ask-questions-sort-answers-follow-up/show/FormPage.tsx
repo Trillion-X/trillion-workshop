@@ -82,11 +82,12 @@ export const WORDS: Words = {
   see_result: 'See my result', review_step: 'Your answers', result_step: 'Your result', intro_step: 'Welcome',
 };
 
-// A piece's hover words for a question: its place and the start of its words.
+// A piece's hover words for a question: the start of its words, with no number drawn (the piece is the place; a question with
+// no words is named by `words.question_of`, "Question N of M").
 const SHORT = 80;
-export const stepNameOf = (place: number, prompt: string | undefined) => {
+export const stepNameOf = (prompt: string | undefined) => {
   const words = (prompt ?? '').trim();
-  return `${place}. ${words.length > SHORT ? `${words.slice(0, SHORT - 1).trimEnd()}…` : words}`;
+  return words.length > SHORT ? `${words.slice(0, SHORT - 1).trimEnd()}…` : words;
 };
 
 function Body({ screen, info, answer = null, email = '', error = '', sending = false, answers = [], reached = 0, onStart, onResume, onChange, onSend, onEmailChange, onKeep, onBack, onJump, onEdit, onReview }: FormPageProps) {
@@ -97,7 +98,7 @@ function Body({ screen, info, answer = null, email = '', error = '', sending = f
   // One piece for the intro, one per question, one for the review and one for the result.
   const count = info.questions + 3;
   const named = new Map(answers.map(({ next }) => [next.position ?? 0, next.prompt]));
-  const names = [words.intro_step ?? '', ...Array.from({ length: info.questions }, (_, index) => (named.has(index) ? stepNameOf(index + 1, named.get(index)) : fill(words.question_of, { number: index + 1, count: info.questions }))), words.review_step ?? '', words.result_step ?? ''];
+  const names = [words.intro_step ?? '', ...Array.from({ length: info.questions }, (_, index) => (named.has(index) ? stepNameOf(named.get(index)) : fill(words.question_of, { number: index + 1, count: info.questions }))), words.review_step ?? '', words.result_step ?? ''];
   const pieces: Pieces = { count, names, reached, onJump };
 
   if (screen.kind === 'intro') {
