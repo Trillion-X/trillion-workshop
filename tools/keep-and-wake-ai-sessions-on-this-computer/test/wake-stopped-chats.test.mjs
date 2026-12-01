@@ -198,6 +198,23 @@ test('an earlier finding settles when its chat works again, answers again, or (g
   } finally { w.done(); }
 });
 
+test('a chat whose only stops were its lanes settles when they go on; one whose lane is still stopped does not', () => {
+  const w = world();
+  try {
+    const lanes = n => join(w.home, '.claude', 'projects', 'proj', session(n), 'subagents');
+    w.claude(1, [finished]);
+    w.write(join(lanes(1), 'agent-awent-on-0123456789abcdef.jsonl'), [{ type: 'user', message: { content: 'brief' } }, apiError, { ...finished, timestamp: '2026-11-30T19:00:00Z' }]);
+    w.claude(2, [finished]);
+    w.write(join(lanes(2), 'agent-astill-stopped-0123456789abcdef.jsonl'), [{ type: 'user', message: { content: 'brief' } }, apiError]);
+    const open = [1, 2].map(n => ({ source_id: `claude-code:${session(n)}`, stopped_at: apiError.timestamp, transcript: w.claudePath(n), kind: 'stopped' }));
+    const answer = w.check({ open });
+    assert.deepEqual(answer.settled.map(row => [row.source_id.slice(12, 20), row.why]), [
+      ['00000001', 'It is no longer stopped: neither it nor any of its helper AIs is stopped now.'],
+    ]);
+    assert.deepEqual(answer.stopped.map(entry => entry.source_id), [`claude-code:${session(2)}`]);
+  } finally { w.done(); }
+});
+
 test('the run reads its input on standard input and answers one JSON line', () => {
   const w = world();
   try {

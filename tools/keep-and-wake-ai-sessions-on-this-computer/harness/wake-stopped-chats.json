@@ -10,7 +10,8 @@
   "settled": {
     "working": "It is working again.",
     "answered": "It answered again at {at}.",
-    "board_rows_closed": "No open board row names it any more."
+    "board_rows_closed": "No open board row names it any more.",
+    "not_stopped": "It is no longer stopped: neither it nor any of its helper AIs is stopped now."
   },
   "chats": [
     {

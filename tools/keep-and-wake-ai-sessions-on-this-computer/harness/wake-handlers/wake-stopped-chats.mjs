@@ -27,7 +27,9 @@
 //      that died a day ago is still found. A board row whose chat is not on this computer is left alone.
 //   6. A chat an earlier finding named (`open`) is settled only by evidence: it is working again, its transcript has
 //      a turn row newer than the stop, or (for a chat found only through its board rows) no open board row names it
-//      any more. A chat that only fell out of the look-back window is still stopped.
+//      any more, or it was judged this check (active in the look-back window) and neither it nor any of its lanes is
+//      stopped (a chat whose only stops were lanes settles when they go on). A chat that only fell out of the look-back
+//      window is still stopped.
 //   7. Nothing here names an AI, a stop reason, a place or a word shown to anyone: every one is a row in
 //      harness/wake-stopped-chats.json; adding an AI is a `chats` row.
 //
@@ -211,7 +213,7 @@ export function chatsHere(rules, { now, home, liveRows = readLiveRows, isAlive =
  * The stops of the chats active in the last look_back_hours: one per stopped chat and one per stopped lane.
  * → [{ source_id, chat, session, lane | null, reason, stopped_at, transcript, chat_transcript, queued_messages, stuck? }]
  */
-export function findStops(rules, here, { now }) {
+export function findStops(rules, here, { now, judged = new Set() }) {
   const since = now - rules.look_back_hours * 3_600_000;
   const quietBefore = now - rules.quiet_minutes * 60_000;
   const stops = [];
@@ -242,6 +244,8 @@ export function findStops(rules, here, { now }) {
       const source_id = `${chat.source_prefix}${item.session}`;
       const head = headRows(item.path, rules);
       if (chat.skip_when.some(test => head.some(row => holds(row, test)))) continue;
+      // Judged this check (active in the look-back window): a judged chat that is not stopped has recovered.
+      judged.add(source_id);
       const state = live.get(item.session);
       if (state?.working) continue;
       const base = { source_id, chat: chat.id, session: item.session, chat_transcript: item.path };
@@ -331,10 +335,11 @@ export function addBoardRows(sessions, here, rules, { now, board_rows }) {
 
 /**
  * The chats an earlier finding named that are no longer stopped, each with the evidence: working again, a turn row
- * newer than the stop, or (kind `gone`) no open board row names it any more. Every other open chat is still stopped.
+ * newer than the stop, (kind `gone`) no open board row names it any more, or it was judged this check (active in the
+ * look-back window) and neither it nor any of its lanes is stopped. Every other open chat is still stopped.
  * → [{ source_id, why, at }]
  */
-export function settledOf(open, sessions, here, rules, { now }) {
+export function settledOf(open, sessions, here, rules, { now, judged = new Set() }) {
   const settled = [];
   for (const row of open) {
     if (typeof row?.source_id !== 'string' || sessions.has(row.source_id)) continue;
@@ -352,6 +357,9 @@ export function settledOf(open, sessions, here, rules, { now }) {
       settled.push({ source_id: row.source_id, why: fill(rules.settled.answered, { at: verdict.row.timestamp }), at: verdict.row.timestamp });
     } else if (row.kind === 'gone') {
       settled.push({ source_id: row.source_id, why: rules.settled.board_rows_closed, at: new Date(now).toISOString() });
+    } else if (judged.has(row.source_id)) {
+      // Judged this check and found neither stopped nor with stopped lanes: its stopped lanes went on, or it moves again.
+      settled.push({ source_id: row.source_id, why: rules.settled.not_stopped, at: new Date(now).toISOString() });
     }
   }
   return settled;
@@ -361,8 +369,9 @@ export function settledOf(open, sessions, here, rules, { now }) {
 export function findStoppedChats(rules, { now = Date.now(), home, open = [], board_rows = [], liveRows, isAlive } = {}) {
   if (typeof home !== 'string' || !home.startsWith('/')) throw new Error('give home, the person\'s home folder as an absolute path');
   const here = chatsHere(rules, { now, home, liveRows, isAlive });
-  const sessions = addBoardRows(sessionsOf(findStops(rules, here, { now }), rules), here, rules, { now, board_rows });
-  return { checked_at: new Date(now).toISOString(), stopped: [...sessions.values()], settled: settledOf(open, sessions, here, rules, { now }) };
+  const judged = new Set();
+  const sessions = addBoardRows(sessionsOf(findStops(rules, here, { now, judged }), rules), here, rules, { now, board_rows });
+  return { checked_at: new Date(now).toISOString(), stopped: [...sessions.values()], settled: settledOf(open, sessions, here, rules, { now, judged }) };
 }
 
 // node harness/wake-handlers/wake-stopped-chats.mjs < input.json   one check, its answer as one JSON line on standard output.
