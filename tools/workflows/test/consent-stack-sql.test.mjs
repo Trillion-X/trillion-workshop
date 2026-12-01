@@ -335,3 +335,28 @@ test('an incompatible object under the canonical name is reported without droppi
   await assert.rejects(apply(client), { code: '42P07' });
   assert.deepEqual(await indexNames(client), names);
 });
+
+// A loop step that reads an optional field of its item, with no omit_if_missing, fails every firing for an item without that field
+// (workflow:check-my-code-against-my-rules, hourly, Nov 28 to Dec 1 2026). Every database that holds recipes refuses a write that adds one.
+test('consent-stack makes a database that holds recipes refuse a loop binding of an optional item field without omit_if_missing', async (t) => {
+  const connectionString = await store.database();
+  const client = new Client({ connectionString });
+  await client.connect();
+  t.after(() => client.end());
+  await client.query('CREATE TABLE public.workflow_recipes (recipe text PRIMARY KEY, definition jsonb, input_schema jsonb)');
+  await client.query(setup('consent-stack'));
+  await client.query(setup('consent-stack'));
+  const schema = { type: 'object', properties: { checks: { type: 'array', items: { type: 'object', required: ['archive'], properties: { archive: { type: 'string' }, credential_name: { type: 'string' } } } } } };
+  const bind = (path, extra = {}) => ({ $kind: 'binding', select: { from: 'loop', path }, ...extra });
+  const recipe = (credential) => ({
+    id: 'workflow:fixture', steps: [{ id: 'each', kind: 'loop', config: { source: { $kind: 'binding', select: { from: 'input', path: 'checks' } }, item_var: 'check', definition_id: 'workflow:fixture:one' } }],
+    uses: [{ id: 'workflow:fixture:one', steps: [{ id: 'check', kind: 'ask', config: { name: 'tool:x', input: { archive: bind('check.archive'), credential_name: credential } } }] }],
+  });
+  const write = (id, definition) => client.query('INSERT INTO public.workflow_recipes (recipe, definition, input_schema) VALUES ($1, $2, $3)', [id, definition, schema]);
+  await write('workflow:guarded', recipe(bind('check.credential_name', { omit_if_missing: true })));
+  await assert.rejects(write('workflow:unguarded', recipe(bind('check.credential_name'))), /check\.credential_name.*omit_if_missing/);
+  await assert.rejects(client.query('UPDATE public.workflow_recipes SET definition = $1 WHERE recipe = $2', [recipe(bind('check.credential_name')), 'workflow:guarded']), /omit_if_missing/);
+  const required = { ...schema, properties: { checks: { ...schema.properties.checks, items: { ...schema.properties.checks.items, required: ['archive', 'credential_name'] } } } };
+  await client.query('INSERT INTO public.workflow_recipes (recipe, definition, input_schema) VALUES ($1, $2, $3)', ['workflow:required', recipe(bind('check.credential_name')), required]);
+  assert.equal((await client.query('SELECT count(*)::int AS n FROM public.workflow_recipes')).rows[0].n, 2);
+});

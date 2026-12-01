@@ -860,5 +860,44 @@ CREATE TABLE IF NOT EXISTS public.piece_reference_picks (
   run text
 );
 CREATE INDEX IF NOT EXISTS piece_reference_picks_by_identity ON public.piece_reference_picks (file_identity);
+-- A loop step that reads an optional field of its item without omit_if_missing fails every firing for an item without it
+-- (workflow:check-my-code-against-my-rules, hourly, Nov 28 to Dec 1 2026): a write that ADDS such a binding to a recipe is refused.
+IF to_regclass('public.workflow_recipes') IS NOT NULL THEN
+CREATE OR REPLACE FUNCTION unguarded_optional_loop_bindings(def jsonb, schema jsonb) RETURNS text[] LANGUAGE plpgsql IMMUTABLE AS $unguarded_loop$
+DECLARE
+  lp record; b jsonb; found text[] := '{}'; src text; item text; field text; items_schema jsonb; req jsonb; used jsonb;
+BEGIN
+  IF def IS NULL OR schema IS NULL OR jsonb_typeof(def->'steps') <> 'array' THEN RETURN found; END IF;
+  FOR lp IN SELECT s->'config' AS c FROM jsonb_array_elements(def->'steps') s WHERE s->>'kind' = 'loop' LOOP
+    src := lp.c #>> '{source,select,path}'; item := lp.c->>'item_var';
+    CONTINUE WHEN lp.c #>> '{source,select,from}' IS DISTINCT FROM 'input' OR src IS NULL OR item IS NULL;
+    items_schema := schema #> ARRAY['properties', src, 'items'];
+    CONTINUE WHEN items_schema IS NULL OR jsonb_typeof(items_schema->'properties') <> 'object';
+    req := coalesce(items_schema->'required', '[]'::jsonb);
+    SELECT u INTO used FROM jsonb_array_elements(coalesce(def->'uses', '[]'::jsonb)) u WHERE u->>'id' = lp.c->>'definition_id' LIMIT 1;
+    CONTINUE WHEN used IS NULL;
+    FOR b IN SELECT v FROM jsonb_path_query(used->'steps', 'strict $.**') v
+             WHERE jsonb_typeof(v) = 'object' AND v->>'$kind' = 'binding' AND v #>> '{select,from}' = 'loop' LOOP
+      CONTINUE WHEN coalesce((b->>'omit_if_missing')::boolean, false) OR (b #>> '{select,path}') NOT LIKE item || '.%';
+      field := split_part(b #>> '{select,path}', '.', 2);
+      IF items_schema->'properties' ? field AND NOT req ? field THEN found := found || (item || '.' || field); END IF;
+    END LOOP;
+  END LOOP;
+  RETURN found;
+END $unguarded_loop$;
+CREATE OR REPLACE FUNCTION refuse_unguarded_optional_loop_bindings() RETURNS trigger LANGUAGE plpgsql AS $refuse_loop$
+DECLARE now_bad text[]; was_bad text[] := '{}'; fresh text[];
+BEGIN
+  now_bad := unguarded_optional_loop_bindings(NEW.definition, NEW.input_schema);
+  IF TG_OP = 'UPDATE' THEN was_bad := unguarded_optional_loop_bindings(OLD.definition, OLD.input_schema); END IF;
+  SELECT coalesce(array_agg(DISTINCT x), '{}') INTO fresh FROM unnest(now_bad) x WHERE NOT x = ANY(was_bad);
+  IF cardinality(fresh) > 0 THEN
+    RAISE EXCEPTION 'recipe % refused: a loop step reads % of its item, and the input schema marks that field optional, so an item without it fails the run on every firing; add omit_if_missing: true to that binding (or mark the field required)', NEW.recipe, fresh USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $refuse_loop$;
+DROP TRIGGER IF EXISTS workflow_recipes_loop_item_optional_fields_guarded ON public.workflow_recipes;
+CREATE TRIGGER workflow_recipes_loop_item_optional_fields_guarded BEFORE INSERT OR UPDATE OF definition, input_schema ON public.workflow_recipes FOR EACH ROW EXECUTE FUNCTION refuse_unguarded_optional_loop_bindings();
+END IF;
 END
 $pursuit_setup$;
