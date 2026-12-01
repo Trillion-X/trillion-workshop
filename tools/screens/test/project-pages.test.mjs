@@ -115,8 +115,14 @@ test('C10–C11: three owning tools can open their screens directly without an a
       const saved = await openProjectPage(owner, id, [file]);
       assert.equal(saved.headers.get('content-type'), 'application/json');
       assert.equal(await saved.text(), body);
-      const wrongOwner = await openProjectPage(owner, id, [file], { partsFor: () => '/pages/tool:other/boot.mjs' });
-      assert.equal(wrongOwner.status, 404);
+      for (const boot of [
+        '/pages/tool:other/boot.mjs',
+        '/pages/tool:balance/../boot.mjs',
+        'https://example.invalid/boot.mjs',
+      ]) {
+        const wrongOwner = await openProjectPage(owner, id, [file], { partsFor: () => boot });
+        assert.equal(wrongOwner.status, 404, boot);
+      }
     }
   }
 });
