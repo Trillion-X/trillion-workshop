@@ -8,7 +8,7 @@ import { realpathSync } from 'node:fs';
 // Nothing is deleted: a file that cannot be moved stays where it is and is reported.
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BASE_ENV, blobsAt, dirtyPaths, git, gitOrNull, gitPathIn, refusingState, workingState } from './git-in-a-declared-folder.mjs';
@@ -23,6 +23,7 @@ const PRUNE_EVERY_MS = 3_600_000;
 const PRUNE_BUDGET_MS = 20_000;
 const STATE_FILE = 'keep-the-shared-checkout-current.json';
 const INDEX_FILE = 'keep-the-shared-checkout-current.index';
+const TIMING_FILE = 'keep-the-shared-checkout-current.timing';
 const RESCUE_PREFIX = 'refs/rescue/workshop-shared-';
 const GIT_AUTHOR = { GIT_AUTHOR_NAME: 'keep-the-shared-checkout-current', GIT_AUTHOR_EMAIL: 'keep-current@localhost', GIT_COMMITTER_NAME: 'keep-the-shared-checkout-current', GIT_COMMITTER_EMAIL: 'keep-current@localhost' };
 
@@ -231,6 +232,11 @@ function addWorkingState(root, env, result) {
 // The whole pass. Refusals and a moved HEAD return before anything in the working tree is written.
 export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } = {}) {
   const gitPath = (name) => gitPathIn(root, name);
+  // Where a pass spends its time, one line per stage, for the pass in progress or the last one: a pass cut off at its limit leaves
+  // the stage it was in as the last line.
+  const startedAt = Date.now();
+  writeFileSync(gitPath(TIMING_FILE), `${stampWords(now)} pass started\n`);
+  const lap = (stage) => appendFileSync(gitPath(TIMING_FILE), `${Date.now() - startedAt} ms: ${stage}\n`);
   const result = { at: stampWords(now), outcome: 'ran', branch: null, head_before: null, head_after: null, origin: null, behind_before: null, behind_after: null, local_commits: [], rescue_ref: null, updated: [], removal_entries: [], unsaved: [], kept: [], skipped: [], why: null };
   const refuse = (why, outcome = 'refused') => ({ ...result, outcome, why });
   const refusal = refusingState(root);
@@ -251,6 +257,7 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
       return { ...result, outcome: 'current', head_before: localHead, head_after: localHead, origin: remoteMain, behind_before: 0, behind_after: 0 };
     }
   }
+  lap('origin read, gate not met');
   if (gitOrNull(root, ['fetch', '-q', 'origin']) === null) return refuse('git fetch origin failed');
 
   const head = git(root, ['rev-parse', 'HEAD']).trim();
@@ -262,6 +269,7 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
 
   // Step 1: the whole working state, as a local ref, only when it differs from the newest rescue ref. Working bytes win
   // over the real index. Rescue refs that hold nothing the others and origin lack are removed; the newest is always kept.
+  lap('fetched');
   const dirty = dirtyPaths(root);
   const privateIndex = { GIT_INDEX_FILE: gitPath(INDEX_FILE) };
   if (dirty.length || result.local_commits.length) {
@@ -283,10 +291,12 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
       }
     }
   }
+  lap('working state saved as a rescue ref');
   const prunedAt = readPrunedAt(stateFile);
   const prune = rescueRefs(root).length <= PRUNE_EVERY_FEW_REFS || now.getTime() - prunedAt >= PRUNE_EVERY_MS;
   if (prune) pruneRescueRefs(root, origin, { budgetMs: PRUNE_BUDGET_MS });
 
+  lap('rescue refs judged');
   // Step 2: classify every path that differs between HEAD, origin, the disk, or a skipped path from the last pass.
   const headBlobs = blobsAt(root, head);
   const originBlobs = blobsAt(root, origin);
@@ -294,7 +304,9 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   const incoming = git(root, ['diff', '--name-only', '--no-renames', '-z', head, origin]).split('\0').filter(Boolean);
   const candidates = [...new Set([...incoming, ...dirty, ...Object.keys(marker)])].sort();
   const disk = workingState(root, candidates, now, readHashes(stateFile));
+  lap('files read');
   const versions = historyVersions(root, origin);
+  lap('history read');
   const plan = { update: [], removal: [], keep: [], skip: [], marker: {} };
   for (const p of candidates) {
     const headOid = headBlobs.get(p) ?? null;
@@ -320,6 +332,7 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   result.kept.push(...plan.keep.map(({ path, why }) => ({ path, why })));
   result.skipped.push(...plan.skip);
 
+  lap('paths classified');
   // Step 3: HEAD and the index move to origin/main; the working tree is not touched by this step.
   beforeReset();
   if (git(root, ['rev-parse', 'HEAD']).trim() !== head) return refuse('HEAD moved during the pass; nothing was reset, the next pass retries', 'stopped');
@@ -348,6 +361,7 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   }
 
   result.head_after = git(root, ['rev-parse', 'HEAD']).trim();
+  lap('paths written');
   writeFileSync(stateFile, `${JSON.stringify({ at: result.at, skipped: plan.marker, pruned_at_ms: prune ? now.getTime() : prunedAt, hashes: Object.fromEntries([...disk].filter(([, entry]) => entry.size !== undefined && typeof entry.oid === 'string' && entry.oid !== 'unreadable' && !entry.recent).map(([path, entry]) => [path, [entry.size, entry.mtimeMs, entry.oid]])), seen: { head: result.head_after, working: workingFingerprint(root) } }, null, 2)}\n`);
   result.behind_after = Number(git(root, ['rev-list', '--count', 'HEAD..origin/main']).trim());
   return result;
