@@ -79,8 +79,23 @@ const reachRow = { units: [reachServer] };
 
 test('a database unit without reach renders only its own settings lines and no access file', async () => {
   const expanded = await withPrepared(prepared(reachRow));
-  assert.deepEqual(expanded.units, [reachServer]);
+  const { settings_lines, ...rest } = reachServer;
+  assert.deepEqual(expanded.units.map(({ files, ...unit }) => unit), [rest]);
+  assert.equal(renderWhatItRuns(expanded).find(file => file.path === '/etc/example-database/postgresql.conf').text, `${settings_lines.join('\n')}\n`);
   assert.ok(!renderWhatItRuns(expanded).some(file => file.path.endsWith('pg_hba.conf')));
+});
+
+// Dec 1 2026: archive_timeout, which PostgreSQL reads at a reload, could be changed only by restarting a live server.
+test('the settings file is applied by a reload, and by a restart only when the server says a changed setting waits for one', async () => {
+  const unit = (await withPrepared(prepared(reachRow))).units[0];
+  const settings = unit.files.find(file => file.path === '/etc/example-database/postgresql.conf');
+  assert.equal(unit.settings_lines, undefined, 'the settings are one of the unit\'s files, so start-a-computer does not restart for them');
+  assert.equal(settings.then.length, 1);
+  const [shell, flag, apply] = settings.then[0];
+  assert.deepEqual([shell, flag], ['sh', '-c']);
+  assert.match(apply, /^systemctl is-active --quiet 'example-database\.service' \|\| exit 0; systemctl reload 'example-database\.service' \|\| exit 1;/);
+  assert.match(apply, /'-h' '\/run\/postgresql' '-d' 'postgres' '-c' 'SELECT bool_or\(pending_restart\) FROM pg_catalog\.pg_settings'/);
+  assert.match(apply, /if \[ "\$pending" = t \]; then systemctl restart 'example-database\.service'; fi$/);
 });
 
 test('reach renders the listen line and an access file holding only what its entries say', async () => {

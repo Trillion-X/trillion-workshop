@@ -137,7 +137,7 @@ export function prepare(given) {
     const answer = prepare(rest);
     return { ...answer, unit: { ...answer.unit, files: [...(answer.unit.files ?? []), ...grants.map((entry, at) => grantsFile(entry, rest, `${where} grants ${at}`))] } };
   }
-  if (given.reach === undefined) return { unit: given };
+  if (given.reach === undefined) return { unit: settingsByReload(given) };
   const { reach, hba_file, ...unit } = given;
   if (!Array.isArray(reach) || typeof hba_file !== 'string' || !hba_file.startsWith('/')) throw new Error(`${where} reach is a list of entries, and needs hba_file: the path of the access file the server reads`);
   if ((unit.settings_lines ?? []).some(line => /^\s*(listen_addresses|hba_file)\s*=/.test(line))) throw new Error(`${where} settings_lines must not set listen_addresses or hba_file: its reach renders them`);
@@ -145,14 +145,38 @@ export function prepare(given) {
   if (!listen.every(address => typeof address === 'string' && POSTGRES_WORD.test(address))) throw new Error(`${where} reach listen must be one address`);
   const lines = reach.flatMap((entry, at) => (entry.hba ?? []).map(row => hbaLine(row, `${where} reach ${at}`)));
   return {
-    unit: {
+    unit: settingsByReload({
       ...unit,
       settings_lines: [...(unit.settings_lines ?? []), `listen_addresses = '${listen.join(',')}'`, `hba_file = '${hba_file}'`],
       // A changed access file is read by a reload (SIGHUP), so the server keeps its connections: written as a plain file it made
       // every apply that added an hba line restart PostgreSQL, and each restart dropped a site's connections (6 s of 502 on
       // Nov 25 2026 at 11:23 and 11:33 AM CST). try-: a server that is not running yet reads the file when it starts.
       files: [...(unit.files ?? []), { path: hba_file, text: lines.map(line => `${line}\n`).join(''), then: [['systemctl', 'try-reload-or-restart', unit.unit]] }],
-    },
+    }),
     firewall_allow: reach.flatMap(entry => entry.firewall_allow ?? []),
   };
 }
+
+/** The server's settings file, written as one of the unit's `files` whose change is applied by a reload (SIGHUP), and by a
+ * restart only when the server then says a changed setting waits for one (pg_settings.pending_restart: shared_buffers,
+ * shared_preload_libraries, wal_level and the like). Before Dec 1 2026 the settings file was the unit's `settings_file`, and
+ * start-a-computer restarts a unit whose settings file changed: archive_timeout, which PostgreSQL reads at a reload, could
+ * only be changed by restarting a live server and dropping every connection. The check asks the server over the unit's own
+ * socket; a unit that is not running reads the file when it starts. */
+function settingsByReload(unit) {
+  if (unit.settings_lines === undefined) return unit;
+  const where = `unit ${unit.unit}`;
+  // The socket folder: the unit's PGHOST, else the first of its unix_socket_directories, else psql's own default.
+  const socket = (unit.environment ?? []).find(line => line.startsWith('PGHOST='))?.slice('PGHOST='.length)
+    ?? unit.settings_lines.map(line => line.match(/^\s*unix_socket_directories\s*=\s*'([^',]+)/)?.[1]).find(Boolean);
+  if (socket !== undefined && !socket.startsWith('/')) throw new Error(`${where} PGHOST must be a socket folder, an absolute path`);
+  if (typeof unit.settings_file !== 'string' || !unit.settings_file.startsWith('/')) throw new Error(`${where} settings_lines needs settings_file, the path the server reads`);
+  const { settings_lines, ...rest } = unit;
+  const ask = ['runuser', '-u', unit.user, '--', 'psql', '-X', '-A', '-t', '-q', ...(socket ? ['-h', socket] : []), '-d', 'postgres', '-c', 'SELECT bool_or(pending_restart) FROM pg_catalog.pg_settings'].map(shellWord).join(' ');
+  const name = shellWord(unit.unit);
+  const apply = `systemctl is-active --quiet ${name} || exit 0; systemctl reload ${name} || exit 1; sleep 2; `
+    + `pending=$(${ask}) || exit 1; if [ "$pending" = t ]; then systemctl restart ${name}; fi`;
+  return { ...rest, files: [...(rest.files ?? []), { path: unit.settings_file, text: `${settings_lines.join('\n')}\n`, then: [['sh', '-c', apply]] }] };
+}
+
+const shellWord = word => `'${String(word).replaceAll("'", `'\\''`)}'`;

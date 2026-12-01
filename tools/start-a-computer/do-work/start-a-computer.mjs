@@ -545,7 +545,9 @@ async function applyMarked(machine, given, run, held, deps, mark) {
   // drop-in changes its own unit. A file that names `then` is applied by those commands instead (a site file a reload reads,
   // a page nothing needs to read again), so it restarts nothing.
   const unitsOf = path => {
-    const readers = runs.units.filter(unit => [unit.settings_file, unit.script_file, ...(unit.files ?? []).filter(file => !file.then).map(file => file.path)].includes(path)).map(unit => unit.unit);
+    // A settings file the unit's own `files` give with `then` (a server that reads its settings at a reload) is applied by those.
+    const appliedByThen = unit => (unit.files ?? []).some(file => file.path === unit.settings_file && file.then);
+    const readers = runs.units.filter(unit => [appliedByThen(unit) ? undefined : unit.settings_file, unit.script_file, ...(unit.files ?? []).filter(file => !file.then).map(file => file.path)].includes(path)).map(unit => unit.unit);
     return readers.length ? readers : [path.match(/\/([^/]+\.(?:service|timer|path))(?:\.d\/[^/]+)?$/)?.[1]];
   };
   const slotted = new Set(runs.units.filter(unit => unit.slot).map(unit => unit.unit));

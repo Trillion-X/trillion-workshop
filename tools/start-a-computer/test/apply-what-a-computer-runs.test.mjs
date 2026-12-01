@@ -539,6 +539,24 @@ test('a changed access file reloads its server without a restart, and a changed 
   assert.ok(commands.some(({ command }) => command.includes('try-reload-or-restart') && command.includes('example-database.service')), 'the server reloads the access file');
 });
 
+// Dec 1 2026: archive_timeout could be changed only by restarting a live PostgreSQL; its settings file now names its reload.
+test('a settings file the unit gives with then is applied by those commands, and its unit is not restarted', async () => {
+  const server = { unit: 'example-database.service', template: 'tools/keep-a-postgres-database-on-a-computer/serve-postgres.service', prepare: 'tools/keep-a-postgres-database-on-a-computer/prepare-a-database-unit.mjs', description: 'Example database', user: 'postgres', state: '/var/lib/postgresql',
+    data_dir: '/var/lib/postgresql/18/example', program_bin: '/usr/lib/postgresql/18/bin', settings_file: '/etc/example-database/postgresql.conf',
+    settings_lines: ['archive_timeout = 300'], environment: ['PGDATA=/var/lib/postgresql/18/example', 'PGHOST=/run/postgresql'], writable: '/var/lib/postgresql', check_command: 'pg_isready -q',
+    secret_name: 'store', secret_vault_key: 'example-store', secret_file: '/etc/credstore.encrypted/example-database' };
+  const row = { health_listen: runs.health_listen, unmanaged: [], units: [server] };
+  const { withPrepared } = await import('../do-work/render-what-a-computer-runs.mjs');
+  const live = Object.fromEntries(renderWhatItRuns(await withPrepared(row)).map(({ path, text }) => [path, text]));
+  live['/etc/example-database/postgresql.conf'] = 'archive_timeout = 60\n';
+  const { run, commands } = computer(live);
+  const answer = await applyWhatItRuns(machine, row, async (m, command, input) => (command.startsWith('test -s ') ? '' : run(m, command, input)), {}, { wait: async () => {} });
+  assert.deepEqual(answer.written, ['/etc/example-database/postgresql.conf']);
+  assert.deepEqual(answer.restarted, []);
+  assert.ok(!commands.some(({ command }) => command === "systemctl restart 'example-database.service'"), 'the server is not restarted by the apply');
+  assert.ok(commands.some(({ command }) => command.startsWith("'sh' '-c' 'systemctl is-active --quiet") && command.includes('pending_restart')), 'the server reloads, and restarts only for a setting that waits for one');
+});
+
 // A path unit the row names is started when it is not active, like a timer, though nothing it renders changed.
 test('a path unit that is not active is started, with nothing written', async () => {
   const row = { ...runs, units: [...runs.units, { unit: 'example-certificate.path', template: 'tools/start-a-computer/read-data/unit-templates/watch-a-file.path', description: 'Example certificate', user: 'root',

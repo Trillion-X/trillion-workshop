@@ -12,7 +12,7 @@ PostgreSQL's own files for a computer row: the server unit, its access file, and
 
 ## The server unit
 
-The server unit (`tools/keep-a-postgres-database-on-a-computer/serve-postgres.service`) runs `postgres` as the unit's `user` on `data_dir` (`initdb` runs at the first start, data checksums on), reading the `settings_file` the row's `settings_lines` render, one line each, and the sealed credential `secret_name` (a file of `NAME=value` lines the server and the archive command it starts read).
+The server unit (`tools/keep-a-postgres-database-on-a-computer/serve-postgres.service`) runs `postgres` as the unit's `user` on `data_dir` (`initdb` runs at the first start, data checksums on), reading the `settings_file` the row's `settings_lines` render, one line each, and the sealed credential `secret_name` (a file of `NAME=value` lines the server and the archive command it starts read). The prepare writes that settings file as one of the unit's `files` with a `then`: a changed file is applied by a reload (SIGHUP), and the server is restarted only when it then says a changed setting waits for a restart (`pg_settings.pending_restart`: `shared_buffers`, `shared_preload_libraries`, `wal_level`). A setting the server reads at a reload, such as `archive_timeout`, so changes without dropping a connection (Dec 1 2026: before, every settings change restarted the server).
 
 ## Who reaches it: `reach`
 
