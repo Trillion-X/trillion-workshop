@@ -60,11 +60,7 @@ The page knows no person, database or tool. The owner's words say:
 
 ## Run the tests
 
-`project-pages.mjs` serves screen files for a project that hosts its own pages. The host passes the folder holding its tool copies to `projectTool`, then calls `openProjectPage(find, toolId, pathParts)` from its GET route. A folder named `invoices` declares `tool:invoices` with `invoke.pages: {"package":"invoices","folder":"show"}` in its tool card. Add `show/index.html` and open `/pages/tool:invoices/index.html`. An AI-written screen saved beside it works the same way. The project uses standard Node file APIs and web responses and supplies any data the page needs through its own code.
-
-In a Next.js app, mount the handler in `app/pages/[tool]/[...path]/route.js` using the Node runtime. Include your tool cards and screen files in the server build's `outputFileTracingIncludes` so they deploy with the route.
-
-Add `invoke.pages.screens` to list screen files by path. A built HTML screen uses `{"level":1}`. A saved parts spec uses `{"level":2}` and the existing `root`, `elements`, `type` and `props` fields. The stand-alone renderer draws Container, Card, Text, Badge and Divider and links the shared stylesheet. For custom HTML, use `{"level":3,"made_by":"ai:writer"}`. The portable host can approve an exact file using `acceptCustomScreen({ tool, path, madeBy, sha256 })`. That file opens directly with its own inline code and styles. An unapproved file stays saved and is refused at open time.
+The project-owned file server and saved-screen renderer live in the published [Screens tool](../../../screens/).
 
 ```
 node --test tools/ui/show/run-the-screen-an-ai-wrote/test/runner.test.mjs

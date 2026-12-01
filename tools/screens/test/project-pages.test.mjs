@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { openProjectPage, projectTool } from '../project-pages.mjs';
+import { openProjectPage, projectTool } from '../show/project-pages.mjs';
+import { screenCatalog } from '../show/saved-screen.mjs';
+import { element, textOf } from '../../ui/show/server-rendered-page/markup-tree.mjs';
 
 test('C9: a copied screen tool serves a customer’s own screen files without an account or engine', async () => {
   const project = await mkdtemp(join(tmpdir(), 'customer-screens-'));
@@ -51,7 +53,7 @@ test('C10–C11: three owning tools can open their screens directly without an a
   for (const [name, file, body, screen, expected] of [
     ['invoices', 'index.html', '<h1>Open invoices</h1>', { level: 1 }, /<h1>Open invoices<\/h1>/],
     ['balance', 'index.screen.json', JSON.stringify({
-      root: 'title', elements: { title: { type: 'Text', props: { text: 'Balance due', variant: 'heading' } } },
+      root: 'title', elements: { title: { type: 'BalanceHeading', props: { text: 'Balance due' } } },
     }), { level: 2 }, /<h1>Balance due<\/h1>/],
     ['summary', 'index.html', '<h1>Invoice summary</h1>', { level: 3, made_by: 'ai:writer' }, /<h1>Invoice summary<\/h1>/],
   ]) {
@@ -68,6 +70,9 @@ test('C10–C11: three owning tools can open their screens directly without an a
     if (screen.level === 3) assert.equal((await openProjectPage(owner, id, [file])).status, 404);
     const allowed = createHash('sha256').update(body).digest('hex');
     const response = await openProjectPage(owner, id, [file], {
+      partsFor: address => address.tool === 'tool:balance' ? {
+        catalog: screenCatalog([{ id: 'BalanceHeading', render: props => element('h1', {}, [textOf(props.text)]) }]),
+      } : undefined,
       acceptCustomScreen: candidate => candidate.tool === id && candidate.path === file
         && candidate.madeBy === 'ai:writer' && candidate.sha256 === allowed,
     });
