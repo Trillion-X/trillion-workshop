@@ -1,0 +1,58 @@
+{
+  "drafted_from": "tool:read-a-task-result's current descriptor in tools/use-your-tools-from-a-shell/what-this-tool-does-and-how-to-run-it.json, do-work/read-task-result.mjs, and test/task-result-reader.test.mjs. The worked examples show that test's inline-object and numeric-precision fixtures; they are not claims of a live account run.",
+  "start_here": "Say to your AI: \"Run tool:read-a-task-result with result set to the exact text {\"a\":1}, and show me its value.\" For a stored task result, give the tool that stored text unchanged, including a managed-file reference when one was kept.",
+  "lists": [],
+  "no_lists_because": "This reader keeps no lists or rows. It takes one result string and returns its value; managed bytes are read only through the run's existing task-result Files right.",
+  "workflows": [],
+  "tools": [
+    "tool:read-a-task-result"
+  ],
+  "instructions": [
+    "1. Take the exact stored task result text. Keep its quotes, whitespace and managed-file reference intact; do not turn a pointer into a path, shorten the text or invent a file reference.",
+    "2. Call tool:read-a-task-result with one input field, result, containing that string. For managed results the run must already hold its read-only read_file right under /task-results/; the reader does not sign in, read a key or expand that right.",
+    "3. Read value from the answer. JSON is parsed once: objects, arrays, numbers that can be carried exactly, booleans and null keep their types; a JSON string stays a string. Ordinary non-JSON text stays text. A quoted or later-mentioned managed reference is literal, not another file to follow.",
+    "4. Use the value only after the call succeeds. Managed pages, final byte count and BLAKE3 must all match before fatal UTF-8 decoding and parsing. A malformed reference, missing right, failed page, invalid UTF-8 or number that would lose precision refuses without a value; keep that failure instead of using partial bytes or telling a consumer a result. This reader makes no database write or event tell."
+  ],
+  "worked_examples": [
+    {
+      "title": "Read one inline JSON object",
+      "ask": "Read the exact task result text {\"a\":1} and show its value.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "address": "@tools",
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:read-a-task-result",
+            "input": {
+              "result": "{\"a\":1}"
+            }
+          }
+        }
+      },
+      "given": "The inline-object fixture in test/task-result-reader.test.mjs supplies the string {\"a\":1}. It provides a file reader that fails if called, so this inline input needs no Files read.",
+      "hands_back": "The reader answers {\"value\":{\"a\":1}}. The object is parsed once, and no file is read."
+    },
+    {
+      "title": "Refuse a JSON number that would be rounded",
+      "ask": "Read the exact task result text 9007199254740993 without changing its number.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "address": "@tools",
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:read-a-task-result",
+            "input": {
+              "result": "9007199254740993"
+            }
+          }
+        }
+      },
+      "given": "The numeric-precision fixture in test/task-result-reader.test.mjs supplies 9007199254740993 as result text. It is not a quoted JSON string.",
+      "hands_back": "The reader refuses with \"This task result contains a JSON number that would lose precision.\" It returns no value; 9007199254740992 must not be substituted."
+    }
+  ]
+}

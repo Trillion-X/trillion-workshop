@@ -45012,6 +45012,71 @@
    "at": "/opt/node_modules/@noble/hashes"
   }
  ],
+ "tool:read-a-task-result": [
+  {
+   "package": "use-your-tools-from-a-shell",
+   "paths": [
+    "do-work/read-task-result.mjs",
+    "do-work/keep-result.mjs",
+    "do-work/command.json",
+    "do-work/packs/read-data/identity.mjs",
+    "do-work/packs/read-data/blake3.mjs"
+   ],
+   "at": "/opt/use-your-tools-from-a-shell"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "do-work/run-a-function.mjs",
+    "read-data/host-actions.mjs",
+    "read-data/whole-file.mjs",
+    "read-data/large-file.json"
+   ],
+   "at": "/opt/workflows"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/identity.mjs",
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/raw-pieces.mjs",
+    "read-data/large-file.json"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-window.mjs",
+    "do-work/send-retry.mjs",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
  "tool:read-a-thread-summary": [
   {
    "package": "social-posts",

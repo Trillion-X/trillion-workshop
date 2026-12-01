@@ -216,6 +216,134 @@
         "placements": ["placement:your-computer"],
         "provenance": { "source": "Moved from an older repository (moved-from.json): its command program, command.json, command-skill.md, ag-ui-agent.mjs, ag-ui-wire.mjs and local-door.mjs (record:library:rea:F-0829, F-0183)" }
       }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:read-a-task-result",
+        "label": "Read a task result whole and exact",
+        "job": "Give a task result to its consumer after verifying every managed byte",
+        "description": "Takes the stored result text. Ordinary inline JSON is parsed once and ordinary text stays text. A result beginning the reserved managed-file prefix is read through the run's read-only task-result Files right; every page, final size and BLAKE3 must match before fatal UTF-8 decoding and one JSON parse. JSON numbers that this runtime would round or cannot carry exactly are refused before any value is returned. A malformed reference, unavailable right, failed page or invalid UTF-8 refuses without a value. A quoted or later-mentioned reference remains literal. Uses the shell's existing result byte reader and public pointer DATA, with no shell login, account configuration, key read, database write or event tell.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "result"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "result": {
+              "type": "string",
+              "description": "The exact stored task result text, inline or managed reference."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "description": "The whole verified result: one parsed JSON value, or valid UTF-8 literal text."
+            }
+          }
+        },
+        "invoke": {
+          "kind": "container",
+          "workdir": "/opt/use-your-tools-from-a-shell",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/workflows/do-work/run-a-function.mjs",
+            "/opt/use-your-tools-from-a-shell/do-work/read-task-result.mjs",
+            "readTaskResult"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "use-your-tools-from-a-shell",
+                "paths": [
+                  "do-work/read-task-result.mjs",
+                  "do-work/keep-result.mjs",
+                  "do-work/command.json",
+                  "do-work/packs/read-data/identity.mjs",
+                  "do-work/packs/read-data/blake3.mjs"
+                ],
+                "at": "/opt/use-your-tools-from-a-shell"
+              },
+              {
+                "package": "workflows",
+                "paths": [
+                  "do-work/run-a-function.mjs",
+                  "read-data/host-actions.mjs",
+                  "read-data/whole-file.mjs",
+                  "read-data/large-file.json"
+                ],
+                "at": "/opt/workflows"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data/identity.mjs",
+                  "read-data/blake3.mjs"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "package": "records-door",
+                "paths": [
+                  "read-data/raw-pieces.mjs",
+                  "read-data/large-file.json"
+                ],
+                "at": "/opt/records-door"
+              },
+              {
+                "package": "browse-and-upload-my-files",
+                "paths": [
+                  "do-work/send-a-file-to-a-namespace.mjs",
+                  "do-work/send-window.mjs",
+                  "do-work/send-retry.mjs",
+                  "send-settings.json"
+                ],
+                "at": "/opt/browse-and-upload-my-files"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              }
+            ]
+          }
+        },
+        "result_selector": "$.result",
+        "stored": [
+          {
+            "files": "/task-results/",
+            "operations": [
+              "read_file"
+            ]
+          }
+        ],
+        "maker": "maker:use-your-tools-from-a-shell",
+        "licence_class": "licence:maker-own"
+      }
     }
   ]
 }

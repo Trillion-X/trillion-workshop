@@ -16,6 +16,7 @@
 //   3. The task is finished only after the kept file reads back with the identity and size of the bytes sent.
 //   4. A read-back checks every page against the identity the file was kept under, and answers nothing when it differs.
 import { makeHashCodeHexFromBytes } from './packs/read-data/identity.mjs';
+import { constants as bufferConstants } from 'node:buffer';
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (whole, name) => (values[name] === undefined ? whole : String(values[name])));
 
@@ -56,21 +57,42 @@ export async function keepResult(client, id, bytes, rules) {
 }
 
 /** The whole result of a task as bytes: the file a pointer names (every page checked against the identity the pointer
- *  carries), or the text itself. */
+ *  carries), or the text itself. The first line beginning `Kept as file ` is a managed reference only when it starts the
+ *  entire result; that prefix is reserved there, and a malformed reference refuses rather than becoming ordinary text.
+ *  A reference quoted in JSON, or mentioned later in ordinary text, stays literal. Bytes are never decoded here: the
+ *  shell may read a binary result, while a consumer that needs text must validate UTF-8 after the whole read succeeds. */
 export async function readResult(client, result, rules) {
-  const pointer = new RegExp(rules.keep.pointer_pattern, 'm').exec(result);
-  if (!pointer) return Buffer.from(result, 'utf8');
+  if (typeof result !== 'string') throw new KeepRefused('A task result must be stored text.');
+  const marker = rules.keep.pointer.slice(0, rules.keep.pointer.indexOf('{'));
+  if (!marker) throw new KeepRefused('The task-result pointer DATA names no reserved prefix.');
+  const managed = result === marker.trimEnd() || result.startsWith(marker);
+  if (!managed) return Buffer.from(result, 'utf8');
+  const pointer = new RegExp(rules.keep.pointer_pattern).exec(result);
+  const broken = (name = 'The managed task result', offset = 0) => new KeepRefused(fill(rules.keep.words.read_broken, { name, offset }));
+  if (!pointer || pointer.index !== 0 || /[\r\n]/.test(result)) throw broken();
   const [, name, size, identity] = pointer;
+  const length = Number(size);
+  // A reference is this owner's managed name, never a caller-chosen path outside the task-result folder. These checks
+  // also prevent a corrupted length from silently rounding, allocating beyond the byte container, or skipping the read.
+  const relative = name.startsWith(`${rules.keep.folder}/`) ? name.slice(rules.keep.folder.length + 1).split('/') : [];
+  if (relative.length !== 2 || !/^[A-Za-z0-9._-]+$/.test(relative[0]) || ['.', '..'].includes(relative[0]) || relative[1] !== 'result'
+    || !Number.isSafeInteger(length) || length < 1 || length > bufferConstants.MAX_LENGTH
+    || !Number.isSafeInteger(rules.keep.read_bytes) || rules.keep.read_bytes < 1) throw broken(name);
   const parts = [];
   let offset = 0;
-  while (offset < Number(size)) {
-    const page = await client.op(rules.engine.files, 'read_file', { name_or_identity: name, offset, length: rules.keep.read_bytes, encoding: 'base64' }, { idempotent: true });
-    const bytes = Buffer.from(typeof page?.content === 'string' ? page.content : '', 'base64');
-    if (page?.identity !== identity || !bytes.length || bytes.length !== page.bytes_returned) throw new KeepRefused(fill(rules.keep.words.read_broken, { name, offset }));
+  while (offset < length) {
+    const requested = Math.min(rules.keep.read_bytes, length - offset);
+    const page = await client.op(rules.engine.files, 'read_file', { name_or_identity: name, offset, length: requested, encoding: 'base64' }, { idempotent: true });
+    const encoded = page?.content;
+    if (typeof encoded !== 'string' || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) throw broken(name, offset);
+    const bytes = Buffer.from(encoded, 'base64');
+    if (page?.identity !== identity || !bytes.length || bytes.length !== page.bytes_returned || bytes.length > requested
+      || bytes.toString('base64') !== encoded || (page.encoding !== undefined && page.encoding !== 'base64')
+      || (page.offset !== undefined && page.offset !== offset) || (page.byte_length !== undefined && page.byte_length !== length)) throw broken(name, offset);
     parts.push(bytes);
     offset += bytes.length;
   }
   const whole = Buffer.concat(parts);
-  if (whole.length !== Number(size) || makeHashCodeHexFromBytes(whole) !== identity) throw new KeepRefused(fill(rules.keep.words.read_broken, { name, offset }));
+  if (whole.length !== length || makeHashCodeHexFromBytes(whole) !== identity) throw broken(name, offset);
   return whole;
 }
