@@ -88,30 +88,40 @@ export function takesUnassigned(item, shapes = []) {
   }));
 }
 /**
- * The actors this computer acts for (settings.tasks.acts_for), each one alternative: { id } is one actor (the person whose
- * engine runs here, or a program's own name), { id_ends_with } every actor whose id ends so (the chats and programs on this
- * computer, ai:<who>-on-<computer> as the shell command of tools/use-your-tools-from-a-shell names them). A task addressed to one of them is this computer's to
- * take: its taker takes it acting for that actor (the shared take's acting_for, kept on the task as taken_for), and its
- * chosen AI does it, whether that actor still runs or not. A waiting workflow step is addressed to the actor that started
- * its run, so the computer that actor is on takes it. Pure.
+ * The actors this computer acts for (settings.tasks.acts_for), each one alternative: { id } is one actor (a program's own
+ * name, or the person whose engine runs here), { id_ends_with } every actor whose id ends so (the chats and programs on this
+ * computer, ai:<who>-on-<computer> as the shell command of tools/use-your-tools-from-a-shell names them), and an optional
+ * `when`, a task shape as take_unassigned_when reads one (takesUnassigned), keeps the row to the tasks that fit it (the
+ * waiting steps of workflow runs, say, and not every task handed between chats). A task addressed to one of them is this
+ * computer's to take: its taker takes it acting for that actor (the shared take's acting_for, kept on the task as
+ * taken_for), and its chosen AI does it, whether that actor still runs or not. A waiting workflow step is addressed to the
+ * actor that started its run, so the computer that actor is on takes it. Pure.
  */
 export function actsForRows(settings) {
   const rows = settings.tasks?.acts_for ?? [];
-  if (!Array.isArray(rows)) throw new Error('tasks.acts_for must be a list of { id } or { id_ends_with }.');
+  if (!Array.isArray(rows)) throw new Error('tasks.acts_for must be a list of { id } or { id_ends_with }, each with an optional when.');
   return rows.map(row => {
-    const keys = Object.keys(row ?? {});
-    const value = row?.[keys[0]];
-    if (keys.length !== 1 || !['id', 'id_ends_with'].includes(keys[0]) || typeof value !== 'string' || !value.trim()) {
-      throw new Error('tasks.acts_for: each row is { id: "<actor id>" } or { id_ends_with: "<end of actor ids>" }.');
+    const named = Object.keys(row ?? {}).filter(key => key !== 'when');
+    const value = row?.[named[0]];
+    if (named.length !== 1 || !['id', 'id_ends_with'].includes(named[0]) || typeof value !== 'string' || !value.trim()
+      || (row.when !== undefined && (!row.when || typeof row.when !== 'object' || Array.isArray(row.when)))) {
+      throw new Error('tasks.acts_for: each row is { id: "<actor id>" } or { id_ends_with: "<end of actor ids>" }, with an optional when: a task shape.');
     }
+    takesUnassigned({}, row.when ? [row.when] : []);
     return row;
   });
 }
-/** The first of the task's assignees this computer acts for (actsForRows), or null. Pure. */
-export function actedFor(settings, assignees = []) {
-  const rows = actsForRows(settings);
-  return assignees.find(id => typeof id === 'string' && rows.some(row => (row.id !== undefined ? row.id === id : id.endsWith(row.id_ends_with)))) ?? null;
+/** The first of the task's assignees this computer acts for (actsForRows, each row's `when` fitting the task), or null. Pure. */
+export function actedFor(settings, item) {
+  const rows = actsForRows(settings).filter(row => !row.when || takesUnassigned(item, [row.when]));
+  return (item?.assignees ?? []).find(id => typeof id === 'string' && rows.some(row => (row.id !== undefined ? row.id === id : id.endsWith(row.id_ends_with)))) ?? null;
 }
+// A task shape (take_unassigned_when, an acts_for row's when) as the tests a store filters by: a list of values is `in`, true
+// and false are `holds`.
+const shapeTests = (shape, setting) => Object.fromEntries(Object.entries(shape ?? {}).map(([path, wanted]) => {
+  if (!Array.isArray(wanted) && typeof wanted !== 'boolean') throw new Error(`${setting}: ${path} must be a list of values, true or false.`);
+  return [path, Array.isArray(wanted) ? { in: wanted } : { holds: wanted }];
+}));
 /**
  * The tasks this worker may act on, as the alternatives a store filters a task list by (run-a-task-move.mjs recordsInTables
  * `matching`): a task is read when it fits any one. They are every way plan() and runPass can act on a task: it names one of
@@ -127,14 +137,11 @@ export function tasksThisWorkerMayTake(settings, ids) {
   const nobody = { assignees: { holds: false } };
   return [
     ...own.map(id => ({ assignees: { contains: [id] } })),
-    ...actsForRows(settings).map(row => ({ assignees: row.id !== undefined ? { contains: [row.id] } : { ends_with: row.id_ends_with } })),
+    ...actsForRows(settings).map(row => ({ ...shapeTests(row.when, 'tasks.acts_for when'), assignees: row.id !== undefined ? { contains: [row.id] } : { ends_with: row.id_ends_with } })),
     ...own.map(id => ({ taken_by: { in: [id] } })),
     ...own.map(id => ({ 'continuation.owner': { in: [id] } })),
     ...(settings.turns ? [{ ...nobody, 'source.kind': { in: [settings.turns.source_kind] }, 'source.ref': { holds: true } }] : []),
-    ...shapes.map(shape => ({ ...nobody, ...Object.fromEntries(Object.entries(shape ?? {}).map(([path, wanted]) => {
-      if (!Array.isArray(wanted) && typeof wanted !== 'boolean') throw new Error(`tasks.take_unassigned_when: ${path} must be a list of values, true or false.`);
-      return [path, Array.isArray(wanted) ? { in: wanted } : { holds: wanted }];
-    })) })),
+    ...shapes.map(shape => ({ ...nobody, ...shapeTests(shape, 'tasks.take_unassigned_when') })),
   ];
 }
 // Why this computer could not finish a step task however its AI answers, or null: the step names checks, which this
@@ -507,7 +514,7 @@ export function plan({ open, agents, settings, started, today, running, chats, a
     // names nobody is taken where its chat is (the session's own computer is its address), or, for a new chat, by whichever
     // computer takes it first.
     if (item.task && item.assignees.length === 0 && !turn && !takesUnassigned(item, settings.tasks?.take_unassigned_when ?? [])) { leave('handed to nobody'); continue; }
-    const named = item.task ? item.assignees.length > 0 && !item.assignees.includes(agent_id) && !actedFor(settings, item.assignees)
+    const named = item.task ? item.assignees.length > 0 && !item.assignees.includes(agent_id) && !actedFor(settings, item)
       : Boolean(item.to_agent) && sourceOwners.get(source_id) !== item.to_agent;
     if (named) { leave('handed to a named agent'); continue; }
     // With a triage step (settings.triage, harness/triage-open-work.mjs), only work it sorted as real work is run.
@@ -568,7 +575,11 @@ export function plan({ open, agents, settings, started, today, running, chats, a
         command: ai.command.map(part => fill(part, { prompt })), ai_id: ai.id, work_mcp: ai.work_mcp };
     }
     if (start.length >= (own(item) ? slots : room)) { leave(!own(item) && settings.daily_cap - today <= 0 ? 'daily cap reached' : 'no free slot now'); continue; }
-    if (item.task) { job.job_contract = taskContract(item, settings); job.task = true; job.assignees = item.assignees; }
+    if (item.task) {
+      job.job_contract = taskContract(item, settings);
+      // The actor this computer takes it for: one of its assignees it acts for, when the task does not name this worker.
+      if (item.assignees.length > 0 && !item.assignees.includes(agent_id)) job.acting_for = actedFor(settings, item);
+    }
     job.own = own(item);
     start.push(job);
     if (job.mode === 'chat') busyChats.add(source_id);
@@ -1061,12 +1072,11 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     job.rests_as = auth.login ?? job.ai_id;
     // A job this computer already started keeps its record; the login taken for it is let go at once, never held until it
     // goes stale (Nov 22 2026, 5:45 AM CST: one such login stayed locked with no run for its whole stale time).
-    const actingFor = job.task && !job.assignees.includes(agent_id) ? actedFor(settings, job.assignees) : null;
+    const actingFor = job.acting_for ?? null;
     if (!records.claim({ handoff_id: job.handoff_id, mode: job.mode, source_id: job.fresh ? null : job.source_id ?? null, agent_id: job.agent_id, started_at: nowIso, attempt: attempts.get(job.handoff_id) ?? 1, request_key: randomUUID(), ...(actingFor ? { acting_for: actingFor } : {}), ...(job.job_contract ? { job_contract: job.job_contract } : {}), executor_starts: job.executor_starts, ...(job.own ? { own: true } : {}) })) { log({ did: 'already started here', handoff_id: job.handoff_id }); endLogin(auth, job, log, records); continue; }
     // A claim and a turn are taken by this computer before they run; a chat's handed work is taken by the chat itself.
     if (job.mode === 'claim' || job.mode === 'turn') {
       let taken;
-      const actingFor = records.all().get(job.handoff_id).acting_for;
       try { taken = await call('/handoffs/take', { agent_id, handoff_id: job.handoff_id, ...(actingFor ? { acting_for: actingFor } : {}), ...(call.tasks ? { request_key: records.all().get(job.handoff_id).request_key } : {}) }); }
       catch (error) {
         records.update(job.handoff_id, { ended_at: nowIso, refused: error.message, ...(call.tasks && !error.refused ? { claim_pending: true } : {}) });

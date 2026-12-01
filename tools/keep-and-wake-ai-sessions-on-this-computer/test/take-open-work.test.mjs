@@ -128,7 +128,8 @@ test('a computer declaring the engine step shape claims those steps naming nobod
 test('a step addressed to the actor that started its run is taken by the computer that actor is on, alive or gone; another computer leaves it', () => {
   const me = 'ai:take-open-work-mac';
   // tasks.acts_for: the person whose engine runs here, and every chat or program named on this computer.
-  const here = { ...settings, max_concurrent: 10, tasks: { ...settings.tasks, acts_for: [{ id: 'person-account' }, { id_ends_with: '-on-macbook-pro-4' }] } };
+  const STEPS = { 'told_as.source': ['wf-step-answered', 'workflow-step-answered'] };
+  const here = { ...settings, max_concurrent: 10, tasks: { ...settings.tasks, acts_for: [{ id: 'person-account' }, { id_ends_with: '-on-macbook-pro-4', when: STEPS }] } };
   const addressed = (id, starter) => stepTask(id, { told_as: { source: 'wf-step-answered' } }, { assignees: [starter] });
   const open = [
     addressed('s1', 'ai:claude-code-0a95cb9afc5c-on-macbook-pro-4'),
@@ -137,19 +138,25 @@ test('a step addressed to the actor that started its run is taken by the compute
     addressed('s4', 'ai:codex-1234567890ab-on-another-mac'),
     addressed('s5', 'ai:nightly-script'),
     stepTask('s6', { told_as: { source: 'wf-step-answered' } }),
+    // A task handed between chats on this computer is not a workflow step: the row's when leaves it.
+    job('t7', { task: true, assignees: ['ai:codex-899639754521-on-macbook-pro-4'], priority: 'medium', sent_at: NOW, sent_by: 'ai:sender' }),
   ];
   const { start, left } = plan({ ...base, agent_id: me, open, settings: here });
   assert.deepEqual(start.map(item => item.handoff_id), ['s1', 's2', 's3']);
-  assert.deepEqual(left, { 'handed to a named agent': 2, 'handed to nobody': 1 });
-  assert.deepEqual(start.map(item => [item.mode, item.task, item.assignees[0]]), [['claim', true, 'ai:claude-code-0a95cb9afc5c-on-macbook-pro-4'], ['claim', true, 'ai:terminal-on-macbook-pro-4'], ['claim', true, 'person-account']]);
+  assert.deepEqual(left, { 'handed to a named agent': 3, 'handed to nobody': 1 });
+  assert.deepEqual(start.map(item => [item.mode, item.acting_for]), [['claim', 'ai:claude-code-0a95cb9afc5c-on-macbook-pro-4'], ['claim', 'ai:terminal-on-macbook-pro-4'], ['claim', 'person-account']]);
+  assert.equal(plan({ ...base, agent_id: me, open: [addressed('s8', me)], settings: here }).start[0].acting_for, undefined, 'a task naming this worker is taken as itself');
   // Acting for nobody (as shipped), the same steps are all left.
   assert.deepEqual(settingsFile.tasks.acts_for ?? [], []);
   assert.deepEqual(plan({ ...base, agent_id: me, open, settings: { ...settings, max_concurrent: 10 } }).start, []);
-  assert.equal(actedFor(here, ['ai:other', 'ai:x-on-macbook-pro-4']), 'ai:x-on-macbook-pro-4');
-  assert.equal(actedFor(here, ['ai:x-on-macbook-pro-40']), null, 'the end is matched as written, never as a pattern');
-  assert.throws(() => actedFor({ tasks: { acts_for: [{ id: '' }] } }, ['a']), /each row is/);
-  assert.throws(() => actedFor({ tasks: { acts_for: [{ id: 'a', id_ends_with: 'b' }] } }, ['a']), /each row is/);
-  assert.throws(() => actedFor({ tasks: { acts_for: { id: 'a' } } }, ['a']), /must be a list/);
+  assert.equal(actedFor(here, addressed('s9', 'ai:other')), null);
+  assert.equal(actedFor(here, { ...addressed('s9', 'ai:other'), assignees: ['ai:other', 'ai:x-on-macbook-pro-4'] }), 'ai:x-on-macbook-pro-4');
+  assert.equal(actedFor(here, addressed('s10', 'ai:x-on-macbook-pro-40')), null, 'the end is matched as written, never as a pattern');
+  assert.throws(() => actedFor({ tasks: { acts_for: [{ id: '' }] } }, addressed('s', 'a')), /each row is/);
+  assert.throws(() => actedFor({ tasks: { acts_for: [{ id: 'a', id_ends_with: 'b' }] } }, addressed('s', 'a')), /each row is/);
+  assert.throws(() => actedFor({ tasks: { acts_for: [{ id: 'a', when: ['x'] }] } }, addressed('s', 'a')), /each row is/);
+  assert.throws(() => actedFor({ tasks: { acts_for: [{ id: 'a', when: { for: 'anyone' } }] } }, addressed('s', 'a')), /must be a list of values, true or false/);
+  assert.throws(() => actedFor({ tasks: { acts_for: { id: 'a' } } }, addressed('s', 'a')), /must be a list/);
 });
 
 test('a task whose step names checks is left before any claim, assigned or not, so no AI run is spent on an answer the finish would refuse', () => {
