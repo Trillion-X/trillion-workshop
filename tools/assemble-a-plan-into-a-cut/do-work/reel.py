@@ -11,6 +11,7 @@ import textwrap
 from pathlib import Path
 
 import media
+import scratch
 from fill import Refused
 
 
@@ -39,6 +40,8 @@ def string_together(req):
     if not films:
         raise Refused('none of the films is a file')
     out = Path(req['out'])
+    scratch.inside(req, work=req.get('work'), out=req['out'], index=req.get('index'))
+    scratch.require_keep(req)
     w, h, rate = picture_of(films[0]['file'])
     segments, index, t = [], [], 0.0
     for k, f in enumerate(films):
@@ -55,4 +58,5 @@ def string_together(req):
     Path(f'{out}.result.json').unlink(missing_ok=True)
     if req.get('index'):
         Path(req['index']).write_text(''.join(f"{r['clock']}  {r['start']:.2f}s  {r['label']}  ({r['seconds']:.1f}s)\n" for r in index))
-    return {'reel': str(out), 'seconds': round(media.probe_dur(out), 1), 'films': index, 'missing': missing}
+    kept = scratch.keep_videos(req, 'reel', Path(req['work']), out)
+    return {'reel': str(out), 'kept': kept, 'seconds': round(media.probe_dur(out), 1), 'films': index, 'missing': missing}

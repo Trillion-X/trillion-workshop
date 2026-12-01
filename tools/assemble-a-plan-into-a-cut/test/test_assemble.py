@@ -513,6 +513,41 @@ class World(unittest.TestCase):
         self.assertTrue(edit['video_overlays'][0]['source_path'].endswith('overlay.mov'))
         self.assertEqual((edit['master_loudnorm'], edit['master_true_peak_dbfs'], edit['master_loudnorm_linear']), (-16, -1.5, True))
 
+    def test_2b_every_video_a_run_made_is_kept_and_the_cut_is_the_deliverable(self):
+        req = self.fresh('kept')
+        run_tool('voice-lines', req)
+        code, out = run_tool('build', req, 'chain-fixture')
+        self.assertEqual(code, 0, out)
+        kept = out['result']['kept']
+        self.assertEqual([k['role'] for k in kept].count('deliverable'), 1)
+        self.assertEqual(kept[-1]['path'], str(Path(req['folders']['work']).resolve() / 'chain-fixture' / 'chain-fixture.mp4'))
+        self.assertTrue(all(k['kept'].startswith('1f:') for k in kept))
+        self.assertTrue(any(k['role'] == 'intermediate' and k['path'].endswith('.mov') for k in kept), kept)
+        lines = (Path(req['scratch']) / 'kept.log').read_text().splitlines()
+        self.assertEqual([line.split('\t')[1] for line in lines[-len(kept):]], [k['path'] for k in kept])
+
+    def test_2c_a_write_outside_the_run_scratch_or_a_refused_keep_stops_the_cut(self):
+        req = self.fresh('outside')
+        elsewhere = tempfile.TemporaryDirectory()
+        self.addCleanup(elsewhere.cleanup)
+        req['folders']['seen'] = str(Path(elsewhere.name) / 'seen')
+        code, out = run_tool('build', req, 'chain-fixture')
+        self.assertEqual(code, 1)
+        self.assertIn('folders.seen', out['error'])
+        self.assertIn('outside the run scratch', out['error'])
+        self.assertFalse((Path(elsewhere.name) / 'seen').exists())
+        req = self.fresh('nokeep')
+        del req['keep']
+        code, out = run_tool('build', req, 'chain-fixture')
+        self.assertEqual((code, 'keep.argv' in out['error']), (1, True))
+        req = self.fresh('refuse')
+        req['keep']['argv'][2] = str(Path(req['scratch']) / 'kept-refuse')
+        run_tool('voice-lines', req)
+        code, out = run_tool('build', req, 'chain-fixture')
+        self.assertEqual(code, 1)
+        self.assertIn('the store refused', out['error'])
+        self.assertFalse((Path(req['folders']['seen']) / 'chain-fixture.mp4').exists())
+
     def test_3_a_failed_check_keeps_the_cut_out_of_the_seen_folder(self):
         failing = [{'id': 'strict-check', 'argv': [PY, str(FIX / 'fake_checker.py'), '1', 'FAIL made-up fault', {'fill': 'cut'}], 'fail_line_contains': 'FAIL'}]
         req = self.fresh('gate', checks=failing)
@@ -586,11 +621,12 @@ class World(unittest.TestCase):
                 'card': {'seconds': 1, 'size': 30, 'wrap_chars': 30,
                          'line_step': 1.25, 'colour': 'black', 'text_colour': 'white', 'border_px': 2, 'noise_amplitude': 0.004},
                 'work': str(Path(self.tmp.name) / 'reel' / 'cards'), 'out': str(Path(self.tmp.name) / 'reel' / 'reel.mp4'),
-                'index': str(Path(self.tmp.name) / 'reel' / 'index.txt'), 'folders': req['folders']}
+                'index': str(Path(self.tmp.name) / 'reel' / 'index.txt'), 'folders': req['folders'], 'scratch': req['scratch'], 'keep': req['keep']}
         code, out = run_tool('string-together', reel)
         self.assertEqual(code, 0, out)
         self.assertEqual([f['label'] for f in out['result']['films']], ['first', 'second'])
         self.assertEqual(out['result']['missing'], ['/no/such/file.mp4'])
+        self.assertEqual(out['result']['kept'][-1]['role'], 'deliverable')
         self.assertGreater(out['result']['films'][1]['start'], out['result']['films'][0]['seconds'] + 0.9)
 
 

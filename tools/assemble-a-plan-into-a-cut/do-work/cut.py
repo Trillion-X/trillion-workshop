@@ -27,6 +27,7 @@ from pathlib import Path
 from PIL import Image
 
 import faces
+import scratch
 import streams
 import graphics
 import media
@@ -229,6 +230,7 @@ def folders_of(req, p):
     for k in ('work', 'seen'):
         if not f.get(k):
             raise Refused(f'the request needs folders.{k}: the work folder root and the folder the person sees')
+    scratch.inside(req, **{f'folders.{k}': f.get(k) for k in ('work', 'seen', 'specs', 'holds_log')})
     name = req.get('cut_name') or p.slug
     return Path(f['work']) / name, Path(f['seen'])
 
@@ -421,6 +423,8 @@ def build(req, plan_file, make=True):
     g = graphics.Graphics(devices, renderer, reader, rules)
     style = req.get('style') or devices['voiced_line']['default_style']
     work, seen = folders_of(req, p)
+    if make:
+        scratch.require_keep(req)
     for old in (work / 'gfx', work / 'edit', work / 'stills'):
         if old.exists():
             shutil.rmtree(old)
@@ -513,6 +517,7 @@ def build(req, plan_file, make=True):
     if failed:
         raise Refused(f'{p.slug}: {", ".join(c["id"] for c in failed)} did not pass on {unfinished}; not moved to {final}\n'
                       + '\n'.join(line for c in failed for line in (c['fail_lines'] or [c['output_tail']])))
+    result['kept'] = scratch.keep_videos(req, p.slug, work, unfinished)
     final.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(unfinished), str(final))
     log = (req.get('folders') or {}).get('holds_log')

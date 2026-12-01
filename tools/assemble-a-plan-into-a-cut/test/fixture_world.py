@@ -153,6 +153,8 @@ def request(world, face_x=40, checks=None):
         'checks': checks if checks is not None else [
             {'id': 'first-check', 'argv': [PY, str(FIX / 'fake_checker.py'), '0', 'all fine', {'fill': 'cut'}, {'fill': 'report'}]}],
         'folders': {'work': str(root / 'work'), 'seen': str(root / 'seen'), 'specs': str(root / 'specs'), 'holds_log': str(root / 'seen' / 'holds.json')},
+        'scratch': str(root),
+        'keep': {'argv': [PY, str(FIX / 'fake_keeper.py'), str(root / 'kept.log'), {'fill': 'path'}, {'fill': 'role'}]},
         'files_stream': {'argv': ['node', str(FIX / 'fake_files_stream.mjs')], 'options': {'map': str(world['media'] / 'identities.json')}},
         'refs': {'cut_relative_to': str(root), 'plan_relative_to': str(root)},
     }
