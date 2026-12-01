@@ -1,12 +1,16 @@
 import React from 'react';
 import { mountReactSurface } from '../../ui/show/react-surface-mount';
-import { ScreenLookFullSurface } from './ScreenLookFullSurface';
+import { ScreenLookFullSurface, type ScreenLookFullSurfaceProps } from './ScreenLookFullSurface';
 
 type MountArgs = {
   el: HTMLElement;
-  props?: Record<string, unknown>;
+  props?: ScreenLookFullSurfaceProps;
 };
 
-export default function mount({ el, props = {} }: MountArgs) {
-  return mountReactSurface(el, React.createElement(ScreenLookFullSurface, props));
+export function mount(element: HTMLElement, { answer = {} }: { answer?: ScreenLookFullSurfaceProps } = {}) {
+  return mountReactSurface(element, React.createElement(ScreenLookFullSurface, answer));
+}
+
+export default function mountSurface({ el, props }: MountArgs) {
+  return mount(el, { answer: props });
 }
