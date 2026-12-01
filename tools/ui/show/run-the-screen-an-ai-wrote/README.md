@@ -60,6 +60,10 @@ The page knows no person, database or tool. The owner's words say:
 
 ## Run the tests
 
+`project-pages.mjs` serves screen files for a project that hosts its own pages. The host passes the folder holding its tool copies to `projectTool`, then calls `openProjectPage(find, toolId, pathParts)` from its GET route. A folder named `invoices` declares `tool:invoices` with `invoke.pages: {"package":"invoices","folder":"show"}` in its tool card. Add `show/index.html` and open `/pages/tool:invoices/index.html`. An AI-written screen saved beside it works the same way. The project uses standard Node file APIs and web responses and supplies any data the page needs through its own code.
+
+In a Next.js app, mount the handler in `app/pages/[tool]/[...path]/route.js` using the Node runtime. Include your tool cards and screen files in the server build's `outputFileTracingIncludes` so they deploy with the route.
+
 ```
 node --test tools/ui/show/run-the-screen-an-ai-wrote/test/runner.test.mjs
 ```

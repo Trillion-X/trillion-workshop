@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import { openProjectPage, projectTool } from '../project-pages.mjs';
+
+test('C9: a copied screen tool serves a customer’s own screen files without an account or engine', async () => {
+  const project = await mkdtemp(join(tmpdir(), 'customer-screens-'));
+  const tools = join(project, 'tools');
+  const ownTool = join(tools, 'johns-invoices');
+  const show = join(ownTool, 'show');
+  await mkdir(show, { recursive: true });
+  await writeFile(join(ownTool, 'private.txt'), 'not a screen');
+  await writeFile(join(ownTool, 'what-this-tool-does-and-how-to-run-it.json'), JSON.stringify({
+    records: [{ payload: {
+      kind: 'ai-tool-descriptor',
+      id: 'tool:johns-invoices',
+      invoke: { pages: { package: 'johns-invoices', folder: 'show' } },
+    } }],
+  }));
+  await writeFile(join(show, 'index.html'), '<h1>John’s invoices</h1>');
+  await writeFile(join(show, 'ai-summary.html'), '<h1>AI-made invoice summary</h1>');
+  await symlink(join(ownTool, 'private.txt'), join(show, 'linked.txt'));
+  const owner = projectTool(tools);
+  for (const [file, shown] of [
+    ['index.html', 'John’s invoices'],
+    ['ai-summary.html', 'AI-made invoice summary'],
+  ]) {
+    const response = await openProjectPage(owner, 'tool:johns-invoices', [file]);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8');
+    assert.match(await response.text(), new RegExp(shown));
+  }
+  for (const [tool, path] of [
+    ['tool:johns-invoices', ['linked.txt']],
+    ['tool:johns-invoices', ['..', 'private.txt']],
+    ['tool:johns-invoices', ['..%2fprivate.txt']],
+    ['tool:johns-invoices', ['show/index.html']],
+    ['tool:absent', ['index.html']],
+  ]) {
+    assert.equal((await openProjectPage(owner, tool, path)).status, 404);
+  }
+});

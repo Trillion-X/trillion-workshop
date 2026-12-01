@@ -1,0 +1,90 @@
+import { constants } from 'node:fs';
+import { open, readFile, realpath } from 'node:fs/promises';
+import { extname, isAbsolute, join, relative, sep } from 'node:path';
+
+const cardName = 'what-this-tool-does-and-how-to-run-it.json';
+const toolAddress = /^tool:([a-z0-9][a-z0-9-]*)$/;
+const filePart = /^[\p{L}\p{N}_-][\p{L}\p{N}_. -]*$/u;
+const maxBytes = 32 * 1024 * 1024;
+const contentTypes = new Map([
+  ['.html', 'text/html; charset=utf-8'],
+  ['.css', 'text/css; charset=utf-8'],
+  ['.js', 'text/javascript; charset=utf-8'],
+  ['.mjs', 'text/javascript; charset=utf-8'],
+  ['.json', 'application/json'],
+  ['.svg', 'image/svg+xml'],
+  ['.png', 'image/png'],
+  ['.webp', 'image/webp'],
+  ['.jpeg', 'image/jpeg'],
+  ['.jpg', 'image/jpeg'],
+  ['.ico', 'image/x-icon'],
+  ['.woff2', 'font/woff2'],
+  ['.txt', 'text/plain; charset=utf-8'],
+]);
+const headers = {
+  'cache-control': 'no-store',
+  'content-security-policy': "default-src 'self'; base-uri 'none'; object-src 'none'; img-src 'self' data:; frame-ancestors 'self'; form-action 'self'",
+  'referrer-policy': 'no-referrer',
+  'x-content-type-options': 'nosniff',
+};
+
+async function inside(parent, child) {
+  const target = await realpath(child);
+  const fromParent = relative(parent, target);
+  if (!fromParent || isAbsolute(fromParent) || fromParent.split(sep)[0] === '..') {
+    throw new Error('This file is outside its tool folder.');
+  }
+  return target;
+}
+
+/** A customer project finds a tool by name inside the folder holding its tool copies. */
+export function projectTool(toolsFolder) {
+  return async id => {
+    const name = toolAddress.exec(id)?.[1];
+    if (!name) return null;
+    const tools = await realpath(toolsFolder);
+    const root = await inside(tools, join(tools, name));
+    // A link to a different tool in the same project cannot claim that tool's files.
+    if (root !== join(tools, name)) return null;
+    const card = await inside(root, join(root, cardName));
+    const { records } = JSON.parse(await readFile(card, 'utf8'));
+    const row = records?.find(record => record.payload?.id === id)?.payload;
+    return { name, root, row };
+  };
+}
+
+/** The host finds the tool. This tool alone interprets its declaration and serves its files. */
+export async function openProjectPage(findTool, id, path) {
+  const missing = () => new Response('This tool has no screen at that address.', { status: 404, headers });
+  if (!toolAddress.test(id) || !Array.isArray(path) || !path.length
+      || path.some(part => typeof part !== 'string' || !filePart.test(part))) return missing();
+
+  try {
+    const tool = await findTool(id);
+    const pages = tool?.row?.invoke?.pages;
+    if (!pages || pages.package !== tool.name || typeof pages.folder !== 'string'
+        || !pages.folder.split('/').every(part => filePart.test(part))) return missing();
+    const root = await realpath(tool.root);
+    const folder = await inside(root, join(root, pages.folder));
+    const file = await inside(folder, join(folder, ...path));
+    const contentType = contentTypes.get(extname(file).toLowerCase());
+    if (!contentType) return missing();
+
+    const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    try {
+      const stat = await handle.stat();
+      if (!stat.isFile() || stat.size > maxBytes) return missing();
+      const body = Buffer.alloc(stat.size);
+      for (let offset = 0; offset < body.length;) {
+        const { bytesRead } = await handle.read(body, offset, body.length - offset, offset);
+        if (!bytesRead) return missing();
+        offset += bytesRead;
+      }
+      return new Response(body, { headers: { ...headers, 'content-type': contentType } });
+    } finally {
+      await handle.close();
+    }
+  } catch {
+    return missing();
+  }
+}
