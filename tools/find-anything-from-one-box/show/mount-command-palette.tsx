@@ -3,7 +3,8 @@
 // Package-owned browser mount for the global command palette root.
 
 import React from 'react';
-import { ErrorBoundary, mountReactSurface } from '../../ui';
+import { ErrorBoundary } from '../../ui/show/error-boundary';
+import { mountReactSurface } from '../../ui/show/react-surface-mount';
 import { CommandPaletteRoot } from './CommandPaletteGate';
 
 type MountArgs = {
