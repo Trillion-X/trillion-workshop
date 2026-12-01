@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { keepCurrent } from '../do-work/keep-the-shared-checkout-current.mjs';
 
@@ -280,4 +280,19 @@ test('with many rescue refs the judging runs at most once an hour, so a pass kee
   assert.equal(second.outcome, 'ran');
   assert.ok(rescueRefs(env).some((ref) => ref.includes('dup-second')), 'a second pass inside the hour does not judge 30 or more refs again');
   assert.equal(rescueRefs(env).filter((ref) => ref.includes('-u')).length, 30, 'refs holding bytes of their own are never removed');
+});
+
+// The control plane's git-level guard refuses a branch or HEAD move that is not a plain commit, unless the mover names itself. The pass moves
+// HEAD by name, so it still works in a checkout that has the guard installed. (Skipped where the control plane's hook is not on this computer.)
+const GUARD = join(homedir(), 'dev', 'ai-command-center', '.claude', 'hooks', 'git-ref-guard', 'reference-transaction');
+test('a pass still moves HEAD in a shared checkout that has the git-level ref guard installed', { skip: !existsSync(GUARD) }, async () => {
+  const { symlinkSync } = await import('node:fs');
+  const env = setup();
+  symlinkSync(GUARD, join(env.shared, '.git', 'hooks', 'reference-transaction'));
+  publish(env, { 'a.txt': 'a origin\n' }, 'change a');
+  const result = keepCurrent(env.shared, { now: LATER() });
+  assert.equal(result.outcome, 'ran');
+  assert.equal(result.behind_after, 0);
+  assert.equal(read(env, 'a.txt'), 'a origin\n');
+  assert.throws(() => git(env.shared, ['reset', '-q', '--mixed', 'HEAD~1']), /refused/);
 });

@@ -336,7 +336,9 @@ export function keepCurrent(root, { now = new Date(), beforeReset = () => {} } =
   // Step 3: HEAD and the index move to origin/main; the working tree is not touched by this step.
   beforeReset();
   if (git(root, ['rev-parse', 'HEAD']).trim() !== head) return refuse('HEAD moved during the pass; nothing was reset, the next pass retries', 'stopped');
-  git(root, ['reset', '-q', '--mixed', 'origin/main']);
+  // The git-level guard against destructive ref moves in a shared checkout (the control plane's git-ref-guard) lets this one move through
+  // by the name it is given here.
+  git(root, ['reset', '-q', '--mixed', 'origin/main'], { env: { REF_MOVER: 'keep-the-shared-checkout-current' } });
 
   // Step 4: a clean path takes origin's bytes, if it still holds the bytes classified above.
   for (const u of plan.update) {
