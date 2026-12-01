@@ -2,7 +2,7 @@
 
 `tool:add-a-tool-to-a-project` copies one tool folder, and every folder it needs, into a project at the exact commit a
 pointer names, at the place the project's own layout wants it. After the copy the folder is the project's: a person or
-an AI reads and edits it like the rest of the project's code. A later sync (`tool:keep-tool-copies-in-step`) merges
+an AI reads and edits it like the rest of the project's code. A later sync (`tool:offer-changes-between-a-copied-tool-and-its-source`) merges
 three ways from the record this tool writes.
 
 ## The folder contract
@@ -31,7 +31,7 @@ A record line (keyed by the folder's name):
 |---|---|
 | `at` | where the copy lives: its folder relative to the project's top, never climbing out, never absolute; every line has one |
 | `from` | `{registry, tool}`, `{repo, path, commit}`, or `"made-here"`; `registry` and `repo` are addresses every computer can reach (an https, ssh or git address), never a file path |
-| `synced` | `true` for a copy a sync keeps in step; `false` is a deliberate fork |
+| `synced` | `true` for a copy whose source changes a sync offers; `false` is a deliberate fork |
 | `copied_at_commit` | the source commit the files came from |
 | `copied_at_files_blake3` | the manifest identity of the files (`tools/content-identity/read-data/manifest.mjs`): BLAKE3 of the JSON text of `{path: BLAKE3 hex}`, keys in byte order, bare 64 hex |
 | `needs_tools` | the folders this folder's files import (its needs, read by the rewrite's parser), each found at its own line's `at` |
@@ -71,7 +71,7 @@ A record line (keyed by the folder's name):
    does not hold leaves the test out, and so does a request of another test that was left out. The answer's `tests_left_out`
    lists each one with that import as the file writes it. A pointer's `paths` still narrows the files first.
 4. Every copied code file (.ts, .tsx, .mjs, .js and the other JavaScript and TypeScript kinds) is written as it belongs in
-   the project, by one rule (`read-data/project-files.ts` `projectModule`, which tool:keep-tool-copies-in-step imports):
+   the project, by one rule (`read-data/project-files.ts` `projectModule`, which tool:offer-changes-between-a-copied-tool-and-its-source imports):
    a relative request that leaves the file's own tool for another tool (static import, export from, dynamic `import()`,
    `require`, a type's `import()`) is written by import name, `../../ui/show/x.tsx` becoming
    `<import root>ui/show/x.tsx` (the root is the copy's own source, `importRootOf` in `read-data/record.ts`: the source repository's
@@ -99,14 +99,13 @@ A record line (keyed by the folder's name):
    a pointer with those `paths`) like any tool and starts Node with `--import <its at>/read-data/register-resolve-hook.mjs`
    (or NODE_OPTIONS) before it loads its copies natively.
 
-The card is `what-this-tool-does-and-how-to-run-it.json` and nothing else; its top-level `prepare` is the one fact read. A folder whose card still has the old name `tool-rows.json` is refused (`old-card-name`), naming the
-folder.
+The card is `what-this-tool-does-and-how-to-run-it.json` and nothing else; its top-level `prepare` is the one fact read.
 
 ## Invariants
 
 - The run holds `use-git-in-a-folder` on the granted folder: the same folder for change, plus starting the system git that reads
   a clone or fetches the pinned commit. Under `change-a-folder` alone the sandbox grants no git, so every add was refused
-  at its first git call (the same cause `tool:keep-tool-copies-in-step` was fixed for in Workshop 72d6aeb8f).
+  at its first git call (the same cause `tool:offer-changes-between-a-copied-tool-and-its-source` was fixed for in Workshop 72d6aeb8f).
 
 - All or nothing: one refusal in the set writes nothing.
 - Nothing is overwritten: the same pointer is `already`; an edited copy is refused with a unified diff
@@ -122,7 +121,7 @@ folder.
 ## Refusals
 
 `edited-copy`, `other-version-present`, `name-clash`, `not-in-registry`, `tool-not-found-at-commit`,
-`identity-mismatch`, `record-changed-meanwhile`, `bad-from`, `bad-card`, `old-card-name`, `fetch-refused`, `bad-place`. Each carries `said`, the plain
+`identity-mismatch`, `record-changed-meanwhile`, `bad-from`, `bad-card`, `fetch-refused`, `bad-place`. Each carries `said`, the plain
 reason; `edited-copy` also carries `diff`.
 
 ## Files

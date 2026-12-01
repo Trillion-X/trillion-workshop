@@ -1,5 +1,5 @@
 // The GitHub push receiver (receivers/github-push.json): a push GitHub signs is read into the 7 fact fields the workflow
-// workflow:keep-tool-copies-in-step is chosen by: where (the receiver's repo name), place (the pushed ref), change (changed),
+// workflow:offer-changes-between-a-copied-tool-and-its-source is chosen by: where (the receiver's repo name), place (the pushed ref), change (changed),
 // key (the pushed head sha, so GitHub's redelivery of one push is one fact), at (the head commit's time), before (the sha the
 // ref moved from) and after (the repository's full name). The body is shaped as GitHub's push event is documented
 // (https://docs.github.com/en/webhooks/webhook-events-and-payloads#push); the secret is made up.

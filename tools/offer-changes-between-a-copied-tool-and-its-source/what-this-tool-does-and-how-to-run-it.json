@@ -1,14 +1,14 @@
 {
-  "kind": "tool-rows",
-  "record_set": "keep-tool-copies-in-step-tool-rows",
+  "kind": "tool-cards",
+  "record_set": "offer-changes-between-a-copied-tool-and-its-source-tool-cards",
   "records": [
     {
       "payload": {
         "kind": "ai-tool-descriptor",
         "status": "active",
         "licence_class": "licence:maker-own",
-        "maker": "maker:keep-tool-copies-in-step",
-        "id": "tool:keep-tool-copies-in-step",
+        "maker": "maker:offer-changes-between-a-copied-tool-and-its-source",
+        "id": "tool:offer-changes-between-a-copied-tool-and-its-source",
         "placements": [
           "placement:your-computer"
         ],
@@ -16,7 +16,7 @@
           "expected_seconds": 120,
           "network_egress": true
         },
-        "label": "Keep my project's tool copies in step",
+        "label": "Offer changes between my project's tool copies and their sources",
         "job": "Compare every tool folder a project copied, wherever its record line places it, with its base and its upstream, offer each upstream change to the project as one sync/upstream branch, refuse conflicts with a diff and skip forks",
         "description": "Give op plan or apply, and repo: the project's repository address (branch names the branch read, main when not given). The tool reads the project only from a temporary clone private to the run in the tool's state folder, fetched from repo at the tip of the branch (depth 1, blob-less, only the record and each line's at checked out); no working checkout of the project and no deploy folder is read or written. For every line of the project's one record where-each-tool-comes-from.json, wherever it is in the tip's file list (two are refused), each copy at its line's at (only the names in only, when given) it compares three versions of the tool folder: the base (the files the line says the copy started from, at copied_at_commit), the project's folder at the branch tip, and upstream (the folder at the commit the registry's pointer names now, only the pointer's paths when it names them, or the repository's HEAD for a direct pointer). Each file gets a verdict: same, project-only, upstream-only, deleted-project, deleted-upstream, renamed-project, renamed-upstream, both-clean (changed on both sides and merged cleanly by git merge-file from the base bytes) or both-conflict. The tool's state is the strongest: both-conflict, both-clean, project-only, upstream-only or none-changed; a change in a needed tool (its closure_blake3) makes the tool that needs it upstream-only; a line with synced false is forked and is not read at all (no fetch), a made-here line is skipped, and a line whose files do not hash to its copied_at_files_blake3 is local-edit and is never used as a start version. plan answers every tool's state and file verdicts and writes nothing but its own clone. apply takes plan's answer: it checks that the record and every file are still what plan read (else record-changed-meanwhile or changed-since-plan, and nothing is pushed). Each upstream change (upstream-only, both-clean, or a needed tool's change) becomes one commit on the tip of the project's branch (the tool's files and its advanced record line), pushed without force as branch sync/upstream/<record line>/<upstream commit>. That is the only ref it ever pushes: every other ref (main, a deploy branch, any other branch or tag) is refused before git starts (ref-refused); it never merges, never fast-forwards and never force-pushes. waiting answers each branch with created (from the push's own answer) and would_open (a new review is available). The repository's review process can use the branch. Repeating one change on the same project revision makes one branch and one would_open. A pointer's paths bound upstream, so a file outside them is never brought and a file the pointer dropped is never added again. Apply lets project changes stay in the project (project_only). Propose sends selected recorded edits to a source review branch, conditional on the exact project revision and source identity. Conflicts are refused with each file's unified diff and push nothing.",
         "input_schema": {
@@ -389,7 +389,7 @@
           "capabilities": [
             "use-git-in-a-folder"
           ],
-          "workdir": "/opt/keep-tool-copies-in-step",
+          "workdir": "/opt/offer-changes-between-a-copied-tool-and-its-source",
           "may_reach": [],
           "key": [
             {
@@ -401,7 +401,7 @@
           "stdout": "json",
           "run": [
             "node",
-            "/opt/keep-tool-copies-in-step/do-work/sync.ts",
+            "/opt/offer-changes-between-a-copied-tool-and-its-source/do-work/sync.ts",
             {
               "fill": {
                 "from": "task",
@@ -480,12 +480,12 @@
               { "packages": ["bcrypt-pbkdf"], "at": "/opt/node_modules/bcrypt-pbkdf" },
               { "packages": ["tweetnacl"], "at": "/opt/node_modules/tweetnacl" },
               {
-                "package": "keep-tool-copies-in-step",
+                "package": "offer-changes-between-a-copied-tool-and-its-source",
                 "paths": [
                   "do-work",
                   "read-data"
                 ],
-                "at": "/opt/keep-tool-copies-in-step"
+                "at": "/opt/offer-changes-between-a-copied-tool-and-its-source"
               },
               {
                 "package": "add-a-tool-to-a-project",

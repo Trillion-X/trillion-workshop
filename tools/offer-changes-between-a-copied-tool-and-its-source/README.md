@@ -1,14 +1,15 @@
-# tools/keep-tool-copies-in-step/
+# tools/offer-changes-between-a-copied-tool-and-its-source/
 
-`tool:keep-tool-copies-in-step` keeps the tool folders a project copied (with `tool:add-a-tool-to-a-project`, each at
-the place its record line names, `at`) in step with where they came from. Each run reads the project from a private temporary clone in the tool's state folder, fetched from the project's
+`tool:offer-changes-between-a-copied-tool-and-its-source` compares each tool folder a project copied (with `tool:add-a-tool-to-a-project`, each at
+the place its record line names, `at`) with the source it was copied from, and offers the changes between them for review: each
+source change to the project, and, when asked (`propose`, or `share` on `apply`), selected project edits to the source. Each run reads the project from a private temporary clone in the tool's state folder, fetched from the project's
 repository address (`repo`) at the tip of its branch (`main` unless `branch` names another); no working checkout of the
 project, and no deploy folder, is ever read or written. The record is the project's one `where-each-tool-comes-from.json`,
 found in the tip's file list wherever it is (the add tool's `recordPlaceIn`; two are refused). For each of its lines it
 compares three versions of the folder, offers each upstream change to the project
 as one branch `sync/upstream/<record line>/<upstream commit>`, appending the review commit if the original name
 holds an earlier review. It refuses conflicts with their diff and skips forks. It
-never merges or fast-forwards a project branch. `workflow:keep-tool-copies-in-step` can run the incoming check in
+never merges or fast-forwards a project branch. `workflow:offer-changes-between-a-copied-tool-and-its-source` can run the incoming check in
 response to an event or on a configured schedule.
 
 ## The three versions
@@ -166,4 +167,4 @@ and this tool refuses as a conflict. `test/golden.test.ts` holds every case to t
 | `read-data/classify.ts` | `classifyFile`, `classifyTool`: the algebra, no I/O |
 | `read-data/merge-text.ts` | `mergeText` (git merge-file -p), `threeWayDiff` |
 | `read-data/golden-cases.json` | the state table and land_paths' result for each case |
-| `test/*.test.ts` | `node --import ./test-helpers/own-tmpdir.mjs --test tools/keep-tool-copies-in-step/test/*.test.ts` |
+| `test/*.test.ts` | `node --import ./test-helpers/own-tmpdir.mjs --test tools/offer-changes-between-a-copied-tool-and-its-source/test/*.test.ts` |

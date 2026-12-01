@@ -1,7 +1,7 @@
-// tools/keep-tool-copies-in-step/do-work/sync.ts
+// tools/offer-changes-between-a-copied-tool-and-its-source/do-work/sync.ts
 //
 // PURPOSE
-//   tool:keep-tool-copies-in-step. For every tool folder a project copied (each where its record line's `at` says, the
+//   tool:offer-changes-between-a-copied-tool-and-its-source. For every tool folder a project copied (each where its record line's `at` says, the
 //   record being the project's one where-each-tool-comes-from.json, found in the tip's file list), compares three versions: the base (the files its record where-each-tool-comes-from.json says the copy started
 //   from), the project's folder at the tip of the project's branch, and the upstream folder at the commit its pointer names
 //   (the registry's pointer, only its `paths` when it names them, or the repository's HEAD for a direct pointer). The
@@ -111,8 +111,8 @@ export type Io = {
 };
 
 const COMMIT = /^[0-9a-f]{40}$/;
-const SIGNER = { GIT_AUTHOR_NAME: 'tool:keep-tool-copies-in-step', GIT_AUTHOR_EMAIL: 'keep-tool-copies-in-step@example.com',
-  GIT_COMMITTER_NAME: 'tool:keep-tool-copies-in-step', GIT_COMMITTER_EMAIL: 'keep-tool-copies-in-step@example.com' };
+const SIGNER = { GIT_AUTHOR_NAME: 'tool:offer-changes-between-a-copied-tool-and-its-source', GIT_AUTHOR_EMAIL: 'offer-changes-between-a-copied-tool-and-its-source@example.com',
+  GIT_COMMITTER_NAME: 'tool:offer-changes-between-a-copied-tool-and-its-source', GIT_COMMITTER_EMAIL: 'offer-changes-between-a-copied-tool-and-its-source@example.com' };
 
 /** One git call; its stdout, or GitRefused carrying what git said. */
 function git(dir: string | null, args: string[], { env = gitEnv(), input }: { env?: NodeJS.ProcessEnv; input?: Uint8Array } = {}): string {
@@ -537,7 +537,7 @@ function projectCommit(dir: string, tip: string, scratch: string, recordAt: stri
   const tree = git(dir, ['write-tree'], { env });
   const when = git(dir, ['log', '-1', '--format=%cI', tip]);
   const sources = [...new Set(tools.map(one => one.upstream!.repo))].join(', ');
-  const message = `${tools.map(one => one.name).join(', ')} from upstream, by tool:keep-tool-copies-in-step\n\nUpstream: ${sources}.\n`;
+  const message = `${tools.map(one => one.name).join(', ')} from upstream, by tool:offer-changes-between-a-copied-tool-and-its-source\n\nUpstream: ${sources}.\n`;
   return git(dir, ['commit-tree', tree, '-p', tip, '-F', '-'], { env: { ...gitEnv(), ...SIGNER, GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when }, input: Buffer.from(message) });
 }
 

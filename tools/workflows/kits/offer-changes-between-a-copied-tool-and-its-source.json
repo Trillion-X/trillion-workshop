@@ -1,13 +1,13 @@
 {
-  "start_here": "Say to your AI: \"Switch on workflow:keep-tool-copies-in-step for my project folder /Volumes/Work/my-site.\" From then on each push to the main branch of the registry, the Workshop or the project, told by the signed GitHub receiver, settles every tool copy in the project's tools folder.",
+  "start_here": "Say to your AI: \"Switch on workflow:offer-changes-between-a-copied-tool-and-its-source for my project folder /Volumes/Work/my-site.\" From then on each push to the main branch of the registry, the Workshop or the project, told by the signed GitHub receiver, settles every tool copy in the project's tools folder.",
   "lists": [],
-  "no_lists_because": "The workflow reads and writes the granted project folder and its own record file through tool:keep-tool-copies-in-step and keeps no list rows.",
+  "no_lists_because": "The workflow reads and writes the granted project folder and its own record file through tool:offer-changes-between-a-copied-tool-and-its-source and keeps no list rows.",
   "workflows": [
-    "workflow:keep-tool-copies-in-step",
+    "workflow:offer-changes-between-a-copied-tool-and-its-source",
     "workflow:route-each-row-change"
   ],
   "tools": [
-    "tool:keep-tool-copies-in-step",
+    "tool:offer-changes-between-a-copied-tool-and-its-source",
     "tool:choose-the-workflows-that-fire"
   ],
   "instructions": [
@@ -27,7 +27,7 @@
           "input": {
             "tool": "tool:run-workflow-definition",
             "input": {
-              "row": "workflow:keep-tool-copies-in-step",
+              "row": "workflow:offer-changes-between-a-copied-tool-and-its-source",
               "input": {
                 "fact": {
                   "where": "github:my-registry-of-tools",
@@ -47,7 +47,7 @@
           }
         }
       },
-      "workflow": "workflow:keep-tool-copies-in-step",
+      "workflow": "workflow:offer-changes-between-a-copied-tool-and-its-source",
       "step": "apply",
       "given": "The project's copy of screen-look is unedited since it was copied; the registry's screen-look pointer moved to a commit that changed show/coss-workspace.css.",
       "hands_back": "{\"settled\": [\"screen-look\"], \"forked\": [], \"conflicts\": [], \"unchanged\": [\"ui\"], \"pushed\": [], \"skipped\": [], \"refused\": []}"

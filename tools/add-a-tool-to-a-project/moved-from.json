@@ -110,13 +110,6 @@
       "identity": "1f:af736222c6cdd15f2509bb87806497d8f8d6e9c0c98bd651ff33760bf35f1a5d"
     },
     {
-      "from": "tools/add-a-tool-to-a-project/test/old-card-name.test.ts",
-      "commit": "75b830d8d05864778eda0580f607404031d830ab",
-      "to": "tools/add-a-tool-to-a-project/test/old-card-name.test.ts",
-      "source_identity": "1f:cf9ba89c342158d6f515b3f8da8d3da122a420495486524841209db27c9ea8b3",
-      "identity": "1f:cf9ba89c342158d6f515b3f8da8d3da122a420495486524841209db27c9ea8b3"
-    },
-    {
       "from": "tools/add-a-tool-to-a-project/test/prepare-is-data.test.ts",
       "commit": "75b830d8d05864778eda0580f607404031d830ab",
       "to": "tools/add-a-tool-to-a-project/test/prepare-is-data.test.ts",

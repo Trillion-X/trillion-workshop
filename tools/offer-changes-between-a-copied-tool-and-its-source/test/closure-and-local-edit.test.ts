@@ -63,7 +63,7 @@ test('a change in a needed tool alone makes the tool that needs it upstream-only
   assert.equal(refsOf(at.repo)['refs/heads/main'], main, 'main did not move');
 });
 
-test('read at its branch, the change finds app and base in step: the branch is what merging it would make', async () => {
+test('read at its branch, the change finds app and base matching: the branch is what merging it would make', async () => {
   const { clones, next, at } = await baseMoved();
   const planned = await plan({ ...at, clones });
   await apply({ ...at, clones, plan: planned });

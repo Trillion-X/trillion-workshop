@@ -1,4 +1,4 @@
-// tools/keep-tool-copies-in-step/read-data/classify.ts
+// tools/offer-changes-between-a-copied-tool-and-its-source/read-data/classify.ts
 //
 // PURPOSE
 //   The sync algebra, and nothing else: for one tool copy, given three maps of file path -> BLAKE3 (the base the record

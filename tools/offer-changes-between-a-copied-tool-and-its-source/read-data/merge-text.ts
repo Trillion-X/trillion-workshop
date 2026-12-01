@@ -1,4 +1,4 @@
-// tools/keep-tool-copies-in-step/read-data/merge-text.ts
+// tools/offer-changes-between-a-copied-tool-and-its-source/read-data/merge-text.ts
 //
 // PURPOSE
 //   The three-way text merge of one file changed on both sides, done by its real owner, git: `git merge-file -p ours base
@@ -23,7 +23,7 @@ const hasNul = (bytes: Uint8Array): boolean => bytes.includes(0);
 
 /** Runs `work` in a fresh temp folder that is removed afterwards. */
 function inTempFolder<T>(work: (folder: string) => T): T {
-  const folder = mkdtempSync(join(tmpdir(), 'keep-tool-copies-merge-'));
+  const folder = mkdtempSync(join(tmpdir(), 'offer-tool-changes-merge-'));
   try { return work(folder); } finally { rmSync(folder, { recursive: true, force: true }); }
 }
 

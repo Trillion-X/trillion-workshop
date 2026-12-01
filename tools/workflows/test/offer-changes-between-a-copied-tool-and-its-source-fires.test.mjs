@@ -1,11 +1,11 @@
-// workflow:keep-tool-copies-in-step is chosen by tool:choose-the-workflows-that-fire for a push on a repository's main branch
+// workflow:offer-changes-between-a-copied-tool-and-its-source is chosen by tool:choose-the-workflows-that-fire for a push on a repository's main branch
 // (the part the route workflow makes of a GitHub push fact: where, place = the pushed ref, change = changed), and not for a
 // push on another branch, a part with no source, or a change that is not a push's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chooseTheWorkflowsThatFire } from '../read-data/choose-the-workflows-that-fire.mjs';
 
-const ID = 'workflow:keep-tool-copies-in-step';
+const ID = 'workflow:offer-changes-between-a-copied-tool-and-its-source';
 const push = (extra = {}) => ({ where: 'github:my-registry-of-tools', place: 'refs/heads/main', change: 'changed',
   key: '9f2c6d5e4b3a29180716f5e4d3c2b1a0f9e8d7c6', after: 'example-owner/my-registry-of-tools', ...extra });
 const chosen = async parts => (await chooseTheWorkflowsThatFire({ explain: true, parts, own: [] })).chosen.filter(item => item.workflow === ID);

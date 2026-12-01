@@ -1,4 +1,4 @@
-// tools/keep-tool-copies-in-step/test/fixtures.ts
+// tools/offer-changes-between-a-copied-tool-and-its-source/test/fixtures.ts
 //
 // Stand-ins the sync tests share, built on the add tool's own (tools/add-a-tool-to-a-project/test/fixtures.ts): an upstream
 // that is a local BARE repository (made from a work repository the test commits to and pushes from), a registry pointing

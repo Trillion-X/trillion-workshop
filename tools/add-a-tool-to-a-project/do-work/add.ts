@@ -56,7 +56,7 @@ import { fileDigest, identityOfDigests } from '../../content-identity/read-data/
 import { canonicalJson } from '../../content-identity/read-data/identity.mjs';
 import { BadFrom, TOOL_NAME, addressOf, isInsidePath, isReachableAddress, readRegistry, type Hex64, type Registry } from '../read-data/registry.ts';
 import { FetchedCommit, GitRefused, NotAtCommit, type Fetched } from '../read-data/fetch-folder.ts';
-import { BadCard, OldCardName, cardFacts } from '../read-data/card.ts';
+import { BadCard, cardFacts } from '../read-data/card.ts';
 import { BadPlace, RecordChanged, importMapOf, placeOf, readProjectRecord, recordPlace, writeProjectRecord, type FromWhere, type RecordFile, type ToolRecord } from '../read-data/record.ts';
 import { unifiedDiff } from '../read-data/diff-text.ts';
 import { foldersReached, isTestFile, missingTargets, needName, projectCopy, testReach } from '../read-data/project-files.ts';
@@ -71,7 +71,7 @@ const recordedAddress = (repo: string): string => {
 export type Direct = { repo: string; path: string; commit: string };
 export type AddInput = { project: string; tool: string; from?: string | Direct; as?: string; into?: string; record_at?: string; prepare?: boolean; clones?: string[] };
 export type Why = 'edited-copy' | 'other-version-present' | 'name-clash' | 'not-in-registry' | 'tool-not-found-at-commit'
-  | 'identity-mismatch' | 'record-changed-meanwhile' | 'bad-from' | 'bad-card' | 'old-card-name' | 'fetch-refused' | 'bad-place'
+  | 'identity-mismatch' | 'record-changed-meanwhile' | 'bad-from' | 'bad-card' | 'fetch-refused' | 'bad-place'
   | 'import-reaches-no-copy' | 'import-target-missing';
 /** missing_tool: for import-reaches-no-copy, the tool a copied file imports that the project has no copy of.
  *  missing_files: for import-target-missing, each path a copied file imports that its tool's copy does not hold. */
@@ -296,7 +296,7 @@ export async function add(input: AddInput): Promise<AddOutput> {
           refused.push({ tool: wanted.folder, why: 'edited-copy', said: `${here} was edited after it was copied; nothing was written.`, diff: unifiedDiff(compare, here, paths) });
           continue;
         } else {
-          refused.push({ tool: wanted.folder, why: 'other-version-present', said: `${here} holds another version from the same source; moving it is a sync (tool:keep-tool-copies-in-step).` });
+          refused.push({ tool: wanted.folder, why: 'other-version-present', said: `${here} holds another version from the same source; moving it is a sync (tool:offer-changes-between-a-copied-tool-and-its-source).` });
           continue;
         }
       } else if (line || existsSync(here)) {
@@ -313,7 +313,6 @@ export async function add(input: AddInput): Promise<AddOutput> {
         let card;
         try { card = cardFacts(wanted.path, new Map(fetched.files.map(([path, bytes]) => [path, bytes]))); } catch (error) {
           if (error instanceof BadCard) { refused.push({ tool: wanted.folder, why: 'bad-card', said: error.message }); continue; }
-          if (error instanceof OldCardName) { refused.push({ tool: wanted.folder, why: 'old-card-name', said: error.message }); continue; }
           throw error;
         }
         // Needs are what the copy's runtime files import: a test file is never a need.

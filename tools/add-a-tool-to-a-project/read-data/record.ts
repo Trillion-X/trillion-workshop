@@ -28,7 +28,7 @@ import type { FileMap } from './fetch-folder.ts';
 export const RECORD_FILE = 'where-each-tool-comes-from.json';
 const LOCK_FILE = '.where-each-tool-comes-from.lock';
 const WHAT = 'Where each copied tool folder of this project lives (at), where it came from and the exact files it started from, '
-  + 'so sync can merge three ways. Written only by tool:add-a-tool-to-a-project and tool:keep-tool-copies-in-step.';
+  + 'so sync can merge three ways. Written only by tool:add-a-tool-to-a-project and tool:offer-changes-between-a-copied-tool-and-its-source.';
 
 export type FromWhere = { registry: string; tool: string } | { repo: string; path: string; commit: string } | 'made-here';
 export type ToolRecord = {

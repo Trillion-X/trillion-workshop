@@ -1,11 +1,11 @@
 {
-  "_what": "Keeps the tool folders a project copied into its own tools folder (tool:add-a-tool-to-a-project's) in step with where they came from. It is chosen by workflow:route-each-row-change when a push fact arrives (a GitHub push the signed receiver receivers/github-push.json told, kind something-changed) whose ref is the main branch. Its two steps are tool:keep-tool-copies-in-step: plan compares every copy with its base and its upstream and writes nothing; apply settles what plan found (upstream changes taken, project changes offered on a sync/ branch, conflicts answered with their diff, forks skipped). Every step is deterministic: no AI decides anything. The project's folder comes in on the person's own switch ({project: {computer: {use-git-in-a-folder: {folder}}}}); the row names none. The original is the pursuit's own workflow_recipes row; this file is the shipped form.",
+  "_what": "Compares the tool folders a project copied into its own tools folder (tool:add-a-tool-to-a-project's) with where they came from and offers the changes between them for review. It is chosen by workflow:route-each-row-change when a push fact arrives (a GitHub push the signed receiver receivers/github-push.json told, kind something-changed) whose ref is the main branch. Its two steps are tool:offer-changes-between-a-copied-tool-and-its-source: plan compares every copy with its base and its upstream and writes nothing; apply settles what plan found (upstream changes taken, project changes offered on a sync/ branch, conflicts answered with their diff, forks skipped). Every step is deterministic: no AI decides anything. The project's folder comes in on the person's own switch ({project: {computer: {use-git-in-a-folder: {folder}}}}); the row names none. The original is the pursuit's own workflow_recipes row; this file is the shipped form.",
   "records": [
     {
       "payload": {
         "kind": "workflow-recipe",
-        "id": "workflow:keep-tool-copies-in-step",
-        "label": "Keep each project's tool copies in step with their registry",
+        "id": "workflow:offer-changes-between-a-copied-tool-and-its-source",
+        "label": "Offer changes between each project's tool copies and their registry",
         "job": "When a repository a project's tools come from (the registry, the Workshop) or the project itself is pushed on its main branch, compare every tool copy with its pointer and settle it: take upstream changes, offer project changes upstream on a branch, refuse conflicts with a diff, skip forks.",
         "produces": "the project's record where-each-tool-comes-from.json advanced for each settled tool, sync/ branches offered upstream, and a list of conflicts with their diffs; nothing a person wrote is overwritten",
         "input_schema": {
@@ -102,7 +102,7 @@
                   "run"
                 ],
                 "match": {
-                  "workflow": "workflow:keep-tool-copies-in-step",
+                  "workflow": "workflow:offer-changes-between-a-copied-tool-and-its-source",
                   "condition": "a tool source or a project was pushed on its main branch"
                 }
               }
@@ -117,8 +117,8 @@
           }
         ],
         "definition": {
-          "id": "workflow:keep-tool-copies-in-step",
-          "name": "Keep each project's tool copies in step with their registry",
+          "id": "workflow:offer-changes-between-a-copied-tool-and-its-source",
+          "name": "Offer changes between each project's tool copies and their registry",
           "kind": "workflow",
           "is_active": true,
           "version": 1,
@@ -127,7 +127,7 @@
               "id": "plan",
               "kind": "ask",
               "config": {
-                "name": "tool:keep-tool-copies-in-step",
+                "name": "tool:offer-changes-between-a-copied-tool-and-its-source",
                 "input": {
                   "op": "plan",
                   "computer": {
@@ -169,7 +169,7 @@
               "id": "apply",
               "kind": "ask",
               "config": {
-                "name": "tool:keep-tool-copies-in-step",
+                "name": "tool:offer-changes-between-a-copied-tool-and-its-source",
                 "input": {
                   "op": "apply",
                   "computer": {
@@ -238,7 +238,7 @@
         },
         "records": {
           "runs": [
-            "tool:keep-tool-copies-in-step"
+            "tool:offer-changes-between-a-copied-tool-and-its-source"
           ]
         }
       }

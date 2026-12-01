@@ -4,7 +4,7 @@
 //   The one rule for how a copied tool's code names another copied tool in a project. Inside the Workshop, tools reach
 //   each other by relative paths (../../ui/show/...), which hold only while every tool sits beside the others. A project
 //   places each copy wherever its record line's `at` says, so at copy time (tool:add-a-tool-to-a-project) and at sync time
-//   (tool:keep-tool-copies-in-step) every module request that leaves the file's own tool for another tool is written by its
+//   (tool:offer-changes-between-a-copied-tool-and-its-source) every module request that leaves the file's own tool for another tool is written by its
 //   import name, the source's import root + <record line> + the rest of the path (the name the record's import map reaches, read-data/
 //   record.ts importMapOf), so a copy never depends on where another copy is. A file path a module builds from its own
 //   address (`new URL('../../<tool>/...', import.meta.url)`) is no module request and no import map reaches it: it is written

@@ -1,0 +1,36 @@
+{
+  "about": "Files moved here from the Trillion Workshop tools/keep-tool-copies-in-step (renamed offer-changes-between-a-copied-tool-and-its-source in the move, because \"in step\" failed the finger-point test) at one Workshop commit. Each module request of a Workshop sibling (content-identity, move-code-between-trees) is written here by its bare name trillion-workshop/<path> and projected back to the Workshop sibling paths on publication; each request of tools/add-a-tool-to-a-project stays relative, since that tool is this repository's sibling and the Workshop publishes it at the same path. Each file listed here is byte-identical to the Workshop bytes it came from and names its source path, commit and identity; files whose requests or names were rewritten are not listed.",
+  "source": "Trillion-X/trillion-workshop",
+  "package": "trillion-workshop",
+  "calls": [],
+  "files": [
+    {
+      "from": "tools/keep-tool-copies-in-step/read-data/golden-cases.json",
+      "commit": "ae55ad26578787e90f2f735759d0fcbf02da7336",
+      "to": "tools/offer-changes-between-a-copied-tool-and-its-source/read-data/golden-cases.json",
+      "source_identity": "1f:c39017b6a37f87682faef0764d47329ce62189ddb39e6b0e294809d5ce67e0f2",
+      "identity": "1f:c39017b6a37f87682faef0764d47329ce62189ddb39e6b0e294809d5ce67e0f2"
+    },
+    {
+      "from": "tools/keep-tool-copies-in-step/test/classify.test.ts",
+      "commit": "ae55ad26578787e90f2f735759d0fcbf02da7336",
+      "to": "tools/offer-changes-between-a-copied-tool-and-its-source/test/classify.test.ts",
+      "source_identity": "1f:2dd3f61481db1e9214f0ad36e49f3c0761c9743d5dbac814d237dfe0bc835b07",
+      "identity": "1f:2dd3f61481db1e9214f0ad36e49f3c0761c9743d5dbac814d237dfe0bc835b07"
+    },
+    {
+      "from": "tools/keep-tool-copies-in-step/test/git-access.test.ts",
+      "commit": "ae55ad26578787e90f2f735759d0fcbf02da7336",
+      "to": "tools/offer-changes-between-a-copied-tool-and-its-source/test/git-access.test.ts",
+      "source_identity": "1f:dbea52d91287ff2e200b278aab2ee730510b6211a4c44ebccb91877b02115031",
+      "identity": "1f:dbea52d91287ff2e200b278aab2ee730510b6211a4c44ebccb91877b02115031"
+    },
+    {
+      "from": "tools/keep-tool-copies-in-step/test/refuse.test.ts",
+      "commit": "ae55ad26578787e90f2f735759d0fcbf02da7336",
+      "to": "tools/offer-changes-between-a-copied-tool-and-its-source/test/refuse.test.ts",
+      "source_identity": "1f:232c87b9c14e6aa2aefcab54cc5715fd52ab799861dd72aae38614e05491abf5",
+      "identity": "1f:232c87b9c14e6aa2aefcab54cc5715fd52ab799861dd72aae38614e05491abf5"
+    }
+  ]
+}

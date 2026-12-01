@@ -11,7 +11,9 @@ import { commitUpstream, git, makeUpstream, publish, refsOf, remoteOf, toolFiles
 
 test('a selected project edit goes back to its source and a published pin flows to a second copy', async () => {
   const file = 'do-work/run.mjs';
-  const importLine = "import { label } from '../../labels/do-work/run.mjs';";
+  // The request text sits in a value, not after a `from` a landing check would read as this test's own import.
+  const labels = "'../../labels/do-work/run.mjs'";
+  const importLine = `import { label } from ${labels};`;
   const raw = [importLine, '', '', '', 'export const heading = "original";', '',
     'export const formatting = "default";', '', '', '', 'export const shown = label + " v1";', ''].join('\n');
   const upstream = makeUpstream({ ...toolFiles('display', raw), ...toolFiles('labels', 'export const label = "label";\n') });
