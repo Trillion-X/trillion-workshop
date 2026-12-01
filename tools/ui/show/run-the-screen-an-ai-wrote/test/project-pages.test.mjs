@@ -43,3 +43,29 @@ test('C9: a copied screen tool serves a customer’s own screen files without an
     assert.equal((await openProjectPage(owner, tool, path)).status, 404);
   }
 });
+
+test('C10–C11: three owning tools can open their screens directly without an arrangement or chat adapter', async () => {
+  const project = await mkdtemp(join(tmpdir(), 'screen-levels-'));
+  const owner = projectTool(project);
+  for (const [name, file, body, screen, expected] of [
+    ['invoices', 'index.html', '<h1>Open invoices</h1>', { level: 1 }, /<h1>Open invoices<\/h1>/],
+    ['balance', 'index.screen.json', JSON.stringify({
+      root: 'title', elements: { title: { type: 'Text', props: { text: 'Balance due', variant: 'heading' } } },
+    }), { level: 2 }, /<h1>Balance due<\/h1>/],
+    ['summary', 'index.html', '<h1>Invoice summary</h1>', { level: 3, made_by: 'ai:writer' }, /<iframe [^>]*sandbox="allow-scripts"/],
+  ]) {
+    const tool = join(project, name);
+    await mkdir(join(tool, 'show'), { recursive: true });
+    await writeFile(join(tool, 'show', file), body);
+    await writeFile(join(tool, 'what-this-tool-does-and-how-to-run-it.json'), JSON.stringify({
+      records: [{ payload: {
+        id: `tool:${name}`,
+        invoke: { pages: { package: name, folder: 'show', screens: { [file]: screen } } },
+      } }],
+    }));
+    const response = await openProjectPage(owner, `tool:${name}`, [file]);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8');
+    assert.match(await response.text(), expected);
+  }
+});

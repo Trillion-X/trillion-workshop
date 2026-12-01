@@ -1,6 +1,7 @@
 import { constants } from 'node:fs';
 import { open, readFile, realpath } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, sep } from 'node:path';
+import { renderPartsScreen, sealedPolicy, sealScreen } from './saved-screen.mjs';
 
 const cardName = 'what-this-tool-does-and-how-to-run-it.json';
 const toolAddress = /^tool:([a-z0-9][a-z0-9-]*)$/;
@@ -27,6 +28,22 @@ const headers = {
   'referrer-policy': 'no-referrer',
   'x-content-type-options': 'nosniff',
 };
+const htmlType = 'text/html; charset=utf-8';
+const missing = () => new Response('This tool has no screen at that address.', { status: 404, headers });
+
+function documentFor(body, screen, contentType) {
+  const response = (data, type, policy = headers['content-security-policy']) =>
+    new Response(data, { headers: { ...headers, 'content-type': type, 'content-security-policy': policy } });
+  if (screen === undefined || screen?.level === 1) return response(body, contentType);
+  if (screen?.level === 2 && contentType === 'application/json') {
+    return response(renderPartsScreen(JSON.parse(body)), htmlType);
+  }
+  if (screen?.level === 3 && contentType === htmlType
+      && typeof screen.made_by === 'string' && screen.made_by.trim()) {
+    return response(sealScreen(body.toString('utf8'), screen.made_by), htmlType, sealedPolicy);
+  }
+  return missing();
+}
 
 async function inside(parent, child) {
   const target = await realpath(child);
@@ -55,18 +72,23 @@ export function projectTool(toolsFolder) {
 
 /** The host finds the tool. This tool alone interprets its declaration and serves its files. */
 export async function openProjectPage(findTool, id, path) {
-  const missing = () => new Response('This tool has no screen at that address.', { status: 404, headers });
   if (!toolAddress.test(id) || !Array.isArray(path) || !path.length
       || path.some(part => typeof part !== 'string' || !filePart.test(part))) return missing();
 
   try {
+    if (id === 'tool:ui' && path.length === 1 && path[0] === 'catalog.css') {
+      const stylesheet = await readFile(new URL('./catalog.css', import.meta.url));
+      return new Response(stylesheet, { headers: { ...headers, 'content-type': contentTypes.get('.css') } });
+    }
     const tool = await findTool(id);
     const pages = tool?.row?.invoke?.pages;
     if (!pages || pages.package !== tool.name || typeof pages.folder !== 'string'
         || !pages.folder.split('/').every(part => filePart.test(part))) return missing();
     const root = await realpath(tool.root);
     const folder = await inside(root, join(root, pages.folder));
-    const file = await inside(folder, join(folder, ...path));
+    const namedPath = join(folder, ...path);
+    const file = await inside(folder, namedPath);
+    if (file !== namedPath) return missing();
     const contentType = contentTypes.get(extname(file).toLowerCase());
     if (!contentType) return missing();
 
@@ -80,7 +102,10 @@ export async function openProjectPage(findTool, id, path) {
         if (!bytesRead) return missing();
         offset += bytesRead;
       }
-      return new Response(body, { headers: { ...headers, 'content-type': contentType } });
+      const requested = path.join('/');
+      const screen = Object.hasOwn(pages.screens ?? {}, requested) ? pages.screens[requested] : undefined;
+      if (contentType === htmlType && pages.screens && !screen) return missing();
+      return documentFor(body, screen, contentType);
     } finally {
       await handle.close();
     }

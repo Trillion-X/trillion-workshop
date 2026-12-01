@@ -64,6 +64,8 @@ The page knows no person, database or tool. The owner's words say:
 
 In a Next.js app, mount the handler in `app/pages/[tool]/[...path]/route.js` using the Node runtime. Include your tool cards and screen files in the server build's `outputFileTracingIncludes` so they deploy with the route.
 
+Add `invoke.pages.screens` to list screen files by path. A built HTML screen uses `{"level":1}`. A saved parts spec uses `{"level":2}` and the existing `root`, `elements`, `type` and `props` fields. The stand-alone renderer draws Container, Card, Text, Badge and Divider and links the shared stylesheet. For custom HTML, use `{"level":3,"made_by":"ai:writer"}`. It runs in an isolated frame with inline script and style and no access to the parent page or to the network. Each screen opens at its own address.
+
 ```
 node --test tools/ui/show/run-the-screen-an-ai-wrote/test/runner.test.mjs
 ```

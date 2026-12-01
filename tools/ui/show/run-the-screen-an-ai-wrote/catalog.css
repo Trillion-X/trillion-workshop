@@ -1,0 +1,23 @@
+:root {
+  color-scheme: light dark;
+  font: 1rem var(--font-primary, system-ui);
+}
+body {
+  margin: 0;
+  padding: 2rem;
+}
+.screen-group {
+  display: grid;
+  gap: 1rem;
+}
+.screen-card {
+  border: 1px solid color-mix(in srgb, CanvasText 20%, Canvas);
+  border-radius: 1rem;
+  max-width: 30rem;
+  padding: 1.5rem;
+}
+.screen-badge {
+  background: color-mix(in srgb, CanvasText 8%, Canvas);
+  border-radius: 1rem;
+  padding: .25em .65em;
+}
