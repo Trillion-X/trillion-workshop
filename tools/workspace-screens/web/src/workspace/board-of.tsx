@@ -80,8 +80,8 @@ export function BoardOf({ boardId, title, source }: { boardId: string; title: st
     };
     let unmount: (() => void) | null = null;
     let gone = false;
-    void Promise.all([import('./tool-screen'), import('./screen-mounts')]).then(([module, mounts]) => {
-      if (!gone) unmount = module.mountToolScreen(element, { surfaceInput: { tool_id: 'tool:screen-board', board_id: boardId, title, source: handed } }, mounts.screens);
+    void import('./tool-screen').then(module => {
+      if (!gone) unmount = module.mountToolScreen(element, { surfaceInput: { tool_id: 'tool:screen-board', board_id: boardId, title, source: handed } });
     });
     return () => { gone = true; unmount?.(); };
   }, [boardId, title, source.key, inline]);

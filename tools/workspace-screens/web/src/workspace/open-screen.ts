@@ -11,6 +11,7 @@ import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-in
 import type { StateAction } from '../../../../ui/show/screen-state';
 import { screenOfAddress } from './addresses.mjs';
 import { answerTarget, readInputValue, useBitfieldData } from './records';
+import type { Mount } from './lazy-screen';
 import surfaces from './screens.mjs';
 
 /** One screen this person is offered, as its row reads (src/workspace/screens.mjs `surfaceOfScreenTool`). */
@@ -23,6 +24,16 @@ export type OfferedScreen = {
 };
 
 let SCREEN_LIST = { input: 'placeable-surface-list-by-address-label', params: { addressLabel: surfaces.address_label } };
+let mountOfferedScreen: (row: OfferedScreen) => Mount | undefined = () => undefined;
+
+/** The host supplies how an offered screen opens in this document. */
+export function setScreenMountLookup(find: (row: OfferedScreen) => Mount | undefined): void {
+  mountOfferedScreen = find;
+}
+
+export function screenMountFor(row: OfferedScreen): Mount | undefined {
+  return mountOfferedScreen(row);
+}
 /** A page whose screens are another list's rows (a site's members page: `placeable-surface-list::<placement>`) names it
  *  here once, before anything opens, so a screen made of screens finds its pieces among that page's own rows. */
 export function offerScreensFrom(addressLabel: string): void {

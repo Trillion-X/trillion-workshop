@@ -16,7 +16,7 @@
 
 import { mountScreenState } from '../../../../ui/show/screen-state';
 import type { ScreenProps, Unmount, WarmMount } from './lazy-screen';
-import { offeredScreens, goTo, surfaceOf } from './open-screen';
+import { offeredScreens, goTo, surfaceOf, setScreenMountLookup } from './open-screen';
 import { mountScreenArranged, provideLeadMount } from './screen-own-arrangement';
 
 type Request = { sourceBytes?: { address_label?: string }; screenPlace?: HTMLElement | { element: HTMLElement }; props?: ScreenProps };
@@ -34,6 +34,10 @@ function keyOfLabel(label: string, prefix: string): string {
 
 /** Installs the runner for an app whose screens list is `addressLabel` (`placeable-surface-list::<app>`). */
 export function installScreenRunner(screens: Record<string, WarmMount>, addressLabel: string, around: Around = (element, _shown, mount) => mount(element)): void {
+  setScreenMountLookup(row => {
+    const entry = row.package_entry;
+    return entry && (screens[entry.entry_name] ?? screens[`${entry.package_name}/${entry.entry_name}`]);
+  });
   const prefix = `package::${addressLabel.split('::').at(-1)}::entry-bytes::`;
   (globalThis as Record<string, unknown>).__THINGS_TO_PUT_ON_SCREEN__ = {
     putSourceBytesOnScreen(request: Request) {

@@ -34,6 +34,7 @@ import { mountScreenState, releaseScreenState } from '../../../../ui/show/screen
 import { slotOf } from '../../../../ui/show/pane-slots';
 import type { JsonSchema } from '../../../../ui';
 import { readJson, READ_MOST_MS } from './api';
+import { screenMountFor } from './open-screen';
 import { mountReactSurface } from '../../../../ui/show/react-surface-mount';
 import { IsolatedModuleSurface } from '../../../../ui';
 import { moduleSurfaceScopeKey } from '../../../../ui/show/isolated-module-surface/module-surface-requests.mjs';
@@ -99,7 +100,9 @@ const webAddressShow: Show = (element, tool, screen, props, screens) => {
 };
 
 const appEntry: Show = (element, tool, screen, props, screens) => {
-  const mount = screen.entry ? screens[screen.entry] : undefined;
+  const mount = screen.entry ? screens[screen.entry] ?? screenMountFor({
+    id: tool.id, package_entry: { package_name: '', entry_name: screen.entry },
+  }) : undefined;
   if (!mount) return unavailable(element);
   // The tool's loading rows let go of the pane first: a screen whose code is already here mounts at once and, as a
   // React screen, adds its own box beside whatever the pane held, so it would draw under "Loading the tool".
@@ -332,7 +335,7 @@ function showOffered(element: HTMLElement, tool: Descriptor, screen: Screen, pro
 }
 
 /** The tool named in the tab's input (`tool_id`, or the rest of a /use/ address), shown as its own screen says. */
-export function mountToolScreen(element: HTMLElement, props: Props, screens: Record<string, Mount>): Unmount {
+export function mountToolScreen(element: HTMLElement, props: Props, screens: Record<string, Mount> = {}): Unmount {
   let latestProps = props;
   const named = String(props.surfaceInput?.tool_id ?? '');
   const id = named && !named.includes(':') ? `tool:${named}` : named;

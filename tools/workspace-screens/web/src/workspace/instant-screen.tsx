@@ -35,13 +35,12 @@ import { readWithKeptAnswers } from '../../../../ui/show/request/kept-answers';
 import { catalogOf, choose, createAnswers, decide, keepAsk, keptAsks, NO_PICK, rank, removeAsk, renameAsk, INSTANT_SCREENS } from '../instant-screens.mjs';
 import { fillInputs } from '../input-parsers.mjs';
 import { postJson, readJson } from './api';
-import { openScreenOn, useOfferedScreens, type OfferedScreen } from './open-screen';
+import { openScreenOn, screenMountFor, useOfferedScreens, type OfferedScreen } from './open-screen';
 import { updateWorkspacePreferenceDurably, useWorkspacePreference } from './records';
 import { onStoreChange } from './store-changes';
 import { FILLED_INPUTS, filledInputs, type ToolInputSchema } from './tool-inputs';
 import { toolScreenRequest } from './tool-screen-requests.mjs';
 import { reasonOf } from './failure';
-import { screens } from './screen-mounts';
 import type { Unmount } from './lazy-screen';
 
 type Entry = { key: string; kind: 'kept' | 'screen'; screen: string; input: Record<string, unknown>; label: string; icon?: string; about: string; source: { tool_id?: string; made?: boolean; ask_id?: string } };
@@ -167,7 +166,7 @@ function PickedScreen({ entry, row, filled }: { entry: Entry; row: OfferedScreen
   const entryName = row?.package_entry?.entry_name;
   React.useLayoutEffect(() => {
     const where = place.current;
-    const mount = entryName ? screens[entryName] : undefined;
+    const mount = row ? screenMountFor(row) : undefined;
     if (!where || !mount) return;
     const letGo = (one: Mounted | null) => { if (!one) return; one.stop(); one.unmount(); one.host.remove(); };
     if (waiting.current?.key === entry.key) { waiting.current.unmount.update?.({ surfaceInput: input }); return; }
@@ -205,7 +204,7 @@ function PickedScreen({ entry, row, filled }: { entry: Entry; row: OfferedScreen
     watch.observe(host, { childList: true, subtree: true, attributes: true });
     timer = setTimeout(show, settings.swap_after_ms);
     if (drawn()) show();
-  }, [entry, entryName, input]);
+  }, [entry, entryName, input, row]);
   React.useEffect(() => () => {
     for (const one of [waiting.current, visible.current]) { if (!one) continue; one.stop(); one.unmount(); one.host.remove(); }
     waiting.current = null;
