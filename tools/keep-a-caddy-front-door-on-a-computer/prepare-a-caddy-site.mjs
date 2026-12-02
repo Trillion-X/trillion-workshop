@@ -251,10 +251,13 @@ const wholeFile = (site, texts) => {
 export async function prepare(given, { pages } = {}) {
   const { site, ...unit } = given;
   if (site === null || typeof site !== 'object') throw new Error(`unit ${given.unit} needs site: the names, routes and pools Caddy serves`);
+  if (site.keep_existing_pages === true && !site.pages_root) throw new Error('caddy.keep_existing_pages needs pages_root');
   const texts = await routeTexts(site);
   const text = (site.site_file ? wholeFile(site, texts) : blockPerName(site, texts)) + innerDoors(site);
   const caddyfile = { path: CADDYFILE, text, check: [site.binary ?? 'caddy', 'validate', '--config', '{file}', '--adapter', 'caddyfile'], then: [...logFileOwner(site, unit), ['systemctl', 'reload', unit.unit]] };
-  const served = site.pages_root ? pageFiles(site, [...(pages ?? []), ...await madePages(site)]).map(file => ({ ...file, then: [] })) : [];
-  // The pages folder is the site's whole: a page that left the person's pages folder leaves the computer too (owned_folders).
-  return { unit: { ...unit, files: [...(unit.files ?? []), caddyfile, ...served], ...(site.pages_root ? { owned_folders: [...(unit.owned_folders ?? []), site.pages_root] } : {}) } };
+  const ownedPages = site.pages_root && site.keep_existing_pages !== true;
+  const suppliedPages = site.pages_root ? [...(pages ?? []), ...await madePages(site)] : [];
+  const served = ownedPages || suppliedPages.length ? pageFiles(site, suppliedPages).map(file => ({ ...file, then: [] })) : [];
+  // A row can keep serving existing pages while writing only the files it supplies. Omitting whole-folder ownership keeps unlisted files in place.
+  return { unit: { ...unit, files: [...(unit.files ?? []), caddyfile, ...served], ...(ownedPages ? { owned_folders: [...(unit.owned_folders ?? []), site.pages_root] } : {}) } };
 }

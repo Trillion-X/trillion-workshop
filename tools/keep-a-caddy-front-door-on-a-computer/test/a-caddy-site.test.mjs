@@ -169,6 +169,21 @@ test('every page the request hands in lands under pages_root, byte for byte, bin
   await assert.rejects(siteFile(noRoot), /needs pages_root/);
 });
 
+test('an existing pages folder still serves the same routes and is never pruned by an apply', async () => {
+  const unit = { unit: 'caddy.service', site: single };
+  const original = (await prepare(unit, { pages: PAGES })).unit;
+  const site = { ...single, keep_existing_pages: true };
+  const kept = (await prepare({ ...unit, site })).unit;
+  assert.deepEqual(kept.files, original.files.filter(file => file.path === '/etc/caddy/Caddyfile'));
+  assert.deepEqual(original.owned_folders, [single.pages_root]);
+  assert.deepEqual(kept.owned_folders ?? [], []);
+
+  const withPages = (await prepare({ ...unit, site }, { pages: PAGES })).unit;
+  assert.deepEqual(withPages.files, original.files);
+  assert.deepEqual(withPages.owned_folders ?? [], []);
+  await assert.rejects(prepare({ ...unit, site: { ...site, pages_root: undefined } }), /keep_existing_pages needs pages_root/);
+});
+
 test('a certificate-only site keeps the certificate of its name or address with its profile and serves nothing', async () => {
   const file = await siteFile({ site_file: 'certificate-only', door_host: '192.0.2.10', certificate_profile: 'shortlived', grace_period: '5s' });
   assert.match(file.text, /^192\.0\.2\.10 \{\n\ttls \{\n\t\tissuer acme \{\n\t\t\tprofile shortlived\n\t\t\}\n\t\}\n\trespond 404\n\}$/m);
