@@ -5,8 +5,10 @@
 //   --into passages   keeps the video_transcripts rows as passages (the table every transcript, X like and bookmark of
 //                     the person is searched in: id = md5(came_from), came_from = TRANSCRIPT_ID#N, words cut into
 //                     passages of at most about 2,000 characters at a sentence end, as the Nov 21 2026 move cut them).
-//                     A transcript kept again replaces its passages: the same ids are updated and passages past its new
-//                     last one are removed.
+//                     A transcript kept again writes its passages: the same ids are updated, new ones are added, and
+//                     passages past its new last one stay as they were (counted as `past_last`). Nothing is ever deleted
+//                     (Dec 1 2026: copy and keep tools never remove rows the batch did not name; a scratch copy of this
+//                     pattern wiped 115 customer comments and 279 changelog rows).
 //   --schema NAME     keeps every other table's rows in NAME.TABLE: a row whose id is there is updated (a value it
 //                     leaves empty keeps the old one); a new id is inserted. video_transcripts is never kept here.
 // 500 rows per statement, one transaction per file. The connection address is read from standard input, so it is never
@@ -54,7 +56,7 @@ export function passagesOf(row) {
   }));
 }
 
-async function keepPassages(client, rows) {
+export async function keepPassages(client, rows) {
   const list = rows.flatMap(passagesOf);
   for (let i = 0; i < list.length; i += 500) {
     await client.query(`insert into passages (id, came_from, words, source_kind, source_url, creator, published, title)
@@ -64,10 +66,10 @@ async function keepPassages(client, rows) {
         creator = excluded.creator, published = excluded.published, title = excluded.title`, [JSON.stringify(list.slice(i, i + 500))]);
   }
   const counts = rows.map(row => ({ id: row.id, last: passagesOf(row).length }));
-  const removed = await client.query(`delete from passages p using jsonb_to_recordset($1::jsonb) as c(id text, last int)
-    where split_part(p.came_from, '#', 1) = c.id and split_part(p.came_from, '#', 2) ~ '^[0-9]+$'
+  const past = await client.query(`select count(*)::int as n from passages p join jsonb_to_recordset($1::jsonb) as c(id text, last int)
+    on split_part(p.came_from, '#', 1) = c.id and split_part(p.came_from, '#', 2) ~ '^[0-9]+$'
       and split_part(p.came_from, '#', 2)::int > c.last`, [JSON.stringify(counts)]);
-  return { passages: list.length, removed: removed.rowCount };
+  return { passages: list.length, past_last: past.rows[0].n };
 }
 
 async function keepInSchema(client, schema, table, rows, columns) {
