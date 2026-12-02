@@ -11,13 +11,10 @@
 //   GET  <base>span?identity=1f:<hex>&offset=N&length=N[&relay=1]   one span's bytes, raw, from the first byte the store sends (no
 //                    file on disk); with `relay=1` the asker hands the bytes on and tells its own deliveries, so none is counted here
 //   POST <base>call  {"name": OPERATION, "arguments": {...}} any account files operation (find_file, search_files, ...), JSON
-//   POST <base>delivered  {"bytes": N}   a relay's bytes handed to its own callers, added to this process's reader row
-//                    (src/account_files/usage.rs)
-//   GET  <base>placed   {"source": IDENTITY}: this program is built from the placed Workshop's source (it would not have started
-//                    otherwise); an older program has no such route, and its starter refuses it
-//
-// It starts only when it is built from the placed Workshop's source (src/source_identity.rs, checked in src/main.rs): a copy of
-// the reader never runs (Dec 2 2026: copies kept reading whole blocks after the fix reached main).
+//   POST <base>delivered  {"callers": {LABEL: {"read_bytes": N, "delivered_bytes": N}}}   a relay's bytes, by caller label (the lane
+//                    or run it serves), read for and handed on to each caller since it last told: added to this process's reader
+//                    row (src/account_files/usage.rs `callers`), so each lane reports its own bytes
+//   GET  <base>alive   {"least_stream_version": N}: the run answers (a stream probes a shared run with it)
 //
 // The first line on stdout is `<base>` (`http://127.0.0.1:<port>/<random>/`). Why: since 1:40 AM CST Dec 2 2026 every engine
 // `tools:run` of tool:your-files was refused (its tool source's key list was empty) and every editor stopped; and through the
@@ -118,9 +115,18 @@ struct Span {
     relay: Option<String>,
 }
 
+/// What a relay tells: by caller label, the bytes it read for the caller and handed on to it since it last told.
 #[derive(Deserialize)]
 struct Delivered {
-    bytes: u64,
+    callers: std::collections::BTreeMap<String, CallerBytes>,
+}
+
+#[derive(Deserialize)]
+struct CallerBytes {
+    #[serde(default)]
+    read_bytes: u64,
+    #[serde(default)]
+    delivered_bytes: u64,
 }
 
 #[derive(Deserialize)]
@@ -168,7 +174,7 @@ pub fn run(namespace: Arc<Namespace>, idle: Option<std::time::Duration>) -> Resu
             .route(&format!("/{route}/span"), get(span))
             .route(&format!("/{route}/call"), post(call))
             .route(&format!("/{route}/delivered"), post(delivered))
-            .route(&format!("/{route}/placed"), get(placed))
+            .route(&format!("/{route}/alive"), get(alive))
             .with_state(reads);
         println!("http://{host}/{route}/");
         std::io::stdout().flush()?;
@@ -302,25 +308,28 @@ async fn span(State(reads): State<Arc<Reads>>, headers: HeaderMap, Query(asked):
     response
 }
 
-/// A relay's bytes handed to its own callers: added to this process's reader row for the account.
+/// A relay's bytes by caller label: added to this process's reader row for the account (its total and its `callers`).
 async fn delivered(State(reads): State<Arc<Reads>>, headers: HeaderMap, body: Bytes) -> Response {
     if !local(&reads, &headers) {
         return refused("not_here");
     }
-    let Ok(Delivered { bytes }) = serde_json::from_slice::<Delivered>(&body) else { return refused("original_input_refused") };
+    let Ok(Delivered { callers }) = serde_json::from_slice::<Delivered>(&body) else { return refused("original_input_refused") };
     let namespace = &reads.namespace;
-    live_namespace::account_files::usage::Meters::global().tally(&namespace.state, &namespace.store, &namespace.account).delivered(bytes);
+    let tally = live_namespace::account_files::usage::Meters::global().tally(&namespace.state, &namespace.store, &namespace.account);
+    for (caller, bytes) in callers {
+        tally.delivered_to(&caller, bytes.read_bytes, bytes.delivered_bytes);
+    }
     let mut response = Response::new(Body::empty());
     *response.status_mut() = StatusCode::NO_CONTENT;
     response
 }
 
-/// The source this program is built from, which is the placed Workshop's (`serve-reads` does not start otherwise).
-async fn placed(State(reads): State<Arc<Reads>>, headers: HeaderMap) -> Response {
+/// The run answers: a stream probes a shared run with it before it reuses it.
+async fn alive(State(reads): State<Arc<Reads>>, headers: HeaderMap) -> Response {
     if !local(&reads, &headers) {
         return refused("not_here");
     }
-    let mut response = Response::new(Body::from(json!({ "source": live_namespace::BUILT_FROM }).to_string()));
+    let mut response = Response::new(Body::from(json!({ "least_stream_version": least_stream_version() }).to_string()));
     response.headers_mut().insert(header::CONTENT_TYPE, header::HeaderValue::from_static("application/json"));
     response
 }

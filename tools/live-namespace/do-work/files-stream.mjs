@@ -1,7 +1,6 @@
 /**
- * Seekable media input over the person's Files raw spans. Only the placed Workshop's copy of this file reads Files: a copy that
- * differs refuses before its first read and names the placed file (the-placed-copy.mjs; Dec 2 2026, copies kept reading whole
- * blocks after the fix). Two roads, one stream server:
+ * Seekable media input over the person's Files raw spans. Any copy at the current `streamVersion` may read, wherever it lives:
+ * the Files program refuses an older stream (src/serve/reads.json `least_stream_version`). Two roads, one stream server:
  *   - direct (`directReader`): on the computer that holds this tool's program, the program itself reads Files
  *     (`live-namespace serve-reads`, src/serve/reads.rs), with each held value its settings name handed on a pipe from this
  *     computer's vault reader, never an argument, a file or a line of output (as send-files-from-this-computer.mjs starts
@@ -18,11 +17,8 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { refuseUnlessPlaced } from './the-placed-copy.mjs';
 
-/** The files of this reader that must be the placed Workshop's copies before it reads one byte. */
-const readerFiles = [import.meta.url, new URL('./the-placed-copy.mjs', import.meta.url).href];
-// How often a direct reader tells its Files program the bytes it handed to its callers since it last told (`delivered`).
+// How often a direct reader tells its Files program, by caller, the bytes it read and handed on since it last told (`delivered`).
 const deliveredEveryMilliseconds = 5_000;
 // A shared Files program ends after this long with no span or call (`serve-reads --idle-seconds`). Why (Dec 2 2026, 12:31 PM CST):
 // each cutter build started its own program, and its start (two connections to the rows' database across the ocean, each a TLS
@@ -38,7 +34,7 @@ const sharedStartWaitMilliseconds = 60_000;
  * from before 293e16a96 fetched up to 72 MiB for each 1 KiB asked). Raise it, and the program's least version, with any change
  * every caller must get.
  */
-export const streamVersion = 5;
+export const streamVersion = 6;
 const identityPattern = /^(?:1f|12):[a-f0-9]{64}$/;
 const refusal = 'A Files identity must match ' + identityPattern.source;
 const blockBytes = 2 * 1024 * 1024;
@@ -73,7 +69,6 @@ const retrySeconds = 300;
 const idleMilliseconds = 120_000;
 
 export async function filesReader(cli, invoked) {
-  refuseUnlessPlaced(readerFiles);
   const shell = await import(pathToFileURL(cli));
   const site = shell.siteOf({ invoked });
   shell.speakFor(site);
@@ -115,13 +110,8 @@ export async function filesReader(cli, invoked) {
   return rangeReader(ask, codeOf);
 }
 
-/**
- * The one Files program a reader on this computer runs: the placed Workshop's tools/live-namespace (the place
- * the-placed-copy.mjs `placeFile` names) built with `cargo build --release --manifest-path <place>/tools/live-namespace/Cargo.toml
- * --target-dir ~/.local/share/live-namespace/placed` (src/source_identity.rs `PLACED_BUILD` names the same folder). The program
- * itself refuses to serve reads when it is not built from the placed source.
- */
-export const placedProgram = join(homedir(), '.local', 'share', 'live-namespace', 'placed', 'release', 'live-namespace');
+/** The one Files program every reader on this computer runs, kept current by the release owner. */
+export const currentProgram = join(homedir(), '.local', 'share', 'live-namespace', 'current', 'live-namespace');
 /** The settings of a run on the computer that holds the files and the code: the held names each descriptor carries. */
 export const directSettings = fileURLToPath(new URL('../on-a-computer/send-files-settings.json', import.meta.url));
 
@@ -131,7 +121,7 @@ export const directSettings = fileURLToPath(new URL('../on-a-computer/send-files
  * (`<reader> read NAME` writes NAME's value on stdout, for a pipe only); `FILES_STATE` the run's own folder.
  */
 export function roadOf(environment = process.env) {
-  const program = environment.FILES_PROGRAM || placedProgram;
+  const program = environment.FILES_PROGRAM || currentProgram;
   const reader = environment.FILES_VAULT_READER || '';
   const state = environment.FILES_STATE || join(environment.XDG_STATE_HOME || join(homedir(), '.local', 'state'), 'live-namespace', 'reads');
   const here = Boolean(reader) && existsSync(program) && existsSync(reader);
@@ -155,7 +145,7 @@ export async function startDirect(road, shared) {
 
 /**
  * The one Files program every stream on this computer shares: the run named in `<state>/shared-reader.json` when it is alive, is
- * the same program file (its device, inode, size and change time) at the same stream version, and answers `placed`; else a new one
+ * the same program file (its device, inode, size and change time) at the same stream version, and answers `alive`; else a new one
  * started detached with `--idle-seconds` (one starter at a time, by `<state>/shared-reader.lock`), its address kept in that file
  * (owner-only, as the folder is), its own messages in `<state>/shared-reader.log`. A run that was replaced (the program rebuilt, the
  * place moved) ends by itself once idle. `FILES_SHARED=0` starts a program for this stream alone (`startDirect`).
@@ -211,14 +201,14 @@ function programIdentity(program) {
   return [facts.dev, facts.ino, facts.size, Math.round(facts.ctimeMs)].join(':');
 }
 
-/** The shared run named in `named`, when it is alive, the same program at this stream's version, and answers `placed`. */
+/** The shared run named in `named`, when it is alive, the same program at this stream's version, and answers `alive`. */
 async function sharedRun(named, program) {
   let facts;
   try { facts = JSON.parse(readFileSync(named, 'utf8')); } catch { return null; }
   if (facts?.program !== program || facts.stream_version !== streamVersion || !Number.isSafeInteger(facts.pid) ||
       !/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}\/$/.test(String(facts.base))) return null;
   try { process.kill(facts.pid, 0); } catch { return null; }
-  const answer = await fetch(facts.base + 'placed', { redirect: 'error', signal: AbortSignal.timeout(2000) }).catch(() => null);
+  const answer = await fetch(facts.base + 'alive', { redirect: 'error', signal: AbortSignal.timeout(2000) }).catch(() => null);
   await answer?.body?.cancel();
   return answer?.ok ? { base: facts.base, run: null, shared: true } : null;
 }
@@ -260,27 +250,17 @@ async function startDirectOnce({ program, reader, state, settings }, { idleSecon
 }
 
 /**
- * Files spans read by this computer's own Files program (`serve-reads`), no engine between. The program must say it is built from
- * the placed Workshop's source (`placed`): a build from a copy refuses to start, and an older build, which does not answer
- * `placed`, is refused here. Every span is asked as a relay (`relay=1`): the program then counts no delivery for it, and this
- * reader tells it the bytes it handed to its own callers (`delivered`), so the program's reader row compares the bytes it read
- * from the byte store with the bytes that reached a caller.
+ * Files spans read by this computer's own Files program (`serve-reads`), no engine between. Every span is asked as a relay
+ * (`relay=1`): the program then counts no delivery for it, and this reader tells it, by caller label, the bytes it read for that
+ * caller and the bytes it handed on to it (`delivered`), so the program's reader row compares the bytes read from the byte store
+ * with the bytes that reached each caller (each lane reports its own).
  */
 export async function directReader(road = roadOf(), environment = process.env) {
-  refuseUnlessPlaced(readerFiles);
   // Shared by every stream on this computer unless FILES_SHARED=0 (then this stream's own, ended with it).
   const shared = environment.FILES_SHARED !== '0';
   const start = () => shared ? startShared(road) : startDirect(road);
   let { base, run } = await start();
   if (run) process.once('exit', () => run.kill());
-  const placed = await fetch(base + 'placed', { redirect: 'error' }).catch(() => null);
-  if (!placed?.ok) {
-    run?.kill();
-    throw Object.assign(new Error('Refused: the Files program ' + road.program + ' does not say it is built from the placed ' +
-      'Workshop source; run ' + placedProgram + ', built from the placed tools/live-namespace'),
-    { code: 'not_the_placed_reader', permanent: true });
-  }
-  await placed.body?.cancel();
   // A shared program that ended (idle while this stream waited, or stopped) is found again or started again, once for all the
   // reads that found it gone; the read that found it asks again through the retry (rangeReader).
   let renewing = null;
@@ -290,13 +270,19 @@ export async function directReader(road = roadOf(), environment = process.env) {
     if (gone(error)) await renew().catch(() => {});
     throw error;
   });
-  let untold = 0;
+  // Bytes not yet told, by caller label: {read_bytes, delivered_bytes}.
+  let untold = new Map();
   const tell = () => {
-    if (!untold) return Promise.resolve();
-    const bytes = untold;
-    untold = 0;
+    if (!untold.size) return Promise.resolve();
+    const callers = Object.fromEntries(untold);
+    untold = new Map();
     return reach('delivered', { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ bytes }) }).then(response => response.body?.cancel(), () => { untold += bytes; });
+      body: JSON.stringify({ callers }) }).then(response => response.body?.cancel(), () => {
+      for (const [who, counts] of Object.entries(callers)) {
+        read.counted(who, 'read_bytes', counts.read_bytes);
+        read.counted(who, 'delivered_bytes', counts.delivered_bytes);
+      }
+    });
   };
   setInterval(tell, deliveredEveryMilliseconds).unref();
   const ask = (identity, from, length, signal) => reach('span?' + new URLSearchParams({
@@ -311,7 +297,11 @@ export async function directReader(road = roadOf(), environment = process.env) {
     return answer.result;
   };
   read.run = run;
-  read.delivered = bytes => { untold += bytes; };
+  // `field` is read_bytes or delivered_bytes.
+  read.counted = (who, field, bytes) => {
+    if (!untold.has(who)) untold.set(who, { read_bytes: 0, delivered_bytes: 0 });
+    untold.get(who)[field] += bytes;
+  };
   read.tellDelivered = tell;
   return read;
 }
@@ -413,6 +403,8 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   const count = (who, field, bytes) => {
     if (!meter.has(who)) meter.set(who, { served_bytes: 0, read_bytes: 0 });
     meter.get(who)[field] += bytes;
+    // The direct road tells its program the same counts by caller (its reader row's `callers`).
+    read.counted?.(who, field === 'served_bytes' ? 'delivered_bytes' : 'read_bytes', bytes);
   };
   const records = new Map(identities.map(identity => {
     if (!identityPattern.test(identity)) throw new Error(refusal + ' (got ' + JSON.stringify(String(identity).slice(0, 80)) + ')');
@@ -688,7 +680,6 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
           offset += part.length;
           taken += part.length;
           record.requested += part.length;
-          read.delivered?.(part.length);
           count(who, 'served_bytes', part.length);
           if (!response.write(part)) {
             const flow = new AbortController();
