@@ -9,7 +9,7 @@
     "tool:run-a-workflow"
   ],
   "instructions": [
-    "1. Name each computer by its pin, and each component to judge with: a label, the Workshop repository on this computer and a full commit (or a ref such as origin/main).",
+    "1. Name each computer by its pin, and each engine to judge with: a label and a wf, an absolute path to a wf program or a trillion-rust repository on this computer with a full commit (or a ref such as origin/main), from which wf is built once per commit.",
     "2. Pick a keep folder; the second run reads back every row and judgement it already holds.",
     "3. Call tools:run with tool tool:check-stored-workflow-rows and input {command, computers, judge_with, keep_folder}.",
     "4. Read failing: each row with its database, recipe and, by label, each refusal {workflow, said}; unread names every connection that could not be read."
@@ -17,7 +17,7 @@
   "worked_examples": [
     {
       "title": "A row whose used workflow joins two steps twice",
-      "ask": "Would the workflow engine at commit 0c993e81f refuse any of my stored workflows?",
+      "ask": "Would the workflow engine at trillion-rust origin/main refuse any of my stored workflows?",
       "mcp": {
         "server": "{cli}",
         "tool": "do_one_thing_in_my_account",
@@ -37,8 +37,10 @@
               "judge_with": [
                 {
                   "label": "now",
-                  "repo": "/srv/workshop",
-                  "commit": "0c993e81f396675212097f6a733242d9517e8808"
+                  "wf": {
+                    "repo": "/srv/trillion-rust",
+                    "ref": "origin/main"
+                  }
                 }
               ],
               "keep_folder": "/srv/workshop/.git/check-stored-workflow-rows",
@@ -51,5 +53,5 @@
       "hands_back": "{\"passing\":1,\"failing\":[{\"place\":\"one:5432/shared\",\"recipe\":\"workflow:send\",\"pass\":false,\"fails\":{\"now\":[{\"workflow\":\"workflow:send#each\",\"said\":\"InvalidWorkflow { reason: \\\"Two edges join step 'send' to step 'mark'\\\", hint: \\\"Keep one edge per pair of steps and say in its one kind and condition everything that should open the next step.\\\" }\"}]}}]}"
     }
   ],
-  "drafted_from": "tools/check-stored-workflow-rows/what-this-tool-does-and-how-to-run-it.json and test/check-stored-workflow-rows.test.mjs, Nov 29 2026"
+  "drafted_from": "tools/check-stored-workflow-rows/what-this-tool-does-and-how-to-run-it.json and test/check-stored-workflow-rows.test.mjs, Nov 29 2026; the engine is wf check since Dec 1 2026"
 }

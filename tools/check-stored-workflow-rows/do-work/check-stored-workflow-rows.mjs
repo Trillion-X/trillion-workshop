@@ -2,8 +2,8 @@
 //
 // Purpose
 //   tool:check-stored-workflow-rows: read every stored workflow row on every computer named (read-stored-rows.mjs), and
-//   judge each one with each named workflow component (check-with-the-engine.mjs): the component a computer runs today, a
-//   candidate commit that is about to be published, or both. It answers pass or fail for every row under every component,
+//   judge each one with each named wf (check-with-the-engine.mjs; `wf check`): the wf a computer runs today, one built from
+//   a trillion-rust commit that is about to be published, or both. It answers pass or fail for every row under every wf,
 //   with the engine's own words for each refusal.
 //
 //   node do-work/check-stored-workflow-rows.mjs < input.json     (prints one JSON answer)
@@ -12,13 +12,15 @@
 //   command       the person's own command that runs `op` (its first word the program, then its leading words): it holds the
 //                 sign-in, so nothing here holds a key.
 //   computers     [{pin}]: each computer whose held connections are read, met by its pin.
-//   judge_with    [{label, repo, commit | ref | place_folder} | {label, unknown}]: each component judged by: the Workshop repository and the full commit (or
-//                 a ref such as origin/main, read as the repository holds it now, never fetched) whose built workflow
-//                 component is read (a git object; no checkout). place_folder is a computer's placed copy of the repository
-//                 (a git folder): its HEAD is read when the check runs, so no commit is stored. {label, unknown: words} is a
-//                 computer whose placed commit cannot be read: it is answered in judged_by as {label, placed_on: words}, judges nothing. Two labels naming one component's bytes are judged once.
-//   keep_folder   an absolute folder for the rows (by md5) and the judgements (by component and md5) kept between runs.
-//   wasmtime      the program and leading words that run a WebAssembly component (default ["wasmtime"]).
+//   judge_with    [{label, wf, repo?, commit | ref | place_folder?} | {label, unknown}]: each judge. `wf` is the engine that
+//                 judges: an absolute path to a wf program (a computer's placed wf), or {repo, commit | ref} of a
+//                 trillion-rust repository (a ref such as origin/main is read as the repository holds it now, never fetched),
+//                 whose wf is built once per commit into keep_folder/wf/COMMIT/ with that commit's tools/workflow-host/build-wf.sh.
+//                 The Workshop part (`repo` and the full `commit`, a `ref`, or `place_folder`, a computer's placed copy of the
+//                 Workshop repository, whose HEAD is read when the check runs) names the cards answer_paths reads; it is
+//                 needed only with answer_paths. {label, unknown: words} is a computer whose placed commit cannot be read: it is
+//                 answered in judged_by as {label, placed_on: words}, judges nothing. Two labels naming one wf's bytes are judged once.
+//   keep_folder   an absolute folder for the rows (by md5), the wf builds and the judgements (by wf and md5) kept between runs.
 //   connections   optional: only these connection names are read.
 //   rows          optional: [{place, recipe, definition}] judged as given, with no read (a definition may be any JSON value,
 //                 or text that is not JSON).
@@ -27,12 +29,12 @@
 //                 refuse fails under the label "the database save triggers", with the database's words. Needs computers.
 //   answer_paths  optional: true also judges every read of a step's answer (a binding {from: "steps", key, path:
 //                 "output...."}) against the output_schema of the card of the tool that step asks, read from each judge_with
-//                 commit's own cards (check-answer-paths.mjs). A read the card does not hold fails under the label "the step
+//                 Workshop commit's own cards (every judge_with entry then names its Workshop commit) (check-answer-paths.mjs). A read the card does not hold fails under the label "the step
 //                 answer paths" (with " at LABEL" when judge_with names more than one).
 //   switch_inputs optional: true also reads, on each computer, the definitions switched-on wakes carry in their switch input
 //                 (wake:list {inputs: true}), and judges them as rows of the place `switch:PIN`, named `TOOL WAKE`. Needs
 //                 computers.
-//   width         optional: how many component starts run at once (default 6).
+//   width         optional: how many `wf check` starts run at once (default 6).
 //   only_failing  optional: answer `failing` and the count `passing`, not every row (a workflow step's answer stays small).
 //   roads_kept_hours  optional: read only the road of each place that held rows at the last full listing (kept in
 //                 keep_folder/roads.json), when that listing is younger than this many hours; a run without it lists every
@@ -40,19 +42,19 @@
 //                 from the next full listing on.
 //
 // Answer
-//   {judged_by: [{label, commit, component_blake3}], places: [{place, database, roads, rows, failing, no_rows?}],
+//   {judged_by: [{label, commit?, wf_blake3, wf: {path} | {commit}}], places: [{place, database, roads, rows, failing, no_rows?}],
 //    (with save_triggers each place also has save_triggers: {road?, judged, refused, unjudged, not_judged?})
 //    unread: [{pin, credential?, said}], rows: [{place, recipe, md5, pass, switched_off?, fails?: {label: [{workflow, said}]}}],
 //    passing: how many rows pass under every label, failing: the rows that fail under any label, seconds}
-//   A row that cannot be judged (the component gave no judgement) stops the run with {error}: no answer reads a row as
-//   passing that no component judged.
+//   A row that cannot be judged (`wf check` gave no judgement) stops the run with {error}: no answer reads a row as
+//   passing that no wf judged.
 //
 // AI Assistant Directive: the documentation here is part of the design; keep it as detailed as the code.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { componentBytes, eachAtMost, judgeRow, programPath, readyComponent } from './check-with-the-engine.mjs';
+import { eachAtMost, judgeRow, programPath, readyWf } from './check-with-the-engine.mjs';
 import { definitionsOf, listPlaces, switchDefinitions } from './read-stored-rows.mjs';
 import { PATHS_LABEL, answerShapes, pathRefusals } from './check-answer-paths.mjs';
 import { SAVE_LABEL, refusalKey, saveRefusals } from './check-save-triggers.mjs';
@@ -63,7 +65,7 @@ const parsed = text => { try { return JSON.parse(text); } catch { return text; }
 const placeHead = folder => execFileSync('git', ['-C', folder, 'rev-parse', '--verify', 'HEAD^{commit}'], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
 const commitOf = ({ repo, ref, place_folder: placeFolder }) => {
   if (placeFolder) return placeHead(placeFolder);
-  if (typeof ref !== 'string' || !ref) throw new Error('a component is named by its commit or a ref');
+  if (typeof ref !== 'string' || !ref) throw new Error('a Workshop commit is named by its commit, a ref or a place_folder');
   return execFileSync('git', ['-C', repo, 'rev-parse', '--verify', `${ref}^{commit}`], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
 };
 const ROADS = 'roads.json';
@@ -90,20 +92,20 @@ function keptRoads({ keep, hours, computers }) {
 /** The whole check, as the tool answers it. */
 export async function checkStoredRows(input) {
   const began = Date.now();
-  const [program, ...lead] = Array.isArray(input.wasmtime) && input.wasmtime.length ? input.wasmtime : ['wasmtime'];
-  const wasmtime = [programPath(program), ...lead];
   const keep = input.keep_folder;
   if (typeof keep !== 'string' || !keep.startsWith('/')) throw new Error('keep_folder is an absolute folder');
-  if (!Array.isArray(input.judge_with) || input.judge_with.length === 0) throw new Error('judge_with names at least one component: [{label, repo, commit}]');
+  if (!Array.isArray(input.judge_with) || input.judge_with.length === 0) throw new Error('judge_with names at least one judge: [{label, wf}]');
 
-  const components = new Map();
-  const judgedBy = input.judge_with.map(({ label, repo, commit: named, ref, place_folder: placeFolder, unknown }) => {
+  const engines = new Map();
+  const judgedBy = input.judge_with.map(({ label, wf, repo, commit: named, ref, place_folder: placeFolder, unknown }) => {
     if (unknown) return { label, placed_on: `unknown (${unknown})` };
-    const commit = named ?? commitOf({ repo, ref, place_folder: placeFolder });
-    const ready = readyComponent({ bytes: componentBytes({ repo, commit }), keep, wasmtime });
-    if (!components.has(ready.identity)) components.set(ready.identity, { ...ready, labels: [] });
-    components.get(ready.identity).labels.push(label);
-    return { label, commit, component_blake3: ready.identity, repo };
+    const atWorkshop = named !== undefined || ref !== undefined || placeFolder !== undefined;
+    if (!atWorkshop && input.answer_paths) throw new Error(`answer_paths reads the cards at a Workshop commit, and ${label} names none`);
+    const commit = atWorkshop ? named ?? commitOf({ repo, ref, place_folder: placeFolder }) : undefined;
+    const ready = readyWf({ wf, keep });
+    if (!engines.has(ready.identity)) engines.set(ready.identity, { ...ready, labels: [] });
+    engines.get(ready.identity).labels.push(label);
+    return { label, ...(commit ? { commit } : {}), wf_blake3: ready.identity, wf: ready.from, repo };
   });
 
   let places = [];
@@ -134,20 +136,20 @@ export async function checkStoredRows(input) {
     }
   }
 
-  // Each distinct (md5, component) is judged once; a row kept in several places shares its judgement.
+  // Each distinct (md5, wf) is judged once; a row kept in several places shares its judgement.
   const width = Number.isInteger(input.width) && input.width > 0 ? input.width : 6;
   const work = [];
-  for (const component of components.values()) rows.forEach((row, index) => work.push({ component, row, index }));
-  const judged = await eachAtMost(work, width, ({ component, row }) => judgeRow({ component, wasmtime, keep, recipe: row.recipe, md5: row.md5, definition: row.definition }));
+  for (const engine of engines.values()) rows.forEach((row, index) => work.push({ engine, row, index }));
+  const judged = await eachAtMost(work, width, ({ engine, row }) => judgeRow({ engine, keep, recipe: row.recipe, md5: row.md5, definition: row.definition }));
 
   const answers = rows.map(row => ({ place: row.place, recipe: row.recipe, md5: row.md5, pass: true }));
-  work.forEach(({ component, index }, at) => {
+  work.forEach(({ engine, index }, at) => {
     const answer = answers[index];
     if (judged[at].switched_off) answer.switched_off = true;
     if (judged[at].pass) return;
     answer.pass = false;
     answer.fails ??= {};
-    for (const label of component.labels) answer.fails[label] = judged[at].refusals;
+    for (const label of engine.labels) answer.fails[label] = judged[at].refusals;
   });
   if (saved) {
     for (const answer of answers) {
@@ -159,7 +161,7 @@ export async function checkStoredRows(input) {
   }
   if (input.answer_paths) {
     const commits = new Map();
-    // A computer whose placed commit is unknown has no cards to judge by; it is already named in judged_by.
+    // A computer whose placed commit is unknown, or a judge with no Workshop commit, has no cards to judge by; it is already named in judged_by.
     const judged = judgedBy.filter(entry => entry.commit);
     for (const { label, commit, repo } of judged) {
       if (!commits.has(commit)) commits.set(commit, { shapes: answerShapes({ repo, commit }), labels: [] });

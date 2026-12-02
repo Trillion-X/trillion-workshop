@@ -6,7 +6,7 @@
         "id": "tool:check-stored-workflow-rows",
         "label": "Check every stored workflow row with the workflow engine",
         "job": "check every workflow row I keep, in every database each of my computers holds, with the workflow engine my computers run and with one about to be published, and tell me which rows it would refuse and in its own words",
-        "description": "Give the computers to read (each by its pin), the components to judge with (each a label, a Workshop repository on this computer and a full commit: the built workflow component at that commit, the same bytes tool:run-a-workflow runs), a keep folder and the command that runs your engine operations. For each computer it lists the connections it holds and reads workflow_recipes in each database through tool:run-sql-in-my-database (read only, then rollback), one place per server and database however many roads reach it. Each row goes into the component through the road a run reads its row by, and each workflow in its uses, at any depth, is started once on its own, because the engine compiles a used workflow only when a step reaches it. A start the component refuses fails the row, with the engine's words; a start that walks, or whose walk fails at a step, passes. Rows are fetched and judged once per md5 of the definition's text (the database's own fingerprint; a row that changed after its listing is read again by its recipe), and judgements are kept per component, so a second run reads back what it already knows. It answers every row with pass or its refusals per label, the rows that fail, every place with its count, and every connection it could not read with why. A workflow kept switched off (is_active false) is judged as it would be switched on, and its answer says switched_off. Instead of reading, rows: [{place, recipe, definition}] judges the given definitions. roads_kept_hours reads only the databases that held rows at the last full listing; only_failing keeps the answer small for a workflow step.",
+        "description": "Give the computers to read (each by its pin), the engines to judge with (each a label and a wf: an absolute path to a wf program, or a trillion-rust repository on this computer with a full commit or a ref, from which wf is built once per commit; `wf check` is the walk tool:run-a-workflow makes, with no step run, nothing read or written and no secret held), a keep folder and the command that runs your engine operations. For each computer it lists the connections it holds and reads workflow_recipes in each database through tool:run-sql-in-my-database (read only, then rollback), one place per server and database however many roads reach it. Each row goes into `wf check` through the road a run reads its row by, and each workflow in its uses, at any depth, is started once on its own, because the engine compiles a used workflow only when a step reaches it. A start `wf check` refuses fails the row, with the engine's words; a start that walks, or whose walk fails at a step, passes. Rows are fetched and judged once per md5 of the definition's text (the database's own fingerprint; a row that changed after its listing is read again by its recipe), and judgements are kept per wf (its BLAKE3), so a second run reads back what it already knows. It answers every row with pass or its refusals per label, the rows that fail, every place with its count, and every connection it could not read with why. A workflow kept switched off (is_active false) is judged as it would be switched on, and its answer says switched_off. Instead of reading, rows: [{place, recipe, definition}] judges the given definitions. roads_kept_hours reads only the databases that held rows at the last full listing; only_failing keeps the answer small for a workflow step.",
         "status": "active",
         "input_schema": {
           "type": "object",
@@ -56,11 +56,12 @@
                   },
                   "repo": {
                     "type": "string",
-                    "description": "An absolute folder of a Workshop repository on this computer; the component is read from its git objects. Not needed with unknown."
+                    "description": "An absolute folder of a Workshop repository on this computer; the cards answer_paths reads come from its git objects. Needed only with answer_paths."
                   },
                   "commit": {
                     "type": "string",
-                    "pattern": "^[0-9a-f]{40}$"
+                    "pattern": "^[0-9a-f]{40}$",
+                    "description": "The Workshop commit whose cards answer_paths reads."
                   },
                   "ref": {
                     "type": "string",
@@ -68,27 +69,59 @@
                   },
                   "place_folder": {
                     "type": "string",
-                    "description": "A computer's placed copy of the repository (a git folder): its HEAD is read when the check runs, so no commit is stored."
+                    "description": "A computer's placed copy of the Workshop repository (a git folder): its HEAD is read when the check runs, so no commit is stored. Needed only with answer_paths."
                   },
                   "unknown": {
                     "type": "string",
                     "description": "Words saying why this computer's placed commit cannot be read; it is answered as placed_on 'unknown (words)' and judges nothing."
+                  },
+                  "wf": {
+                    "description": "The engine that judges: an absolute path to a wf program (a computer's placed wf), or a trillion-rust repository folder with a full commit or a ref, whose wf is built once per commit into the keep folder by that commit's tools/workflow-host/build-wf.sh. Not needed with unknown.",
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^/"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "repo"
+                        ],
+                        "properties": {
+                          "repo": {
+                            "type": "string",
+                            "description": "An absolute folder of a trillion-rust repository on this computer."
+                          },
+                          "commit": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{40}$"
+                          },
+                          "ref": {
+                            "type": "string",
+                            "description": "A ref such as origin/main, read as the repository holds it now (never fetched), when no commit is given."
+                          }
+                        },
+                        "anyOf": [
+                          {
+                            "required": [
+                              "commit"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "ref"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
                   }
                 },
                 "anyOf": [
                   {
                     "required": [
-                      "commit"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "ref"
-                    ]
-                  },
-                  {
-                    "required": [
-                      "place_folder"
+                      "wf"
                     ]
                   },
                   {
@@ -98,18 +131,11 @@
                   }
                 ]
               },
-              "description": "Each component to judge with: a full commit, or a ref. Two labels naming the same bytes are judged once."
+              "description": "Each judge: a label and its wf, and with answer_paths the Workshop commit whose cards are read. Two labels naming the same wf bytes are judged once."
             },
             "keep_folder": {
               "type": "string",
-              "description": "An absolute folder for the rows and judgements kept between runs."
-            },
-            "wasmtime": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "description": "The program that runs a WebAssembly component, and its leading words (wasmtime unless given)."
+              "description": "An absolute folder for the rows, the wf builds and judgements kept between runs."
             },
             "connections": {
               "type": "array",
@@ -142,7 +168,7 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 32,
-              "description": "How many component starts run at once (6 unless given)."
+              "description": "How many `wf check` starts run at once (6 unless given)."
             },
             "roads_kept_hours": {
               "type": "number",
@@ -294,7 +320,7 @@
           "placement:your-computer"
         ],
         "provenance": {
-          "source": "Nov 29 2026: a workflow-core rule added Nov 21 (two edges may not join one pair of steps) made the stored row workflow:send-the-link-to-each-keyword-commenter fail at run time for 8 days with no one told, and the same day a stored row used a binding the running engine did not know yet. This tool judges every stored row with the engine's own published component, never a second validator. Node's own child_process, the system git and wasmtime; BLAKE3 from content-identity."
+          "source": "Nov 29 2026: a workflow-core rule added Nov 21 (two edges may not join one pair of steps) made the stored row workflow:send-the-link-to-each-keyword-commenter fail at run time for 8 days with no one told, and the same day a stored row used a binding the running engine did not know yet. This tool judges every stored row with the engine's own `wf check`, never a second validator. Node's own child_process, the system git and bash (to build a wf from a commit); BLAKE3 from content-identity."
         }
       }
     }

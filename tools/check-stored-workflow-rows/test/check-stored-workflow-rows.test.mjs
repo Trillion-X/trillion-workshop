@@ -1,16 +1,16 @@
 // tools/check-stored-workflow-rows/test/check-stored-workflow-rows.test.mjs
 //
-// The checker judged by the engine's own published component at fixed Workshop commits (read from this repository's git
-// objects), over made-up rows and a stand-in for the person's command (fake-op.mjs). It needs git and wasmtime on PATH.
-//   0c993e81f (Nov 29 2026): the component after trillion-rust 1a43f43d0 (operator-local bindings, "vars") and the
-//     Nov 21 rule that two edges may not join one pair of steps.
-//   d6fab9c1c (Nov 28 2026): the component before operator-local bindings.
-//   6387051b2 (Nov 21 2026, 3:39 AM CST): the component before the two-edges rule (Workshop 50e2ca14dc, 11:11 AM CST).
+// The checker judged by the engine's own `wf check` (trillion-rust tools/workflow-host), over made-up rows and a stand-in
+// for the person's command (fake-op.mjs). It needs git, and one wf that has `check`: the program WF_CHECK_PROGRAM names, else the
+// wf built beside the trillion-rust checkout. Without one the tests that judge say so and are skipped.
+// The step-answer-path tests read the cards of fixed Workshop commits from this repository's git objects:
+//   0c993e81f (Nov 29 2026): the cards after trillion-rust 1a43f43d0.
+//   d6fab9c1c (Nov 28 2026): the cards before operator-local bindings.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -21,14 +21,31 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repo = execFileSync('git', ['-C', here, 'rev-parse', '--show-toplevel']).toString().trim();
 const NOW = '0c993e81f396675212097f6a733242d9517e8808';
 const BEFORE_LOCALS = 'd6fab9c1caf6eb74246b48f31792c5b9affb6b4e';
-const BEFORE_TWO_EDGES = '6387051b2';
 const full = commit => execFileSync('git', ['-C', repo, 'rev-parse', commit]).toString().trim();
 const keep = mkdtempSync(join(tmpdir(), 'stored-rows-keep-'));
+
+// The wf this computer runs (installed at ~/.local/bin/wf, trillion-rust tools/workflow-host/build-wf.sh), else WF_CHECK_PROGRAM.
+const WF = process.env.WF_CHECK_PROGRAM ?? join(homedir(), '.local', 'bin', 'wf');
+const GOOD = { id: 'w', name: 'w', kind: 'workflow', is_active: true, version: 1, steps: [{ id: 'b', kind: 'return', config: { value: 1 } }], edges: [] };
+/** Why no test that judges can run, or false when WF answers `check` in JSON. */
+const noWf = (() => {
+  if (!existsSync(WF)) return `no wf at ${WF}: set WF_CHECK_PROGRAM to a wf program that has \`check\``;
+  const done = spawnSync(WF, ['check'], { input: JSON.stringify({ input: { definition: GOOD } }), encoding: 'utf8' });
+  try { JSON.parse(done.stdout.trim().split('\n').pop()); return false; } catch { return `${WF} has no \`check\` (it answers: ${done.stdout.slice(0, 60).trim()})`; }
+})();
+const wfTest = (name, work) => test(name, { skip: noWf }, work);
+
 const judge = (rows, labels = { now: NOW }) => checkStoredRows({
-  judge_with: Object.entries(labels).map(([label, commit]) => ({ label, repo, commit: full(commit) })),
+  judge_with: Object.entries(labels).map(([label, commit]) => ({ label, wf: WF, repo, commit: full(commit) })),
   keep_folder: keep,
   rows,
 });
+/** A shell program that counts its starts in `log`, then is `wf`; two copies of it have one set of bytes. */
+const counting = (name, log) => {
+  const path = join(keep, name);
+  writeFileSync(path, `#!/bin/sh\necho started >> ${log}\nexec ${WF} "$@"\n`, { mode: 0o755 });
+  return path;
+};
 
 const step = (id, config = {}) => ({ id, kind: 'return', config: { value: config } });
 const edge = (from, to, kind = 'always') => ({ from, to, kind });
@@ -42,7 +59,7 @@ const V17 = sender([edge('make', 'send'), edge('send', 'mark')]);
 const local = { $kind: 'binding', select: { from: 'literal', value: [{ id: 'alpha' }] },
   transform: [{ op: 'op:core.map_to_nodes', args: { template: { item: { $kind: 'binding', select: { from: 'vars', key: '$item' } } } } }] };
 
-test('the v16 shape is refused naming send to mark; the v17 shape passes', async () => {
+wfTest('the v16 shape is refused naming send to mark; the v17 shape passes', async () => {
   const answer = await judge([{ place: 'v16', recipe: 'workflow:send', definition: V16 }, { place: 'v17', recipe: 'workflow:send', definition: V17 }]);
   const [v16, v17] = answer.rows;
   assert.equal(v16.pass, false);
@@ -52,31 +69,62 @@ test('the v16 shape is refused naming send to mark; the v17 shape passes', async
   assert.deepEqual(answer.failing.map(row => row.place), ['v16']);
 });
 
-test('the two-edges rule is the newer component\'s: the component before it passes the v16 shape', async () => {
-  const answer = await judge([{ place: 'v16', recipe: 'workflow:send', definition: V16 }], { now: NOW, before: BEFORE_TWO_EDGES });
-  assert.deepEqual(Object.keys(answer.rows[0].fails), ['now']);
+wfTest('a walk that fails at a step, or waits, is not a refusal of the definition', async () => {
+  const answer = await judge([
+    { place: 'fails', recipe: 'workflow:fails', definition: { steps: [{ id: 'a', kind: 'fail', config: { error: 'x' } }] } },
+    { place: 'waits', recipe: 'workflow:waits', definition: { steps: [{ id: 'a', kind: 'ask', config: { name: 'tool:x', input: {} } }] } },
+  ]);
+  assert.deepEqual(answer.rows.map(row => row.pass), [true, true]);
 });
 
-test('a used workflow inside a used workflow is started and judged too', async () => {
+wfTest('two labels naming one wf\'s bytes are judged once, and both are named', async () => {
+  const log = join(keep, 'starts.log');
+  const first = counting('wf-one.sh', log);
+  const second = counting('wf-two.sh', log);
+  const answer = await checkStoredRows({ judge_with: [{ label: 'one', wf: first }, { label: 'two', wf: second }], keep_folder: join(keep, 'once'),
+    rows: [{ recipe: 'workflow:send', definition: V16 }] });
+  assert.equal(answer.judged_by[0].wf_blake3, answer.judged_by[1].wf_blake3);
+  assert.deepEqual(answer.judged_by.map(entry => entry.wf), [{ path: first }, { path: second }]);
+  // The row is started once and its one used workflow once: two starts, not four.
+  assert.equal(readFileSync(log, 'utf8').trim().split('\n').length, 2);
+  assert.deepEqual(Object.keys(answer.rows[0].fails).sort(), ['one', 'two']);
+});
+
+test('a wf built from a commit is read where its build is kept, never built again', async () => {
+  const commit = 'a'.repeat(40);
+  const home = join(keep, 'built', 'wf', commit, 'target', 'release');
+  mkdirSync(home, { recursive: true });
+  writeFileSync(join(home, 'wf'), '#!/bin/sh\ncat > /dev/null\necho \'{"ok":true}\'\n', { mode: 0o755 });
+  const answer = await checkStoredRows({ judge_with: [{ label: 'built', wf: { repo: '/no/such/repository', commit } }], keep_folder: join(keep, 'built'),
+    rows: [{ recipe: 'workflow:fixed', definition: V17 }] });
+  assert.deepEqual(answer.judged_by[0].wf, { commit });
+  assert.equal(answer.passing, 1);
+});
+
+test('a wf is named by an absolute path or by a repository with a commit or a ref, and must be there', async () => {
+  const check = wf => checkStoredRows({ judge_with: [{ label: 'x', wf }], keep_folder: keep, rows: [{ recipe: 'workflow:fixed', definition: V17 }] });
+  await assert.rejects(check('wf'), /absolute path/);
+  await assert.rejects(check(join(keep, 'no-such-wf')), /is not a file/);
+  await assert.rejects(check({ repo: repo }), /commit or a ref/);
+  await assert.rejects(check({ repo: 'relative', commit: 'a'.repeat(40) }), /absolute folder/);
+  await assert.rejects(check({ repo, commit: 'abc' }), /full commit id/);
+  await assert.rejects(check(7), /names a wf program/);
+});
+
+wfTest('a used workflow inside a used workflow is started and judged too', async () => {
   const inner = { id: 'workflow:deep', kind: 'action', name: 'deep', steps: [step('a'), step('b')], edges: [edge('a', 'b'), edge('a', 'b', 'on_failure')] };
   const middle = { id: 'workflow:middle', kind: 'action', name: 'middle', steps: [step('x')], uses: [inner] };
   const answer = await judge([{ recipe: 'workflow:top', definition: { steps: [step('only')], uses: [middle] } }]);
   assert.deepEqual(answer.rows[0].fails.now.map(refusal => refusal.workflow), ['workflow:deep']);
 });
 
-test('top-level edges are judged on the row itself', async () => {
+wfTest('top-level edges are judged on the row itself', async () => {
   const answer = await judge([{ recipe: 'workflow:flat', definition: { steps: [step('a'), step('b')], edges: [edge('a', 'b'), edge('a', 'b', 'on_failure')] } }]);
   assert.equal(answer.rows[0].fails.now[0].workflow, 'workflow:flat');
   assert.match(answer.rows[0].fails.now[0].said, /Two edges join step 'a' to step 'b'/);
 });
 
-test('a row that uses a rule only the newer component has passes it and fails the older one, in its words', async () => {
-  const answer = await judge([{ recipe: 'workflow:uses-a-local', definition: { steps: [step('project', local)] } }], { now: NOW, placed: BEFORE_LOCALS });
-  assert.deepEqual(Object.keys(answer.rows[0].fails), ['placed']);
-  assert.match(answer.rows[0].fails.placed[0].said, /binding-scope-unknown: step 'project' reads the scope 'vars'/);
-});
-
-test('a definition that is not JSON, not an object, or does not decode is refused in the engine\'s words', async () => {
+wfTest('a definition that is not JSON, not an object, or does not decode is refused in the engine\'s words', async () => {
   const answer = await judge([
     { place: 'text', recipe: 'workflow:text', definition: '{"steps": [' },
     { place: 'null', recipe: 'workflow:null', definition: null },
@@ -87,7 +135,7 @@ test('a definition that is not JSON, not an object, or does not decode is refuse
   assert.match(answer.rows[3].fails.now[0].said, /does not decode: missing field `id`/);
 });
 
-test('rows are read through every computer\'s pin, one place per database, and fetched once per md5', async () => {
+wfTest('rows are read through every computer\'s pin, one place per database, and fetched once per md5', async () => {
   const world = join(keep, 'world.json');
   const log = join(keep, 'calls.jsonl');
   const text = value => JSON.stringify(value);
@@ -107,7 +155,7 @@ test('rows are read through every computer\'s pin, one place per database, and f
   process.env.FAKE_OP_WORLD = world;
   process.env.FAKE_OP_LOG = log;
   const input = { command: [process.execPath, join(here, 'fake-op.mjs')], computers: [{ pin: 'mac' }, { pin: 'box' }],
-    judge_with: [{ label: 'now', repo, commit: NOW }], keep_folder: join(keep, 'read') };
+    judge_with: [{ label: 'now', wf: WF }], keep_folder: join(keep, 'read') };
   const first = await checkStoredRows(input);
   // The place's rows come from the first road that may read the table; the limited login stays listed after it.
   assert.deepEqual(first.places.map(place => [place.place, place.rows, place.failing, place.roads.map(road => `${road.pin}/${road.credential}`)]), [
@@ -141,7 +189,7 @@ test('rows are read through every computer\'s pin, one place per database, and f
   assert.deepEqual(third.failing, first.failing);
 });
 
-test('a workflow kept switched off is judged as it would be switched on, and says so', async () => {
+wfTest('a workflow kept switched off is judged as it would be switched on, and says so', async () => {
   const off = { ...sender([edge('make', 'send'), edge('send', 'mark'), edge('send', 'mark', 'on_failure')]), is_active: false };
   off.uses[0].is_active = false;
   const answer = await judge([{ place: 'off', recipe: 'workflow:off', definition: off }, { place: 'off-fine', recipe: 'workflow:off-fine', definition: { ...V17, is_active: false } }]);
@@ -154,14 +202,18 @@ test('a call with no pin is refused before it starts', async () => {
   await assert.rejects(operation({ command: ['false'], pin: '', method: 'secrets:names', input: {} }), /names no pin/);
 });
 
-test('a component that gives no judgement stops the check; no row is read as passing', async () => {
+test('a wf that gives no judgement stops the check; no row is read as passing', async () => {
   const fake = join(keep, 'no-judgement.sh');
-  writeFileSync(fake, '#!/bin/sh\nif [ "$1" = compile ]; then exec wasmtime "$@"; fi\necho not json\nexit 3\n', { mode: 0o755 });
-  await assert.rejects(checkStoredRows({ judge_with: [{ label: 'now', repo, commit: NOW }], keep_folder: join(keep, 'fake'), wasmtime: [fake],
-    rows: [{ recipe: 'workflow:fixed', definition: V17 }] }), /answered no JSON/);
+  writeFileSync(fake, '#!/bin/sh\necho not json\nexit 3\n', { mode: 0o755 });
+  await assert.rejects(checkStoredRows({ judge_with: [{ label: 'now', wf: fake }], keep_folder: join(keep, 'fake'),
+    rows: [{ recipe: 'workflow:fixed', definition: V17 }] }), /wf check answered no JSON/);
+  const exits = join(keep, 'exits.sh');
+  writeFileSync(exits, '#!/bin/sh\necho \'{"what":1}\'\nexit 2\n', { mode: 0o755 });
+  await assert.rejects(checkStoredRows({ judge_with: [{ label: 'now', wf: exits }], keep_folder: join(keep, 'exits'),
+    rows: [{ recipe: 'workflow:fixed', definition: V17 }] }), /ended 2 with no judgement/);
 });
 
-test('the database save triggers: each row is saved again as a new row, refusals keep the database\'s words, nothing is committed', async () => {
+wfTest('the database save triggers: each row is saved again as a new row, refusals keep the database\'s words, nothing is committed', async () => {
   const world = join(keep, 'save-world.json');
   const log = join(keep, 'save-calls.jsonl');
   writeFileSync(world, JSON.stringify({
@@ -177,7 +229,7 @@ test('the database save triggers: each row is saved again as a new row, refusals
   process.env.FAKE_OP_WORLD = world;
   process.env.FAKE_OP_LOG = log;
   const answer = await checkStoredRows({ command: [process.execPath, join(here, 'fake-op.mjs')], computers: [{ pin: 'mac' }, { pin: 'box' }],
-    judge_with: [{ label: 'now', repo, commit: NOW }], keep_folder: join(keep, 'save-read'), save_triggers: true });
+    judge_with: [{ label: 'now', wf: WF }], keep_folder: join(keep, 'save-read'), save_triggers: true });
   const writes = answer.places.find(place => place.database === 'writes');
   const readsOnly = answer.places.find(place => place.database === 'also-reads-only');
   // The refused row fails under the database's label, in its words, with the copy's name put back to the row's.
@@ -200,7 +252,7 @@ test('the database save triggers: each row is saved again as a new row, refusals
 test('save_triggers takes the rows a database holds, not given rows', async () => {
   await assert.rejects(judgeSaving(), /takes no rows/);
 });
-const judgeSaving = () => checkStoredRows({ judge_with: [{ label: 'now', repo, commit: NOW }], keep_folder: keep, save_triggers: true,
+const judgeSaving = () => checkStoredRows({ judge_with: [{ label: 'now', wf: '/bin/sh' }], keep_folder: keep, save_triggers: true,
   rows: [{ recipe: 'workflow:fixed', definition: V17 }] });
 
 // The third judge: every read of a step's answer against the output_schema of the card of the tool that step asks, read
@@ -214,8 +266,8 @@ const router = (path, extra) => ({
   uses: [{ id: 'workflow:r#one', kind: 'workflow', name: 'one', steps: [step('tell')] }],
 });
 
-test('step answer paths: a read the asked tool\'s card does not hold fails, naming the step, the tool and the segment', async () => {
-  const answer = await checkStoredRows({ judge_with: [{ label: 'now', repo, commit: full(NOW) }], keep_folder: keep, answer_paths: true, rows: [
+wfTest('step answer paths: a read the asked tool\'s card does not hold fails, naming the step, the tool and the segment', async () => {
+  const answer = await checkStoredRows({ judge_with: [{ label: 'now', wf: WF, repo, commit: full(NOW) }], keep_folder: keep, answer_paths: true, rows: [
     { place: 'old-shape', recipe: 'workflow:r', definition: router('output.result.chosen') },
     { place: 'card-shape', recipe: 'workflow:r', definition: router('output.chosen') },
     { place: 'item', recipe: 'workflow:r', definition: router('output.chosen.0.workflow') },
@@ -229,17 +281,17 @@ test('step answer paths: a read the asked tool\'s card does not hold fails, nami
   for (const place of ['card-shape', 'item', 'expected-absent', 'no-card']) assert.equal(byPlace[place].pass, true, place);
 });
 
-test('step answer paths: a used workflow reading its caller\'s step is judged, and two components label by name', async () => {
+wfTest('step answer paths: a used workflow reading its caller\'s step is judged, and two judges label by name', async () => {
   const inner = router('output.chosen');
   inner.uses[0].steps = [{ id: 'tell', kind: 'return', config: { value: reads('output.result.chosen') } }];
-  const answer = await checkStoredRows({ judge_with: [{ label: 'now', repo, commit: full(NOW) }, { label: 'placed', repo, commit: full(BEFORE_LOCALS) }],
+  const answer = await checkStoredRows({ judge_with: [{ label: 'now', wf: WF, repo, commit: full(NOW) }, { label: 'placed', wf: WF, repo, commit: full(BEFORE_LOCALS) }],
     keep_folder: keep, answer_paths: true, rows: [{ recipe: 'workflow:r', definition: inner }] });
   const fails = answer.rows[0].fails;
   assert.deepEqual(Object.keys(fails).sort(), ['the step answer paths at now', 'the step answer paths at placed']);
   assert.equal(fails['the step answer paths at now'][0].workflow, 'workflow:r#one');
 });
 
-test('switch inputs: each switched-on wake\'s inline definition is read on every computer, page by page, and judged as it runs', async () => {
+wfTest('switch inputs: each switched-on wake\'s inline definition is read on every computer, page by page, and judged as it runs', async () => {
   const world = join(keep, 'switch-world.json');
   const log = join(keep, 'switch-calls.jsonl');
   const wake = (id, on, definition) => ({ tool: 'tool:run-a-workflow', id, switched_on: on, input: definition === undefined ? { recipe: 'workflow:x' } : { definition } });
@@ -254,7 +306,7 @@ test('switch inputs: each switched-on wake\'s inline definition is read on every
   process.env.FAKE_OP_WORLD = world;
   process.env.FAKE_OP_LOG = log;
   const answer = await checkStoredRows({ command: [process.execPath, join(here, 'fake-op.mjs')], computers: [{ pin: 'box' }, { pin: 'mac' }, { pin: 'gone' }],
-    judge_with: [{ label: 'now', repo, commit: NOW }], keep_folder: join(keep, 'switch-read'), switch_inputs: true, answer_paths: true });
+    judge_with: [{ label: 'now', wf: WF, repo, commit: NOW }], keep_folder: join(keep, 'switch-read'), switch_inputs: true, answer_paths: true });
   assert.equal(answer.switch_inputs, 3);
   assert.deepEqual(answer.failing.map(row => [row.place, row.recipe]), [['switch:box', 'tool:run-a-workflow a-thing-showed-up/rows-elestio']]);
   assert.deepEqual(Object.keys(answer.failing[0].fails), ['the step answer paths']);
@@ -265,18 +317,23 @@ test('switch inputs: each switched-on wake\'s inline definition is read on every
 });
 
 test('switch_inputs reads the wakes of computers, not given rows', async () => {
-  await assert.rejects(checkStoredRows({ judge_with: [{ label: 'now', repo, commit: NOW }], keep_folder: keep, switch_inputs: true,
+  await assert.rejects(checkStoredRows({ judge_with: [{ label: 'now', wf: '/bin/sh' }], keep_folder: keep, switch_inputs: true,
     rows: [{ recipe: 'workflow:fixed', definition: V17 }] }), /takes no rows/);
 });
 
-test('judge_with reads a placed copy\'s HEAD when it runs, and records a computer it cannot read as unknown', async () => {
+wfTest('judge_with reads a placed copy\'s HEAD when it runs, and records a computer it cannot read as unknown', async () => {
   const place = mkdtempSync(join(tmpdir(), 'place-'));
   execFileSync('git', ['init', '-q', place]);
   writeFileSync(join(place, '.git', 'objects', 'info', 'alternates'), `${join(repo, '.git', 'objects')}\n`);
   execFileSync('git', ['-C', place, 'update-ref', 'HEAD', full(NOW)]);
-  const answer = await checkStoredRows({ judge_with: [{ label: 'mac', repo, place_folder: place }, { label: 'box', unknown: 'no readback' }],
+  const answer = await checkStoredRows({ judge_with: [{ label: 'mac', wf: WF, repo, place_folder: place }, { label: 'box', unknown: 'no readback' }],
     keep_folder: keep, rows: [{ recipe: 'workflow:fixed', definition: V17 }] });
   assert.equal(answer.judged_by[0].commit, full(NOW));
   assert.deepEqual(answer.judged_by[1], { label: 'box', placed_on: 'unknown (no readback)' });
   assert.equal(answer.passing, 1);
+});
+
+test('answer_paths reads the cards at a Workshop commit, so a judge naming none is refused', async () => {
+  await assert.rejects(checkStoredRows({ judge_with: [{ label: 'now', wf: '/bin/sh' }], keep_folder: keep, answer_paths: true,
+    rows: [{ recipe: 'workflow:fixed', definition: V17 }] }), /answer_paths reads the cards at a Workshop commit, and now names none/);
 });
