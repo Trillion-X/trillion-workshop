@@ -33,6 +33,14 @@ test('the bar writes the cookie first-party, Lax and Secure, with the site max a
   assert.ok(out.includes("if(value==='granted')gtag('consent','update',GRANTED)"));
 });
 
+// Answering moves focus to the page's main part so a keyboard is not stranded, without scrolling: a focus that scrolled
+// would carry main's top to the top of the window and hide the site nav above it (an article page lost its nav this way).
+test('answering moves focus to the main part without scrolling the page', () => {
+  const out = consentBannerScript(consent);
+  assert.ok(out.includes('main.focus({preventScroll:true})'));
+  assert.ok(!/\.focus\(\)/.test(out), 'no focus call may scroll');
+});
+
 test('Accept and Decline are one class with the same button element, so neither is easier', () => {
   const out = consentBannerScript(consent);
   assert.ok(out.includes("b.className='consent-banner-button'"));
