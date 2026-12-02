@@ -167,3 +167,20 @@ Two more commands, each its own row, for cuts made from a plan by tool:assemble-
 * `do-work/check_cut_speech.py` (tool:check-a-cuts-speech-against-its-plan), on the made cut: `--cut CUT --timeline timeline.json --work DIR --kinds a,b [--always-show a] [--frames kind:first,kind:middle,kind:last] [--share-below 0.9] [--silence-db -60] [--silence-s 1]`. Loudness, silences longer than the limit, each spoken segment's share of the plan's words heard and whether it starts and ends on them, and the frames named, side by side. The report keeps `listened_by`, which only a person sets. Exit 2 when a segment is to check.
 * `do-work/speech_reading.py`: the reader, the word comparison and the audio cut both share.
 * `test/test_plan_and_cut_speech.py`, `test/fixtures/tone_words.py`, `test/check-plans-and-cut-speech.test.mjs`: made-up recordings whose words are tones, heard by a stand-in reader; they need python3 with numpy and soundfile, and ffmpeg.
+
+## Measuring a made cut against its limits
+
+`do-work/measure_a_cut.py` (tool:measure-a-cut-against-its-limits) is one deterministic program for every check a number settles, so a workflow's checks step runs it as a tool step with no AI turn; checks that need judgment (rights, a claim against its result, writing rules) stay with a reader. The request (stdin, or `--request FILE`; `--work DIR` keeps the decoded sound and word times) names the `cut` (a path, a URL, or a Files identity read as byte ranges through live-namespace's `files-stream.mjs`), the cutter's `timeline` and overlay `spec`, optional `words` (else the cut is word-timed by audio-transcription's `wordtime.py`, whisper large-v3-turbo by default, and words starting past the cut's end less 0.05 s are dropped), `script` (default the timeline's texts), `spoken_forms`, the person's `rows`, and `checks`: `[{id, measure, <relation>: limit, ...}]`, where a relation is `at_least`, `at_most`, `equals`, `one_of` or `within [target, tolerance]` and any limit or field may be `{"row": "name.key"}` read from `rows`, so each number keeps one home.
+
+| Measure | Value |
+|---|---|
+| `loudness_lufs`, `true_peak_db`, `loudness_range_lu` | ffmpeg ebur128 (peak=true) over the cut's sound, decoded once |
+| `longest_silence_s` (`below_db`, `min_s` 0.1) | the longest silencedetect run; one running to the end counts to the end |
+| `breath_s` | the shortest pause between the last word of a timeline segment and the first of the next (every gap listed) |
+| `longest_pause_s` | the longest stretch without a word, lead-in and tail included |
+| `words_vs_script` (`per_word`) | word edit distance between the script and the words heard, with the words missing and extra |
+| `overlay_seconds` (`types`) | the shortest time an overlay is up: `out - at`, or per word group (`group.max_words`, `group.break_after`) of an event with `times` |
+| `inside_zone` (`zone`, `boxes`) | overlay boxes outside the zone; `boxes` are expressions over the event's numbers (`pos_x`, `pos_y`, `height`, `bottom`) |
+| `probe` (`field`) | `width`, `height`, `fps`, `average_fps`, `duration_s`, `video_codec`, `audio_codec`, `audio_rate`, `bitrate_kbps` |
+
+A null limit is measured and reported with `passed: null` and `not_judged`, never passed. Exit 1 when a check fails, 2 when the request cannot be read; the last line is `{"result": {cut, passed, checks: [{id, measure, value, relation, limit, passed, detail, took_s}], took_s}}`. Tests: `test/test_measure_a_cut.py`.

@@ -33754,6 +33754,69 @@
    "at": "/opt/plan-trips"
   }
  ],
+ "tool:measure-a-cut-against-its-limits": [
+  {
+   "package": "check-a-rendered-video",
+   "paths": [
+    "do-work/measure_a_cut.py"
+   ],
+   "at": "/opt/check-a-rendered-video"
+  },
+  {
+   "package": "audio-transcription",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/audio-transcription"
+  },
+  {
+   "package": "live-namespace",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/live-namespace"
+  },
+  {
+   "package": "audio-transcription",
+   "paths": [
+    "read-data/sound-of-a-video.mjs",
+    "show/AudioTranscriptionPanel.tsx",
+    "things-to-store-and-run.json"
+   ],
+   "at": "/opt/audio-transcription"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "built-stored-bytes/content-chunks/content_chunks.js",
+    "built-stored-bytes/content-chunks/content_chunks_bg.wasm",
+    "do-work/send-retry.mjs",
+    "do-work/send-window.mjs",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "content-media-evidence",
+   "paths": [
+    "do-work/content-media-work-loop.ts"
+   ],
+   "at": "/opt/content-media-evidence"
+  },
+  {
+   "package": "live-namespace",
+   "paths": [
+    "on-a-computer/send-files-settings.json"
+   ],
+   "at": "/opt/live-namespace"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
  "tool:measure-a-reference-video": [],
  "tool:measure-ad-return": [
   {

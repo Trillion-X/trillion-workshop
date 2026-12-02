@@ -1,0 +1,35 @@
+{
+  "drafted_from": "tool row tool:measure-a-cut-against-its-limits, do-work/measure_a_cut.py and test/test_measure_a_cut.py, which I ran; and two real cuts measured on Dec 2 2026",
+  "start_here": "Say to your AI: \"Measure my cut against my short-form limits.\" It reads the tool's row, gathers the limits from your rows into the request's rows, and runs measure_a_cut.py on your computer.",
+  "lists": [],
+  "no_lists_because": "It keeps no list of its own: the limits come in the request, read from the person's own rows.",
+  "workflows": [],
+  "tools": [
+    "tool:measure-a-cut-against-its-limits",
+    "tool:assemble-a-plan-into-a-cut"
+  ],
+  "instructions": [
+    "1. Make the cut with tool:assemble-a-plan-into-a-cut: the cut, its timeline.json and the overlay spec it wrote.",
+    "2. Read the person's limit rows (loudness, the piece checks, the platform safe zone) and put them under rows.",
+    "3. Write checks as DATA, one per measurable check, each naming its limit from rows ({\"row\": \"loudness.true_peak_max_db\"}).",
+    "4. Run the row's run command with the request on stdin; read the last line {\"result\": {passed, checks}} and tell the person each failed check with its number and its limit."
+  ],
+  "worked_examples": [
+    {
+      "title": "A cut whose top chip sits above the safe zone",
+      "ask": "Measure my cut against my limits.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:measure-a-cut-against-its-limits"
+          }
+        }
+      },
+      "given": "From test/test_measure_a_cut.py, which I ran: a 3.5 s 1080x1920 cut, 1 s tone, 1.5 s silence, 1 s tone; a chip at pos [65, 300], 78 px high; the zone rect x 65..888, y 288..1248.",
+      "hands_back": "inside_zone value 1, outside [{id: chip, box: {left: 65, top: 261.0, bottom: 339.0}, sides: [top]}]; longest_silence_s 1.5 against at_most 1: failed; breath_s 1.7 against at_least 0.3 (a row's \"0.3\" read as the number): passed; longest_pause_s with a null limit: passed null, not_judged \"the row holds no limit yet\"."
+    }
+  ]
+}

@@ -1,0 +1,427 @@
+#!/usr/bin/env python3
+"""Measure a made cut against the format's limits: one deterministic program. Every check is a number read from the cut (or from the
+files the cutter wrote beside it), compared with a limit from the person's rows, and answered pass or fail with the number and the limit.
+No AI turn: judgment checks (rights, a claim against its result, writing rules) stay with a reader.
+
+usage: measure_a_cut.py --request REQUEST.json      (or the request as one JSON object on stdin)
+
+The request:
+  cut          the made video: a path, an http(s) URL, or a Files identity 1f:<64 hex> (read as byte ranges through the Workshop tool
+               live-namespace's files-stream.mjs beside this tool, or the request's files_stream {"argv": [...], "options": {...}})
+  timeline     the cutter's timeline.json (a path or the list): [{seg, kind, text, start, dur}], seconds in the cut
+  spec         the overlay spec the cutter wrote (a path or the object): {events: [{type, id, at, out, pos, height, bottom, times, group}]}
+  words        word times of the cut (a path or the object, {words: [{text, start, end}]}); without them the cut is word-timed by the
+               Workshop tool audio-transcription's wordtime.py with word_timer.model (default whisper large-v3-turbo), and words that
+               start past the cut's own end less 0.05 s are dropped (Whisper writes words into trailing silence)
+  script       the words the cut must say: a list of lines or one text (default: the timeline's texts in order)
+  spoken_forms {written: spoken} pairs counted as the same word in the word diff ({"going to": "gonna"})
+  rows         the person's rows the limits come from, by any name ({"loudness": {...}, "breath": {...}, "zone": {...}})
+  checks       [{id, measure, <relation>: limit, ...the measure's own fields}]: the format's measurable checks, as DATA
+               relation: at_least, at_most, equals, one_of, or within [target, tolerance];
+               a limit (or any field) may be {"row": "loudness.true_peak_max_db"}: read from rows, so a number has one home
+               (a number a row keeps as text, "0.3", is read as the number); a null limit is measured and reported, not judged
+
+Measures (the field each reads):
+  loudness_lufs        integrated loudness (ffmpeg ebur128)
+  true_peak_db         true peak in dBTP (ebur128 peak=true)
+  loudness_range_lu    loudness range
+  longest_silence_s    the longest run under below_db (silencedetect, runs of at least min_s, default 0.1; a silence running to
+                       the end counts to the end); value is 0 when there is none
+  breath_s             the shortest pause between the last word of one timeline segment and the first word of the next (every gap listed)
+  longest_pause_s      the longest stretch without a word: the lead-in, each pause between words, and the tail
+  words_vs_script      word edit distance between the script and the words heard (lists missing and extra words);
+                       per_word: true compares the distance divided by the script's word count
+  overlay_seconds      the shortest time an overlay is up: an event's out - at, or for an event with times and group
+                       {max_words, break_after} each group's first word to the next group's first word (the last to out);
+                       types limits which event types count
+  inside_zone          every overlay box inside zone {left, top, right, bottom} (or a rect {x0, x1, y0, y1}); boxes {type: {left?, top?, right?, bottom?}} are
+                       expressions over the event's fields (pos_x, pos_y and the event's own numbers); value is the count outside
+  (the cut's sound is decoded once to the work folder, as float samples at its own rate, and every sound measure and the word
+  timer read that; ffprobe reads only the container's header)
+  probe                a field of the cut: width, height, fps (the stream's frame rate), average_fps (frames over seconds), duration_s, video_codec, audio_codec, audio_rate, bitrate_kbps
+
+Exit 1 when a check fails, 0 when all pass; 2 when the request is not one this reads. The last line is {"result": {...}}:
+{passed, checks: [{id, measure, value, limit, relation, passed, detail}], took_s, cut}.
+"""
+import argparse
+import json
+import math
+import re
+import select
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+TOOLS = HERE.parents[1]
+STREAM = TOOLS / 'live-namespace' / 'do-work' / 'files-stream.mjs'
+WORDTIME = TOOLS / 'audio-transcription' / 'do-work' / 'wordtime.py'
+IDENTITY = re.compile(r'^1f:[0-9a-f]{64}$')
+DEFAULT_MODEL = 'mlx-community/whisper-large-v3-turbo'
+RELATIONS = ('at_least', 'at_most', 'equals', 'one_of', 'within')
+
+
+class Refused(Exception):
+    pass
+
+
+def loaded(value, what):
+    """a field given as a path or as the JSON itself"""
+    if value is None or isinstance(value, (list, dict)):
+        return value
+    path = Path(value)
+    if not path.is_file():
+        raise Refused(f'{what} {value!r} is neither the JSON nor a file')
+    return json.loads(path.read_text())
+
+
+def from_rows(value, rows):
+    """a value, or {"row": "name.key.key"} read from the request's rows"""
+    if isinstance(value, dict) and set(value) == {'row'}:
+        here = rows
+        for part in value['row'].split('.'):
+            if not isinstance(here, dict) or part not in here:
+                raise Refused(f'rows has no {value["row"]} (stopped at {part!r})')
+            here = here[part]
+        return number(here)
+    if isinstance(value, list):
+        return [from_rows(v, rows) for v in value]
+    return value
+
+
+def number(v):
+    """a row's number kept as text ("0.3") read as the number it is; anything else as it is"""
+    if isinstance(v, str) and re.fullmatch(r'-?\d+(\.\d+)?', v.strip()):
+        return float(v)
+    return v
+
+
+class Cut:
+    """the cut as something ffmpeg reads, and what is read of it once (ebur128, probe, words)"""
+
+    def __init__(self, req, work):
+        self.req, self.work, self.stream = req, work, None
+        self.name = req.get('cut')
+        if not isinstance(self.name, str) or not self.name:
+            raise Refused('the request needs cut: a path, a URL or a Files identity')
+        if IDENTITY.match(self.name):
+            self.url = self.open_stream(self.name)
+        elif re.match(r'^https?://', self.name):
+            self.url = self.name
+        elif Path(self.name).is_file():
+            self.url = self.name
+        else:
+            raise Refused(f'cut {self.name!r} is not a file, a URL or a Files identity')
+        self._ebur, self._probe, self._words, self._sound = None, None, None, None
+
+    def sound(self):
+        """the cut's sound as decoded samples (float wav at its own rate and channels), read from the cut once: every sound measure
+        and the word timer read this, so a cut read over the Files stream is read one time, not once per measure"""
+        if self._sound is None:
+            out = self.work / 'cut-sound.wav'
+            r = subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-i', self.url, '-vn', '-map', '0:a:0',
+                                '-c:a', 'pcm_f32le', str(out)], capture_output=True, text=True)
+            if r.returncode or not out.is_file():
+                raise Refused(f'the cut\'s sound could not be read: {r.stderr.strip()[-300:]}')
+            self._sound = str(out)
+        return self._sound
+
+    def open_stream(self, identity):
+        spec = self.req.get('files_stream') or {}
+        argv = [str(a) for a in spec['argv']] if spec.get('argv') else [shutil.which('node') or 'node', str(STREAM)]
+        if not spec.get('argv') and not STREAM.is_file():
+            raise Refused(f'a Files identity is read through {STREAM} (the Workshop tool live-namespace, beside this tool)')
+        self.stream = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.stream.stdin.write(json.dumps({'identities': [identity], **(spec.get('options') or {})}) + '\n')
+        self.stream.stdin.flush()
+        answer = self.stream.stdout.readline().strip() if select.select([self.stream.stdout], [], [], 45)[0] else ''
+        if not answer.startswith('http://127.0.0.1:'):
+            self.close()
+            raise Refused('the local Files stream did not start')
+        return answer + identity
+
+    def close(self):
+        if self.stream:
+            try:
+                self.stream.stdin.close()
+                self.stream.wait(timeout=3)
+            except Exception:
+                self.stream.kill()
+            self.stream = None
+
+    def ebur(self):
+        """{lufs, true_peak_db, lra} of the whole programme (one ebur128 pass)"""
+        if self._ebur is None:
+            err = subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-nostats', '-i', self.sound(), '-af', 'ebur128=peak=true',
+                                  '-f', 'null', '-'], capture_output=True, text=True).stderr
+            summary = err[err.rfind('Summary:'):]
+            num = lambda label: re.search(label + r':\s+(-?[\d.]+|-inf)', summary)  # noqa: E731
+            if 'Summary:' not in err or not num('I'):
+                raise Refused(f'ffmpeg measured no loudness in the cut: {err.strip()[-300:]}')
+            val = lambda m: float('-inf') if m.group(1) == '-inf' else float(m.group(1))  # noqa: E731
+            self._ebur = {'lufs': val(num('I')), 'lra': val(num('LRA')), 'true_peak_db': val(num('Peak'))}
+        return self._ebur
+
+    def probe(self):
+        if self._probe is None:
+            r = subprocess.run(['ffprobe', '-v', 'error', '-show_format', '-show_streams', '-of', 'json', self.url], capture_output=True, text=True)
+            if r.returncode:
+                raise Refused(f'ffprobe could not read the cut: {r.stderr.strip()[-300:]}')
+            d = json.loads(r.stdout)
+            v = next((s for s in d['streams'] if s['codec_type'] == 'video'), {})
+            a = next((s for s in d['streams'] if s['codec_type'] == 'audio'), {})
+            rate = lambda key: (lambda n, m: round(float(n) / float(m), 3) if float(m or 0) else None)(*((v.get(key) or '0/0').partition('/')[::2]))  # noqa: E731
+            self._probe = {'width': v.get('width'), 'height': v.get('height'), 'fps': rate('r_frame_rate'), 'average_fps': rate('avg_frame_rate'),
+                           'duration_s': round(float(d['format'].get('duration', 0)), 3), 'video_codec': v.get('codec_name'),
+                           'audio_codec': a.get('codec_name'), 'audio_rate': int(a['sample_rate']) if a.get('sample_rate') else None,
+                           'bitrate_kbps': round(int(d['format'].get('bit_rate', 0)) / 1000, 1)}
+        return self._probe
+
+    def silences(self, below_db, min_s):
+        err = subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-nostats', '-i', self.sound(), '-af',
+                              f'silencedetect=noise={below_db}dB:d={min_s}', '-f', 'null', '-'], capture_output=True, text=True).stderr
+        runs, start = [], None
+        for kind, value in re.findall(r'silence_(start|duration): (-?[\d.]+)', err):
+            if kind == 'start':
+                start = float(value)
+            else:
+                runs.append((start, float(value)))
+                start = None
+        if start is not None:
+            runs.append((start, round(self.probe()['duration_s'] - start, 6)))
+        return runs
+
+    def words(self):
+        if self._words is None:
+            given = loaded(self.req.get('words'), 'words')
+            if given is not None:
+                self._words = given['words'] if isinstance(given, dict) else given
+            else:
+                self._words = self.time_words()
+        return self._words
+
+    def time_words(self):
+        timer = self.req.get('word_timer') or {}
+        out = self.work / 'cut-words.json'
+        body = {'source': self.sound(), 'out': str(out), 'model': timer.get('model', DEFAULT_MODEL)}
+        argv = [str(a) for a in timer['argv']] if timer.get('argv') else [sys.executable, '-I', str(WORDTIME)]
+        r = subprocess.run(argv, input=json.dumps(body), capture_output=True, text=True)
+        if r.returncode or not out.is_file():
+            raise Refused(f'the word timer failed on the cut: {(r.stderr or r.stdout).strip()[-400:]}')
+        end = self.probe()['duration_s'] - 0.05
+        return [w for w in json.loads(out.read_text())['words'] if w['start'] < end]
+
+
+def norm_words(text, spoken):
+    t = ' ' + ' '.join(text.lower().replace('’', "'").split()) + ' '
+    for written, said in sorted(spoken.items(), key=lambda x: -len(x[0])):
+        t = re.sub(rf'(?<![a-z0-9]){re.escape(" ".join(written.lower().split()))}(?![a-z0-9])', said.lower(), t)
+    return re.sub(r"[^a-z0-9' ]+", ' ', t.replace('-', ' ')).split()
+
+
+def word_diff(want, heard):
+    """(edit distance, words missing, words extra) by a word-level Levenshtein alignment"""
+    n, m = len(want), len(heard)
+    d = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n + 1):
+        d[i][0] = i
+    for j in range(m + 1):
+        d[0][j] = j
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (want[i - 1] != heard[j - 1]))
+    missing, extra, i, j = [], [], n, m
+    while i or j:
+        if i and j and d[i][j] == d[i - 1][j - 1] + (want[i - 1] != heard[j - 1]):
+            if want[i - 1] != heard[j - 1]:
+                missing.append(want[i - 1])
+                extra.append(heard[j - 1])
+            i, j = i - 1, j - 1
+        elif i and d[i][j] == d[i - 1][j] + 1:
+            missing.append(want[i - 1])
+            i -= 1
+        else:
+            extra.append(heard[j - 1])
+            j -= 1
+    return d[n][m], missing[::-1], extra[::-1]
+
+
+def segment_words(timeline, words):
+    starts = [s['start'] for s in timeline] + [timeline[-1]['start'] + timeline[-1]['dur']]
+    return [[w for w in words if a - 0.01 <= w['start'] < b - 0.01] for a, b in zip(starts, starts[1:])]
+
+
+def overlay_spans(events, types):
+    """[(id, seconds up)] of every overlay: out - at, or per word group of an event with times"""
+    shown = []
+    for e in events:
+        if types and e.get('type') not in types:
+            continue
+        if e.get('times') and e.get('group') is not None and 'out' in e:
+            g, t = e['group'] or {}, e['times']
+            size, brk = g.get('max_words', 4), g.get('break_after', '')
+            groups, cur = [], []
+            for k, w in enumerate((e.get('text') or '').split()):
+                cur.append(k)
+                if len(cur) >= size or (w and brk and w[-1] in brk):
+                    groups.append(cur)
+                    cur = []
+            if cur:
+                groups.append(cur)
+            firsts = [t[g0[0]] for g0 in groups if g0[0] < len(t)]
+            shown += [(f"{e.get('id')}#{n}", round(b - a, 3)) for n, (a, b) in enumerate(zip(firsts, firsts[1:] + [e['out']]))]
+        elif 'at' in e and 'out' in e:
+            shown.append((e.get('id'), round(e['out'] - e['at'], 3)))
+    return shown
+
+
+def box_of(e, model):
+    env = {k: v for k, v in e.items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    if isinstance(e.get('pos'), list) and len(e['pos']) == 2:
+        env.update(pos_x=e['pos'][0], pos_y=e['pos'][1])
+    out = {}
+    for side, expr in model.items():
+        try:
+            out[side] = eval(str(expr), {'__builtins__': {}}, env)  # an expression over the event's own numbers, from the person's row
+        except Exception as err:
+            raise Refused(f"boxes {e.get('type')}.{side} = {expr!r} cannot be read for {e.get('id')}: {err}")
+    return out
+
+
+def measure(c, cut, ctx):
+    """(value, detail) of one check's measure"""
+    kind = c['measure']
+    if kind == 'loudness_lufs':
+        return cut.ebur()['lufs'], {}
+    if kind == 'true_peak_db':
+        return cut.ebur()['true_peak_db'], {}
+    if kind == 'loudness_range_lu':
+        return cut.ebur()['lra'], {}
+    if kind == 'longest_silence_s':
+        runs = cut.silences(c['below_db'], c.get('min_s', 0.1))
+        return (round(max(r[1] for r in runs), 3) if runs else 0.0), {'below_db': c['below_db'], 'runs': [[round(a, 3), round(b, 3)] for a, b in runs]}
+    if kind == 'probe':
+        return cut.probe()[c['field']], {'field': c['field']}
+    if kind in ('breath_s', 'longest_pause_s', 'words_vs_script'):
+        words = cut.words()
+        if not words:
+            raise Refused('no words were heard in the cut')
+    if kind == 'breath_s':
+        tl = ctx['timeline']
+        if not tl:
+            raise Refused('breath_s needs the timeline')
+        sw = segment_words(tl, words)
+        gaps = [[tl[i + 1].get('seg', i + 1), round(sw[i + 1][0]['start'] - sw[i][-1]['end'], 3)] for i in range(len(tl) - 1) if sw[i] and sw[i + 1]]
+        return (min(g for _, g in gaps) if gaps else None), {'gaps': gaps}
+    if kind == 'longest_pause_s':
+        end = cut.probe()['duration_s']
+        pauses = [round(b['start'] - a['end'], 3) for a, b in zip(words, words[1:])]
+        lead, tail = round(max(0.0, words[0]['start']), 3), round(max(0.0, end - words[-1]['end']), 3)
+        return max(pauses + [lead, tail]), {'lead_in': lead, 'tail': tail}
+    if kind == 'words_vs_script':
+        spoken = ctx['spoken_forms']
+        script = ctx['script']
+        want = norm_words(' '.join(script) if isinstance(script, list) else script, spoken)
+        heard = norm_words(' '.join(w.get('text', w.get('word', '')) for w in words), spoken)
+        dist, missing, extra = word_diff(want, heard)
+        value = round(dist / max(1, len(want)), 4) if c.get('per_word') else dist
+        return value, {'script_words': len(want), 'heard_words': len(heard), 'distance': dist, 'missing': missing[:40], 'extra': extra[:40]}
+    if kind == 'overlay_seconds':
+        shown = overlay_spans(ctx['events'], set(c.get('types') or []))
+        if not shown:
+            return None, {'overlays': 0}
+        least = min(s for _, s in shown)
+        limit = c.get('at_least')
+        return least, {'overlays': len(shown), 'shorter': [[i, s] for i, s in shown if limit is not None and s < limit]}
+    if kind == 'inside_zone':
+        zone, boxes = c['zone'], c['boxes']
+        if isinstance(zone, dict) and 'x0' in zone:  # a rect {x0, x1, y0, y1}, as a platform safe-zone row keeps it
+            zone = {'left': zone['x0'], 'right': zone['x1'], 'top': zone['y0'], 'bottom': zone['y1']}
+        outside, seen = [], 0
+        for e in ctx['events']:
+            model = boxes.get(e.get('type'))
+            if not model:
+                continue
+            seen += 1
+            b = box_of(e, model)
+            off = [s for s in ('left', 'top') if s in b and b[s] < zone[s]] + [s for s in ('right', 'bottom') if s in b and b[s] > zone[s]]
+            if off:
+                outside.append({'id': e.get('id'), 'box': {k: round(v, 1) for k, v in b.items()}, 'sides': off})
+        return len(outside), {'boxes': seen, 'outside': outside, 'zone': zone,
+                              'not_measured': sorted({s for m in boxes.values() for s in ('left', 'top', 'right', 'bottom') if s not in m})}
+    raise Refused(f"measure {kind!r} is not one this program reads (see its usage)")
+
+
+def judged(value, relation, limit):
+    if value is None or limit is None:
+        return None
+    if relation == 'at_least':
+        return value >= limit
+    if relation == 'at_most':
+        return value <= limit
+    if relation == 'equals':
+        return value == limit
+    if relation == 'one_of':
+        return value in limit
+    target, tol = limit
+    return abs(value - target) <= tol + 1e-9
+
+
+def run(req, work):
+    t0 = time.monotonic()
+    rows = req.get('rows') or {}
+    checks = req.get('checks')
+    if not isinstance(checks, list) or not checks:
+        raise Refused('the request needs checks: [{id, measure, <relation>: limit}]')
+    timeline = loaded(req.get('timeline'), 'timeline') or []
+    spec = loaded(req.get('spec'), 'spec') or {}
+    script = req.get('script')
+    if script is None:
+        script = [s.get('text', '') for s in timeline]
+    ctx = {'timeline': timeline, 'events': spec.get('events', []), 'script': script, 'spoken_forms': from_rows(req.get('spoken_forms') or {}, rows)}
+    cut = Cut(req, work)
+    out = []
+    try:
+        for raw in checks:
+            c = {k: from_rows(v, rows) for k, v in raw.items()}
+            rel = [r for r in RELATIONS if r in c]
+            if not c.get('id') or not c.get('measure') or len(rel) != 1:
+                raise Refused(f'check {json.dumps(raw)[:160]} needs id, measure and exactly one of {", ".join(RELATIONS)}')
+            started = time.monotonic()
+            value, detail = measure(c, cut, ctx)
+            ok = judged(value, rel[0], c[rel[0]])
+            out.append({'id': c['id'], 'measure': c['measure'], 'value': value, 'relation': rel[0], 'limit': c[rel[0]],
+                        'passed': ok, 'detail': detail, 'took_s': round(time.monotonic() - started, 3),
+                        **({'not_judged': 'nothing of this kind in the cut' if value is None else 'the row holds no limit yet'} if ok is None else {})})
+    finally:
+        cut.close()
+    return {'cut': req.get('cut'), 'passed': all(x['passed'] is not False for x in out), 'checks': out,
+            'took_s': round(time.monotonic() - t0, 3)}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--request', help='the request file (default: one JSON object on stdin)')
+    ap.add_argument('--work', help='a folder for the word times (default: a temporary folder)')
+    a = ap.parse_args(argv)
+    try:
+        req = json.loads(Path(a.request).read_text() if a.request else sys.stdin.read())
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(a.work or tmp)
+            work.mkdir(parents=True, exist_ok=True)
+            result = run(req, work)
+    except (Refused, json.JSONDecodeError, KeyError, TypeError) as err:
+        print(json.dumps({'result': {'error': f'{type(err).__name__}: {err}' if not isinstance(err, Refused) else str(err)}}))
+        return 2
+    for x in result['checks']:
+        mark = 'PASS' if x['passed'] else ('NOT_MEASURED' if x['passed'] is None else 'FAIL')
+        print(f"{mark:12} {x['id']}: {x['value']} ({x['relation']} {x['limit']})", file=sys.stderr)
+    print(json.dumps({'result': result}))
+    return 0 if result['passed'] else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
