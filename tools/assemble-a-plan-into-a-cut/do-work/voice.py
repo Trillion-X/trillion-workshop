@@ -7,6 +7,8 @@ The speaker is DATA, "voice": {"folder", "say": [{"argv": [...]}, ...]}: the com
   {"fill": "text_file"}  a file holding them
   {"fill": "work"}       a folder of its own for in-between files
   {"fill": "out"}        the take to write (the last command must write it)
+A command may also give stdin_json, a template filled with the same values and sent on its standard input (a speaker that
+reads one JSON request, such as a cloned-voice program given its reference recording and words as DATA).
 """
 import json
 import subprocess
@@ -16,7 +18,7 @@ from pathlib import Path
 from blake3 import blake3
 
 from cut import voice_takes
-from fill import Refused, fill
+from fill import Refused, fill, stdin_json
 from plan_pieces import pieces_of
 
 
@@ -54,7 +56,7 @@ def voice_lines(req, plan_files):
             values = {'text': text, 'text_file': str(text_file), 'work': work, 'out': str(out)}
             for step in voice['say']:
                 argv = [str(a) for a in fill(step['argv'], values)]
-                r = subprocess.run(argv, capture_output=True, text=True)
+                r = subprocess.run(argv, input=stdin_json(step, values), capture_output=True, text=True)
                 if r.returncode:
                     raise Refused(f'voice.say {argv[0]} failed on {text[:60]!r}: {r.stderr.strip()[-600:]}')
         if not out.is_file():

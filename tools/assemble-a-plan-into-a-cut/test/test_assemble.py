@@ -449,6 +449,18 @@ class World(unittest.TestCase):
         code, again = run_tool('voice-lines', req)
         self.assertEqual((again['result']['had'], again['result']['made']), (1, []))
 
+    def test_1a_a_speaker_step_may_read_its_request_as_json_on_stdin(self):
+        req = self.fresh('voice-stdin')
+        req['voice'] = {'folder': str(Path(self.tmp.name) / 'voice-stdin' / 'voice'), 'say': [
+            {'argv': [PY, '-c', 'import json,sys,pathlib; d=json.load(sys.stdin); pathlib.Path(d["to"]).write_text(d["words"] + "!")'],
+             'stdin_json': {'words': {'fill': 'text'}, 'to': {'join': [{'fill': 'work'}, '/said.txt']}}},
+            {'argv': [PY, str(FIX / 'fake_speaker.py'), {'join': [{'fill': 'work'}, '/said.txt']}, {'fill': 'out'}]}]}
+        code, out = run_tool('voice-lines', req)
+        self.assertEqual(code, 0, out)
+        take = Path(out['result']['made'][0]['take'])
+        words = json.loads(take.with_suffix('.words.json').read_text())['words']
+        self.assertEqual(words[-1]['text'], 'question?!', 'the second step spoke what the first wrote from its JSON input')
+
     def test_1b_a_clip_named_by_path_is_refused_before_any_process_starts(self):
         req = self.fresh('by-path')
         plan = json.loads((self.world['plans'] / 'chain-fixture.json').read_text())
