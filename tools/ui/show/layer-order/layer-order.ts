@@ -34,6 +34,12 @@ export const LAYER_ORDER = {
    */
   floatingPanel: 9995,
   /**
+   * A player that fills the window because the browser gives it no fullscreen of its own (an iPhone gives element
+   * fullscreen only to its own video element, never to an embedded YouTube player): it covers the page and its floating
+   * navigation, and the toasts, dialogs and menus the person opens from it stay above it.
+   */
+  playerFillingWindow: 9996,
+  /**
    * A locked arrangement (screen-arrangement/show/arrangement-lock.tsx): while the arrangement is locked on one
    * screen it fills the window above floating navigation and its edge-reveal strips, so nothing under it can be seen
    * or reached; toasts, dialogs and menus the person opens from it stay above it.

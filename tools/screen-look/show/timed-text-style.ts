@@ -22,7 +22,18 @@ export const captionReaderLook = {
   frameInset: 16,
   controlsGap: 8,
   readableLines: 2,
-  shell: 'relative isolate flex h-full flex-col rounded-lg',
+  /** A picture narrower than this (a phone's inline player) shows its captions as one band along its foot: `narrowLines` lines
+   *  at `narrowFontScale` of the chosen size, `narrowInset` from each side, with its controls behind one settings button. */
+  narrowFrame: 480,
+  narrowLines: 1,
+  narrowFontScale: 0.86,
+  narrowInset: 8,
+  /** The narrow band holds its words and the one settings button side by side; both take the band's height, so the words
+   *  scroll inside it and never spill over the picture. */
+  band: 'flex-row',
+  shell: 'relative isolate flex h-full rounded-lg',
+  /** The reader's words above its controls (the shell's direction when it is not a narrow band). */
+  stack: 'flex-col',
   scroll: 'screen-edge-fade min-h-0 flex-1 overflow-y-auto px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
   toolbar: 'relative z-30 flex shrink-0 items-center justify-center gap-1 py-1',
   fade: 'linear-gradient(to bottom, transparent 0, black min(8px, 15%), black calc(100% - min(8px, 15%)), transparent 100%)',
@@ -49,8 +60,9 @@ export const captionHalo = {
   black: '0 0 2px #fff, 0 0 4px #fff, 0 0 8px rgba(255,255,255,0.9)',
 } as const;
 
-export function captionShellClass(background: boolean, color: 'white' | 'black') {
-  return [captionReaderLook.shell, background ? color === 'white' ? 'bg-black/70 shadow-lg backdrop-blur-sm' : 'bg-white/50 shadow-lg backdrop-blur-sm' : 'bg-transparent'].join(' ');
+/** `band` lays the words and the one settings button side by side (a narrow picture's caption band). */
+export function captionShellClass(background: boolean, color: 'white' | 'black', band = false) {
+  return [captionReaderLook.shell, band ? captionReaderLook.band : captionReaderLook.stack, background ? color === 'white' ? 'bg-black/70 shadow-lg backdrop-blur-sm' : 'bg-white/50 shadow-lg backdrop-blur-sm' : 'bg-transparent'].join(' ');
 }
 
 /** The caption reader's own controls take the caption's colour, not the page's: the shared buttons read their colours from the
@@ -74,6 +86,21 @@ export function captionToolbarClass(background: boolean, color: 'white' | 'black
     shown ? CAPTION_TOOLBAR_SHOWN : CAPTION_TOOLBAR_AWAY,
     background ? CAPTION_CONTROL_COLOURS[color] : CAPTION_CONTROL_COLOURS.white,
     background ? color === 'white' ? 'border-t border-white/10' : 'border-t border-black/10' : '[&_button]:bg-black/30 [&_button:hover]:bg-black/50',
+  ].join(' ');
+}
+
+/** A player that fills the window (media-playback setPlayerFillsWindow sets data-fills-window when the browser gives it no
+ *  fullscreen of its own): the whole window at its live height, square, with no frame, so turning a phone turns it too. */
+export const playerFillsWindowClass = 'data-[fills-window=true]:fixed data-[fills-window=true]:inset-0 data-[fills-window=true]:h-dvh data-[fills-window=true]:max-h-none data-[fills-window=true]:w-screen data-[fills-window=true]:aspect-auto data-[fills-window=true]:rounded-none data-[fills-window=true]:border-0 data-[fills-window=true]:shadow-none';
+
+/** The one settings button at the end of a narrow caption band: the caption's colours, hidden with the player's controls the
+ *  same way the toolbar is, and no rule above it (it sits beside the words, not under them). */
+export function captionSettingsClass(background: boolean, color: 'white' | 'black', shown = true) {
+  return [
+    'relative z-30 flex shrink-0 items-center pr-1',
+    shown ? CAPTION_TOOLBAR_SHOWN : CAPTION_TOOLBAR_AWAY,
+    background ? CAPTION_CONTROL_COLOURS[color] : CAPTION_CONTROL_COLOURS.white,
+    background ? '' : '[&_button]:bg-black/30 [&_button:hover]:bg-black/50',
   ].join(' ');
 }
 

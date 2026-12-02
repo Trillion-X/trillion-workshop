@@ -7,7 +7,8 @@ import { InlineTextAction } from '../../ui/show/inline-text-action';
 import { PlaybackCompletion as PlaybackCompletionOverlay } from '../../ui/show/playback-completion';
 import { Dropdown } from '../../ui/show/dropdown';
 import { widestTextWidth } from '../../ui/read-data/widest-text';
-import { captionHalo, captionReaderLook, captionShellClass, captionToolbarClass, timedPassageClass, timedWordClass, type TimedWordLook } from '../../screen-look/show/timed-text-style';
+import { LAYER_ORDER } from '../../ui/show/layer-order/layer-order';
+import { captionHalo, captionReaderLook, captionSettingsClass, captionShellClass, captionToolbarClass, playerFillsWindowClass, timedPassageClass, timedWordClass, type TimedWordLook } from '../../screen-look/show/timed-text-style';
 import { timedTextSegmentLookup } from '../read-data/timed-text-index';
 import { mediaSpanOf } from '../read-data/media-span';
 import { transcriptSegmentsForSpeaker, transcriptSpeakers } from '../../transcript-reader/read-data/read-transcript-records';
@@ -735,22 +736,32 @@ export function TimedTextCaptionOverlay({
       else for (const word of segment.text.split(/\s+/)) yield word;
     }
   })(), measurementFont) / 100, [segments, measurementFont, fontsReady]);
-  const safeInset = captionReaderLook.frameInset;
-  const width = docked ? containerSize.width : Math.max(1, Math.min(containerSize.width - safeInset * 2, Math.max(220, containerSize.width * widthRatio)));
+  // A narrow picture (a phone's inline player) cannot give a movable box and six controls room over it: its captions are one
+  // band along its foot, a little smaller, across its width, and their controls wait behind one settings button until opened.
+  const narrow = !docked && containerMeasured && containerSize.width < captionReaderLook.narrowFrame;
+  const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const toolbarShown = !narrow || settingsOpen;
+  const toolbarSpace = toolbarShown ? toolbarHeight : 0;
+  const shownLines = narrow ? captionReaderLook.narrowLines : lines;
+  const safeInset = narrow ? captionReaderLook.narrowInset : captionReaderLook.frameInset;
+  const width = docked ? containerSize.width
+    : narrow ? Math.max(1, containerSize.width - safeInset * 2)
+    : Math.max(1, Math.min(containerSize.width - safeInset * 2, Math.max(220, containerSize.width * widthRatio)));
   const readerWidth = docked ? Math.min(width, captionReaderLook.maximumReadingWidth) : width;
   const controlsSafeBottom = containerSize.controlsInset;
   const availableHeight = Math.max(1, containerSize.height - safeInset - controlsSafeBottom);
   // A short player cannot donate most of its height to chrome. Keep complete
   // caption lines, measure the actual controls, and cap enlarged type only at
   // the point where even one complete line would no longer fit.
-  const fontScale = Math.max(1, containerSize.width / 800);
+  const fontScale = narrow ? captionReaderLook.narrowFontScale : Math.max(1, containerSize.width / 800);
   const maximumFontSize = Math.max(captionReaderLook.minimumFont, Math.floor(Math.min(
-    docked ? captionReaderLook.maximumDockedFont : (availableHeight - toolbarHeight - captionReaderLook.textInset * 2) / captionReaderLook.lineHeight,
+    docked ? captionReaderLook.maximumDockedFont : (availableHeight - toolbarSpace - captionReaderLook.textInset * 2) / captionReaderLook.lineHeight,
     widestWord > 0 ? (readerWidth - captionReaderLook.inlineInset * 2 - captionReaderLook.wordInlineInset) / widestWord : Infinity,
   )));
   const scaledFontSize = Math.max(captionReaderLook.minimumFont, Math.min(maximumFontSize, Math.round(fontSize * fontScale)));
-  const readableHeight = Math.ceil(scaledFontSize * captionReaderLook.lineHeight * lines + captionReaderLook.textInset * 2 + (docked ? captionReaderLook.passageBlockInset * 2 : 0));
-  const height = docked ? toolbarHeight + readableHeight : Math.min(availableHeight, Math.max(toolbarHeight + readableHeight, Math.min(containerSize.height * 0.5, containerSize.height * heightRatio)));
+  const readableHeight = Math.ceil(scaledFontSize * captionReaderLook.lineHeight * shownLines + captionReaderLook.textInset * 2 + (docked ? captionReaderLook.passageBlockInset * 2 : 0));
+  const height = docked || narrow ? Math.min(docked ? Infinity : availableHeight, toolbarSpace + readableHeight)
+    : Math.min(availableHeight, Math.max(toolbarSpace + readableHeight, Math.min(containerSize.height * 0.5, containerSize.height * heightRatio)));
   // Reserve controls until their fade-out actually removes them. Frame and
   // control measurements apply together, without animating through old bounds.
   const baseLeft = (containerSize.width - width) / 2;
@@ -948,7 +959,7 @@ export function TimedTextCaptionOverlay({
         }}
         onPointerUp={endPointer}
       >
-        <div className={docked ? captionReaderLook.dockShell : captionShellClass(showBackground, textColor)} style={{ height }} onClick={stopMediaEvent}>
+        <div className={docked ? captionReaderLook.dockShell : captionShellClass(showBackground, textColor, !toolbarShown)} style={{ height }} onClick={stopMediaEvent}>
           <div
             className={captionReaderLook.scroll}
             data-media-caption-scroll
@@ -991,8 +1002,11 @@ export function TimedTextCaptionOverlay({
             />
           </div>
           <div
-            className={docked ? captionReaderLook.dockToolbar : captionToolbarClass(showBackground, textColor, controlsVisible)}
-            data-caption-toolbar-shown={docked || controlsVisible ? 'true' : 'false'}
+            className={docked ? captionReaderLook.dockToolbar
+              : toolbarShown ? captionToolbarClass(showBackground, textColor, settingsOpen || controlsVisible)
+              : captionSettingsClass(showBackground, textColor, controlsVisible)}
+            data-caption-toolbar-shown={docked || settingsOpen || controlsVisible ? 'true' : 'false'}
+            data-caption-settings={narrow ? settingsOpen ? 'open' : 'closed' : undefined}
             ref={toolbarRef}
             data-caption-control
             onClick={stopMediaEvent}
@@ -1001,10 +1015,10 @@ export function TimedTextCaptionOverlay({
             <ExpandableTabs
               mode="action"
               size={docked ? 'md' : 'sm'}
-              frame="group"
+              frame={toolbarShown ? 'group' : 'none'}
               labelDisplay="tooltip"
-              ariaLabel="Caption controls"
-              items={[
+              ariaLabel={toolbarShown ? 'Caption controls' : 'Caption settings'}
+              items={toolbarShown ? [
                 ...(!docked ? [
                   { id: 'move', label: 'Move captions', icon: 'Move', wrap: (button: React.ReactElement) => <span className="inline-flex cursor-grab active:cursor-grabbing" data-caption-drag-handle onPointerDown={beginDrag}>{button}</span> },
                   { id: 'center', label: 'Center captions', icon: 'AlignCenter' },
@@ -1013,9 +1027,11 @@ export function TimedTextCaptionOverlay({
                 ] : []),
                 { id: 'smaller', label: 'Decrease caption text size', icon: 'AArrowDown', disabled: scaledFontSize <= captionReaderLook.minimumFont },
                 { id: 'larger', label: 'Increase caption text size', icon: 'AArrowUp', disabled: scaledFontSize >= maximumFontSize },
-              ]}
+                ...(narrow ? [{ id: 'settings', label: 'Hide caption settings', icon: 'SlidersHorizontal', pinned: true }] : []),
+              ] : [{ id: 'settings', label: 'Show caption settings', icon: 'SlidersHorizontal' }]}
               onSelect={(id) => {
-                if (id === 'center') resetPosition();
+                if (id === 'settings') setSettingsOpen(open => !open);
+                else if (id === 'center') resetPosition();
                 else if (id === 'background') setShowBackground((value) => !value);
                 else if (id === 'color') setTextColor((value) => value === 'white' ? 'black' : 'white');
                 else if (id === 'smaller') setFontSize(Math.max(8, scaledFontSize / fontScale - 2));
@@ -1326,12 +1342,55 @@ function currentFullscreenElement() {
   return doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
 }
 
+// How long a fullscreen request may take to show before the player fills the window instead: Safari answers
+// webkitRequestFullscreen with no promise and, on an iPhone, with nothing at all for anything but its own video element.
+const FULLSCREEN_SETTLE_MS = 300;
+
+/** Whether the player is in fullscreen: the browser's own, its video element's own, or filling the window. */
+export function playerIsFullscreen(wrapper: HTMLElement | null) {
+  if (!wrapper) return false;
+  const video = wrapper.querySelector('video') as WebKitFullscreenVideo | null;
+  return currentFullscreenElement() === wrapper || Boolean(video?.webkitDisplayingFullscreen) || wrapper.dataset.fillsWindow === 'true';
+}
+
+const leaveFillOnEscape = new WeakMap<HTMLElement, (event: KeyboardEvent) => void>();
+
+// The player covers the window (screen-look playerFillsWindowClass, keyed on data-fills-window) above the page and its
+// navigation; the page under it stops scrolling, and Escape or the same button puts it back. Turning the phone turns the
+// window, so the filled player turns with it.
+function setPlayerFillsWindow(wrapper: HTMLElement, fills: boolean) {
+  wrapper.dataset.fillsWindow = fills ? 'true' : 'false';
+  wrapper.style.zIndex = fills ? String(LAYER_ORDER.playerFillingWindow) : '';
+  document.documentElement.style.overflow = fills ? 'hidden' : '';
+  const leave = leaveFillOnEscape.get(wrapper);
+  if (leave) document.removeEventListener('keydown', leave);
+  leaveFillOnEscape.delete(wrapper);
+  if (fills) {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setPlayerFillsWindow(wrapper, false);
+      wrapper.dispatchEvent(new Event(PLAYER_FILL_CHANGE, { bubbles: true }));
+    };
+    leaveFillOnEscape.set(wrapper, onKey);
+    document.addEventListener('keydown', onKey);
+  }
+  wrapper.dispatchEvent(new Event(PLAYER_FILL_CHANGE, { bubbles: true }));
+}
+
+/** The event a player's wrapper gets when it starts or stops filling the window. */
+export const PLAYER_FILL_CHANGE = 'media-player-fill-change';
+
 // Enlarges exactly the player whose button was pressed: its own wrapper when
 // the page may take element fullscreen, else that player's own video element
-// through the platform's native video fullscreen. Escape returns it in place.
+// through the platform's native video fullscreen, else (an iPhone with an
+// embedded player) the wrapper fills the window. Escape returns it in place.
 async function togglePlayerFullscreen(wrapper: HTMLElement) {
   const doc = document as WebKitFullscreenDocument;
   const video = wrapper.querySelector('video') as WebKitFullscreenVideo | null;
+  if (wrapper.dataset.fillsWindow === 'true') {
+    setPlayerFillsWindow(wrapper, false);
+    return;
+  }
   if (currentFullscreenElement() === wrapper) {
     if (doc.exitFullscreen) await doc.exitFullscreen();
     else doc.webkitExitFullscreen?.();
@@ -1343,10 +1402,17 @@ async function togglePlayerFullscreen(wrapper: HTMLElement) {
   }
   const element = wrapper as WebKitFullscreenElement;
   if (element.requestFullscreen && (doc.fullscreenEnabled ?? true)) {
-    try { await element.requestFullscreen(); return; } catch { /* fall through to the video's own fullscreen */ }
+    try { await element.requestFullscreen(); } catch { /* the browser refused; the next way follows */ }
+    if (playerIsFullscreen(wrapper)) return;
   }
-  if (element.webkitRequestFullscreen) { element.webkitRequestFullscreen(); return; }
-  video?.webkitEnterFullscreen?.();
+  // Each older way answers with no promise, so it is given a moment to show before the next is tried.
+  for (const enter of [element.webkitRequestFullscreen?.bind(element), video?.webkitEnterFullscreen?.bind(video)]) {
+    if (!enter) continue;
+    enter();
+    await new Promise(resolve => setTimeout(resolve, FULLSCREEN_SETTLE_MS));
+    if (playerIsFullscreen(wrapper)) return;
+  }
+  setPlayerFillsWindow(wrapper, true);
 }
 
 type BrowserMediaPlayerProps = {
@@ -1500,14 +1566,16 @@ export function BrowserMediaPlayer({
 
   React.useEffect(() => {
     function updateFullscreenState() {
-      setIsFullscreen(currentFullscreenElement() === wrapperRef.current);
+      setIsFullscreen(playerIsFullscreen(wrapperRef.current));
     }
 
     document.addEventListener('fullscreenchange', updateFullscreenState);
     document.addEventListener('webkitfullscreenchange', updateFullscreenState);
+    document.addEventListener(PLAYER_FILL_CHANGE, updateFullscreenState);
     return () => {
       document.removeEventListener('fullscreenchange', updateFullscreenState);
       document.removeEventListener('webkitfullscreenchange', updateFullscreenState);
+      document.removeEventListener(PLAYER_FILL_CHANGE, updateFullscreenState);
     };
   }, []);
 
@@ -1814,7 +1882,7 @@ export function BrowserMediaPlayer({
   return (
     <div
       aria-label={media.label ?? undefined}
-      className={captionReaderLook.videoPlayer}
+      className={[captionReaderLook.videoPlayer, playerFillsWindowClass].join(' ')}
       data-media-playback-browser-source={media.id}
       data-media-playback-kind={type}
       style={{'--media-aspect':videoRatio} as React.CSSProperties}
@@ -2108,14 +2176,16 @@ function ControlledEmbedPlayer({
 
   React.useEffect(() => {
     function updateFullscreenState() {
-      setIsFullscreen(currentFullscreenElement() === wrapperRef.current);
+      setIsFullscreen(playerIsFullscreen(wrapperRef.current));
     }
 
     document.addEventListener('fullscreenchange', updateFullscreenState);
     document.addEventListener('webkitfullscreenchange', updateFullscreenState);
+    document.addEventListener(PLAYER_FILL_CHANGE, updateFullscreenState);
     return () => {
       document.removeEventListener('fullscreenchange', updateFullscreenState);
       document.removeEventListener('webkitfullscreenchange', updateFullscreenState);
+      document.removeEventListener(PLAYER_FILL_CHANGE, updateFullscreenState);
     };
   }, []);
 
@@ -2300,7 +2370,7 @@ function ControlledEmbedPlayer({
 
   return (
     <div
-      className="relative aspect-video overflow-hidden rounded-2xl border border-[var(--border-primary)] bg-black shadow-[0_0_20px_rgba(0,0,0,0.2)]"
+      className={['relative aspect-video overflow-hidden rounded-2xl border border-[var(--border-primary)] bg-black shadow-[0_0_20px_rgba(0,0,0,0.2)]', playerFillsWindowClass].join(' ')}
       data-material-embed={media.id}
       data-media-embed-controls={media.id}
       data-media-embed-control-ref={media.embed_control_ref ?? ''}
