@@ -622,6 +622,69 @@ class World(unittest.TestCase):
         self.assertNotIn('why', e)
         self.assertAlmostEqual(end, 3.1 + 1.0)
 
+    def test_6a_stand_in_stills_are_searched_only_when_a_sound_only_span_needs_one(self):
+        rules = cut.rules_of({}, (640, 360))
+        searched = []
+        real = cut.faces.best_frame
+
+        def fake(reader, src, t, work, tag, rules, match=True):
+            searched.append(tag)
+            return t, 0.5, 0.5, True, None
+
+        class Plan:
+            slug, req = 'x', {'devices': {'stand_in': {'push': 0.04}}}
+
+            def look(self, clip):
+                return ''
+        span = {'kind': 'take', 'clip': 'a', 'from': 1.0, 'to': 2.0, 'text': 'x'}
+        lay = {'segs': [span], 'piece': ['clip'], 'is_clip': [True], 'srcs': {'a': 'a.mp4', 'm': 'm.wav'}, 'sound_only': set(),
+               'edge': [(0, 0, 0, 0)], 'frames': [30], 'over': {}}
+        cut.faces.best_frame = fake
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                cut.pictures(Plan(), lay, None, Path(tmp), rules)
+                self.assertEqual([t for t in searched if t.startswith('pool')], [], 'no sound-only span: no stand-in search')
+                memo = {**span, 'clip': 'm'}
+                cut.pictures(Plan(), {**lay, 'segs': [span, memo], 'piece': ['clip', 'clip'], 'is_clip': [True, True], 'sound_only': {'m'},
+                                      'edge': [(0, 0, 0, 0)] * 2, 'frames': [30, 30]}, None, Path(tmp), rules)
+        finally:
+            cut.faces.best_frame = real
+        self.assertEqual([t for t in searched if t.startswith('pool')], ['pool00a', 'pool00b'])
+
+    def test_6b_a_segment_with_no_graphics_needs_no_plan_graphics_device(self):
+        rules = cut.rules_of({}, (640, 360))
+        req = request(self.world)
+        devices = {k: v for k, v in req['devices'].items() if k != 'plan_graphics'}
+        g = graphics.Graphics(devices, graphics.Renderer(req['overlay_renderer'], rules), graphics.faces.FaceReader(req['face_reader']), rules)
+        self.assertEqual(g.plan_graphics({'clip': 'take-one', 'from': 2.0, 'to': 8.0}, 1.9, 'unread', '', False, Path('.'), '00'), ([], 0.0))
+
+    def test_6c_a_recorded_span_is_captioned_with_its_own_words_in_a_voiced_line_style_without_the_tag(self):
+        rules = cut.rules_of({}, (640, 360))
+        req = request(self.world)
+        g = graphics.Graphics(req['devices'], graphics.Renderer(req['overlay_renderer'], rules), graphics.faces.FaceReader(req['face_reader']), rules)
+        words = [{'text': 'hips', 'start': 0.2, 'end': 0.5}, {'text': 'tug the', 'start': 0.6, 'end': 1.0}, {'text': 'arm.', 'start': 1.1, 'end': 1.5}]
+        ev, end = g.spoken_captions('card', words, 4.0)
+        self.assertEqual([e['type'] for e in ev], ['card'], 'the style\'s "use": "tag" item is left out')
+        self.assertEqual(ev[0]['text'], 'hips tug the arm.')
+        self.assertAlmostEqual(end, 1.5 + req['devices']['voiced_line']['styles']['card']['tail_s'])
+        self.assertEqual(g.spoken_captions('card', [], 4.0), ([], 0.0))
+        with self.assertRaises(Refused):
+            g.spoken_captions('no-such-style', words, 4.0)
+
+    def test_6d_a_voiced_line_whose_piece_row_has_no_tag_draws_no_chip(self):
+        from PIL import Image
+        rules = cut.rules_of({}, (640, 360))
+        req = request(self.world)
+        g = graphics.Graphics(req['devices'], graphics.Renderer(req['overlay_renderer'], rules), graphics.faces.FaceReader(req['face_reader']), rules)
+        with tempfile.TemporaryDirectory() as tmp:
+            frame = Path(tmp) / 'frame.png'
+            Image.new('RGB', (640, 360)).save(frame)
+            heard = [{'text': 'And', 'start': 0.1, 'end': 0.3}, {'text': 'then,', 'start': 0.35, 'end': 0.7}]
+            with_tag, _ = g.voiced_line('card', 'And then,', 2.0, heard, frame, 'Part 1')
+            without, _ = g.voiced_line('card', 'And then,', 2.0, heard, frame, None)
+        self.assertEqual(len(with_tag), 2)
+        self.assertEqual([e['type'] for e in without], ['card'])
+
     def test_7_string_together_puts_a_card_between_cuts(self):
         req = self.fresh('reel')
         cut_file = getattr(type(self), 'built', None)
@@ -688,6 +751,33 @@ class World(unittest.TestCase):
         self.assertGreater(max(a) - min(a), 50, 'the picture is seen, not covered by the overlay layer')
         self.assertNotEqual(hashlib.sha256(a).hexdigest(), hashlib.sha256(b).hexdigest(), 'the picture under the line moves')
         self.assertAlmostEqual(made['seconds_made'], timeline[-1]['start'] + timeline[-1]['dur'], delta=0.1)
+
+    def test_8a_a_voiced_line_plays_over_several_spans_each_with_its_own_sound_and_credit(self):
+        req = self.moving('then', {'clip': 'take-one', 'from': 3.0, 'to': 4.0, 'credit': 'Made-up footage, credited',
+                                   'then': [{'clip': 'take-one', 'from': 8.0, 'own_sound': 'replace'}]})
+        req['devices']['credit'] = {'event': {'type': 'pill', 'id': {'fill': 'id'}, 'text': {'fill': 'text'}, 'at': {'fill': 'at'},
+                                              'out': {'fill': 'out'}}}
+        code, out = run_tool('build', req, 'over-fixture')
+        self.assertEqual(code, 0, out)
+        made = out['result']
+        timeline = json.loads(Path(made['timeline']).read_text())
+        edit = json.loads(Path(made['edit']).read_text())
+        first, second = edit['spine']['segments'][:2]
+        self.assertEqual((first['id'], first['in'], second['id'], second['in']), ('00', 3.0, '00b', 8.0))
+        self.assertAlmostEqual(first['out'] - first['in'], 1.0, delta=0.01, msg='a span before the last plays its whole from-to')
+        self.assertAlmostEqual(first['out'] - first['in'] + second['out'] - second['in'], timeline[0]['dur'], delta=0.05)
+        self.assertNotIn('transitions', edit['spine'], 'no transition between one line\'s own spans')
+        own = [x for x in edit['audio_graph']['narration'] if x.get('in') in (3.0, 8.0)]
+        self.assertEqual([(x['in'], x['out']) for x in own], [(3.0, 4.0)], 'the second span says replace: only the first one\'s sound is under')
+        spec = json.loads(Path(made['spec']).read_text())
+        credit = [e for e in spec['events'] if str(e.get('id', '')).endswith('credit0')]
+        self.assertEqual(len(credit), 1, spec['events'])
+        self.assertAlmostEqual(credit[0]['out'] - credit[0]['at'], 1.0, delta=0.01)
+        self.assertEqual(credit[0]['text'], 'Made-up footage, credited')
+        req = self.moving('then-bad', {'clip': 'take-one', 'from': 3.0, 'then': [{'clip': 'take-one', 'from': 8.0}]})
+        code, out = run_tool('timeline', req, 'over-fixture')
+        self.assertEqual(code, 1)
+        self.assertIn('every span but the last', out['error'])
 
     def test_8b_a_line_longer_than_its_span_is_refused_or_extends_by_the_plans_rule(self):
         req = self.moving('short', {'clip': 'take-one', 'from': 3.0, 'to': 4.0})

@@ -178,10 +178,27 @@ def over_of(p, i, s):
     o = s.get('over')
     if not o:
         return None
-    a, b = o.get('from'), o.get('to')
-    if not o.get('clip') or not isinstance(a, (int, float)) or a < 0 or (b is not None and (not isinstance(b, (int, float)) or b <= a)):
-        raise Refused(f'{p.slug}: segment {i} over needs clip, from >= 0 and (if given) to > from; it gives {json.dumps(o)}')
+    spans = spans_of(o)
+    for k, x in enumerate(spans):
+        a, b = x.get('from'), x.get('to')
+        last = k == len(spans) - 1
+        if not x.get('clip') or not isinstance(a, (int, float)) or a < 0 or (b is not None and (not isinstance(b, (int, float)) or b <= a)) \
+                or (not last and b is None):
+            raise Refused(f'{p.slug}: segment {i} over needs clip, from >= 0 and (if given) to > from, and every span but the last of '
+                          f'over and its then a to; it gives {json.dumps(o)}')
     return o
+
+
+def spans_of(o):
+    """the moving spans a voiced line plays over, in order: over itself, then each of its then [{clip, from, to?, own_sound?, credit?}]
+    (a line that changes picture mid-way, such as third-party footage held under a time limit and then the person's own)"""
+    return [{k: v for k, v in o.items() if k != 'then'}, *o.get('then', [])]
+
+
+def span_seconds(spans, total):
+    """each span's seconds of a line lasting total: every span but the last its to - from, the last the rest"""
+    fixed = [x['to'] - x['from'] for x in spans[:-1]]
+    return [*fixed, total - sum(fixed)]
 
 
 def frame_of(p):
@@ -199,12 +216,13 @@ def lay_out(p, rules):
     is_clip = [x == 'clip' for x in piece]
     over = {i: o for i, x in enumerate(segs) if piece[i] == 'voiced_line' and (o := over_of(p, i, x))}
     moving = {i: over_moving(p, segs[i], rules) for i in over}
-    srcs = p.media({x['clip'] for i, x in enumerate(segs) if is_clip[i]} | {o['clip'] for o in over.values()})
+    over_clips = {x['clip'] for o in over.values() for x in spans_of(o)}
+    srcs = p.media({x['clip'] for i, x in enumerate(segs) if is_clip[i]} | over_clips)
     sound_only = {c for c, f in srcs.items() if not media.has_picture(f)}
-    still = sorted({o['clip'] for o in over.values()} & sound_only)
+    still = sorted(over_clips & sound_only)
     if still:
         raise Refused(f"{p.slug}: a voiced line is over {', '.join(still)}, which has no picture to move")
-    audible = {o['clip'] for o in over.values() if media.has_sound(srcs[o['clip']])}
+    audible = {c for c in over_clips if media.has_sound(srcs[c])}
     fr, e = media.frame_s(rules), rules['edges']
     xf_s = e['crossfade_frames'] * fr
     free = {i: (room(p.clip_words(x['clip']), x['from'], -1, e), room(p.clip_words(x['clip']), x['to'], 1, e))
@@ -244,7 +262,16 @@ def lay_out(p, rules):
 
 def span_over(p, i, o, rule, line, srcs, fr):
     """the seconds a voiced line over a moving clip lasts: its span (from-to), or the line and its room when it names no to. A line
-    longer than its span is refused, or runs on in its source when the rule says extend (refused when the source ends first)."""
+    longer than its span is refused, or runs on in its source when the rule says extend (refused when the source ends first). Over
+    several spans (over with then), the spans before the last play their whole from-to and the last span is judged as above with the
+    rest of the line."""
+    spans = spans_of(o)
+    if len(spans) > 1:
+        fixed = sum(x['to'] - x['from'] for x in spans[:-1])
+        if line - fixed <= fr / 2 and spans[-1].get('to') is None:
+            raise Refused(f"{p.slug}: segment {i}'s line and room last {line:.2f} s, no longer than its spans before the last "
+                          f"({fixed:.2f} s): shorten those spans")
+        return fixed + span_over(p, i, spans[-1], rule, max(line - fixed, fr), srcs, fr)
     if o.get('to') is None:
         span = line
     elif line <= o['to'] - o['from'] + fr / 2:
@@ -407,12 +434,16 @@ def pictures(p, lay, reader, work, rules):
     for i, s in enumerate(segs):
         n = lay['frames'][i]
         if i in lay['over']:
-            o = lay['over'][i]
-            seg = {'id': seg_id(i), 'kind': 'clip', 'source': srcs[o['clip']], 'in': round(o['from'], 3), 'out': round(o['from'] + n * fr, 4),
-                   'frames': n, 'muted': True, 'reframe': FIT, 'shot_match': {'group': SHOTS}}
-            if p.look(o['clip']):
-                seg['grade'] = p.look(o['clip'])
-            clips.append(seg)
+            parts = spans_of(lay['over'][i])
+            counts = [media.frames(x['to'] - x['from'], rules) for x in parts[:-1]]
+            counts.append(n - sum(counts))
+            for k, (o, m) in enumerate(zip(parts, counts)):
+                seg = {'id': seg_id(i) + ('' if k == 0 else chr(ord('a') + k)), 'kind': 'clip', 'source': srcs[o['clip']],
+                       'in': round(o['from'], 3), 'out': round(o['from'] + m * fr, 4), 'frames': m, 'muted': True, 'reframe': FIT,
+                       'shot_match': {'group': SHOTS}}
+                if p.look(o['clip']):
+                    seg['grade'] = p.look(o['clip'])
+                clips.append(seg)
             stills[i] = work / f'{seg_id(i)}.png'
             continue
         if piece[i] == 'clip' and i in spans:
@@ -452,7 +483,10 @@ def pictures(p, lay, reader, work, rules):
         if joins:
             transitions[i] = {'renderer': 'xfade', 'type': 'fade', 'duration': round(dissolve * fr, 4)}
         stills[i] = work / f'{seg_id(i)}.png'
-    return clips, transitions, holds, stills
+    # a segment over several spans is several edit clips: its transition follows its last clip, none between its own clips
+    seg_of = [int(c['id'][:2]) for c in clips]
+    per_clip = [transitions[s] if k + 1 == len(clips) or seg_of[k + 1] != s else None for k, s in enumerate(seg_of)]
+    return clips, per_clip, holds, stills
 
 
 def encode_of(rules, **over):
@@ -562,6 +596,8 @@ def build(req, plan_file, make=True):
             o = lay['over'].get(i)
             hb = heads_over(req, srcs[o['clip']], chain[o['clip']], o['from'], dur, work, f'{i:02d}') if o else heads_in(req, stills[i])
             ev, ov = g.voiced_line(style, s['text'], dur, heard, stills[i], p.rows[s['kind']].get('tag'), hb)
+            if o:
+                ev = ev + credits(devices, spans_of(o), dur, i)
             specs.append((t_start, sid, ev, graphics.voiced_spec(g, sid, ov, ev, dur)))
             placed.append({'artifact': str(take), 'start': round(t_start, 4)})
             if i in lay['over']:
@@ -633,19 +669,40 @@ def heads_in(req, still):
     return faces.heads(pr, [still]) if pr and still else []
 
 
+def credits(devices, spans, dur, i):
+    """the on-screen credit of each span over which a voiced line plays that names one (credit: its words), drawn from the devices'
+    credit event for exactly that span's seconds (third-party footage shown under a grant that asks for a credit)"""
+    out, at = [], 0.0
+    for k, (o, secs) in enumerate(zip(spans, span_seconds(spans, dur))):
+        if o.get('credit'):
+            if 'credit' not in devices:
+                raise Refused(f"segment {i}: a span over {o['clip']} names a credit, and the devices hold no credit event to draw it")
+            out.append(fill(devices['credit']['event'], {'id': f'credit{k}', 'text': o['credit'], 'at': round(at, 3), 'out': round(at + secs, 3)}))
+        at += secs
+    return out
+
+
 def own_sound(lay, i, start, dur, line_s, au):
     """the placements of a moving clip's own sound under a voiced line over it, as its over_moving rule says: under (its gain_db while
     the line is heard, full after it), duck (sidechain-compressed by everything else heard, with the rule's duck settings) or replace
-    (none). A clip with no sound has none."""
-    o, rule = lay['over'][i], lay['moving'][i]['own_sound']
-    if rule['mode'] == 'replace' or o['clip'] not in lay['audible']:
-        return []
-    base = {'artifact': str(lay['srcs'][o['clip']]), 'start': round(start, 4), 'in': round(o['from'], 3), 'out': round(o['from'] + dur, 3),
-            'fade_in': au['edge_fade_s']['head'], 'fade_out': au['edge_fade_s']['tail']}
-    if rule['mode'] == 'duck':
-        return [{**base, 'duck': rule.get('duck') or True}]
-    gain = 10 ** (rule['gain_db'] / 20)
-    return [{**base, 'audio_filters': f"volume=volume={gain:.4f}:enable='between(t,0,{line_s:.3f})'"}]
+    (none). A clip with no sound has none. Over several spans, each span's sound is placed at its own start; a span's own_sound
+    (a mode) stands in for the rule's mode on that span alone."""
+    rule, out, at = lay['moving'][i]['own_sound'], [], 0.0
+    spans = spans_of(lay['over'][i])
+    for o, secs in zip(spans, span_seconds(spans, dur)):
+        mode = o.get('own_sound', rule['mode'])
+        if mode not in OWN_SOUND or (mode == 'under' and not isinstance(rule.get('gain_db'), (int, float))):
+            raise Refused(f"segment {i}: own_sound {mode!r} on a span over {o['clip']} is not one the cutter makes ({', '.join(OWN_SOUND)})")
+        if mode != 'replace' and o['clip'] in lay['audible']:
+            base = {'artifact': str(lay['srcs'][o['clip']]), 'start': round(start + at, 4), 'in': round(o['from'], 3),
+                    'out': round(o['from'] + secs, 3), 'fade_in': au['edge_fade_s']['head'], 'fade_out': au['edge_fade_s']['tail']}
+            if mode == 'duck':
+                out.append({**base, 'duck': rule.get('duck') or True})
+            else:
+                gain = 10 ** (rule['gain_db'] / 20)
+                out.append({**base, 'audio_filters': f"volume=volume={gain:.4f}:enable='between(t,0,{max(0.0, line_s - at):.3f})'"})
+        at += secs
+    return out
 
 
 def cut_spec(req, p, final, dur, specs, said, asked, work, renderer, oid, aspects):
