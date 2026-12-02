@@ -27,6 +27,7 @@ import React from 'react';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { CommandPaletteGate } from './CommandPaletteGate';
+import type { PaletteRequest } from '../do-work/palette-request';
 import type { CommandPaletteFrameProps } from './CommandPalette';
 import type { PaletteSearchResult } from './palette-types';
 import { Container } from '../../ui/show/container';
@@ -127,19 +128,43 @@ function openingOf(kind: string, value: string): Opening | null {
 }
 
 // Reading the mentions once per opening of the palette; only kinds named by DATA are searched again as words are typed.
-const asked = new Map<string, Promise<unknown>>();
-const askOnce = <T,>(path: string): Promise<T> => {
-  const inFlight = asked.get(path);
-  if (inFlight) return inFlight as Promise<T>;
-  const request = readJson<T>(path);
-  asked.set(path, request);
-  void request.catch(() => { if (asked.get(path) === request) asked.delete(path); });
-  return request;
+type FindSource = 'mentions' | 'calendar' | 'search';
+type FindAnswer = (source: FindSource, input: Record<string, string>) => Promise<unknown>;
+type FindAction = (action: string, input: { text: string }) => Promise<void>;
+type FindSourceOwners = Partial<Record<FindSource, string>>;
+type FindWindow = { answer: FindAnswer; sources: FindSourceOwners; action?: FindAction };
+const workspaceSourceOwners: FindSourceOwners = {
+  mentions: '/work/api/mentions', calendar: '/work/api/calendar', search: '/work/api/search',
 };
-const mentionsFor = (source: Source, query: string) => Promise.all([
-  askOnce<MentionAnswer>('/work/api/mentions'),
+
+function readsFor(answer: FindAnswer) {
+  const asked = new Map<string, Promise<unknown>>();
+  const keyOf = (source: FindSource, input: Record<string, string>) => source + '?' + new URLSearchParams(input);
+  return {
+    ask<T>(source: FindSource, input: Record<string, string> = {}): Promise<T> {
+      const key = keyOf(source, input);
+      const inFlight = asked.get(key);
+      if (inFlight) return inFlight as Promise<T>;
+      const request = Promise.resolve().then(() => answer(source, input));
+      asked.set(key, request);
+      void request.catch(() => { if (asked.get(key) === request) asked.delete(key); });
+      return request as Promise<T>;
+    },
+    forget: (source: FindSource, input: Record<string, string>) => asked.delete(keyOf(source, input)),
+    clear: () => asked.clear(),
+  };
+}
+
+type FindReads = ReturnType<typeof readsFor>;
+const workspaceReads = readsFor((source, input) => {
+  const query = new URLSearchParams(input).toString();
+  return readJson('/work/api/' + source + (query ? '?' + query : ''));
+});
+
+const mentionsFor = (reads: FindReads, source: Source, query: string) => Promise.all([
+  reads.ask<MentionAnswer>('mentions'),
   query.length >= 2 && source.typed_kinds?.length
-    ? askOnce<MentionAnswer>(`/work/api/mentions?${new URLSearchParams({ q: query, kinds: source.typed_kinds.join(',') })}`)
+    ? reads.ask<MentionAnswer>('mentions', { q: query, kinds: source.typed_kinds.join(',') })
     : Promise.resolve({} as MentionAnswer),
 ]);
 
@@ -158,15 +183,15 @@ const bucketOf = (days: number) => (days < 0 || days >= CALENDAR.look_ahead_days
 
 /** Each reader a `sources` row can name: what it finds for the words typed. */
 // `still` collects the sources whose answer names places still being searched (the one search's `pending`).
-const READERS: Record<string, (source: Source, query: string, still: Set<string>) => Promise<Found[]>> = {
+const READERS: Record<string, (source: Source, query: string, still: Set<string>, reads: FindReads) => Promise<Found[]>> = {
   screens: async (source, query) => offered()
     .filter(row => row.listed !== false && typeof row.label === 'string' && row.id !== settings.surface_id)
     .map(row => ({
       address: `screen:${row.id}`, title: row.label as string, description: row.description ?? '', group: source.group ?? 'Screens',
       icon: row.icon ?? 'Square', score: rank(query, row.label, row.description), source: source.id, open: { id: row.id },
     })),
-  mentions: async (source, query) => {
-    const [all, found] = await mentionsFor(source, query);
+  mentions: async (source, query, _still, reads) => {
+    const [all, found] = await mentionsFor(reads, source, query);
     const kinds = { ...all.kinds, ...found.kinds };
     const seen = new Set<string>();
     return [...(found.candidates ?? []), ...(all.candidates ?? [])].flatMap(one => {
@@ -183,10 +208,9 @@ const READERS: Record<string, (source: Source, query: string, still: Set<string>
     });
   },
   // The person's coming events, each under the heading of the day it falls on, with its time as its words.
-  calendar: async (source, query) => {
+  calendar: async (source, query, _still, reads) => {
     const today = startOfDay(new Date());
-    const path = `/work/api/calendar?${new URLSearchParams({ from: today.toISOString(), to: new Date(today.getTime() + CALENDAR.look_ahead_days * DAY).toISOString() })}`;
-    const answer = await askOnce<CalendarAnswer>(path);
+    const answer = await reads.ask<CalendarAnswer>('calendar', { from: today.toISOString(), to: new Date(today.getTime() + CALENDAR.look_ahead_days * DAY).toISOString() });
     return (answer.items ?? []).flatMap(event => {
       const starts = new Date(event.starts_at);
       const bucket = bucketOf(Math.round((startOfDay(starts).getTime() - today.getTime()) / DAY));
@@ -202,12 +226,12 @@ const READERS: Record<string, (source: Source, query: string, still: Set<string>
     });
   },
   // The one search (src/search.mjs), asked as the source row's DATA says; it uses indexed word matches only.
-  search: async (source, query, still) => {
+  search: async (source, query, still, reads) => {
     if (query.trim().length < 2) return [];
-    const path = `/work/api/search?${new URLSearchParams({ ...source.ask, q: query.trim() })}`;
-    const answer = await askOnce<Partial<SearchAnswer>>(path);
+    const input = { ...source.ask, q: query.trim() };
+    const answer = await reads.ask<Partial<SearchAnswer>>('search', input);
     // An answer still being read is not kept as this query's answer: asked again, the search is read again.
-    if (answer.pending?.length) { still.add(source.id); if (asked.get(path)) asked.delete(path); }
+    if (answer.pending?.length) { still.add(source.id); reads.forget('search', input); }
     return (answer.results ?? []).flatMap(result => {
       const open = searchOpening(result);
       if (!open) return [];
@@ -215,7 +239,7 @@ const READERS: Record<string, (source: Source, query: string, still: Set<string>
       return [{ address, title: result.title || result.name, description: result.said ?? result.detail ?? '',
         group: result.kind_label ?? source.group ?? result.source_label, icon: result.identity ? 'FileText' : 'Sparkles',
         score: Math.max(1, rank(query, result.title, result.said ?? '')) + result.score / 10, source: source.id, open,
-        ...(result.path ? { also: result.path } : result.found_in?.[0] ? { also: answer.places.find(place => place.id === result.found_in[0])?.label ?? '' } : {}) }];
+        ...(result.path ? { also: result.path } : result.found_in?.[0] ? { also: answer.places?.find(place => place.id === result.found_in[0])?.label ?? '' } : {}) }];
     });
   },
 };
@@ -236,17 +260,27 @@ const RUNS: Record<string, (action: Action, query: string) => Promise<void>> = {
   },
 };
 
-// What the last search found, by address: the palette reads each result back by its address before drawing it.
-const kept = new Map<string, Found>();
+// The palette reads each result back by its address before drawing it.
+type FindSession = { reads: FindReads; results: Map<string, Found>; sources: FindSourceOwners; action?: FindAction };
+const workspace: FindSession = {
+  reads: workspaceReads,
+  results: new Map(),
+  sources: workspaceSourceOwners,
+  async action(name, { text }) {
+    const selected = ACTIONS.find(action => action.id === name);
+    if (selected) await RUNS[selected.run]?.(selected, text);
+  },
+};
 
-async function search(query: string, limitOf: (source: Source) => number, still = new Set<string>()): Promise<Found[]> {
+async function search(query: string, limitOf: (source: Source) => number, session: FindSession, still = new Set<string>()): Promise<Found[]> {
   const blank = !query.trim();
   // Each place results come from and each action is a control the person's show rules decide (tools/command-palette
   // part.json): `palette.source.<id>` and `palette.action.<id>`, so one rule on `palette` holds for every row.
-  const sources = SOURCES.filter(source => (!blank || source.blank) && controlShown(`palette.source.${source.id}`));
+  const sources = SOURCES.filter(source => (!blank || source.blank) && controlShown(`palette.source.${source.id}`)
+    && (source.read === 'screens' || session.sources[source.read as FindSource]));
   const read = (await Promise.all(sources.map(async source => {
     try {
-      const rows = await (READERS[source.read]?.(source, query, still) ?? Promise.resolve([]));
+      const rows = await (READERS[source.read]?.(source, query, still, session.reads) ?? Promise.resolve([]));
       return rows.filter(row => row.score > 0).sort((left, right) => right.score - left.score).slice(0, limitOf(source));
     } catch (error) {
       notify(`Find anything could not search ${source.group ?? 'one of your sources'}. ${errorWords(error)} Try these words again.`, { kind: 'error' });
@@ -274,23 +308,23 @@ async function search(query: string, limitOf: (source: Source) => number, still 
       row.subtitle = told.length ? told.join(' · ') : undefined;
     }
   }
-  const actions: Found[] = blank ? [] : ACTIONS.filter(action => controlShown(`palette.action.${action.id}`)).map(action => ({
+  const actions: Found[] = blank || !session.action ? [] : ACTIONS.filter(action => controlShown(`palette.action.${action.id}`)).map(action => ({
     address: `action:${action.id}`, title: fill(action.title, query.trim()), description: fill(action.description, query.trim()),
     group: action.group, icon: action.icon, score: 0.5, source: 'actions', run: action,
   }));
-  for (const row of [...found, ...actions]) kept.set(row.address, row);
+  for (const row of [...found, ...actions]) session.results.set(row.address, row);
   return [...found, ...actions];
 }
 
 /** One result as the palette's result checks read it (tools/command-palette/do-work/ask-palette-sources-by-text.ts). */
-const asOwnerRow = (row: Found, query: string) => ({
+const asOwnerRow = (row: Found, query: string, session: FindSession) => ({
   canonical_address: row.address,
   canonical_revision: hash([row.title, row.description, row.open ?? row.run?.id ?? null]),
   payload_hash: hash(row),
   owner_target: OPEN_TARGET,
   schema_ref: `trillion.palette.source:${row.source}`,
   schema_digest: hash(SOURCES.find(source => source.id === row.source) ?? ACTIONS),
-  authority_provenance_ref: ({ mentions: '/work/api/mentions', calendar: '/work/api/calendar', search: '/work/api/search', actions: 'command-palette.json' } as Record<string, string>)[row.source] ?? 'placeable-surface-list',
+  authority_provenance_ref: row.run ? 'command-palette.json' : session.sources[row.source as FindSource] ?? 'placeable-surface-list',
   rank_provenance_ref: RANKED_BY,
   descriptor_revision: hash(SOURCES),
   model_provenance_ref: 'none:ranked-by-words-typed',
@@ -326,53 +360,61 @@ const POLICY = { kind: 'semantic-result-policy', id: 'trillion.palette', max_res
 type FindRequest = { operation?: string; in?: string; limit?: number; where?: { all?: { field: string; in?: unknown[] }[] } };
 const asksForDescriptors = (request: FindRequest) => request.where?.all?.some(test => test.field === 'kind' && test.in?.includes(DESCRIPTOR.kind)) ?? false;
 
-answerTarget('slot::find-current-items', async request => {
+async function findItems(request: unknown, session: FindSession) {
   const find = (request ?? {}) as FindRequest;
   if (asksForDescriptors(find)) return { items: [DESCRIPTOR, POLICY] };
   // Before anything is typed: the screens, in the sidebar's order.
-  const rows = await search('', source => Math.min(source.limit, find.limit ?? source.limit));
+  const rows = await search('', source => Math.min(source.limit, find.limit ?? source.limit), session);
   return {
     // Highest first: the palette orders by score, so the sidebar's own order is kept as a falling score.
     items: rows.map((row, index) => ({ id: row.address, address: row.address, target: OPEN_TARGET, title: row.title, description: row.said ?? '', group: row.group, icon: row.icon, score: rows.length - index })),
   };
-}, { handles: request => (request as FindRequest | null)?.in === 'published-record' && (request as FindRequest).operation === 'find-current-items' });
+}
+const handlesFind = (request: unknown) => (request as FindRequest | null)?.in === 'published-record' && (request as FindRequest).operation === 'find-current-items';
+answerTarget('slot::find-current-items', request => findItems(request, workspace), { handles: handlesFind });
 
 type Execute = { operation?: string; definition_id?: string; input?: Record<string, unknown> };
-answerTarget('slot::workflow', async request => {
+async function useResult(request: unknown, session: FindSession) {
   const { definition_id, input = {} } = (request ?? {}) as Execute;
   if (definition_id === SEARCH_DEFINITION) {
     const query = String(input.query ?? '');
     const still = new Set<string>();
-    const rows = await search(query, source => source.limit, still);
+    const rows = await search(query, source => source.limit, session, still);
     // Sources still searching some places: the palette says it is still looking and asks again (DESCRIPTOR still_looking_path).
     return { output: { items: rows.map(row => ({ address: row.address, score: row.score })), still_looking: [...still] } };
   }
   // Reading one result back by its address, for drawing it.
   const address = String(input.canonical_address ?? '');
-  const row = kept.get(address);
-  return { output: row ? { item: asOwnerRow(row, '') } : {} };
-}, { handles: request => [SEARCH_DEFINITION, ITEM_DEFINITION].includes(String((request as Execute | null)?.definition_id ?? '')) });
+  const row = session.results.get(address);
+  return { output: row ? { item: asOwnerRow(row, '', session) } : {} };
+}
+const handlesResult = (request: unknown) => [SEARCH_DEFINITION, ITEM_DEFINITION].includes(String((request as Execute | null)?.definition_id ?? ''));
+answerTarget('slot::workflow', request => useResult(request, workspace), { handles: handlesResult });
 
 /** Opens a result: its screen the way the sidebar opens one (laid over with an open choice), or its action. */
-function runResult(row: Found, query: string, extra: Readonly<Record<string, unknown>> = {}) {
-  if (row.run) { void RUNS[row.run.run]?.(row.run, query); return; }
+function runResult(row: Found, query: string, session: FindSession, extra: Readonly<Record<string, unknown>> = {}) {
+  if (row.run) {
+    void session.action?.(row.run.id, { text: query }).catch(error => notify(errorWords(error), { kind: 'error' }));
+    return;
+  }
   if (row.open) window.dispatchEvent(new CustomEvent(PLACEABLE_SURFACE_MIME, { cancelable: true, detail: { ...row.open, ...extra } }));
 }
 
 type Chosen = { caller_request?: { selected_item?: Record<string, unknown>; query_text?: string } };
-answerTarget(OPEN_TARGET, request => {
+function openResult(request: unknown, session: FindSession) {
   const chosen = (request ?? {}) as Chosen;
   const item = chosen.caller_request?.selected_item ?? {};
-  const row = kept.get(String(item.canonical_address ?? item.address ?? ''));
+  const row = session.results.get(String(item.canonical_address ?? item.address ?? ''));
   if (row) {
-    runResult(row, String(chosen.caller_request?.query_text ?? '').trim());
+    runResult(row, String(chosen.caller_request?.query_text ?? '').trim(), session);
     if (!row.run) recordPick(deviceStore, FRECENCY, row.address, String(chosen.caller_request?.query_text ?? ''), Date.now());
   }
   // What was chosen has been opened or run: the palette's window goes, as a press outside it would close it.
   const open = document.querySelector('[data-command-palette]');
   if (row && open) closeOwnScreen(open);
   return { opened: Boolean(row) };
-});
+}
+answerTarget(OPEN_TARGET, request => openResult(request, workspace));
 
 /** The screen a result opens, mounted small in its hover card, as the sidebar's hover card shows a screen. */
 function previewOf(row: Found): SurfacePreview | undefined {
@@ -386,39 +428,50 @@ function previewOf(row: Found): SurfacePreview | undefined {
 }
 
 // The palette in the window the arrangement gives it: the window is the frame, and closing the palette closes it.
-function PaletteScreen({ element }: { element: HTMLElement }) {
+function PaletteScreen({ element, host }: { element: HTMLElement; host?: FindWindow }) {
   const close = React.useCallback(() => closeOwnScreen(element), [element]);
+  const session = React.useMemo<FindSession>(() => host ? { reads: readsFor(host.answer), results: new Map(), sources: host.sources, action: host.action } : workspace, [host]);
+  // In a direct window, both search and open come through this mount's own state.
+  const local: PaletteRequest = React.useCallback(async ({ target, payload }, signal) => {
+    signal?.throwIfAborted();
+    if (target === 'slot::find-current-items' && handlesFind(payload)) return findItems(payload, session);
+    if (target === 'slot::workflow' && handlesResult(payload)) return useResult(payload, session);
+    if (target === OPEN_TARGET) return openResult(payload, session);
+    return { items: [] }; // This window offers no other result sources or bulk actions.
+  }, [session]);
   const Frame = React.useCallback(({ open, label, children }: CommandPaletteFrameProps) => (open ? (
     <Container layout="vertical" height="full" overflow="hidden" role="dialog" aria-label={label} data-command-palette="">{children}</Container>
   ) : null), []);
   const wrapResult = React.useCallback((result: PaletteSearchResult, row: React.ReactElement) => {
-    const found = kept.get(String((result.item.raw as Record<string, unknown>).canonical_address ?? result.item.id));
+    const found = session.results.get(String((result.item.raw as Record<string, unknown>).canonical_address ?? result.item.id));
     if (!found || found.run) return row;
     const query = result.queryText;
     return (
       <SurfacePreviewCard label={found.title} icon={found.icon} description={found.description} preview={previewOf(found)} side="right" control="cards.hover.palette"
         trigger={row as React.ReactElement<Record<string, unknown>>}
-        onOpen={() => { runResult(found, query); close(); }}
-        actions={found.open ? shownOpenChoices().map(choice => ({ id: choice.id, label: choice.label, icon: choice.icon, onAction: () => { runResult(found, query, withOpenChoice({}, choice)); close(); } })) : []} />
+        onOpen={() => { runResult(found, query, session); close(); }}
+        actions={found.open ? shownOpenChoices().map(choice => ({ id: choice.id, label: choice.label, icon: choice.icon, onAction: () => { runResult(found, query, session, withOpenChoice({}, choice)); close(); } })) : []} />
     );
-  }, [close]);
+  }, [close, session]);
   // Everything `@` offers is read once as the palette opens, so the first words typed search what is already here.
   const loaded = useScreenLoad('command-palette', {
     loading: { label: 'Opening Find anything', layout: 'rows' },
     read: async () => {
-      try { return await askOnce<MentionAnswer>('/work/api/mentions'); }
+      if (!session.sources.mentions) return {};
+      try { return await session.reads.ask<MentionAnswer>('mentions'); }
       catch (error) { notify(`Find anything could not load your mentions. ${errorWords(error)} Try these words again.`, { kind: 'error' }); return {}; }
     },
     failed: refusal('Find anything could not open'),
   });
-  React.useEffect(() => () => { asked.clear(); }, []);
+  React.useEffect(() => () => { session.reads.clear(); }, [session]);
   if (loaded.state) return <ScreenState state={loaded.state} />;
-  return <CommandPaletteGate open onOpenChange={next => { if (!next) close(); }} frame={Frame} wrapResult={wrapResult} />;
+  return <CommandPaletteGate open onOpenChange={next => { if (!next) close(); }} frame={Frame} wrapResult={wrapResult}
+    answer={host ? local : undefined} action={host ? local : undefined} />;
 }
 
 /** The Find anything screen, in the window the arrangement gives it. */
-export function mountCommandPaletteScreen(element: HTMLElement): () => void {
-  return mountReactSurface(element, <PaletteScreen element={element} />);
+export function mountCommandPaletteScreen(element: HTMLElement, host?: FindWindow): () => void {
+  return mountReactSurface(element, <PaletteScreen element={element} host={host} />);
 }
 
 export { mountCommandPaletteScreen as mount };
