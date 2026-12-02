@@ -234,6 +234,45 @@
               },
               "uniqueItems": true
             },
+            "map_in": {
+              "type": "string",
+              "pattern": "^[a-z_][a-z0-9_]*$",
+              "description": "The database whose where_each_kind_lives rows say where each kind lives (for example the pursuit's own database): the said and written kept-vectors lanes search the owner databases and tables its transcripts and recording_moments rows name. Without map_in or kept_vectors_in those lanes are named unavailable (no_owner_databases)."
+            },
+            "kept_vectors_in": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "database"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "database": {
+                    "type": "string",
+                    "pattern": "^[a-z_][a-z0-9_]*$"
+                  },
+                  "computer": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "tables": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z_][a-z0-9_]*$"
+                    }
+                  }
+                }
+              },
+              "description": "Instead of map_in: the owner databases to search by their kept vectors, each optionally limited to tables."
+            },
+            "computer": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The computer that holds the owner databases, when their reader needs one named."
+            },
             "index_ids": {
               "type": "array",
               "minItems": 1,

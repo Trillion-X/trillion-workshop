@@ -63,12 +63,13 @@ function searchFunction(where) {
   const table = ident(where.descriptor_table, 'kept_vectors.descriptor_table');
   const facts = ident(where.facts_column, 'kept_vectors.facts_column');
   const kind = ident(where.kind_column, 'kept_vectors.kind_column');
-  return `create function pg_temp.search_kept_vectors(queries jsonb, k int, descriptor_kind text, only_ids jsonb) returns setof jsonb language plpgsql as $f$
+  return `create function pg_temp.search_kept_vectors(queries jsonb, k int, descriptor_kind text, only_ids jsonb, only_tables jsonb) returns setof jsonb language plpgsql as $f$
 declare d record; kv jsonb; j jsonb; joins text; per float8; q text; n bigint; row_filter text; c text;
   ref text; file_ref text; name_ref text; start_ref text; end_ref text;
 begin
   for d in select x.${facts} as facts from ${table} x where x.${kind} = descriptor_kind and x.${facts} ? 'kept_vectors'
-      and queries ? (x.${facts}->>'model_id') and (only_ids is null or only_ids ? (x.${facts}->>'index_id')) loop
+      and queries ? (x.${facts}->>'model_id') and (only_ids is null or only_ids ? (x.${facts}->>'index_id'))
+      and (only_tables is null or only_tables ? (x.${facts}->'kept_vectors'->>'table')) loop
     begin
       kv := d.facts->'kept_vectors';
       joins := '';
@@ -104,7 +105,27 @@ begin
 end $f$`;
 }
 
-// One question over every kept-vectors index of the owner databases named in `places` ([{ database, computer? }]):
+// The owner databases and tables an owner's map names for the kinds a search reads: the map's rows (settings.kept_vectors.map:
+// its table, kind and sources columns, and the kinds) in the database `map_in`, each source with a database giving that
+// database and its table. [{ database, computer?, tables: [table, ...] }], one per database, in the map's order.
+export async function placesFromMap({ map_in: mapIn, computer = null }, { host, settings }) {
+  if (typeof host?.run !== 'function') throw fail('no_database_reach', 'This run cannot run tool:run-sql-in-my-database, so it cannot read the owner map.');
+  const map = settings.kept_vectors.map;
+  const table = ident(map.table, 'kept_vectors.map.table'), kind = ident(map.kind_column, 'kept_vectors.map.kind_column'), sources = ident(map.sources_column, 'kept_vectors.map.sources_column');
+  const answer = resultOf(await host.run(settings.kept_vectors.sql_tool, { database: mapIn,
+    sql: `select s->>'database' as database, s->>'table' as source_table from ${table} w, jsonb_array_elements(w.${sources}) s where w.${kind} = any($1::text[]) and s->>'database' is not null and s->>'table' is not null`,
+    params: [map.kinds] }, { pin: computer }));
+  const places = new Map();
+  for (const row of answer?.rows ?? []) {
+    const place = places.get(row.database) ?? { database: row.database, ...(computer ? { computer } : {}), tables: [] };
+    if (!place.tables.includes(row.source_table)) place.tables.push(row.source_table);
+    places.set(row.database, place);
+  }
+  return [...places.values()];
+}
+
+// One question over every kept-vectors index of the owner databases named in `places` ([{ database, computer?, tables? }];
+// with tables, only the descriptors over those tables):
 // { hits: [{ index_id, place, row, text, file, name, start, end, score }], missing: [{ index_id, database, missing }],
 //   errors: [{ database, index_id?, error }] }. `vectors` maps a model id to the question's vector.
 export async function searchKeptVectors({ places, vectors, limit, index_ids = null }, { host, settings }) {
@@ -116,7 +137,7 @@ export async function searchKeptVectors({ places, vectors, limit, index_ids = nu
         database: place.database,
         statements: [
           { sql: searchFunction(where) },
-          { sql: 'select r from pg_temp.search_kept_vectors($1::jsonb, $2::int, $3::text, $4::jsonb) r', params: [JSON.stringify(Object.fromEntries(Object.entries(vectors).map(([model, vector]) => [model, vectorText(vector)]))), limit, where.kind, index_ids ? JSON.stringify(index_ids) : null] },
+          { sql: 'select r from pg_temp.search_kept_vectors($1::jsonb, $2::int, $3::text, $4::jsonb, $5::jsonb) r', params: [JSON.stringify(Object.fromEntries(Object.entries(vectors).map(([model, vector]) => [model, vectorText(vector)]))), limit, where.kind, index_ids ? JSON.stringify(index_ids) : null, Array.isArray(place.tables) ? JSON.stringify(place.tables) : null] },
         ],
       }, { pin: place.computer }));
       const [made, asked] = answer?.rows ?? [];

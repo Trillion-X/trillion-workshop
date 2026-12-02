@@ -25,7 +25,7 @@ const rowOf = id => rows.records.map(record => record.payload).find(payload => p
 
 test('the lanes merge by reciprocal rank: each kind of record is its own lane, then the file whose name holds the word', async () => {
   const answer = await searchEverything({ question: 'merlinfalcon', records: RECORDS, files: FILES });
-  assert.deepEqual(answer.unavailable, []);
+  assert.deepEqual(answer.unavailable.filter(item => item.reason !== 'no_owner_databases'), []);
   assert.deepEqual(answer.results.slice(0, 3).map(hit => hit.type).sort(), ['sample-contacts', 'sample-invoices', 'sample-places']);
   assert.deepEqual(answer.results.map(hit => hit.id).slice(3), ['file:/Notes/merlinfalcon care.txt']);
   const record = answer.results.find(hit => hit.record === 'c1');
@@ -40,7 +40,7 @@ test('the lanes merge by reciprocal rank: each kind of record is its own lane, t
 
 test('a lane not handed its input is named unavailable, never guessed', async () => {
   const noFiles = await searchEverything({ question: 'merlinfalcon', records: RECORDS });
-  assert.deepEqual(noFiles.unavailable, [{ lane: 'file-names', place: 'name', source: 'files', reason: 'no_files' }]);
+  assert.deepEqual(noFiles.unavailable.filter(item => item.reason !== 'no_owner_databases'), [{ lane: 'file-names', place: 'name', source: 'files', reason: 'no_files' }]);
   assert.ok(noFiles.results.every(hit => hit.source !== 'files'));
   const noRecords = await searchEverything({ question: 'merlinfalcon', files: FILES });
   assert.ok(noRecords.unavailable.some(item => item.lane === 'records' && item.reason === 'no_records'));
@@ -49,7 +49,7 @@ test('a lane not handed its input is named unavailable, never guessed', async ()
 
 test('with a type only that kind is searched, and the file names are not asked', async () => {
   const answer = await searchEverything({ question: 'merlinfalcon', type: 'sample-places', records: RECORDS, files: FILES });
-  assert.deepEqual(answer.unavailable, []);
+  assert.deepEqual(answer.unavailable.filter(item => item.reason !== 'no_owner_databases'), []);
   assert.deepEqual(answer.results.map(hit => hit.record), ['p1']);
   assert.deepEqual(answer.results[0].found_in, ['written']);
 });
@@ -111,5 +111,5 @@ test('the runner runs the row\'s function with the records and files in its inpu
   assert.equal(ran.status, 0, ran.stdout + ran.stderr);
   const { result } = JSON.parse(ran.stdout.trim().split('\n').at(-1));
   assert.deepEqual(result.results.map(hit => hit.id).slice(3), ['file:/Notes/merlinfalcon care.txt']);
-  assert.deepEqual(result.unavailable, []);
+  assert.deepEqual(result.unavailable.filter(item => item.reason !== 'no_owner_databases'), []);
 });

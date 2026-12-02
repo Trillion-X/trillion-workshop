@@ -24,7 +24,7 @@
 // - A result is its owner's hit (with its address) plus found_in, places, moments, said and the fused score.
 import settings from '../read-data/settings.json' with { type: 'json' };
 import { searchIndexPlaces } from '../meaning/read-data/meaning-search.mjs';
-import { embedTexts, searchKeptVectors } from '../meaning/read-data/kept-vectors.mjs';
+import { embedTexts, placesFromMap, searchKeptVectors } from '../meaning/read-data/kept-vectors.mjs';
 
 const config = settings;
 const FILES_IDENTITY = /^(1f|12):[0-9a-f]{64}$/;
@@ -133,7 +133,10 @@ export async function searchEverything(input, host = {}) {
       const supplied = Array.isArray(fields.query_vectors) ? fields.query_vectors.find(item => item?.model_id === encoder.model_id) : null;
       vectors[encoder.model_id] = supplied ? JSON.parse(Buffer.from(supplied.vector_base64, 'base64').toString('utf8')).vector : (await embedTexts(encoder, [question]))[0];
     }));
-    return searchKeptVectors({ places: fields.kept_vectors_in, vectors, limit: Number.isInteger(fields.limit) ? fields.limit : config.limit, index_ids: Array.isArray(fields.index_ids) ? fields.index_ids : null }, { host, settings: config });
+    // The owner databases to ask: the ones handed in, else the ones the owner's map names (map_in) for the kinds the said lane reads.
+    const places = Array.isArray(fields.kept_vectors_in) && fields.kept_vectors_in.length ? fields.kept_vectors_in
+      : await placesFromMap({ map_in: fields.map_in, computer: fields.computer ?? null }, { host, settings: config });
+    return searchKeptVectors({ places, vectors, limit: Number.isInteger(fields.limit) ? fields.limit : config.limit, index_ids: Array.isArray(fields.index_ids) ? fields.index_ids : null }, { host, settings: config });
   })();
   const mechanisms = {
     indexes: (lane, context) => indexes(lane, context, Number.isInteger(fields.limit) ? fields.limit : config.limit),
@@ -141,6 +144,9 @@ export async function searchEverything(input, host = {}) {
     // vector once per text model (or taken from query_vectors), each database is asked once for every place, and each
     // index is its own ranking. Rows whose words have no kept vector yet are named in unavailable, never embedded here.
     'kept-vectors': async (lane, { question, report }) => {
+      if (!(Array.isArray(fields.kept_vectors_in) && fields.kept_vectors_in.length) && !(typeof fields.map_in === 'string' && fields.map_in)) {
+        throw Object.assign(new Error('No owner database was named: give map_in (the database whose where_each_kind_lives says where each kind lives) or kept_vectors_in.'), { code: 'no_owner_databases' });
+      }
       const answer = await keptAnswer(question);
       if (lane.place === config.lanes.find(item => item.match === 'kept-vectors')?.place) {
         for (const item of answer.missing) report.unavailable({ ...lane, id: `${lane.id}:${item.index_id}` }, 'rows_without_kept_vectors', { database: item.database, index_id: item.index_id, rows: item.missing, refresh: 'meaning/do-work/keep-vectors-of-rows.mjs' });
@@ -178,8 +184,8 @@ export async function searchEverything(input, host = {}) {
     question = String(question ?? '').trim().slice(0, 500);
     const terms = [...new Set(words(question).filter(word => word.length >= config.min_word_length))];
     // The tools lane runs only when tools are handed in: a search without them answers exactly as before.
-    const lanes = planned(type, { places, sources, matches }).filter(lane => (lane.match !== 'tools' || fields.tools !== undefined)
-      && (lane.match !== 'kept-vectors' || (Array.isArray(fields.kept_vectors_in) && fields.kept_vectors_in.length > 0)));
+    // The kept-vectors lanes always run: given no owner database they are named unavailable (no_owner_databases), never dropped.
+    const lanes = planned(type, { places, sources, matches }).filter(lane => lane.match !== 'tools' || fields.tools !== undefined);
     const given = partial ?? { answered: lanes.map(() => null), unavailable: [], pending: [], still_reading: Object.fromEntries(lanes.filter(lane => INDEX_MATCHES.has(lane.match)).map(lane => [lane.id, 1])) };
     const unavailable = [...given.unavailable], pending = [...given.pending];
     const participated = new Map(Object.entries(given.participated ?? {}));
@@ -272,14 +278,15 @@ export async function searchEverything(input, host = {}) {
 // matches as comma lists, limit a whole number above 0, at most 200. The records, files and query_vectors are handed in
 // beside the request, as searchEverything takes them, with the same host. Any other request is no route of this one.
 export async function answerTheSearchRoute(input, host = {}) {
-  const { path, method, query, records, files, query_vectors: queryVectors } = input && typeof input === 'object' ? input : {};
+  const { path, method, query, records, files, query_vectors: queryVectors, map_in: mapIn, kept_vectors_in: keptIn, computer } = input && typeof input === 'object' ? input : {};
   if (method !== 'GET' || path !== '/search') return { status: 404, body: { error: 'Not found' } };
   const asked = query && typeof query === 'object' ? query : {};
   const list = name => (typeof asked[name] === 'string' && asked[name] ? asked[name].split(',').map(item => item.trim()).filter(Boolean) : null);
   const limit = Number(asked.limit);
   try {
     return { status: 200, body: await searchEverything({ question: typeof asked.q === 'string' ? asked.q : '', places: list('places'), sources: list('sources'), matches: list('matches'),
-      ...(Number.isInteger(limit) && limit > 0 ? { limit: Math.min(limit, 200) } : {}), records, files, ...(queryVectors === undefined ? {} : { query_vectors: queryVectors }) }, host) };
+      ...(Number.isInteger(limit) && limit > 0 ? { limit: Math.min(limit, 200) } : {}), records, files, ...(queryVectors === undefined ? {} : { query_vectors: queryVectors }),
+      ...(mapIn ? { map_in: mapIn } : {}), ...(keptIn ? { kept_vectors_in: keptIn } : {}), ...(computer ? { computer } : {}) }, host) };
   } catch (error) {
     return { status: 500, body: { error: error.message } };
   }

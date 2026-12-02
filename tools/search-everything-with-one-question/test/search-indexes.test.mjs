@@ -79,7 +79,7 @@ test('a picture model is asked with the query vector handed in, reused across it
   const handed = values => [{ model_id: encoder.model_id, model_version: encoder.model_version, vector_base64: Buffer.from(JSON.stringify({ vector: values })).toString('base64') }];
 
   const answer = await ask({ question: 'Quartzbeacon', places: ['seen'], query_vectors: handed(vector) }, fx);
-  assert.deepEqual(answer.unavailable, []);
+  assert.deepEqual(answer.unavailable.filter(item => item.reason !== 'no_owner_databases'), []);
   assert.equal(answer.results.length, 1);
   assert.equal(answer.results[0].moments[0].evidence.length, 2);
   assert.ok(answer.results[0].moments[0].evidence.every(item => item.score === 1 && item.model_id === 'open_clip ViT-B-32'));
@@ -113,7 +113,7 @@ test('a run whose host may run the picture encoder asks it once per question and
   } };
   const answer = await searchEverything({ question: 'Quartzbeacon', places: ['seen'], ...given(fx) }, host);
   assert.equal(encoded, 1);
-  assert.deepEqual(answer.unavailable, []);
+  assert.deepEqual(answer.unavailable.filter(item => item.reason !== 'no_owner_databases'), []);
   assert.equal(answer.results[0].moments[0].evidence.length, 2);
 
   const other = { run: async () => ({ model: { name: encoder.name, pretrained: 'different-weights' }, dims: encoder.dims, vectors: [vector] }) };
@@ -130,7 +130,7 @@ test('carried namespace identities fuse a source path with its named account fil
     picture.vector_set.points_to.carry = ['b2'];
     fx.files['/sets/pictures.jsonl'] = lines([{ clip: '/source/Quartzbeacon.mp4', at: 12.5, b2: '/shared/Quartzbeacon.mp4' }]);
     const answer = await ask({ question: 'Quartzbeacon', places: ['name', 'seen'] }, fx);
-    assert.deepEqual(answer.unavailable, []);
+    assert.deepEqual(answer.unavailable.filter(item => item.reason !== 'no_owner_databases'), []);
     assert.equal(answer.results.length, 1);
     assert.equal(answer.results[0].identity, '/shared/Quartzbeacon.mp4');
     assert.deepEqual([...answer.results[0].found_in].sort(), ['name', 'seen']);
@@ -143,7 +143,7 @@ test('one question searches every list, name, spoken line, picture and written f
   try {
     const fx = fixture(model.url);
     const answer = await ask({ question: '  Quartzbeacon  ' }, fx);
-    assert.deepEqual(answer.unavailable, []);
+    assert.deepEqual(answer.unavailable.filter(item => item.reason !== 'no_owner_databases'), []);
     assert.deepEqual(answer.pending, []);
     assert.equal(answer.question, 'Quartzbeacon');
     assert.deepEqual(answer.terms, ['quartzbeacon']);
@@ -186,7 +186,7 @@ test('supplied model vectors keep index scoping and never cross model identities
     assert.deepEqual(model.asked.map(call => call.model), ['model-notes']);
     assert.ok(!answer.results.some(hit => hit.found_in.includes('seen')), 'the supplied orthogonal vector cannot match the picture');
     assert.ok(answer.results.some(hit => hit.identity === '/notes/field.txt'), 'the other model embeds its own query');
-    assert.deepEqual(answer.unavailable, []);
+    assert.deepEqual(answer.unavailable.filter(item => item.reason !== 'no_owner_databases'), []);
   } finally { await model.close(); }
 });
 
@@ -194,7 +194,7 @@ test('a failed model leaves literal spoken and written matches, and names each u
   const model = await embedder({ fail: true });
   try {
     const answer = await ask({ question: 'Quartzbeacon' }, fixture(model.url));
-    assert.deepEqual(answer.unavailable.map(item => [item.lane, item.place, item.source]).sort(), [
+    assert.deepEqual(answer.unavailable.filter(item => item.reason !== 'no_owner_databases').map(item => [item.lane, item.place, item.source]).sort(), [
       ['index-said:speech:meaning', 'said', 'files'], ['index-seen:pictures:meaning', 'seen', 'files'], ['index-written:notes:meaning', 'written', 'files'],
     ]);
     assert.ok(answer.unavailable.every(item => typeof item.reason === 'string' && item.reason.length));

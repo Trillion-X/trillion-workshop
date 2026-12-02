@@ -112,6 +112,16 @@
     "kind_column": "kind",
     "kind": "semantic-index-descriptor",
     "request_bytes": 800000,
-    "busy_retries": 5
+    "busy_retries": 5,
+    "map": {
+      "_what": "The owner's map: the table whose rows say where each kind lives (kind column, sources column: [{ database, table, ... }]), read in the database a search names as map_in; the kinds whose sources the kept-vectors lanes search.",
+      "table": "where_each_kind_lives",
+      "kind_column": "kind",
+      "sources_column": "sources",
+      "kinds": [
+        "transcripts",
+        "recording_moments"
+      ]
+    }
   }
 }
