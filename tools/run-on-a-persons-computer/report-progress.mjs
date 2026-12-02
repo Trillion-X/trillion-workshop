@@ -4,16 +4,12 @@
 //   Shows the person, in their Trillion, the work programs on this computer are doing: it reads the progress files the
 //   rows in report-progress.json name and posts each as one report (POST /mcp/api/tell/progress, src/tell-the-person.mjs
 //   report), so a drive being copied, a render or any other program's long work appears as one live card with moving
-//   progress beside every other notification. It runs beside the connection as a handler of harness/wake-sessions.mjs
-//   (it exports start). A row may also offer the person actions on the work (such as Pause, Resume or Stop): the
-//   report names them and this computer's agent as the one that answers, and when the person presses one the account
-//   sends this computer one event (src/tell-the-person.mjs act), which this module answers by writing or removing the
-//   control file the row names beside the progress file, the program's own way of being paused or stopped.
+//   progress beside every other notification. It runs as a handler of harness/wake-sessions.mjs
+//   (it exports start).
 //
 // Non-negotiable invariants
 //   1. Blind: nothing here names a program, a file or a kind of work; every path, word and kind is a row.
-//   2. It only reads, except when the person presses an action a row offers: then it writes or removes exactly the
-//      control file that row names, beside the progress file it read; programs are never signalled or slowed.
+//   2. It only reads; programs are never signalled or slowed.
 //   3. A file is reported only when what it says changed, at most every `every_seconds`, so a busy program costs the
 //      person's store one small write per interval, never one per tick.
 //   4. A report the account refuses or cannot take is tried again on the next read; nothing is queued or lost, since
@@ -25,7 +21,7 @@
 //   own origin. Only paths a row names are read.
 //
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { homedir, hostname } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -79,7 +75,7 @@ function alive(pid) {
 }
 
 /** One progress file as a report, or null when its state word is not one the row maps. */
-export function reportOf(row, file, { folder = null, computer, agent = null, isAlive = alive, settledWithinMs = Infinity, stoppedAfterMs = 0, now = Date.now(), earlier = {} } = {}) {
+export function reportOf(row, file, { folder = null, computer, isAlive = alive, settledWithinMs = Infinity, stoppedAfterMs = 0, now = Date.now(), earlier = {} } = {}) {
   const values = { folder, computer };
   // A value the file no longer carries (a copy that finished names no file in flight) keeps what it said last time.
   for (const [name, spec] of Object.entries(row.values ?? {})) {
@@ -99,13 +95,11 @@ export function reportOf(row, file, { folder = null, computer, agent = null, isA
   }
   if (state !== 'running' && row.updated && !(now - Date.parse(at(file, row.updated)) <= settledWithinMs)) return null;
   const done = countAt(file, row.done), total = countAt(file, row.total);
-  const actions = state === 'running' && agent ? (row.actions ?? []).filter(action => !action.when || action.when.includes(word)).slice(0, 2).map(({ id, label }) => ({ id, label })) : [];
   return {
     key: fill(row.key, values), kind: row.kind, title: fill(row.title_by_state?.[word] ?? row.title, values).replace(/\s+/g, ' ').trim(), body, state, values,
     ...(row.source ? { source: fill(row.source, values) } : {}),
     ...(row.open ? { open: row.open } : {}),
     ...(isCount(done) && isCount(total) && done <= total ? { progress: { done, total, ...(row.unit ? { unit: row.unit } : {}) } } : {}),
-    ...(actions.length ? { actions, answered_by: agent } : {}),
     ...(chipsFrom(row.chips_by_state?.[word] ?? row.chips, values).length ? { chips: chipsFrom(row.chips_by_state?.[word] ?? row.chips, values) } : {}),
   };
 }
@@ -115,27 +109,12 @@ function computerName() {
   catch { return hostname(); }
 }
 
-/** Writes (atomically) or removes the control file an action names, in the folder of the progress file it was read from. */
-export function applyAction(action, progressPath, now = new Date()) {
-  const folder = dirname(progressPath);
-  if (action.remove) { rmSync(join(folder, action.remove), { force: true }); return { removed: action.remove }; }
-  const file = join(folder, action.write.file);
-  const value = { ...action.write.value, ...(action.write.stamp ? { [action.write.stamp]: now.toISOString() } : {}) };
-  mkdirSync(folder, { recursive: true });
-  const partial = `${file}.${process.pid}.partial`;
-  writeFileSync(partial, JSON.stringify(value, null, 2));
-  renameSync(partial, file);
-  return { wrote: action.write.file };
-}
-
 /**
  * Reads every row's files and posts what changed (and running work again every `resend_running_seconds`).
- * post(report) -> true when the account took it. `agent` is this computer's agent, which answers the actions a report
- * offers. Answers { tick, stop, knows(key), act(key, action id) }; `timers` false leaves ticking to the caller (tests).
+ * post(report) -> true when the account took it. Answers { tick, stop }; `timers` false leaves ticking to the caller (tests).
  */
-export function startReporting({ settings = settingsOf(), post, computer = computerName(), agent = null, read = path => JSON.parse(readFileSync(path, 'utf8')), list, home, isAlive, timers = true, log = () => {}, clock = () => Date.now(), write = applyAction } = {}) {
+export function startReporting({ settings = settingsOf(), post, computer = computerName(), read = path => JSON.parse(readFileSync(path, 'utf8')), list, home, isAlive, timers = true, log = () => {}, clock = () => Date.now() } = {}) {
   const sent = new Map();
-  const seen = new Map();
   const remembered = new Map();
   let busy = false;
   async function tick() {
@@ -146,11 +125,10 @@ export function startReporting({ settings = settingsOf(), post, computer = compu
         for (const { path, folder } of filesOf(row.files, home, list)) {
           let file;
           try { file = read(path); } catch { continue; }
-          const found = reportOf(row, file, { folder, computer, agent, isAlive, settledWithinMs: settings.settled_within_minutes * 60_000, stoppedAfterMs: (settings.stopped_after_seconds ?? 0) * 1000, earlier: remembered.get(path) });
+          const found = reportOf(row, file, { folder, computer, isAlive, settledWithinMs: settings.settled_within_minutes * 60_000, stoppedAfterMs: (settings.stopped_after_seconds ?? 0) * 1000, earlier: remembered.get(path) });
           if (!found?.key || !found.title) continue;
           const { values, ...report } = found;
           remembered.set(path, values);
-          seen.set(report.key, { row, path });
           const text = JSON.stringify(report);
           const last = sent.get(report.key);
           const due = report.state === 'running' && last && clock() - last.at >= settings.resend_running_seconds * 1000;
@@ -163,17 +141,7 @@ export function startReporting({ settings = settingsOf(), post, computer = compu
   }
   const timer = timers ? setInterval(() => { tick().catch(error => log(`report-progress: ${error.message}`)); }, settings.every_seconds * 1000) : null;
   if (timers) tick().catch(error => log(`report-progress: ${error.message}`));
-  // The person pressed an action the report for `key` offered: write its control file, then report at once.
-  async function act(key, actionId) {
-    const found = seen.get(key);
-    const action = found?.row.actions?.find(item => item.id === actionId);
-    if (!action) throw new Error(`No work here offers ${actionId} for ${key}.`);
-    const done = write(action, found.path);
-    sent.delete(key);
-    await tick();
-    return { key, action: actionId, ...done };
-  }
-  return { tick, stop: () => clearInterval(timer), knows: key => seen.has(key), act };
+  return { tick, stop: () => clearInterval(timer) };
 }
 
 /** The account's door for reports: true when it took one. */
@@ -184,13 +152,5 @@ export const accountPost = (origin, key, fetchImpl = fetch) => async report => {
   } catch { return false; }
 };
 
-// The reporting running beside the helper; events for it are the actions the person pressed on its reports.
-let running = null;
-export const wants = ({ event, helper } = {}) => Boolean(running && helper && event?.refs?.action && running.knows(event.refs.key));
-export const handle = ({ event }) => running.act(event.refs.key, event.refs.action);
-// Pressing a button writes one small file, so it is answered as it arrives, never behind an AI's turn.
-export const answers_at_once = true;
-export const start = ({ key, origin, log, helper }) => {
-  running = startReporting({ post: accountPost(origin, key), agent: helper?.agent_id ?? null, log });
-  return running;
-};
+// As one of the helper's handlers (harness/wake-sessions.json `handlers`): it reports for as long as the helper runs.
+export const start = ({ key, origin, log }) => startReporting({ post: accountPost(origin, key), log });

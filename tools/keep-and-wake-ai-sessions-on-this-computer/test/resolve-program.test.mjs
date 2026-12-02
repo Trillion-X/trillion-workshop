@@ -14,7 +14,6 @@ import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import settingsFile from '../harness/take-open-work.json' with { type: 'json' };
 import { chosenAi, childEnv, foldersTried, loginShellLookup, plan, programFolders, programMissingWords, resolveProgram, runPass } from '../harness/take-open-work.mjs';
-import { run } from '../harness/wake-sessions.mjs';
 
 const NOW = '2026-09-30T10:00:00.000Z';
 const workFolder = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -167,11 +166,3 @@ test('the card clears once the program is found', async t => {
   assert.equal(JSON.parse(fs.readFileSync(path.join(folder, 'trouble.json'), 'utf8')).codex, undefined);
 });
 
-test('a program that is installed nowhere is answered as a wall by run(), never started, and an absolute program still runs', async () => {
-  const missing = await run(['take-open-work-no-such-program-xyz']);
-  assert.equal(missing.code, -1);
-  assert.match(missing.stderr, /^take-open-work-no-such-program-xyz is not installed where Trillion looks \(/);
-  const ok = await run([process.execPath, '-e', 'process.stdout.write("ran")']);
-  assert.equal(ok.code, 0);
-  assert.equal(ok.stdout, 'ran');
-});

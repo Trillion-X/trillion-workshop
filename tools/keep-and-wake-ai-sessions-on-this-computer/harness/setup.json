@@ -49,6 +49,7 @@
       "ask-the-account-first.json"
     ],
     "import_checks": [
+      "register-session.mjs",
       "wake-sessions.mjs",
       "record-every-message.mjs",
       "decisions-since.mjs",
@@ -93,17 +94,6 @@
     }
   ],
   "hooks": [
-    {
-      "id": "session",
-      "event": "SessionStart",
-      "script": "register-session.mjs",
-      "args": [
-        "--harness",
-        "{harness}"
-      ],
-      "timeout": 8,
-      "async": true
-    },
     {
       "id": "notices",
       "event": "UserPromptSubmit",
@@ -232,6 +222,15 @@
       "id": "consult",
       "event": "Stop",
       "script": "ask-the-account-first.mjs",
+      "args": [
+        "--harness",
+        "{harness}"
+      ]
+    },
+    {
+      "id": "session",
+      "event": "SessionStart",
+      "script": "register-session.mjs",
       "args": [
         "--harness",
         "{harness}"

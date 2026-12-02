@@ -9,9 +9,9 @@
 //   chat that holds rows past its cursor.
 //
 // Non-negotiable invariants
-//   1. It takes no events (wants is always false); it only runs the recorder's own sweep, so which rows are the
-//      person's words stays in record-every-message.json and nowhere here.
-//   2. The sweep runs as its own process, one at a time: a slow pass never holds the helper's connection, and a pass
+//   1. It only runs the recorder's own sweep, so which rows are the person's words stays in record-every-message.json
+//      and nowhere here.
+//   2. The sweep runs as its own process, one at a time: a slow pass never holds the helper, and a pass
 //      still running when the next one is due is left to finish (the next starts after it). Across processes the recorder's
 //      own `sweep.lock` keeps it to one sweep on the computer, whoever started it.
 //   3. The recorder reads each chat under its drain lock and Trillion keeps a resent message once, so a sweep that
@@ -41,8 +41,6 @@ export function sweeper({ spawnChild = spawn, recorder = RECORDER, log = () => {
   };
 }
 
-export const wants = () => false;
-export const handle = () => null;
 export const start = ({ log = () => {} } = {}) => {
   const sweep = sweeper({ log });
   sweep();

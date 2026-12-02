@@ -7,13 +7,11 @@
 //   Trillion still lands.
 //
 // Non-negotiable invariants
-//   1. It takes no events (wants is always false); which sites are read and how live in keep-web-chats.json.
+//   1. Which sites are read and how live in keep-web-chats.json.
 //   2. One pass at a time: a pass still running when the next is due is left to finish.
 //
 import { keepWebChats, settings } from '../keep-web-chats.mjs';
 
-export const wants = () => false;
-export const handle = () => null;
 export const start = ({ key, origin, log = () => {}, pass = keepWebChats } = {}) => {
   let running = null;
   const once = () => {

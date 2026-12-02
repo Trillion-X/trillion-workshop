@@ -1,15 +1,14 @@
 // harness/codex-runs.mjs
 //
 // A fresh Codex run on this computer, started, read and cancelled by the keep-and-wake helper. It is the Codex side of
-// the served session contract (the engine's src/tool_runs/tools/sessions.rs: start, read {run, after}, cancel); the
-// Claude path stays in wake-sessions.mjs and is not changed here.
+// the served session contract (the engine's src/tool_runs/tools/sessions.rs: start, read {run, after}, cancel).
 //   startCodexRun({ folder, message })         -> { run, folder, state: 'running' }
 //   readCodexRun({ run, after?, most? })        -> { run, state, exit_code?, written, from, next, output }
 //   await cancelCodexRun({ run })               -> { run, state, cancelled }
 //
 // The CLI form is codex-cli 0.167.1's own `codex exec --help`: `codex exec --json --skip-git-repo-check -C <folder>
-// -o <reply file> -`, where `-` reads the instructions from standard input and `--json` prints one event per line
-// (the same stream harness/wake-sessions.json reads for a resumed run). The message goes in a file in the run's own
+// -o <reply file> -`, where `-` reads the instructions from standard input and `--json` prints one event per line.
+// The message goes in a file in the run's own
 // folder, never on the command line. Codex uses the person's own login from its own home folder; nothing here reads,
 // writes or copies a credential.
 //

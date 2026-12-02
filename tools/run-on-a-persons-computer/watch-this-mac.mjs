@@ -81,7 +81,5 @@ export function startWatching({ settings = watchSettings(), post, read = readTop
   return { tick, stop: () => clearInterval(timer) };
 }
 
-// It answers no events: it only looks and tells (wake-sessions handlers each say which events they want).
-export const wants = () => false;
-export const handle = () => null;
+// As one of the helper's handlers: it only looks and tells.
 export const start = ({ key, origin, log }) => startWatching({ post: accountPost(origin, key), log });

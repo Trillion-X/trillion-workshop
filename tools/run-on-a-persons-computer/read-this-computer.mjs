@@ -266,10 +266,8 @@ export function startReading({ rows = rowsOf(), key = null, origin, account = ac
   };
 }
 
-// As one of the helper's handlers (harness/wake-sessions.json `handlers`): it takes no events, and start({ key, origin, log })
-// runs it beside the helper's connection for as long as the helper runs.
-export const wants = () => false;
-export const handle = () => null;
+// As one of the helper's handlers (harness/wake-sessions.json `handlers`): start({ key, origin, log }) runs it for as long
+// as the helper runs.
 export const start = ({ key, origin, log, places }) => startReading({ key, origin, log, places });
 
 async function keyFromStdin() { let text = ''; for await (const chunk of process.stdin) text += chunk; return text.trim(); }

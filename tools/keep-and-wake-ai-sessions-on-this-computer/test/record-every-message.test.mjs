@@ -10,7 +10,6 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { acceptedBatch, batchAt, drainTranscript, holdLock, messagesOf, personSpeaksIn, recordNew, recordSubmittedPrompt, recordSubmittedPromptWhenTranscriptArrives, sendToTrillion, sessionOfTranscript, settings, harnessOf, transcriptsBehind, wordsOf } from '../harness/record-every-message.mjs';
-import * as keepEveryMessage from '../harness/wake-handlers/keep-every-message.mjs';
 import { sweeper } from '../harness/wake-handlers/keep-every-message.mjs';
 
 // The Trillion address these tests talk to is the one the caller gives; no address is built in.
@@ -788,7 +787,7 @@ test('a program-started Codex run and a helper thread replaying its parent hold 
   assert.equal(personSpeaksIn(join(dir, 'typed-in-the-app.jsonl'), settings.harnesses.find(harness => harness.id === 'codex')), true);
 });
 
-test('the helper runs one sweep at a time beside the connection', async () => {
+test('the helper runs one sweep at a time', async () => {
   const started = [];
   let finish;
   const spawnChild = (node, argv) => { started.push(argv.at(-1)); const child = new EventEmitter(); finish = code => child.emit('exit', code); return child; };
@@ -799,7 +798,6 @@ test('the helper runs one sweep at a time beside the connection', async () => {
   assert.equal(await first, true);
   sweep();
   assert.deepEqual(started, ['--sweep', '--sweep']);
-  assert.equal(keepEveryMessage.wants(), false, 'it takes no events');
 });
 
 test('one sweep at a time: a lock a live process holds is refused, one whose owner ended is taken', () => {

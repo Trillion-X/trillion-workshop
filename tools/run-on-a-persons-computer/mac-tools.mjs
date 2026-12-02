@@ -10,7 +10,7 @@ import { nativeResultRetirer, nativeResultUploader, needsResultSource, prepareNa
 //   the account's live socket (/mcp/api/live, which carries only a revision), and on every revision takes the runs
 //   handed to it by name and finishes each with the tool's answer. It replaces Trillion Media's trillion-tool-host.mjs,
 //   which forwarded the same runs to that app's server, so the Mac's drives no longer need that app open.
-//   It is a handler of harness/wake-sessions.mjs (it exports start and takes no events); `node computer/mac-tools.mjs`
+//   It is a handler of harness/wake-sessions.mjs (it exports start); `node computer/mac-tools.mjs`
 //   runs it by itself with the key on the first line of stdin.
 //
 // NON-NEGOTIABLE INVARIANTS
@@ -796,8 +796,6 @@ export function start({ key, origin, log: plainLog = () => {}, argv = process.ar
   relay?.start();
   return { ...host, log, relay, stop: async () => { relay?.stop(); const stoppedHost = host.stop(); await programs.stop(); await stoppedHost; await (await road)?.close(); log.close(); } };
 }
-
-export const wants = () => false;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // The app that starts this hands it the personal key on the first line of stdin; nothing here reads a key store.

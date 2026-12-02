@@ -1,13 +1,9 @@
 // A program's progress file becomes one report per job (computer/report-progress.mjs): its rows say where the files
 // are and how to read them, a file is reported only when it changed, a program that died reports failed, and old
 // finished work is never announced again.
-import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { applyAction, filesOf, reportOf, settingsOf, startReporting } from '../report-progress.mjs';
+import { filesOf, reportOf, settingsOf, startReporting } from '../report-progress.mjs';
 
 const row = settingsOf().rows.find(item => item.id === 'drive-keep');
 const file = (over = {}) => ({ pid: 4242, drive: '1TB SSD', started_at: '2026-10-01T21:17:40.240Z', state: 'keeping', files_total: 572, files_done: 555, recordings: 14, heard: 12, handed_on: 9, bytes_total: 1000, bytes_done: 400, updated_at: '2026-10-02T00:21:05.341Z', sending: [{ name: '/Recordings/1TB SSD/M4ROOT/CLIP/C9594.MP4', bytes_sent: 50 }], ...over });
@@ -82,32 +78,6 @@ test('running work is reported again after resend_running_seconds even when noth
   clock = 61_000;
   await reporting.tick();
   assert.equal(posted.length, 2);
-});
-
-test('a report offers the actions its state allows, answered by this computer, and pressing one writes the program\'s control file', async () => {
-  const copying = reportOf(row, file(), { computer: 'Mac', agent: 'computer-mac', isAlive: () => true, now });
-  assert.deepEqual(copying.actions.map(action => action.id), ['pause', 'stop']);
-  assert.equal(copying.answered_by, 'computer-mac');
-  const paused = reportOf(row, file({ state: 'paused' }), { computer: 'Mac', agent: 'computer-mac', isAlive: () => true, now });
-  assert.deepEqual(paused.actions.map(action => action.id), ['resume', 'stop']);
-  assert.match(paused.body, /^Paused/);
-  assert.equal(reportOf(row, file(), { computer: 'Mac', isAlive: () => true, now }).actions, undefined, 'no agent, no actions');
-  const folder = tempFolder(join(tmpdir(), 'report-progress-'));
-  const progressPath = join(folder, 'progress.json');
-  const pause = row.actions.find(action => action.id === 'pause');
-  applyAction(pause, progressPath, new Date('2026-10-02T09:00:00Z'));
-  assert.deepEqual(JSON.parse(readFileSync(join(folder, 'control.json'), 'utf8')), { action: 'pause', resume_at: null, by: 'person', set_at: '2026-10-02T09:00:00.000Z' });
-  applyAction(row.actions.find(action => action.id === 'resume'), progressPath);
-  assert.equal(existsSync(join(folder, 'control.json')), false);
-  const written = [];
-  const reporting = startReporting({ settings: { every_seconds: 5, settled_within_minutes: 30, rows: [row] }, timers: false, computer: 'Mac', agent: 'computer-mac', home: '/h', isAlive: () => true,
-    list: () => ['place'], read: () => file(), post: async () => true, write: (action, path) => { written.push([action.id, path]); return { wrote: action.write.file }; } });
-  await reporting.tick();
-  const key = 'keep:Mac:place';
-  assert.equal(reporting.knows(key), true);
-  await reporting.act(key, 'stop');
-  assert.deepEqual(written, [['stop', '/h/.trillion/computer-sources/drives/place/progress.json']]);
-  await assert.rejects(reporting.act(key, 'format-the-drive'), /No work here offers/);
 });
 
 test('a finished drive keeps the name it read while keeping, and says it is in your files', async () => {

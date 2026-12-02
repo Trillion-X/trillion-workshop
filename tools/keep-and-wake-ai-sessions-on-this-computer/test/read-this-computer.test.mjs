@@ -234,11 +234,11 @@ test('a small file is kept in the person\'s files by name, and an account that r
 
 test('the helper starts each handler that runs by itself, and one that fails to start does not stop the rest', async () => {
   const logged = [];
-  const started = startHandlers({ handlers: [{ path: 'bad', start: () => { throw new Error('no'); } }, { path: 'events-only', wants: () => true }, { path: 'good', start: context => ({ started: context.key }) }], key: 'k', log: line => logged.push(line) });
+  const started = startHandlers({ handlers: [{ path: 'bad', start: () => { throw new Error('no'); } }, { path: 'no-start' }, { path: 'good', start: context => ({ started: context.key }) }], key: 'k', log: line => logged.push(line) });
   assert.deepEqual(started, [{ started: 'k' }]);
   assert.match(logged[0], /bad did not start: no/);
   const reader = (await loadHandlers()).find(handler => handler.path === '../../run-on-a-persons-computer/read-this-computer.mjs');
-  assert.ok(reader && typeof reader.start === 'function' && reader.wants({ event: {} }) === false, 'reading this computer is a handler row that takes no events');
+  assert.ok(reader && typeof reader.start === 'function', 'reading this computer is a handler row that runs by itself');
 });
 
 test('the reader reads the places handed in as the inputs list rows: a service added there is read with no change to the reader', async () => {

@@ -295,7 +295,7 @@ test('Codex errors and missing hook definitions stay unverified', async t => {
 test('retired decision and consultation payloads remain load-checked but are removed from host configuration', t => {
   const f = fixture(t);
   const retired = settings.retired_hooks;
-  assert.deepEqual(retired.map(({ id }) => id).sort(), ['consult', 'decision', 'intake']);
+  assert.deepEqual(retired.map(({ id }) => id).sort(), ['consult', 'decision', 'intake', 'session']);
   for (const hook of retired) {
     assert.ok(settings.payload.required.includes(hook.script));
     assert.ok(settings.payload.import_checks.includes(hook.script));
@@ -343,7 +343,7 @@ test('the selected harness respects its own config-home override', t => {
 // The current dispatcher still carries a hook's output untouched; retirement does not weaken execution evidence.
 test('retained-hook dispatcher preserves output and invalidates changed or failed executions without recording input', t => {
   const f = fixture(t);
-  const hook = settings.hooks.find(row => row.id === 'session');
+  const hook = settings.hooks.find(row => row.id === 'transcript');
   const script = join(f.payload, hook.script);
   writeFileSync(script, `process.stdin.resume(); process.stdin.on('end', () => { process.stdout.write('{"decision":"block"}\\n'); process.stderr.write('fixture policy\\n'); });\n`);
   const input = JSON.stringify({ hook_event_name: hook.event, session_id: 'fixture', text: 'private-prompt-contents' });
@@ -367,7 +367,7 @@ test('retained hooks another runner executes count from their own receipts witho
   const { buildSync } = await import('esbuild');
   buildSync({ entryPoints: [join(ROOT, 'harness/hook-run-receipt.mjs')], outfile: join(f.payload, 'hook-run-receipt.mjs'), bundle: true, platform: 'node', format: 'esm', target: 'node22' });
   writeFileSync(join(f.payload, 'setup.json'), JSON.stringify(settings));
-  const selected = settings.hooks.filter(row => ['session', 'notices'].includes(row.id));
+  const selected = settings.hooks.filter(row => ['transcript', 'notices'].includes(row.id));
   for (const hook of selected) {
     const script = join(f.payload, hook.script);
     writeFileSync(script, `import { readFileSync } from 'node:fs'; import { keepHookRunOnExit } from './hook-run-receipt.mjs'; keepHookRunOnExit(import.meta.url, JSON.parse(readFileSync(0, 'utf8')));\n`);
@@ -382,7 +382,7 @@ test('retained hooks another runner executes count from their own receipts witho
   for (const receipt of kept) { assert.equal(receipt.includes('private-prompt-contents'), false); assert.equal(receipt.includes(join(f.home, '.claude', 'projects')), false); assert.equal(JSON.parse(receipt).route, 'other'); }
   const applied = await setup({ ...f.options, action: 'apply' });
   const hooks = applied.checks.find(row => row.id === 'configuration').evidence.hooks;
-  assert.deepEqual(hooks.filter(row => row.route === 'another-hook-runner').map(row => row.id).sort(), ['notices', 'session']);
+  assert.deepEqual(hooks.filter(row => row.route === 'another-hook-runner').map(row => row.id).sort(), ['notices', 'transcript']);
   const commands = Object.values(JSON.parse(readFileSync(f.path)).hooks).flatMap(groups => groups.flatMap(group => group.hooks.map(hook => hook.command)));
   assert.equal(commands.length, settings.hooks.length - selected.length);
   assert.equal((await setup({ ...f.options, action: 'apply' })).changes[0].changed, false);

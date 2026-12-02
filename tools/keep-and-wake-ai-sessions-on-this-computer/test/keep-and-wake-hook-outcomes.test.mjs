@@ -14,7 +14,6 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { recordedLineFor, settings as notices } from '../harness/decisions-since.mjs';
 import { settings as recording, harnessOf } from '../harness/record-every-message.mjs';
-import { folderOf, registerSession, sessionCard, settings as sessionRules } from '../harness/wake-sessions.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../harness/record-every-message.mjs', import.meta.url));
 const SESSION = '8c5a4d75-c324-4633-aa0a-986edabfc1d5';
@@ -34,20 +33,6 @@ test('a session whose transcript is recorded is told not to record its own turn 
   const elsewhere = { session_id: SESSION, transcript_path: join(homedir(), 'notes', `${SESSION}.jsonl`) };
   assert.equal(recordedLineFor(elsewhere, { rules: notices, recorded: recording, env: process.env }), '');
 });
-
-test('a session that starts is registered with its harness under its own agent id, published as an agent', () => withHome(home => {
-  const [harness] = Object.keys(sessionRules.harnesses);
-  const hosted = registerSession({ harness, session_id: 'session-0001-abcd', cwd: '/work/project-one' });
-  assert.equal(hosted.harness, harness);
-  assert.equal(hosted.session_id, 'session-0001-abcd');
-  assert.equal(hosted.source_id, `${harness}:session-0001-abcd`);
-  const card = sessionCard(hosted);
-  assert.equal(card.agent_id, hosted.agent_id);
-  assert.equal(card.source_id, `${harness}:session-0001-abcd`);
-  assert.deepEqual(card.delivery, { stream: true });
-  const written = JSON.parse(readFileSync(join(folderOf(sessionRules), sessionRules.hosted_file), 'utf8'));
-  assert.equal(written.sessions[0].agent_id, hosted.agent_id);
-}));
 
 test('a new harness is a row: it is recognized from its row alone, with no code change', () => {
   const newRow = { id: 'new-tool', app: 'New Tool', recognized_by: [{ path: ['newToolMarker'], present: true }] };

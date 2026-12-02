@@ -15,7 +15,7 @@
 //   claude) is usually not. It is looked for on this PATH, then in the folders take-open-work.json program_paths names,
 //   then by the person's login shell. The same finding serves the taker, its chats and the sorting step (triage).
 //
-//   Helper seam: export default handle(event, agents, options), one pass that returns once the runs are started.
+//   Helper seam: export default takeOpenWork({ afterRuns }), one full pass that returns once the runs are started.
 //   Standalone: node harness/take-open-work.mjs --once
 //               (every account call goes through the source `account.credential` names, pinned: account-call.mjs)
 //               one pass that waits for the runs it started to end, printing one JSON line per thing that happened.
@@ -1632,25 +1632,23 @@ export async function listOpenWork(call, retry) {
   return { work, agents: [...cards.values()] };
 }
 
-/** The helper's handler: one pass on any account change; returns once the runs are started. A full pass reads the
- * open work once for sorting and taking; it answers `idle` when it sorted nothing and started nothing. */
-// afterRuns (optional) is called once every run this pass started has ended, so a freed slot is filled at once.
-export default async function handle(event, agents, { afterRuns = null } = {}) {
+/** The helper's handler's pass (wake-handlers/take-open-work.mjs): one full pass that reads the open work once for
+ * sorting and taking and returns once the runs are started; it answers `idle` when it sorted nothing and started nothing.
+ * afterRuns (optional) is called once every run this pass started has ended, so a freed slot is filled at once. */
+export default async function takeOpenWork({ afterRuns = null } = {}) {
   const settings = readSettings();
-  const log = entry => process.stdout.write(`${JSON.stringify({ at: new Date().toISOString(), part: 'take-open-work', event: event?.type ?? null, ...entry })}\n`);
+  const log = entry => process.stdout.write(`${JSON.stringify({ at: new Date().toISOString(), part: 'take-open-work', ...entry })}\n`);
   const call = taskCaller(operationCaller(accountOfSettings(settings), { env: childEnv() }), settings);
   // New work is sorted first, so only real work gets a full run (harness/triage-open-work.mjs).
-  const announcedId = event?.refs?.handoff_id ?? event?.subject_id ?? null;
-  const onlyHandoffId = call.tasks && !String(announcedId).startsWith(`${settings.tasks.kind}:`) ? null : announcedId;
-  let listed = onlyHandoffId ? null : await listOpenWork(call);
+  let listed = await listOpenWork(call);
   let sorted = null;
   if (settings.triage && !call.tasks) {
     const triage = await import('./triage-open-work.mjs');
-    sorted = await triage.runTriage({ settings, call, computer: computerName(), log, onlyHandoffId, listed });
+    sorted = await triage.runTriage({ settings, call, computer: computerName(), log, listed });
     const closed = new Set(sorted?.closed ?? []);
-    if (listed && closed.size) listed = { ...listed, work: listed.work.filter(item => !closed.has(item.handoff_id)) };
+    if (closed.size) listed = { ...listed, work: listed.work.filter(item => !closed.has(item.handoff_id)) };
   }
-  const { runs, ...rest } = await runPass({ settings, call, computer: computerName(), log, knownAgents: agents, onlyHandoffId, alreadyPublished: !call.tasks, listed });
+  const { runs, ...rest } = await runPass({ settings, call, computer: computerName(), log, alreadyPublished: !call.tasks, listed });
   if (afterRuns && runs.length) Promise.allSettled(runs).then(() => afterRuns());
   return { ...rest, idle: !rest.started.length && !(sorted?.verdicts?.length) };
 }

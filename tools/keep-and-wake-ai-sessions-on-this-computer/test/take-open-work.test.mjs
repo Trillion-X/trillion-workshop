@@ -677,7 +677,7 @@ test('one failed page read is read again, so a dropped connection does not throw
   assert.deepEqual((await listOpenWork(call, { backoff_seconds: [0], wait })).work.map(item => item.handoff_id), ['h1', 'h2']);
 });
 
-test('an idle account is looked at less and less often, and new work brings the usual wait back', async () => {
+test('an idle account is looked at less and less often, and a pass that did something brings the usual wait back', async () => {
   const { passWait } = await import('../harness/wake-handlers/take-open-work.mjs');
   const wait = passWait({ every_minutes: settingsFile.full_pass_every_minutes, most_minutes: settingsFile.idle_pass_most_minutes });
   const every = settingsFile.full_pass_every_minutes;
@@ -685,8 +685,6 @@ test('an idle account is looked at less and less often, and new work brings the 
   assert.equal(wait.after({ idle: true }), every * 4);
   for (let pass = 0; pass < 10; pass += 1) wait.after({ idle: true });
   assert.equal(wait.minutes(), settingsFile.idle_pass_most_minutes);
-  assert.equal(wait.woken(), every, 'work announced on the stream');
-  wait.after({ idle: true });
   assert.equal(wait.after({ idle: false }), every, 'a pass that started or sorted something');
 });
 

@@ -8,13 +8,9 @@
 // Every other assertion is the old one.
 // test/harness-guidance-mcp-and-runs.test.mjs
 //
-// Two harness mechanisms on a pretend home:
-// - Trillion's MCP entry in other AIs' configs only through the person's explicit action, with a preview that writes
-//   nothing, a per-app result, a review hash that refuses a changed plan, custom entries left, and unregister
-//   (harness/mcp-registration.mjs through setup.mjs);
-// - a woken session's CLI event stream normalised to text / thinking / tool_start / tool_done / reply, kept as the
-//   progress file report-progress shows, and the workspace allow-list passed as the CLI's own flag
-//   (harness/session-runs.mjs, harness/wake-handlers/wake-named-session.mjs).
+// On a pretend home: Trillion's MCP entry in other AIs' configs only through the person's explicit action, with a preview
+// that writes nothing, a per-app result, a review hash that refuses a changed plan, custom entries left, and unregister
+// (harness/mcp-registration.mjs through setup.mjs).
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,10 +23,6 @@ import { lineDiff, registerMcp, tomlTable } from '../harness/mcp-registration.mj
 import { settings as setupRules } from '../harness/setup.mjs';
 import aiClients from '../../set-up-my-account/read-data/ai-clients.json' with { type: 'json' };
 import toolRows from '../what-this-tool-does-and-how-to-run-it.json' with { type: 'json' };
-import { clearWorkspaceTools, eventsOfLine, lineSplitter, progressKeeper, runArgv, setWorkspaceTools, workspaceTools } from '../harness/session-runs.mjs';
-import { loadHandlers, makeHelper, registerSession, settings as wakeRules } from '../harness/wake-sessions.mjs';
-import progressRules from '../../run-on-a-persons-computer/report-progress.json' with { type: 'json' };
-import { reportOf } from '../../run-on-a-persons-computer/report-progress.mjs';
 
 // The Trillion address these tests talk to is the one the caller gives; no address is built in.
 process.env.TRILLION_ORIGIN ??= 'https://app.example.com';
@@ -120,84 +112,4 @@ test('the setup command runs the explicit action end to end on a pretend home', 
   assert.equal(run('mcp-preview').results[0].now, 'absent');
   assert.equal(run('mcp-register').results[0].result, 'registered');
   assert.equal(run('mcp-unregister').results[0].result, 'removed');
-});
-
-// ---- F-0573 event normalisation and workspace allow-list -----------------------------------------------------------
-const claudeStream = wakeRules.harnesses['claude-code'].stream;
-const codexStream = wakeRules.harnesses.codex.stream;
-test("each CLI's own stream lines become the same normalised events", () => {
-  const claudeLines = [
-    { type: 'system', subtype: 'init' },
-    { type: 'assistant', message: { content: [{ type: 'thinking', thinking: 'plan it' }, { type: 'text', text: 'Looking.' }, { type: 'tool_use', id: 't1', name: 'Read' }] } },
-    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1' }] } },
-    { type: 'result', result: 'All done.' },
-  ].map(line => JSON.stringify(line));
-  assert.deepEqual([...claudeLines, 'not json'].flatMap(line => eventsOfLine(claudeStream, line)), [
-    { kind: 'thinking', text: 'plan it' }, { kind: 'text', text: 'Looking.' }, { kind: 'tool_start', name: 'Read', id: 't1' }, { kind: 'tool_done', id: 't1' }, { kind: 'reply', text: 'All done.' }]);
-  const codexLines = [
-    { type: 'item.completed', item: { id: 'r', type: 'reasoning', text: 'think' } },
-    { type: 'item.started', item: { id: 'c', type: 'command_execution', command: 'ls' } },
-    { type: 'item.completed', item: { id: 'c', type: 'command_execution', command: 'ls' } },
-    { type: 'item.started', item: { id: 'm', type: 'mcp_tool_call', server: 'trillion', tool: 'read_messages' } },
-    { type: 'item.completed', item: { id: 'a', type: 'agent_message', text: 'Hi.' } },
-  ].map(line => JSON.stringify(line));
-  assert.deepEqual(codexLines.flatMap(line => eventsOfLine(codexStream, line)).map(item => [item.kind, item.name ?? item.text ?? item.id]),
-    [['thinking', 'think'], ['tool_start', 'ls'], ['tool_done', 'c'], ['tool_start', 'read_messages'], ['text', 'Hi.']]);
-  const seen = []; const lines = lineSplitter(line => seen.push(line));
-  lines.push('{"a":'); lines.push('1}\n{"b"'); lines.push(':2}'); lines.end();
-  assert.deepEqual(seen, ['{"a":1}', '{"b":2}']);
-});
-
-test('the progress file counts tools, keeps bounded text, and report-progress shows it as a working card', () => {
-  const written = [];
-  let clock = 0;
-  const keeper = progressKeeper({ path: '/p/progress.json', app: 'Claude Code', stream: claudeStream, now: () => clock, write: (path, value) => written.push(value) });
-  keeper.event({ kind: 'tool_start', name: 'Edit' }); keeper.event({ kind: 'thinking', text: 'secret plan' });
-  clock = 5000; keeper.event({ kind: 'text', text: 'x'.repeat(1000) });
-  const last = keeper.end('finished');
-  assert.equal(last.last_text.length, claudeStream.show_text_characters);
-  assert.equal(written.length, 3, 'written when it starts, at most every progress_every_ms, and at the end');
-  assert.ok(written.every(value => !JSON.stringify(value).includes('secret plan')), 'thinking text is never kept');
-  const row = progressRules.rows.find(item => item.id === 'ai-session-run');
-  const report = reportOf(row, { ...written.at(-1), tools_done: 0 }, { folder: 'session-x', computer: 'Mac', now: Date.parse(written.at(-1).updated_at) });
-  assert.deepEqual([report.kind, report.state, report.title, report.chips[0].text], ['working', 'done', 'Claude Code finished on this computer', '0 of 1 tool steps done']);
-});
-
-test('the workspace allow-list is kept, read and cleared by folder, and rides only a CLI that has the flag', t => {
-  const home = tempHome(t); const rules = { ...wakeRules, folder: join(home, 'wake') };
-  assert.equal(workspaceTools(rules, home), null);
-  assert.deepEqual(setWorkspaceTools(rules, home, 'Read, Edit,Read'), { folder: home, tools: ['Read', 'Edit'] });
-  assert.deepEqual(workspaceTools(rules), { [home]: ['Read', 'Edit'] });
-  const claude = runArgv(wakeRules.harnesses['claude-code'], ['claude', '--resume', 's', '-p', 'hi'], { tools: ['Read', 'Edit'] });
-  assert.deepEqual(claude.argv.slice(0, 6), ['claude', '--allowedTools', 'Read,Edit', '--output-format', 'stream-json', '--verbose']);
-  assert.equal(claude.tools_applied, true);
-  const codex = runArgv(wakeRules.harnesses.codex, ['codex', 'exec', 'resume', 's', 'hi'], { tools: ['Read'] });
-  assert.equal(codex.tools_applied, false, 'a CLI with no allow-list flag is answered as not applying');
-  assert.equal(codex.argv.includes('--dangerously-skip-permissions'), false);
-  assert.deepEqual(clearWorkspaceTools(rules, home), { folder: home, cleared: true });
-  assert.equal(workspaceTools(rules, home), null);
-  assert.throws(() => setWorkspaceTools(rules, join(home, 'gone'), 'Read'), /does not exist/);
-  assert.throws(() => setWorkspaceTools(rules, home, ' , '), /Name the allowed tools/);
-});
-
-test('a woken Claude session streams, its reply is the result event, and its progress file lands under the helper folder', async t => {
-  const home = tempHome(t);
-  const rules = { ...wakeRules, folder: join(home, 'wake'), retries: 0 };
-  const hosted = registerSession({ harness: 'claude-code', session_id: 'abcdef12-3456', cwd: home }, rules);
-  setWorkspaceTools(rules, home, 'Read');
-  const handoff = { handoff_id: 'h1', state: 'open', to_agent: hosted.agent_id, job: 'job' };
-  const fetchImpl = async url => new Response(JSON.stringify(new URL(url).pathname.endsWith('/handoffs/read') ? { handoff } : {}), { status: 200 });
-  let argv;
-  const runImpl = async (command, options) => {
-    argv = command;
-    options.on_output(`${JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't', name: 'take_work' }] } })}\n${JSON.stringify({ type: 'result', result: 'Fin' })}`);
-    handoff.state = 'taken'; handoff.taken_by = hosted.agent_id;
-    return { code: 0, stdout: 'raw', stderr: '' };
-  };
-  const helper = makeHelper({ rules, key: 'k', fetchImpl, handlers: await loadHandlers(rules), runImpl, log: () => {} });
-  const outcome = await helper.handle({ event_id: 'ev1', type: 'handoff.created', to_agent: hosted.agent_id, refs: { handoff_id: 'h1', handed_to: hosted.agent_id } });
-  assert.equal(outcome.ok, true, outcome.error);
-  assert.deepEqual(argv.slice(0, 3), ['claude', '--allowedTools', 'Read']);
-  const file = JSON.parse(readFileSync(join(rules.folder, 'progress', hosted.agent_id, 'progress.json'), 'utf8'));
-  assert.deepEqual([file.state, file.tools_started, file.tool, file.reply], ['finished', 1, 'take_work', 'Fin']);
 });

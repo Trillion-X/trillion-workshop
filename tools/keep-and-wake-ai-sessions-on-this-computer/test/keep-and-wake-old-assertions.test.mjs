@@ -8,7 +8,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { decisionsSince, settings as notices, unseenDecisions } from '../harness/decisions-since.mjs';
-import { registerSession, settings as sessionRules } from '../harness/wake-sessions.mjs';
 
 const EVENT = { session_id: 'session-0001-abcd', hook_event_name: 'UserPromptSubmit' };
 
@@ -31,8 +30,3 @@ test('the prompt hook prints nothing and succeeds when the account cannot be rea
   assert.equal(await decisionsSince(EVENT, { rules: closed, key: () => 'key-value' }), '');
 });
 
-test('a session id that is not one, or a harness with no row, registers nothing', () => {
-  const [harness] = Object.keys(sessionRules.harnesses);
-  assert.throws(() => registerSession({ harness: 'no-such-harness', session_id: 'session-0001-abcd' }, sessionRules), /No harness/);
-  assert.throws(() => registerSession({ harness, session_id: 'not a session id!' }, sessionRules), /session_id/);
-});
