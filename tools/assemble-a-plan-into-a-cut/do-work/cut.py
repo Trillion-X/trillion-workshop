@@ -949,11 +949,14 @@ def cut_spec(req, p, final, dur, specs, said, asked, work, renderer, oid, aspect
               'overlay_file': str(renderer.render_out(work / 'gfx', oid) / renderer.row['outputs']['overlay']),
               'aspects': [a[0] for a in aspects], 'voice_words': str(voice) if asked else None, 'spoken_words': str(words), 'events': events}
     notes = renderer.merge_notes([sp for _, _, _, sp in specs], p.slug)
-    # the written spec says of each event whether it follows the spoken words (it carries their word times): a caption that does is
-    # measured by its sync with the speech, text read without hearing it (a pill, a card, a label) by how long it stays up
-    facts = [dict(e, follows_speech=bool(e.get('times'))) if isinstance(e, dict) else e for e in events]
+    # the written spec says of each event whether it follows the spoken words: graphics marks every event it makes from the words as
+    # they are said (graphics.spoken: running captions, a voiced line's words); an event it did not mark is read text unless it carries
+    # word times. A caption that follows speech is measured by its sync with it, text read without hearing it (a pill, a card, a
+    # label) by how long it stays up. The renderer is given the events without the mark.
+    facts = [e if not isinstance(e, dict) or 'follows_speech' in e else dict(e, follows_speech=bool(e.get('times'))) for e in events]
+    drawn = [{k: v for k, v in e.items() if k != 'follows_speech'} if isinstance(e, dict) else e for e in events]
     spec = merged(renderer.spec('cut', {**values, 'events': facts, 'id': p.slug}), notes)
-    for_render = merged(renderer.spec('cut', {**values, 'id': oid}), notes)
+    for_render = merged(renderer.spec('cut', {**values, 'events': drawn, 'id': oid}), notes)
     specs_folder = (req.get('folders') or {}).get('specs')
     if specs_folder:
         out = Path(specs_folder) / f'{p.slug}.json'

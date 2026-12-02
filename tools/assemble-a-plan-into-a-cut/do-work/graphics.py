@@ -155,7 +155,7 @@ class Graphics:
         values.update({'text': '\n'.join(lines), 'times': word_times(shown, heard, qdur), 'ends': word_ends(shown, heard, qdur),
                        **self.placed(st, head_boxes)})
         side = 'left' if left else 'right'
-        ev = [uses[item['use']] if isinstance(item, dict) and set(item) == {'use'} else fill(item, values, side) for item in st['events']
+        ev = [uses[item['use']] if isinstance(item, dict) and set(item) == {'use'} else spoken(fill(item, values, side)) for item in st['events']
               if not (isinstance(item, dict) and set(item) == {'use'} and item['use'] not in uses)]
         return ev, qdur + st['tail_s']
 
@@ -173,7 +173,7 @@ class Graphics:
         out = min(dur, words[-1]['end'] + st['tail_s'])
         values = {'out': round(out, 3), 'text': ' '.join(shown), 'times': word_times(shown, words, dur), 'ends': word_ends(shown, words, dur),
                   'size': st['block']['sizes'][0], **self.placed(st, head_boxes)}
-        ev = [fill(item, values, 'left') for item in st['events'] if not (isinstance(item, dict) and set(item) == {'use'})]
+        ev = [spoken(fill(item, values, 'left')) for item in st['events'] if not (isinstance(item, dict) and set(item) == {'use'})]
         return ev, out
 
     @staticmethod
@@ -255,8 +255,8 @@ class Graphics:
             if last is not None:
                 out = min(out, last - c['fade_s'])
             gone = max(gone, out + c['fade_s'])
-            ev.append(fill(c['event'], {'id': f'c{n}', 'text': '\n'.join(lines), 'size': c['size'], 'center': [self.W // 2, c['center_y']],
-                                        'ready_at': round(t0, 3), 'times': times, 'out': round(out, 3)}))
+            ev.append(spoken(fill(c['event'], {'id': f'c{n}', 'text': '\n'.join(lines), 'size': c['size'], 'center': [self.W // 2, c['center_y']],
+                                               'ready_at': round(t0, 3), 'times': times, 'out': round(out, 3)})))
         half = tallest * lh / 2
         pl, pt, pr, pb = c['backing_pad']
         cy = c['center_y']
@@ -414,6 +414,12 @@ class Renderer:
                     got[k] = v
             out[key] = got
         return out
+
+
+def spoken(event):
+    """an event made from the words as they are said (a running caption, a voiced line's words): marked follows_speech, so the cut's
+    written spec says so and its measure gives it the caption sync test, never the reading minimum of text read without hearing it"""
+    return {**event, 'follows_speech': True} if isinstance(event, dict) else event
 
 
 def recorded_spec(graphics, ident, ov, events, plan_graphics_used):
