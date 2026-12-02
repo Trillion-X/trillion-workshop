@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { dayOf, keepStatements, soundThingStatement, transcribeRecordings } from '../batch/transcribe-an-owners-recordings.mjs';
+import { compactArgs, dayOf, keepStatements, soundThingStatement, transcribeRecordings } from '../batch/transcribe-an-owners-recordings.mjs';
 
 const ID = n => `1f:${String(n).repeat(64).slice(0, 64)}`;
 const ENTRY = { entry: { table: 'talk_entry', id: 'id', label: 'label', media: 'media_ref', extra: 'extra', id_prefix: 'talk:' }, segment: { table: 'talk_line', id: 'id', text: 'text', start: 'start_ms', end: 'end_ms', ref: 'talk_ref', unit: 'ms' } };
@@ -57,31 +57,40 @@ test('a run with nothing left to do opens no reader', async () => {
     assert.deepEqual({ done: answer.done, before: answer.before, failed: answer.failed }, { done: 0, before: 1, failed: 0 });
   } finally { rmSync(state, { recursive: true, force: true }); }
 });
-
-test('a sound made here is kept once, one keep at a time, as the owner\'s recording_sound thing', async () => {
+test('a sound made here is kept once and compact, one keep at a time, as the owner\'s recording_sound thing; one not smaller is not kept', async () => {
   const state = mkdtempSync(join(tmpdir(), 'transcribe-'));
   try {
-    const things = [], kept = [];
+    const things = [], kept = [], rates = [];
     let keeping = 0, most = 0;
     const read = async () => { throw new Error('no read expected'); };
     read.call = async () => ({ results: [] });
     const sql = async (db, statements) => (/recording_sound' and/.test(statements[0].sql) ? { rows: [{ rows: [] }] }
       : (/insert into things/.test(statements[0].sql) && things.push({ db, ...statements[0] }), { rows: [] }));
-    const keepWav = async (wav, job) => { keeping += 1; most = Math.max(most, keeping); await new Promise(r => setTimeout(r, 5)); keeping -= 1; kept.push(job.identity); return { identity: ID(8), name: `/2026-08-28/${job.identity.slice(3, 6)}.wav`, bytes: 64 }; };
-    const sound = { start_s: 0.02, seconds: 30, sample_rate: 16000, channels: 1, codec: 'aac', read_bytes: 900, file_bytes: 60000 };
+    const keepFile = async (path, job, ending) => { keeping += 1; most = Math.max(most, keeping); await new Promise(r => setTimeout(r, 5)); keeping -= 1; kept.push([job.identity, ending]); return { identity: ID(8), name: `/2026-08-28/${job.identity.slice(3, 6)}.${ending}`, bytes: 64 }; };
+    // The third recording's compact sound is as big as its read: re-reading is cheaper, so it is not kept.
+    const compact = async (wav, out, rate) => { rates.push(rate); return wav.includes(ID(3).slice(3, 19)) ? 900 : 200; };
+    const sound = { start_s: 0.02, seconds: 30, sample_rate: 48000, channels: 2, codec: 'twos', read_bytes: 900, file_bytes: 60000 };
     const answer = await transcribeRecordings({ cli: 'x', state, videos_at_once: 3, keep: { a_for_who_runs_it: ROWS }, keep_sound: { made_by: 'tester', run: 'r1' },
       jobs: [ID(1), ID(2), ID(3)].map(identity => ({ identity, name: `/2026-08-28/${identity.slice(3, 6)}.MP4`, owner_db: 'a_for_who_runs_it' })) },
-    { skipEmbed: true, read, sql, keepWav, makeSound: async () => sound, hear: async () => ({ segments: [{ start: 0, end: 1, text: 'hi' }], seconds: 0.1 }) });
-    assert.deepEqual({ done: answer.done, kept: answer.sounds_kept, not: answer.sounds_not_kept }, { done: 3, kept: 3, not: 0 });
+    { skipEmbed: true, read, sql, keepFile, compact, makeSound: async () => sound, hear: async () => ({ segments: [{ start: 0, end: 1, text: 'hi' }], seconds: 0.1 }) });
+    assert.deepEqual({ done: answer.done, kept: answer.sounds_kept, not_smaller: answer.sounds_not_smaller, not: answer.sounds_not_kept }, { done: 3, kept: 2, not_smaller: 1, not: 0 });
     assert.equal(most, 1, 'one keep at a time');
-    assert.equal(things.length, 3);
-    assert.equal(things[0].params[0], `thing:a:recording_sound:${kept[0].slice(3, 19)}`);
+    assert.deepEqual(rates, [22050, 22050, 22050], '22,050 Hz unless keep_sound names a rate');
+    assert.equal(things.length, 2);
+    assert.ok(kept.every(([, ending]) => ending === 'flac'));
+    assert.equal(things[0].params[0], `thing:a:recording_sound:${kept[0][0].slice(3, 19)}`);
     const facts = JSON.parse(things[0].params[4]);
-    assert.deepEqual([facts.source_identity, facts.aligned, facts.format, facts.bits, facts.start_s, facts.sample_rate, facts.run], [kept[0], true, 'wav', 16, 0.02, 16000, 'r1']);
+    assert.deepEqual([facts.source_identity, facts.aligned, facts.format, facts.codec, facts.bits, facts.channels, facts.sample_rate, facts.source_codec, facts.source_channels, facts.media_type, facts.start_s, facts.run],
+      [kept[0][0], true, 'flac', 'flac', 16, 1, 22050, 'twos', 2, 'audio/flac', 0.02, 'r1']);
   } finally { rmSync(state, { recursive: true, force: true }); }
 });
 
-test('the read budget refuses the span that would pass it, starts nothing more, and writes the stopped recording nowhere', async () => {
+test('the compact sound is mono lossless FLAC at the source rate or the rate asked', () => {
+  assert.deepEqual(compactArgs('a.wav', 'a.flac').slice(-9), ['-ac', '1', '-sample_fmt', 's16', '-c:a', 'flac', '-compression_level', '8', 'a.flac']);
+  assert.deepEqual(compactArgs('a.wav', 'a.flac', 16000).slice(5, 9), ['-ac', '1', '-ar', '16000']);
+});
+
+test('the read budget starts no recording once it is reached and lets the ones reading finish, so nothing is read twice', async () => {
   const state = mkdtempSync(join(tmpdir(), 'transcribe-'));
   try {
     const read = async (identity, offset, length) => ({ total: 40, bytes: Buffer.alloc(length) });
@@ -90,8 +99,8 @@ test('the read budget refuses the span that would pass it, starts nothing more, 
     const answer = await transcribeRecordings({ cli: 'x', state, videos_at_once: 1, read_budget_bytes: 100, keep: { a_db: ROWS },
       jobs: [ID(1), ID(2), ID(3), ID(4)].map(identity => ({ identity, name: `/d/${identity.slice(3, 6)}.MP4`, owner_db: 'a_db' })) },
     { skipEmbed: true, read, sql, hear: async () => ({ segments: [], seconds: 0 }) });
-    assert.deepEqual({ done: answer.done, stopped: answer.stopped_by_budget, failed: answer.failed, bytes: answer.files_bytes_read, over: answer.budget_spent },
-      { done: 2, stopped: 1, failed: 0, bytes: 80, over: true });
+    assert.deepEqual({ done: answer.done, failed: answer.failed, bytes: answer.files_bytes_read, reached: answer.budget_reached },
+      { done: 3, failed: 0, bytes: 120, reached: true });
   } finally { rmSync(state, { recursive: true, force: true }); }
 });
 

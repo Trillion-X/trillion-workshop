@@ -5,22 +5,24 @@
 //   1. a recording the Files result `sound-track` says has no sound is skipped (and one found without sound gets that result),
 //   2. its sound kept once (an owner things row of kind recording_sound whose facts.source_identity is the recording; the WAV is
 //      aligned to the video's time) is read, else the sound is made by do-work/aligned-sound-of-a-video.mjs, which reads only the
-//      sound's byte ranges; a sound made here is kept once (keep_sound): the WAV in Files as /{day}/{stem}.wav by the direct send
-//      road, one keep at a time, and its things row (kind recording_sound) in the owner's database, so no reader reads that
-//      recording's sound from the video again,
+//      sound's byte ranges; a sound made here is kept once (keep_sound) only in a compact form that costs fewer bytes to read
+//      than its source's sound range: mono FLAC (lossless, 22,050 Hz unless keep_sound.sample_rate says otherwise: every contact of a swing reads the same as from the source, measured Dec 2 2026; 16 kHz moved one) in Files as
+//      /{day}/{stem}.flac by the direct send road, one keep at a time, and its things row (kind recording_sound) in the owner's
+//      database; a compact sound not under keep_sound.smaller_than (0.5) of the bytes read is not kept (re-reading is cheaper),
+
 //   3. one warm Whisper process (batch/whisper_queue.py, mlx large-v3-turbo by default) hears it with segment times,
 //   4. its segments replace the recording's earlier ones in the owner's table, in the shape the job's `keep` names (DATA),
 //   5. a line goes to <state>/done.jsonl (or failed.jsonl) with the bytes read and the times, so a stopped run goes on.
-// Every Files byte goes through one counter: with read_budget_bytes, a span that would pass the budget is refused, no new
-// recording starts, and a recording stopped that way is written to neither file (the next run does it).
+// Every Files byte goes through one counter: with read_budget_bytes, no new recording starts once the budget is reached and the
+// recordings already reading finish, so no byte is ever read twice (the overshoot is at most the in-flight recordings' sound).
 // The Files reader and the send road are this Workshop's own tools/live-namespace (FILES_CALLER labels the run's bytes).
 // Nothing here names an owner, a table or a column: they are the input's DATA.
 //
 //   node transcribe-an-owners-recordings.mjs < input.json      (prints one JSON line: counts and seconds)
 // It lives in batch/, not do-work/, so the rows that pack do-work/ do not carry its reach into Files and the search tool.
 //   input: { cli, computer, state, jobs: [{ identity, name, owner_db, owner? }], keep: { <owner_db>: KEEP }, videos_at_once?,
-//            read_budget_bytes?, keep_sound?: { made_by, run? } (the send road's program and vault reader come from
-//            FILES_PROGRAM and FILES_VAULT_READER), python?, model? }
+//            read_budget_bytes?, keep_sound?: { made_by, run?, sample_rate?, smaller_than? } (the send road's program and vault
+//            reader come from FILES_PROGRAM and FILES_VAULT_READER), python?, model? }
 //   KEEP: { entry?: { table, id, label, media, extra }, segment: { table, id, text, start, end, ref?, media?, title?, source?,
 //           unit: 's' | 'ms', fixed?: { column: value } }, replace_where?: { column: value } }
 import { execFile, spawn } from 'node:child_process';
@@ -77,14 +79,20 @@ export const dayOf = filesName => /^\/(\d{4}-\d{2}-\d{2})\//.exec(filesName ?? '
 export function soundThingStatement(job, owner, sound, kept, { made_by, run } = {}) {
   name(owner, 'owner');
   const key = job.identity.slice(3, 19);
-  const facts = { source_identity: job.identity, aligned: true, format: 'wav', bits: 16, start_s: sound.start_s, seconds: sound.seconds,
-    sample_rate: sound.sample_rate, channels: sound.channels, codec: sound.codec, read_bytes: sound.read_bytes, file_bytes: sound.file_bytes,
-    name: kept.name, bytes: kept.bytes, media_type: 'audio/wav', made_at: new Date().toISOString(), ...(run ? { run } : {}) };
+  const facts = { source_identity: job.identity, aligned: true, format: kept.format ?? 'wav', bits: 16, start_s: sound.start_s,
+    seconds: sound.seconds, sample_rate: kept.sample_rate ?? sound.sample_rate, channels: kept.channels ?? sound.channels,
+    codec: kept.codec ?? sound.codec, source_codec: sound.codec, source_sample_rate: sound.sample_rate, source_channels: sound.channels,
+    read_bytes: sound.read_bytes, file_bytes: sound.file_bytes, name: kept.name, bytes: kept.bytes, media_type: kept.media_type ?? 'audio/wav',
+    made_at: new Date().toISOString(), ...(run ? { run } : {}) };
   return { sql: 'insert into things (id, kind, title, identity, facts, state, made_by) values ($1, $2, $3, $4, $5::jsonb, $6, $7) ' +
     'on conflict (id) do update set identity = excluded.identity, facts = excluded.facts, changed_at = now()',
   params: [`thing:${owner}:recording_sound:${key}`, 'recording_sound', `Sound of ${job.name.split('/').at(-1)}`, kept.identity,
     JSON.stringify(facts), 'working', made_by ?? 'tool:transcribe-an-owners-recordings'] };
 }
+
+// The ffmpeg words that make a kept sound compact: one channel, lossless FLAC, 16 bits, at `rate` or the source's own rate.
+export const compactArgs = (wav, out, rate) => ['-v', 'error', '-y', '-i', wav, '-ac', '1', ...(rate ? ['-ar', String(rate)] : []),
+  '-sample_fmt', 's16', '-c:a', 'flac', '-compression_level', '8', out];
 
 export async function transcribeRecordings(input, deps = {}) {
   const { jobs, keep, state, computer, cli, videos_at_once: atOnce = 4, read_budget_bytes: budget = Infinity, keep_sound: keepSound,
@@ -98,11 +106,9 @@ export async function transcribeRecordings(input, deps = {}) {
   if (!todo.length) return { jobs: jobs.length, before: done.size, done: 0, failed: 0, skipped: 0, read_bytes: 0, embedded: [], seconds: 0 };
   // This computer's Files reader (its stream version is the rule for which copy may read; FILES_CALLER labels this run's bytes).
   const reader = deps.read ?? await (await import('../../live-namespace/do-work/files-stream.mjs')).directReader();
-  // One counter for every Files byte this run reads; past the budget a span is refused before it is asked.
-  const spent = { bytes: 0, over: false };
-  const overBudget = Object.assign(new Error('the read budget is spent'), { code: 'read_budget_spent' });
+  // One counter for every Files byte this run reads; once it reaches the budget no new recording starts.
+  const spent = { bytes: 0 };
   const read = Object.assign(async (identity, offset, length) => {
-    if (spent.bytes + length > budget) { spent.over = true; throw overBudget; }
     spent.bytes += length;
     return reader(identity, offset, length);
   }, { call: (...args) => reader.call(...args) });
@@ -128,7 +134,7 @@ export async function transcribeRecordings(input, deps = {}) {
       const { total, bytes } = await read(decodeURIComponent(req.url.slice(1)), Number(m[1]), Number(m[2]) - Number(m[1]) + 1);
       res.writeHead(206, { 'content-range': `bytes ${m[1]}-${Number(m[1]) + bytes.length - 1}/${total}`, 'content-length': bytes.length });
       res.end(bytes);
-    } catch (error) { res.writeHead(error.code === 'read_budget_spent' ? 429 : 502); res.end(String(error.message)); }
+    } catch (error) { res.writeHead(502); res.end(String(error.message)); }
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const proxy = `http://127.0.0.1:${server.address().port}`;
@@ -148,21 +154,21 @@ export async function transcribeRecordings(input, deps = {}) {
       .then(r => { if (r.error) throw new Error(r.error); return { ...JSON.parse(readFileSync(out, 'utf8')), seconds: r.seconds }; });
   }
   const source = `whisper ${model} over the recording's sound read by ranges (tools/audio-transcription transcribe-an-owners-recordings)`;
-  const counts = { done: 0, failed: 0, skipped: 0, stopped_by_budget: 0, read_bytes: 0, sounds_kept: 0, sounds_not_kept: 0 };
-  // A sound made here is kept once, one keep at a time: the WAV by the direct send road, then its things row in the owner's database.
-  const keepWav = deps.keepWav ?? (async (wav, job) => {
+  const counts = { done: 0, failed: 0, skipped: 0, read_bytes: 0, sounds_kept: 0, sounds_not_smaller: 0, sounds_not_kept: 0 };
+  // A sound made here is kept once, one keep at a time: its compact file by the direct send road, then its things row in the
+  // owner's database.
+  const keepFile = deps.keepFile ?? (async (path, job, ending) => {
     const key = job.identity.slice(3, 19);
     const folder = `${state}/send/${key}`;
     rmSync(folder, { recursive: true, force: true });
     mkdirSync(folder, { recursive: true });
-    const link = join(folder, `${(job.name.split('/').at(-1) || key).replace(/\.[^.]*$/, '')}.wav`);
-    linkSync(wav, link);
+    const link = join(folder, `${(job.name.split('/').at(-1) || key).replace(/\.[^.]*$/, '')}.${ending}`);
+    linkSync(path, link);
     const day = dayOf(job.name);   // the recording's own day names its sound; with none, the day it is kept
     if (day) { const at = new Date(`${day}T12:00:00`); utimesSync(link, at, at); }
     const identity = `1f:${(await run('b3sum', ['--no-names', link])).stdout.trim()}`;
     const bytes = statSync(link).size;
     writeFileSync(`${folder}/list.jsonl`, `${JSON.stringify({ path: link, identity, bytes })}\n`);
-
     const sender = fileURLToPath(new URL('../../live-namespace/do-work/send-files-from-this-computer.mjs', import.meta.url));
     try {
       const { stdout } = await run(process.execPath, [sender, '--reader', process.env.FILES_VAULT_READER, '--program', process.env.FILES_PROGRAM,
@@ -176,16 +182,24 @@ export async function transcribeRecordings(input, deps = {}) {
     } finally { rmSync(folder, { recursive: true, force: true }); }
   });
   let keeping = Promise.resolve();
+  const compact = deps.compact ?? (async (wav, out, rate) => { await run('ffmpeg', compactArgs(wav, out, rate)); return statSync(out).size; });
   const keepOnce = (wav, job, sound) => (keeping = keeping.then(async () => {
     const owner = job.owner ?? job.owner_db.replace(/_for_who_runs_it$/, '');
-    const kept = await keepWav(wav, job);
-    await sql(job.owner_db, [soundThingStatement(job, owner, sound, kept, keepSound)]);
-    return kept;
+    const flac = `${wav}.flac`;
+    try {
+      const bytes = await compact(wav, flac, keepSound.sample_rate ?? 22050);
+      const limit = (keepSound.smaller_than ?? 0.5) * (sound.read_bytes ?? 0);
+      if (!(bytes < limit)) return { not_smaller: true, bytes, read_bytes: sound.read_bytes };
+      const kept = { ...await keepFile(flac, job, 'flac'), format: 'flac', codec: 'flac', channels: 1,
+        sample_rate: keepSound.sample_rate ?? 22050, media_type: 'audio/flac' };
+      await sql(job.owner_db, [soundThingStatement(job, owner, sound, kept, keepSound)]);
+      return kept;
+    } finally { rmSync(flac, { force: true }); }
   }, () => {}).catch(error => ({ error: String(error.message).slice(0, 300) })));
   let next = 0;
   const t0 = Date.now();
   async function lane() {
-    for (let i = next++; i < todo.length && !spent.over; i = next++) {
+    for (let i = next++; i < todo.length && spent.bytes < budget; i = next++) {
       const job = todo[i];
       const began = Date.now();
       const wav = `${state}/${job.identity.slice(3, 19)}.wav`, out = `${state}/${job.identity.slice(3, 19)}.json`;
@@ -220,11 +234,10 @@ export async function transcribeRecordings(input, deps = {}) {
         const segments = heard.segments.map(s => ({ start: s.start, end: s.end, text: String(s.text).trim() })).filter(s => s.text);
         await sql(job.owner_db, keepStatements(shape, job, segments, source));
         const soundKept = keptSound ? await keptSound : null;   // the WAV stays on disk until its keep has read it
-        if (soundKept?.identity) counts.sounds_kept += 1; else if (keptSound) counts.sounds_not_kept += 1;
+        if (soundKept?.identity) counts.sounds_kept += 1; else if (soundKept?.not_smaller) counts.sounds_not_smaller += 1; else if (keptSound) counts.sounds_not_kept += 1;
         counts.done += 1; counts.read_bytes += readBytes;
         appendFileSync(doneFile, JSON.stringify({ identity: job.identity, name: job.name, owner_db: job.owner_db, kept_sound: kept?.identity ?? null, sound_kept: soundKept, read_bytes: readBytes, segments: segments.length, whisper_s: heard.seconds, wall_s: (Date.now() - began) / 1000, at: new Date().toISOString() }) + '\n');
       } catch (error) {
-        if (spent.over && (error.code === 'read_budget_spent' || /HTTP 429|read budget/.test(String(error.stderr ?? error.message)))) { counts.stopped_by_budget += 1; continue; }
         counts.failed += 1;
         appendFileSync(failedFile, JSON.stringify({ identity: job.identity, name: job.name, error: String(error.stderr || error.message).split('\n').filter(l => /error|refus|no |fail/i.test(l)).slice(-3).join(' | ').slice(0, 600) || String(error.message).slice(0, 600), at: new Date().toISOString() }) + '\n');
       } finally { if (keptSound) await keptSound; rmSync(wav, { force: true }); rmSync(out, { force: true }); }
@@ -239,7 +252,7 @@ export async function transcribeRecordings(input, deps = {}) {
     const { keepVectorsOfRows } = await import('../../search-everything-with-one-question/meaning/do-work/keep-vectors-of-rows.mjs');
     embedded.push(await keepVectorsOfRows({ cli, database, computer }).catch(error => ({ database, error: error.message })));
   }
-  return { jobs: jobs.length, before: done.size, ...counts, files_bytes_read: spent.bytes, budget_spent: spent.over, embedded, seconds: (Date.now() - t0) / 1000 };
+  return { jobs: jobs.length, before: done.size, ...counts, files_bytes_read: spent.bytes, budget_reached: spent.bytes >= budget, embedded, seconds: (Date.now() - t0) / 1000 };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
