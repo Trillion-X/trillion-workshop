@@ -661,31 +661,203 @@
         "description": "Hears a recording from the person's files (`file`, its identity): the engine reads it into the run's own folder in large raw spans before the run starts and hands its local path, and the run hears it with the whisper-cli and ggml model the person granted (do-work/audio_transcription.py transcribe), and answers text, timed segments and language. The copy goes with the run's folder; the person's file is never changed. Nothing is sent to a paid speech service. The whole transcript (text, timed words, language, duration) is kept in the person's Files under /transcripts/<the recording's identity hex>.json through the run's write-only files right, and the run answers only {identity, transcript, transcript_name, segments, duration, language, heard_whole, produced_by}: `transcript` is the kept file's identity, which a later step hands to a tool at a namespace-file field (the engine places it), so no step answer carries the words (a step answer is kept in the wake book, 1 MiB a record). keep_transcript: false answers the words themselves instead (text, segments), for a short check.",
         "input_schema": {
           "type": "object",
-          "required": ["file","model_path"],
+          "required": [
+            "file",
+            "model_path"
+          ],
           "additionalProperties": false,
           "properties": {
-            "file": {"type":"string","minLength":1,"maxLength":400,"format":"namespace-file","description":"The recording's identity in the person's files (1f: or 12: and 64 hex digits); the engine places it in the run's folder and this holds its local path","x-free-text-because":"A file identity in the person's files."},
-            "model_path": {"type":"string","maxLength":400,"description":"The ggml Whisper model file on this computer, in the models folder the person granted","x-free-text-because":"A file path on this computer."},
-            "whisper_cli": {"type":"string","maxLength":400,"description":"The whisper-cli program the person granted (default: the one on PATH)","x-free-text-because":"A file path on this computer."},
-            "ffmpeg": {"type":"string","maxLength":400,"description":"The ffmpeg program the person granted (default: the one on PATH)","x-free-text-because":"A file path on this computer."},
-            "language": {"type":"string","maxLength":12,"description":"The language spoken, when known (for example en)"},
-            "keep_transcript": {"type":"boolean","description":"false: answer the words themselves (text, segments) and keep nothing; by default the transcript is kept in Files and only its identity and counts are answered"},
+            "file": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400,
+              "format": "namespace-file",
+              "description": "The recording's identity in the person's files (1f: or 12: and 64 hex digits); the engine places it in the run's folder and this holds its local path",
+              "x-free-text-because": "A file identity in the person's files."
+            },
+            "model_path": {
+              "type": "string",
+              "maxLength": 400,
+              "description": "The ggml Whisper model file on this computer, in the models folder the person granted",
+              "x-free-text-because": "A file path on this computer."
+            },
+            "whisper_cli": {
+              "type": "string",
+              "maxLength": 400,
+              "description": "The whisper-cli program the person granted (default: the one on PATH)",
+              "x-free-text-because": "A file path on this computer."
+            },
+            "ffmpeg": {
+              "type": "string",
+              "maxLength": 400,
+              "description": "The ffmpeg program the person granted (default: the one on PATH)",
+              "x-free-text-because": "A file path on this computer."
+            },
+            "language": {
+              "type": "string",
+              "maxLength": 12,
+              "description": "The language spoken, when known (for example en)"
+            },
+            "keep_transcript": {
+              "type": "boolean",
+              "description": "false: answer the words themselves (text, segments) and keep nothing; by default the transcript is kept in Files and only its identity and counts are answered"
+            },
             "stored": {
               "type": "object",
               "description": "What this run reads of the person's own things, read by the caller from where the person keeps them (the engine keeps none) and given here: files: {name: text or {base64}} under /, as this row's `stored` lists. What is not given is not there."
             }
           }
         },
-        "output_schema": {"type":"object","required":["heard_whole"],"properties":{"identity":{"type":"string","description":"The recording's identity"},"transcript":{"type":"string","description":"The kept transcript file's identity in the person's Files (JSON: identity, text, segments, language, duration, heard_whole, produced_by)"},"transcript_name":{"type":"string"},"segments":{"type":["integer","array"],"description":"How many timed words were heard; the words themselves only with keep_transcript false"},"duration":{"type":["number","null"]},"text":{"type":"string","description":"Only with keep_transcript false"},"language":{"type":["string","null"]},"heard_whole":{"type":"boolean"},"produced_by":{"type":"string"}}},
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "heard_whole"
+          ],
+          "properties": {
+            "identity": {
+              "type": "string",
+              "description": "The recording's identity"
+            },
+            "transcript": {
+              "type": "string",
+              "description": "The kept transcript file's identity in the person's Files (JSON: identity, text, segments, language, duration, heard_whole, produced_by)"
+            },
+            "transcript_name": {
+              "type": "string"
+            },
+            "segments": {
+              "type": [
+                "integer",
+                "array"
+              ],
+              "description": "How many timed words were heard; the words themselves only with keep_transcript false"
+            },
+            "duration": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "text": {
+              "type": "string",
+              "description": "Only with keep_transcript false"
+            },
+            "language": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "heard_whole": {
+              "type": "boolean"
+            },
+            "produced_by": {
+              "type": "string"
+            }
+          }
+        },
         "invoke": {
           "max_run_ms": 1200000,
           "kind": "computer",
-          "capabilities": ["start-a-program"],
+          "capabilities": [
+            "start-a-program"
+          ],
           "workdir": "/opt/audio-transcription",
           "stdout": "json",
-          "programs": {"python3":{"fetch":{"macos-aarch64":{"url":"https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz","version":"3.12.16","blake3":"f2a7071462ed27b59d27daec8df408411adb3bae3195feb1791d3b39e982b286","executable":"bin/python3.12","checked_against":"https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"},"macos-x86_64":{"unverified":"No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."},"linux-x86_64":{"unverified":"No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."},"linux-aarch64":{"unverified":"No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."}},"search":"python3","runtime_read_dirs":["../lib",{"from_program":"../lib/{executable_name}/site-packages"}]},"ffmpeg":{"fetch":{"macos-aarch64":{"url":"https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip","version":"9.0.2","archive":"zip","blake3":"9220d549857e4d4012133fde5f4ddbeb0576e5385e59ad5d917e1f3dfeb79d23","executable":"ffmpeg","checked_against":"https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip.sha256"},"macos-x86_64":{"unverified":"No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."},"linux-x86_64":{"unverified":"No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."},"linux-aarch64":{"unverified":"No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."}},"search":"ffmpeg","search_path":["/opt/homebrew/bin","/usr/local/bin","/opt/local/bin"]},"ffprobe":{"fetch":{"macos-aarch64":{"url":"https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip","version":"9.0.2","archive":"zip","blake3":"6f4839c66c9bde7e8a02fe19d87059265ccd8dcb49b2ce8c6fd8e827b9e6c1e7","executable":"ffprobe","checked_against":"https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip.sha256"},"macos-x86_64":{"unverified":"No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."},"linux-x86_64":{"unverified":"No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."},"linux-aarch64":{"unverified":"No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."}},"search":"ffprobe","search_path":["/opt/homebrew/bin","/usr/local/bin","/opt/local/bin"]}},
-          "run": ["node", "/opt/workflows/do-work/run-a-function.mjs", "/opt/audio-transcription/read-data/hear-here.mjs", "hearAndKeepARecording"],
-          "stdin": {"fill": {"from": "input"}},
+          "programs": {
+            "python3": {
+              "fetch": {
+                "macos-aarch64": {
+                  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
+                  "version": "3.12.16",
+                  "blake3": "f2a7071462ed27b59d27daec8df408411adb3bae3195feb1791d3b39e982b286",
+                  "executable": "bin/python3.12",
+                  "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
+                },
+                "macos-x86_64": {
+                  "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+                },
+                "linux-x86_64": {
+                  "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+                },
+                "linux-aarch64": {
+                  "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+                }
+              },
+              "search": "python3",
+              "runtime_read_dirs": [
+                "../lib",
+                {
+                  "from_program": "../lib/{executable_name}/site-packages"
+                }
+              ]
+            },
+            "ffmpeg": {
+              "fetch": {
+                "macos-aarch64": {
+                  "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip",
+                  "version": "9.0.2",
+                  "archive": "zip",
+                  "blake3": "9220d549857e4d4012133fde5f4ddbeb0576e5385e59ad5d917e1f3dfeb79d23",
+                  "executable": "ffmpeg",
+                  "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip.sha256"
+                },
+                "macos-x86_64": {
+                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                },
+                "linux-x86_64": {
+                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                },
+                "linux-aarch64": {
+                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                }
+              },
+              "search": "ffmpeg",
+              "search_path": [
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/opt/local/bin"
+              ]
+            },
+            "ffprobe": {
+              "fetch": {
+                "macos-aarch64": {
+                  "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip",
+                  "version": "9.0.2",
+                  "archive": "zip",
+                  "blake3": "6f4839c66c9bde7e8a02fe19d87059265ccd8dcb49b2ce8c6fd8e827b9e6c1e7",
+                  "executable": "ffprobe",
+                  "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip.sha256"
+                },
+                "macos-x86_64": {
+                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                },
+                "linux-x86_64": {
+                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                },
+                "linux-aarch64": {
+                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                }
+              },
+              "search": "ffprobe",
+              "search_path": [
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/opt/local/bin"
+              ]
+            }
+          },
+          "run": [
+            "node",
+            "/opt/workflows/do-work/run-a-function.mjs",
+            "/opt/audio-transcription/read-data/hear-here.mjs",
+            "hearAndKeepARecording"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
           "files": {
             "package_files": [
               {
@@ -720,7 +892,9 @@
                 "at": "/opt/computer-programs"
               },
               {
-                "packages": ["node_modules/@noble/hashes"],
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
                 "paths": [
                   "LICENSE",
                   "package.json",
@@ -736,14 +910,58 @@
             ]
           }
         },
-        "stored": [{"files": "/transcripts/", "operations": ["write_file_start", "write_file_piece", "write_file_finish"]}],
+        "stored": [
+          {
+            "files": "/transcripts/",
+            "operations": [
+              "write_file_start",
+              "write_file_piece",
+              "write_file_finish"
+            ]
+          }
+        ],
         "result_selector": "$.result",
-        "verify": [{"kind":"sample-run","input":{"keep_transcript":false,"file":"{grant:start-a-program}/sample-talk.wav","model_path":"{grant:start-a-program}/sample-whisper.bin","whisper_cli":"whisper-cli","ffmpeg":"ffmpeg"},"files":[{"grant":"start-a-program","path":"sample-talk.wav","text":"made-up sound bytes"},{"grant":"start-a-program","path":"sample-whisper.bin","text":"made-up model"}],"stand_in_programs":{"whisper-cli":"base=\"\"\nwhile [ $# -gt 0 ]; do [ \"$1\" = \"-of\" ] && base=\"$2\"; shift; done\ncat > \"$base.json\" <<'JSON'\n{\"result\":{\"language\":\"en\"},\"transcription\":[{\"offsets\":{\"from\":0,\"to\":2500},\"text\":\" Welcome to the sample meeting, said Ada Example.\"},{\"offsets\":{\"from\":2500,\"to\":5000},\"text\":\" The next item is the garden budget.\"}]}\nJSON","ffmpeg":"last=\"\"; decode=0\nfor a in \"$@\"; do last=\"$a\"; [ \"$a\" = \"-y\" ] && decode=1; done\nif [ \"$decode\" = 1 ]; then printf 'RIFF' > \"$last\"; else echo \"  Duration: 00:00:05.00, start: 0.000000, bitrate: 256 kb/s\" >&2; fi"}}],
-        "needs": {"expected_seconds": 300, "network_egress": false, "memory_mb": 4096},
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "keep_transcript": false,
+              "file": "{grant:start-a-program}/sample-talk.wav",
+              "model_path": "{grant:start-a-program}/sample-whisper.bin",
+              "whisper_cli": "whisper-cli",
+              "ffmpeg": "ffmpeg"
+            },
+            "files": [
+              {
+                "grant": "start-a-program",
+                "path": "sample-talk.wav",
+                "text": "made-up sound bytes"
+              },
+              {
+                "grant": "start-a-program",
+                "path": "sample-whisper.bin",
+                "text": "made-up model"
+              }
+            ],
+            "stand_in_programs": {
+              "whisper-cli": "base=\"\"\nwhile [ $# -gt 0 ]; do [ \"$1\" = \"-of\" ] && base=\"$2\"; shift; done\ncat > \"$base.json\" <<'JSON'\n{\"result\":{\"language\":\"en\"},\"transcription\":[{\"offsets\":{\"from\":0,\"to\":2500},\"text\":\" Welcome to the sample meeting, said Ada Example.\"},{\"offsets\":{\"from\":2500,\"to\":5000},\"text\":\" The next item is the garden budget.\"}]}\nJSON",
+              "ffmpeg": "last=\"\"; decode=0\nfor a in \"$@\"; do last=\"$a\"; [ \"$a\" = \"-y\" ] && decode=1; done\nif [ \"$decode\" = 1 ]; then printf 'RIFF' > \"$last\"; else echo \"  Duration: 00:00:05.00, start: 0.000000, bitrate: 256 kb/s\" >&2; fi"
+            }
+          }
+        ],
+        "needs": {
+          "expected_seconds": 300,
+          "network_egress": false,
+          "memory_mb": 4096
+        },
         "licence_class": "licence:maker-own",
-        "placements": ["placement:your-computer"],
+        "placements": [
+          "placement:your-computer"
+        ],
         "maker": "maker:audio-transcription",
-        "provenance": {"source": "audio-transcription/read-data/hear-here.mjs, moved from the product repo's computer/listen.mjs and computer/hear-a-link.mjs"}
+        "provenance": {
+          "source": "audio-transcription/read-data/hear-here.mjs, moved from the product repo's computer/listen.mjs and computer/hear-a-link.mjs"
+        }
       }
     },
     {
@@ -936,27 +1154,219 @@
         "description": "Reads the page at `url` with the link reader the person has (read-data/hear-a-link.json fetchers, such as yt-dlp; `link_reader` names its program). The page's own captions win when it has them; otherwise its sound is fetched and heard with the whisper-cli and ggml model the person granted. A link with no words always fails with why. The words are answered and nothing is kept: not on the computer, not in the person's files.",
         "input_schema": {
           "type": "object",
-          "required": ["url"],
+          "required": [
+            "url"
+          ],
           "additionalProperties": false,
           "properties": {
-            "url": {"type":"string","minLength":1,"maxLength":2000,"description":"The link to a video or a recording","x-free-text-because":"A web address."},
-            "languages": {"type":"string","maxLength":80,"description":"Caption languages to ask for, in the link reader's words (default en.*,en)"},
-            "link_reader": {"type":"string","maxLength":400,"description":"The link reader program (such as yt-dlp) on this computer","x-free-text-because":"A file path on this computer."},
-            "model_path": {"type":"string","maxLength":400,"description":"The ggml Whisper model file on this computer, in the models folder the person granted","x-free-text-because":"A file path on this computer."},
-            "whisper_cli": {"type":"string","maxLength":400,"description":"The whisper-cli program the person granted (default: the one on PATH)","x-free-text-because":"A file path on this computer."},
-            "ffmpeg": {"type":"string","maxLength":400,"description":"The ffmpeg program the person granted (default: the one on PATH)","x-free-text-because":"A file path on this computer."},
-            "language": {"type":"string","maxLength":12,"description":"The language spoken, when known (for example en)"}
+            "url": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000,
+              "description": "The link to a video or a recording",
+              "x-free-text-because": "A web address."
+            },
+            "languages": {
+              "type": "string",
+              "maxLength": 80,
+              "description": "Caption languages to ask for, in the link reader's words (default en.*,en)"
+            },
+            "link_reader": {
+              "type": "string",
+              "maxLength": 400,
+              "description": "The link reader program (such as yt-dlp) on this computer",
+              "x-free-text-because": "A file path on this computer."
+            },
+            "model_path": {
+              "type": "string",
+              "maxLength": 400,
+              "description": "The ggml Whisper model file on this computer, in the models folder the person granted",
+              "x-free-text-because": "A file path on this computer."
+            },
+            "whisper_cli": {
+              "type": "string",
+              "maxLength": 400,
+              "description": "The whisper-cli program the person granted (default: the one on PATH)",
+              "x-free-text-because": "A file path on this computer."
+            },
+            "ffmpeg": {
+              "type": "string",
+              "maxLength": 400,
+              "description": "The ffmpeg program the person granted (default: the one on PATH)",
+              "x-free-text-because": "A file path on this computer."
+            },
+            "language": {
+              "type": "string",
+              "maxLength": 12,
+              "description": "The language spoken, when known (for example en)"
+            }
           }
         },
-        "output_schema": {"type":"object","required":["url","text","segments","source"],"properties":{"url":{"type":"string"},"title":{"type":["string","null"]},"duration_seconds":{"type":["number","null"]},"text":{"type":"string"},"segments":{"type":"array","items":{"type":"object","properties":{"start":{"type":"number"},"end":{"type":"number"},"text":{"type":"string"}}}},"language":{"type":["string","null"]},"heard_whole":{"type":"boolean"},"source":{"enum":["captions","heard"]},"produced_by":{"type":"string"}}},
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "url",
+            "text",
+            "segments",
+            "source"
+          ],
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "duration_seconds": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "text": {
+              "type": "string"
+            },
+            "segments": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "number"
+                  },
+                  "end": {
+                    "type": "number"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "language": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "heard_whole": {
+              "type": "boolean"
+            },
+            "source": {
+              "enum": [
+                "captions",
+                "heard"
+              ]
+            },
+            "produced_by": {
+              "type": "string"
+            }
+          }
+        },
         "invoke": {
           "kind": "computer",
-          "capabilities": ["start-a-program"],
+          "capabilities": [
+            "start-a-program"
+          ],
           "workdir": "/opt/audio-transcription",
           "stdout": "json",
-          "programs": {"python3":{"fetch":{"macos-aarch64":{"url":"https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz","version":"3.12.16","blake3":"f2a7071462ed27b59d27daec8df408411adb3bae3195feb1791d3b39e982b286","executable":"bin/python3.12","checked_against":"https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"},"macos-x86_64":{"unverified":"No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."},"linux-x86_64":{"unverified":"No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."},"linux-aarch64":{"unverified":"No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."}},"search":"python3","runtime_read_dirs":["../lib",{"from_program":"../lib/{executable_name}/site-packages"}]},"ffmpeg":{"fetch":{"macos-aarch64":{"url":"https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip","version":"9.0.2","archive":"zip","blake3":"9220d549857e4d4012133fde5f4ddbeb0576e5385e59ad5d917e1f3dfeb79d23","executable":"ffmpeg","checked_against":"https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip.sha256"},"macos-x86_64":{"unverified":"No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."},"linux-x86_64":{"unverified":"No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."},"linux-aarch64":{"unverified":"No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."}},"search":"ffmpeg","search_path":["/opt/homebrew/bin","/usr/local/bin","/opt/local/bin"]},"ffprobe":{"fetch":{"macos-aarch64":{"url":"https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip","version":"9.0.2","archive":"zip","blake3":"6f4839c66c9bde7e8a02fe19d87059265ccd8dcb49b2ce8c6fd8e827b9e6c1e7","executable":"ffprobe","checked_against":"https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip.sha256"},"macos-x86_64":{"unverified":"No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."},"linux-x86_64":{"unverified":"No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."},"linux-aarch64":{"unverified":"No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."}},"search":"ffprobe","search_path":["/opt/homebrew/bin","/usr/local/bin","/opt/local/bin"]}},
-          "run": ["node", "/opt/workflows/do-work/run-a-function.mjs", "/opt/audio-transcription/read-data/hear-here.mjs", "hearALink"],
-          "stdin": {"fill": {"from": "input"}},
+          "programs": {
+            "python3": {
+              "fetch": {
+                "macos-aarch64": {
+                  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
+                  "version": "3.12.16",
+                  "blake3": "f2a7071462ed27b59d27daec8df408411adb3bae3195feb1791d3b39e982b286",
+                  "executable": "bin/python3.12",
+                  "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
+                },
+                "macos-x86_64": {
+                  "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+                },
+                "linux-x86_64": {
+                  "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+                },
+                "linux-aarch64": {
+                  "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+                }
+              },
+              "search": "python3",
+              "runtime_read_dirs": [
+                "../lib",
+                {
+                  "from_program": "../lib/{executable_name}/site-packages"
+                }
+              ]
+            },
+            "ffmpeg": {
+              "fetch": {
+                "macos-aarch64": {
+                  "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip",
+                  "version": "9.0.2",
+                  "archive": "zip",
+                  "blake3": "9220d549857e4d4012133fde5f4ddbeb0576e5385e59ad5d917e1f3dfeb79d23",
+                  "executable": "ffmpeg",
+                  "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip.sha256"
+                },
+                "macos-x86_64": {
+                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                },
+                "linux-x86_64": {
+                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                },
+                "linux-aarch64": {
+                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                }
+              },
+              "search": "ffmpeg",
+              "search_path": [
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/opt/local/bin"
+              ]
+            },
+            "ffprobe": {
+              "fetch": {
+                "macos-aarch64": {
+                  "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip",
+                  "version": "9.0.2",
+                  "archive": "zip",
+                  "blake3": "6f4839c66c9bde7e8a02fe19d87059265ccd8dcb49b2ce8c6fd8e827b9e6c1e7",
+                  "executable": "ffprobe",
+                  "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip.sha256"
+                },
+                "macos-x86_64": {
+                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                },
+                "linux-x86_64": {
+                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                },
+                "linux-aarch64": {
+                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                }
+              },
+              "search": "ffprobe",
+              "search_path": [
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/opt/local/bin"
+              ]
+            }
+          },
+          "run": [
+            "node",
+            "/opt/workflows/do-work/run-a-function.mjs",
+            "/opt/audio-transcription/read-data/hear-here.mjs",
+            "hearALink"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
           "files": {
             "package_files": [
               {
@@ -991,7 +1401,9 @@
                 "at": "/opt/computer-programs"
               },
               {
-                "packages": ["node_modules/@noble/hashes"],
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
                 "paths": [
                   "LICENSE",
                   "package.json",
@@ -1008,12 +1420,37 @@
           }
         },
         "result_selector": "$.result",
-        "verify": [{"kind":"sample-run","input":{"url":"https://videos.example.com/watch?v=sample","link_reader":"yt-dlp"},"stand_in_programs":{"yt-dlp":"if [ \"$1\" = \"--version\" ]; then echo \"test-reader 1\"; exit 0; fi\nfolder=\"\"; out=\"\"\nwhile [ $# -gt 0 ]; do [ \"$1\" = \"-o\" ] && out=\"$2\"; [ \"$1\" = \"--dump-single-json\" ] && info=1; shift; done\nif [ -n \"$info\" ]; then echo '{\"title\": \"Sample garden talk\", \"duration\": 12.5}'; exit 0; fi\nfolder=$(dirname \"$out\")\nprintf 'WEBVTT\\n\\n00:00:00.000 --> 00:00:02.500\\nWelcome to the sample garden talk.\\n\\n00:00:02.500 --> 00:00:05.000\\nToday we plant tomatoes.\\n' > \"$folder/captions.en.vtt\""},"laid_files":[{"path":"/opt/audio-transcription/read-data/hear-a-link.json","text":"{\"languages\":\"en.*,en\",\"most_minutes\":30,\"words\":{\"needs_url\":\"Send the link to a video or a recording as url.\",\"no_fetcher\":\"This computer has no program that reads video links (such as yt-dlp), so the words could not be read from {url}.\",\"no_hearing\":\"{url} has no captions, and no Whisper model was given (model_path), so its sound could not be turned into words.\",\"fetch_failed\":\"Could not read {url} on this computer: {error}\",\"stale_fetcher\":\"Could not read {url} on this computer: {error}. The page refused this computer's copy of {fetcher}; updating it often fixes this ({hint}).\",\"no_words\":\"{url} was read and heard whole on this computer, but nobody speaks in it, so it has no words.\",\"captions_by\":\"captions on the page, read on this computer\",\"needs_file\":\"Give `file`: the recording's name or identity in the person's files.\",\"needs_model\":\"Give model_path: the ggml Whisper model file on this computer.\",\"too_large\":\"{file} is {size} bytes, more than one run reads.\",\"heard_by\":\"whisper-cli on this computer\"},\"fetchers\":[{\"id\":\"yt-dlp\",\"label\":\"yt-dlp on this computer\",\"search_path\":[],\"check\":[\"yt-dlp\",\"--version\"],\"info\":[\"yt-dlp\",\"--no-update\",\"--no-warnings\",\"--js-runtimes\",\"node:{node}\",\"--skip-download\",\"--dump-single-json\",\"--no-playlist\",\"{url}\"],\"captions\":[\"yt-dlp\",\"--no-update\",\"--no-warnings\",\"--js-runtimes\",\"node:{node}\",\"--skip-download\",\"--no-playlist\",\"--write-subs\",\"--write-auto-subs\",\"--sub-format\",\"vtt/best\",\"--convert-subs\",\"vtt\",\"--sub-langs\",\"{languages}\",\"-o\",\"{folder}/captions.%(ext)s\",\"{url}\"],\"sound\":[\"yt-dlp\",\"--no-update\",\"--no-warnings\",\"--js-runtimes\",\"node:{node}\",\"--no-playlist\",\"-f\",\"bestaudio/best\",\"-x\",\"-o\",\"{folder}/sound.%(ext)s\",\"{url}\"],\"update_hint\":\"python3 -m pip install -U yt-dlp\"}],\"most_bytes\":536870912}"}]}],
-        "needs": {"expected_seconds": 900, "network_egress": true, "memory_mb": 4096},
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "url": "https://videos.example.com/watch?v=sample",
+              "link_reader": "yt-dlp"
+            },
+            "stand_in_programs": {
+              "yt-dlp": "if [ \"$1\" = \"--version\" ]; then echo \"test-reader 1\"; exit 0; fi\nfolder=\"\"; out=\"\"\nwhile [ $# -gt 0 ]; do [ \"$1\" = \"-o\" ] && out=\"$2\"; [ \"$1\" = \"--dump-single-json\" ] && info=1; shift; done\nif [ -n \"$info\" ]; then echo '{\"title\": \"Sample garden talk\", \"duration\": 12.5}'; exit 0; fi\nfolder=$(dirname \"$out\")\nprintf 'WEBVTT\\n\\n00:00:00.000 --> 00:00:02.500\\nWelcome to the sample garden talk.\\n\\n00:00:02.500 --> 00:00:05.000\\nToday we plant tomatoes.\\n' > \"$folder/captions.en.vtt\""
+            },
+            "laid_files": [
+              {
+                "path": "/opt/audio-transcription/read-data/hear-a-link.json",
+                "text": "{\"languages\":\"en.*,en\",\"most_minutes\":30,\"words\":{\"needs_url\":\"Send the link to a video or a recording as url.\",\"no_fetcher\":\"This computer has no program that reads video links (such as yt-dlp), so the words could not be read from {url}.\",\"no_hearing\":\"{url} has no captions, and no Whisper model was given (model_path), so its sound could not be turned into words.\",\"fetch_failed\":\"Could not read {url} on this computer: {error}\",\"stale_fetcher\":\"Could not read {url} on this computer: {error}. The page refused this computer's copy of {fetcher}; updating it often fixes this ({hint}).\",\"no_words\":\"{url} was read and heard whole on this computer, but nobody speaks in it, so it has no words.\",\"captions_by\":\"captions on the page, read on this computer\",\"needs_file\":\"Give `file`: the recording's name or identity in the person's files.\",\"needs_model\":\"Give model_path: the ggml Whisper model file on this computer.\",\"too_large\":\"{file} is {size} bytes, more than one run reads.\",\"heard_by\":\"whisper-cli on this computer\"},\"fetchers\":[{\"id\":\"yt-dlp\",\"label\":\"yt-dlp on this computer\",\"search_path\":[],\"check\":[\"yt-dlp\",\"--version\"],\"info\":[\"yt-dlp\",\"--no-update\",\"--no-warnings\",\"--js-runtimes\",\"node:{node}\",\"--skip-download\",\"--dump-single-json\",\"--no-playlist\",\"{url}\"],\"captions\":[\"yt-dlp\",\"--no-update\",\"--no-warnings\",\"--js-runtimes\",\"node:{node}\",\"--skip-download\",\"--no-playlist\",\"--write-subs\",\"--write-auto-subs\",\"--sub-format\",\"vtt/best\",\"--convert-subs\",\"vtt\",\"--sub-langs\",\"{languages}\",\"-o\",\"{folder}/captions.%(ext)s\",\"{url}\"],\"sound\":[\"yt-dlp\",\"--no-update\",\"--no-warnings\",\"--js-runtimes\",\"node:{node}\",\"--no-playlist\",\"-f\",\"bestaudio/best\",\"-x\",\"-o\",\"{folder}/sound.%(ext)s\",\"{url}\"],\"update_hint\":\"python3 -m pip install -U yt-dlp\"}],\"most_bytes\":536870912}"
+              }
+            ]
+          }
+        ],
+        "needs": {
+          "expected_seconds": 900,
+          "network_egress": true,
+          "memory_mb": 4096
+        },
         "licence_class": "licence:maker-own",
-        "placements": ["placement:your-computer"],
+        "placements": [
+          "placement:your-computer"
+        ],
         "maker": "maker:audio-transcription",
-        "provenance": {"source": "audio-transcription/read-data/hear-here.mjs, moved from the product repo's computer/listen.mjs and computer/hear-a-link.mjs"}
+        "provenance": {
+          "source": "audio-transcription/read-data/hear-here.mjs, moved from the product repo's computer/listen.mjs and computer/hear-a-link.mjs"
+        }
       }
     },
     {
@@ -1435,7 +1872,9 @@
         "status": "active",
         "input_schema": {
           "type": "object",
-          "required": ["request"],
+          "required": [
+            "request"
+          ],
           "additionalProperties": false,
           "properties": {
             "request": {
@@ -1467,13 +1906,15 @@
         },
         "maker": "maker:audio-transcription",
         "licence_class": "licence:maker-own",
-        "placements": ["placement:your-computer"],
+        "placements": [
+          "placement:your-computer"
+        ],
         "provenance": {
           "source": "Moved from a film repository's wordtime.py helper; ports/wordtime.json names its exact source and byte-copy baseline."
         }
       }
     },
-{
+    {
       "id": "package::audio-transcription::tool::transcribe-file",
       "address": "package::audio-transcription::tool::transcribe-file",
       "path": [
@@ -1514,17 +1955,39 @@
               "type": "object",
               "description": "The grant the person gave this run (computer.start-a-program), with exactly these keys",
               "additionalProperties": false,
-              "required": ["start-a-program"],
+              "required": [
+                "start-a-program"
+              ],
               "properties": {
                 "start-a-program": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["program_kind", "program", "environment", "models"],
+                  "required": [
+                    "program_kind",
+                    "program",
+                    "environment",
+                    "models"
+                  ],
                   "properties": {
-                    "program_kind": {"type": "string", "const": "voice-model"},
-                    "program": {"type": "string", "minLength": 1, "maxLength": 400},
-                    "environment": {"type": "string", "minLength": 1, "maxLength": 400},
-                    "models": {"type": "string", "minLength": 1, "maxLength": 400}
+                    "program_kind": {
+                      "type": "string",
+                      "const": "voice-model"
+                    },
+                    "program": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400
+                    },
+                    "environment": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400
+                    },
+                    "models": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400
+                    }
                   }
                 }
               }
@@ -1670,7 +2133,10 @@
         "stored": [
           {
             "files": "/",
-            "operations": ["find_file", "read_file"]
+            "operations": [
+              "find_file",
+              "read_file"
+            ]
           }
         ],
         "needs": {
@@ -1689,7 +2155,7 @@
         }
       }
     },
-{
+    {
       "id": "package::audio-transcription::tool::keep-transcript",
       "address": "package::audio-transcription::tool::keep-transcript",
       "path": [
@@ -2055,6 +2521,63 @@
         "maker": "maker:audio-transcription",
         "provenance": {
           "source": "tools/audio-transcription/read-data/transcribe-a-file.mjs (replaces the account-action tool:transcribe-file of keep-and-wake-ai-sessions records/workshop-account-tool-records.json:222)"
+        }
+      }
+    },
+    {
+      "id": "package::audio-transcription::tool::transcribe-an-owners-recordings",
+      "address": "package::audio-transcription::tool::transcribe-an-owners-recordings",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "uses_tools": [],
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "id": "tool:transcribe-an-owners-recordings",
+        "listed_on": "2026-12-02T17:00:00Z",
+        "label": "Transcribe many of an owner's recordings with times, reading only their sound",
+        "job": "Transcribe many recordings from my files with segment times and keep the segments in my own database, reading only each recording's sound",
+        "description": "For each recording: skipped when a Files result says it has no sound; its kept sound (an owner things row of kind recording_sound) is read, else do-work/aligned-sound-of-a-video.mjs reads only the sound's byte ranges; one warm Whisper process (batch/whisper_queue.py, mlx large-v3-turbo by default) hears it; its segments replace the recording's earlier ones in the owner's table in the shape `keep` names; done.jsonl in `state` lets a stopped run go on; the new rows get their meaning vectors at the end. Runs on the computer that holds the Files reader, the Whisper model and the command.",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "request"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "request": {
+              "type": "string",
+              "maxLength": 400,
+              "description": "A JSON request file: { cli, computer?, state, jobs: [{identity, name, owner_db}], keep: {owner_db: {entry?, segment, replace_where?}}, videos_at_once?, python?, model? }",
+              "x-free-text-because": "A JSON request file path on this computer."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "One JSON line { jobs, before, done, failed, skipped, read_bytes, embedded, seconds }; per recording lines in <state>/done.jsonl and failed.jsonl."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "run": "node tools/audio-transcription/batch/transcribe-an-owners-recordings.mjs < {request}",
+          "needs": [
+            "node",
+            "python with mlx_whisper and the model",
+            "ffmpeg",
+            "this computer's direct Files road (FILES_PROGRAM, FILES_VAULT_READER)",
+            "the installed command, for the owner database"
+          ],
+          "say": "Write one JSON request with cli, state, jobs and keep (the owner's own column names), then run it; a stopped run goes on from state/done.jsonl."
+        },
+        "maker": "maker:audio-transcription",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "Moved from lane said-search's run scripts (transcribe.mjs, whisper_worker.py, record-no-sound.mjs) into the tool's owner, Dec 2 2026."
         }
       }
     }

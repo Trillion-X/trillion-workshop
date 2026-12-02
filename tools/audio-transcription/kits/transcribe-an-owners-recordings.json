@@ -1,0 +1,42 @@
+{
+  "drafted_from": "tool:transcribe-an-owners-recordings (tools/audio-transcription/what-this-tool-does-and-how-to-run-it.json), transcribeRecordings in batch/transcribe-an-owners-recordings.mjs and its test",
+  "start_here": "Say to your AI: \"Transcribe these 40 recordings of mine with times and keep the segments in my database.\" It runs workflow:transcribe-an-owners-recordings, which calls tool:transcribe-an-owners-recordings with your list and the shape your transcripts table keeps.",
+  "lists": [],
+  "no_lists_because": "It names no list: the recordings, the owner database and the table shape (keep) are the input's DATA, and the segments go into the owner's own table.",
+  "workflows": [
+    "workflow:transcribe-an-owners-recordings"
+  ],
+  "tools": [
+    "tool:transcribe-an-owners-recordings",
+    "tool:run-sql-in-my-database",
+    "tool:your-files"
+  ],
+  "instructions": [
+    "1. Write one JSON request file and give its path as request: cli (the installed command), computer (the pin whose vault holds the owner database's connection), state (a folder for done.jsonl and failed.jsonl), jobs [{identity, name, owner_db}] and keep {owner_db: shape}; the tool reads that file on standard input.",
+    "2. A shape is { entry?: {table, id, label, media, extra, id_prefix}, segment: {table, id, text, start, end, ref?, media?, title?, source?, unit: s or ms, id_prefix?, fixed?}, replace_where? }: the names of the owner's own columns.",
+    "3. Each recording's sound is read from its kept recording_sound row when there is one, else made by aligned-sound-of-a-video.mjs from the sound's byte ranges; a recording with no sound is recorded (Files result sound_track) and never read again.",
+    "4. One warm Whisper process hears the sounds in order; each recording's segments replace its earlier ones; done.jsonl lets a stopped run go on; the new rows are embedded at the end.",
+    "5. Read the answer: done, failed, skipped, read_bytes, embedded and seconds."
+  ],
+  "worked_examples": [
+    {
+      "title": "Two recordings are transcribed into an owner's segment table",
+      "ask": "Transcribe these two recordings with times into my talks table.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:transcribe-an-owners-recordings",
+            "input": {
+              "request": "/a/run/folder/request.json"
+            }
+          }
+        }
+      },
+      "given": "From test/transcribe-an-owners-recordings.test.mjs: made-up recordings, one with kept sound, one with no sound track, one already done. The request file holds {\"cli\": \"{cli}\", \"state\": \"/a/run/folder\", \"jobs\": [{\"identity\": \"1f:<64 hex>\", \"name\": \"/2026-01-01/A.MP4\", \"owner_db\": \"my_db\"}], \"keep\": {\"my_db\": {\"segment\": {\"table\": \"lines\", \"id\": \"id\", \"text\": \"words\", \"start\": \"start_s\", \"end\": \"end_s\", \"media\": \"media\", \"unit\": \"s\"}}}}.",
+      "hands_back": "{ jobs, before, done, failed, skipped, read_bytes, embedded, seconds }: the recording with kept sound is read from it, the one without sound is skipped, the done one is not redone."
+    }
+  ]
+}
