@@ -46,16 +46,24 @@ def level_only(reasons):
     return fault_kinds(reasons) == {'loudness'}
 
 
-def after_read(regrade, vs_original, vs_transcript, words_uncertain):
-    """The grade of a remaster once it is read back: a remaster whose read differs from both the original read and the
-    script by even one word is never used, because a denoiser that eats a word changes what was said (Dec 2 2026: an afftdn
-    remaster dropped words and was used, as the old rule sent a span to clone only from garbled_errors word errors). It goes
-    to clone, which says the recorded words again; when the words themselves are in doubt (words_uncertain) the span keeps
-    its grade but `use_remaster` is False, so the untouched recording is used. Returns (grade, use_remaster, reason)."""
-    lost = min(vs_original, vs_transcript)
-    if lost == 0:
-        return regrade, True, None
-    reason = f"read: the remaster lost or changed {lost} word(s) against both the original read and the script"
-    if words_uncertain:
-        return regrade, False, reason + "; the words are in doubt, so the untouched recording is used"
-    return "clone", False, reason
+def choose_repair(cands, t):
+    """The repair a span gets, from its candidates {name: {measure, vs_original, vs_transcript}} measured after the whole
+    chain. Only a candidate whose read keeps every word (none lost against the original read or against the script) is ever
+    used: a denoiser that changes a word changes what was said (Dec 2 2026: afftdn heard "hips" as "hip"), so a gentler
+    candidate, and last the original with its level only, is taken instead. Among those that keep the words the one with no
+    fault a remaster cannot fix wins, then the one with fewer faults, then the higher signal to noise. The span goes to clone only when the chosen sound still
+    has such a fault. Returns (name, grade, reasons, why) where why is said when no candidate kept the words."""
+    def lost(n):
+        return min(cands[n]["vs_original"], cands[n]["vs_transcript"])
+    keep = [n for n in cands if lost(n) == 0]
+    why = None
+    if not keep:
+        keep = [n for n in cands if n in ("original", "level")] or [min(cands, key=lost)]
+        why = (f"read: every repair lost or changed a word (fewest {min(lost(n) for n in cands)}); "
+               f"the {keep[0]} recording is kept")
+    def rank(n):
+        reasons, hard = faults(cands[n]["measure"], t)
+        return bool(hard), len(reasons), -cands[n]["measure"]["snr_db"]
+    best = min(keep, key=rank)
+    grade, reasons = grade_after_remaster(cands[best]["measure"], t)
+    return best, grade, reasons, why

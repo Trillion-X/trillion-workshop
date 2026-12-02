@@ -13,7 +13,6 @@
   "lufs_min": -26,
   "lufs_max": -10,
   "words_uncertain_errors": 2,
-  "garbled_errors": 4,
   "speaker_similarity_min": 0.5,
   "remaster_target_lufs": -20.0,
   "remaster_true_peak_db": -2.0,

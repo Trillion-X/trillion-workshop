@@ -54,19 +54,29 @@ def state_path(out):
     return os.path.join(work_dir(out), "state.json")
 
 
-def finish_filter(t):
-    """The finish every remaster candidate and every clone gets: de-ess, gentle compression, loudness."""
+def shape_filter(t):
+    """The shaping a denoised remaster candidate gets before its level: de-ess and gentle compression."""
     return (
         f"deesser=i={t['deess_intensity']}:m={t['deess_max_reduction']}:f={t['deess_frequency']}:s=o,"
         f"acompressor=threshold={t['compressor_threshold_db']}dB:ratio={t['compressor_ratio']}:attack={t['compressor_attack_ms']}:"
-        f"release={t['compressor_release_ms']}:makeup={t['compressor_makeup_db']},"
-        f"loudnorm=I={t['remaster_target_lufs']}:TP={t['remaster_true_peak_db']}:LRA={t['remaster_loudness_range']}"
+        f"release={t['compressor_release_ms']}:makeup={10 ** (max(0.0, t['compressor_makeup_db']) / 20):.4f}"
     )
+# acompressor's makeup is a factor (1 to 64), not dB: compressor_makeup_db 2 was a 6 dB lift before Dec 2 2026
 
 
-def level_filter(t):
-    """The finish of a span whose only fault is its loudness: loudness alone."""
-    return f"loudnorm=I={t['remaster_target_lufs']}:TP={t['remaster_true_peak_db']}:LRA={t['remaster_loudness_range']}"
+def level_to_target(src, dst, t):
+    """Finish a remaster candidate with ONE gain to remaster_target_lufs and a 4x-oversampled limiter at
+    remaster_true_peak_db. One measured gain moves speech and room together, so the finish never changes the signal to noise
+    the repair reached. What did change it was the shaping: on Dec 2 2026 a quiet span raised 12 dB took its floor from -60 to
+    -48 dBFS and no remaster passed 32 dB, because the compressor (with a make-up read as a factor, not dB) closed 6 to 7 dB of
+    what the denoiser opened; candidates() therefore also tries each repair unshaped."""
+    pre = src
+    lufs = measure.loudness(pre)["lufs"]
+    gain = t["remaster_target_lufs"] - lufs if -70 < lufs < 0 else 0.0
+    limit = 10 ** (t["remaster_true_peak_db"] / 20)
+    sh(["ffmpeg", "-y", "-loglevel", "error", "-i", pre, "-af",
+        f"volume={gain:.3f}dB,aresample=192000,alimiter=limit={limit:.6f}:level=false:attack=1:release=50:latency=true,aresample=48000",
+        "-ar", "48000", "-ac", "1", "-c:a", "pcm_s24le", dst])
 
 
 def cut(s, sid, work, t):
@@ -101,30 +111,44 @@ def words_for(s, t):
             for w in spans_file.span_words(s.get("words"), s)]
 
 
-def candidates(sid, unique, state, work, t, with_dfn):
-    """The remaster candidates for one span: DeepFilterNet full and soft when it is installed, and ffmpeg afftdn.
+def candidates(sid, unique, state, work, t, with_dfn, plain=False):
+    """The remaster candidates for one span: DeepFilterNet full and soft when it is installed, ffmpeg afftdn at
+    denoise_reduction_db and at the gentler denoise_soft_limit_db, and the original recording with its level only.
 
-    Each gets the same finish (duck the room in pauses when the room was the fault, then finish_filter), is measured and
-    whisper-read. Returns {name: {wav, measure, vs_original, vs_transcript}} and the word errors between the original
-    read and the transcript.
+    A denoised candidate gets the room ducked in its pauses when the room was the fault, then shape_filter, then one gain
+    (level_to_target); the original gets the gain alone. With `plain` the denoised candidates are made again without
+    shape_filter: a compressor narrows the distance between speech and room by what it compresses (6 to 7 dB on the test
+    voice), so a span whose shaped repair still has a fault is given the cleaner, unshaped one too. Each is measured after
+    the whole chain and read by the tool's own reader. Returns {name: {wav, measure, vs_original, vs_transcript}} and the
+    word errors between the original read and the transcript.
     """
     d = os.path.join(work, "remaster")
     raw = state[sid]["raw"]
     text = state[sid]["text"]
     forms = t["spoken_forms"]
     level = grade_rules.level_only(state[sid].get("reasons", []))
-    sources = {"level": os.path.join(d, f"{sid}.in.wav")} if level else {"afftdn": os.path.join(d, f"{sid}.afftdn.wav")}
+    denoised = {} if level else {"afftdn": os.path.join(d, f"{sid}.afftdn.wav"), "afftdn-soft": os.path.join(d, f"{sid}.afftdn.soft.wav")}
     if with_dfn and not level:
-        sources = {"dfn": os.path.join(d, f"{sid}.dfn.wav"), "dfn-soft": os.path.join(d, f"{sid}.dfn.soft.wav"), **sources}
+        denoised = {"dfn": os.path.join(d, f"{sid}.dfn.wav"), "dfn-soft": os.path.join(d, f"{sid}.dfn.soft.wav"), **denoised}
+    if plain:
+        sources = {f"{name}-plain": (src, False) for name, src in denoised.items()}
+    else:
+        sources = {name: (src, True) for name, src in denoised.items()}
+        sources["level" if level else "original"] = (os.path.join(d, f"{sid}.in.wav") if level else os.path.join(work, "raw", f"{sid}.wav"), False)
     room = raw["tail_samples"] >= t["room_tail_min_samples"] and raw["room_tail_db"] > t["room_tail_db_max"]
     original = reading.cached_read(os.path.join(work, "raw", f"{sid}.wav"), t, work)
     out = {}
-    for name, src in sources.items():
-        if room:
-            gap_duck.duck_file(src, src, words_for(unique[sid], t), t["duck_db"], t["duck_min_gap_seconds"])
+    for name, (src, shape) in sources.items():
+        if room and src not in (os.path.join(work, "raw", f"{sid}.wav"), os.path.join(d, f"{sid}.in.wav")):
+            ducked = os.path.join(d, f"{sid}.{name}.ducked.wav")
+            gap_duck.duck_file(src, ducked, words_for(unique[sid], t), t["duck_db"], t["duck_min_gap_seconds"])
+            src = ducked
         wav = os.path.join(d, f"{sid}.{name}.final.wav")
-        sh(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-af", level_filter(t) if level else finish_filter(t), "-ar", "48000", "-ac", "1",
-            "-c:a", "pcm_s24le", wav])
+        if shape:
+            shaped = os.path.join(d, f"{sid}.{name}.shaped.wav")
+            sh(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-af", shape_filter(t), "-ar", "48000", "-ac", "1", "-c:a", "pcm_f32le", shaped])
+            src = shaped
+        level_to_target(src, wav, t)
         heard = reading.cached_read(wav, t, work)
         out[name] = {"wav": wav, "measure": measure.measure(wav, words_for(unique[sid], t)),
                      "vs_original": reading.errors(original, heard, forms), "vs_transcript": reading.errors(text, heard, forms)}
@@ -149,31 +173,31 @@ def remaster(sids, unique, state, work, t, dfn_python):
                 pre += f",equalizer=f={raw['hum_hz'] * k}:width_type=q:w={t['hum_notch_q']}:g={t['hum_notch_gain_db']}"
         sh(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(work, "raw", f"{sid}.wav"), "-af", pre,
             "-ar", "48000", "-c:a", "pcm_f32le", os.path.join(d, f"{sid}.in.wav")])
-        sh(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(d, f"{sid}.in.wav"), "-af",
-            f"afftdn=nr={t['denoise_reduction_db']}:nf={max(-80, raw['noise_floor_dbfs'])}:tn=1", "-c:a", "pcm_f32le",
-            os.path.join(d, f"{sid}.afftdn.wav")])
+        for name, reduction in (("afftdn", t["denoise_reduction_db"]), ("afftdn.soft", t["denoise_soft_limit_db"])):
+            sh(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(d, f"{sid}.in.wav"), "-af",
+                f"afftdn=nr={reduction}:nf={max(-80, raw['noise_floor_dbfs'])}:tn=1", "-c:a", "pcm_f32le",
+                os.path.join(d, f"{sid}.{name}.wav")])
         jobs += [os.path.join(d, f"{sid}.in.wav"), os.path.join(d, f"{sid}.dfn.wav")]
     if jobs and dfn_python:
         subprocess.run([dfn_python, os.path.join(HERE, "dfn_batch.py"), str(t["denoise_soft_limit_db"]), *jobs], check=True)
     for sid in sids:
         st = state[sid]
         cands, source_vs_transcript = candidates(sid, unique, state, work, t, bool(dfn_python))
-        ok = [n for n, c in cands.items() if c["vs_original"] == 0 or c["vs_transcript"] == 0]
-        best = max(ok or list(cands),
-                   key=lambda n: (-min(cands[n]["vs_original"], cands[n]["vs_transcript"]), cands[n]["measure"]["snr_db"]))
+        best, st["regrade"], st["regrade_reasons"], why = grade_rules.choose_repair(cands, t)
+        if st["regrade_reasons"] and not grade_rules.level_only(st.get("reasons", [])):
+            cands.update(candidates(sid, unique, state, work, t, bool(dfn_python), plain=True)[0])
+            best, st["regrade"], st["regrade_reasons"], why = grade_rules.choose_repair(cands, t)
         c = cands[best]
         st["remaster_choice"] = best
         st["remaster_candidates"] = {n: {"snr_db": x["measure"]["snr_db"], "vs_original": x["vs_original"],
                                          "vs_transcript": x["vs_transcript"]} for n, x in cands.items()}
         st["remastered"] = c["measure"]
-        st["regrade"], st["regrade_reasons"] = grade_rules.grade_after_remaster(c["measure"], t)
         st["words_uncertain"] = source_vs_transcript >= t["words_uncertain_errors"]
-        st["regrade"], use_remaster, why = grade_rules.after_read(st["regrade"], c["vs_original"], c["vs_transcript"], st["words_uncertain"])
         if why:
             st["regrade_reasons"].append(why)
         st["grade"] = st["regrade"]
-        st["treatment"] = ("remastered" if use_remaster else "as-is") if st["regrade"] == "remaster" else "needs-clone"
-        st["final_wav"] = (c["wav"] if use_remaster else os.path.join(work, "raw", f"{sid}.wav")) if st["regrade"] == "remaster" else None
+        st["treatment"] = ("level only" if best in ("original", "level") else "remastered") if st["regrade"] == "remaster" else "needs-clone"
+        st["final_wav"] = c["wav"] if st["regrade"] == "remaster" else None
         st["fallback_wav"] = c["wav"]
         print(sid, "->", st["regrade"], best, st["remaster_candidates"],
               "words_uncertain" if st["words_uncertain"] else "", flush=True)

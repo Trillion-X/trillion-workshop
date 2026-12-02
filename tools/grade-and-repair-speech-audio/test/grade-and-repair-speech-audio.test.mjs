@@ -96,6 +96,16 @@ test('a handle is silent where it runs over a neighbouring word, and never insid
   assert.equal(checked.status, 0, checked.stderr);
 });
 
+test('a repair that changes a word is never used: a gentler one or the original is, and clone only when the chosen sound still fails', { skip }, () => {
+  const checked = python(join(here, 'test_after_read.py'));
+  assert.equal(checked.status, 0, checked.stderr);
+});
+
+test('a remaster is finished with one gain: its signal to noise is kept, its loudness is the target, the make-up is in dB', { skip }, () => {
+  const checked = python(join(here, 'test_one_gain_finish.py'));
+  assert.equal(checked.status, 0, checked.stderr);
+});
+
 test('a span is graded once ever: a second grade reads its grade and audio back and cuts nothing', { skip }, () => {
   const checked = python(join(here, 'test_kept_grades.py'));
   assert.equal(checked.status, 0, checked.stderr);
