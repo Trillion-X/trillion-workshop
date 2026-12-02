@@ -1,5 +1,5 @@
 // The install line a site gives, run for real with sh against a stand-in site serving write-site-pages.mjs's pages:
-// the command lands on PATH, the site file names that site, and `example login` then needs no address.
+// the command lands on PATH, the site file names that site, and `example sign-in` then needs no address.
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -64,14 +64,14 @@ test('the install line puts the site\'s command on PATH and names its site; run 
     const path = `${other}:${bin}:/usr/bin:/bin:${join(process.execPath, '..')}`;
     const first = await install(origin, home, path);
     assert.equal(first.status, 0, first.stderr);
-    assert.equal(first.stdout.trim(), 'Acme Co is installed. Now type: acmeco login', '~/.local/bin is on PATH, so no new terminal');
+    assert.equal(first.stdout.trim(), 'Acme Co is installed. Now type: acmeco sign-in', '~/.local/bin is on PATH, so no new terminal');
     assert.ok(!existsSync(join(other, 'acmeco')), 'another program\'s folder on PATH is never used');
     assert.equal(readlinkSync(join(bin, 'acmeco')), join(home, '.acmeco/cli/program', settings.install.files[0]));
     assert.deepEqual(JSON.parse(readFileSync(join(home, '.acmeco/cli', settings.site_file), 'utf8')), { origin, site_name: 'Acme Co', cli: 'acmeco' });
     const help = await run(join(bin, 'acmeco'), ['help'], { HOME: home, PATH: path });
     assert.equal(help.status, 0, help.stderr);
     assert.match(help.stdout, /^acmeco: .* your Acme Co's tools/);
-    assert.match(help.stdout, /acmeco login/);
+    assert.match(help.stdout, /acmeco sign-in/);
     assert.ok(!/example/i.test(help.stdout), 'the installed command speaks only for its site');
     assert.equal((await install(origin, home, path)).status, 0, 'a second install replaces the first');
     // Another site whose site chose the same command word: it would take this one's link and state, so nothing changes.
@@ -98,7 +98,7 @@ test('with no folder of its own on PATH it adds ~/.local/bin to the shell\'s sta
     const path = `/usr/bin:/bin:${join(process.execPath, '..')}`;
     const said = await install(origin, home, path);
     assert.equal(said.status, 0, said.stderr);
-    assert.equal(said.stdout.trim(), 'Acme Co is installed. Open a new terminal, then type: acmeco login');
+    assert.equal(said.stdout.trim(), 'Acme Co is installed. Open a new terminal, then type: acmeco sign-in');
     assert.ok(existsSync(join(home, '.local/bin/acmeco')));
     await install(origin, home, path);
     assert.equal(readFileSync(join(home, '.zshrc'), 'utf8').match(/\.local\/bin/g).length, 1, 'the start file gains the line once');

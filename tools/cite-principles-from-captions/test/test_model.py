@@ -73,7 +73,7 @@ print(json.dumps({'exit_code': 0, 'replayed': False, 'tool': 'tool:ask-a-model',
         model = self.model(body={"temperature": 0, "seed": 12})
         content, usage, provenance = model.ask(words, words)
         call = json.loads(self.receipt.read_text())
-        self.assertEqual(call['argv'], ['call', 'tool:ask-a-model', '-'])
+        self.assertEqual(call['argv'], ['run-a-tool', 'tool:ask-a-model', '-'])
         self.assertEqual(call['input'], {"job": "do-a-task-step", "messages": [
             {"role": "system", "content": words}, {"role": "user", "content": words}],
             "temperature": 0, "seed": 12, "max_tokens": 2000})

@@ -70,7 +70,7 @@ test('the content identity the CLI checks byte pages with is BLAKE3', () => {
 test('example call reads every page of a byte-paged answer under one request key and prints the whole answer', async () => {
   const whole = bigAnswer();
   const door = fakeDoor({ whole });
-  const printed = await run(['call', 'tool:check-against-a-persons-rules-and-verdicts', '{"person":"p"}'], door);
+  const printed = await run(['run-a-tool', 'tool:check-against-a-persons-rules-and-verdicts', '{"person":"p"}'], door);
   assert.deepEqual(JSON.parse(printed), JSON.parse(whole.toString('utf8')));
   assert.equal(door.seen.length, 4);
   assert.deepEqual(door.listed, ['tool:check-against-a-persons-rules-and-verdicts'], 'the tool\'s row is read once, before the run');
@@ -96,7 +96,7 @@ test('a task row too large for one reply is read whole, so a move names the clai
   const folder = home();
   const accept = join(folder, 'acceptance.json');
   writeFileSync(accept, JSON.stringify({ outcome: 'A long brief', target, rules: [] }));
-  await run(['plan', 'record:calendar-task:big', '--acceptance-file', accept, '--as', 'lane-x'], door, folder);
+  await run(['save-what-a-finished-task-must-show', 'record:calendar-task:big', '--acceptance-file', accept, '--as', 'lane-x'], door, folder);
   const planned = door.seen.find(call => call.args.input.tool === settings.tasks.tools.change && call.args.input.after_byte === undefined);
   assert.equal(planned.args.input.input.taken_at, '2026-11-15T20:00:00.000Z', 'the claim is read from the whole row, not left out because the row came in pages');
 });
@@ -104,7 +104,7 @@ test('a task row too large for one reply is read whole, so a move names the clai
 test('example op pages any operation the same way, with nothing particular to one tool', async () => {
   const whole = Buffer.from(JSON.stringify({ value: 'x'.repeat(9000) }));
   const door = fakeDoor({ whole, pageBytes: 4000 });
-  const printed = await run(['op', 'wake:list', '{"kind":"due-time"}'], door);
+  const printed = await run(['run-an-engine-operation', 'wake:list', '{"kind":"due-time"}'], door);
   assert.deepEqual(JSON.parse(printed), { value: 'x'.repeat(9000) });
   assert.equal(new Set(door.seen.map(row => row.args.request_key)).size, 1, 'every page is asked under one key');
   assert.deepEqual(door.seen.map(row => [row.args.input.after_byte, row.args.input.kind]),
@@ -114,19 +114,19 @@ test('example op pages any operation the same way, with nothing particular to on
 test('an answer that is not JSON is printed as its text', async () => {
   const whole = Buffer.from('plain words '.repeat(500));
   const door = fakeDoor({ whole, pageBytes: 2500 });
-  assert.equal(await run(['op', 'thing:read', '{}'], door), whole.toString('utf8'));
+  assert.equal(await run(['run-an-engine-operation', 'thing:read', '{}'], door), whole.toString('utf8'));
 });
 
 test('an answer that fits one reply is printed as before, in one call', async () => {
   const door = fakeDoor({ whole: Buffer.from(JSON.stringify({ tool: 'tool:x', exit_code: 0, result: { ok: true } })), pageBytes: 10_000 });
-  assert.deepEqual(JSON.parse(await run(['call', 'tool:x', '{}'], door)), { tool: 'tool:x', exit_code: 0, result: { ok: true } });
+  assert.deepEqual(JSON.parse(await run(['run-a-tool', 'tool:x', '{}'], door)), { tool: 'tool:x', exit_code: 0, result: { ok: true } });
   assert.equal(door.seen.length, 1);
 });
 
 test('a BLAKE3 that does not match the joined pages is refused, and nothing is printed', async () => {
   const whole = bigAnswer();
   const door = fakeDoor({ whole, hash: 'f'.repeat(64) });
-  await assert.rejects(run(['call', 'tool:any', '{}'], door), error => {
+  await assert.rejects(run(['run-a-tool', 'tool:any', '{}'], door), error => {
     assert.ok(error instanceof CommandError);
     assert.equal(error.status, 4);
     assert.ok(error.message.startsWith(settings.words.byte_page_mismatch));
@@ -139,7 +139,7 @@ test('a BLAKE3 that does not match the joined pages is refused, and nothing is p
 test('a page whose bytes were changed is refused by the BLAKE3', async () => {
   const whole = bigAnswer();
   const door = fakeDoor({ whole, shape: page => (page.offset ? { ...page, base64: Buffer.from(Buffer.from(page.base64, 'base64').map(byte => byte ^ 1)).toString('base64') } : page) });
-  await assert.rejects(run(['call', 'tool:any', '{}'], door), error => error.message.startsWith(settings.words.byte_page_mismatch) && /have BLAKE3 [0-9a-f]{64}, not [0-9a-f]{64}/.test(error.detail));
+  await assert.rejects(run(['run-a-tool', 'tool:any', '{}'], door), error => error.message.startsWith(settings.words.byte_page_mismatch) && /have BLAKE3 [0-9a-f]{64}, not [0-9a-f]{64}/.test(error.detail));
 });
 
 test('pages that do not hold together are refused before they are joined', async () => {
@@ -153,14 +153,14 @@ test('pages that do not hold together are refused before they are joined', async
     [page => (page.offset === 0 ? { ...page, length: page.length + 1 } : page), /says \d+ bytes and holds/],
     [page => ({ ...page, blake3: 'not a hash' }), /no BLAKE3/],
   ];
-  for (const [shape, words] of cases) await assert.rejects(run(['call', 'tool:any', '{}'], fakeDoor({ whole, shape })), error => error.message.startsWith(settings.words.byte_page_broken) && words.test(error.detail));
+  for (const [shape, words] of cases) await assert.rejects(run(['run-a-tool', 'tool:any', '{}'], fakeDoor({ whole, shape })), error => error.message.startsWith(settings.words.byte_page_broken) && words.test(error.detail));
 });
 
 test('a page the door could not answer at once is asked again under the same key', async () => {
   const whole = bigAnswer();
   // The 2nd and 4th HTTP calls (the second page, then the third) answer 503 once each; the client sends them again.
   const door = fakeDoor({ whole, status: call => (call === 2 || call === 4 ? 503 : 200) });
-  const printed = await run(['call', 'tool:any', '{}'], door);
+  const printed = await run(['run-a-tool', 'tool:any', '{}'], door);
   assert.deepEqual(JSON.parse(printed), JSON.parse(whole.toString('utf8')));
   assert.equal(door.seen.length, 6);
   assert.equal(new Set(door.seen.map(row => row.args.request_key)).size, 1, 'a retried page keeps the key');

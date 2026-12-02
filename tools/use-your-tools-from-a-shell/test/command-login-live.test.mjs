@@ -24,7 +24,7 @@ test('bare example login reaches the browser step against the sign-in site\'s en
   const open = async url => { opened = new URL(url); throw new Error('browser stubbed'); };
   const memory = { where: 'memory', read: () => null, write: () => {}, forget: () => {} };
   const started = Date.now();
-  await assert.rejects(main(['login'], { store: { read: () => null, where: 'no key' }, grants: memory, state: installedFrom(site), open, env: {}, agentSocket: () => null, localDoor: () => null }), /Example could not open your browser/);
+  await assert.rejects(main(['sign-in'], { store: { read: () => null, where: 'no key' }, grants: memory, state: installedFrom(site), open, env: {}, agentSocket: () => null, localDoor: () => null }), /Example could not open your browser/);
   assert.ok(opened, 'the authorize page was reached');
   assert.equal(opened.protocol, 'https:');
   assert.equal(opened.searchParams.get('code_challenge_method'), 'S256');

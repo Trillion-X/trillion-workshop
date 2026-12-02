@@ -1,8 +1,8 @@
 // tools/use-your-tools-from-a-shell/test/command-follows-workshop.test.mjs
 //
 // The installed `example` runs the Workshop copy the engine reads where it stands (command.json install.follow), so a Workshop update
-// reaches every computer's command with no `example setup`: ~/.example/cli/program fell behind Workshop main (no --request-key)
-// on 2026-11-13 because only `setup` copied the program. A copy run from anywhere else runs itself.
+// reaches every computer's command with no `example install-the-command-and-each-ai-apps-skill`: ~/.example/cli/program fell behind Workshop main (no --request-key)
+// on 2026-11-13 because only the install command (then `setup`) copied the program. A copy run from anywhere else runs itself.
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -74,14 +74,14 @@ test('with an empty seed, the installed command runs the Workshop an account pla
 test('with no Workshop copy found the installed command runs itself', () => {
   const machine = computer({ stub: null });
   const run = runInstalled(machine, 'help');
-  assert.match(run.stdout, /example setup/);
+  assert.match(run.stdout, /example install-the-command-and-each-ai-apps-skill/);
   assert.doesNotMatch(run.stdout, /FOLLOWED/);
 });
 
 test('a Workshop copy that cannot be loaded leaves the installed one to run', () => {
   const machine = computer({ stub: 'this is not javascript (' });
   const run = runInstalled(machine, 'help');
-  assert.match(run.stdout, /example setup/);
+  assert.match(run.stdout, /example install-the-command-and-each-ai-apps-skill/);
 });
 
 test('a copy run from anywhere but the install folder never follows', () => {

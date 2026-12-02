@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { engineCallOf, keepTheNames, namesOf } from '../do-work/start-a-computer.mjs';
 import { namecheapWorld, ROW, OLD } from '../../move-the-public-door/test/namecheap-world.mjs';
 
-const ENGINE = ['engine', 'op', 'tools:run', '{run}', '--json'];
+const ENGINE = ['engine', 'run-an-engine-operation', 'tools:run', '{run}', '--json'];
 const request = (names, extra = {}) => ({ engine_call: ENGINE, computer_row: { name: 'someones-computer', address: ROW, runs: { units: [], names } }, ...extra });
 const names = [{ host_name: 'files.example.org', provider: 'tools/start-a-computer/providers/namecheap.json' }];
 

@@ -19,7 +19,7 @@ const ORIGIN = 'http://127.0.0.1:8788';
 const KEY = `nm_${'ab'.repeat(16)}`;
 const home = () => tempFolder(join(tmpdir(), 'example-op-settle-'));
 const noGrants = { where: 'test sign-in', read: () => null, write: () => {}, forget: () => {} };
-const WRITE = ['op', 'wake:switch', '{"tool":"tool:x","id":"daily","on":true}'];
+const WRITE = ['run-an-engine-operation', 'wake:switch', '{"tool":"tool:x","id":"daily","on":true}'];
 
 /** A fake door: each write answer is the next of `answers`; every call is kept in `seen` with its request key. */
 function fakeDoor(answers) {

@@ -60,14 +60,14 @@ test('an unknown outcome names the request key and the exact flag to ask again w
     state: stateOf({ home: tempFolder(join(tmpdir(), 'example-follow-')) }),
     fetchImpl, wait: async () => {}, localDoor: () => null, computerName: 'Mac', model: null, place: () => ({}),
   });
-  await assert.rejects(run(['op', 'tools:run', '{"tool":"tool:resync","input":{}}', '--request-key', 'cut-key-1']), error => {
+  await assert.rejects(run(['run-an-engine-operation', 'tools:run', '{"tool":"tool:resync","input":{}}', '--request-key', 'cut-key-1']), error => {
     assert.ok(error instanceof CommandError, String(error));
     assert.match(error.message, /Ask again with the same request key/);
     assert.match(error.message, /Reference: cut-key-1\./, 'the answer names the key');
     assert.match(error.message, /--request-key cut-key-1/, 'and the exact flag to ask again with it');
     return true;
   });
-  await assert.rejects(run(['op', 'tools:run', '{"tool":"tool:resync","input":{}}']), error => {
+  await assert.rejects(run(['run-an-engine-operation', 'tools:run', '{"tool":"tool:resync","input":{}}']), error => {
     const named = error.message.match(/--request-key ([^\s]+) to the command/)?.[1];
     assert.equal(named, sent.at(-1), 'a key the command made is named too: the one it sent');
     return true;

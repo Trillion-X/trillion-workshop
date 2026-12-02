@@ -181,10 +181,10 @@ test('the replay writes the inventory folder and nothing else', async () => {
 
 test('the command asks for the earliest call time before it reads anything, and writes nothing back', async () => {
   const seams = { env: {}, localDoor: () => null, computerName: 'Mac', model: null, store: { read: () => null }, grants: { read: () => null } };
-  await assert.rejects(main(['records', 'replay-from-transcripts'], seams), /--since TIME/);
-  await assert.rejects(main(['records', 'replay-from-transcripts', '--since', 'soon'], seams), /--since TIME/);
-  await assert.rejects(main(['records', 'replay-from-transcripts', '--write', '--inventory', folder()], seams), /Nothing is written from here/);
-  await assert.rejects(main(['records', 'list'], seams), /replay-from-transcripts/);
+  await assert.rejects(main(['write-an-inventory-of-the-rows-this-computers-ais-wrote'], seams), /--since TIME/);
+  await assert.rejects(main(['write-an-inventory-of-the-rows-this-computers-ais-wrote', '--since', 'soon'], seams), /--since TIME/);
+  await assert.rejects(main(['write-an-inventory-of-the-rows-this-computers-ais-wrote', '--write', '--inventory', folder()], seams), /Nothing is written from here/);
+  await assert.rejects(main(['records', 'replay-from-transcripts', '--since', '2026-01-31T00:00:00Z'], seams), /Unknown command records/, 'the old two-word form is no command');
 });
 
 
@@ -200,7 +200,7 @@ test('the public command keeps recognizing the old command.mjs transcript spelli
   writeFileSync(join(transcriptFolder, 'old.jsonl'), `${JSON.stringify(transcript)}\n`);
   cli.state_folder = join(home, '.example', 'cli');
   try {
-    const summary = JSON.parse(await main(['records', 'replay-from-transcripts', '--since', new Date(at - 60_000).toISOString()], {
+    const summary = JSON.parse(await main(['write-an-inventory-of-the-rows-this-computers-ais-wrote', '--since', new Date(at - 60_000).toISOString()], {
       transcriptHome: home, env: { CODEX_HOME: codexHome }, computerName: 'Fixture computer', model: null,
     }));
     assert.ok(summary.roots.every(root => root.folder.startsWith(`${home}/`)), 'every transcript source remains inside the fixture home');

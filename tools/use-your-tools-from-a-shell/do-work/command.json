@@ -1,5 +1,5 @@
 {
-  "_what": "Settings for do-work/command.mjs (moved from an older repository; moved-from.json names where), the `{cli}` command any AI with a shell runs to see the person's AIs and their tasks, run their Workshop tools, and give, take and hand on tasks. Every command is one call of the engine's one MCP tool `engine.tool` (do_one_thing_in_my_account {address, method, request_key, input}) at the account's door; nothing here decides tasks. The door is the Mac app's local door when the app `mac_app` names declares one on this computer (local-door.mjs reads its computer-reader.json and private adoption descriptor), else the address --origin or {CLI}_ORIGIN names (no address is built in). whoami reads the account from MCP initialize (`engine.account_meta` in result._meta). `engine` names what the engine serves: `records` (records:read and records:write of this AI's own `ai_type` record, records:history of a task) and `tools` (the Workshop tools:list and tools:run), and how many pages a list may take. `tasks` is the one table of the task commands: each names the Workshop task tool (tools/plan-tasks-and-todo-lists, packed under ./packs) that does it; the task rows decide every move, and this command reads the records a move needs (run-a-task-move.mjs) and applies only the writes the row answers, each conditioned on the value it was read at. `words` are every refusal: a refusal names the door, and only `no_credential` and `sign_in_ended` say to log in. The account key is the existing one: the Keychain item `keychain_item` the site's Mac app keeps, or, where there is no Keychain, `key_file` (0600). With no key, `login` signs in once in the browser (OAuth with PKCE to a loopback address, at the address given) and keeps that sign-in (access and refresh tokens) in the Keychain item `grant.keychain_item`, or the 0600 file `grant.file` in `state_folder`; it is renewed at /oauth/token `grant.refresh_before_seconds` before it ends and is used at the public door. `who` shows the AIs tool:see-my-ais answers that were seen within `who.seen_within_days` (all of them with --all), grouped by owner (the record's `owner`, else the account the door answers for; yours first) and then by name, one line per AI with its ready chats beneath (every chat with --all), and says how many it hid; liveness is the tool's, computed when read, never stored. An AI's name is the formula title field of the person's list `who.ai_list`, evaluated by `who.formula_tool` over the stored values in one call; it is never built or stored here, and a missing list is said by name. `install` is where `setup` copies this program and the link it puts on PATH. `skills` are the instruction files `setup` writes for each AI app, one row per app: `folder` under the home folder (or `home_variable`), the file under it, and `detect` (paths whose presence says the app is on this computer). `agents` name the AI running the command from its environment; `session_env` are the variables that app sets to one value per chat session, in order (Claude Code sets CLAUDE_CODE_SESSION_ID, Codex sets CODEX_THREAD_ID; the Cursor agent sets only CURSOR_AGENT=1 for its commands, so a Cursor chat has no session and keeps the computer id). `agent_id` builds the id: `session` when a session variable is set (its last `session_chars` letters and digits, the random end of a UUID v4 or v7), else `computer`; --as or {CLI}_AGENT replace it. `most_chars` is the longest agent id the engine keeps (src/agents.mjs reads agent_id as trimmed text of at most 200 characters and cuts a longer one, so a longer one is refused here). A task taken under the computer id before sessions were added is still finished, released or said stuck under the id that took it (held.json says which). `agent_card` and `ai_record` shape this AI's own `ai` record, which publish writes conditioned on the value just read (a person's edit made meanwhile is kept), facts only: `owner` the account the door answered for, `app` and `model` from the running app's `agents` row (`model_env`, else the setting `model_config` names in the app's own config file, with `model_suffix` removed), `provider` from the model's family (else the row's), `computer` the computer's own name (`computer_name`: the system program per platform, with the duplicate counter `strip` removes), `where` the repository (the last part of the origin remote, else the top folder's name) and branch, and `working_on` the title of the task it holds (`working_on`, `working_on_more`) or null. `live.seen_at` is set to now on every write, and serve writes it again every `serve.contact_seconds`. `give_note` is what `give` says about when the receiver sees the task.",
+  "_what": "Settings for do-work/command.mjs (moved from an older repository; moved-from.json names where), the `{cli}` command any AI with a shell runs to see the person's AIs and their tasks, run their Workshop tools, and give, take and hand on tasks. `commands` is the one table of every command word (help and main read it). Every command is one call of the engine's one MCP tool `engine.tool` (do_one_thing_in_my_account {address, method, request_key, input}) at the account's door; nothing here decides tasks. The door is the Mac app's local door when the app `mac_app` names declares one on this computer (local-door.mjs reads its computer-reader.json and private adoption descriptor), else the address --origin or {CLI}_ORIGIN names (no address is built in). whoami reads the account from MCP initialize (`engine.account_meta` in result._meta). `engine` names what the engine serves: `records` (records:read and records:write of this AI's own `ai_type` record, records:history of a task) and `tools` (the Workshop tools:list and tools:run), and how many pages a list may take. `tasks` is the one table of the task commands: each names the Workshop task tool (tools/plan-tasks-and-todo-lists, packed under ./packs) that does it; the task rows decide every move, and this command reads the records a move needs (run-a-task-move.mjs) and applies only the writes the row answers, each conditioned on the value it was read at. `words` are every refusal: a refusal names the door, and only `no_credential` and `sign_in_ended` say to log in. The account key is the existing one: the Keychain item `keychain_item` the site's Mac app keeps, or, where there is no Keychain, `key_file` (0600). With no key, `sign-in` signs in once in the browser (OAuth with PKCE to a loopback address, at the address given) and keeps that sign-in (access and refresh tokens) in the Keychain item `grant.keychain_item`, or the 0600 file `grant.file` in `state_folder`; it is renewed at /oauth/token `grant.refresh_before_seconds` before it ends and is used at the public door. `list-your-ais-and-what-each-is-doing` shows the AIs tool:see-my-ais answers that were seen within `who.seen_within_days` (all of them with --all), grouped by owner (the record's `owner`, else the account the door answers for; yours first) and then by name, one line per AI with its ready chats beneath (every chat with --all), and says how many it hid; liveness is the tool's, computed when read, never stored. An AI's name is the formula title field of the person's list `who.ai_list`, evaluated by `who.formula_tool` over the stored values in one call; it is never built or stored here, and a missing list is said by name. `install` is where `install-the-command-and-each-ai-apps-skill` copies this program and the link it puts on PATH. `skills` are the instruction files `install-the-command-and-each-ai-apps-skill` writes for each AI app, one row per app: `folder` under the home folder (or `home_variable`), the file under it, and `detect` (paths whose presence says the app is on this computer). `agents` name the AI running the command from its environment; `session_env` are the variables that app sets to one value per chat session, in order (Claude Code sets CLAUDE_CODE_SESSION_ID, Codex sets CODEX_THREAD_ID; the Cursor agent sets only CURSOR_AGENT=1 for its commands, so a Cursor chat has no session and keeps the computer id). `agent_id` builds the id: `session` when a session variable is set (its last `session_chars` letters and digits, the random end of a UUID v4 or v7), else `computer`; --as or {CLI}_AGENT replace it. `most_chars` is the longest agent id the engine keeps (src/agents.mjs reads agent_id as trimmed text of at most 200 characters and cuts a longer one, so a longer one is refused here). A task taken under the computer id before sessions were added is still finished, released or said stuck under the id that took it (held.json says which). `agent_card` and `ai_record` shape this AI's own `ai` record, which keep-this-ais-record-in-the-tasks-store writes conditioned on the value just read (a person's edit made meanwhile is kept), facts only: `owner` the account the door answered for, `app` and `model` from the running app's `agents` row (`model_env`, else the setting `model_config` names in the app's own config file, with `model_suffix` removed), `provider` from the model's family (else the row's), `computer` the computer's own name (`computer_name`: the system program per platform, with the duplicate counter `strip` removes), `where` the repository (the last part of the origin remote, else the top folder's name) and branch, and `working_on` the title of the task it holds (`working_on`, `working_on_more`) or null. `live.seen_at` is set to now on every write, and keep-taking-tasks-and-run-each-one writes it again every `serve.contact_seconds`. `give_note` is what `give-a-task` says about when the receiver sees the task.",
   "mac_app": "/Applications/{site_name}.app",
   "keychain_item": "{cli}-agent-work-key",
   "keychain_account": "{cli}",
@@ -37,7 +37,7 @@
       {
         "id": "cli",
         "label": "Any AI with a shell",
-        "template": "{cli} setup  (then: {cli} call TOOL JSON)"
+        "template": "{cli} sign-in  (then: {cli} run-a-tool TOOL JSON)"
       }
     ]
   },
@@ -62,7 +62,7 @@
     ]
   },
   "direct_calls": {
-    "_what": "The flags `{cli} op` and `{cli} call` take, per command; any other flag is refused before anything is sent (parseArgs makes every unknown --flag a true, so an unchecked one was silently dropped: an `op ... --dry-run` write was sent and removed a row on 2026-11-13). `--dry-run` is op only: it prints the request it would have sent {address, method, request_key, input, and pins when given} and sends nothing. `--pin` is op's flag here; `{cli} schedule` takes it too (it has no flag list of its own). Each one is a computer id checked against engine.pins, and the pins they name are sent beside method and input as the call's `pins` argument, in the order given. `--upload FILE` (op and call) sends the call as one raw upload: the file's bytes are the body and the call rides in the X-Call header (the engine's src/mcp/upload.rs), so a session row's `byte_argument` (tool:your-files `content_file`) takes it; `upload_most_bytes` is the most one body may carry (the engine's src/mcp/settings.json upload_most_bytes, 32 MiB), so a larger file goes as pieces (write_file_start, then write_file_piece of each piece with --upload, then write_file_finish). A call's JSON message is at most 64 KiB in a session, so base64 content in a call is only for small files.",
+    "_what": "The flags `{cli} run-an-engine-operation`, `{cli} print-an-engine-request-without-sending-it` and `{cli} run-a-tool` take, per command; any other flag is refused before anything is sent (parseArgs makes every unknown --flag a true, so an unchecked one was silently dropped: an `op ... --dry-run` write was sent and removed a row on 2026-11-13). Printing a request without sending it is its own command, print-an-engine-request-without-sending-it: it prints the request run-an-engine-operation would have sent {address, method, request_key, input, and pins when given} and sends nothing. `--pin` is a flag of each here; the wake commands take it too (they have no flag list of their own). Each one is a computer id checked against engine.pins, and the pins they name are sent beside method and input as the call's `pins` argument, in the order given. `--upload FILE` (op and call) sends the call as one raw upload: the file's bytes are the body and the call rides in the X-Call header (the engine's src/mcp/upload.rs), so a session row's `byte_argument` (tool:your-files `content_file`) takes it; `upload_most_bytes` is the most one body may carry (the engine's src/mcp/settings.json upload_most_bytes, 32 MiB), so a larger file goes as pieces (write_file_start, then write_file_piece of each piece with --upload, then write_file_finish). A call's JSON message is at most 64 KiB in a session, so base64 content in a call is only for small files.",
     "upload_most_bytes": 33554432,
     "input_file_most_bytes": 1048576,
     "input_file_why": "op and call read their input from a file named @FILE (or standard input, -), so a person's data need not be on the command line where the process list shows it; a file larger than input_file_most_bytes (1 MiB, the size of one door message an input travels in) is refused before it is read.",
@@ -70,19 +70,26 @@
     "until_most": 200,
     "until_why": "A tool run asked with --timeout carries until = now + that wait, so a door that carries the call to another computer waits that long (the gateway waits 120 s without it); the until is kept per request key in until_file (the newest until_most keys) so the same key asked again sends the same request (command.mjs withUntil).",
     "flags": {
-      "op": [
+      "run-an-engine-operation": [
         "address",
         "request-key",
         "timeout",
         "origin",
         "json",
         "help",
-        "dry-run",
         "pin",
         "verbose",
         "upload"
       ],
-      "call": [
+      "print-an-engine-request-without-sending-it": [
+        "address",
+        "request-key",
+        "origin",
+        "json",
+        "help",
+        "pin"
+      ],
+      "run-a-tool": [
         "request-key",
         "timeout",
         "origin",
@@ -277,8 +284,8 @@
     "working_on_more": "{doing} (and {more} more)"
   },
   "give_note": {
-    "any": "Anyone may take it. An AI in a terminal sees it the next time it runs {cli} tasks or {cli} take, or at once while {cli} serve runs there; an AI app sees it when it next reads its {site_name} tasks.",
-    "to": "Assigned to {to}: each sees it the next time it runs {cli} tasks or {cli} take, or at once while {cli} serve runs for it."
+    "any": "Anyone may take it. An AI in a terminal sees it the next time it runs {cli} list-tasks or {cli} take-a-task, or at once while {cli} keep-taking-tasks-and-run-each-one runs there; an AI app sees it when it next reads its {site_name} tasks.",
+    "to": "Assigned to {to}: each sees it the next time it runs {cli} list-tasks or {cli} take-a-task, or at once while {cli} keep-taking-tasks-and-run-each-one runs for it."
   },
   "serve": {
     "contact_seconds": 60,
@@ -290,10 +297,10 @@
     "poll_seconds": 20
   },
   "update": {
-    "workshop": "The installed {cli} command follows the Workshop: each run it finds the Workshop copy this computer's engine reads where it stands (install.follow) and runs that copy instead of itself, so a Workshop update reaches every command at once. `{cli} setup` run from the Workshop copy also refreshes the installed files, which stay as the fallback when no Workshop copy is found. The command never fetches code by itself."
+    "workshop": "The installed {cli} command follows the Workshop: each run it finds the Workshop copy this computer's engine reads where it stands (install.follow) and runs that copy instead of itself, so a Workshop update reaches every command at once. `{cli} install-the-command-and-each-ai-apps-skill` run from the Workshop copy also refreshes the installed files, which stay as the fallback when no Workshop copy is found. The command never fetches code by itself."
   },
   "ag_ui": {
-    "_what": "`{cli} serve --ag-ui URL` (ag-ui-agent.mjs): any AG-UI agent at URL runs each task this AI takes. tools: the tools the agent is offered as AG-UI frontend tools; each call it makes of one is made by this program as this AI. max_turns: the most runs of the agent one task gets (each answered tool call starts the next). run_seconds: the longest one run is waited for. quiet_seconds: the longest the agent may send nothing while it is waited on (a silence watchdog; time spent running its tools here does not count). answer_chars: the most characters of a tool's answer given back to the agent. max_frame_chars and max_events bound what one run may send. context is the ambient line every run is given ({handoff_id}). words: what is recorded when something goes wrong, in plain words.",
+    "_what": "`{cli} keep-taking-tasks-and-run-each-one --ag-ui URL` (ag-ui-agent.mjs): any AG-UI agent at URL runs each task this AI takes. tools: the tools the agent is offered as AG-UI frontend tools; each call it makes of one is made by this program as this AI. max_turns: the most runs of the agent one task gets (each answered tool call starts the next). run_seconds: the longest one run is waited for. quiet_seconds: the longest the agent may send nothing while it is waited on (a silence watchdog; time spent running its tools here does not count). answer_chars: the most characters of a tool's answer given back to the agent. max_frame_chars and max_events bound what one run may send. context is the ambient line every run is given ({handoff_id}). words: what is recorded when something goes wrong, in plain words.",
     "tools": [
       "search",
       "read_handoff",
@@ -348,10 +355,58 @@
     "_need_refusal": "The exact refusal an engine older than trillion-rust 9133c735e gives a call that carries `need` (its parse_operation names every argument that is not a call's, as invalid params). Only this refusal makes the command send the same call once more without `need`; every other refusal is passed through.",
     "need_refusal": { "code": -32602, "message": "Addressed resource arguments are incomplete: `need` is not an argument of a call." }
   },
+  "commands": {
+    "_what": "Every command word this program answers, one row each, and nothing else: main refuses any word that is not a row, and help prints these rows in order (group `general`, then group `tasks`). A row's `word` is the whole command, a plain sentence-like name that says everything the command does (the finger-point test: independent readers point at the same concrete thing, and every claim in the name is literally true); `operation` is the one operation it runs, so one name never covers two jobs; `usage` is what follows the word; `says` is the line help prints. test/command-names-say-what-they-do.test.mjs refuses an abbreviation, a bare verb with no object, a word over two jobs and every name in test/refused-command-words.json.",
+    "rows": [
+      { "word": "help", "group": "general", "usage": "", "says": "print this list of commands", "operation": "print the command rows" },
+      { "word": "install-the-command-and-each-ai-apps-skill", "group": "general", "usage": "[--harness claude-code,codex,cursor]", "says": "put {cli} on PATH and write each AI app's skill (sign in with {cli} sign-in)", "operation": "write the program files, the PATH link and one skill file per AI app" },
+      { "word": "sign-in", "group": "general", "usage": "[--origin ADDRESS] [--again] [--key-stdin]", "says": "sign in to {site_name} in the browser (to another one with its address), and keep the sign-in on this computer", "operation": "browser sign-in (OAuth with PKCE), kept in the Keychain" },
+      { "word": "sign-out", "group": "general", "usage": "", "says": "end the sign-in this command made and forget it (a key an app kept is left on)", "operation": "end and forget this program's sign-in" },
+      { "word": "whoami", "group": "general", "usage": "[--verbose]", "says": "who is signed in, this AI's id and facts (--verbose: the account id and the address that answered)", "operation": "MCP initialize at the door: the account it answers" },
+      { "word": "make-this-computer-reachable-from-anywhere", "group": "general", "usage": "", "says": "on a computer that runs its own engine: start the carrier that lets {site_name} reach this computer while it is on", "operation": "install the carrier under this computer's init row" },
+      { "word": "print-the-carrier-key-on-descriptor-3", "group": "general", "usage": "", "says": "the carrier's own key, written on descriptor 3 only (the carrier runs this; never on the output)", "operation": "write the carrier key on descriptor 3" },
+      { "word": "show-the-address-and-key-source-ai-apps-connect-with", "group": "general", "usage": "", "says": "the address and key source local bridges read, with a command per app", "operation": "read the connection this sign-in gives" },
+      { "word": "save-the-address-and-key-source-ai-apps-connect-with", "group": "general", "usage": "", "says": "write that connection to the file local bridges read, and show it", "operation": "write the connection file" },
+      { "word": "list-your-ais-and-what-each-is-doing", "group": "general", "usage": "[--all] [--list FILE]", "says": "your AIs seen lately (--all: every one), ready or away, and what each is working on; --list names them by your list:ais as your store holds it", "operation": "task tool tool:see-who-can-take-work, AI rows grouped by owner" },
+      { "word": "print-this-ais-record-as-a-row-to-keep", "group": "general", "usage": "[HELD_JSON|-]", "says": "this AI's own record (its facts, seen now) as a keep row for your own store (writes nothing); HELD_JSON is the value your store holds now", "operation": "build this AI's record as a keep row" },
+      { "word": "keep-this-ais-record-in-the-tasks-store", "group": "general", "usage": "[--store NAME]", "says": "write this AI's own record (its facts, seen now) into your tasks store, where tasks are given and taken", "operation": "records:write of this AI's record in the tasks store" },
+      { "word": "list-your-tools", "group": "general", "usage": "", "says": "every tool you can run, by id", "operation": "tools:list" },
+      { "word": "run-a-tool", "group": "general", "usage": "TOOL JSON|-|@FILE [--pin ID]... [--upload FILE] [--timeout SECONDS]", "says": "run one tool by its id with that input", "operation": "tools:run" },
+      { "word": "sign-in-to-a-remote-tool-server", "group": "general", "usage": "ADDRESS", "says": "sign in to a remote tool server (an MCP server's https address); then any AI calls its tools by that address", "operation": "tool server sign-in, sealed in your account" },
+      { "word": "run-an-engine-operation", "group": "general", "usage": "METHOD JSON|-|@FILE [--address ADDRESS] [--pin ID]... [--upload FILE] [--timeout SECONDS]", "says": "any engine operation by its method (do_one_thing_in_my_account)", "operation": "do_one_thing_in_my_account {address, method, input}" },
+      { "word": "print-an-engine-request-without-sending-it", "group": "general", "usage": "METHOD JSON|-|@FILE [--address ADDRESS] [--pin ID]... [--request-key KEY]", "says": "the request run-an-engine-operation would send, printed; nothing is sent", "operation": "print one do_one_thing_in_my_account request" },
+      { "word": "list-the-tool-wakes", "group": "general", "usage": "[--first-page] [--pin ID]...", "says": "the wakes your tool rows declare, every page (--first-page: only the first and the cursor after it), one block per carried computer", "operation": "wake list" },
+      { "word": "switch-on-a-tool-wake", "group": "general", "usage": "TOOL WAKE_ID [--input FILE|-] [--pin ID]...", "says": "turn one declared wake on (--input: one object of your own data each run it starts gets)", "operation": "wake switch on" },
+      { "word": "switch-off-a-tool-wake", "group": "general", "usage": "TOOL WAKE_ID [--pin ID]...", "says": "turn one declared wake off", "operation": "wake switch off" },
+      { "word": "cancel-a-run-a-wake-started", "group": "general", "usage": "RUN_KEY [--pin ID]...", "says": "cancel one run a wake admitted, by its run key", "operation": "wake run cancel" },
+      { "word": "say-who-updates-this-command", "group": "general", "usage": "", "says": "who updates this command (it never updates itself)", "operation": "print the update words" },
+      { "word": "write-an-inventory-of-the-rows-this-computers-ais-wrote", "group": "general", "usage": "--since TIME", "says": "read this computer's AI transcripts and write the inventory of the rows they wrote, to keep in your own store (writes no row)", "operation": "replay-recorded-writes dry run" },
+      { "word": "list-tasks", "group": "tasks", "usage": "[--status S] [--from ID] [--taken-by ID] [--assignee ID] [--limit N]", "says": "the newest tasks that match", "operation": "task tool tool:see-tasks, a list" },
+      { "word": "show-a-task", "group": "tasks", "usage": "ID", "says": "one task, with its result as the row holds it", "operation": "task tool tool:see-tasks, one id" },
+      { "word": "print-a-tasks-whole-result", "group": "tasks", "usage": "ID", "says": "that task's whole result, whether on the row or kept as a file", "operation": "read one task's result whole" },
+      { "word": "give-a-task", "group": "tasks", "usage": "WORDS [--to ID]... [--title T] [--priority urgent|high|medium|low] [--outcome TEXT] [--key K] [--wait SECONDS]", "says": "give a task (--to: who may take it; repeat for more; none means anyone); --wait prints its result when it finishes", "operation": "task tool tool:give-a-task" },
+      { "word": "say-words-to-an-ai-chat", "group": "tasks", "usage": "WORDS --in CHAT | --after ID [--to ID] [--wait SECONDS]", "says": "say WORDS to an AI's chat (CHAT: claude-code:new, codex:new, or one a reply named); --after goes on from turn ID; --wait prints the reply", "operation": "task tool tool:give-a-task, a chat turn" },
+      { "word": "take-a-task", "group": "tasks", "usage": "[ID] [--only-mine]", "says": "take the oldest task you may take (or that one)", "operation": "task tool tool:take-a-task" },
+      { "word": "list-who-can-take-a-task", "group": "tasks", "usage": "[--can WORD]... [--live]", "says": "the people and AIs that can take a task: live now, and how many tasks each holds", "operation": "task tool tool:see-who-can-take-work" },
+      { "word": "finish-a-task", "group": "tasks", "usage": "ID \"RESULT\" [--check-file JSON] [--summary TEXT]", "says": "record what came of a task you took (no words: the result is read from standard input, any size; one too long for the task row is kept as a file of your files and the row names it)", "operation": "task tool tool:finish-a-task" },
+      { "word": "mark-a-task-failed", "group": "tasks", "usage": "ID \"WHY\"", "says": "record that a task you took failed, and why (no words: read from standard input)", "operation": "task move fail" },
+      { "word": "hand-a-task-to-someone-else", "group": "tasks", "usage": "ID --to ID [--to ID]... [--because WHY]", "says": "hand a task you took, or gave, to whoever is named next (the task waits for them)", "operation": "task move hand-on" },
+      { "word": "save-what-a-finished-task-must-show", "group": "tasks", "usage": "ID --acceptance-file JSON", "says": "save what a task you took must come to, read from the record that shows it (finish-a-task checks it)", "operation": "task move plan" },
+      { "word": "say-what-blocks-a-task", "group": "tasks", "usage": "ID \"WORDS\"", "says": "say what is in the way of a task you took", "operation": "task move stuck" },
+      { "word": "say-nothing-blocks-a-task", "group": "tasks", "usage": "ID", "says": "say nothing is in the way of it now", "operation": "task move unstuck" },
+      { "word": "give-a-task-back", "group": "tasks", "usage": "ID [--because WHY] [--continuation-file JSON]", "says": "give a task you took back, with an owned next step if you have one", "operation": "task move release" },
+      { "word": "make-a-task-wait-for-its-next-step", "group": "tasks", "usage": "ID --continuation-file JSON", "says": "make a task wait on a bounded next step ({owner, action, after, reason})", "operation": "task move wait" },
+      { "word": "resume-a-waiting-task", "group": "tasks", "usage": "ID --because \"WHAT CHANGED\"", "says": "resume a waiting task after reviewing existing effects and the dependency", "operation": "task move resume" },
+      { "word": "edit-a-task-you-gave", "group": "tasks", "usage": "ID [--description WORDS --title TEXT --outcome TEXT --to ID --priority P --source-file JSON --obligations-file JSON]", "says": "edit a task you gave", "operation": "task move edit" },
+      { "word": "take-back-a-task-you-gave", "group": "tasks", "usage": "ID --reason \"WHY\"", "says": "take back a waiting task you gave", "operation": "task move withdraw" },
+      { "word": "delete-a-finished-task", "group": "tasks", "usage": "ID", "says": "delete a finished task you gave", "operation": "task move remove" },
+      { "word": "keep-taking-tasks-and-run-each-one", "group": "tasks", "usage": "-- COMMAND ARGS | --ag-ui URL", "says": "stay ready: take each task you may take and run COMMAND (or an AG-UI agent) for it", "operation": "serveOnce, again and again: take one task, run it, move it by what came of it" }
+    ]
+  },
   "tasks": {
-    "_turn_what": "A turn is a task whose source is {kind: turn_source_kind, ref}: its words go, as they are, to the chat the ref names (a chat row's source_prefix and its session id, or `new` for a new chat), and the AI's reply is its result, {reply, in, to, on, ai} (the take-open-work runner, keep-and-wake-ai-sessions-on-this-computer, writes it). `give --in REF` gives one; `give --after ID` gives the next turn of the conversation task ID was a turn of, to whoever took it (its result's in and to, unless --in or --to name others). With --wait, a finished turn prints its reply.",
+    "_turn_what": "A turn is a task whose source is {kind: turn_source_kind, ref}: its words go, as they are, to the chat the ref names (a chat row's source_prefix and its session id, or `new` for a new chat), and the AI's reply is its result, {reply, in, to, on, ai} (the take-open-work runner, keep-and-wake-ai-sessions-on-this-computer, writes it). `say-words-to-an-ai-chat --in REF` gives one; `say-words-to-an-ai-chat --after ID` gives the next turn of the conversation task ID was a turn of, to whoever took it (its result's in and to, unless --in or --to name others). With --wait, a finished turn prints its reply.",
     "turn_source_kind": "chat",
-    "_what": "Each task command is one read or one move through a Workshop task tool (trillion-workshop tools/plan-tasks-and-todo-lists, packed under ./packs). `tools` names the tool for see (tasks), give, take, who (who-can-take), change (every move by id except finish) and finish (its own row, so it may name only the saved target). `actions` maps each move command to the action the task row takes. `holder_commands` are the moves the AI holding a task makes: the claim (taken_at) is read from the task's own row. `who_types` are the record types who-can-take reads (the people and AIs that may take a task). `list_limit` is how many tasks `tasks` shows when no limit is given. `store` is where the tasks are kept when the person's own database keeps them as table rows: `--store NAME` on any task command names the held connection of that database (kept in `file` under the state folder for the next command), and who-can-take then reads `who_types` from it (only the users whose `can` says what they can take, and of the tasks held now only `busy_fields`, which count them); `tasks` asks the store for only the newest it shows, in `newest` order (the order the see-tasks row shows them in).",
+    "_what": "Each task command is one read or one move through a Workshop task tool (trillion-workshop tools/plan-tasks-and-todo-lists, packed under ./packs). `tools` names the tool for see (list-tasks, show-a-task, print-a-tasks-whole-result), give (give-a-task, say-words-to-an-ai-chat), take (take-a-task), who (list-who-can-take-a-task), change (every move by id except finish-a-task) and finish (finish-a-task: its own row, so it may name only the saved target). `actions` maps each move command to the action the task row takes. `holder_commands` are the moves the AI holding a task makes: the claim (taken_at) is read from the task's own row. `who_types` are the record types list-who-can-take-a-task reads (the people and AIs that may take a task). `list_limit` is how many tasks `list-tasks` shows when no limit is given. `store` is where the tasks are kept when the person's own database keeps them as table rows: `--store NAME` on any task command names the held connection of that database (kept in `file` under the state folder for the next command), and list-who-can-take-a-task then reads `who_types` from it (only the users whose `can` says what they can take, and of the tasks held now only `busy_fields`, which count them); `list-tasks` asks the store for only the newest it shows, in `newest` order (the order the see-tasks row shows them in).",
     "tools": {
       "see": "tool:see-tasks",
       "give": "tool:give-a-task",
@@ -361,28 +416,29 @@
       "finish": "tool:finish-a-task"
     },
     "actions": {
-      "plan": "plan",
-      "finish": "finish",
-      "fail": "fail",
-      "stuck": "stuck",
-      "unstuck": "unstuck",
-      "release": "release",
-      "hand-on": "hand-on",
-      "wait": "wait",
-      "resume": "resume",
-      "edit": "edit",
-      "withdraw": "withdraw",
-      "remove": "remove"
+      "save-what-a-finished-task-must-show": "plan",
+      "finish-a-task": "finish",
+      "mark-a-task-failed": "fail",
+      "say-what-blocks-a-task": "stuck",
+      "say-nothing-blocks-a-task": "unstuck",
+      "give-a-task-back": "release",
+      "hand-a-task-to-someone-else": "hand-on",
+      "make-a-task-wait-for-its-next-step": "wait",
+      "resume-a-waiting-task": "resume",
+      "edit-a-task-you-gave": "edit",
+      "take-back-a-task-you-gave": "withdraw",
+      "delete-a-finished-task": "remove"
     },
     "holder_commands": [
-      "finish",
-      "fail",
-      "release",
-      "hand-on",
-      "stuck",
-      "wait",
-      "resume",
-      "plan"
+      "finish-a-task",
+      "mark-a-task-failed",
+      "give-a-task-back",
+      "hand-a-task-to-someone-else",
+      "say-what-blocks-a-task",
+      "say-nothing-blocks-a-task",
+      "make-a-task-wait-for-its-next-step",
+      "resume-a-waiting-task",
+      "save-what-a-finished-task-must-show"
     ],
     "who_types": [
       "ai",
@@ -417,7 +473,7 @@
     "read_bytes": 262144,
     "text_type": "text/plain; charset=utf-8",
     "binary_type": "application/octet-stream",
-    "pointer": "Kept as file {name} ({bytes} bytes, {identity}). Read it whole: {cli} tasks {id} --result",
+    "pointer": "Kept as file {name} ({bytes} bytes, {identity}). Read it whole: {cli} print-a-tasks-whole-result {id}",
     "pointer_pattern": "^Kept as file (\\S+) \\((\\d+) bytes, (1f:[0-9a-f]{64})\\)\\.",
     "words": {
       "no_limit": "The door states no most length for the result of {tool}, so nothing was kept or finished.",
@@ -432,13 +488,13 @@
     "upload_unreadable": "Could not read {path} to send it ({why}). Nothing was sent.",
     "upload_too_large": "{path} is {bytes} bytes; one upload carries at most {most}. Send it in pieces: write_file_start, then write_file_piece with --upload for each piece of at most {most} bytes, then write_file_finish. Nothing was sent.",
     "unknown_flag": "{cli} {command} does not take --{flag}. It takes {known}. Nothing was sent.",
-    "no_credential": "You are not signed in to {site_name}. Run {cli} login, then try again.",
+    "no_credential": "You are not signed in to {site_name}. Run {cli} sign-in, then try again.",
     "sign_in_busy": "{site_name}'s sign-in is busy right now. Wait a minute, then try again. Your sign-in is still kept.",
-    "sign_in_ended": "Your sign-in to {site_name} ended. Run {cli} login to sign in again.",
-    "refused": "{site_name} did not accept this sign-in. Run {cli} login to sign in again.",
+    "sign_in_ended": "Your sign-in to {site_name} ended. Run {cli} sign-in to sign in again.",
+    "refused": "{site_name} did not accept this sign-in. Run {cli} sign-in to sign in again.",
     "refused_new": "{site_name} did not accept your new sign-in ({why}). Nothing more was tried.",
-    "not_covered": "Your sign-in is not for that {site_name}. Run {cli} login for it, giving its address, then try again.",
-    "refused_key_at_door": "{site_name} did not accept the key kept on this computer. Run {cli} login to sign in.",
+    "not_covered": "Your sign-in is not for that {site_name}. Run {cli} sign-in for it, giving its address, then try again.",
+    "refused_key_at_door": "{site_name} did not accept the key kept on this computer. Run {cli} sign-in to sign in.",
     "local_door": "{site_name} on this computer",
     "answered_by": "Answered by {name}.",
     "answered_pinned": " Pinned to computer {pins}.",
@@ -446,7 +502,7 @@
     "no_local_door": "{site_name} on this computer was not found, so this call went to {name}.",
     "kept_key_elsewhere": "The key kept on this computer is for {site_name} on this computer, so it was not sent to a different {site_name}. Set {CLI}_KEY to the key for that one, then try again.",
     "public_door": "{site_name}",
-    "no_origin": "This computer doesn't know which {site_name} to sign in to. Run the install line from your {site_name} website, then run {cli} login.",
+    "no_origin": "This computer doesn't know which {site_name} to sign in to. Run the install line from your {site_name} website, then run {cli} sign-in.",
     "named_door": "{site_name}",
     "not_running": "{site_name} on this computer isn't answering. Try again in a minute.",
     "missing_route": "{which} does not have what this needs. Update {site_name}, then try again.",
@@ -460,14 +516,15 @@
     "no_answer": "{which} did not answer after {tries} tries. Try again in a minute.",
     "byte_page_broken": "{site_name}'s answer came back broken, so none of it was used. Try again.",
     "byte_page_mismatch": "{site_name}'s answer did not match what it said it sent, so none of it was used. Try again.",
-    "more_tasks": "More tasks: {cli} tasks --limit N, or --status, --from, --taken-by, --assignee.",
+    "more_tasks": "More tasks: {cli} list-tasks --limit N, or --status, --from, --taken-by, --assignee.",
     "no_tasks": "No tasks.",
+    "no_tasks_store": "No tasks store is named: give --store NAME, the held connection of the database whose tables keep your tasks (it is kept for the next command).",
     "gave": "Gave {id}.",
     "gave_before": "{id} was given before; here it is as it now is.",
     "not_written": "The task was not written; nothing was given.",
     "no_task": "No task {id} is there.",
     "not_a_turn": "Task {id} is not a finished turn: its result names no chat to go on in, so --after cannot follow it. Name the chat with --in.",
-    "turn_next": "({ai} on {on}; to go on: {cli} give WORDS --after {id} --wait SECONDS)",
+    "turn_next": "({ai} on {on}; to go on: {cli} say-words-to-an-ai-chat WORDS --after {id} --wait SECONDS)",
     "took": "Took {id}.",
     "take_lost": "Another AI ({taker}) moved {id} first.",
     "another_ai": "another AI",
@@ -476,12 +533,12 @@
     "no_takers": "No one can take a task.",
     "moved": "{id}: {from} -> {to}.",
     "not_moved": "{id} was not moved ({reason}); here it is as it now is.",
-    "not_finished": "Not finished after {seconds} seconds; read it later with {cli} tasks {id}.",
+    "not_finished": "Not finished after {seconds} seconds; read it later with {cli} show-a-task {id}.",
     "refused_code": "{which} did not do that.",
     "refused_code_named": "{which} did not do that. Code: {code}.",
-    "schedule_input_object": "--input is one saved object of your own data, for example {cli} schedule on TOOL WAKE_ID --input FILE (FILE may be - for standard input).",
+    "schedule_input_object": "--input is one saved object of your own data, for example {cli} switch-on-a-tool-wake TOOL WAKE_ID --input FILE (FILE may be - for standard input).",
     "schedule_input_size": "--input may hold at most {limit} bytes; this one holds {size}.",
-    "schedule_input_off": "--input goes only with schedule on; a wake switched off keeps no input.",
+    "schedule_input_off": "--input goes only with switch-on-a-tool-wake; a wake switched off keeps no input.",
     "schedule_input_old_engine": "What runs your tools on this computer is too old to take your own input when switching a wake on. Update it, then ask again. The wake was not switched on.",
     "pin_refused": "--pin names a computer by its id: 1 to 128 letters, digits, dashes or underscores. {id} is not one.",
     "pin_too_many": "--pin takes at most {most} computers; this names {count}.",
@@ -497,20 +554,21 @@
     "signed_in_no_email": "You're signed in to {site_name}.",
     "carried": "This computer can be reached from {site_name} while it is on.",
     "not_carried": "This computer could not be made reachable from {site_name}: {why}",
+    "not_carried_here": "{site_name} does not run on this computer (or it was not installed from a {site_name} website), so there is nothing here to make reachable.",
     "signed_out": "You're signed out of {site_name}.",
     "not_signed_in": "You're not signed in to {site_name}, so there is nothing to sign out of.",
-    "signed_out_elsewhere_kept": "The key kept on this computer was not made by {cli} login, so it was left on. Turn it off in {site_name}, under your connected AIs.",
-    "not_taken_in": "{site_name} on this computer did not take you in. Run {cli} login again.",
-    "sign_in_not_kept": "The sign-in could not be saved on this computer. Run {cli} login again.",
+    "signed_out_elsewhere_kept": "The key kept on this computer was not made by {cli} sign-in, so it was left on. Turn it off in {site_name}, under your connected AIs.",
+    "not_taken_in": "{site_name} on this computer did not take you in. Run {cli} sign-in again.",
+    "sign_in_not_kept": "The sign-in could not be saved on this computer. Run {cli} sign-in again.",
     "sign_in_failed": "Sign-in did not finish: {why}.",
     "sign_in_failed_unknown": "the answer did not match this sign-in",
     "open_this_link": "If your browser did not open, open this link to sign in: {link}\nSigned in on another device? Paste here the address its browser ended on, then press Return.",
     "sign_in_waiting": "Another sign-in is already waiting in your browser. Finish it or close it, then try again.",
-    "sign_in_late": "No sign-in arrived within {seconds} seconds. Run {cli} login again.",
+    "sign_in_late": "No sign-in arrived within {seconds} seconds. Run {cli} sign-in again.",
     "connect_needs_address": "Give the full web address of the tool server you want to sign in to, the one its maker gives for connecting an AI.",
-    "connect_unavailable": "This copy of the command cannot sign in to a tool server. Run {cli} update, then try again.",
+    "connect_unavailable": "This copy of the command cannot sign in to a tool server. Run {cli} say-who-updates-this-command, then try again.",
     "browser_not_opened": "{site_name} could not open your browser. Open this link to sign in: {link}",
-    "sign_in_step_failed": "Sign-in did not finish. Run {cli} login again.",
+    "sign_in_step_failed": "Sign-in did not finish. Run {cli} sign-in again.",
     "whoami_where": "{site_name} at: {where}",
     "this_mac": "this computer",
     "not_answering": "That {site_name} did not answer. Check its address, then try again.",
@@ -616,7 +674,7 @@
     "seen_within_days": 3,
     "no_name": "An AI with no app, model or computer recorded ({kind})",
     "unknown_kind": "kind unknown",
-    "hidden": "{count} more chats not seen in {days} days; {cli} who --all shows them.",
+    "hidden": "{count} more chats not seen in {days} days; {cli} list-your-ais-and-what-each-is-doing --all shows them.",
     "none": "No AI on this account was seen lately.",
     "you": "Yours (account {account})",
     "owner": "Account {account}",
@@ -628,7 +686,7 @@
     "ai_list": "list:ais",
     "formula_kind": "formula",
     "formula_tool": "tool:evaluate-a-formula",
-    "no_list": "The list given with --list does not name your AIs: its title field must be a formula field. Give {list} as your store holds it, and run {cli} who --list FILE again.",
+    "no_list": "The list given with --list does not name your AIs: its title field must be a formula field. Give {list} as your store holds it, and run {cli} list-your-ais-and-what-each-is-doing --list FILE again.",
     "no_names": "{tool} did not answer one name per AI."
   },
   "ai_record": {
@@ -684,7 +742,7 @@
     ]
   },
   "carry": {
-    "_what": "After `login` on a computer that runs its own engine (a computer config of `computer_config_files` names where it listens), this computer is carried to the meeting point of the site this command came from, so the person reaches it from anywhere through that site: the carrier (packed from tools/reach-a-computer-with-no-open-incoming-port; `modules` are where it is found, packed or beside this tool in a Workshop copy) runs the way row `way`, kept running by this computer's init row under `label`, with its files in `state` under the state folder. Its key is made once by the way row and kept in the Keychain item `keychain_item` (else the 0600 file `key_file` in the state folder); the carrier reads it through `{cli} carrier-key`, which writes it on descriptor 3 only. The meeting point is told by `{cli} op` at the site (`announce`): it answers the port, certificate, ssh port and host key (`gives`), and nothing about it is kept here. Each announcement also carries the computer's `have` (the doors it names with their ports, its label, and the computer capabilities its engine offers), read fresh from its engine's /readyz at each announcement (carry-a-computer.mjs `freshValues`), so the meeting point routes a call by what the computer holds now; `haveOf` builds the first one at login, from the engine config's `report` and /readyz `offers`. The computer id is the BLAKE3 of the public key, its first 16 hex digits. `key_file` is used only where there is no Keychain (any system but macOS; on a Mac the carrier key is the Keychain item `keychain_item` and no file is made): the carrier is a program that starts by itself with nobody present, so it has no person to unlock a store, and the file is written 0600 in the 0700 state folder.",
+    "_what": "`{cli} make-this-computer-reachable-from-anywhere`, on a computer that runs its own engine (a computer config of `computer_config_files` names where it listens), carries this computer to the meeting point of the site this command came from, so the person reaches it from anywhere through that site: the carrier (packed from tools/reach-a-computer-with-no-open-incoming-port; `modules` are where it is found, packed or beside this tool in a Workshop copy) runs the way row `way`, kept running by this computer's init row under `label`, with its files in `state` under the state folder. Its key is made once by the way row and kept in the Keychain item `keychain_item` (else the 0600 file `key_file` in the state folder); the carrier reads it through `{cli} print-the-carrier-key-on-descriptor-3`, which writes it on descriptor 3 only. The meeting point is told by `{cli} run-an-engine-operation` at the site (`announce`): it answers the port, certificate, ssh port and host key (`gives`), and nothing about it is kept here. Each announcement also carries the computer's `have` (the doors it names with their ports, its label, and the computer capabilities its engine offers), read fresh from its engine's /readyz at each announcement (carry-a-computer.mjs `freshValues`), so the meeting point routes a call by what the computer holds now; `haveOf` builds the first one at login, from the engine config's `report` and /readyz `offers`. The computer id is the BLAKE3 of the public key, its first 16 hex digits. `key_file` is used only where there is no Keychain (any system but macOS; on a Mac the carrier key is the Keychain item `keychain_item` and no file is made): the carrier is a program that starts by itself with nobody present, so it has no person to unlock a store, and the file is written 0600 in the 0700 state folder.",
     "way": "ssh-certificate",
     "label": "{cli}-carrier",
     "state": "carrier",

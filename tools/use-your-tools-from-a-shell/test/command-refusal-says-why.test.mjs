@@ -27,7 +27,7 @@ function refusingDoor(refused) {
   return { fetchImpl };
 }
 
-const run = (door) => main(['op', 'wake:switch', '{"tool":"tool:nothing-here","id":"no-such-wake","on":true}', '--origin', ORIGIN], {
+const run = (door) => main(['run-an-engine-operation', 'wake:switch', '{"tool":"tool:nothing-here","id":"no-such-wake","on":true}', '--origin', ORIGIN], {
   env: { EXAMPLE_KEY: KEY }, store: { read: () => KEY, where: 'test key' }, grants: noGrants, state: stateOf({ home: home() }),
   fetchImpl: door.fetchImpl, wait: async () => {}, localDoor: () => null, computerName: 'Mac', model: null, place: () => ({}),
 });

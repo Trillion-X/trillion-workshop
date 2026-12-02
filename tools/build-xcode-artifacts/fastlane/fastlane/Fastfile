@@ -141,7 +141,7 @@ platform :mac do
       request = { tool: "tool:put-an-object-in-an-s3-store",
                   input: { store: o.fetch(:store), file: file, key: file, content_type: content_type, cache_control: cache_control,
                            computer: { "read-a-folder" => { folder: feed } } } }
-      said, status = Open3.capture2e(o.fetch(:cli), "op", "tools:run", "-", "--pin", o.fetch(:computer), "--timeout", "900",
+      said, status = Open3.capture2e(o.fetch(:cli), "run-an-engine-operation", "tools:run", "-", "--pin", o.fetch(:computer), "--timeout", "900",
                                      stdin_data: JSON.generate(request))
       answer = (JSON.parse(said[said.index("{")..]) rescue {})
       placed = answer["result"] || answer

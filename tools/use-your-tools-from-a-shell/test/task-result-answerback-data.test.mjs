@@ -12,7 +12,7 @@ import { makeHashCodeHexFromBytes } from '../do-work/packs/read-data/identity.mj
 const path = process.env.TASK_RESULT_ANSWERBACK_PATCH;
 const bundle = path ? JSON.parse(readFileSync(path)) : null;
 const name = '/task-results/synthetic-workflow-task/result';
-const pointer = bytes => `Kept as file ${name} (${bytes.length} bytes, ${makeHashCodeHexFromBytes(bytes)}). Read it whole: example tasks synthetic --result`;
+const pointer = bytes => `Kept as file ${name} (${bytes.length} bytes, ${makeHashCodeHexFromBytes(bytes)}). Read it whole: example print-a-tasks-whole-result synthetic`;
 const encode = value => new TextEncoder().encode(JSON.stringify(value));
 const decode = bytes => JSON.parse(new TextDecoder().decode(bytes));
 if (bundle) initSync({ module: readFileSync(new URL('../../build-engine-modules-for-web-hosts/built-stored-bytes/workflow-engine/workflow_engine_bg.wasm', import.meta.url)) });

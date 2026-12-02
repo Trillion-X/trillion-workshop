@@ -44,7 +44,7 @@ const runEnvelope = door => door.seen.find(args => args.method === 'tools:run');
 test('a row with a required door sends its need, as the run template gives it', async () => {
   const need = { local_doors: [{ name: 'gpu', required: true }, { name: 'judge', required: false }], when_offline: 'queue' };
   const door = fakeDoor({ 'mcp/needs-gpu': { address: 'x', method: 'tools:run', need } });
-  await run(['call', 'mcp/needs-gpu', '{"text":"hi"}'], door);
+  await run(['run-a-tool', 'mcp/needs-gpu', '{"text":"hi"}'], door);
   assert.deepEqual(runEnvelope(door).need, need, 'the run template need is sent as it is');
   assert.deepEqual(runEnvelope(door).input, { tool: 'mcp/needs-gpu', input: { text: 'hi' } }, 'the call itself is unchanged');
 });
@@ -52,7 +52,7 @@ test('a row with a required door sends its need, as the run template gives it', 
 test('a row whose run template has no need, or a need that names no door, sends no need and no pins', async () => {
   for (const runTemplate of [{ address: 'x', method: 'tools:run' }, { address: 'x', method: 'tools:run', need: { local_doors: [] } }]) {
     const door = fakeDoor({ 'mcp/echo': runTemplate });
-    await run(['call', 'mcp/echo', '{"text":"hi"}'], door);
+    await run(['run-a-tool', 'mcp/echo', '{"text":"hi"}'], door);
     const envelope = runEnvelope(door);
     assert.equal(Object.hasOwn(envelope, 'need'), false, 'no need key');
     assert.equal(Object.hasOwn(envelope, 'pins'), false, 'no pins key');

@@ -48,7 +48,7 @@ const run = (argv, answer) => {
   return { sent, said, result };
 };
 
-const CALL = ['call', 'tool:run-sql-in-my-database', '{"database":"ethos_for_who_runs_it","sql":"select 1"}'];
+const CALL = ['run-a-tool', 'tool:run-sql-in-my-database', '{"database":"ethos_for_who_runs_it","sql":"select 1"}'];
 const runs = sent => sent.filter(envelope => envelope.method === settings.engine.tools_run);
 
 test('an unpinned call refused as kept only on another computer is sent once there, pinned, and says it answered there', async () => {
@@ -62,7 +62,7 @@ test('an unpinned call refused as kept only on another computer is sent once the
 });
 
 test('an op is followed the same way', async () => {
-  const { sent, result } = run(['op', 'tools:run', '{"tool":"tool:x","input":{}}'], envelope => (envelope.pins?.length ? { done: true } : { refused: keptOn('always-on') }));
+  const { sent, result } = run(['run-an-engine-operation', 'tools:run', '{"tool":"tool:x","input":{}}'], envelope => (envelope.pins?.length ? { done: true } : { refused: keptOn('always-on') }));
   assert.deepEqual(JSON.parse(await result), { done: true });
   assert.deepEqual(runs(sent).map(envelope => envelope.pins ?? null), [null, ['always-on']]);
 });

@@ -7,7 +7,7 @@
   "suffix": ".jsonl",
   "walk_depth": 4,
   "line_needle": "records:write",
-  "write": { "address": "@own-records", "method": "records:write", "tool_suffix": "do_one_thing_in_my_account" },
+  "write": { "address": "@own-records", "method": "records:write", "tool_suffix": "do_one_thing_in_my_account", "recorded_verb": "op", "_recorded_verb_why": "The command word a transcript recorded such a write under: `op @own-records records:write JSON`, the engine-operation command's name and address-first form before Dec 1 2026. It reads what was typed then; the command no longer answers that word." },
   "shapes": {
     "message_parts": {
       "time_path": ["timestamp"],

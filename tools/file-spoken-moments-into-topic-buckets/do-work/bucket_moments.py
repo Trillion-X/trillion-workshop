@@ -244,7 +244,7 @@ def build_parser():
         p.add_argument("--ollama-url", default="http://localhost:11434", help="where Ollama listens (default %(default)s)")
         p.add_argument("--defaults", help="a JSON file with system_prompt, seed_buckets and note_vocabulary instead of read-data/bucketing-defaults.json")
         p.add_argument("--vocabulary", help="the vocabulary file (read, and written back as it grows)")
-        p.add_argument("--vocabulary-rows", nargs="+", help="records:list answers saved as files (trillion op @own-records records:list ...): each row of them is one bucket and the model may choose only among them")
+        p.add_argument("--vocabulary-rows", nargs="+", help="records:list answers saved as files (trillion run-an-engine-operation @own-records records:list ...): each row of them is one bucket and the model may choose only among them")
         p.add_argument("--describe", default="", help="with --vocabulary-rows: comma-separated row fields whose text tells the model what the bucket holds")
         p.add_argument("--label", default="title", help="with --vocabulary-rows: comma-separated row fields, the first a row has names its bucket to the model (default %(default)s)")
         p.add_argument("--batch", type=int, default=m.BATCH, help="moments asked about at once (default %(default)s)")

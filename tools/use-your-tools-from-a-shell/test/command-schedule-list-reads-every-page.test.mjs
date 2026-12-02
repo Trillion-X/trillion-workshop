@@ -47,7 +47,7 @@ const pages = [
 
 test('schedule list follows next and prints every page\'s wakes, one door message a page', async () => {
   const engine = pagedEngine(pages);
-  const text = await run(engine, ['schedule', 'list', '--pin', 'mac']);
+  const text = await run(engine, ['list-the-tool-wakes', '--pin', 'mac']);
   for (const id of ['one', 'two', 'three']) assert.ok(text.includes(`"id": "${id}"`), text);
   assert.ok(text.includes('"why": "noted"'), 'the first page\'s notes are kept');
   assert.ok(!text.includes('more after'), 'a whole list names no next page');
@@ -57,7 +57,7 @@ test('schedule list follows next and prints every page\'s wakes, one door messag
 
 test('schedule list --first-page prints the first page and the cursor after it as its last line', async () => {
   const engine = pagedEngine(pages);
-  const text = await run(engine, ['schedule', 'list', '--pin', 'mac', '--first-page']);
+  const text = await run(engine, ['list-the-tool-wakes', '--pin', 'mac', '--first-page']);
   assert.ok(text.includes('"id": "one"') && !text.includes('"id": "two"'), text);
   assert.equal(text.trimEnd().split('\n').at(-1), 'more after c1');
   assert.equal(engine.asked.filter(args => args.method === 'wake:list').length, 1, 'one door message');
@@ -65,5 +65,5 @@ test('schedule list --first-page prints the first page and the cursor after it a
 
 test('a page that names the cursor it was asked after again is stopped, never read for ever', async () => {
   const engine = pagedEngine([{ wakes: [], next: 'c1' }, { wakes: [], next: 'c1' }]);
-  await assert.rejects(run(engine, ['schedule', 'list', '--pin', 'mac']), error => error.message === settings.words.pager_stuck.replace('{site_name}', 'Example'));
+  await assert.rejects(run(engine, ['list-the-tool-wakes', '--pin', 'mac']), error => error.message === settings.words.pager_stuck.replace('{site_name}', 'Example'));
 });

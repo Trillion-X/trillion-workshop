@@ -5,7 +5,7 @@
 // PURPOSE
 //   Any AG-UI agent as one of the person's AIs. An AG-UI agent is an address that answers a RunAgentInput with AG-UI
 //   events (LangGraph, Mastra, CrewAI, the Claude Agent SDK, Pydantic AI, or one written by hand; https://docs.ag-ui.com).
-//   `{cli} serve --ag-ui URL` takes each task handed to this AI and runs the agent at URL on it (runOnAgUi):
+//   `{cli} keep-taking-tasks-and-run-each-one --ag-ui URL` takes each task handed to this AI and runs the agent at URL on it (runOnAgUi):
 //   the task's words are the run's user message, and the tools named in command.json `ag_ui.tools`
 //   are offered as AG-UI frontend tools. Each call the agent makes of one is made here, as this AI, with the same
 //   tools/call every connected AI makes, so the call is checked like any other and kept on the activity record.

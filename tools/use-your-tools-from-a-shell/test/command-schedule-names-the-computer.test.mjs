@@ -76,7 +76,7 @@ const wakes = {
 
 test('schedule list with no --pin prints one block per carried computer, each under its own name, with that computer\'s wakes', async () => {
   const engine = engineFor({ carried: ['mac', 'always-on'], wakes });
-  const text = await run(engine, ['schedule', 'list']);
+  const text = await run(engine, ['list-the-tool-wakes']);
   const lines = text.split('\n');
   assert.equal(lines[0], 'answered by: mac', 'the first line says which computer answered');
   assert.ok(lines.includes('answered by: always-on'), text);
@@ -88,14 +88,14 @@ test('schedule list with no --pin prints one block per carried computer, each un
 
 test('a list with one carried computer prints one block, named', async () => {
   const engine = engineFor({ carried: ['mac'], wakes });
-  const text = await run(engine, ['schedule', 'list']);
+  const text = await run(engine, ['list-the-tool-wakes']);
   assert.equal(text.split('\n')[0], 'answered by: mac');
   assert.equal(text.split('\n').filter(line => line.startsWith('answered by:')).length, 1);
 });
 
 test('a list when the engine says none of yours is carried prints that refusal, headed by no computer, and reads no wakes', async () => {
   const engine = engineFor({ carried: [], wakes });
-  const text = await run(engine, ['schedule', 'list']);
+  const text = await run(engine, ['list-the-tool-wakes']);
   assert.equal(text.split('\n')[0], 'answered by: unnamed (none of your computers was named)');
   assert.ok(text.includes('none of yours is carried now'), text);
   assert.ok(!text.includes('"wakes"'), 'no wakes are read as the whole state');
@@ -108,18 +108,18 @@ test('a refusal whose words name no carried computer is printed as that refusal,
     if (body.method === 'initialize') return Response.json({ jsonrpc: '2.0', id: body.id, result: { _meta: { [settings.engine.account_meta]: { account_id: 'acct' } }, serverInfo: {}, capabilities: { tools: {} } } });
     return Response.json({ jsonrpc: '2.0', id: body.id, result: { isError: true, structuredContent: { code: NOT_CARRIED, detail: 'No computer you pinned is carried here now (x); something else.' }, content: [] } });
   } };
-  const text = await run(words, ['schedule', 'list']);
+  const text = await run(words, ['list-the-tool-wakes']);
   assert.equal(text.split('\n')[0], 'answered by: unnamed (none of your computers was named)');
   assert.ok(text.includes('something else'), text);
 });
 
 test('schedule list --pin names the pinned computer on its block; a pin not carried is headed as not answered', async () => {
   const single = engineFor({ carried: ['mac', 'always-on'], wakes });
-  assert.equal((await run(single, ['schedule', 'list', '--pin', 'always-on'])).split('\n')[0], 'answered by: always-on');
+  assert.equal((await run(single, ['list-the-tool-wakes', '--pin', 'always-on'])).split('\n')[0], 'answered by: always-on');
   assert.deepEqual(single.asked.map(args => args.pins), [['always-on']], 'a pinned list is one read, to that computer');
 
   const both = engineFor({ carried: ['mac', 'always-on'], wakes });
-  const text = await run(both, ['schedule', 'list', '--pin', 'mac,ghost']);
+  const text = await run(both, ['list-the-tool-wakes', '--pin', 'mac,ghost']);
   assert.equal(text.split('\n')[0], 'answered by: mac');
   assert.ok(text.includes('not answered by: ghost'), text);
   assert.ok(text.includes('yours carried now: mac, always-on'), 'the refusal says which computers are carried');
@@ -127,40 +127,40 @@ test('schedule list --pin names the pinned computer on its block; a pin not carr
 
 test('computer ids with dashes and underscores are read from the refusal', async () => {
   const engine = engineFor({ carried: ['mac_b', 'always-on'], wakes });
-  const text = await run(engine, ['schedule', 'list']);
+  const text = await run(engine, ['list-the-tool-wakes']);
   assert.ok(text.includes('answered by: mac_b') && text.includes('answered by: always-on'), text);
 });
 
 test('schedule on with no --pin names the computer that switched it: the one carried computer the switch did not pass to', async () => {
   const engine = engineFor({ carried: ['mac', 'always-on'], wakes });
-  const text = await run(engine, ['schedule', 'on', 'tool:x', 'daily']);
+  const text = await run(engine, ['switch-on-a-tool-wake', 'tool:x', 'daily']);
   assert.equal(text.split('\n')[0], 'answered by: mac');
   assert.ok(text.includes('"elsewhere"') && text.includes('"computer": "always-on"'), 'the other computer is still named with its outcome');
 });
 
 test('schedule off with no --pin names the computer that switched it, from the same elsewhere names', async () => {
   const engine = engineFor({ carried: ['always-on', 'mac'], wakes });
-  const text = await run(engine, ['schedule', 'off', 'tool:x', 'daily']);
+  const text = await run(engine, ['switch-off-a-tool-wake', 'tool:x', 'daily']);
   assert.equal(text.split('\n')[0], 'answered by: always-on');
 });
 
 test('schedule on --pin names that pin, and a pinned switch off names it too (it names no other computer)', async () => {
   const engine = engineFor({ carried: ['mac', 'always-on'], wakes });
-  const on = await run(engine, ['schedule', 'on', 'tool:x', 'daily', '--pin', 'always-on']);
+  const on = await run(engine, ['switch-on-a-tool-wake', 'tool:x', 'daily', '--pin', 'always-on']);
   assert.equal(on.split('\n')[0], 'answered by: always-on');
-  const off = await run(engine, ['schedule', 'off', 'tool:x', 'daily', '--pin', 'mac']);
+  const off = await run(engine, ['switch-off-a-tool-wake', 'tool:x', 'daily', '--pin', 'mac']);
   assert.equal(off.split('\n')[0], 'answered by: mac');
   assert.ok(!off.includes('"elsewhere"'), 'a switch off pinned to a computer touches only that computer');
 });
 
 test('a switch with one carried computer and no other names is named by that computer', async () => {
   const engine = engineFor({ carried: ['mac'], wakes });
-  assert.equal((await run(engine, ['schedule', 'on', 'tool:x', 'daily'])).split('\n')[0], 'answered by: mac');
+  assert.equal((await run(engine, ['switch-on-a-tool-wake', 'tool:x', 'daily'])).split('\n')[0], 'answered by: mac');
 });
 
 test('a switch that cannot tell which computer answered says so; it never guesses', async () => {
   const engine = engineFor({ carried: [], wakes });
-  assert.equal((await run(engine, ['schedule', 'on', 'tool:x', 'daily'])).split('\n')[0], 'answered by: unnamed (none of your computers was named)');
+  assert.equal((await run(engine, ['switch-on-a-tool-wake', 'tool:x', 'daily'])).split('\n')[0], 'answered by: unnamed (none of your computers was named)');
 });
 
 test('a refusal other than the pins\' is not swallowed by the carried-computers probe', async () => {
@@ -170,5 +170,5 @@ test('a refusal other than the pins\' is not swallowed by the carried-computers 
     if (body.method === 'initialize') return engine.fetchImpl(url, init);
     return Response.json({ jsonrpc: '2.0', id: body.id, result: { isError: true, structuredContent: { code: 'tools_tool_credential_unavailable', detail: 'The vault is locked.' }, content: [] } });
   } };
-  await assert.rejects(run(broken, ['schedule', 'list']), error => error.answer?.code === 'tools_tool_credential_unavailable' || /vault is locked/.test(error.message));
+  await assert.rejects(run(broken, ['list-the-tool-wakes']), error => error.answer?.code === 'tools_tool_credential_unavailable' || /vault is locked/.test(error.message));
 });

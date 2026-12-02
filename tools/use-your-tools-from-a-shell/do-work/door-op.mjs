@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 // tools/use-your-tools-from-a-shell/do-work/door-op.mjs
 //
-// One engine call for a program on this computer (wf, a script) that is not a person typing `{cli} op`: it reads one JSON
+// One engine call for a program on this computer (wf, a script) that is not a person typing `{cli} run-an-engine-operation`: it reads one JSON
 // request on standard input and prints the answer as JSON on standard output.
 //
 //   {"cli":"NAME","kind":"op","method":"tools:run","input":{"tool":"tool:x","input":{}},"pins":["ID"],"request_key":"k"}
-//   {"cli":"NAME","kind":"call","tool":"tool:x","input":{}}     the same as `{cli} call TOOL JSON`
+//   {"cli":"NAME","kind":"call","tool":"tool:x","input":{}}     the same as `{cli} run-a-tool TOOL JSON`
 //   "upload":"/full/path" (either kind) sends that file's bytes as the call's raw body, as `--upload` does
 //   "origin":"http://127.0.0.1:7190" (either kind) is the engine the call goes to, as `--origin` does: a computer with no
 //   Mac app door (a Linux server, its key given in {CLI}_KEY) names its own engine this way
 //
-// `cli` is the command the person installed (its site file, written by `{cli} login`, names the door and the key this
-// computer keeps for it). It is the same door, credential, retry and whole-answer path as `op` and `call` (command.mjs), run
+// `cli` is the command the person installed (its site file, written by `{cli} sign-in`, names the door and the key this
+// computer keeps for it). It is the same door, credential, retry and whole-answer path as run-an-engine-operation and run-a-tool (command.mjs), run
 // under the same Mac app node the installed command runs under. A refusal is written to standard error in the command's own
 // words, and the exit status is the command's status. Nothing here names a store, a pin or a path of a person's own: each one
 // comes in the request.
@@ -37,18 +37,18 @@ export function requestOf(text) {
   return request;
 }
 
-/** The answer of one request, as `op` or `call` would print it: a string as it is, anything else as indented JSON. */
+/** The answer of one request, as run-an-engine-operation or run-a-tool would print it: a string as it is, anything else as indented JSON. */
 export async function doorAnswer(request, { fetchImpl = fetch, say = text => process.stderr.write(`${text}\n`) } = {}) {
   speakFor(siteOf({ invoked: request.cli }));
   const credential = await credentialFor({ fetchImpl });
   if (!credential) throw new CommandError('No sign-in or key is kept on this computer for this command: run its login first.', { status: 3 });
-  // The door `op` and `call` take for the same request (command.mjs doorOfThisCommand): unpinned to this computer's local door
+  // The door run-an-engine-operation and run-a-tool take for the same request (command.mjs doorOfThisCommand): unpinned to this computer's local door
   // for a sign-in made for this site, pinned to the gateway.
   const clientAt = pinned => engineClient({ door: doorOfThisCommand({ asked: request.origin ?? null, credential, pinned }), credential, fetchImpl });
   const requestKey = request.request_key ?? randomUUID();
   const upload = uploadOf(request.upload);
   const asked = pinRouteOf({ pin: request.pins }).pins ?? [];
-  // The same one send and at most one more as `op` and `call` (command.mjs sendFollowingTheCopy): an unpinned request refused
+  // The same one send and at most one more as run-an-engine-operation and run-a-tool (command.mjs sendFollowingTheCopy): an unpinned request refused
   // because its credential is kept only on another computer goes once to that computer, pinned there; a pinned one never moves.
   const { answer } = await sendFollowingTheCopy({
     client: clientAt(asked.length > 0), pins: asked, said: say, clientFor: () => clientAt(true),

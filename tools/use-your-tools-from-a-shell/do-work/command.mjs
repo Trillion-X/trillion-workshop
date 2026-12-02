@@ -13,19 +13,11 @@
 //   packed under ./packs) decide every move. This command reads the records a move needs, runs the row through
 //   run-a-task-move.mjs, and applies the writes the row answers, each conditioned on the value it was read at.
 //
-//     {cli} setup                      sign in once, put the command on PATH, write the skill for each AI app here
-//     {cli} whoami                     who is signed in, this AI's id and facts (--verbose: the account id and the address that answered)
-//     {cli} who [--all] [--list FILE]  the person's AIs, grouped by owner, named by the list:ais name formula when that list is given
-//     {cli} publish [HELD]             this AI's own `ai` record as a `keep` row for the person's own store (writes nothing)
-//     {cli} tasks | give | take | who-can-take | finish | fail | hand-on | plan | release | stuck | wait | resume | edit | withdraw | remove | serve
-//                                         tasks, each a read or one move through its Workshop task tool (command.json `tasks`)
-//     {cli} tools | call TOOL JSON     the Workshop tools, and run one
-//     {cli} op METHOD JSON [--pin ID]...  any engine operation (--pin: the computers to meet it at, in order)
-//     {cli} schedule list | on|off TOOL WAKE_ID | cancel RUN_KEY [--pin ID]...
-//                                         the wakes the tool rows declare, read and switched at the engine's wake owner
-//     records replay-from-transcripts --since TIME
-//                                         the rows this computer's AIs wrote, from their transcripts, as an inventory
-//                                         to keep in the person's own store (replay-recorded-writes.mjs; writes nothing)
+//   Every command word is one row of command.json `commands` (its word, usage, what help says and its one operation);
+//   `{cli} help` prints them. Each word is a plain sentence that says everything the command does, and runs one operation:
+//   the task words are each a read or one move through their Workshop task tool (command.json `tasks`), the wake words
+//   read and switch the wakes the tool rows declare at the engine's wake owner, and run-an-engine-operation is any engine
+//   operation (--pin: the computers to meet it at, in order).
 //
 // Non-negotiable invariants
 //   1. One road: do_one_thing_in_my_account over MCP JSON-RPC at the door. The only other addresses are the public origin's
@@ -35,11 +27,11 @@
 //      or a log; the Keychain is written through `security -i` on standard input. logout forgets only a credential this
 //      program made, never the Mac app's key.
 //   3. Every call carries one request_key, reused on every retry, so a retry is answered as the first call was.
-//   4. A refusal says which door refused and why. "{cli} login" is said only when there is no credential at all.
+//   4. A refusal says which door refused and why. "{cli} sign-in" is said only when there is no credential at all.
 //   5. A move is the task row's conditioned write: a task another AI moved first is reported, never retried blindly.
-//   6. An AI's name is never stored or built here: `who` evaluates the name formula of the `ai_list` list it is given.
+//   6. An AI's name is never stored or built here: `list-your-ais-and-what-each-is-doing` evaluates the name formula of the `ai_list` list it is given.
 //   7. No row is read or written here except through the records the account answers: a command that makes a row
-//      (publish) prints it as `keep` with `expected`, for the caller to keep where the person keeps rows.
+//      (print-this-ais-record-as-a-row-to-keep) prints it as `keep` with `expected`, for the caller to keep where the person keeps rows.
 //   8. Settings, the skill text, the task table and every place written are DATA in command.json and command-skill.md;
 //      a new AI app is one `skills` row and one `agents` row.
 //
@@ -145,10 +137,10 @@ const VALUE_FLAGS = new Set(['address', 'description', 'title', 'source-file', '
 // A flag given more than once keeps every value, in order (`--to A --to B`); the others keep the last.
 const MULTI_FLAGS = new Set(['to', 'can', 'pin']);
 
-/** The method `op` names first. A word that starts with @ is the address the old form put first, which a call no longer names. */
+/** The method run-an-engine-operation names first. A word that starts with @ is an address, which a call never names first. */
 function opMethod(word) {
-  const method = need(word, `Name the method: ${cliName()} op METHOD JSON, for example ${cliName()} op tools:list '{}'.`);
-  if (method.startsWith('@')) throw new CommandError(`A call names its method, not an address: ${cliName()} op METHOD JSON (for example ${cliName()} op tools:list '{}'). --address ADDRESS is only for passing a method on.`, { status: 2 });
+  const method = need(word, `Name the method: ${cliName()} run-an-engine-operation METHOD JSON, for example ${cliName()} run-an-engine-operation tools:list '{}'.`);
+  if (method.startsWith('@')) throw new CommandError(`A call names its method, not an address: ${cliName()} run-an-engine-operation METHOD JSON (for example ${cliName()} run-an-engine-operation tools:list '{}'). --address ADDRESS is only for passing a method on.`, { status: 2 });
   return method;
 }
 
@@ -178,7 +170,7 @@ const wholeNumber = (value, name) => {
 };
 const need = (value, words) => { if (value === undefined || value === '') throw new CommandError(words, { status: 2 }); return value; };
 const joined = list => (list.length ? list.join(' ') : undefined);
-/** The route `op` and `schedule` are sent with for their `--pin` flags: `{ pins }`, the computer ids in the order given (a
+/** The route run-an-engine-operation, run-a-tool and the wake commands are sent with for their `--pin` flags: `{ pins }`, the computer ids in the order given (a
  *  repeated flag, or a comma list), each one the engine accepts (command.json `engine.pins`); `{}` when no --pin is given,
  *  so the call's envelope is unchanged. Refused before anything is sent. */
 export function pinRouteOf(flags, { rules = settings } = {}) {
@@ -251,9 +243,15 @@ export const holdingOf = (me, held) => Object.entries(held).flatMap(([key, kept]
 });
 
 /** The task commands. Each is one read or one move through its Workshop task tool (command.json `tasks.tools`), run by
- *  run-a-task-move.mjs; `serve` takes and moves tasks through the same tools. `tasks.actions` maps each move command to the
- *  action the task row takes. */
-export const TASK_COMMANDS = new Set(['tasks', 'give', 'take', 'who-can-take', ...Object.keys(settings.tasks.actions)]);
+ *  run-a-task-move.mjs; keep-taking-tasks-and-run-each-one takes and moves tasks through the same tools. `tasks.actions` maps
+ *  each move command to the action the task row takes. */
+export const TASK_COMMANDS = new Set(['list-tasks', 'show-a-task', 'print-a-tasks-whole-result', 'give-a-task', 'say-words-to-an-ai-chat', 'take-a-task', 'list-who-can-take-a-task', ...Object.keys(settings.tasks.actions)]);
+
+/** The wake commands, each the one wake operation it runs (`schedules`). */
+export const WAKE_COMMANDS = { 'list-the-tool-wakes': 'list', 'switch-on-a-tool-wake': 'on', 'switch-off-a-tool-wake': 'off', 'cancel-a-run-a-wake-started': 'cancel' };
+
+/** Every command word: the rows of command.json `commands`. */
+export const COMMAND_WORDS = new Set(settings.commands.rows.map(row => row.word));
 
 /** A record id, `<kind>:<name>` (ai:codex-on-mac, person:someone, a task's record id): refused whole when it is not one. */
 export function recordIdOf(value, name) {
@@ -264,9 +262,9 @@ export function recordIdOf(value, name) {
 const taskRef = id => ({ type: taskRules.task_kind, id: recordIdOf(id, 'A task') });
 /** The words a task asks for, as the rows read them: its outcome, else its description, else its title. */
 const wordsOf = task => [task.outcome, task.description, task.title].find(words => typeof words === 'string' && words.trim() !== '') ?? '';
-/** The states a task ends in (the rows' terminal states): `give --wait` returns once a task is in one of them. */
+/** The states a task ends in (the rows' terminal states): `give-a-task --wait` returns once a task is in one of them. */
 const finishedStates = taskRules.states.filter(state => state.terminal).map(state => state.key);
-/** The state a take moves a task into (the rows' `take` transition), so who-can-take counts the tasks each one holds. */
+/** The state a take moves a task into (the rows' `take` transition), so list-who-can-take-a-task counts the tasks each one holds. */
 const takenState = taskRules.transitions.find(edge => edge.action === 'take').to;
 const recordRef = id => ({ type: recordIdOf(id, 'A record').split(':')[0], id });
 /** What a take reads when no task is named: the tasks a take may move, and the caller's own record. */
@@ -291,7 +289,7 @@ function tasksStoreOf(context, rules = settings) {
   const kept = context.state.tasksStore?.();
   return kept ? { credential_name: kept } : null;
 }
-/** The record types who-can-take reads: the store's when the tasks are kept in tables. */
+/** The record types list-who-can-take-a-task reads: the store's when the tasks are kept in tables. */
 const whoTypes = (store, rules = settings) => (store ? rules.tasks.store.who_types : rules.tasks.who_types);
 
 /** Runs one Workshop tool by its id with `input` at the door: tools:run, answered whole. Answers the tool's own answer. */
@@ -327,8 +325,13 @@ export function argumentsFor(command, { words, flags }, { me, held = {}, request
   // A repeated --to is a list (parseArgs); one given as a single value is a list of one.
   const handsTo = () => [flags.to ?? []].flat().map(id => recordIdOf(id, '--to'));
   switch (command) {
-    case 'tasks': {
-      if (first) return { call: 'see', input: { id: taskRef(first).id }, read: { ids: [taskRef(first)] } };
+    case 'show-a-task':
+    case 'print-a-tasks-whole-result': {
+      const id = idFor(command);
+      return { call: 'see', input: { id }, read: { ids: [taskRef(id)] } };
+    }
+    case 'list-tasks': {
+      if (first !== undefined) throw new CommandError(`${cliName()} list-tasks names no task; read one with ${cliName()} show-a-task ID.`, { status: 2 });
       const where = {
         ...(flags.from !== undefined ? { sent_by: recordIdOf(flags.from, '--from') } : {}),
         ...(flags['taken-by'] !== undefined ? { taken_by: recordIdOf(flags['taken-by'], '--taken-by') } : {}),
@@ -341,8 +344,12 @@ export function argumentsFor(command, { words, flags }, { me, held = {}, request
         read: { tasks: { ...(Object.keys(where).length ? { where } : {}), ...(status !== undefined ? { statuses: wordsOfStates([stateOfWord(status)]) } : {}) } },
       };
     }
-    case 'give': {
-      const description = need(joined(words), `Say the task: ${cliName()} give WORDS [--to ID]...`);
+    case 'give-a-task':
+    case 'say-words-to-an-ai-chat': {
+      const chat = command === 'say-words-to-an-ai-chat';
+      const description = need(joined(words), chat ? `Say the words: ${cliName()} say-words-to-an-ai-chat WORDS --in CHAT | --after ID.` : `Say the task: ${cliName()} give-a-task WORDS [--to ID]...`);
+      if (chat && flags.in === undefined && flags.after === undefined) throw new CommandError(`Name the chat: ${cliName()} say-words-to-an-ai-chat WORDS --in CHAT, or --after ID to go on from a turn.`, { status: 2 });
+      if (!chat && (flags.in !== undefined || flags.after !== undefined)) throw new CommandError(`Words for a chat are said with ${cliName()} say-words-to-an-ai-chat WORDS --in CHAT | --after ID.`, { status: 2 });
       const assignees = handsTo();
       const acceptance = flags['acceptance-file'] ? validateAcceptance(readJsonFile(flags['acceptance-file'], 'acceptance', '{"outcome":"...","target":{"type":"...","id":"..."},"rules":[...]}')) : null;
       if (acceptance && flags.outcome !== undefined && flags.outcome !== acceptance.outcome) throw new CommandError('--outcome must exactly match acceptance.outcome.', { status: 2 });
@@ -363,33 +370,35 @@ export function argumentsFor(command, { words, flags }, { me, held = {}, request
         ...(flags.after !== undefined ? { after: taskRef(flags.after).id } : {}),
       };
     }
-    case 'take':
+    case 'take-a-task':
       if (first) return { call: 'take', input: { as: me.ai_id, id: taskRef(first).id, ...(flags['only-mine'] ? { only_mine: true } : {}) }, read: { ids: [taskRef(first)] } };
       return { call: 'take', input: { as: me.ai_id, ...(flags['only-mine'] ? { only_mine: true } : {}) }, read: takeReads(me) };
-    case 'who-can-take':
+    case 'list-who-can-take-a-task':
       return { call: 'who', input: { ...(flags.can !== undefined ? { can: [flags.can].flat() } : {}), ...(flags.live === true ? { live_only: true } : {}) }, read: { types: rules.tasks.who_types, tasks: { statuses: wordsOfStates([takenState]) } } };
-    case 'finish':
-    case 'fail': {
+    case 'finish-a-task':
+    case 'mark-a-task-failed': {
       const result = need(joined(more), `Say what came of it: ${cliName()} ${command} ID "RESULT".`);
-      return move(command, rules.tasks.actions[command], { result, ...(command === 'finish' ? { summary: flags.summary ?? result.split('\n')[0].slice(0, 300) } : {}),
+      return move(command, rules.tasks.actions[command], { result, ...(command === 'finish-a-task' ? { summary: flags.summary ?? result.split('\n')[0].slice(0, 300) } : {}),
         ...(flags['check-file'] ? { check: validateCheck(readJsonFile(flags['check-file'], 'check', '{"outcome":"...","checked_at":"...","evidence":[{"ref":"...","observation":"..."}],"obligations":[]}')) } : {}) });
     }
-    case 'plan':
-      return move('plan', rules.tasks.actions.plan, { acceptance: validateAcceptance(readJsonFile(need(flags['acceptance-file'], 'Name the saved consumer acceptance: --acceptance-file JSON.'), 'acceptance', '{"outcome":"...","target":{"type":"...","id":"..."},"rules":[...]}')) });
-    case 'stuck':
-      return flags.clear ? move('stuck', rules.tasks.actions.unstuck, {}) : move('stuck', rules.tasks.actions.stuck, { words: need(joined(more), 'Say what is in the way, or pass --clear.') });
-    case 'release':
-      return move('release', rules.tasks.actions.release, { ...(flags.because ? { because: flags.because } : {}), ...(flags['continuation-file'] ? { continuation: validateContinuation(readJsonFile(flags['continuation-file'], 'continuation', '{"owner":"ai:...","action":"...","after":"...","reason":"..."}')) } : {}) });
-    case 'wait':
-      return move('wait', rules.tasks.actions.wait, { continuation: validateContinuation(readJsonFile(need(flags['continuation-file'], 'Say who owns the next step and when: --continuation-file JSON.'), 'continuation', '{"owner":"ai:...","action":"...","after":"...","reason":"..."}')) });
-    case 'resume':
-      return move('resume', rules.tasks.actions.resume, { because: need(flags.because, 'Say what changed after reviewing the existing effects: --because WORDS.') });
-    case 'hand-on': {
+    case 'save-what-a-finished-task-must-show':
+      return move(command, rules.tasks.actions[command], { acceptance: validateAcceptance(readJsonFile(need(flags['acceptance-file'], 'Name the saved consumer acceptance: --acceptance-file JSON.'), 'acceptance', '{"outcome":"...","target":{"type":"...","id":"..."},"rules":[...]}')) });
+    case 'say-what-blocks-a-task':
+      return move(command, rules.tasks.actions[command], { words: need(joined(more), `Say what is in the way: ${cliName()} say-what-blocks-a-task ID "WORDS" (when nothing is: ${cliName()} say-nothing-blocks-a-task ID).`) });
+    case 'say-nothing-blocks-a-task':
+      return move(command, rules.tasks.actions[command], {});
+    case 'give-a-task-back':
+      return move(command, rules.tasks.actions[command], { ...(flags.because ? { because: flags.because } : {}), ...(flags['continuation-file'] ? { continuation: validateContinuation(readJsonFile(flags['continuation-file'], 'continuation', '{"owner":"ai:...","action":"...","after":"...","reason":"..."}')) } : {}) });
+    case 'make-a-task-wait-for-its-next-step':
+      return move(command, rules.tasks.actions[command], { continuation: validateContinuation(readJsonFile(need(flags['continuation-file'], 'Say who owns the next step and when: --continuation-file JSON.'), 'continuation', '{"owner":"ai:...","action":"...","after":"...","reason":"..."}')) });
+    case 'resume-a-waiting-task':
+      return move(command, rules.tasks.actions[command], { because: need(flags.because, 'Say what changed after reviewing the existing effects: --because WORDS.') });
+    case 'hand-a-task-to-someone-else': {
       const assignees = handsTo();
-      if (!assignees.length) throw new CommandError(`Say who takes it next: ${cliName()} hand-on ID --to ID (repeat --to for more).`, { status: 2 });
-      return move('hand-on', rules.tasks.actions['hand-on'], { assignees, ...(flags.because ? { because: flags.because } : {}) });
+      if (!assignees.length) throw new CommandError(`Say who takes it next: ${cliName()} hand-a-task-to-someone-else ID --to ID (repeat --to for more).`, { status: 2 });
+      return move(command, rules.tasks.actions[command], { assignees, ...(flags.because ? { because: flags.because } : {}) });
     }
-    case 'edit': {
+    case 'edit-a-task-you-gave': {
       const input = {
         ...(flags.description !== undefined ? { description: flags.description } : {}),
         ...(flags.title !== undefined ? { title: flags.title } : {}),
@@ -400,15 +409,15 @@ export function argumentsFor(command, { words, flags }, { me, held = {}, request
         ...(flags.priority !== undefined ? { priority: priorityOf(flags.priority) } : {}),
       };
       if (!Object.keys(input).length) throw new CommandError('Name at least one field to change with --description, --title, --outcome, --source-file, --obligations-file, --to, or --priority.', { status: 2 });
-      return move('edit', rules.tasks.actions.edit, input);
+      return move(command, rules.tasks.actions[command], input);
     }
-    case 'withdraw': return move('withdraw', rules.tasks.actions.withdraw, { because: need(flags.reason, 'Say why: --reason "WHY".') });
-    case 'remove': return move('remove', rules.tasks.actions.remove, {});
+    case 'take-back-a-task-you-gave': return move(command, rules.tasks.actions[command], { because: need(flags.reason, 'Say why: --reason "WHY".') });
+    case 'delete-a-finished-task': return move(command, rules.tasks.actions[command], {});
     default: throw new CommandError(`Unknown command ${command}. Run ${cliName()} help.`, { status: 2 });
   }
 }
 
-/** This AI's `ai` record as `publish` answers it: the record it already has (its other cells kept as they are; a new
+/** This AI's `ai` record as print-this-ais-record-as-a-row-to-keep answers it: the record it already has (its other cells kept as they are; a new
  *  record starts from `ai_record.new`) with its fact cells set: `owner` (the account the door answered for, never typed
  *  by the AI), `agent_id`, `app`, `model`, `provider`, `computer`, `harness`, `where` (repository and branch, never a
  *  path), `working_on` (the task it holds, or null) and `live.seen_at` now. No name is written. `facts` is
@@ -486,7 +495,7 @@ export function keyStore({ rules = settings, home = homedir(), platform = proces
 }
 
 /**
- * Where this computer keeps the sign-in `login` made (command.json `grant`): the Keychain item `grant.keychain_item`,
+ * Where this computer keeps the sign-in `sign-in` made (command.json `grant`): the Keychain item `grant.keychain_item`,
  * holding the sign-in as one base64url word written through `security -i` on standard input, else the 0600 file
  * `grant.file` in the state folder. `read()` answers { access_token, refresh_token, expires_at_ms, client_id, origin }
  * or null.
@@ -540,8 +549,8 @@ const grantOf = (tokens, { client_id, origin, now = Date.now, found, rules = set
   token_endpoint: found.token_endpoint, revocation_endpoint: found.revocation_endpoint ?? null, resource: found.resource, asked });
 
 /** Whether a kept sign-in was asked for every scope this command asks for now (command.json `scope`). One kept before the
- *  asked scope was recorded, or asked for less, is not: `login` signs in again, so a scope added to the command reaches the
- *  person's next login without a flag (Nov 19 2026: grants:offer was added, and `login` kept the old sign-in). What the
+ *  asked scope was recorded, or asked for less, is not: `sign-in` signs in again, so a scope added to the command reaches the
+ *  person's next sign-in without a flag (Nov 19 2026: grants:offer was added, and the sign-in command kept the old sign-in). What the
  *  person approved is the server's to say; this compares what was asked, so choosing Read only does not make every login
  *  ask again. */
 export const asksNothingNew = (grant, scope = settings.scope) => {
@@ -622,7 +631,7 @@ export async function credentialFor({ env = process.env, store = keyStore(), gra
     if (bearerOf(env[rules.env.key], rules) === null) throw new CommandError(fill(rules.bearers.refused, { kinds: rules.bearers.shapes.map(row => row.kind).join(', ') }), { status: 2 });
     return { kind: 'key', bearer: env[rules.env.key], where: rules.env.key };
   }
-  // A sign-in this person made (`{cli} login`) is the newer word: it comes before a key an app kept, which an engine that
+  // A sign-in this person made (`{cli} sign-in`) is the newer word: it comes before a key an app kept, which an engine that
   // admits only the sign-in tool's passes and API keys would refuse.
   let grant = grants.read();
   if (!grant) {
@@ -682,7 +691,7 @@ export function needsComputerOf(error, pins, { rules = settings } = {}) {
  *  whose meeting point carries it only to a computer the person's own account announced. `said(words)` is told why before
  *  the second send. Answers { answer, client, pins }: the answer, and the client and pins that answered it. A pinned call, a
  *  refusal with no computer field and the second send's own refusal are thrown as they are, so there is never a third send.
- *  Every caller of a door goes through this one helper: the person's `op` and `call` (main) and a program's (door-op.mjs). */
+ *  Every caller of a door goes through this one helper: the person's run-an-engine-operation and run-a-tool (main) and a program's (door-op.mjs). */
 export async function sendFollowingTheCopy({ client, pins = [], send, clientFor, said = () => {}, rules = settings }) {
   try {
     return { answer: await send(client, pins), client, pins };
@@ -730,11 +739,11 @@ export function doorFor({ asked = null, credential = null, declared = null, pinn
   return { mcp, origin, localMcp, name: isPublic ? rules.words.public_door : rules.words.named_door, local: false, public: isPublic };
 }
 
-/** The door one request of this command goes to, the same for a person's `op` and `call` and a program's request (door-op.mjs):
+/** The door one request of this command goes to, the same for a person's run-an-engine-operation and run-a-tool and a program's request (door-op.mjs):
  *  doorFor with the declared site taken from {CLI}_ORIGIN when given, else from the site this computer signed in at (its site
  *  file), so an unpinned request made with a sign-in for this site reaches this computer's local door, and only a pinned one goes
  *  to the gateway. Why (Nov 29 2026, 5:1x PM CST): door-op passed no declared site, so every unpinned program request went to the
- *  gateway while the same request typed as `op` went to the local door; the two answered from different computers. */
+ *  gateway while the same request typed as an engine operation went to the local door; the two answered from different computers. */
 export function doorOfThisCommand({ asked = null, declared = null, credential = null, pinned = false, env = process.env, state = stateOf(), localMcp = findLocalDoor(), rules = settings } = {}) {
   const given = declared ?? (env[rules.env.origin]?.replace(/\/$/, '') || null);
   return doorFor({ asked, declared: given ?? state.site(), credential, pinned, localMcp, rules });
@@ -883,15 +892,15 @@ export async function carryThisComputer(context, { rules = settings, home = home
   return carrier.installCarrier({
     label: rules.carry.label, way, relay_host: { id: 'site', hostname: new URL(site).hostname },
     computer_id: Buffer.from(blake3(new TextEncoder().encode(key.public))).toString('hex').slice(0, 16), local_port: Number(listen.split(':').at(-1)),
-    values: { public_key: key.public, have: JSON.stringify(haveOf(engine.report, await readOffers(listen))) }, credential_command: [...self, 'carrier-key'],
-    announce: { argv: [...self, 'op', '--origin', site, '--address', announce.address, announce.method, announce.input], every_seconds: announce.every_seconds, settle_seconds: announce.settle_seconds, gives: announce.gives },
+    values: { public_key: key.public, have: JSON.stringify(haveOf(engine.report, await readOffers(listen))) }, credential_command: [...self, 'print-the-carrier-key-on-descriptor-3'],
+    announce: { argv: [...self, 'run-an-engine-operation', '--origin', site, '--address', announce.address, announce.method, announce.input], every_seconds: announce.every_seconds, settle_seconds: announce.settle_seconds, gives: announce.gives },
   }, state);
 }
 
-/** One line for `login` about carrying this computer: said only when it was carried, or when carrying it failed. */
+/** What make-this-computer-reachable-from-anywhere says: that this computer was carried, that it runs no engine to carry, or why carrying it failed. */
 async function carriedWords(context) {
-  if (!context.carry) return '';
-  try { return (await context.carry()) ? `\n${settings.words.carried}` : ''; } catch (error) { return `\n${fill(settings.words.not_carried, { why: error.message })}`; }
+  if (!context.carry) return settings.words.not_carried_here;
+  try { return (await context.carry()) ? settings.words.carried : settings.words.not_carried_here; } catch (error) { throw new CommandError(fill(settings.words.not_carried, { why: error.message }), { status: 4 }); }
 }
 
 /** Asks this computer's engine to hold the person the pass or key names: `POST /persons/add` on the engine's own unix socket,
@@ -1078,7 +1087,7 @@ export function engineClient({ door, credential, fetchImpl = fetch, rules = sett
   return { rpc, tool, op, whoami, door, credential, wait };
 }
 
-/** Every row of a paged engine list: `op` again with `after` set to each page's `next` until it is null. A pager that
+/** Every row of a paged engine list: the operation again with `after` set to each page's `next` until it is null. A pager that
  *  answers a `next` it already gave never ends, so it is refused, and so is one past `engine.most_pages` pages. */
 export async function allPages(client, address, method, input, field, rules = settings) {
   const rows = [], seen = new Set();
@@ -1152,7 +1161,7 @@ export function uploadOf(path, rules = settings) {
   return bytes;
 }
 
-/** One operation answered whole: `op` under one request key for the call and every page of its answer, and when the
+/** One operation answered whole: sent under one request key for the call and every page of its answer, and when the
  *  answer is a byte page, every page after it (wholeAnswer). */
 export async function opWhole(client, address, method, input, { requestKey = randomUUID(), rules = settings, route = {}, upload = null } = {}) {
   try {
@@ -1173,7 +1182,7 @@ export async function opWhole(client, address, method, input, { requestKey = ran
 
 /** Task-result bytes use the person's Files session tool, like every other Files consumer. The byte keeper's logical
  *  files address is not an account-door operation: task commands hold tools rights, not direct Namespace rights. Only
- *  the keeper/readback receives this adapter; an explicitly addressed `op` is never silently rerouted or retried on a
+ *  the keeper/readback receives this adapter; an explicitly addressed operation is never silently rerouted or retried on a
  *  different owner. The native reader continues to use its own scoped host.files transport. */
 export function resultFilesClient(client, rules = settings) {
   return { async op(address, method, input, options = {}) {
@@ -1289,7 +1298,7 @@ async function loadToolServerSignIn(rules = settings) {
   return null;
 }
 
-/** `connect ADDRESS`: signs the person in to the remote tool server at ADDRESS (an MCP server's https address) so any AI can call
+/** `sign-in-to-a-remote-tool-server ADDRESS`: signs the person in to the remote tool server at ADDRESS (an MCP server's https address) so any AI can call
  *  its tools by that address. The sign-in module finds where the server's sign-in lives and registers this caller with this
  *  computer's loopback answer address (RFC 8252); the person signs in at the link said here; the code that comes back is traded
  *  by the person's engine (the trade tool keeps the tokens in their vault, so no token reaches this program); then the server's
@@ -1455,7 +1464,7 @@ export function stateOf({ rules = settings, home = homedir() } = {}) {
   };
 }
 
-// ── setup: the program on PATH and one skill file per AI app ─────────────────────────────────────────────────────
+// ── install-the-command-and-each-ai-apps-skill: the program on PATH and one skill file per AI app ─────────────────────────────────────────────────────
 
 const sameBytes = (path, bytes) => { try { return readFileSync(path).equals(Buffer.from(bytes)); } catch { return false; } };
 const writeIfChanged = (path, bytes, mode) => {
@@ -1468,7 +1477,7 @@ const writeIfChanged = (path, bytes, mode) => {
 };
 
 /** Copies this program to the stable folder and links it on PATH. Answers one row per place, with what happened. The Workshop
- *  installer owns the copy: each `{cli} setup` from a newer program writes the files that changed. */
+ *  installer owns the copy: each `{cli} install-the-command-and-each-ai-apps-skill` from a newer program writes the files that changed. */
 export function installProgram({ rules = settings, home = homedir(), from = HERE } = {}) {
   const folder = expand(rules.install.folder, home);
   const rows = rules.install.files.map(name => ({ path: join(folder, name), outcome: writeIfChanged(join(folder, name), readFileSync(join(from, name)), name.endsWith('.mjs') ? 0o755 : 0o644) }));
@@ -1525,7 +1534,7 @@ export async function namesOf(client, values, list, rules = settings) {
   return named.map(name => (typeof name === 'string' && name.trim() ? name : null));
 }
 
-/** One AI as `who` reads it, from tool:see-who-can-take-work ({ id, type, value, live, seen_at, busy }) and a `name` when one is given. Its
+/** One AI as list-your-ais-and-what-each-is-doing reads it, from tool:see-who-can-take-work ({ id, type, value, live, seen_at, busy }) and a `name` when one is given. Its
  *  owner is the row's `owner` cell, else the account the door answered for; the AI never types it. Liveness is the
  *  tool's, computed when read; `recent` is within `who.seen_within_days`. */
 export function aiOf(row, { name = null, now = Date.now(), owner = null, rules = settings } = {}) {
@@ -1578,7 +1587,7 @@ export function taskLines(task) {
     ...(task.result !== undefined && task.result !== null ? [`  result: ${short(task.result, 1000)}`] : [])];
 }
 
-/** One answer of `schedule`: the computer that answered it on the first line, then its refusal or its wakes. */
+/** One answer of a wake command: the computer that answered it on the first line, then its refusal or its wakes. */
 function scheduleBlock(block, rules) {
   const { answered_by: computer, refused, more_after: next, ...rest } = block;
   const heading = !computer ? rules.words.schedule_unnamed
@@ -1589,18 +1598,18 @@ function scheduleBlock(block, rules) {
 /** Plain lines for a command's answer; --json prints the answer itself instead. */
 export function render(command, answer, rules = settings) {
   const value = quiet(answer);
-  if (command === 'schedule' && Array.isArray(value.computers)) return value.computers.map(block => scheduleBlock(block, rules)).join('\n');
-  if (command === 'schedule' && 'answered_by' in value) return scheduleBlock(value, rules);
-  if (command === 'who' && Array.isArray(value.groups)) {
+  if (Object.hasOwn(WAKE_COMMANDS, command) && Array.isArray(value.computers)) return value.computers.map(block => scheduleBlock(block, rules)).join('\n');
+  if (Object.hasOwn(WAKE_COMMANDS, command) && 'answered_by' in value) return scheduleBlock(value, rules);
+  if (command === 'list-your-ais-and-what-each-is-doing' && Array.isArray(value.groups)) {
     const hidden = value.hidden ? [fill(rules.who.hidden, { count: value.hidden, days: rules.who.seen_within_days })] : [];
     if (!value.groups.length) return [rules.who.none, ...hidden].join('\n');
     return [...value.groups.flatMap(group => ownerLines(group, { all: value.all, rules })), ...hidden].join('\n');
   }
-  if (command === 'tasks' && Array.isArray(value.tasks)) return value.tasks.length ? [...value.tasks.flatMap(taskLines), ...(value.more ? [rules.words.more_tasks] : [])].join('\n') : rules.words.no_tasks;
-  if (command === 'who-can-take' && Array.isArray(value.who)) return value.who.length ? value.who.map(row => `${row.id}  ${row.live ? 'live' : 'away'}  ${row.busy} taken`).join('\n') : rules.words.no_takers;
-  if (command === 'tools' && Array.isArray(value.tools)) return value.tools.map(row => `${row.id}  ${short(row.job ?? row.label ?? '', 110)}`).join('\n');
-  if (command === 'give' && object(value.task)) return [fill(value.status === 'already-there' ? rules.words.gave_before : rules.words.gave, { id: value.task_id }), ...taskLines(value.task), ...(value.note ? [value.note] : [])].join('\n');
-  if (command === 'take') return object(value.taken) ? [fill(rules.words.took, { id: value.taken.id }), ...taskLines(value.taken)].join('\n')
+  if (['list-tasks', 'show-a-task'].includes(command) && Array.isArray(value.tasks)) return value.tasks.length ? [...value.tasks.flatMap(taskLines), ...(value.more ? [rules.words.more_tasks] : [])].join('\n') : rules.words.no_tasks;
+  if (command === 'list-who-can-take-a-task' && Array.isArray(value.who)) return value.who.length ? value.who.map(row => `${row.id}  ${row.live ? 'live' : 'away'}  ${row.busy} taken`).join('\n') : rules.words.no_takers;
+  if (command === 'list-your-tools' && Array.isArray(value.tools)) return value.tools.map(row => `${row.id}  ${short(row.job ?? row.label ?? '', 110)}`).join('\n');
+  if (['give-a-task', 'say-words-to-an-ai-chat'].includes(command) && object(value.task)) return [fill(value.status === 'already-there' ? rules.words.gave_before : rules.words.gave, { id: value.task_id }), ...taskLines(value.task), ...(value.note ? [value.note] : [])].join('\n');
+  if (command === 'take-a-task') return object(value.taken) ? [fill(rules.words.took, { id: value.taken.id }), ...taskLines(value.taken)].join('\n')
     : [value.reason === 'changed' ? fill(rules.words.take_lost, { id: value.task_id, taker: value.task?.taken_by ?? rules.words.another_ai }) : value.reason === 'gone' ? fill(rules.words.take_gone, { id: value.task_id }) : rules.words.nothing_to_take, ...(object(value.task) ? taskLines(value.task) : [])].join('\n');
   if (Object.hasOwn(rules.tasks.actions, command) && typeof value.moved === 'boolean') return [value.moved ? fill(rules.words.moved, { id: value.task_id, from: value.from, to: value.to })
     : fill(rules.words.not_moved, { id: value.task_id, reason: value.reason ?? 'refused' }), ...(object(value.task) ? taskLines(value.task) : [])].join('\n');
@@ -1678,7 +1687,7 @@ export async function serveOnce({ client, me, command, state, rules = settings, 
   // The records the move names: the task, its acceptance target for a finish, and the continuation owner (this AI) for a wait.
   const ids = [taskRef(task.id), ...(action === 'finish' ? [{ type: task.acceptance.target.type, id: task.acceptance.target.id }] : []), ...(action === 'wait' ? [recordRef(me.ai_id)] : [])];
   const moved = await runTaskMove(resource, { tool: action === 'finish' ? rules.tasks.tools.finish : rules.tasks.tools.change,
-    input: { as: me.ai_id, id: task.id, taken_at: task.taken_at, action: rules.tasks.actions[action], ...extra }, read: { ids } });
+    input: { as: me.ai_id, id: task.id, taken_at: task.taken_at, action, ...extra }, read: { ids } });
   // A task that says what is in the way stays taken (an AG-UI agent's interrupt); any other move ends this AI's hold.
   if (!stuck) state.letGo(me.agent_id, task.id);
   await refresh();
@@ -1704,7 +1713,7 @@ export function siteOf({ invoked = process.argv[1] ?? '', home = homedir(), rule
 }
 
 /** The command name of the one site installed on this computer: the one folder `state_folder` (with {cli} the command's name) that
- *  holds a site file. A tool another program runs as its own file (not through the link `setup` puts on PATH) learns its site here.
+ *  holds a site file. A tool another program runs as its own file (not through the link install-the-command-and-each-ai-apps-skill puts on PATH) learns its site here.
  *  Null when no site, or more than one, is installed: it never guesses between sites. */
 export function installedCli({ home = homedir(), rules = settings } = {}) {
   const [before, after] = expand(rules.state_folder, home).split('{cli}');
@@ -1739,63 +1748,49 @@ export function speakFor(site, rules = settings) {
 
 // ── The commands ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-const HELP = `{cli}: see your AIs and their tasks, and run your {site_name}'s tools, from any shell.
+/** What `{cli} help` prints: every row of command.json `commands`, its word, usage and what it says, the general ones first
+ *  and then the task ones, with the flags several commands share. */
+export function helpText({ rules = settings } = {}) {
+  const line = row => {
+    const said = `  {cli} ${row.word}${row.usage ? ` ${row.usage}` : ''}`;
+    return `${said.padEnd(52)} ${row.says}`;
+  };
+  const group = name => rules.commands.rows.filter(row => row.group === name).map(line);
+  return [
+    `{cli}: see your AIs and their tasks, and run your {site_name}'s tools, from any shell.`,
+    '',
+    ...group('general'),
+    `  --pin ID           (run-an-engine-operation, run-a-tool and the wake commands) meet the call at this computer first, then the next --pin in order (repeat it, or give IDs separated by commas; at most ${rules.engine.pins.most})`,
+    `  --upload FILE      (run-an-engine-operation, run-a-tool) send FILE's bytes as the call's raw body (at most ${rules.direct_calls.upload_most_bytes} bytes): a session tool takes it as the file argument its row names (byte_argument)`,
+    `  --timeout SECONDS  wait this long for one try of a call (default ${rules.retry.attempt_seconds}); a try with no answer may still be running: it is asked again under the same request key, up to ${rules.retry.count} more times, which follows that run to its end and never starts it again`,
+    '',
+    '  Tasks (a task is one calendar-task record; its assignees are the record ids that may do it: a person, an AI, anything with a record; none means anyone):',
+    '  {cli} TASK-COMMAND ... --store NAME                 the tasks are rows of your own database\'s tables: NAME is the connection you saved for it (kept for the next command)',
+    ...group('tasks'),
+    '',
+    '  Record ids are <kind>:<name> (ai:codex-on-mac, person:someone). --as ID acts as another id (default: from',
+    '  {CLI}_AGENT or the AI running this). --json prints the answer. --verbose adds the technical details of a refusal.',
+  ].join('\n');
+}
 
-  {cli} setup [--harness claude-code,codex,cursor]   sign in once, put {cli} on PATH, write each app's skill
-  {cli} login [--origin ADDRESS] | logout | whoami    sign in to {site_name} (to another one with its address), sign out, or say who is signed in
-  {cli} connection [--write]                          the address and key source local bridges read, with a command per app
-  {cli} who [--all] [--list FILE]                     your AIs seen lately (--all: every one): ready or away; --list names them by your list:ais as your store holds it
-  {cli} publish [HELD_JSON|-]                         this AI's own record as a keep row (its facts, seen now) for your own store; HELD_JSON is the value your store holds now
-  {cli} tools | call TOOL JSON|-                      your Workshop tools, and run one by its id
-  {cli} connect ADDRESS                               sign in to a remote tool server (an MCP server's https address); then any AI calls its tools by that address
-  {cli} op METHOD JSON|-|@FILE [--pin ID]...           any engine operation by its method (do_one_thing_in_my_account); op --dry-run shows the request and sends nothing
-  --pin ID  meet the op, call or schedule call at this computer first, then the next --pin in order (repeat it, or give IDs separated by commas; at most ${settings.engine.pins.most})
-  --upload FILE      (op, call) send FILE's bytes as the call's raw body (at most ${settings.direct_calls.upload_most_bytes} bytes): a session tool takes it as the file argument its row names (byte_argument)
-  --timeout SECONDS  wait this long for one try of a call (default ${settings.retry.attempt_seconds}); a try with no answer may still be running: it is asked again under the same request key, up to ${settings.retry.count} more times, which follows that run to its end and never starts it again
-  {cli} schedule list [--first-page] | on TOOL WAKE_ID | off TOOL WAKE_ID | cancel RUN_KEY [--pin ID]...   the wakes your tool rows declare (a list reads every page; --first-page prints only the first and the cursor after it): list, switch, or cancel one admitted run (a wake is made, changed or removed in its row's wakes list). Each answer says which computer answered it on its first line; an unpinned list has one block per carried computer
-  {cli} update                                        who updates this command (it never updates itself)
-  ${basename(settings.install.link)} records replay-from-transcripts --since TIME            list the rows this computer's AIs wrote, to keep in your own store (writes nothing)
-
-  Tasks (a task is one calendar-task record; its assignees are the record ids that may do it: a person, an AI, anything with a record; none means anyone):
-  {cli} TASK-COMMAND ... --store NAME                 the tasks are rows of your own database's tables: NAME is the connection you saved for it (kept for the next command)
-  {cli} tasks [ID] [--status S] [--from ID] [--taken-by ID] [--assignee ID] [--limit N]   the newest tasks that match, or one with its result
-  {cli} give WORDS [--to ID]... [--title T] [--priority urgent|high|medium|low] [--outcome TEXT] [--key K] [--wait SECONDS]   give a task (--to: who may take it; repeat for more)
-  {cli} give WORDS --in CHAT | --after ID [--to ID] [--wait SECONDS]   say WORDS to an AI's chat (CHAT: claude-code:new, codex:new, or one a reply named); --after goes on from turn ID; --wait prints the reply
-  {cli} take [ID] [--only-mine]                       take the oldest task you may take (or that one)
-  {cli} who-can-take [--can WORD]... [--live]         the people and AIs that can take a task: live now, and how many tasks each holds
-  {cli} finish ID "RESULT" [--check-file JSON] | fail ID "WHY"   record what came of a task you took (no words: the result is read from standard input, any size; one too long for the task row is kept as a file of your files and the row names it)
-  {cli} tasks ID --result                             print that task's whole result, whether on the row or kept as a file
-  {cli} hand-on ID --to ID [--to ID]... [--because WHY]   hand a task you took, or gave, to whoever is named next (the task waits for them)
-  {cli} plan ID --acceptance-file JSON                save what a task you took must come to, read from the record that shows it (finish checks it)
-  {cli} stuck ID "WORDS" | stuck ID --clear           say what is in the way, or that nothing is now
-  {cli} release ID [--because WHY] [--continuation-file JSON]   give a task back, with an owned next step if you have one
-  {cli} wait ID --continuation-file JSON              block on a bounded next step ({owner, action, after, reason})
-  {cli} resume ID --because "WHAT CHANGED"            resume after reviewing existing effects and the dependency
-  {cli} edit ID [--description WORDS --title TEXT --outcome TEXT --to ID --priority P --source-file JSON --obligations-file JSON]   edit a task you gave
-  {cli} withdraw ID --reason "WHY" | remove ID        take back a task you gave; delete a finished one
-  {cli} serve -- COMMAND ARGS | serve --ag-ui URL     stay ready: run COMMAND (or an AG-UI agent) for each task taken
-
-  Record ids are <kind>:<name> (ai:codex-on-mac, person:someone). --as ID acts as another id (default: from
-  {CLI}_AGENT or the AI running this). --json prints the answer. --verbose adds the technical details of a refusal.`;
-
-/** `schedule`: the wakes the person's tool rows declare (each row's `wakes` list), read and switched at the engine's wake
+/** The wake commands (WAKE_COMMANDS): the wakes the person's tool rows declare (each row's `wakes` list), read and switched at the engine's wake
  *  owner (`engine.wake`: list, switch), and one admitted run cancelled (`engine.cancel`). A call names its method only; the
  *  engine finds the owner. A wake is made, changed or removed in its row's `wakes` list, never here.
  *  Every answer names the computer that answered it (`answered_by`). A list is one block per computer: with --pin, each
  *  pin's own; without, each computer the engine names as carried (carriedNow), so no one computer's wakes stand for all. */
-export async function schedules(client, words, { requestKey, rules = settings, inputFile, route = {}, firstPage = false, readInput = file => readFileSync(file === '-' ? 0 : file, 'utf8') } = {}) {
-  const [action = 'list', ...args] = words;
+export async function schedules(client, [command, ...args], { requestKey, rules = settings, inputFile, route = {}, firstPage = false, readInput = file => readFileSync(file === '-' ? 0 : file, 'utf8') } = {}) {
+  const action = WAKE_COMMANDS[command];
   const { wake } = rules.engine;
   const pins = route.pins ?? [];
   if (action === 'list') {
-    if (args.length) throw new CommandError(`Use ${cliName()} schedule list.`, { status: 2 });
+    if (args.length) throw new CommandError(`Use ${cliName()} list-the-tool-wakes.`, { status: 2 });
     return { computers: await listedByComputer(client, rules, pins, firstPage) };
   }
   if (action === 'on' || action === 'off') {
     const [tool, id, ...extra] = args;
-    need(tool, `Name the tool: ${cliName()} schedule ${action} TOOL WAKE_ID.`);
-    need(id, `Name the wake id: ${cliName()} schedule ${action} TOOL WAKE_ID.`);
-    if (extra.length) throw new CommandError(`Use ${cliName()} schedule ${action} TOOL WAKE_ID.`, { status: 2 });
+    need(tool, `Name the tool: ${cliName()} ${command} TOOL WAKE_ID.`);
+    need(id, `Name the wake id: ${cliName()} ${command} TOOL WAKE_ID.`);
+    if (extra.length) throw new CommandError(`Use ${cliName()} ${command} TOOL WAKE_ID.`, { status: 2 });
     if (inputFile === undefined) return answeredBySwitch(client, rules, await opWhole(client, null, wake.switch, { tool, id, on: action === 'on' }, { requestKey, route }), pins);
     if (action === 'off') throw new CommandError(rules.words.schedule_input_off, { status: 2 });
     const input = switchInput(inputFile, readInput, rules);
@@ -1809,11 +1804,11 @@ export async function schedules(client, words, { requestKey, rules = settings, i
   }
   if (action === 'cancel') {
     const [run, ...extra] = args;
-    need(run, `Name the exact admitted run key: ${cliName()} schedule cancel RUN_KEY.`);
-    if (extra.length) throw new CommandError(`Use ${cliName()} schedule cancel RUN_KEY.`, { status: 2 });
+    need(run, `Name the exact admitted run key: ${cliName()} cancel-a-run-a-wake-started RUN_KEY.`);
+    if (extra.length) throw new CommandError(`Use ${cliName()} cancel-a-run-a-wake-started RUN_KEY.`, { status: 2 });
     return opWhole(client, null, rules.engine.cancel, { run }, { requestKey, route });
   }
-  throw new CommandError(`Unknown schedule command ${action}. Run ${cliName()} help.`, { status: 2 });
+  throw new CommandError(`Unknown wake command ${command}. Run ${cliName()} help.`, { status: 2 });
 }
 
 /** The computers the engine names as carried now. A read is asked with a pin no computer of the person's has; the meeting
@@ -1923,7 +1918,7 @@ const timeoutOf = value => {
  * journal sees one run. The engine ends the run at `until` too, so the wait asked for is also the run's limit.
  * A session call (`call` beside `tool`) is sent as given: the engine takes `until` only on a run, and a call that names it is
  * refused as tools_run_input_refused (trillion-rust src/tool_runs/tools.rs, a call names tool, input, call and byte_upload
- * alone). From 3:59 PM CST Nov 21 2026 every `op tools:run {tool: tool:your-files, call}` with --timeout was refused so.
+ * alone). From 3:59 PM CST Nov 21 2026 every `op tools:run {tool: tool:your-files, call}` (the engine-operation command's name then) with --timeout was refused so.
  */
 export function withUntil(method, input, { requestKey = null, timeoutSeconds, state = null, rules = settings, now = Date.now } = {}) {
   if (method !== rules.engine.tools_run || timeoutSeconds === undefined || !input || typeof input !== 'object' || Array.isArray(input) || input.until !== undefined || input.call !== undefined) return input;
@@ -1968,7 +1963,7 @@ export async function keepPublished(resource, client, context, { rules = setting
   return { kept: id, live: row.value.live };
 }
 
-/** What `give` says about when the receiver sees the task: each assignee reads it when it next reads its tasks; anyone's
+/** What give-a-task says about when the receiver sees the task: each assignee reads it when it next reads its tasks; anyone's
  *  when someone next takes it. */
 export function giveNote(task, rules = settings) {
   const assignees = Array.isArray(task?.assignees) ? task.assignees : [];
@@ -1977,7 +1972,7 @@ export function giveNote(task, rules = settings) {
 
 /** Where a local bridge finds this computer's engine: the address and where the credential this command holds lives (never
  *  the credential), rewritten whenever it changes, so a rotated key never breaks a bridge that reads this file. A sign-in
- *  `login` made is held only by this command (its pass is renewed here and handed to nobody), so a recipe that sends a key
+ *  the sign-in `sign-in` made is held only by this command (its pass is renewed here and handed to nobody), so a recipe that sends a key
  *  (`{key_env}` in its template) is offered only while a key is what this command holds. */
 export function connectionOf({ origin, store, credential = null, rules = settings, account = null, at = new Date().toISOString() }) {
   const signedIn = credential?.kind === 'sign-in';
@@ -2027,7 +2022,7 @@ async function knownAs(context, client) {
 
 const refusedBy = error => error instanceof CommandError && (error.status === 3 || error.notTaken === true);
 
-/** `{cli} login`: the person is known as the credential this computer keeps names them, else one browser sign-in is made (never more
+/** `{cli} sign-in`: the person is known as the credential this computer keeps names them, else one browser sign-in is made (never more
  *  than one per run: a kept credential the engine refuses, for any reason, never blocks it), and then they are known. A new sign-in
  *  that is refused too is said with the engine's reason; nothing is tried again. */
 async function login(context, { again = false } = {}) {
@@ -2044,7 +2039,7 @@ async function login(context, { again = false } = {}) {
       try {
         const known = await knownAs(context, client);
         keepConnection(context, client, known.account);
-        return `${signedInWords(client.credential)}${await carriedWords(context)}`;
+        return signedInWords(client.credential);
       } catch (error) {
         // A kept credential the engine refuses is no sign-in: the person signs in again. Anything else (an engine that did not answer) is said.
         if (!refusedBy(error)) throw error;
@@ -2079,7 +2074,7 @@ async function login(context, { again = false } = {}) {
   const client = await signedInClient(context);
   const known = await knownAs(context, client).catch(error => { throw refusedBy(error) ? new CommandError(fill(settings.words.refused_new, { why: error.why ?? error.message }), { status: 3, detail: error.detail }) : error; });
   keepConnection(context, client, known.account);
-  return `${signedInWords(client.credential)}${await carriedWords(context)}`;
+  return signedInWords(client.credential);
 }
 
 async function logout(context) {
@@ -2097,7 +2092,7 @@ async function logout(context) {
 
 async function serve(context) {
   const agUi = context.flags['ag-ui'] ?? null;
-  if (!context.rest.length && !agUi) throw new CommandError(`Say what runs each task: ${cliName()} serve -- COMMAND ARGS (the task's words arrive on its standard input), or ${cliName()} serve --ag-ui URL (an AG-UI agent).`, { status: 2 });
+  if (!context.rest.length && !agUi) throw new CommandError(`Say what runs each task: ${cliName()} keep-taking-tasks-and-run-each-one -- COMMAND ARGS (the task's words arrive on its standard input), or ${cliName()} keep-taking-tasks-and-run-each-one --ag-ui URL (an AG-UI agent).`, { status: 2 });
   if (agUi && !/^https?:\/\//.test(agUi)) throw new CommandError('--ag-ui is the address of an AG-UI agent, starting http:// or https://.', { status: 2 });
   // An AG-UI agent keeps one thread per task: the task's id is its thread.
   const runImpl = agUi ? (_command, task, options) => runOnAgUi(agUi, { handoff_id: task.id, words: wordsOf(task) }, { ...options, fetchImpl: context.fetchImpl }) : runTask;
@@ -2115,18 +2110,18 @@ async function serve(context) {
 }
 
 
-/** `{cli} update`: this program does not fetch code. The installed copy follows the Workshop copy the engine
- *  keeps current (workshopProgram), and `{cli} setup` run from a newer Workshop program refreshes the installed files. */
+/** `{cli} say-who-updates-this-command`: this program does not fetch code. The installed copy follows the Workshop copy the
+ *  engine keeps current (workshopProgram), and `{cli} install-the-command-and-each-ai-apps-skill` run from a newer Workshop
+ *  program refreshes the installed files. */
 export function updateWords({ rules = settings } = {}) {
   return rules.update.workshop;
 }
 
-/** `records replay-from-transcripts`: the rows this computer's AIs wrote, read from their transcripts
+/** `write-an-inventory-of-the-rows-this-computers-ais-wrote`: the rows this computer's AIs wrote, read from their transcripts
  *  (replay-recorded-writes.mjs, which reads shell lines with this program's own parser and names). It writes only the
  *  inventory folder and needs no credential; its rows are kept in the person's own store by whoever restores them. */
-async function records(context, words) {
+async function records(context) {
   const { flags } = context;
-  if (words[0] !== 'replay-from-transcripts') throw new CommandError('Name what to do: records replay-from-transcripts --since TIME.', { status: 2 });
   const replay = await import('./replay-recorded-writes.mjs');
   const host = { parseArgs, expand, settings, programs: new Set([basename(expand(settings.install.link)), basename(fileURLToPath(import.meta.url))]) };
   if (flags.write !== undefined) throw new CommandError('Nothing is written from here: keep the inventory\'s rows in your own store, in its own language.', { status: 2 });
@@ -2134,7 +2129,7 @@ async function records(context, words) {
   return JSON.stringify(await replay.dryRun({ host, since: flags.since, env: context.env, home: context.transcriptHome }), null, 2);
 }
 
-// The input of op and call: the JSON on the command line, `-` for standard input, or `@FILE` for a file, so a person's data
+// The input of run-an-engine-operation and run-a-tool: the JSON on the command line, `-` for standard input, or `@FILE` for a file, so a person's data
 // (a booker's name and email for a backfilled fact, Nov 21 2026) need never sit in the process list. A file over
 // direct_calls.input_file_most_bytes is refused before it is read.
 const readJson = async (raw, example, { stdin = process.stdin, rules = settings } = {}) => {
@@ -2157,7 +2152,7 @@ const kept = async work => { try { return await work; } catch (error) { throw er
 
 const readStdin = async stream => { const chunks = []; for await (const chunk of stream) chunks.push(chunk); return Buffer.concat(chunks); };
 
-/** The result of task `id` in a `tasks ID` answer, as text; a refusal when the task is not there or has none. */
+/** The result of task `id` in a `show-a-task ID` answer, as text; a refusal when the task is not there or has none. */
 function taskResultOf(answer, id) {
   const result = answer?.tasks?.[0]?.result;
   if (typeof result !== 'string') throw new CommandError(fill(settings.words.no_result, { id }), { status: 1 });
@@ -2199,10 +2194,9 @@ async function taskCommand(client, context, { command, call, flags, requestKey, 
   const withoutKeep = answer => { const { keep: _keep, ...rest } = answer; return rest; };
   const readOne = async id => shownOf((await readFor(resource, { ids: [taskRef(id)] }))[0] ?? null);
   if (call.call === 'see') {
-    if (flags.result === true && !call.input.id) throw new CommandError(`Name the task: ${cliName()} tasks ID --result.`, { status: 2 });
     const answer = await runTaskMove(resource, { tool: tools.see, input: call.input, key: requestKey, read: call.read });
-    if (flags.result === true) return printResult(await kept(readResult(resultFilesClient(client), taskResultOf(answer.result, call.input.id), settings)), stdout);
-    return print('tasks', withoutKeep(answer.result));
+    if (command === 'print-a-tasks-whole-result') return printResult(await kept(readResult(resultFilesClient(client), taskResultOf(answer.result, call.input.id), settings)), stdout);
+    return print(command, withoutKeep(answer.result));
   }
   if (call.call === 'give') {
     // The next turn of a conversation: the chat and the taker come from the turn it follows (its result's in and to),
@@ -2221,7 +2215,7 @@ async function taskCommand(client, context, { command, call, flags, requestKey, 
     const answer = await runTaskMove(resource, { tool: tools.give, input: call.input, key: requestKey, read: call.read });
     if (!answer.kept) throw new CommandError(settings.words.not_written, { status: 4 });
     const given = withoutKeep(answer.result);
-    if (call.wait === undefined) return print('give', { ...given, note: giveNote(given.task) });
+    if (call.wait === undefined) return print(command, { ...given, note: giveNote(given.task) });
     const seconds = Number(call.wait);
     if (!Number.isFinite(seconds) || seconds <= 0) throw new CommandError('--wait is a number of seconds.', { status: 2 });
     const done = await waitFor(async () => {
@@ -2233,23 +2227,23 @@ async function taskCommand(client, context, { command, call, flags, requestKey, 
       const turnSaid = done.source?.kind === settings.tasks.turn_source_kind && typeof done.result === 'string' && !flags.json
         ? (() => { try { const said = JSON.parse(done.result); return object(said) && typeof said.reply === 'string' ? said : null; } catch { return null; } })() : null;
       if (turnSaid) return `${turnSaid.reply}\n\n${fill(settings.words.turn_next, { id: done.id, ai: turnSaid.ai ?? '', on: turnSaid.on ?? '', cli: cliName() })}\n`;
-      return print('tasks', { tasks: [done], more: false });
+      return print('show-a-task', { tasks: [done], more: false });
     }
-    return print('give', { ...given, note: [giveNote(given.task), fill(settings.words.not_finished, { seconds, id: given.task_id })].join(' ') });
+    return print(command, { ...given, note: [giveNote(given.task), fill(settings.words.not_finished, { seconds, id: given.task_id })].join(' ') });
   }
   if (call.call === 'take') {
     const answer = await runTaskMove(resource, { tool: tools.take, input: call.input, key: requestKey, read: call.read });
     if (!answer.kept) {
       const id = answer.result.taken?.id ?? call.input.id;
-      return print('take', { taken: null, tried: answer.result.tried ?? 0, task_id: id, reason: 'changed', task: await readOne(id) });
+      return print(command, { taken: null, tried: answer.result.tried ?? 0, task_id: id, reason: 'changed', task: await readOne(id) });
     }
     const taken = answer.result.taken;
     if (object(taken)) state.hold(me.agent_id, taken);
-    return print('take', withoutKeep(answer.result));
+    return print(command, withoutKeep(answer.result));
   }
   if (call.call === 'who') {
     const answer = await runTaskMove(resource, { tool: tools.who, input: call.input, key: requestKey, read: call.read });
-    return print('who-can-take', withoutKeep(answer.result));
+    return print(command, withoutKeep(answer.result));
   }
   // A move by id: the task is read first, so a move is made on the task as it is, with the claim it holds.
   const id = call.input.id;
@@ -2268,7 +2262,7 @@ async function taskCommand(client, context, { command, call, flags, requestKey, 
   if (!answer.kept) return print(command, { task_id: id, moved: false, from: task.status, to: null, reason: 'changed', task: await readOne(id) });
   const moved = withoutKeep(answer.result);
   // A move that clears the claim ends this AI's hold on the task (hand-on and resume clear the taker too).
-  if (moved.moved && ['finish', 'fail', 'release', 'hand-on', 'resume', 'withdraw', 'remove'].includes(command)) state.letGo(holderOf(me, state.held(), id), id);
+  if (moved.moved && ['finish', 'fail', 'release', 'hand-on', 'resume', 'withdraw', 'remove'].includes(call.input.action)) state.letGo(holderOf(me, state.held(), id), id);
   return print(command, moved);
 }
 
@@ -2276,8 +2270,8 @@ export async function main(argv, seams = {}) {
   if (seams.site) speakFor(seams.site);
   const parsed = parseArgs(argv);
   const [command = 'help', ...spoken] = parsed.words;
-  // finish and fail with no result words (or `-`) take the result from standard input, as bytes of any size.
-  const fromStdin = (command === 'finish' || command === 'fail') && spoken.length > 0 && (spoken.length === 1 || (spoken.length === 2 && spoken[1] === '-'));
+  // finish-a-task and mark-a-task-failed with no result words (or `-`) take the result from standard input, as bytes of any size.
+  const fromStdin = (command === 'finish-a-task' || command === 'mark-a-task-failed') && spoken.length > 0 && (spoken.length === 1 || (spoken.length === 2 && spoken[1] === '-'));
   const stdinBytes = fromStdin ? await readStdin(seams.stdin ?? process.stdin) : null;
   const words = fromStdin ? [spoken[0], stdinBytes.toString('utf8')] : spoken;
   const flags = parsed.flags;
@@ -2293,45 +2287,47 @@ export async function main(argv, seams = {}) {
   context.carry = seams.carry ?? (seams.state ? null : () => carryThisComputer(context));
   const print = (name, answer) => (flags.json ? JSON.stringify(answer, null, 2) : render(name, answer));
   const engine = settings.engine;
-  if (command === 'help' || flags.help) return fill(HELP, settings.site ? { ...settings.site, CLI: settings.site.cli.toUpperCase().replace(/-/g, '_') } : {});
-  if (command === 'login') return login(context, { again: flags.again === true });
-  if (command === 'logout') return logout(context);
-  if (command === 'connection') {
+  if (command === 'help' || flags.help) return fill(helpText(), settings.site ? { ...settings.site, CLI: settings.site.cli.toUpperCase().replace(/-/g, '_') } : {});
+  if (!COMMAND_WORDS.has(command)) throw new CommandError(`Unknown command ${command}. Run ${cliName()} help.`, { status: 2 });
+  if (command === 'sign-in') return login(context, { again: flags.again === true });
+  if (command === 'sign-out') return logout(context);
+  if (command === 'make-this-computer-reachable-from-anywhere') return carriedWords(context);
+  if (command === 'show-the-address-and-key-source-ai-apps-connect-with' || command === 'save-the-address-and-key-source-ai-apps-connect-with') {
     const credential = await credentialFor({ env, store: context.store, grants: context.grants, fetchImpl: context.fetchImpl }).catch(() => null);
     // Said from the credential held now; the kept file is only what a bridge reads, and is rewritten from this with --write.
     const kept = credential === null && context.state.connection() ? context.state.connection()
       : connectionOf({ origin: (doorFor({ asked: context.asked, declared: context.declared, credential, localMcp: context.localMcp() })).origin, store: context.store, credential });
-    if (flags.write === true) context.state.keepConnection(kept);
+    if (command === 'save-the-address-and-key-source-ai-apps-connect-with') context.state.keepConnection(kept);
     return flags.json ? JSON.stringify(kept, null, 2) : [`${kept.mcp_url}  (${kept.key_source.kind === 'sign-in' ? 'signed in' : 'key'}: ${kept.key_source.where})`, ...kept.recipes.map(row => `${row.label}: ${row.command}`)].join('\n');
   }
-  if (command === 'setup') {
+  if (command === 'install-the-command-and-each-ai-apps-skill') {
     const only = flags.harness ? String(flags.harness).split(',') : null;
-    const lines = [await login(context)];
+    const lines = [];
     for (const row of installProgram()) lines.push(`${row.outcome}: ${row.path}${row.note ? ` (${row.note})` : ''}`);
     const skills = installSkills({ only });
     for (const row of skills) lines.push(`${row.outcome}: ${row.app} skill ${row.path}${row.note ? ` (${row.note})` : ''}`);
     if (!skills.length) lines.push('No AI app folders were found here; name one with --harness claude-code,codex,cursor.');
     return lines.join('\n');
   }
-  if (command === 'records') return records(context, words);
-  if (command === 'update') return updateWords();
+  if (command === 'write-an-inventory-of-the-rows-this-computers-ais-wrote') return records(context);
+  if (command === 'say-who-updates-this-command') return updateWords();
   // The carrier's key, on descriptor 3 only (the carrier's credential command), never on the output.
-  if (command === 'carrier-key') {
+  if (command === 'print-the-carrier-key-on-descriptor-3') {
     const key = carrierKeyStore().read();
     if (!key) throw new CommandError(fill(settings.words.not_carried, { why: 'no key is kept here' }), { status: 3 });
     writeSync(3, key.private);
     return '';
   }
-  if (command === 'serve') return serve(context);
-  if (!TASK_COMMANDS.has(command) && !['whoami', 'tools', 'connect', 'call', 'op', 'who', 'publish', 'schedule'].includes(command)) throw new CommandError(`Unknown command ${command}. Run ${cliName()} help.`, { status: 2 });
-  // `call` takes the same --pin as `op` and `schedule`: one reader of the flag, so the documented `call TOOL JSON` reaches a
-  // pinned computer (Nov 28 2026: a call on a pinned computer said "Nothing was sent" and had to be sent as op tools:run).
-  const pinned = command === 'op' || command === 'call' || command === 'schedule' ? pinRouteOf(flags) : {};
-  if (command === 'call' || command === 'op') {
+  if (command === 'keep-taking-tasks-and-run-each-one') return serve(context);
+  // run-a-tool takes the same --pin as run-an-engine-operation and the wake commands: one reader of the flag, so the documented
+  // `run-a-tool TOOL JSON` reaches a pinned computer (Nov 28 2026: a call on a pinned computer said "Nothing was sent").
+  const direct = Object.hasOwn(settings.direct_calls.flags, command);
+  const pinned = direct || Object.hasOwn(WAKE_COMMANDS, command) ? pinRouteOf(flags) : {};
+  if (direct) {
     const known = settings.direct_calls.flags[command];
     const unknown = Object.keys(flags).find(name => !known.includes(name));
     if (unknown !== undefined) throw new CommandError(fill(settings.words.unknown_flag, { command, flag: unknown, known: known.map(name => `--${name}`).join(', ') }), { status: 2 });
-    if (flags['dry-run'] === true) {
+    if (command === 'print-an-engine-request-without-sending-it') {
       const request = { ...(flags.address ? { address: flags.address } : {}), method: opMethod(words[0]), ...pinned,
         request_key: flags['request-key'] ?? randomUUID(), input: await readJson(words[1], '{"id": "..."}') };
       return JSON.stringify(request, null, 2);
@@ -2342,17 +2338,19 @@ export async function main(argv, seams = {}) {
   const call = TASK_COMMANDS.has(command) ? argumentsFor(command, { words, flags }, { me: context.me, held: context.state.held(), requestKey }) : null;
   const client = await signedInClient(context);
   // A call that went to another door because this computer declares no local door says so (with --verbose, every place looked at): it never falls through unsaid.
-  const direct = command === 'call' || command === 'op';
   const say = direct ? (seams.say ?? (text => process.stderr.write(`${text}\n`))) : null;
   if (direct && !context.asked && !client.door.local && context.localMcp() === null) say(noLocalDoorWords(client.door, { verbose: flags.verbose === true }));
   // A move the task rows do not allow is said in the rows' own words, as a refusal (status 1), never as a program failure.
   if (call) return taskCommand(client, context, { command, call, flags, requestKey, stdinBytes, stdout: seams.stdout ?? process.stdout, print })
     .catch(error => { throw error?.code === 'tool_refused' ? new CommandError(error.message, { status: 1 }) : error; });
-  if (command === 'publish') {
-    // With a tasks store, this AI's record is kept there, where give and who read it (users rows, tasks.store.ai_type);
-    // a printed keep row nobody applied left every chat unready and refused as an assignee (Nov 21 2026).
+  if (command === 'keep-this-ais-record-in-the-tasks-store') {
+    // This AI's record is kept in the tasks store, where give-a-task and list-your-ais-and-what-each-is-doing read it (users
+    // rows, tasks.store.ai_type); a printed keep row nobody applied left every chat unready and refused as an assignee (Nov 21 2026).
     const store = tasksStoreOf(context);
-    if (store && words[0] === undefined) return JSON.stringify(await keepPublished(resourceOf(client, { store }), client, context), null, 2);
+    if (!store) throw new CommandError(settings.words.no_tasks_store, { status: 2 });
+    return JSON.stringify(await keepPublished(resourceOf(client, { store }), client, context), null, 2);
+  }
+  if (command === 'print-this-ais-record-as-a-row-to-keep') {
     const held = words[0] === undefined ? null : await readJson(words[0], '{"kind": "cli"}');
     return JSON.stringify(await publishRecord(client, context, { held }), null, 2);
   }
@@ -2367,14 +2365,14 @@ export async function main(argv, seams = {}) {
       : [signedInWords(client.credential), fill(settings.words.whoami_where, { where: client.door.local ? settings.words.this_mac : new URL(client.door.mcp).host }), fill(settings.words.whoami_ai, { ai: ai_id }), fill(settings.words.whoami_facts, { facts: [app, model, provider, computer].filter(Boolean).join(', ') }),
         ...(flags.verbose === true ? [`account ${account}`, ...(held_as.length ? [`tasks taken before this session had its own id are finished as ${held_as.join(', ')}`] : []), `door ${client.door.mcp}`] : [])].join('\n');
   }
-  if (command === 'schedule') {
+  if (Object.hasOwn(WAKE_COMMANDS, command)) {
     const requestKey = flags['request-key'] ?? randomUUID();
-    if (requestKey.length > 160) throw new CommandError('A schedule --request-key may be at most 160 characters so its per-step keys remain unique.', { status: 2 });
-    return print('schedule', await schedules(client, words, { requestKey, rules: settings, inputFile: flags.input, route: pinned, firstPage: flags['first-page'] === true }));
+    if (requestKey.length > 160) throw new CommandError('A wake command\'s --request-key may be at most 160 characters so its per-step keys remain unique.', { status: 2 });
+    return print(command, await schedules(client, [command, ...words], { requestKey, rules: settings, inputFile: flags.input, route: pinned, firstPage: flags['first-page'] === true }));
   }
-  if (command === 'tools') return print('tools', { tools: await allPages(client, null, engine.tools_list, {}, 'tools') });
-  if (command === 'connect') return JSON.stringify(await connectToolServer(client, words[0], { origin: context.state.site() }), null, 2);
-  if (command === 'call' || command === 'op') {
+  if (command === 'list-your-tools') return print(command, { tools: await allPages(client, null, engine.tools_list, {}, 'tools') });
+  if (command === 'sign-in-to-a-remote-tool-server') return JSON.stringify(await connectToolServer(client, words[0], { origin: context.state.site() }), null, 2);
+  if (direct) {
     // An answer too large for one reply is read page by page, joined and checked (opWhole) before it is printed.
     const whole = answer => (typeof answer === 'string' ? answer : JSON.stringify(answer, null, 2));
     // One send, and at most one more: an unpinned call refused because its credential is kept only on another computer
@@ -2389,8 +2387,8 @@ export async function main(argv, seams = {}) {
       say(answeredByWords(sent.client.door, sent.pins.length ? sent.pins : pinned.pins, { verbose: flags.verbose === true }));
       return sent.answer;
     };
-    if (command === 'call') {
-      const tool = need(words[0], `Name the tool: ${cliName()} call TOOL JSON, with an id from ${cliName()} tools.`);
+    if (command === 'run-a-tool') {
+      const tool = need(words[0], `Name the tool: ${cliName()} run-a-tool TOOL JSON, with an id from ${cliName()} list-your-tools.`);
       const input = await readJson(words[1], '{"text": "..."}');
       const timeoutSeconds = flags.timeout === undefined ? undefined : timeoutOf(flags.timeout);
       const request = withUntil(engine.tools_run, { tool, input }, { requestKey: flags['request-key'] ?? null, timeoutSeconds, state: context.state });
@@ -2403,7 +2401,7 @@ export async function main(argv, seams = {}) {
     return sendOnce((at, route) => opWhole(at, flags.address ?? null, method, request, { requestKey: flags['request-key'], route, upload: uploadOf(flags.upload) }),
       async (_at, pins) => pins);
   }
-  if (command === 'who') {
+  if (command === 'list-your-ais-and-what-each-is-doing') {
     const now = Date.now();
     const { account } = await client.whoami();
     // Who may take work: the records of who_types, handed in with the tasks held now, so each one's busy count is read too.
@@ -2415,7 +2413,7 @@ export async function main(argv, seams = {}) {
     const list = flags.list === undefined ? null : readJsonFile(flags.list, 'the list', '{"title_field": "name", "fields": [...]}');
     const names = list === null ? [] : await namesOf(client, shown.map(row => row.value ?? {}), list);
     const ais = shown.map((row, at) => aiOf(row, { name: names[at] ?? null, now, owner: account }));
-    return print('who', { you: account, all: flags.all === true, groups: groupsOf(ais, { you: account }), hidden: rows.length - shown.length });
+    return print(command, { you: account, all: flags.all === true, groups: groupsOf(ais, { you: account }), hidden: rows.length - shown.length });
   }
 }
 
@@ -2497,7 +2495,7 @@ export function appNodeToRunUnder({ rules = settings, execPath = process.execPat
   return appNode !== null && appNode !== real(execPath) ? appNode : null;
 }
 
-// Run when started as a program (directly, or through the link setup puts on PATH).
+// Run when started as a program (directly, or through the link install-the-command-and-each-ai-apps-skill puts on PATH).
 const startedAsProgram = (() => { try { return realpathSync(process.argv[1] ?? '') === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } })();
 if (startedAsProgram) {
   // The site this command speaks for, first: its folders, its app and what it follows are the site's.

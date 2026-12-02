@@ -104,30 +104,30 @@ const seams = (said, extra = {}) => ({ env: { CLAUDECODE: '1' }, store: { read: 
 test('a reply names the door that answered, and the computers it was pinned to', async () => {
   const local = { localDoor: () => 'http://127.0.0.1:8788/mcp' };
   const said = [];
-  await main(['op', 'tools:read', '{}'], seams(said, local));
+  await main(['run-an-engine-operation', 'tools:read', '{}'], seams(said, local));
   assert.deepEqual(said, ['Answered by Example on this computer.']);
   const pinned = [];
-  await main(['call', 'tool:x', '{}', '--pin', 'computer-a,computer-b'], seams(pinned, local));
+  await main(['run-a-tool', 'tool:x', '{}', '--pin', 'computer-a,computer-b'], seams(pinned, local));
   assert.deepEqual(pinned, ['Answered by Example. Pinned to computer computer-a, computer-b.']);
   const verbose = [];
-  await main(['op', 'tools:read', '{}', '--verbose'], seams(verbose, local));
+  await main(['run-an-engine-operation', 'tools:read', '{}', '--verbose'], seams(verbose, local));
   assert.deepEqual(verbose, ['Answered by Example on this computer. The door was http://127.0.0.1:8788/mcp.']);
 });
 
 test('a pinned call is sent to the door that meets the pin, and says so with the pin', async () => {
   const said = [], sent = [];
   const fetchImpl = async (url, init) => { sent.push(url); return fakeDoor().fetchImpl(url, init); };
-  await main(['op', 'tools:read', '{}', '--pin', 'computer-a'], seams(said, { fetchImpl, localDoor: () => 'http://127.0.0.1:8788/mcp' }));
+  await main(['run-an-engine-operation', 'tools:read', '{}', '--pin', 'computer-a'], seams(said, { fetchImpl, localDoor: () => 'http://127.0.0.1:8788/mcp' }));
   assert.deepEqual([...new Set(sent)], ['https://example.test/mcp']);
   assert.deepEqual(said, ['Answered by Example. Pinned to computer computer-a.']);
 });
 
 test('a call with no local door says so before the door that answered, and never goes there unsaid', async () => {
   const said = [];
-  await main(['op', 'tools:read', '{}'], seams(said, { localDoor: () => null }));
+  await main(['run-an-engine-operation', 'tools:read', '{}'], seams(said, { localDoor: () => null }));
   assert.deepEqual(said, ['Example on this computer was not found, so this call went to Example.', 'Answered by Example.']);
   const verbose = [];
-  await main(['op', 'tools:read', '{}', '--verbose'], seams(verbose, { localDoor: () => null }));
+  await main(['run-an-engine-operation', 'tools:read', '{}', '--verbose'], seams(verbose, { localDoor: () => null }));
   assert.match(verbose[0], /^Example on this computer was not found, so this call went to Example\. Looked for it at .+; the door was https:\/\/example\.test\/mcp\.$/);
   assert.equal(verbose[1], 'Answered by Example. The door was https://example.test/mcp.');
 });
@@ -135,6 +135,6 @@ test('a call with no local door says so before the door that answered, and never
 test('a door the person named is not a fall-through: no "not found" line, but the answer still names its door', async () => {
   const said = [];
   const key = `nm_${'cd'.repeat(16)}`;
-  await main(['op', 'tools:read', '{}', '--origin', 'https://named.test'], seams(said, { localDoor: () => null, grants: { where: 'x', read: () => null, write() {}, forget() {} }, store: { read: () => key, where: 'test key' }, env: { CLAUDECODE: '1', EXAMPLE_KEY: key } }));
+  await main(['run-an-engine-operation', 'tools:read', '{}', '--origin', 'https://named.test'], seams(said, { localDoor: () => null, grants: { where: 'x', read: () => null, write() {}, forget() {} }, store: { read: () => key, where: 'test key' }, env: { CLAUDECODE: '1', EXAMPLE_KEY: key } }));
   assert.deepEqual(said, ['Answered by Example.']);
 });

@@ -99,9 +99,9 @@ test('--timeout SECONDS is how long one try waits: any whole number from 1, no u
     fetchImpl, wait: async () => {}, localDoor: () => null, computerName: 'Mac', model: null, place: () => ({}),
   });
   for (const value of ['0', '-3', '1.5', 'soon']) {
-    await assert.rejects(run(['call', 'tool:any', '{}', '--timeout', value], silentDoor().fetchImpl), error => { assert.equal(error.status, 2); assert.match(error.message, /whole number of seconds, at least 1/); return true; }, `--timeout ${value}`);
+    await assert.rejects(run(['run-a-tool', 'tool:any', '{}', '--timeout', value], silentDoor().fetchImpl), error => { assert.equal(error.status, 2); assert.match(error.message, /whole number of seconds, at least 1/); return true; }, `--timeout ${value}`);
   }
   const silent = silentDoor();
-  await assert.rejects(run(['op', 'wake:list', '{}', '--timeout', '1'], silent.fetchImpl), /did not answer after 11 tries/);
+  await assert.rejects(run(['run-an-engine-operation', 'wake:list', '{}', '--timeout', '1'], silent.fetchImpl), /did not answer after 11 tries/);
   assert.equal(silent.bodies.length, settings.retry.count + 1);
 });

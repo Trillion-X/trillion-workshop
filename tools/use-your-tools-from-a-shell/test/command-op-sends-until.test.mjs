@@ -51,7 +51,7 @@ test('op tools:run --timeout sends until in the request, the same on a second co
     sent.push(body.params.arguments.input);
     return Response.json({ jsonrpc: '2.0', id: body.id, result: { structuredContent: { result: { ok: true } }, content: [] } });
   };
-  const run = () => main(['op', RUN, '{"tool":"tool:x","input":{}}', '--timeout', '600', '--request-key', 'long-run-1', '--origin', ORIGIN], {
+  const run = () => main(['run-an-engine-operation', RUN, '{"tool":"tool:x","input":{}}', '--timeout', '600', '--request-key', 'long-run-1', '--origin', ORIGIN], {
     env: { EXAMPLE_KEY: KEY }, store: { read: () => KEY, where: 'test key' }, grants: noGrants, state,
     fetchImpl, wait: async () => {}, localDoor: () => null, computerName: 'Mac', model: null, place: () => ({}),
   });

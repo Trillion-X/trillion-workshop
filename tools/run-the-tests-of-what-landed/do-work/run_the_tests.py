@@ -11,7 +11,7 @@ def sql(statement, params=()):
                        "statement_timeout_ms": 20000})
     seen = []
     for _ in range(5):
-        out = subprocess.run([CLI_PATH, "call", "tool:run-sql-in-my-database", call, "--timeout", "90"],
+        out = subprocess.run([CLI_PATH, "run-a-tool", "tool:run-sql-in-my-database", call, "--timeout", "90"],
                              capture_output=True, text=True, timeout=400)
         try:
             return json.loads(out.stdout)["result"]["rows"]

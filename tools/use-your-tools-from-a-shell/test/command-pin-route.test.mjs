@@ -18,9 +18,9 @@ speakFor({ cli: 'example', site_name: 'Example' });
 
 const KEY = `nm_${'ab'.repeat(16)}`;
 const noGrants = { where: 'test sign-in', read: () => null, write: () => {}, forget: () => {} };
-const WRITE = ['op', 'wake:switch', '{"tool":"tool:x","id":"daily","on":false}'];
-const READ = ['op', 'wake:list', '{"kind":"due-time"}'];
-const SWITCH = ['schedule', 'on', 'tool:x', 'daily'];
+const WRITE = ['run-an-engine-operation', 'wake:switch', '{"tool":"tool:x","id":"daily","on":false}'];
+const READ = ['run-an-engine-operation', 'wake:list', '{"kind":"due-time"}'];
+const SWITCH = ['switch-on-a-tool-wake', 'tool:x', 'daily'];
 
 /** A fake door that answers every call with what it was asked; every request body is kept. */
 const run = argv => {
@@ -49,7 +49,7 @@ test('op --pin A --pin B sends pins ["A","B"] beside method, request_key and inp
   assert.deepEqual(sent.input, { tool: 'tool:x', id: 'daily', on: false });
   assert.deepEqual(Object.keys(sent).sort(), ['input', 'method', 'pins', 'request_key']);
 
-  const listed = run([...READ, '--pin', 'mac-a,mac_b', '--pin', 'third', '--dry-run', '--request-key', 'k-2']);
+  const listed = run(['print-an-engine-request-without-sending-it', ...READ.slice(1), '--pin', 'mac-a,mac_b', '--pin', 'third', '--request-key', 'k-2']);
   assert.deepEqual(JSON.parse(await listed.result), { method: 'wake:list', request_key: 'k-2', pins: ['mac-a', 'mac_b', 'third'], input: { kind: 'due-time' } });
   assert.equal(listed.asked.length, 0, 'a dry run sends nothing');
 });
@@ -60,7 +60,7 @@ test('schedule on TOOL ID --pin A sends the pins with the switch, and schedule l
   const switches = envelopes(asked).filter(sent => sent.method === 'wake:switch');
   assert.deepEqual(switches.map(sent => [sent.input, sent.pins]), [[{ tool: 'tool:x', id: 'daily', on: true }, ['mac-a']]]);
 
-  const listing = run(['schedule', 'list', '--pin', 'mac-a']);
+  const listing = run(['list-the-tool-wakes', '--pin', 'mac-a']);
   await listing.result;
   assert.deepEqual(envelopes(listing.asked).map(sent => [sent.method, sent.pins]), [['wake:list', ['mac-a']]]);
 });
@@ -74,7 +74,7 @@ test('a call with no --pin sends the same envelope as before: exactly method, re
 
   // A schedule list with no --pin is the one call that carries a pin of its own: the probe that asks the engine which
   // computers are carried (command-schedule-names-the-computer.test.mjs). Its method and input are still the wake list's.
-  const scheduled = run(['schedule', 'list']);
+  const scheduled = run(['list-the-tool-wakes']);
   await scheduled.result;
   assert.deepEqual(envelopes(scheduled.asked).map(sent => sent.method), ['wake:list']);
   assert.equal(envelopes(scheduled.asked)[0].pins.length, 1);
@@ -112,19 +112,19 @@ test('64 pins and a 128-character id are the most the engine takes, and both are
 });
 
 test('call TOOL JSON --pin A sends pins ["A"] with the tools:run call, as op does, and a refused pin sends nothing', async () => {
-  const { asked, result } = run(['call', 'tool:x', '{"text":"hi"}', '--pin', 'mac-a', '--request-key', 'k-call']);
+  const { asked, result } = run(['run-a-tool', 'tool:x', '{"text":"hi"}', '--pin', 'mac-a', '--request-key', 'k-call']);
   await result;
   const runs = envelopes(asked).filter(sent => sent.method === settings.engine.tools_run);
   assert.equal(runs.length, 1);
   assert.deepEqual(runs[0].pins, ['mac-a']);
   assert.equal(runs[0].input.tool, 'tool:x');
 
-  const unpinned = run(['call', 'tool:x', '{"text":"hi"}', '--request-key', 'k-call-2']);
+  const unpinned = run(['run-a-tool', 'tool:x', '{"text":"hi"}', '--request-key', 'k-call-2']);
   await unpinned.result;
   const plain = envelopes(unpinned.asked).filter(sent => sent.method === settings.engine.tools_run);
   assert.equal(plain[0].pins, undefined, 'a call with no --pin carries no pins');
 
-  const refused = run(['call', 'tool:x', '{}', '--pin', 'bad id']);
+  const refused = run(['run-a-tool', 'tool:x', '{}', '--pin', 'bad id']);
   await assert.rejects(refused.result, CommandError);
   assert.equal(refused.asked.length, 0, 'nothing was sent');
 });

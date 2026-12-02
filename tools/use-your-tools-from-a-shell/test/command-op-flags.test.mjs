@@ -1,8 +1,9 @@
 // tools/use-your-tools-from-a-shell/test/command-op-flags.test.mjs
 //
-// `example op` and `example call` refuse a flag they do not know (command.json direct_calls.flags), so a flag that means
-// nothing to them (the `--dry-run` that removed a row on 2026-11-13) is never silently dropped. `op --dry-run` sends nothing:
-// it prints the request it would have sent, for a write as for a read.
+// `example run-an-engine-operation`, `example print-an-engine-request-without-sending-it` and `example run-a-tool` refuse a
+// flag they do not know (command.json direct_calls.flags), so a flag that means nothing to them (the `--dry-run` that removed
+// a row on 2026-11-13) is never silently dropped. print-an-engine-request-without-sending-it sends nothing: it prints the
+// request run-an-engine-operation would have sent, for a write as for a read.
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import assert from 'node:assert/strict';
 
@@ -17,8 +18,9 @@ speakFor({ cli: 'example', site_name: 'Example' });
 
 const KEY = `nm_${'ab'.repeat(16)}`;
 const noGrants = { where: 'test sign-in', read: () => null, write: () => {}, forget: () => {} };
-const WRITE = ['op', 'wake:switch', '{"tool":"tool:x","id":"daily","on":false}'];
-const READ = ['op', 'wake:list', '{"kind":"due-time"}'];
+const WRITE = ['run-an-engine-operation', 'wake:switch', '{"tool":"tool:x","id":"daily","on":false}'];
+const READ = ['run-an-engine-operation', 'wake:list', '{"kind":"due-time"}'];
+const printed = argv => ['print-an-engine-request-without-sending-it', ...argv.slice(1)];
 
 /** A fake door that answers every call with what it was asked; every request body is kept. */
 const run = argv => {
@@ -36,54 +38,59 @@ const run = argv => {
   return { asked, result };
 };
 
-test('op and call refuse a flag they do not know, before sending anything', async () => {
-  for (const argv of [[...WRITE, '--force'], [...READ, '--nope'], ['call', 'tool:x', '{}', '--all']]) {
+test('run-an-engine-operation and run-a-tool refuse a flag they do not know, before sending anything', async () => {
+  for (const argv of [[...WRITE, '--force'], [...READ, '--nope'], ['run-a-tool', 'tool:x', '{}', '--all']]) {
     const { asked, result } = run(argv);
     await assert.rejects(result, error => error instanceof CommandError && error.status === 2 && /--(force|nope|all)/.test(error.message), argv.join(' '));
     assert.equal(asked.length, 0);
   }
 });
 
-test('call has no --dry-run: only op does', async () => {
-  const { asked, result } = run(['call', 'tool:x', '{}', '--dry-run']);
-  await assert.rejects(result, error => error instanceof CommandError && /--dry-run/.test(error.message));
+test('no command takes --dry-run: printing a request without sending it is its own command', async () => {
+  for (const argv of [['run-a-tool', 'tool:x', '{}', '--dry-run'], [...WRITE, '--dry-run']]) {
+    const { asked, result } = run(argv);
+    await assert.rejects(result, error => error instanceof CommandError && /--dry-run/.test(error.message));
+    assert.equal(asked.length, 0);
+  }
+  const { asked, result } = run([...printed(WRITE), '--timeout', '5']);
+  await assert.rejects(result, error => error instanceof CommandError && /--timeout/.test(error.message), 'a printed request is never sent, so it waits for nothing');
   assert.equal(asked.length, 0);
 });
 
-test('op --dry-run on a write prints the request and sends nothing', async () => {
-  const { asked, result } = run([...WRITE, '--dry-run', '--request-key', 'k-1']);
+test('print-an-engine-request-without-sending-it on a write prints the request and sends nothing', async () => {
+  const { asked, result } = run([...printed(WRITE), '--request-key', 'k-1']);
   assert.deepEqual(JSON.parse(await result), { method: 'wake:switch', request_key: 'k-1', input: { tool: 'tool:x', id: 'daily', on: false } });
   assert.equal(asked.length, 0);
 });
 
-test('op --dry-run on a read prints the request and sends nothing', async () => {
-  const { asked, result } = run([...READ, '--dry-run', '--request-key', 'k-2']);
+test('print-an-engine-request-without-sending-it on a read prints the request and sends nothing', async () => {
+  const { asked, result } = run([...printed(READ), '--request-key', 'k-2']);
   assert.deepEqual(JSON.parse(await result), { method: 'wake:list', request_key: 'k-2', input: { kind: 'due-time' } });
   assert.equal(asked.length, 0);
 });
 
-test('the flags op and call know still work', async () => {
+test('the flags run-an-engine-operation and run-a-tool know still work', async () => {
   const { asked, result } = run([...READ, '--request-key', 'k-3', '--timeout', '5', '--json']);
   assert.match(await result, /due-time/);
   assert.ok(asked.length > 0);
 });
 
-test('op takes its input from standard input (-) or a file (@FILE) as from the command line, and refuses a file over the bound', async () => {
+test('an engine operation takes its input from standard input (-) or a file (@FILE) as from the command line, and refuses a file over the bound', async () => {
   const { writeFileSync } = await import('node:fs');
   const { Readable } = await import('node:stream');
   const dir = tempFolder(join(tmpdir(), 'example-op-input-'));
   const input = { name: 'A Booker', email: 'booker@example.com' };
   const shown = async argv => JSON.parse(await run(argv).result).input;
-  assert.deepEqual(await shown(['op', 'records:write', JSON.stringify(input), '--dry-run']), input, 'the command line, as before');
+  assert.deepEqual(await shown(['print-an-engine-request-without-sending-it', 'records:write', JSON.stringify(input)]), input, 'the command line, as before');
   const file = join(dir, 'input.json');
   writeFileSync(file, JSON.stringify(input));
-  assert.deepEqual(await shown(['op', 'records:write', `@${file}`, '--dry-run']), input, 'a file');
+  assert.deepEqual(await shown(['print-an-engine-request-without-sending-it', 'records:write', `@${file}`]), input, 'a file');
   const before = Object.getOwnPropertyDescriptor(process, 'stdin');
   Object.defineProperty(process, 'stdin', { value: Readable.from([Buffer.from(JSON.stringify(input))]), configurable: true });
-  try { assert.deepEqual(await shown(['op', 'records:write', '-', '--dry-run']), input, 'standard input'); }
+  try { assert.deepEqual(await shown(['print-an-engine-request-without-sending-it', 'records:write', '-']), input, 'standard input'); }
   finally { Object.defineProperty(process, 'stdin', before); }
   const large = join(dir, 'large.json');
   writeFileSync(large, JSON.stringify({ text: 'x'.repeat(settings.direct_calls.input_file_most_bytes) }));
-  await assert.rejects(run(['op', 'records:write', `@${large}`, '--dry-run']).result, error => error instanceof CommandError && /is at most/.test(error.message));
-  await assert.rejects(run(['op', 'records:write', `@${join(dir, 'none.json')}`, '--dry-run']).result, error => error instanceof CommandError && /Could not read the input file/.test(error.message));
+  await assert.rejects(run(['print-an-engine-request-without-sending-it', 'records:write', `@${large}`]).result, error => error instanceof CommandError && /is at most/.test(error.message));
+  await assert.rejects(run(['print-an-engine-request-without-sending-it', 'records:write', `@${join(dir, 'none.json')}`]).result, error => error instanceof CommandError && /Could not read the input file/.test(error.message));
 });

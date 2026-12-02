@@ -46,7 +46,7 @@ const run = (argv, door) => main([...argv, '--origin', ORIGIN], {
 });
 
 const runEnvelopes = door => door.seen.filter(args => args.method === 'tools:run');
-const CALL = ['call', 'mcp/needs-gpu', '{"text":"hi"}'];
+const CALL = ['run-a-tool', 'mcp/needs-gpu', '{"text":"hi"}'];
 
 test('an old engine refuses need, and the same call goes once more without it', async () => {
   let refusals = 0;
@@ -84,6 +84,6 @@ test('any other refusal is passed through unchanged, with no retry', async () =>
 
 test('the need refusal on a call without need is not retried', async () => {
   const door = fakeDoor({ refuse: () => refusal });
-  await assert.rejects(run(['op', 'tools:run', '{"tool":"mcp/echo","input":{}}'], door), error => error.answer.message === refusal.message);
+  await assert.rejects(run(['run-an-engine-operation', 'tools:run', '{"tool":"mcp/echo","input":{}}'], door), error => error.answer.message === refusal.message);
   assert.equal(runEnvelopes(door).length, 1, 'no retry for a call that carries no need');
 });

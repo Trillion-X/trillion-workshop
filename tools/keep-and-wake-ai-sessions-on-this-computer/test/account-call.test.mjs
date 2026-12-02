@@ -36,7 +36,7 @@ test('the kept sign-in sends one pinned operation as the person: the command, th
   const answer = await runOperation({ account: SIGN_IN, env: { PATH: '/bin' }, address: '@tools', method: 'tools:run', input: { tool: 'a' }, requestKey: 'rk-9', spawnImpl: fakeSpawn({ stdout: '{"exit_code":0}', seen }) });
   assert.deepEqual(answer, { exit_code: 0 });
   assert.equal(seen[0].program, 'fake-command');
-  assert.deepEqual(seen[0].args, ['op', 'tools:run', '-', '--address', '@tools', '--json', '--pin', 'f596fa0076f6c620', '--request-key', 'rk-9']);
+  assert.deepEqual(seen[0].args, ['run-an-engine-operation', 'tools:run', '-', '--address', '@tools', '--json', '--pin', 'f596fa0076f6c620', '--request-key', 'rk-9']);
   assert.deepEqual(JSON.parse(seen[0].input), { tool: 'a' });
   assert.deepEqual(seen[0].options.env, { PATH: '/bin' });
 });

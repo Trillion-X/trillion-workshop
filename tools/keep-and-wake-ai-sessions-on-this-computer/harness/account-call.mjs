@@ -56,7 +56,7 @@ const TOOL = 'do_one_thing_in_my_account';
 export function opArguments({ method, address, pins, requestKey = null }) {
   requirePins(pins);
   if (typeof address !== 'string' || !address || typeof method !== 'string' || !method) throw new AccountCallError('An operation needs an address and a method.', { code: 'operation_incomplete' });
-  return ['op', method, '-', '--address', address, '--json', ...pins.flatMap(pin => ['--pin', pin]), ...(requestKey ? ['--request-key', requestKey] : [])];
+  return ['run-an-engine-operation', method, '-', '--address', address, '--json', ...pins.flatMap(pin => ['--pin', pin]), ...(requestKey ? ['--request-key', requestKey] : [])];
 }
 
 const requirePins = pins => {

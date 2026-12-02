@@ -5,7 +5,7 @@
 //   Keeps one secret under a name in the person's own vault, through the engine's one door operation `secrets:put`
 //   (src/secrets.rs SECRETS_PUT), or with `--remove` removes the value held under a name through `secrets:remove`
 //   (src/secrets.rs SECRETS_REMOVE). The name is the first argument; the value is read from stdin and sent in the request body
-//   only, and a removal reads no stdin. The person's own key (the Mac app's key, or the one `trillion login` keeps) is the credential, so the door admits the
+//   only, and a removal reads no stdin. The person's own key (the Mac app's key, or the one `trillion sign-in` keeps) is the credential, so the door admits the
 //   call as the account's own signed-in principal (src/account/sign_in/reach.json: the account's full key reaches it).
 //
 // Non-Negotiable Invariants

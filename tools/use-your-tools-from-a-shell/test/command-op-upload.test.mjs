@@ -47,7 +47,7 @@ test('op --upload sends the file as the body and the call in X-Call; without it 
   const bytes = Buffer.from(Array.from({ length: 70_000 }, (_, at) => at % 251));
   writeFileSync(file, bytes);
   const door = fakeDoor();
-  const output = await run(['op', 'tools:run', PIECE, '--upload', file], door);
+  const output = await run(['run-an-engine-operation', 'tools:run', PIECE, '--upload', file], door);
   assert.match(output, /"version": 1/);
   const [sent] = door.seen;
   assert.equal(sent.type, 'application/octet-stream', 'a raw upload is an octet stream');
@@ -58,11 +58,11 @@ test('op --upload sends the file as the body and the call in X-Call; without it 
   assert.ok(!JSON.stringify(sent.message).includes('byte_upload'), 'only the door names the spooled file');
 
   const plain = fakeDoor();
-  await run(['op', 'tools:run', PIECE], plain);
+  await run(['run-an-engine-operation', 'tools:run', PIECE], plain);
   assert.equal(plain.seen[0].type, 'application/json', 'a call without --upload is unchanged');
 
   const called = fakeDoor();
-  await run(['call', 'tool:files', '{"name":"write_file_piece"}', '--upload', file], called);
+  await run(['run-a-tool', 'tool:files', '{"name":"write_file_piece"}', '--upload', file], called);
   assert.ok(called.seen.at(-1).body.equals(bytes), 'call takes --upload too');
 });
 
@@ -75,7 +75,7 @@ test('a file too large for one body, a missing file and a flag with no file are 
   assert.throws(() => uploadOf(join(folder, 'absent.bin')), error => error instanceof CommandError && error.status === 2 && /Nothing was sent/.test(error.message));
   assert.equal(uploadOf(undefined), null);
   const door = fakeDoor();
-  await assert.rejects(run(['op', 'tools:run', PIECE, '--upload', join(folder, 'absent.bin')], door), error => error instanceof CommandError && error.status === 2);
+  await assert.rejects(run(['run-an-engine-operation', 'tools:run', PIECE, '--upload', join(folder, 'absent.bin')], door), error => error instanceof CommandError && error.status === 2);
   assert.equal(door.seen.length, 0, 'nothing was sent');
 });
 

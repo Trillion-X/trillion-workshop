@@ -14,7 +14,7 @@ import { makeHashCodeHexFromBytes } from '../do-work/packs/read-data/identity.mj
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const name = '/task-results/synthetic-task/result';
 const pointer = (bytes, size = bytes.length, identity = makeHashCodeHexFromBytes(bytes)) =>
-  `Kept as file ${name} (${size} bytes, ${identity}). Read it whole: example tasks synthetic-task --result`;
+  `Kept as file ${name} (${size} bytes, ${identity}). Read it whole: example print-a-tasks-whole-result synthetic-task`;
 function pages(bytes, mutate = page => page) {
   const calls = [];
   const host = { async files(method, input) {

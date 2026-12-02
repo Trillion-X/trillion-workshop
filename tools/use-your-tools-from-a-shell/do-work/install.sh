@@ -4,7 +4,7 @@
 # Purpose
 #   The install line a site gives: `curl -fsSL {origin}/cli/install | sh`. It puts the site's command ({cli}) on this
 #   computer from the site that served it and writes that site, its site and its command to the site file (command.json
-#   `site_file`), so the person then types only `{cli} login`. write-site-pages.mjs fills {origin}, {site_name}, {cli} and {program} from
+#   `site_file`), so the person then types only `{cli} sign-in`. write-site-pages.mjs fills {origin}, {site_name}, {cli} and {program} from
 #   the serving site's own origin and site row and this tool's settings; this file names no product.
 #
 # Non-negotiable invariants
@@ -96,7 +96,7 @@ fi
 ln -sf "$program/$program_file" "$link"
 
 if [ -n "$new_terminal" ]; then
-  echo "$site_name is installed. Open a new terminal, then type: $cli login"
+  echo "$site_name is installed. Open a new terminal, then type: $cli sign-in"
 else
-  echo "$site_name is installed. Now type: $cli login"
+  echo "$site_name is installed. Now type: $cli sign-in"
 fi

@@ -81,42 +81,46 @@ const seamsFor = (folder = home(), extra = {}) => ({ store: { read: () => KEY, w
 
 test('arguments: words and flags, with -- ending them', () => {
   assert.deepEqual(parseArgs(['send', 'any', 'fix', 'the', 'build', '--priority', '3', '--json']), { words: ['send', 'any', 'fix', 'the', 'build'], flags: { priority: '3', json: true }, rest: [] });
-  assert.deepEqual(parseArgs(['serve', '--as=me', '--', 'claude', '-p', '--json']), { words: ['serve'], flags: { as: 'me' }, rest: ['claude', '-p', '--json'] });
+  assert.deepEqual(parseArgs(['keep-taking-tasks-and-run-each-one', '--as=me', '--', 'claude', '-p', '--json']), { words: ['keep-taking-tasks-and-run-each-one'], flags: { as: 'me' }, rest: ['claude', '-p', '--json'] });
   assert.throws(() => parseArgs(['send', '--as']), /--as needs a value/);
 });
 
 test('each task command is one read or one move, with the input its Workshop task tool is given', () => {
   const call = (line, extra = {}) => argumentsFor(line[0], { words: parseArgs(line).words.slice(1), flags: parseArgs(line).flags }, { me, requestKey: 'k1', ...extra });
-  assert.deepEqual(call(['give', 'fix', 'the', 'build']).input, { as: me.ai_id, key: 'k1', description: 'fix the build' });
-  const review = call(['give', 'review', '--to', 'ai:codex-on-mac', '--to', 'person:someone', '--priority', 'high', '--outcome', 'tests pass', '--title', 'Review']);
+  assert.deepEqual(call(['give-a-task', 'fix', 'the', 'build']).input, { as: me.ai_id, key: 'k1', description: 'fix the build' });
+  const review = call(['give-a-task', 'review', '--to', 'ai:codex-on-mac', '--to', 'person:someone', '--priority', 'high', '--outcome', 'tests pass', '--title', 'Review']);
   assert.deepEqual(review.input, { as: me.ai_id, key: 'k1', description: 'review', title: 'Review', assignees: ['ai:codex-on-mac', 'person:someone'], priority: 'high', outcome: 'tests pass' });
   assert.deepEqual(review.read.ids, [{ type: 'ai', id: 'ai:codex-on-mac' }, { type: 'person', id: 'person:someone' }], 'every named assignee is read with the move');
-  assert.equal(call(['give', 'x', '--key', 'mine']).input.key, 'mine');
-  assert.throws(() => call(['give']), /Say the task/);
-  assert.deepEqual(call(['tasks']).input, { limit: settings.tasks.list_limit });
-  assert.deepEqual(call(['tasks', task]).input, { id: task });
-  const listed = call(['tasks', '--status', 'To do', '--taken-by', 'ai:codex-on-mac', '--limit', '5']);
+  assert.equal(call(['give-a-task', 'x', '--key', 'mine']).input.key, 'mine');
+  assert.throws(() => call(['give-a-task']), /Say the task/);
+  assert.deepEqual(call(['list-tasks']).input, { limit: settings.tasks.list_limit });
+  assert.deepEqual(call(['show-a-task', task]).input, { id: task });
+  assert.deepEqual(call(['print-a-tasks-whole-result', task]).input, { id: task });
+  assert.throws(() => call(['list-tasks', task]), /show-a-task ID/, 'a list names no task');
+  assert.throws(() => call(['show-a-task']), /Name the task/);
+  const listed = call(['list-tasks', '--status', 'To do', '--taken-by', 'ai:codex-on-mac', '--limit', '5']);
   assert.deepEqual(listed.input, { status: 'To do', taken_by: 'ai:codex-on-mac', limit: 5 });
   assert.ok(listed.read.tasks.statuses.includes('To do'), 'a listing by state reads the words that state is written with');
-  assert.deepEqual(call(['take']).input, { as: me.ai_id });
-  assert.deepEqual(call(['take', task, '--only-mine']).input, { as: me.ai_id, id: task, only_mine: true });
-  assert.deepEqual(call(['finish', task, 'done.', 'All', 'green.']), { call: 'finish', input: { as: me.ai_id, id: task, action: 'finish', result: 'done. All green.', summary: 'done. All green.' }, read: { ids: [] } });
+  assert.deepEqual(call(['take-a-task']).input, { as: me.ai_id });
+  assert.deepEqual(call(['take-a-task', task, '--only-mine']).input, { as: me.ai_id, id: task, only_mine: true });
+  assert.deepEqual(call(['finish-a-task', task, 'done.', 'All', 'green.']), { call: 'finish', input: { as: me.ai_id, id: task, action: 'finish', result: 'done. All green.', summary: 'done. All green.' }, read: { ids: [] } });
   const planned = join(home(), 'acceptance.json');
   writeFileSync(planned, JSON.stringify({ outcome: 'Done', target: { type: 'calendar-task', id: task }, rules: [] }));
-  assert.deepEqual(call(['plan', task, '--acceptance-file', planned]).input, { as: me.ai_id, id: task, action: 'plan', acceptance: { outcome: 'Done', target: { type: 'calendar-task', id: task }, rules: [] } });
-  assert.throws(() => call(['plan', task]), /acceptance-file/);
-  assert.deepEqual(call(['fail', task, 'no', 'access']).input, { as: me.ai_id, id: task, action: 'fail', result: 'no access' });
-  assert.deepEqual(call(['stuck', task, '--clear']).input, { as: me.ai_id, id: task, action: 'unstuck' });
-  assert.deepEqual(call(['stuck', task, 'needs', 'a', 'sign-in']).input, { as: me.ai_id, id: task, action: 'stuck', words: 'needs a sign-in' });
-  assert.deepEqual(call(['release', task, '--because', 'busy']).input, { as: me.ai_id, id: task, action: 'release', because: 'busy' });
-  assert.throws(() => call(['withdraw', task]), /--reason/);
-  assert.deepEqual(call(['withdraw', task, '--reason', 'not needed']).input, { as: me.ai_id, id: task, action: 'withdraw', because: 'not needed' });
-  assert.deepEqual(call(['remove', task]).input, { as: me.ai_id, id: task, action: 'remove' });
-  const handed = call(['hand-on', task, '--to', 'person:someone', '--because', 'Yours now']);
+  assert.deepEqual(call(['save-what-a-finished-task-must-show', task, '--acceptance-file', planned]).input, { as: me.ai_id, id: task, action: 'plan', acceptance: { outcome: 'Done', target: { type: 'calendar-task', id: task }, rules: [] } });
+  assert.throws(() => call(['save-what-a-finished-task-must-show', task]), /acceptance-file/);
+  assert.deepEqual(call(['mark-a-task-failed', task, 'no', 'access']).input, { as: me.ai_id, id: task, action: 'fail', result: 'no access' });
+  assert.deepEqual(call(['say-nothing-blocks-a-task', task]).input, { as: me.ai_id, id: task, action: 'unstuck' });
+  assert.throws(() => call(['say-what-blocks-a-task', task]), /say-nothing-blocks-a-task ID/, 'saying nothing is in the way is its own command');
+  assert.deepEqual(call(['say-what-blocks-a-task', task, 'needs', 'a', 'sign-in']).input, { as: me.ai_id, id: task, action: 'stuck', words: 'needs a sign-in' });
+  assert.deepEqual(call(['give-a-task-back', task, '--because', 'busy']).input, { as: me.ai_id, id: task, action: 'release', because: 'busy' });
+  assert.throws(() => call(['take-back-a-task-you-gave', task]), /--reason/);
+  assert.deepEqual(call(['take-back-a-task-you-gave', task, '--reason', 'not needed']).input, { as: me.ai_id, id: task, action: 'withdraw', because: 'not needed' });
+  assert.deepEqual(call(['delete-a-finished-task', task]).input, { as: me.ai_id, id: task, action: 'remove' });
+  const handed = call(['hand-a-task-to-someone-else', task, '--to', 'person:someone', '--because', 'Yours now']);
   assert.deepEqual(handed.input, { as: me.ai_id, id: task, action: 'hand-on', assignees: ['person:someone'], because: 'Yours now' });
   assert.deepEqual(handed.read.ids, [{ type: 'person', id: 'person:someone' }]);
-  assert.throws(() => call(['hand-on', task]), /--to/);
-  assert.throws(() => call(['hand-on', task, '--to', 'someone']), /record id/, 'a hand-on names a record id, never a bare name');
+  assert.throws(() => call(['hand-a-task-to-someone-else', task]), /--to/);
+  assert.throws(() => call(['hand-a-task-to-someone-else', task, '--to', 'someone']), /record id/, 'a hand-on names a record id, never a bare name');
   assert.throws(() => call(['dance']), error => error instanceof CommandError && error.status === 2);
   assert.deepEqual(Object.values(settings.tasks.tools).sort(), ['tool:change-a-task', 'tool:finish-a-task', 'tool:give-a-task', 'tool:see-tasks', 'tool:see-who-can-take-work', 'tool:take-a-task']);
 });
@@ -175,12 +179,12 @@ test('a task taken under the computer id before the upgrade is moved as that id'
   const session = { ...me, agent_id: 'claude-code-7d2e6f4a9b10-on-mac', ai_id: 'ai:claude-code-7d2e6f4a9b10-on-mac', held_as: ['claude-code-on-mac'] };
   const call = (line, held) => argumentsFor(line[0], parseArgs(line.slice(1)), { me: session, held });
   const old = { 'claude-code-on-mac record:calendar-task:old': { said: '' } }, both = { ...old, 'claude-code-7d2e6f4a9b10-on-mac record:calendar-task:new': { said: 'Fix the build' } };
-  assert.equal(call(['finish', 'record:calendar-task:old', 'done'], old).input.as, 'ai:claude-code-on-mac');
-  assert.equal(call(['release', 'record:calendar-task:old'], old).input.as, 'ai:claude-code-on-mac');
-  assert.equal(call(['stuck', 'record:calendar-task:old', 'a', 'sign-in'], old).input.as, 'ai:claude-code-on-mac');
-  assert.equal(call(['finish', 'record:calendar-task:new', 'done'], both).input.as, session.ai_id);
-  assert.equal(call(['finish', 'record:calendar-task:other', 'done'], both).input.as, session.ai_id, 'a task held nowhere here is this session\'s');
-  assert.equal(call(['take'], both).input.as, session.ai_id, 'new work is always taken as this session');
+  assert.equal(call(['finish-a-task', 'record:calendar-task:old', 'done'], old).input.as, 'ai:claude-code-on-mac');
+  assert.equal(call(['give-a-task-back', 'record:calendar-task:old'], old).input.as, 'ai:claude-code-on-mac');
+  assert.equal(call(['say-what-blocks-a-task', 'record:calendar-task:old', 'a', 'sign-in'], old).input.as, 'ai:claude-code-on-mac');
+  assert.equal(call(['finish-a-task', 'record:calendar-task:new', 'done'], both).input.as, session.ai_id);
+  assert.equal(call(['finish-a-task', 'record:calendar-task:other', 'done'], both).input.as, session.ai_id, 'a task held nowhere here is this session\'s');
+  assert.equal(call(['take-a-task'], both).input.as, session.ai_id, 'new work is always taken as this session');
   assert.deepEqual(holdingOf(session, { ...both, 'codex-on-mac record:calendar-task:x': { said: '' } }), [{ id: 'record:calendar-task:old', said: '' }, { id: 'record:calendar-task:new', said: 'Fix the build' }]);
 });
 
@@ -215,7 +219,7 @@ test('this AI\'s record carries facts only: owner from the door, app, model, pro
 
 test('give says when the receiver sees the task', () => {
   assert.match(giveNote({ assignees: [] }), /^Anyone may take it\./);
-  assert.equal(giveNote({ assignees: ['ai:codex-on-mac'] }), 'Assigned to ai:codex-on-mac: each sees it the next time it runs example tasks or example take, or at once while example serve runs for it.');
+  assert.equal(giveNote({ assignees: ['ai:codex-on-mac'] }), 'Assigned to ai:codex-on-mac: each sees it the next time it runs example list-tasks or example take-a-task, or at once while example keep-taking-tasks-and-run-each-one runs for it.');
 });
 
 test('the key and the sign-in: a 0600 file off macOS, and on macOS the Keychain is written on standard input, never in an argument', () => {
@@ -328,7 +332,7 @@ test('the engine road: replies in JSON or events, one request key on every retry
     // A route the door does not serve.
     const missing = engineClient({ door: doorAt(`${fake.origin}/mcp/api/account`), credential: keyCredential, rules: quick, wait: noWait });
     await assert.rejects(missing.whoami(), error => error.message === `the door ${fake.origin}/mcp/api/account does not have what this needs. Update Example, then try again.` && error.detail === `${fake.origin}/mcp/api/account answered 404 for /mcp/api/account.` && !/log ?in/i.test(error.message));
-    assert.throws(() => engineClient({ door: doorAt(fake.mcp), credential: null }), error => error.status === 3 && /Run example login/.test(error.message));
+    assert.throws(() => engineClient({ door: doorAt(fake.mcp), credential: null }), error => error.status === 3 && /Run example sign-in/.test(error.message));
   } finally { await fake.close(); }
   const gone = engineClient({ door: doorAt('http://127.0.0.1:9/mcp'), credential: keyCredential, rules: { ...quick, retry: { ...quick.retry, count: 0 } }, wait: noWait });
   await assert.rejects(gone.whoami(), error => error.status === 4 && /could not be reached/.test(error.message) && /127\.0\.0\.1:9\/mcp could not be reached/.test(error.detail) && !/log ?in/i.test(error.message));
@@ -355,10 +359,10 @@ test('tools: every page of the Workshop list until next is null, and a pager tha
   } });
   try {
     const seams = seamsFor(home(), { localDoor: () => fake.mcp });
-    assert.equal(await main(['tools'], seams), 'tool:a  Does a\ntool:b  Does b\ntool:c  Does c');
+    assert.equal(await main(['list-your-tools'], seams), 'tool:a  Does a\ntool:b  Does b\ntool:c  Does c');
     assert.deepEqual(fake.calls.filter(call => call.method === 'tools:list').map(call => call.input), [{}, { after: 'p2' }, { after: 'p3' }]);
-    assert.deepEqual(JSON.parse(await main(['call', 'tool:b', '{"x":1}'], seams)), { ran: 'tool:b', with: { x: 1 } });
-    await assert.rejects(main(['call', 'tool:b', '[1]'], seams), /one JSON object/);
+    assert.deepEqual(JSON.parse(await main(['run-a-tool', 'tool:b', '{"x":1}'], seams)), { ran: 'tool:b', with: { x: 1 } });
+    await assert.rejects(main(['run-a-tool', 'tool:b', '[1]'], seams), /one JSON object/);
     const stuck = { op: async () => ({ tools: [{ id: 'tool:a' }], next: 'same' }) };
     await assert.rejects(allPages(stuck, '@tools', 'tools:list', {}, 'tools'), error => error.message === settings.words.pager_stuck && /answered the page after same again/.test(error.detail));
   } finally { await fake.close(); }
@@ -391,34 +395,34 @@ test('who: the AIs tool:see-who-can-take-work answers, named by the list:ais for
     const seams = seamsFor(home(), { localDoor: () => fake.mcp });
     const folder = home(), listFile = join(folder, 'list.json');
     writeFileSync(listFile, JSON.stringify(AI_LIST.value));
-    const who = (await main(['who', '--list', listFile], seams)).split('\n');
+    const who = (await main(['list-your-ais-and-what-each-is-doing', '--list', listFile], seams)).split('\n');
     assert.equal(who[0], `Yours (account ${ACCOUNT.slice(0, 8)}…)`);
     assert.match(who[1], /^ {2}Codex · gpt-6\.1-sol · Studio {2}1 of 2 chats ready {2}last seen .+$/);
     assert.equal(who[2], '    ready  ai:codex-1-on-mac  1 taken  working on: Review the login page');
     assert.equal(who[3], 'Account 12345678…', 'another person\'s AI always shows its owner');
     assert.match(who[4], /^ {2}Sofus's research Claude {2}1 of 1 chats ready/, 'a nickname is the AI\'s name');
     assert.equal(who[5], '    ready  ai:sofus');
-    assert.equal(who[6], '1 more chats not seen in 3 days; example who --all shows them.');
+    assert.equal(who[6], '1 more chats not seen in 3 days; example list-your-ais-and-what-each-is-doing --all shows them.');
     assert.equal(who.length, 7, 'one line per AI, not one per chat; away chats are counted in their AI\'s line');
     const formulaCalls = fake.calls.filter(call => call.input?.tool === 'tool:evaluate-a-formula');
     assert.equal(formulaCalls.length, 1, 'the names are worked out in one call');
     assert.deepEqual(formulaCalls[0].input.input.binding, AI_LIST.value.fields[0].derive.request.binding, 'the list\'s own formula, as it is stored');
     assert.equal(formulaCalls[0].input.input.rows.length, 3, 'only the AIs shown are named');
-    const all = await main(['who', '--all', '--list', listFile], seams);
+    const all = await main(['list-your-ais-and-what-each-is-doing', '--all', '--list', listFile], seams);
     assert.match(all, /An AI with no app, model or computer recorded \(account\) {2}0 of 1 chats ready/);
     assert.match(all, / {4}away {2}ai:codex-2-on-mac {2}last seen /);
     assert.ok(!all.includes('take-open-work-preflight'), 'an AI\'s own label is never its name');
     const groups = groupsOf(ais.map(row => aiOf(row, { name: nameOf(row.value), now, owner: ACCOUNT })), { you: ACCOUNT });
     assert.deepEqual(groups.map(group => [group.owner, group.mine, group.ais.map(ai => ai.chats.length)]), [[ACCOUNT, true, [2, 1]], ['1234567890abcdef', false, [1]]]);
     assert.equal(aiOf(ais[2], { now }).ready, false, 'liveness is the tool\'s, computed when read');
-    assert.equal(render('who', { groups: [], hidden: 0 }), settings.who.none);
+    assert.equal(render('list-your-ais-and-what-each-is-doing', { groups: [], hidden: 0 }), settings.who.none);
     // A list whose title is not a formula names nothing some other way: who says which list it needs.
     const notFormula = join(folder, 'not-formula.json');
     writeFileSync(notFormula, JSON.stringify({ ...AI_LIST.value, title_field: 'nickname' }));
-    await assert.rejects(main(['who', '--list', notFormula], seams), error => error.status === 2 && error.message.includes('list:ais') && !/log ?in/i.test(error.message));
+    await assert.rejects(main(['list-your-ais-and-what-each-is-doing', '--list', notFormula], seams), error => error.status === 2 && error.message.includes('list:ais') && !/log ?in/i.test(error.message));
     // With no list given the AIs are shown unnamed, and no row is read from anywhere: only the work tool is called.
     const before = fake.calls.length;
-    const unnamed = (await main(['who'], seams)).split('\n');
+    const unnamed = (await main(['list-your-ais-and-what-each-is-doing'], seams)).split('\n');
     assert.match(unnamed[1], /^ {2}An AI with no app, model or computer recorded/);
     assert.deepEqual(fake.calls.slice(before).filter(call => call.method === 'tools:run').map(call => call.input?.tool), ['tool:see-who-can-take-work'], 'only the task row is run; the records it needs are read and handed in');
     const client = engineClient({ door: doorAt(fake.mcp), credential: keyCredential, rules: quick, wait: noWait });
@@ -427,7 +431,7 @@ test('who: the AIs tool:see-who-can-take-work answers, named by the list:ais for
   // A Workshop without the work tool says which tool is missing, in plain words, never "log in".
   const bare = await fakeDoor({ ops: { '@own-records records:list': () => ({ records: [], next: null }), '@tools tools:run': () => ({ code: 'tools_tool_unknown' }) } });
   try {
-    await assert.rejects(main(['who'], seamsFor(home(), { localDoor: () => bare.mcp })),
+    await assert.rejects(main(['list-your-ais-and-what-each-is-doing'], seamsFor(home(), { localDoor: () => bare.mcp })),
       error => error.code === 'tools_tool_unknown' && /^tool:see-who-can-take-work is not set up in your Example yet\./.test(error.message) && !/log ?in/i.test(error.message));
   } finally { await bare.close(); }
 });
@@ -451,29 +455,29 @@ test('give → take → hand-on to person:someone → that person takes and fini
     const seams = (extra = {}) => seamsFor(folder, { localDoor: () => fake.mcp, ...extra });
     const acceptance = join(home(), 'acceptance.json');
     writeFileSync(acceptance, JSON.stringify({ outcome: 'The build is green', target: { type: 'build', id: 'build:main' }, rules: [{ id: 'outcome', path: 'status', equals: ['green'] }] }));
-    const given = await main(['give', 'Fix', 'the', 'build', '--key', 'k1', '--acceptance-file', acceptance], seams());
+    const given = await main(['give-a-task', 'Fix', 'the', 'build', '--key', 'k1', '--acceptance-file', acceptance], seams());
     assert.match(given, /^Gave record:calendar-task:k1\.\nrecord:calendar-task:k1 {2}To do {2}for anyone {2}from ai:claude-code-on-/);
     assert.equal(store.get('record:calendar-task:k1').status, 'To do', 'the task is written once, waiting');
-    assert.match(await main(['take'], seams()), /^Took record:calendar-task:k1\./);
+    assert.match(await main(['take-a-task'], seams()), /^Took record:calendar-task:k1\./);
     assert.equal(store.get('record:calendar-task:k1').taken_by, `ai:claude-code-on-${computerOf()}`);
     assert.deepEqual(Object.keys(seams().state.held()), [`claude-code-on-${computerOf()} record:calendar-task:k1`], 'the task taken is held here');
     store.put('person:someone', 'person', { name: 'Someone' });
-    assert.match(await main(['hand-on', 'record:calendar-task:k1', '--to', 'person:someone', '--because', 'Yours now'], seams()), /^record:calendar-task:k1: In progress -> To do\./);
+    assert.match(await main(['hand-a-task-to-someone-else', 'record:calendar-task:k1', '--to', 'person:someone', '--because', 'Yours now'], seams()), /^record:calendar-task:k1: In progress -> To do\./);
     assert.deepEqual(store.get('record:calendar-task:k1').assignees, ['person:someone']);
     assert.deepEqual(seams().state.held(), {}, 'a task handed on is no longer held by the AI that handed it');
-    assert.match(await main(['take', 'record:calendar-task:k1', '--as', 'person:someone'], seams()), /^Took record:calendar-task:k1\./, 'the person it was handed to takes it');
+    assert.match(await main(['take-a-task', 'record:calendar-task:k1', '--as', 'person:someone'], seams()), /^Took record:calendar-task:k1\./, 'the person it was handed to takes it');
     const checked = join(home(), 'check.json');
     writeFileSync(checked, JSON.stringify({ outcome: 'The build is green', checked_at: new Date().toISOString(), evidence: [{ ref: 'build:main', observation: 'status is green' }], obligations: [] }));
-    assert.match(await main(['finish', 'record:calendar-task:k1', 'Built.', '--check-file', checked, '--as', 'person:someone'], seams()), /^record:calendar-task:k1: In progress -> Done\./);
+    assert.match(await main(['finish-a-task', 'record:calendar-task:k1', 'Built.', '--check-file', checked, '--as', 'person:someone'], seams()), /^record:calendar-task:k1: In progress -> Done\./);
     assert.equal(store.get('record:calendar-task:k1').status, 'Done');
     assert.equal(store.get('record:calendar-task:k1').result, 'Built.');
-    const sentWithWait = await main(['give', 'x', '--key', 'k2', '--wait', '5'], seams({ wait: async () => store.put('record:calendar-task:k2', 'calendar-task', { ...store.get('record:calendar-task:k2'), status: 'Done', result: 'Built.' }) }));
+    const sentWithWait = await main(['give-a-task', 'x', '--key', 'k2', '--wait', '5'], seams({ wait: async () => store.put('record:calendar-task:k2', 'calendar-task', { ...store.get('record:calendar-task:k2'), status: 'Done', result: 'Built.' }) }));
     assert.match(sentWithWait, /^record:calendar-task:k2 {2}Done/, '--wait reads the task until it is in a state the rows end in');
 
     // Another AI takes the next task between this take's read and its write: the write is refused whole, and the take says who did.
     store.put('record:calendar-task:k3', 'calendar-task', taskOf('record:calendar-task:k3')[2]);
     takenByPeer = 'record:calendar-task:k3';
-    assert.match(await main(['take', 'record:calendar-task:k3'], seams()), /^Another AI \(ai:codex-on-mac\) moved record:calendar-task:k3 first\.\nrecord:calendar-task:k3 {2}In progress {2}taken by ai:codex-on-mac/, 'a task taken by another AI is shown, never tried again');
+    assert.match(await main(['take-a-task', 'record:calendar-task:k3'], seams()), /^Another AI \(ai:codex-on-mac\) moved record:calendar-task:k3 first\.\nrecord:calendar-task:k3 {2}In progress {2}taken by ai:codex-on-mac/, 'a task taken by another AI is shown, never tried again');
     const writes = fake.calls.filter(call => call.method === 'records:write');
     assert.ok(writes.length >= 5, 'every move wrote its records through records:write');
     assert.ok(writes.every(call => call.input.records.every(record => 'expected' in record)), 'every write is conditioned on the value it was read at');
@@ -490,14 +494,14 @@ test('a turn: give --in says words to a chat, --wait prints the reply, and --aft
     const seams = (extra = {}) => seamsFor(folder, { localDoor: () => fake.mcp, ...extra });
     const reply = { reply: 'Hello there, the build is green.', in: 'claude-code:7f1c', to: runner, on: 'server', ai: 'claude-code' };
     const answer = id => async () => store.put(id, 'calendar-task', { ...store.get(id), status: 'Done', result: JSON.stringify(reply) });
-    const first = await main(['give', 'help', 'me', '--in', 'claude-code:new', '--to', runner, '--key', 't1', '--wait', '5'], seams({ wait: answer('record:calendar-task:t1') }));
+    const first = await main(['say-words-to-an-ai-chat', 'help', 'me', '--in', 'claude-code:new', '--to', runner, '--key', 't1', '--wait', '5'], seams({ wait: answer('record:calendar-task:t1') }));
     assert.deepEqual(store.get('record:calendar-task:t1').source, { kind: settings.tasks.turn_source_kind, ref: 'claude-code:new' });
     assert.equal(store.get('record:calendar-task:t1').description, 'help me', 'the words are kept as they were said');
-    assert.match(first, /^Hello there, the build is green\.\n\n\(claude-code on server; to go on: .* give WORDS --after record:calendar-task:t1 --wait SECONDS\)\n$/);
-    await main(['give', 'and', 'the', 'tests?', '--after', 'record:calendar-task:t1', '--key', 't2'], seams());
+    assert.match(first, /^Hello there, the build is green\.\n\n\(claude-code on server; to go on: .* say-words-to-an-ai-chat WORDS --after record:calendar-task:t1 --wait SECONDS\)\n$/);
+    await main(['say-words-to-an-ai-chat', 'and', 'the', 'tests?', '--after', 'record:calendar-task:t1', '--key', 't2'], seams());
     assert.deepEqual(store.get('record:calendar-task:t2').source, { kind: settings.tasks.turn_source_kind, ref: 'claude-code:7f1c' });
     assert.deepEqual(store.get('record:calendar-task:t2').assignees, [runner]);
-    await assert.rejects(main(['give', 'x', '--after', 'record:calendar-task:t2', '--key', 't3'], seams()), /is not a finished turn/);
+    await assert.rejects(main(['say-words-to-an-ai-chat', 'x', '--after', 'record:calendar-task:t2', '--key', 't3'], seams()), /is not a finished turn/);
   } finally { await fake.close(); }
 });
 
@@ -513,7 +517,7 @@ test('a move another AI made between its read and its write is reported as chang
   const fake = await fakeDoor({ ops });
   try {
     const seams = seamsFor(home(), { localDoor: () => fake.mcp });
-    assert.match(await main(['stuck', 'record:calendar-task:r', 'waiting', 'on', 'access'], seams), /^record:calendar-task:r was not moved \(changed\)/);
+    assert.match(await main(['say-what-blocks-a-task', 'record:calendar-task:r', 'waiting', 'on', 'access'], seams), /^record:calendar-task:r was not moved \(changed\)/);
     assert.equal(store.get('record:calendar-task:r').description, 'Changed by a peer', 'the peer\'s write is kept; this move wrote nothing over it');
     assert.equal(store.get('record:calendar-task:r').stuck, undefined);
   } finally { await fake.close(); }
@@ -535,11 +539,11 @@ test('a move names the claim read from the task\'s own row when this AI holds it
     seamsFor(folder).state.hold('lane-b', { id: 'record:calendar-task:lane-b', title: 'x', taken_at: '2026-11-14T02:00:00.000Z' });
     const checkFile = join(home(), 'check.json');
     writeFileSync(checkFile, JSON.stringify({ outcome: 'Lane a', checked_at: '2026-11-15T20:05:00.000Z', evidence: [{ ref: 'note:lane-a', observation: 'Read back.' }], obligations: [] }));
-    assert.match(await main(['finish', 'record:calendar-task:lane-a', 'Done a.', '--check-file', checkFile, '--as', 'lane-a'], seams()), /: In progress -> Done\./, 'lane a finishes the task its row holds, under its own claim');
+    assert.match(await main(['finish-a-task', 'record:calendar-task:lane-a', 'Done a.', '--check-file', checkFile, '--as', 'lane-a'], seams()), /: In progress -> Done\./, 'lane a finishes the task its row holds, under its own claim');
     assert.equal(store.get('record:calendar-task:lane-a').status, 'Done');
-    assert.match(await main(['release', 'record:calendar-task:lane-b', '--because', 'Not mine.', '--as', 'lane-b'], seams()), /: In progress -> To do\./, 'lane b releases its own task');
+    assert.match(await main(['give-a-task-back', 'record:calendar-task:lane-b', '--because', 'Not mine.', '--as', 'lane-b'], seams()), /: In progress -> To do\./, 'lane b releases its own task');
     store.put('record:calendar-task:lane-c', 'calendar-task', { title: 'Lane c', status: 'In progress', taken_by: 'ai:lane-b', taken_at: new Date().toISOString(), sent_by: 'ai:lane-c', sent_at: '2026-11-15T19:00:00.000Z', priority: 'medium' });
-    await assert.rejects(main(['release', 'record:calendar-task:lane-c', '--because', 'Not mine.', '--as', 'lane-a'], seams()), /does not hold for ai:lane-a \(the task is taken by ai:lane-b/, 'an AI that does not hold a recent task is refused, saying who holds it');
+    await assert.rejects(main(['give-a-task-back', 'record:calendar-task:lane-c', '--because', 'Not mine.', '--as', 'lane-a'], seams()), /does not hold for ai:lane-a \(the task is taken by ai:lane-b/, 'an AI that does not hold a recent task is refused, saying who holds it');
   } finally { await fake.close(); }
 });
 
@@ -548,15 +552,15 @@ test('publish: this AI\'s own record as one keep row, conditioned on the value h
   const fake = await fakeDoor({ ops: {} });
   try {
     const seams = seamsFor(home(), { localDoor: () => fake.mcp });
-    const fresh = JSON.parse(await main(['publish'], seams));
+    const fresh = JSON.parse(await main(['print-this-ais-record-as-a-row-to-keep'], seams));
     assert.equal(fresh.keep.length, 1);
     assert.deepEqual([fresh.keep[0].id, fresh.keep[0].type, fresh.keep[0].expected, fresh.keep[0].value.owner], [`ai:claude-code-on-${computerOf()}`, 'ai', null, ACCOUNT],
       'a new record is kept on condition it is absent, its owner the door\'s account');
-    const over = JSON.parse(await main(['publish', JSON.stringify(stored)], seams)).keep[0];
+    const over = JSON.parse(await main(['print-this-ais-record-as-a-row-to-keep', JSON.stringify(stored)], seams)).keep[0];
     assert.deepEqual([over.value.nickname, over.value.order, over.value.app], ['Builder', 3, 'Claude Code'], 'the person\'s own cells are carried, the facts are set');
     assert.deepEqual(over.expected, { type: 'ai', value: stored }, 'the keep is conditioned on the value handed in');
     assert.deepEqual(fake.calls.map(call => call.method).filter(method => method !== 'initialize'), [], 'no operation is sent: only who the door answers for');
-    await assert.rejects(main(['publish', '[1]'], seams), /one JSON object/);
+    await assert.rejects(main(['print-this-ais-record-as-a-row-to-keep', '[1]'], seams), /one JSON object/);
   } finally { await fake.close(); }
   const context = { me, placeImpl: () => ({}), state: { held: () => ({ [`${me.agent_id} record:calendar-task:1`]: { said: 'Fix the build' } }) } };
   const client = { whoami: async () => ({ account: ACCOUNT }), op: async () => { throw new Error('nothing is sent'); } };
@@ -654,12 +658,12 @@ test('login: the browser sign-in with PKCE keeps the sign-in itself, and no key 
     const grants = { where: 'test sign-in', read: () => kept, write: value => { kept = value; }, forget: () => { kept = null; } };
     const state = stateOf({ home: folder });
     const run = argv => main([...argv, '--origin', fake.origin], { store: { read: () => null, where: 'no key' }, grants, state, open, env: {}, agentSocket: () => null, localDoor: () => null, computerName: 'Mac', model: null, wait: noWait });
-    assert.equal(await run(['login']), "You're signed in to Example.");
-    assert.equal(await run(['login']), "You're signed in to Example.", 'signed in already is the same one line');
-    assert.equal(await run(['logout']), "You're signed out of Example.");
+    assert.equal(await run(['sign-in']), "You're signed in to Example.");
+    assert.equal(await run(['sign-in']), "You're signed in to Example.", 'signed in already is the same one line');
+    assert.equal(await run(['sign-out']), "You're signed out of Example.");
     assert.equal(seen.revoked, 'refresh-1');
     assert.equal(kept, null);
-    assert.equal(await run(['logout']), settings.words.not_signed_in);
+    assert.equal(await run(['sign-out']), settings.words.not_signed_in);
     const pair = pkce();
     assert.equal(createHash('sha256').update(pair.verifier).digest('base64url'), pair.challenge);
   } finally { await fake.close(); }
@@ -679,19 +683,19 @@ test('login with no address signs in at the site this command was installed from
     const state = stateOf({ home: home() });
     state.keepSite('https://site.example');
     const seams = { store: { read: () => null, where: 'none' }, grants, state, open: openAndReturn(opened), env: {}, agentSocket: () => null, localDoor: () => null, fetchImpl: reroute, computerName: 'Mac', model: null, wait: noWait };
-    assert.equal(await main(['login'], seams), "You're signed in to Example as person@example.com.");
+    assert.equal(await main(['sign-in'], seams), "You're signed in to Example as person@example.com.");
     assert.equal(asked[0], `https://site.example${settings.protected_resource_path}`, 'no address: the sign-in site\'s own engine');
     assert.equal(grants.box.value.resource, `${site.origin}/mcp`);
     assert.equal(opened.length, 1);
-    assert.equal(await main(['login'], seams), "You're signed in to Example as person@example.com.", 'signed in already: nothing more');
+    assert.equal(await main(['sign-in'], seams), "You're signed in to Example as person@example.com.", 'signed in already: nothing more');
     assert.equal(opened.length, 1);
-    await main(['login', '--origin', named.origin], seams);
+    await main(['sign-in', '--origin', named.origin], seams);
     assert.equal(grants.box.value.resource, `${named.origin}/mcp`, 'an address asked for gets its own sign-in');
     assert.equal(opened.length, 2);
-    await assert.rejects(main(['login', '--origin', 'http://127.0.0.1:9'], seams), error => error.status === 4 && error.message === settings.words.not_answering);
+    await assert.rejects(main(['sign-in', '--origin', 'http://127.0.0.1:9'], seams), error => error.status === 4 && error.message === settings.words.not_answering);
     assert.equal(opened.length, 2, 'an engine that does not answer opens no browser and no other engine is used');
     const nowhere = { ...seams, grants: grantsKept(null), state: stateOf({ home: home() }) };
-    await assert.rejects(main(['login'], nowhere), error => error.status === 2 && error.message === settings.words.no_origin && !/origin/.test(error.message), 'no site and no address: how to install, never an address to type');
+    await assert.rejects(main(['sign-in'], nowhere), error => error.status === 2 && error.message === settings.words.no_origin && !/origin/.test(error.message), 'no site and no address: how to install, never an address to type');
     assert.equal(opened.length, 2);
   } finally { await site.close(); await named.close(); }
 });
@@ -710,7 +714,7 @@ test('login: a kept key its door refuses is no sign-in, so login signs in at the
     const grants = { where: 'test sign-in', read: () => kept, write: value => { kept = value; }, forget: () => { kept = null; } };
     const store = { read: () => KEY, where: 'a kept key' };
     const open = async url => { const asked = new URL(url); await fetch(`${asked.searchParams.get('redirect_uri')}?code=code-1&state=${asked.searchParams.get('state')}`); };
-    const said = await main(['login', '--origin', fake.origin], { store, grants, state: stateOf({ home: home() }), open, env: {}, agentSocket: () => fake.socket, localDoor: () => `${fake.origin}/mcp`, computerName: 'Mac', model: null, wait: noWait });
+    const said = await main(['sign-in', '--origin', fake.origin], { store, grants, state: stateOf({ home: home() }), open, env: {}, agentSocket: () => fake.socket, localDoor: () => `${fake.origin}/mcp`, computerName: 'Mac', model: null, wait: noWait });
     assert.equal(said, "You're signed in to Example.");
     assert.deepEqual(fake.added, [`Bearer ${pass}`], 'the engine at the local door was asked to hold the person the pass names');
     assert.equal((await credentialFor({ env: {}, store, grants, fetchImpl: fetch })).kind, 'sign-in', 'the sign-in comes before the kept key');
@@ -721,7 +725,7 @@ test('logout never ends or removes the Mac app\'s key', async () => {
   const folder = home();
   const store = keyStore({ home: folder, platform: 'linux' });
   store.write(KEY);
-  const said = await main(['logout'], { ...seamsFor(folder), store });
+  const said = await main(['sign-out'], { ...seamsFor(folder), store });
   assert.equal(said, settings.words.signed_out_elsewhere_kept);
   assert.equal(store.read(), KEY);
 });
@@ -855,21 +859,21 @@ test('keep: a 10-byte result stays on the task row and a 50 MB one is kept as a 
   try {
     const stdinOf = bytes => { const stream = new PassThrough(); stream.end(bytes); return stream; };
     const seams = stdin => seamsFor(home(), { localDoor: () => fake.mcp, stdin });
-    await main(['finish', 'record:calendar-task:small'], seams(stdinOf(Buffer.from('0123456789'))));
+    await main(['finish-a-task', 'record:calendar-task:small'], seams(stdinOf(Buffer.from('0123456789'))));
     assert.equal(store.get('record:calendar-task:small').result, '0123456789', 'a result that fits is the row\'s own text');
     assert.equal(kept.files.size, 0, 'nothing is kept as a file for it');
-    assert.equal(await main(['tasks', 'record:calendar-task:small', '--result'], seams()), '0123456789');
+    assert.equal(await main(['print-a-tasks-whole-result', 'record:calendar-task:small'], seams()), '0123456789');
     const text = Buffer.alloc(50 * 1024 * 1024, 'abcdefghij\n');
-    await main(['finish', 'record:calendar-task:big'], seams(stdinOf(text)));
-    assert.match(store.get('record:calendar-task:big').result, /^Kept as file \/task-results\/record-calendar-task-big\/result \(52428800 bytes, 1f:[0-9a-f]{64}\)\. Read it whole: example tasks record:calendar-task:big --result$/);
+    await main(['finish-a-task', 'record:calendar-task:big'], seams(stdinOf(text)));
+    assert.match(store.get('record:calendar-task:big').result, /^Kept as file \/task-results\/record-calendar-task-big\/result \(52428800 bytes, 1f:[0-9a-f]{64}\)\. Read it whole: example print-a-tasks-whole-result record:calendar-task:big$/);
     assert.ok(store.get('record:calendar-task:big').result.length < 300, 'the row holds the pointer, not the bytes');
     assert.equal(kept.files.get('/task-results/record-calendar-task-big/result').length, text.length);
     assert.equal(kept.pieces.length, Math.ceil(text.length / settings.keep.piece_bytes));
-    const back = await main(['tasks', 'record:calendar-task:big', '--result'], seams());
+    const back = await main(['print-a-tasks-whole-result', 'record:calendar-task:big'], seams());
     assert.equal(back.length, text.length, 'the whole 50 MB comes back through one call');
     assert.equal(back, text.toString('utf8'));
     const before = kept.pieces.length;
-    await main(['finish', 'record:calendar-task:big'], seams(stdinOf(text)));
+    await main(['finish-a-task', 'record:calendar-task:big'], seams(stdinOf(text)));
     assert.equal(kept.pieces.length, before, 'a retried keep is the same upload: the file already kept is not sent again');
     assert.ok(!fake.calls.some(call => call.address === settings.engine.files), 'Files never need direct Namespace account rights');
     assert.equal(fake.calls.filter(call => call.method === 'tools:list').every(call => call.input.tool === settings.tasks.tools.finish), true, 'the limit is read from the finishing tool, never typed');
@@ -882,7 +886,7 @@ test('keep: a door that states no most length for the result refuses before anyt
   const fake = await fakeDoor({ ops: { ...taskDoorOps(store), '@tools tools:list': () => ({ id: settings.tasks.tools.finish, input_schema: { properties: { result: { type: 'string' } } } }),
     '@tools tools:run': () => { throw new Error('finish must not run'); } } });
   try {
-    await assert.rejects(main(['finish', 'record:calendar-task:x', 'done'], seamsFor(home(), { localDoor: () => fake.mcp })), /states no most length/);
+    await assert.rejects(main(['finish-a-task', 'record:calendar-task:x', 'done'], seamsFor(home(), { localDoor: () => fake.mcp })), /states no most length/);
     assert.equal(kept.files.size, 0);
   } finally { await fake.close(); }
 });
@@ -964,7 +968,7 @@ test('login with a new person: the engine is asked to hold them first, then who 
   const fake = await fakeDoor({ bearers: [pass], holdsAddedOnly: true, oauth: signInServer(pass) });
   try {
     const opened = [];
-    const said = await main(['login', '--origin', fake.origin], { store: { read: () => null, where: 'no key' }, grants: grantsKept(null), state: stateOf({ home: home() }), open: openAndReturn(opened), env: {}, agentSocket: () => fake.socket, localDoor: () => fake.mcp, computerName: 'Mac', model: null, wait: noWait });
+    const said = await main(['sign-in', '--origin', fake.origin], { store: { read: () => null, where: 'no key' }, grants: grantsKept(null), state: stateOf({ home: home() }), open: openAndReturn(opened), env: {}, agentSocket: () => fake.socket, localDoor: () => fake.mcp, computerName: 'Mac', model: null, wait: noWait });
     assert.equal(said, "You're signed in to Example as person@example.com.");
     assert.deepEqual(fake.order, ['persons/add', 'whoami'], 'the person is held before the engine is asked who they are');
     assert.equal(opened.length, 1);
@@ -978,7 +982,7 @@ test('login when already signed in and held: one line, nothing asked of the brow
     const opened = [];
     const grants = grantsKept({ access_token: pass, refresh_token: 'refresh-1', asked: settings.scope, expires_at_ms: Date.now() + 3600_000, client_id: 'c', origin: fake.origin, token_endpoint: `${fake.origin}/api/auth/oauth2/token`, resource: `${fake.origin}/mcp` });
     const seams = { store: { read: () => null, where: 'no key' }, grants, state: stateOf({ home: home() }), open: openAndReturn(opened), env: {}, agentSocket: () => fake.socket, localDoor: () => fake.mcp, computerName: 'Mac', model: null, wait: noWait };
-    assert.equal(await main(['login', '--origin', fake.origin], seams), "You're signed in to Example as person@example.com.");
+    assert.equal(await main(['sign-in', '--origin', fake.origin], seams), "You're signed in to Example as person@example.com.");
     assert.deepEqual(fake.order, ['persons/add', 'whoami'], 'a sign-in the engine had not yet been told about is held first here too');
     assert.equal(opened.length, 0, 'no browser');
     assert.equal(await main(['whoami', '--origin', fake.origin], seams).then(text => text.split('\n')[0]), "You're signed in to Example as person@example.com.");
@@ -994,7 +998,7 @@ test('login with a kept sign-in the engine refuses, for any reason, makes one ne
       const opened = [];
       const grants = kept(fake);
       const seams = { store: { read: () => null, where: 'no key' }, grants, state: stateOf({ home: home() }), open: openAndReturn(opened), env: {}, agentSocket: () => fake.socket, localDoor: () => fake.mcp, computerName: 'Mac', model: null, wait: noWait };
-      await then(await main(['login', '--origin', fake.origin], seams).then(said => ({ said }), error => ({ error })), opened, grants);
+      await then(await main(['sign-in', '--origin', fake.origin], seams).then(said => ({ said }), error => ({ error })), opened, grants);
     } finally { await fake.close(); }
   };
   for (const why of ['exp', 'revoked', 'aud', 'iss', null]) await run(why, ({ said }, opened, grants) => {
@@ -1028,7 +1032,7 @@ test('login when Example on this computer is not running: one plain line saying 
   const port = gone.address().port;
   await new Promise(resolve => gone.close(resolve));
   const seams = { store: { read: () => KEY, where: 'a kept key' }, grants: noGrants, state: stateOf({ home: home() }), env: {}, agentSocket: () => join(tmpdir(), 'no-such-engine.sock'), localDoor: () => `http://127.0.0.1:${port}/mcp`, computerName: 'Mac', model: null, wait: noWait };
-  await assert.rejects(main(['login'], seams), error => error.message === settings.words.not_running
+  await assert.rejects(main(['sign-in'], seams), error => error.message === settings.words.not_running
     && /^Nothing answered at .*no-such-engine\.sock: ENOENT/.test(error.detail));
 });
 
@@ -1060,7 +1064,7 @@ test('login with a kept key the engine will not hold signs in at the browser ins
   try {
     const opened = [];
     const answers = [refusingSocket, fake.socket];
-    const said = await main(['login', '--origin', fake.origin], { store: { read: () => KEY, where: 'a kept key' }, grants: grantsKept(null), state: stateOf({ home: home() }), open: openAndReturn(opened), env: {}, agentSocket: () => answers.shift() ?? fake.socket, localDoor: () => fake.mcp, computerName: 'Mac', model: null, wait: noWait });
+    const said = await main(['sign-in', '--origin', fake.origin], { store: { read: () => KEY, where: 'a kept key' }, grants: grantsKept(null), state: stateOf({ home: home() }), open: openAndReturn(opened), env: {}, agentSocket: () => answers.shift() ?? fake.socket, localDoor: () => fake.mcp, computerName: 'Mac', model: null, wait: noWait });
     assert.equal(said, "You're signed in to Example as person@example.com.");
     assert.equal(opened.length, 1);
   } finally { refusing.close(); await fake.close(); }
@@ -1162,6 +1166,6 @@ test('login for this computer\'s own engine, named, says so when it is not runni
   await new Promise(resolve => gone.close(resolve));
   const opened = [];
   const seams = { store: { read: () => null, where: 'none' }, grants: grantsKept(null), state: stateOf({ home: home() }), open: openAndReturn(opened), env: {}, agentSocket: () => null, localDoor: () => `http://127.0.0.1:${port}/mcp`, computerName: 'Mac', model: null, wait: noWait };
-  await assert.rejects(main(['login', '--origin', `http://127.0.0.1:${port}`], seams), error => error.message === settings.words.not_running);
+  await assert.rejects(main(['sign-in', '--origin', `http://127.0.0.1:${port}`], seams), error => error.message === settings.words.not_running);
   assert.equal(opened.length, 0);
 });

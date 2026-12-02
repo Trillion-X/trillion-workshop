@@ -1,7 +1,7 @@
 // tools/use-your-tools-from-a-shell/do-work/replay-recorded-writes.mjs
 //
 // Purpose
-//   `records replay-from-transcripts`: brings back the account rows AIs wrote, from the AIs' own transcripts on this
+//   `write-an-inventory-of-the-rows-this-computers-ais-wrote`: brings back the account rows AIs wrote, from the AIs' own transcripts on this
 //   computer. Every records:write call a transcript holds whose own result says it succeeded gives its records: an MCP
 //   do_one_thing_in_my_account call, or a shell `<program> op @own-records records:write ARG` whose ARG is literal text, a
 //   heredoc, a here-string, `echo`/`printf`/`cat FILE` piped in, or a FILE (`"$(cat FILE)"`, `- < FILE`) that the
@@ -243,7 +243,7 @@ export function shellWrites(source, { host, cwd = null, files = new Map(), home 
       let parsed = null;
       try { parsed = host.parseArgs(texts); } catch { parsed = null; }
       const [verb, address, method, arg] = parsed?.words ?? [];
-      if (verb === 'op' && address === rules.write.address && method === rules.write.method) {
+      if (verb === rules.write.recorded_verb && address === rules.write.address && method === rules.write.method) {
         const row = { order: found.length };
         if (arg === undefined) row.input = { problem: 'no_input' };
         else if (marks.has(arg)) {

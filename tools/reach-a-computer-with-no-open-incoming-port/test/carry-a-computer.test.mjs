@@ -101,7 +101,7 @@ test('a synthetic way row runs with no code change', async t => {
 test('while it carries, the computer is announced to the meeting point with its port, by the command the config names', async t => {
   const state = folder(t);
   const synthetic = { id: 'synthetic-way', transport_kind: 'reverse_tunnel', relay_host_ref: 'relay-example', order: 1, requires_awake: true, install: { scope: 'user' }, params: {}, client: { program: { artifacts: [{ where: {}, command: '/bin/any' }] }, files: [], argv: ['--go'] } };
-  const config = { way: synthetic, relay_host: relayHost, computer_id: 'c-1', local_port: 9000, announce: { argv: ['/bin/announce', 'op', '@meeting', 'computers:announce', '{"port": {remote_port}}'], every_seconds: 0.05 } };
+  const config = { way: synthetic, relay_host: relayHost, computer_id: 'c-1', local_port: 9000, announce: { argv: ['/bin/announce', 'run-an-engine-operation', '@meeting', 'computers:announce', '{"port": {remote_port}}'], every_seconds: 0.05 } };
   const announced = [];
   const controller = new AbortController();
   const spawnImpl = (exe, argv) => {
@@ -112,7 +112,7 @@ test('while it carries, the computer is announced to the meeting point with its 
   };
   await serveCarrier(config, { credential: async () => 'S', state, spawnImpl, wait: async () => controller.abort(), signal: controller.signal });
   assert.ok(announced.length >= 3, `announced at once and again while carried (${announced.length})`);
-  assert.deepEqual(announced[0], ['op', '@meeting', 'computers:announce', `{"port": ${portFor('c-1')}}`]);
+  assert.deepEqual(announced[0], ['run-an-engine-operation', '@meeting', 'computers:announce', `{"port": ${portFor('c-1')}}`]);
   const after = announced.length;
   await new Promise(resolve => setTimeout(resolve, 150));
   assert.equal(announced.length, after, 'no announcement once the carrier has ended');
@@ -352,7 +352,7 @@ test('with a credential (the Mac path, a credential_command), no key is made in 
 
 test('an announcement reads the computer have fresh from its own engine each time, and keeps the last one it could not read', async () => {
   const { freshValues } = await import('../do-work/carry-a-computer.mjs');
-  const announce = { argv: ['example', 'op', 'computers:announce', '{"have": {have}, "carried": {carried}}'] };
+  const announce = { argv: ['example', 'run-an-engine-operation', 'computers:announce', '{"have": {have}, "carried": {carried}}'] };
   const values = { local_port: 8788, have: '{"doors":[]}' };
   const asked = [];
   const engine = have => async url => { asked.push(url); return { persons: 1, have }; };

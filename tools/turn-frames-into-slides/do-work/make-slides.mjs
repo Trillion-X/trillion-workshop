@@ -229,7 +229,7 @@ export function keepInFiles(path, { title, call = [process.env.WORKSHOP_CLI], pi
   const name = `${FILES_FOLDER}/${slug}-${identity.slice(3, 15)}.pdf`;
   const upload_id = identity.slice(3, 35);
   const op = (structured, upload) => {
-    const args = [...call.slice(1), 'op', 'tools:run', JSON.stringify({ tool: 'tool:your-files', call: { name: structured.name, arguments: structured.arguments } })];
+    const args = [...call.slice(1), 'run-an-engine-operation', 'tools:run', JSON.stringify({ tool: 'tool:your-files', call: { name: structured.name, arguments: structured.arguments } })];
     if (pin) args.push('--pin', pin);
     if (upload) args.push('--upload', upload);
     const reply = JSON.parse(execFileSync(call[0], args, { encoding: 'utf8', maxBuffer: 1 << 20 }));

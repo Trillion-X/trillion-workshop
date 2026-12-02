@@ -564,7 +564,7 @@ class Model:
                 body = {"job": self.spec["job"], "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
                         "max_tokens": self.spec["max_tokens"], "temperature": 0, **(self.spec.get("body") or {})}
                 try:
-                    argv = [self.site_cli(), "call", "tool:ask-a-model", "-"]
+                    argv = [self.site_cli(), "run-a-tool", "tool:ask-a-model", "-"]
                     if request_key is not None:
                         argv.extend(["--request-key", request_key])
                     outcome_unknown = True

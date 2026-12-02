@@ -1,13 +1,13 @@
 // harness/account-key.mjs
 //
 // PURPOSE
-//   The one place a program on a person's computer reads the account key (the personal key the Mac app and `trillion login`
+//   The one place a program on a person's computer reads the account key (the personal key the Mac app and `trillion sign-in`
 //   keep). About thirty programs each called `security find-generic-password` themselves, each with its own timeout and its own
 //   idea of what a failure meant.
 //
 // NON-NEGOTIABLE INVARIANTS
 //   1. Only the homes the shipped code already writes (account-key.json): the Keychain item on a Mac, the 0600 file
-//      `trillion login` keeps elsewhere. No other home is read here, so there is no second source of truth.
+//      `trillion sign-in` keeps elsewhere. No other home is read here, so there is no second source of truth.
 //   2. The answer says which of three things is true: `held` (the key), `absent` (the home was read and holds no key: the
 //      Keychain says no such item, or the file does not exist), `unreadable` (the home could not be read: a locked or missing
 //      Keychain, a refused or timed-out ask, a file anyone but its owner can read). A caller retries `unreadable`; it never

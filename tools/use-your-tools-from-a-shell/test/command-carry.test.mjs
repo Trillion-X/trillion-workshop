@@ -38,8 +38,8 @@ test('a computer with its own engine is carried to its site, with a key made onc
   assert.equal(config.local_port, 8788);
   assert.deepEqual(config.relay_host, { id: 'site', hostname: 'site.example.com' });
   assert.match(config.computer_id, /^[0-9a-f]{16}$/);
-  assert.deepEqual(config.credential_command, ['/usr/bin/node', '/p/command.mjs', 'carrier-key']);
-  assert.deepEqual(config.announce.argv.slice(0, 8), ['/usr/bin/node', '/p/command.mjs', 'op', '--origin', 'https://site.example.com', '--address', '@meeting', 'computers:announce']);
+  assert.deepEqual(config.credential_command, ['/usr/bin/node', '/p/command.mjs', 'print-the-carrier-key-on-descriptor-3']);
+  assert.deepEqual(config.announce.argv.slice(0, 8), ['/usr/bin/node', '/p/command.mjs', 'run-an-engine-operation', '--origin', 'https://site.example.com', '--address', '@meeting', 'computers:announce']);
   assert.match(config.announce.argv[8], /"carried": \{carried\}/);
   assert.equal(config.values.public_key, 'ssh-ed25519 AAAAPUBLIC carrier');
   assert.ok(!JSON.stringify(config).includes('PRIVATE KEY TEXT'), 'the private key is never in the carrier config');
@@ -67,7 +67,7 @@ test('the carrier runs the program as it was invoked, so it signs in under the s
   process.argv[1] = '/home/someone/.local/bin/example';
   try {
     const { config } = await carryThisComputer(context('https://site.example.com'), { home, platform: 'linux', load: async () => fakeCarrier([]), readOffers: async () => undefined });
-    assert.deepEqual(config.credential_command, [process.execPath, '/home/someone/.local/bin/example', 'carrier-key']);
+    assert.deepEqual(config.credential_command, [process.execPath, '/home/someone/.local/bin/example', 'print-the-carrier-key-on-descriptor-3']);
     assert.equal(config.announce.argv[1], '/home/someone/.local/bin/example', 'never the program file under its own name (command.mjs)');
   } finally { process.argv[1] = invoked; }
 });
@@ -75,7 +75,7 @@ test('the carrier runs the program as it was invoked, so it signs in under the s
 test('the site is filled into every part of the settings, so no part a person or an AI reads keeps a raw {cli}', () => {
   const text = JSON.stringify(settings);
   for (const token of ['{cli}', '{CLI}', '{site_name}']) assert.ok(!text.includes(token), `a part still holds ${token}`);
-  assert.match(settings.connection.recipes.find(row => row.id === 'cli').template, /^example setup/);
+  assert.match(settings.connection.recipes.find(row => row.id === 'cli').template, /^example sign-in/);
 });
 
 test('the announcement carries the doors the engine report names and its label, the way the carrier fills and sends it', async () => {
