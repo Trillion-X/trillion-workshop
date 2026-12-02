@@ -1,0 +1,45 @@
+{
+  "kind": "package-set-records",
+  "record_set": "measure-lip-sync-tool-rows",
+  "what_this_is": "The Workshop row for the measure-lip-sync folder: a program the person's AI runs on the person's own computer to measure, with SyncNet, whether a voice and a mouth in a stretch of video belong together.",
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:measure-lip-sync",
+        "label": "Measure whether the voice and the mouth in a video stretch belong together (runs on your Mac)",
+        "job": "Check lip sync in a stretch of my video, where a voice was converted, before I publish it",
+        "description": "Reads a stretch of video (a Files identity with start and end, read as byte ranges through the Files stream, or a rendered file) and its sound, finds the largest face in each picture, and scores with SyncNet how well the sound fits that mouth: the offset in ms at 10 ms steps (positive: the sound is late), the confidence (LSE-C), the distance (LSE-D) and a confidence for each second. Passes or fails against a rule the caller reads from its rows (max_offset_ms, min_confidence, min_face_fraction). A stretch with no face found is cannot_measure, never a pass.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "required": ["video", "rule"],
+          "properties": {
+            "video": {"type": "object", "description": "{ identity | file, start, end } in seconds. An identity needs stream.base."},
+            "audio": {"type": "object", "description": "Optional other sound: { identity | file, start }. Without it the video's own sound is measured."},
+            "audio_shift_ms": {"type": "number", "description": "Optional: read the sound this much later (+) or earlier (-) than the picture, from the real sound around the stretch."},
+            "rule": {"type": "object", "description": "{ max_offset_ms, min_confidence, min_face_fraction }, read from the person's rows (a person's required-checks row for kind Video, check voice-and-mouth-in-sync)."},
+            "stream": {"type": "object", "description": "{ base }: the first line the Files stream (tools/live-namespace/do-work/files-stream.mjs, started with a read_cap_bytes) prints."}
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "{ verdict: pass|fail|cannot_measure, reasons, offset_ms, confidence, distance, per_second: [{second, confidence}], faces_found_fraction, seconds, took_seconds, stream_bytes_read } or { error }."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": ["clone the Workshop repository (package.json repository.url)", "python3 with torch, numpy, scipy, opencv, onnxruntime and blake3; the SyncNet weights are fetched once to ~/.cache/syncnet"],
+          "run": "python3 -I tools/measure-lip-sync/do-work/lip_sync.py < {request}",
+          "needs": ["a Mac", "python", "ffmpeg", "the buffalo_l face models in ~/.insightface/models"],
+          "say": "Runs on the person's own Mac from the root of the Workshop checkout. Read the answer's verdict and reasons. An identity is read through the Files stream placed with the Workshop, never a copy."
+        },
+        "maker": "maker:measure-lip-sync",
+        "licence_class": "licence:maker-own",
+        "placements": ["placement:your-computer"],
+        "provenance": {
+          "source": "SyncNet network and crop recipe from github.com/joonson/syncnet_python (MIT, Copyright (c) 2016-present Joon Son Chung); weights syncnet_v2.model from the Oxford VGG"
+        }
+      }
+    }
+  ]
+}

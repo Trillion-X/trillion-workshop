@@ -1,0 +1,36 @@
+# measure-lip-sync
+
+Measures, with numbers, whether a person's voice and mouth belong together in a stretch of video, so the check before
+publish is a tool step and not a person watching. Where a voice was converted (a new take laid over a recording of the
+person speaking), the picture is the old one and the sound is new: this says whether they still agree.
+
+## What it takes and gives
+
+`python3 -I do-work/lip_sync.py < request.json` (the request's keys are in the top of `do-work/lip_sync.py`). The video is a
+Files identity with `start` and `end` (read as byte ranges through the Files stream, `tools/live-namespace/do-work/files-stream.mjs`,
+started with a `read_cap_bytes`; its first line is `stream.base`) or a local file (a rendered piece). The sound is the video's
+own sound, else `audio` (another identity or a WAV and where it starts). `rule` is read by the caller from its rows
+(a required-checks row of kind Video): `max_offset_ms`, `min_confidence`, `min_face_fraction`.
+
+The answer: `verdict` (pass, fail, cannot_measure), `reasons`, `offset_ms` (positive: the sound is late), `confidence`
+(SyncNet LSE-C), `distance` (LSE-D), `per_second` confidence, `faces_found_fraction`, `took_seconds`, `stream_bytes_read`.
+
+## What was taken from where (evidence-led choice, Dec 2 2026)
+
+- Taken in part: SyncNet (github.com/joonson/syncnet_python, code MIT, Copyright (c) 2016-present Joon Son Chung): the network
+  (`do-work/syncnet_model.py`, unchanged layers), its published weights `syncnet_v2.model` (Oxford VGG, 54,573,114 bytes, BLAKE3
+  118ac863...3a8 checked on every load; fetched once to ~/.cache/syncnet; the weights carry no licence text of their own,
+  so they are for measuring our own pieces, never passed on), its crop recipe and its LSE-C / LSE-D scores.
+- Changed: offsets are found at 10 ms steps (SyncNet's own are whole pictures, 40 ms) by embedding the sound at every 10 ms;
+  distances are taken only where both a picture and a sound window exist (SyncNet pads with zeros); the picture is read at
+  25 a second from Files byte ranges and no frame is written to disk.
+- Rejected: LatentSync's SyncNet evaluator (ByteDance, Apache-2.0) is trained for 256 px lower-face crops of generated video
+  and answers a same-or-not score without a published offset sweep; it would need a second crop pipeline. Wav2Lip's discriminator
+  is the same network family trained on LRS2 only. No newer scorer was found that runs without CUDA.
+- Face finder: `tools/run-on-a-persons-computer/know-who.py` (SCRFD, buffalo_l), loaded from that file.
+- MFCC: `do-work/mfcc.py` matches python_speech_features exactly (largest difference 0.0 on a test sound).
+
+## Limits
+
+CPU only: SyncNet's 3D max-pool has no Apple GPU kernel in torch 2.8. A stretch needs a face in 80% of its pictures and at least
+2 s. One face: the largest in each picture.

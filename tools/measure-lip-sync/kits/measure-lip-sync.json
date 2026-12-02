@@ -1,0 +1,51 @@
+{
+  "drafted_from": "tool row in tools/measure-lip-sync/what-this-tool-does-and-how-to-run-it.json, do-work/lip_sync.py and test/test_lip_sync.py",
+  "start_here": "Say to your AI: \"Measure the lip sync of my rendered piece part-1.mp4 from 31.43 to 35.5 seconds, where a converted voice was laid over my recording, against my required-checks row.\"",
+  "lists": [
+    {
+      "list": "list:piece-required-checks",
+      "label": "Checks a piece must pass",
+      "row_type": "record:piece-required-check",
+      "holds": "One row per check a made piece must pass before it is published, with the numbers it is judged by.",
+      "fields": [
+        { "id": "kind", "kind": "text", "label": "Kind of piece", "alike": ["format", "type"] },
+        { "id": "check_id", "kind": "text", "label": "Check", "alike": ["name", "rule"] },
+        { "id": "required", "kind": "checkbox", "label": "Required", "alike": ["must pass", "blocking"] },
+        { "id": "threshold", "kind": "long-text", "label": "Numbers (JSON)", "alike": ["limits", "bar", "settings"] }
+      ],
+      "example_rows": [
+        { "id": "voice-and-mouth-in-sync", "values": { "kind": "Video", "check_id": "voice-and-mouth-in-sync", "required": true, "threshold": "{\"max_value\":\"120\",\"min_value\":\"3.0\",\"bar\":{\"max_offset_ms\":120,\"min_confidence\":3.0,\"min_face_fraction\":0.8}}" } },
+        { "id": "breath-between-cuts", "values": { "kind": "Video", "check_id": "breath-between-cuts", "required": true, "threshold": "{\"min_value\":\"0.3\"}" } }
+      ],
+      "alike": ["a publishing checklist", "a QA checklist spreadsheet", "a video review form"]
+    }
+  ],
+  "workflows": [],
+  "tools": ["tool:measure-lip-sync", "tool:pour-example-rows-into-my-list"],
+  "instructions": [
+    "1. Have the rendered piece as a file, or its Files identity with the Files stream started and its first line as stream.base, and the check row with max_offset_ms and min_confidence.",
+    "2. Say the line in start_here. Your AI builds the request with video, rule and stream and runs the command in the tool row.",
+    "3. Read the answer: verdict (pass, fail or cannot_measure), reasons, offset_ms (positive: the sound is late), confidence and the confidence of each second.",
+    "4. On fail, re-time or re-make the voice take for the seconds with low confidence, render again and measure again."
+  ],
+  "worked_examples": [
+    {
+      "title": "A converted voice over a recording fails on confidence",
+      "ask": "Check the lip sync of this stretch of my rendered piece.",
+      "mcp": { "server": "{cli}", "tool": "do_one_thing_in_my_account", "input": { "method": "tools:list", "input": { "tool": "tool:measure-lip-sync" } } },
+      "given": "A rendered piece file, video {\"file\": \"part-1.mp4\", \"start\": 31.43, \"end\": 35.5} and rule {\"max_offset_ms\": 120, \"min_confidence\": 3.0}. Run: python3 -I tools/measure-lip-sync/do-work/lip_sync.py < request.json",
+      "hands_back": "{\"verdict\":\"fail\",\"reasons\":[\"confidence 0.53 is under 3.00: the sound does not fit this mouth\"],\"offset_ms\":-80,\"confidence\":0.529,\"per_second\":[{\"second\":0,\"confidence\":0.269},...]}: the person's own voice on camera measured 5.5 to 7.6 with the sound within 50 ms of the picture."
+    }
+  ],
+  "pour": {
+    "tool": "tool:pour-example-rows-into-my-list",
+    "least_coverage": 0.8,
+    "how": "Name the list you already keep for the same job and read its fields and row type from your own store. Run tool:pour-example-rows-into-my-list with that list as into and this kit list as kit_list: it matches each kit field to one of yours, pours nothing under 80% and names the fields with no home, and otherwise answers the example rows to keep beside your own.",
+    "example": {
+      "kit_list": "list:piece-required-checks",
+      "into": { "list": "list:my-publish-checks", "row_type": "record:publish-check", "fields": [
+        { "id": "format", "label": "Format" }, { "id": "name", "label": "Name" }, { "id": "blocking", "label": "Blocking" }, { "id": "limits", "label": "Limits" } ] },
+      "field_map": {}
+    }
+  }
+}
