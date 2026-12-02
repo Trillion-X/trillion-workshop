@@ -44,9 +44,11 @@ export type SectionProps = {
   size?: 'narrow' | 'default' | 'wide';
   /** The space above and below the section. */
   padding?: 'none' | 'compact' | 'default' | 'hero';
+  /** The section's own name in the page's address (`#id`), so a link such as `#pricing` lands on it. */
+  id?: string;
 };
 
 /** A page section as the marketing pages draw one: a centred column of its size with its side margins and its own padding. */
-export function Section({ children, size = 'default', padding = 'default' }: SectionProps) {
-  return <SectionShell size={size} paddingY={padding}>{children}</SectionShell>;
+export function Section({ children, size = 'default', padding = 'default', id }: SectionProps) {
+  return <SectionShell size={size} paddingY={padding} id={id}>{children}</SectionShell>;
 }
