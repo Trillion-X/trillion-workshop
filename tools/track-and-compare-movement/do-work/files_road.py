@@ -115,3 +115,41 @@ def keep_named(call, path, name, media_type, once=False, tries=4, piece=MAX_PIEC
             if f.get("identity") == want:
                 return want, f.get("name") or name
     return None
+
+
+def send_direct(direct, items, timeout=3600):
+    """Keep many local files in one run of the direct send road (live-namespace send-files on this computer): each file
+    is named by Files' rule from its original name and the day it was last modified (/{day}/{original}, -8 hex of the
+    identity when other bytes hold that name), sent once by identity, and read back before it is answered.
+    direct: {"sender": send-files-from-this-computer.mjs, "reader": the vault reader, "program": the Files program,
+    "state": its state folder}; items: [(local path, original name)]. {local path: (identity, name)} for those kept;
+    a refused file is missing from the answer. Each file is linked under its original name in its own folder, so the
+    name carries no local organisation and the day is the file's own."""
+    out = {}
+    with tempfile.TemporaryDirectory() as stage:
+        listing, links = os.path.join(stage, "list.jsonl"), {}
+        with open(listing, "w") as f:
+            for n, (path, original) in enumerate(items):
+                folder = os.path.join(stage, str(n))
+                os.mkdir(folder)
+                link = os.path.join(folder, os.path.basename(original))
+                os.link(path, link)
+                links[link] = path
+                f.write(json.dumps({"path": link, "identity": blake3_identity(link), "bytes": os.path.getsize(link)}) + "\n")
+        cmd = ["node", direct["sender"], "--reader", direct["reader"], "--program", direct["program"],
+               "--state", direct["state"], "--list", listing, "--priority", direct.get("priority", "bulk")]
+        ran = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        for line in ran.stdout.splitlines():
+            if not line.startswith("{"):
+                continue
+            answer = json.loads(line)
+            name = answer.get("name") or (answer.get("names") or [None])[0]
+            if isinstance(name, list):
+                name = name[0] if name else None
+            if answer.get("refused") or not name or not (answer.get("held") or answer.get("read_back")):
+                continue
+            if answer.get("path") in links:
+                out[links[answer["path"]]] = (answer["identity"], name)
+        if not out and items:
+            raise RuntimeError(f"send-files kept none: {(ran.stderr or ran.stdout)[-300:]}")
+    return out

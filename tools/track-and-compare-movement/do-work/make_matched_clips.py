@@ -208,7 +208,7 @@ def measured_rows(job):
 PERCEPTION_NAMES = {"descriptor": "descriptor.json", "pose_track": "pose-track.json"}
 
 
-def keep_perception(job, clip, desc_path, kp_path, pfp):
+def keep_perception(job, clip, desc_path, kp_path, pfp, sent=None):
     """A clip's pose track and descriptor kept in Files: the perception row's value (their identities and the names
     Files set), or None when either was not kept. Decoding a recording reads all of it, so its result is kept the
     moment it is made and every later run reads that instead of the video. Names follow the Files rule (Dec 1 2026):
@@ -216,8 +216,14 @@ def keep_perception(job, clip, desc_path, kp_path, pfp):
     recording, the owner and the fingerprint are facts on the row, never in the name."""
     sys.path.insert(0, HERE)
     import files_road
-    desc = files_road.keep_dated(job["call"], desc_path, PERCEPTION_NAMES["descriptor"], "application/json")
-    kp = files_road.keep_dated(job["call"], kp_path, PERCEPTION_NAMES["pose_track"], "application/json")
+    if sent is None and job.get("files_direct"):     # the direct send road: one run, no engine round trips
+        sent = files_road.send_direct(job["files_direct"], [(desc_path, PERCEPTION_NAMES["descriptor"]),
+                                                            (kp_path, PERCEPTION_NAMES["pose_track"])])
+    if sent is not None:
+        desc, kp = sent.get(desc_path), sent.get(kp_path)
+    else:
+        desc = files_road.keep_dated(job["call"], desc_path, PERCEPTION_NAMES["descriptor"], "application/json")
+        kp = files_road.keep_dated(job["call"], kp_path, PERCEPTION_NAMES["pose_track"], "application/json")
     if not (desc and kp):
         return None
     (desc_id, desc_name), (kp_id, kp_name) = desc, kp
@@ -257,6 +263,32 @@ def kept_now(job, clip, desc_path, kp_path, pfp):
         with open(path, "w") as f:
             json.dump(rows + [row], f)
     return True
+
+
+def kept_many(job, items, pfp):
+    """Keep many made perceptions at once: every file in one run of the direct send road (job.files_direct), then every
+    row in one write. items: [(clip, descriptor path, pose track path)]. The identities of the clips kept."""
+    sys.path.insert(0, HERE)
+    import files_road
+    import measured_facts
+    if not job.get("facts") or not items:
+        return []
+    sent = files_road.send_direct(job["files_direct"], [pair for _, d, kp in items for pair in
+                                                        ((d, PERCEPTION_NAMES["descriptor"]), (kp, PERCEPTION_NAMES["pose_track"]))])
+    rows = []
+    for clip, d, kp in items:
+        value = keep_perception(job, clip, d, kp, pfp, sent=sent)
+        if value is not None:
+            rows.append({"identity": clip["identity"], "fact": "perception", "part": "", "fingerprint": pfp, "value": value,
+                         "measured_by": {"tool": "track-and-compare-movement", "commit": job.get("code_commit")}})
+    if rows:
+        measured_facts.write_rows(job["facts"], rows)
+        with LOCK:
+            path = os.path.join(job["work"], "measured-rows.json")
+            have = read(path) if os.path.exists(path) else []
+            with open(path, "w") as f:
+                json.dump(have + rows, f)
+    return [r["identity"] for r in rows]
 
 
 def perception_fingerprint(job):
