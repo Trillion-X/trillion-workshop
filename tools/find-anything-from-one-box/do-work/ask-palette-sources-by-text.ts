@@ -31,7 +31,7 @@
 // You are forbidden from simplifying or removing it.
 // =============================================================================
 
-import { sendRequestToBitfieldTarget } from '#workspace-records';
+import { workspacePaletteRequest, type PaletteRequest } from './palette-request.ts';
 import type { PaletteQueryReply } from './ask-current-items-ranked-by-text';
 
 const DESCRIPTOR_TARGET = 'slot::find-current-items';
@@ -256,9 +256,9 @@ export function readPaletteSourceDescriptorsFromReply(reply: unknown): PaletteSo
   return descriptors;
 }
 
-export async function askPaletteSourceDescriptors(signal?: AbortSignal): Promise<PaletteSourceDescriptor[]> {
+export async function askPaletteSourceDescriptors(signal?: AbortSignal, answer: PaletteRequest = workspacePaletteRequest): Promise<PaletteSourceDescriptor[]> {
   try {
-    const reply = await sendRequestToBitfieldTarget(
+    const reply = await answer(
       {
         target: DESCRIPTOR_TARGET,
         payload: {
@@ -298,11 +298,12 @@ function deriveFallbackTitle(id: string): string {
 async function hydrateRankedRow(
   ranked: Record<string, unknown>,
   descriptor: PaletteSourceDescriptor,
+  answer: PaletteRequest,
   signal?: AbortSignal,
 ): Promise<Record<string, unknown> | null> {
   const address = ranked.address;
   if (typeof address !== 'string' || !address) { reject('unknown', 'rank-result-missing-address'); return null; }
-  const reply = await sendRequestToBitfieldTarget({
+  const reply = await answer({
     // Meaning Search owns this operation. Palette supplies descriptor DATA and
     // never receives an unvalidated owner row.
     target: 'slot::workflow',
@@ -397,6 +398,7 @@ export async function askPaletteSourceByText(
   queryText: string,
   signal?: AbortSignal,
   budget: PaletteResultBudget = { result_count: 0, schema_bytes: 0 },
+  answer: PaletteRequest = workspacePaletteRequest,
 ): Promise<PaletteQueryReply | null> {
   const trimmed = queryText.trim();
   const minLength = descriptor.min_query_length ?? 1;
@@ -414,7 +416,7 @@ export async function askPaletteSourceByText(
   event('palette.source_query.started', { query_ref: queryRef, source_ref: descriptor.id, authority_ref: descriptor.authority_ref, policy_ref: descriptor.result_policy.ref });
 
   try {
-    const reply = await sendRequestToBitfieldTarget(
+    const reply = await answer(
       {
         target: descriptor.dispatch.target,
         payload: {
@@ -443,7 +445,7 @@ export async function askPaletteSourceByText(
       : null;
     const mappedRows: Record<string, unknown>[] = [];
     for (const rawRow of rawRows) {
-      const hydrated = await hydrateRankedRow(flattenRow(rawRow), descriptor, signal);
+      const hydrated = await hydrateRankedRow(flattenRow(rawRow), descriptor, answer, signal);
       if (!hydrated) continue;
       const mapped = mapDispatchItemToPaletteRow(hydrated, descriptor.result_mapping);
       const recordAddress = typeof mapped?.canonical_address === 'string' ? mapped.canonical_address : 'unknown';
@@ -498,13 +500,14 @@ export async function askAllPaletteSourcesByText(
   descriptors: readonly PaletteSourceDescriptor[],
   queryText: string,
   signal?: AbortSignal,
+  answer: PaletteRequest = workspacePaletteRequest,
 ): Promise<PaletteQueryReply[]> {
   const budgets = new Map<string, PaletteResultBudget>();
   const replies: PaletteQueryReply[] = [];
   for (const descriptor of [...descriptors].sort((left, right) => left.id.localeCompare(right.id))) {
     const budget = budgets.get(descriptor.result_policy.ref) ?? { result_count: 0, schema_bytes: 0 };
     budgets.set(descriptor.result_policy.ref, budget);
-    const reply = await askPaletteSourceByText(descriptor, queryText, signal, budget);
+    const reply = await askPaletteSourceByText(descriptor, queryText, signal, budget, answer);
     if (reply) replies.push(reply);
   }
   return replies;

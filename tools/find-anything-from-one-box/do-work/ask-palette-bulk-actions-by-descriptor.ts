@@ -34,7 +34,7 @@
 // You are forbidden from simplifying or removing it.
 // =============================================================================
 
-import { sendRequestToBitfieldTarget } from '#workspace-records';
+import { workspacePaletteRequest, type PaletteRequest } from './palette-request.ts';
 
 const DESCRIPTOR_TARGET = 'slot::find-current-items';
 const DESCRIPTOR_KIND = 'palette-bulk-action-descriptor';
@@ -149,10 +149,11 @@ export function readPaletteBulkActionDescriptorsFromReply(
 export async function askPaletteBulkActionDescriptors(
   groups: readonly string[],
   signal?: AbortSignal,
+  answer: PaletteRequest = workspacePaletteRequest,
 ): Promise<PaletteBulkActionDescriptor[]> {
   if (groups.length === 0) return [];
   try {
-    const reply = await sendRequestToBitfieldTarget(
+    const reply = await answer(
       {
         target: DESCRIPTOR_TARGET,
         payload: {
@@ -184,13 +185,14 @@ export interface RunPaletteBulkActionOutcome {
 export async function runPaletteBulkAction(
   descriptor: PaletteBulkActionDescriptor,
   selectedRawItems: readonly unknown[],
+  action: PaletteRequest = workspacePaletteRequest,
 ): Promise<RunPaletteBulkActionOutcome> {
   const input: Record<string, unknown> = {
     ...(descriptor.dispatch.static_input ?? {}),
     [descriptor.dispatch.selected_field]: selectedRawItems,
   };
   try {
-    await sendRequestToBitfieldTarget({
+    await action({
       target: descriptor.dispatch.target,
       payload: {
         operation: 'execute_definition',

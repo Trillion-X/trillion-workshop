@@ -59,7 +59,7 @@ import { refusal } from './failure';
 import type { HoverForm } from '../../../../ui/show/record-views/hover-form';
 import surfaces from './screens.mjs';
 import type { ScreenProps } from './lazy-screen';
-import words from '../home-words.json';
+import words from '../../../home-words.json';
 import workLooks from '../../../../screen-look/show/work-state-looks.json';
 import sources from '../../../read-data/home-sources.json';
 import { goalsOf, isMissingTable, openWorkOf, rolesOf, waitingOf } from '../../../read-data/home-answers.mjs';
@@ -67,7 +67,7 @@ import { onKeptAnswerReplaced } from '../../../../ui/show/request/kept-answers';
 import { sayHappened } from '../../../../ui/show/happened/happened';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
-import { titleOf } from '../work-title.mjs';
+import { titleOf } from '../../../../shared-code/src/work-title.mjs';
 type Summary = { case_id: string; goal: string; status: string; outcome_question: string | null; decision: string | null; created_at: string };
 type Waiting = { id: string; title: string; detail: string | null };
 type Pursuit = { id: string; title: string; now?: string; after?: string; why_it_matters?: string; needle_mover?: boolean; parents?: string[]; children?: string[] };

@@ -1,7 +1,7 @@
 // Bounded blank-palette listing. Text discovery belongs to descriptor-selected
 // ranking owners; this boundary is deliberately never used for nonblank input.
 
-import { sendRequestToBitfieldTarget } from '#workspace-records';
+import { workspacePaletteRequest, type PaletteRequest } from './palette-request.ts';
 
 const CURRENT_ITEMS_TARGET = 'slot::find-current-items';
 const PUBLISHED_RECORD_SOURCE = 'published-record';
@@ -31,10 +31,11 @@ export function makeListCurrentItemsRequest(maxResults: number): ListCurrentItem
 export async function askCurrentItemsForBlankPalette(
   maxResults: number,
   signal?: AbortSignal,
+  answer: PaletteRequest = workspacePaletteRequest,
 ): Promise<PaletteQueryReply> {
   const startedAt = performance.now();
   try {
-    const reply = await sendRequestToBitfieldTarget({
+    const reply = await answer({
       target: CURRENT_ITEMS_TARGET,
       payload: makeListCurrentItemsRequest(maxResults),
     }, signal);

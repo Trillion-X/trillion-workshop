@@ -3,7 +3,7 @@
 // Selection runner for palette results. The selected producer address receives
 // the selected item bytes; command-palette does not know the producer's action.
 
-import { sendRequestToBitfieldTarget } from '#workspace-records';
+import { workspacePaletteRequest, type PaletteRequest } from './palette-request.ts';
 
 import type { PaletteSearchResult } from '../show/palette-types';
 import {
@@ -111,6 +111,7 @@ export function makeRunSelectedPaletteResultRequest(
 
 export async function runSelectedPaletteResult(
   result: PaletteSearchResult,
+  action: PaletteRequest = workspacePaletteRequest,
 ): Promise<RunSelectedPaletteResultOutcome> {
   const placeablePayload = makePlaceableSurfacePayloadFromResult(result);
   if (placeablePayload) {
@@ -124,7 +125,7 @@ export async function runSelectedPaletteResult(
     return { kind: 'unhandled-result' };
   }
 
-  const reply = await sendRequestToBitfieldTarget({
+  const reply = await action({
     target: result.item.target,
     payload: makeRunSelectedPaletteResultRequest(result),
   });

@@ -44,6 +44,7 @@ import {
 import {
   runSelectedPaletteResult,
 } from '../do-work/run-selected-palette-result';
+import type { PaletteRequest } from '../do-work/palette-request.ts';
 import {
   readPaletteResultsFromReplies,
 } from './read-palette-results';
@@ -64,13 +65,15 @@ const STILL_LOOKING_ASKS = 8;
 export interface CommandPaletteGateProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  readonly answer?: PaletteRequest;
+  readonly action?: PaletteRequest;
   /** The frame the host gives Find, when it has one. */
   readonly frame?: React.ComponentType<CommandPaletteFrameProps>;
   /** Wraps each drawn result (a hover preview around it). */
   readonly wrapResult?: (result: PaletteSearchResult, row: React.ReactElement) => React.ReactNode;
 }
 
-export function CommandPaletteGate({ open, onOpenChange, frame, wrapResult }: CommandPaletteGateProps) {
+export function CommandPaletteGate({ open, onOpenChange, frame, wrapResult, answer, action }: CommandPaletteGateProps) {
   const [query, setQueryRaw] = useState('');
   const [results, setResults] = useState<PaletteSearchResult[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -90,12 +93,12 @@ export function CommandPaletteGate({ open, onOpenChange, frame, wrapResult }: Co
 
   useEffect(() => {
     if (!open || sourceDescriptorsRef.current) return;
-    askPaletteSourceDescriptors().then((descriptors) => {
+    askPaletteSourceDescriptors(undefined, answer).then((descriptors) => {
       sourceDescriptorsRef.current = descriptors;
     }).catch(() => {
       sourceDescriptorsRef.current = [];
     });
-  }, [open]);
+  }, [open, answer]);
 
   const resetPalette = useCallback(() => {
     setQueryRaw('');
@@ -126,9 +129,9 @@ export function CommandPaletteGate({ open, onOpenChange, frame, wrapResult }: Co
       const trimmed = nextQuery.trim();
 
       const query = trimmed.length === 0
-        ? askCurrentItemsForBlankPalette(MAX_PALETTE_RESULTS, abortController.signal).then((reply) => [reply])
+        ? askCurrentItemsForBlankPalette(MAX_PALETTE_RESULTS, abortController.signal, answer).then((reply) => [reply])
         : askAllPaletteSourcesByText(
-          sourceDescriptorsRef.current ?? [], trimmed, abortController.signal,
+          sourceDescriptorsRef.current ?? [], trimmed, abortController.signal, answer,
         );
       query.then((replies) => {
         if (abortController.signal.aborted) return;
@@ -150,7 +153,7 @@ export function CommandPaletteGate({ open, onOpenChange, frame, wrapResult }: Co
         setIsLoading(false);
       });
     }, debounceMs);
-  }, []);
+  }, [answer]);
   askForResultsRef.current = askForResults;
 
   const closePalette = useCallback(() => {
@@ -175,9 +178,9 @@ export function CommandPaletteGate({ open, onOpenChange, frame, wrapResult }: Co
 
   const selectResult = useCallback((result: PaletteSearchResult | undefined) => {
     if (!result) return;
-    void runSelectedPaletteResult(result);
+    void runSelectedPaletteResult(result, action);
     closePalette();
-  }, [closePalette]);
+  }, [closePalette, action]);
 
   const selectCurrent = useCallback(() => {
     selectResult(results[selectedIndex]);
@@ -210,10 +213,10 @@ export function CommandPaletteGate({ open, onOpenChange, frame, wrapResult }: Co
     const selectedResults = results.filter((r) => selectedItems.has(r.item.id));
     const groups = new Set(selectedResults.map((r) => r.item.group));
 
-    askPaletteBulkActionDescriptors(Array.from(groups))
+    askPaletteBulkActionDescriptors(Array.from(groups), undefined, answer)
       .then((descriptors) => setBulkActionDescriptors(descriptors))
       .catch(() => setBulkActionDescriptors([]));
-  }, [selectedItems, results]);
+  }, [selectedItems, results, answer]);
 
   const handleClearSelection = useCallback(() => {
     setSelectedItems(new Set());
@@ -226,7 +229,7 @@ export function CommandPaletteGate({ open, onOpenChange, frame, wrapResult }: Co
 
       setRunningBulkActionIds((prev) => new Set(prev).add(descriptor.id));
 
-      runPaletteBulkAction(descriptor, selectedRaw)
+      runPaletteBulkAction(descriptor, selectedRaw, action)
         .then(() => {
           // On success, clear the selection and refresh
           handleClearSelection();
@@ -242,7 +245,7 @@ export function CommandPaletteGate({ open, onOpenChange, frame, wrapResult }: Co
           });
         });
     },
-    [results, selectedItems, handleClearSelection],
+    [results, selectedItems, handleClearSelection, action],
   );
 
   const onKeyDown = useCallback(
@@ -326,7 +329,9 @@ export function CommandPaletteGate({ open, onOpenChange, frame, wrapResult }: Co
   );
 }
 
-export function CommandPaletteRoot({ initiallyOpen = false, frame }: { initiallyOpen?: boolean; frame?: CommandPaletteGateProps['frame'] } = {}) {
+export function CommandPaletteRoot({ initiallyOpen = false, ...props }: {
+  initiallyOpen?: boolean;
+} & Pick<CommandPaletteGateProps, 'frame' | 'answer' | 'action'> = {}) {
   const [open, setOpen] = useState(initiallyOpen);
 
   useEffect(() => {
@@ -341,5 +346,5 @@ export function CommandPaletteRoot({ initiallyOpen = false, frame }: { initially
     return () => window.removeEventListener('keydown', openFromKeyboard);
   }, []);
 
-  return <CommandPaletteGate open={open} onOpenChange={setOpen} frame={frame} />;
+  return <CommandPaletteGate open={open} onOpenChange={setOpen} {...props} />;
 }
