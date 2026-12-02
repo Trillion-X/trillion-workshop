@@ -209,5 +209,35 @@ class KeptTheMomentItIsMade(unittest.TestCase):
         self.assertEqual(rows[0]["value"]["pose_track"], "1f:" + "b" * 64)   # measure reads it as kept
 
 
+    def test_a_result_an_earlier_run_left_unkept_is_kept(self):
+        import types
+        d = tempfile.mkdtemp()
+        clip = {"path": os.path.join(d, "a.mp4"), "identity": "1f:" + "a" * 64, "seconds": 12.0}
+        job = {"work": d, "models": d, "targets": [clip], "call": ["cli", "run-an-engine-operation"],
+               "facts": {"database": "x", "table": "recording_facts", "files_folder": "/Measured", "sql": ["sql"]}}
+        index = os.path.join(d, "targets-index")
+        os.makedirs(os.path.join(index, "_work"))
+        with open(os.path.join(index, f"{m.key(clip)}.desc.json"), "w") as f:
+            json.dump({"salience_fp": m.salience_fingerprint(json.dumps({})), "windows": []}, f)
+        with open(os.path.join(index, "_work", f"{m.key(clip)}.kp.json"), "w") as f:
+            json.dump({"video": {}}, f)
+        kept, written = [], []
+        fake = types.ModuleType("files_road")
+        fake.keep = lambda call, path, name, media: (kept.append(name), "1f:" + "b" * 64)[1]
+        import measured_facts
+        saved = (measured_facts.write_rows, sys.modules.get("files_road"))
+        sys.modules["files_road"] = fake
+        measured_facts.write_rows = lambda facts, rows: (written.extend(rows), len(rows))[1]
+        try:
+            got = m.perceive(job, "targets")
+        finally:
+            measured_facts.write_rows = saved[0]
+            if saved[1] is not None:
+                sys.modules["files_road"] = saved[1]
+            else:
+                del sys.modules["files_road"]
+        self.assertEqual((got["already"], got["kept_at_once"], len(kept), len(written)), ([m.key(clip)], 1, 2, 1))
+
+
 if __name__ == "__main__":
     unittest.main()

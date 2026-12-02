@@ -88,7 +88,7 @@ def perceive(job, side):
     os.makedirs(os.path.join(index, "_work"), exist_ok=True)
     env = {**os.environ, "MATCH_VENDOR_ROOT": job["models"], "MATCH_PERCEPTION_BACKEND": job.get("backend", "onnx")}
     made, kept, reused, before, failed, todo = [], [], [], [], [], []
-    kept_at_once = []
+    kept_at_once, unkept = [], []
     stream_failed = []
     rules = json.dumps(job.get("salience") or {})
     fp = salience_fingerprint(rules)
@@ -99,6 +99,8 @@ def perceive(job, side):
         desc, kp = os.path.join(index, f"{k}.desc.json"), os.path.join(index, "_work", f"{k}.kp.json")
         if os.path.exists(desc) and os.path.exists(kp) and read(desc).get("salience_fp") == fp:
             kept.append(k)
+            if (clip.get("identity"), "perception", "", pfp) not in have:   # made by a run that stopped before keeping
+                unkept.append((clip, k, desc, kp))
             continue
         known = have.get((clip.get("identity"), "perception", "", pfp))
         if known and known.get("refused"):
@@ -149,6 +151,11 @@ def perceive(job, side):
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=max(1, int(job.get("perceive_parallel") or 4))) as pool:
         list(pool.map(describe, todo))
+    if unkept and job.get("facts"):   # results earlier runs made here and never kept: kept now, several at once
+        with ThreadPoolExecutor(max_workers=int(job["facts"].get("keep_workers", 4))) as pool:
+            for (clip, k, desc, kp), ok in zip(unkept, pool.map(lambda u: kept_now(job, u[0], u[2], u[3], pfp), unkept)):
+                if ok:
+                    kept_at_once.append(k)
     made.sort(key=[key(c) for c in job[side]].index)
     with open(os.path.join(job["work"], f"{side}-refused.json"), "w") as f:
         json.dump(failed, f, indent=1)
