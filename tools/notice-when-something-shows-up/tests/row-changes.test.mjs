@@ -1,14 +1,18 @@
-// The row-changes leaf over a stand-in client: each change told once in (txid, position) order, a refused tell told
-// again, the kept place resumed after a restart, a NOTIFY waking it before look_again. Made-up rows.
+// The row-changes leaf: each read tells one range (after, through, count) of the changes it found, in (txid, position)
+// order below the horizon; a refused range is read again from the same place, the kept place resumed after a restart, a
+// NOTIFY waking it before look_again. Over a stand-in client and over a real change table (PGlite), 2,000 and 200,000
+// changes each one fact. Made-up rows.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
-import { beforeSql, carried, clientOptions, describeMechanism, firstSinceSql, heldBackSql, heldBackWords, nowSql, readSettings, readSql, watchForTransitions } from '../do-work/mechanisms/row-changes.mjs';
+import { beforeSql, clientOptions, countSinceSql, describeMechanism, firstSinceSql, heldBackSql, heldBackWords, nowSql, rangeKey, rangeSql, readSettings, watchForTransitions } from '../do-work/mechanisms/row-changes.mjs';
 import { factOf } from '../do-work/tell-the-engine.mjs';
 import { THIS_TOOL, troublePayload } from '../do-work/emit-arrival-fact.mjs';
 
-const change = (txid, position, op = 'INSERT', by = null) => ({ database: 'p_made_up', txid: String(txid), position: String(position), at: '2026-11-18T14:00:00Z', table_name: 'notes', op, before: null, after: { id: position }, by });
-// A stand-in client: answers each read with the committed changes after the place asked, and can announce on a channel.
+const change = (txid, position, at = '2026-11-18T14:00:00Z', table_name = 'notes') => ({ txid: String(txid), position: String(position), at, table_name });
+const order = (a, b) => Number(BigInt(a.txid) - BigInt(b.txid)) || Number(BigInt(a.position) - BigInt(b.position));
+const afterPlace = (txid, position) => row => txid === null || BigInt(row.txid) > BigInt(txid) || (row.txid === txid && BigInt(row.position) > BigInt(position));
+// A stand-in client: answers each read from the committed changes it holds, and can announce on a channel.
 function client(changes) {
   const asked = [];
   const listeners = [];
@@ -25,49 +29,58 @@ function client(changes) {
         if (next instanceof Error) throw next;
         return { rows: [next] };
       }
+      if (sql.startsWith('LISTEN')) { asked.push(sql); return { rows: [] }; }
+      if (sql.includes('AS count')) {
+        // One read's range: how many changes after the place, and the newest of them.
+        asked.push(params);
+        const found = changes.filter(afterPlace(params[0], params[1])).sort(order);
+        const newest = found.at(-1);
+        return { rows: newest ? [{ count: String(found.length), txid: newest.txid, position: newest.position, database: 'p_made_up' }] : [] };
+      }
+      if (sql.includes('GROUP BY')) {
+        const counts = {};
+        for (const row of changes.filter(afterPlace(params[0], params[1]))) counts[row.table_name] = (counts[row.table_name] ?? 0) + 1;
+        return { rows: Object.entries(counts).sort().map(([table_name, n]) => ({ table_name, changes: n })) };
+      }
       if (sql.includes('at >= $1')) {
         // The first change committed at or after a replay time.
-        const first = [...changes].filter(row => Date.parse(row.at) >= Date.parse(params[0])).sort((a, b) => Number(BigInt(a.txid) - BigInt(b.txid)) || Number(a.position) - Number(b.position))[0];
+        const first = changes.filter(row => Date.parse(row.at) >= Date.parse(params[0])).sort(order)[0];
         return { rows: first ? [{ txid: first.txid, position: first.position }] : [] };
       }
       if (sql.includes('(txid, position) <')) {
         // The change just before a place.
         const [txid, position] = params;
-        const before = [...changes].filter(row => BigInt(row.txid) < BigInt(txid) || (row.txid === txid && BigInt(row.position) < BigInt(position))).sort((a, b) => Number(BigInt(b.txid) - BigInt(a.txid)) || Number(b.position) - Number(a.position))[0];
+        const before = changes.filter(row => !afterPlace(txid, String(BigInt(position) - 1n))(row)).sort(order).at(-1);
         return { rows: before ? [{ txid: before.txid, position: before.position }] : [] };
       }
-      if (sql.includes('ORDER BY c.txid DESC')) {
-        // The newest committed change: where a reader with no kept place starts.
-        const newest = [...changes].sort((a, b) => Number(BigInt(b.txid) - BigInt(a.txid)) || Number(b.position) - Number(a.position))[0];
-        asked.push('NOW');
-        return { rows: newest ? [{ txid: newest.txid, position: newest.position }] : [] };
-      }
-      asked.push(sql.startsWith('LISTEN') ? sql : params);
-      if (sql.startsWith('LISTEN')) return { rows: [] };
-      const [txid, position, limit] = params;
-      const after = row => txid === null || BigInt(row.txid) > BigInt(txid) || (row.txid === txid && BigInt(row.position) > BigInt(position));
-      return { rows: changes.filter(after).sort((a, b) => Number(BigInt(a.txid) - BigInt(b.txid)) || Number(a.position) - Number(b.position)).slice(0, limit) };
+      // The newest committed change: where a reader with no kept place starts.
+      asked.push('NOW');
+      const newest = [...changes].sort(order).at(-1);
+      return { rows: newest ? [{ txid: newest.txid, position: newest.position }] : [] };
     },
     end: async () => {},
   };
   return stand;
 }
-const run = async (stand, { state = null, tell = async () => true, stopAfter = 1, settings = {}, troubles = null, now = undefined, durableParityCapture } = {}) => {
+const run = async (stand, { state = null, tell = async () => true, stopAfter = 1, settings = {}, durableParityCapture, say } = {}) => {
   const control = new AbortController();
   const told = [];
   let kept = null;
   const done = watchForTransitions({ look_again_seconds: 3600, from_the_start: true, ...settings }, {
-    connection: 'postgresql://made-up', connect: async () => stand, signal: control.signal, state, now, durableParityCapture,
-    onTrouble: troubles ? async trouble => { troubles.push(trouble); return true; } : undefined,
+    connection: 'postgresql://made-up', connect: async () => stand, signal: control.signal, state, durableParityCapture,
+    where: 'notes-connection', credentialName: 'notes-connection', say: say ?? (() => {}),
     keepState: async value => { kept = value; },
     onTransition: async transition => { const ok = await tell(transition); if (ok !== false) told.push(transition); if (told.length >= stopAfter) control.abort(); return ok; },
   });
   return { done, control, told, kept: () => kept };
 };
+const rangeOf = item => [item.detail.after, item.detail.through, item.detail.count];
 
 test('it declares its fields and reads its settings, refusing a table name that is not a plain name', () => {
+  assert.deepEqual(describeMechanism().detail_fields, ['where', 'after', 'through', 'count', 'changes_in', 'read_with']);
   assert.deepEqual(describeMechanism().conditions, ['became-reachable']);
-  assert.deepEqual(readSettings({}), { connection_fd: 4, table: 'row_changes', channel: 'row_changes', look_again_ms: 30000, most_per_read: 500, held_back_ms: 120000, from_the_start: false, replay_from: null, replay_after: null, tables: null, batch: null, dry_run: false });
+  assert.deepEqual(readSettings({}), { connection_fd: 4, table: 'row_changes', channel: 'row_changes', look_again_ms: 30000, held_back_ms: 120000, from_the_start: false, replay_from: null, replay_after: null, dry_run: false });
+  assert.equal('most_per_read' in readSettings({ most_per_read: 5, batch: 1, tables: ['notes'] }), false, 'nothing splits or limits a read');
   assert.equal(readSettings({ from_the_start: 'yes' }).from_the_start, false, 'only true replays the table');
   assert.equal(readSettings({ replay_from: '2026-11-21T05:00:00-06:00' }).replay_from, '2026-11-21T05:00:00-06:00');
   assert.equal(readSettings({ replay_from: 'this morning' }).replay_from, null, 'a time that does not parse is no replay');
@@ -75,129 +88,62 @@ test('it declares its fields and reads its settings, refusing a table name that 
   assert.equal(readSettings({ replay_after: '9;10' }).replay_after, null);
   assert.equal(readSettings({ held_back_seconds: 5 }).held_back_ms, 5000);
   assert.equal(readSettings({ table: 'x; DROP TABLE y' }).table, 'row_changes');
-  assert.match(readSql('row_changes'), /WHERE txid < coalesce\(\(SELECT min\(x\) FROM pg_snapshot_xip\(pg_current_snapshot\(\)\) x/, 'the horizon is this database\'s own');
-  assert.match(readSql('row_changes'), /a\.datname <> current_database\(\)\)\),\s+pg_snapshot_xmax\(pg_current_snapshot\(\)\)\)/, 'only a transaction placed in another database is left out');
-  assert.doesNotMatch(readSql('row_changes'), /pg_snapshot_xmin/, 'never the server\'s horizon');
-  assert.match(readSql('row_changes'), /ORDER BY c\.txid, c\.position/);
-  assert.match(readSql('row_changes'), /to_jsonb\(c\) ->> 'changed_by' AS by/, 'a change table with no changed_by is read the same: by is null');
+  assert.match(rangeSql('row_changes'), /WITH h AS \(SELECT coalesce\(\(SELECT min\(x\) FROM pg_snapshot_xip\(pg_current_snapshot\(\)\) x/, 'the horizon is this database\'s own');
+  assert.match(rangeSql('row_changes'), /a\.datname <> current_database\(\)\)\),\s+pg_snapshot_xmax\(pg_current_snapshot\(\)\)\)/, 'only a transaction placed in another database is left out');
+  assert.doesNotMatch(rangeSql('row_changes'), /pg_snapshot_xmin/, 'never the server\'s horizon');
+  assert.equal(rangeSql('row_changes').match(/\(SELECT horizon FROM h\)/g).length, 2, 'the count and the newest change are read against one horizon');
+  assert.match(rangeSql('row_changes'), /ORDER BY c\.txid DESC, c\.position DESC LIMIT 1/);
+  assert.equal(rangeKey('p', { txid: '9', position: '3' }), 'p:9:3');
+  assert.equal(rangeKey('p', { txid: '9', position: '3' }, { replay: true, after: null }), 'p:9:3:after:start');
 });
 
-test('a replay from a time tells again each change at or after it, under the same event key it had at first', async () => {
-  const timed = (txid, position, at) => ({ ...change(txid, position), at });
-  const stand = client([timed(9, 1, '2026-11-18T14:00:00Z'), timed(9, 2, '2026-11-18T15:00:00Z'), timed(9, 3, '2026-11-18T15:30:00Z'), timed(10, 1, '2026-11-18T16:00:00Z')]);
-  const { done, told } = await run(stand, { settings: { replay_from: '2026-11-18T15:00:00Z' }, stopAfter: 3 });
-  await done;
-  assert.deepEqual(told.map(item => item.event_key), ['p_made_up:9:2', 'p_made_up:9:3', 'p_made_up:10:1']);
-});
-
-test('one pass drains a burst past the default limit and seeks from the last accepted place', async () => {
-  const burst = Array.from({ length: 537 }, (_, offset) => change(19, offset + 1));
-  const stand = client(burst);
-  const { done, told, kept } = await run(stand, { stopAfter: burst.length });
-  await done;
-  assert.deepEqual(told.map(item => item.event_key), burst.map(row => `p_made_up:19:${row.position}`));
-  assert.deepEqual(stand.asked, ['LISTEN row_changes', [null, null, 500], ['19', '500', 500]]);
-  assert.deepEqual(kept(), { after: { txid: '19', position: '537' } });
-});
-
-test('the SQL orders transaction IDs and positions numerically across digit boundaries', async () => {
-  const db = new PGlite();
-  try {
-    await db.exec(`
-      CREATE TABLE notes (txid xid8, position bigint, at timestamptz, table_name text, op text, before jsonb, after jsonb);
-      INSERT INTO notes (txid, position, at) VALUES
-        ('9', 9, '2026-11-18T13:00:00Z'), ('10', 9, '2026-11-18T14:00:00Z'), ('10', 10, '2026-11-18T15:00:00Z');
-    `);
-    const newest = await db.query(nowSql('notes'));
-    assert.deepEqual(newest.rows, [{ txid: '10', position: '10' }]);
-    const first = await db.query(firstSinceSql('notes'), ['2026-11-18T12:00:00Z']);
-    assert.deepEqual(first.rows, [{ txid: '9', position: '9' }]);
-    const previous = await db.query(beforeSql('notes'), ['10', '10']);
-    assert.deepEqual(previous.rows, [{ txid: '10', position: '9' }]);
-    const read = await db.query(readSql('notes'), [null, null, 2]);
-    assert.deepEqual(read.rows.map(({ txid, position }) => [txid, position]), [['9', '9'], ['10', '9']]);
-  } finally {
-    await db.close();
-  }
-});
-
-test('a replay over changes the engine already holds admits none of them', async () => {
-  const timed = (txid, position, at) => ({ ...change(txid, position), at });
-  const changes = [timed(9, 1, '2026-11-18T14:00:00Z'), timed(9, 2, '2026-11-18T15:00:00Z'), timed(9, 3, '2026-11-18T15:30:00Z'), timed(10, 1, '2026-11-18T16:00:00Z')];
-  const engine = new Set();
-  const admitted = [];
-  // A stand-in engine: a fact is admitted once under its event key, and a key it holds is answered as already told.
-  const tell = async ({ event_key }) => { if (!engine.has(event_key)) { engine.add(event_key); admitted.push(event_key); } return true; };
-  const settings = { replay_from: '2026-11-18T15:00:00Z' };
-  const once = await run(client(changes), { settings, tell, stopAfter: 3 });
-  await once.done;
-  assert.deepEqual(admitted, ['p_made_up:9:2', 'p_made_up:9:3', 'p_made_up:10:1']);
-  admitted.length = 0;
-  const again = await run(client(changes), { settings, tell, stopAfter: 3 });
-  await again.done;
-  assert.deepEqual(again.told.map(item => item.event_key), ['p_made_up:9:2', 'p_made_up:9:3', 'p_made_up:10:1'], 'the same keys are told again');
-  assert.deepEqual(admitted, [], 'and the engine admits none of them');
-});
-
-test('a replay batch protects its earlier place and leaves the live checkpoint intact', async () => {
-  const stand = client([change(9, 1), change(9, 2), change(9, 3)]);
-  const after = { txid: '12', position: '8' };
-  const settings = { replay_after: '9:1', batch: 1 };
-  const { done, told, kept } = await run(stand, { state: { after }, settings, stopAfter: 20 });
-  assert.deepEqual(await done, { total: 1, told: { notes: 1 }, last: '9:2', stopped: 'batch' });
-  assert.deepEqual(told.map(item => item.event_key), ['p_made_up:9:2']);
-  assert.deepEqual(told[0].state, { after, retention: { replay_from: null, replay_after: '9:1' } });
-  assert.deepEqual(kept(), told[0].state);
-});
-
-test('who made a change is told as by, and a change table that keeps no one tells null', async () => {
-  const stand = client([change(9, 1, 'INSERT', 'may_change_rows_0a1b2c3d4e5f'), change(9, 2, 'UPDATE')]);
-  const { done, told } = await run(stand, { stopAfter: 2 });
-  await done;
-  assert.deepEqual(told.map(item => item.detail.by), ['may_change_rows_0a1b2c3d4e5f', null]);
-});
-
-test('a change is told as where, place and change: INSERT is added, UPDATE changed, DELETE removed', async () => {
-  const stand = client([change(9, 3, 'INSERT'), change(10, 1, 'UPDATE'), change(10, 2, 'DELETE')]);
-  const { done, told } = await run(stand, { stopAfter: 3 });
-  await done;
-  assert.deepEqual(told.map(item => [item.detail.where, item.detail.place, item.detail.change]),
-    [['p_made_up', 'notes', 'added'], ['p_made_up', 'notes', 'changed'], ['p_made_up', 'notes', 'removed']]);
-  assert.deepEqual(told[0].observed_identity, { where: 'p_made_up', place: 'notes' });
-});
-
-test('each committed change is told once, in transaction order, under its own key', async () => {
+test('a burst is one fact: every change after the place, through the newest, counted, under the newest change\'s key', async () => {
   const stand = client([change(10, 2), change(9, 3), change(10, 1)]);
-  const { done, told } = await run(stand, { stopAfter: 3 });
+  const lines = [];
+  const { done, told, kept } = await run(stand, { say: line => lines.push(JSON.parse(line)) });
   await done;
-  assert.deepEqual(told.map(item => item.event_key), ['p_made_up:9:3', 'p_made_up:10:1', 'p_made_up:10:2']);
-  assert.equal(told[0].detail.after, '{"id":3}');
-  assert.equal(told[0].detail.key, 'p_made_up:9:3');
+  assert.equal(told.length, 1);
+  assert.deepEqual(rangeOf(told[0]), ['', '10:2', '3']);
+  assert.equal(told[0].event_key, 'p_made_up:10:2');
+  assert.deepEqual(told[0].detail, { where: 'p_made_up', after: '', through: '10:2', count: '3', changes_in: 'row_changes', read_with: 'notes-connection' });
+  assert.deepEqual(told[0].observed_identity, { where: 'p_made_up' });
+  assert.deepEqual(kept(), { after: { txid: '10', position: '2' } });
+  assert.deepEqual(lines, [{ 'row-changes': 'notes-connection', told: 3, through: '10:2' }]);
   assert.equal(stand.asked[0], 'LISTEN row_changes');
 });
 
-test('a refused tell is told again, and nothing after it is told first', async () => {
+test('the fact the carrier tells holds six text fields and no row', () => {
+  const transition = { detail: { where: 'p_made_up', after: '9:1', through: '10:2', count: '3', changes_in: 'row_changes', read_with: 'notes-connection' } };
+  const payload = { kind: 'something-changed', ...transition.detail };
+  const fact = factOf({ addressLabel: 'where::something-changed', payload }, 'where::something-changed@p_made_up:10:2');
+  assert.deepEqual(fact, { kind: 'something-changed', event_id: 'where::something-changed@p_made_up:10:2',
+    payload: { where: 'p_made_up', after: '9:1', through: '10:2', count: '3', changes_in: 'row_changes', read_with: 'notes-connection' } });
+});
+
+test('a refused range is read again from the same place, with the changes made since, and nothing is told twice', async () => {
   const stand = client([change(1, 1), change(2, 2)]);
   let refusals = 1;
-  const { done, told, control } = await run(stand, { stopAfter: 2, settings: { look_again_seconds: 1 }, tell: async item => (item.event_key.endsWith(':1:1') && refusals-- > 0 ? false : true) });
+  const { done, told, control } = await run(stand, { stopAfter: 1, settings: { look_again_seconds: 1 },
+    tell: async item => { if (refusals-- > 0) { stand.changes.push(change(3, 3)); return false; } return true; } });
   setTimeout(() => control.abort(), 3000);
   await done;
-  assert.deepEqual(told.map(item => item.event_key), ['p_made_up:1:1', 'p_made_up:2:2']);
+  assert.deepEqual(told.map(rangeOf), [['', '3:3', '3']]);
 });
 
 test('a restart resumes after the kept place and tells nothing twice', async () => {
-  const stand = client([change(1, 1), change(2, 2), change(3, 3)]);
-  const first = await run(stand, { stopAfter: 2 });
+  const stand = client([change(1, 1), change(2, 2)]);
+  const first = await run(stand);
   await first.done;
   assert.deepEqual(first.kept(), { after: { txid: '2', position: '2' } });
-  const again = await run(stand, { state: first.kept(), stopAfter: 1 });
+  stand.changes.push(change(3, 3), change(3, 4));
+  const again = await run(stand, { state: first.kept() });
   await again.done;
-  assert.deepEqual(again.told.map(item => item.event_key), ['p_made_up:3:3']);
+  assert.deepEqual(again.told.map(rangeOf), [['2:2', '3:4', '2']]);
 });
 
-test('a NOTIFY on its channel reads at once instead of waiting', async () => {
+test('a NOTIFY on its channel reads at once instead of waiting, and one that came while a range was told reads again at once', async () => {
   const stand = client([]);
-  const { done, told } = await run(stand, { stopAfter: 1 });
+  const { done, told } = await run(stand, { stopAfter: 2, tell: async item => { if (item.detail.through === '5:5') { stand.changes.push(change(6, 1)); stand.notify('row_changes'); } return true; } });
   await new Promise(resolve => setTimeout(resolve, 20));
   stand.changes.push(change(5, 5));
   stand.notify('other_channel');
@@ -205,7 +151,86 @@ test('a NOTIFY on its channel reads at once instead of waiting', async () => {
   assert.equal(told.length, 0, 'another channel does not wake it');
   stand.notify('row_changes');
   await done;
-  assert.deepEqual(told.map(item => item.event_key), ['p_made_up:5:5']);
+  assert.deepEqual(told.map(rangeOf), [['', '5:5', '1'], ['5:5', '6:1', '1']]);
+});
+
+test('a replay from a time is one range from the change before the first one at or after it, and leaves the live place alone', async () => {
+  const stand = client([change(9, 1, '2026-11-18T14:00:00Z'), change(9, 2, '2026-11-18T15:00:00Z'), change(9, 3, '2026-11-18T15:30:00Z'), change(10, 1, '2026-11-18T16:00:00Z')]);
+  const live = { after: { txid: '12', position: '8' } };
+  const { done, told, kept } = await run(stand, { state: live, settings: { replay_from: '2026-11-18T15:00:00Z' } });
+  assert.deepEqual(await done, { from: '9:1', through: '10:1', changes: 3, stopped: 'caught-up' });
+  assert.deepEqual(told.map(rangeOf), [['9:1', '10:1', '3']]);
+  assert.equal(told[0].event_key, 'p_made_up:10:1:after:9:1', 'a replay is never taken for the live range that ends at the same change');
+  assert.deepEqual(told[0].state, { ...live, retention: { replay_from: '2026-11-18T15:00:00Z', replay_after: null } });
+  assert.deepEqual(kept(), { ...live, retention: { replay_from: '2026-11-18T15:00:00Z', replay_after: null }, replayed_from: '2026-11-18T15:00:00Z' });
+  const again = await run(stand, { state: live, settings: { replay_from: '2026-11-18T15:00:00Z' } });
+  await again.done;
+  assert.equal(again.told[0].event_key, told[0].event_key, 'told again, the same replay is the same fact');
+});
+
+test('a replay after a place is one range from there; a dry run counts it per table and tells nothing', async () => {
+  const stand = client([change(9, 1), change(9, 2, undefined, 'tasks'), change(9, 3)]);
+  const after = await run(stand, { settings: { replay_after: '9:1' } });
+  assert.deepEqual(await after.done, { from: '9:1', through: '9:3', changes: 2, stopped: 'caught-up' });
+  const dry = await run(stand, { settings: { replay_after: '9:1', dry_run: true } });
+  assert.deepEqual(await dry.done, { dry_run: true, from: '9:1', changes: { notes: 1, tasks: 1 } });
+  assert.deepEqual(dry.told, []);
+});
+
+test('a durable per-change comparison is refused: a range has no change by change to compare', async () => {
+  await assert.rejects(run(client([]), { durableParityCapture: 'fresh-capture' }).then(started => started.done), /tells ranges, which have no per-change comparison/);
+});
+
+/** A real change table of `n` changes (PGlite), in transactions of `per` changes each, the watcher reading it once. */
+async function realTable(n, per = 1000) {
+  const db = new PGlite();
+  await db.exec(`CREATE TABLE row_changes (txid xid8, position bigint, at timestamptz DEFAULT now(), table_name text, op text, before jsonb, after jsonb, PRIMARY KEY (txid, position))`);
+  await db.query(`INSERT INTO row_changes (txid, position, table_name, op, after)
+    SELECT (100 + (g - 1) / $2)::text::xid8, g, 'notes', 'INSERT', jsonb_build_object('id', g) FROM generate_series(1, $1::int) g`, [n, per]);
+  const stand = { on: () => {}, query: (sql, params) => db.query(sql, params), end: async () => {} };
+  return { db, stand };
+}
+
+for (const n of [2000, 200000]) {
+  test(`${n.toLocaleString('en-US')} changes in the change table are exactly 1 fact, with the right after, through and count`, async () => {
+    const { db, stand } = await realTable(n);
+    try {
+      const told = [];
+      const control = new AbortController();
+      const done = watchForTransitions({ look_again_seconds: 1, from_the_start: true }, {
+        connection: 'postgresql://made-up', connect: async () => stand, signal: control.signal, credentialName: 'notes-connection', say: () => {},
+        onTransition: async transition => { told.push(transition); setTimeout(() => control.abort(), 1500); return true; },
+      });
+      await done;
+      const last = `${100 + Math.floor((n - 1) / 1000)}:${n}`;
+      assert.equal(told.length, 1, 'one fact, and the read after it finds nothing new');
+      assert.deepEqual(rangeOf(told[0]), ['', last, String(n)]);
+      assert.equal(told[0].event_key, `postgres:${last}`);
+      assert.ok(Object.values(told[0].detail).every(value => Buffer.byteLength(value) <= 1024));
+      const from = (await db.query(rangeSql('row_changes'), ['150', '50000'])).rows;
+      if (n === 200000) assert.deepEqual(from, [{ count: String(n - 50000), txid: '299', position: String(n), database: 'postgres' }], 'a kept place counts only what comes after it');
+    } finally {
+      await db.close();
+    }
+  });
+}
+
+test('the SQL orders transaction IDs and positions numerically across digit boundaries', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`
+      CREATE TABLE notes (txid xid8, position bigint, at timestamptz, table_name text, op text, before jsonb, after jsonb);
+      INSERT INTO notes (txid, position, at, table_name) VALUES
+        ('9', 9, '2026-11-18T13:00:00Z', 'a'), ('10', 9, '2026-11-18T14:00:00Z', 'a'), ('10', 10, '2026-11-18T15:00:00Z', 'b');
+    `);
+    assert.deepEqual((await db.query(nowSql('notes'))).rows, [{ txid: '10', position: '10' }]);
+    assert.deepEqual((await db.query(firstSinceSql('notes'), ['2026-11-18T12:00:00Z'])).rows, [{ txid: '9', position: '9' }]);
+    assert.deepEqual((await db.query(beforeSql('notes'), ['10', '10'])).rows, [{ txid: '10', position: '9' }]);
+    assert.deepEqual((await db.query(rangeSql('notes'), ['9', '9'])).rows.map(({ count, txid, position }) => [count, txid, position]), [['2', '10', '10']]);
+    assert.deepEqual((await db.query(countSinceSql('notes'), [null, null])).rows, [{ table_name: 'a', changes: 2 }, { table_name: 'b', changes: 1 }]);
+  } finally {
+    await db.close();
+  }
 });
 
 test("a sandboxed run reaches the database only through the run's proxy: each connection is one CONNECT to the database's host and port", async () => {
@@ -223,12 +248,6 @@ test("a sandboxed run reaches the database only through the run's proxy: each co
   } finally {
     proxy.close();
   }
-});
-
-test('a change too big for a fact field goes without that side; the rest of the change is still told', () => {
-  assert.equal(carried({ wide: 'x'.repeat(2000) }), null);
-  assert.equal(carried(null), null);
-  assert.equal(carried({ id: 1 }), '{"id":1}');
 });
 
 // Changes held back: committed changes wait behind a transaction still running on the server (Nov 20 2026, 7:29:55 to 7:41
@@ -306,9 +325,9 @@ test('a reader with no kept place starts from now, keeps that place at once, and
   const told = [];
   const control = new AbortController();
   const done = watchForTransitions({ look_again_seconds: 3600 }, {
-    connection: 'postgresql://made-up', connect: async () => stand, signal: control.signal,
+    connection: 'postgresql://made-up', connect: async () => stand, signal: control.signal, say: () => {},
     keepState: async value => { kept.push(value); },
-    onTransition: async transition => { told.push(transition.event_key); control.abort(); return true; },
+    onTransition: async transition => { told.push(rangeOf(transition)); control.abort(); return true; },
   });
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.deepEqual(told, [], 'nothing already in the table is told');
@@ -316,7 +335,7 @@ test('a reader with no kept place starts from now, keeps that place at once, and
   stand.changes.push(change(4, 1));
   stand.notify('row_changes');
   await done;
-  assert.deepEqual(told, ['p_made_up:4:1'], 'a change after the start is told');
+  assert.deepEqual(told, [['3:3', '4:1', '1']], 'a change after the start is told');
 });
 
 test('an empty table starts at its beginning, a kept place is resumed, and from_the_start tells the whole table', async () => {
@@ -326,29 +345,15 @@ test('an empty table starts at its beginning, a kept place is resumed, and from_
   empty.changes.push(change(1, 1));
   empty.notify('row_changes');
   await first.done;
-  assert.deepEqual(first.told.map(item => item.event_key), ['p_made_up:1:1'], 'the first change of an empty table is told');
+  assert.deepEqual(first.told.map(rangeOf), [['', '1:1', '1']], 'the first change of an empty table is told');
   const kept = client([change(1, 1), change(2, 2), change(3, 3)]);
-  const resumed = await run(kept, { state: { after: { txid: '1', position: '1' } }, stopAfter: 2, settings: { from_the_start: false } });
+  const resumed = await run(kept, { state: { after: { txid: '1', position: '1' } }, settings: { from_the_start: false } });
   await resumed.done;
-  assert.deepEqual(resumed.told.map(item => item.event_key), ['p_made_up:2:2', 'p_made_up:3:3'], 'a kept place resumes, never jumps to now');
+  assert.deepEqual(resumed.told.map(rangeOf), [['1:1', '3:3', '2']], 'a kept place resumes, never jumps to now');
   assert.ok(!kept.asked.includes('NOW'), 'a reader with a kept place never asks where now is');
-  const all = await run(client([change(1, 1), change(2, 2)]), { stopAfter: 2, settings: { from_the_start: true } });
+  const all = await run(client([change(1, 1), change(2, 2)]), { settings: { from_the_start: true } });
   await all.done;
-  assert.deepEqual(all.told.map(item => item.event_key), ['p_made_up:1:1', 'p_made_up:2:2'], 'from_the_start tells every change');
-});
-
-test('a durable legacy comparison keeps its empty starting place across restart', async () => {
-  const options = { durableParityCapture: 'fresh-capture', settings: { from_the_start: false } };
-  const first = await run(client([]), options);
-  await new Promise(resolve => setImmediate(resolve));
-  first.control.abort();
-  await first.done;
-  assert.deepEqual(first.kept(), { after: null, parity_capture: options.durableParityCapture });
-  const stand = client([change(1, 1)]);
-  const resumed = await run(stand, { ...options, state: first.kept() });
-  await resumed.done;
-  assert.deepEqual(resumed.told.map(item => item.event_key), ['p_made_up:1:1']);
-  assert.ok(!stand.asked.includes('NOW'), 'the first change after arming survives the process restart');
+  assert.deepEqual(all.told.map(rangeOf), [['', '2:2', '2']], 'from_the_start tells every change');
 });
 
 test('a connection refused at start is a crash, not a clean end, so the caller exits non-zero', async () => {
@@ -368,7 +373,7 @@ test('a read that fails while it watches is a crash too; a waiter ended by its s
   };
   const { done } = await run(stand, { settings: { from_the_start: true } });
   await assert.rejects(done, error => error.crash === true && /connection terminated unexpectedly/.test(error.message));
-  const ended = await run(client([]), { stopAfter: 1 });
+  const ended = await run(client([]));
   ended.control.abort();
   await ended.done;
 });

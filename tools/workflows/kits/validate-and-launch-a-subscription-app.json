@@ -16,7 +16,10 @@
     "tool:read-public-web-page",
     "tool:work-out-unit-economics",
     "tool:write-legal-documents",
-    "tool:run-workflow-definition"
+    "tool:run-workflow-definition",
+    "tool:choose-what-a-visitor-sees",
+    "tool:credit-outcomes-to-candidates",
+    "tool:read-experiment-results"
   ],
   "instructions": [
     "1. Write the painful daily problem in one sentence as the people who have it would say it, who has it, the store category (for example Health & Fitness), the store to launch in first (app-store or google-play) and any competitor apps you know, up to five.",

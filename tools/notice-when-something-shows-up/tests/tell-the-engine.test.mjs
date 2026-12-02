@@ -7,7 +7,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { engineCarrier, factOf, operateOverDoor, refusedFact, waitersWithTheirCredentials, EACH_WAITER_FD } from '../do-work/tell-the-engine.mjs';
 import { runResidentEmitter } from '../do-work/emit-arrival-fact.mjs';
-import { carried, filtersUnfinishedTaskChange } from '../do-work/mechanisms/row-changes.mjs';
+import { carried, filtersUnfinishedTaskChange } from '../do-work/mechanisms/postgres-logical-replication.mjs';
 
 const clock = { kind: 'notice-when-something-shows-up.waiter-descriptor', id: 'waiter:elapsed-time', is_active: true,
   mechanism_capability_ref: 'package::notice-when-something-shows-up::mechanism::elapsed-time', mechanism_leaf: 'elapsed-time.mjs',

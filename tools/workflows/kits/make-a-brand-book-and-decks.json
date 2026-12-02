@@ -3,7 +3,8 @@
   "lists": [],
   "no_lists_because": "The workflow works through the owner's own database tools and writes no list of its own.",
   "workflows": [
-    "workflow:make-a-brand-book-and-decks"
+    "workflow:make-a-brand-book-and-decks",
+    "workflow:check-an-answer-against-its-steps-lessons"
   ],
   "tools": [
     "tool:check-words-against-a-word-template",
@@ -12,7 +13,8 @@
     "tool:resolve-a-brand",
     "tool:resolve-a-look",
     "tool:run-workflow-definition",
-    "tool:turn-frames-into-slides"
+    "tool:turn-frames-into-slides",
+    "tool:run-sql-in-my-database"
   ],
   "instructions": [
     "1. Set the wake's switch input with the owner's store names.",

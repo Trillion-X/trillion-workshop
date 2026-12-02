@@ -84,13 +84,14 @@
     },
     {
       "cause": "fact",
-      "meaning": "A fact of this kind, told by one of the tellers in from (computer: the computer the engine runs on; run: one of the person's tool runs, such as the noticer's due times; sender: anyone else at the door; wake: the engine, telling the wake-failed fact it keeps when a wake turns failed; door: the person's door, telling the tool-ran fact once per tool, state and day for a call of their own), whose payload equals every field of match. fold folds a burst into the cause not yet started. watch is what the wake asks a teller to watch for, in the teller's own DATA (for due-time, timed-action schedule rows); the engine keeps it with the wake and lists it.",
+      "meaning": "A fact of this kind, told by one of the tellers in from (computer: the computer the engine runs on; run: one of the person's tool runs, such as the noticer's due times; sender: anyone else at the door; wake: the engine, telling the wake-failed fact it keeps when a wake turns failed; door: the person's door, telling the tool-ran fact once per tool, state and day for a call of their own), whose payload equals every field of match. fold folds a burst into the cause not yet started. one_live_per names a dot-separated path in the payload: of the facts holding one value there, at most one cause runs at a time and at most one waits behind it, a later one folded into the waiting one; a fact with no value there is its own cause (tools/wake/src/rules.rs On::Fact). watch is what the wake asks a teller to watch for, in the teller's own DATA (for due-time, timed-action schedule rows); the engine keeps it with the wake and lists it.",
       "draws": { "by": "from", "ledgers": { "run": "work", "wake": "work", "door": "work" }, "otherwise": "inbound" },
       "fields": [
         { "field": "kind", "shape": "text", "required": true },
         { "field": "from", "shape": "texts", "required": true, "in": "tellers" },
         { "field": "match", "shape": "strings" },
         { "field": "fold", "shape": "flag" },
+        { "field": "one_live_per", "shape": "text" },
         { "field": "watch", "shape": "object" }
       ]
     }

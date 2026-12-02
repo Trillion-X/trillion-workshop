@@ -1,0 +1,147 @@
+{
+  "_what": "A PostgreSQL pursuit reader's changes, chosen by route-each-row-change for a fact whose read_with is this changes setting's read_with (the held connection the reader reads with, the one its row-changes waiter names as credential_name): pages finds the pages of a range (after, through] of the change table a fact names, cut where the carried bytes of its changes (before, twice after, 512 a change) pass 512 KiB; rows reads one page in (txid, position) order, each row the part a change makes with what each fact told for it carries. A reply task that has not finished is left out, as its database's trigger tells it only when it finishes. credential_name is the reader's own.",
+  "pages": {
+    "tool": "tool:run-sql-in-my-database",
+    "input": {
+      "sql": {
+        "$kind": "binding",
+        "select": {
+          "from": "literal",
+          "value": null
+        },
+        "transform": [
+          {
+            "op": "op:core.concat",
+            "args": {
+              "values": [
+                "WITH r AS (SELECT c.txid, c.position, sum(512 + coalesce(octet_length((CASE WHEN octet_length(c.before::text) <= 1000 THEN c.before END)::text), 0) + 2 * coalesce(octet_length((CASE WHEN octet_length(c.after::text) <= 1000 THEN c.after END)::text), 0)) OVER (ORDER BY c.txid, c.position) AS upto FROM \"",
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "input",
+                    "path": "fact.changes_in"
+                  },
+                  "transform": [
+                    {
+                      "op": "op:core.text_substitute",
+                      "args": {
+                        "old": "\"",
+                        "new": "\"\""
+                      }
+                    }
+                  ]
+                },
+                "\" c WHERE (c.txid, c.position) > (coalesce(nullif(split_part($1, ':', 1), '')::xid8, '0'::xid8), coalesce(nullif(split_part($1, ':', 2), '')::bigint, 0)) AND (c.txid, c.position) <= (split_part($2, ':', 1)::xid8, split_part($2, ':', 2)::bigint)), p AS (SELECT DISTINCT ON (page) page, txid::text || ':' || position::text AS through, count(*) OVER (PARTITION BY page) AS changes FROM (SELECT txid, position, (upto - 1) / $3::bigint AS page FROM r) paged ORDER BY page, txid DESC, position DESC) SELECT coalesce(lag(through) OVER (ORDER BY page), $1::text) AS after, through, changes::int AS changes FROM p ORDER BY page"
+              ]
+            }
+          }
+        ],
+        "resolve_nested_bindings": true
+      },
+      "params": [
+        {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "fact.after"
+          }
+        },
+        {
+          "$kind": "binding",
+          "select": {
+            "from": "literal",
+            "value": null
+          },
+          "transform": [
+            {
+              "op": "op:core.coalesce",
+              "args": {
+                "values": [
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "last.payload.through"
+                    }
+                  },
+                  {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "fact.through"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "resolve_nested_bindings": true
+        },
+        524288
+      ]
+    }
+  },
+  "rows": {
+    "tool": "tool:run-sql-in-my-database",
+    "input": {
+      "sql": {
+        "$kind": "binding",
+        "select": {
+          "from": "literal",
+          "value": null
+        },
+        "transform": [
+          {
+            "op": "op:core.concat",
+            "args": {
+              "values": [
+                "SELECT $3::text AS \"where\", c.table_name AS place, w.change, w.before, w.after, null::jsonb AS kinds, jsonb_build_object('id', w.key, 'payload', jsonb_build_object('where', $3::text, 'place', c.table_name, 'change', w.change, 'key', w.key, 'after', w.after::text, 'at', to_char(c.at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"')), 'tag', CASE WHEN to_jsonb(c) ->> 'write_tag' IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('write_tag', to_jsonb(c) ->> 'write_tag') END) AS carry FROM \"",
+                {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "input",
+                    "path": "fact.changes_in"
+                  },
+                  "transform": [
+                    {
+                      "op": "op:core.text_substitute",
+                      "args": {
+                        "old": "\"",
+                        "new": "\"\""
+                      }
+                    }
+                  ]
+                },
+                "\" c CROSS JOIN LATERAL (SELECT CASE c.op WHEN 'INSERT' THEN 'added' WHEN 'UPDATE' THEN 'changed' WHEN 'DELETE' THEN 'removed' ELSE lower(c.op) END AS change, CASE WHEN octet_length(c.before::text) <= 1000 THEN c.before END AS before, CASE WHEN octet_length(c.after::text) <= 1000 THEN c.after END AS after, current_database() || ':' || c.txid::text || ':' || c.position::text AS key) w WHERE (c.txid, c.position) > (coalesce(nullif(split_part($1, ':', 1), '')::xid8, '0'::xid8), coalesce(nullif(split_part($1, ':', 2), '')::bigint, 0)) AND (c.txid, c.position) <= (split_part($2, ':', 1)::xid8, split_part($2, ':', 2)::bigint) AND NOT (c.table_name = 'calendar_tasks' AND (coalesce((c.before -> 'details') -> 'told_as' IS NOT NULL AND jsonb_typeof(c.before -> 'details') = 'object', false) OR coalesce((c.after -> 'details') -> 'told_as' IS NOT NULL AND jsonb_typeof(c.after -> 'details') = 'object', false)) AND (NOT coalesce((c.after -> 'details') -> 'told_as' IS NOT NULL AND jsonb_typeof(c.after -> 'details') = 'object', false) OR coalesce(c.after ->> 'status', '') NOT IN ('Done', 'Broken', 'Not needed') OR (c.before ->> 'status') IS NOT DISTINCT FROM (c.after ->> 'status'))) ORDER BY c.txid, c.position"
+              ]
+            }
+          }
+        ],
+        "resolve_nested_bindings": true
+      },
+      "params": [
+        {
+          "$kind": "binding",
+          "select": {
+            "from": "loop",
+            "path": "page.after"
+          }
+        },
+        {
+          "$kind": "binding",
+          "select": {
+            "from": "loop",
+            "path": "page.through"
+          }
+        },
+        {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "fact.where"
+          }
+        }
+      ]
+    }
+  }
+}

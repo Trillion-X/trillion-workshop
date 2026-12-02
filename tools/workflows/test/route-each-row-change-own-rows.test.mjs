@@ -134,7 +134,7 @@ test('an own row that shares an id with an installed recipe is started from its 
   assert.deepEqual(byKind(old, 'workflow-chosen-from-rows'), ['workflow:rewrite-a-broad-condition']);
 });
 
-test('the read hands back only the conditions a change could meet, so 600 rows answer in a few KB', async () => {
+test('the read hands back every condition once per run, without its reasons, so 600 rows answer in well under a door answer', async () => {
   const rows = [];
   for (let n = 0; n < 600; n += 1) {
     const kind = n % 5 === 0 ? [rule('place', 'is_any_of', [`table_${n}`]), rule('change', 'is_any_of', ['added'])] : [rule('kinds', 'has_any_of', [`kind-${n}`])];
@@ -143,44 +143,18 @@ test('the read hands back only the conditions a change could meet, so 600 rows a
   rows.push(['workflow:any-change', [when('any change at all', [{ kind: 'rule', field: 'place', operator: 'is_not_empty' }])], steps('select 0')]);
   rows.push(['workflow:off-switched', null, null]);
   const db = await store(rows);
-  const read = async (place, changed, kinds) => (await db.query(READ, [JSON.stringify({ place, change: changed, where: SHOP, kinds }), HOME])).rows;
-  const one = await read('table_10', 'added', null);
-  assert.deepEqual(one.map(row => row.id), ['workflow:any-change', 'workflow:w-010']);
-  assert.ok(JSON.stringify(one).length < 4096, `${JSON.stringify(one).length} bytes`);
-  assert.equal(one.find(row => row.id === 'workflow:w-010').value.kept_in, undefined, 'a row with no definition of its own names no store to start it from');
-  assert.equal(one.find(row => row.id === 'workflow:any-change').value.kept_in, HOME);
-  assert.equal(JSON.stringify(one).includes('xxxx'), false, 'a condition\'s reasons stay in the store');
-  assert.deepEqual((await read('table_10', 'changed', null)).map(row => row.id), ['workflow:any-change']);
-  assert.deepEqual((await read('anything', 'added', ['kind-7', 'kind-8'])).map(row => row.id), ['workflow:any-change', 'workflow:w-007', 'workflow:w-008']);
-  const all = await read(null, null, null);
-  assert.ok(JSON.stringify(all).length < 16384, `${JSON.stringify(all).length} bytes`);
+  const all = (await db.query(READ, [HOME])).rows;
+  assert.equal(all.length, 601, 'every row with a condition, and none without');
+  assert.ok(JSON.stringify(all).length < 512 * 1024, `${JSON.stringify(all).length} bytes`);
+  assert.equal(all.find(row => row.id === 'workflow:w-010').value.kept_in, undefined, 'a row with no definition of its own names no store to start it from');
+  assert.equal(all.find(row => row.id === 'workflow:any-change').value.kept_in, HOME);
+  assert.equal(JSON.stringify(all).includes('xxxx'), false, 'a condition\'s reasons stay in the store');
   const d = door({ [HOME]: db });
   const run = await route(d, change(SHOP, 'table_10'));
   assert.equal(run.status, 'completed', run.error_message);
-  assert.deepEqual(byKind(d, 'workflow-chosen-from-rows'), ['workflow:any-change']);
+  assert.deepEqual(byKind(d, 'workflow-chosen-from-rows'), ['workflow:any-change'], 'a row with no definition of its own starts nothing from its row');
   const answers = d.calls.filter(call => call.name === 'tool:run-sql-in-my-database').length;
   assert.equal(answers, 2, 'one conditions read and one definition read');
-});
-
-test('the read leaves out only what the formula engine would not keep: after fields, or groups, and rules it does not judge stay', async () => {
-  const field = (id, kind, path = [id]) => ({ id, kind, path });
-  const group = (combinator, rules, fieldsList) => ({ label: combinator, state: 'On', made_by: 'the person', condition: { fields: fieldsList, tree: { kind: 'group', combinator, negate: false, rules } } });
-  const db = await store([
-    ['workflow:design-ready', [group('and', [rule('place', 'is_any_of', ['product_stage']), rule('piece', 'is_any_of', ['design'])], [field('place', 'choice'), field('piece', 'choice', ['after', 'piece'])])], null],
-    ['workflow:niche-or-kind', [group('or', [{ kind: 'rule', field: 'niches', operator: 'is_not_empty' }, rule('kinds', 'has_any_of', ['niche'])], [field('niches', 'tags'), field('kinds', 'tags')])], null],
-    ['workflow:text-place', [group('and', [rule('place', 'is_any_of', ['elsewhere'])], [field('place', 'text')])], null],
-    ['workflow:before-state', [group('and', [rule('was', 'is_any_of', ['open'])], [field('was', 'choice', ['before', 'state'])])], null],
-    ['workflow:number-choice', [group('and', [rule('n', 'is_any_of', [1])], [field('n', 'choice', ['after', 'n'])])], null],
-  ]);
-  const kept = async (after, kinds = null) => (await db.query(READ, [JSON.stringify({ place: 'product_stage', change: 'changed', where: SHOP, kinds, after }), HOME])).rows.map(row => row.id);
-  assert.deepEqual(await kept({ piece: 'design', n: 1 }), ['workflow:before-state', 'workflow:design-ready', 'workflow:number-choice', 'workflow:text-place']);
-  assert.deepEqual(await kept({ piece: 'price', n: 2 }), ['workflow:before-state', 'workflow:text-place'],
-    'an after field that is not listed leaves the condition out; is_any_of on a text field, which the engine does not judge, and a rule on before stay');
-  assert.deepEqual(await kept(null, ['niche']), ['workflow:before-state', 'workflow:niche-or-kind', 'workflow:text-place'], 'an or group stays while one of its rules can be met');
-  for (const [recipe, rules, fieldsList] of [['workflow:text-place', [rule('place', 'is_any_of', ['elsewhere'])], [field('place', 'text')]], ['workflow:design-ready', [rule('piece', 'is_any_of', ['design'])], [field('piece', 'choice', ['after', 'piece'])]]]) {
-    const engine = await chooseTheWorkflowsThatFire({ parts: [{ place: 'product_stage', change: 'changed', where: SHOP, after: { piece: 'price' } }], own: [{ id: recipe, value: { recipe, fires_when: [group('and', rules, fieldsList)] } }], installed: false });
-    assert.equal(engine.chosen.length + engine.named.unfinished > 0, (await kept({ piece: 'price', n: 2 })).includes(recipe), `${recipe}: the read keeps what the chooser would choose or name`);
-  }
 });
 
 // A pursuit can provide more readers, in priority order. A fact does not choose a reader.
@@ -227,9 +201,11 @@ test('a configured reader that cannot be read reads as no rows: the first store\
   assert.deepEqual(byKind(d, 'workflow-chosen'), [KEEP]);
 });
 
-test('the router keeps no facts while it is switched off, so a computer whose router is off never fills its owed facts', () => {
+test('nothing is owed: the router keeps no replay, and a burst of one database\'s ranges folds into its waiting run', () => {
   assert.deepEqual(ROUTER.wakes.map(wake => wake.id), ['a-row-changed', 'a-service-told-a-change']);
-  for (const wake of ROUTER.wakes) assert.deepEqual(wake.replay, { within_ms: 86400000 }, `${wake.id} keeps no facts while it is off`);
+  for (const wake of ROUTER.wakes) assert.equal(wake.replay, undefined, `${wake.id} keeps nothing owed`);
+  assert.equal(ROUTER.wakes[0].on.fact.one_live_per, 'read_with', 'only a range carries read_with, so a single change from a run is never folded away');
+  assert.equal(ROUTER.wakes[1].on.fact.one_live_per, undefined, 'a sender\'s change is its own cause');
 });
 
 
@@ -237,7 +213,7 @@ test('the router selects a neutral reader from its owner setting, even when a fa
   const binding = (from, path, key) => ({ $kind: 'binding', select: { from, ...(key && { key }), path } });
   const reader = {
     id: 'local-catalog',
-    list: { tool: 'tool:read-a-test-catalog', input: { part: binding('steps', 'output.part', 'plan') } },
+    list: { tool: 'tool:read-a-test-catalog', input: { list: true } },
     get: { tool: 'tool:read-a-test-catalog', input: { id: binding('loop', 'chosen.workflow'), input: binding('loop', 'chosen.input') } },
   };
   const id = 'workflow:greet-a-paid-buyer';
@@ -247,7 +223,7 @@ test('the router selects a neutral reader from its owner setting, even when a fa
   d.run = async (name, input) => {
     if (name !== reader.list.tool) return original(name, input);
     observed.push(input);
-    if (input.part) {
+    if (input.list) {
       return { rows: [{ id, value: { recipe: id, fires_when: [paid], kept_in: reader.id } }] };
     }
     return { rows: [{ definition: { id, steps: [{ id: 'do', kind: 'return', config: { value: 'done' } }], edges: [] }, input: input.input }] };
@@ -259,9 +235,11 @@ test('the router selects a neutral reader from its owner setting, even when a fa
     woken_by: { payload: fact, event_id: 'fact-with-its-own-data' },
   }, d);
   assert.equal(run.status, 'completed', run.error_message);
-  assert.deepEqual(observed[0].part, {
+  assert.deepEqual(observed[0], { list: true }, 'the reader lists once per run, given no change');
+  const chooseCall = d.calls.find(call => call.name === 'tool:choose-the-workflows-that-fire');
+  assert.deepEqual(chooseCall.input.parts.map(({ carry: _, ...part }) => part), [{
     where: SHOP, place: 'payment_events', change: 'added', before: {}, after: { id: 'pay_1' }, kinds: ['proof'],
-  });
+  }]);
   assert.equal(observed[1].id, id);
   assert.deepEqual(byKind(d, 'workflow-chosen-from-rows'), [id]);
 });

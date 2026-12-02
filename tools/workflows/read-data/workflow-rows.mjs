@@ -2,7 +2,8 @@
 //
 // The one reader of the workflow rows. A workflow is a row of the workflow_recipes table in the person's own database (the
 // original); the Workshop ships no copy of the rows. The rows are read through the trillion command
-// (tool:run-sql-in-my-database), from the database read-data/workflow-rows.json names, in batches that setting sizes.
+// (tool:run-sql-in-my-database), from the person's own database (the runs_database of the computer's wf settings,
+// WF_CONFIG else ~/.config/wf/wf.json; a caller's setting may name one), in batches read-data/workflow-rows.json sizes.
 //
 // workflowRows() -> [row]: every row, each with its own columns (recipe, title, definition, kit, ...).
 // rowRecipes() -> [payload]: each row as the recipe payload its file would carry (render-a-workflow-file-from-its-row
@@ -25,13 +26,25 @@ import SETTING from './workflow-rows.json' with { type: 'json' };
 
 export { SETTING };
 
+// The person's own database: the caller's setting.database, else the runs_database of this computer's wf settings.
+export function databaseOf(setting = SETTING) {
+  if (setting.database) return setting.database;
+  const file = process.env.WF_CONFIG || join(homedir(), '.config', 'wf', 'wf.json');
+  let named;
+  try { named = JSON.parse(readFileSync(file, 'utf8')).runs_database; } catch (error) {
+    throw new NoRowsReachable(`no database named: ${file} could not be read (${error.message})`);
+  }
+  if (typeof named !== 'string' || !named) throw new NoRowsReachable(`no database named: ${file} names no runs_database`);
+  return named;
+}
+
 export class NoRowsReachable extends Error {
   constructor(why) { super(`no workflow rows reachable: ${why}`); this.name = 'NoRowsReachable'; }
 }
 
 // One statement through the trillion command; `run` is replaceable so the fixture test needs no database.
 export function sqlRows(sql, params, { run = execFileSync, setting = SETTING } = {}) {
-  const request = JSON.stringify({ database: setting.database, sql, params });
+  const request = JSON.stringify({ database: databaseOf(setting), sql, params });
   // A door that took the call but could not say its outcome names a request key; the same call is asked again under that
   // key (the door never runs it twice), up to the setting's tries.
   let text;
@@ -49,7 +62,7 @@ export function sqlRows(sql, params, { run = execFileSync, setting = SETTING } =
   }
   let answer;
   try { answer = JSON.parse(text); } catch { throw new NoRowsReachable(`${setting.command} answered no JSON: ${String(text).slice(0, 200)}`); }
-  if (!Array.isArray(answer?.result?.rows)) throw new NoRowsReachable(`${setting.database} answered no rows: ${JSON.stringify(answer).slice(0, 300)}`);
+  if (!Array.isArray(answer?.result?.rows)) throw new NoRowsReachable(`${databaseOf(setting)} answered no rows: ${JSON.stringify(answer).slice(0, 300)}`);
   return answer.result.rows;
 }
 
@@ -60,8 +73,8 @@ export function workflowRows({ run = execFileSync, setting = SETTING, cacheDir =
   const sql = (q, p = []) => sqlRows(q, p, { run, setting });
   // One small read names every row and the md5 of its text; only a row whose md5 differs from the last read is read again.
   const marks = sql(`select recipe, md5(t::text) mark from ${setting.table} t order by recipe`);
-  if (!marks.length) throw new NoRowsReachable(`${setting.database}.${setting.table} holds no rows`);
-  const cache = join(cacheDir, `${setting.database}.${setting.table}.json`);
+  if (!marks.length) throw new NoRowsReachable(`${databaseOf(setting)}.${setting.table} holds no rows`);
+  const cache = join(cacheDir, `${databaseOf(setting)}.${setting.table}.json`);
   const kept = existsSync(cache) ? JSON.parse(readFileSync(cache, 'utf8')) : { rows: {} };
   const keptRows = kept.rows && !Array.isArray(kept.rows) ? kept.rows : {};
   const stale = marks.filter(({ recipe, mark }) => keptRows[recipe]?.mark !== mark).map(({ recipe }) => recipe);
@@ -75,7 +88,7 @@ export function workflowRows({ run = execFileSync, setting = SETTING, cacheDir =
   const rows = {};
   for (const { recipe, mark } of marks) {
     const entry = fresh[recipe] ?? keptRows[recipe];
-    if (!entry) throw new NoRowsReachable(`${setting.database}.${setting.table} did not answer row ${recipe}`);
+    if (!entry) throw new NoRowsReachable(`${databaseOf(setting)}.${setting.table} did not answer row ${recipe}`);
     rows[recipe] = { mark: entry.mark ?? mark, row: entry.row };
   }
   if (stale.length) {
@@ -107,7 +120,7 @@ export function recipesAndRows(files = publicRecipes(), rows = workflowRows()) {
 // `uses` names, read from the row (the original).
 export function definitionsOf(recipeId, rows = workflowRows()) {
   const row = rows.find(candidate => candidate.recipe === recipeId);
-  if (!row) throw new NoRowsReachable(`${SETTING.database}.${SETTING.table} holds no row ${recipeId}`);
+  if (!row) throw new NoRowsReachable(`${databaseOf()}.${SETTING.table} holds no row ${recipeId}`);
   const { uses = [], ...definition } = typeof row.definition === 'string' ? JSON.parse(row.definition) : row.definition;
   return [definition, ...uses];
 }

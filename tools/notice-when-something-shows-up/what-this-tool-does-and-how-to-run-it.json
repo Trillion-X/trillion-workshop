@@ -723,17 +723,15 @@
                     ],
                     "payload_fields": [
                       "where",
-                      "place",
-                      "change",
-                      "at",
-                      "key",
-                      "before",
                       "after",
-                      "by"
+                      "through",
+                      "count",
+                      "changes_in",
+                      "read_with"
                     ]
                   },
                   "candidate_identity_feed": null,
-                  "why": "Each change of a table the person's AI attached record_row_change() to, in the database whose connection the person names as credential_name when switching this wake on (a vault name they keep, such as the one workflow:make-a-database-for-each-pursuit makes; a shared row names none), told once in commit order. The fact carries the change itself: where (the vault name of what is watched), table_name, op, at, key (the change's own key in that database), and before and after as JSON text when each fits the engine's 1,024 bytes a field (else left out, and a run that needs more reads it by key in the store's own language). No reader tool is needed. This waiter is one way a Postgres database tells its changes; another store tells its own (workflow:tell-me-when-something-changes). A tool hears it with a wake {fact: {kind: row-changes, from: [run], match: {table_name}}}."
+                  "why": "Each change of a table the person's AI attached record_row_change() to, in the database whose connection the person names as credential_name when switching this wake on (a vault name they keep, such as the one workflow:make-a-database-for-each-pursuit makes; a shared row names none), told once in commit order. One read tells one something-changed fact for every change it found, however many: where (the vault name of what is watched), after (the place before this read, txid:position, empty for the table's start), through (the newest change it found, inclusive), count, changes_in (the change table) and read_with (the vault name to read it with). The fact carries no row: Postgres keeps the changes in its change table, and workflow:route-each-row-change reads the range's rows there with read_with, page by page, and makes each change its part. A tool that needs the rows reads them by that range in the store's own language. This waiter is one way a Postgres database tells its changes; another store tells its own (workflow:tell-me-when-something-changes)."
                 }
               ]
             }

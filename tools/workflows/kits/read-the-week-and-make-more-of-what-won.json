@@ -5,7 +5,8 @@
   "no_lists_because": "It keeps no list of its own: it reads the published pieces the person already keeps as records, or their public profiles, and hands its ranking and briefs back in the run's answer.",
   "workflows": [
     "workflow:read-the-week-and-make-more-of-what-won",
-    "workflow:tell-the-person"
+    "workflow:tell-the-person",
+    "workflow:check-an-answer-against-its-steps-lessons"
   ],
   "tools": [
     "tool:run-workflow-definition",
@@ -14,7 +15,8 @@
     "tool:read-a-page-in-my-browser",
     "tool:check-against-a-persons-rules-and-verdicts",
     "tool:cross-techniques-with-a-goal",
-    "tool:transcribe-audio-and-repair-whisper-loops"
+    "tool:transcribe-audio-and-repair-whisper-loops",
+    "tool:ask-a-model"
   ],
   "instructions": [
     "1. Write down each platform you publish on with the address of your own profile there, and the one number you rank pieces by (views, saves, sends or sign-ups).",

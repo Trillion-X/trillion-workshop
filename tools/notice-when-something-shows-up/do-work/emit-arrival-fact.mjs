@@ -710,6 +710,9 @@ async function startWaiter({ carrier, resolved, signal, nowMs, onWriteOutcome, c
     // engine mounts each only when the input names it). A mechanism never reads a descriptor it was not given
     // (mechanisms/given-credential.mjs).
     credentialMounted: declared.credential_name ? Number.isInteger(declared.credential_fd) : runs === undefined ? undefined : Boolean(runs),
+    // The vault name this waiter reads with (its own credential_name, else the run's one): a mechanism whose facts name a
+    // range rather than carry it says it, so whoever reads the range reads it with that name (row-changes.mjs read_with).
+    credentialName: connection ?? null,
     keepState: (state) => carrier.keepState?.(emitted.address_label, state, declared.waiter_ref),
     durableState: carrier.durableState,
     durableParityCapture: carrier.durableParityCapture,

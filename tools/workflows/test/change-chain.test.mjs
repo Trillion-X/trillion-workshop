@@ -27,7 +27,8 @@ function door(answers) {
   };
 }
 // As the engine starts a run: the person's switch input, then the row's own wake input over it (the row's fields win).
-const wake = (row, id, fact, eventId, own = {}) => ({ run: { row: row.id, ...own, ...wakeOf(row, id).input }, woken_by: { kind: 'x', event_id: eventId, payload: fact, coalesced: 0 } });
+// The recipes are this folder's (the Workshop's published copy of a row by id lags them until it republishes).
+const wake = (row, id, fact, eventId, own = {}) => ({ run: { recipe: row, input: { ...own, ...wakeOf(row, id).input } }, woken_by: { kind: 'x', event_id: eventId, payload: fact, coalesced: 0 } });
 test('neither row names anything a person owns: its wakes carry only where a run starts', () => {
   for (const row of [KEEP, TELL]) for (const each of row.wakes) assert.deepEqual(Object.keys(each.input), ['start_at'], `${row.id} ${each.id}`);
 });
@@ -50,7 +51,7 @@ test('a labelled change is routed under the event id it was told by, so two chan
 
 test('a change handed to the router directly, with no fact behind it, is named by its own key', async () => {
   const d = door(() => ({}));
-  const run = await runAsTheTool({ run: { row: ROUTER.id, start_at: 'choose', fact: { where: 'w', place: 'booking', change: 'added', key: 'k-1', kinds: '["call-booked"]' } } }, d);
+  const run = await runAsTheTool({ run: { recipe: ROUTER, input: { fact: { where: 'w', place: 'booking', change: 'added', key: 'k-1', kinds: '["call-booked"]' } } } }, d);
   assert.equal(run.status, 'completed', run.error_message);
   const kept = d.calls.find(call => call.name === 'wake:arrive' && call.input.payload.workflow === KEEP.id);
   assert.equal(kept.input.event_id, `k-1:${KEEP.id}:a change a source told`);

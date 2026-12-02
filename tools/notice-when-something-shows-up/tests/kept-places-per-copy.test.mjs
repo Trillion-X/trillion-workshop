@@ -41,6 +41,7 @@ const clientOf = db => ({ query: (sql, params) => db.query(sql, params), end: as
 async function server(t) {
   const db = new PGlite();
   t.after(() => db.close());
+  made.clear();
   const stack = readFileSync(new URL('../../workflows/sql/consent-stack.sql', import.meta.url), 'utf8');
   await db.exec(stack);
   await db.exec(`CREATE TABLE notes (id int PRIMARY KEY);
@@ -62,6 +63,7 @@ async function add(db, table, ids) {
     await db.query(`INSERT INTO ${table} VALUES ($1)`, [id]);
     const [change] = (await db.query(`SELECT current_database() || ':' || txid::text || ':' || position::text AS key FROM ${changes} ORDER BY position DESC LIMIT 1`)).rows;
     keys.push(change.key);
+    made.set(changes, [...(made.get(changes) ?? []), change.key]);
   }
   return keys;
 }
@@ -93,7 +95,19 @@ async function watch(run, waiter, watched, stop, most_ms = 10000) {
     clearTimeout(timer);
   }
 }
-const changesIn = book => book.filter(fact => fact.kind === 'something-changed').map(fact => fact.payload.key);
+/** Each change key this test's database made, by its change table, in the order made (reset with each new database). */
+const made = new Map();
+const placeOfKey = key => key.split(':').slice(1).map(BigInt);
+const later = ([t1, p1], [t2, p2]) => t1 > t2 || (t1 === t2 && p1 > p2);
+/** Whether `key` lies in a range fact's (after, through]. */
+const inRange = (key, after, through) => {
+  const at = placeOfKey(key);
+  return (after === '' || later(at, after.split(':').map(BigInt))) && !later(at, through.split(':').map(BigInt));
+};
+/** Every change a book was told, in order: a range fact's changes (the keys this test made in its range), or a single
+ *  change's own key. */
+const changesIn = book => book.filter(fact => fact.kind === 'something-changed').flatMap(fact => fact.payload.through === undefined ? [fact.payload.key]
+  : (made.get(fact.payload.changes_in) ?? []).filter(key => inRange(key, fact.payload.after, fact.payload.through)));
 const waitFor = async (check, ms = 10000) => {
   const until = Date.now() + ms;
   while (!(await check())) {

@@ -3,7 +3,8 @@
   "lists": [],
   "no_lists_because": "The workflow works through the owner's own database tools and writes no list of its own.",
   "workflows": [
-    "workflow:prototype-a-product-flow-in-motion"
+    "workflow:prototype-a-product-flow-in-motion",
+    "workflow:check-an-answer-against-its-steps-lessons"
   ],
   "tools": [
     "tool:run-workflow-definition"

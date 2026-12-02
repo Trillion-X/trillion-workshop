@@ -20,7 +20,8 @@
     "tool:read-an-export-of-my-conversations",
     "tool:save-voice",
     "tool:see-where-each-customer-is",
-    "tool:set-a-post-to-go-at-its-time"
+    "tool:set-a-post-to-go-at-its-time",
+    "tool:read-a-page-in-my-browser"
   ],
   "instructions": [
     "1. Put your own published posts, transcripts of you speaking and sales call transcripts in your files, and note the file names; get the LinkedIn destination id from tool:list-post-destinations and make a tracked landing page and project.",

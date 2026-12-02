@@ -3,7 +3,8 @@
   "lists": [],
   "no_lists_because": "The workflow works through the owner's own database tools and writes no list of its own.",
   "workflows": [
-    "workflow:make-a-piece-in-a-format"
+    "workflow:make-a-piece-in-a-format",
+    "workflow:show-this-to-the-person"
   ],
   "tools": [
     "tool:run-sql-in-my-database",

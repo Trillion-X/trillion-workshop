@@ -3,18 +3,34 @@
  *
  * Purpose
  *   One waiting mechanism: wait for rows to change in a Postgres database, and
- *   report each change once. The database keeps its own changes in a change
- *   table that one trigger function writes in the same transaction as the change
- *   (the database's own setup makes both; this leaf only reads). A NOTIFY on the
- *   table's channel only wakes this leaf early; it also reads again every
- *   look_again_seconds, so a notice lost while nothing listened costs nothing.
+ *   tell each read's new changes once, as one range. The database keeps its own
+ *   changes in a change table that one trigger function writes in the same
+ *   transaction as the change (the database's own setup makes both; this leaf
+ *   only reads), each with its place (txid, position): the change table is the
+ *   queue, and Postgres keeps it. A NOTIFY on the table's channel only wakes this
+ *   leaf early; it also reads again every look_again_seconds, so a notice lost
+ *   while nothing listened costs nothing.
  *
  * Non-negotiable invariants
- *   - Nothing is skipped and nothing is told twice. Rows are read in
- *     (txid, position) order and only those whose transaction is older than
- *     every transaction still running in this database (txid < the horizon,
- *     horizonSql), so a change committed later can never sort before one
- *     already passed. The kept place is the last told (txid, position).
+ *   - One read tells one fact, however many changes it finds: `after` (the kept
+ *     place before this read, "txid:position", exclusive; "" for none), `through`
+ *     (the newest change below the horizon, inclusive), `count` (how many changes
+ *     lie between, as text), `changes_in` (the change table setting, named so a router
+ *     that passes the fact on names no table of its own) and `read_with`
+ *     (the vault name the waiter reads with, the one tool:run-sql-in-my-database
+ *     takes), with `where` as the waiter names its source. The fact carries no row:
+ *     workflow:route-each-row-change reads the range's rows from `changes_in` with
+ *     `read_with`, page by page. Dec 1 2026: one fact per change filled the engine's
+ *     owed facts on Elestio (owed_full) in a burst; a range of 200,000 changes is
+ *     one fact.
+ *   - Nothing is skipped and nothing is told twice. A read counts and bounds only
+ *     the changes whose transaction is older than every transaction still running
+ *     in this database (txid < the horizon, horizonSql), so a change committed later
+ *     can never sort before one already passed; the count and the newest change
+ *     are read in one statement against one horizon. The kept place is the
+ *     `through` of the last range the engine accepted, kept only after it accepted
+ *     it: a refused range is read again, with any change made since, from the same
+ *     place.
  *   - A reader with no kept place starts from now: its first read keeps the
  *     newest change already committed below the horizon as its place, tells
  *     nothing before it, and keeps that place at once, so a crash before its
@@ -33,25 +49,24 @@
  *     pg_stat_activity (both readable by any login) show its session connected
  *     to another database; any it cannot place (a prepared transaction, one
  *     that ended while it looked) still holds the horizon.
- *   - Each change is told under its own event key, <database>:<txid>:<position>,
- *     so telling it again is one fact to the engine.
+ *   - Each range is told under its own event key, <database>:<through txid>:<through position>,
+ *     so telling it again is one fact to the engine. A replay's range names where it
+ *     starts too (rangeKey), so a replay is never taken for the live range that ends
+ *     at the same change.
  *   - It names no table of the person's: the change table and channel are
- *     settings (row_changes by default), and each change says its own table.
+ *     settings (row_changes by default), and each changed row names its own table.
  *   - It never writes to the database. Its login needs to read the change table. Its kept place is not part of the
  *     database it watches: the carrier keeps it (do-work/tell-the-engine.mjs), in the computer's kept folder, or, when the
  *     run names places_in, in that database's kept_waiter_places table (do-work/kept-places.mjs). places_in may name the
  *     database this waiter watches: that table has no tell_row_change trigger (a table with one is refused), so keeping a
  *     place is never itself a change this waiter tells.
- *   - Who made each change is told as by: the change table's changed_by (a column the database fills with the login
- *     that made the change, `changed_by text DEFAULT current_user`), null for a table that keeps none.
- *   - A change carries itself: before and after as JSON text when each fits a fact
- *     field (CARRIED_BYTES), else null, so a woken run needs no reader tool; key is
- *     the change's own key in this database's words, for a run that reads more.
+ *   - A range has no per-change comparison: a durable legacy comparison (parity) compares facts change by change, and is
+ *     refused here (postgres-logical-replication.mjs tells changes one by one).
  *     This leaf is one way a Postgres database tells its changes, one transport
  *     among many: nothing shared names it, and another store tells its changes
  *     its own way (workflow:tell-me-when-something-changes).
- *   - The waiter tells changes to the engine. The router chooses what follows
- *     each change. Each pass reports how many changes the engine accepted.
+ *   - The waiter tells ranges to the engine. The router reads each range and chooses what follows each change. Each
+ *     pass that tells a range reports how many changes it held and where it ends.
  *   - Changes held back are told, once: committed changes that wait behind one
  *     transaction still running in this database for held_back_seconds are
  *     told as the waiter's trouble
@@ -64,15 +79,13 @@
  *   connection_fd       the descriptor holding the connection string (default 4; a waiter that names its own credential_name reads it from the descriptor the run gave it instead)
  *   table, channel      the change table and its NOTIFY channel (row_changes)
  *   look_again_seconds  the longest wait between reads (default 30)
- *   most_per_read       the most changes one read takes (default 500)
  *   from_the_start      true to tell every change already in the table when
  *                       there is no kept place (default false: start from now)
- *   replay_from         an ISO time: tell again every change committed at or after it, from the change before the first
- *                       one (the kept place is not used). Each is told under its usual event key, so the engine admits
- *                       only the ones it has not told. Remove the setting once the replay is done.
- *   replay_after        "txid:position": start a replay after a place reached by an earlier batch
- *   tables, batch       restrict a replay to these table names or stop after this many changes are told
- *   dry_run             count the replay per table without telling it
+ *   replay_from         an ISO time: tell again, as one range, every change committed at or after it, from the change
+ *                       before the first one (the kept place is neither used nor moved). Remove the setting once the replay
+ *                       is done.
+ *   replay_after        "txid:position": tell again, as one range, every change after that place
+ *   dry_run             with a replay setting: count the replay's changes per table and tell nothing
  *   held_back_seconds   how long committed changes may wait behind a running
  *                       transaction before that is told (default 120: longer
  *                       than the one minute after which the server ends a
@@ -91,20 +104,11 @@ export const MECHANISM_REF = "package::notice-when-something-shows-up::mechanism
 const NAME = /^[a-z_][a-z0-9_]*$/;
 const HELD_BACK_LOOK_LIMIT = 64;
 const REPLAY_PLACE = /^(\d+):(\d+)$/;
-// A told fact holds at most 1,024 bytes a field (the engine's fact inbox, tools/wake/src/host-events.json); a value longer than this is left out.
-export const CARRIED_BYTES = 1000;
-// A change's kind in the fact's own words: the store's INSERT, UPDATE and DELETE become added, changed and removed.
-export const changeOf = (op) => ({ INSERT: "added", UPDATE: "changed", DELETE: "removed" })[op] ?? String(op).toLowerCase();
-export const carried = (value) => {
-  if (value === null || value === undefined) return null;
-  const text = typeof value === "string" ? value : JSON.stringify(value);
-  return Buffer.byteLength(text) <= CARRIED_BYTES ? text : null;
-};
 
 export function describeMechanism() {
   return {
     mechanism_ref: MECHANISM_REF,
-    detail_fields: ["where", "place", "change", "at", "key", "before", "after", "by"],
+    detail_fields: ["where", "after", "through", "count", "changes_in", "read_with"],
     conditions: ["became-reachable"],
   };
 }
@@ -120,14 +124,10 @@ export function readSettings(settings = {}) {
     table,
     channel,
     look_again_ms: number(settings.look_again_seconds, 30) * 1000,
-    most_per_read: number(settings.most_per_read, 500),
     held_back_ms: number(settings.held_back_seconds, 120) * 1000,
     from_the_start: settings.from_the_start === true,
     replay_from: replayFrom,
     replay_after: replayAfter,
-    tables: Array.isArray(settings.tables) && settings.tables.length > 0 && settings.tables.every(name => typeof name === "string" && NAME.test(name))
-      ? settings.tables : null,
-    batch: number(settings.batch, null),
     dry_run: settings.dry_run === true,
   };
 }
@@ -193,80 +193,65 @@ async function replayStart(client, own) {
   return { after: before ? { txid: before.txid, position: before.position } : null };
 }
 
-/** The read that takes the next changes after `after` ({txid, position} or null), oldest first. */
-const afterPlaceSql = `(txid, position) > (coalesce($1::xid8, '0'::xid8), coalesce($2::bigint, 0))`;
-export const readSql = (table) => `SELECT position::text AS position, txid::text AS txid, at, table_name, op, before, after, to_jsonb(c) ->> 'changed_by' AS by, to_jsonb(c) ->> 'write_tag' AS write_tag, current_database() AS database
-  FROM ${table} c
-  WHERE txid < ${horizonSql} AND ${afterPlaceSql}
-  ORDER BY c.txid, c.position LIMIT $3`;
+/** The changes after a place ($1 txid, $2 position; null for the table's start). */
+const afterPlaceSql = `(c.txid, c.position) > (coalesce($1::xid8, '0'::xid8), coalesce($2::bigint, 0))`;
 
-export const countSinceSql = (table) => `SELECT table_name, count(*)::int AS changes FROM ${table}
-  WHERE txid < ${horizonSql} AND ${afterPlaceSql}
-    AND ($3::text[] IS NULL OR table_name = ANY($3::text[]))
-  GROUP BY table_name ORDER BY table_name`;
+/** One read's range: how many changes lie after the place and below the horizon, and the newest of them (no row when there
+ *  are none). One horizon serves both (the CTE is read once), so the count is exactly the changes up to that newest one. */
+export const rangeSql = (table) => `WITH h AS (SELECT ${horizonSql} AS horizon)
+SELECT (SELECT count(*) FROM ${table} c WHERE c.txid < (SELECT horizon FROM h) AND ${afterPlaceSql})::text AS count,
+  newest.txid::text AS txid, newest.position::text AS position, current_database() AS database
+FROM (SELECT c.txid, c.position FROM ${table} c WHERE c.txid < (SELECT horizon FROM h) AND ${afterPlaceSql}
+  ORDER BY c.txid DESC, c.position DESC LIMIT 1) newest`;
+
+/** A dry run's count: the changes after a place and below the horizon, per table, read and told nowhere. */
+export const countSinceSql = (table) => `SELECT c.table_name, count(*)::int AS changes FROM ${table} c
+  WHERE c.txid < ${horizonSql} AND ${afterPlaceSql}
+  GROUP BY c.table_name ORDER BY c.table_name`;
 
 const placeOf = ({ txid, position }) => ({ txid, position });
-const placeText = (place) => place ? `${place.txid}:${place.position}` : null;
+/** A place as the fact says it: "txid:position", or "" for the table's start. */
+export const placeText = (place) => place ? `${place.txid}:${place.position}` : "";
 
-const FINISHED_TASK_STATUS = new Set(["Done", "Broken", "Not needed"]);
+/** The event key of a range: its database and the change it ends at; a replay's names where it starts too. */
+export const rangeKey = (database, through, { replay = false, after = null } = {}) =>
+  `${database}:${through.txid}:${through.position}${replay ? `:after:${placeText(after) || "start"}` : ""}`;
 
-function hasTaskReply(row) {
-  const details = row?.details;
-  return details !== null && typeof details === "object" && !Array.isArray(details)
-    && Object.hasOwn(details, "told_as");
+/** The range after `after` ({txid, position} or null), or null when no change waits: {count, through, database}. */
+async function readRange(client, table, after) {
+  const row = (await client.query(rangeSql(table), [after?.txid ?? null, after?.position ?? null])).rows?.[0];
+  return row ? { count: Number(row.count), through: placeOf(row), database: row.database } : null;
 }
 
-// Match the calendar-task trigger before limiting the fact's before and after fields.
-// Still hand the change to the carrier so filtering keeps the checkpoint and parity receipt.
-export function filtersUnfinishedTaskChange(place, before, after) {
-  if (place !== "calendar_tasks" || (!hasTaskReply(before) && !hasTaskReply(after))) return false;
-  return !hasTaskReply(after) || !FINISHED_TASK_STATUS.has(after.status) || before?.status === after.status;
-}
-
-function transitionOf(change, state) {
-  const key = `${change.database}:${change.txid}:${change.position}`;
+/** The transition one range is told as: the place it starts after, the change it ends at, how many it holds, and where a
+ *  reader reads them (the change table and the waiter's own credential). */
+function rangeTransition(range, after, state, { own, readWith, replay = false }) {
   return {
     condition: "became-reachable",
-    observed_identity: { where: change.database, place: change.table_name },
-    event_key: key,
-    ...(change.write_tag == null ? {} : { write_tag: change.write_tag }),
-    ...(filtersUnfinishedTaskChange(change.table_name, change.before, change.after) ? { filter_delivery: true } : {}),
+    observed_identity: { where: range.database },
+    event_key: rangeKey(range.database, range.through, { replay, after }),
     state,
     detail: {
-      where: change.database, place: change.table_name, change: changeOf(change.op),
-      at: new Date(change.at).toISOString(), key,
-      before: carried(change.before), after: carried(change.after), by: change.by ?? null,
+      where: range.database, after: placeText(after), through: placeText(range.through), count: String(range.count),
+      changes_in: own.table, read_with: readWith ?? null,
     },
   };
 }
 
-async function replayChanges(client, own, state, { onTransition, signal }) {
+/** A replay: one range from the replay's start to the newest change, told with the waiter's live place unmoved; with
+ *  dry_run, only counted per table. */
+async function replayRange(client, own, state, { onTransition, readWith }) {
   const resume = own.replay_after && REPLAY_PLACE.exec(own.replay_after);
-  let place = resume ? { txid: resume[1], position: resume[2] }
+  const after = resume ? { txid: resume[1], position: resume[2] }
     : own.replay_from ? (await replayStart(client, own)).after : state.after;
   if (own.dry_run) {
-    const { rows } = await client.query(countSinceSql(own.table), [place?.txid ?? null, place?.position ?? null, own.tables]);
-    return { dry_run: true, from: placeText(place), changes: Object.fromEntries(rows.map(row => [row.table_name, row.changes])) };
+    const { rows } = await client.query(countSinceSql(own.table), [after?.txid ?? null, after?.position ?? null]);
+    return { dry_run: true, from: placeText(after), changes: Object.fromEntries(rows.map(row => [row.table_name, row.changes])) };
   }
-  let total = 0;
-  const told = new Map();
-  const result = (stopped) => ({ total, told: Object.fromEntries(told), last: placeText(place), stopped });
-  while (!signal?.aborted) {
-    const { rows } = await client.query(readSql(own.table), [place?.txid ?? null, place?.position ?? null, own.most_per_read]);
-    for (const change of rows) {
-      if (signal?.aborted) return result("aborted");
-      if (own.tables === null || own.tables.includes(change.table_name)) {
-        const transition = transitionOf(change, state);
-        if (await onTransition(transition) === false) return result("refused");
-        total += 1;
-        if (!transition.filter_delivery) told.set(change.table_name, (told.get(change.table_name) ?? 0) + 1);
-      }
-      place = placeOf(change);
-      if (own.batch !== null && total >= own.batch) return result("batch");
-    }
-    if (rows.length < own.most_per_read) return result("caught-up");
-  }
-  return result("aborted");
+  const range = await readRange(client, own.table, after);
+  if (!range) return { from: placeText(after), through: placeText(after), changes: 0, stopped: "caught-up" };
+  const told = await onTransition(rangeTransition(range, after, state, { own, readWith, replay: true }));
+  return { from: placeText(after), through: placeText(range.through), changes: range.count, stopped: told === false ? "refused" : "caught-up" };
 }
 
 /** A connection that is refused, or a read that fails while the waiter watches, is a crash, not the end of the waiter: the
@@ -302,18 +287,18 @@ async function lookForHeldBack(client, own, held, handlers) {
 }
 
 /**
- * Wait for row changes and report each once.
+ * Wait for row changes and tell each read's new changes once, as one range.
  * @param {object} settings the descriptor row's mechanism_settings
  * @param {object} handlers onTransition, onTrouble, signal, state (last kept {after}), keepState, where (the vault name its
- *   facts name), say, and for tests: connect, connection, now
+ *   facts name), credentialName (the vault name it reads with, told as read_with), say, and for tests: connect,
+ *   connection, now
  */
 export async function watchForTransitions(settings, handlers) {
   const own = readSettings(settings);
   const signal = handlers.signal;
   const keepState = handlers.keepState ?? (async () => {});
-  const parityCapture = handlers.durableParityCapture;
-  if (parityCapture && (own.from_the_start || own.replay_from !== null || own.replay_after !== null || own.dry_run)) {
-    throw new Error("A durable legacy comparison uses its own forward-only checkpoint.");
+  if (handlers.durableParityCapture) {
+    throw new Error("A row-changes waiter tells ranges, which have no per-change comparison; compare with postgres-logical-replication.mjs.");
   }
   const connection = handlers.connection ?? readGivenCredential(handlers, own.connection_fd);
   let client;
@@ -325,28 +310,23 @@ export async function watchForTransitions(settings, handlers) {
   let state = handlers.state?.after !== undefined ? handlers.state : { after: null };
   const say = handlers.say ?? ((line) => console.error(line));
   const where = handlers.where ?? null;
-  let passTold = 0;
-  let passFiltered = 0;
-  const reportPass = () => {
-    if (passTold || passFiltered) {
-      say(JSON.stringify({ "row-changes": where, told: passTold, not_told: passFiltered, judged: passFiltered > 0 }));
-    }
-    passTold = 0;
-    passFiltered = 0;
-  };
+  const readWith = handlers.credentialName ?? null;
+  // Whether a NOTIFY came since the last read began: a change committed while a range was told is read at once, not at the
+  // next look_again.
+  let notified = false;
   let wake = () => {};
   // The horizon changes wait behind, since when, and whether that hold was told.
   let held = null;
-  client.on?.("notification", (message) => { if (message.channel === own.channel) wake(); });
+  client.on?.("notification", (message) => { if (message.channel === own.channel) { notified = true; wake(); } });
   try {
     await client.query(`LISTEN ${own.channel}`);
     const replayFrom = own.replay_from !== null && own.replay_from !== state.replayed_from;
     if (replayFrom || own.replay_after !== null || own.dry_run) {
       // Register the historical range in the durable keeper before touching the log.
-      // A replay moves its own cursor and leaves the normal live place intact.
+      // A replay tells its own range and leaves the normal live place intact.
       state = { ...state, retention: { replay_from: own.replay_from, replay_after: own.replay_after } };
       await keepState(state);
-      const result = await replayChanges(client, own, state, handlers);
+      const result = await replayRange(client, own, state, { onTransition: handlers.onTransition, readWith });
       if (replayFrom && own.replay_after === null && result.stopped === "caught-up") {
         state = { ...state, replayed_from: own.replay_from };
       }
@@ -357,35 +337,27 @@ export async function watchForTransitions(settings, handlers) {
       state = live;
       await keepState(state);
     }
-    if (parityCapture && state.parity_capture !== undefined && state.parity_capture !== parityCapture) {
-      throw new Error("The legacy checkpoint belongs to another durable comparison.");
-    }
-    if (state.parity_capture === undefined && (parityCapture || (state.after === null && !own.from_the_start))) {
-      const newest = state.after === null ? (await client.query(nowSql(own.table))).rows?.[0] : undefined;
-      if (newest || parityCapture) {
-        state = { ...state, after: newest ? placeOf(newest) : state.after };
-        if (parityCapture) state.parity_capture = parityCapture;
+    if (state.after === null && !own.from_the_start) {
+      const newest = (await client.query(nowSql(own.table))).rows?.[0];
+      if (newest) {
+        state = { ...state, after: placeOf(newest) };
         await keepState(state);
       }
     }
-    // One pass reads until it is caught up or the engine refuses a change.
     while (!signal?.aborted) {
-      const { rows } = await client.query(readSql(own.table), [state.after?.txid ?? null, state.after?.position ?? null, own.most_per_read]);
-      let refused = false;
-      for (const change of rows) {
-        if (signal?.aborted) return;
-        const next = { ...state, after: placeOf(change) };
-        const transition = transitionOf(change, next);
-        const told = await handlers.onTransition(transition);
-        if (told === false) { refused = true; break; }
-        state = next;
-        if (transition.filter_delivery) passFiltered += 1;
-        else passTold += 1;
+      notified = false;
+      const range = await readRange(client, own.table, state.after);
+      if (range && !signal?.aborted) {
+        const next = { ...state, after: range.through };
+        const told = await handlers.onTransition(rangeTransition(range, state.after, next, { own, readWith }));
+        if (told !== false) {
+          state = next;
+          say(JSON.stringify({ "row-changes": where, told: range.count, through: placeText(range.through) }));
+        }
       }
-      if (rows.length === own.most_per_read && !refused) continue;
-      reportPass();
       if (signal?.aborted) return;
       held = await lookForHeldBack(client, own, held, handlers);
+      if (notified) continue;
       await new Promise((resolve) => {
         const timer = setTimeout(resolve, own.look_again_ms);
         wake = () => { clearTimeout(timer); resolve(); };
@@ -397,7 +369,6 @@ export async function watchForTransitions(settings, handlers) {
     if (signal?.aborted) return;
     throw crashed(error, `row-changes lost ${own.table}`);
   } finally {
-    reportPass();
     await keepState(state).catch(() => {});
     await client.end?.().catch?.(() => {});
   }

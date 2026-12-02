@@ -93,7 +93,7 @@
     {
       "for": "a Postgres database made by workflow:make-a-database-for-each-pursuit",
       "file": "tools/notice-when-something-shows-up/do-work/mechanisms/row-changes.mjs",
-      "what": "The Postgres leaf the noticer uses, read as one example rendering of this workflow for a Postgres store: it reads the database's own change table in commit order and tells each change as something-changed. It is one person's own choice for a Postgres store, not a shared default; the shared leaf stays where it is, and any store can be rendered from this kit's intent and examples."
+      "what": "The Postgres leaf the noticer uses, read as one example rendering of this workflow for a Postgres store: it reads the database's own change table in commit order and tells each read's changes as one something-changed fact naming their range (after, through, count), which workflow:route-each-row-change reads back from that table. It is one person's own choice for a Postgres store, not a shared default; the shared leaf stays where it is, and any store can be rendered from this kit's intent and examples."
     }
   ]
 }

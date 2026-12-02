@@ -450,25 +450,19 @@ test("handover and time flooring are the predecessor's guarantees, kept", () => 
   assert.equal(resumeSequenceFrom({ payload: { sequence: 4 } }), 5);
 });
 
-test("a change fact names where it happened and carries the change when it fits, and leaves out what does not", () => {
+test("a row-changes fact names where it happened and the range to read, in at most eight short text fields, and no row", () => {
   const rows = JSON.parse(readFileSync(new URL("../what-this-tool-does-and-how-to-run-it.json", import.meta.url), "utf8"));
   const wake = rows.records[0].payload.wakes.find(w => w.id === "keep-noticing-row-changes");
   const waiter = wake.input.waiters[0];
-  const transition = { condition: "became-reachable", observed_identity: {}, detail: { where: "d", place: "post", change: "added", at: "2026-11-18T00:00:00.000Z", key: "d:7:3", before: null, after: null, by: "may_change_rows_0a1b2c3d4e5f" } };
+  const transition = { condition: "became-reachable", observed_identity: { where: "d" }, detail: { where: "d", after: "7:2", through: "9:4", count: "200000", changes_in: "row_changes", read_with: "own-rows-postgres-connection" } };
   const scope = buildScope(readWaiterRow(waiter), transition, { observedAt: "2026-11-18T00:00:00.000Z", sequence: 1, matched: [], connection: "own-rows-postgres-connection" });
   assert.equal(wake.input.credential_name, undefined, "the shared row names no vault name: the person's switch gives it");
   const payload = selectPayload(waiter.emitted_record.change_kind, waiter.emitted_record.payload_fields, scope);
-  assert.equal(payload.where, "own-rows-postgres-connection");
-  assert.equal(payload.after, null, "the leaf hands an after too big for a fact field as null, and a null field is not told");
+  assert.deepEqual(payload, { kind: "something-changed", where: "own-rows-postgres-connection", after: "7:2", through: "9:4", count: "200000", changes_in: "row_changes", read_with: "own-rows-postgres-connection" });
   // kind names the fact and is not one of its fields (tell-the-engine.mjs factOf); the rest are at most the engine's 8.
-  assert.ok(Object.keys(payload).filter(name => name !== "kind").length <= 8 && Object.values(payload).every(v => v === null || (typeof v === "string" && Buffer.byteLength(v) <= 1024)));
+  assert.ok(Object.keys(payload).filter(name => name !== "kind").length <= 8 && Object.values(payload).every(v => typeof v === "string" && Buffer.byteLength(v) <= 1024));
   assert.equal(buildScope(readWaiterRow(waiter), transition, { observedAt: "x", sequence: 1, matched: [] }).where, null);
-  const small = { ...transition, detail: { ...transition.detail, key: "d:7:3", after: JSON.stringify({ topic: "tides" }) } };
-  const carried = selectPayload(waiter.emitted_record.change_kind, waiter.emitted_record.payload_fields, buildScope(readWaiterRow(waiter), small, { observedAt: "x", sequence: 1, matched: [], connection: "c" }));
-  assert.equal(carried.after, '{"topic":"tides"}');
-  assert.equal(carried.key, "d:7:3");
-  assert.equal(carried.by, "may_change_rows_0a1b2c3d4e5f", "who made the change rides with it");
-  const usingNewCredential = buildScope(readWaiterRow({ ...waiter, source_where: "c" }), small, {
+  const usingNewCredential = buildScope(readWaiterRow({ ...waiter, source_where: "c" }), transition, {
     observedAt: "x", sequence: 1, matched: [], connection: "read-stream",
   });
   assert.equal(usingNewCredential.where, "c");

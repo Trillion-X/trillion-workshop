@@ -15,7 +15,6 @@ import { Readable } from "node:stream";
 import { readGivenCredential } from "./given-credential.mjs";
 import { clientOptions } from "./postgres-connection.mjs";
 import { openScopedPostgres } from "./postgres-scoped-replication.mjs";
-import { carried, filtersUnfinishedTaskChange } from "./row-changes.mjs";
 
 export const MECHANISM_REF = "package::notice-when-something-shows-up::mechanism::postgres-logical-replication";
 const CHANGE_PREFIX = "row-change.v1";
@@ -27,6 +26,32 @@ const IDENTIFIER = /^[a-z_][a-z0-9_]{0,62}$/;
 const CAPTURE_ID = /^[a-z0-9][a-z0-9._-]{0,127}$/;
 const DECIMAL = /^(0|[1-9][0-9]*)$/;
 const UTF8 = new TextDecoder("utf-8", { fatal: true });
+
+// A told fact holds at most 1,024 bytes a field (the engine's fact inbox, tools/wake/src/host-events.json); a value longer than this is left out.
+export const CARRIED_BYTES = 1000;
+/** A change's before or after as JSON text when it fits a fact field (CARRIED_BYTES), else null, so a woken run needs no
+ *  reader tool for a change that fits. */
+export const carried = (value) => {
+  if (value === null || value === undefined) return null;
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  return Buffer.byteLength(text) <= CARRIED_BYTES ? text : null;
+};
+
+const FINISHED_TASK_STATUS = new Set(["Done", "Broken", "Not needed"]);
+
+function hasTaskReply(row) {
+  const details = row?.details;
+  return details !== null && typeof details === "object" && !Array.isArray(details)
+    && Object.hasOwn(details, "told_as");
+}
+
+// Match the calendar-task trigger before limiting the fact's before and after fields: a reply task's change is told only
+// when it finishes. Still hand the change to the carrier so filtering keeps the checkpoint and parity receipt. The
+// row-changes waiter tells ranges, and workflow:route-each-row-change applies the same rule where it reads their rows.
+export function filtersUnfinishedTaskChange(place, before, after) {
+  if (place !== "calendar_tasks" || (!hasTaskReply(before) && !hasTaskReply(after))) return false;
+  return !hasTaskReply(after) || !FINISHED_TASK_STATUS.has(after.status) || before?.status === after.status;
+}
 
 export function describeMechanism() {
   return {

@@ -1,6 +1,6 @@
 {
   "drafted_from": "workflow:route-each-row-change and the workflow engine",
-  "start_here": "Say to your AI: \"Turn on workflow:route-each-row-change's wake a-row-changed, and have my store tell me when a lesson request is added.\" From then on, each change the person's store tells is made one part, and every workflow whose conditions follow that change (here the explainer-video workflow, from its step plan-the-lesson) is told to start under its own switch.",
+  "start_here": "Say to your AI: \"Turn on workflow:route-each-row-change's wake a-row-changed, and have my store tell me when a lesson request is added.\" From then on, each change the person's store tells (one at a time, or a burst as one range its reader reads in pages) is made one part, and every workflow whose conditions follow that change (here the explainer-video workflow, from its step plan-the-lesson) is told to start under its own switch.",
   "lists": [],
   "no_lists_because": "It reads the conditions through each pursuit’s configured workflow readers and tells the matching workflows about the change.",
   "workflows": [
@@ -15,15 +15,15 @@
     "tool:choose-the-workflows-that-fire"
   ],
   "instructions": [
-    "Have the source tell something-changed facts with where, place, change, at, key, and any before, after, and kinds.",
-    "Keep workflow:read-my-workflows with a readers setting for the pursuit. It gives reader ids in priority order and the tool and input for list and get. List returns rows for the chooser and names the reader id in kept_in for runnable definitions. Get returns the selected definition and its run input.",
+    "Have the source tell something-changed facts with where, place, change, at, key, and any before, after, and kinds; a store's waiter may instead tell one fact per read naming a range of the changes it keeps (where, after, through, count, changes_in, read_with), and the router reads that range itself, page by page, with the changes setting of the reader whose changes.read_with is the fact's read_with.",
+    "Keep workflow:read-my-workflows with a readers setting for the pursuit. It gives reader ids in priority order and the tool and input for list and get. List is asked once per router run, before its pages, with no change to judge, and returns every row with a condition for the chooser. A reader of a store whose waiter tells ranges also names changes: read_with (the held connection the waiter names as credential_name), pages (the range's pages, each {after, through, changes}) and rows (one page's changes, each the part a change makes with its carry) and names the reader id in kept_in for runnable definitions. Get returns the selected definition and its run input.",
     "Switch on the router wake for the source. To start an installed workflow from its pursuit-owned definition, name it in the switch’s own.over_installed list.",
     "Give a workflow a fires_when condition over the change and name the step it starts at. Add an entry and read back the router run and the chosen workflow’s start."
   ],
   "worked_examples": [
     {
-      "title": "A lesson request added starts the explainer-video workflow at plan-the-lesson",
-      "ask": "I just added a lesson request for a video about tides; start whatever should follow it.",
+      "title": "Three lesson requests added in one burst are read as one range and each starts the explainer-video workflow",
+      "ask": "Three lesson requests just came in, one about tides; start whatever should follow each of them.",
       "mcp": {
         "server": "{cli}",
         "tool": "do_one_thing_in_my_account",
@@ -35,20 +35,20 @@
               "row": "workflow:route-each-row-change",
               "fact": {
                 "where": "lesson-requests",
-                "place": "lesson_request",
-                "change": "added",
-                "at": "2026-11-18T17:00:00Z",
-                "key": "p_x:901:42",
-                "after": "{\"id\":7,\"topic\":\"tides\"}"
+                "after": "901:41",
+                "through": "903:44",
+                "count": "3",
+                "changes_in": "change_log",
+                "read_with": "lesson-requests"
               }
             }
           }
         }
       },
       "workflow": "workflow:route-each-row-change",
-      "step": "tell-installed",
-      "given": "The store told something-changed {where lesson-requests, place lesson_request, change added, key p_x:901:42, after {\"id\":7,\"topic\":\"tides\"}}; the run made that one part, and the chooser kept it with the explainer-video workflow's condition \"a lesson_request row is added\".",
-      "hands_back": "One wake:arrive of kind workflow-chosen with event_id \"p_x:901:42:workflow:make-a-personalised-explainer-video-on-any-topic-for-a-learner:a lesson_request row is added\" and payload {\"workflow\":\"workflow:make-a-personalised-explainer-video-on-any-topic-for-a-learner\",\"condition\":\"a lesson_request row is added\",\"where\":\"lesson-requests\",\"place\":\"lesson_request\",\"change\":\"added\",\"key\":\"p_x:901:42\",\"after\":\"{\\\"id\\\":7,\\\"topic\\\":\\\"tides\\\"}\"}; that workflow's own wake then starts it at plan-the-lesson."
+      "step": "each-page",
+      "given": "The store's waiter told one something-changed fact for the burst: {where lesson-requests, after 901:41, through 903:44, count 3, changes_in change_log, read_with lesson-requests}. The pursuit's reader whose changes.read_with is lesson-requests cut the range into one page {after 901:41, through 903:44, changes 3}, and its rows came back as three parts, the first {where lesson-requests, place lesson_request, change added, after {\"id\":7,\"topic\":\"tides\"}} with carry key p_x:901:42; the chooser kept each with the explainer-video workflow's condition \"a lesson_request row is added\".",
+      "hands_back": "Three wake:arrive calls of kind workflow-chosen, one per change; the first has event_id \"p_x:901:42:workflow:make-a-personalised-explainer-video-on-any-topic-for-a-learner:a lesson_request row is added\" and payload {\"workflow\":\"workflow:make-a-personalised-explainer-video-on-any-topic-for-a-learner\",\"condition\":\"a lesson_request row is added\",\"where\":\"lesson-requests\",\"place\":\"lesson_request\",\"change\":\"added\",\"key\":\"p_x:901:42\",\"after\":\"{\\\"id\\\": 7, \\\"topic\\\": \\\"tides\\\"}\",\"at\":\"2026-11-18T17:00:00.000Z\"}; each workflow's own wake then starts it at plan-the-lesson."
     }
   ]
 }

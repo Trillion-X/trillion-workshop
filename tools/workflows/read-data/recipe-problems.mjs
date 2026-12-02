@@ -206,8 +206,14 @@ function valuesRootProblems(definition) {
   const visit = (value, path) => {
     if (Array.isArray(value)) return value.forEach((item, index) => visit(item, `${path}[${index}]`));
     if (!object(value)) return;
-    if (value.$kind === 'binding' && Array.isArray(value.values) && !VALUES_ROOTS.includes(value.values[0])) {
-      problems.push(`${path} is a values binding from ${JSON.stringify(value.values[0])}, which a values binding never reads (it reads ${VALUES_ROOTS.join(', ')}): use { "select": { "from": ${JSON.stringify(value.values[0])}, "path": ${JSON.stringify(value.values.slice(1).join('.'))} } }.`);
+    // `values` is one path, or a list of paths read together (context.rs: an array whose items are arrays); each path's
+    // root is checked.
+    if (value.$kind === 'binding' && Array.isArray(value.values)) {
+      const paths = value.values.length && value.values.every(Array.isArray) ? value.values : [value.values];
+      paths.forEach((one, index) => {
+        if (VALUES_ROOTS.includes(one[0])) return;
+        problems.push(`${path}${paths.length > 1 ? `.values[${index}]` : ''} is a values binding from ${JSON.stringify(one[0])}, which a values binding never reads (it reads ${VALUES_ROOTS.join(', ')}): use { "select": { "from": ${JSON.stringify(one[0])}, "path": ${JSON.stringify(one.slice(1).join('.'))} } }.`);
+      });
     }
     for (const [key, item] of Object.entries(value)) visit(item, `${path}.${key}`);
   };

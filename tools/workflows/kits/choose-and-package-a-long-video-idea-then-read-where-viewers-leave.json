@@ -3,10 +3,15 @@
   "lists": [],
   "no_lists_because": "The workflow works through the owner's own database tools and writes no list of its own.",
   "workflows": [
-    "workflow:choose-and-package-a-long-video-idea-then-read-where-viewers-leave"
+    "workflow:choose-and-package-a-long-video-idea-then-read-where-viewers-leave",
+    "workflow:check-an-answer-against-its-steps-lessons"
   ],
   "tools": [
-    "tool:run-workflow-definition"
+    "tool:run-workflow-definition",
+    "tool:ask-a-model",
+    "tool:call-a-treg-endpoint",
+    "tool:find-outlier-videos-against-their-channel-median",
+    "tool:github:yt-dlp-yt-dlp"
   ],
   "instructions": [
     "1. Set the wake's switch input with the owner's store names.",

@@ -7,8 +7,8 @@
 // conditions keep which parts. Nothing here names a workflow, a branch or a tag: a workflow added, or a kit installed,
 // is a candidate at once.
 //
-//   chooseTheWorkflowsThatFire({ parts, own?: [{ id, value: { recipe?, title, fires_when, definition?, kept_in? } }], shadow_ids?: [id], operators?, within?, installed?, explain? })
-//     -> { workflows, own, catalog_only, chosen: [{ workflow, part, condition, input, installed, score, rank, kept_in?, definition? }],
+//   chooseTheWorkflowsThatFire({ parts: [{ ...typed fields, carry? }], own?: [{ id, value: { recipe?, title, fires_when, definition?, kept_in? } }], shadow_ids?: [id], operators?, within?, installed?, explain? })
+//     -> { workflows, own, catalog_only, chosen: [{ workflow, part, condition, input, installed, score, rank, kept_in?, definition?, carry? }],
 //          named: { unfinished, unconditioned, broad, unmatched_parts }, within: [{ workflow, part, condition }],
 //          shadowed?: [{ workflow, kept_in, kept_by }] }
 //   explain: true adds why: each choice's label, made_by, from, matched and weight, and the lists named counts:
@@ -25,6 +25,11 @@
 // named in within instead of being dropped unseen.
 //
 // installed: false leaves the installed recipes out: the candidates are only the person's own rows.
+//
+// A part's carry is never judged: it goes on with each choice made of that part, so whoever acts on a choice has what it
+// needs of the part (a change's key, time and fact fields) without looking the part up again. Why (Dec 1 2026): the router
+// reads a range of row changes a page of about a thousand at a time, and an engine step that picked each choice's change
+// out of the page's list read the whole list for every choice: 400 changes took 51 s, 200 took 14 s.
 // A chosen own row that carries its definition hands it on, so whoever starts the run starts it from the row.
 //
 // installed says an installed recipe holds the chosen id. kept_in is where an own row says its definition is kept (the
@@ -129,12 +134,15 @@ function metKeys(condition, part, operators) {
 }
 
 export async function chooseTheWorkflowsThatFire(input = {}) {
-  const { parts, own: ownRows = [], operators, within = [], installed = true, shadow_ids: shadowIds = [], explain = false } = input;
+  let { parts } = input;
+  const { own: ownRows = [], operators, within = [], installed = true, shadow_ids: shadowIds = [], explain = false } = input;
   if (typeof installed !== 'boolean') throw new Error('installed must be true or false.');
   if (typeof explain !== 'boolean') throw new Error('explain must be true or false.');
   if (!Array.isArray(within) || !within.every(id => typeof id === 'string')) throw new Error('within must be a list of workflow ids.');
   if (!Array.isArray(shadowIds) || !shadowIds.every(id => typeof id === 'string')) throw new Error('shadow_ids must be a list of workflow ids.');
   if (!Array.isArray(parts) || !parts.length || !parts.every(object)) throw new Error('parts must be a list of the seed\'s parts, each an object of its typed fields.');
+  const carried = parts.map(part => part.carry);
+  parts = parts.map(({ carry: _, ...judged }) => judged);
   const shipped = catalogRecipes();
   // Every id the person holds a row for shadows its installed copy, whether or not that row is among the rows handed in.
   const catalog = new Map(installed ? shipped : []);
@@ -184,7 +192,7 @@ export async function chooseTheWorkflowsThatFire(input = {}) {
     // A part's store (a row change's {credential_name}, the database it changed in) goes on in the input, so a workflow it
     // starts reads that database; the condition's own input wins. Never the part's where: for a message fact it names a vault entry.
     const input = { ...(parts[part].store ? { store: parts[part].store } : {}), ...(item.input ?? {}) };
-    return { workflow, part, condition: item.label, input, installed: shipped.has(workflow), score: Number(score.toFixed(6)), ...why, ...(definition ? { definition } : {}), ...(keptIn ? { kept_in: keptIn } : {}) };
+    return { workflow, part, condition: item.label, input, installed: shipped.has(workflow), score: Number(score.toFixed(6)), ...why, ...(definition ? { definition } : {}), ...(keptIn ? { kept_in: keptIn } : {}), ...(carried[part] === undefined ? {} : { carry: carried[part] }) };
   }).sort((a, b) => a.part - b.part || b.score - a.score || (a.workflow < b.workflow ? -1 : 1));
   // A condition that keeps more than half of the parts it is shown says nothing about which work a part is: it is named in
   // broad so learn-and-prune rewrites it around the one situation its workflow is for.
