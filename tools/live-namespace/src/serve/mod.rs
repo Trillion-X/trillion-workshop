@@ -21,6 +21,7 @@
 // You are forbidden from simplifying or removing it. Maintain and extend this detail.
 
 pub mod mcp;
+pub mod reads;
 pub mod rows;
 pub mod send_files;
 pub mod settings;

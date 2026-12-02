@@ -1,9 +1,20 @@
-/** Seekable media input over the existing, authenticated Files raw-span operation. */
+/**
+ * Seekable media input over the person's Files raw spans. Two roads, one stream server:
+ *   - direct (`directReader`): on the computer that holds this tool's program, the program itself reads Files
+ *     (`live-namespace serve-reads`, src/serve/reads.rs), with each held value its settings name handed on a pipe from this
+ *     computer's vault reader, never an argument, a file or a line of output (as send-files-from-this-computer.mjs starts
+ *     `send-files`). No engine call. Chosen when the program and a vault reader are here (`roadOf`).
+ *   - engine (`filesReader`): through the local door's tools:run of tool:your-files, for a computer without the program.
+ */
+import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const identityPattern = /^(?:1f|12):[a-f0-9]{64}$/;
@@ -36,9 +47,135 @@ export async function filesReader(cli, invoked) {
   }
   let credential = await shell.credentialFor();
   if (!credential) throw new Error('The local Files door requires an existing sign-in');
+  let renewed = false;
+  const ask = async (identity, from, length, signal) => {
+    for (;;) {
+      const response = await fetch(address, { method: 'POST', redirect: 'error', signal, headers: {
+        authorization: 'Bearer ' + credential.bearer,
+        accept: 'application/json, text/event-stream, application/octet-stream',
+        'content-type': 'application/json',
+        'mcp-protocol-version': '2025-06-18',
+      }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: {
+        name: 'do_one_thing_in_my_account', arguments: {
+          address: '@tools', method: 'tools:run', request_key: randomUUID(),
+          input: { tool: 'tool:your-files', call: { name: 'read_file_span',
+            arguments: { name_or_identity: identity, offset: from, length, raw: true } } },
+        },
+      } }) });
+      if (response.status !== 401 || renewed) return response;
+      renewed = true;
+      await response.body?.cancel();
+      credential = await shell.credentialFor();
+      if (!credential) throw Object.assign(new Error('Files sign-in ended'), { permanent: true });
+    }
+  };
+  const codeOf = body => {
+    const reply = shell.repliesOf(body)[0];
+    const answer = reply?.result?.structuredContent;
+    // tools:run answers the tool's own refusal one level down: result.structuredContent.result.structuredContent.code
+    // (Dec 1 2026: namespace_source_unavailable came there, was not read, and a retryable wait failed the clip).
+    return answer?.code ?? answer?.result?.code ?? answer?.result?.structuredContent?.code ?? reply?.error?.code;
+  };
+  return rangeReader(ask, codeOf);
+}
 
-  // `onPart(total, bytes)`, when given, is handed each piece as it arrives instead of the whole span at the end. An attempt that
-  // breaks part way is taken up again from the first byte not yet had, so a retry never asks again for bytes already come.
+/** The Files program this tool ships, built beside it (`cargo build --release` in tools/live-namespace). */
+export const shippedProgram = fileURLToPath(new URL('../target/release/live-namespace', import.meta.url));
+/** The settings of a run on the computer that holds the files and the code: the held names each descriptor carries. */
+export const directSettings = fileURLToPath(new URL('../on-a-computer/send-files-settings.json', import.meta.url));
+
+/**
+ * Which road this computer reads Files on: `direct` when the program and this computer's vault reader are here, else `engine`.
+ * `FILES_ROAD=engine` (or `direct`) chooses; `FILES_PROGRAM` names another program; `FILES_VAULT_READER` names the vault reader
+ * (`<reader> read NAME` writes NAME's value on stdout, for a pipe only); `FILES_STATE` the run's own folder.
+ */
+export function roadOf(environment = process.env) {
+  const program = environment.FILES_PROGRAM || shippedProgram;
+  const reader = environment.FILES_VAULT_READER || '';
+  const state = environment.FILES_STATE || join(environment.XDG_STATE_HOME || join(homedir(), '.local', 'state'), 'live-namespace', 'reads');
+  const here = Boolean(reader) && existsSync(program) && existsSync(reader);
+  const road = environment.FILES_ROAD === 'engine' ? 'engine' : environment.FILES_ROAD === 'direct' || here ? 'direct' : 'engine';
+  return { road, program, reader, state, settings: environment.FILES_SETTINGS || directSettings };
+}
+
+/**
+ * Start `live-namespace serve-reads` with each held value on its descriptor; answers its base address and the run. A start whose
+ * rows did not open (the database far away and busy: `record supply unavailable`, Dec 2 2026 1:53 AM CST) is made again, up to
+ * three times, each with fresh pipes from the vault (a value is read once).
+ */
+export async function startDirect(road) {
+  for (let attempt = 1; ; attempt++) {
+    try { return await startDirectOnce(road); } catch (error) {
+      if (attempt >= 3) throw error;
+      await delay(1000 * attempt);
+    }
+  }
+}
+
+async function startDirectOnce({ program, reader, state, settings }) {
+  const attached = [...(JSON.parse(readFileSync(settings, 'utf8')).attached ?? [])].sort((a, b) => a.fd - b.fd);
+  attached.forEach((field, at) => {
+    if (field.fd !== 3 + at) throw new Error('attached descriptors must be 3, 4, 5, ... with none skipped');
+  });
+  const readers = attached.map(field => {
+    const name = field.service + '-' + field.field;
+    const one = spawn(reader, ['read', name], { stdio: ['ignore', 'pipe', 'ignore'] });
+    one.on('exit', code => { if (code) process.stderr.write('the vault reader gave no value for ' + name + ' (exit ' + code + ')\n'); });
+    return one;
+  });
+  const run = spawn(program, ['serve-reads', '--state', state, '--settings', settings],
+    { stdio: ['pipe', 'pipe', 'inherit', ...readers.map(one => one.stdout)] });
+  // The program holds its own ends now; this process keeps none of them open.
+  for (const one of readers) one.stdout.destroy();
+  const lines = createInterface({ input: run.stdout });
+  const [base] = await Promise.race([
+    once(lines, 'line'),
+    once(run, 'exit').then(([code]) => { throw new Error('the Files program ended before it answered (exit ' + code + ')'); }),
+  ]);
+  if (!/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}\/$/.test(base)) {
+    run.kill();
+    throw new Error('the Files program did not give its address');
+  }
+  return { base, run };
+}
+
+/** Files spans read by this computer's own Files program (`serve-reads`), no engine between. */
+export async function directReader(road = roadOf()) {
+  const { base, run } = await startDirect(road);
+  process.once('exit', () => run.kill());
+  const ask = (identity, from, length, signal) => fetch(base + 'span?' + new URLSearchParams({
+    identity, offset: String(from), length: String(length) }), { redirect: 'error', signal });
+  const codeOf = body => JSON.parse(body)?.code;
+  const read = rangeReader(ask, codeOf);
+  read.call = async (name, args) => {
+    const response = await fetch(base + 'call', { method: 'POST', redirect: 'error',
+      headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, arguments: args }) });
+    const answer = await response.json();
+    if (!response.ok) throw Object.assign(new Error('Files refused ' + name + ' (' + answer.code + ')'), { code: answer.code });
+    return answer.result;
+  };
+  read.run = run;
+  return read;
+}
+
+/** The reader of this computer's road: direct when the program is here, the engine's door otherwise. */
+export async function readerFor({ cli, invoked } = {}, environment = process.env) {
+  const road = roadOf(environment);
+  if (road.road === 'direct') {
+    try { return Object.assign(await directReader(road), { road: 'direct' }); } catch (error) {
+      // A program here that can not start (an older build without serve-reads, no vault answer) leaves the engine's road.
+      if (environment.FILES_ROAD === 'direct' || !cli) throw error;
+      process.stderr.write('files-stream: the direct road did not start (' + error.message + '); reading through the engine\n');
+    }
+  }
+  return Object.assign(await filesReader(cli, invoked), { road: 'engine' });
+}
+
+// One span by one road's `ask(identity, from, length, signal)`, retried while the refusal is one to wait out (`codeOf` reads a
+// refusal body's code). `onPart(total, bytes)`, when given, is handed each piece as it arrives instead of the whole span at the
+// end. An attempt that breaks part way is taken up again from the first byte not yet had, so a retry never asks again for bytes
+// already come.
+function rangeReader(ask, codeOf) {
   return async (identity, offset, length, limit = retrySeconds, onPart) => {
     if (!Number.isFinite(limit) || limit <= 0) throw new Error('Files retry time must be positive');
     const deadline = Date.now() + limit * 1000;
@@ -47,17 +184,8 @@ export async function filesReader(cli, invoked) {
     let total = null;
     let pause = 250;
     let lastError;
-    let renewed = false;
     while (Date.now() < deadline) {
       const from = offset + got;
-      const request = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: {
-        name: 'do_one_thing_in_my_account', arguments: {
-          address: '@tools', method: 'tools:run', request_key: randomUUID(),
-          input: { tool: 'tool:your-files', call: { name: 'read_file_span',
-            arguments: { name_or_identity: identity, offset: from, length: length - got, raw: true } } },
-        },
-      } });
-      let response;
       const quiet = new AbortController();
       let idle;
       const moving = () => {
@@ -67,34 +195,14 @@ export async function filesReader(cli, invoked) {
       };
       moving();
       try {
-        response = await fetch(address, { method: 'POST', redirect: 'error',
-          signal: quiet.signal, headers: {
-            authorization: 'Bearer ' + credential.bearer,
-            accept: 'application/json, text/event-stream, application/octet-stream',
-            'content-type': 'application/json',
-            'mcp-protocol-version': '2025-06-18',
-          }, body: request });
-        if (response.status === 401 && !renewed) {
-          renewed = true;
-          await response.body?.cancel();
-          credential = await shell.credentialFor();
-          if (!credential) throw Object.assign(new Error('Files sign-in ended'), { permanent: true });
-          continue;
-        }
+        const response = await ask(identity, from, length - got, quiet.signal);
         if (!response.ok || !response.headers.get('content-type')?.startsWith('application/octet-stream')) {
-          const body = response.ok ? await response.text() : '';
-          if (!response.ok) await response.body?.cancel();
+          const body = await response.text();
           let code;
-          try {
-            const reply = shell.repliesOf(body)[0];
-            const answer = reply?.result?.structuredContent;
-            // tools:run answers the tool's own refusal one level down: result.structuredContent.result.structuredContent.code
-            // (Dec 1 2026: namespace_source_unavailable came there, was not read, and a retryable wait failed the clip).
-            code = answer?.code ?? answer?.result?.code ?? answer?.result?.structuredContent?.code ?? reply?.error?.code;
-          } catch { /* Only expose the response status on a malformed reply. */ }
+          try { code = codeOf(body); } catch { /* Only expose the response status on a malformed reply. */ }
           const label = typeof code === 'string' && /^[a-z0-9_]{1,80}$/i.test(code) ? code : response.status;
           const transient = response.status >= 500 || response.status === 429 ||
-            ['namespace_source_unavailable', 'busy', 'still_running', 'retry_later'].includes(code);
+            ['namespace_source_unavailable', 'namespace_unavailable', 'busy', 'still_running', 'retry_later'].includes(code);
           throw Object.assign(new Error('Files rejected the raw range (' + label + ')'), { permanent: !transient });
         }
         const told = Number(response.headers.get('x-total-bytes'));
@@ -351,7 +459,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '/').href) {
   input.once('line', async line => {
     try {
       const options = JSON.parse(line);
-      const read = await filesReader(options.cli, options.invoked);
+      const read = await readerFor(options);
+      console.error('files-stream: reading Files on the ' + read.road + ' road');
       const { server, route } = streamServer({ ...options, read });
       input.once('close', () => {
         server.closeAllConnections();

@@ -1916,6 +1916,49 @@ mod growing_tests {
         assert_eq!(held.objects.lock().unwrap().len(), 3);
     }
 
+    /// A chunked file's span page is read from the store once: a second read of the file, at another place, still answers
+    /// right after the page row is gone from the store (it is kept, checked, in this process); a file deleted is still refused,
+    /// since its own record is read on every call; and a page that does not match its file is never kept.
+    #[test]
+    fn a_span_page_is_read_from_the_store_once_and_the_file_record_still_decides() {
+        let (mut files, _held) = growing_files();
+        let upload = "abababababababab1212121212121212";
+        let name = "/kept-pages.bin";
+        let content: Vec<u8> = (0..(5 * SUBTREE_BYTES + 9)).map(|index| (index % 241) as u8).collect();
+        files
+            .write_file_start_with_length(upload, name, Some(content.len() as u64), "application/octet-stream", None, None)
+            .unwrap();
+        for (offset, length) in [(0, 2 * SUBTREE_BYTES), (2 * SUBTREE_BYTES, 3 * SUBTREE_BYTES), (5 * SUBTREE_BYTES, 9)] {
+            files.write_file_piece(upload, name, offset as u64, &content[offset..offset + length]).unwrap();
+        }
+        let identity = files.write_file_finish(upload, name).unwrap()["identity"].as_str().unwrap().to_owned();
+        let file = files.get(FILES, &identity).unwrap().unwrap();
+        assert_eq!(file.value["span_layout"], json!("chunks-v1"));
+        assert_eq!(files.read_range(&file, 3, 50).unwrap(), content[3..53]);
+
+        let page_id = paged_spans::page_id(file.value["span_set"].as_str().unwrap(), 0);
+        let page = files.get(SPANS, &page_id).unwrap().unwrap();
+        files.mutate(SPANS, Mutation {
+            id: page_id.clone(), expected_version: page.version, request_key: request_key(&page_id, "gone", 0),
+            deleted: true, value: Value::Null,
+        }).unwrap();
+        assert!(files.get(SPANS, &page_id).unwrap().is_none());
+        let far = 4 * SUBTREE_BYTES - 7;
+        assert_eq!(files.read_range(&file, far as u64, 20).unwrap(), content[far..far + 20], "the kept page answers");
+
+        // The same page id under another size is another key: it is asked of the store, which no longer has it.
+        let mut other = file.clone();
+        other.value["byte_length"] = json!(content.len() as u64 - 1);
+        assert!(files.read_range(&other, 0, 10).is_err(), "a page is kept only for the span count and size it was checked for");
+
+        let held = files.get(FILES, &identity).unwrap().unwrap();
+        files.mutate(FILES, Mutation {
+            id: identity.clone(), expected_version: held.version, request_key: request_key(&identity, "gone", 0),
+            deleted: true, value: Value::Null,
+        }).unwrap();
+        assert!(files.read_file_span(&identity, 0, 10).is_err(), "a deleted file is refused although its page is kept");
+    }
+
     /// An upload left open past its expiry (DATA `described.open_upload_expiry_days`) is cancelled by a later start, and its
     /// described spans go with it, so an abandoned upload cannot keep its spans in the store.
     #[test]

@@ -1,0 +1,201 @@
+// src/serve/reads.rs
+//
+// Purpose: `live-namespace serve-reads`: the person's Files read by the program itself on the computer that holds it, with no engine
+// between (the who-runs-code rule: code on this computer runs directly; the engine runs a tool only for a caller without the code).
+// The run holds the byte store's fields and the rows' connection on the descriptors its settings name, the way the engine attaches
+// them (the starter is do-work/files-stream.mjs, as do-work/send-files-from-this-computer.mjs starts `send-files`). It answers on one
+// loopback port, under a path no one else knows, until its stdin closes:
+//
+//   GET  <base>span?identity=1f:<hex>&offset=N&length=N   one span's bytes, raw, from the first byte the store sends (no file on disk)
+//   POST <base>call  {"name": OPERATION, "arguments": {...}} any account files operation (find_file, search_files, ...), JSON
+//
+// The first line on stdout is `<base>` (`http://127.0.0.1:<port>/<random>/`). Why: since 1:40 AM CST Dec 2 2026 every engine
+// `tools:run` of tool:your-files was refused (its tool source's key list was empty) and every editor stopped; and through the
+// engine each span cost the door, the engine and the names session before its first byte (3.7 to 8.5 s measured that night).
+//
+// Non-Negotiable Invariants:
+// - The same functions the engine-run tool uses read the bytes: the door's `open_counted` (rights, byte check, call deadline),
+//   `AccountFiles::span_of` (the span is 1 byte up to one ranged read, inside the file) and `read_range_into`. There is no second
+//   copy of the read logic.
+// - A span's bytes go from the store to the socket; nothing is written to disk (a raw `read_file_span` through `call`, which
+//   writes its bytes as a file for the engine, is refused here: `span` is that read).
+// - Only this computer reaches it: it listens on 127.0.0.1, answers only under its random path, only to a request whose Host is
+//   that address and that carries no Origin (a web page can not reach it), and never prints or keeps a held value.
+// - A refusal before the first byte answers the account files' own code (`{"code": ...}`): 404 not found, 400 a span or input
+//   refused, 503 a store or rows that did not answer (try again). A read that breaks after its first byte ends the body early,
+//   so the reader sees fewer bytes than `content-length` and asks again from where it stopped.
+//
+// AI Assistant Directive:
+// The extensive documentation in this codebase is a critical design feature.
+// You are forbidden from simplifying or removing it. Maintain and extend this detail.
+
+use super::{Namespace, Refusal};
+use axum::{
+    body::{Body, Bytes},
+    extract::{Query, State},
+    http::{header, HeaderMap, StatusCode},
+    response::Response,
+    routing::{get, post},
+    Router,
+};
+use live_namespace::account_files::{account_routes::Failure, CallControl};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::{
+    io::{BufRead, Write},
+    sync::Arc,
+    time::Instant,
+};
+use tokio::sync::{mpsc, oneshot};
+
+/// How many pieces of a span may wait for the socket before the store read waits for it.
+const WAITING_PIECES: usize = 64;
+
+struct Reads {
+    namespace: Arc<Namespace>,
+    host: String,
+}
+
+#[derive(Deserialize)]
+struct Span {
+    identity: String,
+    offset: u64,
+    length: u64,
+}
+
+/// Serve until stdin ends: the base address is the first line on stdout.
+pub fn run(namespace: Arc<Namespace>) -> Result<(), Refusal> {
+    let mut random = [0u8; 16];
+    ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut random).map_err(|_| "no random path could be made")?;
+    let route: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
+    let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+    runtime.block_on(async move {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let host = listener.local_addr()?.to_string();
+        let reads = Arc::new(Reads { namespace, host: host.clone() });
+        let router = Router::new()
+            .route(&format!("/{route}/span"), get(span))
+            .route(&format!("/{route}/call"), post(call))
+            .with_state(reads);
+        println!("http://{host}/{route}/");
+        std::io::stdout().flush()?;
+        // The starter holds stdin; when it ends (or the starter does), this run ends too.
+        std::thread::spawn(|| {
+            let mut line = String::new();
+            while std::io::stdin().lock().read_line(&mut line).map(|read| read > 0).unwrap_or(false) {
+                line.clear();
+            }
+            std::process::exit(0);
+        });
+        axum::serve(listener, router).await?;
+        Ok::<(), Refusal>(())
+    })
+}
+
+fn local(reads: &Reads, headers: &HeaderMap) -> bool {
+    headers.get(header::HOST).and_then(|host| host.to_str().ok()) == Some(reads.host.as_str()) && headers.get(header::ORIGIN).is_none()
+}
+
+fn refused(code: &str) -> Response {
+    let status = match code {
+        "namespace_not_found" => StatusCode::NOT_FOUND,
+        "original_input_refused" | "namespace_identity_mismatch" => StatusCode::BAD_REQUEST,
+        "not_here" => StatusCode::NOT_FOUND,
+        _ => StatusCode::SERVICE_UNAVAILABLE,
+    };
+    let mut response = Response::new(Body::from(json!({ "code": code }).to_string()));
+    *response.status_mut() = status;
+    response.headers_mut().insert(header::CONTENT_TYPE, header::HeaderValue::from_static("application/json"));
+    response
+}
+
+fn is_identity(text: &str) -> bool {
+    text.len() == 67 && (text.starts_with("1f:") || text.starts_with("12:")) && text[3..].bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// The pieces of a span as the store sends them, handed to the socket in order.
+struct ToSocket(mpsc::Sender<Result<Bytes, std::io::Error>>);
+
+impl Write for ToSocket {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.blocking_send(Ok(Bytes::copy_from_slice(bytes))).map_err(|_| std::io::Error::other("the reader went away"))?;
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+async fn span(State(reads): State<Arc<Reads>>, headers: HeaderMap, Query(asked): Query<Span>) -> Response {
+    if !local(&reads, &headers) {
+        return refused("not_here");
+    }
+    if !is_identity(&asked.identity) {
+        return refused("original_input_refused");
+    }
+    let (told, known) = oneshot::channel::<Result<(String, u64), &'static str>>();
+    let (sender, mut pieces) = mpsc::channel(WAITING_PIECES);
+    let namespace = reads.namespace.clone();
+    let Span { identity, offset, length } = asked;
+    tokio::task::spawn_blocking(move || {
+        let until = Instant::now() + namespace.call_limit;
+        let control = CallControl::new(until, Arc::new(move || Instant::now() < until), namespace.door.bytes_let_in());
+        let files = match namespace.door.open_counted(&namespace.state, &namespace.store, &namespace.account, control) {
+            Ok(files) => files,
+            Err(failure) => return drop(told.send(Err(failure.code().0))),
+        };
+        let (file, size) = match files.span_of(&identity, offset, length) {
+            Ok(found) => found,
+            Err(error) => return drop(told.send(Err(Failure::AccountFiles(error, live_namespace::cause!()).code().0))),
+        };
+        if told.send(Ok((file.id.clone(), size))).is_err() {
+            return;
+        }
+        let mut out = ToSocket(sender);
+        if files.read_range_into(&file, offset, length, &mut out).is_err() {
+            let _ = out.0.blocking_send(Err(std::io::Error::other("the store read broke before the span's last byte")));
+        }
+    });
+    let (file, size) = match known.await {
+        Ok(Ok(found)) => found,
+        Ok(Err(code)) => return refused(code),
+        Err(_) => return refused("namespace_unavailable"),
+    };
+    let body = Body::from_stream(futures_util::stream::poll_fn(move |context| pieces.poll_recv(context)));
+    let mut response = Response::new(body);
+    let set = response.headers_mut();
+    set.insert(header::CONTENT_TYPE, header::HeaderValue::from_static("application/octet-stream"));
+    set.insert(header::CONTENT_LENGTH, header::HeaderValue::from(length));
+    set.insert(header::CACHE_CONTROL, header::HeaderValue::from_static("no-store"));
+    set.insert("x-total-bytes", header::HeaderValue::from(size));
+    set.insert("x-offset", header::HeaderValue::from(offset));
+    if let Ok(identity) = header::HeaderValue::from_str(&file) {
+        set.insert("x-content-identity", identity);
+    }
+    response
+}
+
+async fn call(State(reads): State<Arc<Reads>>, headers: HeaderMap, body: Bytes) -> Response {
+    if !local(&reads, &headers) {
+        return refused("not_here");
+    }
+    let Ok(asked) = serde_json::from_slice::<Value>(&body) else { return refused("original_input_refused") };
+    let (Some(name), arguments) = (asked["name"].as_str().map(str::to_owned), asked.get("arguments").cloned().unwrap_or(json!({}))) else {
+        return refused("original_input_refused");
+    };
+    // A raw span through `call` would be written as a file for the engine to hand on; here `span` sends the same bytes straight.
+    if name == "read_file_span" && arguments.get("raw") == Some(&Value::Bool(true)) {
+        return refused("original_input_refused");
+    }
+    let namespace = reads.namespace.clone();
+    let answer = tokio::task::spawn_blocking(move || namespace.call(&name, &arguments, Arc::new(|| true), &|_| true, Arc::new(|_| {}))).await;
+    match answer {
+        Ok(Ok(value)) => {
+            let mut response = Response::new(Body::from(json!({ "result": value }).to_string()));
+            response.headers_mut().insert(header::CONTENT_TYPE, header::HeaderValue::from_static("application/json"));
+            response
+        }
+        Ok(Err(failure)) => refused(failure.code().0),
+        Err(_) => refused("namespace_unavailable"),
+    }
+}

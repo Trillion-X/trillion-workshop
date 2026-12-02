@@ -83,11 +83,11 @@ use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use content_crypto::advanced::blake3;
 use serde_json::{Map, Value, json};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, HashMap},
     fmt,
     io::Write,
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, OnceLock},
     time::{Duration, Instant},
 };
 
@@ -1170,7 +1170,8 @@ impl AccountFiles {
     }
 
     /// The file a span is of and its size, once the span is checked to be 1 byte up to one ranged read, inside the file.
-    fn span_of(&self, name_or_identity: &str, offset: u64, length: u64) -> Answer<(Record, u64)> {
+    /// Also the first step of `live-namespace serve-reads` (src/serve/reads.rs), which then reads with `read_range_into`.
+    pub fn span_of(&self, name_or_identity: &str, offset: u64, length: u64) -> Answer<(Record, u64)> {
         let file = self.resolve(name_or_identity)?.file;
         let size = file.value.get("byte_length").and_then(Value::as_u64).ok_or(crate::cause!(Error::Unavailable))?;
         if length == 0 || length > objects::MAX_RANGE_BYTES || offset.checked_add(length).is_none_or(|end| end > size) {
@@ -1400,7 +1401,32 @@ impl AccountFiles {
         Ok(bytes)
     }
 
+    /// One page of a file's spans, read from the store once per process and then kept (`KEPT_PAGES`). A page is kept only after
+    /// it passed the checks below for this file's span count and size, which are part of the key, and the pages of a finished
+    /// file are never written again (its span set is its upload's id or its identity), so a kept page is the page the store
+    /// holds. Whether the file may be read is still decided by its own record on every call; only the span layout is kept.
+    /// Why: each range read looked its page up two or three times (both binary searches and the seam checks), each a round
+    /// trip to the person's database, about 0.2 to 0.5 s each from this Mac (sampled Dec 2 2026, 12:16 AM CST).
     fn append_page(
+        &self,
+        set: &str,
+        span_count: u64,
+        total: u64,
+        page: u64,
+    ) -> Answer<(Record, Vec<paged_spans::Span>)> {
+        let key = (paged_spans::page_id(set, page), span_count, total);
+        self.check_current()?;
+        if let Some(kept) = kept_pages().lock().ok().and_then(|mut kept| kept.get(&key)) {
+            return Ok((*kept).clone());
+        }
+        let checked = self.append_page_from_store(set, span_count, total, page)?;
+        if let Ok(mut kept) = kept_pages().lock() {
+            kept.keep(key, Arc::new(checked.clone()));
+        }
+        Ok(checked)
+    }
+
+    fn append_page_from_store(
         &self,
         set: &str,
         span_count: u64,
@@ -2863,6 +2889,41 @@ impl Write for Cut<'_> {
 
 fn now_iso() -> String {
     chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+}
+
+/// How many checked span pages this process keeps (`AccountFiles::append_page`); the oldest is let go first. A page is at most
+/// 256 spans, a few tens of KiB.
+const KEPT_PAGE_COUNT: usize = 4096;
+
+type PageKey = (String, u64, u64);
+
+/// The checked span pages this process has read, by (page id, span count, file size), oldest first out.
+#[derive(Default)]
+struct KeptPages {
+    pages: HashMap<PageKey, Arc<(Record, Vec<paged_spans::Span>)>>,
+    order: std::collections::VecDeque<PageKey>,
+}
+
+impl KeptPages {
+    fn get(&mut self, key: &PageKey) -> Option<Arc<(Record, Vec<paged_spans::Span>)>> {
+        self.pages.get(key).cloned()
+    }
+
+    fn keep(&mut self, key: PageKey, page: Arc<(Record, Vec<paged_spans::Span>)>) {
+        if self.pages.insert(key.clone(), page).is_none() {
+            self.order.push_back(key);
+        }
+        while self.order.len() > KEPT_PAGE_COUNT {
+            if let Some(oldest) = self.order.pop_front() {
+                self.pages.remove(&oldest);
+            }
+        }
+    }
+}
+
+fn kept_pages() -> &'static Mutex<KeptPages> {
+    static KEPT: OnceLock<Mutex<KeptPages>> = OnceLock::new();
+    KEPT.get_or_init(Mutex::default)
 }
 
 #[cfg(test)]

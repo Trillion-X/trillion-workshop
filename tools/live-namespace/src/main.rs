@@ -12,6 +12,8 @@
 //   live-namespace send-files --state FOLDER [--settings FILE] --list FILE [--in-flight N] [--batch N]   put many files of this
 //                        computer into the person's Files: bytes several at once, rows a batch at once, each identity once
 //                        (src/serve/send_files.rs)
+//   live-namespace serve-reads --state FOLDER [--settings FILE]   read the person's Files on this computer with no engine between:
+//                        span bytes raw and any account files call, on one loopback port under a random path (src/serve/reads.rs)
 //
 // A credential is never an argument: the engine attaches the person's `files-store` connection (and the database's own) to the run on
 // the file descriptors `settings.json` `attached` names (src/serve/mod.rs). The program opens no port: the engine runs `mcp` as a
@@ -36,7 +38,7 @@ use std::{
     sync::Arc,
 };
 
-const USAGE: &str = "usage: live-namespace mcp --state FOLDER [--settings FILE] [--computer JSON] | serve-shares --state FOLDER [--settings FILE] | account-files-bind [show] --state FOLDER [--settings FILE] | rows --state FOLDER (--login-fd N | --sqlite FILE) | import-index --from FOLDER --origin ID --state FOLDER (--login-fd N | --sqlite FILE) [--under FOLDER] [--batch N] [--look] | send-files --state FOLDER [--settings FILE] --list FILE [--in-flight N] [--batch N]";
+const USAGE: &str = "usage: live-namespace mcp --state FOLDER [--settings FILE] [--computer JSON] | serve-shares --state FOLDER [--settings FILE] | account-files-bind [show] --state FOLDER [--settings FILE] | rows --state FOLDER (--login-fd N | --sqlite FILE) | import-index --from FOLDER --origin ID --state FOLDER (--login-fd N | --sqlite FILE) [--under FOLDER] [--batch N] [--look] | send-files --state FOLDER [--settings FILE] --list FILE [--in-flight N] [--batch N] | serve-reads --state FOLDER [--settings FILE]";
 
 enum Command {
     Serve { state: PathBuf, settings: Option<PathBuf>, computer: Value },
@@ -45,6 +47,7 @@ enum Command {
     Rows { state: PathBuf, kept: serve::rows::Kept },
     Import { from: PathBuf, origin: String, state: PathBuf, kept: serve::rows::Kept, under: Option<String>, batch: usize, look: bool },
     Send { state: PathBuf, settings: Option<PathBuf>, list: PathBuf, in_flight: usize, batch: usize },
+    Reads { state: PathBuf, settings: Option<PathBuf> },
 }
 
 /// The `--state` and `--settings` flags of a command; with no `--settings`, the settings the program was built with.
@@ -122,6 +125,18 @@ fn parse(args: &[String]) -> Result<Command, String> {
             }
             Ok(Command::Import { from: from.ok_or(USAGE)?, origin: origin.ok_or(USAGE)?, state: state.ok_or(USAGE)?, kept: kept.ok_or(USAGE)?, under, batch, look })
         }
+        "serve-reads" => {
+            let (mut state, mut settings) = (None, None);
+            let mut rest = args[1..].iter();
+            while let Some(flag) = rest.next() {
+                match (flag.as_str(), rest.next()) {
+                    ("--state", Some(folder)) => state = Some(PathBuf::from(folder)),
+                    ("--settings", Some(file)) => settings = Some(PathBuf::from(file)),
+                    _ => return Err(USAGE.into()),
+                }
+            }
+            Ok(Command::Reads { state: state.ok_or(USAGE)?, settings })
+        }
         "send-files" => {
             let (mut state, mut settings, mut list, mut in_flight, mut batch) = (None, None, None, 8, 500);
             let mut rest = args[1..].iter();
@@ -175,6 +190,11 @@ fn run(command: Command) -> Result<(), String> {
             }
             println!("{}", serde_json::json!({"added": added, "skipped": skipped}));
             Ok(())
+        }
+        Command::Reads { state, settings } => {
+            let settings = Settings::read_or_shipped(settings.as_deref()).map_err(|error| error.to_string())?;
+            let namespace = Arc::new(Namespace::open(&settings, &state, Value::Null).map_err(|error| error.to_string())?);
+            serve::reads::run(namespace).map_err(|error| error.to_string())
         }
         Command::Send { state, settings, list, in_flight, batch } => {
             let settings = Settings::read_or_shipped(settings.as_deref()).map_err(|error| error.to_string())?;

@@ -3,7 +3,7 @@
 // of the wrong shape is refused. Run: node --test tools/live-namespace/tests/files_stream.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { streamServer } from '../do-work/files-stream.mjs';
+import { roadOf, streamServer } from '../do-work/files-stream.mjs';
 
 const identity = '1f:' + 'ab'.repeat(32);
 const size = 37 * 1024 * 1024 + 12345;
@@ -125,4 +125,13 @@ test('an identity of the wrong shape is refused and one not served is not found'
   });
   assert.equal(calls.length, 0);
   assert.throws(() => streamServer({ identities: ['/Recordings/a.mp4'], read }), /must match/);
+});
+
+test('the direct road is chosen only when the program and a vault reader are here, and FILES_ROAD chooses', () => {
+  const here = process.execPath;
+  assert.equal(roadOf({ FILES_PROGRAM: here, FILES_VAULT_READER: here }).road, 'direct');
+  assert.equal(roadOf({ FILES_PROGRAM: here }).road, 'engine', 'no vault reader named');
+  assert.equal(roadOf({ FILES_PROGRAM: '/no/such/program', FILES_VAULT_READER: here }).road, 'engine', 'no program here');
+  assert.equal(roadOf({ FILES_PROGRAM: here, FILES_VAULT_READER: here, FILES_ROAD: 'engine' }).road, 'engine');
+  assert.match(roadOf({ HOME: '/h', XDG_STATE_HOME: '/s' }).state, /^\/s\/live-namespace\/reads$/);
 });
