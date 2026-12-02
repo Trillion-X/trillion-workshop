@@ -58,6 +58,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import sys
 import threading
 import time
@@ -1167,7 +1168,7 @@ def keep(job):
     sys.path.insert(0, HERE)
     import files_road
     T, R = by_key(job, "targets"), by_key(job, "references")
-    rows, failed, things = [], [], []
+    rows, failed, things, not_indexed = [], [], [], []
     for item in read(os.path.join(job["work"], "checked.json")):
         if not (item["check"] or {}).get("pass"):
             continue
@@ -1179,6 +1180,11 @@ def keep(job):
             continue
         pair, t, r = item["pair"], T[item["pair"]["target"]], R[item["pair"]["reference"]]
         placed = place(job.get("place_in"), item, pair, t, r, job)
+        try:
+            pictures = index_pictures(job, item["file"], ident)
+        except (RuntimeError, OSError) as error:   # the clip is kept; its pictures are indexed on a later keep
+            pictures = None
+            not_indexed.append({"file": item["file"], "identity": ident, "why": str(error)[:200]})
         rows.append({"id": "record:recording-moment:" + os.path.basename(item["file"])[:-4],
                      "moment": f"{', '.join(t.get('people') or [])} {job.get('movement')} {t.get('date')} vs {', '.join(r.get('people') or [])} {r.get('year') or ''}, {job.get('view')}, synced at contact",
                      "recording": t.get("identity"), "recording_name": t.get("name"), "captured_day": t.get("date"),
@@ -1217,12 +1223,72 @@ def keep(job):
                                  "group": f"{slug(t)}-vs-{slug(r)}-{job.get('movement')}-{job.get('view')}",
                                  "choice": pair.get("choice") or "matched", "captured_day": t.get("date"),
                                  "target_identity": t.get("identity"), "reference_identity": r.get("identity"),
+                                 "matched_from": matched_from(job, pair, t, r), "picture_frames": pictures,
                                  # the workflow run that made the clip: a clip is accepted only when it names it
                                  "run": job.get("run"),
                                  "made_in_seconds": round(sum(parts), 1) if None not in parts else None}})
     if os.path.exists(SOUND_THINGS(job)):   # the recordings' sounds measure kept in Files, one owner thing each
         things.extend(read(SOUND_THINGS(job)))
-    return {"rows": rows, "failed": failed, "things": things}
+    return {"rows": rows, "failed": failed, "things": things, "pictures_not_indexed": not_indexed}
+
+
+PICTURES = os.path.join(HERE, "..", "..", "search-everything-with-one-question", "meaning", "do-work",
+                        "make_picture_vector_set.py")
+PICTURE_INSERT = (
+    "insert into media_index_vectors (identity, result_kind, version, at_seconds, part, vec, kept_at) "
+    "select $1, 'picture-meaning', $2, (e->>'t')::real, 0, (e->>'v')::vector, now() "
+    "from jsonb_array_elements($3::jsonb) e "
+    "where not exists (select 1 from media_index_vectors m where m.identity = $1 and m.version = $2)")
+
+
+def index_pictures(job, path, identity):
+    """Put a kept clip's frames in the person's picture index (job.picture_index: {sql, credential_name, every}), keyed by
+    the clip's identity, so a search by what pictures show finds it as a seen moment. The frames are made by the
+    search-everything-with-one-question builder (make_picture_vector_set.py: open_clip ViT-B-32 openai, the model words
+    are turned into for that search). A clip already indexed under this version is left as it is. The rows written."""
+    spec = job.get("picture_index")
+    if not spec:
+        return 0
+    every = float(spec.get("every", 1.0))
+    version = f"open_clip ViT-B-32 openai, every {every:g} s"
+    with tempfile.TemporaryDirectory() as stage:
+        videos, out = os.path.join(stage, "v"), os.path.join(stage, "o")
+        os.mkdir(videos)
+        os.link(path, os.path.join(videos, os.path.basename(path)))
+        ran = subprocess.run([sys.executable, PICTURES, "--videos", videos, "--out", out, "--every", str(every)],
+                             capture_output=True, text=True)
+        if ran.returncode:
+            raise RuntimeError(f"pictures: {(ran.stderr.strip().splitlines() or ['no output'])[-1][:200]}")
+        import numpy as np
+        vectors = np.load(os.path.join(out, "frames.npy")).astype(float)
+        times = [json.loads(line)["t"] for line in open(os.path.join(out, "frames.jsonl"))]
+    frames = [{"t": t, "v": "[" + ",".join(f"{x:.6f}" for x in v) + "]"} for t, v in zip(times, vectors)]
+    if not frames:
+        return 0
+    payload = {"credential_name": spec["credential_name"], "then": "commit",
+               "statements": [{"sql": PICTURE_INSERT, "params": [identity, version, json.dumps(frames)]}]}
+    r = subprocess.run(list(spec["sql"]), input=json.dumps(payload), capture_output=True, text=True)
+    text = r.stdout[r.stdout.find("{"):] if "{" in r.stdout else ""
+    try:
+        answer = json.loads(text)
+    except ValueError:
+        raise RuntimeError(f"pictures: no answer ({(r.stderr.strip().splitlines() or ['empty'])[-1][:200]})")
+    result = answer.get("result") or {}
+    if answer.get("exit_code") != 0 or result.get("refused"):     # a refused statement rolls the batch back
+        why = [r.get("error") for r in result.get("rows") or [] if r.get("error")] or [answer.get("error") or answer]
+        raise RuntimeError(f"pictures: {str(why[0])[:300]}")
+    return len(frames)
+
+
+def matched_from(job, pair, t, r):
+    """The recordings and windows a comparison clip was matched from: each side's identity, name, contact second and
+    the window around it the clip shows."""
+    pad = float(job.get("padding_s", 2.5))
+
+    def side(clip, contact):
+        return {"identity": clip.get("identity"), "name": clip.get("name"), "contact_s": contact,
+                "window_s": [round(max(0.0, contact - pad), 3), round(contact + pad, 3)]}
+    return {"target": side(t, pair["target_peak"]), "reference": side(r, pair["reference_peak"])}
 
 
 def place(spec, item, pair, t, r, job):
