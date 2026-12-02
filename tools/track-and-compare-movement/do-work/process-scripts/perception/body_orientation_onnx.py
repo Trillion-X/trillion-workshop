@@ -73,13 +73,14 @@ def log(m): print(f"[orient-deg-onnx] {m}", file=sys.stderr, flush=True)
 
 
 def load_session(checkpoint: str = DEFAULT_JB_CHECKPOINT):
-    """Load the JointBDOE ONNX once (cached process-global). CPU is the one correct, portable path (L089)."""
+    """Load the JointBDOE ONNX once (cached process-global), on pose_onnx.providers() (CoreML first when present)."""
     if _SESSION["s"] is not None and _SESSION["ckpt"] == checkpoint:
         return _SESSION["s"]
     import onnxruntime as ort
     if not Path(checkpoint).exists():
         raise FileNotFoundError(f"JointBDOE ONNX missing: {checkpoint} (run export_jointbdoe_onnx.py)")
-    sess = ort.InferenceSession(checkpoint, providers=["CPUExecutionProvider"])
+    from pose_onnx import providers
+    sess = ort.InferenceSession(checkpoint, providers=providers())
     _SESSION["s"], _SESSION["ckpt"] = sess, checkpoint
     return sess
 
@@ -155,6 +156,19 @@ def _heading_frame(frame_rgb: np.ndarray, session):
     return decode(raw)
 
 
+def _heading_frames(frames_rgb, session):
+    """Every frame of a window in one model call (the input batch is dynamic; one call of 16 is ~2.5x faster on CoreML
+    than 16 calls, Dec 2 2026). Frames of one video letterbox to the same size; mixed sizes go one at a time."""
+    boxed = [letterbox_auto(f)[0] for f in frames_rgb]
+    if not boxed:
+        return []
+    if len({b.shape for b in boxed}) != 1:
+        return [_heading_frame(f, session) for f in frames_rgb]
+    inp = np.stack([b.transpose(2, 0, 1) for b in boxed]).astype(np.float32) / 255.0
+    raw = session.run(None, {session.get_inputs()[0].name: inp})[0]
+    return [decode(raw[i:i + 1]) for i in range(len(boxed))]
+
+
 def heading_for_window(video, t0=0.0, t1=0.0, frames=16, bundle=None, ffmpeg=DEFAULT_FFMPEG, smooth=True,
                        session=None, *, clip_properties=None):
     """Per-frame body heading (deg) across [t0,t1], temporally ordered. CONTRACT-IDENTICAL to
@@ -178,7 +192,7 @@ def heading_for_window(video, t0=0.0, t1=0.0, frames=16, bundle=None, ffmpeg=DEF
         if last <= first:
             first, last = 0, total - 1
         pictures = [all_frames[int(first + (last - first) * (k + 0.5) / frames)] for k in range(frames)]
-    raw = [_heading_frame(picture, sess) for picture in pictures]
+    raw = _heading_frames(pictures, sess)
     vals = [(i, r[0], r[1]) for i, r in enumerate(raw) if r is not None]
     if not vals:
         return None

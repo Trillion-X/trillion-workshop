@@ -73,8 +73,9 @@ def load_session(clip_ckpt=DEFAULT_CLIP_CHECKPOINT, axes=DEFAULT_CLIP_AXES, pose
     for p in (clip_ckpt, axes, pose_ckpt):
         if not Path(p).exists():
             raise FileNotFoundError(f"orientation_onnx asset missing: {p}")
-    clip = ort.InferenceSession(clip_ckpt, providers=["CPUExecutionProvider"])
-    pose = ort.InferenceSession(pose_ckpt, providers=["CPUExecutionProvider"])
+    from pose_onnx import providers
+    clip = ort.InferenceSession(clip_ckpt, providers=providers())
+    pose = ort.InferenceSession(pose_ckpt, providers=providers())
     z = np.load(axes)
     facing = z["facing"].astype(np.float32); facing = facing / (np.linalg.norm(facing) + 1e-12)
     elevation = z["elevation"].astype(np.float32); elevation = elevation / (np.linalg.norm(elevation) + 1e-12)
