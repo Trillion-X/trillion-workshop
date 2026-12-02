@@ -17,7 +17,7 @@
 //
 // =============================================================================
 
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useInsertionEffect, useState, useSyncExternalStore } from 'react';
 import { useWorkspacePreference, writeWorkspacePreference } from '#workspace-records';
 import { InWindowCorner } from '../../ui/show/floating-occlusion/window-corner';
 import type { EditableScreenLookTheme } from '../read-data/read-editable-screen-look-themes';
@@ -36,6 +36,7 @@ import { keepThemeToggle } from './theme-toggle';
 import { CORNER_LOOK_BUTTON_PREFERENCE } from './use-screen-look-choices';
 import { useScreenLooks } from './use-screen-looks';
 import { workFlowMapStyle } from './work-flow-map-style';
+import { attachLookStyle } from './attach-look-style';
 
 // The corner Look button is drawn only while the person keeps its switch on, so its code arrives when it is first drawn.
 const ScreenLookPopover = later(() => import('./ScreenLookPopover'), module => module.ScreenLookPopover);
@@ -394,10 +395,16 @@ const SCREEN_LOOK_GLOBAL_CSS = `
 `;
 
 export function ScreenLookSurface() {
+  useInsertionEffect(() => {
+    const removeGlobalStyle = attachLookStyle(document, 'data-screen-look-global-styles', SCREEN_LOOK_GLOBAL_CSS);
+    const removeMapStyle = attachLookStyle(document, 'data-screen-look-work-flow-map', workFlowMapStyle);
+    return () => {
+      removeGlobalStyle();
+      removeMapStyle();
+    };
+  }, []);
   return (
     <>
-      <style data-screen-look-global-styles>{SCREEN_LOOK_GLOBAL_CSS}</style>
-      <style data-screen-look-work-flow-map>{workFlowMapStyle}</style>
       <PaintChosenScreenLook />
       <CornerLookButton />
     </>

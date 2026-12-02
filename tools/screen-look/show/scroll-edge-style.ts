@@ -17,8 +17,10 @@
 //   5. A viewport draws no scrollbar: the fade says there is more, and a bar
 //      showing while a list scrolls is noise the person asked to be rid of.
 
+import { attachLookStyle } from './attach-look-style';
+
 /** Shared scroll-edge appearance; the amount per edge is measured by ui/scroll-fade. */
-export const SCROLL_EDGE_STYLE = `
+const SCROLL_EDGE_STYLE = `
 .bf-scroll-viewport { min-height:0; min-width:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:none; }
 .bf-scroll-viewport::-webkit-scrollbar { display:none; }
 .bf-scroll-fade {
@@ -31,3 +33,11 @@ export const SCROLL_EDGE_STYLE = `
 .bf-scroll-fade:focus-visible { outline:2px solid var(--accent-primary,currentColor); outline-offset:-2px; -webkit-mask-image:none; mask-image:none; }
 @media (prefers-reduced-transparency:reduce), (forced-colors:active) { .bf-scroll-fade { -webkit-mask-image:none !important; mask-image:none !important; } }
 `;
+
+const styledDocuments = new WeakSet<Document>();
+
+export function installScrollEdgeStyle(doc: Document) {
+  if (styledDocuments.has(doc)) return;
+  attachLookStyle(doc, 'data-bf-scroll-fade', SCROLL_EDGE_STYLE);
+  styledDocuments.add(doc);
+}

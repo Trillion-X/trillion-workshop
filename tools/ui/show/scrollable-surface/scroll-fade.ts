@@ -22,21 +22,12 @@
 // You are forbidden from simplifying or removing it.
 
 import * as React from 'react'
-import { SCROLL_EDGE_STYLE } from '../../../screen-look/show/scroll-edge-style.ts'
+import { installScrollEdgeStyle } from '../../../screen-look/show/scroll-edge-style.ts'
 
 export type ScrollFadeEdge = 'top' | 'right' | 'bottom' | 'left'
 
 const EDGES: readonly ScrollFadeEdge[] = ['top', 'right', 'bottom', 'left']
 const DEFAULT_FADE = 24
-
-/** Install the shared look once in the element's document. */
-function installLook(doc: Document) {
-  if (doc.querySelector('style[data-bf-scroll-fade]')) return
-  const style = doc.createElement('style')
-  style.setAttribute('data-bf-scroll-fade', '')
-  style.textContent = SCROLL_EDGE_STYLE
-  doc.head.append(style)
-}
 
 /** How far past each edge the content runs, in px. */
 function remaining(el: HTMLElement): Record<ScrollFadeEdge, number> {
@@ -55,7 +46,7 @@ function remaining(el: HTMLElement): Record<ScrollFadeEdge, number> {
  * Usable from React (useScrollFade) and from DOM pages alike.
  */
 export function watchScrollFade(el: HTMLElement, edges: readonly ScrollFadeEdge[]): () => void {
-  installLook(el.ownerDocument)
+  installScrollEdgeStyle(el.ownerDocument)
   el.classList.add('bf-scroll-fade')
   let fading: string | null = null
   // The fade depth is read on resize, never per scroll frame.
