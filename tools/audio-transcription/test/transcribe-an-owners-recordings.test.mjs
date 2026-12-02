@@ -48,3 +48,12 @@ test('kept sound is read, no sound is skipped, done is not redone', async () => 
     assert.equal(written.length, 2);
   } finally { rmSync(state, { recursive: true, force: true }); }
 });
+
+test('a run with nothing left to do opens no reader', async () => {
+  const state = mkdtempSync(join(tmpdir(), 'transcribe-'));
+  try {
+    writeFileSync(join(state, 'done.jsonl'), JSON.stringify({ identity: ID(7) }) + '\n');
+    const answer = await transcribeRecordings({ cli: 'x', state, keep: {}, jobs: [{ identity: ID(7), name: 'A', owner_db: 'a_db' }] }, { read: null });
+    assert.deepEqual({ done: answer.done, before: answer.before, failed: answer.failed }, { done: 0, before: 1, failed: 0 });
+  } finally { rmSync(state, { recursive: true, force: true }); }
+});

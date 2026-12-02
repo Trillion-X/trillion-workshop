@@ -68,6 +68,8 @@ export async function transcribeRecordings(input, deps = {}) {
   const doneFile = `${state}/done.jsonl`, failedFile = `${state}/failed.jsonl`;
   const done = new Set(existsSync(doneFile) ? readFileSync(doneFile, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l).identity) : []);
   const todo = jobs.filter(j => !done.has(j.identity));
+  // Nothing left to do opens no Files reader, no Whisper and no address.
+  if (!todo.length) return { jobs: jobs.length, before: done.size, done: 0, failed: 0, skipped: 0, read_bytes: 0, embedded: [], seconds: 0 };
   const read = deps.read ?? await (await import('../../live-namespace/do-work/files-stream.mjs')).directReader();
   const sql = deps.sql ?? (async (database, statements, then = 'commit') => {
     for (let attempt = 0; ; attempt += 1) {
