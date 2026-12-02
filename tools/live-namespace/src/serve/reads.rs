@@ -21,8 +21,9 @@
 //   writes its bytes as a file for the engine, is refused here: `span` is that read).
 // - Only this computer reaches it: it listens on 127.0.0.1, answers only under its random path, only to a request whose Host is
 //   that address and that carries no Origin (a web page can not reach it), and never prints or keeps a held value.
-// - A refusal before the first byte answers the account files' own code (`{"code": ...}`): 404 not found, 400 a span or input
-//   refused, 503 a store or rows that did not answer (try again). A read that breaks after its first byte ends the body early,
+// - A refusal before the first byte answers the account files' own code (`{"code": ...}`): 404 not found or bytes not kept
+//   (`namespace_bytes_missing`), 400 a span or input refused, 503 a store or rows that did not answer (try again). The head is sent
+//   only once the store's first byte is in, so a store refusal is always such an answer, never a body that ends early. A read that breaks after its first byte ends the body early,
 //   so the reader sees fewer bytes than `content-length` and asks again from where it stopped.
 //
 // AI Assistant Directive:
@@ -83,7 +84,7 @@ pub fn least_stream_version() -> u64 {
 pub fn stream_is_current(version: Option<u64>) -> Result<(), String> {
     let data = reads_data();
     match version {
-        Some(version) if version >= data.least_stream_version => Ok(()),
+        Some(version) if version >= least_stream_version() => Ok(()),
         named => Err(format!(
             "this Files stream is older than this program serves (version {}, the oldest served is {}): load {}",
             named.map_or("none".to_owned(), |version| version.to_string()), data.least_stream_version, data.current_from)),
@@ -125,8 +126,9 @@ fn local(reads: &Reads, headers: &HeaderMap) -> bool {
 
 fn refused(code: &str) -> Response {
     let status = match code {
-        "namespace_not_found" => StatusCode::NOT_FOUND,
+        "namespace_not_found" | "namespace_bytes_missing" => StatusCode::NOT_FOUND,
         "original_input_refused" | "namespace_identity_mismatch" => StatusCode::BAD_REQUEST,
+        "namespace_source_denied" => StatusCode::FORBIDDEN,
         "not_here" => StatusCode::NOT_FOUND,
         _ => StatusCode::SERVICE_UNAVAILABLE,
     };
@@ -140,12 +142,21 @@ fn is_identity(text: &str) -> bool {
     text.len() == 67 && (text.starts_with("1f:") || text.starts_with("12:")) && text[3..].bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// The pieces of a span as the store sends them, handed to the socket in order.
-struct ToSocket(mpsc::Sender<Result<Bytes, std::io::Error>>);
+/// The pieces of a span as the store sends them, handed to the socket in order; the first one first sends the answer's head.
+struct ToSocket {
+    sender: mpsc::Sender<Result<Bytes, std::io::Error>>,
+    head: Option<(oneshot::Sender<Result<(String, u64), &'static str>>, String, u64)>,
+}
 
 impl Write for ToSocket {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.blocking_send(Ok(Bytes::copy_from_slice(bytes))).map_err(|_| std::io::Error::other("the reader went away"))?;
+        if bytes.is_empty() {
+            return Ok(0);
+        }
+        if let Some((told, file, size)) = self.head.take() {
+            told.send(Ok((file, size))).map_err(|_| std::io::Error::other("the reader went away"))?;
+        }
+        self.sender.blocking_send(Ok(Bytes::copy_from_slice(bytes))).map_err(|_| std::io::Error::other("the reader went away"))?;
         Ok(bytes.len())
     }
     fn flush(&mut self) -> std::io::Result<()> {
@@ -175,12 +186,15 @@ async fn span(State(reads): State<Arc<Reads>>, headers: HeaderMap, Query(asked):
             Ok(found) => found,
             Err(error) => return drop(told.send(Err(Failure::AccountFiles(error, live_namespace::cause!()).code().0))),
         };
-        if told.send(Ok((file.id.clone(), size))).is_err() {
-            return;
-        }
-        let mut out = ToSocket(sender);
-        if files.read_range_into(&file, offset, length, &mut out).is_err() {
-            let _ = out.0.blocking_send(Err(std::io::Error::other("the store read broke before the span's last byte")));
+        // The answer's head goes only once the store's first byte is in: a store that refuses (no object, a busy store) before it
+        // is answered with its own code, so a reader neither takes it for a broken range nor asks again for bytes that are not
+        // kept. Dec 2 2026: 569 recordings failed as "range broke" after 300 s of asking again, the head already sent.
+        let mut out = ToSocket { sender, head: Some((told, file.id.clone(), size)) };
+        if let Err(error) = files.read_range_into(&file, offset, length, &mut out) {
+            match out.head.take() {
+                Some((told, _, _)) => drop(told.send(Err(Failure::AccountFiles(error, live_namespace::cause!()).code().0))),
+                None => drop(out.sender.blocking_send(Err(std::io::Error::other("the store read broke before the span's last byte")))),
+            }
         }
     });
     let (file, size) = match known.await {

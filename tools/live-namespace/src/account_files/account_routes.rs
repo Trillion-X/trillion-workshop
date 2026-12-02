@@ -174,6 +174,12 @@ impl Failure {
             Failure::AccountFiles(AccountFilesError::Records(crate::store::Error::Conflict(_), _), _) => ("namespace_conflict", false),
             // Refused before anything was sent: rows that are not the real ones may not write into the real store.
             Failure::NotBound { .. } => ("namespace_origin_not_bound", false),
+            // The bytes are not kept: the store holds no object at the key (404 or 410), or no chunk row is held for a span. Reading
+            // again can not help, so it is not a wait (namespace_source_unavailable) but its own answer.
+            Failure::AccountFiles(AccountFilesError::Objects(ObjectError::Refused(404 | 410, _), _), _) => ("namespace_bytes_missing", false),
+            // The store refuses this account's reads (its download cap is reached, or the key is refused): asking again at once only
+            // adds refusals, so it is said as itself. Dec 2 2026: a reached download cap was answered as busy and asked again for 300 s.
+            Failure::AccountFiles(AccountFilesError::Objects(ObjectError::Denied(..), _), _) => ("namespace_source_denied", false),
             Failure::AccountFiles(_, _) => ("namespace_source_unavailable", true),
         }
     }

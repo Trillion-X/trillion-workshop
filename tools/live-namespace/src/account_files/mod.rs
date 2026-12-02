@@ -1458,6 +1458,9 @@ impl AccountFiles {
         Ok(checked)
     }
 
+    /// A page a finished file names that the store does not hold: the file's bytes can not be found, answered as an object the store
+    /// does not hold (code namespace_bytes_missing), never as a wait (Dec 2 2026: 569 recordings whose span page was not held were
+    /// answered as busy and asked again for 300 s each).
     fn append_page_from_store(
         &self,
         set: &str,
@@ -1470,7 +1473,7 @@ impl AccountFiles {
         let record = self
             .get(SPANS, &id)?
             .filter(|record| record.id == id)
-            .ok_or(crate::cause!(Error::Unavailable))?;
+            .ok_or_else(|| AccountFilesError::from(ObjectError::Refused(404, crate::cause!())))?;
         self.check_current()?;
         let spans = paged_spans::parse_variable_page(&record.value, set, page)
             .map_err(|error| Error::Unavailable(error.cause()))?;
@@ -1734,7 +1737,7 @@ impl AccountFiles {
                     {
                         let record = record
                             .filter(|record| record.id == *page_id)
-                            .ok_or(crate::cause!(Error::Unavailable))?;
+                            .ok_or_else(|| AccountFilesError::from(ObjectError::Refused(404, crate::cause!())))?;
                         let parsed = paged_spans::parse_page(&record.value, set, *page)
                             .map_err(|error| Error::Unavailable(error.cause()))?;
                         parsed_pages.push((*page, parsed));
@@ -1756,7 +1759,7 @@ impl AccountFiles {
             }
         } else if spans > 0 {
             // Migrated files keep their original single-array span record.
-            let held = self.get(SPANS, &file.id)?.ok_or(crate::cause!(Error::Unavailable))?;
+            let held = self.get(SPANS, &file.id)?.ok_or_else(|| AccountFilesError::from(ObjectError::Refused(404, crate::cause!())))?;
             let list = held
                 .value
                 .get("spans")
@@ -1815,7 +1818,10 @@ impl AccountFiles {
         self.check_current()?;
         let mut wanted: Vec<(&str, &str, u64, u64)> = Vec::with_capacity(pieces.len());
         for ((start, size, _), chunk) in pieces.iter().zip(&chunks) {
-            let chunk = chunk.as_ref().ok_or(crate::cause!(Error::Unavailable))?;
+            // A span that names a chunk this account holds no row for: its bytes are not kept anywhere this account can read, so the
+            // answer is the one a store gives for an object it does not hold (code namespace_bytes_missing), never a wait to try again.
+            // Dec 2 2026: 569 recordings whose span named an unheld chunk were answered as busy and retried for 300 s each.
+            let chunk = chunk.as_ref().ok_or_else(|| AccountFilesError::from(ObjectError::Refused(404, crate::cause!())))?;
             let from = offset.max(*start);
             let to = end.min(start + size);
             let origin = text(&chunk.value, "origin").ok_or(crate::cause!(Error::Unavailable))?;

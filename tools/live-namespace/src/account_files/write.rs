@@ -2136,6 +2136,37 @@ mod growing_tests {
         }
     }
 
+    /// A file whose span page or chunk row the store does not hold answers namespace_bytes_missing at once, never the wait code
+    /// namespace_source_unavailable (Dec 2 2026: such a recording was asked again for 300 s, read after read).
+    #[test]
+    fn a_file_whose_spans_or_chunks_are_not_held_answers_bytes_missing() {
+        use crate::account_files::account_routes::Failure;
+        for lose_page in [true, false] {
+            let (mut files, _held) = growing_files();
+            let upload = if lose_page { "a1a1a1a1a1a1a1a1b2b2b2b2b2b2b2b2" } else { "c3c3c3c3c3c3c3c3d4d4d4d4d4d4d4d4" };
+            let name = if lose_page { "/lost-page.bin" } else { "/lost-chunk.bin" };
+            let content: Vec<u8> = (0..(3 * SUBTREE_BYTES + 5)).map(|index| ((index * 7 + usize::from(lose_page)) % 249) as u8).collect();
+            files.write_file_start_named(upload, name, Some(content.len() as u64), "application/octet-stream", None, Naming::At(None)).unwrap();
+            files.write_file_piece(upload, name, 0, &content).unwrap();
+            let identity = files.write_file_finish(upload, name).unwrap()["identity"].as_str().unwrap().to_owned();
+            let file = files.get(FILES, &identity).unwrap().unwrap();
+            let page_id = paged_spans::page_id(file.value["span_set"].as_str().unwrap(), 0);
+            let lost = if lose_page {
+                (SPANS, page_id.clone())
+            } else {
+                let page = files.get(SPANS, &page_id).unwrap().unwrap();
+                let chunk = paged_spans::parse_variable_page(&page.value, file.value["span_set"].as_str().unwrap(), 0).unwrap()[0].chunk.clone();
+                (CHUNKS, chunk)
+            };
+            let row = files.get(lost.0, &lost.1).unwrap().unwrap();
+            files.mutate(lost.0, Mutation {
+                id: lost.1.clone(), expected_version: row.version, request_key: request_key(&lost.1, "lost", 0), deleted: true, value: Value::Null,
+            }).unwrap();
+            let refused = files.read_range(&file, 10, 100).unwrap_err();
+            assert_eq!(Failure::AccountFiles(refused, crate::cause!()).code().0, "namespace_bytes_missing", "lost page: {lose_page}");
+        }
+    }
+
     /// An upload left open past its expiry (DATA `described.open_upload_expiry_days`) is cancelled by a later start, and its
     /// described spans go with it, so an abandoned upload cannot keep its spans in the store.
     #[test]
