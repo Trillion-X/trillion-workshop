@@ -135,6 +135,39 @@ class TrimLineEndTics(unittest.TestCase):
         _, r = self.run_on('other', {'spans': SPANS['spans'][:1]}, tics=['you know'])
         self.assertEqual(r['tics'], [], 'a phrase the row does not name is kept')
 
+    def test_a_plan_in_a_loud_room_trims_a_tag_closed_by_its_own_comma(self):
+        # a room at -44 dB: under the row's -50 floor every pause would be sound; the floor rises to the room plus its margin
+        loud = self.folder / 'loud.wav'
+        rng = random.Random(3)
+        with wave.open(str(loud), 'wb') as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(RATE)
+            frames = bytearray()
+            for i in range(int(3.5 * RATE)):
+                t = i / RATE
+                db = next((d for a, b, d in [(0.2, 0.9, -18), (1.3, 1.55, -16), (2.0, 2.8, -20)] if a <= t < b), None)
+                x = 10 ** (db / 20) * math.sqrt(2) * math.sin(2 * math.pi * 220 * t) if db else 10 ** (-44 / 20) * rng.gauss(0, 1)
+                frames += int(max(-1, min(1, x)) * 32767).to_bytes(2, 'little', signed=True)
+            w.writeframes(bytes(frames))
+        d = self.folder / 'plan'
+        d.mkdir()
+        said = words(('to', 0.2, 0.5), ('the', 0.5, 0.6), ('pole,', 0.6, 1.1), ('okay,', 1.1, 1.5), ('because', 1.9, 2.4), ('typically', 2.4, 2.8))
+        (d / 'plan.json').write_text(json.dumps({'segments': [{'kind': 'said', 'beat': 'b1', 'clip': 'loud', 'from': 0.2, 'to': 2.8,
+                                                              'text': 'to the pole because typically'}]}))
+        (d / 'loud.words.json').write_text(json.dumps({'words': said}))
+        r = tics.run({'spans': str(d / 'plan.json'), 'words': {'loud': str(d / 'loud.words.json')}, 'tics': TICS, 'floor_db': -50,
+                      'sound': {'loud': {'path': str(loud), 'starts_at': 0.0}}})
+        t = r['tics'][0]
+        self.assertGreater(t['floor_db'], -50, 'the floor rose to the room')
+        self.assertAlmostEqual(t['kept_end'], 0.90, delta=0.02)
+        self.assertAlmostEqual(t['tic_start'], 1.30, delta=0.02)
+        self.assertAlmostEqual(t['tic_end'], 1.55, delta=0.02)
+        parts = json.loads((d / 'plan.json').read_text())['segments']
+        self.assertEqual([(p['beat'], p['text']) for p in parts], [('b1a', 'to the pole.'), ('b1b', 'because typically')])
+        self.assertAlmostEqual(parts[1]['from'], 2.0, delta=0.02)
+        self.assertTrue(all('words' not in p for p in parts), 'a plan segment gets no words it did not have')
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -4,8 +4,9 @@
 usage: assemble.py trim-tics --request REQUEST.json      (or trim_line_end_tics.py --request REQUEST.json)
 
 The request:
-  spans      the spans file the sound step graded and the cutter reads: {"spans": [{clip, source, from, to, text, words, ...}]}
-             (words: [{text, start, end}] in source seconds, from the word timer, whisper large-v3-turbo)
+  spans      the spans file the sound step graded and the cutter reads: {"spans": [{clip, source, from, to, text, words, ...}]},
+             or a plan whose "segments" are its spans (words: [{text, start, end}] in source seconds, from the word timer,
+             whisper large-v3-turbo; a span without words takes its clip's words from the request's words file)
   tics       the tic phrases, a list (["okay?", "right?", "you know"]) or {"row": "piece_checks.no-verbal-tics-kept.bar.tics"}
              read from rows; never a list in this program
   floor_db   the level (dBFS, 5 ms RMS) under which the sound is quiet: a number or {"row": "loudness.silence_below_db"}
@@ -17,14 +18,16 @@ The request:
              start and end there (the whisper times kept as start_heard / end_heard), so the cutter's edge room stops before it
   sound      optional: {clip: {"path": file, "starts_at": source second}}: where a clip's level map is read. Else the span's
              graded file when it holds the whole window, else the span's source
-  options    optional numbers: max_offset_s (0.6, the most whisper's word edges are taken to be off), min_quiet_s (0.05, a quiet
+  options    optional numbers: room_margin_db (6: the floor is raised to the window's own room, its middle level outside the words,
+             plus this, where that is louder than floor_db), max_offset_s (0.6, the most whisper's word edges are taken to be off), min_quiet_s (0.05, a quiet
              run shorter than this is not a pause), min_sound_s (0.03, a burst of sound shorter than this is a click),
              word_over_floor_db (6, a stretch whose loudest frame is within this of the floor is a breath, not a word), dip_db (12)
              and dip_reach_s (0.15: a dip between two words that run together has the level rise this much on both sides within
              this time), step_s (0.005)
 
-A tic is a run of span words equal to a tic phrase (lower case, ',' '.' '!' dropped, '?' kept) that ends the line: the word before it
-ends with , . ? ! or ; and it is the span's last words or the word after it starts a new sentence (a capital or the span's end).
+A tic is a run of span words equal to a tic phrase (lower case, ',' '.' '!' dropped, '?' kept) that closes a clause: the word before
+it ends with , . ? ! or ; and the tic is the span's last words, or the word after it starts a new sentence (a capital), or the tic
+ends with its own , . ? ! ("the pole, okay, because").
 For each, the level map is read from the word before it to the word after it (or 0.6 s past the tic when it ends the span), in 5 ms
 steps, and cut into sound and quiet at floor_db. The word before and the tic are matched to the sound in that map whose edges are
 nearest their whisper edges (whisper's edges are off by up to half a second): when a quiet run lies between them, the kept part ends
@@ -50,7 +53,7 @@ sys.path.insert(0, str(HERE.parent / 'read-data'))
 from fill import Refused  # noqa: E402
 from spans import span_key  # noqa: E402
 
-OPTIONS = {'max_offset_s': 0.6, 'min_quiet_s': 0.05, 'min_sound_s': 0.03, 'word_over_floor_db': 6, 'dip_db': 12, 'dip_reach_s': 0.15,
+OPTIONS = {'max_offset_s': 0.6, 'min_quiet_s': 0.05, 'min_sound_s': 0.03, 'word_over_floor_db': 6, 'dip_db': 12, 'dip_reach_s': 0.15, 'room_margin_db': 6,
            'step_s': 0.005}
 
 
@@ -139,7 +142,10 @@ def find_tics(words, tics):
                 continue
             before = words[i - 1]['text'].strip()
             after = words[j + 1]['text'].strip() if j + 1 < len(words) else ''
-            if before[-1:] in ',.?!;' and (not after or after[:1].isupper()):
+            last = words[j]['text'].strip()
+            # a tag between a clause and what follows: after a stop, and closing its own clause (the line's end, a capital
+            # next, or its own , . ? !: "the pole, okay, because")
+            if before[-1:] in ',.?!;' and (not after or after[:1].isupper() or last[-1:] in ',.?!;'):
                 found.append((i, j))
                 break
     return found
@@ -156,20 +162,40 @@ def place(lv, floor, prev, tic, nxt, o):
         theirs = nxt is not None and abs(isl[k + 1][0] - nxt['start']) < abs(isl[k + 1][0] - tic[0]['start'])
         if abs(isl[k][1] - prev['end']) <= o['max_offset_s'] and abs(isl[k + 1][0] - tic[0]['start']) <= o['max_offset_s'] \
                 and not theirs and (best is None or cost < best[0]):
-            best = (cost, isl[k][1], isl[k + 1][0], isl[k + 1][1], isl[k + 2][0] if k + 2 < len(isl) else None, 'quiet run')
+            best = (cost, isl[k][1], isl[k + 1][0], isl[k + 1][1], following(isl[k + 2:], nxt), 'quiet run')
     if best is not None:  # a quiet run between them is the cut; only without one is a dip looked for
-        return best[1:]
+        return ended(lv, best[1:], nxt, o)
     for k, (a, b) in enumerate(isl):  # both on one stretch: the cut is at the dip between two words nearest the tic's word time
         t = dip(lv, a, b, tic[0]['start'], o)
         if t is None:
             continue
         cost = abs(b - tic[-1]['end']) + abs(t - tic[0]['start'])
         if abs(b - tic[-1]['end']) <= o['max_offset_s'] and abs(t - tic[0]['start']) <= o['max_offset_s'] and (best is None or cost < best[0]):
-            best = (cost, t, round(t + o['step_s'], 4), b, isl[k + 1][0] if k + 1 < len(isl) else None, 'level minimum')
+            best = (cost, t, round(t + o['step_s'], 4), b, following(isl[k + 1:], nxt), 'level minimum')
     if best is None:
         raise Refused(f'the sound near {tic[0]["text"]!r} at {tic[0]["start"]:.2f} s matches neither a quiet run nor a dip within '
                       f'{o["max_offset_s"]} s of its word times')
-    return best[1:]
+    return ended(lv, best[1:], nxt, o)
+
+
+def following(later, nxt):
+    """where the next word's sound starts: the later stretch of sound nearest its word time (a click before it is not it), or the
+    first later stretch when no next word is known"""
+    if not later:
+        return None
+    return (min(later, key=lambda r: abs(r[0] - nxt['start'])) if nxt else later[0])[0]
+
+
+def ended(lv, found, nxt, o):
+    """found with the tic's end at the dip before the next word when the tic's sound runs on into it (no quiet between them):
+    the stretch of sound is cut where the next word begins, never carried to its end"""
+    kept_end, tic_start, tic_end, next_start, by = found
+    if nxt is not None and tic_end > nxt['start'] + o['max_offset_s']:
+        t = dip(lv, tic_start, tic_end, nxt['start'], o)
+        if t is None:
+            raise Refused(f'the tic at {tic_start:.2f} s runs into the next word with no quiet and no dip between them')
+        tic_end, next_start, by = t, round(t + o['step_s'], 4), by + ', ended at the dip before the next word'
+    return kept_end, tic_start, tic_end, next_start, by
 
 
 def dip(lv, a, b, near, o):
@@ -236,8 +262,10 @@ def run(req):
     words_of = {c: json.loads(p.read_text()) for c, p in words_files.items()}
     sound = req.get('sound') or {}
     found, changed, out_spans = [], [], []
-    for s in spans['spans']:
-        ws = s.get('words') or []
+    key_of = 'spans' if 'spans' in spans else 'segments'  # a spans file, or a plan whose segments are its spans
+    for s in spans[key_of]:
+        ws = s.get('words') or [w for w in words_of.get(s.get('clip'), {}).get('words', [])
+                                if s.get('from') is not None and s['from'] - 0.05 <= w['start'] < s['to']]
         hits = find_tics(ws, tics)
         if not hits or 'clip' not in s:
             out_spans.append(s)
@@ -253,17 +281,28 @@ def run(req):
             a, b = prev['start'], (nxt['end'] if nxt else tic[-1]['end'] + o['max_offset_s'])
             if s['clip'] in sound:
                 lv = levels(sound[s['clip']]['path'], sound[s['clip']]['starts_at'], a, b, o['step_s'])
-            elif row and row.get('audio'):
+            elif row and row.get('audio') and (grades_path.parent / row['audio']).is_file():
                 # the span's graded sound, as far as it reaches: a tic it holds is measured where it is heard in the cut
                 lv = levels(grades_path.parent / row['audio'], row['audio_from'], max(a, row['audio_from']), min(b, row['audio_to']), o['step_s'])
             else:
                 lv = levels(s['source'], 0.0, a, b, o['step_s'])
-            kept_end, tic_start, tic_end, next_start, by = place(lv, floor, prev, tic, nxt, o)
+            # the floor is the row's, raised to this recording's own room plus a margin where the room is louder (a room at -45 dB
+            # under a -50 floor is all sound): the middle level of the window outside the words heard
+            heard = [(w['start'] - 0.03, w['end'] + 0.03) for w in ws + ([nxt] if nxt else [])]
+            room = sorted(v for t0, v in lv if not any(x <= t0 <= y for x, y in heard))
+            here = max(floor, room[len(room) // 2] + o['room_margin_db']) if room else floor
+            kept_end, tic_start, tic_end, next_start, by = place(lv, here, prev, tic, nxt, o)
             phrase = ' '.join(w['text'] for w in tic)
+            if j + 1 < len(ws) and next_start is None:
+                raise Refused(f'{key}: the words after {phrase!r} at {tic[0]["start"]:.2f} s have no sound found to start the next part; '
+                              f'nothing was changed')
             before, text = split_text(text, phrase)
+            if not text and j + 1 < len(ws):  # the span's text does not hold the tic: its parts say their own words
+                before, text = ' '.join(w['text'] for w in ws[:i] if w['start'] >= start - 0.05), ' '.join(w['text'] for w in ws[j + 1:])
+                before = before.rstrip(' ,;') + ('' if before.rstrip(' ,;')[-1:] in '.?!' else '.')
             parts.append((start, round(kept_end, 3), before, [w for w in ws[:i] if w['start'] >= start - 0.05]))
             found.append({'clip': s['clip'], 'span': key, 'tic': phrase, 'kept_end': round(kept_end, 3), 'tic_start': round(tic_start, 3),
-                          'tic_end': round(tic_end, 3), 'by': by, 'heard': [tic[0]['start'], tic[-1]['end']]})
+                          'tic_end': round(tic_end, 3), 'by': by, 'heard': [tic[0]['start'], tic[-1]['end']], 'floor_db': round(here, 1)})
             # the clip's word file: each tic word (the same word, heard within max_offset_s) gets the measured edges
             clip_words = words_of.get(s['clip'], {}).get('words', [])
             for n, t in enumerate(tic):
@@ -279,8 +318,8 @@ def run(req):
             start = round(next_start, 3) if (j + 1 < len(ws) and next_start is not None) else None
         if start is not None and start < s['to'] and text.strip():
             parts.append((start, s['to'], text, [w for w in ws if w['start'] >= start - 0.05]))
-        new = [{**s, 'from': a0, 'to': b0, 'text': t0, 'words': w0, 'tic_trimmed': [f['tic'] for f in found if f['span'] == key]}
-               for a0, b0, t0, w0 in parts]
+        new = [{**s, 'from': a0, 'to': b0, 'text': t0, **({'words': w0} if 'words' in s else {}),
+                'tic_trimmed': [f['tic'] for f in found if f['span'] == key]} for a0, b0, t0, w0 in parts]
         for n, part in enumerate(new):
             if len(new) > 1 and part.get('beat'):
                 part['beat'] = f"{s['beat']}{'abcdefghijklmnopqrstuvwxyz'[n]}"
@@ -296,7 +335,7 @@ def run(req):
         changed.append(key)
     if changed:
         keep_first(spans_path)
-        spans_path.write_text(json.dumps({**spans, 'spans': out_spans}, indent=1))
+        spans_path.write_text(json.dumps({**spans, key_of: out_spans}, indent=1))
         if grades_path:
             keep_first(grades_path)
             grades_path.write_text(json.dumps(grades, indent=1))
