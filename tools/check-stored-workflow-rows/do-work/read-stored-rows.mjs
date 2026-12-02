@@ -35,7 +35,7 @@ const CONNECTION = /-connection$/;
 export function operation({ command, pin, method, input, seconds = CALL_SECONDS }) {
   if (typeof pin !== 'string' || !pin) return Promise.reject(new Error(`${method} names no pin: every call meets its computer by pin`));
   return new Promise((resolve, reject) => {
-    const child = spawn(command[0], [...command.slice(1), 'op', method, '-', '--pin', pin, '--json'], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(command[0], [...command.slice(1), 'run-an-engine-operation', method, '-', '--pin', pin, '--json'], { stdio: ['pipe', 'pipe', 'pipe'] });
     const out = [];
     let err = '';
     const timer = setTimeout(() => { child.kill('SIGTERM'); reject(new Error(`${method} at ${pin} did not answer in ${seconds} s`)); }, seconds * 1000);
