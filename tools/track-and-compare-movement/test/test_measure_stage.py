@@ -145,6 +145,21 @@ class MeasureStage(unittest.TestCase):
         self.assertEqual(set(self.measured()["targets"]), {m.key(c) for c in self.job["targets"]})
         self.assertEqual(sorted(r["fact"] for r in self.written).count("recording"), 6)
 
+    def test_a_read_cap_keeps_every_recording_measured_before_it(self):
+        import files_stream
+        calls = []
+
+        def capped(cmd, env=None, input_text=None):
+            calls.append(cmd)
+            if len(calls) > 1:
+                raise files_stream.ReadCapReached("read_cap_reached")
+            return {"result": {"time": 0.95, "source": "hit", "hit": {"sound": 0.9}, "why": "the hit"}}
+        m.run_json = capped
+        with self.assertRaises(files_stream.ReadCapReached):
+            m.measure(self.job)
+        self.assertEqual([r["identity"] for r in self.written if r["fact"] == "recording"], [T["identity"]])
+        self.assertEqual(list(self.measured()["targets"]), [m.key(T)])
+
     def test_a_refusal_perceive_met_is_kept(self):
         self.job["targets"].append({"path": "/x.mp4", "identity": "1f:" + "c" * 64, "seconds": 4.2})
         with open(os.path.join(self.work, "targets-refused.json"), "w") as f:

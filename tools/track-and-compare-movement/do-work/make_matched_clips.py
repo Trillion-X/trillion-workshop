@@ -519,7 +519,11 @@ def measure(job):
                       if f == "swing" and (v or {}).get("contact_fp") and (v or {}).get("contact") is not None}
     lock = threading.Lock()
 
+    stopped = []    # a read cap reached or a source refused: every recording measured before it is still kept
+
     def measure_clip(side, index, refused, clip):
+        if stopped:
+            return
         ident, k = clip.get("identity"), key(clip)
         desc_path, kp_path = os.path.join(index, f"{k}.desc.json"), os.path.join(index, "_work", f"{k}.kp.json")
         if (ident, "perception", "", pfp) not in have and ident in refused:
@@ -575,6 +579,9 @@ def measure(job):
                 with lock:
                     stream_failed.append({"identity": ident, "name": clip.get("name"), "why": str(error)})
                 return
+            except (files_stream.ReadCapReached, files_stream.SourceDenied) as error:
+                stopped.append(error)    # no more recordings start; what is measured is still written below
+                return
             sides = sorted({(s["reading"] or {}).get("forehand_side") for s in swings.values()} - {None})
             record = {"name": clip.get("name"), "people": clip.get("people") or [], "date": clip.get("date"),
                       "hand": clip.get("hand"), "windows": len(swings),
@@ -615,6 +622,8 @@ def measure(job):
     path = os.path.join(job["work"], "measured.json")
     with open(path, "w") as f:
         json.dump(out, f)
+    if stopped:     # the rows are kept; the stage still says it stopped, so nothing after it reads a partial library
+        raise stopped[0]
     return {"file": path, **counts, "outputs_kept": kept, "outputs_not_kept": not_kept, "rows_written": written,
             "rows_kept": bool(facts), **({"stream_failed": stream_failed} if stream_failed else {})}
 
