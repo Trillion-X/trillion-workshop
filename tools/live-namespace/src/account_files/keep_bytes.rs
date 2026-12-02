@@ -64,6 +64,15 @@ impl AccountFiles {
             return Err(AccountFilesError::Invalid("the local file is not the listed length", crate::cause!()));
         }
         let stored_at = now_iso();
+        if length == 0 {
+            if identity_of(&[]) != listed {
+                return Err(AccountFilesError::IdentityMismatch(listed.to_owned(), length, crate::cause!()));
+            }
+            // An empty file is kept with no object at all (import_index.rs: a file with no spans and no bytes needs no key); a
+            // PUT of no bytes is refused by the store (B2 answered 411 on Dec 2 2026).
+            return Ok(KeptBytes { identity: listed.to_owned(), byte_length: 0, media_type: media_type::recorded(name, &[], "application/octet-stream"),
+                origin: origin_id, key: String::new(), chunks: Vec::new(), stored_at, sent_bytes: 0 });
+        }
         if length <= WRITE_MAX_BYTES as u64 {
             let mut bytes = Vec::with_capacity(length as usize);
             file.read_to_end(&mut bytes).map_err(local)?;
