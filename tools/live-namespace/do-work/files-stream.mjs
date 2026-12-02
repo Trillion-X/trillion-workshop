@@ -446,7 +446,7 @@ function requestedRange(header, size) {
   return Number.isSafeInteger(first) && Number.isSafeInteger(end) && first <= end ? { first, end } : null;
 }
 
-export function streamServer({ identities, read, waitSeconds = retrySeconds, caller }) {
+export function streamServer({ identities, read, waitSeconds = retrySeconds, caller, read_cap_bytes: capOfNamed, read_caps = {} }) {
   // Bytes by who asked: `served` handed to a caller, `read` fetched from Files for it (on the direct road, the byte store's own
   // bytes). A caller is named by `?caller=LABEL` on its address, else by the stream's `caller` option or FILES_CALLER, else
   // `unnamed`, so each lane can report its own downloads from the status answer (`callers`).
@@ -458,6 +458,40 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
     // The direct road tells its program the same counts by caller (its reader row's `callers`).
     read.counted?.(who, field === 'served_bytes' ? 'delivered_bytes' : 'read_bytes', bytes);
   };
+  // Each caller's read budget: the most bytes the stream may read from Files for it (`read_cap_bytes`). A caller states it with
+  // `?read_cap_bytes=N` on its address, or the stream is started with it (`read_cap_bytes` for its own caller, FILES_READ_CAP_BYTES,
+  // or `read_caps` by label). A budget once stated can be lowered, never raised. Every read for the caller is counted against it
+  // before it is asked, with the reads still on their way, so the bytes read never pass it; a read that would pass it is refused,
+  // and from then on every request of that caller is refused at once with `read_cap_reached` (final: the caller's budget is
+  // spent). Read-ahead that would pass it is not asked, and does not end the caller. Why (Dec 2 2026): three readers (n x n's
+  // movement compare, said-search, outside guards on the shared count) had each built a cap of their own on the same count.
+  const caps = new Map(), reserved = new Map(), spent = new Set();
+  const capOf = who => caps.get(who);
+  function stateCap(who, bytes) {
+    const cap = Number(bytes);
+    if (!Number.isSafeInteger(cap) || cap < 0) return;
+    if (!caps.has(who) || cap < caps.get(who)) caps.set(who, cap);
+  }
+  stateCap(named, capOfNamed ?? process.env.FILES_READ_CAP_BYTES);
+  for (const [who, bytes] of Object.entries(read_caps)) stateCap(String(who).slice(0, 80), bytes);
+  const capReached = who => Object.assign(new Error('read_cap_reached: the caller ' + who + ' has read ' +
+    (meter.get(who)?.read_bytes ?? 0) + ' of its ' + capOf(who) + ' bytes'), { code: 'read_cap_reached', permanent: true });
+  // Count `length` bytes against the caller's budget before they are asked; answers the release for when the read has ended
+  // (its bytes are then in read_bytes). `ahead`: a read-ahead, which is left out (null) instead of ending the caller.
+  function spend(who, length, { ahead = false } = {}) {
+    const cap = capOf(who);
+    if (cap === undefined) return () => {};
+    if (spent.has(who)) { if (ahead) return null; throw capReached(who); }
+    const now = (meter.get(who)?.read_bytes ?? 0) + (reserved.get(who) ?? 0);
+    if (now + length > cap) {
+      if (ahead) return null;
+      spent.add(who);
+      throw capReached(who);
+    }
+    reserved.set(who, (reserved.get(who) ?? 0) + length);
+    let released = false;
+    return () => { if (!released) { released = true; reserved.set(who, reserved.get(who) - length); } };
+  }
   const records = new Map(identities.map(identity => {
     if (!identityPattern.test(identity)) throw new Error(refusal + ' (got ' + JSON.stringify(String(identity).slice(0, 80)) + ')');
     return [identity, { identity, total: null, error: null, requested: 0, read: 0, pieces: [] }];
@@ -484,13 +518,15 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   function exact(record, at, length, who) {
     const key = record.identity + ':' + at;
     if (comingPieces.has(key)) return comingPieces.get(key);
+    let release;
+    try { release = spend(who, length); } catch (error) { return Promise.reject(error); }
     const coming = read(record.identity, at, length, waitSeconds).then(result => {
       if (record.total !== null && result.total !== record.total) throw new Error('Files changed the source size');
       record.read += result.bytes.length;
       count(who, 'read_bytes', result.bytes.length);
       keepPiece(record, at, result.bytes);
       return { at, bytes: result.bytes };
-    }).finally(() => { if (comingPieces.get(key) === coming) comingPieces.delete(key); });
+    }).finally(() => { release(); if (comingPieces.get(key) === coming) comingPieces.delete(key); });
     comingPieces.set(key, coming);
     return coming;
   }
@@ -520,9 +556,13 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   async function sizeOf(record, at, length, who) {
     if (record.total !== null) return;
     if (!record.sizeRequest) {
-      record.sizeRequest = read(record.identity, at, length, waitSeconds).then(result => ({ at, result }), error => {
-        if (!error.permanent || (at === 0 && length === 1)) throw error;
-        return read(record.identity, 0, 1, waitSeconds).then(result => ({ at: 0, result }));
+      const counted = (from, bytes) => {
+        const release = spend(who, bytes);
+        return read(record.identity, from, bytes, waitSeconds).finally(release);
+      };
+      record.sizeRequest = Promise.resolve().then(() => counted(at, length)).then(result => ({ at, result }), error => {
+        if (!error.permanent || error.code === 'read_cap_reached' || (at === 0 && length === 1)) throw error;
+        return counted(0, 1).then(result => ({ at: 0, result }));
       }).then(({ at, result }) => {
         if (record.total === null) record.total = result.total;
         record.read += result.bytes.length;
@@ -551,7 +591,8 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       if (inFlight.get(key) === pending) inFlight.delete(key);
     }
     const fetching = (async () => {
-      const result = await read(record.identity, offset, length, waitSeconds);
+      const release = spend(who, length);
+      const result = await read(record.identity, offset, length, waitSeconds).finally(release);
       if (record.total !== null && result.total !== record.total) throw new Error('Files changed the source size');
       record.total = result.total;
       record.read += result.bytes.length;
@@ -567,6 +608,9 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   // is in, while the rest of the run still comes.
   function run(record, start, blocks, who) {
     const length = Math.min(blocks * blockBytes, record.total - start);
+    // Read-ahead past the caller's budget is not asked: each block is then read on its own when the reader reaches it.
+    const release = spend(who, length, { ahead: true });
+    if (!release) return;
     const waiting = [];
     for (let at = start; at < start + length; at += blockBytes) {
       const entry = { key: record.identity + ':' + at, length: Math.min(blockBytes, record.total - at) };
@@ -598,7 +642,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       if (waiting.length) throw new Error('The Files range ended early');
     }).catch(error => {
       for (const entry of waiting.splice(0)) { settle(entry); entry.reject(error); }
-    });
+    }).finally(release);
   }
 
   // Keep the next `windowBlocks` blocks of a range asked for, from the one being served: each stretch nobody has asked yet goes
@@ -696,12 +740,17 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
         ahead_blocks: waiting.size,
         readers,
         version: streamVersion,
-        callers: Object.fromEntries(meter),
+        callers: Object.fromEntries([...new Set([...meter.keys(), ...caps.keys()])].map(who => [who, {
+          ...(meter.get(who) ?? { served_bytes: 0, read_bytes: 0 }),
+          ...(caps.has(who) ? { read_cap_bytes: caps.get(who), read_cap_reached: spent.has(who) } : {}),
+        }])),
       }));
       return;
     }
     const [asked, query = ''] = (request.url ?? '').split('?', 2);
-    const who = (new URLSearchParams(query).get('caller') || named).slice(0, 80);
+    const words = new URLSearchParams(query);
+    const who = (words.get('caller') || named).slice(0, 80);
+    if (words.has('read_cap_bytes')) stateCap(who, words.get('read_cap_bytes'));
     // `<identity>/audio`: the recording's sound alone, as an MP4 of its sound track (audio-only.mjs).
     const sound = asked.endsWith('/audio');
     const path = sound ? asked.slice(0, -'/audio'.length) : asked;
@@ -716,6 +765,15 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
     if (!record || request.headers.host !== host ||
         !['HEAD', 'GET'].includes(request.method) || request.headers.origin) {
       response.writeHead(404).end();
+      return;
+    }
+    // A caller whose budget is spent is refused at once, whatever it asks (bytes already kept included): its reading is over.
+    const capped = () => {
+      response.writeHead(403, { 'content-type': 'application/json', 'x-files-refusal': 'read_cap_reached' }).end(JSON.stringify({
+        code: 'read_cap_reached', caller: who, read_bytes: meter.get(who)?.read_bytes ?? 0, read_cap_bytes: capOf(who) }));
+    };
+    if (spent.has(who) && !reported) {
+      capped();
       return;
     }
     if (sound && !reported) {
@@ -738,6 +796,11 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
         if (response.destroyed) return;
         if (error instanceof AudioOnlyRefused && !response.headersSent) {
           response.writeHead(422, { 'content-type': 'text/plain' }).end('No sound-only file: ' + error.message);
+          return;
+        }
+        if (error.code === 'read_cap_reached') {
+          if (response.headersSent) response.destroy();
+          else capped();
           return;
         }
         record.error = error.message;
@@ -827,6 +890,12 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       }
       response.end();
     } catch (error) {
+      // A spent budget is the caller's, not the recording's: it fails no other caller's reads.
+      if (error.code === 'read_cap_reached') {
+        if (response.headersSent) response.destroy();
+        else capped();
+        return;
+      }
       // counted, not only kept: a reader asks whether a failure happened since it last looked, so one timed-out range
       // fails the clip that read it, not every later clip of the recording (Nov 29 2026: one 300 s timeout failed 14)
       record.error = error.message;

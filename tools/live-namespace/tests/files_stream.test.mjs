@@ -424,3 +424,53 @@ test('a file shorter than the first read opens with an open range, at once, thro
     server.close();
   }
 });
+
+test('a caller\'s read budget: the stream never reads more for it, then refuses it for good; other callers read on', async () => {
+  const { read, calls } = reader();
+  const cap = 5 * 1024 * 1024;
+  await serving(read, async base => {
+    // The budget comes with the address. A long read stops where the next Files read would pass it.
+    const long = await fetch(base + identity + '?caller=capped&read_cap_bytes=' + cap, { headers: { range: 'bytes=0-' } })
+      .then(response => response.arrayBuffer()).then(() => 'whole', () => 'ended early');
+    assert.equal(long, 'ended early');
+    let status = (await (await fetch(base + 'status')).json()).callers;
+    assert.ok(status.capped.read_bytes <= cap, JSON.stringify(status.capped));
+    assert.deepEqual([status.capped.read_cap_bytes, status.capped.read_cap_reached], [cap, true]);
+    // From then on, every request of that caller is refused at once, even for bytes already kept, and a higher budget is not
+    // taken.
+    for (const address of [base + identity + '?caller=capped', base + identity + '?caller=capped&read_cap_bytes=' + 10 * cap]) {
+      const refused = await fetch(address, { headers: { range: 'bytes=0-99' } });
+      assert.equal(refused.status, 403);
+      assert.equal((await refused.json()).code, 'read_cap_reached');
+    }
+    // Another caller is not touched by it, and its own budget holds for it alone.
+    const other = await get(base + identity + '?caller=other&read_cap_bytes=' + 3 * cap, `bytes=${20 * 1024 * 1024}-${20 * 1024 * 1024 + 99999}`);
+    assert.equal(other.status, 206);
+    assert.ok(other.bytes.equals(source.subarray(20 * 1024 * 1024, 20 * 1024 * 1024 + 100000)));
+    status = (await (await fetch(base + 'status')).json()).callers;
+    assert.equal(status.other.read_cap_reached, false);
+    assert.ok(status.capped.read_bytes <= cap);
+  });
+  assert.ok(calls.length > 0);
+});
+
+test('a budget given when the stream starts holds for its own caller', async () => {
+  const { read } = reader();
+  const { server, route } = streamServer({ identities: [identity], read, caller: 'lane-a', read_cap_bytes: 1024 * 1024 });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port + route;
+  try {
+    assert.equal((await get(base + identity, 'bytes=0-99999')).status, 206);
+    // A range that would take the caller past its budget is not read: its answer ends (its head was already sent) or is refused.
+    const past = await fetch(base + identity, { headers: { range: `bytes=${10 * 1024 * 1024}-${12 * 1024 * 1024}` } })
+      .then(response => response.status === 403 ? 'refused' : response.arrayBuffer().then(() => 'whole', () => 'ended early'), () => 'ended early');
+    assert.notEqual(past, 'whole');
+    const refused = await fetch(base + identity, { headers: { range: 'bytes=0-99' } });
+    assert.equal(refused.status, 403);
+    const status = (await (await fetch(base + 'status')).json()).callers['lane-a'];
+    assert.ok(status.read_bytes <= 1024 * 1024 && status.read_cap_reached, JSON.stringify(status));
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
