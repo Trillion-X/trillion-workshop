@@ -97,6 +97,20 @@ describe('the edit grammar of a frame-exact cut', { concurrency: true }, () => {
     assert.ok(out.true_peak_dbfs <= -1, `and under its true peak (${out.true_peak_dbfs})`);
   });
 
+  test('the master\'s true peak is measured on the encoded file and brought under its limit', { timeout: 400000 }, async () => {
+    // a quiet tone with short square bursts, encoded at a low AAC bitrate: the encode lifts the true peak over what loudnorm set
+    // (-1.5 against -2), as a normal encode lifts speech by about 0.2 dB; the master is made again from the mix until it is under
+    const bursts = lavfi('bursts.mp4', ['testsrc2=size=64x36:rate=24:duration=3', 'aevalsrc=0.1*sin(2*PI*440*t)+0.4*sgn(sin(2*PI*2999*t))*lt(mod(t\\,0.25)\\,0.02):s=48000:d=3'], ['-pix_fmt', 'yuv420p', '-shortest']);
+    const edl = { encode: { ...ENCODE, audio_bitrate: '20k' }, spine: { segments: [{ id: 'b', kind: 'clip', source: bursts }] }, master_loudnorm: -16, master_true_peak_dbfs: -2, master_loudnorm_linear: true };
+    const out = await render('master-peak', edl);
+    const said = JSON.parse(readFileSync(`${out}.result.json`, 'utf8')).master_true_peak;
+    const heard = measureLoudness(out);
+    assert.equal(said.limit_db, -2);
+    assert.ok(said.corrections.length >= 1 && said.corrections[0].measured_db > -2, `the first encode was over the limit (${JSON.stringify(said.corrections)})`);
+    assert.ok(said.measured_db <= -2, `the result says the delivered peak is under -2 (${said.measured_db})`);
+    assert.ok(heard.true_peak_dbfs <= -2, `and the delivered file measures under -2 (${heard.true_peak_dbfs})`);
+  });
+
   test('L*a*b* round-trips and an identity transfer writes an identity LUT', () => {
     for (const rgb of [[0, 0, 0], [1, 1, 1], [0.2, 0.5, 0.9], [0.8, 0.1, 0.3]]) {
       rgbOf(lab(rgb)).forEach((v, c) => assert.ok(Math.abs(v - rgb[c]) < 1e-4, `${rgb} round-trips`));
