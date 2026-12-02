@@ -106,6 +106,15 @@ assert split == [["one", "two"], ["three.", "four"], ["five"]] or split == [["on
 # word errors: punctuation, case and spoken contractions do not count, a changed word does
 assert reading.errors("Going to the shop, wanna buy milk.", "going to the shop want to buy milk", T["spoken_forms"]) == 0
 assert reading.errors("wanna", "want to", {}) == 2, "a spoken form counts only when the settings name it"
+assert reading.errors("I'm going to swing", "I'm gonna swing", {"gonna": "going to"}) == 0, "a spoken form the settings name reads as its words"
+
+# a loudness-only fault gets a level-only remaster; any other fault gets the cleaner
+assert grade_rules.level_only(["loudness: -34.0 LUFS outside -20..-12"])
+assert not grade_rules.level_only(["loudness: -34.0 LUFS outside -20..-12", "noise: snr 9 dB < 20 (floor -50 dBFS)"])
+assert not grade_rules.level_only([])
+
+# a clone span the spans file does not hold is named, not a KeyError
+assert spans.clone_spans_missing({"a_1_2": {"grade": "clone"}, "b_3_4": {"grade": "clone"}, "c_5_6": {"grade": "good"}}, {"a_1_2": {}}) == ["b_3_4"]
 assert reading.errors("Café ünï", "cafe ünï", {}) == 1, "words in any script are counted, not dropped"
 assert reading.errors("one two three", "one too three", {}) == 1
 assert reading.errors("one two three", "one three", {}) == 1

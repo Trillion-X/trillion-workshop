@@ -33,3 +33,14 @@ def grade_after_remaster(m, t):
     """clone only when the remastered cut still fails a line a remaster cannot be trusted to fix."""
     reasons, hard = faults(m, t)
     return ("clone" if hard else "remaster"), reasons
+
+
+def fault_kinds(reasons):
+    """the kinds of fault named by reasons ("noise", "hum", "room", "wind/rumble", "clipping", "loudness")"""
+    return {r.split(':', 1)[0] for r in reasons}
+
+
+def level_only(reasons):
+    """True when loudness is the only fault: the remaster then changes only the level (no highpass, no denoise, no compressor),
+    so quiet words are never taken out by a cleaner the span did not need"""
+    return fault_kinds(reasons) == {'loudness'}

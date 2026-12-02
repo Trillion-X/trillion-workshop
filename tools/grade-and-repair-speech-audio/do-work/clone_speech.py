@@ -91,6 +91,10 @@ if __name__ == "__main__":
     h = t["handle_seconds"]
     state = json.load(open(grader.state_path(a.out)))
     unique = spans_file.load_spans(a.spans)
+    missing = spans_file.clone_spans_missing(state, unique)
+    if missing:
+        raise SystemExit(f"the grades name clone spans that {a.spans} does not hold: {', '.join(missing)}. Give the spans file the "
+                         "grade was made from (--spans), or grade again from this spans file; nothing was cloned")
     model = load_model(t["clone_model"])
     out_dir = os.path.join(grader.work_dir(a.out), "clone")
     os.makedirs(out_dir, exist_ok=True)

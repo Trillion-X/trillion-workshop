@@ -52,6 +52,11 @@ def finish_filter(t):
     )
 
 
+def level_filter(t):
+    """The finish of a span whose only fault is its loudness: loudness alone."""
+    return f"loudnorm=I={t['remaster_target_lufs']}:TP={t['remaster_true_peak_db']}:LRA={t['remaster_loudness_range']}"
+
+
 def cut(s, sid, work, t):
     h = t["handle_seconds"]
     dst = os.path.join(work, "raw", f"{sid}.wav")
@@ -81,8 +86,9 @@ def candidates(sid, unique, state, work, t, with_dfn):
     raw = state[sid]["raw"]
     text = state[sid]["text"]
     forms = t["spoken_forms"]
-    sources = {"afftdn": os.path.join(d, f"{sid}.afftdn.wav")}
-    if with_dfn:
+    level = grade_rules.level_only(state[sid].get("reasons", []))
+    sources = {"level": os.path.join(d, f"{sid}.in.wav")} if level else {"afftdn": os.path.join(d, f"{sid}.afftdn.wav")}
+    if with_dfn and not level:
         sources = {"dfn": os.path.join(d, f"{sid}.dfn.wav"), "dfn-soft": os.path.join(d, f"{sid}.dfn.soft.wav"), **sources}
     room = raw["tail_samples"] >= t["room_tail_min_samples"] and raw["room_tail_db"] > t["room_tail_db_max"]
     original = reading.cached_read(os.path.join(work, "raw", f"{sid}.wav"), t, work)
@@ -91,7 +97,8 @@ def candidates(sid, unique, state, work, t, with_dfn):
         if room:
             gap_duck.duck_file(src, src, words_for(unique[sid], t), t["duck_db"], t["duck_min_gap_seconds"])
         wav = os.path.join(d, f"{sid}.{name}.final.wav")
-        sh(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-af", finish_filter(t), "-ar", "48000", "-ac", "1", "-c:a", "pcm_s24le", wav])
+        sh(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-af", level_filter(t) if level else finish_filter(t), "-ar", "48000", "-ac", "1",
+            "-c:a", "pcm_s24le", wav])
         heard = reading.cached_read(wav, t, work)
         out[name] = {"wav": wav, "measure": measure.measure(wav, words_for(unique[sid], t)),
                      "vs_original": reading.errors(original, heard, forms), "vs_transcript": reading.errors(text, heard, forms)}
@@ -99,12 +106,17 @@ def candidates(sid, unique, state, work, t, with_dfn):
 
 
 def remaster(sids, unique, state, work, t, dfn_python):
-    """highpass (and a notch at the hum and its harmonics), then the best of the denoisers by whisper read."""
+    """highpass (and a notch at the hum and its harmonics), then the best of the denoisers by whisper read; a span whose only
+    fault is loudness gets its level only (grade_rules.level_only)."""
     d = os.path.join(work, "remaster")
     os.makedirs(d, exist_ok=True)
     jobs = []
     for sid in sids:
         raw = state[sid]["raw"]
+        if grade_rules.level_only(state[sid].get("reasons", [])):
+            sh(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(work, "raw", f"{sid}.wav"), "-ar", "48000", "-c:a", "pcm_f32le",
+                os.path.join(d, f"{sid}.in.wav")])
+            continue
         pre = f"highpass=f={t['highpass_hz']}"
         if raw["hum_prominence_db"] >= t["hum_prominence_db_max"]:
             for k in (1, 2, 3):

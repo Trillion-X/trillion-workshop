@@ -53,3 +53,9 @@ def span_words(words, s):
         {"text": w["text"], "start": round(w["start"] - s["from"], 3), "end": round(w["end"] - s["from"], 3)}
         for w in words if w["start"] >= s["from"] - 0.02 and w["end"] <= s["to"] + 0.05
     ]
+
+
+def clone_spans_missing(state, unique):
+    """the span ids graded clone in the grader's state that the spans file does not hold, in order (a clone needs each one's
+    words and times from the spans file)"""
+    return [sid for sid, st in state.items() if st.get("grade") == "clone" and not st.get("cloned_wav") and sid not in unique]
