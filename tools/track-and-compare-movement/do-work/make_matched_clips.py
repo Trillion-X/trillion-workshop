@@ -50,6 +50,7 @@ JOB.json (DATA; nothing about a person, a sport or a folder is in this file):
 }
 """
 import argparse
+import contextlib
 import datetime
 import filecmp
 import hashlib
@@ -75,6 +76,25 @@ def key(clip):
     ident = clip.get("identity") or clip["path"]
     slug = re.sub(r"[^A-Za-z0-9]+", "-", os.path.splitext(os.path.basename(clip["path"]))[0]).strip("-")[:60]
     return f"{slug}-{hashlib.sha1(ident.encode()).hexdigest()[:10]}"
+
+
+class BytesInFlight:
+    """At most `capacity` bytes of recordings decoded at once; one recording larger than it still runs, alone."""
+
+    def __init__(self, capacity):
+        self.capacity, self.used, self.cond = capacity, 0, threading.Condition()
+
+    @contextlib.contextmanager
+    def hold(self, size):
+        with self.cond:
+            self.cond.wait_for(lambda: self.used == 0 or self.used + size <= self.capacity)
+            self.used += size
+        try:
+            yield
+        finally:
+            with self.cond:
+                self.used -= size
+                self.cond.notify_all()
 
 
 def perceive(job, side):
@@ -147,16 +167,26 @@ def perceive(job, side):
         made.append(k)
         if kept_now(job, clip, desc, kp, pfp):   # kept the moment it is made: no later run decodes it again
             kept_at_once.append(k)
-    # several clips at once (job.perceive_parallel, default 4): one at a time, 250 practice recordings (about 410
-    # minutes of footage, measured Nov 28 2026) would take most of a day on a computer with 18 cores
     from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=max(1, int(job.get("perceive_parallel") or 4))) as pool:
-        list(pool.map(describe, todo))
-    if unkept and job.get("facts"):   # results earlier runs made here and never kept: kept now, several at once
+    if unkept and job.get("facts"):   # results earlier runs made here and never kept: kept first, before any decode
         with ThreadPoolExecutor(max_workers=int(job["facts"].get("keep_workers", 4))) as pool:
             for (clip, k, desc, kp), ok in zip(unkept, pool.map(lambda u: kept_now(job, u[0], u[2], u[3], pfp), unkept)):
                 if ok:
                     kept_at_once.append(k)
+    # several clips at once (job.perceive_parallel, default 4): one at a time, 250 practice recordings (about 410
+    # minutes of footage, measured Nov 28 2026) would take most of a day on a computer with 18 cores. Bounded by bytes
+    # too: pose decodes a whole recording and describe then reads its swing windows again, and that second read comes
+    # from this computer's block copies only while the recording is still in them. With 8 recordings of 1-3 GB at once
+    # the copies (10 GiB) dropped them first and every byte was read twice from Files (1.4-1.7x, Dec 2 2026).
+    gate = BytesInFlight(float(job.get("perceive_bytes_in_flight_gb") or 6) * 1e9)
+    streams = job.get("_streams")
+
+    def gated(item):
+        size = streams.size(item[0]["identity"]) if hasattr(streams, "size") else None   # unknown: no wait
+        with gate.hold(size or 0):
+            describe(item)
+    with ThreadPoolExecutor(max_workers=max(1, int(job.get("perceive_parallel") or 4))) as pool:
+        list(pool.map(gated, todo))
     made.sort(key=[key(c) for c in job[side]].index)
     with open(os.path.join(job["work"], f"{side}-refused.json"), "w") as f:
         json.dump(failed, f, indent=1)

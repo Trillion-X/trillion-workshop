@@ -106,6 +106,17 @@ class FilesStreams:
         finally:
             self.process.stdout.close()
 
+    def size(self, identity):
+        """The recording's length in bytes, from the stream's answer to a one-byte read (its first block, which the
+        decode reads next anyway), or None when the stream does not say."""
+        request = urllib.request.Request(self.base + identity, headers={"Range": "bytes=0-0"})
+        try:
+            with urllib.request.urlopen(request, timeout=60) as reply:
+                total = (reply.headers.get("Content-Range") or "").rpartition("/")[2]
+                return int(total) if total.isdigit() else None
+        except (OSError, ValueError):
+            return None
+
     def source(self, path):
         return self.base + self.clips[path] if path in self.clips else path
 
