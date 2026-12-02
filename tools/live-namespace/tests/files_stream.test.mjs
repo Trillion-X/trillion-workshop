@@ -4,9 +4,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { roadOf, startDirect, streamServer, streamVersion } from '../do-work/files-stream.mjs';
+import { roadOf, startDirect, startShared, streamServer, streamVersion } from '../do-work/files-stream.mjs';
 
 const identity = '1f:' + 'ab'.repeat(32);
 const size = 37 * 1024 * 1024 + 12345;
@@ -282,4 +284,48 @@ test('a decoder opened again on the same recording reads its header and index fr
     await new Promise(resolve => setTimeout(resolve, 100));
     assert.ok(calls.length - first <= 1, `the second grab asked Files ${calls.length - first} times: ${JSON.stringify(calls.slice(first))}`);
   });
+});
+
+test('every stream on this computer shares one Files program: started once, found again by the next, started again when rebuilt', async () => {
+  // A stand-in program with the real one's start rule, started through a small file of its own here, so a rebuild (a new file
+  // at the same path) can be made.
+  const state = mkdtempSync(join(tmpdir(), 'shared-reader-'));
+  const program = join(state, 'serve-reads');
+  const build = () => {
+    writeFileSync(program + '.new', '#!/bin/sh\nexec ' + JSON.stringify(process.execPath) + ' ' +
+      JSON.stringify(fileURLToPath(new URL('./fixtures/serve-reads-version-check.mjs', import.meta.url))) + ' "$@"\n', { mode: 0o755 });
+    renameSync(program + '.new', program);
+  };
+  build();
+  const road = { program, reader: fileURLToPath(new URL('./fixtures/no-held-value.sh', import.meta.url)), state,
+    settings: fileURLToPath(new URL('../on-a-computer/send-files-settings.json', import.meta.url)) };
+  const pids = [];
+  const pidOf = () => JSON.parse(readFileSync(join(state, 'shared-reader.json'), 'utf8')).pid;
+  try {
+    // Three streams starting at once: one program.
+    const firsts = await Promise.all([1, 2, 3].map(() => startShared(road, { idleSeconds: 30 })));
+    pids.push(pidOf());
+    assert.equal(new Set(firsts.map(first => first.base)).size, 1);
+    assert.ok(firsts.every(first => first.shared && first.run === null));
+    // A later stream finds it, in well under a second.
+    const began = performance.now();
+    const later = await startShared(road, { idleSeconds: 30 });
+    assert.equal(later.base, firsts[0].base);
+    assert.ok(performance.now() - began < 1000, `found again in ${Math.round(performance.now() - began)} ms`);
+    assert.equal(pidOf(), pids[0]);
+    // The program rebuilt (a new file at the same path): a new run, never the old build.
+    build();
+    const rebuilt = await startShared(road, { idleSeconds: 30 });
+    pids.push(pidOf());
+    assert.notEqual(rebuilt.base, firsts[0].base);
+    assert.notEqual(pids[1], pids[0]);
+    // A run that ended is not found: the next stream starts one.
+    process.kill(pids[1]);
+    await new Promise(resolve => setTimeout(resolve, 200));
+    const after = await startShared(road, { idleSeconds: 30 });
+    pids.push(pidOf());
+    assert.notEqual(after.base, rebuilt.base);
+  } finally {
+    for (const pid of pids) try { process.kill(pid); } catch { /* already ended */ }
+  }
 });

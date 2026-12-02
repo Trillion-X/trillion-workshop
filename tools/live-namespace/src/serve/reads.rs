@@ -4,7 +4,9 @@
 // between (the who-runs-code rule: code on this computer runs directly; the engine runs a tool only for a caller without the code).
 // The run holds the byte store's fields and the rows' connection on the descriptors its settings name, the way the engine attaches
 // them (the starter is do-work/files-stream.mjs, as do-work/send-files-from-this-computer.mjs starts `send-files`). It answers on one
-// loopback port, under a path no one else knows, until its stdin closes:
+// loopback port, under a path no one else knows, until its stdin closes, or, with `--idle-seconds N`, until no span or call has
+// been asked or answered for N seconds and none is under way (stdin is then not read: the run is shared by every stream on this
+// computer, do-work/files-stream.mjs `startShared`, so one start serves many builds):
 //
 //   GET  <base>span?identity=1f:<hex>&offset=N&length=N[&relay=1]   one span's bytes, raw, from the first byte the store sends (no
 //                    file on disk); with `relay=1` the asker hands the bytes on and tells its own deliveries, so none is counted here
@@ -63,6 +65,47 @@ const WAITING_PIECES: usize = 64;
 struct Reads {
     namespace: Arc<Namespace>,
     host: String,
+    /// When the last span or call was asked or ended, and how many are under way: a shared run (`--idle-seconds`) ends only
+    /// when it has been idle that long with none under way.
+    quiet: Arc<Quiet>,
+}
+
+/// The idle clock of a run: the last time a span or call was asked or ended, and how many are under way now.
+#[derive(Default)]
+pub struct Quiet {
+    since: std::sync::Mutex<Option<Instant>>,
+    under_way: std::sync::atomic::AtomicUsize,
+}
+
+impl Quiet {
+    fn touch(&self) {
+        if let Ok(mut since) = self.since.lock() {
+            *since = Some(Instant::now());
+        }
+    }
+
+    /// One span or call begins; the clock is touched now and again when the returned guard ends.
+    fn begin(self: &Arc<Self>) -> Busy {
+        self.under_way.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.touch();
+        Busy(self.clone())
+    }
+
+    /// Idle for at least `idle`, counted from `started` when nothing has been asked yet, with nothing under way.
+    pub fn idle_for(&self, idle: std::time::Duration, started: Instant) -> bool {
+        let last = self.since.lock().ok().and_then(|since| *since).unwrap_or(started);
+        self.under_way.load(std::sync::atomic::Ordering::SeqCst) == 0 && last.elapsed() >= idle
+    }
+}
+
+/// A span or call under way; when it ends the run's idle clock starts again from now.
+struct Busy(Arc<Quiet>);
+
+impl Drop for Busy {
+    fn drop(&mut self) {
+        self.0.under_way.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+        self.0.touch();
+    }
 }
 
 #[derive(Deserialize)]
@@ -107,8 +150,11 @@ pub fn stream_is_current(version: Option<u64>) -> Result<(), String> {
     }
 }
 
-/// Serve until stdin ends: the base address is the first line on stdout.
-pub fn run(namespace: Arc<Namespace>) -> Result<(), Refusal> {
+/// Serve until stdin ends, or, with `idle`, until the run has been idle that long (stdin not read): the base address is the first
+/// line on stdout. Why the idle end (Dec 2 2026, 12:31 PM CST): each cutter build started its own run, and a run's start opens two
+/// connections to the rows' database and its tables, 6 to 11 s from this computer (a round trip to the database measured 0.6 to
+/// 0.9 s while uploads ran); one shared run pays that once and keeps its rights and span pages warm for every later build.
+pub fn run(namespace: Arc<Namespace>, idle: Option<std::time::Duration>) -> Result<(), Refusal> {
     let mut random = [0u8; 16];
     ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut random).map_err(|_| "no random path could be made")?;
     let route: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
@@ -116,7 +162,8 @@ pub fn run(namespace: Arc<Namespace>) -> Result<(), Refusal> {
     runtime.block_on(async move {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
         let host = listener.local_addr()?.to_string();
-        let reads = Arc::new(Reads { namespace, host: host.clone() });
+        let quiet = Arc::new(Quiet::default());
+        let reads = Arc::new(Reads { namespace, host: host.clone(), quiet: quiet.clone() });
         let router = Router::new()
             .route(&format!("/{route}/span"), get(span))
             .route(&format!("/{route}/call"), post(call))
@@ -125,16 +172,31 @@ pub fn run(namespace: Arc<Namespace>) -> Result<(), Refusal> {
             .with_state(reads);
         println!("http://{host}/{route}/");
         std::io::stdout().flush()?;
-        // The starter holds stdin; when it ends (or the starter does), this run ends too.
-        std::thread::spawn(|| {
-            let mut line = String::new();
-            while std::io::stdin().lock().read_line(&mut line).map(|read| read > 0).unwrap_or(false) {
-                line.clear();
+        match idle {
+            // A shared run: no starter holds it; it ends once idle that long with nothing under way.
+            Some(idle) => {
+                let started = Instant::now();
+                std::thread::spawn(move || loop {
+                    std::thread::sleep(std::time::Duration::from_secs(1).min(idle));
+                    if quiet.idle_for(idle, started) {
+                        live_namespace::account_files::usage::flush_now();
+                        std::process::exit(0);
+                    }
+                });
             }
-            // The last counts of this run go into its rows now: no later flush will come.
-            live_namespace::account_files::usage::flush_now();
-            std::process::exit(0);
-        });
+            // The starter holds stdin; when it ends (or the starter does), this run ends too.
+            None => {
+                std::thread::spawn(|| {
+                    let mut line = String::new();
+                    while std::io::stdin().lock().read_line(&mut line).map(|read| read > 0).unwrap_or(false) {
+                        line.clear();
+                    }
+                    // The last counts of this run go into its rows now: no later flush will come.
+                    live_namespace::account_files::usage::flush_now();
+                    std::process::exit(0);
+                });
+            }
+        }
         axum::serve(listener, router).await?;
         Ok::<(), Refusal>(())
     })
@@ -195,7 +257,10 @@ async fn span(State(reads): State<Arc<Reads>>, headers: HeaderMap, Query(asked):
     let (sender, mut pieces) = mpsc::channel(WAITING_PIECES);
     let namespace = reads.namespace.clone();
     let Span { identity, offset, length, relay } = asked;
+    // Under way until the store's last piece is handed to the socket (the read waits on the socket, so this is the span's end).
+    let busy = reads.quiet.begin();
     tokio::task::spawn_blocking(move || {
+        let _busy = busy;
         let until = Instant::now() + namespace.call_limit;
         let control = CallControl::new(until, Arc::new(move || Instant::now() < until), namespace.door.bytes_let_in());
         let control = if relay.as_deref() == Some("1") { control.relayed() } else { control };
@@ -273,6 +338,7 @@ async fn call(State(reads): State<Arc<Reads>>, headers: HeaderMap, body: Bytes) 
         return refused("original_input_refused");
     }
     let namespace = reads.namespace.clone();
+    let _busy = reads.quiet.begin();
     let answer = tokio::task::spawn_blocking(move || namespace.call(&name, &arguments, Arc::new(|| true), &|_| true, Arc::new(|_| {}))).await;
     match answer {
         Ok(Ok(value)) => {
@@ -282,5 +348,31 @@ async fn call(State(reads): State<Arc<Reads>>, headers: HeaderMap, body: Bytes) 
         }
         Ok(Err(failure)) => refused(failure.code().0),
         Err(_) => refused("namespace_unavailable"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Quiet;
+    use std::{sync::Arc, thread::sleep, time::{Duration, Instant}};
+
+    #[test]
+    fn a_shared_run_is_idle_only_when_nothing_is_under_way_for_the_whole_wait() {
+        let quiet = Arc::new(Quiet::default());
+        let started = Instant::now();
+        let wait = Duration::from_millis(80);
+        // Nothing asked yet: idle counts from the start.
+        assert!(!quiet.idle_for(wait, started));
+        sleep(wait);
+        assert!(quiet.idle_for(wait, started));
+        // A span under way keeps the run however long it takes.
+        let busy = quiet.begin();
+        sleep(wait * 2);
+        assert!(!quiet.idle_for(wait, started));
+        // Its end starts the wait again from then.
+        drop(busy);
+        assert!(!quiet.idle_for(wait, started));
+        sleep(wait);
+        assert!(quiet.idle_for(wait, started));
     }
 }

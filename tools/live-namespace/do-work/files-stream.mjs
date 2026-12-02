@@ -11,7 +11,7 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { existsSync, readFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -24,6 +24,13 @@ import { refuseUnlessPlaced } from './the-placed-copy.mjs';
 const readerFiles = [import.meta.url, new URL('./the-placed-copy.mjs', import.meta.url).href];
 // How often a direct reader tells its Files program the bytes it handed to its callers since it last told (`delivered`).
 const deliveredEveryMilliseconds = 5_000;
+// A shared Files program ends after this long with no span or call (`serve-reads --idle-seconds`). Why (Dec 2 2026, 12:31 PM CST):
+// each cutter build started its own program, and its start (two connections to the rows' database across the ocean, each a TLS
+// handshake, a sign-in and the tables' check) took 6 to 11 s, its first call and span 3 to 8 s more while its caches were cold.
+// Shared, a stream after the first starts in well under a second and finds the rights and span pages warm.
+const sharedIdleSeconds = 600;
+// How long a starter waits for another to finish starting the shared program before it starts one itself.
+const sharedStartWaitMilliseconds = 60_000;
 
 /**
  * This stream's version. `live-namespace serve-reads` refuses a stream older than its src/serve/reads.json `least_stream_version`
@@ -137,16 +144,86 @@ export function roadOf(environment = process.env) {
  * rows did not open (the database far away and busy: `record supply unavailable`, Dec 2 2026 1:53 AM CST) is made again, up to
  * three times, each with fresh pipes from the vault (a value is read once).
  */
-export async function startDirect(road) {
+export async function startDirect(road, shared) {
   for (let attempt = 1; ; attempt++) {
-    try { return await startDirectOnce(road); } catch (error) {
+    try { return await startDirectOnce(road, shared); } catch (error) {
       if (attempt >= 3) throw error;
       await delay(1000 * attempt);
     }
   }
 }
 
-async function startDirectOnce({ program, reader, state, settings }) {
+/**
+ * The one Files program every stream on this computer shares: the run named in `<state>/shared-reader.json` when it is alive, is
+ * the same program file (its device, inode, size and change time) at the same stream version, and answers `placed`; else a new one
+ * started detached with `--idle-seconds` (one starter at a time, by `<state>/shared-reader.lock`), its address kept in that file
+ * (owner-only, as the folder is), its own messages in `<state>/shared-reader.log`. A run that was replaced (the program rebuilt, the
+ * place moved) ends by itself once idle. `FILES_SHARED=0` starts a program for this stream alone (`startDirect`).
+ */
+export async function startShared(road, { idleSeconds = sharedIdleSeconds } = {}) {
+  const { state } = road;
+  mkdirSync(state, { recursive: true, mode: 0o700 });
+  const named = join(state, 'shared-reader.json');
+  const lock = join(state, 'shared-reader.lock');
+  const program = programIdentity(road.program);
+  const waitUntil = Date.now() + sharedStartWaitMilliseconds;
+  for (;;) {
+    const kept = await sharedRun(named, program);
+    if (kept) return kept;
+    let held;
+    try { held = openSync(lock, 'wx', 0o600); } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      // Another stream is starting it; a lock older than the wait is left by a starter that died.
+      const age = Date.now() - (statSync(lock, { throwIfNoEntry: false })?.mtimeMs ?? Date.now());
+      if (age > sharedStartWaitMilliseconds || Date.now() > waitUntil) {
+        try { unlinkSync(lock); } catch { /* another starter took it away first */ }
+      } else {
+        await delay(200);
+      }
+      continue;
+    }
+    try {
+      const again = await sharedRun(named, program);
+      if (again) return again;
+      const log = openSync(join(state, 'shared-reader.log'), 'a', 0o600);
+      let started;
+      try {
+        started = await startDirect(road, { idleSeconds, log });
+      } finally {
+        closeSync(log);
+      }
+      const facts = { base: started.base, pid: started.run.pid, program, stream_version: streamVersion,
+        started_at: new Date().toISOString() };
+      const draft = named + '.' + process.pid;
+      writeFileSync(draft, JSON.stringify(facts) + '\n', { mode: 0o600 });
+      renameSync(draft, named);
+      return { base: started.base, run: null, shared: true };
+    } finally {
+      closeSync(held);
+      try { unlinkSync(lock); } catch { /* already gone */ }
+    }
+  }
+}
+
+/** What makes a program file the same file: a rebuild or a moved link answers differently. */
+function programIdentity(program) {
+  const facts = statSync(program);
+  return [facts.dev, facts.ino, facts.size, Math.round(facts.ctimeMs)].join(':');
+}
+
+/** The shared run named in `named`, when it is alive, the same program at this stream's version, and answers `placed`. */
+async function sharedRun(named, program) {
+  let facts;
+  try { facts = JSON.parse(readFileSync(named, 'utf8')); } catch { return null; }
+  if (facts?.program !== program || facts.stream_version !== streamVersion || !Number.isSafeInteger(facts.pid) ||
+      !/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}\/$/.test(String(facts.base))) return null;
+  try { process.kill(facts.pid, 0); } catch { return null; }
+  const answer = await fetch(facts.base + 'placed', { redirect: 'error', signal: AbortSignal.timeout(2000) }).catch(() => null);
+  await answer?.body?.cancel();
+  return answer?.ok ? { base: facts.base, run: null, shared: true } : null;
+}
+
+async function startDirectOnce({ program, reader, state, settings }, { idleSeconds, log } = {}) {
   const attached = [...(JSON.parse(readFileSync(settings, 'utf8')).attached ?? [])].sort((a, b) => a.fd - b.fd);
   attached.forEach((field, at) => {
     if (field.fd !== 3 + at) throw new Error('attached descriptors must be 3, 4, 5, ... with none skipped');
@@ -157,8 +234,11 @@ async function startDirectOnce({ program, reader, state, settings }) {
     one.on('exit', code => { if (code) process.stderr.write('the vault reader gave no value for ' + name + ' (exit ' + code + ')\n'); });
     return one;
   });
-  const run = spawn(program, ['serve-reads', '--state', state, '--settings', settings, '--stream-version', String(streamVersion)],
-    { stdio: ['pipe', 'pipe', 'inherit', ...readers.map(one => one.stdout)] });
+  // A shared run (`idleSeconds`) is started on its own: it outlives this process, holds no stdin of it, and writes to its log.
+  const run = spawn(program, ['serve-reads', '--state', state, '--settings', settings, '--stream-version', String(streamVersion),
+    ...(idleSeconds ? ['--idle-seconds', String(idleSeconds)] : [])],
+  { stdio: [idleSeconds ? 'ignore' : 'pipe', 'pipe', idleSeconds ? log : 'inherit', ...readers.map(one => one.stdout)],
+    detached: Boolean(idleSeconds) });
   // The program holds its own ends now; this process keeps none of them open.
   for (const one of readers) one.stdout.destroy();
   const lines = createInterface({ input: run.stdout });
@@ -170,6 +250,12 @@ async function startDirectOnce({ program, reader, state, settings }) {
     run.kill();
     throw new Error('the Files program did not give its address');
   }
+  if (idleSeconds) {
+    // It says nothing more on stdout; this process lets it go.
+    lines.close();
+    run.stdout.destroy();
+    run.unref();
+  }
   return { base, run };
 }
 
@@ -180,33 +266,45 @@ async function startDirectOnce({ program, reader, state, settings }) {
  * reader tells it the bytes it handed to its own callers (`delivered`), so the program's reader row compares the bytes it read
  * from the byte store with the bytes that reached a caller.
  */
-export async function directReader(road = roadOf()) {
+export async function directReader(road = roadOf(), environment = process.env) {
   refuseUnlessPlaced(readerFiles);
-  const { base, run } = await startDirect(road);
-  process.once('exit', () => run.kill());
+  // Shared by every stream on this computer unless FILES_SHARED=0 (then this stream's own, ended with it).
+  const shared = environment.FILES_SHARED !== '0';
+  const start = () => shared ? startShared(road) : startDirect(road);
+  let { base, run } = await start();
+  if (run) process.once('exit', () => run.kill());
   const placed = await fetch(base + 'placed', { redirect: 'error' }).catch(() => null);
   if (!placed?.ok) {
-    run.kill();
+    run?.kill();
     throw Object.assign(new Error('Refused: the Files program ' + road.program + ' does not say it is built from the placed ' +
       'Workshop source; run ' + placedProgram + ', built from the placed tools/live-namespace'),
     { code: 'not_the_placed_reader', permanent: true });
   }
   await placed.body?.cancel();
+  // A shared program that ended (idle while this stream waited, or stopped) is found again or started again, once for all the
+  // reads that found it gone; the read that found it asks again through the retry (rangeReader).
+  let renewing = null;
+  const gone = error => shared && ['ECONNREFUSED', 'ECONNRESET'].includes(error?.cause?.code ?? error?.code);
+  const renew = () => renewing ??= start().then(next => { base = next.base; }).finally(() => { renewing = null; });
+  const reach = (path, options) => fetch(base + path, options).catch(async error => {
+    if (gone(error)) await renew().catch(() => {});
+    throw error;
+  });
   let untold = 0;
   const tell = () => {
     if (!untold) return Promise.resolve();
     const bytes = untold;
     untold = 0;
-    return fetch(base + 'delivered', { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' },
+    return reach('delivered', { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ bytes }) }).then(response => response.body?.cancel(), () => { untold += bytes; });
   };
   setInterval(tell, deliveredEveryMilliseconds).unref();
-  const ask = (identity, from, length, signal) => fetch(base + 'span?' + new URLSearchParams({
+  const ask = (identity, from, length, signal) => reach('span?' + new URLSearchParams({
     identity, offset: String(from), length: String(length), relay: '1' }), { redirect: 'error', signal });
   const codeOf = body => JSON.parse(body)?.code;
   const read = rangeReader(ask, codeOf);
   read.call = async (name, args) => {
-    const response = await fetch(base + 'call', { method: 'POST', redirect: 'error',
+    const response = await reach('call', { method: 'POST', redirect: 'error',
       headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, arguments: args }) });
     const answer = await response.json();
     if (!response.ok) throw Object.assign(new Error('Files refused ' + name + ' (' + answer.code + ')'), { code: answer.code });
@@ -222,7 +320,7 @@ export async function directReader(road = roadOf()) {
 export async function readerFor({ cli, invoked } = {}, environment = process.env) {
   const road = roadOf(environment);
   if (road.road === 'direct') {
-    try { return Object.assign(await directReader(road), { road: 'direct' }); } catch (error) {
+    try { return Object.assign(await directReader(road, environment), { road: 'direct' }); } catch (error) {
       // A program here that can not start (an older build without serve-reads, no vault answer) leaves the engine's road.
       if (environment.FILES_ROAD === 'direct' || !cli) throw error;
       process.stderr.write('files-stream: the direct road did not start (' + error.message + '); reading through the engine\n');

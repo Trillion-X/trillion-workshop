@@ -12,8 +12,10 @@
 //   live-namespace send-files --state FOLDER [--settings FILE] --list FILE|- [--in-flight N] [--batch N] [--priority interactive|bulk]   put many files of this
 //                        computer into the person's Files: bytes several at once, rows a batch at once, each identity once
 //                        (src/serve/send_files.rs)
-//   live-namespace serve-reads --state FOLDER [--settings FILE]   read the person's Files on this computer with no engine between:
-//                        span bytes raw and any account files call, on one loopback port under a random path (src/serve/reads.rs);
+//   live-namespace serve-reads --state FOLDER [--settings FILE] --stream-version N [--idle-seconds N]   read the person's Files on this
+//                        computer with no engine between: span bytes raw and any account files call, on one loopback port under a
+//                        random path (src/serve/reads.rs), until stdin ends or, with --idle-seconds, until idle that long (a run
+//                        every stream shares);
 //                        refused unless this program is built from the placed Workshop's source (src/source_identity.rs)
 //
 // A credential is never an argument: the engine attaches the person's `files-store` connection (and the database's own) to the run on
@@ -39,7 +41,7 @@ use std::{
     sync::Arc,
 };
 
-const USAGE: &str = "usage: live-namespace mcp --state FOLDER [--settings FILE] [--computer JSON] | serve-shares --state FOLDER [--settings FILE] | account-files-bind [show] --state FOLDER [--settings FILE] | rows --state FOLDER (--login-fd N | --sqlite FILE) | import-index --from FOLDER --origin ID --state FOLDER (--login-fd N | --sqlite FILE) [--under FOLDER] [--batch N] [--look] | send-files --state FOLDER [--settings FILE] --list FILE|- [--in-flight N] [--batch N] | serve-reads --state FOLDER [--settings FILE] --stream-version N";
+const USAGE: &str = "usage: live-namespace mcp --state FOLDER [--settings FILE] [--computer JSON] | serve-shares --state FOLDER [--settings FILE] | account-files-bind [show] --state FOLDER [--settings FILE] | rows --state FOLDER (--login-fd N | --sqlite FILE) | import-index --from FOLDER --origin ID --state FOLDER (--login-fd N | --sqlite FILE) [--under FOLDER] [--batch N] [--look] | send-files --state FOLDER [--settings FILE] --list FILE|- [--in-flight N] [--batch N] | serve-reads --state FOLDER [--settings FILE] --stream-version N [--idle-seconds N]";
 
 enum Command {
     Serve { state: PathBuf, settings: Option<PathBuf>, computer: Value },
@@ -48,7 +50,7 @@ enum Command {
     Rows { state: PathBuf, kept: serve::rows::Kept },
     Import { from: PathBuf, origin: String, state: PathBuf, kept: serve::rows::Kept, under: Option<String>, batch: usize, look: bool },
     Send { state: PathBuf, settings: Option<PathBuf>, list: PathBuf, in_flight: usize, batch: usize, bulk: bool },
-    Reads { state: PathBuf, settings: Option<PathBuf> },
+    Reads { state: PathBuf, settings: Option<PathBuf>, idle: Option<std::time::Duration> },
 }
 
 /// The `--state` and `--settings` flags of a command; with no `--settings`, the settings the program was built with.
@@ -127,18 +129,25 @@ fn parse(args: &[String]) -> Result<Command, String> {
             Ok(Command::Import { from: from.ok_or(USAGE)?, origin: origin.ok_or(USAGE)?, state: state.ok_or(USAGE)?, kept: kept.ok_or(USAGE)?, under, batch, look })
         }
         "serve-reads" => {
-            let (mut state, mut settings, mut stream) = (None, None, None);
+            let (mut state, mut settings, mut stream, mut idle) = (None, None, None, None);
             let mut rest = args[1..].iter();
             while let Some(flag) = rest.next() {
                 match (flag.as_str(), rest.next()) {
                     ("--state", Some(folder)) => state = Some(PathBuf::from(folder)),
                     ("--settings", Some(file)) => settings = Some(PathBuf::from(file)),
                     ("--stream-version", Some(version)) => stream = Some(version.parse::<u64>().map_err(|_| USAGE)?),
+                    ("--idle-seconds", Some(seconds)) => {
+                        let seconds = seconds.parse::<u64>().map_err(|_| USAGE)?;
+                        if seconds == 0 {
+                            return Err(USAGE.into());
+                        }
+                        idle = Some(std::time::Duration::from_secs(seconds));
+                    }
                     _ => return Err(USAGE.into()),
                 }
             }
             serve::reads::stream_is_current(stream)?;
-            Ok(Command::Reads { state: state.ok_or(USAGE)?, settings })
+            Ok(Command::Reads { state: state.ok_or(USAGE)?, settings, idle })
         }
         "send-files" => {
             let (mut state, mut settings, mut list, mut in_flight, mut batch, mut bulk) = (None, None, None, 8, 1000, false);
@@ -195,12 +204,12 @@ fn run(command: Command) -> Result<(), String> {
             println!("{}", serde_json::json!({"added": added, "skipped": skipped}));
             Ok(())
         }
-        Command::Reads { state, settings } => {
+        Command::Reads { state, settings, idle } => {
             // A copy of the Files reader never runs: only a program built from the placed Workshop's source serves reads.
             live_namespace::source_identity::refuse_unless_placed(live_namespace::BUILT_FROM, live_namespace::source_identity::placed_tool().as_deref())?;
             let settings = Settings::read_or_shipped(settings.as_deref()).map_err(|error| error.to_string())?;
             let namespace = Arc::new(Namespace::open(&settings, &state, Value::Null).map_err(|error| error.to_string())?);
-            serve::reads::run(namespace).map_err(|error| error.to_string())
+            serve::reads::run(namespace, idle).map_err(|error| error.to_string())
         }
         Command::Send { state, settings, list, in_flight, batch, bulk } => {
             let settings = Settings::read_or_shipped(settings.as_deref()).map_err(|error| error.to_string())?;
@@ -256,6 +265,10 @@ mod tests {
         }
         assert!(matches!(parse(&words(&["serve-reads", "--state", "/s", "--stream-version", &least.to_string()])), Ok(Command::Reads { .. })));
         assert!(matches!(parse(&words(&["serve-reads", "--state", "/s", "--stream-version", &(least + 1).to_string()])), Ok(Command::Reads { .. })));
+        let shared = parse(&words(&["serve-reads", "--state", "/s", "--stream-version", &least.to_string(), "--idle-seconds", "600"]));
+        assert!(matches!(shared, Ok(Command::Reads { idle: Some(idle), .. }) if idle == std::time::Duration::from_secs(600)));
+        assert!(matches!(parse(&words(&["serve-reads", "--state", "/s", "--stream-version", &least.to_string()])), Ok(Command::Reads { idle: None, .. })));
+        assert!(parse(&words(&["serve-reads", "--state", "/s", "--stream-version", &least.to_string(), "--idle-seconds", "0"])).is_err());
     }
 
     #[test]
