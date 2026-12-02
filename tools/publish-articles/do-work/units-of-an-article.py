@@ -5,7 +5,10 @@
 #   judges, so every published word is checked against the person's rules before the row is written: the title, the
 #   description (the page's meta description), the course call to action, every section heading, paragraph and list item
 #   (or the body markdown's paragraphs when there are no sections), every short-version line, and every source's label and
-#   title. A source's excerpt is a quote of a recording and is not the writer's words, so it is not a unit.
+#   title. A source's excerpt is a quote of a recording and is not the writer's words, so it is not a unit. A section's
+#   {"quote": ...} block (a "> " line) is another person's words kept exactly as they said them, so it is not a unit
+#   either: the person's voice rules (first person, no dashes, banned words) must never refuse or rewrite someone else's
+#   quotation. The workflow's model check still reads the whole article, quotes included.
 #
 # USE
 #   python3 -I units-of-an-article.py ARTICLE_JSON
@@ -13,7 +16,8 @@
 #   {"id": "<slug>|<field path>", "kind": "article", "text": ...}.
 #
 # NON-NEGOTIABLE INVARIANTS
-#   1. Every published text field is a unit; a field the page shows is never skipped.
+#   1. Every published text field in the writer's own words is a unit; a field the page shows is never skipped, except
+#      another person's words (a source excerpt, a quote block).
 #   2. Nothing is read or written anywhere; the answer is the printed JSON alone.
 import json
 import sys
