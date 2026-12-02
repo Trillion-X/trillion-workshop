@@ -234,7 +234,7 @@ test('the stream names its version to the program, which refuses an older stream
   // A copy from before versions starts the program with no --stream-version: refused, naming where the current stream is.
   const old = spawnSync(process.execPath, [fake, 'serve-reads', '--state', '/nowhere', '--settings', settings], { encoding: 'utf8', input: '' });
   assert.notEqual(old.status, 0);
-  assert.match(old.stderr, /older than this program serves .*files-stream\.mjs on main/);
+  assert.match(old.stderr, /older than this program serves .*files-stream\.mjs in the Workshop place of this computer/);
   const older = spawnSync(process.execPath, [fake, 'serve-reads', '--state', '/nowhere', '--stream-version', String(least - 1)], { encoding: 'utf8', input: '' });
   assert.notEqual(older.status, 0);
 });

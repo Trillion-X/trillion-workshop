@@ -109,6 +109,9 @@ pub struct CallControl {
     /// gives its answer at its first byte; a raw piece (`write_file_piece` `content_file`) is read from the run's own folder. None,
     /// and both are refused.
     byte_results: Option<ByteResults>,
+    /// The bytes of this call go to a relay that hands them on and counts what it hands on itself (`serve-reads` under
+    /// do-work/files-stream.mjs, which tells its deliveries with `delivered`): `read_range_into` then counts no delivery.
+    relayed: bool,
 }
 
 /// Where a run's raw bytes are (`CallControl::with_byte_results`).
@@ -128,6 +131,7 @@ impl Default for CallControl {
             share_origin: None,
             idle: None,
             byte_results: None,
+            relayed: false,
         }
     }
 }
@@ -147,7 +151,15 @@ impl CallControl {
             share_origin: None,
             idle: None,
             byte_results: None,
+            relayed: false,
         }
+    }
+
+    /// The same control for a relay: the bytes go to a reader that hands them on and tells its own deliveries, so this call counts
+    /// none (`read_range_into`).
+    pub fn relayed(mut self) -> Self {
+        self.relayed = true;
+        self
     }
 
     /// The same control with `idle` as the longest one store socket read or write may wait for progress (DATA
@@ -225,6 +237,8 @@ pub const UPLOADS: &str = "@namespace/uploads";
 pub const HOME: &str = "@namespace/home";
 /// The account's own usage counts, one row per UTC day (`usage.rs`).
 pub const USAGE: &str = "@namespace/usage";
+/// Each process's own reads from the byte store and deliveries for the account, one row per process (`usage.rs`).
+pub const READERS: &str = "@namespace/readers";
 /// Files deleted for good, noted for the byte release (`release.rs`): id = file identity.
 pub const RELEASE_NOTED: &str = "@account-files/release/noted";
 /// Stored objects waiting to be removed (`release.rs`): id = `release::row_id(origin, key)`.
@@ -265,6 +279,7 @@ pub const MOST_LOOK_BYTES: usize = 256 * 1024;
 pub const SET_ASIDE_KIND: &str = "namespace-set-aside";
 pub const HOME_KIND: &str = "namespace-home";
 pub const USAGE_KIND: &str = "namespace-usage-day";
+pub const READER_KIND: &str = "namespace-reader";
 pub const RELEASE_NOTED_KIND: &str = "files-release-noted";
 pub const RELEASE_KEY_KIND: &str = "files-release-key";
 pub const RELEASED_KIND: &str = "files-released";
@@ -1679,7 +1694,27 @@ impl AccountFiles {
 
     /// `length` bytes of `file` from `offset`, written to `out` in order as the store sends them: the range's first byte goes on as
     /// soon as it comes, never after its last. On a failure `out` may hold the first part of the range.
+    ///
+    /// Every byte the program hands to anyone passes here (a span, a whole file read window by window, a share's bytes), so a range
+    /// handed on whole is counted delivered here, once (`Admission::delivered`, the reader row of `usage.rs`), unless the call is a
+    /// relay's (`CallControl::relayed`), whose reader tells its own deliveries. Bytes read from the store and not handed on are
+    /// then what the reader row shows read and not delivered.
     pub fn read_range_into(
+        &self,
+        file: &Record,
+        offset: u64,
+        length: u64,
+        out: &mut (dyn Write + Send),
+    ) -> Answer<()> {
+        self.write_range_into(file, offset, length, out)?;
+        if !self.control.relayed {
+            self.control.admission.delivered(length);
+        }
+        Ok(())
+    }
+
+    /// `read_range_into` without its count of the delivery.
+    fn write_range_into(
         &self,
         file: &Record,
         offset: u64,

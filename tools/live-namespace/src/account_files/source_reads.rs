@@ -323,6 +323,12 @@ impl Admission {
         }
     }
 
+    /// After a range is handed to whoever asked for it: its bytes counted delivered for the account (the reader row of
+    /// `usage.rs`). A handle that counts for no account counts nothing.
+    pub fn delivered(&self, bytes: u64) {
+        if let Some(tally) = &self.1 { tally.delivered(bytes); }
+    }
+
     /// Before a write is sent: refused when there is no byte check or the allowance cannot cover it.
     pub fn admit_write(&self, bytes: u64) -> Result<(), ObjectError> {
         match &self.0 {

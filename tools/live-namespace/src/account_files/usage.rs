@@ -41,12 +41,29 @@
 // folder made between a count and its flush carries that pending file, so its counts would reach both copies' rows.
 // `stored_bytes` is set to the store's level when a row is written, also for a day a write in flight was left on.
 // The flush period is DATA (`account-files-routes.json` `usage.flush_seconds`).
+//
+// The reader row (Dec 2 2026). Besides the account's day rows, each process that reads Files for an account keeps one row of its
+// own in that account's store (`@namespace/readers`, kind `namespace-reader`, id `<computer>:<pid>:<started_at_ms>`): the bytes
+// this process read from the byte store for the account and the bytes it handed on (`delivered_bytes`, counted once where every
+// handed-on range passes, `AccountFiles::read_range_into`, or told by a relay that hands them on itself, `serve-reads`
+// `delivered`), with the program, the source it is built from and the process's start, as running-programs reads it (BSD start
+// time, so a pause names the same program). Why: on Dec 2 2026 Files read 496 GB from the byte store by 10 AM CST for far fewer
+// bytes delivered, and copies of the reader kept running after the fix; the day row shows how much was read, not by whom, nor
+// how much of it reached anyone. The hourly comparison (workflow:compare-files-reads-with-deliveries-each-hour) reads these rows.
+// - The reader row is this process's alone: only it writes its id, with absolute counts (never an add), so a retried or repeated
+//   write is the same row, and no journal is needed. It is written by the same flush, when its counts changed, and at the end of
+//   a `serve-reads` run (`flush_now`).
+// - Its counts are in this process's memory only (they are about this process), so a tally that has read or delivered in this
+//   process stays in the registry for the life of the process (one per account it serves).
+// - The day row is not changed: a program built before the reader row still rewrites a day row from the fields it knows, so a
+//   new field there would be dropped by every older program's flush. Reads by programs that keep no reader row are the day
+//   row's `source_bytes_read` less the reader rows' reads.
 
 // AI Assistant Directive:
 // The extensive documentation in this codebase is a critical design feature.
 // You are forbidden from simplifying or removing it. Maintain and extend this detail.
 
-use super::{FILE_KIND, USAGE, USAGE_KIND};
+use super::{FILE_KIND, READERS, READER_KIND, USAGE, USAGE_KIND};
 use crate::store::{Error, Mutation, Store};
 use serde_json::{json, Value};
 use std::{
@@ -199,10 +216,26 @@ pub struct Tally {
     words: Words,
     /// The one flush of this tally in this process (the file lock is the one across processes).
     flushing: Mutex<()>,
+    /// This process's own reads and deliveries for the account: its reader row.
+    process: ProcessCounts,
 }
 
 impl Default for Tally {
-    fn default() -> Self { Self { words: Words::heap(), flushing: Mutex::new(()) } }
+    fn default() -> Self { Self { words: Words::heap(), flushing: Mutex::new(()), process: ProcessCounts::default() } }
+}
+
+/// The bytes this process read from the byte store for one account and the bytes it handed on, and the pair its reader row
+/// last carried.
+#[derive(Default)]
+struct ProcessCounts {
+    read: AtomicU64,
+    delivered: AtomicU64,
+    written: Mutex<(u64, u64)>,
+}
+
+impl ProcessCounts {
+    fn now(&self) -> (u64, u64) { (self.read.load(Ordering::Acquire), self.delivered.load(Ordering::Acquire)) }
+    fn any(&self) -> bool { self.now() != (0, 0) }
 }
 
 impl Tally {
@@ -210,7 +243,7 @@ impl Tally {
     /// outlives this process), else in memory.
     fn at(path: Option<PathBuf>) -> Self {
         if let Some(words) = path.as_deref().and_then(Words::mapped) {
-            return Self { words, flushing: Mutex::new(()) };
+            return Self { words, flushing: Mutex::new(()), process: ProcessCounts::default() };
         }
         let _ = path;
         Self::default()
@@ -221,7 +254,14 @@ impl Tally {
     /// Bytes the admitted handle wrote to a store for this account.
     pub fn stored(&self, bytes: u64) { self.add(STORED, bytes); }
     /// Bytes the admitted handle observed read from a source for this account.
-    pub fn read(&self, bytes: u64) { self.add(READ, bytes); }
+    pub fn read(&self, bytes: u64) {
+        self.add(READ, bytes);
+        self.process.read.fetch_add(bytes, Ordering::Relaxed);
+    }
+    /// Bytes this process handed on to whoever asked for them, for this account (its reader row only).
+    pub fn delivered(&self, bytes: u64) { self.process.delivered.fetch_add(bytes, Ordering::Relaxed); }
+    /// This process's reads from the byte store and deliveries for this account, as its reader row will carry them.
+    pub fn this_process(&self) -> (u64, u64) { self.process.now() }
     /// One tool run that worked `ms` milliseconds for this account.
     pub fn worked(&self, ms: u64) {
         self.add(WORK_MS, ms);
@@ -301,11 +341,11 @@ impl Meters {
         tallies.entry(place).or_insert_with(|| (Arc::new(Tally::at(pending_file(state_root, account))), store.clone())).0.clone()
     }
 
-    /// Every account with a nonzero count, its tally and its rows. An account whose tally is empty and held by no live call
-    /// leaves the registry.
+    /// Every account with a nonzero count, its tally and its rows. An account whose tally is empty, held by no live call and
+    /// never read or delivered in this process leaves the registry (one that did keeps its reader row's counts).
     fn counted(&self) -> Vec<(Place, Arc<Tally>, Store)> {
         let mut tallies = self.tallies.write().unwrap_or_else(|poisoned| poisoned.into_inner());
-        tallies.retain(|_, (tally, _)| Arc::strong_count(tally) > 1 || !tally.is_idle());
+        tallies.retain(|_, (tally, _)| Arc::strong_count(tally) > 1 || !tally.is_idle() || tally.process.any());
         tallies.iter().filter(|(_, (tally, _))| !tally.is_idle()).map(|(place, (tally, store))| (place.clone(), tally.clone(), store.clone())).collect()
     }
 }
@@ -331,7 +371,113 @@ pub fn flush(meters: &Meters, day: &str, at: &str) -> Flushed {
             Err(_) => flushed.carried += 1,
         }
     }
+    let readers: Vec<(Arc<Tally>, Store)> = meters.tallies.read().unwrap_or_else(|poisoned| poisoned.into_inner())
+        .values().filter(|(tally, _)| tally.process.any()).map(|(tally, store)| (tally.clone(), store.clone())).collect();
+    for (tally, store) in readers {
+        // A reader row that is not written now is written by the next flush, with the counts it then has.
+        let _ = write_reader_row(&tally, &store, this_reader(), at);
+    }
     flushed
+}
+
+/// One flush now, of every account this process counted, with today's day: the end of a run that would otherwise leave its last
+/// counts to a flush that never comes.
+pub fn flush_now() -> Flushed {
+    let now = chrono::Utc::now();
+    flush(&Meters::global(), &now.format("%Y-%m-%d").to_string(), &now.to_rfc3339_opts(chrono::SecondsFormat::Millis, true))
+}
+
+/// Which process a reader row is about: the computer, the process and its start (as running-programs reads it), and the program.
+pub struct Reader {
+    pub id: String,
+    pub computer: String,
+    pub pid: u32,
+    pub started_at_ms: u64,
+    pub program: String,
+    pub command: String,
+}
+
+/// This process as a reader, found once.
+pub fn this_reader() -> &'static Reader {
+    static READER: OnceLock<Reader> = OnceLock::new();
+    READER.get_or_init(|| {
+        let pid = std::process::id();
+        let computer = host_name();
+        let started_at_ms = started_at_ms(pid).unwrap_or_else(|| {
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_millis() as u64)
+        });
+        Reader {
+            id: format!("{computer}:{pid}:{started_at_ms}"),
+            computer,
+            pid,
+            started_at_ms,
+            program: std::env::current_exe().map(|path| path.display().to_string()).unwrap_or_default(),
+            command: std::env::args().nth(1).unwrap_or_default(),
+        }
+    })
+}
+
+/// This computer's name, as the system gives it.
+fn host_name() -> String {
+    let mut name = [0u8; 256];
+    // SAFETY: `name` is writable for its whole length, and the system writes at most that many bytes.
+    let done = unsafe { libc::gethostname(name.as_mut_ptr().cast(), name.len()) } == 0;
+    let end = name.iter().position(|byte| *byte == 0).unwrap_or(name.len());
+    if done { String::from_utf8_lossy(&name[..end]).into_owned() } else { String::new() }
+}
+
+/// When the process `pid` started, in milliseconds since 1970, the way running-programs reads it (the BSD start seconds and
+/// microseconds of `proc_pidinfo`), so a reader row names the program a pause or stop checks it is.
+#[cfg(target_os = "macos")]
+fn started_at_ms(pid: u32) -> Option<u64> {
+    let mut info: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
+    let size = std::mem::size_of::<libc::proc_bsdinfo>() as libc::c_int;
+    // SAFETY: `info` is a whole `proc_bsdinfo` the call writes at most `size` bytes of.
+    let wrote = unsafe { libc::proc_pidinfo(pid as libc::c_int, libc::PROC_PIDTBSDINFO, 0, (&mut info as *mut libc::proc_bsdinfo).cast(), size) };
+    (wrote == size).then(|| info.pbi_start_tvsec * 1000 + info.pbi_start_tvusec / 1000)
+}
+
+/// Other systems: the start this process saw first (the reader row's id stays one per process).
+#[cfg(not(target_os = "macos"))]
+fn started_at_ms(_pid: u32) -> Option<u64> { None }
+
+/// Write `reader`'s row for the account of `tally` into `store` when its counts changed since the row last carried them: true
+/// when it wrote. Only this process writes this id, by compare-and-set on the version it read.
+fn write_reader_row(tally: &Tally, store: &Store, reader: &Reader, at: &str) -> Result<bool, Error> {
+    let mut written = tally.process.written.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let (read, delivered) = tally.process.now();
+    if *written == (read, delivered) {
+        return Ok(false);
+    }
+    let value = json!({
+        "kind": READER_KIND,
+        "computer": reader.computer,
+        "pid": reader.pid,
+        "started_at_ms": reader.started_at_ms,
+        "program": reader.program,
+        "command": reader.command,
+        "built_from": crate::BUILT_FROM,
+        "source_bytes_read": read,
+        "delivered_bytes": delivered,
+        "updated_at": at,
+    });
+    let mut last = crate::cause!(Error::Unavailable);
+    for _ in 0..MOST_ATTEMPTS {
+        let (version, _) = store.held_record_with_version(READERS, &reader.id)?;
+        let mutation = Mutation {
+            id: reader.id.clone(), expected_version: version, request_key: format!("reader:{}:{version}", reader.id), deleted: false,
+            value: value.clone(),
+        };
+        match store.mutate(READERS, mutation) {
+            Ok(_) => {
+                *written = (read, delivered);
+                return Ok(true);
+            }
+            Err(Error::Conflict(_)) => last = crate::cause!(Error::Conflict),
+            Err(error) => return Err(error),
+        }
+    }
+    Err(last)
 }
 
 /// One account's flush, exactly once whatever process dies where: first the write a death left in flight, then the
@@ -738,5 +884,48 @@ mod tests {
         assert_eq!(tally.peek().source_bytes_read, 1);
         assert_eq!((day_word("2026-11-04"), day_text(20261104).as_deref()), (Some(20261104), Some("2026-11-04")));
         assert_eq!((day_word("2026-1-04"), day_text(0)), (None, None));
+    }
+
+    #[test]
+    fn a_reader_row_carries_this_process_reads_and_deliveries_and_is_written_only_when_they_change() {
+        let store = store();
+        let tally = Tally::default();
+        let reader = Reader { id: "mac:42:1000".into(), computer: "mac".into(), pid: 42, started_at_ms: 1000, program: "/p".into(), command: "serve-reads".into() };
+        assert!(!write_reader_row(&tally, &store, &reader, "t0").unwrap(), "nothing read, nothing written");
+        tally.read(4096);
+        tally.delivered(1024);
+        assert_eq!(tally.this_process(), (4096, 1024));
+        assert!(write_reader_row(&tally, &store, &reader, "t1").unwrap());
+        assert!(!write_reader_row(&tally, &store, &reader, "t2").unwrap(), "the same counts are not written again");
+        tally.delivered(3072);
+        assert!(write_reader_row(&tally, &store, &reader, "t3").unwrap());
+        let (_, row) = store.held_record_with_version(READERS, "mac:42:1000").unwrap();
+        let row = row.unwrap().value;
+        assert_eq!((row["source_bytes_read"].as_u64(), row["delivered_bytes"].as_u64()), (Some(4096), Some(4096)));
+        assert_eq!((row["kind"].as_str(), row["pid"].as_u64(), row["started_at_ms"].as_u64()), (Some(READER_KIND), Some(42), Some(1000)));
+        assert_eq!(row["built_from"].as_str(), Some(crate::BUILT_FROM));
+        // A delivery is this process's alone: the day row's counts are not changed by it.
+        assert_eq!(tally.peek().source_bytes_read, 4096);
+    }
+
+    #[test]
+    fn a_tally_this_process_read_with_stays_for_its_reader_row() {
+        let meters = Meters::default();
+        let folder = tempfile::tempdir().unwrap();
+        let store = store();
+        meters.tally(folder.path(), &store, "account").read(10);
+        flush(&meters, "2026-12-02", "t");
+        assert_eq!(meters.counted().len(), 0, "its day counts are written");
+        assert_eq!(meters.tallies.read().unwrap().len(), 1, "it is kept: its reader row still counts from it");
+        assert_eq!(meters.tally(folder.path(), &store, "account").this_process(), (10, 0));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn this_process_starts_when_running_programs_says_it_did() {
+        let started = started_at_ms(std::process::id()).unwrap();
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+        assert!(started <= now && now - started < 24 * 3600 * 1000);
+        assert_eq!(this_reader().id, format!("{}:{}:{}", this_reader().computer, std::process::id(), started));
     }
 }
