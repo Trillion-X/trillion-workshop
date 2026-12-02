@@ -92,29 +92,58 @@ export function takesUnassigned(item, shapes = []) {
  * name, or the person whose engine runs here), { id_ends_with } every actor whose id ends so (the chats and programs on this
  * computer, ai:<who>-on-<computer> as the shell command of tools/use-your-tools-from-a-shell names them), and an optional
  * `when`, a task shape as take_unassigned_when reads one (takesUnassigned), keeps the row to the tasks that fit it (the
- * waiting steps of workflow runs, say, and not every task handed between chats). A task addressed to one of them is this
- * computer's to take: its taker takes it acting for that actor (the shared take's acting_for, kept on the task as
- * taken_for), and its chosen AI does it, whether that actor still runs or not. A waiting workflow step is addressed to the
- * actor that started its run, so the computer that actor is on takes it. Pure.
+ * waiting steps of workflow runs, say, and not every task handed between chats). A row's optional `its_chat`
+ * ({ from_id: a pattern whose groups `chat` and `session` are a `chats` row id and the end of its session id }) holds the
+ * row only while the actor's own chat is gone or stalled (liveActorChats): a chat still working its own steps is never
+ * taken from. A task addressed to one of them is this computer's to take: its taker takes it acting for that actor (the
+ * shared take's acting_for, kept on the task as taken_for), and its chosen AI does it. A waiting workflow step is addressed
+ * to the actor that started its run, so the computer that actor is on takes it. Pure.
  */
 export function actsForRows(settings) {
   const rows = settings.tasks?.acts_for ?? [];
-  if (!Array.isArray(rows)) throw new Error('tasks.acts_for must be a list of { id } or { id_ends_with }, each with an optional when.');
+  if (!Array.isArray(rows)) throw new Error('tasks.acts_for must be a list of { id } or { id_ends_with }, each with an optional when and its_chat.');
   return rows.map(row => {
-    const named = Object.keys(row ?? {}).filter(key => key !== 'when');
+    const named = Object.keys(row ?? {}).filter(key => key !== 'when' && key !== 'its_chat');
     const value = row?.[named[0]];
     if (named.length !== 1 || !['id', 'id_ends_with'].includes(named[0]) || typeof value !== 'string' || !value.trim()
-      || (row.when !== undefined && (!row.when || typeof row.when !== 'object' || Array.isArray(row.when)))) {
-      throw new Error('tasks.acts_for: each row is { id: "<actor id>" } or { id_ends_with: "<end of actor ids>" }, with an optional when: a task shape.');
+      || (row.when !== undefined && (!row.when || typeof row.when !== 'object' || Array.isArray(row.when)))
+      || (row.its_chat !== undefined && typeof row.its_chat?.from_id !== 'string')) {
+      throw new Error('tasks.acts_for: each row is { id: "<actor id>" } or { id_ends_with: "<end of actor ids>" }, with an optional when: a task shape, and an optional its_chat: { from_id }.');
     }
     takesUnassigned({}, row.when ? [row.when] : []);
     return row;
   });
 }
-/** The first of the task's assignees this computer acts for (actsForRows, each row's `when` fitting the task), or null. Pure. */
-export function actedFor(settings, item) {
+const actsForId = (row, id) => (row.id !== undefined ? row.id === id : id.endsWith(row.id_ends_with));
+/** The first of the task's assignees this computer acts for (actsForRows, each row's `when` fitting the task, and a row with
+ *  its_chat only for an actor not in `live`, liveActorChats), or null. Pure. */
+export function actedFor(settings, item, live = new Set()) {
   const rows = actsForRows(settings).filter(row => !row.when || takesUnassigned(item, [row.when]));
-  return (item?.assignees ?? []).find(id => typeof id === 'string' && rows.some(row => (row.id !== undefined ? row.id === id : id.endsWith(row.id_ends_with)))) ?? null;
+  return (item?.assignees ?? []).find(id => typeof id === 'string' && rows.some(row => actsForId(row, id) && !(row.its_chat && live.has(id)))) ?? null;
+}
+
+/** The file an actor's own chat keeps (its acts_for row's its_chat.from_id read out of its id, and the `chats` row the
+ *  `chat` group names, its session_file with `*` and the session's end), or null when the id or the chat row says none. Pure. */
+export function chatFileOfActor(settings, row, id) {
+  const found = new RegExp(row.its_chat.from_id).exec(id);
+  const chat = found?.groups?.session && settings.chats.find(item => item.id === found.groups.chat);
+  return chat?.session_file ? home(fill(chat.session_file, { session: `*${found.groups.session}` })) : null;
+}
+
+/** The actors among `ids` whose own chat is still live, for acts_for rows that name its_chat: its chat file was written within
+ *  chat_idle_minutes (the same fact findChats reads), or which chat is its cannot be told. A chat whose file is gone, or
+ *  that has written nothing for chat_idle_minutes, has stalled or ended, and its steps may be taken for it. */
+export function liveActorChats(settings, ids, nowMs) {
+  const live = new Set();
+  const rows = actsForRows(settings).filter(row => row.its_chat);
+  for (const id of ids) {
+    for (const row of rows.filter(one => typeof id === 'string' && actsForId(one, id))) {
+      const pattern = chatFileOfActor(settings, row, id);
+      const newest = pattern ? Math.max(-Infinity, ...matchFiles(pattern).map(file => statSync(file).mtimeMs)) : Infinity;
+      if (nowMs - newest < settings.chat_idle_minutes * 60_000) live.add(id);
+    }
+  }
+  return live;
 }
 // A task shape (take_unassigned_when, an acts_for row's when) as the tests a store filters by: a list of values is `in`, true
 // and false are `holds`.
@@ -513,7 +542,7 @@ export async function finishTurn(call, settings, { job, read, out, outPath, logP
  *   runnable(row): whether a settings row's program is installed where Trillion looks (default: every row is)
  * → { start: [{ handoff_id, mode, agent_id, command, cwd, prompt, source_id? }], left: { reason: count } }
  */
-export function plan({ open, agents, settings, started, today, running, chats, agent_id, computer, now, triaged = null, runnable = () => true }) {
+export function plan({ open, agents, settings, started, today, running, chats, agent_id, computer, now, triaged = null, runnable = () => true, liveChats = new Set() }) {
   // What the person said themselves (a share from their phone, their own message: priority at or above
   // src/inbound-words.json from_person) goes first and is never held by daily_cap, only by the free slots.
   const own = isOwnWork;
@@ -544,9 +573,9 @@ export function plan({ open, agents, settings, started, today, running, chats, a
     // names nobody is taken where its chat is (the session's own computer is its address), or, for a new chat, by whichever
     // computer takes it first.
     if (item.task && item.assignees.length === 0 && !turn && !takesUnassigned(item, settings.tasks?.take_unassigned_when ?? [])) { leave('handed to nobody'); continue; }
-    const named = item.task ? item.assignees.length > 0 && !item.assignees.includes(agent_id) && !actedFor(settings, item)
+    const named = item.task ? item.assignees.length > 0 && !item.assignees.includes(agent_id) && !actedFor(settings, item, liveChats)
       : Boolean(item.to_agent) && sourceOwners.get(source_id) !== item.to_agent;
-    if (named) { leave('handed to a named agent'); continue; }
+    if (named) { leave(item.task && actedFor(settings, item) ? 'its chat is still live' : 'handed to a named agent'); continue; }
     // With a triage step (settings.triage, harness/triage-open-work.mjs), only work it sorted as real work is run.
     if (triaged && !own(item) && !item.input?.arrived?.from_person && !(item.to_agent && sourceOwners.get(source_id) === item.to_agent)
       && !String(item.from_agent ?? '').startsWith(settings.triage.agent_id_prefix)) {
@@ -608,7 +637,7 @@ export function plan({ open, agents, settings, started, today, running, chats, a
     if (item.task) {
       job.job_contract = taskContract(item, settings);
       // The actor this computer takes it for: one of its assignees it acts for, when the task does not name this worker.
-      if (item.assignees.length > 0 && !item.assignees.includes(agent_id)) job.acting_for = actedFor(settings, item);
+      if (item.assignees.length > 0 && !item.assignees.includes(agent_id)) job.acting_for = actedFor(settings, item, liveChats);
     }
     job.own = own(item);
     start.push(job);
@@ -1015,7 +1044,8 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     else if (runnable(row) && had) { trouble(id, null); programChanged = true; }
   }
   if (programChanged) await republish();
-  const planned = plan({ open: selected, agents, settings, started: new Map([...current].filter(([id]) => !attempts.has(id))), today, running, chats, agent_id, computer, now: nowIso, triaged, runnable });
+  const liveChats = liveActorChats(settings, new Set(selected.flatMap(item => item.assignees ?? [])), now().getTime());
+  const planned = plan({ open: selected, agents, settings, started: new Map([...current].filter(([id]) => !attempts.has(id))), today, running, chats, agent_id, computer, now: nowIso, triaged, runnable, liveChats });
   log({ did: 'planned', open: selected.length, starting: planned.start.map(job => job.handoff_id), left: planned.left });
   // The card is what makes this taker addressable (give --to refuses an id the store holds no record for) and ready (its
   // live.seen_at): it is published before work starts, and on any pass where it is older than card.refresh_minutes. Published

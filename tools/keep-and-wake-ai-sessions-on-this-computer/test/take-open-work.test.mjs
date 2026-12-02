@@ -4,10 +4,10 @@
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { accountCaller, actedFor, chatOf, envOf, eachLine, findChats, limitResetAt, listOpenWork, readPage, plan, releaseHeld, resultFileOf, restUntil, runPass, startedRecords, tailOf, takerCard, takesUnassigned, withComputerArgs, withWorkMcp } from '../harness/take-open-work.mjs';
+import { accountCaller, actedFor, chatFileOfActor, chatOf, envOf, eachLine, findChats, limitResetAt, listOpenWork, readPage, plan, releaseHeld, resultFileOf, restUntil, runPass, startedRecords, tailOf, takerCard, takesUnassigned, withComputerArgs, withWorkMcp, liveActorChats } from '../harness/take-open-work.mjs';
 import { runTriage } from '../harness/triage-open-work.mjs';
 import settingsFile from '../harness/take-open-work.json' with { type: 'json' };
 
@@ -125,7 +125,7 @@ test('a computer declaring the engine step shape claims those steps naming nobod
   assert.match(bare.start[0].prompt, /earlier steps' answers\): none\. Write the result file/);
 });
 
-test('a step addressed to the actor that started its run is taken by the computer that actor is on, alive or gone; another computer leaves it', () => {
+test('a step addressed to the actor that started its run is taken by the computer that actor is on; another computer leaves it', () => {
   const me = 'ai:take-open-work-mac';
   // tasks.acts_for: the person whose engine runs here, and every chat or program named on this computer.
   const STEPS = { 'told_as.source': ['wf-step-answered', 'workflow-step-answered'] };
@@ -157,6 +157,40 @@ test('a step addressed to the actor that started its run is taken by the compute
   assert.throws(() => actedFor({ tasks: { acts_for: [{ id: 'a', when: ['x'] }] } }, addressed('s', 'a')), /each row is/);
   assert.throws(() => actedFor({ tasks: { acts_for: [{ id: 'a', when: { for: 'anyone' } }] } }, addressed('s', 'a')), /must be a list of values, true or false/);
   assert.throws(() => actedFor({ tasks: { acts_for: { id: 'a' } } }, addressed('s', 'a')), /must be a list/);
+});
+
+test('a step addressed to a chat is taken for it only once that chat has stalled or ended, never while it still works', t => {
+  const root = tempFolder(join(tmpdir(), 'take-open-work-')); t.after(() => rmSync(root, { recursive: true, force: true }));
+  const nowMs = Date.parse(NOW);
+  const STEPS = { 'told_as.source': ['wf-step-answered'] };
+  const chats = [{ ...settings.chats.find(row => row.id === 'claude-code'), session_file: `${root}/projects/*/{session}.jsonl` }, ...settings.chats.filter(row => row.id !== 'claude-code')];
+  const here = { ...settings, chats, max_concurrent: 10, tasks: { ...settings.tasks, acts_for: [{ id_ends_with: '-on-mac', when: STEPS, its_chat: { from_id: '^ai:(?<chat>[a-z0-9-]+?)-(?<session>[a-z0-9]{12})-on-' } }] } };
+  const chatFile = (session, minutesAgo) => {
+    const file = join(root, 'projects', 'a-project', `106e3b71-1c61-4fd2-b8a2-${session}.jsonl`);
+    mkdirSync(join(root, 'projects', 'a-project'), { recursive: true });
+    writeFileSync(file, '{}\n');
+    utimesSync(file, new Date(nowMs - minutesAgo * 60_000), new Date(nowMs - minutesAgo * 60_000));
+  };
+  chatFile('0a95cb9afc5c', 1);
+  chatFile('26d266e884cf', here.chat_idle_minutes + 1);
+  const step = (id, starter) => stepTask(id, { told_as: { source: 'wf-step-answered' } }, { assignees: [starter] });
+  const open = [
+    step('live', 'ai:claude-code-0a95cb9afc5c-on-mac'),
+    step('stalled', 'ai:claude-code-26d266e884cf-on-mac'),
+    step('gone', 'ai:claude-code-c85e9335c962-on-mac'),
+    step('untold', 'ai:lane-uploads-on-mac'),
+    step('no-file-kind', 'ai:opencode-1234567890ab-on-mac'),
+  ];
+  assert.equal(chatFileOfActor(here, here.tasks.acts_for[0], 'ai:claude-code-0a95cb9afc5c-on-mac'), `${root}/projects/*/*0a95cb9afc5c.jsonl`);
+  const live = liveActorChats(here, new Set(open.flatMap(item => item.assignees)), nowMs);
+  assert.deepEqual([...live].sort(), ['ai:claude-code-0a95cb9afc5c-on-mac', 'ai:lane-uploads-on-mac', 'ai:opencode-1234567890ab-on-mac']);
+  const { start, left } = plan({ ...base, agent_id: 'ai:take-open-work-mac', open, settings: here, liveChats: live });
+  assert.deepEqual(start.map(item => [item.handoff_id, item.acting_for]), [['stalled', 'ai:claude-code-26d266e884cf-on-mac'], ['gone', 'ai:claude-code-c85e9335c962-on-mac']]);
+  assert.deepEqual(left, { 'its chat is still live': 3 });
+  // Once the live chat stops writing for chat_idle_minutes, its step is taken.
+  chatFile('0a95cb9afc5c', here.chat_idle_minutes + 1);
+  assert.equal(liveActorChats(here, new Set(['ai:claude-code-0a95cb9afc5c-on-mac']), nowMs).size, 0);
+  assert.throws(() => actedFor({ tasks: { acts_for: [{ id: 'a', its_chat: {} }] } }, step('s', 'a')), /its_chat/);
 });
 
 test('a task whose step names checks is left before any claim, assigned or not, so no AI run is spent on an answer the finish would refuse', () => {
