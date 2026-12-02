@@ -33907,6 +33907,12 @@
     "node_modules/@noble/hashes"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "packages": [
+    "blake3"
+   ],
+   "at": "/opt/check-a-rendered-video/do-work"
   }
  ],
  "tool:measure-a-reference-video": [],

@@ -4,6 +4,8 @@ files the cutter wrote beside it), compared with a limit from the person's rows,
 No AI turn: judgment checks (rights, a claim against its result, writing rules) stay with a reader.
 
 usage: measure_a_cut.py --request REQUEST.json      (or the request as one JSON object on stdin)
+       measure_a_cut.py --request REQUEST.json --checker-report OUT.json    also writes the result as a checker report for a gate
+       measure_a_cut.py pins --request REQUEST.json    prints {check id: pin} as one JSON line, measuring nothing (see check_pins)
 
 The request:
   cut          the made video: a path, an http(s) URL, or a Files identity 1f:<64 hex> (read as byte ranges through the Workshop tool
@@ -638,6 +640,17 @@ def judged(value, relation, limit):
     return abs(value - target) <= tol + 1e-9
 
 
+def load_check(raw, rows):
+    """one check as it is measured: its fields read against its measure's, its rows read from the rows; the Refused saying why when it cannot be"""
+    try:
+        why = fields_problem(raw)
+        if why:
+            raise Refused(why)
+        return {k: from_rows(v, rows) for k, v in raw.items()}
+    except Refused as err:
+        return err
+
+
 def run(req, work):
     t0 = time.monotonic()
     rows = req.get('rows') or {}
@@ -660,17 +673,7 @@ def run(req, work):
         raise Refused('the request hands in words: the cut is always word-timed here (see word_timer), never by a word file')
     # every check is read before the cut is opened: its fields against its measure's, its rows from the rows, so a renamed key or a
     # missing row is named at load, for that check alone
-    loaded_checks = {}
-    for raw in checks:
-        if not isinstance(raw, dict):
-            continue
-        try:
-            why = fields_problem(raw)
-            if why:
-                raise Refused(why)
-            loaded_checks[id(raw)] = {k: from_rows(v, rows) for k, v in raw.items()}
-        except Refused as err:
-            loaded_checks[id(raw)] = err
+    loaded_checks = {id(raw): load_check(raw, rows) for raw in checks if isinstance(raw, dict)}
     cut = Cut(req, work)
     out = []
     try:
@@ -705,17 +708,134 @@ def run(req, work):
             'took_s': round(time.monotonic() - t0, 3), **({'files': files} if files else {}), **({'word_timer': cut.timer} if cut.timer else {})}
 
 
+# The measure's answers as a checker report, for a gate that takes a checker's report and nothing typed by hand. The report is
+# {"_check": {check_pins: {check: pin}, config_overridden: false}, "<the cut's path>": {"<check id>": [{status, message, t?, t_end?, data?}]}}:
+# a failed check is a FAIL finding (value, limit, and where in the cut when the measure knows), a check that did not run or had
+# nothing to judge is a WARN finding with data.not_measured (the gate then lists its rule as unanswered, never as passed), a passed
+# check is an INFO note. A check's pin is the BLAKE3 of its definition as the request gives it and with its rows read, the word
+# timer's settings for a check that hears the cut, and the bytes of this program (and of the word timer for such a check), so a
+# changed limit, a changed row or a changed measure gives a new pin.
+META_KEY = '_check'
+NEEDS_WORDS = ('breath_s', 'longest_pause_s', 'words_vs_script', 'caption_sync')
+RELATION_WORDS = {'at_least': 'at least', 'at_most': 'at most', 'equals': 'equal to', 'one_of': 'one of', 'within': 'within [target, tolerance]'}
+
+
+def blake3_hex(*parts):
+    try:
+        import blake3
+    except ImportError:
+        raise Refused('the check pins are BLAKE3: this python has no blake3 module (pip install blake3)')
+    h = blake3.blake3()
+    for part in parts:
+        h.update(len(part).to_bytes(8, 'big'))
+        h.update(part)
+    return h.hexdigest()
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(',', ':'), default=str).encode()
+
+
+def check_pins(req):
+    """{check id: pin} for every check in the request: no cut is opened, nothing is measured"""
+    checks = req.get('checks')
+    if not isinstance(checks, list) or not checks:
+        raise Refused('the request needs checks: [{id, measure, <relation>: limit}]')
+    rows = req.get('rows') or {}
+    code, timer_code = Path(__file__).read_bytes(), WORDTIME.read_bytes() if WORDTIME.is_file() else b''
+    pins = {}
+    for raw in checks:
+        if not isinstance(raw, dict) or not raw.get('id'):
+            continue
+        if raw['id'] in pins:
+            raise Refused(f'two checks are named {raw["id"]!r}: a check is told apart by its id')
+        read = load_check(raw, rows)
+        context = {}
+        if raw.get('measure') in NEEDS_WORDS:
+            try:
+                timer = {k: from_rows(v, rows) for k, v in (req.get('word_timer') or {}).items() if k != 'python'}
+                context['word_timer'] = {'model': DEFAULT_MODEL, **timer}
+                if raw['measure'] == 'words_vs_script':
+                    context['spoken_forms'] = from_rows(req.get('spoken_forms') or {}, rows)
+            except Refused as err:
+                context['unreadable'] = str(err)
+        definition = {'as_given': raw, 'read': {'not_run': str(read)} if isinstance(read, Refused) else read, 'context': context}
+        pins[raw['id']] = blake3_hex(b'measure-a-cut check pin 1', canonical(definition), code, timer_code if raw.get('measure') in NEEDS_WORDS else b'')
+    return pins
+
+
+def places(kind, detail):
+    """[(what, t, t_end)] where a failed check's trouble is in the cut, for the measures whose detail knows"""
+    try:
+        if kind == 'caption_sync':
+            return [(f"{p.get('group')}: {p['problem']}", p['at'], None) for p in detail.get('problems', [])]
+        if kind == 'frame_gaps':
+            return [(f'the picture steps {d} s after {t} s', t, round(t + d, 4)) for t, d in detail.get('gaps', [])]
+        if kind == 'longest_silence_s' and detail.get('runs'):
+            a, d = max(detail['runs'], key=lambda r: r[1])
+            return [(f'a silence of {d} s', a, round(a + d, 3))]
+        if kind == 'breath_s':
+            spans = [g for g in detail.get('gaps', []) if len(g) > 2 and g[2]]
+            if spans:
+                g = min(spans, key=lambda g: g[1])
+                return [(f'the join of segment {g[0]} has a breath of {g[1]} s', g[2][0], g[2][1])]
+    except (KeyError, TypeError, ValueError, IndexError):
+        pass
+    return []
+
+
+def checker_report(req, result, pins):
+    """the measure's result as a checker report (see above)"""
+    cut = req.get('cut')
+    key = os.path.realpath(cut) if isinstance(cut, str) and not IDENTITY.match(cut) and Path(cut).is_file() else cut
+    findings = {}
+    for x in result['checks']:
+        name = x.get('id')
+        if not name:
+            continue
+        shown = f"{name}: {x['measure']} measured {x['value']}, limit {RELATION_WORDS.get(x['relation'], x['relation'])} {x['limit']}"
+        base = {'check': name, 'measure': x['measure'], 'value': x['value'], 'limit': x['limit'], 'relation': x['relation']}
+        if 'not_run' in x:
+            out = [{'status': 'WARN', 'message': f"{name}: not measured: {x['not_run']}", 'data': {'not_measured': True, 'why': x['not_run'], **base}}]
+        elif x['passed'] is None:
+            why = x.get('not_judged', 'nothing was measured')
+            out = [{'status': 'WARN', 'message': f'{name}: not measured: {why}', 'data': {'not_measured': True, 'not_judged': why, **base}}]
+        elif x['passed']:
+            out = [{'status': 'INFO', 'message': shown, 'data': base}]
+        else:
+            where = places(x['measure'], x.get('detail') or {})
+            t, t_end = (where[0][1], where[0][2]) if where else (None, None)
+            out = [{'status': 'FAIL', 'message': shown + (f': {where[0][0]}' if len(where) == 1 else ''), 't': t, 't_end': t_end,
+                    'data': {**base, 'detail': x.get('detail')}}]
+            if len(where) > 1:
+                out += [{'status': 'FAIL', 'message': f'{name}: {what}', 't': a, 't_end': b, 'data': base} for what, a, b in where]
+        findings[name] = findings.get(name, []) + [{k: v for k, v in f.items() if v is not None} for f in out]
+    return {META_KEY: {'check_pins': {n: pins[n] for n in findings if n in pins}, 'config_overridden': False}, key: findings}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('command', nargs='?', choices=['pins'], help='pins: print {check: pin} as one JSON line and measure nothing')
     ap.add_argument('--request', help='the request file (default: one JSON object on stdin)')
     ap.add_argument('--work', help='a folder for the word times (default: a temporary folder)')
+    ap.add_argument('--checker-report', help='also write the result as a checker report (see check_pins) to this file')
     a = ap.parse_args(argv)
+    if a.command == 'pins':
+        try:
+            print(json.dumps(check_pins(json.loads(Path(a.request).read_text() if a.request else sys.stdin.read()))))
+        except (Refused, json.JSONDecodeError, KeyError, TypeError, OSError) as err:
+            print(f'{type(err).__name__}: {err}', file=sys.stderr)
+            return 2
+        return 0
     try:
         req = json.loads(Path(a.request).read_text() if a.request else sys.stdin.read())
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(a.work or tmp)
             work.mkdir(parents=True, exist_ok=True)
+            pins = check_pins(req) if a.checker_report else None
             result = run(req, work)
+            if a.checker_report:
+                Path(a.checker_report).write_text(json.dumps(checker_report(req, result, pins), indent=1))
     except (Refused, json.JSONDecodeError, KeyError, TypeError) as err:
         print(json.dumps({'result': {'error': f'{type(err).__name__}: {err}' if not isinstance(err, Refused) else str(err)}}))
         return 2
