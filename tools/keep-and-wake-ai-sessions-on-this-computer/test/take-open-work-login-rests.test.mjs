@@ -127,10 +127,13 @@ test('a job already started here lets go of the login it was given at once, so t
   records.claim({ handoff_id: 'h1', mode: 'claim', agent_id: 'take-open-work-mac', started_at: NOW, attempt: 1, executor_starts: 0 });
   records.update('h1', { ended_at: NOW, limit_hit: true });
   const lines = [];
-  const call = async path => (path === '/handoffs/open-page' ? { work: [job('h1')], agents: [], next_after: null } : {});
-  const pass = await runPass({ locate: located, settings: { ...settings, state_folder: folder, resting: {}, resting_because: {} }, call, computer: 'Mac', spawnRun: () => { throw new Error('must not start'); }, now: () => new Date(NOW), log: entry => lines.push(entry) });
+  const call = async path => (path === '/handoffs/open-page' ? { work: [job('h1'), job('h2')], agents: [], next_after: null } : {});
+  const pass = await runPass({ locate: located, settings: { ...settings, max_concurrent: 1, state_folder: folder, resting: {}, resting_because: {} }, call, computer: 'Mac', spawnRun: () => { throw new Error('must not start'); }, now: () => new Date(NOW), log: entry => lines.push(entry) });
   await Promise.all(pass.runs);
-  assert.ok(lines.some(entry => entry.did === 'already started here'));
+  // Not admitted for another attempt yet, it is left in the plan and never takes the only slot from the next job.
+  const planned = lines.find(entry => entry.did === 'planned');
+  assert.equal(planned.left['already started here'], 1);
+  assert.deepEqual(planned.starting, ['h2']);
   const locks = join(folder, 'auth-locks');
   assert.deepEqual(existsSync(locks) ? readdirSync(locks) : [], [], 'no login stays locked');
 });

@@ -505,7 +505,11 @@ export function plan({ open, agents, settings, started, today, running, chats, a
     if (item.state === 'finished') continue;
     const why = notTakeable(item, now, settings.trillion_marks_as);
     if (why) { leave(why); continue; }
-    if (started.has(item.handoff_id) && !started.get(item.handoff_id).limit_hit) { leave('already started here'); continue; }
+    // `started` holds every job this computer started that runPass did not admit for another attempt (a job stopped at a usage
+    // limit is admitted through the same attempts as any other), so each one is left here. Dec 1 2026, 7:18 PM CST: a task
+    // whose three attempts had all ended at limits (limit_hit) was planned into the only slot every pass and refused at its
+    // claim as already started, so 32 tasks waited behind it with "no free slot now".
+    if (started.has(item.handoff_id)) { leave('already started here'); continue; }
     const source_id = item.input?.arrived?.source_id;
     const turn = turnOf(settings, item);
     // A task names its assignees (record ids of anyone; none means anyone may take it). A chat's work names one AI in to_agent.
