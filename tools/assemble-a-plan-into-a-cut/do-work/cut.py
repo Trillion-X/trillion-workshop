@@ -502,17 +502,33 @@ def pictures(p, lay, reader, work, rules):
     pool = []
     # the borrowed stills are read only when a sound-only span needs one: each is a face search over the source's bytes
     needs_stand_in = any(is_clip[j] and x['clip'] in sound_only for j, x in enumerate(segs))
-    for j, (clip, a, b) in (spans.items() if needs_stand_in else ()):
-        for tg, tc in (('a', a), ('b', b)):
-            t, _, _, ok, _ = faces.best_frame(reader, srcs[clip], tc, work, f'pool{j:02d}{tg}', rules, match=False)
-            if ok:
-                pool.append((clip, t))
+    pooled = {f'pool{j:02d}{tg}': (clip, tc, False) for j, (clip, a, b) in (spans.items() if needs_stand_in else ())
+              for tg, tc in (('a', a), ('b', b))}
+    found = open_frames(p, reader, srcs, work, rules, pooled)
+    for tag, (clip, _, _) in pooled.items():
+        t, _, _, ok, _ = found[tag]
+        if ok:
+            pool.append((clip, t))
     stand = {}
     for j, x in enumerate(segs):
         if is_clip[j] and x['clip'] in sound_only:
             if not pool:
                 raise Refused(f'{p.slug}: a sound-only clip and no video clip in the plan to borrow a still from')
             stand[j] = pool[len(stand) % len(pool)]
+    # every voiced line's held frame searched at once, before the segments are laid down in turn
+    held_from = {}
+    for i in range(len(segs)):
+        if i in lay['over'] or piece[i] == 'clip':
+            continue
+        j = next((k for k in range(i + 1, len(segs)) if is_clip[k]), None)
+        if j is not None and j == i + 1:
+            if j not in stand:
+                held_from[f'q{i:02d}'] = (segs[j]['clip'], spans[j][1], True)
+        else:
+            prev = max(k for k in range(i) if is_clip[k])
+            if prev not in stand:
+                held_from[f'q{i:02d}'] = (segs[prev]['clip'], spans[prev][2] - 0.05, True)
+    found = open_frames(p, reader, srcs, work, rules, held_from)
     clips, transitions, holds, stills = [], [None] * len(segs), [], {}
     dissolve = rules['hold']['dissolve_frames']
     for i, s in enumerate(segs):
@@ -562,7 +578,7 @@ def pictures(p, lay, reader, work, rules):
                 (clip, t), eyes, mouth, ok = stand[j], -1.0, -1.0, True
             else:
                 clip, tc = segs[j]['clip'], spans[j][1]
-                t, eyes, mouth, ok, _ = faces.best_frame(reader, srcs[clip], tc, work, f'q{i:02d}', rules)
+                t, eyes, mouth, ok, _ = found[f'q{i:02d}']
                 joins = abs(t - tc) > fr / 2
         else:
             prev = max(k for k in range(i) if is_clip[k])
@@ -570,7 +586,7 @@ def pictures(p, lay, reader, work, rules):
             if prev in stand:
                 (clip, t), eyes, mouth, ok = pool[0], -1.0, -1.0, True
             else:
-                t, eyes, mouth, ok, _ = faces.best_frame(reader, srcs[clip], spans[prev][2] - 0.05, work, f'q{i:02d}', rules)
+                t, eyes, mouth, ok, _ = found[f'q{i:02d}']
         holds.append({'seg': i, 'line': s['text'], 'clip': clip, 't': round(t, 3), 'eyes': eyes, 'mouth': mouth, 'open_eyed': ok})
         # a dissolve overlaps the next span's first frames: the held frame runs that much longer under it, so the timeline keeps
         clips.append(held(p, i, clip, srcs[clip], t, n + (dissolve if joins else 0), spans))
@@ -581,6 +597,36 @@ def pictures(p, lay, reader, work, rules):
     seg_of = [int(c['id'][:2]) for c in clips]
     per_clip = [transitions[s] if k + 1 == len(clips) or seg_of[k + 1] != s else None for k, s in enumerate(seg_of)]
     return clips, per_clip, holds, stills
+
+
+FRAME_SEARCHES_AT_ONCE = 6
+
+
+def open_frames(p, reader, srcs, work, rules, jobs):
+    """{tag: (time, eyes, mouth, ok, diff)} of faces.best_frame for every job (tag: (clip, source second, match)).
+    Each answer is kept as the fact open_frame by its recording's identity (kept_facts.py; part '<second>+0.000|<match>',
+    fingerprint the hold rules and the face reader's command), so the next build of any cut reads it instead of the recording's
+    bytes; the searches not kept run at once, since each one over the stream mostly waits for its first bytes (Dec 2 2026: a
+    short cut spent 53 s and 108 s on three to six searches one after another)."""
+    if not jobs:
+        return {}
+    facts = facts_of(p.req)
+    ident = {srcs[c]: p.source(c) for c in {c for c, _, _ in jobs.values()}} if facts else {}
+    kept = Kept(facts, 'open_frame', {'hold': rules['hold'], 'reader': getattr(reader, 'argv', None)},
+                [ident.get(srcs[c]) for c, _, _ in jobs.values()])
+    part = {tag: part_of(tc, 0) + '|' + Kept.short({'match': m}) for tag, (_, tc, m) in jobs.items()}
+    have = {tag: kept.get(ident.get(srcs[c]), part[tag]) for tag, (c, _, _) in jobs.items()}
+    todo = sorted(tag for tag in jobs if have[tag] is None)
+
+    def search(tag):
+        clip, tc, match = jobs[tag]
+        return faces.best_frame(reader, srcs[clip], tc, work, tag, rules, match=match)
+    with ThreadPoolExecutor(max_workers=FRAME_SEARCHES_AT_ONCE) as pool:
+        found = dict(zip(todo, pool.map(search, todo)))
+    for tag in todo:
+        kept.put(ident.get(srcs[jobs[tag][0]]), part[tag], list(found[tag]))
+    kept.keep()
+    return {tag: tuple(found[tag] if tag in found else have[tag]) for tag in jobs}
 
 
 def encode_of(rules, **over):

@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -832,7 +833,57 @@ class World(unittest.TestCase):
                                       'edge': [(0, 0, 0, 0)] * 2, 'frames': [30, 30]}, None, Path(tmp), rules)
         finally:
             cut.faces.best_frame = real
-        self.assertEqual([t for t in searched if t.startswith('pool')], ['pool00a', 'pool00b'])
+        self.assertEqual(sorted(t for t in searched if t.startswith('pool')), ['pool00a', 'pool00b'])
+
+    def test_6a2_a_held_frame_is_searched_once_ever_and_the_searches_run_at_once(self):
+        import threading
+        import test_kept_facts
+        rules = cut.rules_of({}, (640, 360))
+        searched, running, most = [], [0], [0]
+        lock = threading.Lock()
+        real = cut.faces.best_frame
+
+        def fake(reader, src, t, work, tag, rules, match=True):
+            with lock:
+                searched.append(tag)
+                running[0] += 1
+                most[0] = max(most[0], running[0])
+            time.sleep(0.2)
+            with lock:
+                running[0] -= 1
+            return t + 0.1, 0.5, 0.1, True, 1.5
+        with tempfile.TemporaryDirectory() as tmp:
+            script = os.path.join(tmp, 'store.py')
+            Path(script).write_text(test_kept_facts.STORE)
+            facts = {'sql': [sys.executable, '-I', script, os.path.join(tmp, 'rows.json')], 'database': 'x', 'table': 'recording_facts'}
+
+            class Plan:
+                slug, req = 'x', {'facts': facts, 'devices': {'stand_in': {'push': 0.04}}}
+
+                def look(self, clip):
+                    return ''
+
+                def source(self, clip):
+                    return {'a': '1f:aa', 'b': '1f:bb'}[clip]
+            srcs = {'a': 'http://127.0.0.1:1/1f:aa', 'b': 'http://127.0.0.1:1/1f:bb'}
+            jobs = {'q00': ('a', 2.0, True), 'q02': ('b', 5.0, True), 'q04': ('a', 9.0, True), 'pool00a': ('a', 2.0, False)}
+            reader = type('R', (), {'argv': ['reader']})()
+            cut.faces.best_frame = fake
+            try:
+                first = cut.open_frames(Plan(), reader, srcs, Path(tmp), rules, jobs)
+                self.assertEqual(sorted(searched), sorted(jobs), 'every search not kept runs')
+                self.assertGreater(most[0], 1, 'the searches run at once')
+                self.assertEqual(first['q02'], (5.1, 0.5, 0.1, True, 1.5))
+                searched.clear()
+                again = cut.open_frames(Plan(), reader, srcs, Path(tmp), rules, {**jobs, 'q06': ('b', 7.0, True)})
+                self.assertEqual(searched, ['q06'], 'a kept frame is read, not searched; only the new one is')
+                self.assertEqual({k: again[k] for k in jobs}, first)
+                searched.clear()
+                other = {**rules, 'hold': {**rules['hold'], 'eyes_open': rules['hold']['eyes_open'] + 0.01}}
+                cut.open_frames(Plan(), reader, srcs, Path(tmp), other, {'q00': jobs['q00']})
+                self.assertEqual(searched, ['q00'], 'other hold rules are another fingerprint: searched again')
+            finally:
+                cut.faces.best_frame = real
 
     def test_6b_a_segment_with_no_graphics_needs_no_plan_graphics_device(self):
         rules = cut.rules_of({}, (640, 360))
