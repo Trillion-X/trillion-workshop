@@ -1,0 +1,25 @@
+{
+  "start_here": "Ask your AI to open the invoices tool’s saved screen at /pages/tool:invoices/index.html on your app’s own listener.",
+  "lists": [],
+  "no_lists_because": "Screen entries and their shared parts are files in their owning tools.",
+  "workflows": [],
+  "tools": ["tool:screens"],
+  "instructions": [
+    "1. Save index.html in the invoices tool’s show folder.",
+    "2. Declare that folder in invoke.pages on the invoices tool’s card.",
+    "3. Open /pages/tool:invoices/index.html on the app’s listener. Link shared modules by their owning tools’ addresses."
+  ],
+  "worked_examples": [
+    {
+      "title": "Find the shared browser loader",
+      "ask": "Show me where the shared screen loader lives.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": { "method": "tools:read", "input": { "tool": "tool:screens" } }
+      },
+      "given": "The app has the optional screen tool installed.",
+      "hands_back": "The card declares package screens and folder show. GET /pages/tool:screens/load-screen.mjs answers 200 with the loader as JavaScript."
+    }
+  ]
+}

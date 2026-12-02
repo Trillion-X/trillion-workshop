@@ -1,0 +1,19 @@
+{
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:screens",
+        "label": "Screens",
+        "job": "Open and link the screens a tool owns",
+        "description": "Provides the browser loader and shared screen primitives at the tool’s own address.",
+        "status": "active",
+        "maker": "maker:screens",
+        "licence_class": "licence:maker-own",
+        "invoke": {
+          "pages": { "package": "screens", "folder": "show" }
+        }
+      }
+    }
+  ]
+}

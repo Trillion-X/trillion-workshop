@@ -4,9 +4,19 @@ import { mkdtemp, mkdir, rename, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { a2uiDocument } from '../show/saved-screen.mjs';
 import { openProjectPage, projectTool } from '../show/project-pages.mjs';
+
+test('the browser loader opens as a shared part of the screen tool', async () => {
+  const tools = fileURLToPath(new URL('../../', import.meta.url));
+  const owner = projectTool(tools);
+  const response = await openProjectPage(owner, 'tool:screens', ['load-screen.mjs']);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /^text\/javascript/);
+  assert.match(await response.text(), /export async function loadScreen/);
+});
 
 test('a standalone host serves a customer’s built screen and admits their AI-written screen by identity', async () => {
   const project = await mkdtemp(join(tmpdir(), 'customer-screens-'));
