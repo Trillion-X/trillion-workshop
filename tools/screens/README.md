@@ -39,3 +39,6 @@ The screen tool’s card serves `show/load-screen.mjs` at `/pages/tool:screens/l
 The host can pass shared CSS as `sharedStyles: [{ tool, address }]` to `loadScreen`.
 Use the stylesheet owner's `/pages/tool:<name>/...` address. The loader waits for
 the sheet before mounting and reuses a global sheet already applied by the window.
+
+A browser entry exports `mount(element, { answer, action })`. The host supplies
+the initial answer and the function that handles requests from this screen.
