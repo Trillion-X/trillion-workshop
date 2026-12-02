@@ -16,6 +16,7 @@
 //                        computer with no engine between: span bytes raw and any account files call, on one loopback port under a
 //                        random path (src/serve/reads.rs), until stdin ends or, with --idle-seconds, until idle that long (a run
 //                        every stream shares);
+//                        refused unless this program is built from the placed Workshop's source (src/source_identity.rs)
 //
 // A credential is never an argument: the engine attaches the person's `files-store` connection (and the database's own) to the run on
 // the file descriptors `settings.json` `attached` names (src/serve/mod.rs). The program opens no port: the engine runs `mcp` as a
@@ -204,6 +205,8 @@ fn run(command: Command) -> Result<(), String> {
             Ok(())
         }
         Command::Reads { state, settings, idle } => {
+            // A copy of the Files reader never runs: only a program built from the placed Workshop's source serves reads.
+            live_namespace::source_identity::refuse_unless_placed(live_namespace::BUILT_FROM, live_namespace::source_identity::placed_tool().as_deref())?;
             let settings = Settings::read_or_shipped(settings.as_deref()).map_err(|error| error.to_string())?;
             let namespace = Arc::new(Namespace::open(&settings, &state, Value::Null).map_err(|error| error.to_string())?);
             serve::reads::run(namespace, idle).map_err(|error| error.to_string())
@@ -216,15 +219,12 @@ fn run(command: Command) -> Result<(), String> {
             let priority = serve::send_files::Priority {
                 bulk,
                 folder: home.join(shared.as_ref().map_or(".local/state/live-namespace/send-files-priority", |s| s.interactive_folder.as_str())),
-                bulk_in_flight_while_interactive: shared.as_ref().map_or(8, |s| s.bulk_in_flight_while_interactive),
+                bulk_in_flight_while_interactive: shared.as_ref().map_or(0, |s| s.bulk_in_flight_while_interactive),
                 check: std::time::Duration::from_millis(shared.as_ref().map_or(500, |s| s.check_ms)),
                 interactive_pieces: live_namespace::account_files::keep_bytes::Pieces {
                     bytes: shared.as_ref().map_or(4 << 20, |s| s.interactive_piece_bytes),
                     at_once: shared.as_ref().map_or(4, |s| s.interactive_pieces_at_once),
                 },
-                above_least: std::time::Duration::from_millis(shared.as_ref().map_or(100, |s| s.round_trip_above_least_ms)),
-                least_bytes_per_second: shared.as_ref().map_or(256 * 1024, |s| s.bulk_least_bytes_per_second).max(1),
-                pace: Arc::new(serve::send_files::Pace::default()),
             };
             serve::send_files::run(namespace, &list, in_flight, batch, &priority)
         }
@@ -261,7 +261,7 @@ mod tests {
         let least = serve::reads::least_stream_version();
         for old in [words(&["serve-reads", "--state", "/s"]), words(&["serve-reads", "--state", "/s", "--stream-version", &(least - 1).to_string()])] {
             let refused = parse(&old).err().expect("an old stream is refused");
-            assert!(refused.contains("files-stream.mjs of Workshop main"), "{refused}");
+            assert!(refused.contains("files-stream.mjs in the Workshop place of this computer"), "{refused}");
         }
         assert!(matches!(parse(&words(&["serve-reads", "--state", "/s", "--stream-version", &least.to_string()])), Ok(Command::Reads { .. })));
         assert!(matches!(parse(&words(&["serve-reads", "--state", "/s", "--stream-version", &(least + 1).to_string()])), Ok(Command::Reads { .. })));

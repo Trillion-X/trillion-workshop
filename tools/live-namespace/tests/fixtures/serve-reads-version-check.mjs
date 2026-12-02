@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // A stand-in for `live-namespace serve-reads` in the stream's tests: the same start rule (src/serve/reads.rs stream_is_current, its
 // least version read from src/serve/reads.json), then the same first line, held until stdin ends (or, with
-// --idle-seconds, for that long); it answers `alive`. It reads no held value.
+// --idle-seconds, for that long); it answers `placed`. It reads no held value.
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 const data = JSON.parse(readFileSync(new URL('../../src/serve/reads.json', import.meta.url), 'utf8'));
@@ -12,7 +12,7 @@ if (version === null || !(version >= data.least_stream_version)) {
   process.exitCode = 1;
 } else {
   const route = `/${'0'.repeat(32)}/`;
-  const server = createServer((request, response) => request.url === route + 'alive'
+  const server = createServer((request, response) => request.url === route + 'placed'
     ? response.writeHead(200, { 'content-type': 'application/json' }).end('{"source":"stand-in"}')
     : response.writeHead(404).end());
   server.listen(0, '127.0.0.1', () => console.log(`http://127.0.0.1:${server.address().port}${route}`));
