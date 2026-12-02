@@ -39,6 +39,7 @@ const DERIVED_SCREEN_LOOK_CSS_VARIABLES = Object.freeze(
 
 const appliedScreenLookVariables = new Set<string>();
 const TYPOGRAPHY_UTILITY_STYLE_ID = 'screen-look-typography-utilities';
+let typographySheet: CSSStyleSheet | undefined;
 
 function clearEditableTokenOverrides(root: HTMLElement): void {
   for (const variable of new Set([...DERIVED_SCREEN_LOOK_CSS_VARIABLES, ...appliedScreenLookVariables])) {
@@ -63,6 +64,16 @@ export function screenLookTypographyUtilityCss(variables: CssVariableMap): strin
 
 function applyScreenLookTypographyUtilities(variables: CssVariableMap): void {
   const css = screenLookTypographyUtilityCss(variables);
+  // Tool pages disallow inline style elements. A sheet created by this module
+  // still lets the selected look provide its own typography roles.
+  if ('adoptedStyleSheets' in document && typeof CSSStyleSheet.prototype.replaceSync === 'function') {
+    if (!typographySheet) {
+      typographySheet = new CSSStyleSheet();
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, typographySheet];
+    }
+    typographySheet.replaceSync(css);
+    return;
+  }
   let style = document.getElementById(TYPOGRAPHY_UTILITY_STYLE_ID) as HTMLStyleElement | null;
   if (!style) {
     style = document.createElement('style');
