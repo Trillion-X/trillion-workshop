@@ -29,6 +29,26 @@ class CheckCountsFailures(unittest.TestCase):
             streams.check({"identity": "1f:a", "name": "/a.mp4"})
         self.assertFalse(issubclass(f.SourceDenied, (f.StreamFailure, RuntimeError, OSError)))
 
+    def test_a_run_past_its_read_cap_stops_counting_earlier_stages(self):
+        import json as j
+        import tempfile
+        with tempfile.TemporaryDirectory() as work:
+            j.dump({"read_bytes": 4_000_000_000}, open(os.path.join(work, "stream-read-bytes.json"), "w"))
+            streams = f.FilesStreams({"call": ["x"], "work": work, "read_cap_gb": 5},
+                                     [{"path": "/a.mp4", "identity": "1f:a"}])
+            replies = {None: {"read_bytes": 900_000_000}, "1f:a": {"error": None}}
+            streams.status = lambda identity=None: replies[identity]
+            streams.check({"identity": "1f:a", "name": "/a.mp4"})          # 4.9 GB: under the cap
+            replies[None] = {"read_bytes": 1_100_000_000}
+            with self.assertRaises(f.ReadCapReached):                          # 5.1 GB: over it
+                streams.check({"identity": "1f:a", "name": "/a.mp4"})
+        self.assertFalse(issubclass(f.ReadCapReached, (f.StreamFailure, RuntimeError, OSError)))
+
+    def test_no_cap_reads_no_totals(self):
+        streams = f.FilesStreams({"call": ["x"]}, [{"path": "/a.mp4", "identity": "1f:a"}])
+        streams.status = lambda identity=None: {"error": None} if identity else self.fail("read the totals")
+        streams.check({"identity": "1f:a", "name": "/a.mp4"})
+
 
 if __name__ == "__main__":
     unittest.main()

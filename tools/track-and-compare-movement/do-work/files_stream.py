@@ -18,6 +18,11 @@ class StreamFailure(RuntimeError):
 DENIED = "namespace_source_denied"
 
 
+class ReadCapReached(Exception):
+    """The run read more from Files than its job allows (job.read_cap_gb), counted by its own streams across every
+    stage (other readers on the computer are not counted). Final for the run, like SourceDenied."""
+
+
 class SourceDenied(Exception):
     """Files refused to read its byte store (namespace_source_denied: the store's cap or its key). Final for the run:
     every later read would be refused too, so the stage stops at the first one instead of failing clip after clip.
@@ -31,6 +36,14 @@ class FilesStreams:
         self.process = None
         self.base = None
         self.seen = {}  # identity -> read failures already reported by check
+        cap = job.get("read_cap_gb")
+        self.cap = float(cap) * 1e9 if cap else None
+        # bytes this run's earlier stages read, so the cap counts the whole run (work/stream-read-bytes.json)
+        self.ledger = os.path.join(job["work"], "stream-read-bytes.json") if job.get("work") else None
+        self.before = 0
+        if self.ledger and os.path.exists(self.ledger):
+            with open(self.ledger) as f:
+                self.before = int(json.load(f).get("read_bytes", 0))
 
     def __enter__(self):
         # The match workflow deliberately runs on this Mac and already uses the
@@ -66,9 +79,20 @@ class FilesStreams:
             self.__exit__()
             raise
 
+    def read_so_far(self):
+        """Bytes this run has read from Files: earlier stages plus this stage's stream."""
+        return self.before + int(self.status().get("read_bytes") or 0)
+
     def __exit__(self, *_):
         if self.process is None:
             return
+        if self.ledger and self.base:
+            try:
+                total = self.read_so_far()
+                with open(self.ledger, "w") as f:
+                    json.dump({"read_bytes": total}, f)
+            except (StreamFailure, OSError):
+                pass
         try:
             self.process.stdin.close()
             self.process.wait(timeout=2)
@@ -95,6 +119,10 @@ class FilesStreams:
     def check(self, clip):
         """Fails when the recording had a read failure since the last check of it: one failed range fails the clip
         that was reading it, and a later clip of the same recording is read afresh instead of failing with it."""
+        if self.cap is not None:
+            total = self.read_so_far()
+            if total > self.cap:
+                raise ReadCapReached(f"{total / 1e9:.2f} GB read by this run, over its cap of {self.cap / 1e9:g} GB")
         status = self.status(clip["identity"])
         why, failures = status.get("error"), status.get("failures", 1 if status.get("error") else 0)
         seen = self.seen.get(clip["identity"], 0)
