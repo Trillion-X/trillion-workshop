@@ -66,6 +66,14 @@ test('set-up-postgres-role refuses an acts-as role that reads nothing, and sets 
   assert.match(itself.stderr, /login role example_login is named as the role it would act as/);
   assert.equal(loginSetting('renamed_database'), 'role=new_owner');
 
+  // The rollback after it re-runs the restored old unit: its acts-as role still has no grants on this database, with the login now
+  // the held value. Refused, so the rollback sets nothing (Dec 2 2026, 3:33 PM CST: it set the owner login to act as such a role).
+  sql(`CREATE ROLE no_grants_role;`);
+  const rerun = run('renamed_database', 'no_grants_role');
+  assert.equal(rerun.status, 3, rerun.stderr);
+  assert.match(rerun.stderr, /no_grants_role cannot read public\.example_things/);
+  assert.equal(loginSetting('renamed_database'), 'role=new_owner');
+
   // A database made by the run, owned by the acts-as role, has no tables: it is set.
   const fresh = run('fresh_database', 'new_owner');
   assert.equal(fresh.status, 0, fresh.stderr);

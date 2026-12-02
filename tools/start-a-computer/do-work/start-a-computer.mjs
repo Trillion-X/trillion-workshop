@@ -823,7 +823,7 @@ async function applyMarked(machine, given, run, held, deps, mark) {
  * each copy is moved over its file (so the copy is gone too), systemd reloads when a unit file or drop-in came back, each unit
  * that reads a restored file restarts on it, with the container that reads that unit's files (`containerOf`), (a slotted
  * unit is left to its own switch, which keeps the slot that ran), and a
- * restored file's `then` commands run once more. A file the apply made new (`created`) has no previous bytes: it is removed,
+ * restored file's `then` commands run once more. A job unit (a oneshot that does not stay active) is put back but not run again (`not_rerun`). A file the apply made new (`created`) has no previous bytes: it is removed,
  * after each unit the apply enabled for the first time (`enabled`) and each unit whose unit file it made is stopped (and the
  * enabled ones disabled), and a unit that reads a removed file restarts without it. What the apply removed, sealed or built is
  * not undone here. Returns the paths put back and removed, the units stopped and restarted, and each step that could not be
@@ -846,16 +846,21 @@ export async function putBackTheFiles(machine, run, backups, { unitsOf, slotted,
   }
   const restart = [...new Set([...restored, ...removed].flatMap(unitsOf).filter(unit => unit && !slotted.has(unit) && !stopped.includes(unit)))];
   const thens = [...new Map(writes.filter(({ path }) => restored.includes(path)).flatMap(({ then }) => then ?? []).map(argv => [JSON.stringify(argv), argv])).values()];
-  const steps = [
-    ...([...restored, ...removed].some(path => path.startsWith('/etc/systemd/system/')) ? ['systemctl daemon-reload'] : []),
-    ...restart.flatMap(unit => [`systemctl restart ${q(unit)}`, ...(containerOf(unit) ? [containerOf(unit).restart] : [])]),
-    ...thens.map(argv => argv.map(q).join(' ')),
-  ];
-  for (const command of steps) {
-    try { await run(machine, command); }
-    catch (error) { failed.push({ command, reason: error.message }); }
+  const attempt = async (command, ...input) => { try { await run(machine, command, ...input); return true; } catch (error) { failed.push({ command, reason: error.message }); return false; } };
+  if ([...restored, ...removed].some(path => path.startsWith('/etc/systemd/system/'))) await attempt('systemctl daemon-reload');
+  // A job unit (Type=oneshot that does not stay active) does its work when it runs, to the machine or to a database, from the
+  // values held at that moment: running it again to roll back would redo that work, not undo it (Dec 2 2026, 3:33 PM CST: the
+  // rollback re-ran an old login unit and set a login to act as a role with no grants). Its file is put back; it runs at the next apply.
+  const notRerun = [];
+  for (const unit of restart) {
+    let kind = '';
+    try { kind = await run(machine, `systemctl show -p Type -p RemainAfterExit ${q(unit)}`); } catch (error) { failed.push({ command: `read the kind of ${unit}`, reason: error.message }); }
+    if (/^Type=oneshot$/m.test(kind) && /^RemainAfterExit=no$/m.test(kind)) { notRerun.push(unit); continue; }
+    await attempt(`systemctl restart ${q(unit)}`);
+    if (containerOf(unit)) await attempt(containerOf(unit).restart);
   }
-  return { restored, restarted: restart, ...(removed.length ? { removed } : {}), ...(stopped.length ? { stopped } : {}), ...(failed.length ? { failed } : {}) };
+  for (const argv of thens) await attempt(argv.map(q).join(' '));
+  return { restored, restarted: restart.filter(unit => !notRerun.includes(unit)), ...(notRerun.length ? { not_rerun: notRerun } : {}), ...(removed.length ? { removed } : {}), ...(stopped.length ? { stopped } : {}), ...(failed.length ? { failed } : {}) };
 }
 
 /** Removes the copies an apply kept for its rollback, once its checks passed, in one command. A copy that could not be removed

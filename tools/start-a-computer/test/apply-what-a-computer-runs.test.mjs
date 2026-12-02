@@ -120,6 +120,28 @@ test('an apply whose restarted unit fails its boot check moves each kept copy ba
   assert.equal(computerRowApplyFailure(failure).rolled_back, failure.rolled_back, 'the failed apply\'s receipt names what was put back');
 });
 
+test('a failed apply puts a job unit\'s file back but does not run the job again, a unit that stays up restarts', async () => {
+  const rendered = renderWhatItRuns(runs);
+  const live = Object.fromEntries(rendered.map(({ path, text }) => [path, text]));
+  live['/etc/systemd/system/example-place.service'] = 'an older unit\n';
+  for (const [kind, shown] of [['a job', 'Type=oneshot\nRemainAfterExit=no\n'], ['a oneshot that stays active', 'Type=oneshot\nRemainAfterExit=yes\n'], ['a server', 'Type=simple\nRemainAfterExit=no\n']]) {
+    const base = computer({ ...live });
+    const run = async (m, command, input) => command.includes('curl') ? (base.commands.push({ command }), '500') : command.startsWith('systemctl show -p Type') ? (base.commands.push({ command }), shown) : base.run(m, command, input);
+    const failure = await applyWhatItRuns(machine, runs, run, {}, { wait: async () => {} }).then(() => null, error => error);
+    assert.ok(failure, `${kind}: the apply fails`);
+    const back = base.commands.findIndex(({ command }) => command.startsWith("mv -f ") && command.includes('.bak-'));
+    assert.ok(back >= 0, `${kind}: the file is put back`);
+    const reran = base.commands.slice(back + 1).some(({ command }) => command === "systemctl restart 'example-place.service'");
+    if (kind === 'a job') {
+      assert.equal(reran, false, 'the job is not run again by the rollback');
+      assert.deepEqual(failure.rolled_back, { restored: ['/etc/systemd/system/example-place.service'], restarted: [], not_rerun: ['example-place.service'] });
+    } else {
+      assert.equal(reran, true, `${kind} restarts on its previous file`);
+      assert.deepEqual(failure.rolled_back, { restored: ['/etc/systemd/system/example-place.service'], restarted: ['example-place.service'] });
+    }
+  }
+});
+
 // A unit with a `source` runs the program built from that commit on the computer: the computer fetches the commit itself from
 // the row's repository address, builds it there and makes it `current`. A private repository's key is the vault's value under
 // the row's `credential`, handed only on the build's standard input.
