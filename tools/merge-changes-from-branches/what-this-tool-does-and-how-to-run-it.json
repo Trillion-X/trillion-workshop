@@ -231,23 +231,72 @@
         },
         "invoke": {
           "kind": "computer",
-          "max_run_ms": 300000,
+          "capabilities": [],
+          "workdir": "/opt/merge-changes-from-branches",
+          "may_reach": [],
           "stdout": "json",
           "run": [
             "node",
-            "do-work/merge.ts"
+            "/opt/merge-changes-from-branches/do-work/merge.ts"
           ],
           "stdin": {
             "fill": {
               "from": "input"
             }
           },
-          "may_reach": []
+          "files": {
+            "package_files": [
+              {
+                "package": "merge-changes-from-branches",
+                "paths": [
+                  "do-work",
+                  "read-data"
+                ],
+                "at": "/opt/merge-changes-from-branches"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "package": "workflows",
+                "paths": [
+                  "read-data/engine-door.mjs"
+                ],
+                "at": "/opt/workflows"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              }
+            ]
+          },
+          "records": {
+            "fd": 3,
+            "runs": [
+              "tool:run-sql-in-my-database"
+            ]
+          }
         },
         "verify": [
           {
             "kind": "needs-a-machine",
-            "requires": "the command that runs a tool on this computer, named in TOOL_CALL_COMMAND (the SQL road), or a caller handing runOp its own Io; test/operations.test.ts proves every op on an embedded PostgreSQL",
+            "requires": "the run's door on fd 3 naming tool:run-sql-in-my-database in records.runs (behind the engine), or, run where the code is, the command that runs a tool in TOOL_CALL_COMMAND; test/operations.test.ts proves every op on an embedded PostgreSQL",
             "proved_on": "2026-12-01"
           }
         ]

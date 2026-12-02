@@ -34786,7 +34786,46 @@
    "at": "/opt/workflows"
   }
  ],
- "tool:merge-changes-from-branches": [],
+ "tool:merge-changes-from-branches": [
+  {
+   "package": "merge-changes-from-branches",
+   "paths": [
+    "do-work",
+    "read-data"
+   ],
+   "at": "/opt/merge-changes-from-branches"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "read-data/engine-door.mjs"
+   ],
+   "at": "/opt/workflows"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
  "tool:mix-sound-layers": [
   {
    "package": "media-composition",
