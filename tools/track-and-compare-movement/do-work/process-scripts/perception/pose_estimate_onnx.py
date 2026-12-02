@@ -98,8 +98,14 @@ def _iter_frames(ffmpeg: str, video: str, w: int, h: int, *, streamed=False,
             if not finished and proc.poll() is None:
                 proc.terminate()
             rc = proc.wait()
-        if streamed and (rc != 0 or buf or i == 0 or expected_frames and i != expected_frames):
+        # A streamed decode fails on a decoder error, a partial last frame or no frames. It is not held to the stream
+        # header's frame count: that counts frames the file's edit list leaves out, which ffmpeg rightly does not
+        # output (47 recordings ended 16 to 20 frames short of it with ffmpeg exit 0, Dec 2 2026). A failed Files
+        # read is caught apart from this, by the stream reader's own failure count (files_stream check).
+        if streamed and (rc != 0 or buf or i == 0):
             raise RuntimeError(f"stream decode failed after {i} frames (expected {expected_frames or 'unknown'}, ffmpeg exit {rc})")
+        if streamed and expected_frames and i != expected_frames:
+            log(f"decoded {i} frames; the stream header counts {expected_frames} (its edit list leaves some out)")
         if rc != 0 and i == 0:
             errors.seek(0, os.SEEK_END)
             errors.seek(max(0, errors.tell() - 800))
