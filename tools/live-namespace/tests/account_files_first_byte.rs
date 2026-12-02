@@ -9,7 +9,7 @@ mod account_files_common;
 
 use account_files_common::{origin, ACCOUNT, ORIGIN};
 use live_namespace::{
-    account_files::{chunk_copies::{ChunkCopies, Settings}, objects::{ObjectError, Secrets}, source_reads::Unmetered, AccountFiles, CallControl, ORIGINS},
+    account_files::{block_copies::{BlockCopies, Settings}, objects::{ObjectError, Secrets}, source_reads::Unmetered, AccountFiles, CallControl, ORIGINS},
     store::{Mutation, SqlStore, Store},
 };
 use serde_json::{json, Value};
@@ -131,10 +131,10 @@ fn a_raw_span_answers_with_its_first_bytes_not_after_its_last() {
     }
     files.call("write_file_finish", &json!({ "upload_id": upload, "name": "/clip.bin" })).unwrap().unwrap();
 
-    // The tool reads with this computer's chunk copies on: the first read of a chunk goes to the store and is kept, a later one is
-    // answered from the copy.
-    let copies = ChunkCopies::open(&folder.path().join("chunk-copies"), Settings { folder: "chunk-copies".into(), keep_percent_of_free: 100,
-        touches_before_fill: 2, touches_kept: 64, fill_bytes_most_per_call: 1 << 30 }, 1 << 40);
+    // The tool reads with this computer's block copies on: the first read of a range goes to the store and is kept, a later one is
+    // answered from the copies.
+    let copies = BlockCopies::open(&folder.path().join("block-copies"), Settings { folder: "block-copies".into(), most_bytes: 1 << 30,
+        free_bytes_floor: 0, block_bytes: 2 << 20, free_check_seconds: 5 });
     for read in ["from the store", "from this computer's copy"] {
         let (first, whole) = first_and_last(&store, folder.path(), copies.clone(), length, &content);
         eprintln!("first-byte: a raw span of {length} bytes {read} answered at {} ms, its last byte written at {} ms", first.as_millis(), whole.as_millis());
@@ -145,13 +145,13 @@ fn a_raw_span_answers_with_its_first_bytes_not_after_its_last() {
 }
 
 /// One raw span of the whole of `/clip.bin`: when its answer came (with its first bytes) and when its last byte was written.
-fn first_and_last(store: &Store, folder: &std::path::Path, copies: Option<Arc<ChunkCopies>>, length: u64, content: &[u8]) -> (Duration, Duration) {
+fn first_and_last(store: &Store, folder: &std::path::Path, copies: Option<Arc<BlockCopies>>, length: u64, content: &[u8]) -> (Duration, Duration) {
     let answered: Arc<Mutex<Option<(Instant, Value)>>> = Arc::default();
     let answer_now = {
         let answered = answered.clone();
         Arc::new(move |answer: &Value| *answered.lock().unwrap() = Some((Instant::now(), answer.clone()))) as Arc<dyn Fn(&Value) + Send + Sync>
     };
-    let mut files = AccountFiles::open(store.clone(), ACCOUNT, Box::new(NoVault)).unwrap().with_chunk_copies(copies).with_control(control(answer_now, folder));
+    let mut files = AccountFiles::open(store.clone(), ACCOUNT, Box::new(NoVault)).unwrap().with_block_copies(copies).with_control(control(answer_now, folder));
     let started = Instant::now();
     let answer = files.call("read_file_span", &json!({ "name_or_identity": "/clip.bin", "offset": 0, "length": length, "raw": true })).unwrap().unwrap();
     let whole = started.elapsed();

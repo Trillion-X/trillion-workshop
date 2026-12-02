@@ -2082,17 +2082,24 @@ mod growing_tests {
         }
     }
 
-    /// A chunked file of 6 chunks of 32 MiB (192 MiB), with the shipped chunk copies on, as the engine's Files program reads: the bytes
-    /// the byte store sends are what was asked, within 1.1, for a sparse reader (100 KiB every 6 MiB, so each chunk is asked about 5
-    /// times) and for spans of 1 KiB, 64 KiB, 2 MiB and 32 MiB, one at a time and 64 at once. Before Dec 2 2026 the shipped settings
-    /// fetched a whole chunk from its 2nd ask, and a sparse reader pulled close to the whole file.
+    /// The shipped block copies (`settings.json` `block_copies`; the disk floor at 0, so the test does not depend on this computer's
+    /// free space), in a folder of their own.
+    fn shipped_block_copies(folder: &std::path::Path) -> Option<Arc<crate::account_files::block_copies::BlockCopies>> {
+        let shipped = crate::account_files::settings::settings().block_copies.clone();
+        crate::account_files::block_copies::BlockCopies::open(&folder.join(&shipped.folder),
+            crate::account_files::block_copies::Settings { free_bytes_floor: 0, ..shipped })
+    }
+
+    /// A chunked file of 6 chunks of 32 MiB (192 MiB), read through the shipped block copies with a byte store that counts bytes,
+    /// each pattern on copies of its own that start empty: a first read asks the store for what it asks, within 1.1, for a sparse
+    /// reader (100 KiB every 6 MiB, so each chunk is asked about 5 times) and for spans of 1 KiB, 64 KiB, 2 MiB and 32 MiB, one at a
+    /// time and 64 at once (against the distinct bytes the 64 cover); the same reads again ask for nothing, and reads that overlap
+    /// kept ones by half ask for at most their other half. Before Dec 2 2026 the copies fetched a whole chunk from its 2nd ask, and a
+    /// sparse reader pulled close to the whole file (61.6 times what it asked).
     #[test]
-    fn reads_with_the_shipped_chunk_copies_ask_the_store_for_what_was_asked() {
+    fn reads_through_the_shipped_block_copies_ask_the_store_once_for_each_byte() {
         let (mut files, held) = growing_files();
         let folder = tempfile::tempdir().unwrap();
-        let copies = crate::account_files::chunk_copies::ChunkCopies::open(
-            &folder.path().join("chunk-copies"), crate::account_files::settings::settings().chunk_copies.clone(), 64 << 30);
-        assert!(copies.is_some());
         let upload = "efefefefefefefef5656565656565656";
         let name = "/sparse.bin";
         let chunk = crate::account_files::settings::settings().chunks.bytes as usize;
@@ -2102,38 +2109,111 @@ mod growing_tests {
             files.write_file_piece(upload, name, at as u64, &content[at..at + chunk]).unwrap();
         }
         let identity = files.write_file_finish(upload, name).unwrap()["identity"].as_str().unwrap().to_owned();
-        let files = files.with_chunk_copies(copies);
         let file = files.get(FILES, &identity).unwrap().unwrap();
         let total = content.len() as u64;
-        let before = held.read_bytes.load(Ordering::SeqCst);
-        let mut asked = 0u64;
-        for offset in (0..total - (100 << 10)).step_by(6 << 20) {
-            assert_eq!(files.read_range(&file, offset, 100 << 10).unwrap(), content[offset as usize..offset as usize + (100 << 10)]);
-            asked += 100 << 10;
-        }
-        let sparse = (held.read_bytes.load(Ordering::SeqCst) - before) as f64 / asked as f64;
-        eprintln!("sparse reader: store/asked {sparse:.3}");
-        assert!(sparse <= 1.1, "a sparse reader pulled {sparse} times what it asked");
+        let read = |files: &AccountFiles, offset: u64, length: u64| {
+            assert_eq!(files.read_range(&file, offset, length).unwrap(), content[offset as usize..(offset + length) as usize]);
+        };
+        let pulled = |reads: &dyn Fn()| {
+            let before = held.read_bytes.load(Ordering::SeqCst);
+            reads();
+            (held.read_bytes.load(Ordering::SeqCst) - before) as u64
+        };
+        let mut files = files.with_block_copies(shipped_block_copies(&folder.path().join("sparse")));
+        let sparse: Vec<u64> = (0..total - (100 << 10)).step_by(6 << 20).collect();
+        let asked = sparse.len() as u64 * (100 << 10);
+        let first = pulled(&|| sparse.iter().for_each(|offset| read(&files, *offset, 100 << 10))) as f64 / asked as f64;
+        let again = pulled(&|| sparse.iter().for_each(|offset| read(&files, *offset, 100 << 10)));
+        eprintln!("sparse reader: store/asked first {first:.3}, again {again} bytes");
+        assert!(first <= 1.1, "a sparse reader pulled {first} times what it asked");
+        assert_eq!(again, 0, "a sparse reader's second pass asks the store for nothing");
         for length in [1024u64, 64 << 10, 2 << 20, 32 << 20] {
-            let places: Vec<u64> = (0..64u64).map(|n| (n * 7_919_993 + 3) % (total - length)).collect();
-            let before = held.read_bytes.load(Ordering::SeqCst);
-            for offset in &places[..2] {
-                assert_eq!(files.read_range(&file, *offset, length).unwrap(), content[*offset as usize..(*offset + length) as usize]);
-            }
-            let one = (held.read_bytes.load(Ordering::SeqCst) - before) as f64 / (2 * length) as f64;
-            let before = held.read_bytes.load(Ordering::SeqCst);
-            std::thread::scope(|threads| {
+            files = files.with_block_copies(shipped_block_copies(&folder.path().join(format!("span-{length}"))));
+            let places: Vec<u64> = (0..64u64).map(|n| (n * 7_919_993 + 3) % (total - 2 * length)).collect();
+            let distinct = |places: &[u64]| {
+                let mut runs: Vec<(u64, u64)> = places.iter().map(|at| (*at, at + length)).collect();
+                runs.sort();
+                let (mut covered, mut reach) = (0u64, 0u64);
+                for (from, to) in runs {
+                    let from = from.max(reach);
+                    if to > from {
+                        covered += to - from;
+                        reach = to;
+                    }
+                }
+                covered
+            };
+            let one = pulled(&|| places[..2].iter().for_each(|offset| read(&files, *offset, length))) as f64 / distinct(&places[..2]) as f64;
+            let all_at_once = || std::thread::scope(|threads| {
                 for offset in &places {
-                    let (files, content, file) = (&files, &content, &file);
-                    threads.spawn(move || {
-                        assert_eq!(files.read_range(file, *offset, length).unwrap(), content[*offset as usize..(*offset + length) as usize]);
-                    });
+                    let (read, files) = (&read, &files);
+                    threads.spawn(move || read(files, *offset, length));
                 }
             });
-            let many = (held.read_bytes.load(Ordering::SeqCst) - before) as f64 / (64 * length) as f64;
-            eprintln!("span {length} bytes: store/asked one at a time {one:.3}, 64 at once {many:.3}");
+            let many = pulled(&all_at_once) as f64 / (distinct(&places) - distinct(&places[..2])) as f64;
+            let repeat = pulled(&all_at_once);
+            let overlap = pulled(&|| places[..8].iter().for_each(|offset| read(&files, offset + length / 2, length))) as f64 / (8 * length) as f64;
+            eprintln!("span {length} bytes: store/asked first one at a time {one:.3}, 64 at once {many:.3} (of the distinct bytes not read \
+                before), again {repeat} bytes, shifted by half {overlap:.3}");
             assert!(one <= 1.1 && many <= 1.1, "span {length}: {one} one at a time, {many} at once");
+            assert_eq!(repeat, 0, "span {length}: the same reads again asked the store");
+            assert!(overlap <= 0.55, "span {length}: a read overlapping a kept one by half pulled {overlap}");
         }
+    }
+
+    /// A file kept as one object is kept under its own identity too, and the copies outlive the process: a new set of copies opened
+    /// on the same folder (as a new run does) answers the same reads with no byte from the store.
+    #[test]
+    fn a_file_kept_as_one_object_is_copied_and_a_restart_keeps_its_copies() {
+        let (mut files, held) = growing_files();
+        let folder = tempfile::tempdir().unwrap();
+        let content: Vec<u8> = (0..(5 << 20) + 77).map(|index| (index % 239) as u8).collect();
+        let text: String = content.iter().map(|byte| char::from(b'a' + byte % 26)).collect();
+        let written = files.call("write_file", &json!({"name":"/one-object.txt","text":text})).unwrap().unwrap();
+        let identity = written["identity"].as_str().unwrap().to_owned();
+        let file = files.get(FILES, &identity).unwrap().unwrap();
+        assert_eq!(file.value.get("spans").and_then(serde_json::Value::as_u64).unwrap_or(0), 0, "kept as one object");
+        let text = text.into_bytes();
+        let places = [(0u64, 1024u64), (2 << 20, 2 << 20), (1_000_000, 64 << 10), (text.len() as u64 - 5000, 5000)];
+        let read_all = |files: &AccountFiles| {
+            let before = held.read_bytes.load(Ordering::SeqCst);
+            for (offset, length) in places {
+                assert_eq!(files.read_range(&file, offset, length).unwrap(), text[offset as usize..(offset + length) as usize]);
+            }
+            (held.read_bytes.load(Ordering::SeqCst) - before) as u64
+        };
+        let files = files.with_block_copies(shipped_block_copies(folder.path()));
+        let asked: u64 = places.iter().map(|(_, length)| length).sum();
+        assert_eq!(read_all(&files), asked, "a first read asks for what it asks");
+        assert_eq!(read_all(&files), 0);
+        let files = files.with_block_copies(shipped_block_copies(folder.path()));
+        assert_eq!(read_all(&files), 0, "a new run answers from the copies the last one kept");
+    }
+
+    /// Many readers of the same missing bytes at once, in a chunked file, ask the store for each byte once.
+    #[test]
+    fn readers_of_the_same_missing_bytes_at_once_ask_the_store_once() {
+        let (mut files, held) = growing_files();
+        let folder = tempfile::tempdir().unwrap();
+        let upload = "abcdabcdabcdabcd7878787878787878";
+        let name = "/together.bin";
+        let content: Vec<u8> = (0..(24 << 20)).map(|index| (index % 233) as u8).collect();
+        files.write_file_start_named(upload, name, Some(content.len() as u64), "application/octet-stream", None, Naming::At(None)).unwrap();
+        files.write_file_piece(upload, name, 0, &content).unwrap();
+        let identity = files.write_file_finish(upload, name).unwrap()["identity"].as_str().unwrap().to_owned();
+        let files = files.with_block_copies(shipped_block_copies(folder.path()));
+        let file = files.get(FILES, &identity).unwrap().unwrap();
+        let before = held.read_bytes.load(Ordering::SeqCst);
+        std::thread::scope(|threads| {
+            for n in 0..32u64 {
+                let (files, file, content) = (&files, &file, &content);
+                threads.spawn(move || {
+                    let (offset, length) = ((n % 4) << 20, 8 << 20);
+                    assert_eq!(files.read_range(file, offset, length).unwrap(), content[offset as usize..(offset + length) as usize]);
+                });
+            }
+        });
+        assert_eq!((held.read_bytes.load(Ordering::SeqCst) - before) as u64, 11 << 20, "each byte of the 11 MiB asked came once");
     }
 
     /// A file whose span page or chunk row the store does not hold answers namespace_bytes_missing at once, never the wait code

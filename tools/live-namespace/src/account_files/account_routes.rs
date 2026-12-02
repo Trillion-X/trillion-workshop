@@ -317,7 +317,7 @@ impl AccountFilesDoor {
         control.check().map_err(|error| Failure::AccountFiles(error.into(), crate::cause!()))?;
         let control = control.counting(super::usage::Meters::global().tally(state_root, store, account));
         self.open(store, account)?
-            .with_chunk_copies(chunk_copies(state_root))
+            .with_block_copies(block_copies(state_root))
             .with_control(control)
             .stream_to(identity, max_bytes, sink)
             .map_err(|value| Failure::AccountFiles(value, crate::cause!()))
@@ -340,7 +340,7 @@ impl AccountFilesDoor {
         control.check().map_err(|error| Failure::AccountFiles(error.into(), crate::cause!()))?;
         // Every byte this call's handle writes or reads is also the account's own usage count (`usage.rs`).
         let control = control.counting(super::usage::Meters::global().tally(state_root, store, account));
-        let mut account_files = self.open(store, account)?.with_chunk_copies(chunk_copies(state_root)).with_control(control);
+        let mut account_files = self.open(store, account)?.with_block_copies(block_copies(state_root)).with_control(control);
         account_files.check_current().map_err(|value| Failure::AccountFiles(value, crate::cause!()))?;
         let answer = match fits {
             Some(fits) => account_files.call_fitting(operation, input, fits),
@@ -354,10 +354,11 @@ impl AccountFilesDoor {
             })
     }
 
-    /// The account files opened for one admitted read outside a tool call (the share byte route), counting its bytes for the account.
+    /// The account files opened for one admitted read outside a tool call (the share byte route, `serve-reads`), counting its bytes for
+    /// the account, reading through the state folder's block copies as every call does.
     pub fn open_counted(&self, state_root: &Path, store: &Store, account: &str, control: super::CallControl) -> Result<AccountFiles, Failure> {
         let control = control.counting(super::usage::Meters::global().tally(state_root, store, account));
-        Ok(self.open(store, account)?.with_control(control))
+        Ok(self.open(store, account)?.with_block_copies(block_copies(state_root)).with_control(control))
     }
 
     fn open(&self, store: &Store, account: &str) -> Result<AccountFiles, Failure> {
@@ -371,8 +372,8 @@ impl AccountFilesDoor {
     }
 }
 
-/// The checked copies of chunks kept in the state folder (`chunk_copies.rs`): the process's one set for that folder, none when the
-/// folder cannot be made (reads then go to the store).
-fn chunk_copies(state_root: &Path) -> Option<std::sync::Arc<super::chunk_copies::ChunkCopies>> {
-    super::chunk_copies::ChunkCopies::shared(&state_root.join(&super::settings::settings().chunk_copies.folder))
+/// The copies of Files bytes kept in the state folder (`block_copies.rs`): the process's one set for that folder, none when they are
+/// off (`most_bytes` 0) or the folder cannot be made (reads then go to the store).
+fn block_copies(state_root: &Path) -> Option<std::sync::Arc<super::block_copies::BlockCopies>> {
+    super::block_copies::BlockCopies::shared(&state_root.join(&super::settings::settings().block_copies.folder))
 }

@@ -133,7 +133,7 @@ shares).
 | `src/share_bytes/mod.rs` | The share byte route: `router`, `admit` (the whole decision about a request, read now), `stands`, `wanted` (the `Range` header), the `Grants` and `Reader` seams and `DoorGrants`. |
 | `src/serve/shares.rs` | One run of `serve-shares`. |
 | `src/store/` | The rows (see its README): `Rows`, `SqlStore`, `Link`, `tables.json`. |
-| `src/account_files/chunk_copies.rs` | The checked copies of stored chunks kept in the state folder (`src/account_files/settings.json` `chunk_copies`), served before the store is asked (see the account files' README). |
+| `src/account_files/block_copies.rs` | The copies of Files bytes kept in the state folder by identity and aligned block (`src/account_files/settings.json` `block_copies`: a hard byte bound, a free-disk floor, the block size), served before the store is asked on both read roads (see the account files' README). |
 | `src/account_files/tidy.rs`, `src/account_files/tidy.json` | A tidy-up of the person's files: grounded title and folder suggestions (`tidy_propose`), the person's choices (`tidy_decide`), one tidy-up applied and undone (`tidy_apply`, `tidy_undo`, `tidy_history`, `tidy_list`), kept as `@namespace/tidy-proposals` and `@namespace/tidy-ups` rows. Ported from the old src/file-tidy.mjs (tools/organize-my-files/src/); its words, limits and grounding are DATA in tidy.json. |
 | `src/account_files/` | The account files, moved from trillion-rust `src/account_files` (see its README). |
 | `src/cause_book/` | The engine's refusal causes, which every error here carries. |

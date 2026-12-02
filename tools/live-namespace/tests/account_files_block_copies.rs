@@ -1,13 +1,13 @@
-// tests/account_files_chunk_copies.rs
+// tests/account_files_block_copies.rs
 //
-// Purpose: The checked copies of chunks between the byte store and a reader (`src/account_files/chunk_copies.rs`), over the account
-// files with a byte port that counts the reads that reach it. Synthetic data only.
+// Purpose: The block copies between the byte store and a reader (`src/account_files/block_copies.rs`), over the account files with a
+// byte port that counts the reads (and their bytes) that reach it. Synthetic data only.
 
 mod account_files_common;
 
 use account_files_common::{account_files, upload, Port};
 use live_namespace::account_files::{
-    chunk_copies::{ChunkCopies, Settings},
+    block_copies::{BlockCopies, Settings},
     objects::{Body, Listing, ObjectError, Objects, Stat},
     AccountFiles, CallControl, FILES,
 };
@@ -28,18 +28,18 @@ impl Objects for Counting {
     fn list(&self, origin: &str, prefix: &str, after: &str, limit: usize) -> Result<Listing, ObjectError> { self.0.list(origin, prefix, after, limit) }
 }
 
-fn settings(touches: u32) -> Settings {
-    Settings { folder: "c".into(), keep_percent_of_free: 100, touches_before_fill: touches, touches_kept: 64, fill_bytes_most_per_call: 1 << 30 }
+fn settings(most_bytes: u64) -> Settings {
+    Settings { folder: "c".into(), most_bytes, free_bytes_floor: 0, block_bytes: 4096, free_check_seconds: 5 }
 }
 
 /// Account files holding one file of `length` bytes, its reads counted, the copies in `folder`.
-fn with_file(length: usize, copies: Option<Arc<ChunkCopies>>) -> (AccountFiles, String, Arc<AtomicU64>, Arc<AtomicU64>, Vec<u8>) {
+fn with_file(length: usize, copies: Option<Arc<BlockCopies>>) -> (AccountFiles, String, Arc<AtomicU64>, Arc<AtomicU64>, Vec<u8>) {
     let (files, held, _) = account_files();
     let mut files = files;
     let bytes: Vec<u8> = (0..length).map(|n| (n * 7 % 251) as u8).collect();
     let identity = upload(&mut files, 'a', "/big.bin", &bytes);
     let (reads, moved) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
-    let files = AccountFiles::with_objects(files.store.clone(), "account-a", Box::new(Counting(Port(held), reads.clone(), moved.clone()))).with_chunk_copies(copies);
+    let files = AccountFiles::with_objects(files.store.clone(), "account-a", Box::new(Counting(Port(held), reads.clone(), moved.clone()))).with_block_copies(copies);
     (files, identity, reads, moved, bytes)
 }
 
@@ -48,31 +48,32 @@ fn file(files: &AccountFiles, identity: &str) -> live_namespace::store::Record {
 }
 
 #[test]
-fn a_chunk_asked_twice_is_kept_and_the_third_read_makes_no_store_request() {
+fn a_range_is_fetched_as_asked_once_and_answered_from_its_copy_after() {
     let dir = tempfile::tempdir().unwrap();
-    let copies = ChunkCopies::open(&dir.path().join("c"), settings(2), 1 << 30).unwrap();
+    let copies = BlockCopies::open(&dir.path().join("c"), settings(1 << 30)).unwrap();
     let (files, identity, reads, moved, bytes) = with_file(30_000, Some(copies));
     let file = file(&files, &identity);
     assert_eq!(files.read_range(&file, 10, 100).unwrap(), &bytes[10..110], "the first ask is read as asked");
     assert_eq!(moved.load(Ordering::SeqCst), 100, "and not widened");
-    assert_eq!(files.read_range(&file, 500, 100).unwrap(), &bytes[500..600], "the second ask fills the chunk");
-    assert_eq!(moved.load(Ordering::SeqCst), 100 + 30_000, "the whole chunk was fetched once");
     let before = reads.load(Ordering::SeqCst);
-    assert_eq!(files.read_range(&file, 1000, 5000).unwrap(), &bytes[1000..6000]);
-    assert_eq!(files.read_range(&file, 29_000, 1000).unwrap(), &bytes[29_000..]);
+    assert_eq!(files.read_range(&file, 10, 100).unwrap(), &bytes[10..110]);
+    assert_eq!(files.read_range(&file, 40, 30).unwrap(), &bytes[40..70]);
     assert_eq!(reads.load(Ordering::SeqCst), before, "answered from the copy, no request reached the store");
+    assert_eq!(files.read_range(&file, 60, 140).unwrap(), &bytes[60..200]);
+    assert_eq!(moved.load(Ordering::SeqCst), 100 + 90, "an overlap asks only for what is missing");
 }
 
 #[test]
-fn a_read_of_the_whole_chunk_is_kept_as_it_is_read_with_no_extra_bytes() {
+fn a_read_of_the_whole_file_is_kept_as_it_is_read_with_no_extra_bytes() {
     let dir = tempfile::tempdir().unwrap();
-    let copies = ChunkCopies::open(&dir.path().join("c"), settings(2), 1 << 30).unwrap();
+    let copies = BlockCopies::open(&dir.path().join("c"), settings(1 << 30)).unwrap();
     let (files, identity, reads, moved, bytes) = with_file(30_000, Some(copies));
     let file = file(&files, &identity);
     assert_eq!(files.read_range(&file, 0, 30_000).unwrap(), bytes);
     assert_eq!(moved.load(Ordering::SeqCst), 30_000);
     let before = reads.load(Ordering::SeqCst);
     assert_eq!(files.read_range(&file, 20, 30).unwrap(), &bytes[20..50]);
+    assert_eq!(files.read_range(&file, 0, 30_000).unwrap(), bytes);
     assert_eq!(reads.load(Ordering::SeqCst), before);
 }
 
@@ -80,37 +81,41 @@ fn a_read_of_the_whole_chunk_is_kept_as_it_is_read_with_no_extra_bytes() {
 fn a_copy_that_was_changed_is_not_served_and_the_store_answers() {
     let dir = tempfile::tempdir().unwrap();
     let folder = dir.path().join("c");
-    let copies = ChunkCopies::open(&folder, settings(1), 1 << 30).unwrap();
+    let copies = BlockCopies::open(&folder, settings(1 << 30)).unwrap();
     let (files, identity, reads, _, bytes) = with_file(30_000, Some(copies));
     let file = file(&files, &identity);
     assert_eq!(files.read_range(&file, 0, 10).unwrap(), &bytes[..10]);
     let kept: Vec<_> = std::fs::read_dir(&folder).unwrap().flatten().collect();
-    assert_eq!(kept.len(), 1, "one chunk kept");
-    let length = std::fs::metadata(kept[0].path()).unwrap().len() as usize;
-    std::fs::write(kept[0].path(), vec![0u8; length]).unwrap();
+    assert_eq!(kept.len(), 1, "one block kept");
+    let mut changed = std::fs::read(kept[0].path()).unwrap();
+    *changed.last_mut().unwrap() ^= 0xff;
+    std::fs::write(kept[0].path(), changed).unwrap();
     // A new run: the copy is found and hashed on its first read.
-    let again = ChunkCopies::open(&folder, settings(1), 1 << 30).unwrap();
-    let files = files.with_chunk_copies(Some(again));
+    let again = BlockCopies::open(&folder, settings(1 << 30)).unwrap();
+    let files = files.with_block_copies(Some(again));
     let before = reads.load(Ordering::SeqCst);
     assert_eq!(files.read_range(&file, 0, 10).unwrap(), &bytes[..10], "the bytes are the file's, not the changed copy's");
     assert!(reads.load(Ordering::SeqCst) > before, "the store was asked");
 }
 
 #[test]
-fn a_file_kept_as_one_object_is_never_copied() {
+fn a_file_kept_as_one_object_is_copied_under_its_identity() {
     let dir = tempfile::tempdir().unwrap();
     let folder = dir.path().join("c");
-    let copies = ChunkCopies::open(&folder, settings(1), 1 << 30).unwrap();
+    let copies = BlockCopies::open(&folder, settings(1 << 30)).unwrap();
     let (files, held, _) = account_files();
-    let mut files = files.with_chunk_copies(Some(copies));
+    let mut files = files.with_block_copies(Some(copies));
     let bytes = vec![5u8; 1000];
     let identity = account_files_common::write(&mut files, "/small.txt", &bytes);
     let file = file(&files, &identity);
+    let (reads, moved) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
+    let files = AccountFiles::with_objects(files.store.clone(), "account-a", Box::new(Counting(Port(held), reads.clone(), moved.clone())))
+        .with_block_copies(BlockCopies::open(&folder, settings(1 << 30)));
     for _ in 0..3 {
         assert_eq!(files.read_range(&file, 0, 1000).unwrap(), bytes);
     }
-    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
-    drop(held);
+    assert_eq!((reads.load(Ordering::SeqCst), moved.load(Ordering::SeqCst)), (1, 1000), "read from the store once");
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1);
 }
 
 #[test]
@@ -118,9 +123,10 @@ fn copies_that_cannot_be_kept_never_fail_a_read() {
     let dir = tempfile::tempdir().unwrap();
     let blocker = dir.path().join("blocker");
     std::fs::write(&blocker, b"x").unwrap();
-    assert!(ChunkCopies::open(&blocker.join("c"), settings(1), 1 << 30).is_none(), "no folder, no copies");
-    // No room: the bound is zero bytes, so nothing is kept and every read still answers.
-    let copies = ChunkCopies::open(&dir.path().join("none"), settings(1), 0).unwrap();
+    assert!(BlockCopies::open(&blocker.join("c"), settings(1 << 30)).is_none(), "no folder, no copies");
+    assert!(BlockCopies::open(&dir.path().join("off"), settings(0)).is_none(), "a bound of 0 keeps no copies");
+    // No room: the bound is under one block file, so nothing is kept and every read still answers.
+    let copies = BlockCopies::open(&dir.path().join("none"), settings(1)).unwrap();
     let (files, identity, reads, _, bytes) = with_file(40_000, Some(copies));
     let file = file(&files, &identity);
     for _ in 0..3 {

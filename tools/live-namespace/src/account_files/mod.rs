@@ -53,7 +53,7 @@
 
 pub mod account_routes;
 pub mod bind;
-pub mod chunk_copies;
+pub mod block_copies;
 pub mod counters;
 pub mod folder;
 pub mod import_index;
@@ -520,8 +520,8 @@ pub struct AccountFiles {
     pub store: Store,
     account: String,
     objects: Box<dyn Objects>,
-    /// The checked copies of chunks this computer keeps (`chunk_copies.rs`), when the state folder has them.
-    copies: Option<Arc<chunk_copies::ChunkCopies>>,
+    /// The copies of Files bytes this computer keeps (`block_copies.rs`), when the state folder has them.
+    copies: Option<Arc<block_copies::BlockCopies>>,
     /// When a paged call (a carry of names) stops taking steps and answers where to resume.
     until: Option<Instant>,
     control: CallControl,
@@ -1818,14 +1818,12 @@ impl AccountFiles {
             }
         }
         if spans == 0 {
+            // A file kept as one object: its bytes are kept under the file's own identity (`block_copies.rs`).
             let origin = text(&file.value, "origin").ok_or(crate::cause!(Error::Unavailable))?;
             let key = text(&file.value, "key").ok_or(crate::cause!(Error::Unavailable))?;
             self.check_current()?;
-            let mut cut = Cut::all(out);
-            self.objects.read_into(origin, key, offset, length, &mut cut)?;
-            if cut.written != length {
-                return Err(crate::cause!(Error::Unavailable).into());
-            }
+            let whole = block_copies::Want { identity: Some(&file.id), size: byte_length, origin, key, from: offset, length };
+            self.read_wanted(&[whole], out)?;
             return self.check_current();
         }
         // Prove the selected pieces partition this exact window before a physical read. Corrupt overlapping,
@@ -1851,8 +1849,8 @@ impl AccountFiles {
         self.check_current()?;
         let chunks = self.store.get_many(CHUNKS, &chunk_ids)?;
         self.check_current()?;
-        let mut wanted: Vec<(&str, &str, u64, u64)> = Vec::with_capacity(pieces.len());
-        for ((start, size, _), chunk) in pieces.iter().zip(&chunks) {
+        let mut wanted: Vec<block_copies::Want<'_>> = Vec::with_capacity(pieces.len());
+        for ((start, size, id), chunk) in pieces.iter().zip(&chunks) {
             // A span that names a chunk this account holds no row for: its bytes are not kept anywhere this account can read, so the
             // answer is the one a store gives for an object it does not hold (code namespace_bytes_missing), never a wait to try again.
             // Dec 2 2026: 569 recordings whose span named an unheld chunk were answered as busy and retried for 300 s each.
@@ -1861,12 +1859,15 @@ impl AccountFiles {
             let to = end.min(start + size);
             let origin = text(&chunk.value, "origin").ok_or(crate::cause!(Error::Unavailable))?;
             let key = text(&chunk.value, "key").ok_or(crate::cause!(Error::Unavailable))?;
-            wanted.push((origin, key, from - start, to - from));
+            // A chunk object's bytes are kept under its own identity, only when its row's length is the span's (anything else is
+            // read as asked and kept nowhere).
+            let identity = chunk.value.get("byte_length").and_then(Value::as_u64).filter(|length| length == size).map(|_| id.as_str());
+            wanted.push(block_copies::Want { identity, size: *size, origin, key, from: from - start, length: to - from });
         }
         // The pieces of one window are independent objects, so their reads are in flight together (as many as the window has, until the
         // store refuses one for load): a file kept as 32 KiB pages otherwise costs one store round trip per page, one after another.
         self.check_current()?;
-        self.read_chunks_into(&pieces, &chunks, &wanted, out)?;
+        self.read_wanted(&wanted, out)?;
         self.check_current()
     }
 
@@ -2830,11 +2831,11 @@ impl<'a> Piece<'a> {
     }
 }
 
-/// A store read of one piece: `(origin, key, offset, length)`, and, when the read is the whole of a chunk to keep
-/// (`chunk_copies.rs`), that chunk's identity and the part of it the window wants, `(id, from, length)`.
+/// A store read of one piece: `(origin, key, offset, length)`, and, when its bytes are to be kept (`block_copies.rs`), the identity
+/// they are kept under and the size of that object, `(identity, size)`.
 pub(super) struct Read<'a> {
     pub(super) read: (&'a str, &'a str, u64, u64),
-    pub(super) keep: Option<(&'a str, usize, usize)>,
+    pub(super) keep: Option<(&'a str, u64)>,
 }
 
 /// Where the pieces of one window stand as they are written in order (`read_pieces`): the next piece to write, whether it is being
@@ -2846,13 +2847,12 @@ struct Order {
     held: BTreeMap<usize, Vec<u8>>,
 }
 
-/// One store read of a window. The piece next in order, while no other is being written, is read straight into `out`, the part the
-/// window wants cut from it as it comes when its whole chunk is read to be kept (and kept once it has all come); any other is read
-/// whole and held. A refusal for load before its first byte leaves the piece to be read again; once a byte of it is written, any
-/// failure ends the window.
+/// One store read of a window. The piece next in order, while no other is being written, is read straight into `out` as it comes
+/// (gathered too when it is to be kept, and kept once it has all come); any other is read whole, kept, and held. A refusal for load
+/// before its first byte leaves the piece to be read again; once a byte of it is written, any failure ends the window.
 fn read_piece(
     objects: &dyn Objects,
-    copies: Option<&chunk_copies::ChunkCopies>,
+    copies: Option<&block_copies::BlockCopies>,
     order: &Mutex<Order>,
     out: &Mutex<&mut (dyn Write + Send)>,
     piece: usize,
@@ -2870,35 +2870,25 @@ fn read_piece(
         if bytes.len() as u64 != *length {
             return Err(crate::cause!(ObjectError::RangeNotHonoured));
         }
-        let part = match keep {
-            Some((id, from, wanted)) => {
-                if let Some(copies) = copies {
-                    copies.keep(id, &bytes);
-                }
-                bytes.get(*from..from + wanted).ok_or(crate::cause!(ObjectError::RangeNotHonoured))?.to_vec()
-            }
-            None => bytes,
-        };
+        if let (Some((identity, size)), Some(copies)) = (keep, copies) {
+            copies.keep(identity, *size, *offset, &bytes);
+        }
         let mut standing = lock();
-        standing.held.insert(piece, part);
+        standing.held.insert(piece, bytes);
         return write_held(&mut standing, out);
     }
     let (read, written, whole) = {
         let mut held_out = out.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut cut = match keep {
-            Some((_, from, wanted)) => Cut::part(&mut **held_out, *from as u64, *wanted as u64, *length),
-            None => Cut::all(&mut **held_out),
-        };
+        let mut cut = Cut { out: &mut **held_out, written: 0, whole: (keep.is_some() && copies.is_some()).then(|| Vec::with_capacity(*length as usize)) };
         let read = objects.read_into(origin, key, *offset, *length, &mut cut);
         (read, cut.written, cut.whole)
     };
-    let wanted = keep.map_or(*length, |(_, _, wanted)| wanted as u64);
     let mut standing = lock();
     standing.streaming = false;
     match read {
-        Ok(()) if written == wanted => {
-            if let (Some((id, _, _)), Some(copies), Some(whole)) = (keep, copies, whole.filter(|whole| whole.len() as u64 == *length)) {
-                copies.keep(id, &whole);
+        Ok(()) if written == *length => {
+            if let (Some((identity, size)), Some(copies), Some(whole)) = (keep, copies, whole) {
+                copies.keep(identity, *size, *offset, &whole);
             }
             standing.next += 1;
             write_held(&mut standing, out)
@@ -2938,38 +2928,20 @@ impl Write for AnswerAtFirstByte<'_> {
     }
 }
 
-/// A store read on its way to a destination: the part of it the window wants, `[from, from + wanted)` of the read, goes on to `out`
-/// as it comes and is counted in `written`; a read of a whole chunk to keep is also gathered whole in `whole`.
+/// A store read on its way to a destination: every byte goes on to `out` as it comes and is counted in `written`; a read whose
+/// bytes are to be kept is also gathered whole in `whole`.
 struct Cut<'a> {
     out: &'a mut dyn Write,
-    from: u64,
-    wanted: u64,
-    seen: u64,
     written: u64,
     whole: Option<Vec<u8>>,
 }
-impl<'a> Cut<'a> {
-    /// Every byte of the read goes on.
-    fn all(out: &'a mut dyn Write) -> Self {
-        Self { out, from: 0, wanted: u64::MAX, seen: 0, written: 0, whole: None }
-    }
-    /// `wanted` bytes from `from` go on; the whole read, `length` bytes, is gathered to be kept.
-    fn part(out: &'a mut dyn Write, from: u64, wanted: u64, length: u64) -> Self {
-        Self { out, from, wanted, seen: 0, written: 0, whole: Some(Vec::with_capacity(length.min(objects::MAX_RANGE_BYTES) as usize)) }
-    }
-}
 impl Write for Cut<'_> {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        let (start, end) = (self.seen, self.seen + bytes.len() as u64);
-        let (keep_from, keep_to) = (self.from.max(start), self.from.saturating_add(self.wanted).min(end));
-        if keep_from < keep_to {
-            self.out.write_all(&bytes[(keep_from - start) as usize..(keep_to - start) as usize])?;
-            self.written += keep_to - keep_from;
-        }
+        self.out.write_all(bytes)?;
+        self.written += bytes.len() as u64;
         if let Some(whole) = &mut self.whole {
             whole.extend_from_slice(bytes);
         }
-        self.seen = end;
         Ok(bytes.len())
     }
     fn flush(&mut self) -> std::io::Result<()> {
@@ -3087,17 +3059,17 @@ mod tests {
         }
     }
 
-    /// A read cut to the part a window wants passes on only that part, as its bytes come, and gathers the whole read when asked.
+    /// A read on its way passes on every byte as it comes, and gathers the whole read when it is to be kept.
     #[test]
-    fn a_cut_passes_on_only_the_part_wanted_as_it_comes() {
+    fn a_cut_passes_on_every_byte_as_it_comes_and_gathers_what_is_kept() {
         let mut out = Vec::new();
-        let mut cut = Cut::part(&mut out, 3, 4, 10);
+        let mut cut = Cut { out: &mut out, written: 0, whole: Some(Vec::new()) };
         for piece in [&[0u8, 1][..], &[2, 3, 4], &[5, 6, 7, 8, 9]] {
             cut.write_all(piece).unwrap();
         }
         let (written, whole) = (cut.written, cut.whole);
-        assert_eq!((written, whole), (4, Some((0..10).collect())));
-        assert_eq!(out, vec![3, 4, 5, 6]);
+        assert_eq!((written, whole), (10, Some((0..10).collect())));
+        assert_eq!(out, (0..10).collect::<Vec<u8>>());
     }
 
     fn stores<'a>(wanted: &[(&'a str, &'a str, u64, u64)]) -> Vec<Piece<'a>> {
