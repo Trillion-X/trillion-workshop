@@ -1739,6 +1739,7 @@ mod growing_tests {
     struct Held {
         objects: Mutex<HashMap<String, Vec<u8>>>,
         reads: AtomicUsize,
+        read_bytes: AtomicUsize,
     }
     struct Port(Arc<Held>);
     impl Objects for Port {
@@ -1751,6 +1752,7 @@ mod growing_tests {
             length: u64,
         ) -> Result<Vec<u8>, ObjectError> {
             self.0.reads.fetch_add(1, Ordering::SeqCst);
+            self.0.read_bytes.fetch_add(length as usize, Ordering::SeqCst);
             let data = self.0.objects.lock().unwrap();
             let bytes = data.get(key).ok_or(ObjectError::Refused(404, crate::cause!()))?;
             let end = offset
@@ -2036,6 +2038,48 @@ mod growing_tests {
             deleted: true, value: Value::Null,
         }).unwrap();
         assert!(files.read_file_span(&identity, 0, 10).is_err(), "a deleted file is refused although its page is kept");
+    }
+
+    /// The bytes a span read asks of the byte store are the span's bytes: 1 KiB, 64 KiB, 2 MiB and 32 MiB spans, at the start, inside
+    /// one chunk and across chunks, one at a time and 64 at once, each read store bytes / asked within 1.05.
+    #[test]
+    fn a_span_read_asks_the_store_for_the_span_bytes_only() {
+        let (mut files, held) = growing_files();
+        let upload = "cdcdcdcdcdcdcdcd3434343434343434";
+        let name = "/counted.bin";
+        let chunk = crate::account_files::settings::settings().chunks.bytes as usize;
+        let content: Vec<u8> = (0..(2 * chunk + chunk / 2 + 12345)).map(|index| (index % 253) as u8).collect();
+        files.write_file_start_named(upload, name, Some(content.len() as u64), "application/octet-stream", None, Naming::At(None)).unwrap();
+        let mut at = 0;
+        while at < content.len() {
+            let piece = (content.len() - at).min(chunk);
+            files.write_file_piece(upload, name, at as u64, &content[at..at + piece]).unwrap();
+            at += piece;
+        }
+        let identity = files.write_file_finish(upload, name).unwrap()["identity"].as_str().unwrap().to_owned();
+        let file = files.get(FILES, &identity).unwrap().unwrap();
+        let total = content.len() as u64;
+        for length in [1024u64, 64 * 1024, 2 << 20, 32 << 20] {
+            let places: Vec<u64> = (0..64u64).map(|n| (n * 7_919_993 + chunk as u64 - length / 2) % (total - length)).collect();
+            let before = held.read_bytes.load(Ordering::SeqCst);
+            for offset in [0, places[1]] {
+                assert_eq!(files.read_range(&file, offset, length).unwrap(), content[offset as usize..(offset + length) as usize]);
+            }
+            let one = held.read_bytes.load(Ordering::SeqCst) - before;
+            let ratio = one as f64 / (2 * length) as f64;
+            let before = held.read_bytes.load(Ordering::SeqCst);
+            std::thread::scope(|threads| {
+                for offset in &places {
+                    let (files, content, file) = (&files, &content, &file);
+                    threads.spawn(move || {
+                        assert_eq!(files.read_range(file, *offset, length).unwrap(), content[*offset as usize..(*offset + length) as usize]);
+                    });
+                }
+            });
+            let many = (held.read_bytes.load(Ordering::SeqCst) - before) as f64 / (64 * length) as f64;
+            eprintln!("span {length} bytes: store/asked one at a time {ratio:.3}, 64 at once {many:.3}");
+            assert!(ratio <= 1.05 && many <= 1.05, "span {length}: {ratio} one at a time, {many} at once");
+        }
     }
 
     /// An upload left open past its expiry (DATA `described.open_upload_expiry_days`) is cancelled by a later start, and its

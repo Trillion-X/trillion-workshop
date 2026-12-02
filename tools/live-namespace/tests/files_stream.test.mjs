@@ -67,7 +67,7 @@ test('a long read is asked as a few runs, not one call a block, and no size call
     assert.ok(got.bytes.equals(source.subarray(0, 32 * 1024 * 1024)));
   });
   assert.equal(calls[0].offset, 0);
-  assert.equal(calls[0].length, 2 * 1024 * 1024, 'the first call is the first block, which also gives the size');
+  assert.equal(calls[0].length, 64 * 1024, 'the first call is the first bytes asked (at most 64 KiB), which also gives the size');
   assert.ok(calls.every(call => call.length > 1), 'no one-byte size call');
   assert.ok(calls.length <= 4, `32 MiB took ${calls.length} calls`);
 });
@@ -102,18 +102,18 @@ test('a run that breaks part way keeps the blocks it delivered, and the bytes ar
     assert.ok(got.bytes.equals(source.subarray(1000, 20 * 1024 * 1024 + 1)));
   });
   // Each run that broke handed its delivered blocks over; the blocks it had not delivered were asked again from there.
-  for (const call of calls.slice(1)) assert.ok(call.offset % (2 * 1024 * 1024) === 0, 'runs start on a block');
+  for (const call of calls.filter(call => call.streamed)) assert.ok(call.offset % (2 * 1024 * 1024) === 0, 'runs start on a block');
   assert.ok(calls.length <= 12, `a broken range took ${calls.length} calls`);
 });
 
-test('a first request in the middle asks its own block and the size together', async () => {
+test('a first request in the middle costs one call, at its own place, for the bytes it asked', async () => {
   const { read, calls } = reader({ pause: 50 });
   await serving(read, async base => {
     const middle = 30 * 1024 * 1024 + 5;
     const got = await get(base + identity, `bytes=${middle}-${middle + 99}`);
     assert.ok(got.bytes.equals(source.subarray(middle, middle + 100)));
   });
-  assert.deepEqual(calls.slice(0, 2).map(call => call.offset).sort((a, b) => a - b), [0, 30 * 1024 * 1024]);
+  assert.deepEqual(calls.map(call => [call.offset, call.length]), [[30 * 1024 * 1024 + 5, 100]]);
 });
 
 test('an identity of the wrong shape is refused and one not served is not found', async () => {
@@ -186,4 +186,34 @@ test('a reader that goes away part way lets go of its read-ahead, and the next r
     const done = await (await fetch(base + 'status')).json();
     assert.equal(done.ahead_blocks, 0);
   });
+});
+
+test('Files is asked for no more than the caller takes: ranges with an end within 5%, an open range at most twice while short and half again once long', async () => {
+  const mib = 1024 * 1024;
+  for (const [range, taken, most] of [
+    ['bytes=1000-2023', 1024, 1.05], [`bytes=${3 * mib + 7}-${3 * mib + 7 + 65535}`, 65536, 1.05],
+    [`bytes=${5 * mib + 11}-${7 * mib + 10}`, 2 * mib, 1.05], [`bytes=${mib + 3}-${mib + 3 + 30 * mib - 1}`, 30 * mib, 1.05],
+    [`bytes=${9 * mib}-`, 2 * mib, 2.05], [`bytes=${9 * mib}-`, 20 * mib, 1.6],
+  ]) {
+    let fetched = 0, served = 0;
+    const { read } = reader();
+    const counted = async (...args) => { fetched += args[2]; return read(...args); };
+    await serving(counted, async base => {
+      const controller = new AbortController();
+      const response = await fetch(base + identity, { headers: { range }, signal: controller.signal });
+      const pieces = response.body.getReader();
+      let got = 0;
+      while (got < taken) {
+        const { value, done } = await pieces.read();
+        if (done) break;
+        got += value.length;
+      }
+      controller.abort();
+      await new Promise(resolve => setTimeout(resolve, 200));
+      // What the server handed on (a socket holds some the caller had not read yet when it went away) is what it was asked for.
+      served = (await (await fetch(base + 'status/' + identity)).json()).requested;
+    });
+    assert.ok(served >= taken);
+    assert.ok(fetched <= most * served + 64 * 1024, `${range} served ${served}: Files was asked ${fetched} (${(fetched / served).toFixed(2)} times)`);
+  }
 });

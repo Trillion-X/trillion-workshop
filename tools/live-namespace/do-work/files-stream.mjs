@@ -32,6 +32,12 @@ const windowBlocks = 48;
 const cacheBlocks = 384;
 // How many blocks all readers together may have asked ahead and not yet been served: the rest of the cache keeps blocks served.
 const aheadBlocks = 288;
+// The first read of a place is this many bytes (or what the caller asked, when less): a caller that reads a little and goes away
+// (ffprobe, a seek, an audio reader) costs that, not a block and a window. Each later read of the same request is as long as the
+// request has taken so far, so a reader earns its read-ahead by reading. Why (Dec 2 2026, 10:10 AM CST): 364 GB came from the byte
+// store for far fewer delivered: an open range read 1 KiB and closed fetched 72 MiB (73,728 times), 64 KiB 1,440 times, 2 MiB 48
+// times, and a 1 KiB range a 2 MiB block.
+const firstBytes = 64 * 1024;
 const retrySeconds = 300;
 // One attempt is given up only when no byte has come for this long, not when a slow but moving range passes a fixed total.
 // Dec 1 2026, 9:50 PM CST: a 25 s cap on the whole attempt was met twice in a row, then the third attempt answered: 61 s. A call
@@ -272,31 +278,19 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
     // the cache stays within that much past its size.
   }
 
-  // The size comes with the first block, which is kept: no separate one-byte call before the first bytes (it doubled the
-  // first wait). A first request in the middle asks its own block at the same time, so a cold seek costs one wait, not two.
-  async function sizeOf(record, wanted) {
+  // The size comes with the first read of a recording: the bytes the first request asked first, at most `firstBytes`, read where it
+  // asked (one call, so a cold seek costs one wait), kept as the recording's `probe` and served from there. A place past the end is
+  // refused by Files; its size is then asked with one byte at the start.
+  async function sizeOf(record, at, length) {
     if (record.total !== null) return;
-    if (wanted > 0) {
-      const key = record.identity + ':' + wanted;
-      if (!inFlight.has(key) && !cache.has(key)) {
-        const guess = read(record.identity, wanted, blockBytes, waitSeconds).then(result => {
-          record.read += result.bytes.length;
-          keep(key, result.bytes);
-          return result.bytes;
-        });
-        // A block that runs past the end is refused by Files; it is asked again at its real length once the size is known.
-        const held = guess.catch(() => null).finally(() => { if (inFlight.get(key) === held) inFlight.delete(key); });
-        inFlight.set(key, held);
-      }
-    }
     if (!record.sizeRequest) {
-      record.sizeRequest = read(record.identity, 0, blockBytes, waitSeconds).catch(error => {
-        if (error.permanent) return read(record.identity, 0, 1, waitSeconds);
-        throw error;
-      }).then(result => {
+      record.sizeRequest = read(record.identity, at, length, waitSeconds).then(result => ({ at, result }), error => {
+        if (!error.permanent || at === 0) throw error;
+        return read(record.identity, 0, 1, waitSeconds).then(result => ({ at: 0, result }));
+      }).then(({ at, result }) => {
         if (record.total === null) record.total = result.total;
         record.read += result.bytes.length;
-        if (result.bytes.length === Math.min(blockBytes, result.total)) keep(record.identity + ':0', result.bytes);
+        record.probe = { at, bytes: result.bytes };
       }).finally(() => { record.sizeRequest = null; });
     }
     await record.sizeRequest;
@@ -372,10 +366,10 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
   // out as runs. A stretch cut short only by the window waits until it is a whole run (else the window, moving one block at a
   // time, asked one block a call again), unless it holds the block needed now. A failure here is left for the block's own read
   // to meet (and retry) when the reader reaches it.
-  function ahead(record, start, end, asked) {
+  function ahead(record, start, end, asked, earned = Infinity) {
     const stop = Math.min(end, record.total - 1);
     // The window is shared out: with more readers than the cache holds whole windows for, each looks less far ahead.
-    const share = Math.max(2, Math.min(windowBlocks, Math.floor(aheadBlocks / Math.max(1, readers))));
+    const share = Math.max(1, Math.min(earned, Math.max(2, Math.min(windowBlocks, Math.floor(aheadBlocks / Math.max(1, readers))))));
     const length = Math.min(runBlocks, share);
     const last = Math.min(stop, start + share * blockBytes - 1);
     let gap = null, n = 0;
@@ -436,8 +430,10 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
       return;
     }
     try {
-      const asked = /^bytes=(\d+)-/.exec(request.headers.range ?? '');
-      await sizeOf(record, asked ? Number(asked[1]) - Number(asked[1]) % blockBytes : 0);
+      const named = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '');
+      const askedAt = named ? Number(named[1]) : 0;
+      const askedLength = named?.[2] ? Number(named[2]) - askedAt + 1 : Infinity;
+      await sizeOf(record, askedAt, Math.max(1, Math.min(firstBytes, askedLength)));
       const range = requestedRange(request.headers.range, record.total);
       if (!range) {
         response.writeHead(416, { 'content-range': 'bytes */' + record.total }).end();
@@ -455,16 +451,41 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
         const asked = new Set();
         readers++;
         response.once('close', () => { readers--; for (const key of asked) waiting.delete(key); });
+        // A range with an end is what the caller wants, so all of it may be read ahead; an open range (`bytes=N-`, as a decoder
+        // asks) earns read-ahead only by what it has taken.
+        const open = !/^bytes=\d*-\d+$/.test(request.headers.range ?? '') && request.headers.range !== undefined;
+        let taken = 0;
         for (let offset = first; offset <= end && !response.destroyed;) {
           const start = offset - offset % blockBytes;
-          ahead(record, start, end, asked);
-          const data = await block(record, start);
           const key = record.identity + ':' + start;
-          if (asked.delete(key)) waiting.delete(key);
+          const blockEnd = Math.min(start + blockBytes, record.total) - 1;
+          const useful = Math.min(end, blockEnd) - offset + 1;
+          const probe = record.probe;
+          let data, from;
+          if (probe && offset >= probe.at && offset < probe.at + probe.bytes.length) {
+            data = probe.bytes;
+            from = probe.at;
+          } else if (cache.has(key) || inFlight.has(key) || useful >= blockEnd - start + 1 || (open && taken >= 2 * blockBytes)) {
+            // An open range looks ahead half of what it has taken: one that stops at any point has fetched at most half again.
+            ahead(record, start, end, asked, open ? Math.floor(taken / blockBytes / 2) : Infinity);
+            data = await block(record, start);
+            from = start;
+            if (asked.delete(key)) waiting.delete(key);
+          } else {
+            // Only the bytes asked, or as many as this request has taken so far: nothing kept, nothing read ahead.
+            // An open range doubles: one that stops while it is still short has been fetched at most twice what it took, a few MiB.
+            const length = Math.min(useful, open ? Math.max(firstBytes, taken) : useful);
+            const result = await read(record.identity, offset, length, waitSeconds);
+            if (result.total !== record.total) throw new Error('Files changed the source size');
+            record.read += result.bytes.length;
+            data = result.bytes;
+            from = offset;
+          }
           if (response.destroyed) return;
-          const part = data.subarray(offset - start, Math.min(data.length, end - start + 1));
+          const part = data.subarray(offset - from, Math.min(data.length, end - from + 1));
           if (!part.length) throw new Error('The Files range ended early');
           offset += part.length;
+          taken += part.length;
           record.requested += part.length;
           if (!response.write(part)) {
             const flow = new AbortController();
