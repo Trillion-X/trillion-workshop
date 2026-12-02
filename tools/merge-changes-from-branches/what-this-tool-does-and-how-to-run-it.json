@@ -236,7 +236,9 @@
           "stdout": "json",
           "run": [
             "node",
-            "/opt/merge-changes-from-branches/do-work/merge.ts"
+            "/opt/merge-changes-from-branches/do-work/merge.ts",
+            "--door-module",
+            "/opt/workflows/read-data/engine-door.mjs"
           ],
           "stdin": {
             "fill": {
