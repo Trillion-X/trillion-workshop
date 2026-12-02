@@ -75,6 +75,17 @@ class KeptSound(unittest.TestCase):
         self.assertEqual(self.kept, [])
         self.assertFalse(os.path.exists(os.path.join(self.work, "sound-things.json")))
 
+    def test_a_road_that_does_not_count_its_bytes_takes_the_streams_count(self):
+        def run(argv, **kw):
+            open(argv[-1], "wb").write(b"RIFF")
+            return subprocess.CompletedProcess(argv, 0, json.dumps({"start_s": 0, "road": "stream-audio"}) + "\n", "")
+        m.subprocess.run = run
+        self.job["_streams"] = types.SimpleNamespace(status=lambda identity=None: {"read": 4_000_000})
+        m.sound_of(self.job, self.clip, {})
+        cost = json.load(open(os.path.join(self.work, "sounds", self.clip["identity"][3:19] + ".json")))
+        self.assertEqual(cost["read_bytes"], 4_000_000)
+        self.assertEqual(len(self.kept), 1)                  # 4 bytes kept against 4 MB read: kept in Files
+
     def test_a_video_without_a_readable_sound_reads_the_video(self):
         m.subprocess.run = lambda argv, **kw: subprocess.CompletedProcess(argv, 1, "", "The video has no sound track.")
         self.assertIsNone(m.sound_of(self.job, self.clip, {}))
