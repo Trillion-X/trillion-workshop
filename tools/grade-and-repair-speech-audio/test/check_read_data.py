@@ -82,6 +82,10 @@ assert spans.graded_audio_name("take_0.40_5.00") == "audio/take_0.40_5.00.wav"
 inside = spans.span_words(words, good)
 assert [w["text"] for w in inside] == ["alpha", "bravo", "charlie", "delta", "echo"] and inside[0]["start"] == 0.1, inside
 assert spans.span_words(None, good) == []
+# a recording kept in Files is read as a byte stream: its address is a source, never copied to disk first
+spans_path.write_text(json.dumps({"spans": [{**good, "source": "http://127.0.0.1:9/stream/1f:abc"}]}))
+assert list(spans.load_spans(str(spans_path))) == ["take_0.40_5.00"]
+assert spans.is_stream("https://files.example/x") and not spans.is_stream(str(work / "clean.wav"))
 for broken, why in (({k: v for k, v in good.items() if k != "text"}, "lacks text"),
                     ({**good, "to": 0.1}, "before it starts"),
                     ({**good, "source": str(work / "missing.wav")}, "is not a file")):

@@ -3,7 +3,8 @@
 A JSON object with a `spans` list. Each span has `clip`, `source`, `from`, `to`, `text` and, optionally, `words`
 (a list of `text`, `start`, `end`).
 
-`clip` names the recording, `source` is its media file (only ever read), `from` and `to` are source seconds, `text`
+`clip` names the recording, `source` is its media file or an http(s) address that serves it in byte ranges (a Files
+stream: only the span's bytes are read, the recording is never copied whole), only ever read; `from` and `to` are source seconds, `text`
 is what is said in the span. `words` (optional) are the words with times in source seconds: with them the noise floor
 is read from the pauses between words and a room tail can be found; without them the quietest fifth of the span's frames
 stands in for the pauses, no room tail is measured, a remaster cannot duck the pauses, and a clone cannot time its phrases.
@@ -13,6 +14,11 @@ import json
 import os
 
 REQUIRED = ("clip", "source", "from", "to", "text")
+
+
+def is_stream(source):
+    """True when source is an http(s) address read in byte ranges (ffmpeg seeks it with -ss before -i)."""
+    return isinstance(source, str) and source.startswith(("http://", "https://"))
 
 
 def span_id(s):
@@ -33,8 +39,8 @@ def load_spans(path):
             raise SystemExit(f"{path}: span {i} lacks {', '.join(missing)}")
         if not s["to"] > s["from"] >= 0:
             raise SystemExit(f"{path}: span {i} ({s['clip']}) ends at {s['to']}, before it starts at {s['from']}")
-        if not os.path.exists(s["source"]):
-            raise SystemExit(f"{path}: span {i} ({s['clip']}): {s['source']} is not a file")
+        if not (is_stream(s["source"]) or os.path.exists(s["source"])):
+            raise SystemExit(f"{path}: span {i} ({s['clip']}): {s['source']} is not a file or a byte stream")
         kept.setdefault(span_id(s), s)
     return kept
 
