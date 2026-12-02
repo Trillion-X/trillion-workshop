@@ -1,4 +1,10 @@
 {
+  "invoke": {
+    "pages": {
+      "package": "compare-each-device-copy-with-the-store-and-settle-conflicts",
+      "folder": "show"
+    }
+  },
   "kind": "tool-rows",
   "record_set": "compare-each-device-copy-with-the-store-and-settle-conflicts-tool-rows",
   "what_this_is": "The Workshop rows for tools/compare-each-device-copy-with-the-store-and-settle-conflicts: whether every copy of a person's things is in step, each device's report, and settling a record two copies changed apart, over the person's own rows.",

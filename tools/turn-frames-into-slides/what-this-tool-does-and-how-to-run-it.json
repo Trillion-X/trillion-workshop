@@ -1,4 +1,10 @@
 {
+  "invoke": {
+    "pages": {
+      "package": "turn-frames-into-slides",
+      "folder": "show"
+    }
+  },
   "kind": "package-set-records",
   "record_set": "turn-frames-into-slides-tool-rows",
   "what_this_is": "The Workshop row for the turn-frames-into-slides folder: one command the person's AI runs on the person's own computer to turn a board's presentation frames into slides, a printable document, a PDF and a picture of every page.",

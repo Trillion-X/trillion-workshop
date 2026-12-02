@@ -1,0 +1,9 @@
+{
+  "invoke": {
+    "pages": {
+      "package": "ui",
+      "folder": "show"
+    }
+  },
+  "records": []
+}

@@ -1,0 +1,9 @@
+{
+  "invoke": {
+    "pages": {
+      "package": "content-identity",
+      "folder": "show"
+    }
+  },
+  "records": []
+}

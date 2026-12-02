@@ -1,4 +1,10 @@
 {
+  "invoke": {
+    "pages": {
+      "package": "run-work-later-or-on-a-repeat",
+      "folder": "show"
+    }
+  },
   "kind": "tool-rows",
   "record_set": "run-work-later-or-on-a-repeat-tool-rows",
   "what_this_is": "The Workshop rows for tools/run-work-later-or-on-a-repeat: the scheduler as pure calls. Given now and a person's schedules (any IANA time zone, daylight-saving gaps and folds decided by each schedule) and one-off timed actions, say what is due and when to run next, or plan the windows ahead. Nothing here reads a clock or keeps a row; the schedules and actions are the person's, none is built in.",

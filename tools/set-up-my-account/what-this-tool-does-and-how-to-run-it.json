@@ -1,4 +1,10 @@
 {
+  "invoke": {
+    "pages": {
+      "package": "set-up-my-account",
+      "folder": "show"
+    }
+  },
   "kind": "tool-rows",
   "record_set": "set-up-my-account-tool-rows",
   "what_this_is": "The Workshop row for tools/set-up-my-account: the Get started screen (which setup steps apply, which are done, who does each and how to connect an AI) from the facts the request sends.",

@@ -1,4 +1,10 @@
 {
+  "invoke": {
+    "pages": {
+      "package": "decide-when-things-show",
+      "folder": "show"
+    }
+  },
   "kind": "tool-rows",
   "record_set": "decide-when-things-show-tool-rows",
   "what_this_is": "The Workshop rows for tools/decide-when-things-show: the person's show rules and the presets they keep, read, changed, switched and shared over their own show-rules record.",

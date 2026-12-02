@@ -1,4 +1,10 @@
 {
+  "invoke": {
+    "pages": {
+      "package": "edit-a-document-together",
+      "folder": "show"
+    }
+  },
   "records": [
     {
       "payload": {

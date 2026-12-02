@@ -1,0 +1,9 @@
+{
+  "invoke": {
+    "pages": {
+      "package": "find-anything-from-one-box",
+      "folder": "show"
+    }
+  },
+  "records": []
+}

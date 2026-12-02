@@ -1,4 +1,10 @@
 {
+  "invoke": {
+    "pages": {
+      "package": "build-a-screen-from-patches",
+      "folder": "show"
+    }
+  },
   "records": [
     {
       "payload": {

@@ -1,4 +1,10 @@
 {
+  "invoke": {
+    "pages": {
+      "package": "keep-and-wake-ai-sessions-on-this-computer",
+      "folder": "show"
+    }
+  },
   "kind": "package-set-records",
   "record_set": "keep-and-wake-ai-sessions-on-this-computer-tool-rows",
   "what_this_is": "The Workshop rows for tools/keep-and-wake-ai-sessions-on-this-computer: the commands the person's AI runs on the person's own computer to read, add or take out Trillion's hooks in an AI app there, and to read, preview, add or take out that app's Trillion MCP entry. The hooks and helpers themselves are started by harness/setup.mjs and are not rows.",

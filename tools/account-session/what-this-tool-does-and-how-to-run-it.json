@@ -1,0 +1,9 @@
+{
+  "invoke": {
+    "pages": {
+      "package": "account-session",
+      "folder": "show"
+    }
+  },
+  "records": []
+}

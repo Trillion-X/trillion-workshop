@@ -1,4 +1,10 @@
 {
+  "invoke": {
+    "pages": {
+      "package": "formula-engine",
+      "folder": "show"
+    }
+  },
   "kind": "tool-rows",
   "record_set": "formula-engine-tool-rows",
   "what_this_is": "The Workshop rows for tools/formula-engine: keep the rows that match a person's rules, evaluate a formula over rows, list the comparisons a rule can use, and give a record the label of the first rule that holds. Each runs the formula engine as one WebAssembly component (built-stored-bytes/component/formula-engine.wasm), which every computer's engine runs whatever its system; the component reads only the request on standard input.",

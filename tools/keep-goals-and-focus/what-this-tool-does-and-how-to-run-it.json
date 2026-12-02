@@ -1,4 +1,10 @@
 {
+  "invoke": {
+    "pages": {
+      "package": "keep-goals-and-focus",
+      "folder": "show"
+    }
+  },
   "records": [
     {
       "payload": {

@@ -20,6 +20,8 @@ Every `node_modules/...` key of the place's own `pinned-files.json` is laid at `
 
 It prints `{ laid: { kept, fetch }, kept_as_is, removed, refused }` and exits 1 when any package is refused. `--dry` says what it would lay and from where, and writes nothing. Pins that are not npm packages (Python wheels, model files) are left to the engine, which places them in each run's own folder.
 
+When the pinned place has the Workshop page builder, the command then builds the local browser files from that same checkout. Each tool's `invoke.pages` declares its own `show` folder. The command stages the build before replacing each tool's reserved `show/built` folder and reports where it kept the previous generated files. The HTML and shared styles stay in the tools that own them.
+
 ## Files
 
 | File | What it is |

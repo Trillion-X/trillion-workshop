@@ -1,4 +1,10 @@
 {
+  "invoke": {
+    "pages": {
+      "package": "keep-lists-of-rows",
+      "folder": "show"
+    }
+  },
   "kind": "tool-rows",
   "record_set": "keep-lists-of-rows-tool-rows",
   "what_this_is": "The Workshop rows for tools/keep-lists-of-rows: a list field's values over time, worked out from the steps its history-keeping field kept (the value at a moment, the one before, since when, time spent in a value, ever held), and one field's history as lines a person reads.",

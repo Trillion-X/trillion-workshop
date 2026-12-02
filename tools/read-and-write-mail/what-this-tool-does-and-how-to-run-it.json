@@ -1,4 +1,10 @@
 {
+  "invoke": {
+    "pages": {
+      "package": "read-and-write-mail",
+      "folder": "show"
+    }
+  },
   "kind": "tool-rows",
   "record_set": "read-and-write-mail-tool-rows",
   "what_this_is": "The Workshop rows for tools/read-and-write-mail: one container row per mail job (find a mailbox, search, read, organize, trash and restore mail and conversations, keep and send drafts, set a signature), each taking provider, an id of read-data/mail-providers.json, and running as the account its input's connection names. The provider's connection kind and key renewal are the row's by_input variants, derived from the provider rows (test/mail-tools.test.mjs); the provider's wire format is one adapter file behind its row.",

@@ -1,4 +1,10 @@
 {
+  "invoke": {
+    "pages": {
+      "package": "decide-with-a-method",
+      "folder": "show"
+    }
+  },
   "kind": "tool-rows",
   "record_set": "decide-with-a-method-tool-rows",
   "what_this_is": "The Workshop rows for the tools in tools/decide-with-a-method: decisions a person's AI makes with a method, kept as the person's own decision records.",

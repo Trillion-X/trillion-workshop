@@ -1,0 +1,158 @@
+import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+import { workshopShellImportsPlugin } from './workshop-shell-imports.mjs';
+import { partsAreToolsPlugin } from '../../workspace-screens/web/scripts/parts-are-tools.mjs';
+
+/**
+ * Build the requested Workshop pages in a staging directory. Every output is
+ * under its own tool, including the browser modules other tools load by URL.
+ * The inputs here are explicit entry points, never the Workshop's screen offers.
+ */
+export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage) {
+  workshop = await realpath(workshop);
+  output = resolve(output);
+  if (output === workshop || relative(workshop, output).split(sep)[0] !== '..') {
+    throw new Error('Stage generated pages outside the Workshop checkout.');
+  }
+  const compiler = pathToFileURL(join(workshop, 'tools/screens/do-work/build-owned-page.mjs'));
+  buildOwnedPage ??= (await import(compiler.href)).buildOwnedPage;
+  const require = createRequire(join(workshop, 'package.json'));
+  const { build } = require('esbuild');
+  const tools = join(workshop, 'tools');
+  const dependencyRoot = join(workshop, 'node_modules');
+  const shell = join(tools, 'workspace-screens/web');
+  const resolvers = [
+    workshopShellImportsPlugin(shell, { workshop, modules: dependencyRoot }),
+    partsAreToolsPlugin(shell, tools, JSON.parse(await readFile(join(shell, 'scripts/parts-are-tools.json'), 'utf8'))),
+  ];
+  const names = new Map();
+  const compiled = new Map();
+  const written = new Map();
+  const importsFromNpm = new Set();
+  const fixedShared = new Set(['records-source.ts', 'records.ts', 'api.ts', 'open-screen.ts', 'screen-runner.ts', 'host-channel.ts'].map(name =>
+    join(shell, 'src/workspace', name)));
+  const sources = [
+    ['screen-look', 'screen', 'screen-look/show/mount-screen-look-full-surface.tsx'],
+    ['find-anything-from-one-box', 'screen', 'find-anything-from-one-box/show/workspace-find.tsx'],
+    ['keep-goals-and-focus', 'screen', 'keep-goals-and-focus/show/mount-home-page.tsx'],
+    ['workspace-screens', 'menu-bar', 'workspace-screens/web/src/workspace/alone-page.tsx'],
+  ];
+  const noScreenImport = new Set(sources.map(([, , source]) => join(tools, source)));
+  const pathsInside = (root, file) => file.startsWith(root + sep);
+  const ownFolder = name => join(tools, name);
+  const sourceOwner = file => {
+    if (!pathsInside(tools, file)) throw new Error('No Workshop tool owns ' + file);
+    const [owner, ...path] = relative(tools, file).split(sep);
+    if (!path.length) throw new Error('Leave shared source in an owning tool: ' + file);
+    return [owner, path.join('/')];
+  };
+  function promiseOutput(owner, file, source, options = {}) {
+    const address = '/pages/tool:' + owner + '/built/' + file;
+    const base = names.get(address);
+    if (base && base.source !== source) throw new Error(address + ' names two different files');
+    names.set(address, { owner, file, source, ...options });
+    return address;
+  }
+  function linkFile(path) {
+    if (path === join(tools, 'json-expansion.mjs')) return promiseOutput('shared-code', 'json-expansion.mjs', path, { direct: true });
+
+    const [owner, local] = sourceOwner(path);
+    const extension = extname(path);
+    const direct = ['.wasm', '.woff2', '.png', '.svg', '.webp'].includes(extension);
+    const file = 'linked/' + local + (direct || extension === '.css' ? '' : '.mjs');
+    return promiseOutput(owner, file, path, { direct });
+  }
+  const packageFile = name => name.replace(/^@/, 'npm-') + '.mjs';
+  for (const [owner, entry, source] of sources) promiseOutput(owner, entry + '.mjs', join(tools, source));
+  for (const file of fixedShared) linkFile(file);
+  promiseOutput('keep-goals-and-focus', 'home-card.mjs', join(tools, 'keep-goals-and-focus/show/home-card-mount.tsx'));
+  promiseOutput('keep-goals-and-focus', 'menu-greeting.mjs', join(tools, 'keep-goals-and-focus/show/home-mount.tsx'));
+  promiseOutput('workspace-screens', 'screens-together.mjs', join(shell, 'src/workspace/screen-own-arrangement.ts'));
+  promiseOutput('ui', 'notification-panel.mjs', join(tools, 'ui/show/coss/notification-panel.tsx'));
+  promiseOutput('screen-look', 'wear.mjs', join(tools, 'screen-look/show/apply-chosen-screen-look.ts'));
+  promiseOutput('screen-look', 'start-owned-screen-look.mjs', join(tools, 'screen-look/show/start-owned-screen-look.ts'));
+  for (const [owner, entry] of sources) {
+    const boot = entry === 'menu-bar' ? 'menu-bar-boot' : 'open-page';
+    promiseOutput(owner, `${boot}.mjs`, join(tools, owner, 'show', `${boot}.ts`));
+  }
+  async function emit(owner, name, bytes) {
+    const path = join(output, owner, 'show', name);
+    const previous = written.get(path);
+    if (previous) {
+      if (!previous.equals(Buffer.from(bytes))) throw new Error(`Two different build outputs for ${owner}/show/${name}`);
+      return;
+    }
+    written.set(path, Buffer.from(bytes));
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, bytes);
+  }
+  for (const [address, item] of names) {
+    const { owner, file, source, direct } = item;
+    const extension = extname(source);
+    if (direct) {
+      await emit(owner, file, await readFile(source));
+      continue;
+    }
+    if (extension === '.json') {
+      const data = JSON.parse(await readFile(source, 'utf8'));
+      await emit(owner, file, 'export default ' + JSON.stringify(data) + ';\n');
+      continue;
+    }
+    const [sourcePackage, entry] = sourceOwner(source);
+    if (sourcePackage !== owner) throw new Error(`${address} cannot compile files owned by ${sourcePackage}.`);
+    const scope = ownFolder(sourcePackage);
+    const filePath = join(output, owner, 'show', file);
+    const assets = dirname(filePath);
+    const name = file.split('/').at(-1).replace(/\.(mjs|css)$/, '').replaceAll('.', '-');
+    const result = await buildOwnedPage({ build, folder: scope, entries: { [name]: entry }, outdir: assets, resolvers,
+      link: async (request, lookup) => {
+        if (request.path.startsWith('/pages/tool:')) return request.path;
+        if (request.path === '#workspace-records') return linkFile(join(shell, 'src/workspace/records.ts'));
+        const found = await lookup();
+        if (found.errors.length) return undefined;
+        const requested = await realpath(found.path);
+        if (pathsInside(dependencyRoot, requested)) {
+          importsFromNpm.add(request.path);
+          return '/pages/tool:ui/built/dependencies/' + packageFile(request.path);
+        }
+        if (noScreenImport.has(requested) && requested !== source) throw new Error('Open the other screen by address: ' + requested);
+        if (pathsInside(scope, requested) && !fixedShared.has(requested)) return undefined;
+        return linkFile(requested);
+      },
+    }).catch(error => { throw new Error(address + ': ' + error.message, { cause: error }); });
+    const outputs = result.outputFiles;
+    const base = join(assets, name + (extension === '.css' ? '.css' : '.mjs'));
+    for (const asset of outputs) {
+      await emit(owner, asset.path === base ? file : relative(join(output, owner, 'show'), asset.path), asset.contents);
+    }
+    compiled.set(address, { sourcePackage, inputs: Object.keys(result.metafile.inputs), owner });
+  }
+  // React packages ship CommonJS entry points. Give the shared UI owner one browser module for each public dependency.
+  const vendorsAt = join(output, 'ui/show/dependencies');
+  const entryPoints = Object.fromEntries([...importsFromNpm].sort().map(name => [packageFile(name).slice(0, -4), name]));
+  const react = new Set(['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime']);
+  const vendors = await build({ absWorkingDir: workshop, entryPoints, outdir: vendorsAt, bundle: true, splitting: true,
+    format: 'esm', platform: 'browser', minify: true, write: false, outExtension: { '.js': '.mjs' },
+    define: { 'process.env.NODE_ENV': '"production"' }, plugins: [{ name: 'react-browser-exports', setup(builder) {
+      builder.onResolve({ filter: /^react(?:-dom)?(?:\/.*)?$/ }, args => args.kind === 'entry-point' && react.has(args.path)
+        ? { path: args.path, namespace: 'react-browser-exports' } : undefined);
+      builder.onLoad({ filter: /.*/, namespace: 'react-browser-exports' }, ({ path }) => ({
+        contents: 'import lib from ' + JSON.stringify(path) + '; export default lib;\n' +
+          Object.keys(require(path)).filter(name => /^[$A-Z_a-z][$\w]*$/.test(name) && name !== 'default')
+            .map(name => 'export const ' + name + ' = lib.' + name + ';').join('\n'),
+        resolveDir: workshop,
+        loader: 'js',
+      }));
+    } }] });
+  for (const asset of vendors.outputFiles) await emit('ui', relative(join(output, 'ui/show'), asset.path), asset.contents);
+  const screenLook = join(tools, 'screen-look');
+  const { things } = JSON.parse(await readFile(join(screenLook, 'things-to-store-and-run.json'), 'utf8'));
+  const utilities = things.map(row => row.payload).find(row =>
+    row?.subject_id === 'resource:global-css' && row.value_json?.includes('tailwindcss v'));
+  if (!utilities) throw new Error('Screen Look did not declare its shared utility stylesheet.');
+  await emit('screen-look', 'global.css', JSON.parse(utilities.value_json));
+  await writeFile(join(output, 'compiled.json'), JSON.stringify(Object.fromEntries(compiled), null, 2));
+  return { modules: compiled.size, owners: [...new Set([...names.values()].map(item => item.owner))].sort() };
+}

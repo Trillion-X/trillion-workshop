@@ -1,4 +1,10 @@
 {
+  "invoke": {
+    "pages": {
+      "package": "arrange-screens-in-panes",
+      "folder": "show"
+    }
+  },
   "kind": "tool-rows",
   "record_set": "arrange-screens-in-panes-tool-records",
   "what_this_is": "The Workshop row that answers the Panes and Feel settings a screen draws (tool:read-pane-and-feel-settings, do-work/read-pane-and-feel-settings.mjs): the pane sizes and the settings rows from pane-sizes.json, and the feels every moment plays from tools/feel's records/feel-moments.json. It reads both DATA files and keeps nothing; tool:look retires onto it.",

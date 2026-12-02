@@ -1,0 +1,9 @@
+{
+  "invoke": {
+    "pages": {
+      "package": "media-playback",
+      "folder": "show"
+    }
+  },
+  "records": []
+}

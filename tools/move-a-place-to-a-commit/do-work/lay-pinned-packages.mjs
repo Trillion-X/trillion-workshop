@@ -30,6 +30,7 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { prepareWorkspacePages } from './prepare-workspace-pages.mjs';
 
 export const MARK = '.pinned.json';
 export const LISTING = '.program.json';
@@ -196,7 +197,10 @@ if (entry) {
     process.exit(2);
   }
   const answer = await layPinnedPackages(place, { kept: flag('--kept'), dry: rest.includes('--dry') });
+  if (!answer.refused.length && !rest.includes('--dry')) {
+    answer.pages = await prepareWorkspacePages(resolve(place));
+  }
   const counts = answer.laid.reduce((all, row) => ({ ...all, [row.from]: (all[row.from] ?? 0) + 1 }), {});
-  process.stdout.write(`${JSON.stringify({ laid: counts, kept_as_is: answer.kept_as_is, removed: answer.removed, refused: answer.refused }, null, 2)}\n`);
+  process.stdout.write(`${JSON.stringify({ laid: counts, kept_as_is: answer.kept_as_is, removed: answer.removed, refused: answer.refused, pages: answer.pages }, null, 2)}\n`);
   process.exit(answer.refused.length ? 1 : 0);
 }

@@ -1,0 +1,9 @@
+{
+  "invoke": {
+    "pages": {
+      "package": "sidebar",
+      "folder": "show"
+    }
+  },
+  "records": []
+}

@@ -1,4 +1,10 @@
 {
+  "invoke": {
+    "pages": {
+      "package": "live-namespace",
+      "folder": "show"
+    }
+  },
   "kind": "package-set-records",
   "record_set": "live-namespace-tool-rows",
   "what_this_is": "The Workshop rows for the person's files in tools/live-namespace: tool:your-files (the bytes, holding the byte store's key) and tool:your-files-names (the names, holding the database login), each a session the engine keeps open and reaches by calls through its one door.",

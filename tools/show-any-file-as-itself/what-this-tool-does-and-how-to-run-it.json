@@ -1,4 +1,10 @@
 {
+  "invoke": {
+    "pages": {
+      "package": "show-any-file-as-itself",
+      "folder": "show"
+    }
+  },
   "records": [
     {
       "payload": {

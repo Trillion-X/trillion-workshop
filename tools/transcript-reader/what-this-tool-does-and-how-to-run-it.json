@@ -1,4 +1,10 @@
 {
+  "invoke": {
+    "pages": {
+      "package": "transcript-reader",
+      "folder": "show"
+    }
+  },
   "records": [
     {
       "payload": {

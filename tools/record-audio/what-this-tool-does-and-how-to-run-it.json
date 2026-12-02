@@ -1,0 +1,9 @@
+{
+  "invoke": {
+    "pages": {
+      "package": "record-audio",
+      "folder": "show"
+    }
+  },
+  "records": []
+}

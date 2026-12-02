@@ -1,0 +1,9 @@
+{
+  "invoke": {
+    "pages": {
+      "package": "record-video",
+      "folder": "show"
+    }
+  },
+  "records": []
+}

@@ -68,6 +68,7 @@ import { sayHappened } from '../../../../ui/show/happened/happened';
 
 import { errorWords } from '../../../../ui/show/safe-error-card/sanitize-error-text.ts';
 import { titleOf } from '../../../../shared-code/src/work-title.mjs';
+import { hasLocalScreenAnswers, readLocalScreenAnswer } from '../../../../workspace-screens/web/src/workspace/local-screen-answers';
 type Summary = { case_id: string; goal: string; status: string; outcome_question: string | null; decision: string | null; created_at: string };
 type Waiting = { id: string; title: string; detail: string | null };
 type Pursuit = { id: string; title: string; now?: string; after?: string; why_it_matters?: string; needle_mover?: boolean; parents?: string[]; children?: string[] };
@@ -307,15 +308,21 @@ type HomeRead = keyof HomeReads;
 
 /** Each of Home's reads on its own, so a part waits only for the reads it draws from (invariant 10). */
 const readHome = (): HomeReads => {
-  const roles = readRoles();
+  const local = hasLocalScreenAnswers();
+  const roles = local ? null : readRoles();
+  const readLocalRows = async (role: 'goals' | 'notices' | 'open_work') =>
+    (await readLocalScreenAnswer<{ rows: Record<string, unknown>[] }>(`home.${role}`)).rows;
+  const notices = roles ? roles.then(map => readRowsOf(map, sources.notices)) : readLocalRows('notices');
+  const goals = roles ? roles.then(readGoals) : readLocalRows('goals').then(rows => goalsOf(rows) as Pursuit[]);
+  const jobs = roles ? roles.then(map => readRowsOf(map, sources.open_work)) : readLocalRows('open_work');
   return {
-    home: roles.then(map => Promise.all([readRowsOf(map, sources.notices), readGoals(map)])).then(([waiting, pursuits]) => ({
+    home: Promise.all([notices, goals]).then(([waiting, pursuits]) => ({
       // Decisions wait for the decisions owner's answer shape (tool:see-my-decisions); until it is wired, the part is empty.
       summaries: [], waiting: waitingOf(waiting), pursuits })),
     // The person's own messages wait for an index on the table that keeps them (a read of it would sort every row).
     messages: Promise.resolve([]),
     // Only open work: Home never shows a finished job, so it reads only the job runs not yet finished.
-    work: roles.then(map => readRowsOf(map, sources.open_work)).then(rows => ({ work: openWorkOf(rows, sources.open_work.status) as Job[] })),
+    work: jobs.then(rows => ({ work: openWorkOf(rows, sources.open_work.status) as Job[] })),
   };
 };
 

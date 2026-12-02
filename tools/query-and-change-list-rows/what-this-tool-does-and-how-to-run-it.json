@@ -1,0 +1,9 @@
+{
+  "invoke": {
+    "pages": {
+      "package": "query-and-change-list-rows",
+      "folder": "show"
+    }
+  },
+  "records": []
+}
