@@ -1134,6 +1134,7 @@ impl live_namespace::store::Rows for Counted {
     }
     fn stamp(&self, scope: &str) -> Result<i64, live_namespace::store::Error> { self.rows.stamp(scope) }
     fn totals(&self) -> Result<Vec<live_namespace::store::Total>, live_namespace::store::Error> { self.rows.totals() }
+    fn count_under(&self, prefix: &str) -> Result<Vec<(String, i64)>, live_namespace::store::Error> { self.rows.count_under(prefix) }
     fn search(&self, words: &[String], hits: usize) -> Result<Vec<live_namespace::store::Record>, live_namespace::store::Error> { self.rows.search(words, hits) }
     fn place(&self) -> String { self.rows.place() }
     fn order(&self) -> Result<i64, live_namespace::store::Error> { self.rows.order() }

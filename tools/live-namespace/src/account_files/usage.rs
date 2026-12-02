@@ -744,6 +744,10 @@ mod tests {
             self.gate()?;
             self.rows.totals()
         }
+        fn count_under(&self, prefix: &str) -> Result<Vec<(String, i64)>, Error> {
+            self.gate()?;
+            self.rows.count_under(prefix)
+        }
         fn search(&self, words: &[String], hits: usize) -> Result<Vec<Record>, Error> {
             self.gate()?;
             self.rows.search(words, hits)

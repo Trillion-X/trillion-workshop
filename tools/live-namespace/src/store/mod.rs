@@ -17,7 +17,12 @@
 //   the row's `extra`).
 // - Every change takes the next number of the store's one change order (`ns_order`) inside its own transaction, and the row (or its
 //   tombstone) keeps it as `changed`. The order row is locked from that statement to the commit, so changes commit in their order and a
-//   walk of changes after a cursor (`changes`) never passes over one that commits later with a smaller number.
+//   walk of changes after a cursor (`changes`) never passes over one that commits later with a smaller number. The number is taken in
+//   the transaction's last round trip, sent together with the writes that carry it and the commit (src/store/many.rs), so the order
+//   row is held only while the database runs them, never across a round trip to a computer far away.
+// - Inside a transaction, every read and write goes through the transaction's own handle (`Tx`), on its one connection. A call on
+//   the same store from the thread that holds a transaction open is refused at once (`SqlStore::link`), never sent on a second
+//   connection, where it would wait for rows the transaction holds while the transaction waits for it.
 // - A table's `minted` column (tables.json) is the store's own: a new row whose value does not carry it gets its change's order, a
 //   changed row keeps the one it has, and its tombstone keeps it. Nothing else writes it unless the value carries it.
 //
@@ -31,6 +36,9 @@
 // - A declared total is counted by the database from its rows, and the store keeps the count with the marks it was counted at (its
 //   table's newest `changed` or its scope's stamp, and the newest tombstone's). `totals` reads the marks in one statement and counts
 //   again only a total whose marks moved, so a count is never stale and an unchanged store costs a few index steps, not every row.
+//
+// - Every transaction is bounded on the database itself (src/store/link.rs `begin_text`), so one whose caller stopped lets go of
+//   its rows and of the order row on its own.
 //
 // Security Considerations:
 // - A statement carries values only as bound parameters. A database's own message never leaves this module (it can name a host or user).
@@ -50,6 +58,7 @@ use link::{Cell, Dialect, Link};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::{
+    cell::RefCell,
     fmt,
     sync::{
         atomic::{AtomicUsize, Ordering as AtomicOrdering},
@@ -243,6 +252,9 @@ pub trait Rows: Send + Sync {
     }
     /// Every declared total.
     fn totals(&self) -> Result<Vec<Total>, Error>;
+    /// How many rows each scope that starts with `prefix` holds, in scope order (a scope with none is not named). The database
+    /// counts them from its key when asked, so no count is kept beside the rows for every writer to change.
+    fn count_under(&self, prefix: &str) -> Result<Vec<(String, i64)>, Error>;
     /// The file rows whose names, together, hold every one of `words` (anywhere in a name, any case), at most `hits`, in id order.
     /// They are the candidates: the caller decides which one name of a file holds the words the way a person reads them.
     fn search(&self, words: &[String], hits: usize) -> Result<Vec<Record>, Error>;
@@ -397,13 +409,6 @@ impl Signal {
     }
 }
 
-/// A removed row's tombstone.
-struct Gone {
-    version: i64,
-    key: Option<String>,
-    identity: Option<String>,
-    changed: i64,
-}
 
 /// The person's rows in a SQL database.
 #[derive(Clone)]
@@ -466,15 +471,8 @@ struct Free {
 }
 
 /// How long a Postgres store keeps a connection no call uses, from src/store/links.json.
-#[derive(Deserialize)]
-struct LinkSettings {
-    idle_seconds: u64,
-}
-const LINK_SETTINGS: &[u8] = include_bytes!("links.json");
-
 fn idle_from_data() -> Duration {
-    static HELD: OnceLock<u64> = OnceLock::new();
-    Duration::from_secs(*HELD.get_or_init(|| serde_json::from_slice::<LinkSettings>(LINK_SETTINGS).expect("src/store/links.json is read once and is valid").idle_seconds))
+    Duration::from_secs(link::settings().idle_seconds)
 }
 
 impl Pool {
@@ -574,6 +572,68 @@ fn unavailable<E>(_: E) -> Error {
     crate::cause!(Error::Unavailable)
 }
 
+thread_local! {
+    /// The stores (`SqlStore::held_by`) this thread holds a transaction open on. A call on one of them from this thread while it
+    /// does is refused (`SqlStore::link`): it would take a second connection and could wait there for rows the transaction holds,
+    /// while the transaction waits for the call, and neither the database nor the store would ever end the wait.
+    static IN_TRANSACTION: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
+}
+
+/// An open transaction of one store: its one connection, and the only way to read or write inside it. It is made only by
+/// `SqlStore::transaction`, which begins it, commits it when its body asks (`commit_with`) or when the body ends well, and rolls it
+/// back otherwise; while it is open the store refuses every other call from this thread (`IN_TRANSACTION`).
+pub(super) struct Tx<'a> {
+    link: Taken<'a>,
+    held_by: usize,
+    /// The commit was sent (it may have failed): nothing more is sent in this transaction.
+    finished: bool,
+}
+
+impl Tx<'_> {
+    pub(super) fn dialect(&self) -> Dialect {
+        self.link.dialect()
+    }
+    /// A statement that answers rows, inside the transaction.
+    pub(super) fn query(&mut self, sql: &str, params: &[Cell]) -> Result<Vec<Vec<Cell>>, Error> {
+        self.link.query(sql, params)
+    }
+    /// Statements that answer rows, sent together, inside the transaction.
+    pub(super) fn query_together(&mut self, asked: &[(&str, &[Cell])]) -> Result<Vec<Vec<Vec<Cell>>>, Error> {
+        self.link.query_together(asked)
+    }
+    /// A statement that changes rows, answered before the next is sent.
+    pub(super) fn execute(&mut self, sql: &str, params: &[Cell]) -> Result<u64, Error> {
+        self.link.execute(sql, params)
+    }
+    /// A statement that changes rows, sent with the next one awaited (src/store/link.rs `defer`).
+    pub(super) fn defer(&mut self, sql: &str, params: &[Cell]) -> Result<(), Error> {
+        self.link.defer(sql, params)
+    }
+    /// `defer` of a statement with no parameters (a `NOTIFY`).
+    pub(super) fn defer_plain(&mut self, sql: &str) -> Result<(), Error> {
+        self.link.defer_plain(sql)
+    }
+    /// Send what waits, then `asked`, then the commit, in one round trip, and answer the rows of `asked`.
+    pub(super) fn commit_with(&mut self, asked: &[(&str, &[Cell])]) -> Result<Vec<Vec<Vec<Cell>>>, Error> {
+        self.finished = true;
+        self.link.commit_with(asked)
+    }
+}
+
+impl Drop for Tx<'_> {
+    fn drop(&mut self) {
+        if !self.finished {
+            self.link.rollback();
+        }
+        IN_TRANSACTION.with(|open| {
+            let mut open = open.borrow_mut();
+            if let Some(at) = open.iter().rposition(|held| *held == self.held_by) {
+                open.remove(at);
+            }
+        });
+    }
+}
+
 impl SqlStore {
     /// The rows in a SQLite file, its tables made when they are not there.
     pub fn open(link: Link) -> Result<Self, Error> {
@@ -607,12 +667,42 @@ impl SqlStore {
         Ok(store)
     }
 
-    /// A connection for one call: the file's, in turn; or a free Postgres one, else a new one.
+    /// This store's mark in `IN_TRANSACTION`: the address of its connections, shared by every handle on them.
+    fn held_by(&self) -> usize {
+        Arc::as_ptr(&self.links) as *const () as usize
+    }
+
+    /// A connection for one call: the file's, in turn; or a free Postgres one, else a new one. Refused at once on a thread that
+    /// holds a transaction of this store open: inside a transaction, its handle (`Tx`) is the only way to the rows.
     fn link(&self) -> Result<Taken<'_>, Error> {
+        if IN_TRANSACTION.with(|open| open.borrow().contains(&self.held_by())) {
+            return Err(Error::Invalid("a call inside a transaction reads and writes through the transaction itself", crate::cause!()));
+        }
         match self.links.as_ref() {
             Links::One(link) => Ok(Taken::One(link.lock().map_err(unavailable)?)),
             Links::Opened(pool) => Ok(Taken::Opened { pool, link: Some(pool.take()?) }),
         }
+    }
+
+    /// Run `body` in one transaction on one connection: begun before it, committed when it asks (`Tx::commit_with`) or when it
+    /// ends well without asking, rolled back when it fails. Every waiter hears a change that committed.
+    pub(super) fn transaction<T>(&self, body: impl FnOnce(&mut Tx<'_>) -> Result<T, Error>) -> Result<T, Error> {
+        let mut link = self.link()?;
+        link.begin()?;
+        let held_by = self.held_by();
+        IN_TRANSACTION.with(|open| open.borrow_mut().push(held_by));
+        let mut tx = Tx { link, held_by, finished: false };
+        let done = body(&mut tx);
+        let done = match done {
+            Ok(done) if !tx.finished => tx.commit_with(&[]).map(|_| done),
+            done => done,
+        };
+        let committed = tx.finished && done.is_ok();
+        drop(tx);
+        if committed {
+            self.signal.beat();
+        }
+        done
     }
 
     /// The same store, woken by every commit to its database from any process: one more connection to the same Postgres
@@ -833,31 +923,24 @@ impl SqlStore {
         Ok(rows)
     }
 
-    /// The row `id` of `scope` (with the request that last changed it) and its tombstone, read together: both statements are sent
-    /// before either answer is awaited, so a database far away costs one round trip for the two. `lock` is the dialect's lock a read
-    /// inside a transaction takes, or empty.
-    fn row_and_tombstone(&self, link: &mut Link, scope: &str, id: &str, lock: &str) -> Result<(Option<(Record, Option<String>, Option<String>)>, Option<Gone>), Error> {
+    /// The row `id` of `scope` and its tombstone's version, read together: both statements are sent before either answer is
+    /// awaited, so a database far away costs one round trip for the two.
+    fn row_and_tombstone(link: &mut Link, scope: &str, id: &str) -> Result<(Option<Record>, Option<i64>), Error> {
         let table = Self::table_of(scope);
         let read = match table {
-            Some(table) => format!("SELECT {} FROM {} WHERE scope = ? AND id = ?{lock}", table.selected(), table.table),
-            None => format!("SELECT id, version, request_key, request_identity, value, changed FROM {} WHERE scope = ? AND id = ?{lock}", declared().generic),
+            Some(table) => format!("SELECT {} FROM {} WHERE scope = ? AND id = ?", table.selected(), table.table),
+            None => format!("SELECT id, version, request_key, request_identity, value, changed FROM {} WHERE scope = ? AND id = ?", declared().generic),
         };
-        let gone = format!("SELECT version, request_key, request_identity, changed FROM ns_gone WHERE scope = ? AND id = ?{lock}");
+        let gone = "SELECT version FROM ns_gone WHERE scope = ? AND id = ?";
         let params = [Cell::text(scope), Cell::text(id)];
-        let mut answered = link.query_together(&[(read.as_str(), &params[..]), (gone.as_str(), &params[..])])?.into_iter();
+        let mut answered = link.query_together(&[(read.as_str(), &params[..]), (gone, &params[..])])?.into_iter();
         let (rows, gone_rows) = (answered.next().unwrap_or_default(), answered.next().unwrap_or_default());
         let row = match (rows.first(), table) {
-            (Some(cells), Some(table)) => Some(Self::record(table, cells)?),
-            (Some(cells), None) => Some(Self::generic_record(cells)?),
+            (Some(cells), Some(table)) => Some(Self::record(table, cells)?.0),
+            (Some(cells), None) => Some(Self::generic_record(cells)?.0),
             (None, _) => None,
         };
-        let gone = gone_rows.first().map(|cells| Gone {
-            version: cells[0].as_int().unwrap_or(0),
-            key: cells[1].as_text(),
-            identity: cells[2].as_text(),
-            changed: cells[3].as_int().unwrap_or(0),
-        });
-        Ok((row, gone))
+        Ok((row, gone_rows.first().map(|cells| cells[0].as_int().unwrap_or(0))))
     }
 
     fn identity_of(input: &Mutation) -> String {
@@ -883,23 +966,10 @@ impl SqlStore {
                 return Err(Error::Invalid("a record is at most one mebibyte", crate::cause!()));
             }
         }
-        let mut link = self.link()?;
-        link.begin()?;
-        match self.add_new_in(&mut link, rows, request_key_prefix) {
-            Ok(added) => {
-                link.commit()?;
-                drop(link);
-                self.signal.beat();
-                Ok(added)
-            }
-            Err(error) => {
-                link.rollback();
-                Err(error)
-            }
-        }
+        self.transaction(|tx| Self::add_new_in(tx, rows, request_key_prefix))
     }
 
-    fn add_new_in(&self, link: &mut Link, rows: &[(String, String, Value)], request_key_prefix: &str) -> Result<Added, Error> {
+    fn add_new_in(link: &mut Tx<'_>, rows: &[(String, String, Value)], request_key_prefix: &str) -> Result<Added, Error> {
         let count = rows.len() as i64;
         let last = link
             .query("INSERT INTO ns_order (one, last) VALUES (1, ?) ON CONFLICT (one) DO UPDATE SET last = ns_order.last + ? RETURNING last", &[Cell::int(count), Cell::int(count)])?
@@ -947,7 +1017,7 @@ impl SqlStore {
                     params.extend(cells);
                 }
                 // The values' own column names differ by dialect: Postgres names them, SQLite calls them column1, column2, ...
-                let (alias, scope_column, id_column) = match self.dialect {
+                let (alias, scope_column, id_column) = match link.dialect() {
                     Dialect::Postgres => (format!("v({})", (1..=width).map(|n| format!("c{n}")).collect::<Vec<_>>().join(", ")), "v.c1", "v.c2"),
                     Dialect::Sqlite => ("v".to_owned(), "v.column1", "v.column2"),
                 };
@@ -969,154 +1039,10 @@ impl SqlStore {
             let params: Vec<Cell> = batch.iter().map(|scope| Cell::text(scope)).collect();
             link.defer(&format!("INSERT INTO ns_stamp (scope, stamp) VALUES {tuples} ON CONFLICT (scope) DO UPDATE SET stamp = ns_stamp.stamp + 1"), &params)?;
         }
-        if self.dialect == Dialect::Postgres {
+        if link.dialect() == Dialect::Postgres {
             link.defer_plain(&format!("NOTIFY {CHANNEL}"))?;
         }
         Ok(Added { added, skipped: rows.len() as u64 - added })
-    }
-
-    /// The next number of the store's change order. The order row stays locked until the transaction ends, so the changes commit
-    /// in the order of their numbers.
-    fn next_order(link: &mut Link) -> Result<i64, Error> {
-        link.query("INSERT INTO ns_order (one, last) VALUES (1, 1) ON CONFLICT (one) DO UPDATE SET last = ns_order.last + 1 RETURNING last", &[])?
-            .first()
-            .and_then(|cells| cells[0].as_int())
-            .ok_or(crate::cause!(Error::Unavailable))
-    }
-
-    fn change(&self, link: &mut Link, scope: &str, input: &Mutation) -> Result<Change, Error> {
-        let lock = self.dialect.lock_read();
-        let identity = Self::identity_of(input);
-        let table = Self::table_of(scope);
-        let minted = table.and_then(|table| table.minted.as_deref());
-        let (current, gone) = self.row_and_tombstone(link, scope, &input.id, lock)?;
-        let gone = if current.is_none() { gone } else { None };
-        let held = current.as_ref().map(|(record, _, _)| record.version).or(gone.as_ref().map(|gone| gone.version)).unwrap_or(0);
-        let (last_key, last_identity) = match (&current, &gone) {
-            (Some((_, key, identity)), _) => (key.clone(), identity.clone()),
-            (None, Some(gone)) => (gone.key.clone(), gone.identity.clone()),
-            _ => (None, None),
-        };
-        // The retry of the last change the row had answers that change again.
-        if last_key.as_deref() == Some(input.request_key.as_str()) && held > 0 {
-            if last_identity.as_deref() != Some(identity.as_str()) {
-                return Err(crate::cause!(Error::Conflict));
-            }
-            return Ok(Change {
-                sequence: Self::stamp_in(link, scope)?,
-                changed: current.as_ref().map(|(record, _, _)| record.changed).or(gone.as_ref().map(|gone| gone.changed)).unwrap_or(0),
-                id: input.id.clone(),
-                version: held,
-                deleted: current.is_none(),
-                value: current.map(|(record, _, _)| record.value),
-            });
-        }
-        if input.deleted && !input.value.is_null() {
-            return Err(Error::Invalid("a delete must not include a new value", crate::cause!()));
-        }
-        if input.expected_version != held || (held == 0 && input.deleted) {
-            return Err(crate::cause!(Error::Conflict));
-        }
-        // A changed row keeps its minted value when the new value does not carry one.
-        let mut value = input.value.clone();
-        if let (Some(field), Some((record, _, _)), Some(fields)) = (minted, current.as_ref(), value.as_object_mut()) {
-            if fields.get(field).is_none_or(Value::is_null) {
-                if let Some(kept) = record.value.get(field).filter(|kept| !kept.is_null()) {
-                    fields.insert(field.to_owned(), kept.clone());
-                }
-            }
-        }
-        // A change that leaves the row as it is writes nothing: no version, no stamp, no order.
-        if let Some((record, _, _)) = current.as_ref().filter(|_| !input.deleted) {
-            if record.value == value {
-                return Ok(Change {
-                    sequence: Self::stamp_in(link, scope)?,
-                    changed: record.changed,
-                    id: input.id.clone(),
-                    version: record.version,
-                    deleted: false,
-                    value: Some(value),
-                });
-            }
-        }
-        if !input.deleted && serde_json::to_vec(&value).map_err(unavailable)?.len() > MAX_RECORD_BYTES {
-            return Err(Error::Invalid("a record is at most one mebibyte", crate::cause!()));
-        }
-        let order = Self::next_order(link)?;
-        // A new row that does not carry its minted value gets this change's order.
-        if let (Some(field), Some(fields)) = (minted, value.as_object_mut()) {
-            if fields.get(field).is_none_or(Value::is_null) {
-                fields.insert(field.to_owned(), Value::from(order));
-            }
-        }
-        let version = held + 1;
-        let request = [Cell::text(&input.request_key), Cell::text(&identity)];
-        if input.deleted {
-            let kept = minted.and_then(|field| current.as_ref().and_then(|(record, _, _)| record.value.get(field)).and_then(Value::as_i64));
-            link.defer("DELETE FROM ns_gone WHERE scope = ? AND id = ?", &[Cell::text(scope), Cell::text(&input.id)])?;
-            link.defer(
-                "INSERT INTO ns_gone (scope, id, version, request_key, request_identity, minted, changed) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                &[Cell::text(scope), Cell::text(&input.id), Cell::int(version), request[0].clone(), request[1].clone(), Cell::Int(kept), Cell::int(order)],
-            )?;
-            match table {
-                Some(table) => link.defer(&format!("DELETE FROM {} WHERE scope = ? AND id = ?", table.table), &[Cell::text(scope), Cell::text(&input.id)])?,
-                None => link.defer(&format!("DELETE FROM {} WHERE scope = ? AND id = ?", declared().generic), &[Cell::text(scope), Cell::text(&input.id)])?,
-            };
-        } else {
-            match table {
-                Some(table) => {
-                    let cells = Self::cells_of(table, &value)?;
-                    let names = table.column_list();
-                    let marks = vec!["?"; table.columns.len() + 1].join(", ");
-                    let set = table.columns.iter().map(|column| format!("\"{}\" = ?", column.name)).collect::<Vec<_>>().join(", ");
-                    if current.is_some() {
-                        let mut params = vec![Cell::int(version), request[0].clone(), request[1].clone()];
-                        params.extend(cells);
-                        params.extend([Cell::int(order), Cell::text(scope), Cell::text(&input.id)]);
-                        link.defer(
-                            &format!("UPDATE {} SET version = ?, request_key = ?, request_identity = ?, {set}, extra = ?, changed = ? WHERE scope = ? AND id = ?", table.table),
-                            &params,
-                        )?;
-                    } else {
-                        link.defer("DELETE FROM ns_gone WHERE scope = ? AND id = ?", &[Cell::text(scope), Cell::text(&input.id)])?;
-                        let mut params = vec![Cell::text(scope), Cell::text(&input.id), Cell::int(version), request[0].clone(), request[1].clone()];
-                        params.extend(cells);
-                        params.push(Cell::int(order));
-                        link.defer(
-                            &format!("INSERT INTO {} (scope, id, version, request_key, request_identity, {names}, extra, changed) VALUES (?, ?, ?, ?, ?, {marks}, ?)", table.table),
-                            &params,
-                        )?;
-                    }
-                }
-                None => {
-                    let text = serde_json::to_string(&value).map_err(unavailable)?;
-                    if current.is_some() {
-                        link.defer(
-                            &format!("UPDATE {} SET version = ?, request_key = ?, request_identity = ?, value = ?, changed = ? WHERE scope = ? AND id = ?", declared().generic),
-                            &[Cell::int(version), request[0].clone(), request[1].clone(), Cell::text(&text), Cell::int(order), Cell::text(scope), Cell::text(&input.id)],
-                        )?;
-                    } else {
-                        link.defer("DELETE FROM ns_gone WHERE scope = ? AND id = ?", &[Cell::text(scope), Cell::text(&input.id)])?;
-                        link.defer(
-                            &format!("INSERT INTO {} (scope, id, version, request_key, request_identity, value, changed) VALUES (?, ?, ?, ?, ?, ?, ?)", declared().generic),
-                            &[Cell::text(scope), Cell::text(&input.id), Cell::int(version), request[0].clone(), request[1].clone(), Cell::text(&text), Cell::int(order)],
-                        )?;
-                    }
-                }
-            }
-        }
-        let sequence = link
-            .query(
-                "INSERT INTO ns_stamp (scope, stamp) VALUES (?, 1) ON CONFLICT (scope) DO UPDATE SET stamp = ns_stamp.stamp + 1 RETURNING stamp",
-                &[Cell::text(scope)],
-            )?
-            .first()
-            .and_then(|cells| cells[0].as_int())
-            .ok_or(crate::cause!(Error::Unavailable))?;
-        if self.dialect == Dialect::Postgres {
-            link.defer_plain(&format!("NOTIFY {CHANNEL}"))?;
-        }
-        Ok(Change { sequence, changed: order, id: input.id.clone(), version, deleted: input.deleted, value: (!input.deleted).then_some(value) })
     }
 
     fn stamp_in(link: &mut Link, scope: &str) -> Result<i64, Error> {
@@ -1194,9 +1120,9 @@ impl Rows for SqlStore {
 
     fn held_record_with_version(&self, scope: &str, id: &str) -> Result<(i64, Option<Record>), Error> {
         let mut link = self.link()?;
-        match self.row_and_tombstone(&mut link, scope, id, "")? {
-            (Some((record, _, _)), _) => Ok((record.version, Some(record))),
-            (None, gone) => Ok((gone.map_or(0, |gone| gone.version), None)),
+        match Self::row_and_tombstone(&mut link, scope, id)? {
+            (Some(record), _) => Ok((record.version, Some(record))),
+            (None, gone) => Ok((gone.unwrap_or(0), None)),
         }
     }
 
@@ -1313,24 +1239,9 @@ impl Rows for SqlStore {
         self.change_many(changes)
     }
 
+    /// One change is a list of one: the store has one way to write (src/store/many.rs).
     fn mutate(&self, scope: &str, input: Mutation) -> Result<Change, Error> {
-        if input.id.is_empty() {
-            return Err(Error::Invalid("a record has an id", crate::cause!()));
-        }
-        let mut link = self.link()?;
-        link.begin()?;
-        match self.change(&mut link, scope, &input) {
-            Ok(change) => {
-                link.commit()?;
-                drop(link);
-                self.signal.beat();
-                Ok(change)
-            }
-            Err(error) => {
-                link.rollback();
-                Err(error)
-            }
-        }
+        self.change_many(&[(scope.to_owned(), input)])?.pop().ok_or(crate::cause!(Error::Unavailable))
     }
 
     fn stamp(&self, scope: &str) -> Result<i64, Error> {
@@ -1369,6 +1280,25 @@ impl Rows for SqlStore {
         params.push(Cell::int(hits as i64));
         let mut link = self.link()?;
         Ok(self.read_rows(&mut link, "@namespace/files", &tail, &params)?.into_iter().map(|(record, _, _)| record).collect())
+    }
+
+    fn count_under(&self, prefix: &str) -> Result<Vec<(String, i64)>, Error> {
+        let (range, params) = scope_ranges(&[prefix]);
+        let mut tables: Vec<&str> = declared().tables.iter().filter(|table| table.may_hold(prefix)).map(|table| table.table.as_str()).collect();
+        // A scope no declared table claims whole may be kept in the generic table.
+        if !declared().tables.iter().any(|table| table.prefixes.iter().any(|held| prefix.starts_with(held.as_str()))) {
+            tables.push(declared().generic.as_str());
+        }
+        let mut link = self.link()?;
+        let mut counted: std::collections::BTreeMap<String, i64> = std::collections::BTreeMap::new();
+        for table in tables {
+            for cells in link.query(&format!("SELECT scope, COUNT(*) FROM {table} WHERE {range} GROUP BY scope"), &params)? {
+                if let (Some(scope), Some(count)) = (cells[0].as_text(), cells[1].as_int()) {
+                    *counted.entry(scope).or_default() += count;
+                }
+            }
+        }
+        Ok(counted.into_iter().collect())
     }
 
     fn place(&self) -> String {
@@ -1814,5 +1744,106 @@ mod tests {
         let again = SqlStore::open(Link::sqlite(&path).unwrap()).unwrap();
         assert_eq!(again.get("@namespace/chunks", "c").unwrap().record.unwrap().value, chunk(1, "b2"));
         assert_eq!(again.place(), path.display().to_string());
+    }
+
+    /// A real Postgres server for one test, in a temporary folder, stopped when the test ends; and its connection string.
+    fn real_postgres() -> (postgresql_embedded::blocking::PostgreSQL, String) {
+        let mut database = postgresql_embedded::blocking::PostgreSQL::new(postgresql_embedded::Settings { timeout: None, ..Default::default() });
+        database.setup().unwrap();
+        database.start().unwrap();
+        let settings = database.settings();
+        let connection = format!("postgresql://{}:{}@127.0.0.1:{}/postgres?sslmode=disable", settings.username, settings.password, settings.port);
+        (database, connection)
+    }
+
+    /// Inside a transaction, a call on the same store from the same thread is refused at once: it would take a second
+    /// connection and wait there for the row the transaction holds, while the transaction waits for it (Dec 2 2026: before this,
+    /// the call below waited on Postgres with no end, and on SQLite the thread waited on its own connection's lock forever).
+    fn a_call_inside_a_transaction_is_refused_at_once(store: &SqlStore) {
+        let scope = "@namespace/chunks";
+        put(store, scope, "c", 0, "make", chunk(1, "b2")).unwrap();
+        let lock = store.dialect.lock_read();
+        let waited = store
+            .transaction(|tx| {
+                tx.query(&format!("SELECT version FROM ns_chunk WHERE scope = ? AND id = ?{lock}"), &[Cell::text(scope), Cell::text("c")])?;
+                let began = Instant::now();
+                let inside = put(store, scope, "c", 1, "inside", chunk(2, "b2"));
+                assert!(matches!(inside, Err(Error::Invalid(..))), "{inside:?}");
+                assert!(matches!(store.get(scope, "c"), Err(Error::Invalid(..))), "a read is refused too");
+                Ok(began.elapsed())
+            })
+            .unwrap();
+        eprintln!("measured a call inside a transaction on {} refused after {waited:?}", store.place());
+        assert!(waited < Duration::from_millis(100), "refused at once, not after a wait: {waited:?}");
+        assert_eq!(put(store, scope, "c", 1, "after", chunk(3, "b2")).unwrap().version, 2, "once the transaction ends, the store answers again");
+    }
+
+    #[test]
+    fn a_call_inside_a_transaction_on_sqlite_is_refused_at_once() {
+        a_call_inside_a_transaction_is_refused_at_once(&SqlStore::memory().unwrap());
+    }
+
+    #[test]
+    fn a_call_inside_a_transaction_on_postgres_is_refused_at_once() {
+        let (database, connection) = real_postgres();
+        a_call_inside_a_transaction_is_refused_at_once(&SqlStore::postgres(&connection).unwrap());
+        let _ = database.stop();
+    }
+
+    /// Every Postgres transaction bounds itself on the database: its statements, its waits for rows and its idle time
+    /// (src/store/links.json), so one whose caller stopped ends there and lets go of what it holds.
+    #[test]
+    fn a_postgres_transaction_carries_its_own_bounds() {
+        let (database, connection) = real_postgres();
+        let store = SqlStore::postgres(&connection).unwrap();
+        let bounds = store
+            .transaction(|tx| {
+                tx.query("SELECT current_setting('lock_timeout'), current_setting('statement_timeout'), current_setting('idle_in_transaction_session_timeout')", &[])
+            })
+            .unwrap();
+        let settings = link::settings();
+        let _ = settings.idle_seconds;
+        assert_eq!(bounds[0], vec![Cell::text("10s"), Cell::text("15s"), Cell::text("15s")]);
+        let outside = store.link().unwrap().query("SELECT current_setting('idle_in_transaction_session_timeout')", &[]).unwrap();
+        assert_eq!(outside[0], vec![Cell::text("0")], "the bounds are the transaction's own (SET LOCAL)");
+        let _ = database.stop();
+    }
+
+    /// A list sent again as it was (its answer was lost) is answered as written and writes nothing more; a row another writer
+    /// changed in between makes it a conflict (the caller reads again).
+    #[test]
+    fn a_list_sent_again_under_the_same_keys_is_answered_as_written() {
+        let store = under_test();
+        let list = vec![
+            ("@namespace/chunks".to_owned(), Mutation { id: "a".into(), expected_version: -1, request_key: "list-1:a".into(), deleted: false, value: chunk(1, "b2") }),
+            ("@namespace/chunks".to_owned(), Mutation { id: "b".into(), expected_version: 0, request_key: "list-1:b".into(), deleted: false, value: chunk(2, "b2") }),
+        ];
+        let first = store.mutate_many(&list).unwrap();
+        let (order, stamp) = (store.order().unwrap(), store.stamp("@namespace/chunks").unwrap());
+        let again = store.mutate_many(&list).unwrap();
+        assert_eq!(again, first, "each row answers the change it was given");
+        assert_eq!((store.order().unwrap(), store.stamp("@namespace/chunks").unwrap()), (order, stamp), "nothing was written again");
+        put(&store, "@namespace/chunks", "a", 1, "other", chunk(9, "b2")).unwrap();
+        assert_eq!(store.mutate_many(&list), Err(crate::cause!(Error::Conflict)));
+    }
+
+    /// The rows written together take consecutive change orders in the list's order, and a new row's minted value is its own.
+    #[test]
+    fn a_list_takes_its_change_orders_in_its_last_round_trip() {
+        let store = under_test();
+        put(&store, "@namespace/chunks", "first", 0, "k", chunk(1, "b2")).unwrap();
+        let before = store.order().unwrap();
+        let list: Vec<(String, Mutation)> = ["/A/x", "/A/y", "/A/z"]
+            .iter()
+            .map(|name| ("@namespace/names/A".to_owned(), Mutation { id: (*name).into(), expected_version: 0, request_key: format!("k{name}"), deleted: false, value: json!({"name": name}) }))
+            .collect();
+        let done = store.mutate_many(&list).unwrap();
+        assert_eq!(done.iter().map(|change| change.changed).collect::<Vec<_>>(), [before + 1, before + 2, before + 3]);
+        for change in &done {
+            assert_eq!(change.value.as_ref().unwrap()["item"], json!(change.changed), "a new row's minted value is its change order");
+            assert_eq!(store.get("@namespace/names/A", &change.id).unwrap().record.unwrap().value["item"], json!(change.changed));
+            assert_eq!(change.sequence, 1, "the scope's stamp after the list");
+        }
+        assert_eq!(store.count_under("@namespace/names/").unwrap(), vec![("@namespace/names/A".to_owned(), 3)]);
     }
 }

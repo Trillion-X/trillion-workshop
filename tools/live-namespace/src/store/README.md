@@ -9,7 +9,10 @@ implementation, over SQLite (a file of the person's own) or Postgres (the person
 | File | Purpose |
 |------|---------|
 | `mod.rs` | `Rows` (the trait), `SqlStore` (its implementation), `Record`, `Mutation`, `Change`, `Page`, `Total`, `Error`, and the tests |
-| `link.rs` | `Link`: one connection to SQLite or Postgres behind `query`, `execute`, `batch` and the transaction brackets; `Cell`, `Dialect` |
+| `link.rs` | `Link`: one connection to SQLite or Postgres behind `query`, `query_together`, `execute`, `defer`, `batch` and the transaction brackets (`begin`, `commit_with`, `rollback`); `Cell`, `Dialect`; a refusal's kind (another writer first is a conflict) |
+| `many.rs` | The store's one way to write: a list of changes in one transaction, two round trips (reads; then the change order, writes, stamps and commit together); a list sent again under its request keys answers as written |
+| `through_the_run_proxy.rs` | `Pipelined`: the one Postgres client, direct or through the run's proxy, every send pipelined and bounded by `links.json` `answer_seconds` |
+| `links.json` | DATA: how long a free connection stays open, how long a send waits for its answers, and each transaction's bounds on the database |
 | `tables.json` | DATA: which table keeps which scope, each table's columns, and the declared totals |
 
 ## Key Types / Functions
@@ -19,7 +22,9 @@ implementation, over SQLite (a file of the person's own) or Postgres (the person
 | `Rows::get` / `get_many` | `(scope, id)` / `(scope, &[id])` | One row, or rows in the order asked (none where there is none) |
 | `Rows::get_scoped` | `&[(scope, id)]` | Rows of many scopes read together, in the order asked; one read per table, not per scope (`newest_of_many` reads every identity's results this way) |
 | `Rows::list_page` / `ids` | `(scope, after, limit)` | A scope in id (byte) order strictly after a cursor, at most 1000 rows and 4 MiB a page |
-| `Rows::mutate` | `(scope, Mutation { id, expected_version, request_key, deleted, value }) -> Change` | Make, change or delete one row only if it is at `expected_version` (0: not there yet; a deleted row keeps its version) |
+| `Rows::mutate` | `(scope, Mutation { id, expected_version, request_key, deleted, value }) -> Change` | Make, change or delete one row only if it is at `expected_version` (0: not there yet; a deleted row keeps its version); a list of one (`mutate_many`) |
+| `Rows::mutate_many` | `(&[(scope, Mutation)]) -> Vec<Change>` | Every change of a list in one transaction, or none; sent again under the same request keys (its answer was lost), each row it wrote answers as written |
+| `Rows::count_under` | `(prefix) -> Vec<(scope, count)>` | How many rows each scope under a prefix holds, counted by the database from its key when asked (a kind's results: its index rows) |
 | `Rows::held_record_with_version` | `(scope, id) -> (version, Option<Record>)` | The version a change must name, tombstones included |
 | `Rows::stamp` | `(scope) -> i64` | How many changes the scope has had |
 | `Rows::totals` | `() -> Vec<Total>` | The declared totals: files by store, names, chunks and uploads, with their bytes; each counted from its rows only when its marks moved |
@@ -40,6 +45,12 @@ implementation, over SQLite (a file of the person's own) or Postgres (the person
   column; any other field is in `extra`, so no record loses a field.
 - A change is one transaction: the row, its tombstone or version, and the scope's stamp. The version, the last request key and its
   identity are on the row, so the retry of a row's last change answers that change again and another change under that key is a conflict.
+- Inside a transaction, its handle (`Tx`, made only by `SqlStore::transaction`) is the only way to the rows: a call on the same store from
+  the thread holding it open is refused at once, never sent on a second connection where it would wait for the rows the transaction holds.
+- Every Postgres transaction bounds itself on the database (`SET LOCAL` with its `BEGIN`, from `links.json`): a statement, a wait for a
+  row, and the time it stays open with nothing sent. A transaction whose caller stopped ends on the database and lets go of its rows.
+  A row another writer made or changed first (a key taken between the read and the write, a serialization failure, a broken deadlock)
+  is a conflict, so the caller reads again; a commit is `OutcomeUnknown` only when no answer came for it.
 - A change that would leave the row as it is writes nothing.
 - Ids are compared as bytes in both databases (`COLLATE "C"` in Postgres), so a walk by cursor is the same everywhere.
 - Word search is asked of the database when it is called. Totals are counted by the database too, and a store keeps each count with
@@ -48,12 +59,15 @@ implementation, over SQLite (a file of the person's own) or Postgres (the person
   again from its rows only after its rows changed, from any process, and is never stale (Dec 1 2026: the usage flush every 5 minutes
   counted every chunk, file and name row, about 260M rows read a day of the person's database).
 - Every change takes the next number of one change order for the whole store (`ns_order`, its row locked to the commit, so changes commit
-  in their order) and the row or its tombstone keeps it as `changed`; `changes` walks it after a cursor. A table's `minted` column
+  in their order) and the row or its tombstone keeps it as `changed`; `changes` walks it after a cursor. The number is taken in the
+  change's last round trip, with its writes (which name it as `(SELECT last FROM ns_order WHERE one = 1) - n`) and its commit, so the
+  order row is held only while the database runs them: never across a round trip to a far computer (until Dec 2 2026 a change held it
+  for one round trip a statement, and every writer of every process waited in one line behind it). A table's `minted` column
   (tables.json) is filled by the store from the same order for a new row, kept by a changed row and its tombstone, and carried by a value
   that holds it (a rename).
 
 ## Dependencies
 
-**Depends on:** rusqlite (bundled SQLite), postgres and tokio-postgres-rustls (Postgres, encrypted), serde_json, content-crypto (BLAKE3 for a change's identity), `crate::refusal_cause`.
+**Depends on:** rusqlite (bundled SQLite), tokio-postgres and tokio-postgres-rustls (Postgres, encrypted, pipelined), serde_json, content-crypto (BLAKE3 for a change's identity), `crate::refusal_cause`.
 
 **Depended on by:** `src/account_files` (every record it reads or changes), `src/serve` (opens the rows).

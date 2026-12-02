@@ -16,14 +16,23 @@
 //! - A merge changes the one result the file already has under any of its identities (never a second copy under
 //!   another), written against the version it read, so two writers of different fields never undo each other: the
 //!   second is refused with a conflict and merges again on what the first wrote.
+//! - Writes of different files' results never touch the same row: a result is its file's own row and its own by-kind
+//!   index row, keyed by (identity, kind). How many results a kind has is counted from the index rows when asked
+//!   (`Rows::count_under`), never kept in a row every writer of the kind changes.
+//! - A result is recorded, or refused with why; never left unknown when the store can be asked again. A write whose answer
+//!   was lost is sent again as it was (the same request keys), and the store answers each row it wrote as written.
 //!
 //! Records (account = the person's account):
 //! - `@account-files/results/<identity>` id = the result's kind, kind `files-result`: the value as JSON, its value
 //!   identity (BLAKE3 of the value's JSON text), produced_by and recorded_at (the old results table's rows).
 //! - `@account-files/result-kinds/<kind>` id = identity, kind `files-result-index`: the value identity and size, so one
 //!   kind across every file is one walk in identity order (the old index by kind).
-//! - `@account-files/result-counts` id = the kind, kind `files-result-count`: how many results of that kind are kept,
-//!   moved in the same call as the write (the old counts table).
+//!
+//! How many results of each kind are kept (the old counts table) is the number of the kind's index rows, counted by the
+//! database when `list_file_results` asks with no kind. Until Dec 2 2026 a row per kind (`@account-files/result-counts`)
+//! held the count and every write of the kind changed it in the same transaction: every writer of a kind wrote the same
+//! row, so writes of different files conflicted with each other (117 `sound-track` results written 16 at a time: 5 calls
+//! refused namespace_conflict), and the one-at-a-time writes before 511f689a3 left it behind its rows (80 for 117 results).
 //!
 //! Dropped from the old file, by the rules: its tables, indexes and the search triggers and feed (the record store and
 //! its own word index replace them; search is a tool's work); the timeline and `resultsWaiting` (the awareness
@@ -33,8 +42,7 @@
 
 use super::{
     settings::{settings, word},
-    text, now_iso, AccountFiles, AccountFilesError, Answer, ALIASES, FILES, RESULTS, RESULTS_BY_KIND, RESULT_COUNTS, RESULT_COUNT_KIND,
-    RESULT_INDEX_KIND, RESULT_KIND,
+    text, now_iso, AccountFiles, AccountFilesError, Answer, ALIASES, FILES, RESULTS, RESULTS_BY_KIND, RESULT_INDEX_KIND, RESULT_KIND,
 };
 use crate::{
     store::{Mutation, Record, MAX_PAGE_ITEMS},
@@ -226,23 +234,6 @@ impl AccountFiles {
         })
     }
 
-    /// Move the count of `kind` by `by` (old `counting`).
-    fn count_result(&mut self, kind: &str, by: i64, request: &str) -> Answer<()> {
-        let (version, held) = self.held(RESULT_COUNTS, kind)?;
-        let n = held.as_ref().and_then(|record| record.value.get("n")).and_then(Value::as_i64).unwrap_or(0) + by;
-        let change = if n <= 0 {
-            if held.is_none() {
-                return Ok(());
-            }
-            Mutation { id: kind.to_owned(), expected_version: version, request_key: request.to_owned(), deleted: true, value: Value::Null }
-        } else {
-            let value = json!({ "kind": RESULT_COUNT_KIND, "result_kind": kind, "n": n });
-            Mutation { id: kind.to_owned(), expected_version: version, request_key: request.to_owned(), deleted: false, value }
-        };
-        self.mutate(RESULT_COUNTS, change)?;
-        Ok(())
-    }
-
     /// `record_file_results`: keep results (old `put`, :284-315). Each is `{identity, kind, value, produced_by?, only_if_absent?}`;
     /// a refused item names its index and why, and the others are kept. Answers how many were recorded, how many were already
     /// kept as they are, and the refused.
@@ -268,7 +259,13 @@ impl AccountFiles {
         }
         let (mut recorded, mut unchanged) = (0u64, 0u64);
         for round in rounds(checked) {
-            for (index, outcome) in self.write_results(&round)? {
+            // A round the store did not write is refused item by item with why, so the answer names each result not kept and
+            // keeps what earlier rounds of the call wrote.
+            let outcomes = match self.write_results(&round) {
+                Ok(outcomes) => outcomes,
+                Err(error) => round.iter().map(|one| (one.index, Err(not_written(&error)))).collect(),
+            };
+            for (index, outcome) in outcomes {
                 match outcome {
                     Ok(true) => recorded += 1,
                     Ok(false) => unchanged += 1,
@@ -283,23 +280,32 @@ impl AccountFiles {
     }
 
     /// Keep each asked result: Ok(true) when written, Ok(false) when the same value was already kept, Err(why) when refused,
-    /// answered with the asked index. No result is named twice (`rounds`). Every row the kept results change (each result, its
-    /// by-kind index row, and each kind's count once) is written in one transaction (`Rows::mutate_many`), after the rows are read
-    /// in one batched read (and, for `only_if_absent`, one family read per kind). A result that names the version it read
-    /// (`expected`, a merge) is written against it, and a conflict is the caller's; the others are read and written again when
-    /// a writer changed one of their rows in between, up to `results.write_tries` times.
+    /// answered with the asked index. No result is named twice (`rounds`). Every row the kept results change (each result and its
+    /// by-kind index row) is written in one transaction (`Rows::mutate_many`), after the rows are read in one batched read (and,
+    /// for `only_if_absent`, one family read per kind). A result that names the version it read (`expected`, a merge) is written
+    /// against it, and a conflict is the caller's; the others are read and decided again when another writer changed one of
+    /// their rows in between (compare-and-set: the same file's result written by two callers at once). A list sent and not
+    /// answered (`OutcomeUnknown`), or not written (`Unavailable`), is sent again as it was, under the same request keys, so the
+    /// store answers the rows it already wrote as written and writes the rest. Each is tried at most `results.write_tries` times
+    /// in all, while the call's time lasts; then the store's last refusal is the answer.
     fn write_results(&mut self, asked: &[Asked]) -> Answer<Vec<(usize, Result<bool, CodedError<&'static str>>)>> {
-        let tries = if asked.iter().any(|one| one.expected.is_some()) { 1 } else { settings().results.write_tries };
-        let mut tried = 1;
+        let merge = asked.iter().any(|one| one.expected.is_some());
+        let tries = settings().results.write_tries;
+        let (mut outcomes, mut changes) = self.result_changes(asked)?;
+        let mut tried = 0;
         loop {
-            let (outcomes, changes) = self.result_changes(asked)?;
             if changes.is_empty() {
                 return Ok(outcomes);
             }
+            tried += 1;
             match self.mutate_many(&changes) {
-                Err(AccountFilesError::Records(crate::store::Error::Conflict(_), _)) if tried < tries => tried += 1,
-                Err(error) => return Err(error),
                 Ok(_) => return Ok(outcomes),
+                Err(AccountFilesError::Records(crate::store::Error::Conflict(_), _)) if !merge && tried < tries => {
+                    (outcomes, changes) = self.result_changes(asked)?;
+                }
+                Err(AccountFilesError::Records(crate::store::Error::OutcomeUnknown(_) | crate::store::Error::Unavailable(_), _))
+                    if tried < tries && self.control.check().is_ok() => {}
+                Err(error) => return Err(error),
             }
         }
     }
@@ -307,12 +313,11 @@ impl AccountFiles {
     /// What each asked result comes to, and the changes that keep the written ones, from one read of the rows they name.
     #[allow(clippy::type_complexity)]
     fn result_changes(&self, asked: &[Asked]) -> Answer<(Vec<(usize, Result<bool, CodedError<&'static str>>)>, Vec<(String, Mutation)>)> {
-        // Every result's own row and its by-kind index row, then each kind's count row, in one read.
+        // Every result's own row and its by-kind index row, in one read.
         let kinds: Vec<&str> = asked.iter().map(|one| one.result.kind.as_str()).collect::<BTreeSet<_>>().into_iter().collect();
         let scopes: Vec<(String, String)> = asked
             .iter()
             .flat_map(|one| [(results_scope(&one.result.identity), one.result.kind.clone()), (kind_scope(&one.result.kind), one.result.identity.clone())])
-            .chain(kinds.iter().map(|kind| (RESULT_COUNTS.to_owned(), (*kind).to_owned())))
             .collect();
         let pairs: Vec<(&str, &str)> = scopes.iter().map(|(scope, id)| (scope.as_str(), id.as_str())).collect();
         let mut held = self.store.get_scoped(&pairs)?.into_iter();
@@ -320,7 +325,6 @@ impl AccountFiles {
         for _ in asked {
             rows.push((held.next().flatten(), held.next().flatten()));
         }
-        let counts: HashMap<&str, Option<Record>> = kinds.iter().map(|kind| (*kind, held.next().flatten())).collect();
         // An `only_if_absent` result is judged by the newest result of its kind under any of its file's identities.
         let mut family: HashMap<(&str, &str), Option<Record>> = HashMap::new();
         for kind in &kinds {
@@ -337,11 +341,20 @@ impl AccountFiles {
         }
         let mut outcomes = Vec::with_capacity(asked.len());
         let mut changes = Vec::new();
-        let mut added: HashMap<&str, u64> = HashMap::new();
         for (one, (exact, index)) in asked.iter().zip(&rows) {
             let result = &one.result;
+            let index_row = json!({ "kind": RESULT_INDEX_KIND, "result_kind": result.kind, "value_identity": result.value_identity, "value_bytes": result.value_bytes });
+            let index_version = index.as_ref().map_or(-1, |record| record.version);
             let current = if result.only_if_absent { family.get(&(result.identity.as_str(), result.kind.as_str())).cloned().flatten() } else { exact.clone() };
             if current.as_ref().and_then(|current| text(&current.value, "value_identity")) == Some(result.value_identity.as_str()) {
+                // Kept already. Its by-kind index row is written when it is missing or names another value: a result kept by the
+                // one-at-a-time writes before 511f689a3 could lose it (Dec 2 2026: 18 of the 117 `sound-track` results had none),
+                // and keeping the same result again puts it back.
+                let indexed = index.as_ref().and_then(|index| text(&index.value, "value_identity")) == Some(result.value_identity.as_str());
+                if exact.is_some() && !indexed {
+                    let request = self.result_request("index", &result.identity, &result.kind, &result.value_identity, index_version);
+                    changes.push((kind_scope(&result.kind), Mutation { id: result.identity.clone(), expected_version: index_version, request_key: request, deleted: false, value: index_row }));
+                }
                 outcomes.push((one.index, Ok(false)));
                 continue;
             }
@@ -357,19 +370,8 @@ impl AccountFiles {
                 "value_identity": result.value_identity, "value_bytes": result.value_bytes, "recorded_at": now_iso(),
             });
             changes.push((results_scope(&result.identity), Mutation { id: result.kind.clone(), expected_version: version, request_key: request.clone(), deleted: false, value: record }));
-            let index_row = json!({ "kind": RESULT_INDEX_KIND, "result_kind": result.kind, "value_identity": result.value_identity, "value_bytes": result.value_bytes });
-            let index_version = index.as_ref().map_or(-1, |record| record.version);
             changes.push((kind_scope(&result.kind), Mutation { id: result.identity.clone(), expected_version: index_version, request_key: format!("{request}:index"), deleted: false, value: index_row }));
-            if exact.is_none() {
-                *added.entry(result.kind.as_str()).or_default() += 1;
-            }
             outcomes.push((one.index, Ok(true)));
-        }
-        for (kind, by) in added {
-            let held = counts.get(kind).cloned().flatten();
-            let value = super::import_results::count_value(kind, held.as_ref().map(|record| &record.value), by);
-            let request = self.result_request("count", "", kind, &value_identity(&value.to_string()), held.as_ref().map_or(0, |record| record.version));
-            changes.push((RESULT_COUNTS.to_owned(), Mutation { id: kind.to_owned(), expected_version: held.as_ref().map_or(-1, |record| record.version), request_key: request, deleted: false, value }));
         }
         Ok((outcomes, changes))
     }
@@ -413,8 +415,13 @@ impl AccountFiles {
     pub fn list_file_results(&self, kind: Option<&str>, after: Option<&str>, limit: Option<usize>, caller: Option<&str>) -> Answer<Value> {
         let limits = &settings().results;
         let Some(kind) = kind else {
-            let page = self.store.list_page(RESULT_COUNTS, "", MAX_PAGE_ITEMS)?;
-            let kinds: Map<String, Value> = page.items.into_iter().map(|record| (record.id, record.value.get("n").cloned().unwrap_or(json!(0)))).collect();
+            // Each kind's count is its index rows, counted by the database (`Rows::count_under`).
+            let kinds: Map<String, Value> = self
+                .store
+                .count_under(RESULTS_BY_KIND)?
+                .into_iter()
+                .filter_map(|(scope, n)| scope.strip_prefix(RESULTS_BY_KIND).map(|kind| (kind.to_owned(), json!(n))))
+                .collect();
             return Ok(json!({ "kinds": kinds }));
         };
         if !is_kind(kind) {
@@ -513,11 +520,12 @@ impl AccountFiles {
         let scope = results_scope(identity);
         let Some(current) = self.get(&scope, kind)? else { return Ok(json!({ "removed": 0 })) };
         let request = self.result_request("remove", identity, kind, text(&current.value, "value_identity").unwrap_or_default(), current.version);
-        self.mutate(&scope, Mutation { id: kind.to_owned(), expected_version: current.version, request_key: request.clone(), deleted: true, value: Value::Null })?;
+        // The result and its index row go together, or neither does.
+        let mut changes = vec![(scope, Mutation { id: kind.to_owned(), expected_version: current.version, request_key: request.clone(), deleted: true, value: Value::Null })];
         if let Some(index) = self.get(&kind_scope(kind), identity)? {
-            self.mutate(&kind_scope(kind), Mutation { id: identity.to_owned(), expected_version: index.version, request_key: format!("{request}:index"), deleted: true, value: Value::Null })?;
+            changes.push((kind_scope(kind), Mutation { id: identity.to_owned(), expected_version: index.version, request_key: format!("{request}:index"), deleted: true, value: Value::Null }));
         }
-        self.count_result(kind, -1, &format!("{request}:count"))?;
+        self.mutate_many(&changes)?;
         Ok(json!({ "removed": 1 }))
     }
 }
@@ -589,6 +597,17 @@ fn rounds(asked: Vec<Asked>) -> Vec<Vec<Asked>> {
         rounds[round].push(one);
     }
     rounds
+}
+
+/// Why a result the store did not write is refused, with the store's own cause: another writer kept changing its rows, it was
+/// sent and no answer came back however often it was asked, or the store refused it.
+fn not_written(error: &AccountFilesError) -> CodedError<&'static str> {
+    let code = match error {
+        AccountFilesError::Records(crate::store::Error::Conflict(_), _) => word("result_conflict"),
+        AccountFilesError::Records(crate::store::Error::OutcomeUnknown(_), _) => word("result_outcome_unknown"),
+        _ => word("result_not_written"),
+    };
+    CodedError::with_cause(code, error.cause())
 }
 
 /// The answer to a read past the caller's most open reads (old `answerStream` 429).

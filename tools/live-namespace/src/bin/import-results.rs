@@ -5,7 +5,8 @@
 // FILE holds one result a line, `{identity, kind, value, produced_by?}` (the items `record_file_results` takes). The database
 // login is the attached field `own-rows-postgres-connection` on descriptor N, read once and never printed (as `live-namespace
 // rows --login-fd` reads it). Results go in `--batch` at a time (default 1000, at most 20,000), each batch one transaction of
-// the store's own `add_new`, then each kind's count moves by what the batch added. `--checkpoint FILE` keeps the next line
+// the store's own `add_new` (a kind's count is its index rows, counted when asked: src/account_files/results.rs). A batch may
+// hold results of any kinds. `--checkpoint FILE` keeps the next line
 // to do after every batch, so a run that stops starts again there; running the same lines again adds nothing (add_new keeps
 // only rows the store does not hold). With `--replace` a result already kept for the identity and kind is replaced by the
 // line's value, as `record_file_results` replaces it (the same value again writes nothing), each batch one transaction of the
@@ -14,15 +15,14 @@
 // number and why, and the others are kept.
 
 use live_namespace::{
-    account_files::import_results::{count_value, rows_of_result},
+    account_files::import_results::rows_of_result,
     secrets::{held_name, Held},
     store::{Mutation, Rows, SqlStore},
 };
 use serde_json::{json, Value};
-use std::{collections::BTreeMap, io::BufRead, process::ExitCode};
+use std::{io::BufRead, process::ExitCode};
 
 const USAGE: &str = "usage: import-results --from FILE --login-fd N [--batch N] [--checkpoint FILE] [--replace]";
-const COUNTS: &str = "@account-files/result-counts";
 
 fn run(args: &[String]) -> Result<(), String> {
     let (mut from, mut fd, mut batch, mut checkpoint) = (None, None, 1000usize, None);
@@ -55,7 +55,6 @@ fn run(args: &[String]) -> Result<(), String> {
     while lines.peek().is_some() {
         let mut records = Vec::with_capacity(batch);
         let mut indexes = Vec::with_capacity(batch);
-        let mut kinds: BTreeMap<String, ()> = BTreeMap::new();
         for (number, line) in lines.by_ref().take(batch) {
             at = number + 1;
             let line = line.map_err(|error| error.to_string())?;
@@ -72,7 +71,6 @@ fn run(args: &[String]) -> Result<(), String> {
             };
             match rows_of_result(&item) {
                 Ok([record, index]) => {
-                    kinds.insert(record.1.clone(), ());
                     records.push(record);
                     indexes.push(index);
                 }
@@ -82,10 +80,6 @@ fn run(args: &[String]) -> Result<(), String> {
                 }
             }
         }
-        let kind = kinds.keys().next().cloned();
-        if kinds.len() > 1 {
-            return Err("one batch holds results of one kind, so its count moves once: split the file by kind".into());
-        }
         let kept = if replace {
             replace_rows(&store, &records, &indexes, at)?
         } else {
@@ -93,23 +87,6 @@ fn run(args: &[String]) -> Result<(), String> {
             store.add_new(&indexes, &format!("import-results-index:{at}:")).map_err(|error| format!("index before line {at} was not added: {error:?}"))?;
             kept
         };
-        if let (Some(kind), true) = (kind, kept.added > 0) {
-            // The count moves against the version read, as `count_result` moves it; a write between is tried again.
-            let mut tries = 0;
-            loop {
-                let (version, held) = store.held_record_with_version(COUNTS, &kind).map_err(|error| format!("{error:?}"))?;
-                let value = count_value(&kind, held.as_ref().map(|record| &record.value), kept.added);
-                let change = Mutation { id: kind.clone(), expected_version: version, request_key: format!("import-results:count:{kind}:{at}"), deleted: false, value };
-                match store.mutate(COUNTS, change) {
-                    Ok(_) => break,
-                    Err(error) if tries < 5 => {
-                        tries += 1;
-                        eprintln!("count of {kind} tried again after {error:?}");
-                    }
-                    Err(error) => return Err(format!("count of {kind} did not move: {error:?}")),
-                }
-            }
-        }
         added += kept.added;
         skipped += kept.skipped;
         if let Some(file) = &checkpoint {

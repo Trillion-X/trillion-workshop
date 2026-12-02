@@ -12,7 +12,6 @@
 //! - `@account-files/results/<identity>` id = the kind: `{kind: files-result, identity, value, produced_by, value_identity,
 //!   value_bytes, recorded_at}`.
 //! - `@account-files/result-kinds/<kind>` id = the identity: `{kind: files-result-index, result_kind, value_identity, value_bytes}`.
-//! - `@account-files/result-counts` id = the kind: its `n` is moved once by how many results were added (`count_change`).
 //!
 //! What differs from `record_file_results`, on purpose: a result the person already keeps for that identity and kind is left
 //! as it is (`add_new` adds only rows the store does not hold, and never one somebody removed), so this keeps new results and
@@ -20,8 +19,7 @@
 //! kind, value present and at most `results.max_value_bytes`), and a refused line is answered with its line number.
 
 use super::{
-    now_iso, release::is_identity, results::is_kind, settings::settings, RESULTS, RESULTS_BY_KIND, RESULT_COUNT_KIND, RESULT_INDEX_KIND,
-    RESULT_KIND,
+    now_iso, release::is_identity, results::is_kind, settings::settings, RESULTS, RESULTS_BY_KIND, RESULT_INDEX_KIND, RESULT_KIND,
 };
 use content_crypto::advanced::blake3;
 use serde_json::{json, Value};
@@ -55,11 +53,6 @@ pub fn rows_of_result(item: &Value) -> Result<[(String, String, Value); 2], &'st
     Ok([(format!("{RESULTS}{identity}"), kind.to_owned(), record), (format!("{RESULTS_BY_KIND}{kind}"), identity.to_owned(), index)])
 }
 
-/// The count row of a kind after `by` more results: `{kind: files-result-count, result_kind, n}`.
-pub fn count_value(kind: &str, held: Option<&Value>, by: u64) -> Value {
-    let n = held.and_then(|value| value.get("n")).and_then(Value::as_i64).unwrap_or(0) + by as i64;
-    json!({ "kind": RESULT_COUNT_KIND, "result_kind": kind, "n": n })
-}
 
 #[cfg(test)]
 mod tests {
@@ -83,11 +76,5 @@ mod tests {
         assert_eq!(rows_of_result(&json!({"identity": "x", "kind": "placement", "value": 1})).err(), Some("result_identity"));
         assert_eq!(rows_of_result(&json!({"identity": ID, "kind": "Placement", "value": 1})).err(), Some("result_kind"));
         assert_eq!(rows_of_result(&json!({"identity": ID, "kind": "placement"})).err(), Some("result_value_missing"));
-    }
-
-    #[test]
-    fn the_count_moves_by_what_was_added() {
-        assert_eq!(count_value("placement", Some(&json!({"n": 20})), 5)["n"], 25);
-        assert_eq!(count_value("placement", None, 3)["n"], 3);
     }
 }

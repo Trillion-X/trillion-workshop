@@ -263,8 +263,6 @@ pub const RELEASE_DONE: &str = "@account-files/release/done";
 pub const RESULTS: &str = "@account-files/results/";
 /// The same results by kind (`results.rs`): one scope per kind, id = the file identity it is kept under.
 pub const RESULTS_BY_KIND: &str = "@account-files/result-kinds/";
-/// How many results of each kind are kept (`results.rs`): id = the kind.
-pub const RESULT_COUNTS: &str = "@account-files/result-counts";
 
 /// The `kind` of each record (record store's `kind_field`), which the declared totals group by.
 pub const NAME_KIND: &str = "namespace-name";
@@ -299,7 +297,6 @@ pub const RELEASE_KEY_KIND: &str = "files-release-key";
 pub const RELEASED_KIND: &str = "files-released";
 pub const RESULT_KIND: &str = "files-result";
 pub const RESULT_INDEX_KIND: &str = "files-result-index";
-pub const RESULT_COUNT_KIND: &str = "files-result-count";
 
 /// One tree of names: the scope roots of its names and its child folders (one scope per folder, the folder's full
 /// path appended), the kind its name records carry, and the field of a file record that lists its names there (what

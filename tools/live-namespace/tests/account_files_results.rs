@@ -189,6 +189,7 @@ mod far_rows {
         fn mutate_many(&self, changes: &[(String, Mutation)]) -> Result<Vec<Change>, Error> { self.trip(); self.rows.mutate_many(changes) }
         fn stamp(&self, scope: &str) -> Result<i64, Error> { self.trip(); self.rows.stamp(scope) }
         fn totals(&self) -> Result<Vec<Total>, Error> { self.trip(); self.rows.totals() }
+        fn count_under(&self, prefix: &str) -> Result<Vec<(String, i64)>, Error> { self.trip(); self.rows.count_under(prefix) }
         fn search(&self, words: &[String], hits: usize) -> Result<Vec<Record>, Error> { self.trip(); self.rows.search(words, hits) }
         fn place(&self) -> String { self.rows.place() }
         fn order(&self) -> Result<i64, Error> { self.trip(); self.rows.order() }
@@ -257,14 +258,18 @@ fn a_result_named_twice_in_one_call_keeps_the_later_value_and_refusals_keep_thei
 }
 
 #[test]
-fn a_write_whose_time_ended_is_refused_naming_why_and_what_it_was() {
-    let (mut files, _) = far_files(0);
-    let error = call(&mut files, "record_file_results", json!({"results": sound_tracks(false)})).unwrap_err();
-    let failure = live_namespace::account_files::account_routes::Failure::AccountFiles(error, live_namespace::cause!());
-    let refusal = failure.refusal("record_file_results");
-    assert_eq!(refusal["code"], "namespace_source_unavailable", "the code stays as callers know it: {refusal}");
-    assert_eq!(refusal["cause"]["operation"], "record_file_results");
-    assert_eq!(refusal["cause"]["kind"], "unavailable");
-    assert_eq!(refusal["cause"]["words"], "record supply unavailable");
-    assert!(refusal["cause"]["at"].as_str().unwrap().contains("account_files_call_time_ended"), "{refusal}");
+fn a_write_whose_time_ended_answers_each_result_not_kept_and_why() {
+    // Until Dec 2 2026 the whole call was refused (namespace_source_unavailable, outcome unknown), though nothing was written.
+    let (mut files, far) = far_files(0);
+    let answer = call(&mut files, "record_file_results", json!({"results": sound_tracks(false)})).unwrap();
+    assert_eq!(answer["recorded"], 0);
+    let refused = answer["refused"].as_array().unwrap();
+    assert_eq!(refused.len(), 117, "every result is named");
+    for (n, refusal) in refused.iter().enumerate() {
+        assert_eq!(refusal["index"], n);
+        assert!(refusal["reason"].as_str().unwrap().contains("nothing of these results was kept"), "{refusal}");
+        assert!(refusal["cause"].as_str().unwrap().contains("account_files_call_time_ended"), "{refusal}");
+    }
+    let kept = live_namespace::store::Rows::list_page(&far.rows, &format!("@account-files/results/1f:{:064x}", 0), "", 10).unwrap();
+    assert!(kept.items.is_empty(), "and indeed nothing was written");
 }

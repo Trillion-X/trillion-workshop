@@ -26,10 +26,14 @@ use std::{
 };
 
 /// Every operation of `Rows`, by the name it crosses under.
-pub const OPERATIONS: [&str; 18] = [
+pub const OPERATIONS: [&str; 19] = [
     "get", "get_many", "get_scoped", "held_record_with_version", "list_page", "ids", "mutate", "mutate_many", "stamp", "stamps", "totals",
-    "search", "place", "order", "names_under", "changes", "minted", "wait_for_order",
+    "count_under", "search", "place", "order", "names_under", "changes", "minted", "wait_for_order",
 ];
+
+/// The operations that change rows: a call of one that failed on its way (sent, and no answer came back) may have changed them,
+/// so its failure is `OutcomeUnknown`. A refusal the store answered is known, and crosses as itself.
+const CHANGES: [&str; 2] = ["mutate", "mutate_many"];
 
 /// One call: the operation's name and its arguments, answered with the JSON `answer` gives (`{"answer": ..}` or
 /// `{"refused": ..}`), or the call's own failure.
@@ -56,7 +60,10 @@ impl RowsByCalls {
         let said = (self.send)(operation, &arguments, wait);
         crate::quiet_eprintln!("names-call operation={operation} ms={} outcome={}", began.elapsed().as_millis(),
             match &said { Ok(said) if said.get("refused").is_some() => "refused", Ok(_) => "answered", Err(_) => "failed" });
-        let said = said?;
+        let said = said.map_err(|error| match error {
+            Error::Unavailable(cause) if CHANGES.contains(&operation) => Error::OutcomeUnknown(cause),
+            other => other,
+        })?;
         if let Some(refused) = said.get("refused") {
             return Err(refusal_of(refused));
         }
@@ -119,21 +126,16 @@ impl Rows for RowsByCalls {
 
     fn mutate(&self, scope: &str, input: Mutation) -> Result<Change, Error> {
         let arguments = json!({"scope": scope, "mutation": input});
-        // The change may have been made before the call failed: the caller retries under the mutation's request key.
-        let answer = self.ask("mutate", arguments).map_err(|error| match error {
-            Error::Unavailable(cause) => Error::OutcomeUnknown(cause),
-            other => other,
-        })?;
+        // A call that failed on its way may have made the change (`CHANGES`): the caller sends it again under its request key.
+        let answer = self.ask("mutate", arguments)?;
         serde_json::from_value(answer).map_err(|_| crate::cause!(Error::OutcomeUnknown))
     }
 
     fn mutate_many(&self, changes: &[(String, Mutation)]) -> Result<Vec<Change>, Error> {
         let changes: Vec<Value> = changes.iter().map(|(scope, input)| json!({"scope": scope, "mutation": input})).collect();
-        // The list may have been written before the call failed: the caller retries under its mutations' request keys.
-        let answer = self.ask("mutate_many", json!({"changes": changes})).map_err(|error| match error {
-            Error::Unavailable(cause) => Error::OutcomeUnknown(cause),
-            other => other,
-        })?;
+        // A call that failed on its way may have written the list (`CHANGES`): the caller sends it again as it was, under its
+        // mutations' request keys, and the store answers each row it wrote as written (src/store/many.rs).
+        let answer = self.ask("mutate_many", json!({"changes": changes}))?;
         serde_json::from_value(answer).map_err(|_| crate::cause!(Error::OutcomeUnknown))
     }
 
@@ -152,6 +154,13 @@ impl Rows for RowsByCalls {
 
     fn totals(&self) -> Result<Vec<Total>, Error> {
         array(&self.ask("totals", json!({}))?)?.iter().map(total).collect()
+    }
+
+    fn count_under(&self, prefix: &str) -> Result<Vec<(String, i64)>, Error> {
+        array(&self.ask("count_under", json!({"prefix": prefix}))?)?
+            .iter()
+            .map(|counted| Ok((text(&counted[0])?, int(&counted[1])?)))
+            .collect()
     }
 
     fn search(&self, words: &[String], hits: usize) -> Result<Vec<Record>, Error> {
@@ -264,6 +273,7 @@ fn answered(store: &dyn Rows, operation: &str, a: &Value) -> Result<Value, Error
             json!(store.stamps(&scopes)?)
         }
         "totals" => Value::Array(store.totals()?.iter().map(total_value).collect()),
+        "count_under" => json!(store.count_under(&text_at(a, "prefix")?)?),
         "search" => {
             let words = array(&a["words"])?.iter().map(text).collect::<Result<Vec<_>, _>>()?;
             json!(store.search(&words, count(&a["hits"])?)?)
@@ -406,6 +416,8 @@ mod tests {
         assert_eq!(calls.ids(scope, None, 10).unwrap(), store.ids(scope, None, 10).unwrap());
         assert_eq!(calls.stamp(scope).unwrap(), store.stamp(scope).unwrap());
         assert_eq!(calls.totals().unwrap(), store.totals().unwrap());
+        assert_eq!(calls.count_under("@namespace/names/").unwrap(), store.count_under("@namespace/names/").unwrap());
+        assert_eq!(store.count_under("@namespace/names/").unwrap(), vec![(scope.to_owned(), 2)]);
         assert_eq!(calls.order().unwrap(), store.order().unwrap());
         let (by_call, direct) = (calls.changes(&["@namespace/"], 0, 10).unwrap(), store.changes(&["@namespace/"], 0, 10).unwrap());
         assert_eq!((by_call.items, by_call.next), (direct.items, direct.next));

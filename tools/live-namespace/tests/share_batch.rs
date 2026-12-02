@@ -78,6 +78,10 @@ impl Rows for Counting {
     fn totals(&self) -> Result<Vec<Total>, Error> {
         self.rows.totals()
     }
+    fn count_under(&self, prefix: &str) -> Result<Vec<(String, i64)>, Error> {
+        self.count();
+        self.rows.count_under(prefix)
+    }
     fn search(&self, words: &[String], hits: usize) -> Result<Vec<Record>, Error> {
         self.count();
         self.rows.search(words, hits)
