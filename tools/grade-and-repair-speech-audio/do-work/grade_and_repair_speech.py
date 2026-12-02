@@ -39,6 +39,7 @@ import files_stream  # noqa: E402  (beside measured_facts, put on the path by ke
 import measure  # noqa: E402
 import reading  # noqa: E402
 import settings as settings_file  # noqa: E402
+import identities  # noqa: E402
 import sound_ranges  # noqa: E402
 import spans as spans_file  # noqa: E402
 
@@ -367,8 +368,19 @@ if __name__ == "__main__":
     ap.add_argument("--facts", help="the person's measured-facts store as JSON {sql, database, table} (with --files: grade each span once ever)")
     ap.add_argument("--files", help="the commands that keep a file in Files and read one back, as JSON {keep, read} (see kept_grades.py)")
     ap.add_argument("--stream", help="the Files stream job as JSON {call, stream_runner, stream_caller, read_cap_gb}: spans are cut by identity")
+    ap.add_argument("--owners", help="the owners whose footage the spans use, comma separated (for example owner_a,owner_b): a span with no "
+                    "identity gets it from their footage rows (read-data/identities.py), through --facts' SQL command")
     a = ap.parse_args()
     settings = settings_file.from_arguments(a)
+    if a.owners:
+        if not a.facts:
+            raise SystemExit("--owners reads the footage rows through --facts' SQL command: give --facts")
+        given = json.load(open(a.spans))
+        identities.resolve(given["spans"], [o.strip() for o in a.owners.split(",") if o.strip()], json.load(open(a.facts))["sql"])
+        os.makedirs(work_dir(a.out), exist_ok=True)
+        a.spans = os.path.join(work_dir(a.out), "spans-with-identities.json")
+        with open(a.spans, "w") as f:
+            json.dump(given, f, indent=1)
     memo = kept_grades.Memo.of(a.facts, a.files, settings, a.stage, bool(a.deepfilternet_python))
     kept = memo.kept_files(kept_grades.FACT, memo.fp, spans_file.load_spans(a.spans)) if memo else []
     with open_stream(a.stream, a.spans, a.out, kept) as stream:
