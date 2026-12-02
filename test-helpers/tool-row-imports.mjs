@@ -110,7 +110,12 @@ export const loadsOf = (src) => {
   const out = [];
   for (const line of src.split('\n')) {
     if (/^\s*(#|\/\/)/.test(line)) continue;
-    for (const m of line.matchAll(/(['"])([^'"\n]{1,300})\1/g)) out.push({ literal: m[2], call: /[(,=]\s*$/.test(line.slice(0, m.index)) });
+    // Only the preceding non-whitespace character matters, even on a minified line.
+    for (const m of line.matchAll(/(['"])([^'"\n]{1,300})\1/g)) {
+      let before = m.index - 1;
+      while (before >= 0 && /\s/.test(line[before])) before -= 1;
+      out.push({ literal: m[2], call: before >= 0 && '(,='.includes(line[before]) });
+    }
   }
   return out;
 };

@@ -89,6 +89,27 @@ test('reading the imports of a long file takes time in proportion to its size', 
   assert.deepEqual(specsOf("import { a,\n b } from './y.mjs';\nexport * from './z.mjs';\nconst m = await import('./w.mjs');"), ['./y.mjs', './z.mjs', './w.mjs']);
 });
 
+test('reading file literals stays linear on a minified line', async () => {
+  const { loadsOf } = await import('../test-helpers/tool-row-imports.mjs');
+  assert.deepEqual(loadsOf("'alone'; x=\t'a.py'; f(\u00a0'b.js', 'c.mjs'); x + 'name'\n// f('ignored')"), [
+    { literal: 'alone', call: false }, { literal: 'a.py', call: true },
+    { literal: 'b.js', call: true }, { literal: 'c.mjs', call: true }, { literal: 'name', call: false },
+  ]);
+  const clock = count => {
+    const src = "f('named-file.mjs');".repeat(count);
+    const times = Array.from({ length: 3 }, () => {
+      const start = process.hrtime.bigint();
+      assert.equal(loadsOf(src).length, count);
+      return Number(process.hrtime.bigint() - start) / 1e6;
+    });
+    return Math.min(...times);
+  };
+  clock(200);
+  const small = Math.max(clock(2000), 1);
+  const large = clock(8000);
+  assert.ok(large < small * 10, `4x the line took ${(large / small).toFixed(1)}x the time`);
+});
+
 test('type-only imports are not followed, because they are erased before the program runs', async () => {
   const { specsOf } = await import('../test-helpers/tool-row-imports.mjs');
   assert.deepEqual(specsOf("import type { A } from './types.ts';\nexport type { B } from './more.ts';\nimport { c } from './real.ts';"), ['./real.ts']);
