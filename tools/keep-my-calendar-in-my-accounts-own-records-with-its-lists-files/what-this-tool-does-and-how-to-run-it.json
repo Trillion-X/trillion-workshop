@@ -265,6 +265,7 @@
               {
                 "package": "formula-engine",
                 "paths": [
+                  "built-stored-bytes/formula-engine",
                   "rules/rule-operators.json"
                 ],
                 "at": "/opt/formula-engine"
@@ -293,6 +294,11 @@
                   "lists.mjs",
                   "read-data/configuration-aspects.json",
                   "read-data/configuration-values.mjs",
+                  "read-data/value-history/list-refusals.mjs",
+                  "read-data/value-history/list-value-history.mjs",
+                  "read-data/value-history/lists.json",
+                  "read-data/value-history/write-via.json",
+                  "read-data/value-history/write-via.mjs",
                   "read-data/saved-view-engine.mjs",
                   "record-at.mjs"
                 ],
@@ -338,6 +344,7 @@
                   "src/choice-mapping.mjs",
                   "src/configurations.mjs",
                   "src/document-properties.json",
+                  "src/formula-engine.mjs",
                   "src/list-aggregates.mjs",
                   "src/list-filters.mjs",
                   "src/list-identity.mjs",

@@ -128,7 +128,7 @@ import { asViewed, checkRollups, withComputedFields } from '../query-and-change-
 import { viaOf, viaWords } from './read-data/value-history/write-via.mjs';
 import { checkHistoryFields, fieldHistoryOf, historyFieldsOf, historyKeptBy, historyValues, historyViewed, keepValueHistory } from './read-data/value-history/list-value-history.mjs';
 import { gatedWriter, listProposals } from '../query-and-change-list-rows/src/list-proposals.mjs';
-import { coldRows, reviewRows, rowsNeedingReview, usedHeat } from '../review-what-a-list-says/read-data/list-review.mjs';
+import { coldRows, rowsNeedingReview, usedHeat } from '../review-what-a-list-says/read-data/list-review.mjs';
 import { checkRelationships, relationshipFieldsOf, relationshipReader, relationshipViewed } from '../query-and-change-list-rows/src/list-relationships.mjs';
 import { readSnapshot, snapshotPages, takeSnapshot } from '../query-and-change-list-rows/src/list-snapshots.mjs';
 import data from '../keep-and-wake-ai-sessions-on-this-computer/src/lists.json' with { type: 'json' };
@@ -2470,7 +2470,7 @@ export async function handleListsRequest(lists, request, views = null, { files =
     if (parts.length === 3 && parts[2] === 'aggregate') return Response.json(await aggregateRows(lists, parts[1], input, { evaluateBinding: views?.evaluateBinding, readSnapshot: snapshotPages(lists),
       readView: views ? options => readThroughView(lists, options.list_id, options.view_id, views, undefined, { limit: options.limit, ...(options.cursor ? { cursor: options.cursor } : {}) }) : undefined }));
     if (parts.length === 3 && parts[2] === 'merge') return Response.json(await mergeRows(lists, parts[1], input, { actor }));
-    if (parts.length === 3 && parts[2] === 'review') return Response.json(await reviewRows(lists, parts[1], input, { actor }));
+    if (parts.length === 3 && parts[2] === 'review') return Response.json({ error: 'Review changes use workflow:keep-what-a-list-says-true.' }, { status: 405 });
     if (parts.length === 4 && parts[2] === 'rows' && parts[3] === 'use') return Response.json(await lists.noteUse(parts[1], input, { actor }));
     if (parts.length === 3 && parts[2] === 'proposals') return Response.json(await lists.proposeChanges(parts[1], input, { actor }));
     if (parts.length === 5 && parts[2] === 'proposals' && parts[4] === 'decide') return Response.json(await lists.decideProposal(parts[1], { ...input, proposal_id: parts[3] }, { actor }));
