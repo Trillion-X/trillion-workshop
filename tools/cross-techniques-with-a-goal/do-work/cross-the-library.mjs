@@ -96,7 +96,8 @@ export function crossingRow(row, source, reading = READING) {
   const schemaPart = source.schema && source.schema !== 'public' ? `${source.schema}.` : '';
   const prefix = reading.id_form.replace('{database}', source.database).replace('{schema_part}', schemaPart).replace('{table}', source.table).replace('{id}', '');
   const id = String(raw).startsWith(prefix) ? String(raw) : `${prefix}${raw}`;
-  const fields = Object.fromEntries(reading.crossing_fields.map(field => [field, list(row[field])]));
+  // A crossing field kept beside a table's own column of the same name is read from crossing_<field> first.
+  const fields = Object.fromEntries(reading.crossing_fields.map(field => [field, list(row[`crossing_${field}`] ?? row[field])]));
   const missing = reading.required.filter(field => !Array.isArray(fields[field]) || !fields[field].length);
   if (missing.length) return { id, why: `no ${missing.join(' or ')}` };
   return { id, row: {

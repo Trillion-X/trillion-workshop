@@ -13,7 +13,10 @@
 // Non-negotiable invariants
 //   1. Only rows without the required crossing fields are sent to the writer; a row that has them is never asked about.
 //   2. A row's fields are written only onto that row (its own id field, in its own table) and only the five crossing
-//      fields; a column the table lacks is added as jsonb; a column of another type is written in its own type.
+//      fields. A crossing field never overwrites a column of the table's own: it goes in a column of its name only when
+//      that column is missing (added as jsonb) or already jsonb holding crossing fields; when the table has its own
+//      column of that name of another type, the field goes in crossing_<field> (jsonb) instead. Dec 2 2026: crossing
+//      `needs` overwrote 23 content_formats rows' own words in their text column `needs`.
 //   3. The vocabulary file is the person's (its terms carry their meaning vectors) and is saved after the settle.
 //   4. No source, table, person or model is named here: they are the caller's.
 //
@@ -27,11 +30,6 @@ const FIELDS = ['mechanism', 'operates_on', 'needs', 'produces', 'from_medium'];
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const json = file => JSON.parse(readFileSync(file, 'utf8'));
 const conventionsFile = new URL('./technique-conventions.json', import.meta.url);
-
-/** The SQL value of one field for a column of type `type` ($n is the field as JSON). */
-const cast = (type, n) => (type === 'jsonb' || type === 'json' ? `$${n}::${type}`
-  : type === 'ARRAY' ? `ARRAY(SELECT jsonb_array_elements_text($${n}::jsonb))`
-    : `($${n}::jsonb #>> '{}')`);
 
 export async function describeRows({ sources, describe }, { read, write, propose = null, settle = null }) {
   const todo = sources.flatMap(({ source, rows }) => rows.map(item => ({ source, ...item })));
@@ -76,10 +74,10 @@ export async function describeRows({ sources, describe }, { read, write, propose
     for (const part of [schema, source.table, ...items.map(item => item.idField)]) if (!IDENT.test(part)) throw new Error(`${part} is not a plain name`);
     const columns = Object.fromEntries((await read({ database: source.database, pin: source.pin ?? null,
       sql: `SELECT column_name AS c, data_type AS t FROM information_schema.columns WHERE table_schema = '${schema}' AND table_name = '${source.table}'` })).map(row => [row.c, row.t]));
-    const statements = FIELDS.filter(field => !columns[field]).map(field => ({ sql: `ALTER TABLE "${schema}"."${source.table}" ADD COLUMN IF NOT EXISTS ${field} jsonb` }));
-    const typeOf = field => (columns[field] ?? 'jsonb');
+    const columnOf = field => (!columns[field] || columns[field] === 'jsonb' ? field : `crossing_${field}`);
+    const statements = FIELDS.map(columnOf).filter(column => !columns[column]).map(column => ({ sql: `ALTER TABLE "${schema}"."${source.table}" ADD COLUMN IF NOT EXISTS ${column} jsonb` }));
     for (const item of items) {
-      const sets = FIELDS.map((field, at) => `${field} = ${cast(typeOf(field), at + 1)}`).join(', ');
+      const sets = FIELDS.map((field, at) => `${columnOf(field)} = $${at + 1}::jsonb`).join(', ');
       statements.push({ sql: `UPDATE "${schema}"."${source.table}" SET ${sets} WHERE ${item.idField}::text = $6`,
         params: [...FIELDS.map(field => JSON.stringify(item.fields[field])), String(item.rawId)] });
     }

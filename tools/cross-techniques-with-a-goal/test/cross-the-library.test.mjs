@@ -102,7 +102,8 @@ test('describe gives fields only to the rows that lack them, writes them onto th
   const result = await crossTheLibrary({ sources: [{ database: 'owner_db', table: 'techniques' }], list_only: true, describe: {}, cache_folder: path.join(folder, 'c4') },
     { read: ownRead, write, writeRows: async request => { writesDone.push(request); return {}; }, describe: { propose, settle } });
   assert.equal(writesDone.length, 1);
-  assert.match(writesDone[0].statements.at(-1).sql, /operates_on = ARRAY\(SELECT jsonb_array_elements_text/);
+  assert.match(writesDone[0].statements.at(-1).sql, /crossing_operates_on = \$2::jsonb/, "a table's own column of another type is never overwritten");
+  assert.match(writesDone[0].statements.at(-1).sql, /mechanism = \$1::jsonb/);
   assert.ok(writesDone[0].statements.some(statement => /ADD COLUMN IF NOT EXISTS needs jsonb/.test(statement.sql)), 'a missing column is added as jsonb');
   assert.deepEqual(asked, ['owner_db.techniques:b'], 'only the row without fields is asked about');
   assert.equal(result.described.described.length, 1);
