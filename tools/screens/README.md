@@ -43,8 +43,12 @@ config. Each entry names `tool`, `path`, `made_by`, and the file’s lowercase
 `sha256`. The native host reads this file at startup and compares the bytes
 on every load. A direct reviewed document can render and respond to local input.
 It has its own browser origin and cannot use the signed-in page’s storage
-or call the account door. Composing another maker’s code alongside signed-in
-screens requires a separate admission path for its actions.
+or call the account door. To wear a shared look, the approval can name one
+`stylesheet` as a literal `/pages/tool:<style-owner>/...css` address. The document
+links that sheet using a standard `<link rel="stylesheet">`. The native host
+allows that one loopback CSS address, with the same script and account rules.
+Composing another maker’s code alongside signed-in screens requires a separate
+admission path for its actions.
 
 The host can pass shared CSS as `sharedStyles: [{ tool, address }]` to `loadScreen`.
 Use the stylesheet owner's `/pages/tool:<name>/...` address. The loader waits for
