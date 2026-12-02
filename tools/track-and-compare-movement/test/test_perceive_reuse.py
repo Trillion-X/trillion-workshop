@@ -129,5 +129,40 @@ class PerceiveSeveralAtOnce(unittest.TestCase):
         self.assertEqual([f["identity"] for f in got["failed"]], [clips[4]["identity"]])
 
 
+class AReadFailureKeepsFinishedPose(unittest.TestCase):
+    """A Files read failure during describe drops the descriptor but keeps the pose track pose finished: pose writes
+    its track only after every frame decoded cleanly, and its own cache reuses it next run."""
+
+    def test_the_pose_track_stays_and_the_descriptor_goes(self):
+        import subprocess
+        import files_stream
+        d = tempfile.mkdtemp()
+        clip = {"path": os.path.join(d, "a.mp4"), "identity": "1f:" + "a" * 64, "name": "a.mp4"}
+        job = {"work": d, "models": d, "targets": [clip], "_streams": object()}
+        real = m.subprocess.run
+
+        def run(cmd, **kw):
+            if "--out" not in cmd:
+                return real(cmd, **kw)
+            for flag in ("--kp", "--out"):                   # pose finished, then describe wrote part of its file
+                out = cmd[cmd.index(flag) + 1]
+                os.makedirs(os.path.dirname(out), exist_ok=True)
+                open(out, "w").write("{}")
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        def check(job, clip):
+            raise files_stream.StreamFailure("a.mp4: range read refused")
+        saved = (m.ensure_media, m.subprocess.run, m.check_stream)
+        m.ensure_media, m.subprocess.run, m.check_stream = (lambda job, clip: "http://127.0.0.1:1/x"), run, check
+        try:
+            got = m.perceive(job, "targets")
+        finally:
+            m.ensure_media, m.subprocess.run, m.check_stream = saved
+        k = m.key(clip)
+        self.assertEqual([f["identity"] for f in got["stream_failed"]], [clip["identity"]])
+        self.assertFalse(os.path.exists(os.path.join(d, "targets-index", f"{k}.desc.json")))
+        self.assertTrue(os.path.exists(os.path.join(d, "targets-index", "_work", f"{k}.kp.json")))
+
+
 if __name__ == "__main__":
     unittest.main()

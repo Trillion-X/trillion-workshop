@@ -131,9 +131,11 @@ def perceive(job, side):
                 return
         except (RuntimeError, OSError) as e:
             if job.get("_streams"):
-                for output in (desc, kp):
-                    if os.path.exists(output):
-                        os.unlink(output)
+                # the descriptor goes; the pose track stays: pose writes it only after decoding every frame with
+                # ffmpeg -xerror, so a read failure inside pose leaves no file, and a kept track is reused by its own
+                # cache next run (one read failure in describe threw away 31 min of finished pose, Dec 2 2026)
+                if os.path.exists(desc):
+                    os.unlink(desc)
             failures = stream_failed if job.get("_streams") else failed
             failures.append({"clip": clip["path"], "identity": clip.get("identity"), "why": str(e)[:300]})
             return
