@@ -484,6 +484,34 @@ async function headOf(io: Io, database: string, thing: string, name: string): Pr
   return (await readRefs(io, database, thing, [name])).get(name)?.head ?? null;
 }
 
+/**
+ * Every ref a branch makes, as one statement: each ref's first tell (told 1) is the compare-and-set insert of tellStatement,
+ * done for all names at once over unnest, with each made tell's mentions. One statement, so a fork of any size is one
+ * transaction (a statement per name passed run-sql's limit of 200 statements at 200 names); a name another actor made
+ * meanwhile is not made here, and the answer counts only the refs this statement made.
+ */
+function branchStatement(ask: Ask, names: string[], from: string): { sql: string; params: Json[] } {
+  const detail = { by: ask.by, run: ask.run ?? null, expected: 0, from: ask.from };
+  const mentions = [{ role: 'thing', scheme: 'thing', value: ask.thing }, { role: 'actor', scheme: 'actor', value: ask.by },
+    { role: 'version', scheme: 'version', value: from }];
+  return {
+    sql: `with made as (
+        insert into public.statements (source, told, place, change, at, key, before, after, detail, meaning)
+        select s.src, $3, '${NAMES.place}', 'made', now(), s.ref, null, $4::jsonb, $5::jsonb, $6
+        from unnest($1::text[], $2::text[]) as s(src, ref)
+        where exists (select 1 from public.versions where id = $7)
+        on conflict (source, told) do nothing
+        returning id),
+      mentioned as (
+        insert into public.mentions (statement, role, scheme, value)
+        select made.id, m.role, m.scheme, m.value from made, jsonb_to_recordset($8::jsonb) as m(role text, scheme text, value text)
+        on conflict do nothing returning 1)
+      select (select count(*) from made) as made, (select count(*) from mentioned) as mentions`,
+    params: [names.map(name => sourceOf(ask.thing, name)), names, toldOf(1), JSON.stringify(from), JSON.stringify(detail),
+      NAMES.meanings.made ?? null, from, JSON.stringify(mentions)],
+  };
+}
+
 async function opBranch(ask: Ask, io: Io): Promise<Answer> {
   const from = await headOf(io, ask.database, ask.thing, ask.from);
   if (!from) return { status: 'refused', thing: ask.thing, refused: { why: `${ask.from} names no version of ${ask.thing}.` } };
@@ -491,12 +519,8 @@ async function opBranch(ask: Ask, io: Io): Promise<Answer> {
   const states = await readRefs(io, ask.database, ask.thing, names);
   const taken = names.filter(name => states.get(name)!.sequence > 0);
   if (taken.length > 0) return { status: 'refused', thing: ask.thing, refused: { why: `These refs already exist: ${taken.join(', ')}. Move them instead.` } };
-  const statements = names.map(name => tellStatement({
-    database: ask.database, thing: ask.thing, ref: name, change: 'made', read: 0, before: null, after: from, by: ask.by, version: from,
-    detail: { by: ask.by, run: ask.run ?? null, expected: 0, from: ask.from },
-  }));
-  const answers = await transaction(io, ask.database, statements);
-  const made = answers.filter(answer => answer.rows[0]?.statement !== null && answer.rows[0]?.statement !== undefined).length;
+  const [answer] = await transaction(io, ask.database, [branchStatement(ask, names, from)]);
+  const made = Number(answer.rows[0]?.made ?? 0);
   return {
     status: made === names.length ? 'done' : 'stale', thing: ask.thing, version: from, refs: names, sequence: 1,
     wrote: { versions: 0, statements: made, rows: 0 },

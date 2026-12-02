@@ -247,3 +247,18 @@ test('a key holding a dot is set, merged, reported and resolved by its quoted pa
   const [content] = await plain(OWNER, 'select content from public.versions where id = $1', [resolved.version]);
   assert.deepEqual(content.content.files, { 'clip.mp4': 'v1', 'new.txt': 'w', 'notes.txt': 'n' });
 });
+
+test('a fork of 1,000 refs is one branch op: every ref made at the version, read back from ref_heads; making them again is refused', async () => {
+  assert.equal((await op({ op: 'record', thing: 'row:fork', kind: 'kind-a', content: row })).status, 'done');
+  const names = Array.from({ length: 1000 }, (_, i) => `fork/${i}`);
+  const forked = await op({ op: 'branch', thing: 'row:fork', from: 'main', names });
+  assert.equal(forked.status, 'done', JSON.stringify(forked).slice(0, 300));
+  assert.equal(forked.wrote?.statements, 1000);
+  const [heads] = await plain(OWNER, "select count(*)::int as n, count(distinct head)::int as heads from public.ref_heads where source like 'ref:row:fork#fork/%'");
+  assert.deepEqual(heads, { n: 1000, heads: 1 });
+  const [mentioned] = await plain(OWNER, "select count(*)::int as n from public.mentions m join public.statements s on s.id = m.statement where s.source like 'ref:row:fork#fork/%'");
+  assert.equal(mentioned.n, 3000);
+  const again = await op({ op: 'branch', thing: 'row:fork', from: 'main', names: ['fork/7', 'fork/new'] });
+  assert.equal(again.status, 'refused');
+  assert.match(again.refused?.why ?? '', /fork\/7/);
+});
