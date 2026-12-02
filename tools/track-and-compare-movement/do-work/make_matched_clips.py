@@ -150,7 +150,9 @@ def perceive(job, side):
             check_stream(job, clip)
             if r.returncode or not os.path.exists(desc):
                 reason = (r.stderr.strip().splitlines() or ["no output"])[-1][:300]
-                if job.get("_streams"):
+                # perception's own refusal (no athlete in the recording, and so on) is the recording's answer, kept
+                # as a refusal row so no later run reads it again; only a read that failed is the stream's
+                if job.get("_streams") and "REFUSED:" not in reason:
                     raise files_stream.StreamFailure(clean_sources(job, reason))
                 failed.append({"clip": clip["path"], "identity": clip.get("identity"), "why": reason})
                 return

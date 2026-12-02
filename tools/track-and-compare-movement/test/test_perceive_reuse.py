@@ -164,6 +164,32 @@ class AReadFailureKeepsFinishedPose(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(d, "targets-index", "_work", f"{k}.kp.json")))
 
 
+class ARefusalOverTheStreamIsARefusal(unittest.TestCase):
+    """Perception's own refusal of a streamed recording (no athlete in it) is that recording's answer: written to
+    <side>-refused.json for measure to keep as a refusal row, never filed as a stream failure that every run retries."""
+
+    def test_no_athlete_is_refused_not_stream_failed(self):
+        import subprocess
+        d = tempfile.mkdtemp()
+        clip = {"path": os.path.join(d, "a.mp4"), "identity": "1f:" + "a" * 64, "name": "a.mp4"}
+        job = {"work": d, "models": d, "targets": [clip], "_streams": object()}
+        real = m.subprocess.run
+
+        def run(cmd, **kw):
+            if "--out" not in cmd:
+                return real(cmd, **kw)
+            return subprocess.CompletedProcess(cmd, 1, "", "[perception] REFUSED: describe-fail:rc=1:[describe] no athlete track\n")
+        saved = (m.ensure_media, m.subprocess.run, m.check_stream)
+        m.ensure_media, m.subprocess.run, m.check_stream = (lambda job, clip: "http://127.0.0.1:1/x"), run, (lambda job, clip: None)
+        try:
+            got = m.perceive(job, "targets")
+        finally:
+            m.ensure_media, m.subprocess.run, m.check_stream = saved
+        self.assertNotIn("stream_failed", got)
+        self.assertEqual([f["identity"] for f in got["failed"]], [clip["identity"]])
+        self.assertIn("no athlete track", m.read(os.path.join(d, "targets-refused.json"))[0]["why"])
+
+
 class KeptTheMomentItIsMade(unittest.TestCase):
     """A recording perceive decodes is kept at once (files and its perception row), so a run stopped before measure
     leaves it kept and no later run decodes the video again."""
