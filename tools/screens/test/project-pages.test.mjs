@@ -94,7 +94,14 @@ test('adding a file to a show folder gives it an address without editing the too
   const added = await read();
   assert.equal(added.status, 200);
   assert.equal(await added.text(), html);
+  const invoices = await projectTool(tools)('tool:invoices');
+  assert.equal((await openProjectPage(() => invoices, 'tool:other', ['past-due.html'])).status, 404);
   await rename(file, join(tools, 'past-due.html'));
+  assert.equal((await read()).status, 404);
+  const archived = join(directory, 'archived');
+  await rename(show, archived);
+  await writeFile(join(archived, 'past-due.html'), html);
+  await symlink(archived, show, 'dir');
   assert.equal((await read()).status, 404);
 });
 

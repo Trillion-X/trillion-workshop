@@ -84,16 +84,18 @@ export function projectTool(toolsFolder) {
 
 /** The host finds the tool. This tool alone interprets its declaration and serves its files. */
 export async function openProjectPage(findTool, id, path, options = {}) {
-  if (!toolAddress.test(id) || !Array.isArray(path) || !path.length
+  const name = toolAddress.exec(id)?.[1];
+  if (!name || !Array.isArray(path) || !path.length
       || path.some(part => typeof part !== 'string' || !filePart.test(part))) return missing();
 
   try {
     const tool = await findTool(id);
     const pages = tool?.row?.invoke?.pages;
-    if (!pages || pages.package !== tool.name || typeof pages.folder !== 'string'
+    if (!pages || name !== tool.name || pages.package !== name || typeof pages.folder !== 'string'
         || !pages.folder.split('/').every(part => filePart.test(part))) return missing();
     const root = await realpath(tool.root);
-    const folder = await inside(root, join(root, pages.folder));
+    const folder = join(root, pages.folder);
+    if (await inside(root, folder) !== folder) return missing();
     const namedPath = join(folder, ...path);
     const file = await inside(folder, namedPath);
     if (file !== namedPath) return missing();
