@@ -47,55 +47,7 @@
 		respond "tls-ready
 " 200
 	}
-	# A screen's address under its route_prefix is answered by that prefix's page: a copy of the workspace page named for the
-	# prefix's one or two segments (workspace-pages.mjs makes each), so /file/<id> gets file.prefix.html and /record/about/<id>
-	# gets record.about.prefix.html. A page the path names exactly wins, and a bare prefix (/file, /file/) names no page, so it
-	# still answers 404. A prefix deeper than two segments has no rule here and no page. These rules rewrite the path before the
-	# routes above it are matched, so the first segment of a prefix must not be the first segment of an engine or sign-in route.
-	@prefix_deep {
-		path_regexp ^/[^/]+/[^/]+/[^/]
-		not file {
-			root {{pages_root}}
-			try_files {path} {path}.html
-		}
-		file {
-			root {{pages_root}}
-			try_files /{http.request.uri.path.0}.{http.request.uri.path.1}.prefix.html
-		}
-	}
-	rewrite @prefix_deep /{http.request.uri.path.0}.{http.request.uri.path.1}.prefix.html
-	@prefix_one {
-		path_regexp ^/[^/]+/[^/]
-		not file {
-			root {{pages_root}}
-			try_files {path} {path}.html
-		}
-		file {
-			root {{pages_root}}
-			try_files /{http.request.uri.path.0}.prefix.html
-		}
-	}
-	rewrite @prefix_one /{http.request.uri.path.0}.prefix.html
-	@page file {
-		root {{pages_root}}
-		try_files {path} {path}.html
-	}
-	handle @page {
-		@not_read not method GET HEAD
-		respond @not_read 403
-		# A page is sent compressed, and a file under a `named/` folder is content-named (a changed file gets a new name), so a
-		# browser keeps it and never asks for it again; any other page is asked again after 300 s. On Nov 20 2026 the Mac app's
-		# window took about 4 s to draw /workspace: its 720 KB stylesheet came uncompressed in 2.7 s, and each of its 120
-		# content-named parts was asked for again on every open after five minutes.
-		encode zstd gzip
-		@named path */named/*
-		@not_named not path */named/*
-		header @named Cache-Control "public, max-age=31536000, immutable"
-		header @not_named Cache-Control "public, max-age=300"
-		root * {{pages_root}}
-		rewrite @page {file_match.relative}
-		file_server
-	}
+{{single_name_owned_pages}}
 {{engine_routes}}
 	handle {
 		respond "Not found" 404

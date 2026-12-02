@@ -227,7 +227,14 @@ const logFileOwner = (site, unit) => {
   return [['install', '-d', '-o', unit.user, '-g', unit.user, '-m', '0755', LOG_FOLDER], ['chown', `${unit.user}:${unit.user}`, path]];
 };
 // The fields a site file fills with lines made from the row: absent or empty, a line that is only the field's slot is no line.
-const LINE_FIELDS = { site_sockets: siteSockets, www_first_names: wwwFirstNames, access_log: accessLog, served_elsewhere: servedElsewhere,
+const SINGLE_NAME_OWNED_PAGES = readFileSync(new URL('./routes/single-name-owned-pages.fragment', import.meta.url), 'utf8').replace(/\n$/, '');
+const singleNameOwnedPages = site => {
+  if (site.site_file !== 'single-name-front-door') return '';
+  if (site.serve_own_pages !== false) return fillFields(SINGLE_NAME_OWNED_PAGES, site, `caddy site file ${site.site_file}`);
+  if (site.pages_root !== undefined || site.made_pages !== undefined) throw new Error('caddy: a front door without own pages must not name pages_root or made_pages');
+  return '';
+};
+const LINE_FIELDS = { single_name_owned_pages: singleNameOwnedPages, site_sockets: siteSockets, www_first_names: wwwFirstNames, access_log: accessLog, served_elsewhere: servedElsewhere,
   served_elsewhere_names: servedElsewhereNames, served_elsewhere_ask: servedElsewhereAsk, acme_challenge_elsewhere: acmeChallengeElsewhere };
 const wholeFile = (site, texts) => {
   const where = `caddy site file ${site.site_file}`;

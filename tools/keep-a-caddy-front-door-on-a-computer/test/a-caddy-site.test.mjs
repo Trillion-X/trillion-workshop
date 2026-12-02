@@ -116,6 +116,21 @@ test('a single-name front door renders its own name, pages, sign-in routes and e
   for (const field of ['request>headers', 'request>remote_ip', 'request>client_ip', 'resp_headers']) assert.match(file.text, new RegExp(`${field} delete`));
 });
 
+test('a single-name door can serve sign-in and carried calls without any own pages', async () => {
+  const { pages_root, ...withoutRoot } = single;
+  const site = { ...withoutRoot, home_page: '/sign-in', serve_own_pages: false };
+  const { unit } = await prepare({ unit: 'caddy.service', user: 'caddy', site });
+  assert.deepEqual(unit.files.map(file => file.path), ['/etc/caddy/Caddyfile']);
+  assert.equal(unit.owned_folders, undefined);
+  const [{ text }] = unit.files;
+  assert.doesNotMatch(text, /front-door-pages|file_server|prefix_deep|prefix_one/);
+  assert.match(text, /^\t\tredir \* \/sign-in 302$/m);
+  assert.match(text, /^\thandle @better_auth_pages \{$/m);
+  assert.match(text, /^\thandle @engine \{$/m);
+  await assert.rejects(siteFile({ ...site, pages_root }), /must not name pages_root or made_pages/);
+  await assert.rejects(siteFile({ ...site, made_pages: [] }), /must not name pages_root or made_pages/);
+});
+
 test('a screen\'s route_prefix address is answered by its prefix page, after the exact page and before the page handler', async () => {
   const text = (await siteFile(single)).text;
   const deep = text.indexOf('\t@prefix_deep {\n'), one = text.indexOf('\t@prefix_one {\n'), page = text.indexOf('\t@page file {\n');
