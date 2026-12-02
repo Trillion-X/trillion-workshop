@@ -2082,6 +2082,60 @@ mod growing_tests {
         }
     }
 
+    /// A chunked file of 6 chunks of 32 MiB (192 MiB), with the shipped chunk copies on, as the engine's Files program reads: the bytes
+    /// the byte store sends are what was asked, within 1.1, for a sparse reader (100 KiB every 6 MiB, so each chunk is asked about 5
+    /// times) and for spans of 1 KiB, 64 KiB, 2 MiB and 32 MiB, one at a time and 64 at once. Before Dec 2 2026 the shipped settings
+    /// fetched a whole chunk from its 2nd ask, and a sparse reader pulled close to the whole file.
+    #[test]
+    fn reads_with_the_shipped_chunk_copies_ask_the_store_for_what_was_asked() {
+        let (mut files, held) = growing_files();
+        let folder = tempfile::tempdir().unwrap();
+        let copies = crate::account_files::chunk_copies::ChunkCopies::open(
+            &folder.path().join("chunk-copies"), crate::account_files::settings::settings().chunk_copies.clone(), 64 << 30);
+        assert!(copies.is_some());
+        let upload = "efefefefefefefef5656565656565656";
+        let name = "/sparse.bin";
+        let chunk = crate::account_files::settings::settings().chunks.bytes as usize;
+        let content: Vec<u8> = (0..6 * chunk).map(|index| (index % 251) as u8).collect();
+        files.write_file_start_named(upload, name, Some(content.len() as u64), "application/octet-stream", None, Naming::At(None)).unwrap();
+        for at in (0..content.len()).step_by(chunk) {
+            files.write_file_piece(upload, name, at as u64, &content[at..at + chunk]).unwrap();
+        }
+        let identity = files.write_file_finish(upload, name).unwrap()["identity"].as_str().unwrap().to_owned();
+        let files = files.with_chunk_copies(copies);
+        let file = files.get(FILES, &identity).unwrap().unwrap();
+        let total = content.len() as u64;
+        let before = held.read_bytes.load(Ordering::SeqCst);
+        let mut asked = 0u64;
+        for offset in (0..total - (100 << 10)).step_by(6 << 20) {
+            assert_eq!(files.read_range(&file, offset, 100 << 10).unwrap(), content[offset as usize..offset as usize + (100 << 10)]);
+            asked += 100 << 10;
+        }
+        let sparse = (held.read_bytes.load(Ordering::SeqCst) - before) as f64 / asked as f64;
+        eprintln!("sparse reader: store/asked {sparse:.3}");
+        assert!(sparse <= 1.1, "a sparse reader pulled {sparse} times what it asked");
+        for length in [1024u64, 64 << 10, 2 << 20, 32 << 20] {
+            let places: Vec<u64> = (0..64u64).map(|n| (n * 7_919_993 + 3) % (total - length)).collect();
+            let before = held.read_bytes.load(Ordering::SeqCst);
+            for offset in &places[..2] {
+                assert_eq!(files.read_range(&file, *offset, length).unwrap(), content[*offset as usize..(*offset + length) as usize]);
+            }
+            let one = (held.read_bytes.load(Ordering::SeqCst) - before) as f64 / (2 * length) as f64;
+            let before = held.read_bytes.load(Ordering::SeqCst);
+            std::thread::scope(|threads| {
+                for offset in &places {
+                    let (files, content, file) = (&files, &content, &file);
+                    threads.spawn(move || {
+                        assert_eq!(files.read_range(file, *offset, length).unwrap(), content[*offset as usize..(*offset + length) as usize]);
+                    });
+                }
+            });
+            let many = (held.read_bytes.load(Ordering::SeqCst) - before) as f64 / (64 * length) as f64;
+            eprintln!("span {length} bytes: store/asked one at a time {one:.3}, 64 at once {many:.3}");
+            assert!(one <= 1.1 && many <= 1.1, "span {length}: {one} one at a time, {many} at once");
+        }
+    }
+
     /// An upload left open past its expiry (DATA `described.open_upload_expiry_days`) is cancelled by a later start, and its
     /// described spans go with it, so an abandoned upload cannot keep its spans in the store.
     #[test]
