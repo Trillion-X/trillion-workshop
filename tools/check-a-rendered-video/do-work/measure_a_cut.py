@@ -7,7 +7,8 @@ usage: measure_a_cut.py --request REQUEST.json      (or the request as one JSON 
 
 The request:
   cut          the made video: a path, an http(s) URL, or a Files identity 1f:<64 hex> (read as byte ranges through the Workshop tool
-               live-namespace's files-stream.mjs beside this tool, or the request's files_stream {"argv": [...], "options": {...}})
+               live-namespace's files-stream.mjs beside this tool, or the request's files_stream {"argv": [...], "options": {...},
+               "env": {...}}: env names the stream's program and vault reader, e.g. FILES_PROGRAM and FILES_VAULT_READER, never a key)
   timeline     the cutter's timeline.json (a path or the list): [{seg, kind, text, start, dur}], seconds in the cut
   spec         the overlay spec the cutter wrote (a path or the object): {events: [{type, id, at, out, pos, height, bottom, times, group}]}
   word_timer   {model?, sound_floor_db?}: the cut is always word-timed here, by the Workshop tool audio-transcription's
@@ -54,6 +55,7 @@ took_s, cut}, or {"result": {"error": ...}} with exit 2.
 import argparse
 import json
 import math
+import os
 import re
 import select
 import shutil
@@ -61,6 +63,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -142,14 +145,27 @@ class Cut:
         argv = [str(a) for a in spec['argv']] if spec.get('argv') else [shutil.which('node') or 'node', str(STREAM)]
         if not spec.get('argv') and not STREAM.is_file():
             raise Refused(f'a Files identity is read through {STREAM} (the Workshop tool live-namespace, beside this tool)')
-        self.stream = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        env = {**os.environ, **{str(k): str(v) for k, v in (spec.get('env') or {}).items()}}
+        self.stream = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env)
         self.stream.stdin.write(json.dumps({'identities': [identity], **(spec.get('options') or {})}) + '\n')
         self.stream.stdin.flush()
         answer = self.stream.stdout.readline().strip() if select.select([self.stream.stdout], [], [], 45)[0] else ''
         if not answer.startswith('http://127.0.0.1:'):
             self.close()
             raise Refused('the local Files stream did not start')
+        self.base = answer
         return answer + identity
+
+    def files_bytes(self):
+        """the stream's own count of the bytes it served and read from Files ({recordings, source_bytes, read_bytes, callers}),
+        asked before it is closed; None for a cut that is not a Files identity"""
+        if not self.stream or not getattr(self, 'base', None):
+            return None
+        try:
+            with urllib.request.urlopen(self.base + 'status', timeout=10) as r:
+                return json.loads(r.read())
+        except (OSError, ValueError):
+            return None
 
     def close(self):
         if self.stream:
@@ -425,10 +441,11 @@ def run(req, work):
             out.append({'id': c['id'], 'measure': c['measure'], 'value': value, 'relation': rel[0], 'limit': c[rel[0]],
                         'passed': ok, 'detail': detail, 'took_s': round(time.monotonic() - started, 3),
                         **({'not_judged': 'nothing of this kind in the cut' if value is None else 'the row holds no limit yet'} if ok is None else {})})
+        files = cut.files_bytes()
     finally:
         cut.close()
     return {'cut': req.get('cut'), 'passed': all(x['passed'] is not False for x in out), 'checks': out,
-            'took_s': round(time.monotonic() - t0, 3)}
+            'took_s': round(time.monotonic() - t0, 3), **({'files': files} if files else {})}
 
 
 def main(argv=None):
