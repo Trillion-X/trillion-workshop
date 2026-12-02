@@ -2,7 +2,7 @@
 //
 // Purpose: transcribe many of an owner's recordings from Files, with times, and keep the timed segments in the owner's own
 // database, reading as few bytes as it can. For each recording:
-//   1. a recording the Files result `sound_track` says has no sound is skipped (and one found without sound gets that result),
+//   1. a recording the Files result `sound-track` says has no sound is skipped (and one found without sound gets that result),
 //   2. its sound kept once (an owner things row of kind recording_sound whose facts.source_identity is the recording; the WAV is
 //      aligned to the video's time) is read, else the sound is made by do-work/aligned-sound-of-a-video.mjs, which reads only the
 //      sound's byte ranges,
@@ -122,7 +122,7 @@ export async function transcribeRecordings(input, deps = {}) {
       const began = Date.now();
       const wav = `${state}/${job.identity.slice(3, 19)}.wav`, out = `${state}/${job.identity.slice(3, 19)}.json`;
       try {
-        if (resultValue(await read.call('read_file_results', { identity: job.identity, kind: 'sound_track' }).catch(() => null))?.present === false) { counts.skipped += 1; continue; }
+        if (resultValue(await read.call('read_file_results', { identity: job.identity, kind: 'sound-track' }).catch(() => null))?.present === false) { counts.skipped += 1; continue; }
         const shape = keep[job.owner_db];
         if (!shape) throw new Error(`keep names no shape for ${job.owner_db}`);
         const kept = (await sql(job.owner_db, [{ sql: "select identity, facts from things where kind = 'recording_sound' and facts->>'source_identity' = $1 limit 1", params: [job.identity] }], 'rollback')).rows?.[0]?.rows?.[0];
@@ -137,7 +137,7 @@ export async function transcribeRecordings(input, deps = {}) {
           try { readBytes = (await makeSound(job.identity, wav)).read_bytes ?? 0; }
           catch (error) {
             if (/no sound track/i.test(String(error.stderr ?? error.message))) {
-              await read.call('record_file_results', { results: [{ identity: job.identity, kind: 'sound_track', value: { present: false, found_by: 'aligned-sound-of-a-video.mjs' }, produced_by: 'tool:transcribe-an-owners-recordings' }] }).catch(() => {});
+              await read.call('record_file_results', { results: [{ identity: job.identity, kind: 'sound-track', value: { present: false, found_by: 'aligned-sound-of-a-video.mjs' }, produced_by: 'tool:transcribe-an-owners-recordings' }] }).catch(() => {});
               counts.skipped += 1; continue;
             }
             throw error;
