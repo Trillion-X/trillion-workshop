@@ -3,7 +3,7 @@
 // sound is read from it and not extracted, one known to have no sound is skipped, and a done recording is not done again.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { compactArgs, dayOf, keepStatements, soundThingStatement, transcribeRecordings } from '../batch/transcribe-an-owners-recordings.mjs';
@@ -101,6 +101,28 @@ test('the read budget starts no recording once it is reached and lets the ones r
     { skipEmbed: true, read, sql, hear: async () => ({ segments: [], seconds: 0 }) });
     assert.deepEqual({ done: answer.done, failed: answer.failed, bytes: answer.files_bytes_read, reached: answer.budget_reached },
       { done: 3, failed: 0, bytes: 120, reached: true });
+  } finally { rmSync(state, { recursive: true, force: true }); }
+});
+
+test('a sound kept before the compact form is read once and kept again compact under the same thing, naming the old file', async () => {
+  const state = mkdtempSync(join(tmpdir(), 'transcribe-'));
+  try {
+    const things = [];
+    const read = async (identity, offset, length) => ({ total: 40, bytes: Buffer.alloc(length) });
+    read.call = async (op) => op === 'read_file_results' ? { results: [] } : { byte_length: 40 };
+    const old = { format: 'wav', name: '/2026-09-23/X.wav', start_s: 0, seconds: 30, sample_rate: 48000, channels: 2, codec: 'twos', read_bytes: 900, file_bytes: 60000 };
+    const sql = async (db, statements) => (/recording_sound' and/.test(statements[0].sql) ? { rows: [{ rows: [{ identity: ID(9), facts: old }] }] }
+      : (/insert into things/.test(statements[0].sql) && things.push(statements[0]), { rows: [] }));
+    await transcribeRecordings({ cli: 'x', state, videos_at_once: 1, keep: { a_for_who_runs_it: ROWS }, keep_sound: { made_by: 'tester' },
+      jobs: [{ identity: ID(1), name: '/2026-09-23/X.MP4', owner_db: 'a_for_who_runs_it' }] },
+    { skipEmbed: true, read, sql, compact: async () => 80, keepFile: async () => ({ identity: ID(7), name: '/2026-09-23/X.flac', bytes: 80 }),
+      hear: async () => ({ segments: [{ start: 0, end: 1, text: 'hi' }], seconds: 0 }) });
+    const line = JSON.parse(readFileSync(join(state, 'done.jsonl'), 'utf8').trim());
+    assert.deepEqual(line.sound_kept.replaced, { identity: ID(9), name: '/2026-09-23/X.wav' });
+    assert.equal(things.length, 1);
+    assert.equal(things[0].params[3], ID(7));
+    const facts = JSON.parse(things[0].params[4]);
+    assert.deepEqual([facts.format, facts.sample_rate, facts.channels, facts.source_sample_rate, facts.source_channels, facts.source_codec, facts.read_bytes], ['flac', 22050, 1, 48000, 2, 'twos', 900]);
   } finally { rmSync(state, { recursive: true, force: true }); }
 });
 

@@ -3,13 +3,13 @@
 // Purpose: transcribe many of an owner's recordings from Files, with times, and keep the timed segments in the owner's own
 // database, reading as few bytes as it can. For each recording:
 //   1. a recording the Files result `sound-track` says has no sound is skipped (and one found without sound gets that result),
-//   2. its sound kept once (an owner things row of kind recording_sound whose facts.source_identity is the recording; the WAV is
-//      aligned to the video's time) is read, else the sound is made by do-work/aligned-sound-of-a-video.mjs, which reads only the
-//      sound's byte ranges; a sound made here is kept once (keep_sound) only in a compact form that costs fewer bytes to read
-//      than its source's sound range: mono FLAC (lossless, 22,050 Hz unless keep_sound.sample_rate says otherwise: every contact of a swing reads the same as from the source, measured Dec 2 2026; 16 kHz moved one) in Files as
-//      /{day}/{stem}.flac by the direct send road, one keep at a time, and its things row (kind recording_sound) in the owner's
-//      database; a compact sound not under keep_sound.smaller_than (0.5) of the bytes read is not kept (re-reading is cheaper),
-
+//   2. its sound kept once (an owner things row of kind recording_sound whose facts.source_identity is the recording; the sound
+//      is aligned to the video's time) is read, else the sound is made by do-work/aligned-sound-of-a-video.mjs, which reads only
+//      the sound's byte ranges. With keep_sound, a sound made here (or one kept before as a WAV) is kept once in the compact form,
+//      one keep at a time: mono 16-bit lossless FLAC at 22,050 Hz (keep_sound.sample_rate changes it; at 22,050 Hz every contact
+//      of a swing read the same as from the source, 16 kHz moved one, measured Dec 2 2026) in Files as /{day}/{stem}.flac by the
+//      direct send road, and its things row in the owner's database. A compact sound not under keep_sound.smaller_than (0.5) of
+//      the bytes read is not kept: re-reading the source's exact range is cheaper (compressed sources such as AAC),
 //   3. one warm Whisper process (batch/whisper_queue.py, mlx large-v3-turbo by default) hears it with segment times,
 //   4. its segments replace the recording's earlier ones in the owner's table, in the shape the job's `keep` names (DATA),
 //   5. a line goes to <state>/done.jsonl (or failed.jsonl) with the bytes read and the times, so a stopped run goes on.
@@ -216,6 +216,13 @@ export async function transcribeRecordings(input, deps = {}) {
           for (let at = 0; at < found.byte_length; at += 32 << 20) parts.push((await read(kept.identity, at, Math.min(32 << 20, found.byte_length - at))).bytes);
           (await import('node:fs')).writeFileSync(wav, Buffer.concat(parts));
           readBytes = found.byte_length;
+          // A sound kept before the compact form (a WAV) is kept again compact, under the same thing; its old name is reported.
+          const f = kept.facts ?? {};
+          if (keepSound && (f.format ?? 'wav') !== 'flac') {
+            keptSound = keepOnce(wav, job, { start_s: f.start_s, seconds: f.seconds, sample_rate: f.source_sample_rate ?? f.sample_rate,
+              channels: f.source_channels ?? f.channels, codec: f.source_codec ?? f.codec, read_bytes: f.read_bytes, file_bytes: f.file_bytes })
+              .then(answer => ({ ...answer, replaced: { identity: kept.identity, name: f.name ?? null } }));
+          }
         } else {
           try {
             const sound = await makeSound(job.identity, wav);
