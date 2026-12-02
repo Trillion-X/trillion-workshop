@@ -2194,7 +2194,9 @@ if (Array.isArray(audio.narration) && audio.narration.length > 0) {
     filter = [...chains, ...splits, key, keys, ...compressed, `${mixLabels}amix=inputs=${nar.length + 1}:duration=first:normalize=0[a]`].join(';');
   }
   ff(['-i', mixed, ...narInputs, '-filter_complex', filter,
-    '-map', '0:v', '-map', '[a]', '-c:v', 'copy', ...A, narrated], 'narration mix');
+    // -shortest: the spine's stream-copied AAC segments each carry encoder padding, so its audio runs past the picture by a
+    // few hundredths of a second per segment; the narrated cut ends with its picture
+    '-map', '0:v', '-map', '[a]', '-c:v', 'copy', ...A, '-shortest', narrated], 'narration mix');
   mixed = narrated;
 }
 if (audio.replace_audio) {

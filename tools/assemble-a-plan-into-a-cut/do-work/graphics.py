@@ -122,7 +122,8 @@ class Graphics:
         left = faces.away_left(self.reader, frame, self.rules)
         out = qdur - v['out_before_end_s']
         tag_left = left if st.get('tag_side') is None else st['tag_side'] == 'left'
-        uses = {'tag': self.tag(v['tag_id'], tag_words, tag_left, v['tag_at'], out - v['tag_leaves_s'])}
+        # a piece row with no tag (a bridge, a closer) draws no chip
+        uses = {'tag': self.tag(v['tag_id'], tag_words, tag_left, v['tag_at'], out - v['tag_leaves_s'])} if tag_words else {}
         top = self.d['tag']['y'] + self.tag_height() + st['top_gap']
         block = st['block']
         values = {'out': round(out, 3), 'top': top, 'y': top + block.get('y_offset', 0)}
@@ -151,8 +152,25 @@ class Graphics:
                 values['chars_per_s'] = round(min(ty['max'], max(ty['min'], len(''.join(lines)) / max(1.0, speak))), 2)
         values.update({'text': '\n'.join(lines), 'times': word_times(' '.join(lines).split(), heard, qdur)})
         side = 'left' if left else 'right'
-        ev = [uses[item['use']] if isinstance(item, dict) and set(item) == {'use'} else fill(item, values, side) for item in st['events']]
+        ev = [uses[item['use']] if isinstance(item, dict) and set(item) == {'use'} else fill(item, values, side) for item in st['events']
+              if not (isinstance(item, dict) and set(item) == {'use'} and item['use'] not in uses)]
         return ev, qdur + st['tail_s']
+
+    def spoken_captions(self, style_name, words, dur):
+        """(events, overlay seconds) of a recorded span's own words captioned in a voiced_line style (devices recorded.captions.style):
+        the style's events with its word times from the span's words (span seconds); its "use" items (the tag) are left out, since a
+        recorded span carries no voiced line's tag"""
+        v = self.d['voiced_line']
+        if style_name not in v['styles']:
+            raise Refused(f'recorded.captions.style {style_name} is not one of the voiced_line styles: {", ".join(v["styles"])}')
+        st = v['styles'][style_name]
+        if not words:
+            return [], 0.0
+        shown = [x for w in words for x in w['text'].split()]
+        out = min(dur, words[-1]['end'] + st['tail_s'])
+        values = {'out': round(out, 3), 'text': ' '.join(shown), 'times': word_times(shown, words, dur), 'size': st['block']['sizes'][0]}
+        ev = [fill(item, values, 'left') for item in st['events'] if not (isinstance(item, dict) and set(item) == {'use'})]
+        return ev, out
 
     # ------------------------------------------------------------ over a recorded span
     def label_text(self, label):
@@ -231,6 +249,8 @@ class Graphics:
         """(events, end) of a segment's own graphics (DATA in the plan, times in the source's seconds): each moved to the segment's
         seconds, its notes left out, and mirrored when the face covers the columns it really covers (measured by the renderer) on
         more frames than the mirrored columns"""
+        if not s.get('graphics'):
+            return [], 0.0
         pg, tf = self.d['plan_graphics'], self.r.time_fields
         pad = self.rules['placement']['face_pad_px']
         ev, end = [], 0.0

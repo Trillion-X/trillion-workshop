@@ -538,6 +538,10 @@ def build(req, plan_file, make=True):
             if s['clip'] in sound_only:
                 cev, cov = g.captions(words, a, dur, stills[i])
                 ev, ov = cev + ev, max(ov, cov)
+            elif (devices['recorded'].get('captions') or {}).get('style'):
+                rel = [{'text': w['text'], 'start': round(w['start'] - a, 3), 'end': round(w['end'] - a, 3)} for w in words]
+                cev, cov = g.spoken_captions(devices['recorded']['captions']['style'], rel, dur)
+                ev, ov = cev + ev, max(ov, cov)
             if ev:
                 specs.append((t_start, sid, ev, graphics.recorded_spec(g, sid, ov, ev, bool(gev))))
             # the span's sound from its edge handles, brought to the piece level and limited, faded over its crossfades (the rules'
@@ -554,7 +558,7 @@ def build(req, plan_file, make=True):
             line = [{'text': w['text'], 'start': round(t_start + w['start'], 3), 'end': round(t_start + w['end'], 3)} for w in heard]
             said += line
             asked += line
-            ev, ov = g.voiced_line(style, s['text'], dur, heard, stills[i], p.rows[s['kind']]['tag'])
+            ev, ov = g.voiced_line(style, s['text'], dur, heard, stills[i], p.rows[s['kind']].get('tag'))
             specs.append((t_start, sid, ev, graphics.voiced_spec(g, sid, ov, ev, dur)))
             placed.append({'artifact': str(take), 'start': round(t_start, 4)})
             if i in lay['over']:
