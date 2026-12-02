@@ -634,20 +634,20 @@
                         "reviewer_ids"
                       ],
                       "take": "all"
-                    }
-                  },
-                  "source_repo": {
-                    "$kind": "binding",
-                    "select": {
-                      "from": "input",
-                      "path": "github_review_policy.source_repo"
-                    }
-                  },
-                  "source_branch": {
-                    "$kind": "binding",
-                    "select": {
-                      "from": "input",
-                      "path": "github_review_policy.source_branch"
+                    },
+                    "source_repo": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "github_review_policy.source_repo"
+                      }
+                    },
+                    "source_branch": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "github_review_policy.source_branch"
+                      }
                     }
                   },
                   "git_credential_name": {

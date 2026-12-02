@@ -59,14 +59,16 @@
               "description": "The fact that woke this sync (where, place, key are echoed in plan's because); the sync finds changes itself by comparing files."
             },
             "github_review_policy": {
-              "description": "For a signed review fact, the repository, tool and reviewers the receiving project authorized.",
+              "description": "For a signed review fact, the authorized project, tool, reviewers and exact source destination.",
               "type": "object",
               "additionalProperties": false,
-              "required": ["project", "tool", "reviewer_ids"],
+              "required": ["project", "tool", "reviewer_ids", "source_repo", "source_branch"],
               "properties": {
                 "project": { "type": "string", "minLength": 1 },
                 "tool": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
-                "reviewer_ids": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "integer", "minimum": 1 } }
+                "reviewer_ids": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "integer", "minimum": 1 } },
+                "source_repo": { "type": "string", "minLength": 1 },
+                "source_branch": { "type": "string", "minLength": 1 }
               }
             },
             "plan": {

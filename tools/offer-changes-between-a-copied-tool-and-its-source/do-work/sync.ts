@@ -953,7 +953,8 @@ async function main(): Promise<void> {
   const [state] = process.argv.slice(2);
   if (!state) throw new Error('Usage: node do-work/sync.ts STATE-FOLDER < input.json');
   const input = JSON.parse(readFileSync(0, 'utf8')) as Partial<ProposalInput & ApplyInput & PlanInput> & {
-    op?: string; git_credential_name?: string; github_review_policy?: ReviewedGitHubPolicy;
+    op?: string; git_credential_name?: string;
+    github_review_policy?: ReviewedGitHubPolicy & Pick<ProposalInput, 'source_repo' | 'source_branch'>;
   };
   // A local clone is read only from inside the state folder.
   if (input.clones !== undefined && (!Array.isArray(input.clones) || !input.clones.every(c => typeof c === 'string' && c.length > 0))) throw new Error('clones is a list of folder paths.');
@@ -971,7 +972,13 @@ async function main(): Promise<void> {
       if (!policy || !selection || input.repo !== `https://github.com/${policy.project}.git`) {
         return { state: 'refused', said: 'The fact does not approve these paths for this repository and tool.' };
       }
-      return propose({ ...where, ...selection, source_repo: input.source_repo!, source_branch: input.source_branch!, clones });
+      const { source_repo, source_branch } = policy;
+      if (typeof source_repo !== 'string' || !source_repo || typeof source_branch !== 'string' || !source_branch ||
+          (input.source_repo !== undefined && input.source_repo !== source_repo) ||
+          (input.source_branch !== undefined && input.source_branch !== source_branch)) {
+        return { state: 'refused', said: 'The review policy must name the exact source repository and branch.' };
+      }
+      return propose({ ...where, ...selection, source_repo, source_branch, clones });
     }
     throw new Error('op is plan, apply, propose or propose-github-review.');
   };
