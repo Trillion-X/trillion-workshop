@@ -3,12 +3,11 @@
 # maps each such option to the variable its project.yml reads the file's path from.
 #
 #   fastlane mac release app:<app repo> scheme:<scheme> <carried option>:<path>... \
-#     notary:<notarytool keychain profile> sparkle_account:<sign_update Keychain account> [keychain:<Keychain path>]
+#     notary:<notarytool keychain profile> sparkle_account:<sign_update Keychain account>
 #
 # Signing: the Developer ID identity in the person's Keychain, with the export options the app's data names (else Xcode's
 # automatic signing); the export signs every program the app carries, and the disk image is signed by the same identity.
-# Notarization: the named notarytool keychain profile, read from `keychain` when given (a Keychain the caller made for
-# this run, holding the signing identity and the profile), else from the default Keychain. Build number: the UTC minute, so each release is newer than the
+# Notarization: the named notarytool keychain profile. Build number: the UTC minute, so each release is newer than the
 # last. Update stamp: Sparkle's sign_update, which reads its key from the named Keychain account. `publish` (below) puts the
 # release into the app's Sparkle feed.
 require "json"
@@ -69,10 +68,9 @@ platform :mac do
                          export_method: "developer-id", output_directory: out, clean: true,
                          xcargs: "-allowProvisioningUpdates CURRENT_PROJECT_VERSION=#{number}#{archs}", **export)
 
-    profile = ["--keychain-profile", o.fetch(:notary)] + (o[:keychain] ? ["--keychain", File.expand_path(o[:keychain])] : [])
     zip = File.join(out, "notarize.zip")
     sh("ditto", "-c", "-k", "--keepParent", path, zip)
-    sh("xcrun", "notarytool", "submit", zip, *profile, "--wait")
+    sh("xcrun", "notarytool", "submit", zip, "--keychain-profile", o.fetch(:notary), "--wait")
     sh("xcrun", "stapler", "staple", path)
 
     # The disk image is signed by the identity the export signed the app with, so Gatekeeper accepts the image itself.
@@ -81,7 +79,7 @@ platform :mac do
     dmg = File.join(out, "#{File.basename(path, '.app')}.dmg")
     sh("hdiutil", "create", "-volname", File.basename(path, ".app"), "-srcfolder", path, "-ov", "-format", "UDZO", dmg)
     sh("codesign", "--sign", signer, "--timestamp", dmg)
-    sh("xcrun", "notarytool", "submit", dmg, *profile, "--wait")
+    sh("xcrun", "notarytool", "submit", dmg, "--keychain-profile", o.fetch(:notary), "--wait")
     sh("xcrun", "stapler", "staple", dmg)
 
     sh(o[:sign_update] || "sign_update", "--account", o.fetch(:sparkle_account), dmg)
