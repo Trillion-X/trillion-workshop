@@ -3,17 +3,23 @@ import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 const pageAddress = /^\/pages\/tool:[a-z0-9][a-z0-9-]*\/[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)*$/;
 const ownImport = /^\.\.?\//;
+const outputName = /^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/;
 
 function inside(folder, path) {
   const name = relative(folder, path);
   return name && name !== '..' && !name.startsWith(`..${sep}`) && !isAbsolute(name);
 }
 
-/** Compile one owner's browser entry. The host supplies addresses for shared imports. */
-export async function buildOwnedPage({ build, folder, entry, outdir, shared = {} }) {
+/** Compile one owner's browser files. The host supplies addresses for shared imports. */
+export async function buildOwnedPage({ build, folder, entry, entries = { index: entry }, outdir, shared = {} }) {
   const owner = await realpath(folder);
-  const source = await realpath(resolve(owner, entry));
-  if (!inside(owner, source)) throw new Error('The screen entry must belong to its tool.');
+  const entryPoints = await Promise.all(Object.entries(entries).map(async ([output, path]) => {
+    if (!outputName.test(output) || typeof path !== 'string') throw new Error('Give each screen entry its own relative output name.');
+    const source = await realpath(resolve(owner, path));
+    if (!inside(owner, source)) throw new Error('The screen entry must belong to its tool.');
+    return { in: source, out: output };
+  }));
+  if (!entryPoints.length) throw new Error('Give this tool at least one browser entry.');
   const imports = new Map(Object.entries(shared));
   for (const [name, address] of imports) {
     if (!name || typeof address !== 'string' || !pageAddress.test(address)
@@ -23,7 +29,7 @@ export async function buildOwnedPage({ build, folder, entry, outdir, shared = {}
   }
   return build({
     absWorkingDir: owner,
-    entryPoints: [{ in: source, out: 'index' }],
+    entryPoints,
     outdir: resolve(outdir),
     bundle: true,
     format: 'esm',

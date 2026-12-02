@@ -22,7 +22,8 @@
               "type": "object",
               "required": [
                 "where",
-                "language"
+                "language",
+                "credential_name"
               ],
               "properties": {
                 "where": {
@@ -35,7 +36,7 @@
                 },
                 "credential_name": {
                   "type": "string",
-                  "description": "The vault name of the login the run uses, when it needs one"
+                  "description": "The held name of this store's connection, exactly as the account_stores row of its pursuit keeps it in fills.store.credential_name. The engine pairs the store to its row by this name; without it the run stops at its first step."
                 }
               }
             },
