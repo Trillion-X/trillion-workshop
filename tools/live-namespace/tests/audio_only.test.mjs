@@ -1,0 +1,115 @@
+// A recording's sound alone (do-work/audio-only.mjs through the stream's `<identity>/audio`): made from its index, it decodes to the
+// same samples as `ffmpeg -vn` on the recording, and a sound reader reads only the sound's bytes. Needs ffmpeg; skipped without it.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { streamServer } from '../do-work/files-stream.mjs';
+import { audioOnly, boxesOf, indexOf } from '../do-work/audio-only.mjs';
+
+const ffmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
+const folder = ffmpeg ? mkdtempSync(join(tmpdir(), 'audio-only-')) : null;
+
+/** A recording with a picture and a sound, interleaved, its index at the end (or at the start with `faststart`). The picture is
+ *  40 Mbit/s, as a 4K camera's, so the picture's bytes between two sound chunks are more than the stream reads across. */
+function recording(name, { faststart = false, seconds = 8, codec = 'aac' } = {}) {
+  const file = join(folder, name);
+  const made = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=size=1280x720:rate=30:duration=${seconds}`,
+    '-f', 'lavfi', '-i', `sine=frequency=330:sample_rate=48000:duration=${seconds}`, '-f', 'lavfi', '-i',
+    `anoisesrc=color=pink:sample_rate=48000:duration=${seconds}:seed=7`, '-filter_complex', '[1][2]amix=inputs=2[a]',
+    '-map', '0:v', '-map', '[a]', '-c:v', 'libx264', '-preset', 'ultrafast', '-b:v', '40M', '-maxrate', '40M', '-bufsize', '80M', '-c:a', codec,
+    ...(codec === 'aac' ? ['-b:a', '128k'] : []), ...(faststart ? ['-movflags', '+faststart'] : []), file]);
+  assert.equal(made.status, 0, String(made.stderr));
+  return readFileSync(file);
+}
+
+/** The decoded samples (16-bit) of `input` (a file or an address), `before` given before -i and `after` after it. */
+function samples(input, before = [], after = []) {
+  return new Promise((resolve, reject) => {
+    const { spawn } = process.getBuiltinModule('node:child_process');
+    const run = spawn('ffmpeg', ['-v', 'error', ...before, '-i', input, '-vn', '-map', '0:a:0', ...after, '-f', 's16le', '-']);
+    const parts = [];
+    let said = '';
+    run.stdout.on('data', part => parts.push(part));
+    run.stderr.on('data', part => { said += part; });
+    run.on('close', code => code === 0 ? resolve(Buffer.concat(parts)) : reject(new Error(said)));
+  });
+}
+
+/** The largest difference between two decodes' samples from sample `from` on, and whether they are the same length. */
+function apart(a, b, from = 0) {
+  let most = 0;
+  for (let at = from * 2; at + 1 < Math.min(a.length, b.length); at += 2) most = Math.max(most, Math.abs(a.readInt16LE(at) - b.readInt16LE(at)));
+  return { same_length: a.length === b.length, most };
+}
+
+/** A made-up Files over `source`, counting the bytes it sends. */
+function files(source, identity) {
+  const counted = { bytes: 0, calls: 0 };
+  const read = async (id, offset, length) => {
+    if (id !== identity || offset + length > source.length) {
+      throw Object.assign(new Error('Files rejected the raw range (original_input_refused)'), { permanent: true });
+    }
+    counted.bytes += length;
+    counted.calls += 1;
+    return { total: source.length, bytes: Buffer.from(source.subarray(offset, offset + length)) };
+  };
+  return { read, counted };
+}
+
+async function serving(source, identity, run) {
+  const { read, counted } = files(source, identity);
+  const { server, route } = streamServer({ identities: [identity], read, waitSeconds: 5 });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port + route;
+  try { return await run(base, counted); } finally { server.closeAllConnections(); server.close(); }
+}
+
+for (const [name, options] of [['index at the end', {}], ['index at the start', { faststart: true }]]) {
+  test(`the sound alone decodes to the same samples as ffmpeg -vn on the recording (${name}), from a fraction of its bytes`,
+    { skip: !ffmpeg && 'ffmpeg is not here' }, async () => {
+      const file = name.replaceAll(' ', '-') + '.mp4';
+      const source = recording(file, options);
+      const identity = '1f:' + createHash('sha256').update(source).digest('hex');
+      const recorded = join(folder, file);
+      await serving(source, identity, async (base, counted) => {
+        const sound = base + identity + '/audio';
+        // The whole sound, and a window cut after decoding: the same samples, bit for bit.
+        assert.ok((await samples(sound)).equals(await samples(recorded)), 'the whole sound');
+        assert.ok((await samples(sound, [], ['-ss', '4', '-t', '3'])).equals(await samples(recorded, [], ['-ss', '4', '-t', '3'])),
+          'a window cut after decoding');
+        // A window seeked to: the decoder starts at the sound's packet before the place instead of at the picture's key frame, so
+        // its first frame (1,024 samples a channel) differs as AAC's start does, and later samples by at most 1 (the decoder's
+        // state from an earlier start; a decode of the recording itself started at another place differs the same way).
+        const before = counted.bytes;
+        const seeked = await samples(sound, ['-ss', '4', '-t', '3']);
+        const reference = await samples(recorded, ['-ss', '4', '-t', '3']);
+        const gap = apart(seeked, reference, 2 * 2048);
+        assert.ok(gap.same_length && gap.most <= 1, JSON.stringify(gap));
+        const all = await (await fetch(sound)).arrayBuffer();
+        const sizes = audioOnly(await indexOf(async (at, length) => source.subarray(at, at + length), source.length));
+        assert.equal(all.byteLength, sizes.size);
+        // Only the sound's chunks and the index were read: a small part of the recording.
+        assert.ok(counted.bytes < source.length / 10, `read ${counted.bytes} of ${source.length}`);
+        assert.ok(counted.bytes - before <= sizes.size, 'a window reads no more than the whole sound');
+      });
+    });
+}
+
+test('a recording with no sound, or one kept in fragments, is refused with 422', { skip: !ffmpeg && 'ffmpeg is not here' }, async () => {
+  const file = join(folder, 'fragments.mp4');
+  const made = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x240:rate=30:duration=2', '-f', 'lavfi',
+    '-i', 'sine=duration=2', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-movflags', '+frag_keyframe+empty_moov', file]);
+  assert.equal(made.status, 0, String(made.stderr));
+  const source = readFileSync(file);
+  // An empty moov holds tracks with no samples: its chunk table is empty or it is fragments; either way no sound-only file.
+  const identity = '1f:' + createHash('sha256').update(source).digest('hex');
+  await serving(source, identity, async base => {
+    const answer = await fetch(base + identity + '/audio');
+    assert.equal(answer.status, 422, await answer.text());
+  });
+  assert.ok(boxesOf(source).some(box => box.type === 'moof'));
+});

@@ -18,6 +18,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { building, startBuildIfMoved, waitForABuild, waitWhileBuilding } from './build-the-placed-program.mjs';
+import { AudioOnlyRefused, audioOnly, indexOf, readsFor } from './audio-only.mjs';
 
 // How often a direct reader tells its Files program, by caller, the bytes it read and handed on since it last told (`delivered`).
 const deliveredEveryMilliseconds = 5_000;
@@ -62,6 +63,14 @@ const firstBytes = 64 * 1024;
 // index from here, not from Files again. Dec 2 2026, 11:40 AM CST: 20 grabs of one recording asked Files 202 times, the same
 // header and index each time, about 10 waits on Files a grab.
 const pieceBytes = 128 * 1024 * 1024;
+// A recording's sound alone (`<identity>/audio`, audio-only.mjs): its chunks' reads asked ahead of the one being served (each a
+// Files call, which waits about a second before its first byte, so many go at once), how far apart in the source two chunks may lie
+// and still be one read (the picture's bytes between them are read too), and the longest such read. Measured 2:45 PM CST Dec 2
+// 2026 on a 90 s 1080p recording at 40 Mbit/s (ffmpeg's muxer: a sound chunk every few frames): no merging read 1.6 MB for 40 s
+// of sound against 291.6 MB through the recording; merging chunks 1 MiB apart without a cap read the whole recording.
+const audioReadsAhead = 16;
+const audioGapBytes = 64 * 1024;
+const audioReadBytes = 4 * 1024 * 1024;
 const retrySeconds = 300;
 // One attempt is given up only when no byte has come for this long, not when a slow but moving range passes a fixed total.
 // Dec 1 2026, 9:50 PM CST: a 25 s cap on the whole attempt was met twice in a row, then the third attempt answered: 61 s. A call
@@ -626,6 +635,53 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
     }
   }
 
+  // `length` bytes of a recording at `at`: from a kept piece that holds them all, else one exact read (kept, asked once).
+  async function bytesAt(record, at, length, who) {
+    const held = pieceAt(record, at);
+    if (held && at + length <= held.at + held.bytes.length) return held.bytes.subarray(at - held.at, at - held.at + length);
+    const { at: from, bytes } = await exact(record, at, length, who);
+    return bytes.subarray(at - from, at - from + length);
+  }
+
+  // The sound-only file of a recording (audio-only.mjs), made once from its index: the ftyp and moov read whole, nothing else.
+  function soundOf(record, who) {
+    record.sound ??= (async () => {
+      await sizeOf(record, 0, firstBytes, who);
+      return audioOnly(await indexOf((at, length) => bytesAt(record, at, length, who), record.total));
+    })();
+    record.sound.catch(() => { record.sound = null; });
+    return record.sound;
+  }
+
+  // Serve the sound-only file's bytes `first`..`end`: its head from memory, its mdat as reads of the source's sound chunks, a few
+  // asked ahead of the one being written, each read only when a reader asks for bytes in it.
+  async function serveSound(record, layout, first, end, response, who) {
+    const write = async part => {
+      record.requested += part.length;
+      count(who, 'served_bytes', part.length);
+      if (response.write(part)) return;
+      const flow = new AbortController();
+      const closed = () => flow.abort();
+      response.once('close', closed);
+      try { await once(response, 'drain', { signal: flow.signal }); } finally { response.off('close', closed); }
+    };
+    if (first < layout.head.length) await write(layout.head.subarray(first, Math.min(layout.head.length, end + 1)));
+    const reads = readsFor(layout, Math.max(first, layout.head.length), end, audioGapBytes, audioReadBytes);
+    const coming = [];
+    const ask = i => { coming[i] ??= bytesAt(record, reads[i].sourceAt, reads[i].length, who); coming[i].catch(() => {}); };
+    for (let i = 0; i < reads.length && !response.destroyed; i++) {
+      for (let k = i; k < Math.min(reads.length, i + audioReadsAhead); k++) ask(k);
+      const bytes = await coming[i];
+      coming[i] = null;
+      for (const chunk of reads[i].chunks) {
+        const from = Math.max(first, chunk.at), to = Math.min(end, chunk.at + chunk.length - 1);
+        if (from > to || response.destroyed) continue;
+        const inRead = chunk.sourceAt - reads[i].sourceAt;
+        await write(bytes.subarray(inRead + from - chunk.at, inRead + to - chunk.at + 1));
+      }
+    }
+  }
+
   const server = createServer(async (request, response) => {
     const host = '127.0.0.1:' + server.address().port;
     if (request.url === route + 'status' && request.method === 'GET' &&
@@ -644,8 +700,11 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       }));
       return;
     }
-    const [path, query = ''] = (request.url ?? '').split('?', 2);
+    const [asked, query = ''] = (request.url ?? '').split('?', 2);
     const who = (new URLSearchParams(query).get('caller') || named).slice(0, 80);
+    // `<identity>/audio`: the recording's sound alone, as an MP4 of its sound track (audio-only.mjs).
+    const sound = asked.endsWith('/audio');
+    const path = sound ? asked.slice(0, -'/audio'.length) : asked;
     const reported = path.startsWith(route + 'status/');
     const id = path.slice(route.length + (reported ? 'status/'.length : 0));
     const record = path.startsWith(route) && records.get(id);
@@ -659,8 +718,37 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       response.writeHead(404).end();
       return;
     }
+    if (sound && !reported) {
+      try {
+        const layout = await soundOf(record, who);
+        const range = requestedRange(request.headers.range, layout.size);
+        if (!range) {
+          response.writeHead(416, { 'content-range': 'bytes */' + layout.size }).end();
+          return;
+        }
+        const ranged = request.headers.range !== undefined;
+        response.writeHead(ranged ? 206 : 200, {
+          'accept-ranges': 'bytes', 'cache-control': 'no-store', 'content-type': 'audio/mp4',
+          'content-length': range.end - range.first + 1,
+          ...(ranged ? { 'content-range': 'bytes ' + range.first + '-' + range.end + '/' + layout.size } : {}),
+        });
+        if (request.method === 'GET') await serveSound(record, layout, range.first, range.end, response, who);
+        response.end();
+      } catch (error) {
+        if (response.destroyed) return;
+        if (error instanceof AudioOnlyRefused && !response.headersSent) {
+          response.writeHead(422, { 'content-type': 'text/plain' }).end('No sound-only file: ' + error.message);
+          return;
+        }
+        record.error = error.message;
+        record.failures = (record.failures ?? 0) + 1;
+        if (response.headersSent) response.destroy();
+        else response.writeHead(502).end();
+      }
+      return;
+    }
     if (reported) {
-      const { pieces: kept, sizeRequest, ...facts } = record;
+      const { pieces: kept, sizeRequest, sound: made, ...facts } = record;
       response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ...facts, kept_pieces: kept.length }));
       return;
     }
