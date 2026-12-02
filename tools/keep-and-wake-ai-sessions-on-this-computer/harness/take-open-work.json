@@ -127,7 +127,6 @@
     "timeout_seconds": 300,
     "at_once": 4,
     "per_pass": 400,
-    "daily_cap": 1000,
     "job_chars": 4000,
     "later_chars": 6000,
     "read_bytes": 4000000,

@@ -268,8 +268,6 @@ export function triagedRecords(folder) {
   };
 }
 
-const localDay = iso => { const when = new Date(iso); return `${when.getFullYear()}-${when.getMonth() + 1}-${when.getDate()}`; };
-
 /**
  * One pass: sort the work this computer's AI may take now, close and gather what needs no run.
  *   call(path, body) → the account's /mcp/api answer;  ask({ system, prompt }) → the model's text
@@ -299,10 +297,8 @@ export async function runTriage({ settings, call, computer, ask = null, read = c
   const triaged = records.all();
   const startedDir = join(folder, 'started');
   const started = new Set((() => { try { return readdirSync(startedDir); } catch { return []; } })().map(name => name.replace(/\.json$/, '')));
-  const sortedToday = [...triaged.values()].filter(record => localDay(record.at) === localDay(nowIso)).length;
-  const room = Math.max(0, Math.min(settings.triage.per_pass, settings.triage.daily_cap - sortedToday));
   // The page carries only what picks the work; each job is read whole (its words, who handed it, what arrived).
-  const picked = candidates({ open, agents, settings, triaged, started: { has: id => started.has(id.replace(/[^A-Za-z0-9_-]/g, '_')) }, now: nowIso }).slice(0, room);
+  const picked = candidates({ open, agents, settings, triaged, started: { has: id => started.has(id.replace(/[^A-Za-z0-9_-]/g, '_')) }, now: nowIso }).slice(0, settings.triage.per_pass);
   const todo = [];
   for (const item of picked) {
     // A failed account read is a retryable service failure, never a verdict that
