@@ -23,7 +23,7 @@
  * The EDL contract is published as record contract::edl in this package's
  * things-to-store-and-run.json (a NEW contract this plan authors — Round-6 finding 6).
  */
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -189,11 +189,34 @@ function withReconnect(ffArgs) {
   return ffArgs.flatMap((arg, at) => (arg === '-i' && /^https?:\/\//.test(ffArgs[at + 1] ?? '') ? [...RECONNECT_ARGS, arg] : [arg]));
 }
 
+// Pieces made once ever (edl.segment_store: {argv}, a command the caller gives): before a piece that reads a Files stream is
+// rendered, `argv get OUT` (stdin {args, work}) may write it from the person's kept pieces and exit 0; a piece rendered here is
+// handed to `argv keep OUT` in the background. The command keys the piece by its arguments with each stream address written as
+// the recording's identity, so a piece of an unchanged source window, look and settings is never read from Files twice
+// (Dec 2 2026: a warm 76 s cut spent 143 s of its edit and stills waiting on Files to render the same pieces again).
+const SEGMENT_STORE = Array.isArray(edl.segment_store?.argv) && edl.segment_store.argv.length ? edl.segment_store.argv.map(String) : null;
+const readsAStream = (args) => args.some((arg) => /^https?:\/\/127\.0\.0\.1:\d+\//.test(String(arg)));
+const storable = (out, args) => SEGMENT_STORE && typeof out === 'string' && !out.includes('%') && out.startsWith(T + '/') && /\.(mp4|mov|png)$/.test(out) && readsAStream(args);
+function fromSegmentStore(out, args) {
+  const got = spawnSync(SEGMENT_STORE[0], [...SEGMENT_STORE.slice(1), 'get', out], { input: JSON.stringify({ args, work: T }), encoding: 'utf8', maxBuffer: 1 << 24 });
+  if (got.status === 0 && existsSync(out)) {
+    console.error(`[video.compose] kept piece reused: ${out}`);
+    return true;
+  }
+  return false;
+}
+function toSegmentStore(out, args) {
+  const keeper = spawn(SEGMENT_STORE[0], [...SEGMENT_STORE.slice(1), 'keep', out], { stdio: ['pipe', 'ignore', 'inherit'] });
+  keeper.stdin.end(JSON.stringify({ args, work: T }));
+}
+
 function ff(ffArgs0, stage) {
   const ffArgs = withReconnect(ffArgs0);
   const out = ffArgs[ffArgs.length - 1];
   const fullArgs = ['-hide_banner', '-loglevel', 'error', '-y', ...DET_FILTER_ARGS, ...ffArgs];
   const sidecarOk = typeof out === 'string';
+  const kept = storable(out, fullArgs);
+  if (kept && fromSegmentStore(out, fullArgs)) return;
   if (RESUME && sidecarOk && out.startsWith(T + '/')) {
     // A stage is reused only when it was made by these exact args from these exact inputs (stage-reuse.mjs), and decodes.
     let canReuse = false;
@@ -214,6 +237,7 @@ function ff(ffArgs0, stage) {
     throw new Error(`[video.compose] ffmpeg failed at ${stage}: ${error.stderr?.toString().slice(-400) ?? error.message}`);
   }
   if (sidecarOk) markStage(out, identity);
+  if (kept) toSegmentStore(out, fullArgs);
 }
 
 let segIndex = 0;

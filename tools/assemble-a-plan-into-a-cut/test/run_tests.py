@@ -12,6 +12,7 @@ loader = unittest.defaultTestLoader
 suite = unittest.TestSuite([
     loader.loadTestsFromName('test_assemble'),
     loader.loadTestsFromName('test_media_probe'),
+    loader.loadTestsFromName('test_segment_store'),
 ])
 stream = io.StringIO()
 result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)

@@ -26,8 +26,10 @@ of the request passes (never show an unfinished cut).
 """
 import json
 import math
+import os
 import shutil
 import subprocess
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -553,7 +555,23 @@ def encode_of(rules, **over):
             'preset': e['preset'], 'audio_bitrate': e['audio_bitrate'], **hw, **over}
 
 
-def read_stills(clips, stills, work, rules):
+def segment_store(req, work):
+    """The edit's segment_store (media-composition video-compose): segment_store.py with this build's config, so each piece read
+    from a Files recording is rendered once ever and kept by its key; None when the request gives no facts store, keep row or
+    Files shell (then every piece is rendered)."""
+    facts = facts_of(req)
+    shell = (req.get('files_stream') or {}).get('shell')
+    if not facts or not shell or not (req.get('keep') or {}).get('argv'):
+        return None
+    keep = [str(a) for a in fill(req['keep']['argv'], {'path': '{path}', 'role': 'intermediate', 'slug': 'piece',
+                                                        **scratch.made_by_run(req)})]
+    config = work / 'segment-store.json'
+    config.write_text(json.dumps({'facts': facts, 'keep': keep, 'stream': {
+        'call': [shell, 'run-an-engine-operation'], 'stream_caller': os.environ.get('FILES_CALLER') or 'cutter'}}))
+    return {'argv': [sys.executable, '-I', str(Path(__file__).with_name('segment_store.py')), '--config', str(config)]}
+
+
+def read_stills(clips, stills, work, rules, store=None):
     """each still a segment's graphics are laid over, as it is rendered (its look and shot match): one frame of each of those
     segments rendered as one edit, then each frame read out as the segment's PNG"""
     if not stills:
@@ -566,7 +584,8 @@ def read_stills(clips, stills, work, rules):
         one.append({k: v for k, v in c.items() if k not in ('ken_burns', 'in', 'out', 'muted')} | {'frames': 1}
                    | ({'still': {'at': c['in']}} if 'in' in c else {}))
     folder = work / 'stills'
-    media.render({'encode': encode_of(rules, crf=0, preset='ultrafast'), 'spine': {'segments': one}}, folder / 'stills.mp4', folder / 'pieces')
+    media.render({'encode': encode_of(rules, crf=0, preset='ultrafast'), 'spine': {'segments': one}, **({'segment_store': store} if store else {})},
+                 folder / 'stills.mp4', folder / 'pieces')
     media.run(['-i', str(folder / 'stills.mp4'), str(folder / 'f%03d.png')])
     for k, i in enumerate(sorted(stills), 1):
         shutil.move(str(folder / f'f{k:03d}.png'), str(stills[i]))
@@ -601,6 +620,7 @@ def build(req, plan_file, make=True):
         if old.exists():
             shutil.rmtree(old)
     work.mkdir(parents=True, exist_ok=True)
+    store = segment_store(req, work)
     final = seen / (req.get('cut_file') or f'{p.slug}.mp4')
     grades = p.grades()
     fr, au = media.frame_s(rules), rules['audio']
@@ -612,7 +632,7 @@ def build(req, plan_file, make=True):
     ident = {srcs[c]: p.source(c) for c in srcs}
     clips = matched_shots(req, clips, ident, work, rules)
     took('match_shots')
-    read_stills(clips, stills, work, rules)
+    read_stills(clips, stills, work, rules, store)
     took('stills')
     heads = heads_of_all(req, lay, chain, devices, fr, work, ident)
     took('people')
@@ -693,7 +713,7 @@ def build(req, plan_file, make=True):
         edit['audio_graph']['narration'] = placed
     (work / 'edit.json').write_text(json.dumps(edit, indent=1))
     unfinished = work / final.name
-    media.render(edit, unfinished, work / 'edit')
+    media.render({**edit, 'segment_store': store} if store else edit, unfinished, work / 'edit')
     took('edit_render')
     shutil.rmtree(work / 'eyes', ignore_errors=True)
     shutil.rmtree(work / 'edit', ignore_errors=True)
