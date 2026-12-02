@@ -54,7 +54,7 @@ test('strict narration refuses unknown or failed requested voices without neutra
     { settings, person, allowFallback: false, ask: modelFor([], asked) }), /There is no voice robot/);
   assert.equal(asked.length, 0);
   await assert.rejects(sayHere({ text: 'Use this exact voice.', voice: own.id, out: path.join(folder, 'strict-failed.wav') },
-    { settings, person, allowFallback: false, ask: modelFor(['mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16'], asked) }), /cannot run here/);
+    { settings, person, allowFallback: false, ask: modelFor([settings.engines.find(engine => engine.id === 'qwen3-tts').model], asked) }), /cannot run here/);
   assert.equal(asked.length, 1);
   assert.equal(asked[0].say.takes, 'reference');
   const made = await sayHere({ text: 'Use this exact voice.', voice: own.id, out: path.join(folder, 'strict-ok.wav') },
@@ -66,7 +66,7 @@ test('a voice that cannot be made is passed over with why, and the next one says
   const person = personWithOwn();
   const asked = [];
   const out = path.join(folder, 'one.wav');
-  const made = await sayHere({ text: 'Your print job is ready.', out }, { settings, person, ask: modelFor(['mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16'], asked) });
+  const made = await sayHere({ text: 'Your print job is ready.', out }, { settings, person, ask: modelFor([settings.engines.find(engine => engine.id === 'qwen3-tts').model], asked) });
   // The chosen voice's speed comes back for the player; the model was asked at its natural pace.
   assert.equal(made.speed, 0.8);
   assert.equal('speed' in asked[0].say, false);

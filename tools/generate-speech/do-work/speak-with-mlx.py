@@ -32,6 +32,7 @@
 #
 # AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import json
+import re
 import sys
 import time
 
@@ -59,6 +60,21 @@ def level(audio, loudness):
     return (audio * gain).astype(np.float32)
 
 
+def chunks(text, most):
+    """The text in runs of whole sentences of at most `most` characters (a longer sentence is its own run); the whole text
+    when `most` is not given. A cloned voice said in one generate call can stop before the text ends: a 43-word line lost
+    its last sentence twice (Dec 2 2026)."""
+    if not most:
+        return [text]
+    runs = []
+    for sentence in re.split(r'(?<=[.!?])\s+', text.strip()):
+        if runs and len(runs[-1]) + 1 + len(sentence) <= most:
+            runs[-1] += ' ' + sentence
+        elif sentence:
+            runs.append(sentence)
+    return runs or [text]
+
+
 def say(request):
     started = time.time()
     tts = model(request['model'])
@@ -69,10 +85,14 @@ def say(request):
         kwargs.update(voice=request['speaker'], lang_code=request.get('lang_code', 'a'))
     first = None
     parts = []
-    for result in tts.generate(request['text'], **kwargs):
-        if first is None:
-            first = time.time() - started
-        parts.append(np.array(result.audio, dtype=np.float32).reshape(-1))
+    pieces = chunks(request['text'], request.get('most_chars'))
+    for at, piece in enumerate(pieces):
+        if at:
+            parts.append(np.zeros(int(float(request.get('pause_seconds') or 0) * tts.sample_rate), dtype=np.float32))
+        for result in tts.generate(piece, **kwargs):
+            if first is None:
+                first = time.time() - started
+            parts.append(np.array(result.audio, dtype=np.float32).reshape(-1))
     if not parts:
         raise ValueError('the model made no sound')
     audio = level(np.concatenate(parts), request['loudness'])

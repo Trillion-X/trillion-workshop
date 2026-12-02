@@ -171,6 +171,7 @@ export async function sayHere({ text, voice = null, place = null, out }, { setti
       const answer = await ask({ say: {
         text: words, model: engine.model, takes: engine.takes, speaker: row.speaker ?? null, lang_code: engine.lang_code ?? row.lang_code ?? 'a',
         reference, reference_text: row.reference_text ?? null, out, loudness: settings.loudness,
+        most_chars: engine.most_chars ?? null, pause_seconds: engine.pause_seconds ?? 0,
       } }, { settings });
       if (!answer?.ok) throw new Error(answer?.error ?? 'the speech model made no sound');
       return { out, seconds: answer.seconds, sample_rate: answer.sample_rate, took_seconds: answer.took_seconds, voice: { id: row.id, label: row.label }, engine: engine.id, produced_by: engine.produced_by, passed_over: passed, speed: person.speed };
