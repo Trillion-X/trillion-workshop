@@ -1,0 +1,14 @@
+{
+  "_what": "How do-work/cross-the-library.mjs reads a library source's rows into crossing rows: which of a row's own fields are its name and its words (the first one a row holds wins), the crossing fields it must hold to be crossed, how many rows one read asks for, and how long the words may be. No source, table or person is named here: the sources are the caller's (the library row of their where_each_kind_lives map).",
+  "id_fields": ["id", "format_id", "device_id"],
+  "name_fields": ["name", "title", "pillar", "hook_type", "format", "device", "statement", "id"],
+  "words_fields": ["description", "how_it_works", "what_it_does", "viewer_gets", "words", "pattern", "opener_line", "definition", "statement", "reference", "rule", "says"],
+  "crossing_fields": ["mechanism", "operates_on", "needs", "produces", "from_medium"],
+  "required": ["mechanism", "operates_on"],
+  "page_rows": 400,
+  "read_lanes": 3,
+  "name_max_chars": 200,
+  "words_max_chars": 600,
+  "id_form": "{database}.{schema_part}{table}:{id}",
+  "_measured": "2026-12-01 20:25-20:40 CST, the same reading written by hand for one run: 7 sources, 3,851 rows read, 1,100 with crossing fields; four crossings of those rows in parallel took 63-69 s (2026-12-01 22:46 CST) with tool:ask-a-model as the writer."
+}

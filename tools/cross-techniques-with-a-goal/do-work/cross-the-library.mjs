@@ -1,0 +1,202 @@
+// tools/cross-techniques-with-a-goal/do-work/cross-the-library.mjs
+//
+// Purpose
+//   Crosses a person's whole library with several goals at once, on their own computer, so a workflow step does in one
+//   run what was written by hand each time (read every library source, shape the rows, load the vocabulary, cross each
+//   goal). One JSON request on standard input, { result } (or { error }) on the last line:
+//     { cli,                                                         the command the person installed (it names their door)
+//       sources: [{ database, schema?, table, where?, computer? }],   the library row of the person's where_each_kind_lives map
+//       goals: [{ id, goal, constraints? }],
+//       vocabulary_file,                                              the person's crossing vocabulary (terms with says)
+//       cache_folder,                                                 where shaped rows and crossings are kept by digest
+//       model?: { job? } }                                            what tool:ask-a-model is asked as
+//   -> { rows_digest, read: { <source>: n }, crossed_rows: [id], not_crossed: [{ id, why }],
+//        crossings: [{ id, goal, techniques, pairs, ruled_out, unknown, cached, seconds }] }
+//
+// Non-negotiable invariants
+//   1. No source, table, field, person or goal is named here: the sources and goals are the caller's, how a row is read is
+//      DATA (library-reading.json), the crossing is cross.mjs with technique-conventions.json.
+//   2. Every row of every source is read (page by page until a page comes back short) and accounted for: a row holding
+//      the crossing fields is crossed; any other is listed in not_crossed with why. Never a sample.
+//   3. Each source's rows are kept by the source's content digest (its row count and the md5 of its rows, read in one
+//      query), the crossed rows by their content digest (BLAKE3 of the shaped rows and the vocabulary), and each crossing
+//      by the digest of those rows, its goal and its constraints: an unchanged source is not read again, the same library
+//      and goal cross once, and a changed row gives a new digest and a new crossing.
+//   4. The rows are read through the person's own tool:run-sql-in-my-database (their installed command, input `cli`), never
+//      a login of this file's; the writer is the person's tool:ask-a-model. No key is read here.
+//
+// AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
+import { execFile } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
+import { crossTechniquesWithAGoal } from './cross.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const json = file => JSON.parse(readFileSync(file, 'utf8'));
+export const READING = json(path.join(HERE, 'library-reading.json'));
+const CONVENTIONS = json(path.join(HERE, 'technique-conventions.json'));
+const digest = value => makeHashCodeHexFromBytes(new TextEncoder().encode(JSON.stringify(value)));
+const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const keep = (file, value) => { writeFileSync(`${file}.part`, JSON.stringify(value)); renameSync(`${file}.part`, file); };
+
+/** The person's installed command `cli`, run with `args` and `input` on standard input; its answer is the JSON after its first line. */
+export const commandOf = cli => (args, input) => {
+  if (typeof cli !== 'string' || !/^[A-Za-z0-9._-]+$/.test(cli)) return Promise.reject(new Error('cli is the command the person installed (one word).'));
+  return new Promise((resolve, reject) => {
+    const child = execFile(cli, args, { maxBuffer: 1 << 28 }, (error, stdout, stderr) => {
+      const text = String(stdout);
+      const at = text.indexOf('{');
+      if (at < 0) return reject(new Error((text + stderr).trim().slice(-400) || error?.message || `${cli} gave no answer`));
+      try { resolve(JSON.parse(text.slice(at))); } catch (bad) { reject(bad); }
+    });
+    child.stdin.end(JSON.stringify(input));
+  });
+};
+
+/** One SQL read of the person's own database: { database, sql, pin? } -> rows. A read changes nothing, so one whose
+ *  outcome the door could not tell (a lost answer) is asked again, up to three times. */
+export async function readRows({ database, sql, pin = null }, run) {
+  let answer;
+  for (let attempt = 1; ; attempt++) {
+    try { answer = await run(['run-an-engine-operation', 'tools:run', '-', ...(pin ? ['--pin', pin] : [])], { tool: 'tool:run-sql-in-my-database', input: { database, sql } }); break; }
+    catch (error) { if (attempt >= 3) throw error; }
+  }
+  const result = answer.result ?? answer;
+  if (answer.error || result.error) throw new Error(`${database}: ${JSON.stringify(answer.error ?? result.error).slice(0, 300)}`);
+  return result.rows ?? [];
+}
+
+/** A source's computer as a pin: the first word of the map's `computer` (for example "my-server (1.2.3.4, host)"). */
+const pinOf = source => (typeof source.computer === 'string' && source.computer.trim() ? source.computer.trim().split(/\s+/)[0] : null);
+const list = value => (typeof value === 'string' ? (() => { try { return JSON.parse(value); } catch { return null; } })() : value);
+const first = (row, fields) => fields.map(field => row[field]).find(value => (typeof value === 'string' && value.trim()) || typeof value === 'number');
+
+/** One library row as a crossing row, or why it cannot be crossed. */
+export function crossingRow(row, source, reading = READING) {
+  const raw = first(row, reading.id_fields);
+  if (raw === undefined) return { why: 'the row has no id field' };
+  const schemaPart = source.schema && source.schema !== 'public' ? `${source.schema}.` : '';
+  const prefix = reading.id_form.replace('{database}', source.database).replace('{schema_part}', schemaPart).replace('{table}', source.table).replace('{id}', '');
+  const id = String(raw).startsWith(prefix) ? String(raw) : `${prefix}${raw}`;
+  const fields = Object.fromEntries(reading.crossing_fields.map(field => [field, list(row[field])]));
+  const missing = reading.required.filter(field => !Array.isArray(fields[field]) || !fields[field].length);
+  if (missing.length) return { id, why: `no ${missing.join(' or ')}` };
+  return { id, row: {
+    id, name: String(first(row, reading.name_fields) ?? raw).slice(0, reading.name_max_chars),
+    description: String(first(row, reading.words_fields) ?? '').slice(0, reading.words_max_chars),
+    mechanism: fields.mechanism, operates_on: fields.operates_on,
+    needs: Array.isArray(fields.needs) ? fields.needs.filter(need => need && typeof need === 'object') : [],
+    produces: Array.isArray(fields.produces) ? fields.produces : [],
+    from_medium: typeof fields.from_medium === 'string' ? fields.from_medium : String(fields.from_medium ?? ''),
+  } };
+}
+
+/** Every row of one source, page by page (invariant 2). With a cache folder, the source's content digest (one read: its
+ *  row count and the md5 of its rows' md5s) is read first, and rows already kept under that digest are not read again. */
+export async function sourceRows(source, { read, reading = READING, cacheFolder = null } = {}) {
+  for (const part of [source.schema ?? 'public', source.table]) if (!IDENT.test(part)) throw new Error(`${part} is not a plain table name`);
+  const where = source.where ? ` WHERE ${source.where}` : '';
+  let kept = null;
+  if (cacheFolder) {
+    const [seen] = await read({ database: source.database, pin: pinOf(source),
+      sql: `SELECT count(*) AS n, md5(coalesce(string_agg(md5(to_jsonb(t)::text), '' ORDER BY md5(to_jsonb(t)::text)), '')) AS d FROM "${source.schema ?? 'public'}"."${source.table}" t${where}` });
+    kept = path.join(cacheFolder, `source-${digest({ database: source.database, schema: source.schema ?? 'public', table: source.table, where: source.where ?? null, n: seen?.n, d: seen?.d }).slice(3, 35)}.json`);
+    if (existsSync(kept)) return json(kept).rows;
+  }
+  const rows = await pages(source, where, { read, reading });
+  if (kept) keep(kept, { rows });
+  return rows;
+}
+
+async function pages(source, where, { read, reading }) {
+  const rows = [];
+  for (let offset = 0; ; offset += reading.page_rows) {
+    const page = await read({ database: source.database, pin: pinOf(source),
+      sql: `SELECT to_jsonb(t) AS row FROM "${source.schema ?? 'public'}"."${source.table}" t${where} ORDER BY 1 LIMIT ${reading.page_rows} OFFSET ${offset}` });
+    rows.push(...page.map(item => (typeof item.row === 'string' ? JSON.parse(item.row) : item.row)));
+    if (page.length < reading.page_rows) return rows;
+  }
+}
+
+/** tool:ask-a-model as cross.mjs's writer: one JSON object a call, asked again (up to 3 times) when the answer is not JSON. */
+export const askAModel = (model = {}, run) => async ({ system, examples = [], user, schema, name }) => {
+  const said = value => (typeof value === 'string' ? value : JSON.stringify(value));
+  const messages = [
+    { role: 'system', content: `${system}\nReply with only one JSON object that matches this JSON schema, no other text:\n${JSON.stringify(schema)}` },
+    ...examples.flatMap(example => [{ role: 'user', content: said(example.user) }, { role: 'assistant', content: said(example.answer) }]),
+    { role: 'user', content: said(user) },
+  ];
+  let why = 'no JSON';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    // An answer the door lost (its outcome not known) or one that is not JSON is asked again: asking a model changes nothing.
+    try {
+      const answer = await run(['run-a-tool', 'tool:ask-a-model', '-'], { ...(model.job ? { job: model.job } : {}), messages });
+      const text = (answer.result ?? answer)?.choices?.[0]?.message?.content ?? '';
+      return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+    } catch (error) { why = String(error?.message ?? error).slice(0, 200); }
+  }
+  throw new Error(`the model gave no JSON for ${name} (${why})`);
+};
+
+/** The whole tool (see Purpose). `deps` are seams for tests: read, write, now. */
+export async function crossTheLibrary(input, deps = {}) {
+  const { sources, goals, vocabulary_file: vocabularyFile, cache_folder: cacheFolder } = input ?? {};
+  if (!Array.isArray(sources) || !sources.length) throw new Error('sources are the library row of the person\'s where_each_kind_lives map: [{ database, schema, table, where? }].');
+  if (!Array.isArray(goals) || !goals.length || goals.some(goal => !goal?.id || !goal?.goal)) throw new Error('goals are [{ id, goal, constraints? }], at least one.');
+  if (!vocabularyFile || !existsSync(vocabularyFile)) throw new Error('vocabulary_file is the person\'s crossing vocabulary, a file on this computer.');
+  if (!cacheFolder) throw new Error('cache_folder is where the crossed rows and crossings are kept by digest.');
+  mkdirSync(cacheFolder, { recursive: true });
+  const vocabulary = json(vocabularyFile);
+  const terms = Object.fromEntries(Object.entries(vocabulary.vocabularies).map(([name, voc]) => [name,
+    { ...(Array.isArray(voc) ? {} : voc), terms: (Array.isArray(voc) ? voc : voc.terms ?? []).map(({ vector: _vector, ...term }) => term) }]));
+  const lexicon = { ...vocabulary, vocabularies: terms };
+  const readCounts = {}, crossed = [], notCrossed = [];
+  const run = commandOf(input.cli);
+  const read = deps.read ?? (request => readRows(request, run));
+  // Sources are read a few at a time (READING.read_lanes): ten reads at once through one door came back with outcomes it
+  // could not tell (measured 2026-12-02 02:10 CST), one at a time each answered in about 1 s.
+  const perSource = new Array(sources.length);
+  let nextSource = 0;
+  await Promise.all(Array.from({ length: Math.min(sources.length, READING.read_lanes) }, async () => {
+    while (nextSource < sources.length) { const at = nextSource++; perSource[at] = await sourceRows(sources[at], { read, cacheFolder }); }
+  }));
+  perSource.forEach((rows, at) => {
+    const source = sources[at];
+    readCounts[`${source.database}.${source.schema ?? 'public'}.${source.table}`] = rows.length;
+    for (const row of rows) {
+      const made = crossingRow(row, source);
+      if (made.row) crossed.push(made.row);
+      else notCrossed.push({ id: made.id ?? null, why: made.why });
+    }
+  });
+  crossed.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const rowsDigest = digest({ rows: crossed, vocabulary: lexicon });
+  const rowsFile = path.join(cacheFolder, `rows-${rowsDigest.slice(3, 35)}.json`);
+  if (!existsSync(rowsFile)) keep(rowsFile, { rows: crossed });
+  const write = deps.write ?? askAModel(input.model ?? {}, run);
+  const now = deps.now ?? (() => Date.now());
+  const crossings = await Promise.all(goals.map(async ({ id, goal, constraints = [] }) => {
+    const key = digest({ rows: rowsDigest, goal, constraints, conventions: CONVENTIONS });
+    const file = path.join(cacheFolder, `cross-${key.slice(3, 35)}.json`);
+    const started = now();
+    if (existsSync(file)) return { id, goal, ...json(file), cached: true, seconds: 0 };
+    if (!crossed.length) throw new Error('no library row holds the crossing fields, so nothing can be crossed (describe the rows first).');
+    const result = await crossTechniquesWithAGoal({ goal, constraints, rows: crossed, vocabulary: lexicon, models: { write } }, CONVENTIONS);
+    keep(file, result);
+    return { id, goal, ...result, cached: false, seconds: Math.round((now() - started) / 100) / 10 };
+  }));
+  return { rows_digest: rowsDigest, rows_file: rowsFile, read: readCounts, crossed_rows: crossed.map(row => row.id), not_crossed: notCrossed, crossings };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const chunks = [];
+  for await (const chunk of process.stdin) chunks.push(chunk);
+  try {
+    console.log(JSON.stringify({ result: await crossTheLibrary(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')) }));
+  } catch (error) {
+    console.log(JSON.stringify({ error: String(error?.message ?? error) }));
+    process.exitCode = 1;
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "drafted_from": "tool:cross-the-library-with-goals row, do-work/cross-the-library.mjs, do-work/library-reading.json and test/cross-the-library.test.mjs; the worked example is a real run on 2026-12-02 01:52 CST over a person's 10 library sources (4,009 rows) with four goals",
+  "start_here": "Say to your AI: \"Cross my whole library with the goal of my next piece and its opening, and tell me which techniques fit and which rows could not be crossed.\" It reads the library row of your where_each_kind_lives map, runs the tool and reads you the answer.",
+  "lists": [],
+  "no_lists_because": "It reads your library sources where they are kept and answers a report; it keeps only a cache of rows and crossings by their digest.",
+  "workflows": [
+    "workflow:make-one-piece-of-content-from-audience-to-publish"
+  ],
+  "tools": [
+    "tool:cross-the-library-with-goals",
+    "tool:cross-techniques-with-a-goal",
+    "tool:say-why-a-technique-works",
+    "tool:run-sql-in-my-database",
+    "tool:ask-a-model"
+  ],
+  "instructions": [
+    "1. Read the library row of your where_each_kind_lives map (its sources: database, schema, table, where).",
+    "2. Write the request: {cli: the command you installed, sources, goals: [{id, goal, constraints}], vocabulary_file, cache_folder}.",
+    "3. From the root of the Workshop checkout run `node tools/cross-techniques-with-a-goal/do-work/cross-the-library.mjs < request.json` and read the last line.",
+    "4. Every row read is in crossed_rows or not_crossed; give the not-crossed rows their crossing fields with tool:say-why-a-technique-works, and the next run crosses them too (their source's digest changes)."
+  ],
+  "worked_examples": [
+    {
+      "title": "A coach's library crossed with four goals of one short video",
+      "ask": "Cross my whole library with this piece and its opening, its teaching part and its ending.",
+      "given": "After tools:list the AI runs `node tools/cross-techniques-with-a-goal/do-work/cross-the-library.mjs < request.json` from the Workshop checkout, where request.json holds the 10 sources of the library row of the person's where_each_kind_lives map, four goals (the whole piece, its opening, its teaching part and its ending), their vocabulary file and a cache folder.",
+      "time": "111 s the first time; 32 s with every crossing kept; 4 s with every source unchanged",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:cross-the-library-with-goals"
+          }
+        }
+      },
+      "hands_back": "{\"result\": {\"rows_digest\": \"1f:4d724a6c8811a55b5e74cd9268cc6eb0dbd6b0e217065a7a4abe37bbdd323d64\", \"read\": \"10 sources, 4009 rows\", \"crossed_rows\": \"2212 row ids\", \"not_crossed\": \"1797 rows, the first with why \\\"no mechanism or operates_on\\\"\", \"crossings\": [\"whole: 10 techniques, 6 pairs, cached false, 62.9 s\", \"opening: 10 techniques, 6 pairs, cached false, 55.6 s\", \"teach: 10 techniques, 6 pairs, cached false, 73.6 s\", \"ending: 10 techniques, 6 pairs, cached false, 61.3 s\"], \"first_technique\": {\"mechanism\": [\"information gap\", \"expectation violation\"], \"from_medium\": \"\"}}}"
+    }
+  ]
+}

@@ -67,6 +67,7 @@ A term the writer names that is not in the vocabulary, or a mechanism outside it
 
 | File | Purpose |
 |---|---|
+| `do-work/cross-the-library.mjs`, `do-work/library-reading.json`, `kits/cross-the-library-with-goals.json`, `test/cross-the-library.test.mjs` | `tool:cross-the-library-with-goals`: reads every source of a person's library (the library row of their where_each_kind_lives map) through tool:run-sql-in-my-database, shapes each row as `library-reading.json` says, crosses every row with crossing fields with each goal at once (cross.mjs, tool:ask-a-model as the writer) and lists every other row in `not_crossed` with why. A source is read again only when its content digest (row count and md5 of its rows) changes; crossings are kept by the digest of the rows, vocabulary, goal and constraints. Measured 2026-12-02 on 4,009 rows of 10 sources with four goals: 111 s cold, 32 s with crossings kept, 4 s unchanged. |
 | `do-work/meaning.mjs` | OpenAI-compatible `embedder` (unit vectors cut to `dims`, wrapped in the model's query/document forms) and `writer` (JSON shaped by a schema, temperature 0); `cosine`; `sameMeaning`. |
 | `do-work/vocabulary.mjs` | `admit`, `findTerm`, `nearest`, `withoutProvisional`, `emptyLexicon`, `boundFields`. |
 | `do-work/say-why.mjs` | `makeProposer` (live writer, shown each row's nearest existing terms), `makeSettler` (the deterministic fold of proposals into the lexicon, needs tagged after the fold), `askingJudge`, `recordedJudge`, `rowText`. |
