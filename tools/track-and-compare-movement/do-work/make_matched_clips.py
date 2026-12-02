@@ -411,6 +411,8 @@ def sound_of(job, clip, kept):
         if made.returncode != 0:
             return None
     os.replace(path + ".part", path)
+    with open(path[:-len(".flac")] + ".json", "w") as f:   # what reading it cost, for the run's byte report
+        json.dump({"identity": ident, **meta, "kept_bytes": os.path.getsize(path)}, f)
     owner = job.get("thing_owner")
     if os.path.getsize(path) * 2 >= (meta.get("read_bytes") or 0):
         return path               # no smaller than the source's own sound: reading it again costs the same

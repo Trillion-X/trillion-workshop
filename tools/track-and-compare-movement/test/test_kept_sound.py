@@ -61,6 +61,8 @@ class KeptSound(unittest.TestCase):
         facts = item["facts"]       # what is kept (mono FLAC at the contact rate), and what the source was
         self.assertEqual((facts["format"], facts["sample_rate"], facts["channels"]), ("flac", 22050, 1))
         self.assertEqual((facts["source_sample_rate"], facts["source_channels"], facts["source_codec"]), (48000, 2, "mp4a"))
+        cost = json.load(open(path[:-len(".flac")] + ".json"))           # what reading it cost, for the byte report
+        self.assertEqual((cost["identity"], cost["read_bytes"]), (self.clip["identity"], 1500000))
         self.assertEqual(m.sound_of(self.job, self.clip, {}), path)        # made once per recording
 
     def test_a_sound_no_smaller_than_the_bytes_read_is_used_but_not_kept(self):
