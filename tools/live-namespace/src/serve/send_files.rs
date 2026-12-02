@@ -357,20 +357,39 @@ pub fn run(namespace: Arc<Namespace>, list: &Path, in_flight: usize, batch: usiz
     if start < wanted.len() {
         groups.push(&wanted[start..]);
     }
-    for (at, group) in groups.into_iter().enumerate() {
-        for line in send_batch(&namespace, group, at, in_flight, priority) {
-            if line.get("refused").is_some() {
-                refused += 1;
-            } else if line["held"] == true {
-                held += 1;
-            } else {
-                sent += 1;
-                sent_bytes += line["sent_bytes"].as_u64().unwrap_or(0);
+    // Two batches go at once and share `in_flight` places for files: the next batch's files take the places the slowest files of the
+    // one before leave free, so no place waits for a batch's last large file (one batch at a time, bulk sent 2-6 MB/s on a link
+    // that took 8, Dec 2 2026 2:25 PM CST). Answer lines still come out batch by batch, in order.
+    let places = Places::new(in_flight.max(1));
+    std::thread::scope(|scope| {
+        let mut going: std::collections::VecDeque<std::thread::ScopedJoinHandle<'_, Vec<Value>>> = std::collections::VecDeque::new();
+        let mut answer = |lines: Vec<Value>| {
+            for line in lines {
+                if line.get("refused").is_some() {
+                    refused += 1;
+                } else if line["held"] == true {
+                    held += 1;
+                } else {
+                    sent += 1;
+                    sent_bytes += line["sent_bytes"].as_u64().unwrap_or(0);
+                }
+                let _ = writeln!(out, "{line}");
             }
-            let _ = writeln!(out, "{line}");
+            let _ = out.flush();
+        };
+        for (at, group) in groups.into_iter().enumerate() {
+            if going.len() >= 2 {
+                if let Some(first) = going.pop_front() {
+                    answer(first.join().unwrap_or_default());
+                }
+            }
+            let (namespace, places) = (&namespace, &places);
+            going.push_back(scope.spawn(move || send_batch(namespace, group, at, in_flight, priority, places)));
         }
-        let _ = out.flush();
-    }
+        while let Some(first) = going.pop_front() {
+            answer(first.join().unwrap_or_default());
+        }
+    });
     let elapsed = started.elapsed().as_secs_f64().max(0.001);
     live_namespace::quiet_eprintln!("{}", json!({
         "files": wanted.len(), "sent": sent, "held": held, "refused": refused, "sent_bytes": sent_bytes, "seconds": round(elapsed),
@@ -398,7 +417,7 @@ fn follow(namespace: &Namespace, in_flight: usize, priority: &Priority) -> Resul
                 "held": true, "sent_bytes": 0, "names": "sent earlier in this run"})],
             Ok(file) => {
                 let _interactive = priority.announce()?;
-                send_batch(namespace, &[file], at, in_flight, priority)
+                send_batch(namespace, &[file], at, in_flight, priority, &Places::new(in_flight.max(1)))
             }
         };
         for answer in answers {
@@ -457,7 +476,30 @@ struct Named {
     modified_ms: i64,
 }
 
-fn send_batch(namespace: &Namespace, group: &[Wanted], at: usize, in_flight: usize, priority: &Priority) -> Vec<Value> {
+/// The places for files' bytes that batches going at once share: a sender takes one before a file and gives it back after.
+struct Places {
+    free: Mutex<usize>,
+    given: std::sync::Condvar,
+}
+
+impl Places {
+    fn new(count: usize) -> Self {
+        Self { free: Mutex::new(count), given: std::sync::Condvar::new() }
+    }
+    fn take(&self) {
+        let mut free = self.free.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        while *free == 0 {
+            free = self.given.wait(free).unwrap_or_else(std::sync::PoisonError::into_inner);
+        }
+        *free -= 1;
+    }
+    fn give(&self) {
+        *self.free.lock().unwrap_or_else(std::sync::PoisonError::into_inner) += 1;
+        self.given.notify_one();
+    }
+}
+
+fn send_batch(namespace: &Namespace, group: &[Wanted], at: usize, in_flight: usize, priority: &Priority, places: &Places) -> Vec<Value> {
     let began = Instant::now();
     let mut lines = Vec::new();
     // 1. Identities Files already holds: nothing is sent for them.
@@ -493,13 +535,21 @@ fn send_batch(namespace: &Namespace, group: &[Wanted], at: usize, in_flight: usi
             scope.spawn(move || loop {
                 // A slot with nothing left ends at once; it waits its turn only for a file it has (a batch whose files are all held
                 // or sent waited out an interactive run with every slot on Dec 2 2026: 593 s for 1000 held files and one unreadable).
+                if next.load(Ordering::Relaxed) >= named.len() {
+                    break;
+                }
+                places.take();
                 let at = next.fetch_add(1, Ordering::Relaxed);
-                let Some(one) = named.get(at) else { break };
+                let Some(one) = named.get(at) else {
+                    places.give();
+                    break;
+                };
                 priority.wait_turn(slot);
                 match keep_one(namespace, one, if priority.bulk { Pieces::one_at_a_time() } else { priority.interactive_pieces }, &Slot { priority, slot }) {
                     Ok(bytes) => kept.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push((at, bytes)),
                     Err(line) => failed.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(line),
                 }
+                places.give();
             });
         }
     });
