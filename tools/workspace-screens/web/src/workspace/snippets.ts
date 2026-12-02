@@ -15,6 +15,7 @@
 import React from 'react';
 import type { ComposerSnippets } from '../../../../ui/show/composer';
 import { postJson } from './api';
+import { hasLocalScreenAnswers, readLocalScreenAnswer } from './local-screen-answers';
 import { notify } from '../../../../ui/show/coss/notifications';
 
 const ROAD = '/work/api/posts/snippet';
@@ -22,19 +23,30 @@ type Row = { snippet_id: string; title: string; text: string };
 
 /** The snippets menu for a message box (its first row saves the words written), or undefined when the store could not be read. */
 export function useSnippets(): ComposerSnippets | undefined {
+  const local = hasLocalScreenAnswers();
   const [rows, setRows] = React.useState<Row[] | null>(null);
-  const read = React.useCallback(() => postJson<{ snippets: Row[] }>(`${ROAD}/list`, {}).then(answer => setRows(answer.snippets), () => setRows(null)), []);
+  const read = React.useCallback(() => {
+    const ask = local ? readLocalScreenAnswer<{ snippets: Row[] }>('home.snippets')
+      : postJson<{ snippets: Row[] }>(ROAD + '/list', {});
+    return ask.then(answer => setRows(answer.snippets), () => setRows(null));
+  }, [local]);
   React.useEffect(() => { void read(); }, [read]);
   const use = React.useCallback(async (id: string) => {
+    if (local) {
+      // With no supplied replacements, the saved words still contain their blanks.
+      const snippet = rows?.find(row => row.snippet_id === id);
+      if (!snippet) throw new Error('That snippet is no longer in this box.');
+      return snippet.text;
+    }
     const filled = await postJson<{ text: string }>(`${ROAD}/use`, { snippet_id: id });
     void read();
     return filled.text;
-  }, [read]);
+  }, [local, rows, read]);
   // Keeps the words in the box as a snippet titled by their first line (the person can retitle it by asking their AI, save_snippet).
   const save = React.useCallback(async (words: string) => {
     await postJson(`${ROAD}/save`, { title: words.split('\n').find(line => line.trim())?.trim().slice(0, 60) ?? words.slice(0, 60), text: words });
     notify('Saved as a snippet.', { kind: 'done' });
     await read();
   }, [read]);
-  return React.useMemo(() => (rows ? { rows: rows.map(row => ({ id: row.snippet_id, title: row.title, detail: row.text.replace(/\s+/g, ' ').slice(0, 60) })), use, save, search: { placeholder: 'Find a snippet' } } : undefined), [rows, use, save]);
+  return React.useMemo(() => (rows ? { rows: rows.map(row => ({ id: row.snippet_id, title: row.title, detail: row.text.replace(/\s+/g, ' ').slice(0, 60) })), use, ...(!local && { save }), search: { placeholder: 'Find a snippet' } } : undefined), [local, rows, use, save]);
 }

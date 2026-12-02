@@ -31,11 +31,19 @@ const EMPTY: Mentions = { kinds: {}, candidates: [] };
 const read = (space: string | undefined, query = '') => readJson<Mentions>(`/work/api/mentions?${new URLSearchParams({ ...(space ? { space } : {}), ...(query ? { q: query } : { initial: 'true' }) })}`);
 const key = (one: MentionCandidate) => `${one.kind}\u0000${one.value}`;
 const fileRows = mentionRowsReading('/search');
-const readLocalFiles = (query = ''): Promise<Mentions> => mentionsFrom(
-  (_method: string, address: string) => {
-    const { searchParams } = new URL(address, location.origin);
-    return readLocalScreenAnswer('find.files', { question: searchParams.get('q'), limit: Number(searchParams.get('limit')) });
-  }, {}, query, fileRows,
+const recordRows = mentionRowsReading('/records/find');
+
+export const readLocalMentions = (query = '', kinds?: string[]): Promise<Mentions> => mentionsFrom(
+  async (_method: string, address: string, body: Record<string, unknown>) => {
+    const { pathname, searchParams } = new URL(address, location.origin);
+    if (pathname === '/search') {
+      return readLocalScreenAnswer('find.files', { question: searchParams.get('q'), limit: Number(searchParams.get('limit')) });
+    }
+    const { findOnDevice } = await import('./device-copy');
+    const answer = await findOnDevice(body);
+    if (!answer) throw new Error('No copy of your records is open here.');
+    return answer;
+  }, {}, query, [...fileRows, ...recordRows].filter(row => !kinds || kinds.includes(row.kind ?? row.source)),
 );
 
 // The record rows, from whichever of this device's copy (microseconds, and offline) and the store's own find answers
@@ -51,7 +59,7 @@ export function useMentions(space?: string, localFiles = false) {
   React.useEffect(() => {
     let live = true;
     // An answer missing either part (an older Worker) leaves the box with what it has.
-    (localFiles ? readLocalFiles() : read(space)).then(answer => { if (live) setBase({ kinds: answer?.kinds ?? {}, candidates: answer?.candidates ?? [] }); }, () => undefined);
+    (localFiles ? readLocalMentions() : read(space)).then(answer => { if (live) setBase({ kinds: answer?.kinds ?? {}, candidates: answer?.candidates ?? [] }); }, () => undefined);
     return () => { live = false; };
   }, [space, localFiles]);
   const asked = React.useRef('');
@@ -69,7 +77,7 @@ export function useMentions(space?: string, localFiles = false) {
       setFound(current => (final ? [...(answer?.candidates ?? []), ...current.filter(one => !(answer?.candidates ?? []).some(other => key(other) === key(one)))] : answer?.candidates ?? []));
     };
     if (!localFiles) recordsFirst(space, sought).then(answer => { if (answer.candidates.length) take(answer, false); }, () => undefined);
-    (localFiles ? readLocalFiles(sought) : read(space, sought)).then(answer => take(answer, true), () => undefined);
+    (localFiles ? readLocalMentions(sought) : read(space, sought)).then(answer => take(answer, true), () => undefined);
   }, [space, localFiles]);
   const mentions = React.useMemo(() => {
     const seen = new Set(base.candidates.map(key));
