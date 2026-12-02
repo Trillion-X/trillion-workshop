@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { linkSharedStyles } from '../show/load-screen.mjs';
+import { linkSharedStyles, loadScreen } from '../show/load-screen.mjs';
 
 function openDocument() {
   const document = {
@@ -73,5 +73,12 @@ test('disabled and print-only sheets do not count as an applied look', async () 
     assert.equal(document.links.length, 1);
     document.links[0].dispatchEvent(new Event('load'));
     await pending;
+  }
+});
+
+test('a direct address is checked against its declared screen owner before importing', async () => {
+  const origin = 'http://127.0.0.1:8788';
+  for (const address of ['/pages/tool:ledger/open.mjs', 'https://example.invalid/pages/tool:invoices/open.mjs']) {
+    await assert.rejects(loadScreen({ tool: 'tool:invoices', origin, address }), /own tool/);
   }
 });
