@@ -59,6 +59,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 import files_stream
 
@@ -634,6 +635,7 @@ def render(job):
             made += [already_made(pair, base, fmt) for fmt in variants["formats"]]
             continue
         steps = {}
+        started = time.monotonic()
         try:
             plan_pair(job, pair, base, media, steps)
             got = run_json([sys.executable, os.path.join(HERE, "author_comparison_edl.py"), "--spec", base + ".spec.json",
@@ -643,8 +645,10 @@ def render(job):
         except RuntimeError as e:
             failed.append({"pair": pair, "why": str(e), "steps": steps})
             continue
+        planned_s = (time.monotonic() - started) / max(1, len(variants["formats"]))  # the plan is shared by every shape
         for fmt in variants["formats"]:
             fid = fmt["id"]
+            format_started = time.monotonic()
             edit, out = f"{base}.edit.{fid}.json", f"{base}.{fid}.mp4"   # author_comparison_edl --variants names OUT.FORMAT.json
             framing, why = frame_edit(job, edit, f"{base}.{fid}.edit.json", variants.get("when_too_wide", "fit-blurred"))
             why = why or render_edit(media, runtime_sources(job, read(f"{base}.{fid}.edit.json")), out)
@@ -659,7 +663,8 @@ def render(job):
                 failed.append({"pair": pair, "format": fid, "why": why, "framing": framing, "steps": steps})
                 continue
             entry = {"pair": pair, "file": out, "edit": f"{base}.{fid}.edit.json", "format": fid,
-                     "size": [fmt["width"], fmt["height"]], "layout": fmt["layout"], "steps": {**steps, "framing": framing}}
+                     "size": [fmt["width"], fmt["height"]], "layout": fmt["layout"], "steps": {**steps, "framing": framing},
+                     "render_s": round(planned_s + time.monotonic() - format_started, 1)}
             with open(f"{base}.{fid}.made.json", "w") as f:   # a rerun reads this back instead of making the clip again
                 json.dump(entry, f, indent=1)
             made.append(entry)
@@ -940,6 +945,7 @@ def check(job):
     T, R = by_key(job, "targets"), by_key(job, "references")
     results = []
     for item in rendered:
+        check_started = time.monotonic()
         edit = read(item["edit"])
         top_src, bottom_src = edit["spine"]["segments"][0]["sources"]
         pair = item["pair"]
@@ -978,7 +984,8 @@ def check(job):
         except files_stream.StreamFailure as error:
             got = {"error": str(error)}
         results.append({"file": item["file"], "pair": pair, "format": item.get("format"), "steps": item.get("steps"),
-                        "check": got.get("result", got)})
+                        "check": got.get("result", got), "render_s": item.get("render_s"),
+                        "check_s": round(time.monotonic() - check_started, 1)})
     with open(os.path.join(job["work"], "checked.json"), "w") as f:
         json.dump(results, f, indent=1)
     passed = [r for r in results if (r["check"] or {}).get("pass")]
@@ -987,14 +994,18 @@ def check(job):
 
 
 def keep(job):
-    """Keep every passed clip in Files under job.keep_folder and answer one row per clip for the recording index."""
+    """Keep every passed clip in Files under job.keep_folder and answer one row per clip for the recording index, and
+    one owner-thing item per clip for workflow:keep-many-things (kind comparison_clip, owner job.thing_owner; none when
+    the job names no owner), which names it /{date}/{file name} and writes its facts. made_in_seconds is this clip's own render, check
+    and keep time; a clip made by an earlier run has no render time here and records none."""
     sys.path.insert(0, HERE)
     import files_road
     T, R = by_key(job, "targets"), by_key(job, "references")
-    rows, failed = [], []
+    rows, failed, things = [], [], []
     for item in read(os.path.join(job["work"], "checked.json")):
         if not (item["check"] or {}).get("pass"):
             continue
+        keep_started = time.monotonic()
         name = job["keep_folder"].rstrip("/") + "/" + os.path.basename(item["file"])
         ident = files_road.keep(job["call"], item["file"], name, "video/mp4")
         if not ident:
@@ -1021,7 +1032,21 @@ def keep(job):
                                          "scorecard": pair.get("scorecard")},
                                "format": item.get("format"), "steps": item.get("steps"), "placed": placed,
                                "check": item["check"]}})
-    return {"rows": rows, "failed": failed}
+        parts = [item.get("render_s"), item.get("check_s"), time.monotonic() - keep_started]
+        slug = lambda c: re.sub(r"[^a-z0-9]+", "-", (c.get("people") or ["someone"])[0].lower()).strip("-")
+        owner = job.get("thing_owner")
+        if not owner:
+            continue
+        things.append({"owner": owner, "kind": "comparison_clip", "id": f"thing:{owner}:comparison_clip:{ident[3:19]}",
+                       "name": name, "title": f"Comparison clip {os.path.basename(name)}", "state": "working",
+                       "made_by": "workflow:make-matched-movement-clips",
+                       "facts": {"made_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+                                 "file_name": os.path.basename(name), "format": item.get("format"),
+                                 "group": f"{slug(t)}-vs-{slug(r)}-{job.get('movement')}-{job.get('view')}",
+                                 "choice": pair.get("choice") or "matched", "captured_day": t.get("date"),
+                                 "target_identity": t.get("identity"), "reference_identity": r.get("identity"),
+                                 "made_in_seconds": round(sum(parts), 1) if None not in parts else None}})
+    return {"rows": rows, "failed": failed, "things": things}
 
 
 def place(spec, item, pair, t, r, job):
