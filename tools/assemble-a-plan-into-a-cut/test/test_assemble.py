@@ -577,6 +577,23 @@ class World(unittest.TestCase):
         self.assertTrue(edit['video_overlays'][0]['source_path'].endswith('overlay.mov'))
         self.assertEqual((edit['master_loudnorm'], edit['master_true_peak_dbfs'], edit['master_loudnorm_linear']), (-16, -1.5, True))
 
+    def test_2a_a_span_whose_voice_was_converted_is_marked_on_its_sound_placement(self):
+        req = self.fresh('converted')
+        plan = json.loads((self.world['plans'] / 'chain-fixture.json').read_text())
+        plan['segments'][3]['cloned'] = True
+        folder = Path(self.tmp.name) / 'converted' / 'plans'
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / 'chain-fixture.json').write_text(json.dumps(plan))
+        req['plans'] = {'folder': str(folder)}
+        run_tool('voice-lines', req)
+        code, out = run_tool('lay-out', req, 'chain-fixture')
+        self.assertEqual(code, 0, out)
+        sounds = json.loads(Path(out['result']['edit']).read_text())['audio_graph']['narration']
+        marked = [x for x in sounds if x.get('converted_voice')]
+        self.assertEqual(len(marked), 1, 'only the span the plan says was cloned is marked; the others and the voiced line are not')
+        self.assertTrue(all('converted_voice' not in x for x in sounds if x is not marked[0]))
+        self.assertGreater(marked[0]['out'] - marked[0]['in'], 1.0)
+
     def test_2b_every_video_a_run_made_is_kept_and_the_cut_is_the_deliverable(self):
         req = self.fresh('kept')
         run_tool('voice-lines', req)

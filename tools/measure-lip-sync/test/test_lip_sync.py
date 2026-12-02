@@ -16,6 +16,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'do-work'))
 import lip_sync as L  # noqa: E402
+import piece_lip_sync as P  # noqa: E402
 from mfcc import mfcc  # noqa: E402
 
 F = np.load(os.path.join(HERE, 'fixtures.npz'))
@@ -95,6 +96,40 @@ class Mfcc(unittest.TestCase):
 
     def test_shape(self):
         self.assertEqual(mfcc(np.ones(16000, dtype=np.int16) * 100).shape, (99, 13))
+
+
+EDIT = {'spine': {'segments': [{'frames': 720}, {'frames': 720}]}, 'audio_graph': {'narration': [
+    {'artifact': 'a.wav', 'start': 0.0, 'in': 0.0, 'out': 3.0},
+    {'artifact': 'plans/audio/C1_1.00_4.00.wav', 'start': 2.98, 'in': 0.11, 'out': 2.6, 'converted_voice': True},
+    {'artifact': 'voice/line.wav', 'start': 8.0},
+    {'artifact': 'plans/audio/C2_9.00_12.00.wav', 'start': 20.0, 'in': 0.0, 'out': 4.0, 'converted_voice': True}]}}
+
+
+class Spans(unittest.TestCase):
+    def test_only_marked_placements_are_spans_and_the_name_is_never_read(self):
+        spans = P.converted_spans(EDIT)
+        self.assertEqual([(s['start'], round(s['end'], 2)) for s in spans], [(2.98, 5.47), (20.0, 24.0)])
+
+    def test_unmarked_edit_has_none(self):
+        self.assertEqual(P.converted_spans({'audio_graph': {'narration': [{'artifact': 'plans/audio/C1.wav', 'start': 1, 'in': 0, 'out': 2}]}}), [])
+
+    def test_marked_placement_without_in_out_is_refused(self):
+        with self.assertRaises(L.Refusal):
+            P.converted_spans({'audio_graph': {'narration': [{'artifact': 'x.wav', 'start': 1, 'converted_voice': True}]}})
+
+    def test_short_span_is_widened_inside_the_piece(self):
+        self.assertEqual(P.window({'start': 5.0, 'end': 5.5}, 60.0), (4.25, 6.25, True))
+        self.assertEqual(P.window({'start': 0.1, 'end': 0.6}, 60.0), (0.0, 2.0, True))
+        self.assertEqual(P.window({'start': 59.5, 'end': 60.0}, 60.0), (58.0, 60.0, True))
+        self.assertEqual(P.window({'start': 5.0, 'end': 8.0}, 60.0), (5.0, 8.0, False))
+
+    def test_no_converted_span_passes_without_loading_a_model(self):
+        import json, tempfile
+        with tempfile.NamedTemporaryFile('w', suffix='.json') as f:
+            json.dump({'audio_graph': {'narration': []}}, f)
+            f.flush()
+            out = P.run({'edit': f.name, 'piece': {'file': 'x'}, 'rule': {}})
+        self.assertEqual((out['verdict'], out['converted_spans'], out['spans']), ('pass', 0, []))
 
 
 if __name__ == '__main__':

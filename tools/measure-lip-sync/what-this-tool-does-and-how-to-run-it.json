@@ -1,7 +1,7 @@
 {
   "kind": "package-set-records",
   "record_set": "measure-lip-sync-tool-rows",
-  "what_this_is": "The Workshop row for the measure-lip-sync folder: a program the person's AI runs on the person's own computer to measure, with SyncNet, whether a voice and a mouth in a stretch of video belong together.",
+  "what_this_is": "The Workshop row for the measure-lip-sync folder: a program the person's AI runs on the person's own computer to measure, with SyncNet, whether a voice and a mouth in a stretch of video belong together. A second row measures every converted-voice span of a rendered piece.",
   "records": [
     {
       "payload": {
@@ -13,13 +13,31 @@
         "status": "active",
         "input_schema": {
           "type": "object",
-          "required": ["video", "rule"],
+          "required": [
+            "video",
+            "rule"
+          ],
           "properties": {
-            "video": {"type": "object", "description": "{ identity | file, start, end } in seconds. An identity needs stream.base."},
-            "audio": {"type": "object", "description": "Optional other sound: { identity | file, start }. Without it the video's own sound is measured."},
-            "audio_shift_ms": {"type": "number", "description": "Optional: read the sound this much later (+) or earlier (-) than the picture, from the real sound around the stretch."},
-            "rule": {"type": "object", "description": "{ max_offset_ms, min_confidence, min_face_fraction }, read from the person's rows (a person's required-checks row for kind Video, check voice-and-mouth-in-sync)."},
-            "stream": {"type": "object", "description": "{ base }: the first line the Files stream (tools/live-namespace/do-work/files-stream.mjs, started with a read_cap_bytes) prints."}
+            "video": {
+              "type": "object",
+              "description": "{ identity | file, start, end } in seconds. An identity needs stream.base."
+            },
+            "audio": {
+              "type": "object",
+              "description": "Optional other sound: { identity | file, start }. Without it the video's own sound is measured."
+            },
+            "audio_shift_ms": {
+              "type": "number",
+              "description": "Optional: read the sound this much later (+) or earlier (-) than the picture, from the real sound around the stretch."
+            },
+            "rule": {
+              "type": "object",
+              "description": "{ max_offset_ms, min_confidence, min_face_fraction }, read from the person's rows (a person's required-checks row for kind Video, check voice-and-mouth-in-sync)."
+            },
+            "stream": {
+              "type": "object",
+              "description": "{ base }: the first line the Files stream (tools/live-namespace/do-work/files-stream.mjs, started with a read_cap_bytes) prints."
+            }
           }
         },
         "output_schema": {
@@ -28,16 +46,89 @@
         },
         "invoke": {
           "kind": "on-your-computer",
-          "get_it": ["clone the Workshop repository (package.json repository.url)", "python3 with torch, numpy, scipy, opencv, onnxruntime and blake3; the SyncNet weights are fetched once to ~/.cache/syncnet"],
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url)",
+            "python3 with torch, numpy, scipy, opencv, onnxruntime and blake3; the SyncNet weights are fetched once to ~/.cache/syncnet"
+          ],
           "run": "python3 -I tools/measure-lip-sync/do-work/lip_sync.py < {request}",
-          "needs": ["a Mac", "python", "ffmpeg", "the buffalo_l face models in ~/.insightface/models"],
+          "needs": [
+            "a Mac",
+            "python",
+            "ffmpeg",
+            "the buffalo_l face models in ~/.insightface/models"
+          ],
           "say": "Runs on the person's own Mac from the root of the Workshop checkout. Read the answer's verdict and reasons. An identity is read through the Files stream placed with the Workshop, never a copy."
         },
         "maker": "maker:measure-lip-sync",
         "licence_class": "licence:maker-own",
-        "placements": ["placement:your-computer"],
+        "placements": [
+          "placement:your-computer"
+        ],
         "provenance": {
           "source": "SyncNet network and crop recipe from github.com/joonson/syncnet_python (MIT, Copyright (c) 2016-present Joon Son Chung); weights syncnet_v2.model from the Oxford VGG"
+        }
+      }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:measure-lip-sync-of-a-piece",
+        "label": "Measure the lip sync of every converted-voice span of my rendered piece (runs on your Mac)",
+        "job": "Before I publish a piece, check that every span where my voice was converted still fits my mouth",
+        "description": "Reads the cut's edit (assemble-a-plan-into-a-cut writes it) and takes every sound placement the cutter marked converted_voice: true as a span [start, start + out - in] on the rendered piece's timeline. A span under 2 s is widened evenly to 2 s inside the piece. Measures each span on the RENDERED piece (small, never the 4K recordings) with tool:measure-lip-sync and answers pass only when every span passes; a span that cannot be measured counts as failed. A piece with no converted span passes with converted_spans 0. Nothing is guessed from a file name.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "edit",
+            "piece",
+            "rule"
+          ],
+          "properties": {
+            "edit": {
+              "type": "string",
+              "description": "Path of the cut's edit.json."
+            },
+            "piece": {
+              "type": "object",
+              "description": "The rendered piece: { file } or { identity } (an identity needs stream.base)."
+            },
+            "rule": {
+              "type": "object",
+              "description": "{ max_offset_ms, min_confidence, min_face_fraction }, read from the person's required-checks row (kind Video, check voice-and-mouth-in-sync)."
+            },
+            "stream": {
+              "type": "object",
+              "description": "{ base }: the first line the Files stream (started with a read_cap_bytes) prints."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "{ verdict: pass|fail, converted_spans, spans: [the answer of tool:measure-lip-sync plus start, end, measured, widened], failed: [span numbers] } or { error }."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url)",
+            "python3 with torch, numpy, scipy, opencv, onnxruntime and blake3; the SyncNet weights are fetched once to ~/.cache/syncnet"
+          ],
+          "run": "python3 -I tools/measure-lip-sync/do-work/piece_lip_sync.py < {request}",
+          "needs": [
+            "a Mac",
+            "python",
+            "ffmpeg",
+            "the buffalo_l face models in ~/.insightface/models"
+          ],
+          "say": "Runs on the person's own Mac from the root of the Workshop checkout. Read verdict and failed; each failed span's reasons say the offset and confidence."
+        },
+        "maker": "maker:measure-lip-sync",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "Built on tool:measure-lip-sync; the spans come from the cutter's converted_voice mark"
         }
       }
     }

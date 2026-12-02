@@ -34,3 +34,11 @@ The answer: `verdict` (pass, fail, cannot_measure), `reasons`, `offset_ms` (posi
 
 CPU only: SyncNet's 3D max-pool has no Apple GPU kernel in torch 2.8. A stretch needs a face in 80% of its pictures and at least
 2 s. One face: the largest in each picture.
+
+## A whole piece
+
+`do-work/piece_lip_sync.py` (tool:measure-lip-sync-of-a-piece) reads the cut's `edit.json`, takes every sound placement the cutter marked
+`converted_voice: true` (assemble-a-plan-into-a-cut sets it from the plan's cloned flag; nothing is read from a file's name) as a span
+`[start, start + out - in]`, and measures each on the RENDERED piece, not on the recordings: the piece is small, so a span costs a few
+MB of Files bytes against about 120 MB for 2 s of a 4K recording. A span under 2 s is widened to 2 s. A span that cannot be measured
+counts as failed.

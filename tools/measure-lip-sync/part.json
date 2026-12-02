@@ -1,5 +1,6 @@
 {
   "public": [
-    "do-work/lip_sync.py"
+    "do-work/lip_sync.py",
+    "do-work/piece_lip_sync.py"
   ]
 }

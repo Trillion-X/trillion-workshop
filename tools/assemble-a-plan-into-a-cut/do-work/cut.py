@@ -733,7 +733,8 @@ def build(req, plan_file, make=True):
             sound_in = max(0.0, s['from'] - ah - first)
             placed.append({'artifact': str(heard), 'start': round(t_start - (ah - vh), 4), 'in': round(sound_in, 3),
                            'out': round(sound_in + s['to'] - s['from'] + ah + at, 3), 'fade_in': xf.get(i - 1) or au['edge_fade_s']['head'],
-                           'fade_out': xf.get(i) or au['edge_fade_s']['tail'], 'level': level, 'audio_filters': f"alimiter=limit={au['limit']}"})
+                           'fade_out': xf.get(i) or au['edge_fade_s']['tail'], 'level': level, 'audio_filters': f"alimiter=limit={au['limit']}",
+                           **({'converted_voice': True} if recreated else {})})
             said += [{'text': w['text'], 'start': round(t_start + w['start'] - a, 3), 'end': round(t_start + w['end'] - a, 3)} for w in words]
         else:
             take = lay['takes'][s['text']]
