@@ -42,7 +42,7 @@
   ],
   "send_files": {
     "interactive_folder": ".local/state/live-namespace/send-files-priority",
-    "bulk_in_flight_while_interactive": 0,
+    "bulk_in_flight_while_interactive": 8,
     "check_ms": 500,
     "interactive_piece_bytes": 4194304,
     "interactive_pieces_at_once": 4

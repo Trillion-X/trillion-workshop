@@ -26,7 +26,8 @@
 // You are forbidden from simplifying or removing it. Maintain and extend this detail.
 
 use content_crypto::advanced::blake3;
-use super::{media_type, now_iso, objects::Origin, settings::settings, AccountFiles, AccountFilesError, Answer, WRITE_MAX_BYTES};
+use super::{media_type, now_iso, objects::{Body, ObjectError, Objects, Origin}, settings::settings, AccountFiles, AccountFilesError, Answer, WRITE_MAX_BYTES};
+use sha2::{Digest, Sha256};
 use std::{fs::File, io::Read, path::Path};
 
 /// What the rows of one kept file say: its identity, length, media type, store and key (empty for a chunked file), its
@@ -60,6 +61,46 @@ impl Pieces {
     }
 }
 
+/// What a sender is asked while a file's bytes go out: before each object (a bulk run waits here for its turn) and before each
+/// piece of an object's bytes (a bulk run is paced here, so a file someone waits on is not stuck behind it in the uplink's queue).
+pub trait Sending: Sync {
+    fn before_object(&self) {}
+    fn pace(&self, bytes: usize) {
+        let _ = bytes;
+    }
+}
+
+/// A sender that neither waits nor is paced.
+pub struct AtOnce;
+impl Sending for AtOnce {}
+
+/// The most bytes one paced read hands the store's request.
+const PACED_READ: usize = 64 * 1024;
+
+/// An object's bytes as a request body, each read asked of `sending` first.
+struct Paced<'a> {
+    bytes: &'a [u8],
+    sending: &'a dyn Sending,
+}
+
+impl Read for Paced<'_> {
+    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+        let take = out.len().min(PACED_READ).min(self.bytes.len());
+        if take > 0 {
+            self.sending.pace(take);
+        }
+        out[..take].copy_from_slice(&self.bytes[..take]);
+        self.bytes = &self.bytes[take..];
+        Ok(take)
+    }
+}
+
+/// One PUT of `bytes` as the object `key`, paced by `sending`.
+fn write_paced(objects: &dyn Objects, origin: &str, key: &str, bytes: &[u8], media_type: &str, sending: &dyn Sending) -> Result<(), ObjectError> {
+    let mut reader = Paced { bytes, sending };
+    objects.write_stream(origin, key, Body { length: bytes.len() as u64, sha256: Sha256::digest(bytes).into(), bytes: &mut reader }, media_type)
+}
+
 /// How many bytes one read of the first, hashing pass takes.
 const HASH_READ: usize = 1 << 20;
 
@@ -74,10 +115,10 @@ fn local(error: std::io::Error) -> AccountFilesError {
 
 impl AccountFiles {
     /// Keep the bytes of the file at `path` (to be named `name`, which decides its media type with its first bytes) when they
-    /// are `listed` and `length` bytes long; answer what its rows say. No row is written. `before_object` is asked before each
+    /// are `listed` and `length` bytes long; answer what its rows say. No row is written. `sending` is asked before each
     /// object is looked for and sent (a caller that yields the link to a more urgent sender waits there; it never runs
     /// inside a request).
-    pub fn keep_bytes_of(&mut self, path: &Path, name: &str, listed: &str, length: u64, pieces: Pieces, before_object: &dyn Fn()) -> Answer<KeptBytes> {
+    pub fn keep_bytes_of(&mut self, path: &Path, name: &str, listed: &str, length: u64, pieces: Pieces, sending: &dyn Sending) -> Answer<KeptBytes> {
         let (origin_id, origin) = self.taking_origin()?;
         let mut file = File::open(path).map_err(local)?;
         if file.metadata().map_err(local)?.len() != length {
@@ -103,8 +144,8 @@ impl AccountFiles {
             }
             let media_type = media_type::recorded(name, &bytes, "application/octet-stream");
             let key = format!("{}{listed}", origin.file_key_prefix);
-            before_object();
-            let sent_bytes = self.keep_object(&origin_id, &key, &bytes, &media_type)?;
+            sending.before_object();
+            let sent_bytes = self.keep_object(&origin_id, &key, &bytes, &media_type, sending)?;
             return Ok(KeptBytes { identity: listed.to_owned(), byte_length: length, media_type, origin: origin_id, key, chunks: Vec::new(),
                 stored_at, sent_bytes });
         }
@@ -141,7 +182,7 @@ impl AccountFiles {
                 group.push((identity, bytes, key));
                 offset += take as u64;
             }
-            before_object();
+            sending.before_object();
             self.check_current()?;
             let started = self.now_ms();
             // A chunk the rows already hold is not sent again. The store is never asked (a HEAD is a Class B transaction: at
@@ -149,7 +190,7 @@ impl AccountFiles {
             // was refused); an object kept with no row yet is simply sent again (a PUT is free).
             let ids: Vec<&str> = group.iter().map(|(identity, _, _)| identity.as_str()).collect();
             let rowed: Vec<bool> = self.store.get_many(super::CHUNKS, &ids)?.into_iter().map(|row| row.is_some()).collect();
-            let objects = &self.objects;
+            let objects: &dyn Objects = &*self.objects;
             let sent: Vec<Answer<u64>> = std::thread::scope(|scope| {
                 let running: Vec<_> = group.iter().zip(&rowed).map(|((_, bytes, key), held)| {
                     let origin_id = origin_id.as_str();
@@ -158,7 +199,7 @@ impl AccountFiles {
                         if held {
                             return Ok(0);
                         }
-                        objects.write(origin_id, key, bytes, "application/octet-stream").map_err(|error| AccountFilesError::Objects(error, crate::cause!()))?;
+                        write_paced(objects, origin_id, key, bytes, "application/octet-stream", sending).map_err(|error| AccountFilesError::Objects(error, crate::cause!()))?;
                         Ok(bytes.len() as u64)
                     })
                 }).collect();
@@ -199,10 +240,10 @@ impl AccountFiles {
 
     /// One object at `key`: left as it is when the store holds it at this length, else sent; either way it passes
     /// `record_or_again`. Answers the bytes sent.
-    fn keep_object(&mut self, origin: &str, key: &str, bytes: &[u8], media_type: &str) -> Answer<u64> {
+    fn keep_object(&mut self, origin: &str, key: &str, bytes: &[u8], media_type: &str, sending: &dyn Sending) -> Answer<u64> {
         self.check_current()?;
         let started = self.now_ms();
-        self.objects.write(origin, key, bytes, media_type).map_err(|error| AccountFilesError::Objects(error, crate::cause!()))?;
+        write_paced(&*self.objects, origin, key, bytes, media_type, sending).map_err(|error| AccountFilesError::Objects(error, crate::cause!()))?;
         let sent = bytes.len() as u64;
         self.record_or_again(origin, key, started)?;
         Ok(sent)

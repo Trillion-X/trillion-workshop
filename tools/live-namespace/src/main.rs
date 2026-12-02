@@ -216,12 +216,15 @@ fn run(command: Command) -> Result<(), String> {
             let priority = serve::send_files::Priority {
                 bulk,
                 folder: home.join(shared.as_ref().map_or(".local/state/live-namespace/send-files-priority", |s| s.interactive_folder.as_str())),
-                bulk_in_flight_while_interactive: shared.as_ref().map_or(0, |s| s.bulk_in_flight_while_interactive),
+                bulk_in_flight_while_interactive: shared.as_ref().map_or(8, |s| s.bulk_in_flight_while_interactive),
                 check: std::time::Duration::from_millis(shared.as_ref().map_or(500, |s| s.check_ms)),
                 interactive_pieces: live_namespace::account_files::keep_bytes::Pieces {
                     bytes: shared.as_ref().map_or(4 << 20, |s| s.interactive_piece_bytes),
                     at_once: shared.as_ref().map_or(4, |s| s.interactive_pieces_at_once),
                 },
+                above_least: std::time::Duration::from_millis(shared.as_ref().map_or(100, |s| s.round_trip_above_least_ms)),
+                least_bytes_per_second: shared.as_ref().map_or(256 * 1024, |s| s.bulk_least_bytes_per_second).max(1),
+                pace: Arc::new(serve::send_files::Pace::default()),
             };
             serve::send_files::run(namespace, &list, in_flight, batch, &priority)
         }

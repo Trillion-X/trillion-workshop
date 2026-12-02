@@ -63,7 +63,9 @@ pub struct Settings {
 }
 
 /// How `send-files` runs on one computer share its link: `interactive_folder` (under the home folder) holds each interactive
-/// run's lock file; while one is held a bulk run lets `bulk_in_flight_while_interactive` of its files go on, looking again every
+/// run's lock file; while one is held a bulk run lets `bulk_in_flight_while_interactive` of its files go on (more than 0, so an
+/// interactive run that hangs slows bulk to its least speed and never stops it: on Dec 2 2026 at 12:40 PM CST seven interactive
+/// runs hung on a row lock and a bulk run with 0 sent nothing for 10 minutes), looking again every
 /// `check_ms`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -75,6 +77,23 @@ pub struct SendFiles {
     pub interactive_piece_bytes: u64,
     /// ...and sends this many at once.
     pub interactive_pieces_at_once: usize,
+    /// A bulk run gives way when a round trip to the rows takes this much longer than the least it has taken lately (the
+    /// uplink's queue is full)...
+    #[serde(default = "round_trip_above_least_ms")]
+    pub round_trip_above_least_ms: u64,
+    /// ...and while an interactive run is sending, its bytes go at most this fast (and never slower).
+    #[serde(default = "bulk_least_bytes_per_second")]
+    pub bulk_least_bytes_per_second: u64,
+}
+
+/// LEDBAT's target queuing delay (RFC 6817 section 2.5.1: 100 ms).
+fn round_trip_above_least_ms() -> u64 {
+    100
+}
+
+/// 256 KiB/s: enough to keep each of a bulk run's open requests moving so none is cut for want of bytes.
+fn bulk_least_bytes_per_second() -> u64 {
+    256 * 1024
 }
 
 /// Where the person's rows are kept.
