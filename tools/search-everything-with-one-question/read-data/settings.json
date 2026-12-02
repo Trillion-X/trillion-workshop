@@ -1,5 +1,5 @@
 {
-  "_what": "The account-wide search uses the existing reciprocal-rank finisher: record kinds and each descriptor/model/match are separate rankings. File names have weight 0.8; other lanes have weight 1. Lanes are the records and file names the caller hands in (records, files), never a store read. Descriptor place overrides field-based classification (text+start=said, text=written, otherwise seen). Encoder DATA binds a descriptor model identity to the existing query-vector tool and verifies the response model. Missing input or models are reported, never guessed.",
+  "_what": "The account-wide search uses the existing reciprocal-rank finisher: record kinds and each descriptor/model/match are separate rankings. File names have weight 0.8; other lanes have weight 1. Lanes are the records and file names the caller hands in (records, files), never a store read. Descriptor place overrides field-based classification (text+start=said, text=written, otherwise seen). Encoder DATA binds a descriptor model identity to the existing query-vector tool and verifies the response model. Missing input or models are reported, never guessed. Text encoders (text_encoders) make the question's vector for descriptors whose vectors are kept in the owner's own table (kept_vectors); the run asks each named owner database once (kept_vectors_in).",
   "limit": 60,
   "min_word_length": 2,
   "merge_seconds": 4,
@@ -66,6 +66,20 @@
       "rank": 1
     },
     {
+      "id": "kept-said",
+      "match": "kept-vectors",
+      "place": "said",
+      "source": "owner-databases",
+      "rank": 1
+    },
+    {
+      "id": "kept-written",
+      "match": "kept-vectors",
+      "place": "written",
+      "source": "owner-databases",
+      "rank": 1
+    },
+    {
       "id": "index-written",
       "match": "indexes",
       "place": "written",
@@ -79,5 +93,25 @@
       "source": "workshop",
       "rank": 1
     }
-  ]
+  ],
+  "text_encoders": [
+    {
+      "model_id": "embeddinggemma",
+      "endpoint": "http://127.0.0.1:11434",
+      "dims": 768,
+      "query_form": "task: search result | query: {text}",
+      "document_form": "title: none | text: {text}",
+      "keep_alive": "30m"
+    }
+  ],
+  "kept_vectors": {
+    "_what": "Where an owner database keeps its semantic-index-descriptor rows (table, facts and kind columns, and the kind), and the tool that reaches the database. Descriptors whose facts carry kept_vectors are searched by the vectors kept in the owner's own table (meaning/read-data/kept-vectors.mjs).",
+    "sql_tool": "tool:run-sql-in-my-database",
+    "descriptor_table": "things",
+    "facts_column": "facts",
+    "kind_column": "kind",
+    "kind": "semantic-index-descriptor",
+    "request_bytes": 800000,
+    "busy_retries": 5
+  }
 }

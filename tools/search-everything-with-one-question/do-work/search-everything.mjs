@@ -24,6 +24,7 @@
 // - A result is its owner's hit (with its address) plus found_in, places, moments, said and the fused score.
 import settings from '../read-data/settings.json' with { type: 'json' };
 import { searchIndexPlaces } from '../meaning/read-data/meaning-search.mjs';
+import { embedTexts, searchKeptVectors } from '../meaning/read-data/kept-vectors.mjs';
 
 const config = settings;
 const INDEX_MATCHES = new Set();
@@ -124,8 +125,35 @@ export async function searchEverything(input, host = {}) {
   const fields = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
   const given = givenOf(fields, host);
   const indexes = searchIndexPlaces(given, config, fields);
+  let kept;
+  const keptAnswer = question => kept ??= (async () => {
+    const vectors = {};
+    await Promise.all((config.text_encoders ?? []).map(async encoder => {
+      const supplied = Array.isArray(fields.query_vectors) ? fields.query_vectors.find(item => item?.model_id === encoder.model_id) : null;
+      vectors[encoder.model_id] = supplied ? JSON.parse(Buffer.from(supplied.vector_base64, 'base64').toString('utf8')).vector : (await embedTexts(encoder, [question]))[0];
+    }));
+    return searchKeptVectors({ places: fields.kept_vectors_in, vectors, limit: Number.isInteger(fields.limit) ? fields.limit : config.limit, index_ids: Array.isArray(fields.index_ids) ? fields.index_ids : null }, { host, settings: config });
+  })();
   const mechanisms = {
     indexes: (lane, context) => indexes(lane, context, Number.isInteger(fields.limit) ? fields.limit : config.limit),
+    // The rows owner databases keep with their vectors (kept_vectors_in: [{ database, computer? }]): the question is made a
+    // vector once per text model (or taken from query_vectors), each database is asked once for every place, and each
+    // index is its own ranking. Rows whose words have no kept vector yet are named in unavailable, never embedded here.
+    'kept-vectors': async (lane, { question, report }) => {
+      const answer = await keptAnswer(question);
+      if (lane.place === config.lanes.find(item => item.match === 'kept-vectors')?.place) {
+        for (const item of answer.missing) report.unavailable({ ...lane, id: `${lane.id}:${item.index_id}` }, 'rows_without_kept_vectors', { database: item.database, index_id: item.index_id, rows: item.missing, refresh: 'meaning/do-work/keep-vectors-of-rows.mjs' });
+        for (const item of answer.errors) report.unavailable({ ...lane, id: `${lane.id}:${item.index_id ?? item.database}` }, item.error);
+      }
+      return answer.hits.filter(hit => hit.place === lane.place).map(hit => {
+        const start = Number.isFinite(hit.start) ? hit.start : 0;
+        return { id: `file:${hit.file}`, identity: hit.file, key: `file:${hit.file}`, name: hit.name ?? hit.file, path: hit.file, file: hit.file,
+          start, end: Number.isFinite(hit.end) ? hit.end : start, timed: Number.isFinite(hit.start), said: hit.text, score: hit.score, source: lane.source,
+          address: { path: hit.file, database: hit.database, index_id: hit.index_id, row: hit.row },
+          evidence: { database: hit.database, index_id: hit.index_id, row: hit.row, match: 'meaning' },
+          lane: { ...lane, id: `${lane.id}:${hit.index_id}` } };
+      });
+    },
     // The records handed in, searched here; each kind it answers is its own lane.
     records: async (lane, { question }) => {
       if (fields.records === undefined) throw Object.assign(new Error('No records were handed in.'), { code: 'no_records' });
@@ -145,7 +173,8 @@ export async function searchEverything(input, host = {}) {
     question = String(question ?? '').trim().slice(0, 500);
     const terms = [...new Set(words(question).filter(word => word.length >= config.min_word_length))];
     // The tools lane runs only when tools are handed in: a search without them answers exactly as before.
-    const lanes = planned(type, { places, sources, matches }).filter(lane => lane.match !== 'tools' || fields.tools !== undefined);
+    const lanes = planned(type, { places, sources, matches }).filter(lane => (lane.match !== 'tools' || fields.tools !== undefined)
+      && (lane.match !== 'kept-vectors' || (Array.isArray(fields.kept_vectors_in) && fields.kept_vectors_in.length > 0)));
     const given = partial ?? { answered: lanes.map(() => null), unavailable: [], pending: [], still_reading: Object.fromEntries(lanes.filter(lane => INDEX_MATCHES.has(lane.match)).map(lane => [lane.id, 1])) };
     const unavailable = [...given.unavailable], pending = [...given.pending];
     const participated = new Map(Object.entries(given.participated ?? {}));
