@@ -2,8 +2,8 @@
 //
 // A database moved under a new name loses nothing: proved on two in-memory PostgreSQL databases (PGlite) with made-up rows.
 // The comparison finds a copy equal however its rows and json keys are ordered, and names what differs; the carry brings the
-// rows and columns written to the old one after the copy, takes out what the old one's writer removed only when asked, and
-// keeps the new one's rows when asked.
+// rows and columns written to the old one after the copy, never takes a row out of the new one, and keeps the new one's rows
+// when asked.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
@@ -51,30 +51,32 @@ test('a copy missing a row, a table, a column or a function is named, with count
   assert.ok(!JSON.stringify(result).includes('Bo'), 'no row value is in the answer');
 });
 
-test('the carry brings new columns, new rows, changed rows and sequences, and the copy is then equal', async () => {
-  const old = await open(SCHEMA, `insert into people values ('a','Ann',null),('b','Bo',null); insert into notes (person, said) values ('a','hi');`);
-  const copy = await open(SCHEMA, `insert into people values ('a','Ann',null),('b','Bo',null); insert into notes (person, said) values ('a','hi');`);
+test('the carry brings new columns, new rows, changed rows and sequences, and a row the old one removed stays in the copy', async () => {
+  const both = `insert into people values ('a','Ann',null),('b','Bo',null); insert into notes (person, said) values ('a','hi'),('b','bye');`;
+  const [old, copy] = [await open(SCHEMA, both), await open(SCHEMA, both)];
   // Written to the old one after the copy: a new column, a new row, a changed row, a removed row, a sequence moved on.
   await old.db.exec(`alter table people add column city text; insert into people values ('c','Cy',null,'Rome');
-    update people set name = 'Anne' where id = 'a'; insert into notes (person, said) values ('c','new'), ('b','gone');
-    delete from notes where said = 'gone';`);
-  const report = await carryRows(old, copy, ['people', 'notes'], { deletes_too: true });
+    update people set name = 'Anne' where id = 'a'; insert into notes (person, said) values ('c','new');
+    delete from notes where said = 'bye';`);
+  const report = await carryRows(old, copy, ['people', 'notes']);
   assert.deepEqual(report.find(r => r.table === 'people').columns_added, ['city']);
   assert.ok(report.some(r => r.sequence === 'notes_id_seq' && r.to === '3'));
+  assert.deepEqual(await copy.query(`select id::int, said from notes order by id`), [{ id: 1, said: 'hi' }, { id: 2, said: 'bye' }, { id: 3, said: 'new' }]);
   const result = await compareTwoDatabases(old, copy);
-  assert.equal(result.tables_differ, 0);
   assert.deepEqual(result.objects.only_in_first, []);
   assert.deepEqual(result.objects.only_in_second, []);
+  assert.equal(result.tables.find(t => t.table === 'people').equal, true);
+  const notes = result.tables.find(t => t.table === 'notes');
+  assert.deepEqual([notes.only_in_first, notes.only_in_second], [0, 1]);
 });
 
-test('without deletes_too a row the old one removed stays; with keep_new a row both have keeps the new one', async () => {
+test('a row only the new one has survives every carry; with keep_new a row both have keeps the new one', async () => {
   const old = await open(SCHEMA, `insert into people values ('a','Ann',null);`);
   const copy = await open(SCHEMA, `insert into people values ('a','Ann (new)',null),('z','Zed',null);`);
   await carryRows(old, copy, ['people'], { keep_new: true });
   assert.deepEqual((await copy.query(`select id, name from people order by id`)), [{ id: 'a', name: 'Ann (new)' }, { id: 'z', name: 'Zed' }]);
   await carryRows(old, copy, ['people']);
   assert.deepEqual((await copy.query(`select id, name from people order by id`)), [{ id: 'a', name: 'Ann' }, { id: 'z', name: 'Zed' }]);
-  await assert.rejects(carryRows(old, copy, ['people'], { keep_new: true, deletes_too: true }), /do not go together/);
 });
 
 test('a failed carry leaves the new database as it was', async () => {
