@@ -71,6 +71,7 @@ import { PANEL_PERMISSIONS_EVENT, PANEL_PLACEMENT_EVENT } from './panel-setup';
 import { answerHost, hostChannel, tellHost } from './host-channel';
 import { deviceIdOf, keepNotices } from './alone-notices.mjs';
 import { keptAccount } from '../../../../ui/show/page-storage/page-storage';
+import './alone-page.css';
 
 type Asked = { id: string; input?: Record<string, unknown> };
 type Routed = { row: ScreenRow; input: Record<string, string> | null };

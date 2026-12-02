@@ -1,0 +1,15 @@
+/* One screen shown alone in its page (alone-page.tsx): a host app's small window, such as the Mac menu bar panel. A
+   screen opened from it sits under a bar with Back and its name, held at the top while the screen scrolls. */
+.trillion-alone { display: flex; flex-direction: column; min-width: 0; }
+/* Back sits at the leading edge and the name is centred on the same line, like a window's title bar. Two classes so the
+   shared Container's own layout utilities can never stack them into a column again (the owner 2026-10-06 screenshot). */
+.trillion-alone-bar-host .trillion-alone-bar { position: sticky; top: 0; z-index: 10; display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.25rem; padding: 0.375rem 0.5rem;
+  background: var(--color-background); border-bottom: 1px solid var(--color-border); }
+.trillion-alone-bar-host .trillion-alone-bar > :first-child { justify-self: start; }
+.trillion-alone-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; font-weight: 600; text-align: center; }
+.trillion-alone-screen { min-width: 0; container: pane / inline-size; }
+/* A screen made of screens (Home, the menu bar panel) is an arrangement that fills the window and scrolls inside its panes;
+   it has no height of its own to grow the page to. */
+.trillion-alone:has(> .trillion-alone-screen[data-arranged-screen]) { height: 100dvh; }
+.trillion-alone-screen[data-arranged-screen] { flex: 1 1 0; min-height: 0; }
