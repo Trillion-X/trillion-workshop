@@ -690,6 +690,19 @@ class World(unittest.TestCase):
         self.assertGreaterEqual(moved[4], moved[3], 'later segments move with it')
         self.assertGreater(breathed['result']['seconds'], plain['result']['seconds'] + 0.5)
 
+    def test_5b2_a_build_holds_the_last_seen_frame_in_every_pause_after_any_kind_of_segment(self):
+        # Dec 2 2026: a pause after a voiced line (which has no 'clip' of its own) ended the build with KeyError 'clip'
+        req = self.fresh('breath-build')
+        run_tool('voice-lines', req)
+        req['rules'] = {**req.get('rules', {}), 'edges': {**req.get('rules', {}).get('edges', {}), 'breath_s': 1.5}}
+        code, timeline = run_tool('timeline', req, 'chain-fixture')
+        self.assertEqual(code, 0, timeline)
+        kinds = [r['kind'] for r in timeline['result']['timeline']]
+        self.assertIn('ask', kinds, 'the fixture has a voiced line with a pause after it')
+        code, out = run_tool('build', req, 'chain-fixture')
+        self.assertEqual(code, 0, out)
+        self.assertAlmostEqual(out['result']['seconds_made'], timeline['result']['seconds'], delta=0.1)
+
     def test_5c_a_join_estimated_at_the_breath_floor_still_gets_a_frame_of_margin_rounded_up(self):
         rules = cut.rules_of({'rules': {'edges': {'breath_s': 0.3}}}, (640, 360))
         fr = cut.media.frame_s(rules)

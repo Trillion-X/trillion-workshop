@@ -516,8 +516,12 @@ def pictures(p, lay, reader, work, rules):
     for i, s in enumerate(segs):
         if (lay.get('pause') or {}).get(i):
             # a breath before this segment: the earlier span's last frame held, in silence (lay_out's breath_pauses)
-            prev = clips[-1]
-            hold = held(p, i, segs[i - 1]['clip'], srcs[segs[i - 1]['clip']], max(prev['in'], prev['out'] - fr), lay['pause'][i], spans)
+            # the frame the viewer saw last, whatever kind the earlier segment is: a voiced line has no 'clip' of its own
+            # (its picture is its 'over' span or a held frame), so the last edit clip with a source names it
+            prev = next(c for c in reversed(clips) if c.get('source'))
+            clip = next(c for c, src in srcs.items() if src == prev['source'])
+            t = prev['still']['at'] if 'still' in prev else max(prev['in'], prev['out'] - fr)
+            hold = held(p, i, clip, prev['source'], t, lay['pause'][i], spans)
             hold['id'] = seg_id(i) + 'p'
             clips.append(hold)
         n = lay['frames'][i]
