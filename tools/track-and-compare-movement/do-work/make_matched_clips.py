@@ -1437,7 +1437,7 @@ def job_spec(spec):
     spec = dict(spec)
     whole = spec.pop("input", None) or {}
     elsewhere = set(spec.pop("input_used_elsewhere", None) or [])
-    merged = {k: v for k, v in whole.items() if k not in elsewhere}
+    merged = {k: v for k, v in whole.items() if k in JOB_KEYS or k not in elsewhere}   # shared keys reach both
     merged.update({k: v for k, v in spec.items() if v is not None or k not in merged})
     unknown = sorted(set(merged) - JOB_KEYS - elsewhere)
     missing = sorted(k for k in JOB_REQUIRED if merged.get(k) is None)

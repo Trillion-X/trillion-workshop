@@ -22,6 +22,10 @@ class JobSpec(unittest.TestCase):
         self.assertEqual(got["movement"], "forehand")
         self.assertEqual(got["targets"], [{"identity": "1f:t"}])
 
+    def test_a_key_the_job_and_another_step_both_use_reaches_the_job(self):
+        got = m.job_spec({**FOUND, "input": {"target_names": ["a"]}, "input_used_elsewhere": ["target_names"]})
+        self.assertEqual(got["target_names"], ["a"])
+
     def test_an_unknown_key_fails_by_name(self):
         with self.assertRaisesRegex(ValueError, "unknown key.*stream_calller"):
             m.job_spec({**FOUND, "input": {"stream_calller": "typo"}})
