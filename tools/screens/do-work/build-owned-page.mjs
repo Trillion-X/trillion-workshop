@@ -6,7 +6,13 @@ const ownImport = /^\.\.?\//;
 const outputName = /^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/;
 const sharedStyle = 'tool-owned-shared-style';
 const sharedAsset = 'tool-owned-shared-asset';
+const sharedJSON = 'tool-owned-shared-json';
 const styleLoader = '/pages/tool:screens/load-screen.mjs';
+
+function validAddress(address) {
+  return typeof address === 'string' && pageAddress.test(address)
+    && !address.split('/').some(part => part === '.' || part === '..');
+}
 
 function inside(folder, path) {
   const name = relative(folder, path);
@@ -14,7 +20,7 @@ function inside(folder, path) {
 }
 
 /** Compile one owner's browser files. The host supplies addresses for shared imports. */
-export async function buildOwnedPage({ build, folder, entry, entries = { index: entry }, outdir, shared = {} }) {
+export async function buildOwnedPage({ build, folder, entry, entries = { index: entry }, outdir, shared = {}, link, resolvers = [] }) {
   const owner = await realpath(folder);
   const entryPoints = await Promise.all(Object.entries(entries).map(async ([output, path]) => {
     if (!outputName.test(output) || typeof path !== 'string') throw new Error('Give each screen entry its own relative output name.');
@@ -25,8 +31,7 @@ export async function buildOwnedPage({ build, folder, entry, entries = { index: 
   if (!entryPoints.length) throw new Error('Give this tool at least one browser entry.');
   const imports = new Map(Object.entries(shared));
   for (const [name, address] of imports) {
-    if (!name || typeof address !== 'string' || !pageAddress.test(address)
-        || address.split('/').some(part => part === '.' || part === '..')) {
+    if (!name || !validAddress(address)) {
       throw new Error(`Give shared import ${name} its tool's page address.`);
     }
   }
@@ -51,10 +56,18 @@ export async function buildOwnedPage({ build, folder, entry, entries = { index: 
         builder.onResolve({ filter: /.*/ }, async args => {
           if (args.kind === 'entry-point' || args.pluginData?.checkingOwner) return undefined;
           if (args.namespace === sharedStyle && args.path === styleLoader) return { path: styleLoader, external: true };
-          const address = imports.get(args.path);
+          if (args.namespace === sharedJSON) return { path: args.path, external: true };
+          const address = imports.get(args.path) ?? await link?.(args, () => builder.resolve(args.path, {
+            importer: args.importer, resolveDir: args.resolveDir, kind: args.kind,
+            pluginData: { checkingOwner: true }, with: args.with,
+          }));
           if (address) {
+            if (!validAddress(address)) return { errors: [{ text: `Give shared import ${args.path} its tool's page address.` }] };
             if (args.kind === 'import-statement' && address.endsWith('.css')) return { path: address, namespace: sharedStyle };
             if (args.kind === 'import-statement' && address.endsWith('.wasm')) return { path: address, namespace: sharedAsset };
+            if (args.kind === 'import-statement' && args.with?.type === 'json' && address.endsWith('.mjs')) {
+              return { path: address, namespace: sharedJSON };
+            }
             return { path: address, external: true };
           }
           const refuse = () => ({ errors: [{ text: `${args.path} needs a shared page address to leave ${owner}.` }] });
@@ -64,7 +77,7 @@ export async function buildOwnedPage({ build, folder, entry, entries = { index: 
           if (!inside(owner, asked)) return refuse();
           const found = await builder.resolve(args.path, {
             importer: args.importer, resolveDir: args.resolveDir, kind: args.kind,
-            pluginData: { checkingOwner: true },
+            pluginData: { checkingOwner: true }, with: args.with,
           });
           if (found.errors.length) return { errors: found.errors };
           if (found.external || !inside(owner, await realpath(found.path))) return refuse();
@@ -79,7 +92,11 @@ export async function buildOwnedPage({ build, folder, entry, entries = { index: 
           contents: `export default ${JSON.stringify(path)};`,
           loader: 'js',
         }));
+        builder.onLoad({ filter: /.*/, namespace: sharedJSON }, ({ path }) => ({
+          contents: `export { default } from ${JSON.stringify(path)};`,
+          loader: 'js',
+        }));
       },
-    }],
+    }, ...resolvers],
   });
 }
