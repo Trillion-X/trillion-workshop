@@ -58,6 +58,17 @@ def run(request):
     if not spans:
         result['verdict'] = 'pass'
         return result
+    if request['piece'].get('identity') and not (request.get('stream') or {}).get('base'):
+        # no stream was handed in: start the Files stream here, with the caller's read budget (stream.read_cap_bytes), and say what it read
+        with L.files_stream([request['piece']['identity']], request.get('stream')) as stream:
+            result = measure_spans(request, spans, stream, edit)
+            result['files'] = {'read_bytes': L.stream_total(stream), 'read_cap_bytes': int((request.get('stream') or {}).get('read_cap_bytes', 150_000_000))}
+            return result
+    return measure_spans(request, spans, request.get('stream'), edit)
+
+
+def measure_spans(request, spans, stream, edit):
+    result = {'converted_spans': len(spans), 'spans': [], 'failed': []}
     device = L.device_for()
     model, app = L.load_model(device), L.detector()
     total = piece_seconds(edit)
@@ -65,7 +76,7 @@ def run(request):
         start, end, widened = window(span, total)
         try:
             answer = L.measure({'video': {**request['piece'], 'start': start, 'end': end}, 'rule': request['rule'],
-                                'stream': request.get('stream')}, app=app, model=model, device=device)
+                                'stream': stream}, app=app, model=model, device=device)
         except L.Refusal as e:      # a span that cannot be read or measured fails by name; it never ends the others' measures
             answer = {'verdict': 'cannot_measure', 'reasons': [str(e)]}
         answer.update({'start': round(span['start'], 3), 'end': round(span['end'], 3), 'measured': [start, end], 'widened': widened})

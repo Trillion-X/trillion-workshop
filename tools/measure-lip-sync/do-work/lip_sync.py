@@ -19,9 +19,11 @@ Answer: { "verdict": "pass" | "fail" | "cannot_measure", "reasons": [...], "offs
 A face is found by SCRFD (insightface buffalo_l, the same detector know-who.py uses), tracked, and cropped as SyncNet's published
 pipeline crops (crop scale 0.4, 224 x 224). The video is read at 25 pictures a second and its sound at 16 kHz.
 """
+import contextlib
 import json
 import math
 import os
+import select
 import subprocess
 import sys
 import time
@@ -263,6 +265,43 @@ def source_of(spec, stream):
     raise Refusal('name a file or an identity')
 
 
+@contextlib.contextmanager
+def files_stream(identities, options=None):
+    """The Files stream (live-namespace files-stream.mjs, the placed Workshop's copy: the stream refuses any other) started for these
+    identities with a read budget, as {base, read_bytes()}; ended when the block ends. options: caller, read_cap_bytes (default 150 MB),
+    waitSeconds, runner (a test's stand-in)."""
+    options = options or {}
+    runner = options.get('runner')
+    if not runner:
+        with open(os.path.expanduser('~/.config/workshop/place')) as f:
+            runner = os.path.join(f.read().strip(), 'tools', 'live-namespace', 'do-work', 'files-stream.mjs')
+    process = subprocess.Popen(['node', runner], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        process.stdin.write(json.dumps({'identities': list(dict.fromkeys(identities)), 'caller': options.get('caller', 'measure-lip-sync'),
+                                        'read_cap_bytes': int(options.get('read_cap_bytes', 150_000_000)),
+                                        'waitSeconds': options.get('waitSeconds', 120)}) + '\n')
+        process.stdin.flush()
+        if not select.select([process.stdout], [], [], 90)[0]:
+            raise Refusal('the Files stream did not start in 90 s')
+        base = process.stdout.readline().strip()
+        if not (base.startswith('http://127.0.0.1:') and base.endswith('/')):
+            raise Refusal('the Files stream did not give its address: %r' % base[:200])
+        yield {'base': base}
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+
+
+def stream_total(stream):
+    """bytes read from Files for the stream's caller so far, or None"""
+    status = stream_bytes(stream)
+    callers = (status or {}).get('callers') or {}
+    return sum(c.get('read_bytes', 0) for c in callers.values()) if status else None
+
+
 def stream_bytes(stream):
     try:
         with urllib.request.urlopen(stream['base'] + 'status', timeout=5) as r:
@@ -317,7 +356,15 @@ def measure(request, app=None, model=None, device=None):
 
 def main():
     try:
-        print(json.dumps(measure(json.load(sys.stdin))))
+        request = json.load(sys.stdin)
+        identities = [x['identity'] for x in (request.get('video'), request.get('audio')) if x and x.get('identity')]
+        if identities and not (request.get('stream') or {}).get('base'):
+            with files_stream(identities, request.get('stream')) as stream:
+                answer = measure({**request, 'stream': stream})
+                answer['files'] = {'read_bytes': stream_total(stream)}
+        else:
+            answer = measure(request)
+        print(json.dumps(answer))
     except Refusal as e:
         print(json.dumps({'error': str(e)}))
         sys.exit(2)

@@ -158,5 +158,28 @@ class Spans(unittest.TestCase):
         self.assertIn('no sound was read', out['spans'][0]['reasons'][0])
 
 
+class Stream(unittest.TestCase):
+    RUNNER = os.path.join(HERE, 'fixtures', 'fake_files_stream.mjs')
+
+    def test_a_stream_is_started_with_the_callers_budget_and_ended(self):
+        ident = '1f:' + 'ab' * 32
+        with L.files_stream([ident, ident], {'runner': self.RUNNER, 'caller': 'lane', 'read_cap_bytes': 5}) as stream:
+            self.assertEqual(stream['base'], 'http://127.0.0.1:1/test-1-lane-5/', 'one identity once, the caller and the budget as asked')
+            process_ids = subprocess_children()
+        self.assertTrue(process_ids)
+        self.assertEqual([p for p in subprocess_children() if p in process_ids], [], 'the stream process ended with the block')
+
+    def test_a_stream_that_gives_no_address_is_refused(self):
+        with self.assertRaises(L.Refusal):
+            with L.files_stream([], {'runner': os.path.join(HERE, 'fixtures', 'silent.mjs')}):
+                pass
+
+
+def subprocess_children():
+    import subprocess
+    out = subprocess.run(['pgrep', '-P', str(os.getpid())], capture_output=True, text=True).stdout.split()
+    return [int(x) for x in out]
+
+
 if __name__ == '__main__':
     unittest.main()
