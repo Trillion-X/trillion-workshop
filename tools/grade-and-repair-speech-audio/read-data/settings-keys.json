@@ -15,7 +15,7 @@
     "lufs_min": { "type": "number", "meaning": "Quietest acceptable integrated loudness of a span (LUFS)." },
     "lufs_max": { "type": "number", "meaning": "Loudest acceptable integrated loudness of a span (LUFS)." },
     "words_uncertain_errors": { "type": "integer", "meaning": "Word errors between a read of the untouched cut and the span's text from which the text itself is in doubt." },
-    "garbled_errors": { "type": "integer", "meaning": "Word errors of the best remaster candidate (against both reads) from which the remaster is judged garbled and the span goes to clone." },
+    "garbled_errors": { "type": "integer", "meaning": "Kept for the records that hold it; no longer read (Dec 2 2026): a remaster that changes even one word against both reads is never used (grade_rules.after_read) and the span goes to clone." },
     "speaker_similarity_min": { "type": "number", "meaning": "Cosine similarity of voice embeddings between a span and the clone reference at or above which the span is accepted as the reference speaker. Set it from clips known to be the speaker." },
     "remaster_target_lufs": { "type": "number", "meaning": "Loudness a remastered or cloned span is finished to (LUFS)." },
     "remaster_true_peak_db": { "type": "number", "meaning": "True-peak ceiling of the finish (dB)." },

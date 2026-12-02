@@ -44,3 +44,18 @@ def level_only(reasons):
     """True when loudness is the only fault: the remaster then changes only the level (no highpass, no denoise, no compressor),
     so quiet words are never taken out by a cleaner the span did not need"""
     return fault_kinds(reasons) == {'loudness'}
+
+
+def after_read(regrade, vs_original, vs_transcript, words_uncertain):
+    """The grade of a remaster once it is read back: a remaster whose read differs from both the original read and the
+    script by even one word is never used, because a denoiser that eats a word changes what was said (Dec 2 2026: an afftdn
+    remaster dropped words and was used, as the old rule sent a span to clone only from garbled_errors word errors). It goes
+    to clone, which says the recorded words again; when the words themselves are in doubt (words_uncertain) the span keeps
+    its grade but `use_remaster` is False, so the untouched recording is used. Returns (grade, use_remaster, reason)."""
+    lost = min(vs_original, vs_transcript)
+    if lost == 0:
+        return regrade, True, None
+    reason = f"read: the remaster lost or changed {lost} word(s) against both the original read and the script"
+    if words_uncertain:
+        return regrade, False, reason + "; the words are in doubt, so the untouched recording is used"
+    return "clone", False, reason

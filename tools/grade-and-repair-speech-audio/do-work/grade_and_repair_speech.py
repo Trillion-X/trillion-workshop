@@ -142,15 +142,12 @@ def remaster(sids, unique, state, work, t, dfn_python):
         st["remastered"] = c["measure"]
         st["regrade"], st["regrade_reasons"] = grade_rules.grade_after_remaster(c["measure"], t)
         st["words_uncertain"] = source_vs_transcript >= t["words_uncertain_errors"]
-        if best not in ok:
-            st["regrade_reasons"].append(
-                f"read: best candidate differs from the original read by {c['vs_original']} and from the transcript by "
-                f"{c['vs_transcript']} words")
-            if min(c["vs_original"], c["vs_transcript"]) >= t["garbled_errors"] and not st["words_uncertain"]:
-                st["regrade"] = "clone"
+        st["regrade"], use_remaster, why = grade_rules.after_read(st["regrade"], c["vs_original"], c["vs_transcript"], st["words_uncertain"])
+        if why:
+            st["regrade_reasons"].append(why)
         st["grade"] = st["regrade"]
-        st["treatment"] = "remastered" if st["regrade"] == "remaster" else "needs-clone"
-        st["final_wav"] = c["wav"] if st["regrade"] == "remaster" else None
+        st["treatment"] = ("remastered" if use_remaster else "as-is") if st["regrade"] == "remaster" else "needs-clone"
+        st["final_wav"] = (c["wav"] if use_remaster else os.path.join(work, "raw", f"{sid}.wav")) if st["regrade"] == "remaster" else None
         st["fallback_wav"] = c["wav"]
         print(sid, "->", st["regrade"], best, st["remaster_candidates"],
               "words_uncertain" if st["words_uncertain"] else "", flush=True)
