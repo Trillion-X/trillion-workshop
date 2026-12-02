@@ -2543,7 +2543,9 @@ if (edl.master_loudnorm !== undefined && edl.master_loudnorm !== false) {
     const m = JSON.parse(said.slice(said.lastIndexOf('{'), said.lastIndexOf('}') + 1));
     target += `:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`;
   }
-  ff(['-i', mixed, '-af', target, '-c:v', 'copy', ...A, mastered], 'master loudnorm');
+  // -shortest (here and in each true-peak pass): the re-encoded AAC carries its own padding, so the mastered audio would run
+  // past the picture again (a short-form cut: 41.794 s audio on a 41.70 s picture after the narration mix had ended with it)
+  ff(['-i', mixed, '-af', target, '-c:v', 'copy', ...A, '-shortest', mastered], 'master loudnorm');
   // The true peak is a limit of the delivered file, so it is measured on the encoded audio, after loudnorm: the AAC encode
   // rebuilds the wave between samples and lifts its true peak (about 0.2 dB on a 76 s cut mastered to -2 that came out at
   // -1.8). Over the limit, the master is made again from the same unencoded mix with one more gain of (limit - measured -
@@ -2557,7 +2559,7 @@ if (edl.master_loudnorm !== undefined && edl.master_loudnorm !== false) {
   for (let pass = 0; masterPeak.measured_db > truePeak && pass < 2; pass++) {
     gain += truePeak - masterPeak.measured_db - margin;
     made = join(T, `mastered-peak-${pass}.mp4`);
-    ff(['-i', mixed, '-af', `${target},volume=${round3(gain)}dB`, '-c:v', 'copy', ...A, made], 'master true peak after encode');
+    ff(['-i', mixed, '-af', `${target},volume=${round3(gain)}dB`, '-c:v', 'copy', ...A, '-shortest', made], 'master true peak after encode');
     masterPeak.corrections.push({ measured_db: masterPeak.measured_db, gain_db: round3(gain) });
     masterPeak.measured_db = truePeakOf(made);
   }

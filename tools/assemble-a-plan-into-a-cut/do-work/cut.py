@@ -25,6 +25,7 @@ The cut is made in its work folder and moved to the folder the person sees only 
 of the request passes (never show an unfinished cut).
 """
 import json
+import math
 import shutil
 import subprocess
 import time
@@ -289,8 +290,10 @@ def breath_pauses(p, segs, piece, edge, rules):
         if piece[i] == 'clip':
             first = min((w['start'] for w in p.clip_words(b['clip']) if w['start'] >= b['from'] - e['word_slack_s']), default=b['from'])
             gap += first - (b['from'] - edge[i][2])
-        if gap < breath - fr / 2:
-            out[i] = media.frames(breath - gap, rules)
+        # the estimate is from source word times; the made cut's frames may land up to a frame off, so the pause aims a frame
+        # above the floor and rounds up (one short-form cut: estimates of about 0.27 s measured 0.241 s and 0.222 s once cut)
+        if gap < breath + fr:
+            out[i] = math.ceil(round((breath + fr - gap) / fr, 6))
     return out
 
 

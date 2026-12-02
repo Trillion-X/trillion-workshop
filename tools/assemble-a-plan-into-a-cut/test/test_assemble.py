@@ -2,6 +2,7 @@
 stand-in renderer, face reader, checker and speaker (test/fixtures). Run: python3 test/run_tests.py"""
 import hashlib
 import json
+import math
 import subprocess
 import sys
 import tempfile
@@ -639,6 +640,24 @@ class World(unittest.TestCase):
         self.assertGreater(moved[3], moved[2] + 0.5, 'the join of two recorded spans of take-two is held for breath')
         self.assertGreaterEqual(moved[4], moved[3], 'later segments move with it')
         self.assertGreater(breathed['result']['seconds'], plain['result']['seconds'] + 0.5)
+
+    def test_5c_a_join_estimated_at_the_breath_floor_still_gets_a_frame_of_margin_rounded_up(self):
+        rules = cut.rules_of({'rules': {'edges': {'breath_s': 0.3}}}, (640, 360))
+        fr = cut.media.frame_s(rules)
+
+        class Plan:
+            def clip_words(self, clip):
+                return {'a': [{'start': 1.0, 'end': 1.85}], 'b': [{'start': 3.15, 'end': 3.5}]}[clip]
+        segs = [{'clip': 'a', 'from': 1.0, 'to': 2.0}, {'clip': 'b', 'from': 3.0, 'to': 4.0}]
+        # room after a's last word 0.15 and before b's first word 0.15: exactly the floor by source times
+        at_floor = cut.breath_pauses(Plan(), segs, ['clip', 'clip'], {0: (0, 0, 0, 0), 1: (0, 0, 0, 0)}, rules)
+        self.assertEqual(at_floor, {1: 1}, 'a cut can land a frame short of its estimate, so the floor itself gets one frame')
+        # 0.01 s under the floor: the shortfall plus one frame, rounded up
+        short = cut.breath_pauses(Plan(), segs, ['clip', 'clip'], {0: (0, 0, 0, -0.01), 1: (0, 0, 0, 0)}, rules)
+        self.assertEqual(short, {1: math.ceil((0.01 + fr) / fr)})
+        # a frame and more above the floor: no pause
+        roomy = cut.breath_pauses(Plan(), segs, ['clip', 'clip'], {0: (0, 0, 0, 0.05), 1: (0, 0, 0, 0)}, rules)
+        self.assertEqual(roomy, {})
 
     def test_6a_stand_in_stills_are_searched_only_when_a_sound_only_span_needs_one(self):
         rules = cut.rules_of({}, (640, 360))
