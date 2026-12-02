@@ -120,7 +120,8 @@
       "sources_column": "sources",
       "kinds": [
         "transcripts",
-        "recording_moments"
+        "recording_moments",
+        "course_lessons"
       ]
     }
   }

@@ -160,7 +160,8 @@ export async function searchEverything(input, host = {}) {
           // Whether the media itself is in Files, never implied by a held transcript: a hit that points at an outside
           // address (a video page) has no bytes in Files; a Files identity is named for find_file to confirm.
           media_bytes: FILES_IDENTITY.test(hit.file) ? { in_files: 'named_by_identity', confirm_with: { operation: 'find_file', name_or_identity: hit.file } }
-            : { in_files: false, why: 'the transcript points at an outside address, not a Files identity; only its words are held' },
+            : /^https?:\/\//.test(hit.file) ? { in_files: false, why: 'the transcript points at an outside address, not a Files identity; only its words are held' }
+            : { in_files: false, why: 'the hit is a row of the owner\'s (its id is the address), not a recording' },
           evidence: { database: hit.database, index_id: hit.index_id, row: hit.row, match: 'meaning' },
           lane: { ...lane, id: `${lane.id}:${hit.index_id}` } };
       });

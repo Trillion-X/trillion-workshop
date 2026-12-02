@@ -55,7 +55,7 @@ test('map_in reads the owner map once and asks each database it names, only over
   const out = await searchEverything({ question: 'contact', map_in: 'owner_db', computer: 'c1', query_vectors: QV }, h);
   assert.equal(h.asked.length, 3, 'one map read, then one hop per database');
   assert.equal(h.asked[0].input.database, 'owner_db');
-  assert.deepEqual(h.asked[0].input.params, [['transcripts', 'recording_moments']]);
+  assert.deepEqual(h.asked[0].input.params, [['transcripts', 'recording_moments', 'course_lessons']]);
   const hops = h.asked.slice(1).map(a => [a.input.database, JSON.parse(a.input.statements[1].params[4])]).sort();
   assert.deepEqual(hops, [['other_db', ['passages']], ['owner_db', ['talk_line', 'talk_entry']]]);
   assert.deepEqual(out.results.map(r => r.identity).sort(), ['1f:other_db', '1f:owner_db']);
