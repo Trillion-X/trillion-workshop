@@ -75,8 +75,9 @@ export function projectTool(toolsFolder) {
     // A link to a different tool in the same project cannot claim that tool's files.
     if (root !== join(tools, name)) return null;
     const card = await inside(root, join(root, cardName));
-    const { records } = JSON.parse(await readFile(card, 'utf8'));
-    const row = records?.find(record => record.payload?.id === id)?.payload;
+    const declaration = JSON.parse(await readFile(card, 'utf8'));
+    const row = declaration.records?.find(record => record.payload?.id === id && record.payload.invoke?.pages)?.payload
+      ?? declaration;
     return { name, root, row };
   };
 }
