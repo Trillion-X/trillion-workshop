@@ -70,6 +70,13 @@ def spans_of_plans(selected=()):
             span = {"clip": s["clip"], "source": source_for(s["clip"], plan), "from": s["from"], "to": s["to"], "text": s["text"]}
             if inside:
                 span["words"] = [{"text": w["text"], "start": w["start"], "end": w["end"]} for w in inside]
+            # the neighbouring words' measured edges, so the handles hold none of their sound
+            before = [w["end"] for w in cache[s["clip"]] or [] if w["end"] <= s["from"] + 0.02 and w not in inside]
+            after = [w["start"] for w in cache[s["clip"]] or [] if w["start"] >= s["to"] - 0.05 and w not in inside]
+            if before:
+                span["before_end"] = max(before)
+            if after:
+                span["after_start"] = min(after)
             spans.append(span)
             groups[slug].append(spans_file.span_id(s))
     return {"spans": spans, "groups": groups}

@@ -3,6 +3,7 @@ times, a two-segment timeline and an overlay spec. Run: python3 -m unittest test
 import contextlib
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -14,7 +15,8 @@ sys.path.insert(0, str(HERE.parent / 'do-work'))
 
 import measure_a_cut  # noqa: E402
 
-WORDS = {'words': [{'text': 'alpha', 'start': 0.1, 'end': 0.5}, {'text': 'bravo', 'start': 0.5, 'end': 0.9},
+STAND_IN = HERE / 'fixtures' / 'stand_in_word_timer.py'
+WORDS = {'bounds': {'by': 'sound', 'floor_db': -50}, 'words': [{'text': 'alpha', 'start': 0.1, 'end': 0.5}, {'text': 'bravo', 'start': 0.5, 'end': 0.9},
                    {'text': 'going', 'start': 2.6, 'end': 2.8}, {'text': 'to', 'start': 2.8, 'end': 3.0}, {'text': 'charlie', 'start': 3.0, 'end': 3.4}]}
 TIMELINE = [{'seg': 0, 'kind': 'a', 'text': 'alpha bravo', 'start': 0.0, 'dur': 2.5}, {'seg': 1, 'kind': 'b', 'text': 'gonna charlie', 'start': 2.5, 'dur': 1.0}]
 SPEC = {'events': [
@@ -37,9 +39,18 @@ def made_cut(folder):
 
 
 def run(req, work):
+    """the program's exit code and result, its word timer a stand-in that writes WORDS (the real one is audio-transcription's)"""
     out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-        code = measure_a_cut.main(['--request', str(req), '--work', str(work)])
+    words = Path(work).parent / 'stand-in-words.json'
+    words.write_text(json.dumps(WORDS))
+    os.environ['STAND_IN_WORDS'] = str(words)
+    saved = measure_a_cut.WORDTIME
+    measure_a_cut.WORDTIME = STAND_IN
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = measure_a_cut.main(['--request', str(req), '--work', str(work)])
+    finally:
+        measure_a_cut.WORDTIME = saved
     return code, json.loads(out.getvalue().strip().splitlines()[-1])['result']
 
 
@@ -56,7 +67,7 @@ class MeasureACut(unittest.TestCase):
 
     def request(self, checks, **extra):
         req = self.folder / 'request.json'
-        req.write_text(json.dumps({'cut': str(self.cut), 'timeline': TIMELINE, 'spec': SPEC, 'words': WORDS, 'rows': ROWS,
+        req.write_text(json.dumps({'cut': str(self.cut), 'timeline': TIMELINE, 'spec': SPEC, 'rows': ROWS,
                                    'spoken_forms': {'going to': 'gonna'}, 'checks': checks, **extra}))
         return req
 
@@ -64,7 +75,8 @@ class MeasureACut(unittest.TestCase):
         checks = [
             {'id': 'peak', 'measure': 'true_peak_db', 'at_most': {'row': 'loudness.true_peak_max_db'}},
             {'id': 'silence', 'measure': 'longest_silence_s', 'below_db': {'row': 'loudness.silence_below_db'}, 'at_most': {'row': 'loudness.max_silence_s'}},
-            {'id': 'breath', 'measure': 'breath_s', 'at_least': {'row': 'piece.breath.min_value'}},
+            {'id': 'breath', 'measure': 'breath_s', 'below_db': {'row': 'loudness.silence_below_db'}, 'at_least': {'row': 'piece.breath.min_value'}},
+            {'id': 'breath-words', 'measure': 'breath_s', 'by': 'words', 'at_least': {'row': 'piece.breath.min_value'}},
             {'id': 'stretch', 'measure': 'longest_pause_s', 'at_most': {'row': 'piece.stretch.max_value'}},
             {'id': 'words', 'measure': 'words_vs_script', 'at_most': 0},
             {'id': 'overlays', 'measure': 'overlay_seconds', 'at_least': 1.0},
@@ -74,11 +86,15 @@ class MeasureACut(unittest.TestCase):
         ]
         code, r = run(self.request(checks), self.folder / 'w1')
         got = {c['id']: c for c in r['checks']}
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 0, 'it measured, so it exits 0 though checks failed')
+        self.assertFalse(r['passed'])
+        self.assertEqual(got['breath-words']['detail']['edges'], {'by': 'sound', 'floor_db': -50})
         self.assertGreater(got['peak']['value'], -25)
         self.assertAlmostEqual(got['silence']['value'], 1.5, delta=0.1)
         self.assertFalse(got['silence']['passed'])
-        self.assertEqual((got['breath']['value'], got['breath']['limit'], got['breath']['passed']), (1.7, 0.3, True))
+        self.assertAlmostEqual(got['breath']['value'], 1.5, delta=0.05, msg='by sound: the quiet run that holds the join')
+        self.assertEqual((got['breath']['limit'], got['breath']['passed'], got['breath']['detail']['by']), (0.3, True, 'sound'))
+        self.assertEqual((got['breath-words']['value'], got['breath-words']['detail']['by']), (1.7, 'words (fallback)'))
         self.assertIsNone(got['stretch']['passed'])
         self.assertEqual(got['stretch']['not_judged'], 'the row holds no limit yet')
         self.assertEqual((got['words']['value'], got['words']['passed']), (0, True))
@@ -93,11 +109,28 @@ class MeasureACut(unittest.TestCase):
         code, r = run(self.request([{'id': 'words', 'measure': 'words_vs_script', 'at_most': 0}], script=['alpha bravo delta gonna charlie']),
                       self.folder / 'w2')
         c = r['checks'][0]
-        self.assertEqual((code, c['value'], c['detail']['missing'], c['passed']), (1, 1, ['delta'], False))
+        self.assertEqual((code, c['value'], c['detail']['missing'], c['passed']), (0, 1, ['delta'], False))
 
     def test_loudness_within_a_target_and_tolerance(self):
         code, r = run(self.request([{'id': 'lufs', 'measure': 'loudness_lufs', 'within': [{'row': 'loudness.integrated_lufs'}, 40]}]), self.folder / 'w3')
         self.assertEqual((code, r['checks'][0]['limit'], r['checks'][0]['passed']), (0, [-16, 40], True))
+
+    def test_the_word_timer_is_always_its_own_and_is_told_the_rows_floor(self):
+        code, r = run(self.request([{'id': 'w', 'measure': 'words_vs_script', 'at_most': 0}],
+                                   word_timer={'sound_floor_db': {'row': 'loudness.silence_below_db'}}), self.folder / 'w5')
+        asked = json.loads((self.folder / 'w5' / 'cut-words.json').read_text())['asked']
+        self.assertEqual((code, asked['sound_floor_db'], asked['model']), (0, -50, measure_a_cut.DEFAULT_MODEL))
+        for extra, says in (({'words': WORDS}, 'hands in words'), ({'word_timer': {'argv': ['cat']}}, 'word_timer takes model and sound_floor_db')):
+            code, r = run(self.request([{'id': 'w', 'measure': 'words_vs_script', 'at_most': 0}], **extra), self.folder / 'w6')
+            self.assertEqual(code, 2)
+            self.assertIn(says, r['error'])
+
+    def test_a_cut_it_cannot_open_exits_2(self):
+        req = self.folder / 'missing.json'
+        req.write_text(json.dumps({'cut': str(self.folder / 'no-such.mp4'), 'checks': [{'id': 'p', 'measure': 'true_peak_db', 'at_most': -1}]}))
+        code, r = run(req, self.folder / 'w7')
+        self.assertEqual(code, 2)
+        self.assertIn('is not a file', r['error'])
 
     def test_a_check_it_cannot_read_is_refused_by_name(self):
         for checks, says in (([{'id': 'x', 'measure': 'colour', 'at_most': 1}], "measure 'colour'"),

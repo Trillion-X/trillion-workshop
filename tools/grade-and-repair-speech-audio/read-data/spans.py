@@ -8,6 +8,8 @@ stream: only the span's bytes are read, the recording is never copied whole), on
 is what is said in the span. `words` (optional) are the words with times in source seconds: with them the noise floor
 is read from the pauses between words and a room tail can be found; without them the quietest fifth of the span's frames
 stands in for the pauses, no room tail is measured, a remaster cannot duck the pauses, and a clone cannot time its phrases.
+`before_end` and `after_start` (optional, source seconds) are the measured end of the word before the span and the start of
+the word after it: the part of a handle over either is silent in the cut, so a handle never carries a neighbouring word.
 The span id is clip_from_to, the same for the same cut wherever it is listed, so a repeated cut is graded once.
 """
 import json

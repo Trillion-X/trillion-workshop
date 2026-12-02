@@ -17,6 +17,11 @@ class WordtimeTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
+        # ffmpeg is mocked here, so no sound is decoded: the sound bounds are tested on real sound in SoundBoundsTests
+        for name, value in (("levels_of", lambda wav, step: ([], step)), ("sound_bounds", lambda words, *a, **k: words)):
+            patcher = mock.patch.object(wordtime, name, side_effect=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     @staticmethod
     def provider_result():
@@ -58,6 +63,8 @@ class WordtimeTests(unittest.TestCase):
                 {"text": "Hello", "start": 10.37, "end": 10.71},
                 {"text": "there!", "start": 10.75, "end": 11.5},
             ],
+            "model": wordtime.DEFAULT_MODEL,
+            "bounds": {"by": "sound", "floor_db": -45.0},
         })
         self.assertEqual(stdout.getvalue(), f"2 words -> {out}\n")
 
@@ -125,6 +132,44 @@ class WordtimeTests(unittest.TestCase):
                 lines = stdout.getvalue().splitlines()
                 self.assertEqual(len(lines), 1)
                 self.assertIn(message, json.loads(lines[0])["error"])
+
+
+
+class SoundBoundsTests(unittest.TestCase):
+    """A word's start and end are where its sound crosses the floor, on real decoded sound."""
+
+    @classmethod
+    def setUpClass(cls):
+        import subprocess
+        cls.temp = tempfile.TemporaryDirectory()
+        cls.wav = str(Path(cls.temp.name) / "two.wav")
+        # word A loud over 0.00-0.50 s, quiet 0.50-0.80 s, word B loud over 0.80-1.20 s, quiet to 1.5 s
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                        "aevalsrc=0.5*sin(2*PI*440*t)*(lt(t\\,0.5)+between(t\\,0.8\\,1.2)):s=16000:d=1.5",
+                        "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", cls.wav], check=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.temp.cleanup()
+
+    def bounded(self, words):
+        levels, step = wordtime.levels_of(self.wav, 0.005)
+        return wordtime.sound_bounds(words, levels, step, -45.0)
+
+    def test_an_end_whisper_put_early_moves_on_to_where_the_sound_falls_quiet(self):
+        a, b = self.bounded([{"text": "okay?", "start": 0.05, "end": 0.38}, {"text": "and", "start": 0.86, "end": 1.1}])
+        self.assertAlmostEqual(a["end"], 0.5, delta=0.006)
+        self.assertEqual(a["end_heard"], 0.38)
+        self.assertAlmostEqual(b["start"], 0.8, delta=0.006, msg="a late start moves back to where the sound rises")
+        self.assertAlmostEqual(b["end"], 1.2, delta=0.006)
+
+    def test_an_end_smeared_over_the_pause_moves_back_and_never_past_the_next_word(self):
+        a, b = self.bounded([{"text": "so", "start": 0.0, "end": 0.75}, {"text": "then", "start": 0.82, "end": 1.4}])
+        self.assertAlmostEqual(a["end"], 0.5, delta=0.006)
+        self.assertAlmostEqual(b["end"], 1.2, delta=0.006)
+        self.assertNotIn("start_heard", a, "a start already where the sound starts stays")
+        touching = self.bounded([{"text": "a", "start": 0.0, "end": 0.3}, {"text": "b", "start": 0.4, "end": 0.45}])
+        self.assertLessEqual(touching[0]["end"], 0.4, "an end stops at the next word's start")
 
 
 if __name__ == "__main__":

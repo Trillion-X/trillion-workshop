@@ -91,6 +91,11 @@ test('the pure readers keep their promises (measure, grade rules, duck, spans fi
   assert.equal(checked.stdout.trim().split('\n').pop(), 'ok');
 });
 
+test('a handle is silent where it runs over a neighbouring word, and never inside the span', { skip }, () => {
+  const checked = python(join(here, 'test_handle_quiet.py'));
+  assert.equal(checked.status, 0, checked.stderr);
+});
+
 test('grading writes one row per unique span, graded by the measures', { skip }, () => {
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(Object.keys(grades.spans), ['clean_0.40_5.00', 'noisy_0.40_5.00', 'clipped_0.40_5.00'], 'the repeated cut is graded once');

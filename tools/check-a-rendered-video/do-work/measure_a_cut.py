@@ -10,9 +10,11 @@ The request:
                live-namespace's files-stream.mjs beside this tool, or the request's files_stream {"argv": [...], "options": {...}})
   timeline     the cutter's timeline.json (a path or the list): [{seg, kind, text, start, dur}], seconds in the cut
   spec         the overlay spec the cutter wrote (a path or the object): {events: [{type, id, at, out, pos, height, bottom, times, group}]}
-  words        word times of the cut (a path or the object, {words: [{text, start, end}]}); without them the cut is word-timed by the
-               Workshop tool audio-transcription's wordtime.py with word_timer.model (default whisper large-v3-turbo), and words that
-               start past the cut's own end less 0.05 s are dropped (Whisper writes words into trailing silence)
+  word_timer   {model?, sound_floor_db?}: the cut is always word-timed here, by the Workshop tool audio-transcription's
+               wordtime.py (model default whisper large-v3-turbo), each word's start and end set from the cut's own sound at
+               sound_floor_db (a number or {"row": ...}, the row's silence threshold; default the timer's -45 dBFS); words that
+               start past the cut's own end less 0.05 s are dropped (Whisper writes words into trailing silence). A word file
+               handed in is refused: one held invented words (a phrase repeated four times) and judged the cut by them
   script       the words the cut must say: a list of lines or one text (default: the timeline's texts in order)
   spoken_forms {written: spoken} pairs counted as the same word in the word diff ({"going to": "gonna"})
   rows         the person's rows the limits come from, by any name ({"loudness": {...}, "breath": {...}, "zone": {...}})
@@ -27,7 +29,11 @@ Measures (the field each reads):
   loudness_range_lu    loudness range
   longest_silence_s    the longest run under below_db (silencedetect, runs of at least min_s, default 0.1; a silence running to
                        the end counts to the end); value is 0 when there is none
-  breath_s             the shortest pause between the last word of one timeline segment and the first word of the next (every gap listed)
+  breath_s             the shortest breath at a join of timeline segments (every join listed). by "sound" (default): the longest
+                       run of the cut's sound under below_db (the row's silence threshold; runs of at least min_s, default 0.01 s)
+                       that holds the join, else the longest within reach_s (default 0.25 s) of it, 0 when the sound never falls
+                       under it there. by "words": the fallback, labelled so in detail.by: the pause between the last word of one
+                       segment and the first of the next, from the word timer's edges
   longest_pause_s      the longest stretch without a word: the lead-in, each pause between words, and the tail
   words_vs_script      word edit distance between the script and the words heard (lists missing and extra words);
                        per_word: true compares the distance divided by the script's word count
@@ -40,8 +46,10 @@ Measures (the field each reads):
   timer read that; ffprobe reads only the container's header)
   probe                a field of the cut: width, height, fps (the stream's frame rate), average_fps (frames over seconds), duration_s, video_codec, audio_codec, audio_rate, bitrate_kbps
 
-Exit 1 when a check fails, 0 when all pass; 2 when the request is not one this reads. The last line is {"result": {...}}:
-{passed, checks: [{id, measure, value, limit, relation, passed, detail}], took_s, cut}.
+Exit 0 whenever it measured, whether the checks passed or failed (a failed check is an answer about the cut, for the step
+after it to route); exit 2 only when it could not measure (a request it cannot read, a cut it cannot open, a stream that did
+not start). The last line is {"result": {...}}: {passed, checks: [{id, measure, value, limit, relation, passed, detail}],
+took_s, cut}, or {"result": {"error": ...}} with exit 2.
 """
 import argparse
 import json
@@ -115,7 +123,7 @@ class Cut:
             self.url = self.name
         else:
             raise Refused(f'cut {self.name!r} is not a file, a URL or a Files identity')
-        self._ebur, self._probe, self._words, self._sound = None, None, None, None
+        self._ebur, self._probe, self._words, self._sound, self.bounds = None, None, None, None, None
 
     def sound(self):
         """the cut's sound as decoded samples (float wav at its own rate and channels), read from the cut once: every sound measure
@@ -196,23 +204,24 @@ class Cut:
 
     def words(self):
         if self._words is None:
-            given = loaded(self.req.get('words'), 'words')
-            if given is not None:
-                self._words = given['words'] if isinstance(given, dict) else given
-            else:
-                self._words = self.time_words()
+            self._words = self.time_words()
         return self._words
 
     def time_words(self):
-        timer = self.req.get('word_timer') or {}
+        timer = {k: from_rows(v, self.req.get('rows') or {}) for k, v in (self.req.get('word_timer') or {}).items()}
+        unknown = sorted(set(timer) - {'model', 'sound_floor_db'})
+        if unknown:
+            raise Refused(f'word_timer takes model and sound_floor_db, not {", ".join(unknown)}: the cut is always word-timed by wordtime.py')
         out = self.work / 'cut-words.json'
-        body = {'source': self.sound(), 'out': str(out), 'model': timer.get('model', DEFAULT_MODEL)}
-        argv = [str(a) for a in timer['argv']] if timer.get('argv') else [sys.executable, '-I', str(WORDTIME)]
-        r = subprocess.run(argv, input=json.dumps(body), capture_output=True, text=True)
+        body = {'source': self.sound(), 'out': str(out), 'model': timer.get('model', DEFAULT_MODEL),
+                **({'sound_floor_db': timer['sound_floor_db']} if timer.get('sound_floor_db') is not None else {})}
+        r = subprocess.run([sys.executable, '-I', str(WORDTIME)], input=json.dumps(body), capture_output=True, text=True)
         if r.returncode or not out.is_file():
             raise Refused(f'the word timer failed on the cut: {(r.stderr or r.stdout).strip()[-400:]}')
+        timed = json.loads(out.read_text())
+        self.bounds = timed.get('bounds') or {'by': 'words (fallback): the word timer gave Whisper\'s times'}
         end = self.probe()['duration_s'] - 0.05
-        return [w for w in json.loads(out.read_text())['words'] if w['start'] < end]
+        return [w for w in timed['words'] if w['start'] < end]
 
 
 def norm_words(text, spoken):
@@ -305,6 +314,24 @@ def measure(c, cut, ctx):
         return (round(max(r[1] for r in runs), 3) if runs else 0.0), {'below_db': c['below_db'], 'runs': [[round(a, 3), round(b, 3)] for a, b in runs]}
     if kind == 'probe':
         return cut.probe()[c['field']], {'field': c['field']}
+    if kind == 'breath_s' and c.get('by', 'sound') == 'sound':
+        tl = ctx['timeline']
+        if not tl:
+            raise Refused('breath_s needs the timeline')
+        if c.get('below_db') is None:
+            raise Refused('breath_s by sound needs below_db: the row\'s silence threshold')
+        reach = c.get('reach_s', 0.25)
+        runs = cut.silences(c['below_db'], c.get('min_s', 0.01))
+        gaps = []
+        for i, s in enumerate(tl[1:], 1):
+            at = s['start']
+            near = [(a, d) for a, d in runs if a <= at + reach and a + d >= at - reach]
+            holding = [r for r in near if r[0] <= at <= r[0] + r[1]]
+            best = max(holding or near, key=lambda r: r[1], default=None)
+            gaps.append([s.get('seg', i), round(best[1], 3) if best else 0.0, [round(best[0], 3), round(best[0] + best[1], 3)] if best else None])
+        return (min(g[1] for g in gaps) if gaps else None), {
+            'gaps': gaps, 'by': 'sound', 'below_db': c['below_db'], 'reach_s': reach,
+            'how': 'at each join, the longest run of the cut\'s sound under below_db that holds the join (else the longest within reach_s of it)'}
     if kind in ('breath_s', 'longest_pause_s', 'words_vs_script'):
         words = cut.words()
         if not words:
@@ -315,12 +342,12 @@ def measure(c, cut, ctx):
             raise Refused('breath_s needs the timeline')
         sw = segment_words(tl, words)
         gaps = [[tl[i + 1].get('seg', i + 1), round(sw[i + 1][0]['start'] - sw[i][-1]['end'], 3)] for i in range(len(tl) - 1) if sw[i] and sw[i + 1]]
-        return (min(g for _, g in gaps) if gaps else None), {'gaps': gaps}
+        return (min(g for _, g in gaps) if gaps else None), {'gaps': gaps, 'by': 'words (fallback)', 'edges': cut.bounds}
     if kind == 'longest_pause_s':
         end = cut.probe()['duration_s']
         pauses = [round(b['start'] - a['end'], 3) for a, b in zip(words, words[1:])]
         lead, tail = round(max(0.0, words[0]['start']), 3), round(max(0.0, end - words[-1]['end']), 3)
-        return max(pauses + [lead, tail]), {'lead_in': lead, 'tail': tail}
+        return max(pauses + [lead, tail]), {'lead_in': lead, 'tail': tail, 'edges': cut.bounds}
     if kind == 'words_vs_script':
         spoken = ctx['spoken_forms']
         script = ctx['script']
@@ -382,6 +409,8 @@ def run(req, work):
     if script is None:
         script = [s.get('text', '') for s in timeline]
     ctx = {'timeline': timeline, 'events': spec.get('events', []), 'script': script, 'spoken_forms': from_rows(req.get('spoken_forms') or {}, rows)}
+    if 'words' in req:
+        raise Refused('the request hands in words: the cut is always word-timed here (see word_timer), never by a word file')
     cut = Cut(req, work)
     out = []
     try:
@@ -420,7 +449,7 @@ def main(argv=None):
         mark = 'PASS' if x['passed'] else ('NOT_MEASURED' if x['passed'] is None else 'FAIL')
         print(f"{mark:12} {x['id']}: {x['value']} ({x['relation']} {x['limit']})", file=sys.stderr)
     print(json.dumps({'result': result}))
-    return 0 if result['passed'] else 1
+    return 0
 
 
 if __name__ == '__main__':

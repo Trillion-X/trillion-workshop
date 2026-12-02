@@ -64,8 +64,22 @@ def cut(s, sid, work, t):
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         start = max(0.0, s["from"] - h)
         sh(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(start), "-t", str(s["to"] - start + h), "-i", s["source"],
-            "-vn", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s24le", dst])
+            "-vn", "-ac", "1", "-ar", "48000", *handle_quiet(s, start), "-c:a", "pcm_s24le", dst])
     return dst
+
+
+def handle_quiet(s, start):
+    """ffmpeg options that silence the part of a handle over a neighbouring word: before the measured end of the word before
+    the span (`before_end`) and from the start of the word after it (`after_start`), so the handle never carries its sound
+    (a fixed 0.15 s handle once carried the tail of "okay?" into the next span, and its "And" was heard as "Okay,")"""
+    parts = []
+    # never inside the span itself: a neighbour's edge is held to the span's from and to
+    if isinstance(s.get("before_end"), (int, float)) and min(s["before_end"], s["from"]) > start:
+        parts.append(f"volume=0:enable='lt(t,{round(min(s['before_end'], s['from']) - start, 4)})'")
+    if isinstance(s.get("after_start"), (int, float)):
+        parts.append(f"volume=0:enable='gte(t,{round(max(s['after_start'], s['to']) - start, 4)})'")
+    # 1 ms frames first: a filter's enable is judged once per frame, and a decoder's frames are tens of milliseconds long
+    return ["-af", ",".join(["asetnsamples=n=48:p=0", *parts])] if parts else []
 
 
 def words_for(s, t):

@@ -29,7 +29,7 @@
         }
       },
       "given": "From test/test_measure_a_cut.py, which I ran: a 3.5 s 1080x1920 cut, 1 s tone, 1.5 s silence, 1 s tone; a chip at pos [65, 300], 78 px high; the zone rect x 65..888, y 288..1248.",
-      "hands_back": "inside_zone value 1, outside [{id: chip, box: {left: 65, top: 261.0, bottom: 339.0}, sides: [top]}]; longest_silence_s 1.5 against at_most 1: failed; breath_s 1.7 against at_least 0.3 (a row's \"0.3\" read as the number): passed; longest_pause_s with a null limit: passed null, not_judged \"the row holds no limit yet\"."
+      "hands_back": "Exit 0 (it measured). inside_zone value 1, outside [{id: chip, box: {left: 65, top: 261.0, bottom: 339.0}, sides: [top]}]; longest_silence_s 1.5 against at_most 1: failed; breath_s by sound 1.5 (the quiet run holding the join) against at_least 0.3 (a row's \"0.3\" read as the number): passed; breath_s by words, labelled \"words (fallback)\": 1.7; longest_pause_s with a null limit: passed null, not_judged \"the row holds no limit yet\"."
     }
   ]
 }

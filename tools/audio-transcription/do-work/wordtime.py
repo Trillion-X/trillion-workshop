@@ -9,6 +9,14 @@ The output keeps {source, timing: "word", words: [{text, start, end}]}, with bou
 Each window is decoded without the previous window's text as its prompt: given it, Whisper can repeat one phrase until the
 recording ends ("I'll say I'll say ...") and pile those words on the last second, which no later reader can tell from speech.
 A request may still ask for it with "condition_on_previous_text": true.
+
+Each word's start and end are then set from its sound (sound_bounds): Whisper's word ends run early, by up to 0.18 s (an
+"okay?" it ended at 295.88 s stays loud until 296.00 s and falls under -45 dB only at 296.055 s, so a 0.15 s handle on the
+next span carried its tail and lost the next word), and it smears a word over a pause after it. The sound is read as levels
+of level_window_s (default 0.005 s) windows of the decoded 16 kHz mono audio; an end moves on while the sound stays at or
+over sound_floor_db (default -45 dBFS) and back while it is under it, never past the next word's start or before the
+word's own start; a start moves the same way, never before the previous word's end. Whisper's own times are kept as
+start_heard and end_heard when they differ; "sound_bounds": false keeps Whisper's times as they are.
 """
 from __future__ import annotations
 
@@ -25,6 +33,62 @@ if str(HERE) not in sys.path:
 import whisper_here
 
 DEFAULT_MODEL = "mlx-community/whisper-large-v3-turbo"
+SOUND_FLOOR_DB = -45.0
+LEVEL_WINDOW_S = 0.005
+
+
+def levels_of(wav: str, window_s: float) -> tuple[list[float], float]:
+    """dBFS of each window_s window of a 16-bit mono wav, and the window length in seconds"""
+    import array
+    import math
+    import wave
+    with wave.open(wav, "rb") as w:
+        rate, width = w.getframerate(), w.getsampwidth()
+        if width != 2 or w.getnchannels() != 1:
+            raise ValueError("the decoded sound is not 16-bit mono")
+        samples = array.array("h", w.readframes(w.getnframes()))
+    if sys.byteorder == "big":
+        samples.byteswap()
+    n = max(1, round(rate * window_s))
+    out = []
+    for i in range(0, len(samples), n):
+        chunk = samples[i:i + n]
+        power = sum(s * s for s in chunk) / len(chunk)
+        out.append(20 * math.log10(math.sqrt(power) / 32768) if power > 0 else -120.0)
+    return out, n / rate
+
+
+def sound_bounds(words: list[dict], levels: list[float], step: float, floor_db: float, offset: float = 0.0) -> list[dict]:
+    """each word's start and end moved to where its sound crosses floor_db (see the module's words), Whisper's kept as
+    start_heard / end_heard when they move; times are in source seconds, levels start at offset"""
+    loud = lambda t: 0 <= int((t - offset) / step) < len(levels) and levels[int((t - offset) / step)] >= floor_db  # noqa: E731
+    span = offset + len(levels) * step
+    out = []
+    for i, w in enumerate(words):
+        start, end = w["start"], w["end"]
+        before = out[-1]["end"] if out else offset
+        after = words[i + 1]["start"] if i + 1 < len(words) else span
+        e = end
+        if loud(e - step / 2):
+            while e + step <= after and loud(e + step / 2):
+                e += step
+        else:
+            while e - step > start and not loud(e - step / 2):
+                e -= step
+        s = start
+        if loud(s + step / 2):
+            while s - step >= before and loud(s - step / 2):
+                s -= step
+        else:
+            while s + step < e and not loud(s + step / 2):
+                s += step
+        moved = dict(w, start=round(s, 3), end=round(e, 3))
+        if moved["start"] != start:
+            moved["start_heard"] = start
+        if moved["end"] != end:
+            moved["end_heard"] = end
+        out.append(moved)
+    return out
 
 
 def parse_cli(argv: list[str]) -> dict[str, str]:
@@ -63,9 +127,16 @@ def run(request: dict[str, object], print_count: bool = False) -> dict[str, obje
                         '-vn', '-ac', '1', '-ar', '16000', wav], check=True)
         result = whisper_here.transcribe(wav, path_or_hf_repo=model, language='en', word_timestamps=True,
                                          condition_on_previous_text=condition)
-    words = [{'text': w['word'].strip(), 'start': round(w['start'] + start, 2), 'end': round(w['end'] + start, 2)}
-             for s in result['segments'] for w in s.get('words', [])]
-    pathlib.Path(out).write_text(json.dumps({'source': source, 'timing': 'word', 'words': words}))
+        words = [{'text': w['word'].strip(), 'start': round(w['start'] + start, 2), 'end': round(w['end'] + start, 2)}
+                 for s in result['segments'] for w in s.get('words', [])]
+        bounds = request.get('sound_bounds', True)
+        floor = float(request.get('sound_floor_db', SOUND_FLOOR_DB))
+        if bounds:
+            levels, step = levels_of(wav, float(request.get('level_window_s', LEVEL_WINDOW_S)))
+            words = sound_bounds(words, levels, step, floor, offset=start)
+    timing = {'source': source, 'timing': 'word', 'words': words, 'model': model,
+              **({'bounds': {'by': 'sound', 'floor_db': floor}} if bounds else {})}
+    pathlib.Path(out).write_text(json.dumps(timing))
     if print_count:
         print(f'{len(words)} words -> {out}')
     return {'out': out, 'words': len(words)}

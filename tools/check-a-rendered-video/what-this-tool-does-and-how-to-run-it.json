@@ -991,7 +991,7 @@
         "label": "Measure a made cut against its format's limits: loudness, true peak, silence, breath, words against the script, overlay seconds, safe zone, render (runs on your computer)",
         "status": "active",
         "job": "Measure my cut against the limits in my rows and tell me pass or fail for each, with the number and the limit",
-        "description": "One deterministic program, no AI turn. Reads a made cut (a path, a URL, or a Files identity read as byte ranges through live-namespace's files-stream.mjs), the timeline and overlay spec tool:assemble-a-plan-into-a-cut wrote, and the person's rows, and answers each check of the request's checks list (DATA: id, measure, one relation and its limit, a limit may name a row value) pass or fail with the measured number and the limit. Measures: integrated loudness, true peak and loudness range (ffmpeg ebur128), the longest silence under a level, the breath between segments and the longest stretch without a word (word times), a word diff against the script with spoken forms (word times from audio-transcription's wordtime.py, whisper large-v3-turbo by default, words past the cut's end dropped), the shortest time an overlay is up, overlay boxes outside a safe zone, and probe fields (size, frame rate, length, codecs, bitrate). The cut's sound is decoded once. Exit 1 when a check fails, 2 when the request cannot be read.",
+        "description": "One deterministic program, no AI turn. Reads a made cut (a path, a URL, or a Files identity read as byte ranges through live-namespace's files-stream.mjs), the timeline and overlay spec tool:assemble-a-plan-into-a-cut wrote, and the person's rows, and answers each check of the request's checks list (DATA: id, measure, one relation and its limit, a limit may name a row value) pass or fail with the measured number and the limit. Measures: integrated loudness, true peak and loudness range (ffmpeg ebur128), the longest silence under a level, the breath at each join (the quiet run of the cut's sound under the row's threshold; word times only as a labelled fallback) and the longest stretch without a word, a word diff against the script with spoken forms (word times from audio-transcription's wordtime.py, whisper large-v3-turbo by default, words past the cut's end dropped), the shortest time an overlay is up, overlay boxes outside a safe zone, and probe fields (size, frame rate, length, codecs, bitrate). The cut's sound is decoded once. Exit 0 whenever it measured, the pass or fail of each check in the result; exit 2 only when it could not measure.",
         "input_schema": {
           "type": "object",
           "properties": {
@@ -1005,12 +1005,9 @@
             "spec": {
               "description": "The overlay spec the cutter wrote: a path or the object {events: [...]}."
             },
-            "words": {
-              "description": "Word times of the cut, a path or {words: [{text, start, end}]}; without them the cut is word-timed."
-            },
             "word_timer": {
               "type": "object",
-              "description": "{model} for wordtime.py (default mlx-community/whisper-large-v3-turbo), or {argv} of another timer taking the same stdin request."
+              "description": "{model?, sound_floor_db?}: the cut is always word-timed by audio-transcription's wordtime.py (default whisper large-v3-turbo), each word's edges set from the cut's sound at sound_floor_db (a number or {row: name.key}); a word file is never taken."
             },
             "script": {
               "description": "The words the cut must say: a list of lines or one text (default the timeline's texts)."
@@ -1038,7 +1035,7 @@
         },
         "output_schema": {
           "type": "object",
-          "description": "The last line printed: {\"result\": {\"cut\", \"passed\", \"checks\": [{id, measure, value, relation, limit, passed (null: not judged), detail, took_s}], \"took_s\"}}."
+          "description": "The last line printed: {\"result\": {\"cut\", \"passed\", \"checks\": [{id, measure, value, relation, limit, passed (null: not judged), detail, took_s}], \"took_s\"}} with exit 0 whenever it measured; {\"result\": {\"error\"}} with exit 2 when it could not."
         },
         "invoke": {
           "kind": "on-your-computer",
