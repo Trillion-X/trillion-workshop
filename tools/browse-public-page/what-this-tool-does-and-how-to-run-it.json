@@ -370,6 +370,34 @@
     },
     "result_selector": "$",
     "invoke": {
+     "programs": {
+      "yt-dlp": {
+       "fetch": {
+        "macos-aarch64": {
+         "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_macos.zip",
+         "archive": "zip",
+         "version": "2026.11.23",
+         "blake3": "348fb12061fa21f2fe8e89ccd19bd68af93df99c4bcf5ca33d77577c19c23540",
+         "bytes": 54175412,
+         "executable": "yt-dlp_macos",
+         "checked_against": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS"
+        },
+        "macos-x86_64": {
+         "unverified": "No pinned download yet: the publisher's macOS zip was read for Apple silicon only from where this row was written."
+        },
+        "linux-x86_64": {
+         "unverified": "No pinned download yet: the publisher's Linux build was not read and checked from where this row was written."
+        },
+        "linux-aarch64": {
+         "unverified": "No pinned download yet: the publisher's Linux build was not read and checked from where this row was written."
+        }
+       },
+       "search": "yt-dlp",
+       "runtime_read_dirs": [
+        "_internal"
+       ]
+      }
+     },
      "kind": "container",
      "may_reach": [], "public_read": true,
      "workdir": "/work",

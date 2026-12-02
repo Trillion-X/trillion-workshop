@@ -21,5 +21,29 @@
         ]
       }
     ]
+  },
+  "tools/browse-public-page/what-this-tool-does-and-how-to-run-it.json": {
+    "third_party_github_release_downloads": [
+      {
+        "repository": "yt-dlp/yt-dlp",
+        "reason": "The yt-dlp project publishes the macOS build (yt-dlp_macos.zip) and its release checksums at this upstream; the comment readers pin that build.",
+        "urls": [
+          "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS",
+          "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_macos.zip"
+        ]
+      }
+    ]
+  },
+  "tools/research-a-creator-or-topic/what-this-tool-does-and-how-to-run-it.json": {
+    "third_party_github_release_downloads": [
+      {
+        "repository": "yt-dlp/yt-dlp",
+        "reason": "The yt-dlp project publishes the macOS build (yt-dlp_macos.zip) and its release checksums at this upstream; the comment readers pin that build.",
+        "urls": [
+          "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS",
+          "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_macos.zip"
+        ]
+      }
+    ]
   }
 }
