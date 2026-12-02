@@ -233,3 +233,17 @@ test('a second offer of the same thing is the next proposal', async () => {
   const offered = await runOp({ op: 'offer', from_database: OWNER, to_database: OTHER, thing: 'row:one', ref: 'track/a', by: 'actor:tester', why: 'and this' } as never, io);
   assert.equal(offered.ref, 'proposal/owner/2');
 });
+
+test('a key holding a dot is set, merged, reported and resolved by its quoted path', async () => {
+  await op({ op: 'record', thing: 'folder:one', kind: 'kind-folder', content: { title: 'f', files: { 'clip.mp4': 'v0', 'notes.txt': 'n' } } });
+  await op({ op: 'branch', thing: 'folder:one', from: 'main', names: ['track/a', 'track/b'] });
+  await op({ op: 'record', thing: 'folder:one', ref: 'track/a', set: { 'files["clip.mp4"]': 'v1' } });
+  await op({ op: 'record', thing: 'folder:one', ref: 'track/b', set: { 'files["clip.mp4"]': 'v2', 'files["new.txt"]': 'w' } });
+  const merged = await op({ op: 'merge', thing: 'folder:one', into: 'main', from: ['track/a', 'track/b'] });
+  assert.equal(merged.status, 'conflicted');
+  assert.deepEqual(merged.conflicts?.map(conflict => conflict.path), ['files["clip.mp4"]']);
+  const resolved = await op({ op: 'resolve', thing: 'folder:one', ref: merged.conflict_ref, resolutions: [{ path: 'files["clip.mp4"]', verb: 'take', side: 'track/a' }] });
+  assert.equal(resolved.status, 'done', JSON.stringify(resolved));
+  const [content] = await plain(OWNER, 'select content from public.versions where id = $1', [resolved.version]);
+  assert.deepEqual(content.content.files, { 'clip.mp4': 'v1', 'new.txt': 'w', 'notes.txt': 'n' });
+});

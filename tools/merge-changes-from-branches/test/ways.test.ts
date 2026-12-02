@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
-import { CompiledRule, RuleError, chooseRule, identityOf, units, type Json, type Rule } from '../read-data/units.ts';
+import { CompiledRule, RuleError, chooseRule, identityOf, pathTokens, printPath, units, type Json, type Rule } from '../read-data/units.ts';
 import { fanIn, mergeByFanIn, mergeContent, mergeOrder, type Hooks, type Side } from '../read-data/ways.ts';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -75,6 +75,21 @@ test('the most specific pattern wins, then the shape default', () => {
   assert.equal(at({ key: 'facts' }, { key: 'a' }, { key: 'b' }), 'atomic');
   assert.equal(at({ key: 'title' }), 'map', 'the shape way with an object value is map');
   assert.equal(rule.specAt([{ key: 'title' }], ['text']).way, 'atomic');
+});
+
+test('paths: a key holding a dot is quoted when printed and read back the same way; the old form still reads', () => {
+  const rule = new CompiledRule({ units: { 'files["clip.mp4"]': 'lines', 'facts.cues': { way: 'sequence', key: 'cue_id' } } });
+  assert.equal(rule.specAt([{ key: 'files' }, { key: 'clip.mp4' }], ['x']).way, 'lines');
+  assert.equal(rule.specAt([{ key: 'files' }, { key: 'clip' }, { key: 'mp4' }], ['x']).way, 'atomic', 'a quoted key is one key, never two');
+  assert.equal(printPath([{ key: 'files' }, { key: 'clip.mp4' }]), 'files["clip.mp4"]');
+  assert.equal(printPath([{ key: 'facts' }, { key: 'cues' }, { at: 'c-14', by: 'cue_id' }, { key: 'text' }]), 'facts.cues[c-14].text');
+  assert.equal(printPath([{ key: 'a"b' }, { key: '*' }, { at: '#x', by: 'id' }]), '["a\\"b"]["*"][#"#x"]');
+  for (const text of ['files["clip.mp4"]', 'facts.cues[c-14].text', '["a\\"b"]["*"][#"#x"]', 'files["x"].y["z.w"][]']) {
+    assert.ok(pathTokens(text).length > 0, text);
+  }
+  assert.deepEqual(pathTokens('files["clip.mp4"].size'), [{ name: 'files' }, { key: 'clip.mp4' }, { name: 'size' }]);
+  assert.throws(() => pathTokens('files["clip.mp4'), RuleError);
+  assert.throws(() => pathTokens('a.'), RuleError);
 });
 
 test('units: a row opens into its fields, a sequence into its elements and one order unit', () => {

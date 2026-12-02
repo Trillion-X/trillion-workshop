@@ -3557,9 +3557,9 @@
         }
       },
       "conflicts": [
-        "a.txt",
-        "b.txt",
-        "c.txt"
+        "[\"a.txt\"]",
+        "[\"b.txt\"]",
+        "[\"c.txt\"]"
       ]
     },
     {
@@ -3596,8 +3596,8 @@
       "conflicts": [],
       "renames": [
         {
-          "from": "a.txt",
-          "to": "b.txt",
+          "from": "[\"a.txt\"]",
+          "to": "[\"b.txt\"]",
           "ref": "main"
         }
       ]
@@ -3932,6 +3932,162 @@
         }
       },
       "conflicts": []
+    },
+    {
+      "name": "dotted keys: a key holding a dot is one key, and its conflict is printed quoted",
+      "base": {
+        "files": {
+          "clip.mp4": "@bytes:c0",
+          "notes.txt": "one\n"
+        }
+      },
+      "bytes": {
+        "c0": "clip zero\n",
+        "c1": "clip one\n",
+        "c2": "clip two\n"
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "files": {
+              "clip.mp4": "@bytes:c1",
+              "notes.txt": "one\n"
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "files": {
+              "clip.mp4": "@bytes:c2",
+              "notes.txt": "two\n"
+            }
+          }
+        }
+      ],
+      "merged": {
+        "files": {
+          "clip.mp4": {
+            "$conflict": "atomic"
+          },
+          "notes.txt": "two\n"
+        }
+      },
+      "conflicts": [
+        "files[\"clip.mp4\"]"
+      ]
+    },
+    {
+      "name": "dotted keys: a quoted pattern gives one dotted key its own way",
+      "rule": {
+        "units": {
+          "files[\"notes.txt\"]": "lines",
+          "files.*": "atomic"
+        }
+      },
+      "base": {
+        "files": {
+          "notes.txt": "a\nb\nc\nd\n",
+          "other.txt": "x\n"
+        }
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "files": {
+              "notes.txt": "A\nb\nc\nd\n",
+              "other.txt": "y\n"
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "files": {
+              "notes.txt": "a\nb\nc\nD\n",
+              "other.txt": "z\n"
+            }
+          }
+        }
+      ],
+      "merged": {
+        "files": {
+          "notes.txt": "A\nb\nc\nD\n",
+          "other.txt": {
+            "$conflict": "atomic"
+          }
+        }
+      },
+      "conflicts": [
+        "files[\"other.txt\"]"
+      ]
+    },
+    {
+      "name": "dotted keys: the old dotted pattern form still reads, and an element key holding a bracket is quoted",
+      "rule": {
+        "units": {
+          "facts.steps": {
+            "way": "sequence",
+            "key": "id"
+          },
+          "facts.steps[].text": "atomic"
+        }
+      },
+      "base": {
+        "facts": {
+          "steps": [
+            {
+              "id": "a]1",
+              "text": "x"
+            }
+          ]
+        }
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "facts": {
+              "steps": [
+                {
+                  "id": "a]1",
+                  "text": "y"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "facts": {
+              "steps": [
+                {
+                  "id": "a]1",
+                  "text": "z"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "merged": {
+        "facts": {
+          "steps": [
+            {
+              "id": "a]1",
+              "text": {
+                "$conflict": "atomic"
+              }
+            }
+          ]
+        }
+      },
+      "conflicts": [
+        "facts.steps[#\"a]1\"].text"
+      ]
     }
   ]
 }

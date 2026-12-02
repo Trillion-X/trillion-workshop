@@ -31,7 +31,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { CompiledRule, chooseRule, units, type Json, type Rule } from '../read-data/units.ts';
+import { CompiledRule, chooseRule, pathTokens, units, type Json, type Rule } from '../read-data/units.ts';
 import { mergeContent, type Conflict, type Hooks, type ToolAnswer } from '../read-data/ways.ts';
 import {
   ancestorsOf, applyResolutions, conflictRefOf, isAncestor, paintDownToCommon, refMatches, sortedParents, sourceOf, tips, toldOf,
@@ -441,7 +441,11 @@ async function opRecord(ask: Ask, io: Io): Promise<Answer> {
   if (ask.set !== undefined) {
     content = structuredClone((head?.content ?? {}) as Json) as Row as Json;
     for (const [path, given] of Object.entries(ask.set as Row)) {
-      const keys = path.split('.');
+      const keys = pathTokens(path).map(token => {
+        if ('key' in token) return token.key;
+        if ('name' in token) return token.name;
+        throw new Error(`set names ${path}; set reaches places by keys only (quote a key holding a dot: files["clip.mp4"]).`);
+      });
       let here = content as Row;
       for (const key of keys.slice(0, -1)) here = (here[key] ??= {});
       const last = keys[keys.length - 1];

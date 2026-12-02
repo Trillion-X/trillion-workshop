@@ -17,7 +17,7 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
-import { CompiledRule, isConflict, isObject, putAt, valueAt, type Json, type Path, type Value } from './units.ts';
+import { CompiledRule, isConflict, isObject, pathTokens, putAt, valueAt, type Json, type Path, type Value } from './units.ts';
 
 export type Node = { id: string; parents: string[]; generation: number };
 export type Graph = Map<string, Node>;
@@ -120,14 +120,14 @@ export const conflictRefOf = (prefix: string, into: string, version: string): st
 /** A printed path back into segments; an element's key field is the one the rule holds that list by (default `id`). */
 export function parsePrinted(text: string, content: Value, rule: CompiledRule): Path {
   const path: Path = [];
-  const tokens = text.match(/[^.[\]]+|\[[^\]]*\]/g) ?? [];
-  for (const token of tokens) {
-    if (token.startsWith('[')) {
+  for (const token of pathTokens(text)) {
+    if ('list' in token) throw new Error(`${text} names every element ([]); a place names one.`);
+    if ('at' in token) {
       const list = valueAt(content, path);
       const spec = rule.specAt(path, [list]);
-      path.push({ at: token.slice(1, -1), by: spec.way === 'sequence' ? spec.key ?? 'id' : 'id' });
+      path.push({ at: token.at, by: spec.way === 'sequence' ? spec.key ?? 'id' : 'id' });
     } else {
-      path.push({ key: token });
+      path.push({ key: 'key' in token ? token.key : token.name });
     }
   }
   return path;

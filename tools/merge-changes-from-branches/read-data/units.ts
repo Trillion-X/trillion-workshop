@@ -7,8 +7,10 @@
 //
 // NON-NEGOTIABLE INVARIANTS
 //   1. A path is a list of segments: an object key, or a sequence element named by its key field's value (printed
-//      `facts.cues[c-14].text`). A pattern is dotted text where `*` is one key, `**` any number of segments, `[]` each
-//      element of a list, and anything else a literal key; the empty pattern is the whole content.
+//      `facts.cues[c-14].text`; a key holding a dot, bracket or quote is printed quoted, `files["clip.mp4"]`, and an
+//      element key the same way, `[#"a]b"]`). A pattern is the same text where `*` is one key, `**` any number of
+//      segments, `[]` each element of a list, and anything else (bare or quoted) a literal key; the empty pattern is the
+//      whole content.
 //   2. The most specific matching pattern wins: the longest run of leading literal segments (`[]` counts as literal), then the
 //      most literal segments, then the fewest `**`, then the longest pattern, then text order. No match, or the way `shape`,
 //      gives the shape default: an object is `map`; a list whose elements are all objects holding a distinct `id` is
@@ -66,8 +68,68 @@ export const isConflict = (value: Value): boolean => isObject(value) && Object.p
 /** `facts.cues[c-14].text`; the whole content is the empty text. */
 export function printPath(path: Path): string {
   let text = '';
-  for (const seg of path) text += 'key' in seg ? (text === '' ? seg.key : `.${seg.key}`) : `[${seg.at}]`;
+  for (const seg of path) {
+    if ('key' in seg) text += PLAIN_KEY.test(seg.key) ? (text === '' ? seg.key : `.${seg.key}`) : `[${JSON.stringify(seg.key)}]`;
+    else text += PLAIN_AT.test(seg.at) ? `[${seg.at}]` : `[#${JSON.stringify(seg.at)}]`;
+  }
   return text;
+}
+
+/** A key printed bare: no dot, bracket or quote, not empty, and not a pattern word (`*`, `**`). Any other key is quoted. */
+const PLAIN_KEY = /^(?!\*{1,2}$)[^.[\]"]+$/;
+/** An element key printed bare in brackets: no closing bracket, not starting with a quote or #. Any other is quoted. */
+const PLAIN_AT = /^[^\]"#][^\]]*$/;
+
+export type PathToken = { name: string } | { key: string } | { at: string } | { list: true };
+
+/**
+ * The tokens of a printed path or a pattern (invariant 1): `a.b` bare keys, `["a.b"]` a quoted key (JSON string: any key,
+ * dots included), `[x]` an element by its key, `[#"x"]` a quoted element key, `[]` each element. The old dotted form reads
+ * as before; a quoted key is what lets a key hold a dot (`files["clip.mp4"]`).
+ */
+export function pathTokens(text: string): PathToken[] {
+  const tokens: PathToken[] = [];
+  const quoted = (from: number): { value: string; end: number } => {
+    let at = from + 1;
+    while (at < text.length && text[at] !== '"') at += text[at] === '\\' ? 2 : 1;
+    if (at >= text.length) throw new RuleError(`The path "${text}" opens a quoted key it never closes.`);
+    return { value: JSON.parse(text.slice(from, at + 1)), end: at + 1 };
+  };
+  let i = 0;
+  let expectName = true;
+  while (i < text.length) {
+    const c = text[i];
+    if (c === '.') {
+      if (expectName || i === text.length - 1) throw new RuleError(`The path "${text}" holds an empty key.`);
+      expectName = true;
+      i += 1;
+      continue;
+    }
+    if (c === '[') {
+      if (text[i + 1] === ']') { tokens.push({ list: true }); i += 2; }
+      else if (text[i + 1] === '"' || (text[i + 1] === '#' && text[i + 2] === '"')) {
+        const element = text[i + 1] === '#';
+        const { value, end } = quoted(i + (element ? 2 : 1));
+        if (text[end] !== ']') throw new RuleError(`The path "${text}" has no ] after a quoted key.`);
+        tokens.push(element ? { at: value } : { key: value });
+        i = end + 1;
+      } else {
+        const end = text.indexOf(']', i);
+        if (end < 0) throw new RuleError(`The path "${text}" opens [ and never closes it.`);
+        tokens.push({ at: text.slice(i + 1, end) });
+        i = end + 1;
+      }
+      expectName = false;
+      continue;
+    }
+    let end = i;
+    while (end < text.length && text[end] !== '.' && text[end] !== '[') end += 1;
+    tokens.push({ name: text.slice(i, end) });
+    i = end;
+    expectName = false;
+  }
+  if (expectName && text !== '') throw new RuleError(`The path "${text}" holds an empty key.`);
+  return tokens;
 }
 
 export type PSeg = { lit: string } | { any: '*' | '**' | '[]' };
@@ -75,18 +137,12 @@ type Pattern = { text: string; segs: PSeg[]; spec: UnitSpec };
 
 /** A pattern's segments (invariant 1). */
 export function parsePattern(text: string): PSeg[] {
-  if (text === '') return [];
-  const segs: PSeg[] = [];
-  for (const part of text.split('.')) {
-    let name = part;
-    let lists = 0;
-    while (name.endsWith('[]')) { name = name.slice(0, -2); lists += 1; }
-    if (name === '*' || name === '**') segs.push({ any: name });
-    else if (name !== '') segs.push({ lit: name });
-    else if (lists === 0) throw new RuleError(`The path pattern "${text}" holds an empty key.`);
-    for (let i = 0; i < lists; i += 1) segs.push({ any: '[]' });
-  }
-  return segs;
+  return pathTokens(text).map((token): PSeg => {
+    if ('list' in token) return { any: '[]' };
+    if ('key' in token) return { lit: token.key };
+    if ('at' in token) throw new RuleError(`The path pattern "${text}" names one element ([${token.at}]); a pattern names every element with [].`);
+    return token.name === '*' || token.name === '**' ? { any: token.name } : { lit: token.name };
+  });
 }
 
 function matches(segs: PSeg[], path: Path, si = 0, pi = 0): boolean {
