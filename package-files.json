@@ -34786,6 +34786,7 @@
    "at": "/opt/workflows"
   }
  ],
+ "tool:merge-changes-from-branches": [],
  "tool:mix-sound-layers": [
   {
    "package": "media-composition",
@@ -36298,7 +36299,9 @@
     "do-work/door-call.json",
     "do-work/kept-places.mjs",
     "do-work/mechanisms/given-credential.mjs",
-    "do-work/mechanisms/postgres-connection.mjs"
+    "do-work/mechanisms/postgres-connection.mjs",
+    "do-work/waiter-health.json",
+    "do-work/waiter-health.mjs"
    ],
    "at": "/opt/notice-when-something-shows-up"
   },

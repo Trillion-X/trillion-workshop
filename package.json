@@ -36,7 +36,6 @@
     "test-helpers/chromium.mjs",
     "test-helpers/customer-signup-observation.mjs",
     "test-helpers/sign-in-methods.json",
-    "test-helpers/workshop-self-resolve.mjs",
     "test-helpers/python-*"
   ],
   "scripts": {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
-import { importSource } from 'trillion-workshop/test-helpers/import-source-for-tests.mjs';
+import { importSource } from '../../../test-helpers/import-source-for-tests.mjs';
 
 const root = new URL('../', import.meta.url).pathname;
 

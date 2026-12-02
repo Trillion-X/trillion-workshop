@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { browserWithPasskeyDevice, createAccount } from 'trillion-workshop/test-helpers/passkey-account.mjs';
+import { browserWithPasskeyDevice, createAccount } from '../test-helpers/passkey-account.mjs';
 
 test('app proofs can load the exported account fixture and its packed local dependencies', () => {
   assert.equal(typeof browserWithPasskeyDevice, 'function');

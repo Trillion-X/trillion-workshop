@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import SIGN_IN_METHODS from 'trillion-workshop/test-helpers/sign-in-methods.json' with { type: 'json' };
+import SIGN_IN_METHODS from '../test-helpers/sign-in-methods.json' with { type: 'json' };
 
 test('installed consumers receive all sign-in work words and long-wait steps through the public DATA export', () => {
   const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -21,7 +21,7 @@ test('the page script and account proof read the same sign-in DATA owner', () =>
     const source = readFileSync(owner, 'utf8');
     const imported = /import\s+\w+\s+from\s+['"]([^'"]+sign-in-methods\.json)['"]/.exec(source)?.[1];
     assert.ok(imported, `${relative} reads the sign-in DATA`);
-    assert.equal(new URL(imported, owner).href, import.meta.resolve('trillion-workshop/test-helpers/sign-in-methods.json'));
+    assert.equal(new URL(imported, owner).href, import.meta.resolve('../test-helpers/sign-in-methods.json'));
   }
   for (const key of ['passkey_sign_in', 'passkey_create', 'code_finish', 'code_send', 'sign_up_finish', 'password_set', 'password_sign_in']) {
     assert.ok(SIGN_IN_METHODS.work[key], `${key} used by the page script has work words`);

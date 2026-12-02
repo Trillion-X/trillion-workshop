@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
-import { importSource } from 'trillion-workshop/test-helpers/import-source-for-tests.mjs';
+import { importSource } from '../test-helpers/import-source-for-tests.mjs';
 
 // The current agent owner imports Workshop TypeScript. Bundle the actual owners in memory because Node cannot
 // strip types from packages in node_modules; keep all three exports in one bundle so they share module state.

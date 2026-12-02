@@ -9,9 +9,6 @@
 // The bundle may take from a part only what its part.json declares public; a crossing stops the build.
 // A name a module asks of a local file that the file does not export stops the build (esbuild drops it silently).
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-// `trillion-workshop/...` is answered by this resolve hook from here on (nothing in node_modules links the Workshop to itself), so the
-// client's own files this build runs under node are imported after it, not statically with the lines above it.
-import '../../../../test-helpers/workshop-self-resolve.mjs';
 import { logoOf } from '../../../../tools/set-up-my-account/read-data/site-icon-url.mjs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { build, transform } from 'esbuild';

@@ -48,7 +48,7 @@ test('every current tool id is the payload id of a workshop tool record or a too
     for (const row of file.records ?? []) if (row?.payload?.id) ids.add(row.payload.id);
   }
   // A tool whose rows moved to a Workshop tool folder is read from the installed package (records/tool-folders.json).
-  const tools = fileURLToPath(new URL('./tools/', import.meta.resolve('trillion-workshop/package.json')));
+  const tools = fileURLToPath(new URL('./tools/', import.meta.resolve('../../../package.json')));
   for (const folder of readdirSync(tools)) {
     let file;
     try { file = JSON.parse(readFileSync(join(tools, folder, 'what-this-tool-does-and-how-to-run-it.json'), 'utf8')); } catch { continue; }

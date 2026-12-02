@@ -8,12 +8,12 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pythonForTests } from 'trillion-workshop/test-helpers/python-environment.mjs';
+import { pythonForTests } from '../../../test-helpers/python-environment.mjs';
 import { gitReaders } from '../../check-a-port-against-its-source/do-work/read-from-repositories.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 
 const folder = fileURLToPath(new URL('..', import.meta.url));
-const root = dirname(fileURLToPath(import.meta.resolve('trillion-workshop/package.json')));
+const root = dirname(fileURLToPath(import.meta.resolve('../../../package.json')));
 const here = join(folder, 'test');
 const python = pythonForTests('audio');
 const readers = gitReaders({ root });

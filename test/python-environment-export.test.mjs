@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { pythonProfile } from 'trillion-workshop/test-helpers/python-environment.mjs';
+import { pythonProfile } from '../test-helpers/python-environment.mjs';
 import { root } from '../test-helpers/tool-rows.mjs';
 
 if (process.argv[2] === 'profile-readback') {
