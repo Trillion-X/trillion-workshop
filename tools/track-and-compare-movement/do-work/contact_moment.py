@@ -1,6 +1,7 @@
 """The real contact moment of one swing: the sharp sound of the ball being struck, near the fastest wrist moment.
 
 USAGE: contact_moment.py --clip CLIP.mp4 --t0 S --t1 S --wrist-peak S --media-composition DIR [--tolerance 0.25] [--audio-lag 0]
+       [--sound KEPT.wav --duration S]
 
 The fastest wrist moment (describe_clip's peak_t) is only where the arm is quickest; the ball is struck a little before
 or after it. media-composition's do-work/find-action-moments.mjs finds a hit from a sharp sound (led by motion). This
@@ -21,6 +22,8 @@ import argparse, json, os, subprocess, sys
 FINDER = "find-action-moments.mjs"
 MIN_GAP_S = 0.05
 COUNT = 50
+MOTION_FLOOR = 0.75   # find-action-moments: strength = sound x (MOTION_FLOOR + (1 - MOTION_FLOOR) x motion)
+EVERY = 100000        # ask the sound-only pass for every candidate
 
 
 def finder_path(media_composition_dir):
@@ -31,16 +34,37 @@ def finder_path(media_composition_dir):
     raise FileNotFoundError(f"{FINDER} is not in {media_composition_dir}")
 
 
-def moments_between(clip_path, t0, t1, finder):
-    ran = subprocess.run(["node", finder, clip_path, "--from", str(t0), "--to", str(t1),
-                          "--count", str(COUNT), "--min-gap", str(MIN_GAP_S)],
-                         capture_output=True, text=True, check=False)
+def moments_between(clip_path, t0, t1, finder, *, sound=None, motion=True, count=COUNT, duration=None):
+    argv = ["node", finder, clip_path, "--from", str(t0), "--to", str(t1), "--count", str(count), "--min-gap", str(MIN_GAP_S)]
+    if sound:
+        argv += ["--sound", sound]
+    if not motion:
+        argv += ["--motion", "0"]
+    if duration:
+        argv += ["--duration", str(duration)]
+    ran = subprocess.run(argv, capture_output=True, text=True, check=False)
     if ran.returncode != 0:
         raise RuntimeError((ran.stderr or "the finder failed").strip().splitlines()[-1])
     return json.loads(ran.stdout.strip().splitlines()[-1])["moments"]
 
 
-def contact(clip_path, t0, t1, wrist_peak, media_composition_dir, tolerance_s=0.25, audio_lag_s=0.0):
+def motion_matters(moments, t0, t1, wrist_peak, tolerance_s):
+    """Whether reading the pictures could change contact()'s answer, judged from every sound-only candidate. It can
+    only when the finder's top COUNT by strength might leave a candidate out (more than COUNT candidates), or when a
+    candidate near the wrist peak other than the loudest one is at least MOTION_FLOOR as loud (motion could lift it
+    above the loudest). Otherwise the loudest near candidate wins at any motion, so the pictures are not read."""
+    if len(moments) > COUNT:
+        return True
+    near = [m for m in moments if m.get("sound", 0) > 0 and t0 <= m["time"] <= t1 and abs(m["time"] - wrist_peak) <= tolerance_s]
+    if len(near) < 2:
+        return False
+    loudest = max(m["sound"] for m in near)
+    return sum(1 for m in near if m["sound"] >= MOTION_FLOOR * loudest) > 1
+
+
+def contact(clip_path, t0, t1, wrist_peak, media_composition_dir, tolerance_s=0.25, audio_lag_s=0.0, sound=None, duration=None):
+    """sound: the video's sound kept apart and aligned to its timeline; the pictures are then read only for a window
+    where motion could change the answer (motion_matters), and the answer is the one reading the video gives."""
     if not (t1 > t0):
         raise ValueError(f"the window must end after it starts; it was {t0} to {t1}")
     fallback = min(max(float(wrist_peak), float(t0)), float(t1))
@@ -50,7 +74,14 @@ def contact(clip_path, t0, t1, wrist_peak, media_composition_dir, tolerance_s=0.
 
     finder = finder_path(media_composition_dir)  # a missing finder is a set-up fault, not a clip without a hit
     try:
-        moments = moments_between(clip_path, t0, t1, finder)
+        if sound:
+            moments = moments_between(clip_path, t0, t1, finder, sound=sound, motion=False, count=EVERY, duration=duration)
+            if motion_matters(moments, t0, t1, wrist_peak, tolerance_s):
+                moments = moments_between(clip_path, t0, t1, finder, sound=sound, duration=duration)
+            else:   # every candidate is in the top COUNT and the loudest near one wins: rank by sound, as motion would
+                moments = sorted(moments, key=lambda m: -m["sound"])
+        else:
+            moments = moments_between(clip_path, t0, t1, finder)
     except (RuntimeError, ValueError, KeyError) as err:
         return wrist(f"the hit finder could not read the clip ({err}); the wrist peak stands")
     sounds = [m for m in moments if m.get("sound", 0) > 0 and t0 <= m["time"] <= t1]
@@ -60,7 +91,8 @@ def contact(clip_path, t0, t1, wrist_peak, media_composition_dir, tolerance_s=0.
     if not near:
         gap = min(abs(m["time"] - wrist_peak) for m in sounds)
         return wrist(f"the nearest sharp sound is {gap:.2f} s from the wrist peak, outside the {tolerance_s} s tolerance")
-    best = max(near, key=lambda m: m["strength"])
+    best = max(near, key=lambda m: m["strength"]) if not sound or any(m.get("motion") is not None for m in near) \
+        else max(near, key=lambda m: m["sound"])
     at = min(max(best["time"] - float(audio_lag_s), float(t0)), float(t1))
     return {"time": round(at, 6), "source": "hit", "hit": best,
             "why": f"strongest sharp sound within {tolerance_s} s of the wrist peak, {best['time'] - wrist_peak:+.3f} s from it, "
@@ -76,9 +108,11 @@ def main():
     ap.add_argument("--media-composition", required=True)
     ap.add_argument("--tolerance", type=float, default=0.25)
     ap.add_argument("--audio-lag", type=float, default=0.0, help="seconds the hit sound arrives after contact in this recording")
+    ap.add_argument("--sound", help="the video's sound kept apart, aligned to its timeline (pictures are read only where motion matters)")
+    ap.add_argument("--duration", type=float, help="the video's length in seconds, so the video is not probed")
     a = ap.parse_args()
     try:
-        out = contact(a.clip, a.t0, a.t1, a.wrist_peak, a.media_composition, a.tolerance, a.audio_lag)
+        out = contact(a.clip, a.t0, a.t1, a.wrist_peak, a.media_composition, a.tolerance, a.audio_lag, a.sound, a.duration)
     except (ValueError, FileNotFoundError) as err:
         print(json.dumps({"error": str(err)}))
         return 1

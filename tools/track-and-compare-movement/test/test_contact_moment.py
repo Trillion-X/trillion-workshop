@@ -84,5 +84,25 @@ class ContactMoment(unittest.TestCase):
         self.assertIn("error", json.loads(ran.stdout.strip().splitlines()[-1]))
 
 
+
+class MotionMatters(unittest.TestCase):
+    """With the sound kept apart, the pictures are read only where motion could change the contact."""
+
+    def m(self, t, sound):
+        return {"time": t, "sound": sound, "strength": 0.75 * sound, "motion": None}
+
+    def test_one_clear_hit_needs_no_pictures(self):
+        self.assertFalse(cm.motion_matters([self.m(1.30, 1.0), self.m(1.42, 0.6)], 1.0, 2.0, 1.35, 0.25))
+
+    def test_a_close_rival_near_the_wrist_reads_the_pictures(self):
+        self.assertTrue(cm.motion_matters([self.m(1.30, 1.0), self.m(1.42, 0.8)], 1.0, 2.0, 1.35, 0.25))
+
+    def test_a_loud_sound_far_from_the_wrist_does_not_count(self):
+        self.assertFalse(cm.motion_matters([self.m(1.30, 0.5), self.m(1.90, 1.0)], 1.0, 2.0, 1.35, 0.25))
+
+    def test_more_candidates_than_the_finder_keeps_reads_the_pictures(self):
+        many = [self.m(1.0 + i * 0.01, 0.1) for i in range(cm.COUNT + 1)]
+        self.assertTrue(cm.motion_matters(many, 1.0, 2.0, 1.35, 0.25))
+
 if __name__ == "__main__":
     unittest.main()

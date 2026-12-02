@@ -23,7 +23,7 @@
  * 3. No guess: a stretch with no measurable sound or motion returns an empty list and `best: null`.
  * 4. Failures name what was wrong and exit non-zero.
  *
- * Usage: node find-action-moments.mjs VIDEO [--from S] [--to S] [--count N] [--min-gap S]
+ * Usage: node find-action-moments.mjs VIDEO [--from S] [--to S] [--count N] [--min-gap S] [--sound ADDRESS] [--motion 0] [--duration S]
  * Output (stdout, JSON): { duration, from, to, moments: [{ time, strength, sound, motion }], best: { time } | null }
  */
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -95,13 +95,23 @@ const meanAndDeviation = values => {
   return { mean, deviation };
 };
 
-/** The ranked action moments of one recording between `from` and `to` (source seconds). */
-export function findActionMoments(video, { from = 0, to, count = 5, minGap = 1 } = {}) {
-  const { duration, hasAudio } = probe(video);
+/**
+ * The ranked action moments of one recording between `from` and `to` (source seconds).
+ * sound: another address to read the sound from, on the video's timeline (a kept, aligned copy of the video's sound,
+ *   a small fraction of its bytes); the video is then probed only for its length and pictures.
+ * motion: false reads no pictures: every moment's motion is null and its strength is the sound's share at no motion
+ *   (MOTION_FLOOR x sound), so moments rank by sound alone. A caller uses it when motion cannot change the ranking it
+ *   needs (no rival sound within MOTION_FLOOR of the loudest), and reads the pictures only when it can.
+ * duration: the video's length when the caller knows it (with `sound`, the video is then not probed at all).
+ */
+export function findActionMoments(video, { from = 0, to, count = 5, minGap = 1, sound = null, motion: withMotion = true, duration: known = null } = {}) {
+  const probed = probe(sound || video);
+  const duration = Number(known) > 0 ? Number(known) : probed.duration;
+  const { hasAudio } = probed;
   const start = Math.max(0, Math.min(Number(from) || 0, duration));
   const end = Math.min(Number.isFinite(Number(to)) && Number(to) > start ? Number(to) : duration, duration);
   if (!(end > start)) throw new Error(`The stretch to search must end after it starts; it was ${from} to ${to}.`);
-  const motion = motionSeries(video, start, end - start);
+  const motion = withMotion ? motionSeries(video, start, end - start) : [];
   // Motion is scaled by a high percentile, not the single largest frame, so one burst (someone walking past the
   // lens) does not flatten every other moment to nothing.
   const motionScale = percentile(motion.map(point => point.value), 0.95);
@@ -111,7 +121,7 @@ export function findActionMoments(video, { from = 0, to, count = 5, minGap = 1 }
   };
   let candidates;
   if (hasAudio) {
-    const { flux } = frameEnergyFlux(audioSamples(video, start, end - start), HOP);
+    const { flux } = frameEnergyFlux(audioSamples(sound || video, start, end - start), HOP);
     const values = Array.from(flux);
     const fluxPeak = Math.max(0, ...values);
     const { mean, deviation } = meanAndDeviation(values);
@@ -120,8 +130,8 @@ export function findActionMoments(video, { from = 0, to, count = 5, minGap = 1 }
       ? peaks(values, timeOf, { floor: mean + 2 * deviation, minGap }).map(at => {
         const time = timeOf(at);
         const sound = values[at] / fluxPeak;
-        const moving = motionNear(time);
-        return { time, sound, motion: moving, strength: sound * (MOTION_FLOOR + (1 - MOTION_FLOOR) * moving) };
+        const moving = withMotion ? motionNear(time) : 0;
+        return { time, sound, motion: withMotion ? moving : null, strength: sound * (MOTION_FLOOR + (1 - MOTION_FLOOR) * moving) };
       })
       : [];
   } else {
@@ -136,18 +146,19 @@ export function findActionMoments(video, { from = 0, to, count = 5, minGap = 1 }
     .filter(moment => moment.time >= start && moment.time <= end)
     .sort((left, right) => right.strength - left.strength)
     .slice(0, Math.max(1, Math.floor(count)))
-    .map(moment => ({ time: round3(moment.time), strength: round3(moment.strength), sound: round3(moment.sound), motion: round3(moment.motion) }));
+    .map(moment => ({ time: round3(moment.time), strength: round3(moment.strength), sound: round3(moment.sound), motion: moment.motion === null ? null : round3(moment.motion) }));
   return { duration: round3(duration), from: round3(start), to: round3(end), moments, best: moments.length ? { time: moments[0].time } : null };
 }
 
 if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.argv[1])).href : '')) {
   const [video, ...rest] = process.argv.slice(2);
   const options = new Map();
-  for (let at = 0; at < rest.length; at += 2) options.set(rest[at].replace(/^--/, ''), Number(rest[at + 1]));
+  for (let at = 0; at < rest.length; at += 2) options.set(rest[at].replace(/^--/, ''), rest[at] === '--sound' ? rest[at + 1] : Number(rest[at + 1]));
   try {
     if (!video) throw new Error('usage: find-action-moments.mjs VIDEO [--from S] [--to S] [--count N] [--min-gap S]');
     process.stdout.write(`${JSON.stringify(findActionMoments(video, {
       from: options.get('from'), to: options.get('to'), count: options.get('count') ?? 5, minGap: options.get('min-gap') ?? 1,
+      sound: options.get('sound') ?? null, motion: options.get('motion') !== 0, duration: options.get('duration') ?? null,
     }))}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
