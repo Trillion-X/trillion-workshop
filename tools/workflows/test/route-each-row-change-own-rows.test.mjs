@@ -32,13 +32,13 @@ async function store(rows) {
 
 // A door that answers tool:run-sql-in-my-database from the store named by credential_name (a store not in `stores`
 // fails as a call that ran), the chooser itself, and wake:arrive by keeping what was told.
-function door(stores) {
+function door(stores, { wrappedChoice = false } = {}) {
   const calls = [], told = [], chose = [];
   return {
     calls, told, chose,
     async run(name, input) {
       calls.push({ name, input });
-      if (name === 'tool:choose-the-workflows-that-fire') { const answer = await chooseTheWorkflowsThatFire(input); chose.push(answer); return answer; }
+      if (name === 'tool:choose-the-workflows-that-fire') { const answer = await chooseTheWorkflowsThatFire(input); chose.push(answer); return wrappedChoice ? { result: answer } : answer; }
       if (name !== 'tool:run-sql-in-my-database') throw new Error(`no stand-in for ${name}`);
       const db = stores[input.credential_name];
       if (!db) throw Object.assign(new Error(`tool:run-sql-in-my-database did not finish: connect ECONNREFUSED (${input.credential_name})`), { outcome: 'committed' });
@@ -276,4 +276,18 @@ test('a router run without a reader setting can still tell installed workflows',
   assert.equal(run.status, 'completed', run.error_message);
   assert.deepEqual(d.calls.map(call => call.name), ['tool:choose-the-workflows-that-fire']);
   assert.deepEqual(byKind(d, 'workflow-chosen'), [KEEP, 'workflow:rewrite-a-broad-condition']);
+});
+
+test('the publication row starts once when the chooser answer is wrapped', async () => {
+  const publish = 'workflow:publish-engine-tools-to-the-workshop';
+  const landing = when('an engine tool landed', [
+    rule('where', 'is_any_of', [HOME]),
+    rule('place', 'is_any_of', ['landing_results']),
+    rule('change', 'is_any_of', ['added']),
+  ]);
+  const d = door({ [HOME]: await store([[publish, [landing], steps('select 1')]]) }, { wrappedChoice: true });
+  const run = await route(d, change(HOME, 'landing_results'));
+  assert.equal(run.status, 'completed', run.error_message);
+  assert.deepEqual(byKind(d, 'workflow-chosen-from-rows'), [publish]);
+  assert.ok(!byKind(d, 'workflow-chosen').includes(publish));
 });

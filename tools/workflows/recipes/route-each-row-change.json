@@ -249,7 +249,31 @@
                     "key": "choose",
                     "path": "output.chosen"
                   },
+                  "resolve_nested_bindings": true,
                   "transform": [
+                    {
+                      "op": "op:core.coalesce",
+                      "args": {
+                        "values": [
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "choose",
+                              "path": "output.chosen"
+                            }
+                          },
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "choose",
+                              "path": "output.result.chosen"
+                            }
+                          }
+                        ]
+                      }
+                    },
                     {
                       "op": "op:core.filter_where",
                       "args": {
@@ -297,7 +321,31 @@
                     "key": "choose",
                     "path": "output.chosen"
                   },
+                  "resolve_nested_bindings": true,
                   "transform": [
+                    {
+                      "op": "op:core.coalesce",
+                      "args": {
+                        "values": [
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "choose",
+                              "path": "output.chosen"
+                            }
+                          },
+                          {
+                            "$kind": "binding",
+                            "select": {
+                              "from": "steps",
+                              "key": "choose",
+                              "path": "output.result.chosen"
+                            }
+                          }
+                        ]
+                      }
+                    },
                     {
                       "op": "op:core.filter_where",
                       "args": {
