@@ -425,6 +425,32 @@ export function withComputerArgs(settings, values) {
  * run that failed is read this way, so work that merely talks about limits is never taken for one. */
 export const reachedLimit = (settings, words) => (settings.limit_patterns ?? []).some(pattern => new RegExp(pattern, 'im').test(String(words ?? '')));
 
+/** The line of a run's words in which the provider refused the login itself (settings.login_refused.patterns: an account
+ * or organisation refusal, never a task's own failure), or null. Such a login is rested and no next task is run on it, so a
+ * refused login never burns task after task (Dec 1 2026, 7:55-8:00 PM CST: "Your organization has disabled Claude
+ * subscription access for Claude Code" ended a run every 40-60 s and gave each task back). Pure. */
+export function loginRefusedLine(settings, words) {
+  const patterns = (settings.login_refused?.patterns ?? []).map(pattern => new RegExp(pattern, 'i'));
+  return String(words ?? '').split('\n').find(line => patterns.some(pattern => pattern.test(line)))?.trim().slice(0, 300) ?? null;
+}
+/** The board finding for one refused login (settings.login_refused.finding, its holes filled), one row per computer and
+ * login: the same row is counted again by each refusal, and marked Done when a run on that login finishes a task. Pure. */
+export function loginRefusedFinding(settings, { computer, login, ai, said, at }) {
+  const rules = settings.login_refused.finding;
+  const slug = text => String(text).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const values = { computer, login, ai, said, computer_slug: slug(computer), login_slug: slug(login) };
+  return { id: fill(rules.id, values), title: fill(rules.title, values).slice(0, 300), description: fill(rules.description, values),
+    labels: rules.labels, details: { computer, login, ai, said, at, found_by: rules.found_by } };
+}
+/** An AI row's own environment (`env`, names to text), checked. Pure. */
+export function envOf(ai) {
+  const env = ai.env ?? {};
+  if (!env || typeof env !== 'object' || Array.isArray(env) || !Object.values(env).every(value => typeof value === 'string')) {
+    throw new Error(`The AI row ${ai.id} names an env that is not names to text.`);
+  }
+  return env;
+}
+
 /** The chat row whose source_prefix starts this source id, with the session id after it. */
 export function chatOf(settings, source_id) {
   const row = settings.chats.find(item => typeof source_id === 'string' && source_id.startsWith(item.source_prefix));
@@ -576,7 +602,7 @@ export function plan({ open, agents, settings, started, today, running, chats, a
       if (!ai) { leave('no chosen AI is installed here'); continue; }
       const prompt = fill(item.task ? settings.prompts.task : settings.prompts.claim, { handoff_id: item.handoff_id, agent_id, computer, take_tool: settings.tasks?.take_tool, move_tool: settings.tasks?.move_tool, finish_tool: settings.tasks?.finish_tool, continuation: item.continuation ? JSON.stringify(item.continuation) : 'none', do: item.asks?.do ?? requestedOutcome(item) ?? '', given: givenOf(item), submit: JSON.stringify(item.asks?.submit ?? null), result_file: resultFileOf(settings, item.handoff_id) });
       job = { handoff_id: item.handoff_id, mode: 'claim', agent_id, cwd: home(settings.working_folder), prompt,
-        command: ai.command.map(part => fill(part, { prompt })), ai_id: ai.id, work_mcp: ai.work_mcp };
+        command: ai.command.map(part => fill(part, { prompt })), ai_id: ai.id, work_mcp: ai.work_mcp, ...(ai.env ? { env: envOf(ai) } : {}) };
     }
     if (start.length >= (own(item) ? slots : room)) { leave(!own(item) && settings.daily_cap - today <= 0 ? 'daily cap reached' : 'no free slot now'); continue; }
     if (item.task) {
@@ -1101,7 +1127,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     const replyPath = job.mode === 'turn' ? join(folder, 'runs', `${encodeURIComponent(job.handoff_id)}.out`) : null;
     const replyOut = replyPath ? openSync(replyPath, 'w') : out;
     let child;
-    try { child = spawnRun(program, job.command.slice(1), { cwd: job.cwd, env: { ...childEnv(), ...auth.env }, stdio: [job.stdin === undefined ? 'ignore' : 'pipe', replyOut, out] }); } catch (error) {
+    try { child = spawnRun(program, job.command.slice(1), { cwd: job.cwd, env: { ...childEnv(), ...(job.env ?? {}), ...auth.env }, stdio: [job.stdin === undefined ? 'ignore' : 'pipe', replyOut, out] }); } catch (error) {
       closeSync(out);
       if (replyPath) closeSync(replyOut);
       endLogin(auth, job, log, records);
@@ -1185,6 +1211,24 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
         log({ did: released ? 'released' : 'release waits for the account', handoff_id: job.handoff_id, code });
         return { handoff_id: job.handoff_id, code, finished: false, released };
       }
+      // A run the provider refused its login itself (login_refused.patterns) rests that login for login_refused.rest_hours and
+      // keeps one finding on the board for it; the task is given back without counting an attempt, and no further task runs
+      // on that login, so a refused login never burns the queue task after task.
+      const refusedLine = code !== 0 ? loginRefusedLine(settings, said) : null;
+      if (refusedLine) {
+        notAnAttempt(job, records);
+        rest(job.rests_as, new Date(now().getTime() + settings.login_refused.rest_hours * 3_600_000).toISOString(), fill(settings.words.rested_because, { said: refusedLine }));
+        trouble(job.ai_id, fill(settings.words.login_refused_trouble, { login: job.rests_as, said: refusedLine }));
+        if (call.tasks) {
+          try { await call('/findings/keep', loginRefusedFinding(settings, { computer, login: job.rests_as, ai: job.ai_id, said: refusedLine, at: now().toISOString() })); }
+          catch (error) { log({ did: 'login refusal finding waits', login: job.rests_as, error: String(error?.message ?? error) }); }
+        }
+        const released = await releaseHeld(call, settings, job, fill(settings.words.released_login_refused, { login: job.rests_as, said: refusedLine }));
+        records.update(job.handoff_id, { login_refused: true, ...(released ? {} : { release_pending: true }) });
+        log({ did: 'AI login refused', ai: job.ai_id, login: job.rests_as, handoff_id: job.handoff_id, said: refusedLine, released });
+        await republish();
+        return { handoff_id: job.handoff_id, code, finished: false, login_refused: true };
+      }
       // An AI that reached its usage limit rests until the reset its words name (limit_reset; else limit_rest_hours from
       // now); its task is given back and planned again, and the next of the person's chosen AIs runs work meanwhile (chosenAi).
       if (code !== 0 && reachedLimit(settings, said)) {
@@ -1226,6 +1270,12 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
       }
       // A run that finished its task shows its AI works: an earlier failure to start or timeout leaves the card.
       if (finished && settings.trouble?.[job.ai_id]) { trouble(job.ai_id, null); await republish(); }
+      // A login that finished a task works again: its refusal finding, if one is open, is marked Done.
+      if (finished && call.tasks) {
+        const { id } = loginRefusedFinding(settings, { computer, login: job.rests_as, ai: job.ai_id, said: '', at: '' });
+        try { await call('/findings/settle', { id, at: now().toISOString() }); }
+        catch (error) { log({ did: 'login refusal finding settle waits', login: job.rests_as, error: String(error?.message ?? error) }); }
+      }
       log({ did: finished ? 'finished' : 'ended unfinished', handoff_id: job.handoff_id, code, summary: read?.summary ?? null });
       return { handoff_id: job.handoff_id, code, finished, ...(!finished ? { released } : {}) };
     }));
@@ -1383,6 +1433,26 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
       const { result, kept } = await act(rules.finish_tool, { as: body.agent_id, id: body.handoff_id, taken_at: body.taken_at, result: body.result, check: body.check }, randomUUID());
       if (!kept) throw new Error('The task changed before its finish was written; the next pass reads it again.');
       return { result };
+    }
+    // A finding on the board is a task record of the store (its id the finding's own): kept once and counted again by each
+    // repeat (reopened when it was closed), and marked Done when what it found is over. Each write is conditioned on the
+    // record as read, like every task move.
+    if (path === '/findings/keep' || path === '/findings/settle') {
+      const before = await operation('@own-records', 'records:read', { id: body.id });
+      const closed = value => ['Done', 'Not needed'].includes(value?.status);
+      let value;
+      if (path === '/findings/settle') {
+        if (!before || closed(before)) return { kept: false };
+        value = { ...before, status: 'Done', ok_again_at: body.at, changed_at: body.at };
+      } else {
+        const at = body.details.at;
+        value = before
+          ? { ...before, status: closed(before) ? 'To do' : before.status, ...body.details, first_at: before.first_at ?? at, last_at: at, times: (before.times ?? 1) + 1, changed_at: at }
+          : { title: body.title, description: body.description, status: 'To do', labels: body.labels, ...body.details, first_at: at, last_at: at, times: 1,
+            made_at: at, changed_at: at, created_at: at.slice(0, 10) };
+      }
+      await operation('@own-records', 'records:write', { records: [{ id: body.id, type: rules.kind, value, expected: before ? { type: rules.kind, value: before } : null }] });
+      return { kept: true };
     }
     if (path === '/handoffs/resume') {
       const { result, kept } = await act(rules.move_tool, { as: body.agent_id, id: body.handoff_id, action: 'resume', because: body.because }, randomUUID());

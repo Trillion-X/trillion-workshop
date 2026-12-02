@@ -191,3 +191,51 @@ test('with take_unassigned_when empty, a task handed to nobody is not taken; one
   const { start } = plan({ open, agents: [], settings, started: new Map(), today: 0, running: 0, chats: new Map(), agent_id: 'ai:take-open-work-mac', computer: 'Mac', now: NOW });
   assert.deepEqual(start.map(item => item.handoff_id), ['mine']);
 });
+
+test('a login its provider refuses rests at once, keeps one board finding and runs no next task on it; a finished task settles it', async () => {
+  const folder = tempFolder(join(tmpdir(), 'login-refused-'));
+  mkdirSync(join(folder, 'runs'), { recursive: true });
+  const calls = [];
+  const task = id => ({ ...job(id), task: true, assignees: [], priority: 'medium', sent_at: NOW, sent_by: 'ai:sender' });
+  let finishes = false;
+  const call = async (path, body) => {
+    calls.push([path, body]);
+    if (path === '/handoffs/open-page') return { work: [task('t1'), task('t2')], agents: [], next_after: null };
+    if (path === '/handoffs/take') return { handoff: { handoff_id: body.handoff_id, state: 'taken', taken_at: NOW } };
+    if (path === '/handoffs/read') return { handoff: { handoff_id: body.handoff_id, state: finishes ? 'finished' : 'taken', taken_by: 'ai:take-open-work-macbook-pro-3', taken_at: NOW } };
+    if (path === '/handoffs/release') return { moved: true };
+    return {};
+  };
+  call.tasks = true;
+  const started = [];
+  const spawnRun = (command, args, options) => {
+    started.push(options.env.CLAUDE_CODE_OAUTH_TOKEN);
+    const listeners = {};
+    for (const file of readdirSync(join(folder, 'runs'))) writeFileSync(join(folder, 'runs', file), finishes ? 'done\n' : 'Your organization has disabled Claude subscription access for Claude Code · Use an Anthropic API key instead\n');
+    setTimeout(() => listeners.close?.(finishes ? 0 : 1), 5);
+    return { pid: process.pid, on: (name, fn) => { listeners[name] = fn; } };
+  };
+  const scoped = { ...settings, state_folder: folder, resting: {}, resting_because: {}, tasks: { ...settings.tasks, take_unassigned_when: [{}] }, ai_auth: { claude: { ...POOL, claude_token_names: ['login-5'] } } };
+  const pass = await runPass({ locate: located, settings: scoped, call, computer: 'MacBook Pro (3)', spawnRun, now: () => new Date(NOW) });
+  await Promise.all(pass.runs);
+  // The one login is rested for login_refused.rest_hours, the task goes back without counting an attempt, and one finding is kept.
+  const kept = JSON.parse(readFileSync(join(folder, 'resting.json'), 'utf8'));
+  assert.equal(kept['login-5'].until, new Date(Date.parse(NOW) + settingsFile.login_refused.rest_hours * 3_600_000).toISOString());
+  assert.match(kept['login-5'].because ?? JSON.stringify(kept), /disabled Claude subscription access/);
+  const findings = calls.filter(([path]) => path === '/findings/keep').map(([, body]) => body);
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].id, 'finding-ai-login-refused-macbook-pro-3-login-5');
+  assert.deepEqual(findings[0].labels, ['finding', 'ai-login-refused', 'take-given-tasks-on-this-computer']);
+  assert.match(calls.find(([path]) => path === '/handoffs/release')[1].because, /refused the login login-5 itself/);
+  assert.equal(startedRecords(folder).all().get('t1').executor_starts, 0, 'a refused login is not one of the task\'s attempts');
+  // The next pass finds the only login resting and starts nothing: no task after task on a refused login.
+  const next = await runPass({ locate: located, settings: { ...scoped, resting: { 'login-5': kept['login-5'].until } }, call, computer: 'MacBook Pro (3)', spawnRun, now: () => new Date(Date.parse(NOW) + 120_000) });
+  await Promise.all(next.runs);
+  assert.equal(started.length, 1, 'one run only on the refused login');
+  // Once the login works again, a finished task marks the finding Done.
+  finishes = true;
+  const later = new Date(Date.parse(kept['login-5'].until) + 60_000);
+  const fixed = await runPass({ locate: located, settings: { ...scoped, resting: {} }, call, computer: 'MacBook Pro (3)', spawnRun, now: () => later });
+  await Promise.all(fixed.runs);
+  assert.deepEqual(calls.filter(([path]) => path === '/findings/settle').map(([, body]) => body.id), ['finding-ai-login-refused-macbook-pro-3-login-5']);
+});

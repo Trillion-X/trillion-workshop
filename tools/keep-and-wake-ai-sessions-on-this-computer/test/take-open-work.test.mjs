@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { accountCaller, actedFor, chatOf, eachLine, findChats, limitResetAt, listOpenWork, readPage, plan, releaseHeld, resultFileOf, restUntil, runPass, startedRecords, tailOf, takerCard, takesUnassigned, withComputerArgs, withWorkMcp } from '../harness/take-open-work.mjs';
+import { accountCaller, actedFor, chatOf, envOf, eachLine, findChats, limitResetAt, listOpenWork, readPage, plan, releaseHeld, resultFileOf, restUntil, runPass, startedRecords, tailOf, takerCard, takesUnassigned, withComputerArgs, withWorkMcp } from '../harness/take-open-work.mjs';
 import { runTriage } from '../harness/triage-open-work.mjs';
 import settingsFile from '../harness/take-open-work.json' with { type: 'json' };
 
@@ -1061,4 +1061,13 @@ test('task missing original recovery fence stays pending across a pass without a
   assert.equal(current.status, 'In progress');
   assert.equal(current.taken_at, '2026-11-07T12:00:00.000Z');
   assert.equal(f.calls.filter(row => row.method === 'tools:run').length, 0);
+});
+
+test('an AI row may name its own environment, which the job it starts carries (Codex reads its settings from CODEX_HOME)', () => {
+  const codex = { id: 'codex', label: 'Codex', command: ['codex', 'exec', '{prompt}'], env: { CODEX_HOME: '/home/someone/.codex' } };
+  const scoped = { ...settings, use_ai: 'codex', ais: [codex], max_concurrent: 10, tasks: { ...settings.tasks, take_unassigned_when: [{}] } };
+  const open = [job('t1', { task: true, assignees: [], priority: 'medium', sent_at: NOW, sent_by: 'ai:sender' })];
+  assert.deepEqual(plan({ ...base, agent_id: 'ai:take-open-work-mac', open, settings: scoped }).start[0].env, { CODEX_HOME: '/home/someone/.codex' });
+  assert.equal(plan({ ...base, agent_id: 'ai:take-open-work-mac', open, settings: { ...scoped, ais: [{ ...codex, env: undefined }] } }).start[0].env, undefined);
+  assert.throws(() => envOf({ id: 'x', env: { A: 1 } }), /names an env that is not names to text/);
 });
