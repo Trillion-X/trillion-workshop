@@ -25,12 +25,12 @@ const sqlIn = (database, text) => { const done = docker(['exec', '-i', container
 const shims = mkdtempSync(join(tmpdir(), 'set-up-postgres-role-shims-'));
 const creds = mkdtempSync(join(tmpdir(), 'set-up-postgres-role-creds-'));
 mkdirSync(shims, { recursive: true });
-writeFileSync(join(shims, 'psql'), `#!/bin/sh\nexec docker exec -i -e PG_ROLE -e PG_PASSWORD -e PG_DATABASE -e PG_MAKES_ROLES -e PG_MAKES_DATABASES -e PG_ACTS_AS -e PG_ROLE_SETTINGS ${container} psql -U postgres "$@"\n`);
+writeFileSync(join(shims, 'psql'), `#!/bin/sh\nexec docker exec -i -e PG_ROLE -e PG_PASSWORD -e PG_DATABASE -e PG_MAKES_ROLES -e PG_MAKES_DATABASES -e PG_ACTS_AS -e PG_ROLE_SETTINGS -e PG_RETIRES ${container} psql -U postgres "$@"\n`);
 chmodSync(join(shims, 'psql'), 0o755);
 
-const run = (database, actsAs) => {
+const run = (database, actsAs, retires = '') => {
   writeFileSync(join(creds, 'login'), `postgresql://example_login:example-password@127.0.0.1/${database}`);
-  return spawnSync('sh', [script], { encoding: 'utf8', env: { PATH: `${shims}:${process.env.PATH}`, CREDENTIALS_DIRECTORY: creds, SECRET_NAME: 'login', PG_ACTS_AS: actsAs } });
+  return spawnSync('sh', [script], { encoding: 'utf8', env: { PATH: `${shims}:${process.env.PATH}`, CREDENTIALS_DIRECTORY: creds, SECRET_NAME: 'login', PG_ACTS_AS: actsAs, PG_RETIRES: retires } });
 };
 const loginSetting = (database) => sql(`SELECT COALESCE((SELECT s FROM pg_db_role_setting d, unnest(d.setconfig) s WHERE d.setdatabase = (SELECT oid FROM pg_database WHERE datname = '${database}') AND d.setrole = (SELECT oid FROM pg_roles WHERE rolname = 'example_login') AND s LIKE 'role=%'), '')`);
 
@@ -79,3 +79,72 @@ test('set-up-postgres-role refuses an acts-as role that reads nothing, and sets 
   assert.equal(fresh.status, 0, fresh.stderr);
   assert.equal(loginSetting('fresh_database'), 'role=new_owner');
 });
+
+// PG_RETIRES (Dec 2 2026): after a pursuit's databases were renamed, each database had two acts-as roles: the
+// pre-rename one owned the tables and every login acted as it, the new-name one read nothing. The owner unit retires the old
+// role into the one named after the database, in one transaction, and a retirement that cannot finish changes nothing.
+const runAs = (login, database, actsAs, retires) => {
+  writeFileSync(join(creds, 'login'), `postgresql://${login}:example-password@127.0.0.1/${database}`);
+  return spawnSync('sh', [script], { encoding: 'utf8', env: { PATH: `${shims}:${process.env.PATH}`, CREDENTIALS_DIRECTORY: creds, SECRET_NAME: 'login', PG_ACTS_AS: actsAs, PG_RETIRES: retires } });
+};
+const sqlAt = (database, text) => { const done = docker(['exec', '-i', container, 'psql', '-U', 'postgres', '-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-d', database], text); assert.equal(done.status, 0, done.stderr); return done.stdout.trim(); };
+
+test('set-up-postgres-role retires an old acts-as role into the role named after the database, or changes nothing', { skip: haveDocker ? false : `needs Docker with ${image}` }, async (t) => {
+  for (let tries = 0; tries < 40 && docker(['inspect', container]).status === 0; tries++) await new Promise(done => setTimeout(done, 250));
+  assert.equal(docker(['run', '-d', '--rm', '--name', container, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', image]).status, 0);
+  t.after(() => docker(['kill', container]));
+  for (let tries = 0; tries < 60 && docker(['exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres']).status !== 0; tries++) await new Promise(done => setTimeout(done, 500));
+  sql(`CREATE ROLE old_owner LOGIN; CREATE ROLE new_owner LOGIN; CREATE ROLE reader_role; CREATE ROLE acting_login LOGIN;
+       CREATE DATABASE renamed_database OWNER old_owner; GRANT old_owner TO acting_login WITH INHERIT TRUE, SET TRUE;
+       ALTER ROLE acting_login IN DATABASE renamed_database SET role = 'old_owner'; GRANT reader_role TO old_owner;
+       ALTER ROLE old_owner IN DATABASE renamed_database SET lock_timeout = '60s';`);
+  sqlAt('renamed_database', `SET ROLE old_owner;
+    CREATE TABLE public.things (id int, secret text); CREATE VIEW public.recent AS SELECT id FROM public.things; CREATE SEQUENCE public.counter;
+    CREATE SCHEMA kept; CREATE TABLE kept.rows (id int); CREATE FUNCTION public.answer() RETURNS int LANGUAGE sql AS 'SELECT 42';
+    GRANT SELECT ON public.things TO reader_role; GRANT SELECT (id) ON public.things TO acting_login;
+    ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO reader_role; ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+    ALTER TABLE public.things ENABLE ROW LEVEL SECURITY; CREATE POLICY seen ON public.things TO old_owner, reader_role USING (true);
+    RESET ROLE; CREATE TABLE public.kept_by_the_server (id int); GRANT SELECT, INSERT ON public.kept_by_the_server TO old_owner;
+    ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT SELECT ON TABLES TO old_owner;`);
+
+  // A role that is the one taking its place is refused before anything is written.
+  const itself = runAs('new_owner', 'renamed_database', '', 'new_owner');
+  assert.equal(itself.status, 3, itself.stderr);
+  assert.match(itself.stderr, /PG_RETIRES names new_owner, which is the role that takes its place/);
+
+  // An old role that still owns something in another database: the transaction rolls back and nothing moved.
+  sql(`CREATE DATABASE elsewhere OWNER postgres;`);
+  sqlAt('elsewhere', `CREATE TABLE public.held_there (id int); ALTER TABLE public.held_there OWNER TO old_owner;`);
+  const blocked = runAs('new_owner', 'renamed_database', '', 'old_owner');
+  assert.notEqual(blocked.status, 0, 'a retirement that cannot drop the role fails');
+  assert.match(blocked.stderr, /old_owner/);
+  assert.equal(sqlAt('renamed_database', `SELECT tableowner FROM pg_tables WHERE tablename = 'things'`), 'old_owner', 'nothing moved');
+  assert.equal(sql(`SELECT count(*) FROM pg_roles WHERE rolname = 'old_owner'`), '1');
+  sqlAt('elsewhere', `ALTER TABLE public.held_there OWNER TO postgres;`);
+
+  const retired = runAs('new_owner', 'renamed_database', '', 'old_owner');
+  assert.equal(retired.status, 0, retired.stderr);
+  assert.equal(sql(`SELECT count(*) FROM pg_roles WHERE rolname = 'old_owner'`), '0', 'the old role is gone');
+  assert.equal(sql(`SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'renamed_database'`), 'new_owner');
+  assert.equal(sqlAt('renamed_database', `SELECT string_agg(DISTINCT pg_get_userbyid(relowner), ',') FROM pg_class WHERE relname IN ('things', 'recent', 'counter', 'rows')`), 'new_owner');
+  assert.equal(sqlAt('renamed_database', `SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'kept'`), 'new_owner');
+  assert.equal(sqlAt('renamed_database', `SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE proname = 'answer'`), 'new_owner');
+  assert.equal(sqlAt('renamed_database', `SELECT has_table_privilege('new_owner', 'public.kept_by_the_server', 'SELECT') AND has_table_privilege('new_owner', 'public.kept_by_the_server', 'INSERT')`), 't', 'a grant on another owner\'s table is carried');
+  assert.equal(sqlAt('renamed_database', `SELECT has_table_privilege('reader_role', 'public.things', 'SELECT') AND has_column_privilege('acting_login', 'public.things', 'id', 'SELECT')`), 't', 'grants the old role gave stay');
+  assert.equal(sqlAt('renamed_database', `SELECT array_to_string(ARRAY(SELECT pg_get_userbyid(x) FROM unnest(polroles) x ORDER BY 1), ',') FROM pg_policy WHERE polname = 'seen'`), 'new_owner,reader_role');
+  assert.equal(sqlAt('renamed_database', `SELECT count(*) FROM pg_default_acl d, aclexplode(d.defaclacl) a WHERE d.defaclrole = 'new_owner'::regrole AND d.defaclobjtype = 'r' AND a.grantee = 'reader_role'::regrole`), '1', 'its default grants are carried');
+  assert.equal(sqlAt('renamed_database', `SELECT count(*) FROM pg_default_acl d, aclexplode(d.defaclacl) a WHERE d.defaclrole = 'new_owner'::regrole AND d.defaclobjtype = 'f' AND a.grantee = 0`), '0', 'its default revoke is carried');
+  assert.equal(sqlAt('renamed_database', `SELECT count(*) FROM pg_default_acl d, aclexplode(d.defaclacl) a WHERE d.defaclrole = 'postgres'::regrole AND a.grantee = 'new_owner'::regrole`), '1', 'a default that granted to it grants to the new role');
+  assert.equal(loginSettingOf('acting_login', 'renamed_database'), 'role=new_owner', 'the login now acts as the new role');
+  assert.equal(sql(`SELECT pg_has_role('acting_login', 'new_owner', 'MEMBER') AND pg_has_role('new_owner', 'reader_role', 'MEMBER')`), 't');
+  assert.equal(sql(`SELECT s FROM pg_db_role_setting d, unnest(d.setconfig) s WHERE d.setrole = 'new_owner'::regrole AND s LIKE 'lock_timeout=%'`), 'lock_timeout=60s');
+
+  // The same run again changes nothing.
+  const again = runAs('new_owner', 'renamed_database', '', 'old_owner');
+  assert.equal(again.status, 0, again.stderr);
+  assert.equal(loginSettingOf('acting_login', 'renamed_database'), 'role=new_owner');
+});
+
+function loginSettingOf(login, database) {
+  return sql(`SELECT COALESCE((SELECT s FROM pg_db_role_setting d, unnest(d.setconfig) s WHERE d.setdatabase = (SELECT oid FROM pg_database WHERE datname = '${database}') AND d.setrole = (SELECT oid FROM pg_roles WHERE rolname = '${login}') AND s LIKE 'role=%'), '')`);
+}

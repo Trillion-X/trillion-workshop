@@ -18,6 +18,18 @@
 # Environment= word), as idle_in_transaction_session_timeout=300s,lock_timeout=60s: a transaction left open five minutes is ended and a lock
 # wait ends after one minute, for that role alone. Each named setting is set again at every run; a setting not named is left as it is.
 # Empty or absent: none.
+# PG_RETIRES=OLD_ROLE[ OLD_ROLE...] retires those roles into the role that owns DATABASE (PG_ACTS_AS, else the login), so
+# a database renamed keeps one role named after it: in DATABASE, in one transaction, it reassigns everything each old role
+# owns (REASSIGN OWNED, the database too), gives the owning role every right granted to the old one on the database's
+# objects (tables, columns, sequences, schemas, routines, types, the database, languages, foreign wrappers and servers,
+# large objects, tablespaces), carries the old role's default privileges and the defaults that grant to it, gives the
+# owning role to every member of the old one with the same options and the old one's own memberships to the owning
+# role, points every login's `role` setting that names the old role at the owning role, carries the old role's own
+# settings, rewrites every row-security policy that names it, then DROP OWNED and DROP ROLE. Any failure (an old role
+# that still owns something in another database) rolls the whole transaction back and the run fails; an old role that
+# no longer exists is passed over, so a second run changes nothing. It refuses, changing nothing, an old role that is the
+# owning role, the login itself or a superuser (Dec 2 2026: after a pursuit's databases were renamed, each
+# database had two acts-as roles and every login acted as the pre-rename one).
 set -eu
 url=$(cat "$CREDENTIALS_DIRECTORY/$SECRET_NAME")
 rest=${url#*://}
@@ -32,7 +44,8 @@ PG_MAKES_ROLES=${PG_MAKES_ROLES:-no}
 PG_MAKES_DATABASES=${PG_MAKES_DATABASES:-no}
 PG_ACTS_AS=${PG_ACTS_AS:-}
 PG_ROLE_SETTINGS=${PG_ROLE_SETTINGS:-}
-export PG_ROLE PG_PASSWORD PG_DATABASE PG_MAKES_ROLES PG_MAKES_DATABASES PG_ACTS_AS PG_ROLE_SETTINGS
+PG_RETIRES=${PG_RETIRES:-}
+export PG_ROLE PG_PASSWORD PG_DATABASE PG_MAKES_ROLES PG_MAKES_DATABASES PG_ACTS_AS PG_ROLE_SETTINGS PG_RETIRES
 exec psql -X -q -v ON_ERROR_STOP=1 -d postgres -f - <<'SQL'
 \getenv role PG_ROLE
 \getenv password PG_PASSWORD
@@ -41,6 +54,7 @@ exec psql -X -q -v ON_ERROR_STOP=1 -d postgres -f - <<'SQL'
 \getenv makes_databases PG_MAKES_DATABASES
 \getenv acts_as PG_ACTS_AS
 \getenv role_settings PG_ROLE_SETTINGS
+\getenv retires PG_RETIRES
 SELECT format('DO $refuse$ BEGIN RAISE EXCEPTION %L; END $refuse$', format('Refused: login role %s is named as the role it would act as. A role cannot be a member of itself, so its PG_ACTS_AS must be empty or another role. Nothing was changed.', :'role')) WHERE :'acts_as' = :'role' \gexec
 SELECT format('CREATE ROLE %I LOGIN', :'role') WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'role') \gexec
 SELECT format('ALTER ROLE %I PASSWORD %L', :'role', :'password') \gexec
@@ -49,6 +63,39 @@ SELECT format('ALTER ROLE %I %s', :'role', CASE WHEN :'makes_databases' = 'yes' 
 SELECT format('CREATE DATABASE %I OWNER %I', :'database', COALESCE(NULLIF(:'acts_as', ''), :'role')) WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'database') \gexec
 SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC', :'database') \gexec
 SELECT format('GRANT %I TO %I WITH ADMIN TRUE, INHERIT FALSE, SET FALSE', r.rolname, :'role') FROM pg_roles r WHERE :'makes_roles' = 'yes' AND NOT r.rolsuper AND r.rolname <> :'role' AND NOT pg_has_role(r.oid, :'role', 'MEMBER') AND has_database_privilege(r.oid, :'database', 'CONNECT') \gexec
+SELECT :'retires' <> '' AS has_retires \gset
+\if :has_retires
+SELECT COALESCE(NULLIF(:'acts_as', ''), :'role') AS taker \gset
+SELECT format('DO $refuse$ BEGIN RAISE EXCEPTION %L; END $refuse$', format('Refused: PG_RETIRES names %s, which %s. Nothing was changed.', old, CASE WHEN old = :'taker' THEN 'is the role that takes its place' WHEN old = :'role' THEN 'is this login itself' ELSE 'is a superuser' END)) FROM string_to_table(:'retires', ' ') AS old WHERE old = :'taker' OR old = :'role' OR EXISTS (SELECT FROM pg_roles WHERE rolname = old AND rolsuper) \gexec
+SELECT format('DO $refuse$ BEGIN RAISE EXCEPTION %L; END $refuse$', format('Refused: PG_RETIRES would give the place of %s to role %s, which does not exist. Nothing was changed.', :'retires', :'taker')) WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'taker') \gexec
+\connect :"database"
+BEGIN;
+CREATE TEMP TABLE retiring ON COMMIT DROP AS SELECT r.oid, r.rolname FROM string_to_table(:'retires', ' ') AS old JOIN pg_roles r ON r.rolname = old;
+SELECT format('REASSIGN OWNED BY %I TO %I', rolname, :'taker') FROM retiring \gexec
+SELECT format('GRANT %s ON %s %s TO %I%s', a.privilege_type, CASE WHEN c.relkind = 'S' THEN 'SEQUENCE' ELSE 'TABLE' END, c.oid::regclass, :'taker', CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END) FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) AS a JOIN retiring o ON o.oid = a.grantee \gexec
+SELECT format('GRANT %s (%I) ON TABLE %s TO %I%s', a.privilege_type, t.attname, t.attrelid::regclass, :'taker', CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END) FROM pg_attribute t CROSS JOIN LATERAL aclexplode(t.attacl) AS a JOIN retiring o ON o.oid = a.grantee WHERE NOT t.attisdropped \gexec
+SELECT format('GRANT %s ON SCHEMA %I TO %I%s', a.privilege_type, n.nspname, :'taker', CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END) FROM pg_namespace n CROSS JOIN LATERAL aclexplode(n.nspacl) AS a JOIN retiring o ON o.oid = a.grantee \gexec
+SELECT format('GRANT %s ON ROUTINE %s TO %I%s', a.privilege_type, p.oid::regprocedure, :'taker', CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END) FROM pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) AS a JOIN retiring o ON o.oid = a.grantee \gexec
+SELECT format('GRANT %s ON TYPE %s TO %I%s', a.privilege_type, t.oid::regtype, :'taker', CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END) FROM pg_type t CROSS JOIN LATERAL aclexplode(t.typacl) AS a JOIN retiring o ON o.oid = a.grantee \gexec
+SELECT format('GRANT %s ON DATABASE %I TO %I%s', a.privilege_type, d.datname, :'taker', CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END) FROM pg_database d CROSS JOIN LATERAL aclexplode(d.datacl) AS a JOIN retiring o ON o.oid = a.grantee \gexec
+SELECT format('GRANT %s ON LANGUAGE %I TO %I%s', a.privilege_type, l.lanname, :'taker', CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END) FROM pg_language l CROSS JOIN LATERAL aclexplode(l.lanacl) AS a JOIN retiring o ON o.oid = a.grantee \gexec
+SELECT format('GRANT %s ON FOREIGN DATA WRAPPER %I TO %I%s', a.privilege_type, w.fdwname, :'taker', CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END) FROM pg_foreign_data_wrapper w CROSS JOIN LATERAL aclexplode(w.fdwacl) AS a JOIN retiring o ON o.oid = a.grantee \gexec
+SELECT format('GRANT %s ON FOREIGN SERVER %I TO %I%s', a.privilege_type, s.srvname, :'taker', CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END) FROM pg_foreign_server s CROSS JOIN LATERAL aclexplode(s.srvacl) AS a JOIN retiring o ON o.oid = a.grantee \gexec
+SELECT format('GRANT %s ON LARGE OBJECT %s TO %I%s', a.privilege_type, m.oid, :'taker', CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END) FROM pg_largeobject_metadata m CROSS JOIN LATERAL aclexplode(m.lomacl) AS a JOIN retiring o ON o.oid = a.grantee \gexec
+SELECT format('GRANT %s ON TABLESPACE %I TO %I%s', a.privilege_type, s.spcname, :'taker', CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END) FROM pg_tablespace s CROSS JOIN LATERAL aclexplode(s.spcacl) AS a JOIN retiring o ON o.oid = a.grantee \gexec
+CREATE TEMP TABLE default_kinds ON COMMIT DROP AS SELECT * FROM (VALUES ('r', 'r', 'TABLES'), ('S', 's', 'SEQUENCES'), ('f', 'f', 'FUNCTIONS'), ('T', 'T', 'TYPES'), ('n', 'n', 'SCHEMAS')) AS k(objtype, acltype, words);
+SELECT format('ALTER DEFAULT PRIVILEGES FOR ROLE %I%s GRANT %s ON %s TO %s%s', CASE WHEN d.defaclrole IN (SELECT oid FROM retiring) THEN :'taker' ELSE (SELECT rolname FROM pg_roles WHERE oid = d.defaclrole) END, CASE WHEN d.defaclnamespace = 0 THEN '' ELSE format(' IN SCHEMA %I', (SELECT nspname FROM pg_namespace WHERE oid = d.defaclnamespace)) END, a.privilege_type, k.words, CASE WHEN a.grantee = 0 THEN 'PUBLIC' WHEN a.grantee IN (SELECT oid FROM retiring) THEN quote_ident(:'taker') ELSE quote_ident((SELECT rolname FROM pg_roles WHERE oid = a.grantee)) END, CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END) FROM pg_default_acl d JOIN default_kinds k ON k.objtype = d.defaclobjtype CROSS JOIN LATERAL aclexplode(d.defaclacl) AS a WHERE d.defaclrole IN (SELECT oid FROM retiring) OR a.grantee IN (SELECT oid FROM retiring) \gexec
+SELECT format('ALTER DEFAULT PRIVILEGES FOR ROLE %I REVOKE %s ON %s FROM %s', :'taker', b.privilege_type, k.words, CASE WHEN b.grantee = 0 THEN 'PUBLIC' WHEN b.grantee = d.defaclrole THEN quote_ident(:'taker') ELSE quote_ident((SELECT rolname FROM pg_roles WHERE oid = b.grantee)) END) FROM pg_default_acl d JOIN retiring o ON o.oid = d.defaclrole JOIN default_kinds k ON k.objtype = d.defaclobjtype CROSS JOIN LATERAL aclexplode(acldefault(k.acltype::"char", d.defaclrole)) AS b WHERE d.defaclnamespace = 0 AND NOT EXISTS (SELECT FROM aclexplode(d.defaclacl) AS a WHERE a.grantee = b.grantee AND a.privilege_type = b.privilege_type) \gexec
+SELECT format('GRANT %I TO %I WITH ADMIN %s, INHERIT %s, SET %s', :'taker', m.rolname, am.admin_option::text, am.inherit_option::text, am.set_option::text) FROM pg_auth_members am JOIN retiring o ON o.oid = am.roleid JOIN pg_roles m ON m.oid = am.member WHERE m.rolname <> :'taker' AND m.oid NOT IN (SELECT oid FROM retiring) \gexec
+SELECT format('GRANT %I TO %I WITH ADMIN %s, INHERIT %s, SET %s', g.rolname, :'taker', am.admin_option::text, am.inherit_option::text, am.set_option::text) FROM pg_auth_members am JOIN retiring o ON o.oid = am.member JOIN pg_roles g ON g.oid = am.roleid WHERE g.rolname <> :'taker' AND g.oid NOT IN (SELECT oid FROM retiring) \gexec
+SELECT format('ALTER ROLE %s%s SET role = %L', CASE WHEN d.setrole = 0 THEN 'ALL' ELSE quote_ident(r.rolname) END, CASE WHEN d.setdatabase = 0 THEN '' ELSE format(' IN DATABASE %I', db.datname) END, :'taker') FROM pg_db_role_setting d CROSS JOIN LATERAL unnest(d.setconfig) AS s LEFT JOIN pg_roles r ON r.oid = d.setrole LEFT JOIN pg_database db ON db.oid = d.setdatabase WHERE s IN (SELECT 'role=' || rolname FROM retiring) AND d.setrole NOT IN (SELECT oid FROM retiring) \gexec
+SELECT format('ALTER ROLE %I%s SET %I = %L', :'taker', CASE WHEN d.setdatabase = 0 THEN '' ELSE format(' IN DATABASE %I', db.datname) END, split_part(s, '=', 1), substr(s, strpos(s, '=') + 1)) FROM pg_db_role_setting d JOIN retiring o ON o.oid = d.setrole CROSS JOIN LATERAL unnest(d.setconfig) AS s LEFT JOIN pg_database db ON db.oid = d.setdatabase WHERE s NOT LIKE 'role=%' \gexec
+SELECT format('ALTER POLICY %I ON %s TO %s', p.polname, p.polrelid::regclass, (SELECT string_agg(DISTINCT CASE WHEN x = 0 THEN 'PUBLIC' WHEN x IN (SELECT oid FROM retiring) THEN quote_ident(:'taker') ELSE quote_ident((SELECT rolname FROM pg_roles WHERE oid = x)) END, ', ') FROM unnest(p.polroles) AS x)) FROM pg_policy p WHERE p.polroles && ARRAY(SELECT oid FROM retiring) \gexec
+SELECT format('DROP OWNED BY %I', rolname) FROM retiring \gexec
+SELECT format('DROP ROLE %I', rolname) FROM retiring \gexec
+COMMIT;
+\connect postgres
+\endif
 SELECT :'acts_as' <> '' AND EXISTS (SELECT FROM pg_roles WHERE rolname = :'acts_as') AS check_acts_as \gset
 \if :check_acts_as
 \connect :"database"
