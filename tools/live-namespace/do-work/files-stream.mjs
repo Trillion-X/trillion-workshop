@@ -695,7 +695,10 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       const open = at <= last && !cache.has(key) && !inFlight.has(key);
       if (open && gap === null) { gap = at; n = 0; }
       if (open) n++;
-      const short = at > last && last < stop && n < length && gap !== start;
+      // The window's tail is asked once it is half a run, not only when the reader reaches it: otherwise each run was asked only
+      // when the one before was used up, one call at a time (Dec 2 2026: a frame grab's 40 MB open range at 3 MB/s, one call in
+      // flight; half-run tails keep two going).
+      const short = at > last && last < stop && 2 * n < length && gap !== start;
       if (gap !== null && (!open || n === length) && !short) {
         // A run waits while the blocks already asked ahead fill their share of the cache, unless it holds the block needed now.
         // Every reader may keep one run going whatever the others hold, so none falls back to one block a call.
