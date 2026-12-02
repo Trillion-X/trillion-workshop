@@ -13,9 +13,12 @@ const blockBytes = 2 * 1024 * 1024;
 // 1.6 to 3 s measured at 10:15 PM CST Dec 1 2026) and then moves about 12 MB/s, and its calls slow each other when many run at
 // once. So a reader that asks one 2 MiB block at a time moved under 1 MB/s. The blocks ahead of the one being served are asked as
 // runs of `runBlocks` in one call each, `windowBlocks` ahead, and each block of a run is served the moment its bytes are in.
-const runBlocks = 8;
-const windowBlocks = 16;
-const cacheBlocks = 96;
+// Measured 11:10 PM CST Dec 1 2026 on a 604 MB video: one 32 MiB call 2.4 MB/s (its first byte 8 to 11 s, then about 11 MB/s),
+// two at once 4.5, four 6.7, six 11.8 MB/s. Throughput is bytes in flight over the wait, so each call asks the most one Files
+// read gives (32 MiB, objects.rs MAX_RANGE_BYTES) and three are kept going; fewer, longer calls also ask the names index less.
+const runBlocks = 16;
+const windowBlocks = 48;
+const cacheBlocks = 384;
 const retrySeconds = 300;
 // One attempt is given up only when no byte has come for this long, not when a slow but moving range passes a fixed total.
 // Dec 1 2026, 9:50 PM CST: a 25 s cap on the whole attempt was met twice in a row, then the third attempt answered: 61 s. A call

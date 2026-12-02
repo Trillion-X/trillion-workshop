@@ -12,8 +12,14 @@ for (let i = 0; i + 4 <= size; i += 4) source.writeUInt32LE(i >>> 0, i);
 
 function reader({ breakRunsAt = null, pause = 5 } = {}) {
   const calls = [];
+  calls.most = 0;
+  let live = 0;
   const read = async (id, offset, length, limit, onPart) => {
     calls.push({ offset, length, streamed: Boolean(onPart) });
+    calls.most = Math.max(calls.most, ++live);
+    try { return await reading(id, offset, length, onPart); } finally { live--; }
+  };
+  const reading = async (id, offset, length, onPart) => {
     if (id !== identity || offset + length > size) throw Object.assign(new Error('refused'), { permanent: true });
     await new Promise(resolve => setTimeout(resolve, pause));
     const bytes = source.subarray(offset, offset + length);
@@ -76,6 +82,16 @@ test('a window moving one block at a time still asks whole runs, never one block
   const singles = calls.filter(call => call.streamed && call.length === 2 * 1024 * 1024);
   assert.ok(singles.length <= 1, JSON.stringify(calls));
   assert.ok(calls.length <= 6, `30 MiB took ${calls.length} calls`);
+});
+
+test('a long read keeps more than one long call going at once', async () => {
+  const { read, calls } = reader({ pause: 40 });
+  await serving(read, async base => {
+    const got = await get(base + identity, `bytes=0-${size - 1}`);
+    assert.ok(got.bytes.equals(source));
+  });
+  assert.ok(calls.most >= 2, `at most ${calls.most} call(s) at once`);
+  assert.ok(calls.filter(call => call.length === 32 * 1024 * 1024).length >= 1, 'runs are 32 MiB, the most one Files read gives');
 });
 
 test('a run that breaks part way keeps the blocks it delivered, and the bytes are still exact', async () => {
