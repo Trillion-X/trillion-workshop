@@ -25,6 +25,7 @@ The cut is made in its work folder and moved to the folder the person sees only 
 of the request passes (never show an unfinished cut).
 """
 import json
+import re
 import math
 import os
 import shutil
@@ -53,10 +54,31 @@ DEFAULT_RULES = HERE.parent / 'read-data' / 'cut-rules.json'
 
 
 def rules_of(req, frame=None):
-    rules = merged(json.loads(DEFAULT_RULES.read_text()), req.get('rules', {}))
+    """the cutter's numbers: cut-rules.json with the request's rules laid over it key by key. A rule may be {"row": "name.key.key"},
+    read from the request's rows, so a number the person's rows already hold (the breath between cuts their checks measure) has one
+    home; a number kept as text ("0.3") is read as the number"""
+    rules = merged(json.loads(DEFAULT_RULES.read_text()), from_rows(req.get('rules', {}), req.get('rows') or {}))
     if frame:
         rules = merged(rules, {'frame': {'width': frame[0], 'height': frame[1]}})
     return rules
+
+
+def from_rows(value, rows):
+    """value with every {"row": "a.b.c"} in it read from rows"""
+    if isinstance(value, dict) and set(value) == {'row'}:
+        here = rows
+        for part in value['row'].split('.'):
+            if not isinstance(here, dict) or part not in here:
+                raise Refused(f'the request\'s rules name the row {value["row"]}, which its rows do not hold (stopped at {part!r})')
+            here = here[part]
+        if isinstance(here, str) and re.fullmatch(r'-?\d+(\.\d+)?', here.strip()):
+            return float(here)
+        return here
+    if isinstance(value, dict):
+        return {k: from_rows(v, rows) for k, v in value.items()}
+    if isinstance(value, list):
+        return [from_rows(v, rows) for v in value]
+    return value
 
 
 def voice_takes(folder):
@@ -288,21 +310,27 @@ def lay_out(p, rules):
 
 
 def breath_pauses(p, segs, piece, edge, rules):
-    """{segment: frames} of silence put before a segment whose join with the recorded span before it leaves less than the rules'
-    edges.breath_s of non-speech (the span's own room after its last word, plus the room before the next segment's first word: a
-    recorded span's before its first word, a voiced line's none). The pause holds the earlier span's last frame, in silence. No
-    breath_s (or 0), no pauses."""
+    """{segment: frames} of silence put before a segment whose join with the segment before it leaves less than the rules'
+    edges.breath_s of non-speech: the room after the earlier one's last word (a recorded span's own, counted to the middle of a
+    crossfade on the picture and to its end on the sound, so a crossfade's overlap is never counted twice; a voiced line's
+    voiced_line.room_after_s) plus the room before the next segment's first word (a recorded span's before its first word, a voiced
+    line's none). The pause holds the earlier segment's last frame, in silence. breath_s is the one floor of every join, the
+    room after a voiced line included (Dec 2 2026: a room_after_s of 0.15 under a breath row of 0.3 let joins measure 0.046 s);
+    give it from the person's breath row, {"row": ...}. No breath_s (or 0), no pauses."""
     e, fr = rules['edges'], media.frame_s(rules)
     breath = e.get('breath_s') or 0
     out = {}
     for i in range(1, len(segs)):
         a, b = segs[i - 1], segs[i]
-        if not breath or piece[i - 1] != 'clip':
+        if not breath or piece[i - 1] not in ('clip', 'voiced_line'):
             continue
-        said = p.clip_words(a['clip'])
-        last = max((w['end'] for w in said if a['from'] - e['word_slack_s'] <= w['start'] and w['end'] <= a['to'] + e['word_slack_s']),
-                   default=a['to'])
-        gap = a['to'] + edge[i - 1][3] - last
+        if piece[i - 1] == 'voiced_line':
+            gap = rules['voiced_line']['room_after_s']
+        else:
+            said = p.clip_words(a['clip'])
+            last = max((w['end'] for w in said if a['from'] - e['word_slack_s'] <= w['start'] and w['end'] <= a['to'] + e['word_slack_s']),
+                       default=a['to'])
+            gap = a['to'] + edge[i - 1][3] - last
         if piece[i] == 'clip':
             first = min((w['start'] for w in p.clip_words(b['clip']) if w['start'] >= b['from'] - e['word_slack_s']), default=b['from'])
             gap += first - (b['from'] - edge[i][2])

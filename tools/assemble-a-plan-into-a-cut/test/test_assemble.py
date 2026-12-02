@@ -685,7 +685,7 @@ class World(unittest.TestCase):
         moved = [round(y['start'] - x['start'], 3) for x, y in zip(a, b)]
         self.assertEqual(moved[0], 0.0, 'nothing before the first span')
         self.assertGreater(moved[1], 0.5, 'a recorded span then a voiced line: held for breath')
-        self.assertEqual(moved[2], moved[1], 'a voiced line keeps its own room after it: no new pause')
+        self.assertGreater(moved[2], moved[1] + 0.5, 'a voiced line whose room is short of the breath is held for breath too')
         self.assertGreater(moved[3], moved[2] + 0.5, 'the join of two recorded spans of take-two is held for breath')
         self.assertGreaterEqual(moved[4], moved[3], 'later segments move with it')
         self.assertGreater(breathed['result']['seconds'], plain['result']['seconds'] + 0.5)
@@ -707,6 +707,25 @@ class World(unittest.TestCase):
         # a frame and more above the floor: no pause
         roomy = cut.breath_pauses(Plan(), segs, ['clip', 'clip'], {0: (0, 0, 0, 0.05), 1: (0, 0, 0, 0)}, rules)
         self.assertEqual(roomy, {})
+
+    def test_5d_the_breath_is_read_from_the_persons_row_and_floors_the_room_after_a_voiced_line(self):
+        rules = cut.rules_of({'rules': {'edges': {'breath_s': {'row': 'piece_checks.breath-between-cuts.min_value'}}},
+                              'rows': {'piece_checks': {'breath-between-cuts': {'min_value': '0.3'}}}}, (640, 360))
+        self.assertEqual(rules['edges']['breath_s'], 0.3)
+        with self.assertRaises(cut.Refused) as no_row:
+            cut.rules_of({'rules': {'edges': {'breath_s': {'row': 'piece_checks.nope'}}}, 'rows': {}}, (640, 360))
+        self.assertIn('piece_checks.nope', str(no_row.exception))
+        fr = cut.media.frame_s(rules)
+        rules['voiced_line']['room_after_s'] = 0.15
+
+        class Plan:
+            def clip_words(self, clip):
+                return [{'start': 3.0, 'end': 3.5}]
+        segs = [{'text': 'a line'}, {'clip': 'b', 'from': 3.0, 'to': 4.0}]
+        got = cut.breath_pauses(Plan(), segs, ['voiced_line', 'clip'], {1: (0, 0, 0, 0)}, rules)
+        self.assertEqual(got, {1: math.ceil(round((0.3 + fr - 0.15) / fr, 6))}, 'a line\'s 0.15 s room under a 0.3 s breath')
+        rules['voiced_line']['room_after_s'] = 0.5
+        self.assertEqual(cut.breath_pauses(Plan(), segs, ['voiced_line', 'clip'], {1: (0, 0, 0, 0)}, rules), {})
 
     def test_6a_stand_in_stills_are_searched_only_when_a_sound_only_span_needs_one(self):
         rules = cut.rules_of({}, (640, 360))

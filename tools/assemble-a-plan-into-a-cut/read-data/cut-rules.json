@@ -16,7 +16,7 @@
   "crossfade_frames": 5,
   "crossfade_min_s": 0.04,
   "speech_lead_s": 0.09,
-  "why": "an edge takes at most handle_s beyond from/to, and less when the neighbouring word is closer (kept safety_s clear), so no cut catches the word before or after; two recorded spans that follow each other cross-fade over crossfade_frames (never under crossfade_min_s) and the picture cuts halfway; a span after a held frame starts speech_lead_s before its first word"
+  "why": "an edge takes at most handle_s beyond from/to, and less when the neighbouring word is closer (kept safety_s clear), so no cut catches the word before or after; two recorded spans that follow each other cross-fade over crossfade_frames (never under crossfade_min_s) and the picture cuts halfway; a span after a held frame starts speech_lead_s before its first word; breath_s (no default) is the least non-speech at every join, a voiced line's room_after_s included, held with a silent pause when a join has less: give it from the person's breath row, {\"row\": \"piece_checks.breath-between-cuts.min_value\"} with the request's rows"
  },
  "voiced_line": {
   "room_after_s": 0.3,
