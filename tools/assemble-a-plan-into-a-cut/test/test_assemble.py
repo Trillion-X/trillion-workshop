@@ -443,6 +443,30 @@ class KeepMadeBy(unittest.TestCase):
         with self.assertRaisesRegex(Refused, 'run'):
             self.scratch.require_keep({'keep': self.ROW})
         self.scratch.require_keep({'keep': {'argv': ['keep', {'fill': 'path'}]}})
+class KeptIdentity(unittest.TestCase):
+    """A keep that exits 0 must name the identity Files read back, or the cut stops by the file's name."""
+    ID = '1f:' + 'ab' * 32
+
+    def keeper(self, say):
+        return {'argv': [PY, '-c', 'import sys; sys.stdout.write(sys.argv[1])', say, {'fill': 'path'}]}
+
+    def keep(self, say):
+        import scratch
+        with tempfile.TemporaryDirectory() as d:
+            final = Path(d) / 'cut.mp4'
+            final.write_bytes(b'x')
+            return scratch.keep_videos({'keep': self.keeper(say)}, 'piece', d, final)
+
+    def test_a_bare_identity_and_keep_firsts_json_line_are_read(self):
+        self.assertEqual(self.keep(self.ID)[-1]['kept'], self.ID)
+        self.assertEqual(self.keep('{"kept": true, "identity": "%s", "role": "deliverable"}' % self.ID)[-1]['kept'], self.ID)
+
+    def test_exit_0_with_no_identity_or_kept_false_stops_the_cut_by_name(self):
+        for say in ('', 'kept it', '{"kept": false, "error": "no"}', '{"kept": true}', '{"kept": true, "identity": "1f:short"}'):
+            with self.assertRaisesRegex(Refused, r'piece: the keep of 1 video\(s\) exited 0 but named no identity .*cut\.mp4', msg=say):
+                self.keep(say)
+
+
 class TakeWords(unittest.TestCase):
     """A take's cached word times hold only for the take they were made from."""
     def test_a_take_made_again_under_its_name_is_timed_again_and_then_kept(self):

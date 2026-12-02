@@ -71,4 +71,30 @@ def keep_videos(req, slug, work, final):
     if failed:
         raise Refused('; '.join(f'{slug}: keeping {path} ({role}) failed ({r.returncode}): {(r.stdout + r.stderr).strip()[-400:]}'
                                 for path, role, r in failed))
-    return [{'path': str(path), 'role': role, 'kept': r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ''} for path, role, r in done]
+    # a keep that exited 0 must also say what Files now holds: an identity, bare or as {"kept": true, "identity": ...}. One that says
+    # nothing, or says kept false, did not read back, and the cut stops by the file's name (Dec 2 2026: a step passing on exit code alone).
+    identities, unread = [], []
+    for path, role, r in done:
+        identity = identity_kept(r.stdout)
+        (identities if identity else unread).append(identity or f'{path} ({role}): {(r.stdout + r.stderr).strip()[-200:] or "no output"}')
+    if unread:
+        raise Refused(f'{slug}: the keep of {len(unread)} video(s) exited 0 but named no identity Files read back: ' + '; '.join(unread))
+    return [{'path': str(path), 'role': role, 'kept': identity} for (path, role, _), identity in zip(done, identities)]
+
+
+def identity_kept(output):
+    """the identity a keep command's last line names (bare, or the JSON line keep_first.py prints with kept true), else None"""
+    import json
+    import re
+    lines = (output or '').strip().splitlines()
+    if not lines:
+        return None
+    last = lines[-1].strip()
+    if re.fullmatch(r'1f:[0-9a-f]{64}', last):
+        return last
+    try:
+        answer = json.loads(last)
+    except ValueError:
+        return None
+    ident = answer.get('identity') if isinstance(answer, dict) and answer.get('kept') is True else None
+    return ident if isinstance(ident, str) and re.fullmatch(r'1f:[0-9a-f]{64}', ident) else None
