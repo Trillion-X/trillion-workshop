@@ -1481,7 +1481,7 @@ JOB_KEYS = JOB_REQUIRED | {
     "target_people", "reference_people", "target_hand", "reference_hand", "target_forehand_side",
     "reference_forehand_side", "facts", "movement", "view", "layout", "padding_s", "size", "keep_folder", "salience",
     "stroke_side_rules", "stroke_side_margin", "class_admit", "class_margin", "reference_classes",
-    "contact_audio_lag_s", "contact_tolerance_s", "contact_parallel", "code_commit", "run", "stream_media",
+    "contact_audio_lag_s", "contact_tolerance_s", "contact_parallel", "measure_parallel", "code_commit", "run", "stream_media",
     "partner_choices", "partner_pool", "perceive_parallel", "perceive_bytes_in_flight_gb", "place_in", "progression",
     "reference_max_seconds", "thing_owner", "files_direct", "stream_runner", "stream_caller", "stream_read_cap_bytes",
     "read_cap_gb", "picture_index", "stream_retry_s", "fetch_parallel", "backend", "target_names"}
