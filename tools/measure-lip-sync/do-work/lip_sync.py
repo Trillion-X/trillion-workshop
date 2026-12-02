@@ -85,6 +85,8 @@ def read_sound(source, start, length):
     if out.returncode:
         raise Refusal('ffmpeg could not read the sound: ' + out.stderr.decode()[-300:])
     samples = np.frombuffer(out.stdout, dtype='<i2')
+    if samples.size < RATE // 2:
+        raise Refusal('no sound was read from %s at %.2f s (a spent read budget, or a recording with no sound)' % (source.rsplit('/', 2)[-1][:24], start))
     return np.concatenate([np.zeros(int(lead * RATE), dtype='<i2'), samples])
 
 

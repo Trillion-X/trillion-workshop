@@ -63,8 +63,11 @@ def run(request):
     total = piece_seconds(edit)
     for i, span in enumerate(spans):
         start, end, widened = window(span, total)
-        answer = L.measure({'video': {**request['piece'], 'start': start, 'end': end}, 'rule': request['rule'],
-                            'stream': request.get('stream')}, app=app, model=model, device=device)
+        try:
+            answer = L.measure({'video': {**request['piece'], 'start': start, 'end': end}, 'rule': request['rule'],
+                                'stream': request.get('stream')}, app=app, model=model, device=device)
+        except L.Refusal as e:      # a span that cannot be read or measured fails by name; it never ends the others' measures
+            answer = {'verdict': 'cannot_measure', 'reasons': [str(e)]}
         answer.update({'start': round(span['start'], 3), 'end': round(span['end'], 3), 'measured': [start, end], 'widened': widened})
         result['spans'].append(answer)
         if answer['verdict'] != 'pass':

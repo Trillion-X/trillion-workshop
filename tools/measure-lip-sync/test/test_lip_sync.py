@@ -132,5 +132,31 @@ class Spans(unittest.TestCase):
         self.assertEqual((out['verdict'], out['converted_spans'], out['spans']), ('pass', 0, []))
 
 
+    def test_a_span_that_cannot_be_read_fails_by_name_and_the_others_are_still_measured(self):
+        import json, tempfile
+        edit = {'spine': {'segments': [{'frames': 720}]}, 'audio_graph': {'narration': [
+            {'artifact': 'a.wav', 'start': 1.0, 'in': 0.0, 'out': 3.0, 'converted_voice': True},
+            {'artifact': 'b.wav', 'start': 10.0, 'in': 0.0, 'out': 3.0, 'converted_voice': True}]}}
+        calls = []
+
+        def measure(request, **_):
+            calls.append(request['video']['start'])
+            if request['video']['start'] == 1.0:
+                raise L.Refusal('no sound was read')
+            return {'verdict': 'pass', 'reasons': []}
+        real = (L.measure, L.load_model, L.detector)
+        L.measure, L.load_model, L.detector = measure, lambda d: None, lambda: None
+        try:
+            with tempfile.NamedTemporaryFile('w', suffix='.json') as f:
+                json.dump(edit, f)
+                f.flush()
+                out = P.run({'edit': f.name, 'piece': {'file': 'x'}, 'rule': {}})
+        finally:
+            L.measure, L.load_model, L.detector = real
+        self.assertEqual((out['verdict'], out['failed'], calls), ('fail', [0], [1.0, 10.0]))
+        self.assertEqual(out['spans'][0]['verdict'], 'cannot_measure')
+        self.assertIn('no sound was read', out['spans'][0]['reasons'][0])
+
+
 if __name__ == '__main__':
     unittest.main()
