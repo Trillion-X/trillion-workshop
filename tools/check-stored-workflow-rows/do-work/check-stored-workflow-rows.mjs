@@ -54,11 +54,11 @@
 //   passing that no wf judged.
 //
 // AI Assistant Directive: the documentation here is part of the design; keep it as detailed as the code.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { BuildPending, eachAtMost, judgeRow, programPath, readyWf } from './check-with-the-engine.mjs';
+import { BuildPending, eachAtMost, judgeRow, keepFile, programPath, readyWf } from './check-with-the-engine.mjs';
 import { definitionsOf, listPlaces, switchDefinitions } from './read-stored-rows.mjs';
 import { PATHS_LABEL, answerShapes, pathRefusals } from './check-answer-paths.mjs';
 import { SAVE_LABEL, refusalKey, saveRefusals } from './check-save-triggers.mjs';
@@ -78,8 +78,7 @@ const ROADS = 'roads.json';
 function keepRoads({ keep, places }) {
   mkdirSync(keep, { recursive: true });
   const roads = places.filter(place => place.rows).map(place => place.roads[0]);
-  writeFileSync(join(keep, `${ROADS}.part`), JSON.stringify({ at_ms: Date.now(), roads }));
-  renameSync(join(keep, `${ROADS}.part`), join(keep, ROADS));
+  keepFile(join(keep, ROADS), JSON.stringify({ at_ms: Date.now(), roads }));
 }
 
 /** The kept roads when `hours` is given and a full listing of these computers is younger than that; else null (read all). */

@@ -80,6 +80,15 @@ export function programPath(name) {
   throw new Error(`${name} is not on PATH`);
 }
 
+/** Keep `bytes` at `path` whole: written under a name only this writer uses, then renamed over it. Two checks run at once
+ *  (a landing's judgement before it queues and its push, Dec 2 2026 12:57 PM CST) wrote one shared `.part` name, and the
+ *  second rename found it gone (ENOENT), so the check could not judge. */
+export function keepFile(path, bytes) {
+  const part = `${path}.${process.pid}.${Math.random().toString(36).slice(2)}.part`;
+  writeFileSync(part, bytes);
+  renameSync(part, path);
+}
+
 const BUILD_SCRIPT = 'tools/workflow-host/build-wf.sh';
 const BUILD_POLL_MS = 2000;
 const BUILD_MOST_MS = 3600 * 1000;
@@ -305,8 +314,7 @@ export async function judgeRow({ engine, keep, recipe, md5, definition }) {
   const judged = { pass: refusals.length === 0, refusals, ...([definition, ...usedWorkflows(definition)].some(isSwitchedOff) ? { switched_off: true } : {}) };
   if (md5) {
     mkdirSync(folder, { recursive: true });
-    writeFileSync(`${kept}.part`, JSON.stringify(judged));
-    renameSync(`${kept}.part`, kept);
+    keepFile(kept, JSON.stringify(judged));
   }
   return judged;
 }

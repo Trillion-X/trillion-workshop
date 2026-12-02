@@ -22,9 +22,9 @@
 //
 // AI Assistant Directive: the documentation here is part of the design; keep it as detailed as the code.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { eachAtMost } from './check-with-the-engine.mjs';
+import { eachAtMost, keepFile } from './check-with-the-engine.mjs';
 
 const PAGE_BYTES = 6 * 1024 * 1024;
 const PAGE_ROWS = 400;
@@ -144,7 +144,7 @@ export async function definitionsOf({ command, place, keep }) {
   return (place.rows ?? []).map(row => (existsSync(path(row.md5)) ? row : now.has(row.recipe) ? { ...row, md5: now.get(row.recipe), changed_while_read: true } : null))
     .filter(Boolean).map(row => ({ ...row, text: readFileSync(path(row.md5), 'utf8') }));
 
-  function keepText(row) { writeFileSync(`${path(row.md5)}.part`, row.body); renameSync(`${path(row.md5)}.part`, path(row.md5)); }
+  function keepText(row) { keepFile(path(row.md5), row.body); }
 }
 
 /** Each workflow definition a switched-on wake carries in its switch input (its `definition`, else the first of its
