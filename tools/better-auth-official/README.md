@@ -346,3 +346,7 @@ A sign-in server that answers 429 or any 5xx is busy, not ended: every page's fa
 `pages/sign-in-client.mjs`, which shows the terminal's busy sentence (`words.sign_in_busy` in
 `tools/use-your-tools-from-a-shell/do-work/command.json`, its `{site_name}` filled with the site's name) in the shared alert with Try again.
 `pages/busy.mjs` holds the test for busy and the sentence; test/busy.test.mjs answers 429, 500, 502, 503 and 504 over HTTP and checks the words.
+
+### Public OAuth client documents
+
+The computer may declare `oauth_client_documents` in the sign-in server settings. Each key is the document’s exact `.json` route. Each document’s `client_id` must equal that route on the configured sign-in origin. `GET` and `HEAD` use the ordinary sign-in page listener. The front-door row adds `on-a-computer/caddy-route-better-auth-client-documents.caddy` and names the same exact routes in `auth_client_paths`.

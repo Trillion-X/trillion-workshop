@@ -1,0 +1,4 @@
+	@better_auth_client_documents path {auth_client_paths}
+	handle @better_auth_client_documents {
+		{auth_proxy}
+	}

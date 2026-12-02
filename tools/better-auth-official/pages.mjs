@@ -12,6 +12,19 @@ const shell = readFileSync(new URL('shell.html', pages), 'utf8');
 // {{site_head}} (link-preview words, head links) and {{site_look_css}} (the theme's tokens).
 const { settings } = readSettings();
 const { site } = settings;
+
+// An OAuth client metadata document is part of sign-in. Keep the exact public client ID used by existing sessions.
+const clientDocuments = new Map();
+const metadata = settings.oauth_client_documents ?? {};
+if (typeof metadata !== 'object' || Array.isArray(metadata)) throw new Error('settings.oauth_client_documents must be an object of public client documents');
+for (const [path, document] of Object.entries(metadata)) {
+  if (!/^\/(?:[A-Za-z0-9_:-]+\/)*[A-Za-z0-9_-]+\.json$/.test(path) ||
+      !document || typeof document !== 'object' || Array.isArray(document) ||
+      document.client_id !== new URL(path, settings.base_url).href) {
+    throw new Error(`settings.oauth_client_documents: ${path} must name its exact public client ID`);
+  }
+  clientDocuments.set(path, JSON.stringify(document));
+}
 const escapedText = text => String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const attribute = values => Object.entries(values).filter(([, value]) => value != null).map(([key, value]) => ` ${key}="${escapedText(value)}"`).join('');
 const meta = (key, value, kind = 'name') => `<meta ${kind}="${key}" content="${escapedText(value)}"/>`;
@@ -74,7 +87,10 @@ const assetType = path => (path.endsWith('.svg') ? 'image/svg+xml' : path.endsWi
 
 /** The answer for a GET or HEAD of `url` that is a page or an asset: { status, headers, body }, or null. */
 export function pageAnswer(url) {
-  const sent = table.routes.find(({ path, redirect }) => redirect && path === new URL(url, 'http://page').pathname);
+  const { pathname } = new URL(url, 'http://page');
+  const client = clientDocuments.get(pathname);
+  if (client !== undefined) return { status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-cache' }, body: client };
+  const sent = table.routes.find(({ path, redirect }) => redirect && path === pathname);
   if (sent) return { status: 301, headers: { location: sent.redirect, 'cache-control': 'no-store' }, body: '' };
   const asset = assetOf(url);
   if (asset) return { status: 200, headers: { 'content-type': assetType(url.split('?')[0]), 'cache-control': 'no-cache' }, body: asset };
