@@ -74,3 +74,14 @@ test('a row without crossing fields is never crossed, and a source name that is 
   await assert.rejects(crossTheLibrary({ sources: [{ database: 'd', table: 't; DROP TABLE x' }], goals, vocabulary_file: vocabularyFile, cache_folder: path.join(folder, 'c2') }, { read, write }), /plain table name/);
   await assert.rejects(crossTheLibrary({ sources, goals: [], vocabulary_file: vocabularyFile, cache_folder: folder }, { read, write }), /goals/);
 });
+
+test('list_only reads the sources named by the map row and lists every row, crossing nothing', async () => {
+  const mapped = async request => (request.sql.includes('where_each_kind_lives') ? [{ sources: JSON.stringify(sources) }] : read(request));
+  writes.length = 0;
+  const listed = await crossTheLibrary({ map: { database: 'owner_db' }, list_only: true, cache_folder: path.join(folder, 'c3') }, { read: mapped, write });
+  assert.equal(writes.length, 0);
+  assert.deepEqual(listed.crossings, []);
+  assert.equal(listed.rows.length, tables.techniques.length + 1, 'every row with an id, crossed or not');
+  assert.equal(listed.rows.filter(row => row.has_crossing_fields).length, tables.techniques.length);
+  assert.deepEqual([...new Set(listed.rows.map(row => row.kind))].sort(), ['notes', 'techniques']);
+});
