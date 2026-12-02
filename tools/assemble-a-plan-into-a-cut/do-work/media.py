@@ -4,7 +4,10 @@ rendered by tools/media-composition/do-work/render-an-edit.mjs, and the shot mat
 """
 import json
 import shutil
+import struct
 import subprocess
+import threading
+import urllib.request
 from pathlib import Path
 
 from fill import Refused
@@ -20,8 +23,109 @@ def run(cmd):
 
 
 def probe_dur(p):
+    known = index_facts(p)
+    if known:
+        return known['seconds']
     return float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(p)],
                                 capture_output=True, text=True, check=True).stdout)
+
+
+# What a recording read over the Files stream holds (its length, whether it has pictures and sound), read from its sample
+# index: an MP4 or QuickTime file keeps it in the moov box. Top-level box heads (16 bytes each) are read to find moov, then
+# moov is read whole, each as one range with an end, which the stream reads as asked; ffprobe over the stream instead asks
+# open ranges (bytes=N-), which the stream must read ahead for. Read once per recording. A file that is not MP4 or
+# QuickTime, or whose index cannot be read, is probed with ffprobe as before.
+_FACTS, _FACTS_LOCK = {}, threading.Lock()
+_CONTAINERS = {b'ftyp', b'moov', b'mdat', b'free', b'skip', b'wide', b'uuid', b'pnot', b'meta'}
+
+
+def _url_span(url):
+    def read(offset, length):
+        req = urllib.request.Request(url, headers={'Range': f'bytes={offset}-{offset + length - 1}'})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            if r.status != 206:  # a server that ignores the range would send the whole file: never read it
+                raise OSError(f'the stream answered {r.status} to a range')
+            size = r.headers.get('Content-Range', '').rpartition('/')[2]
+            return r.read(length + 1)[:length], int(size) if size.isdigit() else None
+    return read
+
+
+def _boxes(buf, start, end):
+    at = start
+    while at + 8 <= end:
+        size, kind = struct.unpack('>I4s', buf[at:at + 8])
+        head = 8
+        if size == 1:
+            size, head = struct.unpack('>Q', buf[at + 8:at + 16])[0], 16
+        elif size == 0:
+            size = end - at
+        if size < head:
+            return
+        yield kind, at + head, min(at + size, end)
+        at += size
+
+
+def moov_facts(read_span):
+    """{seconds, picture, sound, read_bytes} of an MP4 or QuickTime file read by read_span(offset, length) -> (bytes, file size),
+    or None when the file is not one"""
+    head, size = read_span(0, 16)
+    read = len(head)
+    at = 0
+    while True:
+        if len(head) < 8 or head[4:8] not in _CONTAINERS:
+            return None
+        box, kind = struct.unpack('>I', head[:4])[0], head[4:8]
+        if box == 1:
+            box = struct.unpack('>Q', head[8:16])[0]
+        elif box == 0 and size:
+            box = size - at
+        if box < 8:
+            return None
+        if kind == b'moov':
+            moov, _ = read_span(at, box)
+            read += len(moov)
+            break
+        at += box
+        if size is not None and at + 8 > size:
+            return None
+        head, _ = read_span(at, 16)
+        read += len(head)
+    mvhd = next((b for b in _boxes(moov, 8, len(moov)) if b[0] == b'mvhd'), None)
+    if not mvhd:
+        return None
+    body = mvhd[1]
+    if moov[body] == 1:
+        scale, length = struct.unpack('>IQ', moov[body + 20:body + 32])
+    else:
+        scale, length = struct.unpack('>II', moov[body + 12:body + 20])
+    kinds = set()
+    for kind, b0, b1 in _boxes(moov, 8, len(moov)):
+        if kind != b'trak':
+            continue
+        mdia = next((x for x in _boxes(moov, b0, b1) if x[0] == b'mdia'), None)
+        hdlr = mdia and next((x for x in _boxes(moov, mdia[1], mdia[2]) if x[0] == b'hdlr'), None)
+        if hdlr:
+            kinds.add(moov[hdlr[1] + 8:hdlr[1] + 12])
+    if not scale:
+        return None
+    return {'seconds': length / scale, 'picture': b'vide' in kinds, 'sound': b'soun' in kinds, 'read_bytes': read}
+
+
+def index_facts(p):
+    """moov_facts of a recording on the Files stream (an http URL), read once; None for a path or a file that is not MP4"""
+    text = str(p)
+    if not text.startswith('http://127.0.0.1:'):
+        return None
+    with _FACTS_LOCK:
+        if text in _FACTS:
+            return _FACTS[text]
+    try:
+        found = moov_facts(_url_span(text))
+    except (OSError, ValueError, struct.error, IndexError):
+        found = None
+    with _FACTS_LOCK:
+        _FACTS[text] = found
+    return found
 
 
 def stream_kinds(p):
@@ -33,11 +137,17 @@ def stream_kinds(p):
 
 def has_picture(p):
     """True when the file has a video stream that is not a cover picture"""
+    known = index_facts(p)
+    if known:
+        return known['picture']
     return any(s.get('codec_type') == 'video' and not s.get('disposition', {}).get('attached_pic') for s in stream_kinds(p).get('streams', []))
 
 
 def has_sound(p):
     """True when the file has an audio stream"""
+    known = index_facts(p)
+    if known:
+        return known['sound']
     return any(s.get('codec_type') == 'audio' for s in stream_kinds(p).get('streams', []))
 
 

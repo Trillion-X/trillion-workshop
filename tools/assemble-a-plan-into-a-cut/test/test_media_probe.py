@@ -34,5 +34,46 @@ class MediaProbe(unittest.TestCase):
             self.assertTrue(media.has_picture('source-video.mp4'))
 
 
+def file_span(path, reads):
+    def read(offset, length):
+        reads.append((offset, length))
+        with open(path, 'rb') as f:
+            f.seek(offset)
+            return f.read(length), path.stat().st_size
+    return read
+
+
+class IndexFacts(unittest.TestCase):
+    """A recording's length, pictures and sound read from its moov index by exact ranges agree with ffprobe."""
+    @classmethod
+    def setUpClass(cls):
+        import tempfile
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.folder = Path(cls.tmp.name)
+        make = lambda name, graph, extra: media.run([*sum((['-f', 'lavfi', '-i', g] for g in graph), []), *extra, str(cls.folder / name)])  # noqa: E731
+        make('both.mp4', ['testsrc2=size=64x36:rate=25:duration=2.4', 'sine=f=440:d=2.4'], ['-c:v', 'libx264', '-c:a', 'aac', '-shortest'])
+        make('front.mp4', ['testsrc2=size=64x36:rate=25:duration=1.6'], ['-c:v', 'libx264', '-movflags', '+faststart'])
+        make('sound.m4a', ['sine=f=330:d=3.1'], ['-c:a', 'aac'])
+        make('sound.wav', ['sine=f=330:d=1'], [])
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_the_index_agrees_with_ffprobe_wherever_moov_sits(self):
+        for name in ('both.mp4', 'front.mp4', 'sound.m4a'):
+            path, reads = self.folder / name, []
+            got = media.moov_facts(file_span(path, reads))
+            kinds = {s['codec_type'] for s in media.stream_kinds(path)['streams']}
+            self.assertEqual((got['picture'], got['sound']), ('video' in kinds, 'audio' in kinds), name)
+            self.assertAlmostEqual(got['seconds'], float(media.stream_kinds(path)['format']['duration']), delta=0.05, msg=name)
+            self.assertLess(got['read_bytes'], path.stat().st_size, f'{name}: only box heads and moov are read')
+            self.assertTrue(all(n > 0 for _, n in reads), 'every range has an end')
+
+    def test_a_file_that_is_not_mp4_is_left_to_ffprobe(self):
+        self.assertIsNone(media.moov_facts(file_span(self.folder / 'sound.wav', [])))
+        self.assertIsNone(media.index_facts(self.folder / 'sound.wav'), 'a path is probed with ffprobe')
+
+
 if __name__ == '__main__':
     unittest.main()
