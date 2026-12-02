@@ -1,6 +1,6 @@
 # Contributing a tool
 
-Thank you for making a tool. Every merged tool is offered to every Trillion user's AI, so a tool here must do exactly what its row says, every time.
+Thank you for making a tool. Workshop is an optional source of tools. A merged tool may be offered for discovery and registration; merging does not itself register it in every account or make Workshop a required execution intermediary. A tool here must do exactly what its row says, every time.
 
 ## The rules a tool follows
 
