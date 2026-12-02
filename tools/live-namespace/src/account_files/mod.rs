@@ -565,8 +565,14 @@ impl AccountFiles {
     /// The account files of `account` in `store`, reaching its bytes through the account's own origin records, signed
     /// through the secrets `vault`.
     pub fn open(store: Store, account: &str, vault: Box<dyn Secrets>) -> Answer<Self> {
+        let origins = Self::origins_in(&store)?;
+        Self::open_with_origins(store, account, vault, origins)
+    }
+
+    /// The account's byte stores, as its `@namespace/origins` records hold them.
+    pub fn origins_in(store: &Store) -> Answer<Vec<(String, Origin)>> {
         let page = store.list_page(ORIGINS, "", MAX_PAGE_ITEMS)?;
-        let origins = page
+        Ok(page
             .items
             .into_iter()
             .map(|record| {
@@ -574,7 +580,11 @@ impl AccountFiles {
                     .map_err(|_| Error::Invalid("invalid origin record", crate::cause!()))?;
                 Ok((record.id, origin))
             })
-            .collect::<Result<Vec<_>, Error>>()?;
+            .collect::<Result<Vec<_>, Error>>()?)
+    }
+
+    /// `open` with the account's origins already read (`origins_in`).
+    pub fn open_with_origins(store: Store, account: &str, vault: Box<dyn Secrets>, origins: Vec<(String, Origin)>) -> Answer<Self> {
         let objects = S3Objects::new(origins, vault)?;
         Ok(Self {
             store,
@@ -1237,7 +1247,7 @@ impl AccountFiles {
     /// The file a span is of and its size, once the span is checked to be 1 byte up to one ranged read, inside the file.
     /// Also the first step of `live-namespace serve-reads` (src/serve/reads.rs), which then reads with `read_range_into`.
     pub fn span_of(&self, name_or_identity: &str, offset: u64, length: u64) -> Answer<(Record, u64)> {
-        let file = self.resolve(name_or_identity)?.file;
+        let file = self.span_file(name_or_identity)?;
         let size = file.value.get("byte_length").and_then(Value::as_u64).ok_or(crate::cause!(Error::Unavailable))?;
         if length == 0 || length > objects::MAX_RANGE_BYTES || offset.checked_add(length).is_none_or(|end| end > size) {
             return Err(AccountFilesError::Invalid("the span must be 1 byte up to one ranged read, inside the file", crate::cause!()));
@@ -3025,6 +3035,47 @@ impl KeptPages {
                 self.pages.remove(&oldest);
             }
         }
+    }
+}
+
+/// The file record a span asked by identity reads: kept by this process for `read.kept_facts_seconds` (a file's record names its
+/// bytes by identity, so it holds the same size and layout; a name is always looked up). Why: each span asked the rows for it
+/// across the ocean, one of the three or four round trips every span paid before its first byte (Dec 2 2026, 0.75 to 0.9 s a span
+/// with its bytes in this computer's copies).
+/// Kept by the rows they were read from (the store's own allocation, kept alive beside the record so its address names no other),
+/// the account and the identity.
+type FactKey = (usize, String, String);
+type KeptFiles = HashMap<FactKey, (Store, Record, Instant)>;
+const KEPT_FILE_COUNT: usize = 4096;
+
+fn kept_files() -> &'static Mutex<KeptFiles> {
+    static KEPT: OnceLock<Mutex<KeptFiles>> = OnceLock::new();
+    KEPT.get_or_init(Mutex::default)
+}
+
+impl AccountFiles {
+    fn span_file(&self, name_or_identity: &str) -> Answer<Record> {
+        let keep = Duration::from_secs(settings::settings().read.kept_facts_seconds);
+        let by_identity = name_or_identity.starts_with("1f:") || name_or_identity.starts_with("12:");
+        let key = (Arc::as_ptr(&self.store).cast::<()>() as usize, self.account.clone(), name_or_identity.to_owned());
+        if by_identity && !keep.is_zero() {
+            let kept = kept_files().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some((_, file, _)) = kept.get(&key).filter(|(_, _, at)| at.elapsed() < keep) {
+                return Ok(file.clone());
+            }
+        }
+        let file = self.resolve(name_or_identity)?.file;
+        if by_identity && !keep.is_zero() {
+            let mut kept = kept_files().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if kept.len() >= KEPT_FILE_COUNT {
+                kept.retain(|_, (_, _, at)| at.elapsed() < keep);
+                if kept.len() >= KEPT_FILE_COUNT {
+                    kept.clear();
+                }
+            }
+            kept.insert(key, (self.store.clone(), file.clone(), Instant::now()));
+        }
+        Ok(file)
     }
 }
 

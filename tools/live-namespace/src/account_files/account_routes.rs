@@ -399,11 +399,35 @@ impl AccountFilesDoor {
         let vault = crate::secrets::open_home().map_err(|error| Failure::Unavailable(Step::Vault(why(&error)), crate::cause!()))?;
         // The account files' own binding (bind.rs), tied to the account. Files never bound have none, and `tie` of an
         // empty binding names nothing any origin holds, so a real store takes no new bytes from them.
-        let home = super::bind::tie(account, &super::bind::binding_in(store).unwrap_or_default());
-        Ok(AccountFiles::open(store.clone(), account, Box::new(vault))
+        let (binding, origins) = kept_account(store, account).map_err(|value| Failure::AccountFiles(value, crate::cause!()))?;
+        let home = super::bind::tie(account, &binding);
+        Ok(AccountFiles::open_with_origins(store.clone(), account, Box::new(vault), origins)
             .map_err(|value| Failure::AccountFiles(value, crate::cause!()))?
             .at_home(home))
     }
+}
+
+type AccountFacts = (String, Vec<(String, super::objects::Origin)>);
+
+/// An account's binding and origins, kept by this process for `read.kept_facts_seconds` (src/account_files/settings.json `_what`):
+/// every call opened its account files by reading both from the rows, two of the three or four round trips across the ocean each
+/// span paid before its first byte (Dec 2 2026: 0.75 to 0.9 s a span with its bytes in this computer's copies).
+/// Kept by the rows they were read from (the store's own allocation, kept alive beside them so its address names no other) and the
+/// account.
+fn kept_account(store: &Store, account: &str) -> super::Answer<AccountFacts> {
+    type Kept = std::collections::HashMap<(usize, String), (Store, AccountFacts, std::time::Instant)>;
+    static KEPT: OnceLock<std::sync::Mutex<Kept>> = OnceLock::new();
+    let keep = std::time::Duration::from_secs(super::settings::settings().read.kept_facts_seconds);
+    let kept = KEPT.get_or_init(Default::default);
+    let key = (std::sync::Arc::as_ptr(store).cast::<()>() as usize, account.to_owned());
+    if let Some((_, facts, _)) = kept.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&key).filter(|(_, _, at)| at.elapsed() < keep) {
+        return Ok(facts.clone());
+    }
+    let facts = (super::bind::binding_in(store).unwrap_or_default(), AccountFiles::origins_in(store)?);
+    if !keep.is_zero() {
+        kept.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(key, (store.clone(), facts.clone(), std::time::Instant::now()));
+    }
+    Ok(facts)
 }
 
 /// The copies of Files bytes kept in the state folder (`block_copies.rs`): the process's one set for that folder, none when they are

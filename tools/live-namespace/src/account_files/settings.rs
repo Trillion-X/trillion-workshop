@@ -58,6 +58,9 @@ pub struct Transfer {
 #[serde(deny_unknown_fields)]
 pub struct Read {
     pub response_metadata_reserve_bytes: usize,
+    /// How long a run keeps an account's binding and origins (one per account) and, for spans asked by identity, a file's record,
+    /// before it reads them from the rows again (0: never kept).
+    pub kept_facts_seconds: u64,
 }
 
 /// The names and bound of the first byte store a computer gives a new account (bind.rs `make_new`).
