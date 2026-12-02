@@ -5,7 +5,7 @@ import { instructionRows, readRows } from '../do-work/read-how-ais-are-told.mjs'
 
 const file = new URL('../rows.json', import.meta.url);
 const records = JSON.parse(readFileSync(file, 'utf8')).records;
-// The folder's rows also hold the row declaring the instruction list (kind ai-instruction-source); this is the reader's.
+// The reader's row in the folder's card.
 const row = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')).records
   .map(record => record.payload).find(payload => payload.id === 'tool:read-how-ais-are-told');
 
