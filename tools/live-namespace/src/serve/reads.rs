@@ -28,7 +28,8 @@
 //   writes its bytes as a file for the engine, is refused here: `span` is that read).
 // - Only this computer reaches it: it listens on 127.0.0.1, answers only under its random path, only to a request whose Host is
 //   that address and that carries no Origin (a web page can not reach it), and never prints or keeps a held value.
-// - A refusal before the first byte answers the account files' own code (`{"code": ...}`): 404 not found or bytes not kept
+// - A refusal before the first byte answers the account files' own refusal (`Failure::refusal`: `{"code", "outcome", "cause",
+//   "detail"}`, `cause` naming the operation, the failure's kind, its words and its site): 404 not found or bytes not kept
 //   (`namespace_bytes_missing`), 400 a span or input refused, 503 a store or rows that did not answer (try again). The head is sent
 //   only once the store's first byte is in, so a store refusal is always such an answer, never a body that ends early. A read that breaks after its first byte ends the body early,
 //   so the reader sees fewer bytes than `content-length` and asks again from where it stopped.
@@ -212,15 +213,26 @@ fn local(reads: &Reads, headers: &HeaderMap) -> bool {
     headers.get(header::HOST).and_then(|host| host.to_str().ok()) == Some(reads.host.as_str()) && headers.get(header::ORIGIN).is_none()
 }
 
+/// A refusal made here, before the files were asked: its code only.
 fn refused(code: &str) -> Response {
-    let status = match code {
+    refusal_response(json!({ "code": code }))
+}
+
+/// A refusal of the files: the door's one answer for it (`Failure::refusal`: the code, the outcome, the detail and what failed,
+/// its kind, words and site), the same answer the engine's road gives, its status read from its code.
+fn files_refused(failure: &Failure, operation: &str) -> Response {
+    refusal_response(failure.refusal(operation))
+}
+
+fn refusal_response(refusal: Value) -> Response {
+    let status = match refusal["code"].as_str().unwrap_or_default() {
         "namespace_not_found" | "namespace_bytes_missing" => StatusCode::NOT_FOUND,
         "original_input_refused" | "namespace_identity_mismatch" => StatusCode::BAD_REQUEST,
         "namespace_source_denied" => StatusCode::FORBIDDEN,
         "not_here" => StatusCode::NOT_FOUND,
         _ => StatusCode::SERVICE_UNAVAILABLE,
     };
-    let mut response = Response::new(Body::from(json!({ "code": code }).to_string()));
+    let mut response = Response::new(Body::from(refusal.to_string()));
     *response.status_mut() = status;
     response.headers_mut().insert(header::CONTENT_TYPE, header::HeaderValue::from_static("application/json"));
     response
@@ -233,7 +245,7 @@ fn is_identity(text: &str) -> bool {
 /// The pieces of a span as the store sends them, handed to the socket in order; the first one first sends the answer's head.
 struct ToSocket {
     sender: mpsc::Sender<Result<Bytes, std::io::Error>>,
-    head: Option<(oneshot::Sender<Result<(String, u64), &'static str>>, String, u64)>,
+    head: Option<(oneshot::Sender<Result<(String, u64), Failure>>, String, u64)>,
 }
 
 impl Write for ToSocket {
@@ -259,7 +271,7 @@ async fn span(State(reads): State<Arc<Reads>>, headers: HeaderMap, Query(asked):
     if !is_identity(&asked.identity) {
         return refused("original_input_refused");
     }
-    let (told, known) = oneshot::channel::<Result<(String, u64), &'static str>>();
+    let (told, known) = oneshot::channel::<Result<(String, u64), Failure>>();
     let (sender, mut pieces) = mpsc::channel(WAITING_PIECES);
     let namespace = reads.namespace.clone();
     let Span { identity, offset, length, relay } = asked;
@@ -272,11 +284,11 @@ async fn span(State(reads): State<Arc<Reads>>, headers: HeaderMap, Query(asked):
         let control = if relay.as_deref() == Some("1") { control.relayed() } else { control };
         let files = match namespace.door.open_counted(&namespace.state, &namespace.store, &namespace.account, control) {
             Ok(files) => files,
-            Err(failure) => return drop(told.send(Err(failure.code().0))),
+            Err(failure) => return drop(told.send(Err(failure))),
         };
         let (file, size) = match files.span_of(&identity, offset, length) {
             Ok(found) => found,
-            Err(error) => return drop(told.send(Err(Failure::AccountFiles(error, live_namespace::cause!()).code().0))),
+            Err(error) => return drop(told.send(Err(Failure::AccountFiles(error, live_namespace::cause!())))),
         };
         // The answer's head goes only once the store's first byte is in: a store that refuses (no object, a busy store) before it
         // is answered with its own code, so a reader neither takes it for a broken range nor asks again for bytes that are not
@@ -284,14 +296,14 @@ async fn span(State(reads): State<Arc<Reads>>, headers: HeaderMap, Query(asked):
         let mut out = ToSocket { sender, head: Some((told, file.id.clone(), size)) };
         if let Err(error) = files.read_range_into(&file, offset, length, &mut out) {
             match out.head.take() {
-                Some((told, _, _)) => drop(told.send(Err(Failure::AccountFiles(error, live_namespace::cause!()).code().0))),
+                Some((told, _, _)) => drop(told.send(Err(Failure::AccountFiles(error, live_namespace::cause!())))),
                 None => drop(out.sender.blocking_send(Err(std::io::Error::other("the store read broke before the span's last byte")))),
             }
         }
     });
     let (file, size) = match known.await {
         Ok(Ok(found)) => found,
-        Ok(Err(code)) => return refused(code),
+        Ok(Err(failure)) => return files_refused(&failure, "read_file_span"),
         Err(_) => return refused("namespace_unavailable"),
     };
     let body = Body::from_stream(futures_util::stream::poll_fn(move |context| pieces.poll_recv(context)));
@@ -348,6 +360,7 @@ async fn call(State(reads): State<Arc<Reads>>, headers: HeaderMap, body: Bytes) 
     }
     let namespace = reads.namespace.clone();
     let _busy = reads.quiet.begin();
+    let asked = name.clone();
     let answer = tokio::task::spawn_blocking(move || namespace.call(&name, &arguments, Arc::new(|| true), &|_| true, Arc::new(|_| {}))).await;
     match answer {
         Ok(Ok(value)) => {
@@ -355,7 +368,7 @@ async fn call(State(reads): State<Arc<Reads>>, headers: HeaderMap, body: Bytes) 
             response.headers_mut().insert(header::CONTENT_TYPE, header::HeaderValue::from_static("application/json"));
             response
         }
-        Ok(Err(failure)) => refused(failure.code().0),
+        Ok(Err(failure)) => files_refused(&failure, &asked),
         Err(_) => refused("namespace_unavailable"),
     }
 }

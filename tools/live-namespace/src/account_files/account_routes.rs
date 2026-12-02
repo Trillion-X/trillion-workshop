@@ -163,6 +163,40 @@ impl Failure {
         }
     }
 
+    /// What failed under the refusal, for its caller: the operation asked, the failure's kind and its own words, and its cause
+    /// (`at`: the source site and condition that made it, which for a database failure names the statement's kind and table and
+    /// the database's SQLSTATE, link.rs `said`). Words are the store's and the byte port's own, which never carry a key, a
+    /// connection string or a value of a row.
+    fn what_failed(&self, operation: &str) -> Value {
+        let (kind, words) = match self {
+            Failure::Unavailable(Step::Vault(_), _) => ("vault", None),
+            Failure::NotBound { .. } => ("not_bound", None),
+            Failure::AccountFiles(AccountFilesError::NotFound(_), _) => ("not_found", None),
+            Failure::AccountFiles(AccountFilesError::Invalid(words, _), _) => ("invalid", Some((*words).to_owned())),
+            Failure::AccountFiles(AccountFilesError::IdentityMismatch(..), _) => ("identity_mismatch", None),
+            Failure::AccountFiles(AccountFilesError::Records(error, _), _) => (error.kind(), Some(error.to_string())),
+            Failure::AccountFiles(AccountFilesError::Objects(error, _), _) => ("byte_store", Some(error.to_string())),
+        };
+        let mut cause = serde_json::json!({ "operation": operation, "kind": kind, "at": self.cause().id() });
+        if let Some(words) = words {
+            cause["words"] = Value::from(words);
+        }
+        cause
+    }
+
+    /// The refusal as its caller is answered, the one shape every road gives (`serve/mcp.rs`, `serve/reads.rs`): its stable
+    /// `code`, whether the call may have had an effect (`outcome`), the `detail` the code names, and `cause` (`what_failed`).
+    pub fn refusal(&self, operation: &str) -> Value {
+        let (code, unknown) = self.code();
+        let mut refusal = serde_json::json!({
+            "code": code, "outcome": if unknown { "unknown" } else { "not_started" }, "cause": self.what_failed(operation),
+        });
+        if let Some(detail) = self.detail() {
+            refusal["detail"] = detail;
+        }
+        refusal
+    }
+
     /// The refusal code, and whether the call may have had an effect.
     pub fn code(&self) -> (&'static str, bool) {
         match self {

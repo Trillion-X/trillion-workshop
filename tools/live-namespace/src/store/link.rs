@@ -6,8 +6,11 @@
 //
 // Non-Negotiable Invariants:
 // - A value is a `Cell` and travels as a bound parameter, never inside statement text.
-// - A database error is answered as `Error::Unavailable` with its cause site, never its message: a message can name a host, a user or
-//   a path. A commit whose outcome is unknown is `Error::OutcomeUnknown`.
+// - A database error is answered as `Error::Unavailable` with its cause, never its message: a message can name a host, a user or
+//   a path. The cause (`said`) is the site and what the failure was, in words that hold no value: the statement's kind and the
+//   table it names (both written by this crate), and the database's SQLSTATE and the table, column and constraint it names, or
+//   for a failure the database did not answer, whether the connection closed or which I/O failure it was. A commit whose outcome
+//   is unknown is `Error::OutcomeUnknown`, with the same cause.
 // - The password of a Postgres connection arrives as an argument of `postgres`, read by the caller from the descriptor the engine
 //   attached; it is never kept in a field that prints.
 //
@@ -128,6 +131,58 @@ fn unavailable<E>(_: E) -> Error {
     crate::cause!(Error::Unavailable)
 }
 
+/// The words of a name the database or a statement gives (a table, a column, a constraint), kept only when they are a plain name.
+fn plain_name(name: &str) -> Option<&str> {
+    (!name.is_empty() && name.len() <= 63 && name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')).then_some(name)
+}
+
+/// A statement's kind and the table it names, from its text (written by this crate, never a person's value): `INSERT ns_record`.
+fn statement_words(statement: &str) -> String {
+    let mut words = statement.split_whitespace();
+    let verb = words.next().and_then(plain_name).unwrap_or("statement").to_ascii_uppercase();
+    let mut after = statement.split_whitespace().skip_while(|word| !matches!(word.to_ascii_uppercase().as_str(), "INTO" | "FROM" | "UPDATE"));
+    let table = if verb == "UPDATE" { statement.split_whitespace().nth(1) } else { after.nth(1) };
+    match table.and_then(plain_name) {
+        Some(table) => format!("{verb} {table}"),
+        None => verb,
+    }
+}
+
+/// Why a Postgres call failed, as a cause at the caller's site: the statement's kind and table (`statement_words`), then the
+/// database's SQLSTATE and the table, column and constraint it names, or `closed` or the I/O failure's kind when the database did
+/// not answer. Never the database's message, the connection string or a value.
+#[track_caller]
+fn said(statement: &str, error: &postgres::Error) -> crate::refusal_cause::Cause {
+    let mut words = format!("postgres {}", statement_words(statement));
+    match error.as_db_error() {
+        Some(db) => {
+            words.push_str(" sqlstate ");
+            words.push_str(db.code().code());
+            for (name, value) in [("table", db.table()), ("column", db.column()), ("constraint", db.constraint())] {
+                if let Some(value) = value.and_then(plain_name) {
+                    words.push_str(&format!(" {name} {value}"));
+                }
+            }
+        }
+        None if error.is_closed() => words.push_str(" closed"),
+        None => {
+            let io = std::error::Error::source(error).and_then(|source| source.downcast_ref::<std::io::Error>());
+            words.push_str(&match io {
+                Some(io) => format!(" io {:?}", io.kind()),
+                None => " client".to_owned(),
+            });
+        }
+    }
+    crate::refusal_cause::Cause::__caller_detail(module_path!(), words)
+}
+
+/// Why a SQLite call failed, as a cause at the caller's site: the statement's kind and table and SQLite's own error code name.
+#[track_caller]
+fn said_sqlite(statement: &str, error: &rusqlite::Error) -> crate::refusal_cause::Cause {
+    let code = error.sqlite_error_code().map_or_else(|| "client".to_owned(), |code| format!("{code:?}"));
+    crate::refusal_cause::Cause::__caller_detail(module_path!(), format!("sqlite {} {code}", statement_words(statement)))
+}
+
 impl Link {
     /// A SQLite file, made when it is not there. Only the owner can read it.
     pub fn sqlite(path: &Path) -> Result<Self, Error> {
@@ -183,7 +238,7 @@ impl Link {
             return Ok((Inner::Tunneled(Box::new(client)), place));
         }
         let client = if loopback {
-            config.connect(postgres::NoTls).map_err(unavailable)?
+            config.connect(postgres::NoTls).map_err(|error| Error::Unavailable(said("CONNECT", &error)))?
         } else {
             // The platform's roots are read once a process: on macOS one read asks the keychain for every certificate's trust
             // settings and took seconds a connection under load (Dec 1 2026: a send-files run's 17 connections), the same once
@@ -211,7 +266,7 @@ impl Link {
                 let client = super::through_the_run_proxy::Tunneled::open(&tunneled, proxy, tls).map_err(unavailable)?;
                 return Ok((Inner::Tunneled(Box::new(client)), place));
             }
-            config.connect(tls).map_err(unavailable)?
+            config.connect(tls).map_err(|error| Error::Unavailable(said("CONNECT", &error)))?
         };
         Ok((Inner::Postgres(Box::new(client)), place))
     }
@@ -235,7 +290,7 @@ impl Link {
         self.statements.clear();
         self.waiting.clear();
         for channel in self.channels.clone() {
-            self.send(Waiting::plain(&format!("LISTEN {channel}")), Want::Done).map_err(|_| crate::cause!(Error::Unavailable))?;
+            self.send(Waiting::plain(&format!("LISTEN {channel}")), Want::Done).map_err(Unsent::unavailable)?;
         }
         Ok(())
     }
@@ -264,9 +319,9 @@ impl Link {
                 if self.in_transaction {
                     self.waiting.push(Waiting::plain(BEGIN));
                 }
-                self.send_together(retry).map_err(|_| crate::cause!(Error::Unavailable))
+                self.send_together(retry).map_err(Unsent::unavailable)
             }
-            (sent, _) => sent.map_err(|_| crate::cause!(Error::Unavailable)),
+            (sent, _) => sent.map_err(Unsent::unavailable),
         }
     }
 
@@ -275,7 +330,7 @@ impl Link {
     /// connection); a direct connection sends `last` alone, since nothing waits on it. `Unsent::Before` when a statement
     /// sent before `last` failed (inside a transaction, the database then refuses the rest and a COMMIT answers ROLLBACK).
     fn send(&mut self, last: Waiting, want: Want) -> Result<Answer, Unsent> {
-        self.send_together(vec![(last, want)])?.pop().ok_or(Unsent::Last)
+        self.send_together(vec![(last, want)])?.pop().ok_or(crate::cause!(Unsent::Last))
     }
 
     /// Send what waits and then each of `asked`, and answer each of `asked` in order: through the run's proxy all in one round
@@ -284,7 +339,7 @@ impl Link {
         if !matches!(self.inner, Inner::Tunneled(_)) {
             return asked.into_iter().map(|(waiting, want)| self.send_direct(waiting, want)).collect();
         }
-        let Self { inner: Inner::Tunneled(client), statements, waiting, lost, .. } = self else { return Err(Unsent::Last) };
+        let Self { inner: Inner::Tunneled(client), statements, waiting, lost, .. } = self else { return Err(crate::cause!(Unsent::Last)) };
         let mut gone = |error: &postgres::Error| {
             *lost |= error.is_closed() || error.as_db_error().is_some_and(|db| db.severity() == "FATAL");
         };
@@ -305,7 +360,7 @@ impl Link {
                 statements.retain(|text, _| unprepared.contains(&text.as_str()));
             }
             for (text, prepared) in unprepared.iter().zip(client.prepare_all(&unprepared)) {
-                statements.insert((*text).to_owned(), prepared.map_err(|error| { gone(&error); Unsent::Before })?);
+                statements.insert((*text).to_owned(), prepared.map_err(|error| { gone(&error); Unsent::Before(said(text, &error)) })?);
             }
         }
         let bound: Vec<Vec<Bound>> = steps.iter().map(|(step, _)| postgres_values(&step.params)).collect();
@@ -321,14 +376,14 @@ impl Link {
         let told = client.send_all(&asks);
         told.iter().filter_map(|told| told.as_ref().err()).for_each(&mut gone);
         let before = told.len() - answering;
-        if told[..before].iter().any(Result::is_err) {
-            return Err(Unsent::Before);
+        if let Some(cause) = told[..before].iter().zip(&steps).find_map(|(told, (step, _))| told.as_ref().err().map(|error| said(&step.text, error))) {
+            return Err(Unsent::Before(cause));
         }
-        told.into_iter().skip(before).map(|told| match told {
-            Ok(Told::Rows(rows)) => rows_of(rows).map(Answer::Rows).map_err(|_| Unsent::Last),
+        told.into_iter().zip(steps.iter()).skip(before).map(|(told, (step, _))| match told {
+            Ok(Told::Rows(rows)) => rows_of(rows).map(Answer::Rows).map_err(|error| Unsent::Last(error.cause())),
             Ok(Told::Count(count)) => Ok(Answer::Count(count)),
             Ok(Told::Done) => Ok(Answer::Done),
-            Err(_) => Err(Unsent::Last),
+            Err(error) => Err(Unsent::Last(said(&step.text, &error))),
         }).collect()
     }
 
@@ -343,15 +398,17 @@ impl Link {
         match inner {
             Inner::Sqlite(connection) => match want {
                 Want::Rows => {
-                    let mut statement = connection.prepare_cached(&last.text).map_err(|_| Unsent::Last)?;
+                    let text = &last.text;
+                    let failed = |error: rusqlite::Error| Unsent::Last(said_sqlite(text, &error));
+                    let mut statement = connection.prepare_cached(text).map_err(failed)?;
                     let columns = statement.column_count();
                     let bound: Vec<rusqlite::types::Value> = last.params.iter().map(sqlite_value).collect();
-                    let mut rows = statement.query(rusqlite::params_from_iter(bound)).map_err(|_| Unsent::Last)?;
+                    let mut rows = statement.query(rusqlite::params_from_iter(bound)).map_err(failed)?;
                     let mut out = Vec::new();
-                    while let Some(row) = rows.next().map_err(|_| Unsent::Last)? {
+                    while let Some(row) = rows.next().map_err(failed)? {
                         let mut cells = Vec::with_capacity(columns);
                         for at in 0..columns {
-                            cells.push(match row.get_ref(at).map_err(|_| Unsent::Last)? {
+                            cells.push(match row.get_ref(at).map_err(failed)? {
                                 rusqlite::types::ValueRef::Null => Cell::Text(None),
                                 rusqlite::types::ValueRef::Integer(number) => Cell::Int(Some(number)),
                                 rusqlite::types::ValueRef::Real(number) => Cell::Int(Some(number as i64)),
@@ -366,31 +423,34 @@ impl Link {
                 }
                 Want::Count => {
                     let bound: Vec<rusqlite::types::Value> = last.params.iter().map(sqlite_value).collect();
-                    let mut statement = connection.prepare_cached(&last.text).map_err(|_| Unsent::Last)?;
-                    statement.execute(rusqlite::params_from_iter(bound)).map(|changed| Answer::Count(changed as u64)).map_err(|_| Unsent::Last)
+                    let failed = |error: rusqlite::Error| Unsent::Last(said_sqlite(&last.text, &error));
+                    let mut statement = connection.prepare_cached(&last.text).map_err(failed)?;
+                    statement.execute(rusqlite::params_from_iter(bound)).map(|changed| Answer::Count(changed as u64)).map_err(failed)
                 }
-                Want::Done => connection.execute_batch(&last.text).map(|()| Answer::Done).map_err(|_| Unsent::Last),
+                Want::Done => connection.execute_batch(&last.text).map(|()| Answer::Done).map_err(|error| Unsent::Last(said_sqlite(&last.text, &error))),
             },
             Inner::Postgres(client) => {
                 if want == Want::Done {
-                    return client.batch_execute(&last.text).map(|()| Answer::Done).map_err(|error| { gone(&error); Unsent::Last });
+                    return client.batch_execute(&last.text).map(|()| Answer::Done).map_err(|error| { gone(&error); Unsent::Last(said(&last.text, &error)) });
                 }
                 if !statements.contains_key(&last.text) {
                     if statements.len() >= MOST_STATEMENTS {
                         statements.clear();
                     }
-                    let prepared = client.prepare(&last.text).map_err(|error| { gone(&error); Unsent::Last })?;
+                    let prepared = client.prepare(&last.text).map_err(|error| { gone(&error); Unsent::Last(said(&last.text, &error)) })?;
                     statements.insert(last.text.clone(), prepared);
                 }
                 let statement = &statements[&last.text];
                 let bound = postgres_values(&last.params);
                 let refs: Vec<&(dyn postgres::types::ToSql + Sync)> = bound.iter().map(Bound::as_ref).collect();
                 match want {
-                    Want::Rows => rows_of(client.query(statement, &refs).map_err(|error| { gone(&error); Unsent::Last })?).map(Answer::Rows).map_err(|_| Unsent::Last),
-                    _ => client.execute(statement, &refs).map(Answer::Count).map_err(|error| { gone(&error); Unsent::Last }),
+                    Want::Rows => rows_of(client.query(statement, &refs).map_err(|error| { gone(&error); Unsent::Last(said(&last.text, &error)) })?)
+                        .map(Answer::Rows)
+                        .map_err(|error| Unsent::Last(error.cause())),
+                    _ => client.execute(statement, &refs).map(Answer::Count).map_err(|error| { gone(&error); Unsent::Last(said(&last.text, &error)) }),
                 }
             }
-            Inner::Tunneled(_) => Err(Unsent::Last),
+            Inner::Tunneled(_) => Err(crate::cause!(Unsent::Last)),
         }
     }
 
@@ -437,7 +497,8 @@ impl Link {
         self.fresh = false;
         match self.send(Waiting::bound(numbered(self.dialect(), sql, params), params), Want::Count) {
             Ok(Answer::Count(count)) => Ok(count),
-            _ => Err(crate::cause!(Error::Unavailable)),
+            Ok(_) => Err(crate::cause!(Error::Unavailable)),
+            Err(unsent) => Err(unsent.unavailable()),
         }
     }
 
@@ -461,14 +522,14 @@ impl Link {
             return Ok(());
         }
         let want = if waiting.plain { Want::Done } else { Want::Count };
-        self.send(waiting, want).map(|_| ()).map_err(|_| crate::cause!(Error::Unavailable))
+        self.send(waiting, want).map(|_| ()).map_err(Unsent::unavailable)
     }
 
     /// Run statements with no parameters (the tables).
     pub fn batch(&mut self, sql: &str) -> Result<(), Error> {
         self.ready()?;
         self.fresh = false;
-        self.send(Waiting::plain(sql), Want::Done).map(|_| ()).map_err(|_| crate::cause!(Error::Unavailable))
+        self.send(Waiting::plain(sql), Want::Done).map(|_| ()).map_err(Unsent::unavailable)
     }
 
     /// Listen on `channel` (a Postgres name the caller writes, never a person's value), now and on every new connection.
@@ -506,7 +567,7 @@ impl Link {
     pub fn begin(&mut self) -> Result<(), Error> {
         self.ready()?;
         match self.dialect() {
-            Dialect::Sqlite => self.send(Waiting::plain("BEGIN IMMEDIATE"), Want::Done).map(|_| ()).map_err(|_| crate::cause!(Error::Unavailable))?,
+            Dialect::Sqlite => self.send(Waiting::plain("BEGIN IMMEDIATE"), Want::Done).map(|_| ()).map_err(Unsent::unavailable)?,
             Dialect::Postgres if matches!(self.inner, Inner::Tunneled(_)) => self.waiting.push(Waiting::plain(BEGIN)),
             Dialect::Postgres => {
                 self.unchanging(Waiting::plain(BEGIN), Want::Done)?;
@@ -524,11 +585,11 @@ impl Link {
         self.fresh = false;
         match self.send(Waiting::plain("COMMIT"), Want::Done) {
             Ok(_) => Ok(()),
-            Err(Unsent::Before) if !self.ended() => {
+            Err(Unsent::Before(cause)) if !self.ended() => {
                 self.rollback();
-                Err(crate::cause!(Error::Unavailable))
+                Err(Error::Unavailable(cause))
             }
-            Err(_) => Err(crate::cause!(Error::OutcomeUnknown)),
+            Err(unsent) => Err(Error::OutcomeUnknown(unsent.cause())),
         }
     }
 
@@ -576,10 +637,21 @@ enum Answer {
     Done,
 }
 
-/// Which statement of a send failed: one sent before the last, or the last.
+/// Which statement of a send failed, one sent before the last or the last, and why (`said`).
 enum Unsent {
-    Before,
-    Last,
+    Before(crate::refusal_cause::Cause),
+    Last(crate::refusal_cause::Cause),
+}
+impl Unsent {
+    fn cause(self) -> crate::refusal_cause::Cause {
+        match self {
+            Unsent::Before(cause) | Unsent::Last(cause) => cause,
+        }
+    }
+    /// The send's failure as the store's: the rows are not there to be read or changed, for the reason it carries.
+    fn unavailable(self) -> Error {
+        Error::Unavailable(self.cause())
+    }
 }
 
 /// Postgres rows as cells: an `int8` column as a number, every other column as text.
@@ -689,6 +761,47 @@ mod tests {
     fn end_the_others(connection: &str) {
         let mut other = postgres::Client::connect(connection, postgres::NoTls).unwrap();
         other.batch_execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'live-namespace'").unwrap();
+    }
+
+    #[test]
+    fn a_statements_words_are_its_kind_and_the_table_it_names() {
+        assert_eq!(statement_words("INSERT INTO ns_order (one, last) VALUES (1, 1)"), "INSERT ns_order");
+        assert_eq!(statement_words("SELECT stamp FROM ns_stamp WHERE scope = ?"), "SELECT ns_stamp");
+        assert_eq!(statement_words("UPDATE ns_record SET version = ?"), "UPDATE ns_record");
+        assert_eq!(statement_words("delete from \"x;y\" where a = 1"), "DELETE");
+        assert_eq!(statement_words("COMMIT"), "COMMIT");
+    }
+
+    #[test]
+    fn a_failed_sqlite_statement_names_its_kind_its_table_and_sqlites_code() {
+        let mut link = Link::memory().unwrap();
+        let Err(Error::Unavailable(cause)) = link.query("SELECT id FROM ns_missing WHERE scope = ?", &[Cell::text("a")]) else {
+            panic!("a statement on a table that is not there is refused");
+        };
+        assert!(cause.id().contains(":sqlite SELECT ns_missing "), "{cause}");
+        assert!(cause.file().ends_with("src/store/link.rs"), "{cause}");
+    }
+
+    #[test]
+    fn a_failed_postgres_statement_names_the_sqlstate_and_never_the_connection() {
+        let (database, connection) = real_database();
+        let mut link = Link::postgres(&connection).unwrap();
+        let Err(Error::Unavailable(cause)) = link.query("SELECT id FROM ns_missing WHERE scope = ?", &[Cell::text("a")]) else {
+            panic!("a statement on a table that is not there is refused");
+        };
+        assert!(cause.id().contains(":postgres SELECT ns_missing sqlstate 42P01"), "{cause}");
+        link.batch("CREATE TABLE kept (n int8 PRIMARY KEY)").unwrap();
+        link.execute("INSERT INTO kept VALUES (?)", &[Cell::int(1)]).unwrap();
+        let Err(Error::Unavailable(cause)) = link.execute("INSERT INTO kept VALUES (?)", &[Cell::int(1)]) else {
+            panic!("a second row of the same key is refused");
+        };
+        assert!(cause.id().contains(":postgres INSERT kept sqlstate 23505 table kept constraint kept_pkey"), "{cause}");
+        let wrong = connection.replacen("@127.0.0.1", "x@127.0.0.1", 1);
+        let Err(Error::Unavailable(cause)) = Link::postgres(&wrong) else { panic!("a wrong password does not open") };
+        assert!(cause.id().contains(":postgres CONNECT sqlstate 28P01"), "{cause}");
+        let password = connection.split(':').nth(2).and_then(|rest| rest.split('@').next()).unwrap();
+        assert!(!cause.id().contains(password) && !cause.id().contains("postgresql://"), "{cause}");
+        drop(database);
     }
 
     #[test]

@@ -180,6 +180,15 @@ impl Error {
             Self::Conflict(cause) | Self::Unavailable(cause) | Self::OutcomeUnknown(cause) | Self::Invalid(_, cause) => cause,
         }
     }
+    /// The refusal's kind, as a word that crosses to a caller: `conflict`, `invalid`, `unavailable` or `outcome_unknown`.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Conflict(_) => "conflict",
+            Self::Invalid(..) => "invalid",
+            Self::Unavailable(_) => "unavailable",
+            Self::OutcomeUnknown(_) => "outcome_unknown",
+        }
+    }
     /// The site of an uncertain effect.
     pub fn outcome_cause(&self) -> Option<crate::refusal_cause::Cause> {
         match self {
@@ -220,6 +229,10 @@ pub trait Rows: Send + Sync {
     fn ids(&self, scope: &str, after: Option<&str>, limit: usize) -> Result<(Vec<String>, Option<String>), Error>;
     /// Change one row only if it is still at `expected_version`.
     fn mutate(&self, scope: &str, input: Mutation) -> Result<Change, Error>;
+    /// Make every change of `changes` (scope, change) in one transaction, or none of them; each change's outcome in the same
+    /// order (src/store/many.rs). A list costs a few round trips and takes the change order row once, where a `mutate` a change
+    /// is a transaction a change, each waiting its turn on that row.
+    fn mutate_many(&self, changes: &[(String, Mutation)]) -> Result<Vec<Change>, Error>;
     /// How many changes the scope has had; moves whenever any row of the scope changes.
     fn stamp(&self, scope: &str) -> Result<i64, Error>;
     /// The stamps of several scopes, in their order, asked together: a folder's child folders' revisions are one read, not
@@ -1280,6 +1293,10 @@ impl Rows for SqlStore {
         ids.truncate(limit);
         let next = more.then(|| ids.last().cloned()).flatten();
         Ok((ids, next))
+    }
+
+    fn mutate_many(&self, changes: &[(String, Mutation)]) -> Result<Vec<Change>, Error> {
+        self.change_many(changes)
     }
 
     fn mutate(&self, scope: &str, input: Mutation) -> Result<Change, Error> {

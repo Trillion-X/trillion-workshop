@@ -69,6 +69,9 @@ impl Rows for Counting {
     fn mutate(&self, scope: &str, input: Mutation) -> Result<Change, Error> {
         self.rows.mutate(scope, input)
     }
+    fn mutate_many(&self, changes: &[(String, Mutation)]) -> Result<Vec<Change>, Error> {
+        self.rows.mutate_many(changes)
+    }
     fn stamp(&self, scope: &str) -> Result<i64, Error> {
         self.rows.stamp(scope)
     }

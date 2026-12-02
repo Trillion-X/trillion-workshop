@@ -729,6 +729,10 @@ mod tests {
             self.gate()?;
             self.rows.mutate(scope, input)
         }
+        fn mutate_many(&self, changes: &[(String, Mutation)]) -> Result<Vec<Change>, Error> {
+            self.gate()?;
+            self.rows.mutate_many(changes)
+        }
         fn stamp(&self, scope: &str) -> Result<i64, Error> {
             self.gate()?;
             self.rows.stamp(scope)

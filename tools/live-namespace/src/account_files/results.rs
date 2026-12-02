@@ -243,76 +243,135 @@ impl AccountFiles {
         Ok(())
     }
 
-    /// `record_file_results`: keep results (old `put`, :284-315). Each is
-    /// `{identity, kind, value, produced_by?, only_if_absent?}`; a refused item names its index and why, and the others
-    /// are kept. Answers how many were recorded, how many were already kept as they are, and the refused.
+    /// `record_file_results`: keep results (old `put`, :284-315). Each is `{identity, kind, value, produced_by?, only_if_absent?}`;
+    /// a refused item names its index and why, and the others are kept. Answers how many were recorded, how many were already
+    /// kept as they are, and the refused.
+    ///
+    /// The items are written together (`write_results`): their rows are read in a few batched reads and every row they change
+    /// goes in one transaction, so a call costs a few round trips however many results it keeps. A result named twice in one
+    /// call is written in a later round (`rounds`), so the call's own order decides which value stays, as it did one at a time.
+    /// Why: written one at a time, each result was four dependent reads and three transactions, each waiting its turn on the
+    /// store's one change order row (src/store/mod.rs `next_order`). From this Mac (0.7 s a round trip to the person's database,
+    /// 2 Dec 2026) one result took 20 to 31 s, so the 117 `sound-track` results of the transcription run went past the call's
+    /// 110 s and every write was refused as `namespace_source_unavailable` (the call's time had ended, CallControl `check`).
     pub fn record_file_results(&mut self, items: &[Value]) -> Answer<Value> {
-        let limits = &settings().results;
-        if items.len() > limits.max_write {
+        if items.len() > settings().results.max_write {
             return Err(AccountFilesError::Invalid(word("result_write_list"), crate::cause!()));
         }
-        let (mut recorded, mut unchanged) = (0u64, 0u64);
         let mut refused = Vec::new();
+        let mut checked = Vec::with_capacity(items.len());
         for (index, item) in items.iter().enumerate() {
-            match self.put_result(item, None)? {
-                Ok(true) => recorded += 1,
-                Ok(false) => unchanged += 1,
-                Err(reason) => refused.push(json!({ "index": index, "reason": reason.code, "cause": reason.cause().id() })),
+            match Checked::of(item) {
+                Ok(result) => checked.push(Asked { index, result, expected: None }),
+                Err(reason) => refused.push((index, reason)),
             }
         }
+        let (mut recorded, mut unchanged) = (0u64, 0u64);
+        for round in rounds(checked) {
+            for (index, outcome) in self.write_results(&round)? {
+                match outcome {
+                    Ok(true) => recorded += 1,
+                    Ok(false) => unchanged += 1,
+                    Err(reason) => refused.push((index, reason)),
+                }
+            }
+        }
+        refused.sort_by_key(|(index, _)| *index);
+        let refused: Vec<Value> =
+            refused.iter().map(|(index, reason)| json!({ "index": index, "reason": reason.code, "cause": reason.cause().id() })).collect();
         Ok(json!({ "recorded": recorded, "unchanged": unchanged, "refused": refused }))
     }
 
-    /// Keep one result: Ok(true) when written, Ok(false) when the same value was already kept, Err(why) when refused.
-    /// `expected` is the version a merge read; a plain write uses the version it reads here.
-    fn put_result(&mut self, item: &Value, expected: Option<i64>) -> Answer<Result<bool, CodedError<&'static str>>> {
-        let limits = &settings().results;
-        let identity = text(item, "identity").unwrap_or_default();
-        let kind = text(item, "kind").unwrap_or_default();
-        if !super::release::is_identity(identity) {
-            return Ok(Err(CodedError::new(word("result_identity"))));
+    /// Keep each asked result: Ok(true) when written, Ok(false) when the same value was already kept, Err(why) when refused,
+    /// answered with the asked index. No result is named twice (`rounds`). Every row the kept results change (each result, its
+    /// by-kind index row, and each kind's count once) is written in one transaction (`Rows::mutate_many`), after the rows are read
+    /// in one batched read (and, for `only_if_absent`, one family read per kind). A result that names the version it read
+    /// (`expected`, a merge) is written against it, and a conflict is the caller's; the others are read and written again when
+    /// a writer changed one of their rows in between, up to `results.write_tries` times.
+    fn write_results(&mut self, asked: &[Asked]) -> Answer<Vec<(usize, Result<bool, CodedError<&'static str>>)>> {
+        let tries = if asked.iter().any(|one| one.expected.is_some()) { 1 } else { settings().results.write_tries };
+        let mut tried = 1;
+        loop {
+            let (outcomes, changes) = self.result_changes(asked)?;
+            if changes.is_empty() {
+                return Ok(outcomes);
+            }
+            match self.mutate_many(&changes) {
+                Err(AccountFilesError::Records(crate::store::Error::Conflict(_), _)) if tried < tries => tried += 1,
+                Err(error) => return Err(error),
+                Ok(_) => return Ok(outcomes),
+            }
         }
-        if !is_kind(kind) {
-            return Ok(Err(CodedError::new(word("result_kind"))));
+    }
+
+    /// What each asked result comes to, and the changes that keep the written ones, from one read of the rows they name.
+    #[allow(clippy::type_complexity)]
+    fn result_changes(&self, asked: &[Asked]) -> Answer<(Vec<(usize, Result<bool, CodedError<&'static str>>)>, Vec<(String, Mutation)>)> {
+        // Every result's own row and its by-kind index row, then each kind's count row, in one read.
+        let kinds: Vec<&str> = asked.iter().map(|one| one.result.kind.as_str()).collect::<BTreeSet<_>>().into_iter().collect();
+        let scopes: Vec<(String, String)> = asked
+            .iter()
+            .flat_map(|one| [(results_scope(&one.result.identity), one.result.kind.clone()), (kind_scope(&one.result.kind), one.result.identity.clone())])
+            .chain(kinds.iter().map(|kind| (RESULT_COUNTS.to_owned(), (*kind).to_owned())))
+            .collect();
+        let pairs: Vec<(&str, &str)> = scopes.iter().map(|(scope, id)| (scope.as_str(), id.as_str())).collect();
+        let mut held = self.store.get_scoped(&pairs)?.into_iter();
+        let mut rows: Vec<(Option<Record>, Option<Record>)> = Vec::with_capacity(asked.len());
+        for _ in asked {
+            rows.push((held.next().flatten(), held.next().flatten()));
         }
-        let Some(value) = item.get("value") else { return Ok(Err(CodedError::new(word("result_value_missing")))) };
-        let kept = serde_json::to_string(value).map_err(|_| AccountFilesError::Invalid(word("result_value_missing"), crate::cause!()))?;
-        if kept.len() > limits.max_value_bytes {
-            return Ok(Err(CodedError::new(word("result_value_large"))));
+        let counts: HashMap<&str, Option<Record>> = kinds.iter().map(|kind| (*kind, held.next().flatten())).collect();
+        // An `only_if_absent` result is judged by the newest result of its kind under any of its file's identities.
+        let mut family: HashMap<(&str, &str), Option<Record>> = HashMap::new();
+        for kind in &kinds {
+            let identities: Vec<&str> = asked
+                .iter()
+                .filter(|one| one.result.only_if_absent && one.result.kind == *kind)
+                .map(|one| one.result.identity.as_str())
+                .collect();
+            if !identities.is_empty() {
+                for (identity, newest) in identities.iter().zip(self.newest_of_many(&identities, kind)?) {
+                    family.insert((*identity, *kind), newest);
+                }
+            }
         }
-        let only_if_absent = match item.get("only_if_absent") {
-            None => false,
-            Some(Value::Bool(flag)) => *flag,
-            Some(_) => return Ok(Err(CodedError::new(word("result_only_if_absent")))),
-        };
-        let identity_of_value = value_identity(&kept);
-        // The decision is made at this write's own read of the result; alias identities name the same immutable
-        // bytes and cannot evade it.
-        let current = if only_if_absent { self.newest_of(identity, Some(kind))?.into_iter().next() } else { self.get(&results_scope(identity), kind)? };
-        if current.as_ref().and_then(|current| text(&current.value, "value_identity")) == Some(identity_of_value.as_str()) {
-            return Ok(Ok(false));
+        let mut outcomes = Vec::with_capacity(asked.len());
+        let mut changes = Vec::new();
+        let mut added: HashMap<&str, u64> = HashMap::new();
+        for (one, (exact, index)) in asked.iter().zip(&rows) {
+            let result = &one.result;
+            let current = if result.only_if_absent { family.get(&(result.identity.as_str(), result.kind.as_str())).cloned().flatten() } else { exact.clone() };
+            if current.as_ref().and_then(|current| text(&current.value, "value_identity")) == Some(result.value_identity.as_str()) {
+                outcomes.push((one.index, Ok(false)));
+                continue;
+            }
+            if current.is_some() && result.only_if_absent {
+                outcomes.push((one.index, Err(CodedError::new(word("result_already")))));
+                continue;
+            }
+            // A row never written, or written and removed, is written at whatever version its tombstone holds (-1, src/store/many.rs).
+            let version = one.expected.unwrap_or_else(|| exact.as_ref().map_or(-1, |record| record.version));
+            let request = self.result_request("put", &result.identity, &result.kind, &result.value_identity, version);
+            let record = json!({
+                "kind": RESULT_KIND, "identity": result.identity, "value": result.value, "produced_by": result.produced_by,
+                "value_identity": result.value_identity, "value_bytes": result.value_bytes, "recorded_at": now_iso(),
+            });
+            changes.push((results_scope(&result.identity), Mutation { id: result.kind.clone(), expected_version: version, request_key: request.clone(), deleted: false, value: record }));
+            let index_row = json!({ "kind": RESULT_INDEX_KIND, "result_kind": result.kind, "value_identity": result.value_identity, "value_bytes": result.value_bytes });
+            let index_version = index.as_ref().map_or(-1, |record| record.version);
+            changes.push((kind_scope(&result.kind), Mutation { id: result.identity.clone(), expected_version: index_version, request_key: format!("{request}:index"), deleted: false, value: index_row }));
+            if exact.is_none() {
+                *added.entry(result.kind.as_str()).or_default() += 1;
+            }
+            outcomes.push((one.index, Ok(true)));
         }
-        if current.is_some() && only_if_absent {
-            return Ok(Err(CodedError::new(word("result_already"))));
+        for (kind, by) in added {
+            let held = counts.get(kind).cloned().flatten();
+            let value = super::import_results::count_value(kind, held.as_ref().map(|record| &record.value), by);
+            let request = self.result_request("count", "", kind, &value_identity(&value.to_string()), held.as_ref().map_or(0, |record| record.version));
+            changes.push((RESULT_COUNTS.to_owned(), Mutation { id: kind.to_owned(), expected_version: held.as_ref().map_or(-1, |record| record.version), request_key: request, deleted: false, value }));
         }
-        let produced_by = text(item, "produced_by").map(|by| by.chars().take(limits.produced_by_chars).collect::<String>());
-        let scope = results_scope(identity);
-        let (held_version, exact) = self.held(&scope, kind)?;
-        // A merge writes against the version it read, so a write between its read and this one is a conflict.
-        let version = expected.unwrap_or(held_version);
-        let request = self.result_request("put", identity, kind, &identity_of_value, version);
-        let record = json!({
-            "kind": RESULT_KIND, "identity": identity, "value": value, "produced_by": produced_by,
-            "value_identity": identity_of_value, "value_bytes": kept.len(), "recorded_at": now_iso(),
-        });
-        self.mutate(&scope, Mutation { id: kind.to_owned(), expected_version: version, request_key: request.clone(), deleted: false, value: record })?;
-        let index = json!({ "kind": RESULT_INDEX_KIND, "result_kind": kind, "value_identity": identity_of_value, "value_bytes": kept.len() });
-        let (index_version, _) = self.held(&kind_scope(kind), identity)?;
-        self.mutate(&kind_scope(kind), Mutation { id: identity.to_owned(), expected_version: index_version, request_key: format!("{request}:index"), deleted: false, value: index })?;
-        if exact.is_none() {
-            self.count_result(kind, 1, &format!("{request}:count"))?;
-        }
-        Ok(Ok(true))
+        Ok((outcomes, changes))
     }
 
     /// `read_file_results`: every result of a file, the newest of each kind under any of its identities (of one kind,
@@ -433,10 +492,12 @@ impl AccountFiles {
         }
         let value = Value::Object(value);
         let item = json!({ "identity": kept_under, "kind": kind, "value": value, "produced_by": produced_by });
+        let result = Checked::of(&item).map_err(|reason| AccountFilesError::Invalid(reason.code, reason.cause()))?;
         let expected = held.as_ref().map(|record| record.version);
-        let changed = match self.put_result(&item, expected)? {
-            Ok(changed) => changed,
-            Err(reason) => return Err(AccountFilesError::Invalid(reason.code, reason.cause())),
+        let changed = match self.write_results(&[Asked { index: 0, result, expected }])?.pop() {
+            Some((_, Ok(changed))) => changed,
+            Some((_, Err(reason))) => return Err(AccountFilesError::Invalid(reason.code, reason.cause())),
+            None => return Err(AccountFilesError::Invalid(word("result_write_list"), crate::cause!())),
         };
         Ok(json!({ "identity": identity, "kept_under": kept_under, "kind": kind, "value": value, "changed": changed }))
     }
@@ -459,6 +520,75 @@ impl AccountFiles {
         self.count_result(kind, -1, &format!("{request}:count"))?;
         Ok(json!({ "removed": 1 }))
     }
+}
+
+/// One result a write keeps, checked as every write checks it (`Checked::of`).
+struct Checked {
+    identity: String,
+    kind: String,
+    value: Value,
+    value_identity: String,
+    value_bytes: usize,
+    produced_by: Option<String>,
+    only_if_absent: bool,
+}
+impl Checked {
+    /// The result `item` names, or why it is refused: its identity, its kind, a value present and at most
+    /// `results.max_value_bytes`, and `only_if_absent` a flag when it is there.
+    fn of(item: &Value) -> Result<Self, CodedError<&'static str>> {
+        let limits = &settings().results;
+        let identity = text(item, "identity").unwrap_or_default();
+        let kind = text(item, "kind").unwrap_or_default();
+        if !super::release::is_identity(identity) {
+            return Err(CodedError::new(word("result_identity")));
+        }
+        if !is_kind(kind) {
+            return Err(CodedError::new(word("result_kind")));
+        }
+        let Some(value) = item.get("value") else { return Err(CodedError::new(word("result_value_missing"))) };
+        let kept = serde_json::to_string(value).map_err(|_| CodedError::new(word("result_value_missing")))?;
+        if kept.len() > limits.max_value_bytes {
+            return Err(CodedError::new(word("result_value_large")));
+        }
+        let only_if_absent = match item.get("only_if_absent") {
+            None => false,
+            Some(Value::Bool(flag)) => *flag,
+            Some(_) => return Err(CodedError::new(word("result_only_if_absent"))),
+        };
+        Ok(Self {
+            identity: identity.to_owned(),
+            kind: kind.to_owned(),
+            value: value.clone(),
+            value_identity: value_identity(&kept),
+            value_bytes: kept.len(),
+            produced_by: text(item, "produced_by").map(|by| by.chars().take(limits.produced_by_chars).collect()),
+            only_if_absent,
+        })
+    }
+}
+
+/// One result of a write, its index in the call, and the version of its row it was read at, when it names one (a merge).
+struct Asked {
+    index: usize,
+    result: Checked,
+    expected: Option<i64>,
+}
+
+/// The asked results in rounds, each naming a file's result of one kind at most once, in the order asked: a result named again
+/// goes in the round after the one that last named it, so a later item of the call is written after an earlier one.
+fn rounds(asked: Vec<Asked>) -> Vec<Vec<Asked>> {
+    let mut last_round: HashMap<(String, String), usize> = HashMap::new();
+    let mut rounds: Vec<Vec<Asked>> = Vec::new();
+    for one in asked {
+        let key = (one.result.identity.clone(), one.result.kind.clone());
+        let round = last_round.get(&key).map_or(0, |round| round + 1);
+        last_round.insert(key, round);
+        if rounds.len() <= round {
+            rounds.push(Vec::new());
+        }
+        rounds[round].push(one);
+    }
+    rounds
 }
 
 /// The answer to a read past the caller's most open reads (old `answerStream` 429).

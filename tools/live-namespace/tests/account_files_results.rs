@@ -157,3 +157,114 @@ fn reads_refuse_what_is_not_an_identity_kind_or_field() {
         assert!(matches!(call(&mut files, tool, input.clone()), Err(AccountFilesError::Invalid(_, _))), "{tool} {input}");
     }
 }
+
+/// The person's rows as a computer far from them reaches them: every call waits `ROUND_TRIP` first, and is counted.
+struct Far {
+    rows: live_namespace::store::SqlStore,
+    calls: std::sync::atomic::AtomicUsize,
+}
+const ROUND_TRIP: std::time::Duration = std::time::Duration::from_millis(20);
+impl Far {
+    fn trip(&self) {
+        self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        std::thread::sleep(ROUND_TRIP);
+    }
+    fn calls(&self) -> usize {
+        self.calls.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+mod far_rows {
+    use super::Far;
+    use live_namespace::store::{Change, Changed, Error, Mutation, Page, Read, Record, Rows, Total};
+    use std::time::Instant;
+    impl Rows for Far {
+        fn get(&self, scope: &str, id: &str) -> Result<Read, Error> { self.trip(); self.rows.get(scope, id) }
+        fn get_many(&self, scope: &str, ids: &[&str]) -> Result<Vec<Option<Record>>, Error> { self.trip(); self.rows.get_many(scope, ids) }
+        fn get_scoped(&self, pairs: &[(&str, &str)]) -> Result<Vec<Option<Record>>, Error> { self.trip(); self.rows.get_scoped(pairs) }
+        fn held_record_with_version(&self, scope: &str, id: &str) -> Result<(i64, Option<Record>), Error> { self.trip(); self.rows.held_record_with_version(scope, id) }
+        fn list_page(&self, scope: &str, after: &str, limit: usize) -> Result<Page<Record, String>, Error> { self.trip(); self.rows.list_page(scope, after, limit) }
+        fn names_under(&self, folder: &str, after: &str, limit: usize, words: &[String]) -> Result<Page<Record, String>, Error> { self.trip(); self.rows.names_under(folder, after, limit, words) }
+        fn ids(&self, scope: &str, after: Option<&str>, limit: usize) -> Result<(Vec<String>, Option<String>), Error> { self.trip(); self.rows.ids(scope, after, limit) }
+        fn mutate(&self, scope: &str, input: Mutation) -> Result<Change, Error> { self.trip(); self.rows.mutate(scope, input) }
+        fn mutate_many(&self, changes: &[(String, Mutation)]) -> Result<Vec<Change>, Error> { self.trip(); self.rows.mutate_many(changes) }
+        fn stamp(&self, scope: &str) -> Result<i64, Error> { self.trip(); self.rows.stamp(scope) }
+        fn totals(&self) -> Result<Vec<Total>, Error> { self.trip(); self.rows.totals() }
+        fn search(&self, words: &[String], hits: usize) -> Result<Vec<Record>, Error> { self.trip(); self.rows.search(words, hits) }
+        fn place(&self) -> String { self.rows.place() }
+        fn order(&self) -> Result<i64, Error> { self.trip(); self.rows.order() }
+        fn changes(&self, prefixes: &[&str], after: i64, limit: usize) -> Result<Page<Changed, i64>, Error> { self.trip(); self.rows.changes(prefixes, after, limit) }
+        fn minted(&self, prefixes: &[&str], minted: i64) -> Result<Option<(String, Record)>, Error> { self.trip(); self.rows.minted(prefixes, minted) }
+        fn wait_for_order(&self, after: i64, until: Instant) -> Result<i64, Error> { self.rows.wait_for_order(after, until) }
+    }
+}
+
+/// The account files over rows far away, whose calls must end within `seconds`.
+fn far_files(seconds: u64) -> (live_namespace::account_files::AccountFiles, std::sync::Arc<Far>) {
+    use live_namespace::account_files::{source_reads::Unmetered, CallControl};
+    let far = std::sync::Arc::new(Far { rows: live_namespace::store::SqlStore::memory().unwrap(), calls: Default::default() });
+    let (files, _, _) = account_files_over(far.clone());
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(seconds);
+    let control = CallControl::new(until, std::sync::Arc::new(|| true), Unmetered::new("account_files_results").into());
+    (files.with_control(control), far)
+}
+
+/// 117 results of one kind, as the transcription run of Dec 2 2026 10:55 AM CST kept its `sound-track` results.
+fn sound_tracks(present: bool) -> Vec<Value> {
+    (0..117u32)
+        .map(|n| json!({"identity": format!("1f:{n:064x}"), "kind": "sound-track", "value": {"present": present}, "produced_by": "a test"}))
+        .collect()
+}
+
+#[test]
+fn many_results_are_kept_in_a_few_round_trips_however_many_there_are() {
+    // One at a time, each result was four dependent reads and three transactions: 117 results were about 800 calls, 16 s at
+    // 20 ms a call, so a call that must end in 5 s (the Mac's 110 s at its 0.7 s a call) was refused when its time ended.
+    let (mut files, far) = far_files(5);
+    let before = far.calls();
+    let answer = call(&mut files, "record_file_results", json!({"results": sound_tracks(false)})).unwrap();
+    assert_eq!(answer, json!({"recorded": 117, "unchanged": 0, "refused": []}));
+    assert!(far.calls() - before <= 4, "one read and one transaction, not a few calls a result: {} calls", far.calls() - before);
+    let read = call(&mut files, "read_file_results", json!({"identity": format!("1f:{:064x}", 116), "kind": "sound-track"})).unwrap();
+    assert_eq!(read["results"][0]["value"], json!({"present": false}));
+    assert_eq!(read["results"][0]["produced_by"], "a test");
+    assert_eq!(call(&mut files, "list_file_results", json!({})).unwrap()["kinds"]["sound-track"], 117, "the kind's count moved once by 117");
+    let again = call(&mut files, "record_file_results", json!({"results": sound_tracks(false)})).unwrap();
+    assert_eq!(again, json!({"recorded": 0, "unchanged": 117, "refused": []}));
+    let changed = call(&mut files, "record_file_results", json!({"results": sound_tracks(true)})).unwrap();
+    assert_eq!(changed, json!({"recorded": 117, "unchanged": 0, "refused": []}));
+    assert_eq!(call(&mut files, "list_file_results", json!({})).unwrap()["kinds"]["sound-track"], 117, "a replaced result is not counted again");
+}
+
+#[test]
+fn a_result_named_twice_in_one_call_keeps_the_later_value_and_refusals_keep_their_index() {
+    let (mut files, _, _) = account_files();
+    let file = format!("1f:{}", "a".repeat(64));
+    let answer = call(&mut files, "record_file_results", json!({"results": [
+        {"identity": file, "kind": "title", "value": "first"},
+        {"identity": "not an identity", "kind": "title", "value": "x"},
+        {"identity": file, "kind": "title", "value": "second"},
+        {"identity": file, "kind": "summary", "value": "s", "only_if_absent": true},
+        {"identity": file, "kind": "summary", "value": "t", "only_if_absent": true},
+    ]})).unwrap();
+    assert_eq!(answer["recorded"], 3, "{answer}");
+    let refused: Vec<(u64, String)> = answer["refused"].as_array().unwrap().iter()
+        .map(|refusal| (refusal["index"].as_u64().unwrap(), refusal["reason"].as_str().unwrap().to_owned())).collect();
+    assert_eq!(refused.iter().map(|(index, _)| *index).collect::<Vec<_>>(), [1, 4], "{answer}");
+    let read = call(&mut files, "read_file_results", json!({"identity": file})).unwrap();
+    let value_of = |kind: &str| read["results"].as_array().unwrap().iter().find(|result| result["kind"] == kind).unwrap()["value"].clone();
+    assert_eq!(value_of("title"), "second");
+    assert_eq!(value_of("summary"), "s");
+}
+
+#[test]
+fn a_write_whose_time_ended_is_refused_naming_why_and_what_it_was() {
+    let (mut files, _) = far_files(0);
+    let error = call(&mut files, "record_file_results", json!({"results": sound_tracks(false)})).unwrap_err();
+    let failure = live_namespace::account_files::account_routes::Failure::AccountFiles(error, live_namespace::cause!());
+    let refusal = failure.refusal("record_file_results");
+    assert_eq!(refusal["code"], "namespace_source_unavailable", "the code stays as callers know it: {refusal}");
+    assert_eq!(refusal["cause"]["operation"], "record_file_results");
+    assert_eq!(refusal["cause"]["kind"], "unavailable");
+    assert_eq!(refusal["cause"]["words"], "record supply unavailable");
+    assert!(refusal["cause"]["at"].as_str().unwrap().contains("account_files_call_time_ended"), "{refusal}");
+}

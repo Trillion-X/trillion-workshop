@@ -267,13 +267,8 @@ fn call(namespace: &Arc<Namespace>, listed: &Tools, listening: &Arc<AtomicBool>,
     let result = match namespace.call(name, &input, current, &tool_answer_fits, answer_now) {
         Ok(answer) => tool_result(&answer, false),
         Err(failure) => {
-            let (code, unknown) = failure.code();
-            live_namespace::quiet_eprintln!("namespace-refusal code={code} cause={}", failure.cause());
-            let mut refusal = json!({"code": code, "outcome": if unknown { "unknown" } else { "not_started" }});
-            if let Some(detail) = failure.detail() {
-                refusal["detail"] = detail;
-            }
-            tool_result(&refusal, true)
+            live_namespace::quiet_eprintln!("namespace-refusal code={} cause={}", failure.code().0, failure.cause());
+            tool_result(&failure.refusal(name), true)
         }
     };
     json!({"jsonrpc": "2.0", "id": id, "result": result})

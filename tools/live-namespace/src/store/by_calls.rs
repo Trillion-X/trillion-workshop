@@ -7,7 +7,8 @@
 //
 // Non-Negotiable Invariants:
 // - Every operation of `Rows` crosses under its own name in `OPERATIONS`, and `answer` refuses any other name.
-// - Each operation is atomic on its own (a mutate is a compare-and-set on the row's version, one change one transaction),
+// - Each operation is atomic on its own (a mutate is a compare-and-set on the row's version, one change one transaction; a
+//   mutate_many is the same for a list, all of it or none of it in one transaction),
 //   so no transaction spans calls.
 // - A refusal crosses as its kind (conflict, invalid, unavailable, outcome unknown), never as a value of a row.
 // - A mutate whose call failed after it may have been sent answers OutcomeUnknown: the caller retries under the mutation's
@@ -25,9 +26,9 @@ use std::{
 };
 
 /// Every operation of `Rows`, by the name it crosses under.
-pub const OPERATIONS: [&str; 17] = [
-    "get", "get_many", "get_scoped", "held_record_with_version", "list_page", "ids", "mutate", "stamp", "stamps", "totals", "search", "place",
-    "order", "names_under", "changes", "minted", "wait_for_order",
+pub const OPERATIONS: [&str; 18] = [
+    "get", "get_many", "get_scoped", "held_record_with_version", "list_page", "ids", "mutate", "mutate_many", "stamp", "stamps", "totals",
+    "search", "place", "order", "names_under", "changes", "minted", "wait_for_order",
 ];
 
 /// One call: the operation's name and its arguments, answered with the JSON `answer` gives (`{"answer": ..}` or
@@ -120,6 +121,16 @@ impl Rows for RowsByCalls {
         let arguments = json!({"scope": scope, "mutation": input});
         // The change may have been made before the call failed: the caller retries under the mutation's request key.
         let answer = self.ask("mutate", arguments).map_err(|error| match error {
+            Error::Unavailable(cause) => Error::OutcomeUnknown(cause),
+            other => other,
+        })?;
+        serde_json::from_value(answer).map_err(|_| crate::cause!(Error::OutcomeUnknown))
+    }
+
+    fn mutate_many(&self, changes: &[(String, Mutation)]) -> Result<Vec<Change>, Error> {
+        let changes: Vec<Value> = changes.iter().map(|(scope, input)| json!({"scope": scope, "mutation": input})).collect();
+        // The list may have been written before the call failed: the caller retries under its mutations' request keys.
+        let answer = self.ask("mutate_many", json!({"changes": changes})).map_err(|error| match error {
             Error::Unavailable(cause) => Error::OutcomeUnknown(cause),
             other => other,
         })?;
@@ -235,6 +246,17 @@ fn answered(store: &dyn Rows, operation: &str, a: &Value) -> Result<Value, Error
                 .map_err(|_| Error::Invalid("a mutate names one mutation", crate::cause!()))?;
             serde_json::to_value(store.mutate(&scope()?, mutation)?).map_err(|_| crate::cause!(Error::OutcomeUnknown))?
         }
+        "mutate_many" => {
+            let changes = array(&a["changes"])?
+                .iter()
+                .map(|change| {
+                    let mutation: Mutation = serde_json::from_value(change["mutation"].clone())
+                        .map_err(|_| Error::Invalid("a change of a list names one mutation", crate::cause!()))?;
+                    Ok((text_at(change, "scope")?, mutation))
+                })
+                .collect::<Result<Vec<(String, Mutation)>, Error>>()?;
+            serde_json::to_value(store.mutate_many(&changes)?).map_err(|_| crate::cause!(Error::OutcomeUnknown))?
+        }
         "stamp" => json!(store.stamp(&scope()?)?),
         "stamps" => {
             let scopes = array(&a["scopes"])?.iter().map(text).collect::<Result<Vec<_>, _>>()?;
@@ -273,13 +295,7 @@ fn answered(store: &dyn Rows, operation: &str, a: &Value) -> Result<Value, Error
 
 /// A refusal as it crosses: its kind and the store's own words for it.
 fn refusal(error: &Error) -> Value {
-    let kind = match error {
-        Error::Conflict(_) => "conflict",
-        Error::Invalid(..) => "invalid",
-        Error::Unavailable(_) => "unavailable",
-        Error::OutcomeUnknown(_) => "outcome_unknown",
-    };
-    json!({"kind": kind, "words": error.to_string()})
+    json!({"kind": error.kind(), "words": error.to_string()})
 }
 
 /// A refusal that crossed, as the store's error. Its words stay with the run that refused; an invalid call is said here in

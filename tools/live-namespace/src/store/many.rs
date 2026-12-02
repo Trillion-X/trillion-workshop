@@ -26,8 +26,9 @@ use std::collections::{BTreeMap, BTreeSet};
 const PAIRS_AT_ONCE: usize = 200;
 
 impl SqlStore {
-    /// Make every change of `changes` (scope, change) in one transaction; answers each change's outcome in the same order.
-    pub fn mutate_many(&self, changes: &[(String, Mutation)]) -> Result<Vec<Change>, Error> {
+    /// Make every change of `changes` (scope, change) in one transaction; answers each change's outcome in the same order
+    /// (`Rows::mutate_many`).
+    pub(super) fn change_many(&self, changes: &[(String, Mutation)]) -> Result<Vec<Change>, Error> {
         if changes.is_empty() {
             return Ok(Vec::new());
         }

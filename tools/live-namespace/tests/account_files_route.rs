@@ -1127,6 +1127,11 @@ impl live_namespace::store::Rows for Counted {
         self.applied.fetch_add(1, Ordering::SeqCst);
         Ok(change)
     }
+    fn mutate_many(&self, changes: &[(String, Mutation)]) -> Result<Vec<live_namespace::store::Change>, live_namespace::store::Error> {
+        let done = self.rows.mutate_many(changes)?;
+        self.applied.fetch_add(done.len(), Ordering::SeqCst);
+        Ok(done)
+    }
     fn stamp(&self, scope: &str) -> Result<i64, live_namespace::store::Error> { self.rows.stamp(scope) }
     fn totals(&self) -> Result<Vec<live_namespace::store::Total>, live_namespace::store::Error> { self.rows.totals() }
     fn search(&self, words: &[String], hits: usize) -> Result<Vec<live_namespace::store::Record>, live_namespace::store::Error> { self.rows.search(words, hits) }

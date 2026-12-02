@@ -102,6 +102,8 @@ pub struct Results {
     pub produced_by_chars: usize,
     pub reads_at_once_per_caller: usize,
     pub read_counts_for_ms: u64,
+    /// How many times one write of results reads and writes its rows when another writer changed one of them in between.
+    pub write_tries: usize,
 }
 
 #[derive(Deserialize)]
@@ -131,6 +133,7 @@ impl Settings {
             && self.results.max_write > 0
             && self.results.fields_most > 0
             && self.results.reads_at_once_per_caller > 0
+            && (1..=16).contains(&self.results.write_tries)
             && (content_crypto::subtree::SUBTREE_BYTES as u64..=super::objects::MAX_RANGE_BYTES).contains(&self.chunks.bytes)
             && self.transfer.idle_seconds > 0
             && self.transfer.outer_cap_seconds >= self.transfer.idle_seconds

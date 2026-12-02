@@ -197,12 +197,14 @@ impl CallControl {
         self.byte_results = Some(ByteResults { root, folder: folder.to_owned(), answer_now });
         self
     }
+    /// The call may take its next step: its time has not ended and its caller is still current. Each refusal names which of the
+    /// two stopped it, so the answer says "the call ran out of its time" or "its caller went away", not that the rows did not answer.
     fn check(&self) -> Result<(), Error> {
-        if self.until.is_some_and(|until| Instant::now() >= until)
-            || !(self.current)()
-            || self.until.is_some_and(|until| Instant::now() >= until)
-        {
-            return Err(crate::cause!(Error::Unavailable));
+        if self.until.is_some_and(|until| Instant::now() >= until) {
+            return Err(Error::Unavailable(crate::cause!(condition: account_files_call_time_ended)));
+        }
+        if !(self.current)() {
+            return Err(Error::Unavailable(crate::cause!(condition: account_files_caller_gone)));
         }
         Ok(())
     }
@@ -639,6 +641,12 @@ impl AccountFiles {
     fn mutate(&mut self, resource: &str, input: Mutation) -> Answer<crate::store::Change> {
         self.control.check()?;
         Ok(self.store.mutate(resource, input)?)
+    }
+
+    /// Many changes in one transaction, all or none (`Rows::mutate_many`), made only while the caller is still current.
+    fn mutate_many(&mut self, changes: &[(String, Mutation)]) -> Answer<Vec<crate::store::Change>> {
+        self.control.check()?;
+        Ok(self.store.mutate_many(changes)?)
     }
 
     fn get(&self, resource: &str, id: &str) -> Answer<Option<Record>> {
