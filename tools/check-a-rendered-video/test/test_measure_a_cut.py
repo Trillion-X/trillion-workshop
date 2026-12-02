@@ -101,14 +101,14 @@ class MeasureACut(unittest.TestCase):
         self.assertLess(got['breath']['detail']['below_db'], -60, 'the threshold is the cut\'s own room tone plus a margin')
         self.assertEqual((got['breath-words']['value'], got['breath-words']['detail']['by']), (1.7, 'words (fallback)'))
         self.assertIsNone(got['stretch']['passed'])
-        self.assertEqual(got['stretch']['not_judged'], 'the row holds no limit yet')
+        self.assertIn('no limit set', got['stretch']['not_run'])
         self.assertEqual((got['words']['value'], got['words']['passed']), (0, True))
         self.assertEqual(got['overlays']['value'], 0.9)
         self.assertEqual(got['overlays']['detail']['overlays'], 3)
         self.assertEqual(got['overlays']['detail']['unmarked'], ['cap'])
         self.assertEqual((got['read-overlays']['value'], got['read-overlays']['detail']['overlays']), (2.85, 1), 'the pill only')
         self.assertEqual((got['captions']['value'], got['captions']['passed'], got['captions']['detail']['groups']), (0, True, 2))
-        self.assertEqual(r['not_run'], [])
+        self.assertEqual(r['not_run'], ['stretch'])
         self.assertEqual(got['words']['detail']['model'], measure_a_cut.DEFAULT_MODEL)
         self.assertEqual(got['zone']['value'], 1)
         self.assertEqual(got['zone']['detail']['outside'][0]['id'], 'chip')
@@ -157,7 +157,10 @@ class MeasureACut(unittest.TestCase):
         for bad, says in (({'id': 'x', 'measure': 'colour', 'at_most': 1}, "measure 'colour'"),
                           ({'id': 'x', 'measure': 'true_peak_db'}, 'exactly one of'),
                           ({'id': 'x', 'measure': 'true_peak_db', 'at_most': {'row': 'loudness.nope'}}, 'rows has no loudness.nope'),
-                          ({'id': 'x', 'measure': 'breath_s', 'below_db': -50, 'at_least': 0.3}, 'room tone')):
+                          ({'id': 'x', 'measure': 'breath_s', 'below_db': -50, 'at_least': 0.3}, 'room tone'),
+                          ({'id': 'x', 'measure': 'breath_s', 'silence_below_db': -50, 'at_least': 0.3}, 'breath_s does not read silence_below_db'),
+                          ({'id': 'x', 'measure': 'longest_silence_s', 'at_most': 1}, 'longest_silence_s needs below_db'),
+                          ({'id': 'x', 'measure': 'longest_pause_s', 'at_most': None}, 'no limit set')):
             code, r = run(self.request([bad, peak]), self.folder / 'w4')
             got = {c['id']: c for c in r['checks']}
             self.assertEqual(code, 0)

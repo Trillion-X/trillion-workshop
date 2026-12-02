@@ -27,7 +27,9 @@ The request:
   checks       [{id, measure, <relation>: limit, ...the measure's own fields}]: the format's measurable checks, as DATA
                relation: at_least, at_most, equals, one_of, or within [target, tolerance];
                a limit (or any field) may be {"row": "loudness.true_peak_max_db"}: read from rows, so a number has one home
-               (a number a row keeps as text, "0.3", is read as the number); a null limit is measured and reported, not judged
+               (a number a row keeps as text, "0.3", is read as the number); a check whose limit is null is not run, "no
+               limit set". Each check's fields are read at load against the fields its measure reads (FIELDS, one name each):
+               a field it does not read, a field it needs, or a row the rows lack makes that check not run, named
 
 Measures (the field each reads):
   loudness_lufs        integrated loudness (ffmpeg ebur128)
@@ -99,6 +101,36 @@ IDENTITY = re.compile(r'^1f:[0-9a-f]{64}$')
 DEFAULT_MODEL = 'mlx-community/whisper-large-v3-turbo'
 RELATIONS = ('at_least', 'at_most', 'equals', 'one_of', 'within')
 LEVEL_FRAME_S = 0.01
+# the fields each measure reads, by their one name, (required, optional): a check naming any other field (a renamed key, a row's own
+# name for it) is not run and says so before anything is measured (Dec 2 2026: a row's silence_below_db against a breath that read
+# below_db stopped a whole measure mid-way)
+FIELDS = {
+    'loudness_lufs': ((), ()), 'true_peak_db': ((), ()), 'loudness_range_lu': ((), ()), 'frame_gaps': ((), ()), 'longest_pause_s': ((), ()),
+    'longest_silence_s': (('below_db',), ('min_s',)),
+    'breath_s': ((), ('by', 'room_tone', 'smooth_s', 'min_s', 'reach_s')),
+    'words_vs_script': ((), ('per_word',)),
+    'overlay_seconds': ((), ('types', 'follows_speech')),
+    'caption_sync': ((), ('tolerance_s',)),
+    'inside_zone': (('zone', 'boxes'), ()),
+    'probe': (('field',), ()),
+}
+EVERY_CHECK = ('id', 'measure', 'why', 'note', 'then') + RELATIONS  # then: what the step after does with it, not read here
+
+
+def fields_problem(raw):
+    """why a check cannot be run as written (an unknown measure, a field it does not read, a field it needs), or None"""
+    kind = raw.get('measure')
+    if kind not in FIELDS:
+        return f"measure {kind!r} is not one this program reads (see its usage)"
+    need, may = FIELDS[kind]
+    unknown = sorted(set(raw) - set(EVERY_CHECK) - set(need) - set(may))
+    if unknown:
+        return (f"{kind} does not read {', '.join(unknown)}: it reads {', '.join(need + may) or 'no fields'}"
+                + (' (breath reads its threshold from the cut\'s room tone)' if kind == 'breath_s' and 'below_db' in unknown else ''))
+    missing = [f for f in need if f not in raw]
+    if missing:
+        return f"{kind} needs {', '.join(missing)}"
+    return None
 
 
 class Refused(Exception):
@@ -626,6 +658,19 @@ def run(req, work):
            'spoken_forms': from_rows(req.get('spoken_forms') or {}, rows)}
     if 'words' in req:
         raise Refused('the request hands in words: the cut is always word-timed here (see word_timer), never by a word file')
+    # every check is read before the cut is opened: its fields against its measure's, its rows from the rows, so a renamed key or a
+    # missing row is named at load, for that check alone
+    loaded_checks = {}
+    for raw in checks:
+        if not isinstance(raw, dict):
+            continue
+        try:
+            why = fields_problem(raw)
+            if why:
+                raise Refused(why)
+            loaded_checks[id(raw)] = {k: from_rows(v, rows) for k, v in raw.items()}
+        except Refused as err:
+            loaded_checks[id(raw)] = err
     cut = Cut(req, work)
     out = []
     try:
@@ -635,7 +680,11 @@ def run(req, work):
             try:
                 if not isinstance(raw, dict) or not raw.get('id') or not raw.get('measure') or len(rel) != 1:
                     raise Refused(f'the check needs id, measure and exactly one of {", ".join(RELATIONS)}: {json.dumps(raw)[:160]}')
-                c = {k: from_rows(v, rows) for k, v in raw.items()}
+                c = loaded_checks[id(raw)]
+                if isinstance(c, Refused):
+                    raise c
+                if c[rel[0]] is None:
+                    raise Refused('no limit set: the row holds no limit for this check')
                 value, detail = measure(c, cut, ctx)
             except (Refused, KeyError, TypeError, ValueError, IndexError) as err:
                 # one check that cannot be measured never stops the others
@@ -647,7 +696,7 @@ def run(req, work):
             ok = judged(value, rel[0], c[rel[0]])
             out.append({'id': c['id'], 'measure': c['measure'], 'value': value, 'relation': rel[0], 'limit': c[rel[0]],
                         'passed': ok, 'detail': detail, 'took_s': round(time.monotonic() - started, 3),
-                        **({'not_judged': 'nothing of this kind in the cut' if value is None else 'the row holds no limit yet'} if ok is None else {})})
+                        **({'not_judged': 'nothing of this kind in the cut'} if ok is None else {})})
         files = cut.files_bytes()
     finally:
         cut.close()
