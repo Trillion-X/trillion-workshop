@@ -1,5 +1,5 @@
 {
-  "_what": "The settings of a direct run on the computer that holds the files and the code (`live-namespace send-files`, src/serve/send_files.rs; do-work/send-files-from-this-computer.mjs starts it): the same account, key prefix and byte store fields as the shipped settings.json, and the rows opened by this run itself (`postgres`), so no call goes through an engine: the run holds the byte store's fields on 3 to 7 and the rows' connection on 8, each handed on a pipe from the vault by the starter, never an argument or a file. `postgres_connections` 24: about one connection for each file in flight (send-files --in-flight 24), about 0.2 s a database round trip from this Mac.",
+  "_what": "The settings of a direct run on the computer that holds the files and the code (`live-namespace send-files`, src/serve/send_files.rs; do-work/send-files-from-this-computer.mjs starts it): the same account, key prefix and byte store fields as the shipped settings.json, and the rows opened by this run itself (`postgres`), so no call goes through an engine: the run holds the byte store's fields on 3 to 7 and the rows' connection on 8, each handed on a pipe from the vault by the starter, never an argument or a file. `postgres_connections` 8: the files in flight need the rows only for a store's origins and a release check each, and the person's database is shared (100 connections for every service on it; on Dec 1 2026 a run holding 25 left none for anyone at 11:00 PM CST).",
   "account": "person",
   "store": {
     "postgres": {
@@ -40,5 +40,5 @@
       "fd": 8
     }
   ],
-  "postgres_connections": 24
+  "postgres_connections": 8
 }
