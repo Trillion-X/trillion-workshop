@@ -716,6 +716,7 @@ async function startWaiter({ carrier, resolved, signal, nowMs, onWriteOutcome, c
     keepState: (state) => carrier.keepState?.(emitted.address_label, state, declared.waiter_ref),
     durableState: carrier.durableState,
     durableParityCapture: carrier.durableParityCapture,
+    parityCapture: carrier.parityCapture,
     // A pass the mechanism sees as not ok, or ok, without a fact to tell (a linked device whose session does not open):
     // counted the same as a not_ok transition (do-work/waiter-health.mjs), never told as a fact of its own.
     notOk: (report) => health.notOk(report),

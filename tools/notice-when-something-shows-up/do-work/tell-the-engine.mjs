@@ -283,6 +283,9 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
     wake,
     durableState,
     durableParityCapture: parity?.durable ? parity.capture : null,
+    // Any per-change comparison this run was given, durable or not: a mechanism that tells ranges refuses it at start
+    // (mechanisms/row-changes.mjs), since a range carries no one change's key to compare.
+    parityCapture: parity ? parity.capture : null,
     async scanUnderPath() { return { entries: waiters }; },
     /** The waiter's place; `where` is the vault name its facts name (its connection), the only place it takes a place from. */
     async readCurrent(addressLabel, waiterRef, where = null) {

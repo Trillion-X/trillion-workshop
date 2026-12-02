@@ -60,8 +60,12 @@
  *     run names places_in, in that database's kept_waiter_places table (do-work/kept-places.mjs). places_in may name the
  *     database this waiter watches: that table has no tell_row_change trigger (a table with one is refused), so keeping a
  *     place is never itself a change this waiter tells.
- *   - A range has no per-change comparison: a durable legacy comparison (parity) compares facts change by change, and is
- *     refused here (postgres-logical-replication.mjs tells changes one by one).
+ *   - A range has no per-change comparison: a legacy comparison (parity, durable or not) compares facts change by
+ *     change, and is refused at start (postgres-logical-replication.mjs tells changes one by one). Dec 2 2026, 3:5x PM
+ *     CST: a range waiter on the Elestio computer kept a non-durable parity input from the Dec 1 cutover;
+ *     every range it told was refused by the comparison ("A watcher comparison fact needs a source and its stable
+ *     change key"), its place never moved past 1191274:57156 and its session crashed 23 times without one word that
+ *     said why. Refused at start, the wake's failed start says it.
  *     This leaf is one way a Postgres database tells its changes, one transport
  *     among many: nothing shared names it, and another store tells its changes
  *     its own way (workflow:tell-me-when-something-changes).
@@ -297,8 +301,8 @@ export async function watchForTransitions(settings, handlers) {
   const own = readSettings(settings);
   const signal = handlers.signal;
   const keepState = handlers.keepState ?? (async () => {});
-  if (handlers.durableParityCapture) {
-    throw new Error("A row-changes waiter tells ranges, which have no per-change comparison; compare with postgres-logical-replication.mjs.");
+  if (handlers.parityCapture || handlers.durableParityCapture) {
+    throw new Error("A row-changes waiter tells ranges, which have no per-change comparison; switch it on without parity, or compare with postgres-logical-replication.mjs.");
   }
   const connection = handlers.connection ?? readGivenCredential(handlers, own.connection_fd);
   let client;

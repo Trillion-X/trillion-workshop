@@ -62,12 +62,12 @@ function client(changes) {
   };
   return stand;
 }
-const run = async (stand, { state = null, tell = async () => true, stopAfter = 1, settings = {}, durableParityCapture, say } = {}) => {
+const run = async (stand, { state = null, tell = async () => true, stopAfter = 1, settings = {}, durableParityCapture, parityCapture, say } = {}) => {
   const control = new AbortController();
   const told = [];
   let kept = null;
   const done = watchForTransitions({ look_again_seconds: 3600, from_the_start: true, ...settings }, {
-    connection: 'postgresql://made-up', connect: async () => stand, signal: control.signal, state, durableParityCapture,
+    connection: 'postgresql://made-up', connect: async () => stand, signal: control.signal, state, durableParityCapture, parityCapture,
     where: 'notes-connection', credentialName: 'notes-connection', say: say ?? (() => {}),
     keepState: async value => { kept = value; },
     onTransition: async transition => { const ok = await tell(transition); if (ok !== false) told.push(transition); if (told.length >= stopAfter) control.abort(); return ok; },
@@ -179,6 +179,21 @@ test('a replay after a place is one range from there; a dry run counts it per ta
 
 test('a durable per-change comparison is refused: a range has no change by change to compare', async () => {
   await assert.rejects(run(client([]), { durableParityCapture: 'fresh-capture' }).then(started => started.done), /tells ranges, which have no per-change comparison/);
+});
+
+test('a per-change comparison that is not durable is refused at start too, before anything is read or told', async () => {
+  // Elestio Dec 2 2026: a cutover parity input left on a range waiter made every append throw and the place never move.
+  let connected = false;
+  const stand = client([]);
+  const control = new AbortController();
+  const told = [];
+  await assert.rejects(watchForTransitions({ look_again_seconds: 3600, from_the_start: true }, {
+    connection: 'postgresql://made-up', connect: async () => { connected = true; return stand; }, signal: control.signal,
+    parityCapture: 'cutover-capture', where: 'notes-connection', credentialName: 'notes-connection', say: () => {},
+    onTransition: async transition => { told.push(transition); return true; },
+  }), /switch it on without parity/);
+  assert.equal(connected, false);
+  assert.deepEqual(told, []);
 });
 
 /** A real change table of `n` changes (PGlite), in transactions of `per` changes each, the watcher reading it once. */
