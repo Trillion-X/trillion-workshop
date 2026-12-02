@@ -41,3 +41,15 @@ test('only terms the run added are written, insert-only', async () => {
   assert.match(writes[0].statements[0].sql, /ON CONFLICT \(kind, term\) DO NOTHING/);
   assert.equal(JSON.parse(writes[0].statements[0].params[0])[0].term, 'new one');
 });
+
+test('a model key is read by its held name through the reader, never from an environment variable', async () => {
+  const { keyOf } = await import('../do-work/meaning.mjs');
+  const asked = [];
+  const read = (argv, name) => { asked.push([argv, name]); return 'value-from-vault\n'; };
+  assert.equal(keyOf({ url: 'u', key_name: 'test-held-key-a', key_reader: ['reader'] }, read), 'value-from-vault');
+  assert.equal(keyOf({ url: 'u', key_name: 'test-held-key-a', key_reader: ['reader'] }, read), 'value-from-vault');
+  assert.equal(asked.length, 1, 'read once per process');
+  assert.throws(() => keyOf({ url: 'u', key_env: 'SOME_VAR' }, read), /never read from an environment variable/);
+  assert.throws(() => keyOf({ url: 'u', key_name: 'test-held-key-b' }, read), /no key_reader/);
+  assert.equal(keyOf({ url: 'u' }, read), undefined);
+});

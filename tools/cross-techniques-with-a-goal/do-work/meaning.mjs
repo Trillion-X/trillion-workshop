@@ -8,8 +8,11 @@
 //
 // Non-negotiable invariants
 //   1. A model is DATA the caller hands in: `{ url, model }`, where url is the OpenAI-compatible base ending before
-//      `/embeddings` or `/chat/completions`. A caller that needs a key names the environment variable that holds it
-//      (`key_env`); the key itself never travels in a request. A writing model may name `body`, more request fields
+//      `/embeddings` or `/chat/completions`. A caller that needs a key names the held key (`key_name`) and the program
+//      that reads one held value by name from the person's vault (`key_reader`: its argv, run as `<argv> read <name>`,
+//      the value on its standard output); the value is read at call time into this process only, never from an
+//      environment variable, an argument, a file or a log, and never travels in a request (Dec 2 2026: a key read
+//      from an environment variable is refused by name). A writing model may name `body`, more request fields
 //      its server reads (for example `{ chat_template_kwargs: { enable_thinking: false } }`).
 //   2. Every vector leaves `embedder` cut to `dims` (Matryoshka models keep meaning in their leading dimensions) and
 //      scaled to unit length, so `cosine` of two of them is their dot product. Vectors made by different models, dims
@@ -24,11 +27,27 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
+import { execFileSync } from 'node:child_process';
+
 const trimSlash = url => url.replace(/\/+$/, '');
 
+const held = new Map();
+/** The held value named by model.key_name, read once per process through model.key_reader. */
+export function keyOf(model, read = (argv, name) => execFileSync(argv[0], [...argv.slice(1), 'read', name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })) {
+  if (model.key_env) throw new Error(`The model at ${model.url} names key_env: a key is never read from an environment variable. Name the held key (key_name) and the vault reader (key_reader) instead.`);
+  if (!model.key_name) return undefined;
+  if (!Array.isArray(model.key_reader) || !model.key_reader.length) throw new Error(`The model at ${model.url} names the held key ${model.key_name} but no key_reader (the argv of the program that reads a held value by name).`);
+  if (!held.has(model.key_name)) {
+    let value = '';
+    try { value = String(read(model.key_reader, model.key_name)).trim(); } catch { value = ''; }
+    if (!value) throw new Error(`The held key ${model.key_name} could not be read with ${model.key_reader[0]} (the vault gave no value).`);
+    held.set(model.key_name, value);
+  }
+  return held.get(model.key_name);
+}
+
 const headers = model => {
-  const key = model.key_env ? process.env[model.key_env] : undefined;
-  if (model.key_env && !key) throw new Error(`The model at ${model.url} needs the key in environment variable ${model.key_env}, which is not set. Set it, or name the variable that holds the key.`);
+  const key = keyOf(model);
   return { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) };
 };
 
