@@ -379,6 +379,7 @@
         },
         "invoke": {
           "kind": "container",
+          "local_doors": [{"name": "local-model-server", "required": false}],
           "files": {
             "package_files": [
               {
