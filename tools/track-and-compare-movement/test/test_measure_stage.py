@@ -160,6 +160,15 @@ class MeasureStage(unittest.TestCase):
         self.assertEqual([r["identity"] for r in self.written if r["fact"] == "recording"], [T["identity"]])
         self.assertEqual(list(self.measured()["targets"]), [m.key(T)])
 
+    def test_a_contact_whose_read_failed_is_no_contact(self):
+        def failed_read(cmd, env=None, input_text=None):
+            return {"result": {"time": 0.9, "source": "wrist", "hit": None,
+                               "why": "the hit finder could not read the clip (403 Forbidden); the wrist peak stands"}}
+        m.run_json = failed_read
+        with self.assertRaises(RuntimeError):                         # never a wrist peak standing in for a failed read
+            m.measure(self.job)
+        self.assertFalse([r for r in self.written if r["fact"] == "swing"])
+
     def test_a_refusal_perceive_met_is_kept(self):
         self.job["targets"].append({"path": "/x.mp4", "identity": "1f:" + "c" * 64, "seconds": 4.2})
         with open(os.path.join(self.work, "targets-refused.json"), "w") as f:

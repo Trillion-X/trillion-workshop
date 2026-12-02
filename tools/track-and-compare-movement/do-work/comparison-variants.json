@@ -25,27 +25,23 @@
       "half": 0.6,
       "speed": 0.5,
       "smooth": true,
-      "label_suffix": " 0.5x",
       "span": "swing"
     },
     {
       "id": "quarter-speed",
       "half": 0.4,
       "speed": 0.25,
-      "smooth": true,
-      "label_suffix": " 0.25x"
+      "smooth": true
     },
     {
       "id": "tenth-speed",
       "half": 0.2,
       "speed": 0.1,
-      "smooth": true,
-      "label_suffix": " 0.1x"
+      "smooth": true
     },
     {
       "id": "contact-still",
-      "still": 1.5,
-      "label_suffix": " contact"
+      "still": 1.5
     }
   ]
 }

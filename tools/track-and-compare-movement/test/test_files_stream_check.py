@@ -50,6 +50,13 @@ class CheckCountsFailures(unittest.TestCase):
         with self.assertRaises(f.ReadCapReached):
             streams.check({"identity": "1f:a", "name": "/a.mp4"})
 
+    def test_the_streams_cap_flag_stops_the_run_though_no_byte_passed_it(self):
+        streams = f.FilesStreams({"call": ["x"], "stream_read_cap_bytes": 100}, [{"path": "/a.mp4", "identity": "1f:a"}])
+        streams.status = lambda identity=None: {"error": None} if identity else \
+            {"read_bytes": 99, "callers": {"nxn": {"read_bytes": 99, "read_cap_bytes": 100, "read_cap_reached": True}}}
+        with self.assertRaises(f.ReadCapReached):
+            streams.check({"identity": "1f:" + "a" * 64, "name": "a.mp4"})
+
     def test_no_cap_reads_no_totals(self):
         streams = f.FilesStreams({"call": ["x"]}, [{"path": "/a.mp4", "identity": "1f:a"}])
         streams.status = lambda identity=None: {"error": None} if identity else self.fail("read the totals")

@@ -71,3 +71,28 @@ class MatchedFrom(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClipFacts(unittest.TestCase):
+    """A clip's row carries what its clean picture does not: each pass's speed and time, the whole-swing sync with its
+    miss per landmark, whether the reference is mirrored and why, and the partner footage's source or "unknown"."""
+
+    def test_speeds_sync_mirror_and_source_are_facts(self):
+        import json
+        import tempfile
+        edit = tempfile.mktemp(suffix=".json")
+        with open(edit, "w") as fh:
+            json.dump({"spine": {"segments": [{"id": "full", "sources": [{"in": 1, "out": 3}, {"in": 10, "out": 12}]},
+                                              {"id": "half-speed", "speed": 0.5, "sources": [{"in": 1, "out": 2}, {"in": 10, "out": 11}]},
+                                              {"id": "contact-still", "still": 1.5, "sources": [{"in": 2}, {"in": 11}]}]}}, fh)
+        steps = {"sync": {"landmark_misses_frames": {"L1": 0.4, "L2": 0.2, "L3": 0.0, "L4": 0.9}, "max_phase_error_frames": 0.9},
+                 "mirror": {"flip": True, "target": {"hand": "left"}, "reference": {"hand": "right"}}}
+        got = m.clip_facts({"edit": edit, "steps": steps}, {}, {"identity": "1f:r"})
+        self.assertEqual([(p["id"], p["speed"], p["from_s"], p["to_s"]) for p in got["passes"]],
+                         [("full", 1.0, 0.0, 2.0), ("half-speed", 0.5, 2.0, 4.0), ("contact-still", 1.0, 4.0, 5.5)])
+        self.assertEqual((got["sync"]["aligned"], got["sync"]["max_phase_error_frames"]), ("whole swing", 0.9))
+        self.assertTrue(got["mirrored"]["reference"])
+        self.assertIn("reads backwards", got["mirrored"]["why"])
+        self.assertEqual(got["partner_source"], "unknown")
+        self.assertEqual(m.clip_facts({"steps": {}}, {}, {"source": "https://example.org/v"})["partner_source"],
+                         "https://example.org/v")

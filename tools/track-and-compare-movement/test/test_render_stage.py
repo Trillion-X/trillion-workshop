@@ -99,8 +99,15 @@ class RenderStage(unittest.TestCase):
         self.assertEqual(spec["left"]["flip"], "h")
         self.assertEqual(made[0]["steps"]["mirror"]["matcher_parity"], "reflected")
 
-    def test_a_refused_sync_is_cut_on_contact_alone_and_says_so(self):
+    def test_a_refused_whole_swing_sync_refuses_the_clip(self):
         self.refuse = {"phase_sync.py"}
+        got = m.render(self.job)
+        self.assertEqual((got["made"], got["failed"]), (0, 1))
+        self.assertIn("whole-swing sync refused", got["first_failure"])
+
+    def test_a_piece_that_allows_contact_only_cuts_on_contact_and_says_so(self):
+        self.refuse = {"phase_sync.py"}
+        self.job["contact_only_allowed"] = True
         got = m.render(self.job)
         self.assertEqual((got["made"], got["failed"]), (2, 0))
         made = json.load(open(os.path.join(self.work, "rendered.json")))["made"]

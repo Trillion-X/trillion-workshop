@@ -397,6 +397,11 @@ def contact_of(job, side, clip, window, sound=None):
     check_stream(job, clip)
     if "error" in got:
         raise RuntimeError(f"contact: {clean_sources(job, got['error'])}")
+    # a read that failed is not a swing without a hit: contact_moment answers the wrist peak when its finder cannot
+    # read the clip, and kept as a contact that hid 1,360 failed reads behind wrist peaks (read cap, Dec 2 2026)
+    if "could not read the clip" in str((got.get("result") or {}).get("why", "")):
+        why = clean_sources(job, got["result"]["why"])
+        raise (files_stream.StreamFailure if job.get("_streams") else RuntimeError)(f"contact: {why}")
     return got["result"]
 
 
@@ -928,6 +933,11 @@ def render(job):
         started = time.monotonic()
         try:
             plan_pair(job, pair, base, media, steps)
+            # a comparison syncs the whole swing (takeback start, furthest back, contact, finish): a pair whose phases
+            # cannot be synced within the bounds is refused, never shown on contact alone with one side's takeback
+            # leading (rotation checklist R9, Dec 2 2026); job.contact_only_allowed lets a piece take such pairs
+            if (steps.get("sync") or {}).get("aligned") == "contact only" and not job.get("contact_only_allowed"):
+                raise RuntimeError(f"whole-swing sync refused: {steps['sync']['refused']}")
             got = run_json([sys.executable, os.path.join(HERE, "author_comparison_edl.py"), "--spec", base + ".spec.json",
                             "--out", base + ".edit.json", "--variants", variants_path])
             if "error" in got:
@@ -1348,6 +1358,7 @@ def keep(job):
                                  "choice": pair.get("choice") or "matched", "captured_day": t.get("date"),
                                  "target_identity": t.get("identity"), "reference_identity": r.get("identity"),
                                  "matched_from": matched_from(job, pair, t, r), "picture_frames": pictures,
+                                 **clip_facts(item, t, r),
                                  # the workflow run that made the clip: a clip is accepted only when it names it
                                  "run": job.get("run"),
                                  "made_in_seconds": round(sum(parts), 1) if None not in parts else None}})
@@ -1402,6 +1413,38 @@ def index_pictures(job, path, identity):
         why = [r.get("error") for r in result.get("rows") or [] if r.get("error")] or [answer.get("error") or answer]
         raise RuntimeError(f"pictures: {str(why[0])[:300]}")
     return len(frames)
+
+
+def clip_facts(item, t, r):
+    """What the picture of a clip does not carry and a cutter or a check needs: each pass's speed and where it plays
+    (the picture is clean; a piece that wants a speed tag draws it from these), the whole-swing sync with its miss per
+    landmark, whether the reference is mirrored and why, and where the partner's footage came from (the reference
+    recording's own `source`, else "unknown": never guessed)."""
+    steps = item.get("steps") or {}
+    passes, at = [], 0.0
+    if item.get("edit") and os.path.exists(item["edit"]):
+        for segment in read(item["edit"]).get("spine", {}).get("segments", []):
+            src = (segment.get("sources") or [{}])[-1]
+            speed = float(segment.get("speed") or src.get("speed") or 1)
+            seconds = (float(src["out"]) - float(src["in"])) / speed if "out" in src and "in" in src \
+                else float(segment.get("still") or segment.get("hold_s") or 0)
+            passes.append({"id": segment.get("id"), "speed": speed, "from_s": round(at, 3), "to_s": round(at + seconds, 3),
+                           **({"still": True} if "out" not in src else {})})
+            at += seconds
+    sync = steps.get("sync") or {}
+    mirror = steps.get("mirror") or {}
+    flip = bool(mirror.get("flip"))
+    hands = {side: (mirror.get(side) or {}).get("hand") for side in ("target", "reference")}
+    return {"passes": passes,
+            "sync": {"aligned": sync.get("aligned", "whole swing" if sync else None),
+                     "landmark_misses_frames": sync.get("landmark_misses_frames"),
+                     "max_phase_error_frames": sync.get("max_phase_error_frames"),
+                     **({"refused": sync["refused"]} if sync.get("refused") else {})},
+            "mirrored": {"reference": flip, "target": False, "hands": hands,
+                         "why": ("the reference is mirrored so both forehands travel the same way on screen "
+                                 f"({hands.get('target')}-handed target, {hands.get('reference')}-handed reference); "
+                                 "text in its picture reads backwards") if flip else "not mirrored"},
+            "partner_source": r.get("source") or "unknown"}
 
 
 def matched_from(job, pair, t, r):
@@ -1481,7 +1524,7 @@ JOB_KEYS = JOB_REQUIRED | {
     "target_people", "reference_people", "target_hand", "reference_hand", "target_forehand_side",
     "reference_forehand_side", "facts", "movement", "view", "layout", "padding_s", "size", "keep_folder", "salience",
     "stroke_side_rules", "stroke_side_margin", "class_admit", "class_margin", "reference_classes",
-    "contact_audio_lag_s", "contact_tolerance_s", "contact_parallel", "measure_parallel", "code_commit", "run", "stream_media",
+    "contact_audio_lag_s", "contact_tolerance_s", "contact_parallel", "measure_parallel", "contact_only_allowed", "code_commit", "run", "stream_media",
     "partner_choices", "partner_pool", "perceive_parallel", "perceive_bytes_in_flight_gb", "place_in", "progression",
     "reference_max_seconds", "thing_owner", "files_direct", "stream_runner", "stream_caller", "stream_read_cap_bytes",
     "read_cap_gb", "picture_index", "stream_retry_s", "fetch_parallel", "backend", "target_names"}

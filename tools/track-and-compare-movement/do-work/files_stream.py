@@ -135,8 +135,13 @@ class FilesStreams:
         that was reading it, and a later clip of the same recording is read afresh instead of failing with it."""
         if self.cap is not None:
             total = self.read_so_far()
-            if total > self.cap:
-                raise ReadCapReached(f"{total / 1e9:.2f} GB read by this run, over its cap of {self.cap / 1e9:g} GB")
+            if total >= self.cap:
+                raise ReadCapReached(f"{total / 1e9:.2f} GB read by this run, at its cap of {self.cap / 1e9:g} GB")
+        # the stream refuses (403) the read that would cross a caller's cap, so the bytes read never pass it: the
+        # stream's own flag says the cap is reached, and every read after it failed, whatever the reader made of it
+        callers = ((self.status() or {}).get("callers") or {}) if self.job.get("stream_read_cap_bytes") else {}
+        if any((c or {}).get("read_cap_reached") for c in callers.values()):
+            raise ReadCapReached(f"{clip['name']}: the stream's read cap for this run is reached")
         status = self.status(clip["identity"])
         why, failures = status.get("error"), status.get("failures", 1 if status.get("error") else 0)
         seen = self.seen.get(clip["identity"], 0)
