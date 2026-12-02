@@ -27,6 +27,8 @@ of the request passes (never show an unfinished cut).
 import json
 import shutil
 import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PIL import Image
@@ -36,7 +38,7 @@ import scratch
 import streams
 import graphics
 import media
-from fill import Refused, fill, merged, stdin_json
+from fill import Devices, Refused, fill, merged, stdin_json
 from plan_pieces import aspects_of, is_slides, pieces_of
 from spans import clip_words, source_for, span_key
 from timing import room
@@ -218,11 +220,16 @@ def lay_out(p, rules):
     moving = {i: over_moving(p, segs[i], rules) for i in over}
     over_clips = {x['clip'] for o in over.values() for x in spans_of(o)}
     srcs = p.media({x['clip'] for i, x in enumerate(segs) if is_clip[i]} | over_clips)
-    sound_only = {c for c, f in srcs.items() if not media.has_picture(f)}
+    # each probe over the stream mostly waits for its first bytes, so the sources are probed at once
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        pictured = dict(zip(srcs, pool.map(media.has_picture, srcs.values())))
+    sound_only = {c for c in srcs if not pictured[c]}
     still = sorted(over_clips & sound_only)
     if still:
         raise Refused(f"{p.slug}: a voiced line is over {', '.join(still)}, which has no picture to move")
-    audible = {c for c in over_clips if media.has_sound(srcs[c])}
+    under = sorted(over_clips)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        audible = {c for c, yes in zip(under, pool.map(lambda c: media.has_sound(srcs[c]), under)) if yes}
     fr, e = media.frame_s(rules), rules['edges']
     xf_s = e['crossfade_frames'] * fr
     free = {i: (room(p.clip_words(x['clip']), x['from'], -1, e), room(p.clip_words(x['clip']), x['to'], 1, e))
@@ -524,8 +531,9 @@ def pictures(p, lay, reader, work, rules):
 
 def encode_of(rules, **over):
     e = rules['encode']
+    hw = {k: e[k] for k in ('video_encoder', 'quality') if k in e}
     return {'width': rules['frame']['width'], 'height': rules['frame']['height'], 'fps': media.fps_text(rules), 'crf': e['crf'],
-            'preset': e['preset'], 'audio_bitrate': e['audio_bitrate'], **over}
+            'preset': e['preset'], 'audio_bitrate': e['audio_bitrate'], **hw, **over}
 
 
 def read_stills(clips, stills, work, rules):
@@ -557,16 +565,19 @@ def build(req, plan_file, make=True):
         if not make:
             raise Refused(f'{p.slug} is slides: there is no cut to lay out; run build')
         return slides(req, p)
+    took = Took()
     aspects = frame_of(p)
     rules = rules_of(req, aspects[0][1:])
-    devices = req['devices']
+    devices = Devices(req.get('devices') or {})
     renderer = graphics.Renderer(req.get('overlay_renderer'), rules)
     lay = lay_out(p, rules)
+    took('lay_out')
     segs, piece, is_clip, srcs, sound_only, xf, edge = (lay[k] for k in ('segs', 'piece', 'is_clip', 'srcs', 'sound_only', 'xf', 'edge'))
     reader = faces.FaceReader(req.get('face_reader')) if any(is_clip) or lay['over'] else None
     g = graphics.Graphics(devices, renderer, reader, rules)
     style = req.get('style') or devices['voiced_line']['default_style']
     work, seen = folders_of(req, p)
+    took.file = work / 'took.json'
     if make:
         scratch.require_keep(req)
     for old in (work / 'gfx', work / 'edit', work / 'stills'):
@@ -580,8 +591,13 @@ def build(req, plan_file, make=True):
     heard_from = {i: p.span_audio(x, grades, srcs[x['clip']]) for i, x in enumerate(segs) if is_clip[i]}
     chain = {c: media.fitted(p.look(c), rules) for c in srcs}
     clips, transitions, holds, stills = pictures(p, lay, reader, work, rules)
+    took('pictures')
     clips = media.match_shots({'encode': encode_of(rules), 'spine': {'segments': clips}}, work / 'grade', rules)['spine']['segments']
+    took('match_shots')
     read_stills(clips, stills, work, rules)
+    took('stills')
+    heads = heads_of_all(req, lay, chain, devices, fr, work)
+    took('people')
     level = {'lufs': au['piece_lufs'], 'gain_db': au['piece_gain_db']}
     placed, specs, said, asked = [], [], [], []
     t_start = 0.0
@@ -608,8 +624,7 @@ def build(req, plan_file, make=True):
                 ev, ov = cev + ev, max(ov, cov)
             elif (devices['recorded'].get('captions') or {}).get('style'):
                 rel = [{'text': w['text'], 'start': round(w['start'] - a, 3), 'end': round(w['end'] - a, 3)} for w in words]
-                cev, cov = g.spoken_captions(devices['recorded']['captions']['style'], rel, dur,
-                                             heads_over(req, src, chain[s['clip']], a, dur, work, f'{i:02d}'))
+                cev, cov = g.spoken_captions(devices['recorded']['captions']['style'], rel, dur, heads.get(i, []))
                 ev, ov = cev + ev, max(ov, cov)
             if ev:
                 specs.append((t_start, sid, ev, graphics.recorded_spec(g, sid, ov, ev, bool(gev))))
@@ -628,7 +643,7 @@ def build(req, plan_file, make=True):
             said += line
             asked += line
             o = lay['over'].get(i)
-            hb = heads_over(req, srcs[o['clip']], chain[o['clip']], o['from'], dur, work, f'{i:02d}') if o else heads_in(req, stills[i])
+            hb = heads.get(i, []) if o else heads_in(req, stills[i])
             ev, ov = g.voiced_line(style, s['text'], dur, heard, stills[i], p.rows[s['kind']].get('tag'), hb)
             if o:
                 ev = ev + credits(devices, spans_of(o), dur, i)
@@ -637,6 +652,7 @@ def build(req, plan_file, make=True):
             if i in lay['over']:
                 placed += own_sound(lay, i, t_start, dur, media.probe_dur(take), au)
         t_start += dur
+    took('graphics_layout')
     (work / 'timeline.json').write_text(json.dumps(lay['timeline'], indent=1))
     oid = renderer.ident('cut', style)
     spec = cut_spec(req, p, final, t_start, specs, said, asked, work, renderer, oid, aspects)
@@ -654,11 +670,13 @@ def build(req, plan_file, make=True):
         (work / 'edit.json').write_text(json.dumps(edit, indent=1))
         return result
     od = renderer.render(work / 'gfx', spec['for_render'], oid)
+    took('overlay_render')
     if sound and not sound.is_file():
         edit['audio_graph']['narration'] = placed
     (work / 'edit.json').write_text(json.dumps(edit, indent=1))
     unfinished = work / final.name
     media.render(edit, unfinished, work / 'edit')
+    took('edit_render')
     shutil.rmtree(work / 'eyes', ignore_errors=True)
     shutil.rmtree(work / 'edit', ignore_errors=True)
     Path(f'{unfinished}.result.json').unlink(missing_ok=True)
@@ -668,12 +686,15 @@ def build(req, plan_file, make=True):
               'work': str(work), 'plan_file': str(p.file), 'plan': p.plan, 'plan_text': json.dumps(p.plan),
               'cut_timeline': str(work / 'timeline.json')}
     checks = run_checks(req.get('checks', []), values, work)
+    took('checks')
     result['checks'] = checks
     failed = [c for c in checks if not c['passed']]
     if failed:
         raise Refused(f'{p.slug}: {", ".join(c["id"] for c in failed)} did not pass on {unfinished}; not moved to {final}\n'
                       + '\n'.join(line for c in failed for line in (c['fail_lines'] or [c['output_tail']])))
     result['kept'] = scratch.keep_videos(req, p.slug, work, unfinished)
+    took('keep')
+    result['took_s'] = took.seconds
     final.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(unfinished), str(final))
     log = (req.get('folders') or {}).get('holds_log')
@@ -685,6 +706,25 @@ def build(req, plan_file, make=True):
     result['cut'] = str(final)
     result['seconds_made'] = round(media.probe_dur(final), 3)
     return result
+
+
+def heads_of_all(req, lay, chain, devices, fr, work):
+    """{segment: heads} for every moving segment whose captions are placed clear of heads (a recorded span captioned in a style, a voiced
+    line over a moving clip), read at once: each read over the stream mostly waits for its first bytes"""
+    if not req.get('person_reader'):
+        return {}
+    captioned = ((devices.get('recorded') or {}).get('captions') or {}).get('style')
+    jobs = {}
+    for i, s in enumerate(lay['segs']):
+        dur = lay['frames'][i] * fr
+        if lay['piece'][i] == 'clip' and captioned and s['clip'] not in lay['sound_only']:
+            jobs[i] = (lay['srcs'][s['clip']], chain[s['clip']], max(0.0, s['from'] - lay['edge'][i][2]), dur)
+        elif i in lay['over']:
+            o = lay['over'][i]
+            jobs[i] = (lay['srcs'][o['clip']], chain[o['clip']], o['from'], dur)
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        found = list(pool.map(lambda job: heads_over(req, *job[1], work, f'{job[0]:02d}'), jobs.items()))
+    return dict(zip(jobs, found))
 
 
 def heads_over(req, src, chain, t0, secs, work, name):
@@ -737,6 +777,21 @@ def own_sound(lay, i, start, dur, line_s, au):
                 out.append({**base, 'audio_filters': f"volume=volume={gain:.4f}:enable='between(t,0,{max(0.0, line_s - at):.3f})'"})
         at += secs
     return out
+
+
+class Took:
+    """seconds each stage of a build took, in order (result took_s, and work/took.json as each stage ends, so a refused build still
+    says where its time went), so the slow stage is measured, not guessed"""
+
+    def __init__(self):
+        self.seconds, self.t, self.file = {}, time.monotonic(), None
+
+    def __call__(self, stage):
+        now = time.monotonic()
+        self.seconds[stage] = round(now - self.t, 2)
+        self.t = now
+        if self.file:
+            self.file.write_text(json.dumps(self.seconds))
 
 
 def cut_spec(req, p, final, dur, specs, said, asked, work, renderer, oid, aspects):

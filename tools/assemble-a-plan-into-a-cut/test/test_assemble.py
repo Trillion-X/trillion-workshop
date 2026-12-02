@@ -854,5 +854,17 @@ class World(unittest.TestCase):
         self.assertEqual(word_ends(['one', 'zebra', 'two'], heard, 3.0)[0], 0.4)
         self.assertEqual(word_ends(['a', 'b'], [], 3.0), [word_ends(['a', 'b'], [], 3.0)[0], 2.7])
 
+    def test_9_a_device_the_plan_needs_and_the_request_lacks_is_refused_by_name(self):
+        from fill import Devices
+        with self.assertRaises(Refused) as no:
+            Devices({'tag': {}})['recorded']
+        self.assertIn("devices has no 'recorded'", str(no.exception))
+        req = self.fresh('no-recorded')
+        del req['devices']['recorded']
+        run_tool('voice-lines', req)
+        code, out = run_tool('lay-out', req, 'chain-fixture')
+        self.assertEqual(code, 1)
+        self.assertIn("devices has no 'recorded'", out['error'])
+
 if __name__ == '__main__':
     unittest.main()

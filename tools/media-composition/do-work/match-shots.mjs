@@ -20,7 +20,7 @@
  * Usage: node match-shots.mjs --edl JSON --folder DIR [--samples 5 --edge-s 0.25 --min-span-s 0.5 --strength 1]
  * Output (stdout, JSON, last line): the edit with each matched clip's grade extended.
  */
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { mkdirSync, writeFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolveRenderDimensions } from './resolve-render-dimensions.mjs';
@@ -106,27 +106,51 @@ function fitted(segment, size) {
 /** the pixels of the frame at `t` of a clip's source, fitted and graded as it is rendered, 320 px wide */
 function measuredFrame(segment, t, size) {
   const chain = [...fitted(segment, size), 'setsar=1', 'format=yuv420p', ...(segment.grade ? [segment.grade] : []), 'scale=320:-2', 'format=rgb24'].join(',');
-  try {
-    return execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-ss', t.toFixed(3), '-i', segment.source, '-frames:v', '1', '-vf', chain, '-f', 'rawvideo', '-'], { maxBuffer: 1 << 28 });
-  } catch (error) {
-    throw new Error(`A shot could not be measured at ${t.toFixed(3)} s of ${segment.source}: ${String(error.stderr || error.message).slice(-300)}`);
-  }
+  return new Promise((resolve, reject) => {
+    execFile('ffmpeg', ['-nostdin', '-v', 'error', '-ss', t.toFixed(3), '-i', segment.source, '-frames:v', '1', '-vf', chain, '-f', 'rawvideo', '-'],
+      { maxBuffer: 1 << 28, encoding: 'buffer' }, (error, stdout, stderr) => (error
+        ? reject(new Error(`A shot could not be measured at ${t.toFixed(3)} s of ${segment.source}: ${String(stderr || error.message).slice(-300)}`))
+        : resolve(stdout)));
+  });
+}
+
+/** every job run, `atOnce` at a time; the answers in the jobs' order */
+async function inTurns(jobs, atOnce) {
+  const out = new Array(jobs.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(atOnce, jobs.length)) }, async () => {
+    while (next < jobs.length) {
+      const k = next++;
+      out[k] = await jobs[k]();
+    }
+  }));
+  return out;
 }
 
 const sampleTimes = (a, b, rules) => (b - a > rules.min_span_s
   ? Array.from({ length: rules.samples }, (_, k) => a + rules.edge_s + (rules.samples === 1 ? 0 : (k * (b - a - 2 * rules.edge_s)) / (rules.samples - 1)))
   : [(a + b) / 2]);
 
-/** the edit with each matched clip's grade extended by `lut3d` of its LUT (written into folder) */
-export function matchShots(edl, folder, rules = {}) {
-  const r = { samples: 5, edge_s: 0.25, min_span_s: 0.5, strength: 1, ...rules };
+/** the edit with each matched clip's grade extended by `lut3d` of its LUT (written into folder). Its sample frames are read
+ * `at_once` at a time (default 8): each read over a stream mostly waits for its first byte, so reading them one after another made
+ * the shot match the slowest step of a long cut (177 s of a 76 s cut, Dec 2 2026). */
+export async function matchShots(edl, folder, rules = {}) {
+  const r = { samples: 5, edge_s: 0.25, min_span_s: 0.5, strength: 1, at_once: 8, ...rules };
   const size = resolveRenderDimensions(edl.encode ?? {});
   const segments = edl.spine?.segments ?? [];
   const groups = new Map();
-  for (const s of segments) {
-    if (!s.shot_match?.group) continue;
+  const measuring = segments.filter(s => s.shot_match?.group);
+  for (const s of measuring) {
     if (!Number.isFinite(s.in) || !Number.isFinite(s.out)) throw new Error(`Clip ${s.id} names shot_match.group but has no in and out to measure.`);
-    const pixels = Buffer.concat(sampleTimes(s.in, s.out, r).map(t => measuredFrame(s, t, size)));
+  }
+  for (const s of segments) {
+    const id = s.shot_match?.like;
+    if (id && !measuring.some(m => m.id === id)) throw new Error(`Clip ${s.id} takes the shot match of ${id}, which has no measured shot.`);
+  }
+  const jobs = measuring.flatMap(s => sampleTimes(s.in, s.out, r).map(t => () => measuredFrame(s, t, size).then(frame => [s, frame])));
+  const frames = await inTurns(jobs, r.at_once);
+  for (const s of measuring) {
+    const pixels = Buffer.concat(frames.filter(([m]) => m === s).map(([, frame]) => frame));
     if (!groups.has(s.shot_match.group)) groups.set(s.shot_match.group, new Map());
     groups.get(s.shot_match.group).set(s.id, labStats(pixels));
   }
@@ -161,10 +185,10 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
   const args = new Map();
   for (let at = 2; at < process.argv.length; at += 2) args.set(process.argv[at].replace(/^--/, ''), process.argv[at + 1]);
   try {
-    if (!args.get('edl') || !args.get('folder')) throw new Error('usage: match-shots.mjs --edl JSON --folder DIR [--samples N --edge-s S --min-span-s S --strength X]');
+    if (!args.get('edl') || !args.get('folder')) throw new Error('usage: match-shots.mjs --edl JSON --folder DIR [--samples N --edge-s S --min-span-s S --strength X --at-once N]');
     const rules = {};
-    for (const [flag, key] of [['samples', 'samples'], ['edge-s', 'edge_s'], ['min-span-s', 'min_span_s'], ['strength', 'strength']]) if (args.has(flag)) rules[key] = Number(args.get(flag));
-    process.stdout.write(`${JSON.stringify(matchShots(JSON.parse(args.get('edl')), args.get('folder'), rules))}\n`);
+    for (const [flag, key] of [['samples', 'samples'], ['edge-s', 'edge_s'], ['min-span-s', 'min_span_s'], ['strength', 'strength'], ['at-once', 'at_once']]) if (args.has(flag)) rules[key] = Number(args.get(flag));
+    process.stdout.write(`${JSON.stringify(await matchShots(JSON.parse(args.get('edl')), args.get('folder'), rules))}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exit(1);

@@ -117,7 +117,7 @@ describe('the edit grammar of a frame-exact cut', { concurrency: true }, () => {
       { id: 'plain', kind: 'clip', source: dark, in: 0, out: 1 },
     ] } };
     const folder = join(made, 'luts');
-    const matched = matchShots(edl, folder, { samples: 3 });
+    const matched = await matchShots(edl, folder, { samples: 3 });
     const [one, two, hold, plain] = matched.spine.segments;
     assert.match(one.grade, /^eq=saturation=1\.1,lut3d=file=/, 'the LUT runs after the clip\'s own grade');
     assert.ok(existsSync(join(folder, 'one.cube')) && existsSync(join(folder, 'two.cube')));
@@ -134,7 +134,7 @@ describe('the edit grammar of a frame-exact cut', { concurrency: true }, () => {
     const after = frames(await render('matched', matched));
     assert.ok(gap(meanOf(after[0]), meanOf(after[60])) < before / 2, 'the two shots end closer than half their first distance');
 
-    assert.throws(() => matchShots({ ...edl, spine: { segments: [{ ...edl.spine.segments[2], shot_match: { like: 'nowhere' } }] } }, folder), /takes the shot match of nowhere/);
-    assert.throws(() => matchShots({ ...edl, spine: { segments: [{ ...edl.spine.segments[0], reframe: { aspect_w: 9, aspect_h: 16 } }] } }, folder), /crop or blur fill/);
+    await assert.rejects(() => matchShots({ ...edl, spine: { segments: [{ ...edl.spine.segments[2], shot_match: { like: 'nowhere' } }] } }, folder), /takes the shot match of nowhere/);
+    await assert.rejects(() => matchShots({ ...edl, spine: { segments: [{ ...edl.spine.segments[0], reframe: { aspect_w: 9, aspect_h: 16 } }] } }, folder), /crop or blur fill/);
   });
 });

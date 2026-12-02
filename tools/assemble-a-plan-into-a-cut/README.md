@@ -61,6 +61,8 @@ Given picture files after its argv, it prints one line per file in order: `<name
 
 `tag` (a one-line disclosure tag: `measure {font, size, pad_em}`, `y`, `height_em`, `inset`, `event`), `label`, `recreated` (the tag of a span whose voice was recreated), `recorded` (graphics over a recording: `heights`, `spec`), `voiced_line` (`styles`, each a text `block` (`font`, `sizes`, `wrap_width` or `wrap_chars`, `inset`, `typing`), an optional `backing`, `events` with `{"use": "tag"}` and `{"use": "backing"}`), `caption` (a sound-only recording's words: `chunk` costs, `event`), `backing` (contrast-checked dark backing), `plan_graphics` (a plan segment's own `graphics`: which key says their times are source seconds, which keys are notes, which mirror), `stand_in` (`push`), `slide` (`event`, `rotations`), `safe_margin_px`. A font is a file path or `pillow-default`.
 
+A plan that needs a device the request's `devices` (or the row it extends) does not hold is refused naming that device (`the request's devices has no 'recorded', which this plan needs`), never with a bare key error.
+
 ## Files
 
 | File | Purpose |
@@ -92,6 +94,8 @@ python3 tools/assemble-a-plan-into-a-cut/do-work/assemble.py run --request reque
 ```
 
 `check-plans` runs only the request's existing plan-check rows, using the same pass/advisory policy as `run`. It generates no voice and starts no build or renderer. Its result lists each plan's `allowed` value and `plan_checks`, with `all_allowed` for the selected set. It exits 1 when any plan is stopped; an advisory accepted at review remains explicitly advisory in its check result. Set `advisory_stops` to require a pass, as for `run`.
+
+A build's result holds `took_s`, the seconds of each stage (lay_out, pictures, match_shots, stills, people, graphics_layout, overlay_render, edit_render, checks, keep), also written to the run's `work/took.json`. Source probes, head reads and keeps run at once; `rules.encode.video_encoder` (`libx264`, `h264_videotoolbox` or `hevc_videotoolbox`) with `quality` picks the encoder of the edit render.
 
 ## Dependencies
 

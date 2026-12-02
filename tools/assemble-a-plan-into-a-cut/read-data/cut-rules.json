@@ -42,6 +42,6 @@
   "why": "graphics keep face_pad_px clear of the face (read on face_frames frames); when both sides are clear the calmer one wins: least motion in a box x_px wide at each side, from the tag's height down tag_sizes_tall tag sizes, read at width x height and fps"
  },
  "graphics": {"measure_at": [0.35, 0.6, 0.9], "measure_tail_s": 2.5, "alpha_threshold": 128, "why": "the columns a plan graphic covers are measured on transparent stills at these shares of its own time"},
- "encode": {"crf": 18, "preset": "veryfast", "audio_bitrate": "192k"},
+ "encode": {"crf": 18, "preset": "veryfast", "audio_bitrate": "192k", "why": "a request may add video_encoder (h264_videotoolbox or hevc_videotoolbox on a Mac, several times faster) and quality (1-100) for media-composition"},
  "complete": {"duration_tolerance_s": 0.1}
 }

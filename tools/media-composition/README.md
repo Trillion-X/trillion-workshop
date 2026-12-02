@@ -54,6 +54,8 @@ The colour grade files (`read-data/luts/*.cube`) are supplied by the account and
 | narration `level: {lufs, gain_db: [lowest, highest]}` | Brings the placed stretch to `lufs`, measured on that stretch as heard in stereo, the gain held between the bounds. |
 | narration `audio_filters` | An ffmpeg audio chain run on the placement after its level, before its fades. |
 | `master_loudnorm_linear: true` | The master loudness as two passes: the program measured, then one gain applied (`master_loudness_range`, default 11 LU). |
+| encode `video_encoder`, `quality` | `libx264` (default, `crf`), `h264_videotoolbox` or `hevc_videotoolbox` (`-q:v quality`, hevc tagged `hvc1`); any other name is refused. |
+| shot match `--at-once N` | Grades the shots of a match N at a time (default 8). |
 | card line `font_file`, `border_px`, `border_color`; card `audio_source` | A card line's font and outline; the card's sound as a lavfi audio source (silence when absent). |
 
 ## Not yet

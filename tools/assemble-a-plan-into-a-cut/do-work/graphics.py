@@ -30,7 +30,7 @@ import numpy as np
 from PIL import Image, ImageFont
 
 import faces
-from fill import Refused, fill, merged, stdin_json
+from fill import Devices, Refused, fill, merged, stdin_json
 from timing import caption_chunks, shifted, times_of, word_ends, word_times
 
 _FONTS = {}
@@ -84,7 +84,7 @@ class Graphics:
     """the devices, the renderer and the face reader of one cut"""
 
     def __init__(self, devices, renderer, reader, rules):
-        self.d, self.r, self.reader, self.rules = devices, renderer, reader, rules
+        self.d, self.r, self.reader, self.rules = Devices(devices), renderer, reader, rules
         self.W, self.H = rules['frame']['width'], rules['frame']['height']
         self.safe = devices.get('safe_margin_px', 0)
 

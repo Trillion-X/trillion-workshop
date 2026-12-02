@@ -165,7 +165,14 @@ const CRF = enc.crf ?? 18;
 // offer, and it is the structural fix (L063) for filter slice-thread nondeterminism that
 // otherwise flakes frame/pixel checks. Boolean = zero injection surface.
 const DETERMINISTIC = enc.deterministic === true;
-const V = ['-c:v', 'libx264', '-crf', String(CRF), '-preset', enc.preset ?? 'medium', '-pix_fmt', 'yuv420p', ...(DETERMINISTIC ? ['-threads', '1'] : [])];
+// The video encoder (DATA `encode.video_encoder`, default libx264). A hardware encoder (h264_videotoolbox or hevc_videotoolbox on
+// a Mac) encodes each pass several times faster and takes its quality as `encode.quality` (1-100, default 65) instead of crf and
+// preset; a deterministic render always uses libx264.
+const ENCODER = DETERMINISTIC ? 'libx264' : (enc.video_encoder ?? 'libx264');
+if (!['libx264', 'h264_videotoolbox', 'hevc_videotoolbox'].includes(ENCODER)) throw new Error(`[video.compose] encode.video_encoder ${ENCODER} is not libx264, h264_videotoolbox or hevc_videotoolbox`);
+const V = ENCODER === 'libx264'
+  ? ['-c:v', 'libx264', '-crf', String(CRF), '-preset', enc.preset ?? 'medium', '-pix_fmt', 'yuv420p', ...(DETERMINISTIC ? ['-threads', '1'] : [])]
+  : ['-c:v', ENCODER, '-q:v', String(enc.quality ?? 65), '-pix_fmt', 'yuv420p', ...(ENCODER === 'hevc_videotoolbox' ? ['-tag:v', 'hvc1'] : [])];
 const A = ['-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', enc.audio_bitrate ?? '256k'];
 const VF_NORM = `scale=${W}:${H},setsar=1,fps=${FPS},format=yuv420p`;
 

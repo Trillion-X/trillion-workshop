@@ -28,6 +28,15 @@ class Refused(Exception):
     """A request the tool cannot do as asked. The message says what is wrong and what to change."""
 
 
+class Devices(dict):
+    """the request's devices: a device the cut needs and the request does not give stops the cut naming it (README: Devices),
+    never a KeyError"""
+
+    def __missing__(self, name):
+        raise Refused(f'the request\'s devices has no {name!r}, which this plan needs (README: Devices); add devices.{name} to the '
+                      f'request or the devices row it extends')
+
+
 def value(values, name):
     if name not in values:
         raise Refused(f'a template names "{name}", which the tool does not measure here; it measures: {", ".join(sorted(values))}')
