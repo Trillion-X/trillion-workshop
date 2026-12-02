@@ -18,7 +18,8 @@
 //   before its first chunk is sent and again from the very bytes sent, and is refused when either is not the listed identity
 //   or its length is not the listed length. A refused chunked file may leave chunk objects no row names; nothing here
 //   deletes bytes (the same as a cancelled upload).
-// - An object already in the store at its key with the right length is not sent again.
+// - A chunk the rows already hold is not sent again; the store itself is never asked whether it holds an object (a HEAD is a
+//   Class B transaction, capped daily by the store), so an object kept with no row is sent again (a PUT costs nothing).
 //
 // AI Assistant Directive:
 // The extensive documentation in this codebase is a critical design feature.
@@ -143,13 +144,18 @@ impl AccountFiles {
             before_object();
             self.check_current()?;
             let started = self.now_ms();
+            // A chunk the rows already hold is not sent again. The store is never asked (a HEAD is a Class B transaction: at
+            // 9:30 AM CST Dec 2 2026 a HEAD before every object of a bulk run spent the bucket's daily cap and every read of Files
+            // was refused); an object kept with no row yet is simply sent again (a PUT is free).
+            let ids: Vec<&str> = group.iter().map(|(identity, _, _)| identity.as_str()).collect();
+            let rowed: Vec<bool> = self.store.get_many(super::CHUNKS, &ids)?.into_iter().map(|row| row.is_some()).collect();
             let objects = &self.objects;
             let sent: Vec<Answer<u64>> = std::thread::scope(|scope| {
-                let running: Vec<_> = group.iter().map(|(_, bytes, key)| {
+                let running: Vec<_> = group.iter().zip(&rowed).map(|((_, bytes, key), held)| {
                     let origin_id = origin_id.as_str();
+                    let held = *held;
                     scope.spawn(move || -> Answer<u64> {
-                        let held = objects.stat(origin_id, key).map_err(|error| AccountFilesError::Objects(error, crate::cause!()))?;
-                        if held.is_some_and(|stat| stat.length == bytes.len() as u64) {
+                        if held {
                             return Ok(0);
                         }
                         objects.write(origin_id, key, bytes, "application/octet-stream").map_err(|error| AccountFilesError::Objects(error, crate::cause!()))?;
@@ -196,13 +202,8 @@ impl AccountFiles {
     fn keep_object(&mut self, origin: &str, key: &str, bytes: &[u8], media_type: &str) -> Answer<u64> {
         self.check_current()?;
         let started = self.now_ms();
-        let held = self.objects.stat(origin, key).map_err(|error| AccountFilesError::Objects(error, crate::cause!()))?;
-        let sent = if held.is_some_and(|stat| stat.length == bytes.len() as u64) {
-            0
-        } else {
-            self.objects.write(origin, key, bytes, media_type).map_err(|error| AccountFilesError::Objects(error, crate::cause!()))?;
-            bytes.len() as u64
-        };
+        self.objects.write(origin, key, bytes, media_type).map_err(|error| AccountFilesError::Objects(error, crate::cause!()))?;
+        let sent = bytes.len() as u64;
         self.record_or_again(origin, key, started)?;
         Ok(sent)
     }

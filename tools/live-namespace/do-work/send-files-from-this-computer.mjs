@@ -16,6 +16,7 @@
  * Usage
  *   node send-files-from-this-computer.mjs --reader <program> --program <live-namespace> --state <folder>
  *        --list <file.jsonl> [--settings <file>] [--in-flight N] [--batch N] [--priority interactive|bulk]
+ *   --list - keeps the program running and passes this process's stdin to it: one list line in, one answer line out.
  *   <program> is this computer's vault reader: `<program> read NAME` writes NAME's value on stdout.
  */
 import { spawn } from 'node:child_process';
@@ -53,7 +54,7 @@ const args = ['send-files', '--state', flags.state, '--settings', settingsFile, 
 if (flags['in-flight']) args.push('--in-flight', flags['in-flight']);
 if (flags.batch) args.push('--batch', flags.batch);
 if (flags.priority) args.push('--priority', flags.priority);
-const run = spawn(flags.program, args, { stdio: ['ignore', 'inherit', 'inherit', ...readers.map(reader => reader.stdout)] });
+const run = spawn(flags.program, args, { stdio: [flags.list === '-' ? 'inherit' : 'ignore', 'inherit', 'inherit', ...readers.map(reader => reader.stdout)] });
 // The program holds its own ends now; this process keeps none of them open.
 for (const reader of readers) reader.stdout.destroy();
 run.on('exit', code => process.exit(code ?? 1));

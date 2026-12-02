@@ -9,7 +9,7 @@
 //   live-namespace account-files-bind [show] --state FOLDER [--settings FILE]   bind the origins of the person's files to them
 //   live-namespace rows --state FOLDER (--login-fd N | --sqlite FILE)   MCP over stdio: the person's names rows answered to the files
 //                        run (src/serve/rows.rs), the one run that holds the database login
-//   live-namespace send-files --state FOLDER [--settings FILE] --list FILE [--in-flight N] [--batch N] [--priority interactive|bulk]   put many files of this
+//   live-namespace send-files --state FOLDER [--settings FILE] --list FILE|- [--in-flight N] [--batch N] [--priority interactive|bulk]   put many files of this
 //                        computer into the person's Files: bytes several at once, rows a batch at once, each identity once
 //                        (src/serve/send_files.rs)
 //   live-namespace serve-reads --state FOLDER [--settings FILE]   read the person's Files on this computer with no engine between:
@@ -38,7 +38,7 @@ use std::{
     sync::Arc,
 };
 
-const USAGE: &str = "usage: live-namespace mcp --state FOLDER [--settings FILE] [--computer JSON] | serve-shares --state FOLDER [--settings FILE] | account-files-bind [show] --state FOLDER [--settings FILE] | rows --state FOLDER (--login-fd N | --sqlite FILE) | import-index --from FOLDER --origin ID --state FOLDER (--login-fd N | --sqlite FILE) [--under FOLDER] [--batch N] [--look] | send-files --state FOLDER [--settings FILE] --list FILE [--in-flight N] [--batch N] | serve-reads --state FOLDER [--settings FILE] --stream-version N";
+const USAGE: &str = "usage: live-namespace mcp --state FOLDER [--settings FILE] [--computer JSON] | serve-shares --state FOLDER [--settings FILE] | account-files-bind [show] --state FOLDER [--settings FILE] | rows --state FOLDER (--login-fd N | --sqlite FILE) | import-index --from FOLDER --origin ID --state FOLDER (--login-fd N | --sqlite FILE) [--under FOLDER] [--batch N] [--look] | send-files --state FOLDER [--settings FILE] --list FILE|- [--in-flight N] [--batch N] | serve-reads --state FOLDER [--settings FILE] --stream-version N";
 
 enum Command {
     Serve { state: PathBuf, settings: Option<PathBuf>, computer: Value },
@@ -140,7 +140,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
             Ok(Command::Reads { state: state.ok_or(USAGE)?, settings })
         }
         "send-files" => {
-            let (mut state, mut settings, mut list, mut in_flight, mut batch, mut bulk) = (None, None, None, 8, 500, false);
+            let (mut state, mut settings, mut list, mut in_flight, mut batch, mut bulk) = (None, None, None, 8, 1000, false);
             let mut rest = args[1..].iter();
             while let Some(flag) = rest.next() {
                 match (flag.as_str(), rest.next()) {

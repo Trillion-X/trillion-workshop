@@ -7,7 +7,9 @@
 // of the earlier store's shape and brought in by the owner's own bulk road (src/account_files/import_index.rs
 // `rows_of_export`, which proves every file by its spans, and the store's `add_new`, one transaction a table).
 //
-//   live-namespace send-files --state FOLDER [--settings FILE] --list FILE [--in-flight N] [--batch N] [--priority interactive|bulk]
+//   live-namespace send-files --state FOLDER [--settings FILE] --list FILE|- [--in-flight N] [--batch N] [--priority interactive|bulk]
+//
+// `--list -` stays running and takes list lines on stdin, one answer line per file as soon as it is kept (see `follow`).
 //
 // Priority (settings `send_files`, DATA): a list is `interactive` (the default: a keep someone waits on, such as an editor's
 // render on the path of a video) or `bulk` (a sweep nobody waits on). An interactive run holds a lock file in the shared
@@ -62,6 +64,12 @@ use std::{
 
 /// How long one file's bytes may take (a file of 1 GB at 3 MB/s).
 const FILE_SECONDS: u64 = 3600;
+
+/// The most rows one transaction adds (see `add_rows`).
+const ROWS_AT_ONCE: usize = 500;
+
+/// The most bytes one batch holds (see `run`).
+const BATCH_BYTES: u64 = 2 << 30;
 
 /// How many times one file's bytes, or one call, are asked again while the store or the rows do not answer.
 const TRIES: u32 = 5;
@@ -153,12 +161,31 @@ struct Wanted {
 
 /// Send every file of `list`, `batch` files a batch, `in_flight` files' bytes at once; answer lines on stdout, totals on stderr.
 pub fn run(namespace: Arc<Namespace>, list: &Path, in_flight: usize, batch: usize, priority: &Priority) -> Result<(), String> {
+    if list == Path::new("-") {
+        return follow(&namespace, in_flight, priority);
+    }
     let wanted = read_list(list)?;
     let _interactive = priority.announce()?;
     let mut out = std::io::stdout();
     let started = Instant::now();
     let (mut sent, mut held, mut refused, mut sent_bytes) = (0u64, 0u64, 0u64, 0u64);
-    for (at, group) in wanted.chunks(batch.max(1)).enumerate() {
+    // A batch closes at `batch` files or `BATCH_BYTES`, whichever comes first: its rows, names and read back are a few round trips
+    // to the database however many files it holds, and its files go out as one wave that waits for its slowest file, so small
+    // files go in large batches (at 50 a batch, 0.01-1.4 MB files came 73-222 a minute; at 1000, 318 a minute, Dec 2 2026) and
+    // large ones in batches small enough that their rows follow their bytes within minutes.
+    let mut groups: Vec<&[Wanted]> = Vec::new();
+    let (mut start, mut bytes) = (0usize, 0u64);
+    for (at, file) in wanted.iter().enumerate() {
+        if at > start && (at - start >= batch.max(1) || bytes + file.bytes > BATCH_BYTES) {
+            groups.push(&wanted[start..at]);
+            (start, bytes) = (at, 0);
+        }
+        bytes += file.bytes;
+    }
+    if start < wanted.len() {
+        groups.push(&wanted[start..]);
+    }
+    for (at, group) in groups.into_iter().enumerate() {
         for line in send_batch(&namespace, group, at, in_flight, priority) {
             if line.get("refused").is_some() {
                 refused += 1;
@@ -178,6 +205,45 @@ pub fn run(namespace: Arc<Namespace>, list: &Path, in_flight: usize, batch: usiz
         "mb_per_second": round(sent_bytes as f64 / 1e6 / elapsed), "files_per_minute": round(wanted.len() as f64 * 60.0 / elapsed),
     }));
     Ok(())
+}
+
+/// `--list -`: stay running and take list lines from stdin as they come, so a caller that keeps files one at a time pays the
+/// start-up (the vault, the database's connections: 5 to 35 s on Dec 2 2026) once. Each line is sent as its own batch as soon as
+/// it is read, and its answer line is written and flushed before the next is read; an interactive run holds its lock only while
+/// a file is being sent, so a waiting warm process never holds back a bulk run. A line that is not a list line is answered
+/// `{refused, code: "original_input_refused", line}`. Ends when stdin ends.
+fn follow(namespace: &Namespace, in_flight: usize, priority: &Priority) -> Result<(), String> {
+    let mut out = std::io::stdout();
+    let mut seen = HashSet::new();
+    for (at, line) in std::io::stdin().lock().lines().enumerate() {
+        let line = line.map_err(|error| format!("stdin could not be read: {error}"))?;
+        if line.trim().is_empty() {
+            continue;
+        }
+        let answers = match wanted_of(&line) {
+            Err(why) => vec![json!({"refused": why, "code": "original_input_refused", "line": line})],
+            Ok(file) if !seen.insert(file.identity.clone()) => vec![json!({"path": file.path, "identity": file.identity, "bytes": file.bytes,
+                "held": true, "sent_bytes": 0, "names": "sent earlier in this run"})],
+            Ok(file) => {
+                let _interactive = priority.announce()?;
+                send_batch(namespace, &[file], at, in_flight, priority)
+            }
+        };
+        for answer in answers {
+            let _ = writeln!(out, "{answer}");
+        }
+        let _ = out.flush();
+    }
+    Ok(())
+}
+
+/// One list line: `{path, identity, bytes}`.
+fn wanted_of(line: &str) -> Result<Wanted, String> {
+    let value: Value = serde_json::from_str(line).map_err(|_| "the line is not JSON".to_owned())?;
+    let path = value["path"].as_str().filter(|path| path.starts_with('/')).ok_or("the line has no absolute path")?;
+    let identity = value["identity"].as_str().filter(|identity| is_identity(identity)).ok_or("the line has no 1f: identity")?;
+    let bytes = value["bytes"].as_u64().ok_or("the line has no bytes")?;
+    Ok(Wanted { path: PathBuf::from(path), identity: identity.to_owned(), bytes })
 }
 
 fn read_list(list: &Path) -> Result<Vec<Wanted>, String> {
@@ -328,13 +394,23 @@ fn names_for(namespace: &Namespace, files: Vec<Wanted>, lines: &mut Vec<Value>) 
             asked.entry(names_scope(parent(&name))).or_default().push(name);
         }
     }
+    // Each folder's names are asked at once, not one folder after another (a batch spans many days; each ask is a round trip of
+    // 0.2-0.9 s to the person's database).
     let mut taken: HashSet<String> = HashSet::new();
-    for (scope, names) in &asked {
-        let ids: Vec<&str> = names.iter().map(String::as_str).collect();
-        let held = namespace.store.get_many(scope, &ids).map_err(|error| {
-            named.iter().map(|one| refusal(&one.file, "namespace_unavailable", format!("names rows: {error:?}"))).collect::<Vec<_>>()
-        })?;
-        taken.extend(names.iter().zip(held).filter(|(_, record)| record.is_some()).map(|(name, _)| name.clone()));
+    let answers: Vec<Result<Vec<String>, String>> = std::thread::scope(|scope| {
+        let asking: Vec<_> = asked.iter().map(|(folder, names)| scope.spawn(move || {
+            let ids: Vec<&str> = names.iter().map(String::as_str).collect();
+            namespace.store.get_many(folder, &ids).map(|held| {
+                names.iter().zip(held).filter(|(_, record)| record.is_some()).map(|(name, _)| name.clone()).collect()
+            }).map_err(|error| format!("{error:?}"))
+        })).collect();
+        asking.into_iter().map(|one| one.join().unwrap_or_else(|_| Err("a names ask stopped".into()))).collect()
+    });
+    for answer in answers {
+        match answer {
+            Ok(held) => taken.extend(held),
+            Err(error) => return Err(named.iter().map(|one| refusal(&one.file, "namespace_unavailable", format!("names rows: {error}"))).collect()),
+        }
     }
     let mut chosen = Vec::new();
     let mut this_batch: HashSet<String> = HashSet::new();
@@ -434,8 +510,22 @@ fn add_rows(namespace: &Namespace, at: usize, named: &[Named], kept: &[(usize, K
             }
         }
         let sql = namespace.sql.as_ref().ok_or("the run's rows are another tool's session's: send-files opens its own (settings `store` postgres or sqlite)")?;
-        sql.add_new(&rows, "send-files:").map_err(|error| format!("the batch's rows were not added: {error:?}"))?;
-    }
+        // In transactions of at most ROWS_AT_ONCE rows, in the export's order (chunks, span pages, files, folders, names), so a name
+        // still never shows before what it reads: one transaction of a 1000-file batch's rows was cut on the way to the person's
+        // database (Dec 2 2026, 0.6-0.9 s a round trip).
+        for part in rows.chunks(ROWS_AT_ONCE) {
+            let mut tries = 0;
+            loop {
+                match sql.add_new(part, "send-files:") {
+                    Ok(_) => break,
+                    Err(_) if tries < 4 => {
+                        tries += 1;
+                        std::thread::sleep(Duration::from_secs(1 << tries));
+                    }
+                    Err(error) => return Err(format!("the batch's rows were not added: {error:?}")),
+                }
+            }
+        }    }
     Ok(())
 }
 
@@ -470,5 +560,17 @@ mod tests {
         assert!(!is_identity(&format!("1f:{}", "A".repeat(64))));
         assert!(!is_identity(&format!("1e:{}", "a".repeat(64))));
         assert!(!is_identity("1f:abc"));
+    }
+
+    /// A followed line is taken only with an absolute path, a 1f: identity and a byte count; anything else is answered refused.
+    #[test]
+    fn a_followed_line_needs_an_absolute_path_an_identity_and_bytes() {
+        let identity = format!("1f:{}", "a".repeat(64));
+        let taken = wanted_of(&format!(r#"{{"path":"/a/b.wav","identity":"{identity}","bytes":7}}"#)).unwrap();
+        assert_eq!((taken.path, taken.identity, taken.bytes), (PathBuf::from("/a/b.wav"), identity.clone(), 7));
+        for refused in ["not json".to_owned(), format!(r#"{{"path":"a/b.wav","identity":"{identity}","bytes":7}}"#),
+            r#"{"path":"/a/b.wav","identity":"1f:abc","bytes":7}"#.to_owned(), format!(r#"{{"path":"/a/b.wav","identity":"{identity}"}}"#)] {
+            assert!(wanted_of(&refused).is_err(), "{refused}");
+        }
     }
 }
