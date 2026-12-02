@@ -37,6 +37,21 @@ class KeptFacts(unittest.TestCase):
         k.put('1f:aa', '0.000+1.000', [])
         self.assertEqual(k.keep(), 0)
 
+    def test_the_store_is_found_from_the_owner_map_unless_the_request_gives_one(self):
+        override = {'sql': ['x'], 'database': 'd', 'table': 't'}
+        self.assertIs(kept_facts.facts_of({'facts': override, 'owner': 'someone'}), override)
+        self.assertIsNone(kept_facts.facts_of({}), 'no owner and no facts: nothing is read or kept')
+        self.assertIsNone(kept_facts.facts_of({'owner': 'owner_c'}), 'no installed command named: nothing is asked')
+        self.assertIsNone(kept_facts.facts_of({'owner': 'not a name;'}), 'an owner that is not a plain name is not asked')
+        kept_facts.FOUND.pop('owner_b', None)
+        real = kept_facts.measured_facts.run_sql
+        kept_facts.measured_facts.run_sql = lambda facts, sql, params: [{'database': facts['database'], 'tbl': 'recording_facts'}]
+        try:
+            found = kept_facts.facts_of({'owner': 'owner_b', 'files_stream': {'shell': 'their-command'}})
+        finally:
+            kept_facts.measured_facts.run_sql = real
+        self.assertEqual((found['database'], found['table']), ('owner_b_for_who_runs_it', 'recording_facts'))
+
 
 if __name__ == '__main__':
     unittest.main()

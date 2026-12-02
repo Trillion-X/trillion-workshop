@@ -39,7 +39,7 @@ import scratch
 import streams
 import graphics
 import media
-from kept_facts import Kept, part_of
+from kept_facts import Kept, facts_of, part_of
 from fill import Devices, Refused, fill, merged, stdin_json
 from plan_pieces import aspects_of, is_slides, pieces_of
 from spans import clip_words, source_for, span_key
@@ -719,7 +719,7 @@ def matched_shots(req, clips, ident, work, rules):
     """the clips matched to their groups' looks; each window's measure is read from the person's kept facts by its
     recording's identity (fact shot_look, kept_facts.py) and only the windows not kept are read from the recording"""
     encode, sm = encode_of(rules), rules['shot_match']
-    kept = Kept(req.get('facts'), 'shot_look', {'encode': encode, 'samples': sm['samples'], 'edge_s': sm['edge_s'], 'min_span_s': sm['min_span_s']},
+    kept = Kept(facts_of(req), 'shot_look', {'encode': encode, 'samples': sm['samples'], 'edge_s': sm['edge_s'], 'min_span_s': sm['min_span_s']},
                 [ident.get(c.get('source')) for c in clips])
     keyed, known = [], {}
     for c in clips:
@@ -757,7 +757,7 @@ def heads_of_all(req, lay, chain, devices, fr, work, ident=None):
     # the windows not kept are read from the recording and looked at.
     pr = req['person_reader']
     ident = ident or {}
-    kept = Kept(req.get('facts'), 'heads', {'samples': pr.get('samples', 5), 'reader': pr.get('argv')}, [ident.get(j[0]) for j in jobs.values()])
+    kept = Kept(facts_of(req), 'heads', {'samples': pr.get('samples', 5), 'reader': pr.get('argv')}, [ident.get(j[0]) for j in jobs.values()])
     part = {i: part_of(j[2], j[3]) + '|' + Kept.short({'chain': j[1]}) for i, j in jobs.items()}
     todo = {i: j for i, j in jobs.items() if kept.get(ident.get(j[0]), part[i]) is None}
     with ThreadPoolExecutor(max_workers=6) as pool:

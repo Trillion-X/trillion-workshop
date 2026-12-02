@@ -10,7 +10,10 @@ fingerprint, value, measured_by. Here
   part         the window: '<from>+<seconds>' in seconds, 3 decimals
   fingerprint  the BLAKE3 identity of everything else the value depends on (the look chain, picture size, sample rules,
                the reader's command)
-Without `facts` nothing is read or kept and every window is measured, as before."""
+Where the rows are: the request's `facts` when it gives one (an override); else the person's own map: the request's (or
+the plan's) `owner` names the pursuit, and the source of its where_each_kind_lives map whose table is recording_facts (of any
+kind) gives the database and table, read through the person's installed command (the request's files_stream.shell) with
+tool:run-sql-in-my-database. With neither, nothing is read or kept and every window is measured."""
 import json
 import os
 import subprocess
@@ -29,6 +32,32 @@ def _commit():
         r = subprocess.run(['git', '-C', here, 'rev-parse', 'HEAD'], capture_output=True, text=True)
         COMMIT = r.stdout.strip() or 'unknown'
     return COMMIT
+
+
+FOUND = {}
+
+
+def facts_of(req, plan=None):
+    """the facts store of this request: its `facts` (an override), else the owner's recording_facts source from their map"""
+    if req.get('facts'):
+        return req['facts']
+    owner = req.get('owner') or (plan or {}).get('owner')
+    if not owner or not str(owner).replace('_', '').isalnum():
+        return None
+    if owner in FOUND:
+        return FOUND[owner]
+    cli = (req.get('files_stream') or {}).get('shell')
+    if not cli:
+        return None
+    ask = {'sql': [cli, 'run-a-tool', 'tool:run-sql-in-my-database', '-'], 'database': f'{owner}_for_who_runs_it'}
+    try:
+        rows = measured_facts.run_sql(ask, "select s->>'database' as database, s->>'table' as tbl from public.where_each_kind_lives, "
+                                           "jsonb_array_elements(sources) s where s->>'table' = 'recording_facts' limit 1", [])
+    except RuntimeError as e:
+        print(f'kept facts: the map of {owner} could not be read ({e}); every window is measured', file=sys.stderr)
+        rows = []
+    FOUND[owner] = {**ask, 'database': rows[0]['database'] or ask['database'], 'table': rows[0]['tbl']} if rows else None
+    return FOUND[owner]
 
 
 def part_of(t0, secs):
