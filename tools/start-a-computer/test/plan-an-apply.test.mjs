@@ -78,3 +78,25 @@ test('plannedFrom reads the files, units and removals from held-back commands', 
     "systemctl restart 'a.service'", "systemctl enable --now 'b.service' >/dev/null 2>&1", "rm -rf -- '/etc/old'", "systemctl restart 'a.service'",
   ]), { written: ['/etc/x/a.conf'], restarted: ['a.service', 'b.service'], removed: ['/etc/old'] });
 });
+
+test('a unit that names folder_mode has its state folder and folders at that mode: another mode is set up again with it, and a bad mode is refused', async () => {
+  const withMode = mode => ({ ...runs, units: [{ ...runs.units[0], folder_mode: mode, folders: ['/etc/example-place/tls'] }, runs.units[1]] });
+  const live = Object.fromEntries(renderWhatItRuns(runs).map(({ path, text }) => [path, text]));
+  const modes = { '/var/lib/example-place': '700', '/etc/example-place/tls': '755' };
+  const { run: base } = computer(live);
+  const run = async (machine, command, input) => {
+    const asked = command.match(/^test -d '([^']+)' && \[ "\$\(stat -c %a '[^']+'\)" = '([0-7]+)' \]/);
+    if (asked) {
+      if (modes[asked[1]] !== asked[2]) throw Object.assign(new Error('another mode'), { code: 3 });
+      return '';
+    }
+    return base(machine, command, input);
+  };
+  const planOf = mode => computerRowPlan({ ...request, computer_row: { ...request.computer_row, runs: withMode(mode) } }, { run });
+  const setUp = (await planOf('0755')).not_run.find(command => command.startsWith('sh -s -- '));
+  assert.ok(setUp, 'the state folder at 0700 is set up again');
+  assert.match(setUp, /"folder_mode":"0755"/, 'set-up is handed the mode');
+  modes['/var/lib/example-place'] = '755';
+  assert.ok(!(await planOf('0755')).not_run.some(command => command.startsWith('sh -s -- ')), 'folders at the mode need no set-up');
+  assert.match((await planOf('755')).refused, /folder_mode "755": a mode is four octal digits/);
+});

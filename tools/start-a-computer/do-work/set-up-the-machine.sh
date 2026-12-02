@@ -100,7 +100,14 @@ printf '%s' "$RUNS" | jq -r '[.units[] | .node_bin // empty] | unique[]' | while
   tar -xzf "$download" -C "$(dirname "$bin")" --strip-components=1
   rm -f "$download"
 done
-printf '%s' "$RUNS" | jq -r '.units[] | [.user, (.uid // "-" | tostring), (.state // ""), (.builds // ""), (.key_file // "")] | @tsv' | while IFS="$(printf '\t')" read -r user uid state builds key; do
+# A unit's state folder and its `folders` get the unit's `folder_mode` (four octal digits), 0700 when it names none: a folder
+# another account reads through (an engine in a container reading a place, a server reading the certificate a copy job keeps)
+# names its mode, so set-up never narrows it again while that reader runs (Dec 1 2026, 2:20:51-2:21:12 PM CST: set-up made
+# an engine's Workshop place folder 0700 and the engine found no tools for 21 s, until the place unit opened it again).
+folder_mode_of() {
+  case "$1" in 0[0-7][0-7][0-7]) printf '%s' "$1" ;; *) echo "A unit names folder_mode $1, not four octal digits such as 0755." >&2; exit 2 ;; esac
+}
+printf '%s' "$RUNS" | jq -r '.units[] | [.user, (.uid // "-" | tostring), (.folder_mode // "0700"), (.state // ""), (.builds // ""), (.key_file // "")] | @tsv' | while IFS="$(printf '\t')" read -r user uid mode state builds key; do
   # A tab is a space to `read`, so an empty field would shift the ones after it: the uid comes before them, "-" when absent.
   [ "$uid" != - ] || uid=""
   # A unit that names `uid` runs as that user id, made with it and checked on every set-up, because something else on the
@@ -114,15 +121,15 @@ printf '%s' "$RUNS" | jq -r '.units[] | [.user, (.uid // "-" | tostring), (.stat
   if [ -z "$state" ] && id -u "$user" >/dev/null 2>&1; then continue; fi
   [ -n "$state" ] || { echo "Unit user $user needs state in the computer row." >&2; exit 2; }
   id -u "$user" >/dev/null 2>&1 || useradd --system ${uid:+--uid "$uid"} --home-dir "$state" --create-home --shell /usr/sbin/nologin "$user"
-  install -d -o "$user" -g "$user" -m 0700 "$state"
+  install -d -o "$user" -g "$user" -m "$(folder_mode_of "$mode")" "$state"
   [ -z "$builds" ] || install -d -o "$user" -g "$user" -m 0755 "$builds"
   if [ -n "$key" ] && [ ! -s "$key" ]; then
     head -c 32 /dev/urandom | base64 -w0 | put 0400 "$user:$user" "$key"
   fi
 done
 # The folders a unit names (`folders`) that its program needs and does not make itself, such as an engine's persons folder.
-printf '%s' "$RUNS" | jq -r '.units[] | .user as $user | (.folders // [])[] | [$user, .] | @tsv' | while IFS="$(printf '\t')" read -r user folder; do
-  install -d -o "$user" -g "$user" -m 0700 "$folder"
+printf '%s' "$RUNS" | jq -r '.units[] | .user as $user | (.folder_mode // "0700") as $mode | (.folders // [])[] | [$user, $mode, .] | @tsv' | while IFS="$(printf '\t')" read -r user mode folder; do
+  install -d -o "$user" -g "$user" -m "$(folder_mode_of "$mode")" "$folder"
 done
 if printf '%s' "$SET_UP" | jq -e '.firewall_allow | type == "array"' >/dev/null; then
   printf '%s' "$SET_UP" | jq -r '.firewall_allow[]' | while read -r port; do ufw allow "$port" >/dev/null; done

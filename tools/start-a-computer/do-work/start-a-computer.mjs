@@ -444,6 +444,15 @@ export const onComputerSeal = (readOf, secret) => `install -d -m 0700 ${q(dirnam
 
 const notOnComputer = secret => refused(`${secret.unit} needs the value held under the vault name ${secret.secret_vault_key} in the computer's own vault (held_on computer), and its runs.vault_read answers none.`);
 
+/** The mode a unit's row gives its state folder and `folders` (`folder_mode`, four octal digits such as "0755"), or undefined when
+ *  it names none (set-up makes them 0700). */
+export function folderModeOf(unit) {
+  const mode = unit.folder_mode;
+  if (mode === undefined) return undefined;
+  if (typeof mode !== 'string' || !/^0[0-7]{3}$/.test(mode)) throw refused(`${unit.unit} names folder_mode ${JSON.stringify(mode)}: a mode is four octal digits, such as "0755".`);
+  return mode;
+}
+
 /** Apply what a computer's row says it runs: set it up, seal each secret a unit names that the computer does not hold yet, write only
  * the files that differ from what the row renders, and restart what those change. A computer that already matches gets
  * nothing written, no set-up run and nothing restarted. A file that is replaced keeps its previous bytes beside it as
@@ -566,7 +575,14 @@ async function applyMarked(machine, given, run, held, deps, mark) {
   const nodeMissing = (await Promise.all(nodes.map(bin => absent(`test -x ${q(`${bin}/node`)}`)))).includes(true);
   // A unit's own state and builds folders are made by set-up like the folders it names: a new unit for an account the computer
   // already has (a second route run by the same user) would otherwise start with no state folder, which systemd refuses (226).
-  const foldersMissing = (await Promise.all(runs.units.flatMap(unit => [unit.state, unit.builds, ...(unit.folders ?? [])].filter(Boolean).map(folder => absent(`test -d ${q(folder)}`))))).includes(true);
+  // A unit that names `folder_mode` (another account reads through its state folder and `folders`) has them at that mode, and
+  // one at any other mode is set up again; set-up gives every other one 0700.
+  const foldersMissing = (await Promise.all(runs.units.flatMap(unit => {
+    const mode = folderModeOf(unit);
+    const at = folder => (mode ? `test -d ${q(folder)} && [ "$(stat -c %a ${q(folder)})" = ${q(Number.parseInt(mode, 8).toString(8))} ]` : `test -d ${q(folder)}`);
+    return [unit.state, ...(unit.folders ?? [])].filter(Boolean).map(folder => absent(at(folder)))
+      .concat(unit.builds ? [absent(`test -d ${q(unit.builds)}`)] : []);
+  }))).includes(true);
   const missing = [];
   // A credential the computer does not hold is sealed from the value handed under its vault name; one it holds that differs from the
   // value now handed (the vault is the original, so a changed value is the one to run) is sealed again, and its unit restarts to load it.
@@ -627,7 +643,7 @@ async function applyMarked(machine, given, run, held, deps, mark) {
   // reads of each unit only what it makes (its account, folders and node), so only those go in its argument: a unit's files
   // and pages (a site's bundles) can be larger than one argument may be.
   // A unit that keeps its key sealed has set-up make no plain key file.
-  const setUpUnits = runs.units.map(({ unit, user, uid, state, builds, key_file, key_sealed_file, folders, node_bin }) => ({ unit, user, uid, state, builds, key_file: key_sealed_file ? undefined : key_file, folders, node_bin }));
+  const setUpUnits = runs.units.map(({ unit, user, uid, state, builds, key_file, key_sealed_file, folders, folder_mode, node_bin }) => ({ unit, user, uid, state, builds, key_file: key_sealed_file ? undefined : key_file, folders, folder_mode, node_bin }));
   const needsSetup = accounts.includes(false) || nodeMissing || foldersMissing || programsMissing || portsClosed.length > 0;
   mark.touched = true;
   if (needsSetup) await run(machine, `sh -s -- ${q(JSON.stringify({ units: setUpUnits }))} ${q(JSON.stringify(machineData))}`, readFileSync(SETUP));
