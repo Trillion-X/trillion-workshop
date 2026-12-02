@@ -36,16 +36,30 @@ Measures (the field each reads):
   longest_silence_s    the longest run under below_db (silencedetect, runs of at least min_s, default 0.1; a silence running to
                        the end counts to the end); value is 0 when there is none
   breath_s             the shortest breath at a join of timeline segments (every join listed). by "sound" (default): the longest
-                       run of the cut's sound under below_db (the row's silence threshold; runs of at least min_s, default 0.01 s)
-                       that holds the join, else the longest within reach_s (default 0.25 s) of it, 0 when the sound never falls
-                       under it there. by "words": the fallback, labelled so in detail.by: the pause between the last word of one
-                       segment and the first of the next, from the word timer's edges
+                       run of the cut's sound under its own room tone (runs of at least min_s, default 0.01 s) that holds the
+                       join, else the longest within reach_s (default 0.25 s) of it, 0 when the sound never falls under it there.
+                       The room tone is read from the cut, never a row's fixed silence line (at -50 dBFS a room counted as sound
+                       and a 0.341 s pause read 0.025 s): the cut's 10 ms levels outside the words heard, at room_tone.percentile
+                       (default 50, the room's middle) plus room_tone.margin_db (default 6); with no words heard,
+                       percentile_without_words (default 10) of every level. The levels are averaged over smooth_s (default
+                       0.05 s) first, so a room's flicker does not split a pause. A below_db on a breath check is refused. by "words": the fallback, labelled so in
+                       detail.by: the pause between the last word of one segment and the first of the next, from the timer's edges
   longest_pause_s      the longest stretch without a word: the lead-in, each pause between words, and the tail
-  words_vs_script      word edit distance between the script and the words heard (lists missing and extra words);
-                       per_word: true compares the distance divided by the script's word count
+  words_vs_script      word edit distance between the script and the words heard (lists missing and extra words), both rewritten
+                       by spoken_forms first (gonna = going to); per_word: true compares the distance divided by the script's word
+                       count. The words are heard by the word timer's model (default whisper large-v3-turbo, the model the
+                       source recordings are timed with), named in detail.model
   overlay_seconds      the shortest time an overlay is up: an event's out - at, or for an event with times and group
                        {max_words, break_after} each group's first word to the next group's first word (the last to out);
-                       types limits which event types count
+                       types limits which event types count; follows_speech (true or false) keeps only the events whose own
+                       follows_speech mark is that (a caption that follows the spoken words is marked so by the cutter; an
+                       unmarked event with times and group is counted as following speech, said in detail.unmarked). Text read
+                       without hearing it (pills, cards, labels) takes the reading minimum; spoken captions take caption_sync
+  caption_sync         how many caption groups are out of step with the speech, for the events that follow speech: a group shows
+                       from its first word's start to the next group's start (the last to out), so each group must start within
+                       tolerance_s (default one frame) of its first word's start as heard in the cut, show until its last word
+                       ends, and no word heard between the event's first word and its out may fall where no group shows; every
+                       problem is listed with its time
   inside_zone          every overlay box inside zone {left, top, right, bottom} (or a rect {x0, x1, y0, y1}); boxes {type: {left?, top?, right?, bottom?}} are
                        expressions over the event's fields (pos_x, pos_y and the event's own numbers); value is the count outside
   (the cut's sound is decoded once to the work folder, as float samples at its own rate, and every sound measure and the word
@@ -54,10 +68,14 @@ Measures (the field each reads):
                        its time (detail.gaps), and the frame count against the seconds it holds; read from the packets' times
   probe                a field of the cut: width, height, fps (the stream's frame rate), average_fps (frames over seconds), duration_s, video_codec, audio_codec, audio_rate, bitrate_kbps
 
-Exit 0 whenever it measured, whether the checks passed or failed (a failed check is an answer about the cut, for the step
-after it to route); exit 2 only when it could not measure (a request it cannot read, a cut it cannot open, a stream that did
-not start). The last line is {"result": {...}}: {passed, checks: [{id, measure, value, limit, relation, passed, detail}],
-took_s, cut}, or {"result": {"error": ...}} with exit 2.
+Each check is measured on its own: a check that cannot be measured (a field it lacks, a row the rows do not hold, words never
+heard) comes back with passed null and not_run naming why, and every other check is still measured (Dec 2 2026: one breath
+check without a threshold refused a whole cut, loudness and true peak with it). passed is true only when every check was
+measured and none failed; not_run lists the checks that were not. Exit 0 whenever it measured the cut, whether the checks
+passed or failed (a failed check is an answer about the cut, for the step after it to route); exit 2 only when it could not
+measure the cut at all (a request it cannot read, a cut it cannot open, a stream that did not start). The last line is
+{"result": {...}}: {passed, checks: [{id, measure, value, limit, relation, passed, detail | not_run}], not_run, took_s, cut},
+or {"result": {"error": ...}} with exit 2.
 """
 import argparse
 import json
@@ -80,6 +98,7 @@ WORDTIME = TOOLS / 'audio-transcription' / 'do-work' / 'wordtime.py'
 IDENTITY = re.compile(r'^1f:[0-9a-f]{64}$')
 DEFAULT_MODEL = 'mlx-community/whisper-large-v3-turbo'
 RELATIONS = ('at_least', 'at_most', 'equals', 'one_of', 'within')
+LEVEL_FRAME_S = 0.01
 
 
 class Refused(Exception):
@@ -134,6 +153,7 @@ class Cut:
         else:
             raise Refused(f'cut {self.name!r} is not a file, a URL or a Files identity')
         self._ebur, self._probe, self._words, self._sound, self.bounds, self.timer = None, None, None, None, None, None
+        self._levels, self._words_error = None, None
 
     def sound(self):
         """the cut's sound as decoded samples (float wav at its own rate and channels), read from the cut once: every sound measure
@@ -226,9 +246,38 @@ class Cut:
         return runs
 
     def words(self):
+        if self._words_error:
+            raise Refused(self._words_error)
         if self._words is None:
-            self._words = self.time_words()
+            try:
+                self._words = self.time_words()
+            except Refused as err:
+                self._words_error = str(err)
+                raise
         return self._words
+
+    def levels(self):
+        """[(time, dBFS)] of the cut's sound in 10 ms frames (ffmpeg astats RMS per frame, mono), read once"""
+        if self._levels is None:
+            n = max(1, round((self.probe()['audio_rate'] or 48000) * LEVEL_FRAME_S))
+            r = subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error', '-i', self.sound(), '-af',
+                                f'aformat=channel_layouts=mono,asetnsamples=n={n}:p=0,astats=metadata=1:reset=1,'
+                                'ametadata=mode=print:key=lavfi.astats.Overall.RMS_level:file=-', '-f', 'null', '-'],
+                               capture_output=True, text=True)
+            levels, at = [], None
+            for line in r.stdout.splitlines():
+                m = re.search(r'pts_time:(-?[\d.]+)', line)
+                if m:
+                    at = float(m.group(1))
+                    continue
+                m = re.search(r'RMS_level=(-?[\d.]+|-inf|inf|nan)', line)
+                if m and at is not None:
+                    v = m.group(1)
+                    levels.append((at, -120.0 if v in ('-inf', 'nan') else max(-120.0, float(v))))
+            if r.returncode or not levels:
+                raise Refused(f'the cut\'s sound levels could not be read: {r.stderr.strip()[-300:]}')
+            self._levels = levels
+        return self._levels
 
     def time_words(self):
         timer = {k: from_rows(v, self.req.get('rows') or {}) for k, v in (self.req.get('word_timer') or {}).items()}
@@ -248,7 +297,7 @@ class Cut:
         timed = json.loads(out.read_text())
         # which engine timed the words and how long it took: mlx_whisper on Apple silicon times a 42 s cut in about 7 s; a python
         # without it falls to a CPU engine many times slower
-        self.timer = {'engine': timed.get('engine'), 'model': timed.get('model'), 'seconds': round(time.monotonic() - started, 3),
+        self.timer = {'engine': timed.get('engine'), 'model': timed.get('model') or body['model'], 'seconds': round(time.monotonic() - started, 3),
                       'python': python}
         self.bounds = timed.get('bounds') or {'by': 'words (fallback): the word timer gave Whisper\'s times'}
         end = self.probe()['duration_s'] - 0.05
@@ -294,28 +343,97 @@ def segment_words(timeline, words):
     return [[w for w in words if a - 0.01 <= w['start'] < b - 0.01] for a, b in zip(starts, starts[1:])]
 
 
-def overlay_spans(events, types):
-    """[(id, seconds up)] of every overlay: out - at, or per word group of an event with times"""
+def overlay_spans(events, types, follows=None):
+    """[(id, seconds up)] of every overlay: out - at, or per word group of an event with times; follows (True/False) keeps only the
+    events that do (or do not) follow the spoken words"""
     shown = []
     for e in events:
         if types and e.get('type') not in types:
             continue
+        if follows is not None and follows_speech(e)[0] != follows:
+            continue
         if e.get('times') and e.get('group') is not None and 'out' in e:
-            g, t = e['group'] or {}, e['times']
-            size, brk = g.get('max_words', 4), g.get('break_after', '')
-            groups, cur = [], []
-            for k, w in enumerate((e.get('text') or '').split()):
-                cur.append(k)
-                if len(cur) >= size or (w and brk and w[-1] in brk):
-                    groups.append(cur)
-                    cur = []
-            if cur:
-                groups.append(cur)
-            firsts = [t[g0[0]] for g0 in groups if g0[0] < len(t)]
+            t = e['times']
+            firsts = [t[a] for a, _ in caption_groups(e) if a < len(t)]
             shown += [(f"{e.get('id')}#{n}", round(b - a, 3)) for n, (a, b) in enumerate(zip(firsts, firsts[1:] + [e['out']]))]
         elif 'at' in e and 'out' in e:
             shown.append((e.get('id'), round(e['out'] - e['at'], 3)))
     return shown
+
+
+def room_tone(cut, c):
+    """(threshold dBFS, detail): the cut's own room tone, a low percentile of its 10 ms levels outside the words heard, plus a margin"""
+    rt = c.get('room_tone') or {}
+    levels = cut.levels()
+    try:
+        words = cut.words()
+    except Refused:
+        words = []
+    if words:
+        spans = [(w['start'] - 0.03, w['end'] + 0.03) for w in words]
+        pool = [db for t, db in levels if not any(a <= t + LEVEL_FRAME_S / 2 <= b for a, b in spans)]
+    else:
+        pool = []
+    pct = rt.get('percentile', 50) if pool else rt.get('percentile_without_words', 10)
+    source = 'levels outside the words heard' if pool else 'every level (no words heard)'
+    pool = sorted(pool or [db for _, db in levels])
+    tone = pool[min(len(pool) - 1, int(round(pct / 100 * (len(pool) - 1))))]
+    margin = rt.get('margin_db', 6)
+    return round(tone + margin, 1), {'room_tone_db': round(tone, 1), 'percentile': pct, 'margin_db': margin, 'from': source, 'frames': len(pool)}
+
+
+def smoothed(levels, seconds):
+    """the 10 ms levels averaged (as power) over a window of `seconds` centred on each frame, so a room's own flicker does not
+    break a pause into pieces"""
+    k = max(0, int(round(seconds / LEVEL_FRAME_S)) // 2)
+    power = [10 ** (db / 10) for _, db in levels]
+    out = []
+    for i, (t, _) in enumerate(levels):
+        window = power[max(0, i - k): i + k + 1]
+        out.append((t, 10 * math.log10(max(sum(window) / len(window), 1e-12))))
+    return out
+
+
+def quiet_runs(levels, below_db, min_s):
+    """[(start, seconds)] of the runs of 10 ms levels under below_db, each at least min_s long"""
+    runs, start, last = [], None, None
+    for t, db in levels:
+        if db < below_db:
+            start = t if start is None else start
+            last = t
+        elif start is not None:
+            runs.append((start, last + LEVEL_FRAME_S - start))
+            start = None
+    if start is not None:
+        runs.append((start, last + LEVEL_FRAME_S - start))
+    return [(round(a, 3), round(d, 3)) for a, d in runs if d >= min_s - 1e-9]
+
+
+def follows_speech(e):
+    """(True|False, marked): whether an overlay event follows the spoken words, by the cutter's follows_speech mark; an unmarked event
+    with word times and a group is read as following speech"""
+    if isinstance(e.get('follows_speech'), bool):
+        return e['follows_speech'], True
+    return bool(e.get('times') and e.get('group') is not None), False
+
+
+def caption_groups(e):
+    """[(first word index, last word index)] of an event's word groups by its group {max_words, break_after}"""
+    g = e.get('group') or {}
+    size, brk = g.get('max_words', 4), g.get('break_after', '')
+    groups, cur = [], []
+    for k, w in enumerate((e.get('text') or '').split()):
+        cur.append(k)
+        if len(cur) >= size or (w and brk and w[-1] in brk):
+            groups.append(cur)
+            cur = []
+    if cur:
+        groups.append(cur)
+    return [(g0[0], g0[-1]) for g0 in groups]
+
+
+def bare(word):
+    return re.sub(r"[^a-z0-9']+", '', word.lower().replace('’', "'"))
 
 
 def box_of(e, model):
@@ -361,10 +479,17 @@ def measure(c, cut, ctx):
         tl = ctx['timeline']
         if not tl:
             raise Refused('breath_s needs the timeline')
-        if c.get('below_db') is None:
-            raise Refused('breath_s by sound needs below_db: the row\'s silence threshold')
+        if 'below_db' in c:
+            raise Refused('breath_s by sound reads its threshold from the cut\'s own room tone (room_tone {percentile, margin_db}), '
+                          'not below_db: a fixed silence line counts a room as sound')
         reach = c.get('reach_s', 0.25)
-        runs = cut.silences(c['below_db'], c.get('min_s', 0.01))
+        below, tone = room_tone(cut, c)
+        tone['smooth_s'] = c.get('smooth_s', 0.05)
+        # the average blurs each edge of a pause by half its window: give that back to every run found
+        half = (int(round(tone['smooth_s'] / LEVEL_FRAME_S)) // 2) * LEVEL_FRAME_S
+        end = cut.levels()[-1][0] + LEVEL_FRAME_S
+        runs = [(round(max(0.0, a - half), 3), round(min(end, a + d + half) - max(0.0, a - half), 3))
+                for a, d in quiet_runs(smoothed(cut.levels(), tone['smooth_s']), below, c.get('min_s', 0.01))]
         gaps = []
         for i, s in enumerate(tl[1:], 1):
             at = s['start']
@@ -373,8 +498,8 @@ def measure(c, cut, ctx):
             best = max(holding or near, key=lambda r: r[1], default=None)
             gaps.append([s.get('seg', i), round(best[1], 3) if best else 0.0, [round(best[0], 3), round(best[0] + best[1], 3)] if best else None])
         return (min(g[1] for g in gaps) if gaps else None), {
-            'gaps': gaps, 'by': 'sound', 'below_db': c['below_db'], 'reach_s': reach,
-            'how': 'at each join, the longest run of the cut\'s sound under below_db that holds the join (else the longest within reach_s of it)'}
+            'gaps': gaps, 'by': 'sound', 'below_db': below, 'room_tone': tone, 'reach_s': reach,
+            'how': 'at each join, the longest run of the cut\'s sound under its room tone plus margin that holds the join (else the longest within reach_s of it)'}
     if kind in ('breath_s', 'longest_pause_s', 'words_vs_script'):
         words = cut.words()
         if not words:
@@ -400,14 +525,53 @@ def measure(c, cut, ctx):
         heard = norm_words(' '.join(w.get('text', w.get('word', '')) for w in words), spoken)
         dist, missing, extra = word_diff(want, heard)
         value = round(dist / max(1, len(want)), 4) if c.get('per_word') else dist
-        return value, {'script_from': ctx['script_from'], 'script_words': len(want), 'heard_words': len(heard), 'distance': dist, 'missing': missing[:40], 'extra': extra[:40]}
+        return value, {'script_from': ctx['script_from'], 'script_words': len(want), 'heard_words': len(heard), 'distance': dist,
+                       'missing': missing[:40], 'extra': extra[:40], 'model': (cut.timer or {}).get('model'),
+                       'spoken_forms': len(spoken)}
     if kind == 'overlay_seconds':
-        shown = overlay_spans(ctx['events'], set(c.get('types') or []))
+        follows = c.get('follows_speech')
+        if follows is not None and not isinstance(follows, bool):
+            raise Refused('overlay_seconds follows_speech is true or false')
+        shown = overlay_spans(ctx['events'], set(c.get('types') or []), follows)
+        unmarked = [e.get('id') for e in ctx['events'] if not follows_speech(e)[1] and follows_speech(e)[0]]
         if not shown:
-            return None, {'overlays': 0}
+            return None, {'overlays': 0, **({'unmarked': unmarked} if unmarked else {})}
         least = min(s for _, s in shown)
         limit = c.get('at_least')
-        return least, {'overlays': len(shown), 'shorter': [[i, s] for i, s in shown if limit is not None and s < limit]}
+        return least, {'overlays': len(shown), 'shorter': [[i, s] for i, s in shown if limit is not None and s < limit],
+                       **({'follows_speech': follows} if follows is not None else {}), **({'unmarked': unmarked} if unmarked else {})}
+    if kind == 'caption_sync':
+        events = [e for e in ctx['events'] if follows_speech(e)[0] and e.get('times') and 'out' in e]
+        if not events:
+            return None, {'captions': 0}
+        fps = cut.probe()['fps'] or 30
+        tol = c.get('tolerance_s', round(1 / fps, 4))
+        heard = cut.words()
+        problems, groups_seen = [], 0
+        for e in events:
+            t, ends = e['times'], e.get('ends') or []
+            words = (e.get('text') or '').split()
+            groups = [(a, b) for a, b in caption_groups(e) if a < len(t)]
+            windows = [(t[a], t[groups[n + 1][0]] if n + 1 < len(groups) else e['out']) for n, (a, b) in enumerate(groups)]
+            for (a, b), (w0, w1) in zip(groups, windows):
+                groups_seen += 1
+                name = f"{e.get('id')}#{groups.index((a, b))}"
+                said = [h for h in heard if bare(h.get('text', h.get('word', ''))) == bare(words[a]) and abs(h['start'] - t[a]) <= 0.5]
+                if said:
+                    near = min(said, key=lambda h: abs(h['start'] - t[a]))
+                    if abs(near['start'] - w0) > tol:
+                        problems.append({'group': name, 'at': round(w0, 3), 'problem': f"shows {round(w0 - near['start'], 3)} s from its first word "
+                                         f"{words[a]!r} as heard at {round(near['start'], 3)}"})
+                else:
+                    problems.append({'group': name, 'at': round(w0, 3), 'problem': f"its first word {words[a]!r} is not heard within 0.5 s"})
+                last_end = ends[b] if b < len(ends) else (t[b] if b < len(t) else w1)
+                if w1 + tol < last_end:
+                    problems.append({'group': name, 'at': round(w1, 3), 'problem': f'leaves at {round(w1, 3)} before its last word ends at {round(last_end, 3)}'})
+            first, out = windows[0][0], e['out']
+            for h in heard:
+                if first <= h['start'] < out and not any(w0 - tol <= h['start'] < w1 + tol for w0, w1 in windows):
+                    problems.append({'group': e.get('id'), 'at': round(h['start'], 3), 'problem': f"no caption shows while {h.get('text', '')!r} is said"})
+        return len(problems), {'captions': len(events), 'groups': groups_seen, 'tolerance_s': tol, 'problems': problems[:40]}
     if kind == 'inside_zone':
         zone, boxes = c['zone'], c['boxes']
         if isinstance(zone, dict) and 'x0' in zone:  # a rect {x0, x1, y0, y1}, as a platform safe-zone row keeps it
@@ -466,12 +630,20 @@ def run(req, work):
     out = []
     try:
         for raw in checks:
-            c = {k: from_rows(v, rows) for k, v in raw.items()}
-            rel = [r for r in RELATIONS if r in c]
-            if not c.get('id') or not c.get('measure') or len(rel) != 1:
-                raise Refused(f'check {json.dumps(raw)[:160]} needs id, measure and exactly one of {", ".join(RELATIONS)}')
             started = time.monotonic()
-            value, detail = measure(c, cut, ctx)
+            rel = [r for r in RELATIONS if isinstance(raw, dict) and r in raw]
+            try:
+                if not isinstance(raw, dict) or not raw.get('id') or not raw.get('measure') or len(rel) != 1:
+                    raise Refused(f'the check needs id, measure and exactly one of {", ".join(RELATIONS)}: {json.dumps(raw)[:160]}')
+                c = {k: from_rows(v, rows) for k, v in raw.items()}
+                value, detail = measure(c, cut, ctx)
+            except (Refused, KeyError, TypeError, ValueError, IndexError) as err:
+                # one check that cannot be measured never stops the others
+                why = str(err) if isinstance(err, Refused) else f'{type(err).__name__}: {err}'
+                out.append({'id': raw.get('id') if isinstance(raw, dict) else None, 'measure': raw.get('measure') if isinstance(raw, dict) else None,
+                            'value': None, 'relation': rel[0] if len(rel) == 1 else None, 'limit': None, 'passed': None,
+                            'not_run': why, 'took_s': round(time.monotonic() - started, 3)})
+                continue
             ok = judged(value, rel[0], c[rel[0]])
             out.append({'id': c['id'], 'measure': c['measure'], 'value': value, 'relation': rel[0], 'limit': c[rel[0]],
                         'passed': ok, 'detail': detail, 'took_s': round(time.monotonic() - started, 3),
@@ -479,7 +651,8 @@ def run(req, work):
         files = cut.files_bytes()
     finally:
         cut.close()
-    return {'cut': req.get('cut'), 'passed': all(x['passed'] is not False for x in out), 'checks': out,
+    not_run = [x['id'] for x in out if 'not_run' in x]
+    return {'cut': req.get('cut'), 'passed': not not_run and all(x['passed'] is not False for x in out), 'checks': out, 'not_run': not_run,
             'took_s': round(time.monotonic() - t0, 3), **({'files': files} if files else {}), **({'word_timer': cut.timer} if cut.timer else {})}
 
 
@@ -498,7 +671,7 @@ def main(argv=None):
         print(json.dumps({'result': {'error': f'{type(err).__name__}: {err}' if not isinstance(err, Refused) else str(err)}}))
         return 2
     for x in result['checks']:
-        mark = 'PASS' if x['passed'] else ('NOT_MEASURED' if x['passed'] is None else 'FAIL')
+        mark = 'PASS' if x['passed'] else ('NOT_RUN' if 'not_run' in x else 'NOT_JUDGED' if x['passed'] is None else 'FAIL')
         print(f"{mark:12} {x['id']}: {x['value']} ({x['relation']} {x['limit']})", file=sys.stderr)
     print(json.dumps({'result': result}))
     return 0

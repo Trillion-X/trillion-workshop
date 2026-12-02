@@ -861,7 +861,10 @@ def cut_spec(req, p, final, dur, specs, said, asked, work, renderer, oid, aspect
               'overlay_file': str(renderer.render_out(work / 'gfx', oid) / renderer.row['outputs']['overlay']),
               'aspects': [a[0] for a in aspects], 'voice_words': str(voice) if asked else None, 'spoken_words': str(words), 'events': events}
     notes = renderer.merge_notes([sp for _, _, _, sp in specs], p.slug)
-    spec = merged(renderer.spec('cut', {**values, 'id': p.slug}), notes)
+    # the written spec says of each event whether it follows the spoken words (it carries their word times): a caption that does is
+    # measured by its sync with the speech, text read without hearing it (a pill, a card, a label) by how long it stays up
+    facts = [dict(e, follows_speech=bool(e.get('times'))) if isinstance(e, dict) else e for e in events]
+    spec = merged(renderer.spec('cut', {**values, 'events': facts, 'id': p.slug}), notes)
     for_render = merged(renderer.spec('cut', {**values, 'id': oid}), notes)
     specs_folder = (req.get('folders') or {}).get('specs')
     if specs_folder:

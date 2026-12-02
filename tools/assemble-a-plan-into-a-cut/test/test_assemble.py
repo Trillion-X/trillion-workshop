@@ -546,6 +546,9 @@ class World(unittest.TestCase):
         leave = next(e for e in spec['events'] if e['type'] == 'leave')
         self.assertEqual(leave['targets'], ['s02-t-lit-part'])
         self.assertTrue(all('why' not in e for e in spec['events']))
+        # the written spec marks each event: one carrying the spoken words' times follows the speech, the rest are read
+        self.assertTrue(all(e['follows_speech'] == bool(e.get('times')) for e in spec['events']))
+        self.assertTrue(any(e['follows_speech'] for e in spec['events']) and not leave['follows_speech'])
         self.assertEqual(spec['notes'], {'leave': 2, 'drop': 1})
         self.assertEqual(json.loads((Path(req['folders']['seen']) / 'holds.json').read_text())['chain-fixture'][0]['seg'], 1)
         self.edit_is_one_media_composition_edit(json.loads(Path(made['edit']).read_text()), timeline['result']['timeline'])

@@ -75,11 +75,13 @@ class MeasureACut(unittest.TestCase):
         checks = [
             {'id': 'peak', 'measure': 'true_peak_db', 'at_most': {'row': 'loudness.true_peak_max_db'}},
             {'id': 'silence', 'measure': 'longest_silence_s', 'below_db': {'row': 'loudness.silence_below_db'}, 'at_most': {'row': 'loudness.max_silence_s'}},
-            {'id': 'breath', 'measure': 'breath_s', 'below_db': {'row': 'loudness.silence_below_db'}, 'at_least': {'row': 'piece.breath.min_value'}},
+            {'id': 'breath', 'measure': 'breath_s', 'at_least': {'row': 'piece.breath.min_value'}},
             {'id': 'breath-words', 'measure': 'breath_s', 'by': 'words', 'at_least': {'row': 'piece.breath.min_value'}},
             {'id': 'stretch', 'measure': 'longest_pause_s', 'at_most': {'row': 'piece.stretch.max_value'}},
             {'id': 'words', 'measure': 'words_vs_script', 'at_most': 0},
             {'id': 'overlays', 'measure': 'overlay_seconds', 'at_least': 1.0},
+            {'id': 'read-overlays', 'measure': 'overlay_seconds', 'follows_speech': False, 'at_least': 1.0},
+            {'id': 'captions', 'measure': 'caption_sync', 'at_most': 0},
             {'id': 'zone', 'measure': 'inside_zone', 'zone': {'row': 'zone.safe.rect_px'}, 'boxes': BOXES, 'at_most': 0},
             {'id': 'height', 'measure': 'probe', 'field': 'height', 'equals': 1920},
             {'id': 'fps', 'measure': 'probe', 'field': 'fps', 'equals': 30},
@@ -95,12 +97,19 @@ class MeasureACut(unittest.TestCase):
         self.assertFalse(got['silence']['passed'])
         self.assertAlmostEqual(got['breath']['value'], 1.5, delta=0.05, msg='by sound: the quiet run that holds the join')
         self.assertEqual((got['breath']['limit'], got['breath']['passed'], got['breath']['detail']['by']), (0.3, True, 'sound'))
+        self.assertEqual(got['breath']['detail']['room_tone']['from'], 'levels outside the words heard')
+        self.assertLess(got['breath']['detail']['below_db'], -60, 'the threshold is the cut\'s own room tone plus a margin')
         self.assertEqual((got['breath-words']['value'], got['breath-words']['detail']['by']), (1.7, 'words (fallback)'))
         self.assertIsNone(got['stretch']['passed'])
         self.assertEqual(got['stretch']['not_judged'], 'the row holds no limit yet')
         self.assertEqual((got['words']['value'], got['words']['passed']), (0, True))
         self.assertEqual(got['overlays']['value'], 0.9)
         self.assertEqual(got['overlays']['detail']['overlays'], 3)
+        self.assertEqual(got['overlays']['detail']['unmarked'], ['cap'])
+        self.assertEqual((got['read-overlays']['value'], got['read-overlays']['detail']['overlays']), (2.85, 1), 'the pill only')
+        self.assertEqual((got['captions']['value'], got['captions']['passed'], got['captions']['detail']['groups']), (0, True, 2))
+        self.assertEqual(r['not_run'], [])
+        self.assertEqual(got['words']['detail']['model'], measure_a_cut.DEFAULT_MODEL)
         self.assertEqual(got['zone']['value'], 1)
         self.assertEqual(got['zone']['detail']['outside'][0]['id'], 'chip')
         self.assertEqual(got['zone']['detail']['outside'][0]['sides'], ['top'])
@@ -129,10 +138,12 @@ class MeasureACut(unittest.TestCase):
                                    word_timer={'sound_floor_db': {'row': 'loudness.silence_below_db'}}), self.folder / 'w5')
         asked = json.loads((self.folder / 'w5' / 'cut-words.json').read_text())['asked']
         self.assertEqual((code, asked['sound_floor_db'], asked['model']), (0, -50, measure_a_cut.DEFAULT_MODEL))
-        for extra, says in (({'words': WORDS}, 'hands in words'), ({'word_timer': {'argv': ['cat']}}, 'word_timer takes model, sound_floor_db and python')):
-            code, r = run(self.request([{'id': 'w', 'measure': 'words_vs_script', 'at_most': 0}], **extra), self.folder / 'w6')
-            self.assertEqual(code, 2)
-            self.assertIn(says, r['error'])
+        code, r = run(self.request([{'id': 'w', 'measure': 'words_vs_script', 'at_most': 0}], words=WORDS), self.folder / 'w6')
+        self.assertEqual(code, 2)
+        self.assertIn('hands in words', r['error'])
+        code, r = run(self.request([{'id': 'w', 'measure': 'words_vs_script', 'at_most': 0}], word_timer={'argv': ['cat']}), self.folder / 'w6')
+        self.assertEqual((code, r['not_run']), (0, ['w']))
+        self.assertIn('word_timer takes model, sound_floor_db and python', r['checks'][0]['not_run'])
 
     def test_a_cut_it_cannot_open_exits_2(self):
         req = self.folder / 'missing.json'
@@ -141,13 +152,45 @@ class MeasureACut(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn('is not a file', r['error'])
 
-    def test_a_check_it_cannot_read_is_refused_by_name(self):
-        for checks, says in (([{'id': 'x', 'measure': 'colour', 'at_most': 1}], "measure 'colour'"),
-                             ([{'id': 'x', 'measure': 'true_peak_db'}], 'exactly one of'),
-                             ([{'id': 'x', 'measure': 'true_peak_db', 'at_most': {'row': 'loudness.nope'}}], 'rows has no loudness.nope')):
-            code, r = run(self.request(checks), self.folder / 'w4')
-            self.assertEqual(code, 2)
-            self.assertIn(says, r['error'])
+    def test_a_check_it_cannot_measure_is_not_run_by_name_and_the_others_still_are(self):
+        peak = {'id': 'peak', 'measure': 'true_peak_db', 'at_most': {'row': 'loudness.true_peak_max_db'}}
+        for bad, says in (({'id': 'x', 'measure': 'colour', 'at_most': 1}, "measure 'colour'"),
+                          ({'id': 'x', 'measure': 'true_peak_db'}, 'exactly one of'),
+                          ({'id': 'x', 'measure': 'true_peak_db', 'at_most': {'row': 'loudness.nope'}}, 'rows has no loudness.nope'),
+                          ({'id': 'x', 'measure': 'breath_s', 'below_db': -50, 'at_least': 0.3}, 'room tone')):
+            code, r = run(self.request([bad, peak]), self.folder / 'w4')
+            got = {c['id']: c for c in r['checks']}
+            self.assertEqual(code, 0)
+            self.assertIsNone(got['x']['passed'])
+            self.assertIn(says, got['x']['not_run'])
+            self.assertEqual((r['not_run'], r['passed']), (['x'], False), 'a check not run never lets the cut pass')
+            self.assertIsInstance(got['peak']['value'], float)
+
+    def test_a_caption_out_of_step_with_the_speech_is_found_with_its_time(self):
+        late = {'events': [dict(SPEC['events'][1], times=[0.4, 0.6, 2.6, 2.8, 3.0])]}
+        code, r = run(self.request([{'id': 'captions', 'measure': 'caption_sync', 'at_most': 0}], spec=late), self.folder / 'w9')
+        c = r['checks'][0]
+        self.assertEqual((code, c['passed']), (0, False))
+        self.assertEqual(c['detail']['problems'][0]['at'], 0.4)
+        self.assertIn("'alpha'", c['detail']['problems'][0]['problem'])
+
+    def test_breath_reads_the_rooms_own_tone_not_a_fixed_line(self):
+        # a pink-noise room between the tones: a -50 line would call it sound and read no breath at all
+        cut = self.folder / 'room.mp4'
+        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=gray:s=320x240:r=30:d=3.5',
+                        '-f', 'lavfi', '-i', 'anoisesrc=a=0.007:c=pink:d=3.5:seed=1[n];sine=f=440:d=1,apad=pad_dur=1.5[a];sine=f=660:d=1[b];'
+                        '[a][b]concat=n=2:v=0:a=1[t];[t][n]amix=inputs=2:normalize=0',
+                        '-shortest', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', str(cut)], check=True)
+        req = self.folder / 'room.json'
+        req.write_text(json.dumps({'cut': str(cut), 'timeline': TIMELINE, 'rows': ROWS,
+                                   'checks': [{'id': 'breath', 'measure': 'breath_s', 'at_least': 0.3},
+                                              {'id': 'silence-line', 'measure': 'longest_silence_s', 'below_db': -50, 'at_most': 1}]}))
+        code, r = run(req, self.folder / 'w10')
+        got = {c['id']: c for c in r['checks']}
+        self.assertEqual(code, 0)
+        self.assertEqual(got['silence-line']['value'], 0.0, 'under a -50 line the room never falls silent')
+        self.assertAlmostEqual(got['breath']['value'], 1.5, delta=0.1)
+        self.assertGreater(got['breath']['detail']['room_tone']['room_tone_db'], -70, 'the room is read, not digital silence')
 
 
 if __name__ == '__main__':
