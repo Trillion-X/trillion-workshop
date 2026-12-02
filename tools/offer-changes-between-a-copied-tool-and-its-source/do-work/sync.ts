@@ -67,6 +67,7 @@ import { gitEnv, runGit, withGitAccess } from '../../add-a-tool-to-a-project/rea
 import { isCode, requestsIn } from '../../move-code-between-trees/read-data/imports.mjs';
 import { classifyTool, type Rename, type ToolVerdict, type Verdict } from '../read-data/classify.ts';
 import { mergeText, threeWayDiff } from '../read-data/merge-text.ts';
+import { githubReviewedSelection, type ReviewedGitHubPolicy } from '../read-data/github-reviewed-edit.ts';
 import { loadPublished, projectSourceFile } from '../../notice-when-something-shows-up/read-data/workshop-projection.mjs';
 import { isTestFile, missingTargets, projectCopy, projectModule, type CopyPlace } from '../../add-a-tool-to-a-project/read-data/project-files.ts';
 
@@ -951,7 +952,9 @@ function publishProposal(dir: string, repo: string, folder: string, parent: stri
 async function main(): Promise<void> {
   const [state] = process.argv.slice(2);
   if (!state) throw new Error('Usage: node do-work/sync.ts STATE-FOLDER < input.json');
-  const input = JSON.parse(readFileSync(0, 'utf8')) as Partial<ProposalInput & ApplyInput & PlanInput> & { op?: string; git_credential_name?: string };
+  const input = JSON.parse(readFileSync(0, 'utf8')) as Partial<ProposalInput & ApplyInput & PlanInput> & {
+    op?: string; git_credential_name?: string; github_review_policy?: ReviewedGitHubPolicy;
+  };
   // A local clone is read only from inside the state folder.
   if (input.clones !== undefined && (!Array.isArray(input.clones) || !input.clones.every(c => typeof c === 'string' && c.length > 0))) throw new Error('clones is a list of folder paths.');
   if (input.only !== undefined && (!Array.isArray(input.only) || !input.only.every(name => typeof name === 'string'))) throw new Error('only is a list of tool names.');
@@ -962,7 +965,15 @@ async function main(): Promise<void> {
     if (input.op === 'apply') return apply({ ...where, plan: input.plan as PlanResult, clones, share: input.share });
     if (input.op === 'propose') return propose({ ...where, tool: input.tool!, project_commit: input.project_commit!,
       source_repo: input.source_repo!, source_branch: input.source_branch!, paths: input.paths!, projection_base: input.projection_base, clones });
-    throw new Error('op is plan, apply or propose.');
+    if (input.op === 'propose-github-review') {
+      const policy = input.github_review_policy;
+      const selection = githubReviewedSelection(input.fact, policy);
+      if (!policy || !selection || input.repo !== `https://github.com/${policy.project}.git`) {
+        return { state: 'refused', said: 'The fact does not approve these paths for this repository and tool.' };
+      }
+      return propose({ ...where, ...selection, source_repo: input.source_repo!, source_branch: input.source_branch!, clones });
+    }
+    throw new Error('op is plan, apply, propose or propose-github-review.');
   };
   let credential: string | undefined;
   if (input.git_credential_name) {

@@ -142,6 +142,12 @@ To offer approved edits on each check, set `share` in the workflow input. Each e
 `source_branch` and exact tool-relative `paths`. Only changes to those files on the pinned project revision
 can appear in a source review. The answer records source reviews separately in `proposals`.
 
+A connected GitHub review can offer the same edit. A signed submitted approval must be from a configured reviewer,
+for an open draft branch in the same repository, and for its current head. The reviewer includes JSON in the review
+with `offer_back` containing `tool`, `projection_base` and exact tool-relative `paths`. The receiver keeps those fields
+alone from the review text. The receiving workflow supplies the authorized repository, reviewer IDs, copied tool, and
+source destination. A dismissal event, stale head, fork or ordinary review supplies no approved selection.
+
 ## Private Git repositories
 
 The runner can receive `git_credential_name` from workflow settings. The vault entry supplies a JSON list of

@@ -91,6 +91,45 @@
               },
               "description": "The exact approved branch tip, source and tool-relative paths. A moved tip is refused. For a published copy, also name its projection commit on the project main branch.",
               "additionalProperties": false
+            },
+            "github_review_policy": {
+              "description": "For a signed review fact, the repository, tool and reviewers the receiving project authorized.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "project",
+                "tool",
+                "reviewer_ids",
+                "source_repo",
+                "source_branch"
+              ],
+              "properties": {
+                "project": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "tool": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
+                "reviewer_ids": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "source_repo": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "source_branch": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
             }
           }
         },
@@ -99,6 +138,46 @@
           "kind": "workflow",
           "name": "Offer changes between each project's tool copies and their registry",
           "edges": [
+            {
+              "from": "choose-github-review",
+              "to": "choose-change-direction",
+              "kind": "on_result",
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.equals",
+                    "args": {
+                      "value": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "from": "choose-github-review",
+              "to": "propose-github-review",
+              "kind": "on_result",
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.equals",
+                    "args": {
+                      "value": true
+                    }
+                  }
+                ]
+              }
+            },
             {
               "to": "apply",
               "from": "plan",
@@ -153,9 +232,41 @@
               "to": "review-branch",
               "from": "propose-reviewed-edit",
               "kind": "always"
+            },
+            {
+              "from": "propose-github-review",
+              "to": "github-review-branch",
+              "kind": "always"
             }
           ],
           "steps": [
+            {
+              "id": "choose-github-review",
+              "kind": "return",
+              "config": {
+                "value": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "input",
+                    "path": "fact.where"
+                  },
+                  "transform": [
+                    {
+                      "op": "op:core.if_null",
+                      "args": {
+                        "fallback": ""
+                      }
+                    },
+                    {
+                      "op": "op:core.equals",
+                      "args": {
+                        "value": "github:pull-request-reviews"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
             {
               "id": "choose-change-direction",
               "kind": "return",
@@ -471,6 +582,101 @@
                   }
                 }
               }
+            },
+            {
+              "id": "propose-github-review",
+              "kind": "ask",
+              "config": {
+                "name": "tool:offer-changes-between-a-copied-tool-and-its-source",
+                "input": {
+                  "op": "propose-github-review",
+                  "repo": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "repo"
+                    }
+                  },
+                  "computer": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "computer"
+                    }
+                  },
+                  "fact": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "fact"
+                    }
+                  },
+                  "github_review_policy": {
+                    "project": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "github_review_policy.project"
+                      }
+                    },
+                    "tool": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "github_review_policy.tool"
+                      }
+                    },
+                    "reviewer_ids": {
+                      "$kind": "binding",
+                      "values": [
+                        "input",
+                        "github_review_policy",
+                        "reviewer_ids"
+                      ],
+                      "take": "all"
+                    }
+                  },
+                  "source_repo": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "github_review_policy.source_repo"
+                    }
+                  },
+                  "source_branch": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "github_review_policy.source_branch"
+                    }
+                  },
+                  "git_credential_name": {
+                    "$kind": "binding",
+                    "values": [
+                      "input",
+                      "git_credential_name"
+                    ],
+                    "omit_if_missing": true
+                  }
+                },
+                "context": {
+                  "step_id": "propose-github-review"
+                }
+              }
+            },
+            {
+              "id": "github-review-branch",
+              "kind": "return",
+              "config": {
+                "value": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "steps",
+                    "key": "propose-github-review",
+                    "path": "output"
+                  }
+                }
+              }
             }
           ],
           "version": 1,
@@ -556,6 +762,34 @@
             "input": {
               "start_at": "plan"
             }
+          },
+          {
+            "id": "approved-github-edit",
+            "on": {
+              "fact": {
+                "kind": "github-pull-request-approved",
+                "from": [
+                  "sender"
+                ],
+                "match": {
+                  "where": "github:pull-request-reviews"
+                }
+              }
+            },
+            "input": {
+              "start_at": "propose-github-review"
+            },
+            "needs_input": [
+              "repo",
+              "computer",
+              "github_review_policy",
+              "git_credential_name"
+            ],
+            "budget": {
+              "steps": 5,
+              "wall_ms": 900000
+            },
+            "switched_on": false
           }
         ],
         "fires_when": [

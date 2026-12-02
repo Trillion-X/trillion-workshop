@@ -53,12 +53,13 @@
  *   shape       { changes?: "<path to a list of changes, else the body is one change>",
  *                 place: "<path>" | { value } | { path, map, otherwise? }, change: { path, map: { <value>: "added"|"changed"|"removed" }, otherwise? },
  *                 key: "<path>" | ["<path>", ...], at: "<path>", at_unit?: "seconds" | "ms" | "iso",
- *                 before?: "<path>", after?: "<path>" }
+ *                 before?: "<path>", after?: "<path>", after_fields?: { <field>: "<path>" | { path, json } } }
  *               A path is dot-separated (`data.object.id`); a list of paths takes the first one present.
  *               `levels` (optional, instead of `changes`) reads nested lists: each level's `list` path is read from every
  *               item of the level above, and its `inherit` maps a name to a path in the parent, copied down onto each child
- *               (so a child reads what its parent carried). `filter` ({ path, equals }) keeps only the items whose value at
- *               `path` equals `equals`; an item it drops is skipped, not refused. The shape paths then read the child view.
+ *               (so a child reads what its parent carried). `filter` takes one { path, equals } or an array of them. An item
+ *               must match all filters. `after_fields` keeps just the fields the fact needs. A field { path, json } reads
+ *               a subpath from JSON text at `path`, and a filter can use the same form with `present: true`.
  */
 import { createServer } from "node:http";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -332,6 +333,14 @@ function leavesOf(shape, parsed) {
   return { items: list };
 }
 
+function shapedField(item, select) {
+  if (!select || typeof select !== 'object' || Array.isArray(select)) return at(item, select);
+  if (typeof select.path !== 'string' || !select.path || typeof select.json !== 'string' || !select.json) return undefined;
+  const text = at(item, select.path);
+  if (typeof text !== 'string') return undefined;
+  try { return at(JSON.parse(text), select.json); } catch { return undefined; }
+}
+
 /**
  * The changes one verified call says happened, as fact fields, by the row's `shape`.
  * @returns {{changes:Array<{event_key:string, detail:object}>}|{refused:string}}
@@ -343,8 +352,12 @@ export function changesOf({ shape, where, body, receivedAt = new Date() }) {
   const leaves = leavesOf(shape, parsed);
   if (leaves.refused) return leaves;
   const changes = [];
+  const filters = Array.isArray(shape.filter) ? shape.filter : shape.filter ? [shape.filter] : [];
   for (const item of leaves.items) {
-    if (shape.filter && at(item, shape.filter.path) !== shape.filter.equals) continue;
+    if (filters.some(filter => {
+      const value = shapedField(item, filter.path);
+      return filter.present === true ? value === undefined || value === null : value !== filter.equals;
+    })) continue;
     const place = placeOf(shape.place, item);
     const raw = shape.change?.path ? at(item, shape.change.path) : undefined;
     const change = shape.change?.map?.[raw] ?? shape.change?.otherwise ?? null;
@@ -354,7 +367,9 @@ export function changesOf({ shape, where, body, receivedAt = new Date() }) {
     const detail = {
       where, place: String(place), change, at: when, key: String(key),
       before: shape.before ? carried(at(item, shape.before)) : null,
-      after: carried(shape.after ? at(item, shape.after) : item),
+      after: carried(shape.after_fields
+        ? Object.fromEntries(Object.entries(shape.after_fields).map(([field, path]) => [field, shapedField(item, path)]))
+        : shape.after ? at(item, shape.after) : item),
     };
     changes.push({ event_key: `${where}:${detail.place}:${detail.key}:${detail.change}:${detail.at}`, detail });
   }

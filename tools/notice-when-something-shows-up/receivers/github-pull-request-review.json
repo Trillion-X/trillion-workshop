@@ -1,0 +1,37 @@
+{
+  "listen_host": "127.0.0.1",
+  "listen_port": 8912,
+  "path": "/webhooks/github-pull-request-review",
+  "secret_credential": "github-pull-request-review-webhook-secret",
+  "verify": "github-x-hub-signature-256",
+  "shape": {
+    "filter": [
+      {"path": "action", "equals": "submitted"},
+      {"path": "review.state", "equals": "approved"},
+      {"path": "pull_request.state", "equals": "open"},
+      {"path": {"path": "review.body", "json": "offer_back.tool"}, "present": true}
+    ],
+    "place": {"path": "repository.full_name"},
+    "change": {"otherwise": "changed"},
+    "key": ["review.id"],
+    "at": ["review.submitted_at"],
+    "at_unit": "iso",
+    "after_fields": {
+      "reviewer": "review.user.id",
+      "project_id": "repository.id",
+      "head_id": "pull_request.head.repo.id",
+      "base_id": "pull_request.base.repo.id",
+      "head_commit": "pull_request.head.sha",
+      "head_branch": "pull_request.head.ref",
+      "base_branch": "pull_request.base.ref",
+      "reviewed_commit": "review.commit_id",
+      "tool": {"path": "review.body", "json": "offer_back.tool"},
+      "projection_base": {"path": "review.body", "json": "offer_back.projection_base"},
+      "paths": {"path": "review.body", "json": "offer_back.paths"}
+    }
+  },
+  "where": "github:pull-request-reviews",
+  "kind": "github-pull-request-approved",
+  "body_byte_ceiling": 262144,
+  "door": "http://127.0.0.1:7190"
+}
