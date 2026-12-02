@@ -215,9 +215,9 @@ export async function indexOf(readAt, total) {
 /**
  * The reads that bring the new file's bytes `first`..`end` from the source: runs of chunks whose source places are no more than
  * `gap` bytes apart, each one read of at most `most` bytes (a single chunk longer than that is one read of its own)
- * ({sourceAt, length, chunks}). The head is not in them.
+ * ({sourceAt, length, chunks}), at most `count` of them (the first ones). The head is not in them.
  */
-export function readsFor(layout, first, end, gap = 0, most = Infinity) {
+export function readsFor(layout, first, end, gap = 0, most = Infinity, count = Infinity) {
   const { chunks } = layout;
   let low = 0, high = chunks.length - 1, start = chunks.length;
   while (low <= high) {
@@ -233,6 +233,7 @@ export function readsFor(layout, first, end, gap = 0, most = Infinity) {
       last.length = chunk.sourceAt + chunk.length - last.sourceAt;
       last.chunks.push(chunk);
     } else {
+      if (reads.length === count) break;
       reads.push({ sourceAt: chunk.sourceAt, length: chunk.length, chunks: [chunk] });
     }
   }

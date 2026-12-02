@@ -71,6 +71,16 @@ const pieceBytes = 128 * 1024 * 1024;
 const audioReadsAhead = 16;
 const audioGapBytes = 64 * 1024;
 const audioReadBytes = 4 * 1024 * 1024;
+// An open range of the sound (`bytes=N-`, what a decoder asks when it opens or seeks, and leaves when it has enough) is not read
+// ahead at once: what it may have asked starts at this many bytes and doubles every audioOpenDoublingMs while it stays open (reads
+// of at most a quarter of that, up to audioReadBytes). A reader that takes it all reads at full pace after a second or two; one that
+// seeks or stops within moments has asked for little more than it took. The bound is time, not bytes written: a local socket takes
+// a few MiB its reader has not read, so a write that went through is not a byte taken (Dec 2 2026: bounding by bytes written still read
+// 5.2 MB for a 6 s cut). Why (Dec 2 2026): a 6 s cut 53 s into a 63 MB sound file (ffmpeg -ss -t on
+// /audio) read 12 MB in 27.8 s, and 8 such cuts at once read 200 MB for spans of under 2 MB, because each open range asked 16
+// reads of 4 MiB at once.
+const audioOpenFirstReadBytes = 256 * 1024;
+const audioOpenDoublingMs = 100;
 const retrySeconds = 300;
 // One attempt is given up only when no byte has come for this long, not when a slow but moving range passes a fixed total.
 // Dec 1 2026, 9:50 PM CST: a 25 s cap on the whole attempt was met twice in a row, then the third attempt answered: 61 s. A call
@@ -723,7 +733,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
 
   // Serve the sound-only file's bytes `first`..`end`: its head from memory, its mdat as reads of the source's sound chunks, a few
   // asked ahead of the one being written, each read only when a reader asks for bytes in it.
-  async function serveSound(record, layout, first, end, response, who) {
+  async function serveSound(record, layout, first, end, response, who, open = false) {
     const write = async part => {
       record.requested += part.length;
       count(who, 'served_bytes', part.length);
@@ -734,11 +744,54 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       try { await once(response, 'drain', { signal: flow.signal }); } finally { response.off('close', closed); }
     };
     if (first < layout.head.length) await write(layout.head.subarray(first, Math.min(layout.head.length, end + 1)));
-    const reads = readsFor(layout, Math.max(first, layout.head.length), end, audioGapBytes, audioReadBytes);
+    // The reads, planned a read at a time from where the reader is: chunks close together in the source are one read of at most
+    // audioReadBytes, and a chunk longer than a read (a sound file's chunks can be a MiB each) is read in parts, so no read starts
+    // before the reader's first byte or runs past its last. A range with an end is what its reader will take, and its reads are
+    // asked audioReadsAhead ahead; an open range starts with a read of audioOpenFirstReadBytes and grows as its reader takes it.
+    const reads = [];
+    let next = Math.max(first, layout.head.length);
+    const planned = i => {
+      while (reads.length <= i && next <= end) {
+        const most = open ? Math.min(audioReadBytes, Math.max(audioOpenFirstReadBytes, Math.floor(allowed() / 4))) : audioReadBytes;
+        const [read] = readsFor(layout, next, end, audioGapBytes, most, 1);
+        if (!read) break;
+        const [chunk] = read.chunks;
+        const last = read.chunks.at(-1);
+        if (read.length > most || next > chunk.at || last.at + last.length - 1 > end) {
+          const skip = Math.max(0, next - chunk.at);
+          const length = Math.min(most, chunk.length - skip, end + 1 - (chunk.at + skip));
+          reads.push({ sourceAt: chunk.sourceAt + skip, length, chunks: [{ at: chunk.at + skip, sourceAt: chunk.sourceAt + skip, length }] });
+          next = chunk.at + skip + length;
+        } else {
+          reads.push(read);
+          next = last.at + last.length;
+        }
+      }
+      return i < reads.length;
+    };
+    // What an open range may have asked by now (audioOpenFirstReadBytes, doubling every audioOpenDoublingMs it stays open).
+    const began = performance.now();
+    const allowed = () => audioOpenFirstReadBytes * 2 ** ((performance.now() - began) / audioOpenDoublingMs);
+    let asked = 0;
     const coming = [];
-    const ask = i => { coming[i] ??= bytesAt(record, reads[i].sourceAt, reads[i].length, who); coming[i].catch(() => {}); };
-    for (let i = 0; i < reads.length && !response.destroyed; i++) {
-      for (let k = i; k < Math.min(reads.length, i + audioReadsAhead); k++) ask(k);
+    const ask = i => {
+      if (coming[i] !== undefined) return;
+      asked += reads[i].length;
+      coming[i] = bytesAt(record, reads[i].sourceAt, reads[i].length, who);
+      coming[i].catch(() => {});
+    };
+    for (let i = 0; planned(i) && !response.destroyed; i++) {
+      if (open && coming[i] === undefined && asked > 0 && asked + reads[i].length > allowed()) {
+        const due = audioOpenDoublingMs * Math.log2((asked + reads[i].length) / audioOpenFirstReadBytes) - (performance.now() - began);
+        await new Promise(resolve => {
+          const done = () => { clearTimeout(timer); response.off('close', done); resolve(); };
+          const timer = setTimeout(done, due);
+          response.once('close', done);
+        });
+        if (response.destroyed) break;
+      }
+      ask(i);
+      for (let k = i + 1; k < i + audioReadsAhead && planned(k) && (!open || asked + reads[k].length <= allowed()); k++) ask(k);
       const bytes = await coming[i];
       coming[i] = null;
       for (const chunk of reads[i].chunks) {
@@ -825,7 +878,8 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
           'content-length': range.end - range.first + 1,
           ...(ranged ? { 'content-range': 'bytes ' + range.first + '-' + range.end + '/' + layout.size } : {}),
         });
-        if (request.method === 'GET') await serveSound(record, layout, range.first, range.end, response, who);
+        const open = !/^bytes=\d+-\d+\s*$/.test(request.headers.range ?? '');
+        if (request.method === 'GET') await serveSound(record, layout, range.first, range.end, response, who, open);
         response.end();
       } catch (error) {
         if (response.destroyed) return;

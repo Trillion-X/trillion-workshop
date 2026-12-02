@@ -114,3 +114,29 @@ test('a recording with no sound, or one kept in fragments, is refused with 422',
   });
   assert.ok(boxesOf(source).some(box => box.type === 'moof'));
 });
+
+test('a short cut seeked into a long sound reads little more than the cut: an open range is read as its reader takes it',
+  { skip: !ffmpeg && 'ffmpeg is not here' }, async () => {
+    // A sound file of 5 minutes at 320 kbit/s (12 MB), its sound chunks one after another: every read of it is merged up to the
+    // longest read, so an open range asked all at once would read many MiB ahead.
+    const file = join(folder, 'long-sound.m4a');
+    const made = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anoisesrc=color=pink:sample_rate=48000:duration=300:seed=3',
+      '-c:a', 'aac', '-b:a', '320k', file]);
+    assert.equal(made.status, 0, String(made.stderr));
+    const source = readFileSync(file);
+    const identity = '1f:' + createHash('sha256').update(source).digest('hex');
+    await serving(source, identity, async (base, counted) => {
+      const sound = base + identity + '/audio';
+      // The index first (the layout), so what follows counts only the cut's reads.
+      await (await fetch(sound, { headers: { range: 'bytes=0-0' } })).arrayBuffer();
+      const before = counted.bytes;
+      const cut = await samples(sound, ['-ss', '53', '-t', '6']);
+      assert.ok(cut.equals(await samples(file, ['-ss', '53', '-t', '6'])), 'the same samples as the file');
+      const read = counted.bytes - before;
+      // 6 s at 320 kbit/s is 240 KB; ffmpeg's opening read from the start and its seek each take a little.
+      assert.ok(read < 2 * 1024 * 1024, `read ${read} of ${source.length} for a 6 s cut`);
+      // A reader that takes it all is served it all.
+      const all = await (await fetch(sound)).arrayBuffer();
+      assert.equal(all.byteLength, audioOnly(await indexOf(async (at, length) => source.subarray(at, at + length), source.length)).size);
+    });
+  });
