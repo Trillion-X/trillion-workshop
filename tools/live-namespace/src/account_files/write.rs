@@ -846,10 +846,38 @@ impl AccountFiles {
                 value: cancelled,
             },
         )?;
-        self.drop_cancelled_spans(upload_id)?;
+        if self.file_reads_upload_pages(upload_id, &upload.value)? {
+            self.drop_described_spans(upload_id)?;
+        } else {
+            self.drop_cancelled_spans(upload_id)?;
+        }
         Ok(
             json!({"upload_id":upload_id,"state":"cancelled","bytes_retained":true,"byte_length":upload.value["byte_length"]}),
         )
+    }
+
+    /// Whether a file record already reads this upload's span pages: a known-length upload whose bytes all arrived, whose checkpoint's
+    /// identity is a file whose `span_set` is this upload. Its finish wrote the file record and then stopped (a name that changed
+    /// meanwhile, a cut connection), and a cancel after it must keep the pages: dropping them left 14 files unreadable (Nov 20-22
+    /// 2026, repaired by `repair_span_page`).
+    fn file_reads_upload_pages(&self, upload_id: &str, upload: &Value) -> Answer<bool> {
+        let length = upload.get("byte_length").and_then(Value::as_u64);
+        if text(upload, "span_layout") == Some(paged_spans::APPEND_LAYOUT)
+            || length.is_none()
+            || upload.get("next_offset").and_then(Value::as_u64) != length
+        {
+            return Ok(false);
+        }
+        let Some(digest) = checkpoint(upload).ok()
+            .and_then(|checkpoint| Accumulator::resume(checkpoint).ok())
+            .and_then(|accumulator| accumulator.finalize().ok())
+        else {
+            return Ok(false);
+        };
+        let Ok(identity) = Multihash::from_digest(Multihash::BLAKE3_CODE, digest.to_vec()).map(|identity| identity.to_code_hex()) else {
+            return Ok(false);
+        };
+        Ok(self.get(FILES, &identity)?.is_some_and(|file| text(&file.value, "span_set") == Some(upload_id)))
     }
 
     fn replay_piece(
@@ -1546,7 +1574,7 @@ impl AccountFiles {
         Ok(())
     }
 
-    fn ensure_file_lists_name(
+    pub(super) fn ensure_file_lists_name(
         &mut self,
         identity: &str,
         file: &crate::store::Record,
@@ -1898,6 +1926,133 @@ mod growing_tests {
         assert_eq!(whole(&mut files, "{\"run\":1}")["name"], "/2026-12-02/digest.json", "the same bytes again hold their name");
         let both = json!({"upload_id":"44444444444444444444444444444444","name":name,"byte_length":1,"name_once":true,"expected_version":0});
         assert!(files.call("write_file_start", &both).unwrap().is_err(), "a name set once names no version");
+    }
+
+    /// Take a row away as a lost write would: the store no longer holds it.
+    fn lose(files: &mut AccountFiles, scope: &str, id: &str) {
+        let row = files.get(scope, id).unwrap().unwrap();
+        files.mutate(scope, Mutation {
+            id: id.to_owned(), expected_version: row.version, request_key: request_key(id, "lost", row.version.unsigned_abs()), deleted: true, value: Value::Null,
+        }).unwrap();
+    }
+
+    /// A finished chunked file whose span page the store lost is given it back by `repair_span_page`, equal to the page the write
+    /// made: a file of one span from the chunk row under its own identity, a file of more spans from a finished upload of the same
+    /// bytes (`spans_from`), never from the chunk rows alone. A chunk object whose size in the byte store is not its span's length
+    /// refuses the repair, and no page is written; a held page is left as it is.
+    #[test]
+    fn a_missing_span_page_is_rebuilt_as_the_write_made_it_and_a_wrong_size_is_refused() {
+        let (mut files, held) = growing_files();
+        let keep = |files: &mut AccountFiles, upload: &str, name: &str, content: &[u8], cuts: &[(usize, usize)]| -> String {
+            files.write_file_start_named(upload, name, Some(content.len() as u64), "application/octet-stream", None, Naming::At(None)).unwrap();
+            for (offset, length) in cuts {
+                files.write_file_piece(upload, name, *offset as u64, &content[*offset..offset + length]).unwrap();
+            }
+            files.write_file_finish(upload, name).unwrap()["identity"].as_str().unwrap().to_owned()
+        };
+        let repair = |files: &mut AccountFiles, input: Value| files.call("repair_span_page", &input).unwrap();
+
+        // One span: its one chunk is the whole file.
+        let one = "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0";
+        let content: Vec<u8> = (0..(SUBTREE_BYTES + 77)).map(|index| (index % 233) as u8).collect();
+        let identity = keep(&mut files, one, "/one-span.bin", &content, &[(0, content.len())]);
+        let page_id = paged_spans::page_id(one, 0);
+        let written = files.get(SPANS, &page_id).unwrap().unwrap().value;
+        lose(&mut files, SPANS, &page_id);
+        let key = files.get(CHUNKS, &identity).unwrap().unwrap().value["key"].as_str().unwrap().to_owned();
+        let object = held.objects.lock().unwrap().get(&key).cloned().unwrap();
+        held.objects.lock().unwrap().insert(key.clone(), object[..object.len() - 1].to_vec());
+        let refused = repair(&mut files, json!({"name_or_identity": identity})).unwrap_err();
+        assert!(format!("{refused:?}").contains("size in the byte store"), "{refused:?}");
+        assert!(files.get(SPANS, &page_id).unwrap().is_none(), "a refused repair writes no page");
+        held.objects.lock().unwrap().remove(&key);
+        assert!(repair(&mut files, json!({"name_or_identity": identity})).is_err(), "an object the store does not hold refuses too");
+        held.objects.lock().unwrap().insert(key, object);
+        let repaired = repair(&mut files, json!({"name_or_identity": identity})).unwrap();
+        assert_eq!((repaired["repaired"].clone(), repaired["checked_objects"].clone()), (json!([page_id]), json!(1)));
+        assert_eq!(files.get(SPANS, &page_id).unwrap().unwrap().value, written, "the page the write made");
+        let file = files.get(FILES, &identity).unwrap().unwrap();
+        assert_eq!(files.read_range(&file, 0, content.len() as u64).unwrap(), content);
+        assert_eq!(repair(&mut files, json!({"name_or_identity": identity})).unwrap()["repaired"], json!([]), "a held page is left");
+
+        // More spans: chunks cut by content are put in order only by a finished upload of the same bytes.
+        let first = "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1";
+        let again = "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2";
+        let content: Vec<u8> = (0..(5 * SUBTREE_BYTES + 3)).map(|index| (index % 239) as u8).collect();
+        let cuts = [(0, 2 * SUBTREE_BYTES), (2 * SUBTREE_BYTES, 3 * SUBTREE_BYTES), (5 * SUBTREE_BYTES, 3)];
+        let identity = keep(&mut files, first, "/many-spans.bin", &content, &cuts);
+        assert_eq!(keep(&mut files, again, "/many-spans-again.bin", &content, &cuts), identity);
+        let page_id = paged_spans::page_id(first, 0);
+        let written = files.get(SPANS, &page_id).unwrap().unwrap().value;
+        lose(&mut files, SPANS, &page_id);
+        assert!(repair(&mut files, json!({"name_or_identity": identity})).is_err(), "no order without an upload of the same bytes");
+        assert!(repair(&mut files, json!({"name_or_identity": identity, "spans_from": one})).is_err(), "an upload of other bytes proves nothing");
+        let repaired = repair(&mut files, json!({"name_or_identity": "/many-spans.bin", "spans_from": again})).unwrap();
+        assert_eq!((repaired["repaired"].clone(), repaired["checked_objects"].clone()), (json!([page_id]), json!(3)));
+        assert_eq!(files.get(SPANS, &page_id).unwrap().unwrap().value, written, "the page the write made");
+        let file = files.get(FILES, &identity).unwrap().unwrap();
+        assert_eq!(files.read_range(&file, 0, content.len() as u64).unwrap(), content);
+    }
+
+    /// A cancel of an upload whose file record was already written (its finish stopped after the file row) keeps the span pages the
+    /// file reads; a cancel of an upload no file reads drops them.
+    #[test]
+    fn a_cancel_keeps_the_span_pages_a_file_already_reads() {
+        let (mut files, _) = growing_files();
+        let upload = "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3";
+        let name = "/finish-cut.bin";
+        let content: Vec<u8> = (0..(2 * SUBTREE_BYTES + 11)).map(|index| (index % 227) as u8).collect();
+        files.write_file_start_named(upload, name, Some(content.len() as u64), "application/octet-stream", None, Naming::At(None)).unwrap();
+        files.write_file_piece(upload, name, 0, &content).unwrap();
+        let identity = Multihash::blake3(&content).to_code_hex();
+        // The file row the finish writes before it names the file, and nothing after it.
+        files.mutate(FILES, Mutation {
+            id: identity.clone(), expected_version: 0, request_key: request_key(upload, "file", 0), deleted: false,
+            value: json!({"kind":FILE_KIND,"byte_length":content.len(),"media_type":"application/octet-stream","origin":"local","key":"",
+                "stored_at":now_iso(),"checked_at":now_iso(),"spans":1,"span_layout":paged_spans::CHUNKS_LAYOUT,"span_set":upload,"aliases":[],"names":[]}),
+        }).unwrap();
+        files.write_file_cancel(upload, name).unwrap();
+        let file = files.get(FILES, &identity).unwrap().unwrap();
+        assert_eq!(files.read_range(&file, 0, content.len() as u64).unwrap(), content, "the file still reads");
+
+        let other = "e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4";
+        files.write_file_start_named(other, "/abandoned-whole.bin", Some(10), "application/octet-stream", None, Naming::At(None)).unwrap();
+        files.write_file_piece(other, "/abandoned-whole.bin", 0, b"0123456789").unwrap();
+        files.write_file_cancel(other, "/abandoned-whole.bin").unwrap();
+        assert!(files.get(SPANS, &paged_spans::page_id(other, 0)).unwrap().is_none(), "no file reads it, so its page goes");
+    }
+
+    /// Bytes Files holds under no name (an upload cut off between its file row and its name) get a name by the set-once rule:
+    /// the asked name when it is free, else the asked name with the identity's 8 hex; a name held by other bytes is never
+    /// replaced, and asking again changes nothing.
+    #[test]
+    fn held_bytes_with_no_name_get_the_asked_name_set_once() {
+        let (mut files, _) = growing_files();
+        let unnamed = |files: &mut AccountFiles, name: &str, text: &str| -> String {
+            let identity = files.call("write_file", &json!({"name": name, "text": text})).unwrap().unwrap()["identity"].as_str().unwrap().to_owned();
+            lose(files, &names_scope(parent(name)), name);
+            let file = files.get(FILES, &identity).unwrap().unwrap();
+            let mut value = file.value.clone();
+            value["names"] = json!([]);
+            files.mutate(FILES, Mutation { id: identity.clone(), expected_version: file.version, request_key: request_key(&identity, "cut", 0), deleted: false, value }).unwrap();
+            identity
+        };
+        let name = "/2026-12-02/held.txt";
+        let held = unnamed(&mut files, name, "held bytes");
+        let named = files.call("name_held_file", &json!({"identity": held, "name": name, "modified_at_ms": 1_764_633_600_000_i64})).unwrap().unwrap();
+        assert_eq!(named["name"], name);
+        assert_eq!(files.read_file(name, 0, None).unwrap()["content"], "held bytes");
+        assert_eq!(files.get(FILES, &held).unwrap().unwrap().value["names"], json!([name]));
+        let version = files.get(&names_scope(parent(name)), name).unwrap().unwrap().version;
+        assert_eq!(files.call("name_held_file", &json!({"identity": held, "name": name})).unwrap().unwrap()["name"], name);
+        assert_eq!(files.get(&names_scope(parent(name)), name).unwrap().unwrap().version, version, "asked again, the name is not written again");
+
+        let other = unnamed(&mut files, "/2026-12-02/other.txt", "other bytes");
+        let named = files.call("name_held_file", &json!({"identity": other, "name": name})).unwrap().unwrap();
+        assert_eq!(named["name"], format!("/2026-12-02/held-{}.txt", &other[3..11]));
+        assert_eq!(files.read_file(name, 0, None).unwrap()["content"], "held bytes", "the held name is never replaced");
+        assert!(files.call("name_held_file", &json!({"identity": format!("1f:{}", "0".repeat(64)), "name": name})).unwrap().is_err(),
+            "bytes Files does not hold are not named");
     }
 
     #[test]

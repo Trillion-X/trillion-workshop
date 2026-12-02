@@ -1502,6 +1502,48 @@
         },
         "additionalProperties": false
       }
+    },
+    {
+      "name": "repair_span_page",
+      "description": "Write back the span pages a finished chunked file names that the store no longer holds, so the file reads again. The spans come only from proof: a file of one span from the chunk row kept under its own identity; a file of more spans from spans_from, a finished upload of the same bytes whose pages are held. Before any page is written, each chunk's object in the byte store is checked by one HEAD: a missing object or another size refuses the repair and nothing is written. A held page is never replaced. Answers identity, span_set, pages, repaired (the page ids written) and checked_objects.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name_or_identity": {
+            "type": "string",
+            "description": "The file's name or content identity"
+          },
+          "spans_from": {
+            "type": "string",
+            "description": "For a file of more than one span: the id of a finished upload of the same bytes whose span pages are held"
+          }
+        },
+        "required": ["name_or_identity"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "name_held_file",
+      "description": "Give bytes Files already holds the asked name by the Files naming rule (set once): the name itself when no file holds it or it already names these bytes, else the name with the identity's first 8 hex before its ending. A name is never replaced; both names held by other bytes is a conflict and nothing is named. Sends no bytes. Answers the name given and its row.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "identity": {
+            "type": "string",
+            "description": "The content identity of bytes Files holds (1f: and 64 hex)"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name asked for, /{YYYY-MM-DD}/{original file name}"
+          },
+          "modified_at_ms": {
+            "type": "integer",
+            "description": "When the bytes were last changed where they came from, in milliseconds since 1970"
+          }
+        },
+        "required": ["identity", "name"],
+        "additionalProperties": false
+      }
     }
   ]
 }

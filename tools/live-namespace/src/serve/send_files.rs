@@ -32,6 +32,9 @@
 //   Files has for it; an object the store already holds is not sent again. A second run of the same list sends 0 bytes.
 // - Files keeps only the bytes the list names (keep_bytes.rs): a file whose bytes are not the listed identity, or whose
 //   length is not the listed length, is refused and no row names it.
+// - Bytes Files already holds under no name (held, `names` empty: an upload cut off between its file row and its name) are not
+//   sent again. They get the name they are sent under, through the account files' own `name_held_file` (the set-once rule),
+//   and are answered `held` with `name` and `named_now`.
 // - Names are `/{YYYY-MM-DD}/{original name}` (the day the file was last modified, this computer's time zone); a name already
 //   held adds `-<first 8 hex of the identity>` before the ending; a held name is never replaced (`add_new` leaves every row
 //   it holds as it is). Rows go in chunks, span pages, files, folders, names, so a name never shows before what it reads.
@@ -511,6 +514,14 @@ fn send_batch(namespace: &Namespace, group: &[Wanted], at: usize, in_flight: usi
     let mut to_name = Vec::new();
     for (file, record) in group.iter().zip(held) {
         match record {
+            // Bytes Files holds under no name (an upload cut off between its file row and its name) get the name they are sent
+            // under now, by the set-once rule; nothing is sent again.
+            Some(record) if record.value.get("names").and_then(Value::as_array).is_some_and(Vec::is_empty) => {
+                lines.push(match named_of(file.clone()) {
+                    Ok(one) => name_held(namespace, &one),
+                    Err(refused) => refused,
+                });
+            }
             Some(record) => lines.push(json!({"path": file.path, "identity": file.identity, "bytes": file.bytes, "held": true, "sent_bytes": 0,
                 "names": record.value.get("names").cloned().unwrap_or(Value::Null)})),
             None => to_name.push(file.clone()),
@@ -596,22 +607,10 @@ fn send_batch(namespace: &Namespace, group: &[Wanted], at: usize, in_flight: usi
 fn names_for(namespace: &Namespace, files: Vec<Wanted>, lines: &mut Vec<Value>) -> Result<Vec<Named>, Vec<Value>> {
     let mut named = Vec::new();
     for file in files {
-        let meta = match std::fs::metadata(&file.path) {
-            Ok(meta) if meta.is_file() => meta,
-            _ => {
-                lines.push(refusal(&file, "local_file_unreadable", "not a plain file here"));
-                continue;
-            }
-        };
-        let (Some(original), Some(day)) = (
-            file.path.file_name().and_then(|name| name.to_str()).map(str::to_owned),
-            chrono::DateTime::from_timestamp(meta.mtime(), 0).map(|time| time.with_timezone(&chrono::Local).format("%Y-%m-%d").to_string()),
-        ) else {
-            lines.push(refusal(&file, "local_file_unreadable", "the name is not text or the modified time is out of range"));
-            continue;
-        };
-        let modified_ms = meta.mtime() * 1000 + meta.mtime_nsec() / 1_000_000;
-        named.push(Named { name: format!("/{day}/{original}"), file, modified_ms });
+        match named_of(file) {
+            Ok(one) => named.push(one),
+            Err(refused) => lines.push(refused),
+        }
     }
     // Every plain name and every name with the identity's 8 hex, asked a folder at a time.
     let mut asked: HashMap<String, Vec<String>> = HashMap::new();
@@ -653,6 +652,34 @@ fn names_for(namespace: &Namespace, files: Vec<Wanted>, lines: &mut Vec<Value>) 
         chosen.push(one);
     }
     Ok(chosen)
+}
+
+/// A file of the list with the name it is kept under, `/{day}/{original}` (the day it was last modified, this computer's time
+/// zone), or its refusal line when it is not a plain file here or its name or time can not be read.
+fn named_of(file: Wanted) -> Result<Named, Value> {
+    let meta = match std::fs::metadata(&file.path) {
+        Ok(meta) if meta.is_file() => meta,
+        _ => return Err(refusal(&file, "local_file_unreadable", "not a plain file here")),
+    };
+    let (Some(original), Some(day)) = (
+        file.path.file_name().and_then(|name| name.to_str()).map(str::to_owned),
+        chrono::DateTime::from_timestamp(meta.mtime(), 0).map(|time| time.with_timezone(&chrono::Local).format("%Y-%m-%d").to_string()),
+    ) else {
+        return Err(refusal(&file, "local_file_unreadable", "the name is not text or the modified time is out of range"));
+    };
+    let modified_ms = meta.mtime() * 1000 + meta.mtime_nsec() / 1_000_000;
+    Ok(Named { name: format!("/{day}/{original}"), file, modified_ms })
+}
+
+/// Bytes Files already holds under no name, named now through the account files' own `name_held_file` (the set-once rule: the plain
+/// name, else with the identity's 8 hex; a held name is never replaced). Answered `held` with the name given, no byte sent.
+fn name_held(namespace: &Namespace, one: &Named) -> Value {
+    let input = json!({"identity": one.file.identity, "name": one.name, "modified_at_ms": one.modified_ms});
+    match call(namespace, "name_held_file", &input) {
+        Ok(named) => json!({"path": one.file.path, "identity": one.file.identity, "bytes": one.file.bytes, "held": true, "sent_bytes": 0,
+            "name": named.get("name").cloned().unwrap_or(Value::Null), "named_now": true}),
+        Err(why) => refusal(&one.file, "namespace_name_not_kept", why),
+    }
 }
 
 /// `/{day}/{stem}-<first 8 hex of the identity>{ending}`: the name of a file whose plain name is held.

@@ -70,6 +70,7 @@ mod results;
 mod secrets;
 pub mod settings;
 pub mod source_reads;
+mod span_repair;
 pub mod tidy;
 pub mod usage;
 pub(crate) mod words;
@@ -2033,6 +2034,28 @@ impl AccountFiles {
         Err(AccountFilesError::Records(crate::cause!(Error::Conflict), crate::cause!()))
     }
 
+    /// `name_held_file`: give bytes Files already holds (`identity`) the name `asked` by the set-once rule (`name_set_once`): the
+    /// asked name when no file holds it or it already names these bytes, else the asked name with the identity's first 8 hex;
+    /// both held by other bytes is a conflict and nothing is named. No name is ever replaced, and a name that already names these
+    /// bytes is left as it is. It is the naming half of `write_file` for bytes that were kept but never named (an upload cut off
+    /// between its file row and its name, Dec 2 2026), so nothing is sent again. Answers the name row given.
+    pub fn name_held_file(&mut self, asked: &str, identity: &str, modified_at_ms: Option<i64>) -> Answer<Value> {
+        self.check_current()?;
+        write::validate_name(asked)?;
+        let file = self.get(FILES, identity)?.ok_or(crate::cause!(AccountFilesError::NotFound))?;
+        let byte_length = file.value.get("byte_length").and_then(Value::as_u64)
+            .ok_or(AccountFilesError::Invalid("the file record has no length", crate::cause!()))?;
+        let (name, version) = self.name_set_once(asked, identity)?;
+        self.ensure_file_lists_name(identity, &file, &name)?;
+        let named = self.get(&names_scope(parent(&name)), &name)?;
+        if named.as_ref().and_then(|record| text(&record.value, "file")) != Some(identity) {
+            let now = now_iso();
+            let request = format!("name-held:{}", blake3::hash(format!("{name}\0{identity}").as_bytes()).to_hex());
+            self.place_name(&name, identity, byte_length, modified_at_ms, &now, &request, Some(version))?;
+        }
+        self.with_name_row(&name, json!({ "identity": identity, "name": name, "byte_length": byte_length, "already_kept": true }))
+    }
+
     pub fn write_file_expecting(
         &mut self,
         name: &str,
@@ -2393,6 +2416,11 @@ impl AccountFiles {
             },
             "tidy_undo" => self.tidy_undo(field("id")),
             "retype_files" => self.retype_files(field("after"), number("limit").map(|limit| limit as usize)),
+            "repair_span_page" => asked().and_then(|asked| self.repair_span_page(asked, field("spans_from"))),
+            "name_held_file" => match (field("identity"), field("name")) {
+                (Some(identity), Some(name)) => self.name_held_file(name, identity, input.get("modified_at_ms").and_then(Value::as_i64)),
+                _ => Err(AccountFilesError::Invalid("identity and name are required", crate::cause!())),
+            },
             "tidy_history" => self.tidy_history(number("limit").map(|limit| limit as usize)),
             "keep_look" => input.get("look").ok_or(AccountFilesError::Invalid("look is required (an object, or null to take it away)", crate::cause!()))
                 .and_then(|look| self.keep_look(&look.clone())),
