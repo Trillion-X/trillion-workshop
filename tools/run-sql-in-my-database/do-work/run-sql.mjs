@@ -13,8 +13,8 @@ import { realpathSync } from 'node:fs';
 // login's rule in the database (a SELECT-only role cannot write); nothing here checks it, wraps it or adds a flag.
 //
 // A third shape runs several statements in one transaction that ends in a rollback unless it says commit ({ statements:
-// [{ sql, params }], then }): each statement behind its own savepoint, so a refused one answers the database's words and the
-// rest still run, and a trial of writes answers its reads while the database keeps nothing.
+// [{ sql, params }], then }): a commit fails the run at the first statement the database refuses and keeps nothing; a rollback
+// is a trial, each statement behind its own savepoint, so a refused one answers the database's words and the rest still run.
 //
 // A second shape runs a role recipe (read-data/role-recipes.json) as the connection's login: { recipe: { name, action, role?,
 // valid_until?, limits? } }. `create` with a held role connection (role_credential_name, handed on descriptor 4) makes that standing
@@ -120,10 +120,12 @@ const runUnderTicket = async (client, shape, ticket, cause) => {
   }
 };
 
-// Several statements in one transaction, in order, each behind its own savepoint: a statement the database refuses answers
-// { error } with the database's own text and the next statement still runs, so a run of expected refusals reads in one call.
-// The transaction then ends as `then` says: rollback (the default) keeps nothing the statements did, so writes can be tried
-// and their reads answered without changing the database; commit keeps it. Under a use, the transaction claims the ticket first.
+// Several statements in one transaction, in order, each behind its own savepoint. With `then: commit` the first statement the
+// database refuses fails the run as a refused single statement does: the transaction is rolled back and the words name the
+// statement's index, its text and the database's own words (Dec 2 2026: a refused write answered refused: 1 with exit 0 and
+// committed the rest, so the workflow step that ran it was shown completed). With rollback (the default) the call is a trial:
+// a refused statement answers { error } with the database's own text, the next statement still runs, and nothing the
+// statements did is kept, so a run of expected refusals reads in one call. Under a use, the transaction claims the ticket first.
 // The answer keeps the one answer shape: one row per statement, in order ({ statement, columns, rows, row_count } or
 // { statement, error }), and `refused`, how many the database refused.
 const MAX_STATEMENTS = 200;
@@ -139,6 +141,10 @@ const runInOneTransaction = async (client, shape, ticket, cause) => {
         rows.push({ statement, ...await runOne(client, sql, params) });
         await runOne(client, 'RELEASE SAVEPOINT each_statement');
       } catch (error) {
+        if (shape.then === 'commit') {
+          const said = sql.replace(/\s+/g, ' ').trim();
+          throw new Error(`statements[${statement}] was refused by the database, so nothing the statements did is kept (rolled back, not committed): ${error.message}. The statement: ${said.length > 200 ? `${said.slice(0, 200)}...` : said}`);
+        }
         await runOne(client, 'ROLLBACK TO SAVEPOINT each_statement');
         rows.push({ statement, error: error.message });
       }

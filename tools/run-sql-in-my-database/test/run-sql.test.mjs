@@ -611,6 +611,46 @@ test('statements run in order in one transaction that keeps nothing unless it sa
   await runSql({ connection: ownerConnection, input: { sql: 'DROP TABLE trial_rows' } });
 });
 
+test('a commit fails at a refused statement and keeps nothing, as a refused sql does; the same statements under rollback are a trial that answers the refusal', async () => {
+  await runSql({ connection: ownerConnection, input: { sql: 'CREATE TABLE refused_rows (id text PRIMARY KEY, score int CHECK (score BETWEEN 1 AND 5))' } });
+  const count = async () => (await runSql({ connection: ownerConnection, input: { sql: 'SELECT count(*)::int AS n FROM refused_rows' } })).rows[0].n;
+  // A parameter whose type the server cannot work out (Dec 2 2026, articles run 1796200071's record step), after a write that held.
+  const statements = [
+    { sql: 'INSERT INTO refused_rows VALUES ($1, $2)', params: ['before', 2] },
+    { sql: 'INSERT INTO refused_rows SELECT $1, $2 WHERE $3 IS NULL', params: ['untyped', 3, null] },
+    { sql: 'SELECT count(*)::int AS n FROM refused_rows' },
+  ];
+  await assert.rejects(runSql({ connection: ownerConnection, input: { then: 'commit', statements } }),
+    error => /^statements\[1\] was refused by the database, so nothing the statements did is kept \(rolled back, not committed\): could not determine data type of parameter \$3\. The statement: INSERT INTO refused_rows SELECT \$1, \$2 WHERE \$3 IS NULL$/.test(error.message));
+  assert.equal(await count(), 0, 'with then: commit, the statement before the refused one is not kept');
+  const trial = await runSql({ connection: ownerConnection, input: { statements } });
+  assert.equal(trial.refused, 1);
+  assert.match(trial.rows[1].error, /could not determine data type of parameter \$3/);
+  assert.deepEqual(trial.rows[2].rows, [{ n: 1 }], 'the trial runs on past the refusal and reads the write that held');
+  assert.equal(await count(), 0, 'the trial keeps nothing');
+  // The command as the engine runs it: a refused commit fails the run (exit 1, nothing on stdout, the words on stderr) as the single sql does.
+  const named = { credential_name: 'own-rows' };
+  const failed = await runCommand(ownerConnection, { ...named, then: 'commit', statements });
+  assert.deepEqual([failed.code, failed.out], [1, '']);
+  assert.match(failed.err, /statements\[1\] was refused by the database.*could not determine data type of parameter \$3/);
+  assert.ok(!failed.err.includes(OWNER_PW), 'the held connection is not in the words');
+  const keyed = await runCommand(ownerConnection, { ...named, then: 'commit', statements: [{ sql: "INSERT INTO refused_rows VALUES ('c1', 1)" }, { sql: "INSERT INTO refused_rows VALUES ('c1', 2)" }] });
+  assert.equal(keyed.code, 1);
+  assert.match(keyed.err, /statements\[1\] .*duplicate key value violates unique constraint "refused_rows_pkey"\. The statement: INSERT INTO refused_rows VALUES \('c1', 2\)/);
+  const single = await runCommand(ownerConnection, { ...named, sql: "INSERT INTO refused_rows VALUES ('s1', 9)" });
+  assert.deepEqual([single.code, single.out], [1, ''], 'the single statement fails the same way');
+  assert.match(single.err, /violates check constraint/);
+  assert.equal(await count(), 0, 'no refused run kept anything');
+  const tried = await runCommand(ownerConnection, { ...named, statements });
+  assert.equal(tried.code, 0, tried.err);
+  assert.equal(JSON.parse(tried.out).refused, 1);
+  const fine = await runCommand(ownerConnection, { ...named, then: 'commit', statements: [{ sql: "INSERT INTO refused_rows VALUES ('c2', 2)" }] });
+  assert.equal(fine.code, 0, fine.err);
+  assert.deepEqual(JSON.parse(fine.out), { columns: ['statement', 'columns', 'rows', 'row_count', 'error'], rows: [{ statement: 0, columns: [], rows: [], row_count: 1 }], row_count: 1, then: 'commit', refused: 0 });
+  assert.equal(await count(), 1, 'a clean commit keeps its write');
+  await runSql({ connection: ownerConnection, input: { sql: 'DROP TABLE refused_rows' } });
+});
+
 test('a test process already past the default time still runs a statement when the time used is given; with the clock left to the process it would be refused', async () => {
   const pastIt = TIME_PAST_DEFAULT_MS;
   assert.throws(() => timeLimitOf(undefined, pastIt), /no time left/);
