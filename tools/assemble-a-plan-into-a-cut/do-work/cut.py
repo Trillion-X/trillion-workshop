@@ -389,7 +389,9 @@ def pictures(p, lay, reader, work, rules):
     fr = media.frame_s(rules)
     spans = {i: (x['clip'], x['from'] - edge[i][2], x['to'] + edge[i][3]) for i, x in enumerate(segs) if is_clip[i] and x['clip'] not in sound_only}
     pool = []
-    for j, (clip, a, b) in spans.items():
+    # the borrowed stills are read only when a sound-only span needs one: each is a face search over the source's bytes
+    needs_stand_in = any(is_clip[j] and x['clip'] in sound_only for j, x in enumerate(segs))
+    for j, (clip, a, b) in (spans.items() if needs_stand_in else ()):
         for tg, tc in (('a', a), ('b', b)):
             t, _, _, ok, _ = faces.best_frame(reader, srcs[clip], tc, work, f'pool{j:02d}{tg}', rules, match=False)
             if ok:
