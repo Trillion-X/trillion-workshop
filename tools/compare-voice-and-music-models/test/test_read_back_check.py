@@ -72,6 +72,13 @@ class ReadBackRule(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn('error', json.loads(out.getvalue()))
 
+    def test_a_misheard_word_costs_only_itself(self):
+        # Dec 2 2026: "start it" heard as "start at"; the later "it" of "film it" must not swallow the words between.
+        code, out = run('Some coaches say the shoulders start it. So check your own swing. Film it, pause it.',
+                        heard('Some coaches say the shoulders start at so check your own swing film it pause it'))
+        self.assertEqual(code, 1)
+        self.assertEqual(out['result']['missing'], ['it'])
+
 
 if __name__ == '__main__':
     unittest.main()

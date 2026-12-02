@@ -5,9 +5,9 @@ usage: python3 -I read_back_check.py SCRIPT_TEXT HEARD_JSON_FILE
 
 HEARD_JSON_FILE holds the words tool:hear-sources answered: a list of {text, ...} rows in time order (or {"words": [...]}).
 Both sides are normalized the same way: lowercase, apostrophes dropped, every other character that is not an ASCII letter or
-digit becomes a space, and each integer below 100 is spelled in words (so "4" and "four" match). The check then requires each script word to
-appear in the heard words after the previous script word's match: a missing or swapped word fails the line, extra
-heard words do not.
+digit becomes a space, and each integer below 100 is spelled in words (so "4" and "four" match). The check then finds one longest in-order match
+of the script words in the heard words; every script word outside it is missing: a missing or swapped word fails the line
+(and only that word is listed), extra heard words do not.
 
 Prints one line {"result": {"ok", "script_words", "missing"}} or {"error": "what to change"}.
 Exit 0 when every word reads back, 1 when some do not, 2 when the input is refused.
@@ -34,12 +34,23 @@ def words(text):
 
 
 def missing_in_order(script, heard):
-    missing, pos = [], 0
-    for w in script:
-        try:
-            pos = heard.index(w, pos) + 1
-        except ValueError:
-            missing.append(w)
+    """The script words outside one longest in-order match with the heard words. A misheard word costs only itself: a
+    greedy match that took a later copy of the word (\"start it\" heard as \"start at\", then matched to the \"it\" of
+    \"film it\") skipped every script word between and listed them all as missing (Dec 2 2026)."""
+    n, m = len(script), len(heard)
+    best = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n - 1, -1, -1):
+        for j in range(m - 1, -1, -1):
+            best[i][j] = best[i + 1][j + 1] + 1 if script[i] == heard[j] else max(best[i + 1][j], best[i][j + 1])
+    missing, i, j = [], 0, 0
+    while i < n:
+        if j < m and script[i] == heard[j]:
+            i, j = i + 1, j + 1
+        elif j < m and best[i][j + 1] >= best[i + 1][j]:
+            j += 1
+        else:
+            missing.append(script[i])
+            i += 1
     return missing
 
 
