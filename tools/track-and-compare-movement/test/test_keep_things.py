@@ -26,7 +26,8 @@ class KeepThings(unittest.TestCase):
             with open(os.path.join(work, "checked.json"), "w") as f:
                 json.dump(checked, f)
             job = {"work": work, "call": ["x"], "keep_folder": "/Library", "targets": [target], "references": [reference],
-                   "movement": "forehand", "view": "back", "thing_owner": "school"}
+                   "movement": "forehand", "view": "back", "thing_owner": "school",
+                   "run": "run-7"}
             fake = types.ModuleType("files_road")
             fake.keep = lambda call, path, name, media: "1f:" + "e" * 64
             sys.modules["files_road"] = fake
@@ -44,6 +45,8 @@ class KeepThings(unittest.TestCase):
         self.assertEqual(facts["group"], "ada-lane-vs-bo-reyes-forehand-back")
         self.assertEqual((facts["target_identity"], facts["reference_identity"]), (target["identity"], reference["identity"]))
         self.assertGreaterEqual(facts["made_in_seconds"], 15.5)
+        self.assertEqual(facts["run"], "run-7")                             # the run that made it
+        self.assertEqual(got["rows"][0]["extra"]["run"], "run-7")
         self.assertEqual(facts["made_at"], "2026-11-29T10:00:00-06:00")      # the render time, not the keep time
         self.assertEqual((facts["swing_at"], facts["partner"], facts["camera"], facts["aspect"]), (8, "best", "back", "9x16"))
 

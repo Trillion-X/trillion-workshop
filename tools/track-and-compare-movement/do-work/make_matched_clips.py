@@ -1054,6 +1054,8 @@ def keep(job):
                                  "group": f"{slug(t)}-vs-{slug(r)}-{job.get('movement')}-{job.get('view')}",
                                  "choice": pair.get("choice") or "matched", "captured_day": t.get("date"),
                                  "target_identity": t.get("identity"), "reference_identity": r.get("identity"),
+                                 # the workflow run that made the clip: a clip is accepted only when it names it
+                                 "run": job.get("run"),
                                  "made_in_seconds": round(sum(parts), 1) if None not in parts else None}})
     return {"rows": rows, "failed": failed, "things": things}
 
