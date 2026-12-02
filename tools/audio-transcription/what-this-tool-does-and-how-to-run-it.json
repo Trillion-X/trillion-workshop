@@ -2539,7 +2539,7 @@
         "listed_on": "2026-12-02T17:00:00Z",
         "label": "Transcribe many of an owner's recordings with times, reading only their sound",
         "job": "Transcribe many recordings from my files with segment times and keep the segments in my own database, reading only each recording's sound",
-        "description": "For each recording: skipped when a Files result says it has no sound; its kept sound (an owner things row of kind recording_sound) is read, else do-work/aligned-sound-of-a-video.mjs reads only the sound's byte ranges; one warm Whisper process (batch/whisper_queue.py, mlx large-v3-turbo by default) hears it; its segments replace the recording's earlier ones in the owner's table in the shape `keep` names; done.jsonl in `state` lets a stopped run go on; the new rows get their meaning vectors at the end. Runs on the computer that holds the Files reader, the Whisper model and the command.",
+        "description": "For each recording: skipped when a Files result says it has no sound; its kept sound (an owner things row of kind recording_sound) is read, else do-work/aligned-sound-of-a-video.mjs reads the recording's sound-only file through the Files stream; one warm Whisper process (batch/whisper_queue.py, mlx large-v3-turbo by default) hears it; its segments replace the recording's earlier ones in the owner's table in the shape `keep` names; done.jsonl in `state` lets a stopped run go on; the new rows get their meaning vectors at the end. Runs on the computer that holds the Files reader, the Whisper model and the command.",
         "input_schema": {
           "type": "object",
           "required": [

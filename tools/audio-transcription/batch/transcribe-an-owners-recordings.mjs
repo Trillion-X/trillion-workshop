@@ -4,8 +4,9 @@
 // database, reading as few bytes as it can. For each recording:
 //   1. a recording the Files result `sound-track` says has no sound is skipped (and one found without sound gets that result),
 //   2. its sound kept once (an owner things row of kind recording_sound whose facts.source_identity is the recording; the sound
-//      is aligned to the video's time) is read, else the sound is made by do-work/aligned-sound-of-a-video.mjs, which reads only
-//      the sound's byte ranges. With keep_sound, a sound made here (or one kept before as a WAV) is kept once in the compact form,
+//      is aligned to the video's time) is read, else the sound is made by do-work/aligned-sound-of-a-video.mjs through the Files
+//      stream's sound-only file of the recording (only the sound's bytes). With keep_sound, a sound made here (or one kept
+//      before as a WAV) is kept once in the compact form,
 //      one keep at a time: mono 16-bit lossless FLAC at 22,050 Hz (keep_sound.sample_rate changes it; at 22,050 Hz every contact
 //      of a swing read the same as from the source, 16 kHz moved one, measured Dec 2 2026) in Files as /{day}/{stem}.flac by the
 //      direct send road, and its things row in the owner's database. A compact sound not under keep_sound.smaller_than (0.5) of
@@ -22,13 +23,13 @@
 //   node transcribe-an-owners-recordings.mjs < input.json      (prints one JSON line: counts and seconds)
 // It lives in batch/, not do-work/, so the rows that pack do-work/ do not carry its reach into Files and the search tool.
 //   input: { cli, computer, state, jobs: [{ identity, name, owner_db, owner? }], keep: { <owner_db>: KEEP }, videos_at_once?,
-//            read_budget_bytes?, keep_sound?: { made_by, run?, sample_rate?, smaller_than? } (the send road's program and vault
+//            read_budget_bytes?, caller? (each lane reads as <caller>-<n>), largest_sound_bytes? (the stream's per-lane hard cap is the
+//            budget plus this), keep_sound?: { made_by, run?, sample_rate?, smaller_than? } (the send road's program and vault
 //            reader come from FILES_PROGRAM and FILES_VAULT_READER), python?, model? }
 //   KEEP: { entry?: { table, id, label, media, extra }, segment: { table, id, text, start, end, ref?, media?, title?, source?,
 //           unit: 's' | 'ms', fixed?: { column: value } }, replace_where?: { column: value } }
 import { execFile, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -112,7 +113,7 @@ export async function transcribeRecordings(input, deps = {}) {
   const read = Object.assign(async (identity, offset, length) => {
     spent.bytes += length;
     return reader(identity, offset, length);
-  }, { call: (...args) => reader.call(...args) });
+  }, { call: (...args) => reader.call(...args), counted: (...args) => reader.counted?.(...args) });
   const sql = deps.sql ?? (async (database, statements, then = 'commit') => {
     for (let attempt = 0; ; attempt += 1) {
       try {
@@ -127,20 +128,23 @@ export async function transcribeRecordings(input, deps = {}) {
       } catch (error) { if (attempt >= 5) throw error; await new Promise(r => setTimeout(r, 3000 * (attempt + 1))); }
     }
   });
-  // One HTTP range address over the one Files reader, for the aligned-sound step (it reads a video by Range requests).
-  const server = createServer(async (req, res) => {
-    try {
-      const m = /bytes=(\d+)-(\d+)/.exec(req.headers.range ?? '');
-      if (!m) { res.writeHead(416); return res.end(); }
-      const { total, bytes } = await read(decodeURIComponent(req.url.slice(1)), Number(m[1]), Number(m[2]) - Number(m[1]) + 1);
-      res.writeHead(206, { 'content-range': `bytes ${m[1]}-${Number(m[1]) + bytes.length - 1}/${total}`, 'content-length': bytes.length });
-      res.end(bytes);
-    } catch (error) { res.writeHead(502); res.end(String(error.message)); }
-  });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
-  const proxy = `http://127.0.0.1:${server.address().port}`;
-  const makeSound = deps.makeSound ?? (async (identity, out) => {
-    const { stdout } = await run(process.execPath, [`${HERE}../do-work/aligned-sound-of-a-video.mjs`, `${proxy}/${identity}`, out], { maxBuffer: 1 << 24 });
+  // The recordings' sound is served by the Files stream (live-namespace files-stream.mjs) over the same counted reader, so
+  // aligned-sound reads each one's sound-only file (<identity>/audio). Each lane reads under its own caller label, so the bytes
+  // a recording read are exact at any width; the stream's read cap per lane is a hard backstop above the soft budget (a lane
+  // can never read more than the budget and one largest sound).
+  const lanesAt = Math.max(1, atOnce);
+  const callerOf = at => `${input.caller ?? 'transcribe-an-owners-recordings'}-${at + 1}`;
+  let stream = null;
+  if (!deps.makeSound) {
+    const { streamServer } = await import('../../live-namespace/do-work/files-stream.mjs');
+    const backstop = Number.isFinite(budget) ? budget + (input.largest_sound_bytes ?? 250_000_000) : null;
+    stream = streamServer({ identities: todo.map(job => job.identity), read, caller: callerOf(0),
+      read_caps: backstop ? Object.fromEntries(Array.from({ length: lanesAt }, (_, at) => [callerOf(at), backstop])) : {} });
+    await new Promise(r => stream.server.listen(0, '127.0.0.1', r));
+  }
+  const makeSound = deps.makeSound ?? (async (identity, out, at) => {
+    const address = `http://127.0.0.1:${stream.server.address().port}${stream.route}${identity}?caller=${encodeURIComponent(callerOf(at))}`;
+    const { stdout } = await run(process.execPath, [`${HERE}../do-work/aligned-sound-of-a-video.mjs`, address, out], { maxBuffer: 1 << 24 });
     return JSON.parse(stdout.trim().split('\n').at(-1));
   });
   // One warm Whisper process; jobs go to it in order.
@@ -154,7 +158,7 @@ export async function transcribeRecordings(input, deps = {}) {
     hear = (wav, out) => (chain = chain.then(() => new Promise(resolve => { waiting.set(out, resolve); worker.stdin.write(JSON.stringify({ wav, out }) + '\n'); })))
       .then(r => { if (r.error) throw new Error(r.error); return { ...JSON.parse(readFileSync(out, 'utf8')), seconds: r.seconds }; });
   }
-  const source = `whisper ${model} over the recording's sound read by ranges (tools/audio-transcription transcribe-an-owners-recordings)`;
+  const source = `whisper ${model} over the recording's sound read through the Files stream's sound-only file (tools/audio-transcription transcribe-an-owners-recordings)`;
   const counts = { done: 0, failed: 0, skipped: 0, damaged: 0, read_bytes: 0, sounds_kept: 0, sounds_not_smaller: 0, sounds_not_kept: 0 };
   // A sound made here is kept once, one keep at a time: its compact file by the direct send road, then its things row in the
   // owner's database.
@@ -199,7 +203,7 @@ export async function transcribeRecordings(input, deps = {}) {
   }, () => {}).catch(error => ({ error: String(error.message).slice(0, 300) })));
   let next = 0;
   const t0 = Date.now();
-  async function lane() {
+  async function lane(_, at) {
     // A file named pause in the state folder starts no new recording (the ones reading finish and keep); the next run goes on.
     for (let i = next++; i < todo.length && spent.bytes < budget && !existsSync(`${state}/pause`); i = next++) {
       const job = todo[i];
@@ -233,7 +237,7 @@ export async function transcribeRecordings(input, deps = {}) {
           }
         } else {
           try {
-            const sound = await makeSound(job.identity, wav);
+            const sound = await makeSound(job.identity, wav, at);
             readBytes = sound.read_bytes ?? 0;
             if (keepSound) keptSound = keepOnce(wav, job, sound);
           }
@@ -258,9 +262,9 @@ export async function transcribeRecordings(input, deps = {}) {
       } finally { if (keptSound) await keptSound; rmSync(wav, { force: true }); rmSync(out, { force: true }); }
     }
   }
-  await Promise.all(Array.from({ length: atOnce }, lane));
+  await Promise.all(Array.from({ length: lanesAt }, lane));
   worker?.stdin.end();
-  server.close();
+  if (stream) { stream.server.closeAllConnections(); stream.server.close(); }
   // The new segments get their meaning vectors where the owner's descriptor keeps them (only rows without one are embedded).
   const embedded = [];
   if (!deps.skipEmbed) for (const database of new Set(jobs.map(j => j.owner_db))) {

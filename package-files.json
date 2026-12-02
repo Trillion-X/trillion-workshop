@@ -33863,7 +33863,6 @@
   {
    "package": "audio-transcription",
    "paths": [
-    "read-data/sound-of-a-video.mjs",
     "show/AudioTranscriptionPanel.tsx",
     "things-to-store-and-run.json"
    ],
