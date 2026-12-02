@@ -33,7 +33,7 @@ const headers = {
 };
 const htmlType = 'text/html; charset=utf-8';
 const missing = () => new Response('This tool has no screen at that address.', { status: 404, headers });
-const customPolicy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+const customPolicy = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 async function documentFor(body, screen, contentType, address, { acceptCustomScreen, partsFor }) {
   const response = (data, type, policy = headers['content-security-policy']) =>

@@ -61,6 +61,8 @@ test('a standalone host serves a customer’s built screen and admits their AI-w
     assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8');
     const policy = response.headers.get('content-security-policy');
     assert.doesNotMatch(policy, /'unsafe-eval'/);
+    assert.equal(policy.startsWith("sandbox allow-scripts;"), file === 'ai-summary.html');
+    assert.doesNotMatch(policy, /allow-same-origin/);
     assert.equal(policy.includes("'wasm-unsafe-eval'"), file === 'index.html');
     assert.match(await response.text(), new RegExp(shown));
   }
