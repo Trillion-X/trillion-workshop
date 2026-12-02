@@ -21,7 +21,7 @@ class KeepThings(unittest.TestCase):
             clip = os.path.join(work, "ada-vs-bo.9x16.mp4")
             open(clip, "wb").close()
             checked = [{"file": clip, "pair": pair, "format": "9x16", "steps": {}, "check": {"pass": True},
-                        "render_s": 12.5, "check_s": 3.0},
+                        "render_s": 12.5, "check_s": 3.0, "rendered_at": "2026-11-29T10:00:00-06:00"},
                        {"file": clip, "pair": pair, "format": "16x9", "steps": {}, "check": {"pass": False}}]
             with open(os.path.join(work, "checked.json"), "w") as f:
                 json.dump(checked, f)
@@ -44,6 +44,8 @@ class KeepThings(unittest.TestCase):
         self.assertEqual(facts["group"], "ada-lane-vs-bo-reyes-forehand-back")
         self.assertEqual((facts["target_identity"], facts["reference_identity"]), (target["identity"], reference["identity"]))
         self.assertGreaterEqual(facts["made_in_seconds"], 15.5)
+        self.assertEqual(facts["made_at"], "2026-11-29T10:00:00-06:00")      # the render time, not the keep time
+        self.assertEqual((facts["swing_at"], facts["partner"], facts["camera"], facts["aspect"]), (8, "best", "back", "9x16"))
 
 
 if __name__ == "__main__":

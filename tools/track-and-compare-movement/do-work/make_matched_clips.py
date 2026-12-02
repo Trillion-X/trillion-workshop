@@ -664,7 +664,8 @@ def render(job):
                 continue
             entry = {"pair": pair, "file": out, "edit": f"{base}.{fid}.edit.json", "format": fid,
                      "size": [fmt["width"], fmt["height"]], "layout": fmt["layout"], "steps": {**steps, "framing": framing},
-                     "render_s": round(planned_s + time.monotonic() - format_started, 1)}
+                     "render_s": round(planned_s + time.monotonic() - format_started, 1),
+                     "rendered_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
             with open(f"{base}.{fid}.made.json", "w") as f:   # a rerun reads this back instead of making the clip again
                 json.dump(entry, f, indent=1)
             made.append(entry)
@@ -984,7 +985,7 @@ def check(job):
         except files_stream.StreamFailure as error:
             got = {"error": str(error)}
         results.append({"file": item["file"], "pair": pair, "format": item.get("format"), "steps": item.get("steps"),
-                        "check": got.get("result", got), "render_s": item.get("render_s"),
+                        "check": got.get("result", got), "render_s": item.get("render_s"), "rendered_at": item.get("rendered_at"),
                         "check_s": round(time.monotonic() - check_started, 1)})
     with open(os.path.join(job["work"], "checked.json"), "w") as f:
         json.dump(results, f, indent=1)
@@ -1040,8 +1041,14 @@ def keep(job):
         things.append({"owner": owner, "kind": "comparison_clip", "id": f"thing:{owner}:comparison_clip:{ident[3:19]}",
                        "name": name, "title": f"Comparison clip {os.path.basename(name)}", "state": "working",
                        "made_by": "workflow:make-matched-movement-clips",
-                       "facts": {"made_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+                       # made_at is when the clip was rendered (a clip kept later keeps its render day); a clip an
+                       # earlier run made, with no recorded render time, takes its file's time
+                       "facts": {"made_at": item.get("rendered_at") or datetime.datetime.fromtimestamp(
+                                     os.path.getmtime(item["file"])).astimezone().isoformat(timespec="seconds"),
                                  "file_name": os.path.basename(name), "format": item.get("format"),
+                                 "aspect": item.get("format"), "camera": job.get("view"),
+                                 "swing_at": round(pair["target_peak"]), "partner": pair.get("choice") or "matched",
+                                 "reference_year": r.get("year"),
                                  "group": f"{slug(t)}-vs-{slug(r)}-{job.get('movement')}-{job.get('view')}",
                                  "choice": pair.get("choice") or "matched", "captured_day": t.get("date"),
                                  "target_identity": t.get("identity"), "reference_identity": r.get("identity"),
