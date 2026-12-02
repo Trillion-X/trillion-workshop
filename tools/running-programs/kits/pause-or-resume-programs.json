@@ -1,0 +1,49 @@
+{
+  "drafted_from": "tool:pause-or-resume-programs's own row (its words and input schema) in tools/running-programs/what-this-tool-does-and-how-to-run-it.json; read it before relying on it",
+  "start_here": "Say to your AI: \"Pause the Files reader that read the most.\" with its pid and start time. It runs tool:pause-or-resume-programs, which holds that program still (SIGSTOP) only when it is the same program and its command matches, and answers one change per program.",
+  "lists": [],
+  "no_lists_because": "It names no list of yours: it takes its input and answers, and keeps no row.",
+  "workflows": [
+    "workflow:compare-files-reads-with-deliveries-each-hour"
+  ],
+  "tools": [
+    "tool:pause-or-resume-programs",
+    "tool:list-running-programs"
+  ],
+  "instructions": [
+    "1. Grant the tool read-processes and close-apps on this computer.",
+    "2. Give how, expect_command and the programs with their pid and started_at_ms; nothing else is signalled.",
+    "3. To undo a pause, run it again with how resume for the same program."
+  ],
+  "worked_examples": [
+    {
+      "title": "The heaviest Files reader is paused",
+      "ask": "Pause the Files reader that read the most.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:pause-or-resume-programs",
+            "input": {
+              "how": "pause",
+              "expect_command": "live-namespace",
+              "programs": [
+                {
+                  "pid": 4242,
+                  "started_at_ms": 1795000000000,
+                  "why": "read 9 times what it delivered this hour"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "workflow": "workflow:compare-files-reads-with-deliveries-each-hour",
+      "step": "pause",
+      "given": "The reader {\"pid\":4242,\"started_at_ms\":1795000000000}, still running live-namespace serve-reads.",
+      "hands_back": "changes [{\"address\":\"program-paused:4242:1795000000000\",\"outcome\":\"paused\"}]."
+    }
+  ]
+}

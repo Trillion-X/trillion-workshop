@@ -18,12 +18,13 @@ const programs = [
 const osascriptOnly = [{ reads: 'libproc-through-osascript', at: '/pretend/osascript' }];
 const reader = answer => ({ readers: osascriptOnly, has: () => true, exec: async () => ({ ok: true, stdout: `noise\n${JSON.stringify(answer)}\n` }) });
 
-test('the rows run on the person\'s computer with only the capabilities each needs: the list reads, the choice reads nothing, only the stop may signal', () => {
+test('the rows run on the person\'s computer with only the capabilities each needs: the list reads, the choice reads nothing, only the stop and the pause may signal', () => {
   const capabilities = Object.fromEntries(rows.map(row => [row.id, row.invoke.capabilities]));
   assert.deepEqual(capabilities, {
     'tool:list-running-programs': ['read-processes'],
     'tool:choose-programs-left-running': [],
     'tool:stop-programs-left-running': ['read-processes', 'close-apps'],
+    'tool:pause-or-resume-programs': ['read-processes', 'close-apps'],
   });
   for (const row of rows) {
     assert.equal(row.invoke.kind, 'computer');
