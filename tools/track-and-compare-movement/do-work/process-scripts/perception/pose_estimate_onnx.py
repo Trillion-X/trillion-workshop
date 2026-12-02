@@ -159,6 +159,49 @@ class _Tracker:
         return assigned
 
 
+def _ahead(frames, depth: int = 8):
+    """Yield from `frames` while a thread decodes up to `depth` frames ahead, so decoding overlaps the model instead of
+    adding to it (Dec 2 2026, a 120 fps 1080p stream: 26 s of 72 s per 600 frames was waiting for the decoder). The
+    frames and their order are unchanged; an error in the decoder is raised here, in the consumer."""
+    import queue
+    import threading
+    box: queue.Queue = queue.Queue(maxsize=depth)
+    done = object()
+    stop = threading.Event()
+
+    def fill():
+        try:
+            for item in frames:
+                while not stop.is_set():
+                    try:
+                        box.put(item, timeout=0.5)
+                        break
+                    except queue.Full:
+                        continue
+                if stop.is_set():
+                    break
+            box.put((done, None))
+        except BaseException as error:          # handed to the consumer, which raises it
+            box.put((done, error))
+
+    worker = threading.Thread(target=fill, daemon=True)
+    worker.start()
+    try:
+        while True:
+            item = box.get()
+            if item[0] is done:
+                if item[1] is not None:
+                    raise item[1]
+                return
+            yield item
+    finally:
+        stop.set()
+        worker.join(timeout=5)
+        close = getattr(frames, "close", None)
+        if close and not worker.is_alive():
+            close()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--video", required=True)
@@ -223,8 +266,8 @@ def main() -> int:
     tracker = _Tracker()
     persons: dict[int, dict] = {}
     t0 = time.time(); nframes = 0
-    for i, frame in _iter_frames(a.ffmpeg, source, w, h, streamed=bool(a.media_url),
-                                 max_frames=a.max_frames, expected_frames=expected_frames):
+    for i, frame in _ahead(_iter_frames(a.ffmpeg, source, w, h, streamed=bool(a.media_url),
+                                        max_frames=a.max_frames, expected_frames=expected_frames)):
         dets = pose_onnx.infer(frame, sess, conf_thr=a.conf, iou_thr=a.iou)  # conf-desc order
         ids = tracker.update([d["box"] for d in dets])
         t = i / fps
