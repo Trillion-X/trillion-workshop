@@ -1415,6 +1415,39 @@ def day_of(name):
     return None
 
 
+# The job's own schema: every key prepare passes on to the stages. A run's whole input reaches prepare (spec.input);
+# a key in it that is neither here nor named by the workflow as another step's (spec.input_used_elsewhere) fails by
+# name, and so does a missing required key, so no setting is dropped silently (Dec 2 2026: eight settings added to the
+# inputs never reached the job, because prepare was handed a fixed list of fields).
+JOB_REQUIRED = {"work", "call", "models", "targets", "references"}
+JOB_KEYS = JOB_REQUIRED | {
+    "target_people", "reference_people", "target_hand", "reference_hand", "target_forehand_side",
+    "reference_forehand_side", "facts", "movement", "view", "layout", "padding_s", "size", "keep_folder", "salience",
+    "stroke_side_rules", "stroke_side_margin", "class_admit", "class_margin", "reference_classes",
+    "contact_audio_lag_s", "contact_tolerance_s", "contact_parallel", "code_commit", "run", "stream_media",
+    "partner_choices", "partner_pool", "perceive_parallel", "perceive_bytes_in_flight_gb", "place_in", "progression",
+    "reference_max_seconds", "thing_owner", "files_direct", "stream_runner", "stream_caller", "stream_read_cap_bytes",
+    "read_cap_gb", "picture_index", "stream_retry_s", "fetch_parallel", "backend", "target_names"}
+
+
+def job_spec(spec):
+    """The spec prepare builds the job from: the run's whole input (spec.input) under the values the workflow's earlier
+    steps found (the other keys of spec; one bound to an input key the input does not carry is null and does not
+    count). Raises ValueError naming every unknown key and every missing required key."""
+    spec = dict(spec)
+    whole = spec.pop("input", None) or {}
+    elsewhere = set(spec.pop("input_used_elsewhere", None) or [])
+    merged = {k: v for k, v in whole.items() if k not in elsewhere}
+    merged.update({k: v for k, v in spec.items() if v is not None or k not in merged})
+    unknown = sorted(set(merged) - JOB_KEYS - elsewhere)
+    missing = sorted(k for k in JOB_REQUIRED if merged.get(k) is None)
+    if unknown or missing:
+        raise ValueError("prepare: " + "; ".join(
+            ([f"unknown key(s) {', '.join(unknown)} (not in the job's schema, JOB_KEYS)"] if unknown else []) +
+            ([f"missing required key(s) {', '.join(missing)}"] if missing else [])))
+    return merged
+
+
 def prepare(spec):
     """Fetch the models and record how to read each clip by identity, then write the job the other stages read.
     spec: {work, call, models: [{name, identity}], targets: [{name, identity}], references: [{name, identity}],
@@ -1427,7 +1460,7 @@ def prepare(spec):
     sys.path.insert(0, HERE)
     import files_road
     import measured_facts
-    spec = {"stream_media": True, **spec}
+    spec = {"stream_media": True, **job_spec(spec)}
     work, call = spec["work"], spec["call"]  # the engine command that holds the Files right, given by the caller
     models, media = os.path.join(work, "models"), os.path.join(work, "media")
     os.makedirs(models, exist_ok=True)
