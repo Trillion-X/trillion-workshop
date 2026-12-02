@@ -206,6 +206,18 @@
             "settings": {
               "type": "string",
               "description": "The person's audio settings file on their computer, put where {settings} is in the command: a JSON file with every key listed in tools/grade-and-repair-speech-audio/read-data/settings-keys.json (their microphone, room, loudness target and voice). The tool has no values of its own and stops naming any key that is missing. Read the values from the person's own records (through the records door) or from the path they give; never invent them."
+            },
+            "width": {
+              "type": "integer",
+              "description": "--width: how many cuts (and kept-file reads and writes) run at once, default 8. Each cut of a Files stream waits on the store, so they run together."
+            },
+            "facts": {
+              "type": "string",
+              "description": "--facts: a JSON file {sql, database, table} naming the person's measured-facts table (recording_facts) and the command that runs one SQL statement on it. With --files, every span is graded once ever: a span graded before under the same settings is read back (do-work/kept_grades.py)."
+            },
+            "files": {
+              "type": "string",
+              "description": "--files: a JSON file {keep, read}: keep is run with a file's path added and prints a JSON line with its Files identity; read is run with an identity and a path added and writes the file there."
             }
           }
         },

@@ -10,6 +10,12 @@ Source recordings are only read.
 Work files live in DIR/work (one per unique span). The result is DIR/audio/<span id>.wav (the raw cut for good, the
 remastered cut, or the cloned cut) and DIR/grades.json. Each audio file carries `handle_seconds` before the span's
 `from` and after its `to`.
+
+The spans' cuts are read at once, `--width` at a time (8 when not given): each cut of a byte stream
+waits on the store, not on this computer (Dec 2 2026: 13 cuts one after another took 8 min of a 8 min 22 s grade).
+
+With `--facts` and `--files` every span is graded once ever (see kept_grades.py): a span already graded under the same
+settings is read back from the person's rows and Files instead of being cut, measured and remastered again.
 """
 import argparse
 import json
@@ -17,6 +23,7 @@ import os
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -24,6 +31,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "read-data"))
 
 import gap_duck  # noqa: E402
 import grade_rules  # noqa: E402
+import kept_grades  # noqa: E402
 import measure  # noqa: E402
 import reading  # noqa: E402
 import settings as settings_file  # noqa: E402
@@ -167,14 +175,28 @@ def remaster(sids, unique, state, work, t, dfn_python):
               "words_uncertain" if st["words_uncertain"] else "", flush=True)
 
 
-def run(stage, spans_path, out, t, dfn_python):
-    """Grade (and, for `all`, remaster) every span of the spans file. Returns the unique spans in file order and the state."""
+def width_of(given=None):
+    """How many cuts (and kept-file reads and writes) run at once: --width, else 8."""
+    return max(1, int(given or 8))
+
+
+def run(stage, spans_path, out, t, dfn_python, width=None, memo=None):
+    """Grade (and, for `all`, remaster) every span of the spans file. Returns the unique spans in file order and the state.
+    With a memo (kept_grades.Memo), a span graded before under the same settings is read back, not graded again."""
     unique = spans_file.load_spans(spans_path)
     work = work_dir(out)
     os.makedirs(work, exist_ok=True)
     state = json.load(open(state_path(out))) if os.path.exists(state_path(out)) else {}
     h = t["handle_seconds"]
-    for sid, s in unique.items():
+    width = width_of(width)
+    reused = memo.restore(unique, work, width) if memo else {}
+    for sid, st in reused.items():
+        state[sid] = st
+        print(sid, st["grade"], "(kept)", flush=True)
+    todo = {sid: s for sid, s in unique.items() if sid not in reused}
+    with ThreadPoolExecutor(max_workers=width) as pool:
+        list(pool.map(lambda item: cut(item[1], item[0], work, t), todo.items()))
+    for sid, s in todo.items():
         raw = cut(s, sid, work, t)
         st = state.setdefault(sid, {})
         st["audio_from"] = round(max(0.0, s["from"] - h), 3)
@@ -185,11 +207,13 @@ def run(stage, spans_path, out, t, dfn_python):
         st["grade"], st["reasons"] = grade_rules.grade_raw(st["raw"], t)
         st["treatment"] = "as-is" if st["grade"] == "good" else None
         st["final_wav"] = raw if st["grade"] == "good" else None
-        for stale in ("remastered", "remaster_choice", "remaster_candidates", "regrade_reasons", "words_uncertain"):
+        for stale in ("remastered", "remaster_choice", "remaster_candidates", "regrade_reasons", "words_uncertain", "kept_grade", "reused"):
             st.pop(stale, None)
         print(sid, st["grade"], flush=True)
     if stage == "all":
-        remaster([sid for sid in unique if state[sid]["grade"] != "good"], unique, state, work, t, dfn_python)
+        remaster([sid for sid in todo if state[sid]["grade"] != "good"], unique, state, work, t, dfn_python)
+    if memo:
+        memo.keep({sid: state[sid] for sid in todo}, todo, work, width)
     json.dump(state, open(state_path(out), "w"), indent=1)
     return list(unique), state
 
@@ -214,12 +238,15 @@ def write_result(out, sids, state, t, groups=None):
         entry["cloned"] = bool(cloned)
         if refused:
             entry["not_cloned"] = st.get("clone_refused", "no clone take passed") + "; the audio file is the best remaster"
+        if st.get("kept_grade"):
+            entry["kept_grade"] = st["kept_grade"]
         result["spans"][sid] = entry
         counts[entry["grade"]] += 1
     result["counts"] = counts
     json.dump(result, open(os.path.join(out, "grades.json"), "w"), indent=1)
     write_groups(out, groups, result)
-    print(json.dumps({"result": {"grades": os.path.join(out, "grades.json"), "counts": counts}}))
+    reused = sum(1 for sid in sids if state[sid].get("reused"))
+    print(json.dumps({"result": {"grades": os.path.join(out, "grades.json"), "counts": counts, "reused": reused}}))
 
 
 def write_groups(out, groups, result):
@@ -240,6 +267,11 @@ if __name__ == "__main__":
     settings_file.add_arguments(ap)
     ap.add_argument("--out", required=True, help="the folder to write grades.json, audio/ and work/ into")
     ap.add_argument("--deepfilternet-python", help="a python that has DeepFilterNet installed; without it the remaster tries ffmpeg afftdn only")
+    ap.add_argument("--width", type=int, help="how many cuts run at once (default 8)")
+    ap.add_argument("--facts", help="the person's measured-facts store as JSON {sql, database, table} (with --files: grade each span once ever)")
+    ap.add_argument("--files", help="the commands that keep a file in Files and read one back, as JSON {keep, read} (see kept_grades.py)")
     a = ap.parse_args()
     settings = settings_file.from_arguments(a)
-    write_result(a.out, *run(a.stage, a.spans, a.out, settings, a.deepfilternet_python), settings, json.load(open(a.spans)).get("groups"))
+    memo = kept_grades.Memo.of(a.facts, a.files, settings, a.stage, bool(a.deepfilternet_python))
+    write_result(a.out, *run(a.stage, a.spans, a.out, settings, a.deepfilternet_python, a.width, memo), settings,
+                 json.load(open(a.spans)).get("groups"))

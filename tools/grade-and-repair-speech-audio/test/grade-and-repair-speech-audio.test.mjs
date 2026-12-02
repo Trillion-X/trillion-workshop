@@ -74,7 +74,7 @@ test('every model the rows need is named in needs, so nothing is fetched unseen'
 });
 
 test('nothing in the tool names a film, a person, a brand or a home folder', () => {
-  const files = ['grade_and_repair_speech.py', 'clone_speech.py', 'check_speech_by_reading.py', 'choose_clone_reference.py', 'speaker_check.py', 'reading.py', 'dfn_batch.py', 'probe_speech.py', 'show_probe.py',
+  const files = ['grade_and_repair_speech.py', 'kept_grades.py', 'clone_speech.py', 'check_speech_by_reading.py', 'choose_clone_reference.py', 'speaker_check.py', 'reading.py', 'dfn_batch.py', 'probe_speech.py', 'show_probe.py',
     'spans_from_plans.py', 'check_voice_take.py', 'clean_voice_take_pauses.py', 'listen_voice_take_words.py', 'tighten_word_starts.py', 'score_voice_takes.py']
     .map(name => join(doWork, name))
     .concat(['spans.py', 'measure.py', 'grade_rules.py', 'gap_duck.py', 'phrases.py', 'settings.py', 'settings-keys.json'].map(name => join(folder, 'read-data', name)));
@@ -93,6 +93,11 @@ test('the pure readers keep their promises (measure, grade rules, duck, spans fi
 
 test('a handle is silent where it runs over a neighbouring word, and never inside the span', { skip }, () => {
   const checked = python(join(here, 'test_handle_quiet.py'));
+  assert.equal(checked.status, 0, checked.stderr);
+});
+
+test('a span is graded once ever: a second grade reads its grade and audio back and cuts nothing', { skip }, () => {
+  const checked = python(join(here, 'test_kept_grades.py'));
   assert.equal(checked.status, 0, checked.stderr);
 });
 
