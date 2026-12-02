@@ -13,7 +13,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { say, sayHere, speakSettings, voiceOrder, voices, personFromRows } from '../read-data/speak.mjs';
+import { say, sayHere, sayLines, speakSettings, voiceOrder, voices, personFromRows } from '../read-data/speak.mjs';
+import * as awaitedEvents from 'node:events';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import toolRows from '../what-this-tool-does-and-how-to-run-it.json' with { type: 'json' };
 
@@ -177,4 +178,34 @@ test('tool:voices makes the voice from a recording on this computer and returns 
   await assert.rejects(voices({ make: {} }, undefined, { settings, outputFolder: path.join(folder, 'none-output') }), /Give a recording/);
   await assert.rejects(voices({ recording: path.join(folder, 'nowhere.wav') }, undefined, { settings, outputFolder: path.join(folder, 'none-output'), ask: modelFor() }), /is not a file on this computer/);
   await assert.rejects(voices({ recording }, undefined, { settings, outputFolder, ask: modelFor() }), /retry the original tool request key/);
+});
+
+// Many lines in one run: each warm program is started once in its `lines` road and answers every line it is handed, so
+// the model loads once a program; the sounds land in out_folder with their identities, and every program is closed.
+test('sayLines starts each warm program once and says every line with it', async () => {
+  const started = [];
+  const spawnProgram = (command, args) => {
+    const { EventEmitter } = awaitedEvents;
+    const child = new EventEmitter();
+    child.stdout = new EventEmitter(); child.stdout.setEncoding = () => {};
+    let closed = false;
+    child.stdin = { write: text => { const request = JSON.parse(text); writeFileSync(request.say.out, `RIFF${request.say.text}`);
+      setImmediate(() => child.stdout.emit('data', `${JSON.stringify({ ok: true, out: request.say.out, seconds: 1.5, sample_rate: 24000, took_seconds: 0.2 })}\n`)); },
+      end: () => { closed = true; setImmediate(() => child.emit('exit', 0)); } };
+    started.push({ command, args, closed: () => closed });
+    return child;
+  };
+  const out = path.join(folder, 'many');
+  const lines = [{ line: 1, text: 'One.' }, { line: 2, text: 'Two.' }, { line: 3, text: 'Three.' }];
+  const answer = await sayLines({ lines, voice: 'own-1', voices: [ownRow], out_folder: out, lanes: 2 }, { settings, spawnProgram });
+  assert.equal(started.length, 2);
+  assert.ok(started.every(program => program.args.at(-1) === settings.warm.road && program.closed()));
+  assert.deepEqual(answer.said.map(item => item.line), [1, 2, 3]);
+  for (const item of answer.said) {
+    assert.equal(item.out, path.join(out, `${item.line}.wav`));
+    assert.equal(item.file, makeHashCodeHexFromBytes(readFileSync(item.out)));
+    assert.equal(item.voice.id, 'own-1');
+  }
+  await assert.rejects(sayLines({ lines: [], out_folder: out }, { settings, spawnProgram }));
+  await assert.rejects(sayLines({ lines, voice: 'own-1', voices: [ownRow] }, { settings, spawnProgram }));
 });

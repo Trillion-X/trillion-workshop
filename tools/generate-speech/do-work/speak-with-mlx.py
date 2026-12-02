@@ -5,6 +5,8 @@
 # `programs` rows of read-data/speak.json, run by read-data/speak.mjs (tool:say-with-a-voice-model and tool:voices):
 #
 #   python3 speak-with-mlx.py once                            answers the one JSON request read from standard input
+#   python3 speak-with-mlx.py lines                           answers one JSON request a line, one answer a line, until
+#                                                             standard input ends: the model is loaded once for all of them
 #
 # A request is one of:
 #   { "say": { text, model, takes, speaker?, lang_code?, reference?, reference_text?, out, loudness } }
@@ -23,6 +25,10 @@
 #      out about 9 dB quieter than neutral ones, and a peak above full scale would clip (crackle).
 #   4. It answers one request and ends: a Workshop run is contained in its own folder and ends with the run, so no
 #      server outlives it (the product repo kept one resident server per computer on a socket under the person's home).
+#      `lines` is the same within one run: it answers the requests of the run that started it and ends when that run
+#      closes its standard input. Measured 2026-12-02 00:40 CST on this Mac at load average 75-103 (Qwen3-TTS 1.7B bf16,
+#      GPU): loading the model took 13.8 s and each line 14.8-17.7 s, so a model loaded once a line spent about half its
+#      time loading; the 8-bit model said the same lines in 10.7-15.4 s.
 #
 # AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import json
@@ -130,4 +136,12 @@ def answer(request):
 
 
 if __name__ == '__main__':
-    json.dump(answer(json.loads(sys.stdin.read())), sys.stdout)
+    if len(sys.argv) > 1 and sys.argv[1] == 'lines':
+        # The model's own prints (loading notes) go to standard error, so standard output holds only answers.
+        answers, sys.stdout = sys.stdout, sys.stderr
+        for text in sys.stdin:
+            if text.strip():
+                answers.write(json.dumps(answer(json.loads(text))) + '\n')
+                answers.flush()
+    else:
+        json.dump(answer(json.loads(sys.stdin.read())), sys.stdout)

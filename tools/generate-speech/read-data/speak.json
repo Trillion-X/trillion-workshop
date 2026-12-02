@@ -40,6 +40,7 @@
     }
   ],
   "most_seconds": 300,
+  "warm": {"road": "lines", "lanes": 2, "name": "said-line-{line}-{id8}.wav", "_measured": "2026-12-02 00:40 CST on this Mac at load average 75-103: Qwen3-TTS 1.7B (GPU) took 13.8-15.8 s to load and 10.7-17.7 s a line; three programs at once said three lines in 60 s (21-24 s to load each, 21-29 s a line), about 1.3 times the lines of one program, so two programs share the lines."},
   "loudness": {
     "rms_dbfs": -20,
     "peak": 0.89
@@ -164,6 +165,8 @@
     "default": 1
   },
   "words": {
+    "warm_ended": "The speech program kept for this run ended before it answered.",
+    "needs_out_folder": "Say where the sounds go: out_folder, a folder on this computer.",
     "needs_text": "Give the words to say.",
     "too_long": "That is more than {most} characters to say at once; split it.",
     "no_program": "This computer has no speech model program (mlx-audio), so it cannot make a natural voice.",

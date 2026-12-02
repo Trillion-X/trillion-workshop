@@ -26,7 +26,7 @@
 //   6. Scratch recordings are removed when the function returns. The declared output stays in the private run folder
 //      until the engine keeps it in Files and accepts completion. The original request key replays that process
 //      result and resumes delivery; this producer owns no retry receipt or upload.
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { constants, copyFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -247,4 +247,82 @@ export async function voices(input = {}, _context, { settings = speakSettings(),
     const values = { label: input.label ?? settings.person.own_label, engine: engine.id, reference_text: picked.text, made_from: input.recording, made_at: new Date().toISOString() };
     return { voice: { id, values }, ...kept, said: fill(settings.words.made, { seconds: picked.seconds, name: input.recording, text: picked.text }) };
   } finally { rmSync(folder, { recursive: true, force: true }); }
+}
+
+/**
+ * A speech program kept warm for one run: started once in its `lines` road (do-work/speak-with-mlx.py), so each model is
+ * loaded once and every later request of the run is only generation. `ask` has askSpeaker's shape; `close` ends the
+ * program when the run is done (invariant 6: nothing outlives the run). Requests to one program are answered in order.
+ */
+export function warmSpeaker({ settings = speakSettings(), python = null, models = null, spawnProgram = null } = {}) {
+  const row = settings.programs[0];
+  if (!row) throw said(settings.words.no_program);
+  const found = python ?? (row.search_path ?? []).map(folder => path.join(expand(folder), row.check[0])).find(file => existsSync(file)) ?? row.check[0];
+  const [first, ...args] = row.run.map(part => fill(part, { here: HERE }));
+  const command = first === row.check[0] ? found : first;
+  const child = (spawnProgram ?? spawn)(command, [...args.slice(0, -1), settings.warm.road], { env: speakerEnvironment(row, models), stdio: ['pipe', 'pipe', 'ignore'] });
+  const waiting = [];
+  let buffered = '';
+  let ended = null;
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', chunk => {
+    buffered += chunk;
+    for (let at = buffered.indexOf('\n'); at >= 0; at = buffered.indexOf('\n')) {
+      const text = buffered.slice(0, at); buffered = buffered.slice(at + 1);
+      if (!text.trim()) continue;
+      const next = waiting.shift();
+      try { next?.resolve(JSON.parse(text)); } catch (error) { next?.reject(error); }
+    }
+  });
+  const stop = why => { ended = why; while (waiting.length) waiting.shift().reject(new Error(why)); };
+  child.on('error', error => stop(error?.code === 'ENOENT' ? settings.words.no_program : String(error?.message ?? error)));
+  child.on('exit', () => stop(settings.words.warm_ended));
+  const ask = request => new Promise((resolve, reject) => {
+    if (ended) return reject(new Error(ended));
+    waiting.push({ resolve, reject });
+    child.stdin.write(`${JSON.stringify(withLocalModels(request, models))}\n`);
+  });
+  return { ask, close: () => { if (!ended) child.stdin.end(); } };
+}
+
+/**
+ * Says many lines in one run: { lines: [{ line, text }], voice?, place?, voices?, places?, out_folder, lanes?,
+ * speech_python?, models? } -> { said: [{ line, text, out, file, seconds, took_seconds, voice, engine, produced_by, speed }] }.
+ * `lanes` warm programs (settings.warm.lanes when not given) share the lines, each loading the model once; a line's sound
+ * is written to out_folder/<line>.wav and answered with its BLAKE3 identity, byte length, the day made and its Files name. Any line that cannot be said fails the
+ * whole call with its words (the caller keeps the lines and asks again).
+ */
+export async function sayLines(input, { settings = speakSettings(), spawnProgram = null } = {}) {
+  const lines = Array.isArray(input?.lines) ? input.lines : [];
+  if (!lines.length) throw said(settings.words.needs_text, {}, 400);
+  if (!input?.out_folder) throw said(settings.words.needs_out_folder, {}, 400);
+  const outFolder = expand(input.out_folder);
+  mkdirSync(outFolder, { recursive: true });
+  const person = personFromRows({ voices: input?.voices, places: input?.places }, settings, { place: input?.place ?? null });
+  const lanes = Math.max(1, Math.min(lines.length, Number(input?.lanes ?? settings.warm.lanes) || 1));
+  const python = grants(input)[0]?.program ?? input?.speech_python ?? null;
+  const models = input?.models ?? grants(input).map(grant => grant?.models);
+  const speakers = Array.from({ length: lanes }, () => warmSpeaker({ settings, python, models, spawnProgram }));
+  const said_ = new Array(lines.length);
+  let next = 0;
+  try {
+    await Promise.all(speakers.map(async speaker => {
+      while (next < lines.length) {
+        const at = next++;
+        const { line, text } = lines[at];
+        const out = path.join(outFolder, `${line}.wav`);
+        const made = await sayHere({ text, voice: input?.voice ?? null, place: input?.place ?? null, out }, { settings, ask: speaker.ask, person, allowFallback: input?.allow_fallback === true });
+        const hash = makeHashCodeHasher();
+        let bytes = 0;
+        for await (const piece of createReadStream(out)) { hash.update(piece); bytes += piece.length; }
+        const file = hash.identity();
+        // The day it was made (this computer's own day) and its Files name: /{YYYY-MM-DD}/{original name}, the original
+        // name carrying the first 8 hex of the identity so lines said the same day never clash.
+        const day = new Date().toLocaleDateString('en-CA');
+        said_[at] = { line, text: String(text).trim(), ...made, file, bytes, made_on: day,
+          name: `/${day}/${fill(settings.warm.name, { line, id8: file.slice(3, 11) })}` };
+      }
+    }));
+  } finally { speakers.forEach(speaker => speaker.close()); }
+  return { said: said_ };
 }
