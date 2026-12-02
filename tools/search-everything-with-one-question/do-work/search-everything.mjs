@@ -27,6 +27,7 @@ import { searchIndexPlaces } from '../meaning/read-data/meaning-search.mjs';
 import { embedTexts, searchKeptVectors } from '../meaning/read-data/kept-vectors.mjs';
 
 const config = settings;
+const FILES_IDENTITY = /^(1f|12):[0-9a-f]{64}$/;
 const INDEX_MATCHES = new Set();
 const answers = null;
 const words = value => String(value ?? '').toLocaleLowerCase().replace(/['’]/g, '').match(/[\p{L}\p{N}]+/gu) ?? [];
@@ -150,6 +151,10 @@ export async function searchEverything(input, host = {}) {
         return { id: `file:${hit.file}`, identity: hit.file, key: `file:${hit.file}`, name: hit.name ?? hit.file, path: hit.file, file: hit.file,
           start, end: Number.isFinite(hit.end) ? hit.end : start, timed: Number.isFinite(hit.start), said: hit.text, score: hit.score, source: lane.source,
           address: { path: hit.file, database: hit.database, index_id: hit.index_id, row: hit.row },
+          // Whether the media itself is in Files, never implied by a held transcript: a hit that points at an outside
+          // address (a video page) has no bytes in Files; a Files identity is named for find_file to confirm.
+          media_bytes: FILES_IDENTITY.test(hit.file) ? { in_files: 'named_by_identity', confirm_with: { operation: 'find_file', name_or_identity: hit.file } }
+            : { in_files: false, why: 'the transcript points at an outside address, not a Files identity; only its words are held' },
           evidence: { database: hit.database, index_id: hit.index_id, row: hit.row, match: 'meaning' },
           lane: { ...lane, id: `${lane.id}:${hit.index_id}` } };
       });

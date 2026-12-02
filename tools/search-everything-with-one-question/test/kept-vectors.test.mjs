@@ -18,6 +18,7 @@ test('one hop per database answers ranked timed moments with their file and row'
   const h = host(() => answer([
     { index_id: 'idx:a', place: 'said', row: 'm1', text: 'late contact on the forehand', file: '1f:aa', name: '/Day/one.mp4', start: 12, end: 18, score: 0.71 },
     { index_id: 'idx:a', place: 'said', row: 'm2', text: 'early prep', file: '1f:bb', name: '/Day/two.mp4', start: null, end: null, score: 0.42 },
+    { index_id: 'idx:a', place: 'said', row: 'y1', text: 'forehand contact talk', file: 'https://video.example/watch?v=abc', name: 'A talk', start: 3, end: 9, score: 0.40 },
     { index_id: 'idx:a', missing: 3 },
   ]));
   const out = await searchEverything({ question: 'forehand contact late', kept_vectors_in: [{ database: 'owner_db', computer: 'c1' }], query_vectors: QV }, h);
@@ -25,7 +26,8 @@ test('one hop per database answers ranked timed moments with their file and row'
   assert.equal(h.asked[0].tool, 'tool:run-sql-in-my-database');
   assert.equal(h.asked[0].input.database, 'owner_db');
   assert.equal(h.asked[0].options.pin, 'c1');
-  assert.deepEqual(out.results.map(r => r.identity), ['1f:aa', '1f:bb']);
+  assert.deepEqual(out.results.map(r => r.identity), ['1f:aa', '1f:bb', 'https://video.example/watch?v=abc']);
+  assert.equal(out.results[2].media_bytes.in_files, false, 'a transcript of an outside video never claims the video is held');
   assert.equal(out.results[0].moments[0].start, 12);
   assert.equal(out.results[0].moments[0].end, 18);
   assert.equal(out.results[0].address.row, 'm1');
