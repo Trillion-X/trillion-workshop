@@ -16,8 +16,10 @@
 // Non-Negotiable Invariants:
 //   1. Nothing is published unless social-posts.mjs was asked to publish an approved post; this file never decides that.
 //   2. It holds no session value: `auth.session` is a stand-in, and every request goes through the fetch it is handed.
-//   3. A post needs a title (target options `title`); the subtitle, audience and whether subscribers are emailed come
-//      from the options too, with the place row's default_settings filling what the post leaves out.
+//   3. A post needs a title (target options `title`) and must say whether subscribers are emailed (`send`, true or
+//      false; Dec 1 2026: it was emailed unless told not to, so a post that left it out went to every inbox). The
+//      subtitle and audience come from the options too; the place row's default_settings fill what the post leaves out
+//      (read-data/post-places.json says send: true for Substack, so every post sent through a place says it).
 //   4. A Substack post here carries words only; a post with a video or picture is refused before anything is sent.
 //
 import { SocialError, platformPostRef } from '@opencoredev/social-sdk';
@@ -106,6 +108,7 @@ export function substack({ auth, publication, fetch: send, backend = 'default' }
         if (!String(target.content.text ?? '').trim()) add('content.empty', 'A Substack post needs words.');
         if (target.content.media?.length) add('media.unsupported', 'A Substack post sent here carries words only.');
         if (!String(target.options?.title ?? '').trim()) add('options.title', 'A Substack post needs a title.');
+        if (typeof target.options?.send !== 'boolean') add('options.send', 'say send: true or send: false');
         if (target.schedule) add('schedule.unsupported', 'A Substack post is sent at its time by its own run.');
         return issues;
       },
@@ -127,7 +130,7 @@ export function substack({ auth, publication, fetch: send, backend = 'default' }
         if (draft.id === undefined || draft.id === null) fail('substack.drafts.create', 'Substack kept no draft for this post.');
         const published = await call('substack.drafts.publish', `${origin}/api/v1/drafts/${encodeURIComponent(draft.id)}/publish`, {
           method: 'POST',
-          body: { send: options.send !== false, share_automatically: false },
+          body: { send: options.send === true, share_automatically: false },
           goesPublic: true,
         });
         const url = published.canonical_url ?? (published.slug ? `${origin}/p/${published.slug}` : null);

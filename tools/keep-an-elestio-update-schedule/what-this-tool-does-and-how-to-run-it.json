@@ -6,7 +6,7 @@
         "status": "active",
         "id": "tool:keep-an-elestio-update-schedule",
         "label": "Make an Elestio service's update schedules equal the ones kept for it",
-        "job": "Keep the two update schedules of one Elestio service (its OS updates and its software updates) equal to what its owner keeps as DATA (a computer's row), and say what it changed. With apply false it only reads and says the difference.",
+        "job": "Keep the two update schedules of one Elestio service (its OS updates and its software updates) equal to what its owner keeps as DATA (a computer's row), and say what it changed. Only apply true changes them; with apply missing, null or false it only reads and says the difference.",
         "description": "Give the account email, the project and the service (vm_id), and the schedules to keep: system {enabled, security_only, day, hour, minute} for Elestio's OS updates (its weekly unattended-upgrades run) and app {enabled, day, hour, minute} for its software updates (its weekly watchtower run). Hours are UTC. It signs in with the held elestio-api-key, reads servers/getServerDetails, and sends systemAutoUpdateEnable or systemAutoUpdateDisable, appAutoUpdateEnable or appAutoUpdateDisable for each schedule that differs, then reads back until both are equal (wait_seconds, 120). A schedule not given is only read. Elestio names the system schedule's time RebootDayOfWeek and RebootHour, but it is when updates run: whether that run reboots is the computer's own apt setting (Unattended-Upgrade::Automatic-Reboot), which the computer's row keeps. A container that must keep its pinned image is labelled com.centurylinklabs.watchtower.enable=false itself, so the software schedule can stay on for Elestio's own containers.",
         "input_schema": {
           "type": "object",
@@ -92,7 +92,7 @@
             },
             "apply": {
               "type": "boolean",
-              "description": "false: only read and say the difference."
+              "description": "true: change the schedules. Missing, null or false: only read and say the difference."
             },
             "wait_seconds": {
               "type": "integer",
@@ -342,7 +342,7 @@
             ],
             "shape_read_at": "2026-11-25",
             "output_selector": "$.reason",
-            "contains": "apply was false"
+            "contains": "apply was not true"
           }
         ]
       }

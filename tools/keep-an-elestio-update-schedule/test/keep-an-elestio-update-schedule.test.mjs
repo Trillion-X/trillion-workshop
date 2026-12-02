@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { callFor, checkedSchedule, keepAnElestioUpdateSchedule, schedulesIn } from '../do-work/keep-an-elestio-update-schedule.mjs';
 
-const request = { email: 'owner@example.test', project_id: '90000', vm_id: '170000000', poll_seconds: 1 };
+const request = { email: 'owner@example.test', project_id: '90000', vm_id: '170000000', poll_seconds: 1, apply: true };
 const SYSTEM = { enabled: true, security_only: true, day: 0, hour: 5, minute: 0 };
 const APP = { enabled: true, day: 0, hour: 1, minute: 0 };
 
@@ -73,12 +73,22 @@ test('a schedule switched off is disabled, and one the request does not name is 
   assert.deepEqual(answer.after.system, SYSTEM);
 });
 
-test('apply false only reads and says what differs', async () => {
-  const { answer, asked } = await run(live(), { app: { enabled: false }, apply: false });
-  assert.equal(answer.ok, false);
-  assert.deepEqual(actions(asked), []);
-  assert.match(answer.reason, /apply was false/);
-  assert.deepEqual(answer.still_differs.app, { have: APP, want: { enabled: false } });
+test('only apply true changes a schedule: missing, null and false only read and say what differs', async () => {
+  // Dec 1 2026: `apply !== false` read a missing or null apply as apply. A tool that changes a live thing changes it only
+  // when asked to in so many words.
+  const { apply: _, ...unasked } = request;
+  const { asked: missingAsked, post } = standIn(live());
+  const missing = await keepAnElestioUpdateSchedule({ ...unasked, app: { enabled: false } }, { read: () => 'made-up-token\n', post, ...clock() });
+  const others = await Promise.all([null, false, 'yes', 1].map(apply => run(live(), { app: { enabled: false }, apply })));
+  for (const { answer, asked } of [{ answer: missing, asked: missingAsked }, ...others]) {
+    assert.equal(answer.ok, false);
+    assert.deepEqual(actions(asked), []);
+    assert.match(answer.reason, /apply was not true/);
+    assert.deepEqual(answer.still_differs.app, { have: APP, want: { enabled: false } });
+  }
+  const { answer, asked } = await run(live(), { app: { enabled: false }, apply: true });
+  assert.equal(answer.ok, true);
+  assert.deepEqual(actions(asked), ['appAutoUpdateDisable']);
 });
 
 test('a schedule Elestio never takes is said after wait_seconds', async () => {

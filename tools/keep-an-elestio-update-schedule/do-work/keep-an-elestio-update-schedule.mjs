@@ -13,7 +13,7 @@
 //   false), so this schedule can stay on for Elestio's own containers.
 // 1. trades the vault's Elestio API token (descriptor 4, elestio-api-key) for a session (tool:keep-an-elestio-firewall's signIn);
 // 2. reads the service (servers/getServerDetails: system_AutoUpdate_* and app_AutoUpdate_*);
-// 3. when apply is not false and a schedule differs, sends that schedule's enable (with its fields) or disable;
+// 3. when apply is true (exactly true: missing, null or any other value only reads) and a schedule differs, sends that schedule's enable (with its fields) or disable;
 // 4. reads back every poll_seconds until both are equal, or wait_seconds pass.
 // A schedule the request does not name is only read. The schedules are the caller's DATA (each computer's row); this file holds
 // none of them. Hours and minutes are UTC, as Elestio keeps them. No answer or error carries the token or the session.
@@ -78,7 +78,7 @@ export async function keepAnElestioUpdateSchedule(request, {
 } = {}) {
   const { email, project_id: projectID, vm_id: vmID } = request;
   const want = { system: checkedSchedule(request.system, 'system'), app: checkedSchedule(request.app, 'app') };
-  const apply = request.apply !== false;
+  const apply = request.apply === true;
   const waitMs = (request.wait_seconds ?? 120) * 1000;
   const pollMs = (request.poll_seconds ?? 5) * 1000;
 
@@ -111,7 +111,7 @@ export async function keepAnElestioUpdateSchedule(request, {
   }
   const left = owed(after);
   const ok = left.length === 0;
-  const reason = ok ? null : !apply ? 'apply was false: nothing was sent' : `${left.join(' and ')} still differ${left.length === 1 ? 's' : ''} after ${Math.round(waitMs / 1000)} s`;
+  const reason = ok ? null : !apply ? 'apply was not true: nothing was sent' : `${left.join(' and ')} still differ${left.length === 1 ? 's' : ''} after ${Math.round(waitMs / 1000)} s`;
   return {
     ok,
     vm_id: String(vmID),

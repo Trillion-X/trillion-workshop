@@ -13,7 +13,7 @@ Why: on Nov 25 2026 both Elestio computers' rows took over their reboot (`99-no-
 | Compare | Each schedule the request names (`system`, `app`); one it does not name is only read. |
 | Send | `servers/DoActionOnServer` with `systemAutoUpdateEnable` (its security-only flag and time) or `systemAutoUpdateDisable`, and `appAutoUpdateEnable` (its time) or `appAutoUpdateDisable`. |
 | Read back | Every `poll_seconds` until both are equal, or `wait_seconds` (120). |
-| `apply: false` | Reads and answers the difference; sends nothing. |
+| `apply: true` | Changes the schedules. Without it (missing, null, false or any other value) the tool reads and answers the difference and sends nothing. |
 
 Elestio names the system schedule's time `RebootDayOfWeek` and `RebootHour`, but it is when its weekly `unattended-upgrades` run starts (the computer's root crontab). Whether that run reboots is the computer's own apt setting, `Unattended-Upgrade::Automatic-Reboot`, which the computer's row keeps. The software schedule is Elestio's weekly watchtower run; a container that must keep its pinned image carries `com.centurylinklabs.watchtower.enable=false` itself, so the schedule can stay on for Elestio's own containers (its proxy and mail relay). Hours are UTC, as Elestio keeps them.
 
