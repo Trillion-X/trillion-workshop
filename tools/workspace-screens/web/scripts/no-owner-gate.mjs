@@ -13,16 +13,15 @@
 //   2. The baseline (scripts/no-owner-baseline.json) is the set of addresses known when the gate was written. It may only
 //      shrink: an address not in it is added (refused), and an address in it that is gone is also refused until the
 //      baseline is shrunk (`--shrink`). Ports remove addresses; nothing adds one.
-//   3. The check is the same in the build (build-workspace.mjs) and in the test (test/no-owner-gate.test.mjs).
+//   3. The test and command-line report scan the same source files.
 //
 // Usage: node scripts/no-owner-gate.mjs [--shrink | --write-baseline]
 
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installedModules, workshopRoot } from './installed-modules.mjs';
 import { toolFolders } from './tool-folders.mjs';
-import { screenModuleSpecs } from './screen-modules.mjs';
 import { offeredRows } from '../../../../tools/keep-and-wake-ai-sessions-on-this-computer/src/workspace/offered-screens.mjs';
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -69,11 +68,21 @@ export function reachableFiles(entries, workshop) {
   return [...seen];
 }
 
-/** The screen modules the build bundles, as files: the same specs and offered rows the build reads (build-workspace.mjs). */
+// This is a source check. Inspect the legacy declarations while old screens still have declarations until
+// they are retired; no builder reads from this list.
 export function screenModuleFiles(workshop = workshopRoot(WEB)) {
   const folders = toolFolders(undefined, WEB, installedModules(WEB), { 'trillion-workshop': workshop });
-  const offered = offeredRows(workshop).filter(row => { try { return folders.packageDir(row.screen?.module?.package ?? ''); } catch { return false; } });
-  return screenModuleSpecs(folders.rowFiles, offered).map(spec => join(folders.packageDir(spec.package), spec.entry));
+  const declared = folders.rowFiles.flatMap(path => (statSync(path).isDirectory()
+    ? readdirSync(path).filter(name => name.endsWith('.json')).map(name => join(path, name))
+    : [path]).flatMap(file => (JSON.parse(readFileSync(file, 'utf8')).records ?? []).map(row => row.payload)));
+  return [...new Set([...declared, ...offeredRows(workshop)].flatMap(row => {
+    const module = row?.screen?.kind === 'module' && row.screen.module;
+    if (typeof module?.package !== 'string' || typeof module.entry !== 'string') return [];
+    try { return [join(folders.packageDir(module.package), module.entry)]; } catch (error) {
+      if (declared.includes(row)) throw error;
+      return [];
+    }
+  }))];
 }
 
 /** The address a `/work/api/` string names: its path up to a query or a `${` (a part only known when the page runs, named

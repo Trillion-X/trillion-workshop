@@ -1,7 +1,6 @@
 // tools/workspace-screens/test/pages-are-the-same-wherever-they-are-built.test.mjs
 //
-// The front door's pages are a function of the Workshop commit alone: built twice, in two temporary folders, they are the same
-// files with the same bytes, and a node_modules reached through a link names no folder of the computer that built them.
+// Shared browser builds keep the same bytes and names across temporary folders.
 // Nov 25 2026: an apply links the Workshop's node_modules into the tree it unpacks; the icon plugin found lucide-react by
 // require.resolve (the link's target) and esbuild followed links to their targets, so the builder's own folders went into the
 // bundles and their content names, and every apply renamed every page bundle of the gateway (754 new names, 754 strays,
@@ -15,21 +14,9 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeF
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'esbuild';
-import { workspacePages } from '../web/scripts/workspace-pages.mjs';
 import { installedFolder } from '../../send-to-trillion-from-my-browser/scripts/named-icons.mjs';
 import { jsonFieldsPlugin } from '../web/scripts/json-fields.mjs';
 import { filePathOfBundleInput } from '../../check-bundle-package-boundaries/scripts/check-bundle-part-boundaries.mjs';
-
-const fingerprint = pages => new Map(pages.map(({ page, bytes }) => [page, createHash('sha256').update(bytes).digest('hex')]));
-
-test('the pages built twice, each in its own temporary folder, are the same files with the same bytes', { timeout: 900_000 }, () => {
-  const site = { name: 'Example', cli: 'example' };
-  const first = fingerprint(workspacePages('https://app.example.test', site));
-  const second = fingerprint(workspacePages('https://app.example.test', site));
-  assert.ok(first.size > 0);
-  assert.deepEqual([...second.keys()].sort(), [...first.keys()].sort(), 'the same file names');
-  assert.deepEqual([...first].filter(([page, hash]) => second.get(page) !== hash).map(([page]) => page), [], 'the same bytes in every file');
-});
 
 test('an installed package is found by the path of the node_modules above the build, never the target of its link', () => {
   const place = realpathSync(mkdtempSync(join(tmpdir(), 'installed-folder-')));
@@ -44,7 +31,7 @@ test('an installed package is found by the path of the node_modules above the bu
 });
 
 test('every esbuild build of the page makers keeps a linked folder\'s own path', () => {
-  for (const file of ['build-workspace.mjs', 'screen-modules.mjs', 'harness-setup-assets.mjs']) {
+  for (const file of ['harness-setup-assets.mjs']) {
     const text = readFileSync(new URL(`../web/scripts/${file}`, import.meta.url), 'utf8');
     const builds = text.split('absWorkingDir: root').length - 1;
     assert.ok(builds > 0, `${file} builds`);

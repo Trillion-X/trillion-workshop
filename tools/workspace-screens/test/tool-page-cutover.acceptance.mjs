@@ -21,6 +21,7 @@ test('C1: a page build does not gather screen offers or other tools’ screen mo
     'scripts/screen-modules.mjs': /\b(?:screenModuleSpecs|buildScreenModules)\b/,
     'scripts/workspace-pages.mjs': /\b(?:toolScreenSurfaces|readScreenModules)\(/,
     'members-page/build.mjs': /\bregistryTextOf\(screenModulesOf\(/,
+    'examples/standalone-workspace/entry.ts': /\bimport .*?-screen-mount/,
   };
   const violations = Object.entries(gathering)
     .filter(([file, pattern]) => pattern.test(read(file)))

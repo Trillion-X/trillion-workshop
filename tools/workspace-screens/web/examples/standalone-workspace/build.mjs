@@ -1,13 +1,10 @@
 // examples/standalone-workspace/build.mjs
 //
-// Builds the standalone example page with esbuild, the way the Workshop's workspace build bundles its page script: the
-// arrangement's compiled math and the composition engine's bytes are the committed modules (tools/build-engine-modules-for-web-hosts),
-// served as files beside the page. Output: the folder named by the first argument, or a folder in the system temp folder.
+// Builds a single example entry with esbuild. The arrangement's math is a separately built module.
 //   node tools/workspace-screens/web/examples/standalone-workspace/build.mjs [outDir]
 // buildPage({ entry, out }) builds any page entry the same way (the records test builds its own entry this way).
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { compile } from '@tailwindcss/node';
-import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, transform } from 'esbuild';
@@ -32,7 +29,6 @@ const aliases = {
   setup(builder) {
     builder.onResolve({ filter: /^screen-arrangement-in-the-page$/ }, () => ({ path: join(modules, 'screen-arrangement/screen_arrangement.js') }));
     builder.onResolve({ filter: /^screen-arrangement-bytes$/ }, () => ({ path: join(modules, 'screen-arrangement/screen_arrangement_bg.wasm') }));
-    builder.onResolve({ filter: /^composition-engine-bytes$/ }, () => ({ path: join(modules, 'composition-engine/composition_engine.wasm') }));
     builder.onResolve({ filter: /^trillion-workshop\/(.*)$/ }, args => ({ path: join(root, args.path.slice('trillion-workshop/'.length)) }));
     // The page's own `#` imports (web/package.json) for files outside web/, which esbuild resolves from their own package.
     // Files the Workshop keeps beside the page under another folder (the page's build answers them the same way).
@@ -44,9 +40,8 @@ const aliases = {
   },
 };
 
-// html, files and plugins let a page of its own (members-page) use this build: its shell, the files it copies beside it, and its
-// own esbuild plugins. Without them the example's shell, sample lesson and plugins are used, as before.
-export async function buildPage({ entry, out, html = join(here, 'index.html'), files = [[join(here, 'sample-lesson.webm'), 'sample-lesson.webm']], plugins = [] }) {
+// Tests pass one entry, with optional fixtures beside it.
+export async function buildPage({ entry, out, html = join(here, 'index.html'), files = [], plugins = [] }) {
   const barrels = barrelImportsPlugin(tools);
   mkdirSync(out, { recursive: true });
   // The shipped tours, one JSON file per tour, as the page fetches them (build-workspace.mjs writes them the same way).
@@ -93,8 +88,4 @@ export async function buildPage({ entry, out, html = join(here, 'index.html'), f
   // The bundle's metafile, so a caller can list the packages the page ships (scripts/open-source-notices.mjs).
   return result.metafile;
 
-}
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  await buildPage({ entry: join(here, 'entry.ts'), out: resolve(process.argv[2] ?? join(tmpdir(), 'standalone-workspace-page')) });
 }
