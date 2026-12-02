@@ -416,7 +416,8 @@
           "records": {
             "fd": 3,
             "runs": [
-              "tool:words-as-picture-vector"
+              "tool:words-as-picture-vector",
+              "tool:run-sql-in-my-database"
             ]
           }
         },
@@ -1616,7 +1617,8 @@
           "records": {
             "fd": 3,
             "runs": [
-              "tool:words-as-picture-vector"
+              "tool:words-as-picture-vector",
+              "tool:run-sql-in-my-database"
             ]
           }
         },

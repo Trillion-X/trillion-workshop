@@ -5,6 +5,7 @@
   "no_lists_because": "It names no list: it asks every kind of record and the file names the same question from the records and files you hand in and answers one merged ranking. The caller reads them from your own store and hands them in as `records` and `files`; the run reads no store.",
   "workflows": [],
   "tools": [
+    "tool:run-sql-in-my-database",
     "tool:search-everything-in-a-small-container",
     "tool:search-everything-with-one-question",
     "tool:words-as-picture-vector"

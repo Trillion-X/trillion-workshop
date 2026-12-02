@@ -75,12 +75,13 @@ test('the rows declare the records and files they are handed, no store right, no
     assert.ok(row.input_schema.properties.records && row.input_schema.properties.files || id === 'tool:search-one-of-my-lists' && row.input_schema.properties.records, `${id} takes records`);
     assert.ok(!JSON.stringify(row).includes('"records:'), `${id} names no records method`);
     assert.ok(!JSON.stringify(row).includes('"stored"'), `${id} has no stored field`);
-    // A row whose host runs the picture query encoder keeps that one ability (another tool's run); every other row runs
-    // the plain function runner and is handed nothing but its input.
+    // A row whose host runs other tools keeps exactly two abilities (another tool's run): the picture query encoder and the
+    // owner database reader the kept-vectors lane asks; every other row runs the plain function runner and is handed nothing
+    // but its input.
     const runs = row.invoke.records?.runs;
     if (runs) {
       assert.deepEqual(Object.keys(row.invoke.records).sort(), ['fd', 'runs'], `${id} is handed only the run of another tool`);
-      assert.deepEqual(runs, ['tool:words-as-picture-vector'], `${id} may run only the picture query encoder`);
+      assert.deepEqual(runs, ['tool:words-as-picture-vector', 'tool:run-sql-in-my-database'], `${id} may run only the picture query encoder and the owner database reader`);
     } else {
       assert.equal(row.invoke.records, undefined, `${id} is handed no door`);
       assert.equal(row.invoke.run[1], '/opt/workflows/do-work/run-a-function.mjs', `${id} runs the function runner`);
