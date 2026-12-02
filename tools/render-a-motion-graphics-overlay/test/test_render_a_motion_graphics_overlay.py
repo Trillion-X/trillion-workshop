@@ -40,6 +40,57 @@ def request(out, events, duration_s=2.0, canvas=(640, 360), **extra):
 STRIP = {'type': 'strip', 'id': 'line', 'text': 'made-up words', 'font': 'typewriter', 'size': 34, 'paper': 'white', 'pos': [160, 150], 'at': 0.2}
 
 
+class ChipsAndBoxedWords(unittest.TestCase):
+    """pill and boxed_words: a chip in its fill colour, and caption words in a box, said words in ink, words to come dimmer"""
+
+    def still(self, out, events, t):
+        code, answer, p = run(request(out, events, duration_s=2.0, stills=[t], spec_extra={'still_bg': 'none', 'still_format': 'png', 'subtitles': False}))
+        self.assertEqual(code, 0, p.stderr[-800:] + p.stdout[-400:])
+        return np.asarray(Image.open(answer['result']['stills'][0]).convert('RGBA')).astype(int)
+
+    def test_a_pill_is_drawn_in_its_fill_from_at_until_out(self):
+        chip = {'type': 'pill', 'id': 'chip', 'text': 'made-up', 'size': 20, 'fill': '#008000', 'ink': 'white', 'height': 36, 'pad_x': 14,
+                'pos': [320, 100], 'anchor': 'center', 'at': 0.3, 'out': 1.2, 'fade_s': 0.1}
+        with tempfile.TemporaryDirectory() as out:
+            before, during, after = (self.still(os.path.join(out, str(t)), [chip], t) for t in (0.1, 0.8, 1.6))
+        self.assertEqual(during[118, 290][:3].tolist(), [0, 128, 0], 'the fill colour inside the pill')
+        self.assertEqual((before[..., 3].max(), after[..., 3].max()), (0, 0), 'nothing before at or after out and its fade')
+        cols = np.where(during[..., 3].max(axis=0) > 0)[0]
+        self.assertAlmostEqual((cols.min() + cols.max()) / 2, 320, delta=1.5, msg='anchored at its centre')
+
+    def test_boxed_words_light_the_said_words_and_group_by_the_rule(self):
+        cap = {'type': 'boxed_words', 'id': 'cap', 'text': 'one two three four five', 'times': [0.2, 0.5, 0.8, 1.1, 1.4], 'out': 1.8,
+               'size': 22, 'fill': 'white', 'ink': '#000000', 'upcoming': '#ff0000', 'height': 40, 'pad_x': 12, 'radius': 10,
+               'center_x': 320, 'bottom': 300, 'group': {'max_words': 3, 'break_after': '.', 'hold_s': 0.25}}
+        with tempfile.TemporaryDirectory() as out:
+            first = self.still(os.path.join(out, 'a'), [cap], 0.6)
+            second = self.still(os.path.join(out, 'b'), [cap], 1.2)
+        def inks(im):
+            box = im[260:300]
+            rgb = box[..., :3][box[..., 3] > 200]
+            black = int(((rgb < 60).all(axis=1)).sum())
+            red = int(((rgb[:, 0] > 180) & (rgb[:, 1] < 80) & (rgb[:, 2] < 80)).sum())
+            return black, red
+        b1, r1 = inks(first)
+        self.assertGreater(b1, 20, 'said words in ink')
+        self.assertGreater(r1, 20, 'the word still to come in the upcoming colour')
+        b2, r2 = inks(second)
+        self.assertGreater(r2, 20, 'the second group opens with five still to come')
+        self.assertEqual(second[299, 320][3], 255, 'the box sits on its bottom line')
+
+    def test_a_caption_with_a_time_short_or_wider_than_the_safe_area_stops_by_name(self):
+        cap = {'type': 'boxed_words', 'id': 'cap', 'text': 'one two', 'times': [0.2], 'out': 1.0, 'size': 22, 'center_x': 320, 'bottom': 300}
+        with tempfile.TemporaryDirectory() as out:
+            code, answer, p = run(request(out, [cap], stills=[0.5], spec_extra={'still_bg': 'none', 'still_format': 'png'}))
+            self.assertNotEqual(code, 0)
+            self.assertIn('one time per word', p.stdout + p.stderr)
+            wide = {**cap, 'text': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'times': [0.2]}
+            code, answer, p = run(request(out, [wide], stills=[0.5], spec_extra={'still_bg': 'none', 'still_format': 'png'}))
+            self.assertNotEqual(code, 0)
+            self.assertIn('cap-0-1', p.stdout + p.stderr)
+            self.assertIn('title-safe', p.stdout + p.stderr)
+
+
 class Render(unittest.TestCase):
     def test_a_spec_renders_an_overlay_with_alpha_its_sound_and_timeline(self):
         with tempfile.TemporaryDirectory() as out:

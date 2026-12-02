@@ -2,7 +2,7 @@
 
 Draws the animated graphics that go over a piece of video. A **spec** is a timed list of events (`{type, at, ...}`):
 torn paper strips and cards, typed and kinetic words, count-ups, charts and nutrition labels, marker circles and
-underlines, cut-out photos, footage insets, endcards and more. The render writes:
+underlines, cut-out photos, footage insets, endcards, chips (`pill`), reel captions in a box with said words lit (`boxed_words`) and more. The render writes:
 
 - `overlay.mov`: ProRes 4444 with alpha.
 - `sound.wav`: its sound stem, with the voice when the spec mixes one.
