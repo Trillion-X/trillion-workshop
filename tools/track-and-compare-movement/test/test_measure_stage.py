@@ -95,8 +95,55 @@ class MeasureStage(unittest.TestCase):
         self.written[:] = []
         self.job["stroke_side_rules"] = {"camera_target_offset_deg": 80}
         got = m.measure(self.job)
-        self.assertEqual((got["measured"], got["read"]), (2, 0))
+        self.assertEqual((got["measured"], got["read"], got["contacts_reused"]), (2, 0, 2))   # a rule is not the hit
         self.assertTrue({r["fingerprint"] for r in self.written if r["fact"] == "swing"}.isdisjoint(old))  # new rows beside
+
+    def test_a_changed_hand_reads_again_and_reuses_every_contact(self):
+        m.measure(self.job)
+        with open(os.path.join(self.work, "measured-rows.json"), "w") as f:
+            json.dump(self.written, f)
+        before = self.measured()["targets"][m.key(T)]["swings"]["0"]["contact"]
+        self.written[:], self.calls = [], []
+        self.job["targets"][0]["hand"] = "left"
+        got = m.measure(self.job)
+        self.assertEqual((got["measured"], got["read"], got["contacts_reused"], self.calls), (1, 1, 1, []))  # no sound, no pictures
+        swing = self.measured()["targets"][m.key(T)]["swings"]["0"]
+        self.assertEqual(swing["contact"], before)
+        self.assertEqual(self.measured()["targets"][m.key(T)]["recording"]["hand"], "left")
+
+    def test_rows_without_a_contact_fingerprint_lend_their_contact_to_another_hand(self):
+        m.measure(self.job)
+        for r in self.written:
+            (r["value"] or {}).pop("contact_fp", None)          # rows kept before contacts had their own fingerprint
+        with open(os.path.join(self.work, "measured-rows.json"), "w") as f:
+            json.dump(self.written, f)
+        self.written[:], self.calls = [], []
+        self.job["targets"][0]["hand"] = "left"
+        got = m.measure(self.job)
+        self.assertEqual((got["measured"], got["contacts_reused"], self.calls), (1, 1, []))
+
+    def test_a_new_contact_setting_measures_the_contact_again(self):
+        m.measure(self.job)
+        with open(os.path.join(self.work, "measured-rows.json"), "w") as f:
+            json.dump(self.written, f)
+        self.calls = []
+        self.job["contact_audio_lag_s"] = {"target": 0.07, "reference": 0.09}
+        got = m.measure(self.job)
+        self.assertEqual((got["measured"], got.get("contacts_reused", 0), self.calls), (1, 0, ["contact_moment.py"]))
+
+    def test_several_recordings_at_once_give_the_same_facts(self):
+        more = [dict(T, identity="1f:" + c * 64, path=f"/{c}.mp4") for c in "cdef"]
+        for clip in more:
+            with open(os.path.join(self.work, "targets-index", f"{m.key(clip)}.desc.json"), "w") as f:
+                json.dump({"salience_fp": "default", "windows": [WINDOW]}, f)
+            with open(m.kp_of(self.job, "targets", m.key(clip)), "w") as f:
+                json.dump(track(850), f)
+        self.job["targets"] += more
+        self.job["measure_parallel"] = 3
+        got = m.measure(self.job)
+        self.assertEqual((got["measured"], len(self.calls)), (6, 6))
+        self.assertEqual(set(self.measured()["targets"]), {m.key(c) for c in self.job["targets"]})
+        self.assertEqual(sorted(r["fact"] for r in self.written).count("recording"), 6)
 
     def test_a_refusal_perceive_met_is_kept(self):
         self.job["targets"].append({"path": "/x.mp4", "identity": "1f:" + "c" * 64, "seconds": 4.2})

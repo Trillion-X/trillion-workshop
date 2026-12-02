@@ -359,6 +359,19 @@ def reading_fingerprint(job, side, clip, pfp):
         "marks": (job.get("contact_marks") or {}).get(clip.get("identity"), [])})
 
 
+def contact_fingerprint(job, side, clip, pfp):
+    """What a swing's contact depends on: its perception (the window), its side's contact settings and a person's marks
+    on the recording. Not the playing hand, the stroke rules or the people: those change the reading, never the hit."""
+    sys.path.insert(0, HERE)
+    import measured_facts
+    name = "target" if side == "targets" else "reference"
+    return measured_facts.fingerprint({
+        "perception": pfp,
+        "contact": {"tolerance_s": (job.get("contact_tolerance_s") or {}).get(name, 0.25),
+                    "audio_lag_s": (job.get("contact_audio_lag_s") or {}).get(name, 0.0)},
+        "marks": (job.get("contact_marks") or {}).get(clip.get("identity"), [])})
+
+
 def contact_of(job, side, clip, window, sound=None):
     """One swing's contact: a person's mark inside the window (the one nearest the wrist peak), else
     contact_moment.py (the hit's sound less the side's audio lag, else the wrist peak). Says its source.
@@ -496,59 +509,92 @@ def measure(job):
         kept = kept_sounds(job, [c.get("identity") for side in ("targets", "references") for c in job[side]])
     except RuntimeError:
         kept = {}
+    # a swing's contact depends on its window, its recording's sound, its side's contact settings and a person's marks,
+    # never on the playing hand, the stroke rules or the people: a contact measured under any reading is read back here
+    # by its own fingerprint, so changing what a reading depends on reads no Files bytes for contacts
+    known_contacts = {(i, (v or {}).get("contact_fp"), (v or {}).get("t0"), (v or {}).get("t1"), (v or {}).get("peak_t")):
+                      v["contact"] for (i, f, part, fp), v in have.items()
+                      if f == "swing" and (v or {}).get("contact_fp") and (v or {}).get("contact") is not None}
+    lock = threading.Lock()
+
+    def measure_clip(side, index, refused, clip):
+        ident, k = clip.get("identity"), key(clip)
+        desc_path, kp_path = os.path.join(index, f"{k}.desc.json"), os.path.join(index, "_work", f"{k}.kp.json")
+        if (ident, "perception", "", pfp) not in have and ident in refused:
+            with lock:
+                new.append(row(ident, "perception", "", pfp, {"refused": refused[ident], "duration_s": clip.get("seconds")}))
+                counts["refused"] += 1
+            return
+        if not os.path.exists(desc_path):
+            return
+        if (ident, "perception", "", pfp) not in have:
+            with lock:
+                to_keep.append((clip, desc_path, kp_path))
+        rfp = reading_fingerprint(job, side, clip, pfp)
+        record = have.get((ident, "recording", "", rfp))
+        if record is not None:
+            swings = {part: v for (i, f, part, fp), v in have.items() if i == ident and f == "swing" and fp == rfp}
+            with lock:
+                counts["read"] += 1
+        else:
+            desc, kp = read(desc_path), read(kp_path)
+            windows = desc.get("windows", [])
+            cfp = contact_fingerprint(job, side, clip, pfp)
+            # rows made before contacts carried their own fingerprint: the same reading with only the hand different
+            # (an unchanged perception, contact settings, marks, rules and people) measured the same contact
+            other_hands = {reading_fingerprint(job, side, dict(clip, hand=h), pfp) for h in (None, "left", "right")} - {rfp}
+            legacy = {((v or {}).get("t0"), (v or {}).get("t1"), (v or {}).get("peak_t")): v.get("contact")
+                      for (i, f, part, fp), v in have.items() if i == ident and f == "swing" and fp in other_hands}
+            known = {w: known_contacts.get((ident, cfp, window["t0"], window["t1"], window["peak_t"]))
+                     or legacy.get((window["t0"], window["t1"], window["peak_t"]))
+                     for w, window in enumerate(windows)}
+            swings = {}
+            try:
+                # the sound is read only when some window's contact is not already known
+                sound = sound_of(job, clip, kept) if any(c is None for c in known.values()) else None
+
+                def one(w_window):
+                    w, window = w_window
+                    reading = stroke_side.read_stroke(kp, window, clip.get("hand"), clip.get("forehand_side"), rules) \
+                        if readable(clip) else None
+                    heading = window.get("heading") or {}
+                    return str(w), {"t0": window["t0"], "t1": window["t1"], "peak_t": window["peak_t"],
+                                    "full_swing": window.get("full_swing"),
+                                    "heading": {"traj": heading.get("traj"), "conf": heading.get("conf")},
+                                    "camera": stroke_side.camera_of(window, rules), "reading": reading,
+                                    "contact": known[w] if known[w] is not None else contact_of(job, side, clip, window, sound),
+                                    "contact_fp": cfp,
+                                    "people": clip.get("people") or [], "date": clip.get("date"), "name": clip.get("name")}
+                # a recording's windows several at once (job.contact_parallel, default 8): each is one small read
+                # of the kept sound, and only a window where motion could change its contact reads pictures
+                with ThreadPoolExecutor(max_workers=max(1, int(job.get("contact_parallel") or 8))) as pool:
+                    swings = dict(pool.map(one, enumerate(windows)))
+            except files_stream.StreamFailure as error:
+                with lock:
+                    stream_failed.append({"identity": ident, "name": clip.get("name"), "why": str(error)})
+                return
+            sides = sorted({(s["reading"] or {}).get("forehand_side") for s in swings.values()} - {None})
+            record = {"name": clip.get("name"), "people": clip.get("people") or [], "date": clip.get("date"),
+                      "hand": clip.get("hand"), "windows": len(swings),
+                      "forehand_side": sides[0] if len(sides) == 1 else None, "forehand_sides_seen": sides,
+                      "cameras": sorted({s["camera"]["class"] for s in swings.values()})}
+            with lock:
+                new.extend(row(ident, "swing", part, rfp, value) for part, value in swings.items())
+                new.append(row(ident, "recording", "", rfp, record))
+                counts["measured"] += 1
+                counts["contacts_reused"] = counts.get("contacts_reused", 0) + sum(1 for c in known.values() if c is not None)
+        with lock:
+            out[side][k] = {"identity": ident, "perception_fp": pfp, "reading_fp": rfp, "recording": record, "swings": swings}
+
+    # several recordings at once (job.measure_parallel, default 4): a recording's time is mostly waiting on its sound
+    # and its picture windows, so the width is set by what the computer and the Files road sustain, not by the CPU
     for side in ("targets", "references"):
         index = os.path.join(job["work"], f"{side}-index")
         refusals = os.path.join(job["work"], f"{side}-refused.json")
         refused = {f["identity"]: f["why"] for f in (read(refusals) if os.path.exists(refusals) else [])}
-        for clip in job[side]:
-            ident, k = clip.get("identity"), key(clip)
-            desc_path, kp_path = os.path.join(index, f"{k}.desc.json"), os.path.join(index, "_work", f"{k}.kp.json")
-            if (ident, "perception", "", pfp) not in have and ident in refused:
-                new.append(row(ident, "perception", "", pfp, {"refused": refused[ident], "duration_s": clip.get("seconds")}))
-                counts["refused"] += 1
-                continue
-            if not os.path.exists(desc_path):
-                continue
-            if (ident, "perception", "", pfp) not in have:
-                to_keep.append((clip, desc_path, kp_path))
-            rfp = reading_fingerprint(job, side, clip, pfp)
-            record = have.get((ident, "recording", "", rfp))
-            if record is not None:
-                swings = {part: v for (i, f, part, fp), v in have.items() if i == ident and f == "swing" and fp == rfp}
-                counts["read"] += 1
-            else:
-                desc, kp = read(desc_path), read(kp_path)
-                swings = {}
-                try:
-                    sound = sound_of(job, clip, kept)
-
-                    def one(w_window):
-                        w, window = w_window
-                        reading = stroke_side.read_stroke(kp, window, clip.get("hand"), clip.get("forehand_side"), rules) \
-                            if readable(clip) else None
-                        heading = window.get("heading") or {}
-                        return str(w), {"t0": window["t0"], "t1": window["t1"], "peak_t": window["peak_t"],
-                                        "full_swing": window.get("full_swing"),
-                                        "heading": {"traj": heading.get("traj"), "conf": heading.get("conf")},
-                                        "camera": stroke_side.camera_of(window, rules), "reading": reading,
-                                        "contact": contact_of(job, side, clip, window, sound),
-                                        "people": clip.get("people") or [], "date": clip.get("date"), "name": clip.get("name")}
-                    # a recording's windows several at once (job.contact_parallel, default 8): each is one small read
-                    # of the kept sound, and only a window where motion could change its contact reads pictures
-                    with ThreadPoolExecutor(max_workers=max(1, int(job.get("contact_parallel") or 8))) as pool:
-                        swings = dict(pool.map(one, enumerate(desc.get("windows", []))))
-                except files_stream.StreamFailure as error:
-                    stream_failed.append({"identity": ident, "name": clip.get("name"), "why": str(error)})
-                    continue
-                new.extend(row(ident, "swing", part, rfp, value) for part, value in swings.items())
-                sides = sorted({(s["reading"] or {}).get("forehand_side") for s in swings.values()} - {None})
-                record = {"name": clip.get("name"), "people": clip.get("people") or [], "date": clip.get("date"),
-                          "hand": clip.get("hand"), "windows": len(swings),
-                          "forehand_side": sides[0] if len(sides) == 1 else None, "forehand_sides_seen": sides,
-                          "cameras": sorted({s["camera"]["class"] for s in swings.values()})}
-                new.append(row(ident, "recording", "", rfp, record))
-                counts["measured"] += 1
-            out[side][k] = {"identity": ident, "perception_fp": pfp, "reading_fp": rfp, "recording": record, "swings": swings}
+        with ThreadPoolExecutor(max_workers=max(1, int(job.get("measure_parallel") or 4))) as clips_pool:
+            for failure in clips_pool.map(lambda clip: measure_clip(side, index, refused, clip), job[side]):
+                pass
 
     def kept_outputs(item):
         """The pose track and descriptor kept in Files under date names; their identities, or why not."""
