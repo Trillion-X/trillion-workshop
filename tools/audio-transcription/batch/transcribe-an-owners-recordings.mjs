@@ -155,7 +155,7 @@ export async function transcribeRecordings(input, deps = {}) {
       .then(r => { if (r.error) throw new Error(r.error); return { ...JSON.parse(readFileSync(out, 'utf8')), seconds: r.seconds }; });
   }
   const source = `whisper ${model} over the recording's sound read by ranges (tools/audio-transcription transcribe-an-owners-recordings)`;
-  const counts = { done: 0, failed: 0, skipped: 0, read_bytes: 0, sounds_kept: 0, sounds_not_smaller: 0, sounds_not_kept: 0 };
+  const counts = { done: 0, failed: 0, skipped: 0, damaged: 0, read_bytes: 0, sounds_kept: 0, sounds_not_smaller: 0, sounds_not_kept: 0 };
   // A sound made here is kept once, one keep at a time: its compact file by the direct send road, then its things row in the
   // owner's database.
   const keepFile = deps.keepFile ?? (async (path, job, ending) => {
@@ -210,7 +210,13 @@ export async function transcribeRecordings(input, deps = {}) {
         if (resultValue(await read.call('read_file_results', { identity: job.identity, kind: 'sound-track' }).catch(() => null))?.present === false) { counts.skipped += 1; continue; }
         const shape = keep[job.owner_db];
         if (!shape) throw new Error(`keep names no shape for ${job.owner_db}`);
-        const kept = (await sql(job.owner_db, [{ sql: "select identity, facts from things where kind = 'recording_sound' and facts->>'source_identity' = $1 limit 1", params: [job.identity] }], 'rollback')).rows?.[0]?.rows?.[0];
+        // One lookup: the owner's kept sound of this recording, and whether the owner marked the recording damaged (facts.damaged
+        // on its things row, for example a file with no sample index): a damaged one is skipped, never read again.
+        const looked = (await sql(job.owner_db, [
+          { sql: "select identity, facts from things where kind = 'recording_sound' and facts->>'source_identity' = $1 limit 1", params: [job.identity] },
+          { sql: "select facts->'damaged' as damaged from things where identity = $1 and facts ? 'damaged' limit 1", params: [job.identity] }], 'rollback')).rows ?? [];
+        if (looked[1]?.rows?.[0]?.damaged) { counts.damaged += 1; continue; }
+        const kept = looked[0]?.rows?.[0];
         let readBytes;
         if (kept?.identity) {
           const found = await read.call('find_file', { name_or_identity: kept.identity });

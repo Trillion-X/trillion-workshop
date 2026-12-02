@@ -141,6 +141,22 @@ test('a pause file starts no new recording and lets the one reading finish', asy
   } finally { rmSync(state, { recursive: true, force: true }); }
 });
 
+test('a recording its owner marked damaged is skipped and never read', async () => {
+  const state = mkdtempSync(join(tmpdir(), 'transcribe-'));
+  try {
+    const made = [];
+    const read = async () => { throw new Error('no read expected'); };
+    read.call = async () => ({ results: [] });
+    const sql = async (db, statements) => (/recording_sound/.test(statements[0].sql)
+      ? { rows: [{ rows: [] }, { rows: statements[1].params[0] === ID(1) ? [{ damaged: { reason: 'no moov box' } }] : [] }] } : { rows: [] });
+    const answer = await transcribeRecordings({ cli: 'x', state, videos_at_once: 1, keep: { a_db: ROWS },
+      jobs: [ID(1), ID(2)].map(identity => ({ identity, name: `/d/${identity.slice(3, 6)}.MP4`, owner_db: 'a_db' })) },
+    { skipEmbed: true, read, sql, makeSound: async (identity) => { made.push(identity); return { read_bytes: 1 }; }, hear: async () => ({ segments: [], seconds: 0 }) });
+    assert.deepEqual({ damaged: answer.damaged, done: answer.done, failed: answer.failed }, { damaged: 1, done: 1, failed: 0 });
+    assert.deepEqual(made, [ID(2)]);
+  } finally { rmSync(state, { recursive: true, force: true }); }
+});
+
 test('a derived sound is named by its recording\'s own day', () => {
   assert.equal(dayOf('/2026-08-28/C8559.MP4'), '2026-08-28');
   assert.equal(dayOf('/Recordings/a/b.mp4'), null);
