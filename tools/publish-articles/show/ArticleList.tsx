@@ -7,9 +7,9 @@
 // the whole card the link (ArticleCards, which the article page's "Read next" draws too). The card wraps its words inside
 // its column at every width, and a keyboard reaches it with the look's focus ring.
 import React from 'react';
-import { StatementText, Text } from 'trillion-workshop/tools/ui/show/marketing-page/MarketingPagePrimitives.tsx';
-import { Card } from 'trillion-workshop/tools/ui/show/card/Card.tsx';
-import { Text as Words } from 'trillion-workshop/tools/ui/show/text/Text.tsx';
+import { StatementText, Text } from '../../ui/show/marketing-page/MarketingPagePrimitives.tsx';
+import { Card } from '../../ui/show/card/Card.tsx';
+import { Text as Words } from '../../ui/show/text/Text.tsx';
 import type { ArticleListAnswer, Card as ArticleCard } from '../do-work/articles.ts';
 import { ARTICLE_LOOK_CSS, ARTICLE_TITLE_STYLE } from './article-look.ts';
 

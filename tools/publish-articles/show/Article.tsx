@@ -9,14 +9,14 @@
 // source's address and every link in the words (Inline.tsx) are the Button's plain face given `wrap`, so a sentence or an
 // address wraps instead of making the page wider than the screen (an address, which has no spaces, may break anywhere).
 import React from 'react';
-import { SectionShell, StatementText, Text } from 'trillion-workshop/tools/ui/show/marketing-page/MarketingPagePrimitives.tsx';
-import { Button } from 'trillion-workshop/tools/ui/show/button/Button.tsx';
+import { SectionShell, StatementText, Text } from '../../ui/show/marketing-page/MarketingPagePrimitives.tsx';
+import { Button } from '../../ui/show/button/Button.tsx';
 import type { ArticleAnswer } from '../do-work/articles.ts';
 import { Inline } from './Inline.tsx';
 import { ArticleCards, dateWords } from './ArticleList.tsx';
 import { ARTICLE_LOOK_CSS, ARTICLE_TITLE_STYLE } from './article-look.ts';
-import { Card } from 'trillion-workshop/tools/ui/show/card/Card.tsx';
-import { Text as Words } from 'trillion-workshop/tools/ui/show/text/Text.tsx';
+import { Card } from '../../ui/show/card/Card.tsx';
+import { Text as Words } from '../../ui/show/text/Text.tsx';
 
 export type ArticleProps = ArticleAnswer & { base_path?: string; course_path?: string; not_found?: string };
 
