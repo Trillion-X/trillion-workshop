@@ -106,10 +106,17 @@ class MeasureACut(unittest.TestCase):
         self.assertTrue(got['height']['passed'] and got['fps']['passed'])
 
     def test_a_missing_word_is_counted_and_named(self):
-        code, r = run(self.request([{'id': 'words', 'measure': 'words_vs_script', 'at_most': 0}], script=['alpha bravo delta gonna charlie']),
-                      self.folder / 'w2')
+        code, r = run(self.request([{'id': 'words', 'measure': 'words_vs_script', 'at_most': 0}], timeline=None,
+                                   script=['alpha bravo delta gonna charlie']), self.folder / 'w2')
         c = r['checks'][0]
-        self.assertEqual((code, c['value'], c['detail']['missing'], c['passed']), (0, 1, ['delta'], False))
+        self.assertEqual((code, c['value'], c['detail']['missing'], c['passed'], c['detail']['script_from']), (0, 1, ['delta'], False, 'script'))
+
+    def test_only_spoken_beats_are_compared_and_a_plan_script_beside_a_timeline_is_not_used(self):
+        pill = [*TIMELINE, {'seg': 2, 'kind': 'pill', 'text': 'Federer 2019 practice', 'start': 3.4, 'dur': 0.1, 'spoken': False}]
+        code, r = run(self.request([{'id': 'words', 'measure': 'words_vs_script', 'at_most': 0}], timeline=pill,
+                                   script=['alpha bravo Federer 2019 practice gonna charlie']), self.folder / 'w8')
+        c = r['checks'][0]
+        self.assertEqual((code, c['value'], c['passed'], c['detail']['script_from']), (0, 0, True, 'timeline'))
 
     def test_loudness_within_a_target_and_tolerance(self):
         code, r = run(self.request([{'id': 'lufs', 'measure': 'loudness_lufs', 'within': [{'row': 'loudness.integrated_lufs'}, 40]}]), self.folder / 'w3')
@@ -120,7 +127,7 @@ class MeasureACut(unittest.TestCase):
                                    word_timer={'sound_floor_db': {'row': 'loudness.silence_below_db'}}), self.folder / 'w5')
         asked = json.loads((self.folder / 'w5' / 'cut-words.json').read_text())['asked']
         self.assertEqual((code, asked['sound_floor_db'], asked['model']), (0, -50, measure_a_cut.DEFAULT_MODEL))
-        for extra, says in (({'words': WORDS}, 'hands in words'), ({'word_timer': {'argv': ['cat']}}, 'word_timer takes model and sound_floor_db')):
+        for extra, says in (({'words': WORDS}, 'hands in words'), ({'word_timer': {'argv': ['cat']}}, 'word_timer takes model, sound_floor_db and python')):
             code, r = run(self.request([{'id': 'w', 'measure': 'words_vs_script', 'at_most': 0}], **extra), self.folder / 'w6')
             self.assertEqual(code, 2)
             self.assertIn(says, r['error'])

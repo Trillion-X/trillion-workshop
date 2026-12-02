@@ -11,12 +11,16 @@ The request:
                "env": {...}}: env names the stream's program and vault reader, e.g. FILES_PROGRAM and FILES_VAULT_READER, never a key)
   timeline     the cutter's timeline.json (a path or the list): [{seg, kind, text, start, dur}], seconds in the cut
   spec         the overlay spec the cutter wrote (a path or the object): {events: [{type, id, at, out, pos, height, bottom, times, group}]}
-  word_timer   {model?, sound_floor_db?}: the cut is always word-timed here, by the Workshop tool audio-transcription's
+  word_timer   {model?, sound_floor_db?, python?}: the cut is always word-timed here, by the Workshop tool audio-transcription's
                wordtime.py (model default whisper large-v3-turbo), each word's start and end set from the cut's own sound at
                sound_floor_db (a number or {"row": ...}, the row's silence threshold; default the timer's -45 dBFS); words that
-               start past the cut's own end less 0.05 s are dropped (Whisper writes words into trailing silence). A word file
+               start past the cut's own end less 0.05 s are dropped (Whisper writes words into trailing silence). python names
+               the interpreter that runs it (default this one): one with mlx-whisper times a 42 s cut in about 4 s on Apple
+               silicon, one without falls to a CPU engine; the result's word_timer says which engine ran and how long. A word file
                handed in is refused: one held invented words (a phrase repeated four times) and judged the cut by them
-  script       the words the cut must say: a list of lines or one text (default: the timeline's texts in order)
+  script       the words the cut must say, a list of lines or one text, used only when no timeline is given: with a timeline
+               the words are its spoken beats' texts in order (a segment with "spoken": false is left out), never a plan's
+               on-screen words (8 of 21 differences on one cut were a pill's words compared as speech)
   spoken_forms {written: spoken} pairs counted as the same word in the word diff ({"going to": "gonna"})
   rows         the person's rows the limits come from, by any name ({"loudness": {...}, "breath": {...}, "zone": {...}})
   checks       [{id, measure, <relation>: limit, ...the measure's own fields}]: the format's measurable checks, as DATA
@@ -126,7 +130,7 @@ class Cut:
             self.url = self.name
         else:
             raise Refused(f'cut {self.name!r} is not a file, a URL or a Files identity')
-        self._ebur, self._probe, self._words, self._sound, self.bounds = None, None, None, None, None
+        self._ebur, self._probe, self._words, self._sound, self.bounds, self.timer = None, None, None, None, None, None
 
     def sound(self):
         """the cut's sound as decoded samples (float wav at its own rate and channels), read from the cut once: every sound measure
@@ -225,16 +229,24 @@ class Cut:
 
     def time_words(self):
         timer = {k: from_rows(v, self.req.get('rows') or {}) for k, v in (self.req.get('word_timer') or {}).items()}
-        unknown = sorted(set(timer) - {'model', 'sound_floor_db'})
+        unknown = sorted(set(timer) - {'model', 'sound_floor_db', 'python'})
         if unknown:
-            raise Refused(f'word_timer takes model and sound_floor_db, not {", ".join(unknown)}: the cut is always word-timed by wordtime.py')
+            raise Refused(f'word_timer takes model, sound_floor_db and python, not {", ".join(unknown)}: the cut is always word-timed by wordtime.py')
+        python = timer.get('python') or sys.executable
+        if not shutil.which(python):
+            raise Refused(f'word_timer.python {python!r} is not a program on this computer')
         out = self.work / 'cut-words.json'
         body = {'source': self.sound(), 'out': str(out), 'model': timer.get('model', DEFAULT_MODEL),
                 **({'sound_floor_db': timer['sound_floor_db']} if timer.get('sound_floor_db') is not None else {})}
-        r = subprocess.run([sys.executable, '-I', str(WORDTIME)], input=json.dumps(body), capture_output=True, text=True)
+        started = time.monotonic()
+        r = subprocess.run([python, '-I', str(WORDTIME)], input=json.dumps(body), capture_output=True, text=True)
         if r.returncode or not out.is_file():
             raise Refused(f'the word timer failed on the cut: {(r.stderr or r.stdout).strip()[-400:]}')
         timed = json.loads(out.read_text())
+        # which engine timed the words and how long it took: mlx_whisper on Apple silicon times a 42 s cut in about 7 s; a python
+        # without it falls to a CPU engine many times slower
+        self.timer = {'engine': timed.get('engine'), 'model': timed.get('model'), 'seconds': round(time.monotonic() - started, 3),
+                      'python': python}
         self.bounds = timed.get('bounds') or {'by': 'words (fallback): the word timer gave Whisper\'s times'}
         end = self.probe()['duration_s'] - 0.05
         return [w for w in timed['words'] if w['start'] < end]
@@ -367,11 +379,13 @@ def measure(c, cut, ctx):
     if kind == 'words_vs_script':
         spoken = ctx['spoken_forms']
         script = ctx['script']
+        if not script:
+            raise Refused('words_vs_script needs the timeline (its spoken beats) or a script')
         want = norm_words(' '.join(script) if isinstance(script, list) else script, spoken)
         heard = norm_words(' '.join(w.get('text', w.get('word', '')) for w in words), spoken)
         dist, missing, extra = word_diff(want, heard)
         value = round(dist / max(1, len(want)), 4) if c.get('per_word') else dist
-        return value, {'script_words': len(want), 'heard_words': len(heard), 'distance': dist, 'missing': missing[:40], 'extra': extra[:40]}
+        return value, {'script_from': ctx['script_from'], 'script_words': len(want), 'heard_words': len(heard), 'distance': dist, 'missing': missing[:40], 'extra': extra[:40]}
     if kind == 'overlay_seconds':
         shown = overlay_spans(ctx['events'], set(c.get('types') or []))
         if not shown:
@@ -421,10 +435,16 @@ def run(req, work):
         raise Refused('the request needs checks: [{id, measure, <relation>: limit}]')
     timeline = loaded(req.get('timeline'), 'timeline') or []
     spec = loaded(req.get('spec'), 'spec') or {}
-    script = req.get('script')
-    if script is None:
-        script = [s.get('text', '') for s in timeline]
-    ctx = {'timeline': timeline, 'events': spec.get('events', []), 'script': script, 'spoken_forms': from_rows(req.get('spoken_forms') or {}, rows)}
+    if timeline:
+        # the cut's own beats: a timeline segment is a stretch of recording or a voiced line, so its text is spoken; a plan's
+        # on-screen words (a pill, a card) never are, so a script given beside a timeline is not used
+        script, script_from = [s.get('text', '') for s in timeline if s.get('spoken', True)], 'timeline'
+    else:
+        script, script_from = req.get('script'), 'script'
+        if script is None:
+            script, script_from = '', 'none'
+    ctx = {'timeline': timeline, 'events': spec.get('events', []), 'script': script, 'script_from': script_from,
+           'spoken_forms': from_rows(req.get('spoken_forms') or {}, rows)}
     if 'words' in req:
         raise Refused('the request hands in words: the cut is always word-timed here (see word_timer), never by a word file')
     cut = Cut(req, work)
@@ -445,7 +465,7 @@ def run(req, work):
     finally:
         cut.close()
     return {'cut': req.get('cut'), 'passed': all(x['passed'] is not False for x in out), 'checks': out,
-            'took_s': round(time.monotonic() - t0, 3), **({'files': files} if files else {})}
+            'took_s': round(time.monotonic() - t0, 3), **({'files': files} if files else {}), **({'word_timer': cut.timer} if cut.timer else {})}
 
 
 def main(argv=None):

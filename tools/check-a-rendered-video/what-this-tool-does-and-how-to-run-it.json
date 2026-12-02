@@ -1007,10 +1007,10 @@
             },
             "word_timer": {
               "type": "object",
-              "description": "{model?, sound_floor_db?}: the cut is always word-timed by audio-transcription's wordtime.py (default whisper large-v3-turbo), each word's edges set from the cut's sound at sound_floor_db (a number or {row: name.key}); a word file is never taken."
+              "description": "{model?, sound_floor_db?, python?}: the cut is always word-timed by audio-transcription's wordtime.py (default whisper large-v3-turbo), each word's edges set from the cut's sound at sound_floor_db (a number or {row: name.key}); python names the interpreter (one with mlx-whisper times a 42 s cut in about 4 s); a word file is never taken."
             },
             "script": {
-              "description": "The words the cut must say: a list of lines or one text (default the timeline's texts)."
+              "description": "The words the cut must say, used only without a timeline: with one, the words are its spoken beats in order, never a plan's on-screen words."
             },
             "spoken_forms": {
               "description": "{written: spoken} counted as the same word, or {row: name.key}."

@@ -134,7 +134,7 @@ def run(request: dict[str, object], print_count: bool = False) -> dict[str, obje
         if bounds:
             levels, step = levels_of(wav, float(request.get('level_window_s', LEVEL_WINDOW_S)))
             words = sound_bounds(words, levels, step, floor, offset=start)
-    timing = {'source': source, 'timing': 'word', 'words': words, 'model': model,
+    timing = {'source': source, 'timing': 'word', 'words': words, 'model': model, 'engine': result.get('engine'),
               **({'bounds': {'by': 'sound', 'floor_db': floor}} if bounds else {})}
     pathlib.Path(out).write_text(json.dumps(timing))
     if print_count:

@@ -64,6 +64,7 @@ class WordtimeTests(unittest.TestCase):
                 {"text": "there!", "start": 10.75, "end": 11.5},
             ],
             "model": wordtime.DEFAULT_MODEL,
+            "engine": None,
             "bounds": {"by": "sound", "floor_db": -45.0},
         })
         self.assertEqual(stdout.getvalue(), f"2 words -> {out}\n")
