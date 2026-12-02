@@ -213,12 +213,18 @@ def render(edl, out, workdir):
     return _composition('render-an-edit.mjs', ['--edl', json.dumps(edl), '--output', str(out), '--workdir', str(workdir)])
 
 
-def match_shots(edl, folder, rules):
+def match_shots(edl, folder, rules, known=None):
     """the edit with each clip that names shot_match graded toward its group's one look (media-composition match-shots.mjs),
-    its LUTs written to folder, measured by the rules' shot_match numbers"""
+    its LUTs written to folder, measured by the rules' shot_match numbers; `known` ({key: stats}) are windows measured before,
+    not read again, and the answer's measured_stats holds every keyed window's stats"""
     sm = rules['shot_match']
+    extra = []
+    if known:
+        Path(folder).mkdir(parents=True, exist_ok=True)
+        (Path(folder) / 'known.json').write_text(json.dumps(known))
+        extra = ['--known', str(Path(folder) / 'known.json')]
     return _composition('match-shots.mjs', ['--edl', json.dumps(edl), '--folder', str(folder), '--samples', str(sm['samples']),
-                                             '--edge-s', str(sm['edge_s']), '--min-span-s', str(sm['min_span_s']), '--strength', str(sm['strength'])])
+                                             '--edge-s', str(sm['edge_s']), '--min-span-s', str(sm['min_span_s']), '--strength', str(sm['strength']), *extra])
 
 
 def complete(path, seconds, rules):

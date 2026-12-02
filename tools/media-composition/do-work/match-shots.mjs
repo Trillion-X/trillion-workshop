@@ -16,12 +16,17 @@
  * 1. A clip with no `shot_match` is returned unchanged; the edit's other fields are never touched.
  * 2. The LUT files are written to the folder the caller names; the edit names them by path.
  * 3. A clip that takes the match of a segment that was not measured is refused by name.
+ * 4. A clip whose shot_match names a `key` (the caller's stable name for what is measured: the recording's identity, its
+ *    window, its grade, the picture size and these sample rules) is not measured again when rules.known holds that key;
+ *    every keyed clip's stats come back in `measured_stats` so the caller can keep them (Dec 2 2026: a long cut re-read
+ *    the same windows of the same recordings on every build, 335 s of a 25 min build).
  *
- * Usage: node match-shots.mjs --edl JSON --folder DIR [--samples 5 --edge-s 0.25 --min-span-s 0.5 --strength 1]
+ * Usage: node match-shots.mjs --edl JSON --folder DIR [--samples 5 --edge-s 0.25 --min-span-s 0.5 --strength 1 --known FILE]
+ *        (--known: a JSON file {key: stats} of windows measured before; see invariant 4)
  * Output (stdout, JSON, last line): the edit with each matched clip's grade extended.
  */
 import { execFile } from 'node:child_process';
-import { mkdirSync, writeFileSync, realpathSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolveRenderDimensions } from './resolve-render-dimensions.mjs';
 import { pathToFileURL } from 'node:url';
@@ -147,12 +152,17 @@ export async function matchShots(edl, folder, rules = {}) {
     const id = s.shot_match?.like;
     if (id && !measuring.some(m => m.id === id)) throw new Error(`Clip ${s.id} takes the shot match of ${id}, which has no measured shot.`);
   }
-  const jobs = measuring.flatMap(s => sampleTimes(s.in, s.out, r).map(t => () => measuredFrame(s, t, size).then(frame => [s, frame])));
+  const known = r.known ?? {};
+  const fresh = measuring.filter(s => !(s.shot_match.key && known[s.shot_match.key]));
+  const jobs = fresh.flatMap(s => sampleTimes(s.in, s.out, r).map(t => () => measuredFrame(s, t, size).then(frame => [s, frame])));
   const frames = await inTurns(jobs, r.at_once);
+  const measuredStats = {};
   for (const s of measuring) {
-    const pixels = Buffer.concat(frames.filter(([m]) => m === s).map(([, frame]) => frame));
+    const key = s.shot_match.key;
+    const stats = key && known[key] ? known[key] : labStats(Buffer.concat(frames.filter(([m]) => m === s).map(([, frame]) => frame)));
+    if (key) measuredStats[key] = stats;
     if (!groups.has(s.shot_match.group)) groups.set(s.shot_match.group, new Map());
-    groups.get(s.shot_match.group).set(s.id, labStats(pixels));
+    groups.get(s.shot_match.group).set(s.id, stats);
   }
   mkdirSync(folder, { recursive: true });
   const luts = new Map();
@@ -168,6 +178,7 @@ export async function matchShots(edl, folder, rules = {}) {
   const withLut = (s, file) => ({ ...s, grade: [s.grade, `lut3d=file=${quoted(file)}`].filter(Boolean).join(',') });
   return {
     ...edl,
+    measured_stats: measuredStats,
     spine: {
       ...edl.spine,
       segments: segments.map(s => {
@@ -187,6 +198,7 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
   try {
     if (!args.get('edl') || !args.get('folder')) throw new Error('usage: match-shots.mjs --edl JSON --folder DIR [--samples N --edge-s S --min-span-s S --strength X --at-once N]');
     const rules = {};
+    if (args.get('known')) rules.known = JSON.parse(readFileSync(args.get('known'), 'utf8'));
     for (const [flag, key] of [['samples', 'samples'], ['edge-s', 'edge_s'], ['min-span-s', 'min_span_s'], ['strength', 'strength'], ['at-once', 'at_once']]) if (args.has(flag)) rules[key] = Number(args.get(flag));
     process.stdout.write(`${JSON.stringify(await matchShots(JSON.parse(args.get('edl')), args.get('folder'), rules))}\n`);
   } catch (error) {

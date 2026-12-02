@@ -39,6 +39,7 @@ import scratch
 import streams
 import graphics
 import media
+from kept_facts import Kept, part_of
 from fill import Devices, Refused, fill, merged, stdin_json
 from plan_pieces import aspects_of, is_slides, pieces_of
 from spans import clip_words, source_for, span_key
@@ -595,11 +596,12 @@ def build(req, plan_file, make=True):
     chain = {c: media.fitted(p.look(c), rules) for c in srcs}
     clips, transitions, holds, stills = pictures(p, lay, reader, work, rules)
     took('pictures')
-    clips = media.match_shots({'encode': encode_of(rules), 'spine': {'segments': clips}}, work / 'grade', rules)['spine']['segments']
+    ident = {srcs[c]: p.source(c) for c in srcs}
+    clips = matched_shots(req, clips, ident, work, rules)
     took('match_shots')
     read_stills(clips, stills, work, rules)
     took('stills')
-    heads = heads_of_all(req, lay, chain, devices, fr, work)
+    heads = heads_of_all(req, lay, chain, devices, fr, work, ident)
     took('people')
     level = {'lufs': au['piece_lufs'], 'gain_db': au['piece_gain_db']}
     placed, specs, said, asked = [], [], [], []
@@ -711,7 +713,31 @@ def build(req, plan_file, make=True):
     return result
 
 
-def heads_of_all(req, lay, chain, devices, fr, work):
+def matched_shots(req, clips, ident, work, rules):
+    """the clips matched to their groups' looks; each window's measure is read from the person's kept facts by its
+    recording's identity (fact shot_look, kept_facts.py) and only the windows not kept are read from the recording"""
+    encode, sm = encode_of(rules), rules['shot_match']
+    kept = Kept(req.get('facts'), 'shot_look', {'encode': encode, 'samples': sm['samples'], 'edge_s': sm['edge_s'], 'min_span_s': sm['min_span_s']},
+                [ident.get(c.get('source')) for c in clips])
+    keyed, known = [], {}
+    for c in clips:
+        identity = ident.get(c.get('source'))
+        if c.get('shot_match', {}).get('group') and identity:
+            part = part_of(c['in'], c['out'] - c['in']) + '|' + Kept.short({'grade': c.get('grade'), 'reframe': c.get('reframe')})
+            key = f'{identity}|{part}'
+            c = {**c, 'shot_match': {**c['shot_match'], 'key': key}}
+            if kept.get(identity, part) is not None:
+                known[key] = kept.get(identity, part)
+        keyed.append(c)
+    out = media.match_shots({'encode': encode, 'spine': {'segments': keyed}}, work / 'grade', rules, known)
+    for key, stats in (out.get('measured_stats') or {}).items():
+        identity, part = key.split('|', 1)
+        kept.put(identity, part, stats)
+    kept.keep()
+    return out['spine']['segments']
+
+
+def heads_of_all(req, lay, chain, devices, fr, work, ident=None):
     """{segment: heads} for every moving segment whose captions are placed clear of heads (a recorded span captioned in a style, a voiced
     line over a moving clip), read at once: each read over the stream mostly waits for its first bytes"""
     if not req.get('person_reader'):
@@ -725,9 +751,19 @@ def heads_of_all(req, lay, chain, devices, fr, work):
         elif i in lay['over']:
             o = lay['over'][i]
             jobs[i] = (lay['srcs'][o['clip']], chain[o['clip']], o['from'], dur)
+    # Each window's heads are read from the person's kept facts by its recording's identity (fact heads, kept_facts.py); only
+    # the windows not kept are read from the recording and looked at.
+    pr = req['person_reader']
+    ident = ident or {}
+    kept = Kept(req.get('facts'), 'heads', {'samples': pr.get('samples', 5), 'reader': pr.get('argv')}, [ident.get(j[0]) for j in jobs.values()])
+    part = {i: part_of(j[2], j[3]) + '|' + Kept.short({'chain': j[1]}) for i, j in jobs.items()}
+    todo = {i: j for i, j in jobs.items() if kept.get(ident.get(j[0]), part[i]) is None}
     with ThreadPoolExecutor(max_workers=6) as pool:
-        found = list(pool.map(lambda job: heads_over(req, *job[1], work, f'{job[0]:02d}'), jobs.items()))
-    return dict(zip(jobs, found))
+        found = dict(zip(todo, pool.map(lambda job: heads_over(req, *job[1], work, f'{job[0]:02d}'), todo.items())))
+    for i in todo:
+        kept.put(ident.get(jobs[i][0]), part[i], found[i])
+    kept.keep()
+    return {i: (found[i] if i in found else kept.get(ident.get(jobs[i][0]), part[i])) for i in jobs}
 
 
 def heads_over(req, src, chain, t0, secs, work, name):
