@@ -44,6 +44,12 @@ class CheckCountsFailures(unittest.TestCase):
                 streams.check({"identity": "1f:a", "name": "/a.mp4"})
         self.assertFalse(issubclass(f.ReadCapReached, (f.StreamFailure, RuntimeError, OSError)))
 
+    def test_the_streams_read_cap_reached_is_final(self):
+        streams = f.FilesStreams({"call": ["x"]}, [{"path": "/a.mp4", "identity": "1f:a"}])
+        streams.status = lambda identity=None: {"error": "Files refused (read_cap_reached)", "failures": 1}
+        with self.assertRaises(f.ReadCapReached):
+            streams.check({"identity": "1f:a", "name": "/a.mp4"})
+
     def test_no_cap_reads_no_totals(self):
         streams = f.FilesStreams({"call": ["x"]}, [{"path": "/a.mp4", "identity": "1f:a"}])
         streams.status = lambda identity=None: {"error": None} if identity else self.fail("read the totals")

@@ -36,10 +36,15 @@ class StreamCallerAndRunner(unittest.TestCase):
         self.assertEqual(got["cmd"], ["node", "/placed/files-stream.mjs"])
         self.assertEqual(got["options"]["caller"], "nxn-library")
 
+    def test_the_streams_own_read_cap_is_passed(self):
+        got = self.start({"call": ["cli", "run-an-engine-operation"], "stream_read_cap_bytes": 12_000_000_000})
+        self.assertEqual(got["options"]["read_cap_bytes"], 12_000_000_000)
+
     def test_without_them_the_sibling_runner_and_no_label(self):
         got = self.start({"call": ["cli", "run-an-engine-operation"]})
         self.assertTrue(got["cmd"][1].endswith(os.path.join("live-namespace", "do-work", "files-stream.mjs")))
         self.assertNotIn("caller", got["options"])
+        self.assertNotIn("read_cap_bytes", got["options"])
 
 
 if __name__ == "__main__":

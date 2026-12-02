@@ -67,6 +67,9 @@ class FilesStreams:
                 "waitSeconds": self.job.get("stream_retry_s", 300),
                 # bytes by lane: the stream's status counts this job's reads under its caller label
                 **({"caller": self.job["stream_caller"]} if self.job.get("stream_caller") else {}),
+                # the stream's own read budget for this caller: it never reads past it, then answers read_cap_reached
+                **({"read_cap_bytes": int(self.job["stream_read_cap_bytes"])}
+                   if self.job.get("stream_read_cap_bytes") else {}),
             }) + "\n")
             self.process.stdin.flush()
             if select.select([self.process.stdout], [], [], 45)[0]:
@@ -138,6 +141,8 @@ class FilesStreams:
         why, failures = status.get("error"), status.get("failures", 1 if status.get("error") else 0)
         seen = self.seen.get(clip["identity"], 0)
         self.seen[clip["identity"]] = failures
+        if why and "read_cap_reached" in str(why):
+            raise ReadCapReached(f"{clip['name']}: the stream's read cap for this run is reached ({why})")
         if why and DENIED in str(why):
             raise SourceDenied(f"{clip['name']}: {why}")
         if why and failures > seen:
