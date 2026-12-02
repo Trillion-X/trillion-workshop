@@ -44,6 +44,21 @@ When something is due belongs to timed-action alone (`tools/run-work-later-or-on
 - **A wake asks for its own schedule:** `{fact: {kind: due-time, from: [run], match: {schedule_id}, watch: {schedules: [<timed-action schedule>]}}}`. The engine never reads `watch`; it keeps and lists it (`wake:list`). The noticer's waiter (`from_wakes: {kind: due-time}`) reads the switched-on wakes that hear due-time, about once a minute (`look_again_seconds`), and watches what they ask. So each schedule lives once, on the row that wants it, and only schedules of wakes the person switched on are watched. Its row's right for due-time names both `wake:arrive` and `wake:list`.
 - **The budget stays the person's work.** A fact a run tells draws from the work ledger (trillion-rust tools/wake/src/wake.json `draws.facts`), as the time wakes it replaces did; what the computer or a sender tells stays within the inbound ledger.
 
+## Workshop publication
+
+The local publication waiter follows `engine_tool_landing_changes`. Its facts
+name the landed engine commit, and the publication workflow passes that commit
+to the publisher. The publisher reads it from local Git objects and projects
+each affected published tool from the committed files. It uses `workshop.mjs`
+to write and check the copy before handing only the changed files to the
+Workshop landing queue. The queue worker owns the Git push and can finish after
+the publishing tool exits.
+
+If the database name changes, update the existing waiter's held connection,
+the row-change router's definition reader, and the chosen workflow's reader
+and end recorder. The waiter tracks its source by name, so use the change log
+to replay any missed landings during the move.
+
 ## Key Functions (`do-work/emit-arrival-fact.mjs`)
 
 | Export | Role |

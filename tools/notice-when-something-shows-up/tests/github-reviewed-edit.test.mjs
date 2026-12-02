@@ -62,5 +62,8 @@ test('a signed exact review gives the existing offer step only the approved tool
     edited({ head_branch: 'main' }),
     edited({ paths: undefined }),
     edited({ paths: ['../private.mjs'] }),
+    edited({ tool: 'another-tool' }),
+    edited({ paths: [] }),
+    edited({ paths: ['show/card.mjs', 'show/card.mjs'] }),
   ]) assert.equal(githubReviewedSelection(bad, policy), null);
 });
