@@ -35,3 +35,7 @@ module relative to that tool’s declared page folder.
 Edit this source copy in `trillion-rust`. The Workshop publication workflow uses the projection named in `tools/published-tools.json` to write and check the Workshop copy. Project copies update through their registry receipts.
 
 The screen tool’s card serves `show/load-screen.mjs` at `/pages/tool:screens/load-screen.mjs`. The file is the shared browser loader. An app can link it at that address from any tool’s boot module.
+
+The host can pass shared CSS as `sharedStyles: [{ tool, address }]` to `loadScreen`.
+Use the stylesheet owner's `/pages/tool:<name>/...` address. The loader waits for
+the sheet before mounting and reuses a global sheet already applied by the window.

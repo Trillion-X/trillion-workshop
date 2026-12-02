@@ -6,6 +6,7 @@ function openDocument() {
   const document = {
     location: new URL('http://127.0.0.1:8788/pages/tool:invoices/index.html'),
     links: [],
+    styleSheets: [],
     createElement() {
       return Object.assign(new EventTarget(), {
         remove: () => document.links.pop(),
@@ -17,6 +18,14 @@ function openDocument() {
 }
 
 const look = { tool: 'tool:screen-look', address: '/pages/tool:screen-look/look.css' };
+
+test('a screen reuses the shared stylesheet already loaded by its window', async () => {
+  const document = openDocument();
+  document.styleSheets.push({ href: new URL(look.address, document.location).href, disabled: false, media: { mediaText: '' } });
+  const loading = linkSharedStyles(document, [look]);
+  assert.equal(document.links.length, 0);
+  await loading;
+});
 
 test('C14: separately loaded screens use one linked stylesheet from its owner per document', async () => {
   const document = openDocument();
@@ -54,4 +63,15 @@ test('an unavailable shared sheet can be linked again when its owner returns', a
   const retry = linkSharedStyles(document, [look]);
   document.links[0].dispatchEvent(new Event('load'));
   await retry;
+});
+
+test('disabled and print-only sheets do not count as an applied look', async () => {
+  for (const [disabled, mediaText] of [[true, 'all'], [false, 'print']]) {
+    const document = openDocument();
+    document.styleSheets.push({ href: new URL(look.address, document.location).href, disabled, media: { mediaText } });
+    const pending = linkSharedStyles(document, [look]);
+    assert.equal(document.links.length, 1);
+    document.links[0].dispatchEvent(new Event('load'));
+    await pending;
+  }
 });

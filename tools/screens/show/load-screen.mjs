@@ -17,6 +17,9 @@ function ownedFile(tool, address, origin, extension) {
 /** The host links its declared styles once per document, even when several screens open together. */
 export async function linkSharedStyles(document, parts, origin = document.location.origin) {
   const addresses = parts.map(({ tool, address }) => ownedFile(tool, address, origin, styleExtension));
+  const alreadyApplied = new Set(Array.from(document.styleSheets)
+    .filter(sheet => !sheet.disabled && ['', 'all'].includes(sheet.media.mediaText))
+    .map(sheet => sheet.href));
   let loads = styleLoads.get(document);
   if (!loads) {
     loads = new Map();
@@ -24,6 +27,7 @@ export async function linkSharedStyles(document, parts, origin = document.locati
   }
   await Promise.all(addresses.map(href => {
     if (loads.has(href)) return loads.get(href);
+    if (alreadyApplied.has(href)) return;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = href;
