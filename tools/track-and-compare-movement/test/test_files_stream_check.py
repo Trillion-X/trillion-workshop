@@ -22,6 +22,13 @@ class CheckCountsFailures(unittest.TestCase):
                 seen.append("failed")
         self.assertEqual(seen, ["read", "failed", "read", "failed"])
 
+    def test_a_denied_byte_store_stops_the_run_and_is_no_clip_failure(self):
+        streams = f.FilesStreams({"call": ["x"]}, [{"path": "/a.mp4", "identity": "1f:a"}])
+        streams.status = lambda identity=None: {"error": "namespace_source_denied: the byte store refused", "failures": 1}
+        with self.assertRaises(f.SourceDenied):
+            streams.check({"identity": "1f:a", "name": "/a.mp4"})
+        self.assertFalse(issubclass(f.SourceDenied, (f.StreamFailure, RuntimeError, OSError)))
+
 
 if __name__ == "__main__":
     unittest.main()

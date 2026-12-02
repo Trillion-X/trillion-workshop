@@ -15,6 +15,15 @@ class StreamFailure(RuntimeError):
     """A recording could not be read. The job can retry it on another run."""
 
 
+DENIED = "namespace_source_denied"
+
+
+class SourceDenied(Exception):
+    """Files refused to read its byte store (namespace_source_denied: the store's cap or its key). Final for the run:
+    every later read would be refused too, so the stage stops at the first one instead of failing clip after clip.
+    Not a StreamFailure, so no per-clip handler swallows it."""
+
+
 class FilesStreams:
     def __init__(self, job, clips):
         self.job = job
@@ -90,6 +99,8 @@ class FilesStreams:
         why, failures = status.get("error"), status.get("failures", 1 if status.get("error") else 0)
         seen = self.seen.get(clip["identity"], 0)
         self.seen[clip["identity"]] = failures
+        if why and DENIED in str(why):
+            raise SourceDenied(f"{clip['name']}: {why}")
         if why and failures > seen:
             raise StreamFailure(f"{clip['name']}: {why}")
 
