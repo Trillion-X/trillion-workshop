@@ -22,11 +22,12 @@ const contentTypes = new Map([
   ['.jpg', 'image/jpeg'],
   ['.ico', 'image/x-icon'],
   ['.woff2', 'font/woff2'],
+  ['.wasm', 'application/wasm'],
   ['.txt', 'text/plain; charset=utf-8'],
 ]);
 const headers = {
   'cache-control': 'no-store',
-  'content-security-policy': "default-src 'self'; base-uri 'none'; object-src 'none'; img-src 'self' data:; frame-ancestors 'self'; form-action 'self'",
+  'content-security-policy': "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; object-src 'none'; img-src 'self' data:; frame-ancestors 'self'; form-action 'self'",
   'referrer-policy': 'no-referrer',
   'x-content-type-options': 'nosniff',
 };

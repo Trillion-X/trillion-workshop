@@ -39,9 +39,14 @@ test('a standalone host serves a customer’s built screen and admits their AI-w
   }));
   await writeFile(join(show, 'index.html'), '<h1>John’s invoices</h1>');
   await writeFile(join(show, 'ai-summary.html'), custom);
+  const wasm = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]);
+  await writeFile(join(show, 'part.wasm'), wasm);
   await symlink(join(ownTool, 'private.txt'), join(show, 'linked.txt'));
   const owner = projectTool(tools);
   const address = 'tool:johns-invoices';
+  const sharedPart = await openProjectPage(owner, address, ['part.wasm']);
+  assert.equal(sharedPart.headers.get('content-type'), 'application/wasm');
+  assert.deepEqual(Buffer.from(await sharedPart.arrayBuffer()), wasm);
   const approved = createHash('sha256').update(custom).digest('hex');
   assert.equal((await openProjectPage(owner, address, ['ai-summary.html'])).status, 404);
   for (const [file, shown] of [
@@ -54,6 +59,9 @@ test('a standalone host serves a customer’s built screen and admits their AI-w
     });
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8');
+    const policy = response.headers.get('content-security-policy');
+    assert.doesNotMatch(policy, /'unsafe-eval'/);
+    assert.equal(policy.includes("'wasm-unsafe-eval'"), file === 'index.html');
     assert.match(await response.text(), new RegExp(shown));
   }
   for (const [tool, path] of [

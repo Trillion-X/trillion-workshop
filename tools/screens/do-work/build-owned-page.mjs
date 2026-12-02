@@ -4,6 +4,8 @@ import { isAbsolute, relative, resolve, sep } from 'node:path';
 const pageAddress = /^\/pages\/tool:[a-z0-9][a-z0-9-]*\/[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)*$/;
 const ownImport = /^\.\.?\//;
 const outputName = /^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/;
+const sharedStyle = 'tool-owned-shared-style';
+const styleLoader = '/pages/tool:screens/load-screen.mjs';
 
 function inside(folder, path) {
   const name = relative(folder, path);
@@ -47,8 +49,12 @@ export async function buildOwnedPage({ build, folder, entry, entries = { index: 
       setup(builder) {
         builder.onResolve({ filter: /.*/ }, async args => {
           if (args.kind === 'entry-point' || args.pluginData?.checkingOwner) return undefined;
+          if (args.namespace === sharedStyle && args.path === styleLoader) return { path: styleLoader, external: true };
           const address = imports.get(args.path);
-          if (address) return { path: address, external: true };
+          if (address) {
+            if (args.kind === 'import-statement' && address.endsWith('.css')) return { path: address, namespace: sharedStyle };
+            return { path: address, external: true };
+          }
           const refuse = () => ({ errors: [{ text: `${args.path} needs a shared page address to leave ${owner}.` }] });
           const localAsset = args.kind === 'url-token' && !isAbsolute(args.path) && !args.path.includes(':');
           if (!ownImport.test(args.path) && !localAsset) return refuse();
@@ -62,6 +68,11 @@ export async function buildOwnedPage({ build, folder, entry, entries = { index: 
           if (found.external || !inside(owner, await realpath(found.path))) return refuse();
           return { path: found.path };
         });
+        builder.onLoad({ filter: /.*/, namespace: sharedStyle }, ({ path }) => ({
+          contents: `import { linkSharedStyles } from ${JSON.stringify(styleLoader)};\n` +
+            `await linkSharedStyles(document, ${JSON.stringify([{ tool: path.split('/')[2], address: path }])});`,
+          loader: 'js',
+        }));
       },
     }],
   });
