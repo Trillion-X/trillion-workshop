@@ -9,7 +9,7 @@
 //   live-namespace account-files-bind [show] --state FOLDER [--settings FILE]   bind the origins of the person's files to them
 //   live-namespace rows --state FOLDER (--login-fd N | --sqlite FILE)   MCP over stdio: the person's names rows answered to the files
 //                        run (src/serve/rows.rs), the one run that holds the database login
-//   live-namespace send-files --state FOLDER [--settings FILE] --list FILE [--in-flight N] [--batch N]   put many files of this
+//   live-namespace send-files --state FOLDER [--settings FILE] --list FILE [--in-flight N] [--batch N] [--priority interactive|bulk]   put many files of this
 //                        computer into the person's Files: bytes several at once, rows a batch at once, each identity once
 //                        (src/serve/send_files.rs)
 //   live-namespace serve-reads --state FOLDER [--settings FILE]   read the person's Files on this computer with no engine between:
@@ -46,7 +46,7 @@ enum Command {
     Bind { show: bool, state: PathBuf, settings: Option<PathBuf> },
     Rows { state: PathBuf, kept: serve::rows::Kept },
     Import { from: PathBuf, origin: String, state: PathBuf, kept: serve::rows::Kept, under: Option<String>, batch: usize, look: bool },
-    Send { state: PathBuf, settings: Option<PathBuf>, list: PathBuf, in_flight: usize, batch: usize },
+    Send { state: PathBuf, settings: Option<PathBuf>, list: PathBuf, in_flight: usize, batch: usize, bulk: bool },
     Reads { state: PathBuf, settings: Option<PathBuf> },
 }
 
@@ -138,7 +138,7 @@ fn parse(args: &[String]) -> Result<Command, String> {
             Ok(Command::Reads { state: state.ok_or(USAGE)?, settings })
         }
         "send-files" => {
-            let (mut state, mut settings, mut list, mut in_flight, mut batch) = (None, None, None, 8, 500);
+            let (mut state, mut settings, mut list, mut in_flight, mut batch, mut bulk) = (None, None, None, 8, 500, false);
             let mut rest = args[1..].iter();
             while let Some(flag) = rest.next() {
                 match (flag.as_str(), rest.next()) {
@@ -147,10 +147,11 @@ fn parse(args: &[String]) -> Result<Command, String> {
                     ("--list", Some(file)) => list = Some(PathBuf::from(file)),
                     ("--in-flight", Some(count)) => in_flight = count.parse().ok().filter(|count| (1..=64).contains(count)).ok_or(USAGE)?,
                     ("--batch", Some(count)) => batch = count.parse().ok().filter(|count| (1..=5_000).contains(count)).ok_or(USAGE)?,
+                    ("--priority", Some(word)) => bulk = match word.as_str() { "bulk" => true, "interactive" => false, _ => return Err(USAGE.into()) },
                     _ => return Err(USAGE.into()),
                 }
             }
-            Ok(Command::Send { state: state.ok_or(USAGE)?, settings, list: list.ok_or(USAGE)?, in_flight, batch })
+            Ok(Command::Send { state: state.ok_or(USAGE)?, settings, list: list.ok_or(USAGE)?, in_flight, batch, bulk })
         }
         _ => Err(USAGE.into()),
     }
@@ -196,10 +197,22 @@ fn run(command: Command) -> Result<(), String> {
             let namespace = Arc::new(Namespace::open(&settings, &state, Value::Null).map_err(|error| error.to_string())?);
             serve::reads::run(namespace).map_err(|error| error.to_string())
         }
-        Command::Send { state, settings, list, in_flight, batch } => {
+        Command::Send { state, settings, list, in_flight, batch, bulk } => {
             let settings = Settings::read_or_shipped(settings.as_deref()).map_err(|error| error.to_string())?;
             let namespace = Arc::new(Namespace::open(&settings, &state, Value::Null).map_err(|error| error.to_string())?);
-            serve::send_files::run(namespace, &list, in_flight, batch)
+            let shared = settings.send_files.clone();
+            let home = std::env::var_os("HOME").map(PathBuf::from).ok_or("the home folder is not known")?;
+            let priority = serve::send_files::Priority {
+                bulk,
+                folder: home.join(shared.as_ref().map_or(".local/state/live-namespace/send-files-priority", |s| s.interactive_folder.as_str())),
+                bulk_in_flight_while_interactive: shared.as_ref().map_or(0, |s| s.bulk_in_flight_while_interactive),
+                check: std::time::Duration::from_millis(shared.as_ref().map_or(500, |s| s.check_ms)),
+                interactive_pieces: live_namespace::account_files::keep_bytes::Pieces {
+                    bytes: shared.as_ref().map_or(4 << 20, |s| s.interactive_piece_bytes),
+                    at_once: shared.as_ref().map_or(4, |s| s.interactive_pieces_at_once),
+                },
+            };
+            serve::send_files::run(namespace, &list, in_flight, batch, &priority)
         }
         Command::Rows { state, kept } => {
             std::fs::create_dir_all(&state).map_err(|error| error.to_string())?;

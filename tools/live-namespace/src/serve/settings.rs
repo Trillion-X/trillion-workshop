@@ -57,6 +57,24 @@ pub struct Settings {
     pub site: Option<serde_json::Value>,
     /// The fields of the connections (`files-store`: the byte store; the database's own) and the descriptor each is attached on.
     pub attached: Vec<Attached>,
+    /// How `send-files` runs share the link (src/serve/send_files.rs `Priority`); none, and the defaults there.
+    #[serde(default)]
+    pub send_files: Option<SendFiles>,
+}
+
+/// How `send-files` runs on one computer share its link: `interactive_folder` (under the home folder) holds each interactive
+/// run's lock file; while one is held a bulk run lets `bulk_in_flight_while_interactive` of its files go on, looking again every
+/// `check_ms`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SendFiles {
+    pub interactive_folder: String,
+    pub bulk_in_flight_while_interactive: usize,
+    pub check_ms: u64,
+    /// An interactive run cuts a file longer than this into chunks of this size...
+    pub interactive_piece_bytes: u64,
+    /// ...and sends this many at once.
+    pub interactive_pieces_at_once: usize,
 }
 
 /// Where the person's rows are kept.

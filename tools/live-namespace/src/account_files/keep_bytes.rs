@@ -42,6 +42,23 @@ pub struct KeptBytes {
     pub sent_bytes: u64,
 }
 
+/// How a file's bytes are cut and sent: chunks of at most `bytes` (at most the `chunks-v1` chunk bytes), `at_once` of them sent
+/// together. One PUT stream from this Mac to the store moved 0.67 MB/s; four 4 MiB PUTs at once 3.59 MB/s (2:58 AM CST Dec 2
+/// 2026, put_speed), so a file someone waits on is cut small and sent several pieces at once. `at_once` 1 and the chunk
+/// bytes keep a file of at most `WRITE_MAX_BYTES` whole (one object) and a longer one in full chunks, one after another.
+#[derive(Debug, Clone, Copy)]
+pub struct Pieces {
+    pub bytes: u64,
+    pub at_once: usize,
+}
+
+impl Pieces {
+    /// Whole files up to `WRITE_MAX_BYTES`, full chunks one at a time.
+    pub fn one_at_a_time() -> Self {
+        Self { bytes: settings().chunks.bytes, at_once: 1 }
+    }
+}
+
 /// How many bytes one read of the first, hashing pass takes.
 const HASH_READ: usize = 1 << 20;
 
@@ -56,8 +73,10 @@ fn local(error: std::io::Error) -> AccountFilesError {
 
 impl AccountFiles {
     /// Keep the bytes of the file at `path` (to be named `name`, which decides its media type with its first bytes) when they
-    /// are `listed` and `length` bytes long; answer what its rows say. No row is written.
-    pub fn keep_bytes_of(&mut self, path: &Path, name: &str, listed: &str, length: u64) -> Answer<KeptBytes> {
+    /// are `listed` and `length` bytes long; answer what its rows say. No row is written. `before_object` is asked before each
+    /// object is looked for and sent (a caller that yields the link to a more urgent sender waits there; it never runs
+    /// inside a request).
+    pub fn keep_bytes_of(&mut self, path: &Path, name: &str, listed: &str, length: u64, pieces: Pieces, before_object: &dyn Fn()) -> Answer<KeptBytes> {
         let (origin_id, origin) = self.taking_origin()?;
         let mut file = File::open(path).map_err(local)?;
         if file.metadata().map_err(local)?.len() != length {
@@ -73,7 +92,9 @@ impl AccountFiles {
             return Ok(KeptBytes { identity: listed.to_owned(), byte_length: 0, media_type: media_type::recorded(name, &[], "application/octet-stream"),
                 origin: origin_id, key: String::new(), chunks: Vec::new(), stored_at, sent_bytes: 0 });
         }
-        if length <= WRITE_MAX_BYTES as u64 {
+        let most = pieces.bytes.clamp(32 * 1024, settings().chunks.bytes);
+        let at_once = pieces.at_once.max(1);
+        if length <= WRITE_MAX_BYTES as u64 && (at_once == 1 || length <= most) {
             let mut bytes = Vec::with_capacity(length as usize);
             file.read_to_end(&mut bytes).map_err(local)?;
             if bytes.len() as u64 != length || identity_of(&bytes) != listed {
@@ -81,6 +102,7 @@ impl AccountFiles {
             }
             let media_type = media_type::recorded(name, &bytes, "application/octet-stream");
             let key = format!("{}{listed}", origin.file_key_prefix);
+            before_object();
             let sent_bytes = self.keep_object(&origin_id, &key, &bytes, &media_type)?;
             return Ok(KeptBytes { identity: listed.to_owned(), byte_length: length, media_type, origin: origin_id, key, chunks: Vec::new(),
                 stored_at, sent_bytes });
@@ -98,25 +120,49 @@ impl AccountFiles {
         if format!("1f:{}", whole.finalize().to_hex()) != listed {
             return Err(AccountFilesError::IdentityMismatch(listed.to_owned(), length, crate::cause!()));
         }
-        // The second pass: each chunk hashed, sent when the store does not hold it, and the whole hashed again from the bytes sent.
-        let most = settings().chunks.bytes;
+        // The second pass: `at_once` chunks read, each hashed, looked for and sent together when the store does not hold it, and
+        // the whole hashed again from the bytes sent; each kept object then passes `record_or_again`.
         let mut file = File::open(path).map_err(local)?;
         let mut again = blake3::Hasher::new();
-        let mut chunk = vec![0u8; most as usize];
         let (mut offset, mut chunks, mut sent_bytes, mut media_type) = (0u64, Vec::new(), 0u64, None);
         while offset < length {
-            let take = most.min(length - offset) as usize;
-            file.read_exact(&mut chunk[..take]).map_err(local)?;
-            let bytes = &chunk[..take];
-            again.update(bytes);
-            if media_type.is_none() {
-                media_type = Some(media_type::recorded(name, bytes, "application/octet-stream"));
+            let mut group: Vec<(String, Vec<u8>, String)> = Vec::new();
+            while group.len() < at_once && offset < length {
+                let take = most.min(length - offset) as usize;
+                let mut bytes = vec![0u8; take];
+                file.read_exact(&mut bytes).map_err(local)?;
+                again.update(&bytes);
+                if media_type.is_none() {
+                    media_type = Some(media_type::recorded(name, &bytes, "application/octet-stream"));
+                }
+                let identity = identity_of(&bytes);
+                let key = format!("{}{identity}", origin.file_key_prefix);
+                group.push((identity, bytes, key));
+                offset += take as u64;
             }
-            let identity = identity_of(bytes);
-            let key = format!("{}{identity}", origin.file_key_prefix);
-            sent_bytes += self.keep_object(&origin_id, &key, bytes, "application/octet-stream")?;
-            chunks.push((identity, take as u64, key));
-            offset += take as u64;
+            before_object();
+            self.check_current()?;
+            let started = self.now_ms();
+            let objects = &self.objects;
+            let sent: Vec<Answer<u64>> = std::thread::scope(|scope| {
+                let running: Vec<_> = group.iter().map(|(_, bytes, key)| {
+                    let origin_id = origin_id.as_str();
+                    scope.spawn(move || -> Answer<u64> {
+                        let held = objects.stat(origin_id, key).map_err(|error| AccountFilesError::Objects(error, crate::cause!()))?;
+                        if held.is_some_and(|stat| stat.length == bytes.len() as u64) {
+                            return Ok(0);
+                        }
+                        objects.write(origin_id, key, bytes, "application/octet-stream").map_err(|error| AccountFilesError::Objects(error, crate::cause!()))?;
+                        Ok(bytes.len() as u64)
+                    })
+                }).collect();
+                running.into_iter().map(|one| one.join().unwrap_or_else(|_| Err(AccountFilesError::Invalid("a piece's sender stopped", crate::cause!())))).collect()
+            });
+            for (answer, (identity, bytes, key)) in sent.into_iter().zip(group) {
+                sent_bytes += answer?;
+                self.record_or_again(&origin_id, &key, started)?;
+                chunks.push((identity, bytes.len() as u64, key));
+            }
         }
         let mut tail = [0u8; 1];
         if file.read(&mut tail).map_err(local)? != 0 || format!("1f:{}", again.finalize().to_hex()) != listed {

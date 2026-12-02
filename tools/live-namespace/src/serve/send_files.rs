@@ -7,7 +7,14 @@
 // of the earlier store's shape and brought in by the owner's own bulk road (src/account_files/import_index.rs
 // `rows_of_export`, which proves every file by its spans, and the store's `add_new`, one transaction a table).
 //
-//   live-namespace send-files --state FOLDER [--settings FILE] --list FILE [--in-flight N] [--batch N]
+//   live-namespace send-files --state FOLDER [--settings FILE] --list FILE [--in-flight N] [--batch N] [--priority interactive|bulk]
+//
+// Priority (settings `send_files`, DATA): a list is `interactive` (the default: a keep someone waits on, such as an editor's
+// render on the path of a video) or `bulk` (a sweep nobody waits on). An interactive run holds a lock file in the shared
+// `interactive_folder` for as long as it runs; a bulk run, before each file and before each object of a file, looks for a
+// held one and, while one is held, lets only `bulk_in_flight_while_interactive` of its files go on (0: all wait), then goes
+// back to its full width. The link is shared by every sender on the computer (an 8.1 MB/s uplink on Dec 2 2026): a bulk run
+// at 48 in flight left a 17 MB editor keep 0.52 MB/s.
 //
 // `--list` is one JSON object a line: `{"path": ABSOLUTE PATH, "identity": "1f:<BLAKE3 hex>", "bytes": N}` (the identity and
 // length a sweep read; both are checked against the bytes sent). Each file gets one answer line on stdout:
@@ -37,7 +44,7 @@
 
 use super::Namespace;
 use live_namespace::{
-    account_files::{account_routes::Failure, import_index, keep_bytes::KeptBytes, name_with_identity, names_scope, parent, CallControl, CHUNKS, FILES},
+    account_files::{account_routes::Failure, import_index, keep_bytes::{KeptBytes, Pieces}, name_with_identity, names_scope, parent, CallControl, CHUNKS, FILES},
 };
 use serde_json::{json, Value};
 use std::{
@@ -59,6 +66,83 @@ const FILE_SECONDS: u64 = 3600;
 /// How many times one file's bytes, or one call, are asked again while the store or the rows do not answer.
 const TRIES: u32 = 5;
 
+/// How a run shares the link with the other senders on this computer (settings `send_files`, src/serve/settings.rs).
+pub struct Priority {
+    /// A bulk run yields; an interactive run is yielded to.
+    pub bulk: bool,
+    /// The folder every send-files run on this computer shares for interactive lock files.
+    pub folder: PathBuf,
+    /// How many of a bulk run's files go on while an interactive run is running.
+    pub bulk_in_flight_while_interactive: usize,
+    /// How often a waiting bulk file looks again.
+    pub check: Duration,
+    /// How an interactive run cuts and sends each file (settings `interactive_piece_bytes`, `interactive_pieces_at_once`); a bulk
+    /// run sends whole files and full chunks one at a time (its width is its files in flight).
+    pub interactive_pieces: Pieces,
+}
+
+/// Held for an interactive run's life: its lock file in the shared folder, locked exclusively; dropped, it is unlocked and taken away.
+pub struct Interactive {
+    file: File,
+    path: PathBuf,
+}
+
+impl Drop for Interactive {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+        let _ = &self.file;
+    }
+}
+
+impl Priority {
+    /// For an interactive run, its held lock file; for a bulk run, none.
+    pub fn announce(&self) -> Result<Option<Interactive>, String> {
+        if self.bulk {
+            return Ok(None);
+        }
+        std::fs::create_dir_all(&self.folder).map_err(|error| format!("the priority folder could not be made: {error}"))?;
+        let path = self.folder.join(format!("interactive-{}", std::process::id()));
+        let file = File::create(&path).map_err(|error| format!("the interactive lock file could not be made: {error}"))?;
+        use std::os::fd::AsRawFd as _;
+        // SAFETY: flock on a descriptor this process owns; the lock goes with the descriptor.
+        if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+            return Err("the interactive lock file could not be locked".into());
+        }
+        Ok(Some(Interactive { file, path }))
+    }
+
+    /// Whether any interactive run holds its lock file now. A lock file no process holds (its run ended without taking it
+    /// away) is taken away.
+    fn interactive_running(&self) -> bool {
+        let Ok(entries) = std::fs::read_dir(&self.folder) else { return false };
+        let mut held = false;
+        for entry in entries.flatten() {
+            if !entry.file_name().to_string_lossy().starts_with("interactive-") {
+                continue;
+            }
+            let Ok(file) = File::open(entry.path()) else { continue };
+            use std::os::fd::AsRawFd as _;
+            // SAFETY: a shared, non-blocking flock on a descriptor this process owns, released when `file` drops.
+            if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_SH | libc::LOCK_NB) } != 0 {
+                held = true;
+            } else {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+        held
+    }
+
+    /// Wait while this bulk run's file in slot `slot` must yield to an interactive run.
+    fn wait_turn(&self, slot: usize) {
+        if !self.bulk {
+            return;
+        }
+        while slot >= self.bulk_in_flight_while_interactive && self.interactive_running() {
+            std::thread::sleep(self.check);
+        }
+    }
+}
+
 /// One file of the list.
 #[derive(Clone)]
 struct Wanted {
@@ -68,13 +152,14 @@ struct Wanted {
 }
 
 /// Send every file of `list`, `batch` files a batch, `in_flight` files' bytes at once; answer lines on stdout, totals on stderr.
-pub fn run(namespace: Arc<Namespace>, list: &Path, in_flight: usize, batch: usize) -> Result<(), String> {
+pub fn run(namespace: Arc<Namespace>, list: &Path, in_flight: usize, batch: usize, priority: &Priority) -> Result<(), String> {
     let wanted = read_list(list)?;
+    let _interactive = priority.announce()?;
     let mut out = std::io::stdout();
     let started = Instant::now();
     let (mut sent, mut held, mut refused, mut sent_bytes) = (0u64, 0u64, 0u64, 0u64);
     for (at, group) in wanted.chunks(batch.max(1)).enumerate() {
-        for line in send_batch(&namespace, group, at, in_flight) {
+        for line in send_batch(&namespace, group, at, in_flight, priority) {
             if line.get("refused").is_some() {
                 refused += 1;
             } else if line["held"] == true {
@@ -134,7 +219,7 @@ struct Named {
     modified_ms: i64,
 }
 
-fn send_batch(namespace: &Namespace, group: &[Wanted], at: usize, in_flight: usize) -> Vec<Value> {
+fn send_batch(namespace: &Namespace, group: &[Wanted], at: usize, in_flight: usize, priority: &Priority) -> Vec<Value> {
     let began = Instant::now();
     let mut lines = Vec::new();
     // 1. Identities Files already holds: nothing is sent for them.
@@ -159,16 +244,19 @@ fn send_batch(namespace: &Namespace, group: &[Wanted], at: usize, in_flight: usi
             return lines;
         }
     };
+    let named_at = began.elapsed().as_secs_f64();
     // 3. Bytes, `in_flight` files at once.
     let kept: Mutex<Vec<(usize, KeptBytes)>> = Mutex::new(Vec::new());
     let failed: Mutex<Vec<Value>> = Mutex::new(Vec::new());
     let next = AtomicUsize::new(0);
     std::thread::scope(|scope| {
-        for _ in 0..in_flight.max(1) {
-            scope.spawn(|| loop {
+        for slot in 0..in_flight.max(1) {
+            let (next, named, kept, failed) = (&next, &named, &kept, &failed);
+            scope.spawn(move || loop {
+                priority.wait_turn(slot);
                 let at = next.fetch_add(1, Ordering::Relaxed);
                 let Some(one) = named.get(at) else { break };
-                match keep_one(namespace, one) {
+                match keep_one(namespace, one, if priority.bulk { Pieces::one_at_a_time() } else { priority.interactive_pieces }, &|| priority.wait_turn(slot)) {
                     Ok(bytes) => kept.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push((at, bytes)),
                     Err(line) => failed.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(line),
                 }
@@ -178,11 +266,13 @@ fn send_batch(namespace: &Namespace, group: &[Wanted], at: usize, in_flight: usi
     lines.extend(failed.into_inner().unwrap_or_default());
     let mut kept = kept.into_inner().unwrap_or_default();
     kept.sort_by_key(|(at, _)| *at);
+    let bytes_at = began.elapsed().as_secs_f64();
     // 4. Rows of the whole batch, through the owner's bulk road.
     if let Err(why) = add_rows(namespace, at, &named, &kept) {
         lines.extend(kept.iter().map(|(at, _)| refusal(&named[*at].file, "namespace_unavailable", &why)));
         return lines;
     }
+    let rows_at = began.elapsed().as_secs_f64();
     // 5. Each kept file read back through the door by its identity.
     let checked: Mutex<Vec<Value>> = Mutex::new(Vec::new());
     let next = AtomicUsize::new(0);
@@ -204,7 +294,9 @@ fn send_batch(namespace: &Namespace, group: &[Wanted], at: usize, in_flight: usi
         }
     });
     lines.extend(checked.into_inner().unwrap_or_default());
-    live_namespace::quiet_eprintln!("send-files batch={at} files={} seconds={}", group.len(), round(began.elapsed().as_secs_f64()));
+    let total = began.elapsed().as_secs_f64();
+    live_namespace::quiet_eprintln!("send-files batch={at} files={} seconds={} (held and names {}, bytes {}, rows {}, read back {})", group.len(),
+        round(total), round(named_at), round(bytes_at - named_at), round(rows_at - bytes_at), round(total - rows_at));
     lines
 }
 
@@ -269,7 +361,7 @@ fn with_hex(one: &Named) -> String {
 /// The bytes of one file, through the account files opened for it with its own deadline and the account's byte count. A store or
 /// rows that did not answer (B2 answers 503 when it is busy and asks the writer to try again) is asked again, up to `TRIES` times
 /// with a growing wait; objects kept by an earlier try are not sent again (keep_bytes.rs looks first).
-fn keep_one(namespace: &Namespace, one: &Named) -> Result<KeptBytes, Value> {
+fn keep_one(namespace: &Namespace, one: &Named, pieces: Pieces, before_object: &dyn Fn()) -> Result<KeptBytes, Value> {
     let mut last = Value::Null;
     for attempt in 0..TRIES {
         if attempt > 0 {
@@ -281,7 +373,7 @@ fn keep_one(namespace: &Namespace, one: &Named) -> Result<KeptBytes, Value> {
             .open_counted(&namespace.state, &namespace.store, &namespace.account, control)
             .and_then(|mut files| {
                 files
-                    .keep_bytes_of(&one.file.path, &one.name, &one.file.identity, one.file.bytes)
+                    .keep_bytes_of(&one.file.path, &one.name, &one.file.identity, one.file.bytes, pieces, before_object)
                     .map_err(|error| Failure::AccountFiles(error, live_namespace::cause!()))
             });
         match answer {

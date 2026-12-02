@@ -1,5 +1,5 @@
 {
-  "_what": "The same settings start `live-namespace serve-reads` (src/serve/reads.rs), the direct road do-work/files-stream.mjs reads Files on when this computer holds the program. The settings of a direct run on the computer that holds the files and the code (`live-namespace send-files`, src/serve/send_files.rs; do-work/send-files-from-this-computer.mjs starts it): the same account, key prefix and byte store fields as the shipped settings.json, and the rows opened by this run itself (`postgres`), so no call goes through an engine: the run holds the byte store's fields on 3 to 7 and the rows' connection on 8, each handed on a pipe from the vault by the starter, never an argument or a file. The run opens a database connection for each call that comes at the same moment and closes the unused ones (src/store/mod.rs `Pool`), so no number of connections is set here.",
+  "_what": "The same settings start `live-namespace serve-reads` (src/serve/reads.rs), the direct road do-work/files-stream.mjs reads Files on when this computer holds the program. The settings of a direct run on the computer that holds the files and the code (`live-namespace send-files`, src/serve/send_files.rs; do-work/send-files-from-this-computer.mjs starts it): the same account, key prefix and byte store fields as the shipped settings.json, and the rows opened by this run itself (`postgres`), so no call goes through an engine: the run holds the byte store's fields on 3 to 7 and the rows' connection on 8, each handed on a pipe from the vault by the starter, never an argument or a file. The run opens a database connection for each call that comes at the same moment and closes the unused ones (src/store/mod.rs `Pool`), so no number of connections is set here. `send_files`: how send-files runs on this computer share its uplink (src/serve/send_files.rs Priority): an interactive run (the default; a keep someone waits on) holds a lock file in `interactive_folder` under the home folder; while one is held, a bulk run (--priority bulk) lets `bulk_in_flight_while_interactive` of its files go on (0: all wait, before their next file or object; an object being sent finishes) and looks again every `check_ms`, then goes back to its full width. An interactive run cuts a file longer than `interactive_piece_bytes` into chunks of that size and sends `interactive_pieces_at_once` together: one PUT stream from this Mac moved 0.67 MB/s, four 4 MiB PUTs at once 3.59 MB/s, eight 2.10 MB/s (2:58 AM CST Dec 2 2026, bulk paused).",
   "account": "person",
   "store": {
     "postgres": {
@@ -39,5 +39,12 @@
       "field": "connection",
       "fd": 8
     }
-  ]
+  ],
+  "send_files": {
+    "interactive_folder": ".local/state/live-namespace/send-files-priority",
+    "bulk_in_flight_while_interactive": 0,
+    "check_ms": 500,
+    "interactive_piece_bytes": 4194304,
+    "interactive_pieces_at_once": 4
+  }
 }
