@@ -3,7 +3,10 @@
 // of the wrong shape is refused. Run: node --test tools/live-namespace/tests/files_stream.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { roadOf, streamServer } from '../do-work/files-stream.mjs';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { roadOf, startDirect, streamServer, streamVersion } from '../do-work/files-stream.mjs';
 
 const identity = '1f:' + 'ab'.repeat(32);
 const size = 37 * 1024 * 1024 + 12345;
@@ -216,4 +219,40 @@ test('Files is asked for no more than the caller takes: ranges with an end withi
     assert.ok(served >= taken);
     assert.ok(fetched <= most * served + 64 * 1024, `${range} served ${served}: Files was asked ${fetched} (${(fetched / served).toFixed(2)} times)`);
   }
+});
+
+test('the stream names its version to the program, which refuses an older stream and serves the current one', async () => {
+  const least = JSON.parse(readFileSync(fileURLToPath(new URL('../src/serve/reads.json', import.meta.url)), 'utf8')).least_stream_version;
+  assert.ok(streamVersion >= least, `this stream (${streamVersion}) is older than the program serves (${least})`);
+  // A stand-in program with the real one's rule (src/serve/reads.rs stream_is_current): it starts only for a version it serves.
+  const fake = fileURLToPath(new URL('./fixtures/serve-reads-version-check.mjs', import.meta.url));
+  const settings = fileURLToPath(new URL('../on-a-computer/send-files-settings.json', import.meta.url));
+  const reader = fileURLToPath(new URL('./fixtures/no-held-value.sh', import.meta.url));
+  const current = await startDirect({ program: fake, reader, state: '/nowhere', settings });
+  assert.match(current.base, /^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}\/$/);
+  current.run.kill();
+  // A copy from before versions starts the program with no --stream-version: refused, naming where the current stream is.
+  const old = spawnSync(process.execPath, [fake, 'serve-reads', '--state', '/nowhere', '--settings', settings], { encoding: 'utf8', input: '' });
+  assert.notEqual(old.status, 0);
+  assert.match(old.stderr, /older than this program serves .*files-stream\.mjs on main/);
+  const older = spawnSync(process.execPath, [fake, 'serve-reads', '--state', '/nowhere', '--stream-version', String(least - 1)], { encoding: 'utf8', input: '' });
+  assert.notEqual(older.status, 0);
+});
+
+test('the status counts bytes by caller: served and read from Files, named by ?caller= or the stream option', async () => {
+  const { read } = reader();
+  const { server, route } = streamServer({ identities: [identity], read, caller: 'lane-a' });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port + route;
+  try {
+    assert.ok((await get(base + identity, 'bytes=0-99999')).bytes.equals(source.subarray(0, 100000)));
+    assert.ok((await get(base + identity + '?caller=lane-b', `bytes=${20 * 1024 * 1024}-${20 * 1024 * 1024 + 4999}`)).bytes
+      .equals(source.subarray(20 * 1024 * 1024, 20 * 1024 * 1024 + 5000)));
+    const status = await (await fetch(base + 'status')).json();
+    assert.equal(status.version, streamVersion);
+    assert.equal(status.callers['lane-a'].served_bytes, 100000);
+    assert.equal(status.callers['lane-b'].served_bytes, 5000);
+    assert.ok(status.callers['lane-b'].read_bytes >= 5000 && status.callers['lane-b'].read_bytes <= 5000 * 1.05, JSON.stringify(status.callers));
+    assert.equal(status.callers['lane-a'].read_bytes + status.callers['lane-b'].read_bytes, status.read_bytes);
+  } finally { server.closeAllConnections(); server.close(); }
 });

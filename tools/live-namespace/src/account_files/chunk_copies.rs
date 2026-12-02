@@ -50,7 +50,9 @@ pub struct Settings {
     pub touches_before_fill: u32,
     /// The most chunks whose asks are remembered (memory only; the oldest ask is forgotten first).
     pub touches_kept: usize,
-    /// The most extra bytes one call fetches to fill chunks (a chunk larger than what is left is read as asked).
+    /// The most extra bytes one call fetches to fill chunks (a chunk larger than what is left is read as asked). It stays 0 for good:
+    /// Files is read by byte ranges only (the owner's order, Dec 2 2026) and this computer's disk is nearly full; a fill fetched
+    /// whole 32 MiB chunks for small ranges (about 501 GB that day). `the_shipped_settings_never_fill` fails if it is above 0.
     pub fill_bytes_most_per_call: u64,
 }
 
@@ -315,6 +317,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let copies = ChunkCopies::open(&dir.path().join("c"), settings(), free).unwrap();
         (dir, copies)
+    }
+
+    /// Files is read by byte ranges only (the owner's order, Dec 2 2026): the shipped settings never fetch a chunk whole to keep a copy.
+    #[test]
+    fn the_shipped_settings_never_fill() {
+        assert_eq!(super::super::settings::settings().chunk_copies.fill_bytes_most_per_call, 0,
+            "chunk_copies.fill_bytes_most_per_call must stay 0: a fill fetched whole 32 MiB chunks for small ranges (about 501 GB, Dec 2 2026)");
     }
 
     #[test]

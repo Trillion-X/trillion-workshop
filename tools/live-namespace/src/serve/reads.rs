@@ -63,6 +63,33 @@ struct Span {
     length: u64,
 }
 
+#[derive(Deserialize)]
+struct ReadsData {
+    least_stream_version: u64,
+    current_from: String,
+}
+
+fn reads_data() -> &'static ReadsData {
+    static DATA: std::sync::OnceLock<ReadsData> = std::sync::OnceLock::new();
+    DATA.get_or_init(|| serde_json::from_slice(include_bytes!("reads.json")).expect("src/serve/reads.json is read once and is valid"))
+}
+
+/// The oldest Files stream version this program serves (src/serve/reads.json).
+pub fn least_stream_version() -> u64 {
+    reads_data().least_stream_version
+}
+
+/// Refuse a stream older than `least_stream_version`, or one that names none, before anything is opened.
+pub fn stream_is_current(version: Option<u64>) -> Result<(), String> {
+    let data = reads_data();
+    match version {
+        Some(version) if version >= data.least_stream_version => Ok(()),
+        named => Err(format!(
+            "this Files stream is older than this program serves (version {}, the oldest served is {}): load {}",
+            named.map_or("none".to_owned(), |version| version.to_string()), data.least_stream_version, data.current_from)),
+    }
+}
+
 /// Serve until stdin ends: the base address is the first line on stdout.
 pub fn run(namespace: Arc<Namespace>) -> Result<(), Refusal> {
     let mut random = [0u8; 16];

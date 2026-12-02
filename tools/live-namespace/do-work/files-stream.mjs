@@ -17,6 +17,13 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
+/**
+ * This stream's version. `live-namespace serve-reads` refuses a stream older than its src/serve/reads.json `least_stream_version`
+ * (or one that names none), so a copy left in a scratch folder can not run old read rules again (Dec 2 2026, 10:07 AM CST: a copy
+ * from before 293e16a96 fetched up to 72 MiB for each 1 KiB asked). Raise it, and the program's least version, with any change
+ * every caller must get.
+ */
+export const streamVersion = 4;
 const identityPattern = /^(?:1f|12):[a-f0-9]{64}$/;
 const refusal = 'A Files identity must match ' + identityPattern.source;
 const blockBytes = 2 * 1024 * 1024;
@@ -131,7 +138,7 @@ async function startDirectOnce({ program, reader, state, settings }) {
     one.on('exit', code => { if (code) process.stderr.write('the vault reader gave no value for ' + name + ' (exit ' + code + ')\n'); });
     return one;
   });
-  const run = spawn(program, ['serve-reads', '--state', state, '--settings', settings],
+  const run = spawn(program, ['serve-reads', '--state', state, '--settings', settings, '--stream-version', String(streamVersion)],
     { stdio: ['pipe', 'pipe', 'inherit', ...readers.map(one => one.stdout)] });
   // The program holds its own ends now; this process keeps none of them open.
   for (const one of readers) one.stdout.destroy();
@@ -254,7 +261,16 @@ function requestedRange(header, size) {
   return Number.isSafeInteger(first) && Number.isSafeInteger(end) && first <= end ? { first, end } : null;
 }
 
-export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
+export function streamServer({ identities, read, waitSeconds = retrySeconds, caller }) {
+  // Bytes by who asked: `served` handed to a caller, `read` fetched from Files for it (on the direct road, the byte store's own
+  // bytes). A caller is named by `?caller=LABEL` on its address, else by the stream's `caller` option or FILES_CALLER, else
+  // `unnamed`, so each lane can report its own downloads from the status answer (`callers`).
+  const named = String(caller || process.env.FILES_CALLER || 'unnamed').slice(0, 80);
+  const meter = new Map();
+  const count = (who, field, bytes) => {
+    if (!meter.has(who)) meter.set(who, { served_bytes: 0, read_bytes: 0 });
+    meter.get(who)[field] += bytes;
+  };
   const records = new Map(identities.map(identity => {
     if (!identityPattern.test(identity)) throw new Error(refusal + ' (got ' + JSON.stringify(String(identity).slice(0, 80)) + ')');
     return [identity, { identity, total: null, error: null, requested: 0, read: 0 }];
@@ -281,7 +297,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
   // The size comes with the first read of a recording: the bytes the first request asked first, at most `firstBytes`, read where it
   // asked (one call, so a cold seek costs one wait), kept as the recording's `probe` and served from there. A place past the end is
   // refused by Files; its size is then asked with one byte at the start.
-  async function sizeOf(record, at, length) {
+  async function sizeOf(record, at, length, who) {
     if (record.total !== null) return;
     if (!record.sizeRequest) {
       record.sizeRequest = read(record.identity, at, length, waitSeconds).then(result => ({ at, result }), error => {
@@ -290,13 +306,14 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
       }).then(({ at, result }) => {
         if (record.total === null) record.total = result.total;
         record.read += result.bytes.length;
+        count(who, 'read_bytes', result.bytes.length);
         record.probe = { at, bytes: result.bytes };
       }).finally(() => { record.sizeRequest = null; });
     }
     await record.sizeRequest;
   }
 
-  async function block(record, offset) {
+  async function block(record, offset, who) {
     const key = record.identity + ':' + offset;
     const length = Math.min(blockBytes, record.total - offset);
     for (;;) {
@@ -318,6 +335,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
       if (record.total !== null && result.total !== record.total) throw new Error('Files changed the source size');
       record.total = result.total;
       record.read += result.bytes.length;
+      count(who, 'read_bytes', result.bytes.length);
       keep(key, result.bytes);
       return result.bytes;
     })();
@@ -327,8 +345,8 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
 
   // One Files call for `count` blocks from `start`: each block is kept and handed to whoever waits on it as soon as its last byte
   // is in, while the rest of the run still comes.
-  function run(record, start, count) {
-    const length = Math.min(count * blockBytes, record.total - start);
+  function run(record, start, blocks, who) {
+    const length = Math.min(blocks * blockBytes, record.total - start);
     const waiting = [];
     for (let at = start; at < start + length; at += blockBytes) {
       const entry = { key: record.identity + ':' + at, length: Math.min(blockBytes, record.total - at) };
@@ -349,6 +367,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
         pending = [joined.subarray(entry.length)];
         have -= entry.length;
         record.read += bytes.length;
+        count(who, 'read_bytes', bytes.length);
         keep(entry.key, bytes);
         settle(entry);
         entry.resolve(bytes);
@@ -366,7 +385,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
   // out as runs. A stretch cut short only by the window waits until it is a whole run (else the window, moving one block at a
   // time, asked one block a call again), unless it holds the block needed now. A failure here is left for the block's own read
   // to meet (and retry) when the reader reaches it.
-  function ahead(record, start, end, asked, earned = Infinity) {
+  function ahead(record, start, end, asked, earned, who) {
     const stop = Math.min(end, record.total - 1);
     // The window is shared out: with more readers than the cache holds whole windows for, each looks less far ahead.
     const share = Math.max(1, Math.min(earned, Math.max(2, Math.min(windowBlocks, Math.floor(aheadBlocks / Math.max(1, readers))))));
@@ -388,7 +407,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
             waiting.add(key);
             asked.add(key);
           }
-          run(record, gap, n);
+          run(record, gap, n, who);
         }
         gap = null;
       }
@@ -409,13 +428,17 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
         // blocks asked ahead and not yet served, and readers being served now: both fall to 0 when every reader is done
         ahead_blocks: waiting.size,
         readers,
+        version: streamVersion,
+        callers: Object.fromEntries(meter),
       }));
       return;
     }
-    const reported = request.url?.startsWith(route + 'status/');
-    const id = request.url?.slice(route.length + (reported ? 'status/'.length : 0));
-    const record = request.url?.startsWith(route) && records.get(id);
-    if (!record && request.url?.startsWith(route) && !reported && !identityPattern.test(id) &&
+    const [path, query = ''] = (request.url ?? '').split('?', 2);
+    const who = (new URLSearchParams(query).get('caller') || named).slice(0, 80);
+    const reported = path.startsWith(route + 'status/');
+    const id = path.slice(route.length + (reported ? 'status/'.length : 0));
+    const record = path.startsWith(route) && records.get(id);
+    if (!record && path.startsWith(route) && !reported && !identityPattern.test(id) &&
         request.headers.host === host && !request.headers.origin) {
       response.writeHead(400, { 'content-type': 'text/plain' }).end(refusal);
       return;
@@ -433,7 +456,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
       const named = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '');
       const askedAt = named ? Number(named[1]) : 0;
       const askedLength = named?.[2] ? Number(named[2]) - askedAt + 1 : Infinity;
-      await sizeOf(record, askedAt, Math.max(1, Math.min(firstBytes, askedLength)));
+      await sizeOf(record, askedAt, Math.max(1, Math.min(firstBytes, askedLength)), who);
       const range = requestedRange(request.headers.range, record.total);
       if (!range) {
         response.writeHead(416, { 'content-range': 'bytes */' + record.total }).end();
@@ -467,8 +490,8 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
             from = probe.at;
           } else if (cache.has(key) || inFlight.has(key) || useful >= blockEnd - start + 1 || (open && taken >= 2 * blockBytes)) {
             // An open range looks ahead half of what it has taken: one that stops at any point has fetched at most half again.
-            ahead(record, start, end, asked, open ? Math.floor(taken / blockBytes / 2) : Infinity);
-            data = await block(record, start);
+            ahead(record, start, end, asked, open ? Math.floor(taken / blockBytes / 2) : Infinity, who);
+            data = await block(record, start, who);
             from = start;
             if (asked.delete(key)) waiting.delete(key);
           } else {
@@ -478,6 +501,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
             const result = await read(record.identity, offset, length, waitSeconds);
             if (result.total !== record.total) throw new Error('Files changed the source size');
             record.read += result.bytes.length;
+            count(who, 'read_bytes', result.bytes.length);
             data = result.bytes;
             from = offset;
           }
@@ -487,6 +511,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
           offset += part.length;
           taken += part.length;
           record.requested += part.length;
+          count(who, 'served_bytes', part.length);
           if (!response.write(part)) {
             const flow = new AbortController();
             const closed = () => flow.abort();

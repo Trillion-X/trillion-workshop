@@ -38,7 +38,7 @@ use std::{
     sync::Arc,
 };
 
-const USAGE: &str = "usage: live-namespace mcp --state FOLDER [--settings FILE] [--computer JSON] | serve-shares --state FOLDER [--settings FILE] | account-files-bind [show] --state FOLDER [--settings FILE] | rows --state FOLDER (--login-fd N | --sqlite FILE) | import-index --from FOLDER --origin ID --state FOLDER (--login-fd N | --sqlite FILE) [--under FOLDER] [--batch N] [--look] | send-files --state FOLDER [--settings FILE] --list FILE [--in-flight N] [--batch N] | serve-reads --state FOLDER [--settings FILE]";
+const USAGE: &str = "usage: live-namespace mcp --state FOLDER [--settings FILE] [--computer JSON] | serve-shares --state FOLDER [--settings FILE] | account-files-bind [show] --state FOLDER [--settings FILE] | rows --state FOLDER (--login-fd N | --sqlite FILE) | import-index --from FOLDER --origin ID --state FOLDER (--login-fd N | --sqlite FILE) [--under FOLDER] [--batch N] [--look] | send-files --state FOLDER [--settings FILE] --list FILE [--in-flight N] [--batch N] | serve-reads --state FOLDER [--settings FILE] --stream-version N";
 
 enum Command {
     Serve { state: PathBuf, settings: Option<PathBuf>, computer: Value },
@@ -126,15 +126,17 @@ fn parse(args: &[String]) -> Result<Command, String> {
             Ok(Command::Import { from: from.ok_or(USAGE)?, origin: origin.ok_or(USAGE)?, state: state.ok_or(USAGE)?, kept: kept.ok_or(USAGE)?, under, batch, look })
         }
         "serve-reads" => {
-            let (mut state, mut settings) = (None, None);
+            let (mut state, mut settings, mut stream) = (None, None, None);
             let mut rest = args[1..].iter();
             while let Some(flag) = rest.next() {
                 match (flag.as_str(), rest.next()) {
                     ("--state", Some(folder)) => state = Some(PathBuf::from(folder)),
                     ("--settings", Some(file)) => settings = Some(PathBuf::from(file)),
+                    ("--stream-version", Some(version)) => stream = Some(version.parse::<u64>().map_err(|_| USAGE)?),
                     _ => return Err(USAGE.into()),
                 }
             }
+            serve::reads::stream_is_current(stream)?;
             Ok(Command::Reads { state: state.ok_or(USAGE)?, settings })
         }
         "send-files" => {
@@ -238,6 +240,19 @@ mod tests {
 
     fn words(text: &[&str]) -> Vec<String> {
         text.iter().map(|word| (*word).to_owned()).collect()
+    }
+
+    /// A Files stream older than the program serves (or one that names no version: every copy made before versions) is refused
+    /// before the run opens anything, saying where the current stream is; the current one starts.
+    #[test]
+    fn serve_reads_refuses_a_stream_older_than_it_serves() {
+        let least = serve::reads::least_stream_version();
+        for old in [words(&["serve-reads", "--state", "/s"]), words(&["serve-reads", "--state", "/s", "--stream-version", &(least - 1).to_string()])] {
+            let refused = parse(&old).err().expect("an old stream is refused");
+            assert!(refused.contains("files-stream.mjs on main"), "{refused}");
+        }
+        assert!(matches!(parse(&words(&["serve-reads", "--state", "/s", "--stream-version", &least.to_string()])), Ok(Command::Reads { .. })));
+        assert!(matches!(parse(&words(&["serve-reads", "--state", "/s", "--stream-version", &(least + 1).to_string()])), Ok(Command::Reads { .. })));
     }
 
     #[test]
