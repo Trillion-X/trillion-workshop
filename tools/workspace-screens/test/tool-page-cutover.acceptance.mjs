@@ -36,6 +36,7 @@ test('C6: the scoped landed change removes more lines than it adds', () => {
     ['trillion-workshop', 'origin/main'],
     ['trillion-apps', 'origin/main'],
     ['trillion-rust', 'origin/main'],
+    ['trillion-site', 'origin/main'],
     ['registry-of-tools-we-use-from-trillion', 'origin/main'],
     ['ai-command-center', 'HEAD'], // The local landing guard has no remote.
   ]);
