@@ -617,20 +617,34 @@ impl SqlStore {
 
     /// The same store, woken by every commit to its database from any process: one more connection to the same Postgres
     /// database, kept by one thread that only listens. A SQLite store has no other process to hear and refuses one.
+    ///
+    /// The listening connection is opened by its own thread, so the store is ready without waiting for it. Why (Dec 2 2026,
+    /// 12:31 PM CST): a round trip to the rows' database was 0.6 to 0.9 s from the computer that reads Files, and this second
+    /// connection (its connect, TLS, sign-in and LISTEN) was about half of the 6 to 11 s a run took to start. The store's own
+    /// first connection (`postgres`) already tells at once that the database can not be reached. A change committed before the
+    /// listener listens is not missed: once it listens, it wakes every waiter once, and each looks at its rows again.
     pub fn hearing(self) -> Result<Self, Error> {
         let Links::Opened(pool) = self.links.as_ref() else {
             return Err(Error::Invalid("only a Postgres store hears other processes' changes", crate::cause!()));
         };
-        let mut listener = pool.open()?;
-        listener.listen(CHANNEL)?;
+        let pool = pool.clone();
         let signal = self.signal.clone();
         // The listener opens its connection again when it ends (link.rs); while it cannot, it is asked again each second.
         std::thread::Builder::new()
             .name("store-hearing".into())
-            .spawn(move || loop {
-                match listener.heard() {
-                    Ok(()) => signal.beat(),
-                    Err(_) => std::thread::sleep(std::time::Duration::from_secs(1)),
+            .spawn(move || {
+                let mut listener = loop {
+                    match pool.open().and_then(|mut listener| listener.listen(CHANNEL).map(|()| listener)) {
+                        Ok(listener) => break listener,
+                        Err(_) => std::thread::sleep(std::time::Duration::from_secs(1)),
+                    }
+                };
+                signal.beat();
+                loop {
+                    match listener.heard() {
+                        Ok(()) => signal.beat(),
+                        Err(_) => std::thread::sleep(std::time::Duration::from_secs(1)),
+                    }
                 }
             })
             .map_err(unavailable)?;
@@ -1552,7 +1566,12 @@ mod tests {
         let store = SqlStore::postgres_idle(&connection, idle).unwrap().hearing().unwrap();
         let Links::Opened(pool) = store.links.as_ref() else { panic!("a Postgres store opens its connections itself") };
         let opened = || pool.opened.load(AtomicOrdering::Relaxed);
-        assert_eq!((opened(), sessions(&connection)), (2, 2), "one connection for calls and the listener");
+        // The listener opens its connection on its own thread, after the store is ready.
+        let until = Instant::now() + Duration::from_secs(10);
+        while opened() < 2 && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!((opened(), sessions_become(&connection, 2)), (2, 2), "one connection for calls and the listener");
 
         for at in 0..200 {
             put(&store, "@namespace/names/a/", &format!("x{at}"), 0, &format!("k{at}"), json!({"name": format!("/a/x{at}")})).unwrap();

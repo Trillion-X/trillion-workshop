@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
+import { building, startBuildIfMoved, waitForABuild, waitWhileBuilding } from './build-the-placed-program.mjs';
 
 // How often a direct reader tells its Files program, by caller, the bytes it read and handed on since it last told (`delivered`).
 const deliveredEveryMilliseconds = 5_000;
@@ -68,9 +69,21 @@ const retrySeconds = 300;
 // row, sampled 10:45 PM CST); abandoning it does not take it out of that queue, it only adds a second one behind it.
 const idleMilliseconds = 120_000;
 
-export async function filesReader(cli, invoked) {
+/** The shell command's module beside this tool in the same Workshop: the engine road's door and sign-in when a caller names none. */
+export const shellModule = fileURLToPath(new URL('../../use-your-tools-from-a-shell/do-work/command.mjs', import.meta.url));
+
+/**
+ * The shell's site for the engine road: the command a caller names, else the installed command's. This file is run as its own
+ * program, so its own name (process.argv[1], the shell's default) names no site and finds no door. Dec 2 2026: every fallback to
+ * the engine road said "The local Files door is unavailable" until a caller passed the command's name itself.
+ */
+export function siteFor(shell, invoked) {
+  return shell.siteOf({ invoked: invoked || shell.installedCli?.() || undefined });
+}
+
+export async function filesReader(cli = shellModule, invoked) {
   const shell = await import(pathToFileURL(cli));
-  const site = shell.siteOf({ invoked });
+  const site = siteFor(shell, invoked);
   shell.speakFor(site);
   const address = shell.findLocalDoor();
   if (!address || !['127.0.0.1', '[::1]', 'localhost'].includes(new URL(address).hostname)) {
@@ -110,8 +123,26 @@ export async function filesReader(cli, invoked) {
   return rangeReader(ask, codeOf);
 }
 
-/** The one Files program every reader on this computer runs, kept current by the release owner. */
+/**
+ * The one Files program every reader on this computer runs: the build `current` names, which follows the Workshop place by itself
+ * (build-the-placed-program.mjs: each placed tools/live-namespace built once, kept under its tree in
+ * ~/.local/share/live-namespace/builds/, `current` moved to it once it is ready).
+ */
 export const currentProgram = join(homedir(), '.local', 'share', 'live-namespace', 'current', 'live-namespace');
+
+/**
+ * Before a direct read starts: when the place has moved past the current build, start its build (on its own) and go on with the
+ * current build, which serves until the new one is ready; with no build at all yet, wait for it. A road with its own FILES_PROGRAM
+ * is left as it is.
+ */
+export async function followThePlace(environment = process.env) {
+  if (environment.FILES_PROGRAM) return;
+  if (startBuildIfMoved().serves) return;
+  process.stderr.write('files-stream: waiting for the placed Files program to build\n');
+  if (!await waitForABuild()) {
+    process.stderr.write('files-stream: the placed Files program did not build; see ~/.local/share/live-namespace/builds/build.log\n');
+  }
+}
 /** The settings of a run on the computer that holds the files and the code: the held names each descriptor carries. */
 export const directSettings = fileURLToPath(new URL('../on-a-computer/send-files-settings.json', import.meta.url));
 
@@ -258,7 +289,9 @@ async function startDirectOnce({ program, reader, state, settings }, { idleSecon
 export async function directReader(road = roadOf(), environment = process.env) {
   // Shared by every stream on this computer unless FILES_SHARED=0 (then this stream's own, ended with it).
   const shared = environment.FILES_SHARED !== '0';
-  const start = () => shared ? startShared(road) : startDirect(road);
+  // A build from before shared runs (no --idle-seconds: it ends at once with its usage) still serves this stream alone, so the
+  // build that serves while the next one builds is never refused by a newer stream.
+  const start = () => shared ? startShared(road).catch(() => startDirect(road)) : startDirect(road);
   let { base, run } = await start();
   if (run) process.once('exit', () => run.kill());
   // A shared program that ended (idle while this stream waited, or stopped) is found again or started again, once for all the
@@ -307,10 +340,20 @@ export async function directReader(road = roadOf(), environment = process.env) {
 }
 
 /** The reader of this computer's road: direct when the program is here, the engine's door otherwise. */
-export async function readerFor({ cli, invoked } = {}, environment = process.env) {
+export async function readerFor({ cli = existsSync(shellModule) ? shellModule : undefined, invoked } = {}, environment = process.env) {
+  if (environment.FILES_VAULT_READER && environment.FILES_ROAD !== 'engine') await followThePlace(environment);
   const road = roadOf(environment);
   if (road.road === 'direct') {
-    try { return Object.assign(await directReader(road, environment), { road: 'direct' }); } catch (error) {
+    try {
+      return Object.assign(await directReader(road, environment).catch(async error => {
+        // The build that served may refuse once the place has moved (a build from before builds followed the place): the next
+        // one is building, so wait for it and start again once.
+        if (environment.FILES_PROGRAM || !building()) throw error;
+        process.stderr.write('files-stream: the Files program is being built for the moved place; waiting for it\n');
+        await waitWhileBuilding();
+        return directReader(roadOf(environment), environment);
+      }), { road: 'direct' });
+    } catch (error) {
       // A program here that can not start (an older build without serve-reads, no vault answer) leaves the engine's road.
       if (environment.FILES_ROAD === 'direct' || !cli) throw error;
       process.stderr.write('files-stream: the direct road did not start (' + error.message + '); reading through the engine\n');

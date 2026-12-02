@@ -282,7 +282,14 @@ test('a decoder opened again on the same recording reads its header and index fr
     const first = calls.length;
     await grab(10 * 1024 * 1024 + 50_000);
     await new Promise(resolve => setTimeout(resolve, 100));
-    assert.ok(calls.length - first <= 1, `the second grab asked Files ${calls.length - first} times: ${JSON.stringify(calls.slice(first))}`);
+    // Nothing the first grab had is asked again (the header, the index, the place). The open range at the start may still ask
+    // the piece after the last it kept, as long as the one it reads, while it serves (timing decides whether the reader is still
+    // there), so a few new calls may come, never one over bytes already had.
+    const again = calls.slice(first);
+    const had = calls.slice(0, first);
+    const overlaps = again.filter(call => had.some(old => call.offset < old.offset + old.length && old.offset < call.offset + call.length));
+    assert.deepEqual(overlaps, [], `the second grab asked Files again for bytes it had: ${JSON.stringify(overlaps)}`);
+    assert.ok(again.length <= 2, `the second grab asked Files ${again.length} times: ${JSON.stringify(again)}`);
   });
 });
 
@@ -328,4 +335,59 @@ test('every stream on this computer shares one Files program: started once, foun
   } finally {
     for (const pid of pids) try { process.kill(pid); } catch { /* already ended */ }
   }
+});
+
+test('the engine road finds the installed command\'s local door when the caller names no command', async () => {
+  const { siteFor, shellModule } = await import('../do-work/files-stream.mjs');
+  const shell = await import(new URL('./fixtures/shell-with-one-site.mjs', import.meta.url).href);
+  // No `invoked`: the site is the installed command's, so the door is found (it was "unavailable" before).
+  const site = siteFor(shell);
+  assert.equal(site.cli, 'installed-site');
+  shell.speakFor(site);
+  assert.equal(shell.findLocalDoor(), 'http://127.0.0.1:8788/mcp');
+  // A command the caller names still wins.
+  assert.equal(siteFor(shell, '/usr/local/bin/other').cli, 'other');
+  // With no option at all, the engine road uses the shell module beside this tool in the same Workshop.
+  assert.match(shellModule, /tools\/use-your-tools-from-a-shell\/do-work\/command\.mjs$/);
+});
+
+test('a cold render never reads more from Files than its readers asked plus the read-ahead they earned', async () => {
+  // A cold render as a decoder reads one recording: its header, its index at the end, a long open read of the picture from a
+  // place, a seek and another open read, each given up part way. What Files sends may exceed what the readers took only by the
+  // read-ahead each open read earned (half of what it took), plus each request's first 64 KiB; never a widened block or window
+  // (Dec 2 2026: 364 GB came from the byte store for far fewer delivered).
+  const { read, calls } = reader();
+  let taken = 0, requests = 0, earned = 0;
+  await serving(read, async base => {
+    for (const [range, take, open] of [
+      ['bytes=0-65535', 65_536, false],
+      [`bytes=${size - 300_000}-`, 300_000, true],
+      [`bytes=${4 * 1024 * 1024}-`, 18 * 1024 * 1024, true],
+      [`bytes=${30 * 1024 * 1024}-`, 3 * 1024 * 1024, true],
+      ['bytes=100000-199999', 100_000, false],
+    ]) {
+      const controller = new AbortController();
+      const response = await fetch(base + identity, { headers: { range }, signal: controller.signal });
+      const pieces = response.body.getReader();
+      let got = 0;
+      while (got < take) {
+        const { value, done } = await pieces.read();
+        if (done) break;
+        got += value.length;
+      }
+      controller.abort();
+      await new Promise(resolve => setTimeout(resolve, 150));
+      // What the stream handed this reader (a socket holds some it had not read yet when it went away): the stream's own count.
+      const served = Object.values((await (await fetch(base + 'status')).json()).callers)
+        .reduce((total, caller) => total + caller.served_bytes, 0);
+      const handed = served - taken;
+      assert.ok(handed >= got);
+      taken = served;
+      requests += 1;
+      if (open) earned += handed / 2;
+    }
+  });
+  const fetched = calls.reduce((total, call) => total + call.length, 0);
+  const most = taken + earned + requests * 64 * 1024;
+  assert.ok(fetched <= most, `Files sent ${fetched} bytes for ${taken} taken (at most ${most}: taken, ${earned} earned, ${requests} first reads)`);
 });
