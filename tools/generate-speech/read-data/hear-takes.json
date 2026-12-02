@@ -1,0 +1,15 @@
+{
+  "what_this_is": "How do-work/say-lines-until-heard.mjs hears each take of a line before it keeps one (read-data/hear_a_take.py).",
+  "takes_max": 3,
+  "head_s": 3.2,
+  "context_lead_s": 3.0,
+  "model": "mlx-community/whisper-large-v3-turbo",
+  "python": "/opt/homebrew/anaconda3/bin/python3",
+  "spoken_forms": {"going to": "gonna", "want to": "wanna"},
+  "why": {
+    "takes_max": "a clone take is heard right or wrong by its own sound; the rotation cut's b8 (Dec 2 2026) needed 1 of 3 new takes, the earlier take and 2 of the new ones were heard as \"started\" for \"start it\"",
+    "head_s": "the first 3.2 s heard alone is where a cut-short reading split the words differently (\"started\") while the whole take read right",
+    "context_lead_s": "the cut's own sound just before the line, so the line is heard as a viewer hears it",
+    "model": "the word timer and the checks step hear with the same model, so a take kept here is heard the same way there"
+  }
+}

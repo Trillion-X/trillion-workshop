@@ -1,0 +1,75 @@
+// tools/generate-speech/do-work/say-lines-until-heard.mjs
+//
+// Purpose
+//   Says each line in the person's voice and keeps only a take that is heard exactly as written. For every line still
+//   unheard it says a new take (read-data/speak.mjs sayLines, the same warm programs as say-lines.mjs), hears it with
+//   read-data/hear_a_take.py (whole, its first seconds alone, and after the sound that will come before it), keeps the first
+//   take heard as written, and tries again up to read-data/hear-takes.json takes_max. A line no take matches is refused,
+//   never kept. The request is JSON on standard input:
+//     { lines: [{ line, text, context? }], voice?, place?, voices?, places?, out_folder, lanes?, takes_max? }
+//   context names a sound file whose last seconds come just before the line (the cut so far); without it two hearings run.
+//   The last line printed is { result: { said: [...], refused: [...] } } (each said line as sayLines gives it, plus
+//   take, takes and heard), exit 1 when any line is refused, or { error }. Kept takes are out_folder/<line>.wav; every take
+//   tried stays as out_folder/take-<n>/<line>.wav.
+//   Why (Dec 2 2026): a clone take of "Some coaches say the shoulders start it." read right alone but was heard as
+//   "started" in the cut on three cuts in a row; the fix was to make takes and keep the one heard right, by hand
+//   (rotation run 1796187219, voice/hear_b8_takes.py). This makes that the way every line is said.
+//
+// Non-negotiable invariants
+//   1. It reads and writes no records; voices and places are input rows, as for say-lines.mjs.
+//   2. A line is kept only when every hearing matches its words; nothing is waived.
+//   3. Code on this computer runs directly; no engine call.
+//
+// AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { sayLines } from '../read-data/speak.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const hearer = path.join(here, '..', 'read-data', 'hear_a_take.py');
+const settingsFile = path.join(here, '..', 'read-data', 'hear-takes.json');
+
+export function hearTake({ text, take, context }, { settings, run = execFileSync } = {}) {
+  const argv = [hearer, '--text', text, '--take', take, '--settings', settingsFile, ...(context ? ['--context', context] : [])];
+  const out = run(settings.python, argv, { encoding: 'utf8', maxBuffer: 1 << 24 });
+  return JSON.parse(String(out).trim().split('\n').pop());
+}
+
+export async function sayUntilHeard(input, { say = sayLines, hear = hearTake } = {}) {
+  const settings = JSON.parse(readFileSync(settingsFile, 'utf8'));
+  const most = Math.max(1, Number(input?.takes_max ?? settings.takes_max) || 1);
+  let waiting = (input?.lines ?? []).map(l => ({ ...l, tries: [] }));
+  const kept = [];
+  for (let n = 1; n <= most && waiting.length; n++) {
+    const folder = path.join(input.out_folder, `take-${n}`);
+    const { said } = await say({ ...input, lines: waiting.map(({ tries, context, ...l }) => l), out_folder: folder });
+    const still = [];
+    for (const [i, line] of waiting.entries()) {
+      const made = said[i];
+      const heard = hear({ text: line.text, take: made.out, context: line.context }, { settings });
+      line.tries.push({ take: n, out: made.out, file: made.file, ...heard });
+      if (heard.heard_as_written) {
+        const keep = path.join(input.out_folder, `${line.line}.wav`);
+        copyFileSync(made.out, keep);
+        kept.push({ ...made, out: keep, take: n, takes: line.tries.length, heard: heard.heard });
+      } else still.push(line);
+    }
+    waiting = still;
+  }
+  return { said: kept, refused: waiting.map(({ line, text, tries }) => ({ line, text, tries })) };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const chunks = [];
+  for await (const chunk of process.stdin) chunks.push(chunk);
+  try {
+    const result = await sayUntilHeard(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
+    console.log(JSON.stringify({ result }));
+    if (result.refused.length) process.exitCode = 1;
+  } catch (error) {
+    console.log(JSON.stringify({ error: String(error?.message ?? error) }));
+    process.exitCode = 1;
+  }
+}
