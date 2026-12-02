@@ -75,5 +75,48 @@ class IndexFacts(unittest.TestCase):
         self.assertIsNone(media.index_facts(self.folder / 'sound.wav'), 'a path is probed with ffprobe')
 
 
+
+class Wholeness(unittest.TestCase):
+    """A render is judged stream by stream; sound that alone runs past the picture is mended by a remux, never refused."""
+    RULES = {'frame': {'fps': [30, 1]}, 'complete': {'picture_frames': 1, 'sound_frames': 1}}
+
+    @classmethod
+    def setUpClass(cls):
+        import tempfile
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.folder = Path(cls.tmp.name)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def made(self, name, picture_s, sound_s):
+        out = self.folder / name
+        media.run(['-f', 'lavfi', '-i', f'testsrc2=size=64x36:rate=30:duration={picture_s}', '-f', 'lavfi', '-i', f'sine=f=440:d={sound_s}',
+                   '-c:v', 'libx264', '-c:a', 'aac', '-ar', '48000', str(out)])
+        return out
+
+    def test_sound_108_ms_past_the_picture_is_mended_by_a_remux(self):
+        cut = self.made('padded.mp4', 3.0, 3.108)
+        before = media.wholeness(cut, 3.0, self.RULES)
+        self.assertFalse(before['whole'])
+        self.assertIn('the sound lasts', before['why'])
+        self.assertAlmostEqual(before['picture_s'], 3.0, delta=0.001)
+        after = media.end_sound_with_picture(cut, 3.0, self.RULES)
+        self.assertTrue(after['whole'] and after['mended'], after)
+        self.assertLessEqual(abs(after['sound_s'] - after['picture_s']), 1024 / 48000)
+        self.assertTrue(media.complete(cut, 3.0, self.RULES))
+
+    def test_a_short_picture_is_not_mended_and_says_why(self):
+        cut = self.made('short.mp4', 2.5, 3.0)
+        after = media.end_sound_with_picture(cut, 3.0, self.RULES)
+        self.assertFalse(after['whole'] or after['mended'])
+        self.assertIn('the picture lasts 2.500 s', after['why'])
+
+    def test_a_whole_cut_is_left_alone(self):
+        cut = self.made('whole.mp4', 2.0, 2.0)
+        self.assertEqual((media.end_sound_with_picture(cut, 2.0, self.RULES)['mended'], media.complete(cut, 2.0, self.RULES)), (False, True))
+
+
 if __name__ == '__main__':
     unittest.main()

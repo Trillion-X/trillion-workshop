@@ -97,6 +97,17 @@ describe('the edit grammar of a frame-exact cut', { concurrency: true }, () => {
     assert.ok(out.true_peak_dbfs <= -1, `and under its true peak (${out.true_peak_dbfs})`);
   });
 
+  test('the delivered sound ends with the picture, within one AAC frame', { timeout: 400000 }, async () => {
+    const pic = lavfi('pic.mp4', ['testsrc2=size=64x36:rate=24:duration=2'], ['-pix_fmt', 'yuv420p']);
+    const voice = lavfi('voice.wav', ['sine=frequency=300:sample_rate=48000:duration=2.4']);
+    const edl = { encode: ENCODE, spine: { segments: [{ id: 'p', kind: 'clip', source: pic }] }, audio_graph: { narration: [{ artifact: voice, start: 0 }] },
+      master_loudnorm: -16, master_true_peak_dbfs: -2, master_loudnorm_linear: true };
+    const out = await render('sound-ends', edl);
+    const seconds = kind => Number(execFileSync('ffprobe', ['-v', 'error', '-select_streams', kind, '-show_entries', 'stream=duration', '-of', 'csv=p=0', out], { encoding: 'utf8' }).trim());
+    assert.ok(Math.abs(seconds('a:0') - seconds('v:0')) <= 1024 / 48000 + 1e-6, `sound ${seconds('a:0')} s, picture ${seconds('v:0')} s`);
+    assert.equal(frameCount(out), 48, 'and no picture frame is lost to the sound (the picture starts 0.02 s after the sound in the mix)');
+  });
+
   test('the master\'s true peak is measured on the encoded file and brought under its limit', { timeout: 400000 }, async () => {
     // a quiet tone with short square bursts, encoded at a low AAC bitrate: the encode lifts the true peak over what loudnorm set
     // (-1.5 against -2), as a normal encode lifts speech by about 0.2 dB; the master is made again from the mix until it is under

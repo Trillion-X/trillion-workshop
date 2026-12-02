@@ -43,5 +43,5 @@
  },
  "graphics": {"measure_at": [0.35, 0.6, 0.9], "measure_tail_s": 2.5, "alpha_threshold": 128, "why": "the columns a plan graphic covers are measured on transparent stills at these shares of its own time"},
  "encode": {"crf": 18, "preset": "veryfast", "audio_bitrate": "192k", "why": "a request may add video_encoder (h264_videotoolbox or hevc_videotoolbox on a Mac, several times faster) and quality (1-100) for media-composition"},
- "complete": {"duration_tolerance_s": 0.1}
+ "complete": {"picture_frames": 1, "sound_frames": 1, "why": "each stream is judged on its own length: the picture within one frame of the cut's seconds, the sound ending with the picture within one AAC frame (1024 samples); a render whose sound alone runs past the picture is mended by a remux (the sound copied up to the picture's end), never thrown away; the container's length is the longer stream and judges neither"}
 }

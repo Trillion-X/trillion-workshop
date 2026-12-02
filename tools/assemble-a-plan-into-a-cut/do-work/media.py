@@ -227,8 +227,55 @@ def match_shots(edl, folder, rules, known=None):
                                              '--edge-s', str(sm['edge_s']), '--min-span-s', str(sm['min_span_s']), '--strength', str(sm['strength']), *extra])
 
 
-def complete(path, seconds, rules):
-    """the file has one video and one audio stream and lasts the cut's seconds (within the rules' tolerance)"""
+def wholeness(path, seconds, rules):
+    """how a rendered cut's streams meet its seconds: {whole, picture_over_s, sound_over_s, picture_s, sound_s, why}. The picture
+    must last the cut's seconds within rules.complete.picture_frames frames, and the sound must end within sound_frames AAC frames
+    (1024 samples at its rate) of the cut's seconds or of the picture's end (the picture rounds to whole frames); each stream is judged on its own length, never the container's, which
+    is the longer of the two"""
     p = stream_kinds(path)
-    kinds = sorted(s['codec_type'] for s in p.get('streams', []))
-    return kinds == ['audio', 'video'] and abs(float(p.get('format', {}).get('duration', 0)) - seconds) <= rules['complete']['duration_tolerance_s']
+    streams = p.get('streams', [])
+    kinds = sorted(s['codec_type'] for s in streams)
+    if kinds != ['audio', 'video']:
+        return {'whole': False, 'why': f'streams {kinds}, not one video and one audio'}
+    v = next(s for s in streams if s['codec_type'] == 'video')
+    a = next(s for s in streams if s['codec_type'] == 'audio')
+    container = float(p.get('format', {}).get('duration', 0))
+    pic = float(v.get('duration') or container)
+    snd = float(a.get('duration') or container)
+    c = rules['complete']
+    pic_room = c['picture_frames'] * frame_s(rules)
+    snd_room = c['sound_frames'] * 1024 / float(a.get('sample_rate') or 48000)
+    start = float(p.get('format', {}).get('start_time') or 0)
+    picture_end = float(v.get('start_time') or 0) + pic - start
+    out = {'picture_s': round(pic, 4), 'sound_s': round(snd, 4), 'picture_end_s': round(picture_end, 4),
+           'picture_over_s': round(pic - seconds, 4), 'sound_over_s': round(snd - pic, 4)}
+    bad = []
+    out['picture_whole'] = abs(pic - seconds) <= pic_room + 1e-6
+    if not out['picture_whole']:
+        bad.append(f'the picture lasts {pic:.3f} s, not {seconds:.3f} s within {c["picture_frames"]} frame(s)')
+    if min(abs(snd - pic), abs(snd - seconds)) > snd_room + 1e-6:
+        bad.append(f'the sound lasts {snd:.3f} s, not the cut\'s {seconds:.3f} s or the picture\'s {pic:.3f} s within {c["sound_frames"]} AAC frame(s) ({snd_room:.4f} s)')
+    return {**out, 'whole': not bad, 'why': '; '.join(bad)}
+
+
+def complete(path, seconds, rules):
+    """the file has one video and one audio stream, each lasting the cut's seconds (see wholeness)"""
+    return wholeness(path, seconds, rules)['whole']
+
+
+def end_sound_with_picture(path, seconds, rules):
+    """a render whose picture is whole and whose sound only runs past it is mended by a remux: the picture copied, the sound copied
+    up to the picture's end (whole AAC packets, nothing encoded again); a render whose picture is wrong, or whose sound is short,
+    is left as it is. Returns wholeness after, with mended true when the file was remuxed"""
+    w = wholeness(path, seconds, rules)
+    if w['whole'] or not w.get('picture_whole') or w['sound_over_s'] <= 0:
+        return {**w, 'mended': False}
+    path = Path(path)
+    mended = path.with_name(path.stem + '.sound-ended' + path.suffix)
+    run(['-i', str(path), '-map', '0', '-c', 'copy', '-t', str(w['picture_end_s']), '-movflags', '+faststart', str(mended)])
+    after = wholeness(mended, seconds, rules)
+    if not after['whole']:
+        mended.unlink(missing_ok=True)
+        return {**after, 'mended': False}
+    mended.replace(path)
+    return {**after, 'mended': True, 'sound_was_s': w['sound_s']}

@@ -2543,9 +2543,11 @@ if (edl.master_loudnorm !== undefined && edl.master_loudnorm !== false) {
     const m = JSON.parse(said.slice(said.lastIndexOf('{'), said.lastIndexOf('}') + 1));
     target += `:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`;
   }
-  // -shortest (here and in each true-peak pass): the re-encoded AAC carries its own padding, so the mastered audio would run
-  // past the picture again (a short-form cut: 41.794 s audio on a 41.70 s picture after the narration mix had ended with it)
-  ff(['-i', mixed, '-af', target, '-c:v', 'copy', ...A, '-shortest', mastered], 'master loudnorm');
+  // The re-encoded AAC carries its own padding, so the mastered sound can run past the picture (a short-form cut: 41.794 s of
+  // sound on a 41.70 s picture after the narration mix had ended with it); the final step ends it with the picture. Not
+  // -shortest here: the picture starts a little after the sound (0.02 s), so -shortest ends the file at the sound's length
+  // and drops the last picture frame.
+  ff(['-i', mixed, '-af', target, '-c:v', 'copy', ...A, mastered], 'master loudnorm');
   // The true peak is a limit of the delivered file, so it is measured on the encoded audio, after loudnorm: the AAC encode
   // rebuilds the wave between samples and lifts its true peak (about 0.2 dB on a 76 s cut mastered to -2 that came out at
   // -1.8). Over the limit, the master is made again from the same unencoded mix with one more gain of (limit - measured -
@@ -2559,7 +2561,7 @@ if (edl.master_loudnorm !== undefined && edl.master_loudnorm !== false) {
   for (let pass = 0; masterPeak.measured_db > truePeak && pass < 2; pass++) {
     gain += truePeak - masterPeak.measured_db - margin;
     made = join(T, `mastered-peak-${pass}.mp4`);
-    ff(['-i', mixed, '-af', `${target},volume=${round3(gain)}dB`, '-c:v', 'copy', ...A, '-shortest', made], 'master true peak after encode');
+    ff(['-i', mixed, '-af', `${target},volume=${round3(gain)}dB`, '-c:v', 'copy', ...A, made], 'master true peak after encode');
     masterPeak.corrections.push({ measured_db: masterPeak.measured_db, gain_db: round3(gain) });
     masterPeak.measured_db = truePeakOf(made);
   }
@@ -2583,8 +2585,15 @@ if (edl.subtitles && typeof edl.subtitles.ass === 'string' && edl.subtitles.ass.
   mixed = subbed;
 }
 
-// ---- final: zero-start + faststart ----
-ff(['-i', mixed, '-c', 'copy',
+// ---- final: zero-start + faststart, the sound ending with the picture ----
+// The sound is cut where the picture ends (-t with stream copy: whole AAC packets, so it ends within one AAC frame of the
+// last picture and no sample is encoded again): an AAC encode rounds the sound up to whole frames and a mix can run a
+// little past the picture, so without it a 76.633 s picture carried 76.741 s of sound and the file read as 76.741 s.
+// -t counts from the file's first packet, so the picture's end is its start plus its length less the file's start.
+const probed = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=start_time,duration:format=start_time', '-of', 'json', mixed], { encoding: 'utf8' }));
+const pictureEnd = Number(probed.streams?.[0]?.start_time) + Number(probed.streams?.[0]?.duration) - Number(probed.format?.start_time ?? 0);
+const endWithPicture = Number.isFinite(pictureEnd) && pictureEnd > 0 ? ['-t', String(pictureEnd)] : [];
+ff(['-i', mixed, '-c', 'copy', ...endWithPicture,
   '-bsf:v', 'setts=pts=PTS-STARTPTS:dts=DTS-STARTPTS', '-movflags', '+faststart', OUT], 'final encode');
 
 const duration = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', OUT], { encoding: 'utf8' }).trim();

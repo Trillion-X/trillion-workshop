@@ -685,8 +685,10 @@ def build(req, plan_file, make=True):
     shutil.rmtree(work / 'eyes', ignore_errors=True)
     shutil.rmtree(work / 'edit', ignore_errors=True)
     Path(f'{unfinished}.result.json').unlink(missing_ok=True)
-    if not media.complete(unfinished, t_start, rules):
-        raise Refused(f'{p.slug}: {unfinished} is not a whole cut (one video and one audio stream, {t_start:.2f} s); not moved to {final}')
+    whole = media.end_sound_with_picture(unfinished, t_start, rules)
+    result['wholeness'] = whole
+    if not whole['whole']:
+        raise Refused(f'{p.slug}: {unfinished} is not a whole cut of {t_start:.3f} s: {whole["why"]}; not moved to {final}')
     values = {'cut': str(unfinished), 'spec': spec['file'], 'overlay': str(overlay), 'timeline': str(od / outs['timeline']),
               'work': str(work), 'plan_file': str(p.file), 'plan': p.plan, 'plan_text': json.dumps(p.plan),
               'cut_timeline': str(work / 'timeline.json')}
