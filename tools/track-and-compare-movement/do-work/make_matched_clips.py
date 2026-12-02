@@ -88,6 +88,7 @@ def perceive(job, side):
     os.makedirs(os.path.join(index, "_work"), exist_ok=True)
     env = {**os.environ, "MATCH_VENDOR_ROOT": job["models"], "MATCH_PERCEPTION_BACKEND": job.get("backend", "onnx")}
     made, kept, reused, before, failed, todo = [], [], [], [], [], []
+    kept_at_once = []
     stream_failed = []
     rules = json.dumps(job.get("salience") or {})
     fp = salience_fingerprint(rules)
@@ -141,6 +142,8 @@ def perceive(job, side):
             failures.append({"clip": clip["path"], "identity": clip.get("identity"), "why": str(e)[:300]})
             return
         made.append(k)
+        if kept_now(job, clip, desc, kp, pfp):   # kept the moment it is made: no later run decodes it again
+            kept_at_once.append(k)
     # several clips at once (job.perceive_parallel, default 4): one at a time, 250 practice recordings (about 410
     # minutes of footage, measured Nov 28 2026) would take most of a day on a computer with 18 cores
     from concurrent.futures import ThreadPoolExecutor
@@ -149,7 +152,8 @@ def perceive(job, side):
     made.sort(key=[key(c) for c in job[side]].index)
     with open(os.path.join(job["work"], f"{side}-refused.json"), "w") as f:
         json.dump(failed, f, indent=1)
-    result = {"index": index, "made": made, "already": kept, "reused": reused, "refused_before": before, "failed": failed}
+    result = {"index": index, "made": made, "already": kept, "reused": reused, "refused_before": before, "failed": failed,
+              "kept_at_once": len(kept_at_once)}
     if stream_failed:
         result["stream_failed"] = stream_failed
     return result
@@ -192,6 +196,55 @@ def measured_rows(job):
     import measured_facts
     path = os.path.join(job["work"], "measured-rows.json")
     return measured_facts.index_rows(read(path) if os.path.exists(path) else [])
+
+
+def keep_perception(job, clip, desc_path, kp_path, pfp):
+    """A clip's pose track and descriptor kept in Files under job.facts.files_folder: the perception row's value
+    (their identities), or None when either was not kept. Decoding a recording reads all of it, so its result is kept
+    the moment it is made and every later run reads that instead of the video."""
+    sys.path.insert(0, HERE)
+    import files_road
+    facts = job["facts"]
+    folder = f"{facts['files_folder'].rstrip('/')}/{clip['identity'][3:]}/{pfp[3:19]}"
+    desc_id = files_road.keep(job["call"], desc_path, folder + ".desc.json", "application/json")
+    kp_id = files_road.keep(job["call"], kp_path, folder + ".kp.json", "application/json")
+    if not (desc_id and kp_id):
+        return None
+    video = read(kp_path).get("video", {})
+    seconds = clip.get("seconds") or video.get("duration") or video.get("duration_s")
+    if seconds is None and job.get("_streams"):
+        seconds = duration(ensure_media(job, clip))
+        try:
+            check_stream(job, clip)
+        except files_stream.StreamFailure:
+            return None
+    return {"descriptor": desc_id, "pose_track": kp_id, "windows": len(read(desc_path).get("windows", [])),
+            "duration_s": seconds if job.get("_streams") else clip.get("seconds") or duration(ensure_media(job, clip)),
+            "salience_fp": read(desc_path).get("salience_fp")}
+
+
+def kept_now(job, clip, desc_path, kp_path, pfp):
+    """Keep a just-made perception at once: its files, its row in the facts store, and the row in this run's
+    measured-rows.json, so measure reads it as kept. False when it could not be kept now (measure tries again)."""
+    sys.path.insert(0, HERE)
+    import measured_facts
+    if not job.get("facts"):
+        return False
+    try:
+        value = keep_perception(job, clip, desc_path, kp_path, pfp)
+        if value is None:
+            return False
+        row = {"identity": clip["identity"], "fact": "perception", "part": "", "fingerprint": pfp, "value": value,
+               "measured_by": {"tool": "track-and-compare-movement", "commit": job.get("code_commit")}}
+        measured_facts.write_rows(job["facts"], [row])
+    except (RuntimeError, OSError):
+        return False
+    with LOCK:
+        path = os.path.join(job["work"], "measured-rows.json")
+        rows = read(path) if os.path.exists(path) else []
+        with open(path, "w") as f:
+            json.dump(rows + [row], f)
+    return True
 
 
 def perception_fingerprint(job):
@@ -388,22 +441,7 @@ def measure(job):
     def kept_outputs(item):
         """The pose track and descriptor kept in Files under facts.files_folder; their identities, or why not."""
         clip, desc_path, kp_path = item
-        folder = f"{facts['files_folder'].rstrip('/')}/{clip['identity'][3:]}/{pfp[3:19]}"
-        desc_id = files_road.keep(job["call"], desc_path, folder + ".desc.json", "application/json")
-        kp_id = files_road.keep(job["call"], kp_path, folder + ".kp.json", "application/json")
-        if not (desc_id and kp_id):
-            return clip, None
-        video = read(kp_path).get("video", {})
-        seconds = clip.get("seconds") or video.get("duration") or video.get("duration_s")
-        if seconds is None and job.get("_streams"):
-            seconds = duration(ensure_media(job, clip))
-            try:
-                check_stream(job, clip)
-            except files_stream.StreamFailure:
-                return clip, None
-        return clip, {"descriptor": desc_id, "pose_track": kp_id, "windows": len(read(desc_path).get("windows", [])),
-                      "duration_s": seconds if job.get("_streams") else clip.get("seconds") or duration(ensure_media(job, clip)),
-                      "salience_fp": read(desc_path).get("salience_fp")}
+        return clip, keep_perception(job, clip, desc_path, kp_path, pfp)
     kept, not_kept = 0, []
     if facts and to_keep:
         with ThreadPoolExecutor(max_workers=int(facts.get("keep_workers", 4))) as pool:

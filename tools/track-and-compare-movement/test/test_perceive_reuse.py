@@ -164,5 +164,50 @@ class AReadFailureKeepsFinishedPose(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(d, "targets-index", "_work", f"{k}.kp.json")))
 
 
+class KeptTheMomentItIsMade(unittest.TestCase):
+    """A recording perceive decodes is kept at once (files and its perception row), so a run stopped before measure
+    leaves it kept and no later run decodes the video again."""
+
+    def test_a_made_perception_is_kept_and_its_row_written(self):
+        import subprocess
+        import types
+        d = tempfile.mkdtemp()
+        clip = {"path": os.path.join(d, "a.mp4"), "identity": "1f:" + "a" * 64, "seconds": 12.0}
+        job = {"work": d, "models": d, "targets": [clip], "call": ["cli", "run-an-engine-operation"],
+               "facts": {"database": "x", "table": "recording_facts", "files_folder": "/Measured", "sql": ["sql"]}}
+        real = m.subprocess.run
+
+        def run(cmd, **kw):
+            if "--out" not in cmd:
+                return real(cmd, **kw)
+            for flag in ("--kp", "--out"):
+                out = cmd[cmd.index(flag) + 1]
+                os.makedirs(os.path.dirname(out), exist_ok=True)
+                open(out, "w").write(json.dumps({"windows": [{}], "video": {}}))
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        kept, written = [], []
+        fake = types.ModuleType("files_road")
+        fake.keep = lambda call, path, name, media: (kept.append(name), "1f:" + "b" * 64)[1]
+        fake.fetch = lambda *a: None
+        import measured_facts
+        saved = (m.ensure_media, m.subprocess.run, measured_facts.write_rows, sys.modules.get("files_road"))
+        sys.modules["files_road"] = fake
+        m.ensure_media, m.subprocess.run = (lambda job, clip: clip["path"]), run
+        measured_facts.write_rows = lambda facts, rows: (written.extend(rows), len(rows))[1]
+        try:
+            got = m.perceive(job, "targets")
+        finally:
+            m.ensure_media, m.subprocess.run, measured_facts.write_rows = saved[:3]
+            if saved[3] is not None:
+                sys.modules["files_road"] = saved[3]
+            else:
+                del sys.modules["files_road"]
+        self.assertEqual(got["kept_at_once"], 1)
+        self.assertEqual(len(kept), 2)                                   # the descriptor and the pose track
+        self.assertEqual([(r["identity"], r["fact"]) for r in written], [(clip["identity"], "perception")])
+        rows = json.load(open(os.path.join(d, "measured-rows.json")))
+        self.assertEqual(rows[0]["value"]["pose_track"], "1f:" + "b" * 64)   # measure reads it as kept
+
+
 if __name__ == "__main__":
     unittest.main()
