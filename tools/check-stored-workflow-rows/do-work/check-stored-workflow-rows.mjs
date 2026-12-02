@@ -13,14 +13,18 @@
 //                 sign-in, so nothing here holds a key.
 //   computers     [{pin}]: each computer whose held connections are read, met by its pin.
 //   judge_with    [{label, wf, repo?, commit | ref | place_folder?} | {label, unknown}]: each judge. `wf` is the engine that
-//                 judges: an absolute path to a wf program (a computer's placed wf), or {repo, commit | ref} of a
-//                 trillion-rust repository (a ref such as origin/main is read as the repository holds it now, never fetched),
-//                 whose wf is built once per commit into keep_folder/wf/COMMIT/ with that commit's tools/workflow-host/build-wf.sh.
+//                 judges: an absolute path to a wf program (a computer's placed wf), or {repo, commit | ref, build_script?} of
+//                 the engine's repository (a ref such as origin/main is read as the repository holds it now, never fetched),
+//                 whose wf is built once per commit into keep_folder/wf/COMMIT/ with that commit's own build script
+//                 (build_script, tools/workflow-host/build-wf.sh when none is named; see check-with-the-engine.mjs).
 //                 The Workshop part (`repo` and the full `commit`, a `ref`, or `place_folder`, a computer's placed copy of the
 //                 Workshop repository, whose HEAD is read when the check runs) names the cards answer_paths reads; it is
 //                 needed only with answer_paths. {label, unknown: words} is a computer whose placed commit cannot be read: it is
 //                 answered in judged_by as {label, placed_on: words}, judges nothing. Two labels naming one wf's bytes are judged once.
 //   keep_folder   an absolute folder for the rows (by md5), the wf builds and the judgements (by wf and md5) kept between runs.
+//   build_wait_seconds optional: wait at most this long for wf builds. A build not done by then is answered as
+//                 {error, building: [{commit, since, log}]}: no row is judged, which is no answer, never a pass; the build
+//                 keeps running in its own session and the next check uses it.
 //   connections   optional: only these connection names are read.
 //   rows          optional: [{place, recipe, definition}] judged as given, with no read (a definition may be any JSON value,
 //                 or text that is not JSON).
@@ -54,7 +58,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { eachAtMost, judgeRow, programPath, readyWf } from './check-with-the-engine.mjs';
+import { BuildPending, eachAtMost, judgeRow, programPath, readyWf } from './check-with-the-engine.mjs';
 import { definitionsOf, listPlaces, switchDefinitions } from './read-stored-rows.mjs';
 import { PATHS_LABEL, answerShapes, pathRefusals } from './check-answer-paths.mjs';
 import { SAVE_LABEL, refusalKey, saveRefusals } from './check-save-triggers.mjs';
@@ -97,16 +101,26 @@ export async function checkStoredRows(input) {
   if (!Array.isArray(input.judge_with) || input.judge_with.length === 0) throw new Error('judge_with names at least one judge: [{label, wf}]');
 
   const engines = new Map();
+  // A caller with a deadline waits for wf builds only until began + build_wait_seconds; a build still running then is
+  // answered as `building` (no answer about any row) and keeps running for the next check. Every build is started first.
+  const until = typeof input.build_wait_seconds === 'number' ? began + input.build_wait_seconds * 1000 : Infinity;
+  const pending = [];
   const judgedBy = input.judge_with.map(({ label, wf, repo, commit: named, ref, place_folder: placeFolder, unknown }) => {
     if (unknown) return { label, placed_on: `unknown (${unknown})` };
     const atWorkshop = named !== undefined || ref !== undefined || placeFolder !== undefined;
     if (!atWorkshop && input.answer_paths) throw new Error(`answer_paths reads the cards at a Workshop commit, and ${label} names none`);
     const commit = atWorkshop ? named ?? commitOf({ repo, ref, place_folder: placeFolder }) : undefined;
-    const ready = readyWf({ wf, keep });
+    let ready;
+    try { ready = readyWf({ wf, keep, until: pending.length ? 0 : until }); } catch (error) {
+      if (!(error instanceof BuildPending)) throw error;
+      pending.push(...error.building);
+      return null;
+    }
     if (!engines.has(ready.identity)) engines.set(ready.identity, { ...ready, labels: [] });
     engines.get(ready.identity).labels.push(label);
     return { label, ...(commit ? { commit } : {}), wf_blake3: ready.identity, wf: ready.from, repo };
   });
+  if (pending.length) throw new BuildPending(pending);
 
   let places = [];
   let unread = [];
@@ -200,7 +214,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     process.exit(1);
   }
   checkStoredRows(input).then(answer => process.stdout.write(`${JSON.stringify(answer)}\n`), error => {
-    process.stdout.write(`${JSON.stringify({ error: error.message })}\n`);
+    process.stdout.write(`${JSON.stringify({ error: error.message, ...(error.building ? { building: error.building } : {}) })}\n`);
     process.exit(1);
   });
 }
