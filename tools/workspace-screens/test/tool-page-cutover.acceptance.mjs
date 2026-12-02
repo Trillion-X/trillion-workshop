@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const workshop = fileURLToPath(new URL('../../../', import.meta.url));
 const read = name => {
   try {
-    return readFileSync(join(workshop, 'tools/workspace-screens/web/scripts', name), 'utf8');
+    return readFileSync(join(workshop, 'tools/workspace-screens/web', name), 'utf8');
   } catch (error) {
     if (error.code === 'ENOENT') return '';
     throw error;
@@ -17,9 +17,10 @@ const read = name => {
 
 test('C1: a page build does not gather screen offers or other tools’ screen modules', () => {
   const gathering = {
-    'build-workspace.mjs': /\b(?:offeredRows|screensToolsOffer|screenModuleSpecs|buildScreenModules)\(/,
-    'screen-modules.mjs': /\b(?:screenModuleSpecs|buildScreenModules)\b/,
-    'workspace-pages.mjs': /\b(?:toolScreenSurfaces|readScreenModules)\(/,
+    'scripts/build-workspace.mjs': /\b(?:offeredRows|screensToolsOffer|screenModuleSpecs|buildScreenModules)\(/,
+    'scripts/screen-modules.mjs': /\b(?:screenModuleSpecs|buildScreenModules)\b/,
+    'scripts/workspace-pages.mjs': /\b(?:toolScreenSurfaces|readScreenModules)\(/,
+    'members-page/build.mjs': /\bregistryTextOf\(screenModulesOf\(/,
   };
   const violations = Object.entries(gathering)
     .filter(([file, pattern]) => pattern.test(read(file)))
