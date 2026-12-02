@@ -196,11 +196,12 @@ test('sayLines starts each warm program once and says every line with it', async
     return child;
   };
   const out = path.join(folder, 'many');
-  const lines = [{ line: 1, text: 'One.' }, { line: 2, text: 'Two.' }, { line: 3, text: 'Three.' }];
+  const lines = [{ line: 1, text: 'One.', verdict_id: 7 }, { line: 2, text: 'Two.' }, { line: 3, text: 'Three.' }];
   const answer = await sayLines({ lines, voice: 'own-1', voices: [ownRow], out_folder: out, lanes: 2 }, { settings, spawnProgram });
   assert.equal(started.length, 2);
   assert.ok(started.every(program => program.args.at(-1) === settings.warm.road && program.closed()));
   assert.deepEqual(answer.said.map(item => item.line), [1, 2, 3]);
+  assert.equal(answer.said[0].verdict_id, 7, "a line's own other fields come back with it");
   for (const item of answer.said) {
     assert.equal(item.out, path.join(out, `${item.line}.wav`));
     assert.equal(item.file, makeHashCodeHexFromBytes(readFileSync(item.out)));

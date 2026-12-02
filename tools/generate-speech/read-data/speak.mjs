@@ -287,7 +287,7 @@ export function warmSpeaker({ settings = speakSettings(), python = null, models 
 
 /**
  * Says many lines in one run: { lines: [{ line, text }], voice?, place?, voices?, places?, out_folder, lanes?,
- * speech_python?, models? } -> { said: [{ line, text, out, file, seconds, took_seconds, voice, engine, produced_by, speed }] }.
+ * speech_python?, models? } -> { said: [{ ...the line's other fields, line, text, out, file, seconds, took_seconds, voice, engine, produced_by, speed }] }.
  * `lanes` warm programs (settings.warm.lanes when not given) share the lines, each loading the model once; a line's sound
  * is written to out_folder/<line>.wav and answered with its BLAKE3 identity, byte length, the day made and its Files name. Any line that cannot be said fails the
  * whole call with its words (the caller keeps the lines and asks again).
@@ -309,7 +309,9 @@ export async function sayLines(input, { settings = speakSettings(), spawnProgram
     await Promise.all(speakers.map(async speaker => {
       while (next < lines.length) {
         const at = next++;
-        const { line, text } = lines[at];
+        // A line's own other fields (its verdict, its place in a script) come back with it, so the caller can match each
+        // said line to what it asked for without a second lookup.
+        const { line, text, ...asked } = lines[at];
         const out = path.join(outFolder, `${line}.wav`);
         const made = await sayHere({ text, voice: input?.voice ?? null, place: input?.place ?? null, out }, { settings, ask: speaker.ask, person, allowFallback: input?.allow_fallback === true });
         const hash = makeHashCodeHasher();
@@ -319,7 +321,7 @@ export async function sayLines(input, { settings = speakSettings(), spawnProgram
         // The day it was made (this computer's own day) and its Files name: /{YYYY-MM-DD}/{original name}, the original
         // name carrying the first 8 hex of the identity so lines said the same day never clash.
         const day = new Date().toLocaleDateString('en-CA');
-        said_[at] = { line, text: String(text).trim(), ...made, file, bytes, made_on: day,
+        said_[at] = { ...asked, line, text: String(text).trim(), ...made, file, bytes, made_on: day,
           name: `/${day}/${fill(settings.warm.name, { line, id8: file.slice(3, 11) })}` };
       }
     }));
