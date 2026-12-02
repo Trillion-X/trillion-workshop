@@ -127,15 +127,15 @@ def send_direct(direct, items, timeout=3600):
     name carries no local organisation and the day is the file's own."""
     out = {}
     with tempfile.TemporaryDirectory() as stage:
-        listing, links = os.path.join(stage, "list.jsonl"), {}
+        listing, identities = os.path.join(stage, "list.jsonl"), {}
         with open(listing, "w") as f:
             for n, (path, original) in enumerate(items):
                 folder = os.path.join(stage, str(n))
                 os.mkdir(folder)
                 link = os.path.join(folder, os.path.basename(original))
                 os.link(path, link)
-                links[link] = path
-                f.write(json.dumps({"path": link, "identity": blake3_identity(link), "bytes": os.path.getsize(link)}) + "\n")
+                identities[path] = blake3_identity(link)
+                f.write(json.dumps({"path": link, "identity": identities[path], "bytes": os.path.getsize(link)}) + "\n")
         cmd = ["node", direct["sender"], "--reader", direct["reader"], "--program", direct["program"],
                "--state", direct["state"], "--list", listing, "--priority", direct.get("priority", "bulk")]
         ran = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -148,8 +148,10 @@ def send_direct(direct, items, timeout=3600):
                 name = name[0] if name else None
             if answer.get("refused") or not name or not (answer.get("held") or answer.get("read_back")):
                 continue
-            if answer.get("path") in links:
-                out[links[answer["path"]]] = (answer["identity"], name)
+            # one identity is sent and answered once: every listed file with those bytes is kept under that name
+            for path, identity in identities.items():
+                if identity == answer.get("identity"):
+                    out[path] = (identity, name)
         if not out and items:
             raise RuntimeError(f"send-files kept none: {(ran.stderr or ran.stdout)[-300:]}")
     return out

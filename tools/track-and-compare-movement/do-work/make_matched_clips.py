@@ -274,8 +274,15 @@ def kept_many(job, items, pfp):
     import measured_facts
     if not job.get("facts") or not items:
         return []
-    sent = files_road.send_direct(job["files_direct"], [pair for _, d, kp in items for pair in
-                                                        ((d, PERCEPTION_NAMES["descriptor"]), (kp, PERCEPTION_NAMES["pose_track"]))])
+    wanted = [pair for _, d, kp in items for pair in ((d, PERCEPTION_NAMES["descriptor"]), (kp, PERCEPTION_NAMES["pose_track"]))]
+    sent = files_road.send_direct(job["files_direct"], wanted)
+    # Files may hold a file's bytes under no name (an upload stopped after its bytes and before its name): the send
+    # road answers it held with no name, so it is named through the set-once write, which reads the same bytes
+    for path, original in wanted:
+        if path not in sent:
+            kept = files_road.keep_dated(job["call"], path, original, "application/json")
+            if kept:
+                sent[path] = kept
     rows = []
     for clip, d, kp in items:
         value = keep_perception(job, clip, d, kp, pfp, sent=sent)
@@ -359,40 +366,57 @@ def kept_sounds(job, identities):
     return {r["facts"]["source_identity"]: r for r in rows if r.get("identity")}
 
 
+SOUND_RATE = 22050   # the rate contacts are read at (find-action-moments SAMPLE_RATE): identical moments, 40 of 40, Dec 2 2026
+
+
 def sound_of(job, clip, kept):
-    """The recording's sound as a local WAV aligned to its timeline (time t in it is time t in the video), or None.
+    """The recording's sound as a local mono FLAC aligned to its timeline (time t in it is time t in the video), or None.
     One per source identity: the owner's kept recording_sound is fetched from Files (a small file); else the sound is
-    read from the video by its sound bytes only (audio-transcription aligned-sound-of-a-video.mjs), kept in Files, and
-    its owner-thing item is left in work/sound-things.json for the keep stage to record."""
+    read from the video by its sound bytes only (audio-transcription aligned-sound-of-a-video.mjs), made mono FLAC at
+    SOUND_RATE (measured on a 132 s recording: 9.5% of the 48 kHz stereo WAV, every contact moment identical; at
+    16 kHz one of 40 moved 0.8 s), kept in Files when it is under half the sound bytes read (a smaller source is read
+    again instead), and its owner-thing item is left in work/sound-things.json for the keep stage to record."""
     import files_road
     ident = clip.get("identity")
     if not ident or not job.get("_streams"):
         return None
     folder = os.path.join(job["work"], "sounds")
     os.makedirs(folder, exist_ok=True)
-    path = os.path.join(folder, ident[3:19] + ".wav")
+    path = os.path.join(folder, ident[3:19] + ".flac")
     if os.path.exists(path):
         return path
     if ident in kept:
         files_road.fetch(job["call"], kept[ident]["identity"], path + ".part")
         os.replace(path + ".part", path)
         return path
-    ran = subprocess.run(["node", ALIGNED_SOUND, ensure_media(job, clip), path + ".part"], capture_output=True, text=True)
-    check_stream(job, clip)
-    if ran.returncode != 0:   # no sound track, or a sound this reader does not unpack: contacts read the video
-        return None
-    meta = json.loads(ran.stdout.strip().splitlines()[-1])
+    with tempfile.TemporaryDirectory() as stage:
+        wav = os.path.join(stage, "aligned.wav")
+        ran = subprocess.run(["node", ALIGNED_SOUND, ensure_media(job, clip), wav], capture_output=True, text=True)
+        check_stream(job, clip)
+        if ran.returncode != 0:   # no sound track, or a sound this reader does not unpack: contacts read the video
+            return None
+        meta = json.loads(ran.stdout.strip().splitlines()[-1])
+        made = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", wav, "-ac", "1", "-ar",
+                               str(SOUND_RATE), "-c:a", "flac", "-f", "flac", path + ".part"], capture_output=True, text=True)
+        if made.returncode != 0:
+            return None
     os.replace(path + ".part", path)
     owner = job.get("thing_owner")
+    if os.path.getsize(path) * 2 >= (meta.get("read_bytes") or 0):
+        return path               # no smaller than the source's own sound: reading it again costs the same
     stem = os.path.splitext(os.path.basename(clip.get("name") or ident[3:19]))[0]
     day = clip.get("date") or datetime.date.today().isoformat()
-    kept_as = files_road.keep_dated(job["call"], path, stem + ".wav", "audio/wav", day=day)
+    kept_as = files_road.keep_dated(job["call"], path, stem + ".flac", "audio/flac", day=day)
     identity, name = kept_as or (None, None)
     if owner and identity:
+        source = {f"source_{k}": meta.get(k) for k in ("sample_rate", "channels", "codec")}
+        rest = {k: v for k, v in meta.items() if k not in ("sample_rate", "channels", "codec")}
         item = {"owner": owner, "kind": SOUND_KIND, "id": f"thing:{owner}:{SOUND_KIND}:{ident[3:19]}", "name": name,
                 "identity": identity, "title": f"Sound of {os.path.basename(clip.get('name') or ident)}",
                 "state": "working", "made_by": "workflow:make-matched-movement-clips",
-                "facts": {"source_identity": ident, "aligned": True, "format": "wav", "bits": 16, **meta,
+                "facts": {"source_identity": ident, "aligned": True, "format": "flac", "codec": "flac", "bits": 16,
+                          "sample_rate": SOUND_RATE, "channels": 1, **source, **rest,
+                          "kept_bytes": os.path.getsize(path),
                           "made_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
                           "run": job.get("run")}}
         with LOCK:

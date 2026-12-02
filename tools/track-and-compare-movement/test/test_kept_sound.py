@@ -49,8 +49,8 @@ class KeptSound(unittest.TestCase):
             return subprocess.CompletedProcess(argv, 0, json.dumps(meta) + "\n", "")
         m.subprocess.run = run
         path = m.sound_of(self.job, self.clip, {})
-        self.assertTrue(path.endswith(".wav") and os.path.exists(path))
-        self.assertEqual(self.kept, [("/2025-12-16/C6121.wav", "audio/wav")])
+        self.assertTrue(path.endswith(".flac") and os.path.exists(path))
+        self.assertEqual(self.kept, [("/2025-12-16/C6121.flac", "audio/flac")])
         items = json.load(open(os.path.join(self.work, "sound-things.json")))
         self.assertEqual(len(items), 1)
         item = items[0]
@@ -58,7 +58,20 @@ class KeptSound(unittest.TestCase):
                          ("recording_sound", "thing:school:recording_sound:" + "a" * 16, "1f:" + "b" * 64))
         self.assertEqual((item["facts"]["source_identity"], item["facts"]["aligned"], item["facts"]["start_s"], item["facts"]["run"]),
                          (self.clip["identity"], True, -0.021, "run-9"))
+        facts = item["facts"]       # what is kept (mono FLAC at the contact rate), and what the source was
+        self.assertEqual((facts["format"], facts["sample_rate"], facts["channels"]), ("flac", 22050, 1))
+        self.assertEqual((facts["source_sample_rate"], facts["source_channels"], facts["source_codec"]), (48000, 2, "mp4a"))
         self.assertEqual(m.sound_of(self.job, self.clip, {}), path)        # made once per recording
+
+    def test_a_sound_no_smaller_than_the_bytes_read_is_used_but_not_kept(self):
+        def run(argv, **kw):
+            open(argv[-1], "wb").write(b"RIFF")
+            return subprocess.CompletedProcess(argv, 0, json.dumps({"start_s": 0, "read_bytes": 6}) + "\n", "")
+        m.subprocess.run = run
+        path = m.sound_of(self.job, self.clip, {})
+        self.assertTrue(os.path.exists(path))
+        self.assertEqual(self.kept, [])
+        self.assertFalse(os.path.exists(os.path.join(self.work, "sound-things.json")))
 
     def test_a_video_without_a_readable_sound_reads_the_video(self):
         m.subprocess.run = lambda argv, **kw: subprocess.CompletedProcess(argv, 1, "", "The video has no sound track.")
