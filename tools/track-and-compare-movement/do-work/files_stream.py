@@ -31,8 +31,10 @@ class FilesStreams:
         executable = shutil.which(call[0]) if len(call) == 2 and call[1] in ("run-an-engine-operation", "op") else None
         if not executable:
             raise StreamFailure("Streaming needs the workflow's local account shell")
-        # the one owner of the seekable Files stream is the Workshop tool live-namespace, beside this tool in tools/
-        runner = Path(__file__).resolve().parents[2] / "live-namespace" / "do-work" / "files-stream.mjs"
+        # the one owner of the seekable Files stream is the Workshop tool live-namespace: its placed copy when the job
+        # names it (job.stream_runner; a scratch copy is refused by the stream), else the one beside this tool in tools/
+        runner = self.job.get("stream_runner") or (
+            Path(__file__).resolve().parents[2] / "live-namespace" / "do-work" / "files-stream.mjs")
         self.process = subprocess.Popen(
             ["node", str(runner)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
         )
@@ -41,6 +43,8 @@ class FilesStreams:
                 "cli": os.path.realpath(executable), "invoked": os.path.basename(call[0]),
                 "identities": list(dict.fromkeys(self.clips.values())),
                 "waitSeconds": self.job.get("stream_retry_s", 300),
+                # bytes by lane: the stream's status counts this job's reads under its caller label
+                **({"caller": self.job["stream_caller"]} if self.job.get("stream_caller") else {}),
             }) + "\n")
             self.process.stdin.flush()
             if select.select([self.process.stdout], [], [], 45)[0]:
