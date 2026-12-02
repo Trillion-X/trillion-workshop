@@ -52,7 +52,7 @@ import path from "node:path";
 import { appleTime, textFromAttributedBody } from "../../../bring-in-new-items-from-this-computer/computer/connections/imessage.mjs";
 
 export const MECHANISM_REF = "package::notice-when-something-shows-up::mechanism::imessage-chat-database";
-// A told fact holds at most 1,024 bytes a field (the engine's fact inbox, src/wake/host-events.json).
+// A told fact holds at most 1,024 bytes a field (the engine's fact inbox, tools/wake/src/host-events.json).
 export const CARRIED_BYTES = 1000;
 // Messages' chat style for a group chat (a chat with one person is 45).
 const GROUP_STYLE = 43;

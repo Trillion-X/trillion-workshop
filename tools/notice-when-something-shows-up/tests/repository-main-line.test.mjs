@@ -2,6 +2,7 @@
 // over a stand-in compare API (no network).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readSettings, summarize, fitField, underPark, watchForTransitions } from "../do-work/mechanisms/repository-main-line.mjs";
 
 const own = readSettings({ repository: "example-owner/example-repo" });
@@ -61,6 +62,61 @@ test("a long move list is cut to one fact field and marked", () => {
 test("only folders above the file name count as park folders", () => {
   assert.equal(underPark("tools/from-x/a.mjs", ["from-*"]), true);
   assert.equal(underPark("tools/from-x.mjs", ["from-*"]), false);
+});
+
+test("watched paths include a rename out and distinguish similar names", () => {
+  const watcher = readSettings({ repository: "owner/repo", watched_paths: ["tools/screens/", "tools/published-tools.json"] });
+  const kinds = (...files) => summarize({ files }, watcher).kinds;
+  assert.deepEqual(kinds(file("tools/screens/test.mjs", "added")), ["watched-path-changed"]);
+  assert.deepEqual(kinds(file("tools/ui/test.mjs", "renamed", 0, "tools/screens/test.mjs")), ["watched-path-changed"]);
+  assert.deepEqual(kinds(file("tools/published-tools.json", "modified")), ["watched-path-changed"]);
+  assert.deepEqual(kinds(file("tools/screenshots/a", "added"), file("tools/published-tools.json.bak", "added")), []);
+  assert.deepEqual(kinds(...Array.from({ length: 300 }, (_, index) => file(`tools/ui/${index}.mjs`, "added"))), ["watched-path-changed"]);
+});
+
+test("a private watch sends a mounted credential only to the official API without following redirects", () => {
+  assert.throws(() => readSettings({ repository: "owner/repo", use_github_credential: true, api_base: "https://other.example" }), /official GitHub API/);
+  const mechanism = new URL("../do-work/mechanisms/repository-main-line.mjs", import.meta.url);
+  const program = `
+    import { watchForTransitions } from ${JSON.stringify(mechanism.href)};
+    import assert from 'node:assert/strict';
+    const controller = new AbortController();
+    const kept = [];
+    await watchForTransitions({ repository: 'owner/repo', use_github_credential: true, watched_paths: ['tools/screens/'] }, {
+      credentialFd: 0,
+      signal: controller.signal,
+      state: { head: 'older' },
+      fetch: async (url, options) => {
+        assert.equal(new URL(url).origin, 'https://api.github.com');
+        assert.equal(options.redirect, 'error');
+        assert.equal(options.headers.authorization, 'Bearer fixture');
+        if (url.includes('/compare/')) return { ok: true, json: async () => ({ files: [{ filename: 'tools/screens/index.js', status: 'added' }] }) };
+        return { ok: true, json: async () => ({ sha: 'newer' }) };
+      },
+      onTransition: async ({ detail }) => {
+        assert.deepEqual(JSON.parse(detail.kinds), ['watched-path-changed']);
+        controller.abort();
+        return true;
+      },
+      keepState: async ({ head }) => kept.push(head),
+    });
+    assert.deepEqual(kept, ['newer', 'newer']);
+  `;
+  const run = spawnSync(process.execPath, ["--input-type=module", "--eval", program], { input: "fixture", encoding: "utf8", timeout: 5000 });
+  assert.equal(run.status, 0, run.stderr);
+});
+
+test("a watched path keeps its place when GitHub cannot compare the heads", async () => {
+  const kept = [];
+  await assert.rejects(watchForTransitions({ repository: "owner/repo", watched_paths: ["tools/screens/"] }, {
+    state: { head: "older" },
+    fetch: async (url) => url.includes("/compare/")
+      ? { ok: false, status: 404 }
+      : { ok: true, json: async () => ({ sha: "newer" }) },
+    keepState: async (state) => kept.push(state),
+    onTransition: async () => assert.fail("An unread move was told"),
+  }), /answered 404/);
+  assert.deepEqual(kept, [{ head: "older" }]);
 });
 
 test("the watch loop keeps the first head, tells a move that holds a kind once, and moves its head after the tell", async () => {

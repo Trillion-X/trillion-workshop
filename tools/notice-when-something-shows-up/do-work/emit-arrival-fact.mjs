@@ -45,6 +45,7 @@
 
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { waiterHealth } from "./waiter-health.mjs";
 
 /** The six fields of the arrival fact. Fixed by the plan, field for field.
  *  A mechanism may not contribute a field with any of these names. */
@@ -203,7 +204,15 @@ export function readWaiterRow(row) {
     source_where: nonEmpty(row.source_where) ?? null,
     // The place a waiter that reads with no credential names its facts by (a linked device has no vault value to name it).
     where: nonEmpty(row.where) ?? null,
+    // How long this waiter may stay not ok before it is told as stuck, when it differs from do-work/waiter-health.json.
+    health: row.health && typeof row.health === "object" ? row.health : null,
   };
+}
+
+/** The place a waiter's facts name as `where`: its stable source name, else its credential (its own, or the run's one),
+ *  else the place its row names. */
+export function whereOfWaiter(declared, runs) {
+  return declared.source_where ?? declared.credential_name ?? runs ?? declared.where ?? null;
 }
 
 /** Load the leaf a row declares and prove it is the leaf the row named.
@@ -552,12 +561,16 @@ export async function runResidentEmitter({
       continue;
     }
     if (!resolved.declared.is_active) continue;
+    // Each pass this waiter reports, ok or not, is counted in its own place (do-work/waiter-health.mjs): one that stays
+    // not ok for over an hour is told as stuck, and told again as ok when it is.
+    const health = waiterHealth({ carrier, declared: resolved.declared, where: whereOfWaiter(resolved.declared, connection), nowMs, signal, by: THIS_TOOL });
     started.push(startWaiter({
       carrier,
       resolved,
       signal,
       nowMs,
       connection,
+      health,
       onWriteOutcome(ok) {
         if (ok) consecutiveFailures = 0;
         else consecutiveFailures += 1;
@@ -586,11 +599,16 @@ export async function runResidentEmitter({
       // down with it: the clock keeps ticking while the volume waiter says why it
       // is not watching.
       await recordRefusal(carrier, row, Object.assign(error, { reason: error?.reason ?? "mechanism-cannot-wait" }), nowMs);
+      // A waiter that could not wait is a pass that is not ok: counted, and told as stuck once it has stayed so.
+      await health.notOk({ state: error.reason, detail: String(error?.message ?? error) });
       onRefusal?.(error);
       if (error?.noCredential) noCredential = error;
       // A waiter that broke while it watched (flagged crash by its mechanism) is not an ended waiter: it rethrows, so the
       // process exits non-zero and the supervisor restarts it with backoff. A clean return means only that the waiter is done.
       if (error?.crash) throw error;
+    }).finally(async () => {
+      health.stop();
+      await health.settled();
     }));
   }
 
@@ -638,14 +656,14 @@ async function recordRefusal(carrier, row, error, nowMs) {
 const ROOM_FULL_FIRST_WAIT_MS = 1000;
 const ROOM_FULL_MOST_WAIT_MS = 60_000;
 
-async function startWaiter({ carrier, resolved, signal, nowMs, onWriteOutcome, connection: runs }) {
+async function startWaiter({ carrier, resolved, signal, nowMs, onWriteOutcome, connection: runs, health }) {
   /** Full-door refusals in a row for this waiter (`ROOM_FULL_FIRST_WAIT_MS`). */
   let roomFullWaits = 0;
   const { declared, mechanism } = resolved;
   // A waiter's own credential is the place it watches; one without reads with the run's one credential, if any.
   const connection = declared.credential_name ?? runs;
   const emitted = declared.emitted_record;
-  const where = declared.source_where ?? connection ?? declared.where ?? null;
+  const where = whereOfWaiter(declared, runs);
 
   let current = null;
   try {
@@ -679,6 +697,8 @@ async function startWaiter({ carrier, resolved, signal, nowMs, onWriteOutcome, c
     }
   }
 
+  // A run that watches ok_after_seconds with no not-ok pass is an ok pass (do-work/waiter-health.mjs).
+  health.start();
   await mechanism.watchForTransitions(declared.mechanism_settings, {
     signal,
     nextSequence: sequence,
@@ -707,6 +727,8 @@ async function startWaiter({ carrier, resolved, signal, nowMs, onWriteOutcome, c
     // A mechanism that cannot see what it watches (changes held back by a transaction it cannot end) says so here: told
     // once under its own event key, at an address of its own, so the waiter's kept place and sequence are not touched.
     async onTrouble(trouble) {
+      // A waiter that cannot see what it watches is a pass that is not ok.
+      await health.notOk({ state: trouble?.cause ?? "waiter-cannot-see", detail: trouble?.said ?? "" });
       try {
         await carrier.writeRecord({
           addressLabel: `${emitted.address_label}::trouble`,
@@ -722,6 +744,10 @@ async function startWaiter({ carrier, resolved, signal, nowMs, onWriteOutcome, c
       }
     },
     async onTransition(transition) {
+      // What the mechanism says of this pass: a transition it marks not_ok ({state, detail, since}: a WhatsApp pairing
+      // code) is not ok, any other one is ok, whether or not the engine takes its fact.
+      if (transition?.not_ok) await health.notOk(transition.not_ok);
+      else await health.ok();
       const observedAt = nextObservedAt(nowMs(), previousObservedAt);
       const matched = matchedSourceRefs(transition?.observed_identity, candidates);
       const scope = buildScope(declared, transition, { observedAt, sequence, matched, connection });

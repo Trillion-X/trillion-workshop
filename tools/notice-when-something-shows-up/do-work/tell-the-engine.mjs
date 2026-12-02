@@ -279,6 +279,8 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
   }
   return {
     answer,
+    /** The wake that started the run (null for none): a stuck waiter's fact names it (do-work/waiter-health.mjs). */
+    wake,
     durableState,
     durableParityCapture: parity?.durable ? parity.capture : null,
     async scanUnderPath() { return { entries: waiters }; },

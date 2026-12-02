@@ -62,7 +62,7 @@ import { whatsapp } from "../../../bring-in-new-items-from-this-computer/compute
 import carryConnections from "../../../run-on-a-persons-computer/carry-connections.json" with { type: "json" };
 
 export const MECHANISM_REF = "package::notice-when-something-shows-up::mechanism::whatsapp-linked-device";
-// A told fact holds at most 1,024 bytes a field (the engine's fact inbox, src/wake/host-events.json).
+// A told fact holds at most 1,024 bytes a field (the engine's fact inbox, tools/wake/src/host-events.json).
 export const CARRIED_BYTES = 1000;
 // The kind WhatsApp gives a message update that deletes it for everyone (WAMessageStubType.REVOKE).
 const REVOKED = 1;
@@ -213,14 +213,33 @@ export function changesOf(event, data, context) {
   return changes;
 }
 
-/** The fact a linking step is told as: a phone code while one is open, then linked or logged out. */
-export function linkChange(own, step, at) {
+/** Since when this linked device is not linked, as the waiter's own state says (ms, or null): the time it was logged out,
+ *  kept as `unlinked_at`, or for a state kept before that was kept, the newest logged-out key it told. */
+export function unlinkedSince(state) {
+  const kept = Date.parse(state?.unlinked_at ?? "");
+  if (Number.isFinite(kept)) return kept;
+  const told = (state?.told ?? []).filter((key) => typeof key === "string" && key.startsWith("link:logged_out:")).map((key) => Date.parse(key.slice("link:logged_out:".length)));
+  const found = told.filter(Number.isFinite);
+  return found.length ? Math.max(...found) : null;
+}
+
+/** The fact a linking step is told as: a phone code while one is open, then linked or logged out. A code or a logout is a
+ *  pass that is not ok (`not_ok`, do-work/waiter-health.mjs): WhatsApp does not take this device until the person links it
+ *  again, since `since` (ms, the logout) when known. */
+export function linkChange(own, step, at, since = null) {
   const kinds = { pairing_required: ["whatsapp-link-code"], connected: ["whatsapp-linked"], logged_out: ["whatsapp-logged-out"] }[step.state];
   const after = step.state === "pairing_required"
     ? { state: step.state, code: step.code, expires_after_seconds: step.expires_after_seconds, how: "On the phone: WhatsApp > Settings > Linked devices > Link a device > Link with phone number instead, then type this code." }
     : { state: step.state, account: step.account ?? null };
   const change = step.state === "pairing_required" ? "added" : step.state === "connected" ? "changed" : "removed";
-  return { event_key: `link:${step.state}:${step.code ?? at}`, at, detail: { where: own.where, place: "link", change, at, key: `link:${own.where}`, by: null, after: JSON.stringify(after), kinds: JSON.stringify(kinds) } };
+  const notOk = step.state === "connected" ? null : {
+    state: step.state,
+    detail: step.state === "logged_out"
+      ? "WhatsApp logged this linked device out. It needs linking again from the phone: WhatsApp > Settings > Linked devices > Link a device."
+      : "WhatsApp does not take this linked device; every pass asks for a new pairing code. Link it again from the phone: WhatsApp > Settings > Linked devices > Link a device > Link with phone number instead.",
+    since: step.state === "logged_out" ? Date.parse(at) : since,
+  };
+  return { event_key: `link:${step.state}:${step.code ?? at}`, at, detail: { where: own.where, place: "link", change, at, key: `link:${own.where}`, by: null, after: JSON.stringify(after), kinds: JSON.stringify(kinds) }, ...(notOk ? { not_ok: notOk } : {}) };
 }
 
 /**
@@ -276,7 +295,7 @@ export async function watchForTransitions(settings, handlers) {
       if (signal?.aborted || told.has(change.event_key)) return;
       const nextTold = [...state.told.filter((key) => key !== change.event_key), change.event_key].slice(-own.remember);
       const nextState = { ...state, told: nextTold };
-      const accepted = await handlers.onTransition({ condition: "became-reachable", observed_identity: { where: own.where, place: change.detail.place }, event_key: change.event_key, state: nextState, detail: change.detail });
+      const accepted = await handlers.onTransition({ condition: "became-reachable", observed_identity: { where: own.where, place: change.detail.place }, event_key: change.event_key, state: nextState, detail: change.detail, not_ok: change.not_ok ?? null });
       if (accepted === false) return;
       state = nextState;
       told = new Set(nextTold);
@@ -310,7 +329,7 @@ export async function watchForTransitions(settings, handlers) {
   // restarts the socket with 515 once the code is entered), linking is told, once.
   let pairing = false;
   const linked = async () => {
-    state = { ...state, linked_at: state.linked_at ?? new Date(now()).toISOString() };
+    state = { ...state, linked_at: state.linked_at ?? new Date(now()).toISOString(), unlinked_at: null };
     if (!pairing) return;
     pairing = false;
     await tell(linkChange(own, { state: "connected", account: connection.status().account }, new Date(now()).toISOString()));
@@ -321,7 +340,11 @@ export async function watchForTransitions(settings, handlers) {
       const status = connection.status();
       if (status.state === "connected") { await linked(); await wait(look, signal); continue; }
       // Logged out: WhatsApp no longer takes this session; it is told, and linking starts again with a new code.
-      if (status.logged_out) await tell(linkChange(own, { state: "logged_out", account: status.account }, new Date(now()).toISOString()));
+      if (status.logged_out) {
+        const at = new Date(now()).toISOString();
+        state = { ...state, unlinked_at: state.unlinked_at ?? at };
+        await tell(linkChange(own, { state: "logged_out", account: status.account }, at));
+      }
       else if (status.linked) {
         const started = await connection.start();
         if (started.carried) {
@@ -337,7 +360,7 @@ export async function watchForTransitions(settings, handlers) {
       const step = await connection.connect({ phone: own.phone });
       const at = new Date(now()).toISOString();
       if (step.state === "pairing_required") {
-        await tell(linkChange(own, step, at));
+        await tell(linkChange(own, step, at, unlinkedSince(state)));
         pairing = true;
         const until = now() + Math.max(1, Number(step.expires_after_seconds) || 60) * 1000;
         // Wait out the code's window, or until WhatsApp takes it: registered (the 515 restart that follows) or open.

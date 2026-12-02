@@ -66,7 +66,7 @@ import { readFileSync } from "node:fs";
 import { readGivenCredential } from "./given-credential.mjs";
 
 export const MECHANISM_REF = "package::notice-when-something-shows-up::mechanism::signed-service-calls";
-// A told fact holds at most 1,024 bytes a field (the engine's fact inbox, trillion-rust src/wake/host-events.json).
+// A told fact holds at most 1,024 bytes a field (the engine's fact inbox, trillion-rust tools/wake/src/host-events.json).
 export const CARRIED_BYTES = 1000;
 const CHANGES = new Set(["added", "changed", "removed"]);
 const RULES = JSON.parse(readFileSync(new URL("./signing-rules.json", import.meta.url), "utf8")).rules;

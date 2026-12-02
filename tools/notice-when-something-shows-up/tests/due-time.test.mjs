@@ -1,7 +1,7 @@
 // tools/notice-when-something-shows-up/tests/due-time.test.mjs
 //
 // The due-time leaf over timed-action (tools/run-work-later-or-on-a-repeat whenToWake): what the engine's own time
-// wake tests asked of time (trillion-rust src/wake/tests.rs: a new repeat waits for its first time from now, a restart
+// wake tests asked of time (trillion-rust tools/wake/src/tests.rs: a new repeat waits for its first time from now, a restart
 // never fires twice, a zone keeps its wall-clock time, a once-at time is told once), now answered by timed-action's own
 // rows, plus what only timed-action has: its clock-change rule per schedule, one run on waking for a schedule that
 // repeats within the day, one-off actions. The clock is a script: each wait jumps to the next time it names, and the

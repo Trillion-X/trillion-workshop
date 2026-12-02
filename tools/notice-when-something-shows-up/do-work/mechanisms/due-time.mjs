@@ -9,7 +9,7 @@
  *   by minute, hour, day or week in any IANA zone with their own clock-change
  *   rule, one-off actions with their time windows, fleet spread). This leaf only
  *   asks it, waits until the time it names, and tells what came due. It replaces
- *   the engine's own time wakes (trillion-rust src/wake.rs `On::Time`, T4.3, then
+ *   the engine's own time wakes (trillion-rust tools/wake/src/mod.rs `On::Time`, T4.3, then
  *   T4.7): time is one more thing the noticer notices.
  *
  * Settings (a waiter row's mechanism_settings): timed-action's own DATA, as its
@@ -22,7 +22,7 @@
  *     engine did not take (60 when left out). The occurrence stays due meanwhile.
  *   - from_wakes: {kind}: also watch what each switched-on wake that hears facts
  *     of `kind` asks for in its `watch` ({schedules?, time_windows?, actions?},
- *     trillion-rust src/wake.rs `On::Fact`), read at the door's wake:list. Each
+ *     trillion-rust tools/wake/src/mod.rs `On::Fact`), read at the door's wake:list. Each
  *     schedule then lives once, on the row whose wake wants it.
  *   - look_again_seconds: with from_wakes, the longest wait before the wakes are
  *     read again, so a wake switched on later is watched (60 when left out).
@@ -51,7 +51,7 @@
  * Non-negotiable invariants
  *   - Exactly once. Each occurrence is told under its own event key (timed-
  *     action's occurrence key; a one-off's record and operation), and the engine
- *     admits one fact per key (src/wake.rs `fact`, its marker), so telling it
+ *     admits one fact per key (tools/wake/src/mod.rs `fact`, its marker), so telling it
  *     again after a restart is never a second run.
  *   - An occurrence counts as done only once the engine took its fact: the fact
  *     is timed-action's owner proof. A refused tell leaves it due.

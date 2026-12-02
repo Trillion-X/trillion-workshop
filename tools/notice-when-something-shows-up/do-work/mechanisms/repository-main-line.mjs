@@ -19,8 +19,8 @@
  *   - The kept state is one head commit id. A refused tell leaves the head where it was,
  *     so the same range is told again. A range that no longer exists (a force push) is
  *     not told; the head is reset to the new main line and the reset is reported as detail.
- *   - It holds no credential: the repository is public and the compare API is read
- *     without one. A private repository would name a credential descriptor, not a secret.
+ *   - Public repositories need no credential. A private GitHub repository opts in
+ *     to the credential the wake was given. It goes only to the GitHub API.
  *
  * Settings (mechanism_settings)
  *   repository              "owner/name", or the repository's https address (required)
@@ -35,10 +35,13 @@
  *   removed_files_at_least  removed files that make a removal worth a kind (default 2)
  *   park_at_least           parked files that make a park worth a kind (default 1)
  *   look_again_seconds      how long between reads (default 300)
+ *   use_github_credential   read the mounted credential for a private GitHub repository (default false)
+ *   watched_paths           file paths and folder prefixes (trailing slash) that make a move worth telling
  *
  * Kinds (the fact's `kinds`, JSON text, only when a kind holds)
  *   "old-code-parked"   a park folder took code in (renamed into it) or lost code under it (removed under it)
  *   "old-code-removed"  lines or files were removed past the thresholds above
+ *   "watched-path-changed"   a watched path changed, or the comparison omitted paths
  *
  * Fact fields (detail): where, place ("main"), change ("moved"), at (the head's commit time),
  *   key (the new head commit id), before (JSON {"base": "<kept head>"}), after (JSON with the counts and
@@ -48,6 +51,8 @@
  *   The compare API lists at most 300 files and 250 commits. A read past that is told with
  *   `truncated: true`; its counts are then lower bounds and the kinds still hold.
  */
+import { readGivenCredential } from "./given-credential.mjs";
+
 export const MECHANISM_REF = "package::notice-when-something-shows-up::mechanism::repository-main-line";
 export const FIELD_BYTES = 1000;
 const FILES_PER_COMPARE = 300;
@@ -65,10 +70,23 @@ const whole = (value, fallback) => (Number.isInteger(Number(value)) && Number(va
 export function readSettings(settings = {}) {
   const repository = typeof settings.repository === "string" ? settings.repository.trim().replace(/^https:\/\/[^/]+\//, "").replace(/\.git$/, "") : "";
   if (!/^[^/\s]+\/[^/\s]+$/.test(repository)) throw new Error("repository must be owner/name");
+  const apiBase = typeof settings.api_base === "string" && settings.api_base ? settings.api_base.replace(/\/+$/, "") : "https://api.github.com";
+  const useCredential = settings.use_github_credential === true;
+  if (useCredential && (apiBase !== "https://api.github.com" || !/^[\w.-]+\/[\w.-]+$/.test(repository))) {
+    throw new Error("A GitHub credential needs the official GitHub API and a repository name.");
+  }
+  const watchedPaths = settings.watched_paths ?? [];
+  if (!Array.isArray(watchedPaths) || watchedPaths.some(path =>
+    typeof path !== "string" || !path || path.endsWith("//") ||
+    path.replace(/\/$/, "").split("/").some(part => !part || part === "." || part === ".."))) {
+    throw new Error("watched_paths needs repository-relative paths or folder prefixes ending in a slash.");
+  }
   return {
     repository,
     where: typeof settings.where === "string" && settings.where.trim() ? settings.where.trim() : repository,
-    api_base: typeof settings.api_base === "string" && settings.api_base ? settings.api_base.replace(/\/+$/, "") : "https://api.github.com",
+    api_base: apiBase,
+    use_github_credential: useCredential,
+    watched_paths: watchedPaths,
     branch: typeof settings.branch === "string" && settings.branch ? settings.branch : "main",
     park_folders: Array.isArray(settings.park_folders) ? settings.park_folders.map(String) : ["from-*"],
     removed_lines_at_least: whole(settings.removed_lines_at_least, 40),
@@ -136,15 +154,22 @@ export function summarize(compare, own) {
       counts.removed_lines += deletions;
     }
   }
-  const truncated = files.length >= FILES_PER_COMPARE;
+  const truncated = !Array.isArray(compare.files) || files.length >= FILES_PER_COMPARE;
   const kinds = [];
   if (counts.parked_files >= own.park_at_least) kinds.push("old-code-parked");
   if (counts.removed_lines >= own.removed_lines_at_least || counts.removed_files >= own.removed_files_at_least) kinds.push("old-code-removed");
+  const watches = (file) => typeof file === "string" && own.watched_paths.some(path =>
+    path.endsWith("/") ? file.startsWith(path) : file === path);
+  if (own.watched_paths.length && (truncated || files.some(file => watches(file.filename) || watches(file.previous_filename)))) {
+    kinds.push("watched-path-changed");
+  }
   return { counts: { ...counts, truncated }, moves, removed, kinds };
 }
 
-async function readJson(url, fetchImpl) {
-  const response = await fetchImpl(url, { headers: { accept: "application/vnd.github+json", "user-agent": "notice-when-something-shows-up" } });
+async function readJson(url, fetchImpl, credential) {
+  const headers = { accept: "application/vnd.github+json", "user-agent": "notice-when-something-shows-up" };
+  if (credential) headers.authorization = `Bearer ${credential}`;
+  const response = await fetchImpl(url, { headers, ...(credential ? { redirect: "error" } : {}) });
   if (!response.ok) {
     const error = new Error(`${url} answered ${response.status}`);
     error.status = response.status;
@@ -179,9 +204,9 @@ async function tellMove(own, handlers, base, head, answer, one) {
 
 /** A replay (the row's `replay: {from, to}`): read the one move from one commit to another, tell it when a kind holds,
  *  and return. Its fact is keyed by the `to` commit, so a restart tells the same fact again and the engine admits it once. */
-async function replayOnce(own, handlers, fetchImpl) {
+async function replayOnce(own, handlers, read) {
   const { from, to } = own.replay;
-  const answer = await readJson(`${own.api_base}/repos/${own.repository}/compare/${from}...${to}`, fetchImpl);
+  const answer = await read(`${own.api_base}/repos/${own.repository}/compare/${encodeURIComponent(from)}...${encodeURIComponent(to)}`);
   const one = summarize(answer, own);
   if (one.kinds.length) await tellMove(own, handlers, from, to, answer, one);
 }
@@ -191,22 +216,26 @@ export async function watchForTransitions(settings, handlers) {
   const signal = handlers.signal;
   const keepState = handlers.keepState ?? (async () => {});
   const fetchImpl = handlers.fetch ?? fetch;
-  if (own.replay) return replayOnce(own, handlers, fetchImpl);
+  const credential = own.use_github_credential ? readGivenCredential(handlers, 4) : null;
+  if (own.use_github_credential && !credential) throw new Error("The GitHub credential is empty.");
+  const read = (url) => readJson(url, fetchImpl, credential);
+  if (own.replay) return replayOnce(own, handlers, read);
   const headUrl = `${own.api_base}/repos/${own.repository}/commits/${encodeURIComponent(own.branch)}`;
   let state = handlers.state?.head ? handlers.state : null;
   try {
     while (!signal?.aborted) {
-      const head = (await readJson(headUrl, fetchImpl)).sha;
+      const head = (await read(headUrl)).sha;
       if (state === null) {
         state = { head };
         await keepState(state);
       } else if (head !== state.head) {
         const base = state.head;
-        const compareUrl = `${own.api_base}/repos/${own.repository}/compare/${base}...${head}`;
+        const compareUrl = `${own.api_base}/repos/${own.repository}/compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`;
         let answer = null;
         try {
-          answer = await readJson(compareUrl, fetchImpl);
+          answer = await read(compareUrl);
         } catch (error) {
+          if (own.watched_paths.length) throw error;
           if (error.status !== 404 && error.status !== 422) throw error;
         }
         if (answer === null) {

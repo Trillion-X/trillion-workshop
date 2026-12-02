@@ -1,0 +1,12 @@
+{
+  "_what": "How long a waiter may keep reporting a not-ok state before the noticer tells it as a stuck waiter, and when it counts as ok again. Read by do-work/waiter-health.mjs. A waiter row may set any of these in its own `health` object; the row's value wins.",
+  "_why": "WhatsApp logged the Mac's linked device out at 7:26:50 PM CST Nov 19 2026. Its waiter kept running and every pass after that reported pairing_required, and nothing told anyone for 12 days: workflow:tell-when-a-wake-stops hears a wake that stops, and this wake never stopped. Instagram, YouTube and X list waiters answering 500 or 400 and the attached-volumes waiter refused with EPERM were the same shape.",
+  "stays_not_ok_seconds": 3600,
+  "stays_not_ok_why": "A waiter whose passes report not-ok for over one hour is told as stuck. A shorter not-ok stretch (a service that answers 500 once, a pairing code the person is about to type) ends by itself and is told as nothing.",
+  "ok_after_seconds": 120,
+  "ok_after_why": "A waiter that watches this long in one run with no not-ok is ok: a list waiter fails on its first read (a 500, a 400, a timeout of at most its request bound, 30 s by default), and a waiter that tells no change has no other way to say it is fine.",
+  "tell_again_seconds": 600,
+  "tell_again_why": "A stuck waiter is told again at most once per this many seconds (one run of a kept-open noticer wake, budget wall_ms 600000), each time with the count of its not-ok passes and the last one's time. A WhatsApp pairing window reports not-ok about once a minute; one fact a minute would start one workflow run a minute.",
+  "new_streak_after_seconds": 1800,
+  "new_streak_after_why": "A not-ok seen after this long with no pass at all (the noticer was not running) starts a new count unless the old one was already told: a wake switched off for a day and then refused once is not a day-long not-ok."
+}
