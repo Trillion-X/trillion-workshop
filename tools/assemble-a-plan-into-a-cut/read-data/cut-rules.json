@@ -4,10 +4,11 @@
  "audio": {
   "piece_lufs": -16.0,
   "piece_gain_db": [-12.0, 14.0],
+  "tolerance_lu": 1.0,
   "limit": 0.89,
   "loudnorm": {"I": -16, "TP": -1.5, "LRA": 11},
   "edge_fade_s": {"head": 0.04, "tail": 0.06},
-  "why": "-16 LUFS and -1.5 dBTP are the common online-video loudness; each spoken span is brought to piece_lufs (gain held to piece_gain_db, measured on the span as heard) and limited at limit, the whole mix gets one two-pass linear loudnorm, and an edge with no crossfade fades over edge_fade_s so it does not click"
+  "why": "-16 LUFS and -1.5 dBTP are the common online-video loudness; each spoken span and each voiced line is brought to piece_lufs (gain held to piece_gain_db, measured on it as heard; a span the held gain leaves more than tolerance_lu from piece_lufs is refused by name; floor_db, when a request gives it, also holds the gain so its quiet between the words stays under that floor) and limited at limit, the whole mix gets one two-pass linear loudnorm, and an edge with no crossfade fades over edge_fade_s so it does not click"
  },
  "edges": {
   "handle_s": 0.15,

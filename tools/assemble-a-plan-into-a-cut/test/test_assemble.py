@@ -600,8 +600,13 @@ class World(unittest.TestCase):
         self.assertTrue(first['muted'] and second['muted'])
         sounds = edit['audio_graph']['narration']
         self.assertEqual(len(sounds), 6, 'four spans, the voiced line and the overlay sound')
-        self.assertEqual(sounds[0]['level'], {'lufs': -16.0, 'gain_db': [-12.0, 14.0]})
+        self.assertEqual(sounds[0]['level'], {'lufs': -16.0, 'gain_db': [-12.0, 14.0], 'tolerance_lu': 1.0})
         self.assertEqual(sounds[0]['audio_filters'], 'alimiter=limit=0.89')
+        self.assertTrue(sounds[0]['name'], 'a span is named, so a refusal names it')
+        voiced = [x for x in sounds if x.get('name', '').startswith('voiced line')]
+        self.assertTrue(voiced, 'the voiced line is placed with a name')
+        self.assertTrue(all(x['level'] == sounds[0]['level'] and x['audio_filters'] == sounds[0]['audio_filters'] for x in voiced),
+                        'a voiced line is brought to the same level and limited like a span, not left at the voice take\'s own level')
         self.assertEqual(sounds[1]['start'], timeline[1]['start'])
         self.assertTrue(edit['video_overlays'][0]['source_path'].endswith('overlay.mov'))
         self.assertEqual((edit['master_loudnorm'], edit['master_true_peak_dbfs'], edit['master_loudnorm_linear']), (-16, -1.5, True))
@@ -622,6 +627,19 @@ class World(unittest.TestCase):
         self.assertEqual(len(marked), 1, 'only the span the plan says was cloned is marked; the others and the voiced line are not')
         self.assertTrue(all('converted_voice' not in x for x in sounds if x is not marked[0]))
         self.assertGreater(marked[0]['out'] - marked[0]['in'], 1.0)
+
+    def test_2d_the_level_target_and_floor_are_read_from_the_persons_rows(self):
+        req = self.fresh('level-rows')
+        req['rows'] = {**req.get('rows', {}), 'loudness': {'integrated_lufs': -18.0, 'tolerance_lu': 0.5, 'silence_below_db': -50}}
+        req['rules'] = {**req.get('rules', {}), 'audio': {'piece_lufs': {'row': 'loudness.integrated_lufs'}, 'tolerance_lu': {'row': 'loudness.tolerance_lu'},
+                                                          'floor_db': {'row': 'loudness.silence_below_db'}}}
+        run_tool('voice-lines', req)
+        code, out = run_tool('lay-out', req, 'chain-fixture')
+        self.assertEqual(code, 0, out)
+        sounds = json.loads(Path(out['result']['edit']).read_text())['audio_graph']['narration']
+        levelled = [x for x in sounds if 'level' in x]
+        self.assertEqual(len(levelled), 5, 'four spans and the voiced line')
+        self.assertTrue(all(x['level'] == {'lufs': -18.0, 'gain_db': [-12.0, 14.0], 'tolerance_lu': 0.5, 'floor_db': -50.0} for x in levelled))
 
     def test_2b_every_video_a_run_made_is_kept_and_the_cut_is_the_deliverable(self):
         req = self.fresh('kept')

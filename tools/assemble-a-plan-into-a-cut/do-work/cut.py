@@ -748,7 +748,7 @@ def build(req, plan_file, make=True):
     took('stills')
     heads = heads_of_all(req, lay, chain, devices, fr, work, ident)
     took('people')
-    level = {'lufs': au['piece_lufs'], 'gain_db': au['piece_gain_db']}
+    level = level_of(au)
     placed, specs, said, asked = [], [], [], []
     t_start = 0.0
     for i, s in enumerate(segs):
@@ -784,7 +784,7 @@ def build(req, plan_file, make=True):
             sound_in = max(0.0, s['from'] - ah - first)
             placed.append({'artifact': str(heard), 'start': round(t_start - (ah - vh), 4), 'in': round(sound_in, 3),
                            'out': round(sound_in + s['to'] - s['from'] + ah + at, 3), 'fade_in': xf.get(i - 1) or au['edge_fade_s']['head'],
-                           'fade_out': xf.get(i) or au['edge_fade_s']['tail'], 'level': level, 'audio_filters': f"alimiter=limit={au['limit']}",
+                           'fade_out': xf.get(i) or au['edge_fade_s']['tail'], 'level': level, 'name': span_key(s), 'audio_filters': f"alimiter=limit={au['limit']}",
                            **({'converted_voice': True} if recreated else {})})
             said += [{'text': w['text'], 'start': round(t_start + w['start'] - a, 3), 'end': round(t_start + w['end'] - a, 3)} for w in words]
         else:
@@ -799,7 +799,10 @@ def build(req, plan_file, make=True):
             if o:
                 ev = ev + credits(devices, spans_of(o), dur, i)
             specs.append((t_start, sid, ev, graphics.voiced_spec(g, sid, ov, ev, dur)))
-            placed.append({'artifact': str(take), 'start': round(t_start, 4)})
+            # a voiced line is brought to the same level as a recorded span, so the master only trims (a line at its own level, 4 LU
+            # under the spans, held the master's gain down to what its peaks allowed)
+            placed.append({'artifact': str(take), 'start': round(t_start, 4), 'level': level, 'name': f'voiced line {i}: {s["text"][:40]}',
+                           'audio_filters': f"alimiter=limit={au['limit']}"})
             if i in lay['over']:
                 placed += own_sound(lay, i, t_start, dur, media.probe_dur(take), au)
         t_start += dur
@@ -958,6 +961,17 @@ def credits(devices, spans, dur, i):
             out.append(fill(devices['credit']['event'], {'id': f'credit{k}', 'text': o['credit'], 'at': round(at, 3), 'out': round(at + secs, 3)}))
         at += secs
     return out
+
+
+def level_of(au):
+    """the level every heard line and span is brought to before the mix: piece_lufs, by gain only (held to piece_gain_db and, when
+    floor_db is given, to what keeps its quiet between the words under floor_db), and refused by name when the held gain leaves it
+    further than tolerance_lu from piece_lufs. The master's loudnorm then only trims."""
+    level = {'lufs': au['piece_lufs'], 'gain_db': au['piece_gain_db']}
+    for key in ('tolerance_lu', 'floor_db'):
+        if au.get(key) is not None:
+            level[key] = au[key]
+    return level
 
 
 def own_sound(lay, i, start, dur, line_s, au):

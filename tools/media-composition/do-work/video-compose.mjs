@@ -33,7 +33,7 @@ import { chooseByThreshold } from './choose-by-threshold.mjs';
 import { curveOf, shareExpr, staysAtStart } from './keyframe-curve.mjs';
 import { resolveRenderDimensions } from './resolve-render-dimensions.mjs';
 import { channelStats, computeColorTransfer, colorMatchFilter } from './color-match.mjs';
-import { measureLoudness } from './measure-loudness.mjs';
+import { measureFloor, measureLoudness } from './measure-loudness.mjs';
 import { createStageHashSession, markStage, reusable, stageIdentity, stageInputChunks } from './stage-reuse.mjs';
 import { makeHashCodeHexFromChunks } from '../../content-identity/read-data/identity.mjs';
 
@@ -414,17 +414,42 @@ function probeDuration(file) {
 
 const round3 = (n) => Math.round(n * 1000) / 1000;
 
-/** The `volume=<dB>dB,` that brings a narration placement's stretch to its `level`, or '' when it names none. */
+/**
+ * The `volume=<dB>dB,` that brings a narration placement's stretch to its `level`, or '' when it names none. The level is
+ * `{lufs, gain_db: [lowest, highest], tolerance_lu?, floor_db?}`. It is gain only: the words and the noise under them are not
+ * touched. The gain is held to the bounds, and (floor_db) to what leaves the stretch's own noise floor, measured between its
+ * words, no higher than floor_db. With tolerance_lu, a stretch the held gain leaves further than that from `lufs` is refused by
+ * name (the placement's `name`, else its entry number and file) and the render stops: a span that needs more than the room allows
+ * is the editor's to regrade or drop, never one that goes into the mix at the wrong level.
+ */
 function narrationLevel(placement, file, from, seconds, k) {
   const level = placement.level;
   if (level === undefined) return '';
   const bounds = level?.gain_db ?? [-Infinity, Infinity];
   if (!Number.isFinite(level?.lufs) || !Array.isArray(bounds) || bounds.length !== 2 || !(bounds[0] <= bounds[1]))
     throw new Error(`[video.compose] narration entry ${k} level needs lufs and gain_db [lowest, highest]`);
+  const tolerance = level.tolerance_lu;
+  if (tolerance !== undefined && !(Number.isFinite(tolerance) && tolerance >= 0)) throw new Error(`[video.compose] narration entry ${k} level.tolerance_lu must be a number of LU, 0 or more`);
+  if (level.floor_db !== undefined && !Number.isFinite(level.floor_db)) throw new Error(`[video.compose] narration entry ${k} level.floor_db must be a number of dBFS`);
   const measured = measureLoudness(file, { from, seconds, channels: 2 }).integrated_lufs;
   // A silent stretch has no loudness to bring anywhere; it takes the highest gain allowed, which is still silence.
-  const gain = measured === null ? bounds[1] : Math.max(bounds[0], Math.min(bounds[1], level.lufs - measured));
+  let gain = measured === null ? bounds[1] : Math.max(bounds[0], Math.min(bounds[1], level.lufs - measured));
   if (!Number.isFinite(gain)) throw new Error(`[video.compose] narration entry ${k} is silent and its level names no highest gain`);
+  const called = `narration entry ${k}${placement.name ? ` (${placement.name})` : ` (${file})`}`;
+  let floor = null;
+  if (measured !== null && gain > 0 && level.floor_db !== undefined) {
+    floor = measureFloor(file, { from, seconds, channels: 2 });
+    if (floor !== null) gain = Math.min(gain, Math.max(0, level.floor_db - floor));
+  }
+  if (measured !== null && tolerance !== undefined) {
+    const reached = measured + gain;
+    if (Math.abs(reached - level.lufs) > tolerance + 1e-9) {
+      const why = floor !== null && level.floor_db - floor < level.lufs - measured && level.floor_db - floor < bounds[1]
+        ? `its quiet between the words is ${round3(floor)} dBFS and more than +${round3(Math.max(0, level.floor_db - floor))} dB would raise it over the floor ${level.floor_db} dBFS`
+        : `its gain is held to ${bounds[0]}..${bounds[1]} dB`;
+      throw new Error(`[video.compose] ${called} is ${round3(measured)} LUFS and needs ${round3(level.lufs - measured)} dB to reach ${level.lufs} LUFS (within ${tolerance} LU), but ${why}, which leaves it at ${round3(reached)} LUFS; regrade or leave out this span`);
+    }
+  }
   return `volume=${round3(gain)}dB,`;
 }
 // #plugin-arch Stage 5: the compute-effect taxonomy (color_adjust/letterbox/scrim), built once. The

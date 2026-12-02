@@ -46,6 +46,33 @@ export function measureLoudness(file, stretch = {}) {
 }
 
 /**
+ * PURE: the noise floor of a run of 50 ms RMS levels (dBFS, one per window): their 10th percentile, windows of digital silence
+ * (-inf) left out. Speech fills most of its windows, so the quietest tenth is the room between the words. null when no
+ * window has any sound.
+ */
+export function floorOfLevels(levels) {
+  const heard = levels.filter(Number.isFinite).sort((a, b) => a - b);
+  return heard.length ? heard[Math.floor((heard.length - 1) * 0.1)] : null;
+}
+
+/** The ffmpeg arguments that print the RMS level (dBFS) of every 50 ms window of one stretch of a file, as heard at `channels`. */
+export const floorArgs = (file, { from, seconds, channels } = {}) => [
+  '-hide_banner', '-nostats',
+  ...(Number.isFinite(from) && from > 0 ? ['-ss', String(from)] : []),
+  ...(Number.isFinite(seconds) && seconds > 0 ? ['-t', String(seconds)] : []),
+  '-i', file, '-vn', ...(Number.isInteger(channels) && channels > 0 ? ['-ac', String(channels)] : []),
+  '-af', 'aresample=48000,asetnsamples=n=2400:p=0,astats=metadata=1:reset=1,ametadata=mode=print:key=lavfi.astats.Overall.RMS_level:file=-',
+  '-f', 'null', '-',
+];
+
+/** Measure the noise floor (dBFS) of a file or one stretch of it (see floorOfLevels), blocking; null when it has no sound. */
+export function measureFloor(file, stretch = {}) {
+  const r = spawnSync('ffmpeg', floorArgs(file, stretch), { encoding: 'utf8', maxBuffer: 1 << 28 });
+  const levels = [...`${r.stdout || ''}`.matchAll(/lavfi\.astats\.Overall\.RMS_level=(-?[0-9.]+|-inf)/g)].map(m => (m[1] === '-inf' ? -Infinity : Number(m[1])));
+  return floorOfLevels(levels);
+}
+
+/**
  * Measure a file's loudness without blocking the caller's thread. `command` lets a host run ffmpeg under a
  * scheduler (e.g. `['taskpolicy', '-b']` for background I/O on macOS); `signal` stops the measurement.
  * Resolves the `readLoudnessSummary` shape; rejects when ffmpeg cannot start or exits non-zero.
