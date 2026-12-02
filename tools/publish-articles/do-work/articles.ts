@@ -8,7 +8,9 @@
 // NON-NEGOTIABLE INVARIANTS
 //   1. Only a row whose status is `published` and whose published_at has passed is answered. A draft is never read here.
 //   2. Table and column names live in TABLES below and nowhere else.
-//   3. Markdown is turned into data (sections of paragraphs and lists); no HTML is made here, so none can be injected.
+//   3. Markdown is turned into data (sections of paragraphs, lists and quotes); no HTML is made here, so none can be injected.
+//   4. An article's reading minutes are counted here from the words it answers (READING_WORDS_PER_MINUTE), so a page and an
+//      AI's call name the same length.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import type { Reader } from '../../run-sql-in-my-database/do-work/serve-a-read.ts';
@@ -19,14 +21,14 @@ export const TABLES = {
   published: "status = 'published' AND published_at IS NOT NULL AND published_at <= now()",
 } as const;
 
-export type Paragraph = { text: string } | { items: string[] };
+export type Paragraph = { text: string } | { items: string[] } | { quote: string };
 export type Section = { heading: string | null; paragraphs: Paragraph[] };
 export type Source = { n: number; title: string; label: string; excerpt: string; href: string };
 export type Card = { slug: string; title: string; description: string; category: string; published_at: string | null };
 export type Article = {
   slug: string; title: string; description: string; category: string; image: string | null; canonical: string | null;
   course: { slug: string; title: string } | null; course_cta: string | null;
-  sections: Section[]; short_version: { text: string }[]; sources: Source[]; related: Card[];
+  sections: Section[]; short_version: { text: string }[]; sources: Source[]; related: Card[]; reading_minutes: number;
   published_at: string | null; updated_at: string | null;
 };
 export type ArticleListAnswer = { articles: Card[] };
@@ -40,26 +42,45 @@ const list = <T>(value: unknown): T[] => {
 };
 const safeJson = (value: string): unknown => { try { return JSON.parse(value); } catch { return null; } };
 
-// Markdown to sections: "## Heading" opens a section, a blank line ends a paragraph, "- item" lines make one list.
+// Markdown to sections: "## Heading" opens a section, a blank line ends a paragraph, "- item" lines make one list and
+// "> words" lines make one quote.
 export function toSections(markdown: string): Section[] {
   const sections: Section[] = [];
   let current: Section = { heading: null, paragraphs: [] };
   let paragraph: string[] = [];
   let items: string[] = [];
+  let quote: string[] = [];
   const endParagraph = () => { if (paragraph.length) current.paragraphs.push({ text: paragraph.join(' ') }); paragraph = []; };
   const endItems = () => { if (items.length) current.paragraphs.push({ items }); items = []; };
-  const endSection = () => { endParagraph(); endItems(); if (current.heading !== null || current.paragraphs.length) sections.push(current); };
+  const endQuote = () => { if (quote.length) current.paragraphs.push({ quote: quote.join(' ') }); quote = []; };
+  const endBlock = () => { endParagraph(); endItems(); endQuote(); };
+  const endSection = () => { endBlock(); if (current.heading !== null || current.paragraphs.length) sections.push(current); };
   for (const raw of markdown.replace(/\r\n?/g, '\n').split('\n')) {
     const line = raw.trim();
     const heading = /^#{1,6}\s+(.+)$/.exec(line);
     const item = /^[-*]\s+(.+)$/.exec(line);
+    const quoted = /^>\s?(.*)$/.exec(line);
     if (heading) { endSection(); current = { heading: heading[1], paragraphs: [] }; }
-    else if (item) { endParagraph(); items.push(item[1]); }
-    else if (line === '') { endParagraph(); endItems(); }
-    else { endItems(); paragraph.push(line); }
+    else if (item) { endParagraph(); endQuote(); items.push(item[1]); }
+    else if (quoted) { endParagraph(); endItems(); if (quoted[1]) quote.push(quoted[1]); }
+    else if (line === '') endBlock();
+    else { endItems(); endQuote(); paragraph.push(line); }
   }
   endSection();
   return sections;
+}
+
+/** How many words a minute a reader reads; an article's reading minutes are its words over this, at least 1. */
+export const READING_WORDS_PER_MINUTE = 230;
+
+const wordsIn = (words: string): number => words.split(/\s+/).filter(Boolean).length;
+
+/** The reading minutes of an article's sections and short version. */
+export function readingMinutes(sections: readonly Section[], shortVersion: readonly { text: string }[]): number {
+  const words = sections.reduce((sum, section) => sum + wordsIn(section.heading ?? '') + section.paragraphs.reduce((inner, paragraph) => inner + (
+    'items' in paragraph ? paragraph.items.reduce((all, item) => all + wordsIn(item), 0) : wordsIn('quote' in paragraph ? paragraph.quote : paragraph.text)
+  ), 0), 0) + shortVersion.reduce((sum, line) => sum + wordsIn(line.text), 0);
+  return Math.max(1, Math.round(words / READING_WORDS_PER_MINUTE));
 }
 
 const cardOf = (row: Record<string, unknown>): Card => ({
@@ -76,7 +97,9 @@ export const readArticleList: Reader<{ database: string; limit?: number }, Artic
 export const readArticle: Reader<{ database: string; slug: string }, ArticleAnswer> = async (input, rows) => {
   const [row] = await rows(`SELECT * FROM ${TABLES.articles} WHERE slug = $1 AND ${TABLES.published}`, [input.slug]);
   if (!row) return { article: null };
-  const sections = list<Section>(row.sections);
+  const stored = list<Section>(row.sections);
+  const sections = stored.length ? stored : toSections(text(row.body_markdown));
+  const shortVersion = list<{ text: string }>(row.short_version);
   const relatedSlugs = list<unknown>(row.related).map(one => (typeof one === 'string' ? one : text((one as { slug?: unknown })?.slug))).filter(Boolean);
   const related = relatedSlugs.length
     ? await rows(`SELECT slug, title, description, category, published_at FROM ${TABLES.articles} WHERE slug = ANY($1::text[]) AND ${TABLES.published} AND slug <> $2`, [relatedSlugs, input.slug])
@@ -90,10 +113,11 @@ export const readArticle: Reader<{ database: string; slug: string }, ArticleAnsw
       canonical: text(row.canonical) || null,
       course: course ? { slug: text(course.slug), title: text(course.title) } : null,
       course_cta: text(row.course_cta) || null,
-      sections: sections.length ? sections : toSections(text(row.body_markdown)),
-      short_version: list<{ text: string }>(row.short_version),
+      sections,
+      short_version: shortVersion,
       sources: list<Source>(row.sources),
       related: related.map(cardOf),
+      reading_minutes: readingMinutes(sections, shortVersion),
       updated_at: iso(row.updated_at),
     },
   };

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readArticle, readArticleList, toSections, TABLES } from '../do-work/articles.ts';
+import { readArticle, readArticleList, readingMinutes, toSections, TABLES } from '../do-work/articles.ts';
 
 const rowsFor = (answers: Record<string, Record<string, unknown>[]>, seen: { sql: string; params?: unknown[] }[] = []) => async (sql: string, params?: unknown[]) => {
   seen.push({ sql, params });
@@ -14,6 +14,15 @@ test('markdown becomes sections of paragraphs and lists, with no html made', () 
     { heading: null, paragraphs: [{ text: 'Intro line one line two' }] },
     { heading: 'Why', paragraphs: [{ items: ['a', 'b'] }, { text: 'After <script>x</script>' }] },
   ]);
+});
+
+test('"> " lines make one quote, and an article counts its reading minutes from its words', () => {
+  assert.deepEqual(toSections('## Said\n\n> I am struggling\n> to generate power\n\nAfter'), [
+    { heading: 'Said', paragraphs: [{ quote: 'I am struggling to generate power' }, { text: 'After' }] },
+  ]);
+  const words = (count: number) => Array.from({ length: count }, () => 'word').join(' ');
+  assert.equal(readingMinutes([{ heading: null, paragraphs: [{ text: words(10) }] }], []), 1);
+  assert.equal(readingMinutes([{ heading: 'H', paragraphs: [{ text: words(400) }, { items: [words(100)] }, { quote: words(150) }] }], [{ text: words(39) }]), 3);
 });
 
 test('the list asks only for published, listed rows, newest first, and answers cards', async () => {
@@ -37,6 +46,7 @@ test('an article answers sections, related cards and its course; a missing slug 
   const { article } = await readArticle({ database: 'd', slug: 'a' }, rows);
   assert.equal(article?.course?.title, 'X');
   assert.equal(article?.image, 'p.png');
+  assert.equal(article?.reading_minutes, 1);
   assert.deepEqual(article?.sections, [{ heading: 'H', paragraphs: [{ text: 'Words' }] }]);
   assert.deepEqual(article?.related.map(card => card.slug), ['b']);
   assert.deepEqual(seen[1].params, [['b', 'c'], 'a']);

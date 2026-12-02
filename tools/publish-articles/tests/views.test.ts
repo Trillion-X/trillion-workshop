@@ -11,9 +11,9 @@ const here = new URL('..', import.meta.url).pathname;
 const article: ArticleData = {
   slug: 'a', title: 'A fine title', description: 'About it', category: 'Cat', image: null, canonical: null,
   course: { slug: 'c', title: 'See the course' }, course_cta: 'Keep going',
-  sections: [{ heading: 'Why', paragraphs: [{ text: 'Plain **bold** [site](https://example.com) [bad](javascript:alert(1)) [n](#source-1) <script>x</script>' }, { items: ['one'] }] }],
+  sections: [{ heading: 'Why', paragraphs: [{ text: 'Plain **bold** [site](https://example.com) [bad](javascript:alert(1)) [n](#source-1) <script>x</script>' }, { items: ['one'] }, { quote: 'Said **plainly**' }] }],
   short_version: [{ text: 'short' }], sources: [{ n: 1, title: 'S', label: 'L', excerpt: 'E', href: 'https://example.com/s' }],
-  related: [{ slug: 'b', title: 'Next', description: 'nd', category: '', published_at: null }], published_at: '2026-01-02T00:00:00Z', updated_at: null,
+  related: [{ slug: 'b', title: 'Next', description: 'nd', category: '', published_at: null }], published_at: '2026-01-02T00:00:00Z', updated_at: null, reading_minutes: 3,
 };
 
 const entry = (show: string) => `
@@ -34,7 +34,7 @@ const { draw } = loaded.exports;
 
 test('an article draws its words, sources, related and course; markup and unsafe links are text or dropped', () => {
   const html = draw('article', { article });
-  for (const part of ['About it', 'Why', '>bold</strong>', 'href="https://example.com"', 'The short version', 'id="source-1"', 'Read next', 'href="/articles/b"', 'href="/courses/c"', '2026-01-02']) assert.ok(html.includes(part), part);
+  for (const part of ['About it', 'Why', '>bold</strong>', 'href="https://example.com"', 'The short version', 'id="source-1"', 'Read next', 'href="/articles/b"', 'href="/courses/c"', 'January 2, 2026</time>', '3 min read', 'Cat']) assert.ok(html.includes(part), part);
   assert.ok(!html.includes('javascript:'));
   assert.ok(!html.includes('<script>'));
   assert.ok(html.includes('&lt;script&gt;'));
@@ -64,6 +64,26 @@ test('every title is a link card with its title as a heading, never a button, an
     assert.match(tag, /\bmax-w-full\b/, `${where} link is never wider than its column`);
   }
   assert.match(linkTo(html, 'https://example.com/s'), /overflow-wrap:anywhere/, 'an address may break anywhere');
+});
+
+// An article reads as an article: one column with its own stylesheet, the title as the page's one h1, each section heading
+// an h2 in the body, a quote a blockquote, the short version an aside, and the picture a figure.
+test('an article is laid out to be read: one h1, h2 section headings, a blockquote, the short version aside and the picture figure', () => {
+  const html = draw('article', { article: { ...article, image: '/p.jpg' } });
+  assert.match(html, /<style>[^<]*\.article-reading \{[^}]*max-width: 680px/);
+  assert.equal(html.match(/<h1/g)?.length, 1);
+  // The look's Text draws an empty class on an element given none; the markup below reads past it.
+  const bare = html.replace(/ class=""/g, '');
+  assert.match(bare, /class="article-reading__body"><section><h2>Why<\/h2>/);
+  assert.match(bare, /<blockquote><p>Said <strong>plainly<\/strong><\/p><\/blockquote>/);
+  assert.match(bare, /<aside class="article-reading__summary" aria-label="The short version"><h2>The short version<\/h2>/);
+  assert.match(bare, /<figure class="article-reading__figure"><img alt="" src="\/p.jpg"\/><\/figure>/);
+});
+
+test('a list card names its category and date under its description', () => {
+  const html = draw('list', { heading: 'All articles', articles: [{ slug: 'x', title: 'T', description: 'D', category: 'Technique', published_at: '2026-12-02T15:00:00Z' }] });
+  assert.ok(html.includes('Technique · December 2, 2026'));
+  assert.match(html, /\.article-reading \{/);
 });
 
 test('a missing article draws only the not-found words', () => {

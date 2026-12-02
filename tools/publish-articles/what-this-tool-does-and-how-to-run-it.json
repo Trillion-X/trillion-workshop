@@ -431,7 +431,7 @@
     "id": "tool:read-a-published-article",
     "label": "Read a published article",
     "job": "Read one published article with its sections, sources, related articles and course",
-    "description": "Answers the article named by slug when it is published: its title, description, category, picture, sections (the stored sections, else the markdown turned into sections of paragraphs and lists), short version, sources, the published articles it names as related, and the course it points to with its call to action. A draft or unknown slug answers article: null. The answer is the props of show/Article.tsx.",
+    "description": "Answers the article named by slug when it is published: its title, description, category, picture, sections (the stored sections, else the markdown turned into sections of paragraphs, lists and quotes), short version, its reading minutes (its words over 230 a minute, at least 1), sources, the published articles it names as related, and the course it points to with its call to action. A draft or unknown slug answers article: null. The answer is the props of show/Article.tsx.",
     "status": "active",
     "read_only": true,
     "result_selector": "$",
