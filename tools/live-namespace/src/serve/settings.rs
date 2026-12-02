@@ -84,6 +84,29 @@ pub struct SendFiles {
     /// ...and while an interactive run is sending, its bytes go at most this fast (and never slower).
     #[serde(default = "bulk_least_bytes_per_second")]
     pub bulk_least_bytes_per_second: u64,
+    /// A bulk file longer than `bulk_pieces_above_bytes` is cut into chunks of `bulk_piece_bytes`, `bulk_pieces_at_once` sent at
+    /// once, so one large file is not held to one PUT stream (about 0.6 MB/s from this Mac); shorter files go whole or in full
+    /// chunks one at a time, their width being the run's files in flight.
+    #[serde(default = "bulk_pieces_above_bytes")]
+    pub bulk_pieces_above_bytes: u64,
+    #[serde(default = "bulk_piece_bytes")]
+    pub bulk_piece_bytes: u64,
+    #[serde(default = "bulk_pieces_at_once")]
+    pub bulk_pieces_at_once: usize,
+}
+
+/// 64 MiB.
+fn bulk_pieces_above_bytes() -> u64 {
+    64 << 20
+}
+
+/// 8 MiB: four at once hold 32 MiB of a file in memory, as one full chunk does.
+fn bulk_piece_bytes() -> u64 {
+    8 << 20
+}
+
+fn bulk_pieces_at_once() -> usize {
+    4
 }
 
 /// LEDBAT's target queuing delay (RFC 6817 section 2.5.1: 100 ms).

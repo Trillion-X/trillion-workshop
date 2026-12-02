@@ -222,6 +222,11 @@ fn run(command: Command) -> Result<(), String> {
                     bytes: shared.as_ref().map_or(4 << 20, |s| s.interactive_piece_bytes),
                     at_once: shared.as_ref().map_or(4, |s| s.interactive_pieces_at_once),
                 },
+                bulk_large_pieces: live_namespace::account_files::keep_bytes::Pieces {
+                    bytes: shared.as_ref().map_or(8 << 20, |s| s.bulk_piece_bytes),
+                    at_once: shared.as_ref().map_or(4, |s| s.bulk_pieces_at_once),
+                },
+                bulk_large_above: shared.as_ref().map_or(64 << 20, |s| s.bulk_pieces_above_bytes),
                 above_least: std::time::Duration::from_millis(shared.as_ref().map_or(100, |s| s.round_trip_above_least_ms)),
                 least_bytes_per_second: shared.as_ref().map_or(256 * 1024, |s| s.bulk_least_bytes_per_second).max(1),
                 pace: Arc::new(serve::send_files::Pace::default()),

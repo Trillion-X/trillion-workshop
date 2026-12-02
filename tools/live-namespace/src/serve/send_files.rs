@@ -90,6 +90,10 @@ pub struct Priority {
     /// How an interactive run cuts and sends each file (settings `interactive_piece_bytes`, `interactive_pieces_at_once`); a bulk
     /// run sends whole files and full chunks one at a time (its width is its files in flight).
     pub interactive_pieces: Pieces,
+    /// How a bulk run cuts and sends a file longer than `bulk_large_above` (settings `bulk_piece_bytes`, `bulk_pieces_at_once`,
+    /// `bulk_pieces_above_bytes`).
+    pub bulk_large_pieces: Pieces,
+    pub bulk_large_above: u64,
     /// A bulk run gives way when a round trip to the rows takes this much longer than the least lately (settings
     /// `round_trip_above_least_ms`)...
     pub above_least: Duration,
@@ -556,7 +560,12 @@ fn send_batch(namespace: &Namespace, group: &[Wanted], at: usize, in_flight: usi
                     break;
                 };
                 priority.wait_turn(slot);
-                match keep_one(namespace, one, if priority.bulk { Pieces::one_at_a_time() } else { priority.interactive_pieces }, &Slot { priority, slot }) {
+                let pieces = match (priority.bulk, one.file.bytes > priority.bulk_large_above) {
+                    (true, true) => priority.bulk_large_pieces,
+                    (true, false) => Pieces::one_at_a_time(),
+                    (false, _) => priority.interactive_pieces,
+                };
+                match keep_one(namespace, one, pieces, &Slot { priority, slot }) {
                     Ok(bytes) => kept.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push((at, bytes)),
                     Err(line) => failed.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(line),
                 }

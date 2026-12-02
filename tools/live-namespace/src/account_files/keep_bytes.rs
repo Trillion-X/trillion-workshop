@@ -101,9 +101,6 @@ fn write_paced(objects: &dyn Objects, origin: &str, key: &str, bytes: &[u8], med
     objects.write_stream(origin, key, Body { length: bytes.len() as u64, sha256: Sha256::digest(bytes).into(), bytes: &mut reader }, media_type)
 }
 
-/// How many bytes one read of the first, hashing pass takes.
-const HASH_READ: usize = 1 << 20;
-
 fn identity_of(bytes: &[u8]) -> String {
     format!("1f:{}", blake3::hash(bytes).to_hex())
 }
@@ -149,22 +146,11 @@ impl AccountFiles {
             return Ok(KeptBytes { identity: listed.to_owned(), byte_length: length, media_type, origin: origin_id, key, chunks: Vec::new(),
                 stored_at, sent_bytes });
         }
-        // The first pass: the whole file's identity, before any byte is sent.
-        let mut whole = blake3::Hasher::new();
-        let mut buffer = vec![0u8; HASH_READ];
-        loop {
-            let read = file.read(&mut buffer).map_err(local)?;
-            if read == 0 {
-                break;
-            }
-            whole.update(&buffer[..read]);
-        }
-        if format!("1f:{}", whole.finalize().to_hex()) != listed {
-            return Err(AccountFilesError::IdentityMismatch(listed.to_owned(), length, crate::cause!()));
-        }
-        // The second pass: `at_once` chunks read, each hashed, looked for and sent together when the store does not hold it, and
-        // the whole hashed again from the bytes sent; each kept object then passes `record_or_again`.
-        let mut file = File::open(path).map_err(local)?;
+        // One pass: `at_once` chunks read, each hashed, looked for and sent together when the store does not hold it, and the whole
+        // hashed from the bytes sent; each kept object then passes `record_or_again`. A file whose bytes are not the listed identity
+        // (changed since it was listed, or while it is read) is refused at the end, before the caller writes any row: its chunks
+        // may be kept as objects, but no file, span or name row ever points at them. (A first pass that hashed the whole file before
+        // sending read every large file twice.)
         let mut again = blake3::Hasher::new();
         let (mut offset, mut chunks, mut sent_bytes, mut media_type) = (0u64, Vec::new(), 0u64, None);
         while offset < length {
