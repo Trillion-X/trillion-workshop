@@ -5,6 +5,8 @@ usage: python3 assemble.py <step> [--request <request.json>] [<slug> ...]
        (without --request the request is read from standard input; {"here": ...} paths then need "relative_to")
 
 steps
+  check-layout     the plan's own graphics laid out and looked at (title-safe, final frame, frames) before anything is read or rendered
+                   (request.plan_file): the first thing an edit runs; build runs it too, and again on the whole cut before rendering
   timeline         a plan's timeline and length, without making anything (request.plan_file)
   lay-out          the timeline and the overlay spec, with held frames and graphics placed, nothing encoded (request.plan_file)
   build            the cut of one plan: made in its work folder, moved to the seen folder once every check row passes (request.plan_file)
@@ -125,7 +127,7 @@ def main(argv):
         raise Refused(__doc__.strip())
     step, rest = argv[0], argv[1:]
     req, rest = read_request(rest)
-    if step in ('timeline', 'lay-out', 'build'):
+    if step in ('check-layout', 'timeline', 'lay-out', 'build'):
         if rest:
             if len(rest) != 1 or not (req.get('plans') or {}).get('folder'):
                 raise Refused(f'{step} cuts one plan: name one slug, with plans.folder in the request')
@@ -134,6 +136,8 @@ def main(argv):
             raise Refused(f'{step} needs request.plan_file, the plan to cut (or one slug with plans.folder)')
         if step == 'timeline':
             return cut.timeline(req, req['plan_file'])
+        if step == 'check-layout':
+            return cut.check_layout(req, req['plan_file'])
         return cut.build(req, req['plan_file'], make=step == 'build')
     if step == 'run':
         return run(req, rest)
@@ -153,7 +157,7 @@ def main(argv):
         return reel.string_together(req)
     if step == 'trim-tics':
         return trim_line_end_tics.run(req)
-    raise Refused(f'unknown step {step}; the steps are timeline, lay-out, build, check-plans, run, voice-lines, regroup, retitle, outline, titles-table, string-together, trim-tics')
+    raise Refused(f'unknown step {step}; the steps are check-layout, timeline, lay-out, build, check-plans, run, voice-lines, regroup, retitle, outline, titles-table, string-together, trim-tics')
 
 
 if __name__ == '__main__':

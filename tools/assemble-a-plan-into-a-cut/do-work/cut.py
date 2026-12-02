@@ -39,6 +39,7 @@ from blake3 import blake3
 from PIL import Image
 
 import faces
+import layout_dry_check
 import scratch
 import segment_index
 import streams
@@ -628,6 +629,26 @@ def read_stills(clips, stills, work, rules, store=None):
     shutil.rmtree(folder)
 
 
+def check_layout(req, plan_file):
+    """the layout check of a plan's own graphics alone, before anything is read or rendered (the `check-layout` step: the first thing
+    an edit runs): lay_out's timing, then the plan graphics laid out by the request's renderer and looked at (layout_dry_check.py)"""
+    p = Plan(req, plan_file)
+    if is_slides(p.plan, p.rows):
+        raise Refused(f'{p.slug} is slides: it has no cut to check')
+    aspects = frame_of(p)
+    rules = rules_of(req, aspects[0][1:])
+    devices = Devices(req.get('devices') or {})
+    renderer = graphics.Renderer(req.get('overlay_renderer'), rules)
+    started = time.monotonic()
+    lay = lay_out(p, rules)
+    laid = round(time.monotonic() - started, 2)
+    work, _ = folders_of(req, p)
+    work.mkdir(parents=True, exist_ok=True)
+    result = layout_dry_check.check(req, renderer, rules, lay, layout_dry_check.plan_events(lay, renderer, devices), work,
+                                    moment='plan', devices=devices)
+    return {'slug': p.slug, 'seconds': round(lay['seconds'], 4), 'lay_out_s': laid, **result}
+
+
 def build(req, plan_file, make=True):
     """the cut of one plan (make False: its edit, its timeline and its overlay spec only; nothing rendered for the person, checked
     or moved). The cut is one media-composition edit (work/edit.json): every segment a clip of it, every sound a placement on its
@@ -657,6 +678,10 @@ def build(req, plan_file, make=True):
             shutil.rmtree(old)
     work.mkdir(parents=True, exist_ok=True)
     store = segment_store(req, work)
+    # the plan's own graphics laid out and looked at before any picture is read or anything rendered (README: The layout check)
+    checked = [layout_dry_check.check(req, renderer, rules, lay, layout_dry_check.plan_events(lay, renderer, devices), work,
+                                      moment='plan', devices=devices)]
+    took('layout_check_plan')
     final = seen / (req.get('cut_file') or f'{p.slug}.mp4')
     grades = p.grades()
     fr, au = media.frame_s(rules), rules['audio']
@@ -694,7 +719,7 @@ def build(req, plan_file, make=True):
             ev, ov = ev + gev, max(ov, gov)
             words = [w for w in p.clip_words(s['clip']) if w['start'] >= s['from'] - 0.02 and w['end'] <= s['to'] + 0.02]
             if s['clip'] in sound_only:
-                cev, cov = g.captions(words, a, dur, stills[i])
+                cev, cov = g.captions(words, a, dur, stills[i], ends_cut=i == len(segs) - 1)
                 ev, ov = cev + ev, max(ov, cov)
             elif (devices['recorded'].get('captions') or {}).get('style'):
                 rel = [{'text': w['text'], 'start': round(w['start'] - a, 3), 'end': round(w['end'] - a, 3)} for w in words]
@@ -730,6 +755,11 @@ def build(req, plan_file, make=True):
     (work / 'timeline.json').write_text(json.dumps(lay['timeline'], indent=1))
     oid = renderer.ident('cut', style)
     spec = cut_spec(req, p, final, t_start, specs, said, asked, work, renderer, oid, aspects)
+    # the whole cut's graphics, with the heads its captions keep clear of, looked at before the overlay and edit renders
+    cut_events = [e for at, sid, ev, _ in specs for e in renderer.prefixed(ev, at, sid)]
+    checked.append(layout_dry_check.check(req, renderer, rules, lay, cut_events, work, moment='cut', seconds=t_start, heads=heads,
+                                          devices=devices))
+    took('layout_check_cut')
     outs = renderer.row['outputs']
     overlay = renderer.render_out(work / 'gfx', oid) / outs['overlay']
     sound = renderer.render_out(work / 'gfx', oid) / outs['sound'] if outs.get('sound') else None
@@ -739,7 +769,8 @@ def build(req, plan_file, make=True):
             'video_overlays': [{'source_path': str(overlay), 'start': 0}],
             'master_loudnorm': ln['I'], 'master_true_peak_dbfs': ln['TP'], 'master_loudness_range': ln['LRA'], 'master_loudnorm_linear': True}
     result = {'slug': p.slug, 'seconds': round(t_start, 4), 'timeline': str(work / 'timeline.json'), 'spec': spec['file'],
-              'edit': str(work / 'edit.json'), 'holds': holds, 'crossfades': [round(v, 3) for v in xf.values()], 'graphics': len(specs)}
+              'edit': str(work / 'edit.json'), 'holds': holds, 'crossfades': [round(v, 3) for v in xf.values()], 'graphics': len(specs),
+              'layout_check': checked}
     if not make:
         (work / 'edit.json').write_text(json.dumps(edit, indent=1))
         return result

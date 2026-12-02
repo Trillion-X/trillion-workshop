@@ -30,6 +30,7 @@ import numpy as np
 from PIL import Image, ImageFont
 
 import faces
+import media
 from fill import Devices, Refused, fill, merged, stdin_json
 from timing import caption_chunks, shifted, times_of, word_ends, word_times
 
@@ -230,15 +231,18 @@ class Graphics:
                             work, name, self.rules)
 
     # ------------------------------------------------------------ captions of a sound-only span
-    def captions(self, words, a, dur, png):
+    def captions(self, words, a, dur, png, ends_cut=False):
         """the words of a sound-only span over the still png, a = the source second at the span's first frame, cut into chunks; each
-        chunk complete when it lands, each word lit on its time, one backing under the band"""
+        chunk complete when it lands, each word lit on its time, one backing under the band. A span that ends the cut has every chunk
+        and the backing gone, fade included, by its last frame less cut-rules layout_check.end_margin_s (the overlay renderer refuses
+        an overlay whose last frame still shows something); elsewhere the backing stays to the span's end."""
         c = self.d['caption']
+        last = dur - media.frame_s(self.rules) - self.rules['layout_check']['end_margin_s'] if ends_cut else None
         chunks = caption_chunks(words, c['chunk'])
         fnt = font(c['font'], c['size'])
         asc, desc = fnt.getmetrics()
         lh = int((asc + desc) * c['line_height'])
-        ev, widest, tallest, gone = [], 0, 1, dur
+        ev, widest, tallest, gone = [], 0, 1, (0.0 if ends_cut else dur)
         for n, chunk in enumerate(chunks):
             t0 = max(0.0, chunk[0]['start'] - a)
             t1 = (chunks[n + 1][0]['start'] - a) if n + 1 < len(chunks) else dur
@@ -248,13 +252,16 @@ class Graphics:
             widest, tallest = max(widest, max(fnt.getlength(line) for line in lines)), max(tallest, len(lines))
             times = [round(max(t0, w['start'] - a), 3) for w in chunk for _ in w['text'].split()]
             out = max(t0 + c['min_up_s'], t1 - c['fade_s'] - c['out_room_s'])
+            if last is not None:
+                out = min(out, last - c['fade_s'])
             gone = max(gone, out + c['fade_s'])
             ev.append(fill(c['event'], {'id': f'c{n}', 'text': '\n'.join(lines), 'size': c['size'], 'center': [self.W // 2, c['center_y']],
                                         'ready_at': round(t0, 3), 'times': times, 'out': round(out, 3)}))
         half = tallest * lh / 2
         pl, pt, pr, pb = c['backing_pad']
         cy = c['center_y']
-        ev.insert(0, self.backing(png, (self.W / 2 - widest / 2 - pl, cy - half - pt, self.W / 2 + widest / 2 + pr, cy + half + pb), 0.0, gone))
+        backing_out = gone - c['fade_s'] if ends_cut else gone  # at the cut's end it leaves with the last chunk
+        ev.insert(0, self.backing(png, (self.W / 2 - widest / 2 - pl, cy - half - pt, self.W / 2 + widest / 2 + pr, cy + half + pb), 0.0, backing_out))
         return ev, gone + c['tail_s']
 
     # ------------------------------------------------------------ a plan segment's own graphics

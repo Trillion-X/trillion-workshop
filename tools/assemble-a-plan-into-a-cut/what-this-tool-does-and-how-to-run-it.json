@@ -199,7 +199,7 @@
      "type": "object",
      "properties": {
       "input": {"type": "string", "description": "The request file (JSON) on the person's computer, put where {input} is in the command: pieces (the piece table), plans {folder, skip} or plan_file, clips {words_folder}, looks, grades, voice {folder, word_timer, say}, face_reader {argv}, overlay_renderer, devices, checks, plan_checks, advisory_stops, folders {work, seen, specs, holds_log}, refs, rules. README: The request."},
-      "step": {"type": "string", "enum": ["timeline", "lay-out", "build", "run"], "description": "Put where {step} is in the command."},
+      "step": {"type": "string", "enum": ["check-layout", "timeline", "lay-out", "build", "run"], "description": "Put where {step} is in the command."},
       "slug": {"type": "string", "description": "The plan to cut, by its file name in plans.folder, put where {slug} is (run takes any number, or none for every plan)."}
      },
      "required": ["input", "step"]

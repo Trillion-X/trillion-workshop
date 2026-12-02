@@ -54,6 +54,19 @@ Any command that draws a spec. Its row: `argv` (filled with `folder`, `id`), `st
 
 A renderer row may give `stdin_json` for a JSON-input renderer such as `tools/render-a-motion-graphics-overlay`. Its templates can use `spec` (the actual spec object), `spec_file` (the written spec path), `out` (the folder from `out_folder`), and `stills_seconds` (numeric seconds), as well as `folder` and `id`. For example, the input template can contain `"spec": {"fill": "spec"}`, `"out": {"fill": "out"}`, and `"stills": {"if": "stills_seconds", "then": {"fill": "stills_seconds"}}`; the renderer's settings and assets remain the caller's DATA. The existing `stills` template value and `stills_argv` retain their original string values.
 
+## The layout check
+
+Before anything is read or rendered, a cut's graphics are laid out by the request's own overlay renderer and looked at (`do-work/layout_dry_check.py`). One stills call with the renderer's `measure` spec: its build places every element (a renderer that refuses an element outside its margin refuses here, with the element and its box) and draws only the asked frames, transparent. From those frames a fault is refused with its item and number:
+
+| Fault | Refused when |
+|---|---|
+| title-safe | graphics sit outside the request's `safe_zone` {x0, x1, y0, y1} (the format's limits), or the renderer refuses an element's box; the item, its span and its width are named |
+| final frame | anything is still on the cut's last frame or at its end (the renderer refuses an overlay whose last frame shows something, after drawing every frame) |
+| face | graphics cover a head the person reader found for a segment while that segment is on screen; heads are grown up by the caption style's `place.head_rise`, and heads taller than `place.head_max_px` are left out, as captions are placed |
+| frames | a segment does not start where the frames and breath pauses before it end, the cut's length is not their sum, or an event is timed outside the cut |
+
+It runs twice in a build: on the plan's own graphics right after `lay_out` (before pictures, shot matching, people or graphics layout), and on the whole cut spec, with the heads its captions keep clear of, before the overlay and edit renders. `check-layout` runs the first alone, in seconds after `lay_out`: the first thing an edit runs. The numbers are `cut-rules.json` `layout_check` (`alpha_threshold`, `min_px`: the renderer's own last-frame rule). A build's result holds both checks under `layout_check`, and `took_s` holds `layout_check_plan` and `layout_check_cut`.
+
 ## The face reader
 
 Given picture files after its argv, it prints one line per file in order: `<name> eyes <open> ... mouth <open> box <x> <y> <w> <h>` (openness as height/width ratios, the box in pixels from the top left), or a line without `eyes` when there is no face. Held frames take open eyes and a closed mouth; graphics keep clear of the box. Apple Vision's face landmarks give these numbers on a Mac.
@@ -68,10 +81,11 @@ A plan that needs a device the request's `devices` (or the row it extends) does 
 
 | File | Purpose |
 |---|---|
-| `do-work/assemble.py` | The command: steps timeline, lay-out, build, check-plans, run, voice-lines, regroup, retitle, outline, titles-table, string-together, trim-tics. Last line `{"result"}` or `{"error"}`. |
+| `do-work/assemble.py` | The command: steps check-layout, timeline, lay-out, build, check-plans, run, voice-lines, regroup, retitle, outline, titles-table, string-together, trim-tics. Last line `{"result"}` or `{"error"}`. |
 | `do-work/trim_line_end_tics.py` | Step trim-tics (tool:trim-the-tics-that-end-my-lines): the tic phrases that end spoken lines (from the person's row) trimmed out of a spans file where the sound measures quiet: 5 ms levels from the word before to the word after, cut at the row's floor; a quiet run between them gives the kept end and the tic's measured edges, else the cut is at the dip between the two words. A tic at a span's end shortens it, one inside splits it; each part gets its graded file and grade row (derived_from), the clip's word file gets the tic's measured edges, spans with no tic come back unchanged. Tests: `test/test_trim_line_end_tics.py`. |
 | `do-work/cut.py` | One plan into one cut: timing, the edit (pictures, held frames, sound placements, overlay layer), checks, the move; slides. |
 | `do-work/graphics.py` | Lays graphics out from the device templates and runs the overlay renderer. |
+| `do-work/layout_dry_check.py` | The layout check: the cut's graphics laid out by the renderer and refused before any render for title-safe, final frame, face and frames faults. |
 | `do-work/faces.py` | Held frames and face-clear placement from the face reader. |
 | `do-work/media.py` | ffprobe readings, frames read for analysis, and the hand-off to media-composition (`render-an-edit.mjs`, `match-shots.mjs`). |
 | `do-work/plans.py` | regroup, retitle, outline, titles-table. |
@@ -89,6 +103,7 @@ A plan that needs a device the request's `devices` (or the row it extends) does 
 
 ```
 python3 -m pip install -U numpy soundfile pillow blake3
+python3 tools/assemble-a-plan-into-a-cut/do-work/assemble.py check-layout --request request.json my-plan
 python3 tools/assemble-a-plan-into-a-cut/do-work/assemble.py timeline --request request.json my-plan
 python3 tools/assemble-a-plan-into-a-cut/do-work/assemble.py check-plans --request request.json my-plan
 python3 tools/assemble-a-plan-into-a-cut/do-work/assemble.py build --request request.json my-plan
@@ -97,7 +112,7 @@ python3 tools/assemble-a-plan-into-a-cut/do-work/assemble.py run --request reque
 
 `check-plans` runs only the request's existing plan-check rows, using the same pass/advisory policy as `run`. It generates no voice and starts no build or renderer. Its result lists each plan's `allowed` value and `plan_checks`, with `all_allowed` for the selected set. It exits 1 when any plan is stopped; an advisory accepted at review remains explicitly advisory in its check result. Set `advisory_stops` to require a pass, as for `run`.
 
-A build's result holds `took_s`, the seconds of each stage (lay_out, pictures, match_shots, stills, people, graphics_layout, overlay_render, edit_render, checks, keep), also written to the run's `work/took.json`. Source probes, head reads and keeps run at once; `rules.encode.video_encoder` (`libx264`, `h264_videotoolbox` or `hevc_videotoolbox`) with `quality` picks the encoder of the edit render.
+A build's result holds `took_s`, the seconds of each stage (lay_out, layout_check_plan, pictures, match_shots, stills, people, graphics_layout, overlay_render, edit_render, checks, keep), also written to the run's `work/took.json`. Source probes, head reads and keeps run at once; `rules.encode.video_encoder` (`libx264`, `h264_videotoolbox` or `hevc_videotoolbox`) with `quality` picks the encoder of the edit render.
 
 ## Dependencies
 
