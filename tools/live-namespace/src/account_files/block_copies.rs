@@ -346,13 +346,28 @@ impl BlockCopies {
             .clone()
     }
 
-    /// The bytes all block files hold now (as `most_bytes` counts them), how many blocks, and the bound and floor they keep.
+    /// The bytes all block files hold now (as `most_bytes` counts them), how many blocks, and the bound and floor they keep; and
+    /// what is held: by holder, the bytes its hold keeps of each recording (`holders`), and by recording, the bytes any hold keeps
+    /// (`held_identities`). A block named but not yet kept counts nothing.
     pub fn held(&self) -> serde_json::Value {
         let state = self.lock();
-        let held_bytes: u64 = state.holders_of.keys().filter_map(|key| state.held.get(key)).map(|entry| entry.charged).sum();
+        let charged = |key: &Key| state.held.get(key).map_or(0, |entry| entry.charged);
+        let held_bytes: u64 = state.holders_of.keys().map(charged).sum();
+        let mut held_identities = serde_json::Map::new();
+        for key in state.holders_of.keys() {
+            let bytes = held_identities.get(&key.0).and_then(serde_json::Value::as_u64).unwrap_or(0) + charged(key);
+            held_identities.insert(key.0.clone(), bytes.into());
+        }
+        let holders: serde_json::Map<String, serde_json::Value> = state.holds.iter().map(|(holder, hold)| {
+            let mut by_identity: BTreeMap<&str, u64> = BTreeMap::new();
+            for key in &hold.keys {
+                *by_identity.entry(&key.0).or_insert(0) += charged(key);
+            }
+            (holder.clone(), serde_json::json!(by_identity))
+        }).collect();
         serde_json::json!({ "bytes": state.bytes, "blocks": state.held.len(), "most_bytes": self.settings.most_bytes,
             "free_bytes_floor": self.settings.free_bytes_floor, "holds": state.holds.len(), "held_blocks": state.holders_of.len(),
-            "held_bytes": held_bytes })
+            "held_bytes": held_bytes, "held_identities": held_identities, "holders": holders })
     }
 
     /// The block a file name `<stem><suffix><index>` names, where `suffix` is `-<block_bytes>-`.
@@ -423,7 +438,13 @@ impl BlockCopies {
 
     fn drop_hold(state: &mut State, holder: &str) -> usize {
         let Some(hold) = state.holds.remove(holder) else { return 0 };
-        for key in &hold.keys {
+        Self::unname(state, &hold.keys);
+        hold.keys.len()
+    }
+
+    /// One hold fewer names each of `keys`.
+    fn unname<'k>(state: &mut State, keys: impl IntoIterator<Item = &'k Key>) {
+        for key in keys {
             if let Some(count) = state.holders_of.get_mut(key) {
                 *count -= 1;
                 if *count == 0 {
@@ -431,7 +452,6 @@ impl BlockCopies {
                 }
             }
         }
-        hold.keys.len()
     }
 
     /// Name every block of `wanted` in `holder`'s hold (the blocks it reads now are kept for it, as they come).
@@ -457,10 +477,26 @@ impl BlockCopies {
         }
     }
 
-    /// Release `holder`'s hold: its blocks may be given back again. The number of blocks it named.
-    pub fn release(&self, holder: &str) -> usize {
+    /// Release `holder`'s hold: its blocks may be given back again. The number of blocks it named. With an `identity`, only that
+    /// recording's blocks are let go and the hold stays for the rest (and for what the holder reads next), so a reader that goes
+    /// through many recordings holds each only until it is done with it. Why (Dec 2 2026): the n x n library reads 39 recordings
+    /// (50 GB) under one caller; held whole until the run ended, 6 recordings would have filled the 10 GiB copies with held bytes.
+    pub fn release(&self, holder: &str, identity: Option<&str>) -> usize {
         let mut state = self.lock();
-        let released = Self::drop_hold(&mut state, holder);
+        let released = match identity {
+            None => Self::drop_hold(&mut state, holder),
+            Some(identity) => {
+                let let_go: Vec<Key> = state.holds.get_mut(holder).map(|hold| {
+                    let keys: Vec<Key> = hold.keys.iter().filter(|key| key.0 == identity).cloned().collect();
+                    for key in &keys {
+                        hold.keys.remove(key);
+                    }
+                    keys
+                }).unwrap_or_default();
+                Self::unname(&mut state, &let_go);
+                let_go.len()
+            }
+        };
         self.released.notify_all();
         released
     }
@@ -852,7 +888,7 @@ mod tests {
             if hold.is_some() {
                 assert_eq!(read_again, 0, "held: the second pass asks the store for nothing");
                 assert_eq!(copies.held()["held_blocks"], 8);
-                assert_eq!(copies.release("pose-then-describe"), 8);
+                assert_eq!(copies.release("pose-then-describe", None), 8);
                 for n in 9..11u8 {
                     read(&copies, &identity(n), &object(n, object_bytes), 0, object_bytes as u64);
                 }
@@ -861,6 +897,24 @@ mod tests {
                 assert_eq!(read_again, object_bytes as u64, "not held: given back, read again");
             }
         }
+        // Two recordings held by one holder; one released by its identity: pressure gives back only the released one's blocks.
+        let copies = BlockCopies::open(&dir.path().join("by-identity"), settings(most)).unwrap();
+        let (first, second) = (object(1, 4 * BLOCK as usize), object(2, 4 * BLOCK as usize));
+        read_holding(&copies, &identity(1), &first, 0, first.len() as u64, Some("run"));
+        read_holding(&copies, &identity(2), &second, 0, second.len() as u64, Some("run"));
+        let holders = &copies.held()["holders"]["run"];
+        assert_eq!((holders[identity(1)].as_u64(), holders[identity(2)].as_u64()), (Some(4 * ALLOCATION_BYTES), Some(4 * ALLOCATION_BYTES)));
+        assert_eq!(copies.held()["held_identities"][identity(2)], 4 * ALLOCATION_BYTES);
+        assert_eq!(copies.release("run", Some(&identity(2))), 4);
+        assert_eq!(copies.release("run", Some(&identity(2))), 0, "nothing of it is left to release");
+        assert!(copies.held()["holders"]["run"].get(identity(2)).is_none());
+        for n in 3..6u8 {
+            read(&copies, &identity(n), &object(n, 8 * BLOCK as usize), 0, 8 * BLOCK as u64);
+        }
+        assert_eq!(read(&copies, &identity(1), &first, 0, first.len() as u64).1, 0, "still held: read from the copies");
+        assert_eq!(read(&copies, &identity(2), &second, 0, second.len() as u64).1, second.len() as u64, "released: given back");
+        assert_eq!(copies.held()["held_blocks"], 4);
+
         // Under the floor, held blocks go too: the floor is absolute.
         let low = Arc::new(AtomicU64::new(u64::MAX));
         let seen = low.clone();

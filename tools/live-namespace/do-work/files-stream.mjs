@@ -340,8 +340,11 @@ export async function directReader(road = roadOf(), environment = process.env) {
   };
   read.run = run;
   // A holder's hold on the computer's block copies ends (serve-reads `release`): its blocks may be given back again.
-  read.release = holder => reach('release', { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ holder }) }).then(response => response.json(), () => null);
+  // With an identity, only on that recording's blocks.
+  read.release = (holder, identity) => reach('release', { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(identity ? { holder, identity } : { holder }) }).then(response => response.json(), () => null);
+  // What each holder's hold keeps now, by recording: {holder: {identity: bytes}} (serve-reads `usage`).
+  read.holds = () => reach('usage', { redirect: 'error' }).then(response => response.json()).then(usage => usage.copies?.holders ?? {}, () => ({}));
   // `field` is read_bytes or delivered_bytes.
   read.counted = (who, field, bytes) => {
     if (!untold.has(who)) untold.set(who, { read_bytes: 0, delivered_bytes: 0 });
@@ -470,8 +473,9 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   // spent). Read-ahead that would pass it is not asked, and does not end the caller. Why (Dec 2 2026): three readers (n x n's
   // movement compare, said-search, outside guards on the shared count) had each built a cap of their own on the same count.
   // Callers that hold the blocks they read in this computer's block copies until they release them (`?hold=1` on the address,
-  // the stream's `hold` option or FILES_HOLD=1 for its own caller; `<route>release?caller=LABEL` ends it, and every hold of this
-  // stream ends when the stream does): a reader that reads a recording again (a pose pass, then a describe pass) finds its blocks
+  // the stream's `hold` option or FILES_HOLD=1 for its own caller; `<route>release?caller=LABEL` ends it,
+  // `<route>release?caller=LABEL&identity=1f:...` ends it on that recording's blocks only, and every hold of this stream ends when
+  // the stream does; `status` shows each holding caller's held bytes by recording): a reader that reads a recording again (a pose pass, then a describe pass) finds its blocks
   // kept however much others read meanwhile, so its second pass reads nothing from the byte store. Held blocks count toward the
   // copies' bound; while only held blocks could make room, others' new bytes are read and not kept. Each hold is named by this
   // stream and the caller, so two streams of one label hold apart. Why (Dec 2 2026): the n x n library decoded 8 recordings of
@@ -481,9 +485,9 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   const streamId = randomUUID().slice(0, 8);
   const holdFor = who => (holding.has(who) ? { hold: streamId + ':' + who } : undefined);
   if (hold || process.env.FILES_HOLD === '1') holding.add(named);
-  async function releaseHold(who) {
-    if (!holding.delete(who)) return null;
-    return (await read.release?.(streamId + ':' + who)) ?? null;
+  async function releaseHold(who, identity) {
+    if (identity ? !holding.has(who) : !holding.delete(who)) return null;
+    return (await read.release?.(streamId + ':' + who, identity)) ?? null;
   }
   const caps = new Map(), reserved = new Map(), spent = new Set();
   const capOf = who => caps.get(who);
@@ -751,6 +755,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
     if (request.url === route + 'status' && request.method === 'GET' &&
         request.headers.host === host && !request.headers.origin) {
       const used = [...records.values()].filter(record => record.total !== null || record.error);
+      const holds = holding.size && read.holds ? await read.holds() : {};
       response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
         recordings: used.length,
         failed: used.filter(record => record.error).length,
@@ -763,15 +768,17 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
         callers: Object.fromEntries([...new Set([...meter.keys(), ...caps.keys(), ...holding])].map(who => [who, {
           ...(meter.get(who) ?? { served_bytes: 0, read_bytes: 0 }),
           ...(caps.has(who) ? { read_cap_bytes: caps.get(who), read_cap_reached: spent.has(who) } : {}),
-          ...(holding.has(who) ? { holding: true } : {}),
+          ...(holding.has(who) ? { holding: true, held_bytes_by_identity: holds[streamId + ':' + who] ?? {} } : {}),
         }])),
       }));
       return;
     }
     if ((request.url ?? '').startsWith(route + 'release?') && request.headers.host === host && !request.headers.origin) {
       const who = (new URLSearchParams(request.url.split('?', 2)[1]).get('caller') || named).slice(0, 80);
-      const released = await releaseHold(who);
-      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ caller: who, released }));
+      const identity = new URLSearchParams(request.url.split('?', 2)[1]).get('identity') || undefined;
+      const released = await releaseHold(who, identity);
+      response.writeHead(200, { 'content-type': 'application/json' })
+        .end(JSON.stringify({ caller: who, ...(identity ? { identity } : {}), released }));
       return;
     }
     const [asked, query = ''] = (request.url ?? '').split('?', 2);

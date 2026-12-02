@@ -482,7 +482,10 @@ test('a caller that holds names its hold on every read, releases it when it asks
   const holdingRead = Object.assign(async (id, offset, length, limit, onPart, extra) => {
     holds.push(extra?.hold ?? null);
     return read(id, offset, length, limit, onPart);
-  }, { release: async holder => { released.push(holder); return { released_blocks: 3 }; } });
+  }, {
+    release: async (holder, only) => { released.push(only ? holder + ' ' + only : holder); return { released_blocks: 3 }; },
+    holds: async () => Object.fromEntries(holds.filter(Boolean).map(holder => [holder, { [identity]: 4096 }])),
+  });
   const { server, route, releaseAll } = streamServer({ identities: [identity], read: holdingRead, waitSeconds: 5 });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = 'http://127.0.0.1:' + server.address().port + route;
@@ -492,7 +495,14 @@ test('a caller that holds names its hold on every read, releases it when it asks
     const named = holds.filter(Boolean);
     assert.ok(named.length >= 1 && named.every(holder => /^[0-9a-f]{8}:pose$/.test(holder)), JSON.stringify(holds));
     assert.ok(holds.includes(null), 'a caller that does not hold names none');
+    const pose = (await (await fetch(base + 'status')).json()).callers.pose;
+    assert.deepEqual([pose.holding, pose.held_bytes_by_identity], [true, { [identity]: 4096 }]);
+    // Released on one recording: the hold stays for the rest.
+    assert.deepEqual(await (await fetch(base + 'release?caller=pose&identity=' + identity)).json(),
+      { caller: 'pose', identity, released: { released_blocks: 3 } });
+    assert.deepEqual(released, [named[0] + ' ' + identity]);
     assert.equal((await (await fetch(base + 'status')).json()).callers.pose.holding, true);
+    released.length = 0;
     // Released when it asks; a second release has nothing left.
     assert.deepEqual(await (await fetch(base + 'release?caller=pose')).json(), { caller: 'pose', released: { released_blocks: 3 } });
     assert.deepEqual(released, [named[0]]);

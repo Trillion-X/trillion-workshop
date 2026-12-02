@@ -16,7 +16,8 @@
 //                    or run it serves), read for and handed on to each caller since it last told: added to this process's reader
 //                    row (src/account_files/usage.rs `callers`), so each lane reports its own bytes
 //   GET  <base>alive   {"least_stream_version": N}: the run answers (a stream probes a shared run with it)
-//   POST <base>release  {"holder": HOLDER}   HOLDER's hold on the block copies ends: {"released_blocks": N}
+//   POST <base>release  {"holder": HOLDER[, "identity": "1f:<hex>"]}   HOLDER's hold on the block copies ends (with `identity`,
+//                    only on that recording's blocks): {"released_blocks": N}
 //   GET  <base>usage   the bytes this run read from the byte store, what the block copies answered, kept and hold
 //
 // The first line on stdout is `<base>` (`http://127.0.0.1:<port>/<random>/`). Why: since 1:40 AM CST Dec 2 2026 every engine
@@ -125,6 +126,9 @@ struct Span {
 #[derive(Deserialize)]
 struct Release {
     holder: String,
+    /// Only this recording's blocks (`BlockCopies::release`); the hold stays for the rest.
+    #[serde(default)]
+    identity: Option<String>,
 }
 
 /// A holder's name: what a stream gives (its own id and the caller's label), at most this many characters.
@@ -372,9 +376,9 @@ async fn release(State(reads): State<Arc<Reads>>, headers: HeaderMap, body: Byte
     if !local(&reads, &headers) {
         return refused("not_here");
     }
-    let Ok(Release { holder }) = serde_json::from_slice::<Release>(&body) else { return refused("original_input_refused") };
+    let Ok(Release { holder, identity }) = serde_json::from_slice::<Release>(&body) else { return refused("original_input_refused") };
     let folder = reads.namespace.state.join(&live_namespace::account_files::settings::settings().block_copies.folder);
-    let released = live_namespace::account_files::block_copies::BlockCopies::shared(&folder).map_or(0, |copies| copies.release(&holder));
+    let released = live_namespace::account_files::block_copies::BlockCopies::shared(&folder).map_or(0, |copies| copies.release(&holder, identity.as_deref()));
     let mut response = Response::new(Body::from(json!({ "released_blocks": released }).to_string()));
     response.headers_mut().insert(header::CONTENT_TYPE, header::HeaderValue::from_static("application/json"));
     response
