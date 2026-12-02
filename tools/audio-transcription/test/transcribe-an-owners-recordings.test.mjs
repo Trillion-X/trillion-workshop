@@ -126,6 +126,21 @@ test('a sound kept before the compact form is read once and kept again compact u
   } finally { rmSync(state, { recursive: true, force: true }); }
 });
 
+test('a pause file starts no new recording and lets the one reading finish', async () => {
+  const state = mkdtempSync(join(tmpdir(), 'transcribe-'));
+  try {
+    const read = async (identity, offset, length) => ({ total: 40, bytes: Buffer.alloc(length) });
+    read.call = async (op) => op === 'read_file_results' ? { results: [] } : { byte_length: 40 };
+    const sql = async (db, statements) => (/recording_sound/.test(statements[0].sql) ? { rows: [{ rows: [{ identity: ID(9), facts: { format: 'flac' } }] }] } : { rows: [] });
+    // The first recording's hearing writes the pause: it finishes, the other three never start.
+    const hear = async () => { writeFileSync(join(state, 'pause'), ''); return { segments: [], seconds: 0 }; };
+    const answer = await transcribeRecordings({ cli: 'x', state, videos_at_once: 1, keep: { a_db: ROWS },
+      jobs: [ID(1), ID(2), ID(3), ID(4)].map(identity => ({ identity, name: `/d/${identity.slice(3, 6)}.MP4`, owner_db: 'a_db' })) },
+    { skipEmbed: true, read, sql, hear });
+    assert.deepEqual({ done: answer.done, failed: answer.failed, paused: answer.paused, bytes: answer.files_bytes_read }, { done: 1, failed: 0, paused: true, bytes: 40 });
+  } finally { rmSync(state, { recursive: true, force: true }); }
+});
+
 test('a derived sound is named by its recording\'s own day', () => {
   assert.equal(dayOf('/2026-08-28/C8559.MP4'), '2026-08-28');
   assert.equal(dayOf('/Recordings/a/b.mp4'), null);

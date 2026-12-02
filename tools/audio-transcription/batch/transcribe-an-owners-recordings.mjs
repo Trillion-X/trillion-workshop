@@ -15,6 +15,7 @@
 //   5. a line goes to <state>/done.jsonl (or failed.jsonl) with the bytes read and the times, so a stopped run goes on.
 // Every Files byte goes through one counter: with read_budget_bytes, no new recording starts once the budget is reached and the
 // recordings already reading finish, so no byte is ever read twice (the overshoot is at most the in-flight recordings' sound).
+// A file named pause in the state folder does the same at once: no new recording starts, the ones reading finish and keep.
 // The Files reader and the send road are this Workshop's own tools/live-namespace (FILES_CALLER labels the run's bytes).
 // Nothing here names an owner, a table or a column: they are the input's DATA.
 //
@@ -199,7 +200,8 @@ export async function transcribeRecordings(input, deps = {}) {
   let next = 0;
   const t0 = Date.now();
   async function lane() {
-    for (let i = next++; i < todo.length && spent.bytes < budget; i = next++) {
+    // A file named pause in the state folder starts no new recording (the ones reading finish and keep); the next run goes on.
+    for (let i = next++; i < todo.length && spent.bytes < budget && !existsSync(`${state}/pause`); i = next++) {
       const job = todo[i];
       const began = Date.now();
       const wav = `${state}/${job.identity.slice(3, 19)}.wav`, out = `${state}/${job.identity.slice(3, 19)}.json`;
@@ -259,7 +261,7 @@ export async function transcribeRecordings(input, deps = {}) {
     const { keepVectorsOfRows } = await import('../../search-everything-with-one-question/meaning/do-work/keep-vectors-of-rows.mjs');
     embedded.push(await keepVectorsOfRows({ cli, database, computer }).catch(error => ({ database, error: error.message })));
   }
-  return { jobs: jobs.length, before: done.size, ...counts, files_bytes_read: spent.bytes, budget_reached: spent.bytes >= budget, embedded, seconds: (Date.now() - t0) / 1000 };
+  return { jobs: jobs.length, before: done.size, ...counts, files_bytes_read: spent.bytes, budget_reached: spent.bytes >= budget, paused: existsSync(`${state}/pause`), embedded, seconds: (Date.now() - t0) / 1000 };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
