@@ -16,6 +16,8 @@ steps
   outline          each plan as a numbered outline (request.plan_files)
   titles-table     a titles list as a table of id, title and the fields named (request.titles)
   string-together  made cuts in order, a text card between each two, into one reel (request.films)
+  trim-tics        the tics that end spoken lines trimmed out of a spans file where the sound measures quiet (request.spans; see
+                   trim_line_end_tics.py)
 
 The last line printed is {"result": ...} or {"error": "<what is wrong and what to change>"}.
 """
@@ -31,6 +33,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent / 'read-data')]
 import cut  # noqa: E402
 import plans  # noqa: E402
 import reel  # noqa: E402
+import trim_line_end_tics  # noqa: E402
 import voice  # noqa: E402
 from fill import Refused, bind, merged  # noqa: E402
 
@@ -148,7 +151,9 @@ def main(argv):
         return plans.titles_table(req)
     if step == 'string-together':
         return reel.string_together(req)
-    raise Refused(f'unknown step {step}; the steps are timeline, lay-out, build, check-plans, run, voice-lines, regroup, retitle, outline, titles-table, string-together')
+    if step == 'trim-tics':
+        return trim_line_end_tics.run(req)
+    raise Refused(f'unknown step {step}; the steps are timeline, lay-out, build, check-plans, run, voice-lines, regroup, retitle, outline, titles-table, string-together, trim-tics')
 
 
 if __name__ == '__main__':

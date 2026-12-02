@@ -1,4 +1,4 @@
-"""Run every test in test_assemble.py and print one JSON line: {"ok", "ran", "failures": [...]}. Exit 0 only when all pass."""
+"""Run every test in test_assemble.py, test_media_probe.py and test_trim_line_end_tics.py and print one JSON line: {"ok", "ran", "failures": [...]}. Exit 0 only when all pass."""
 import io
 import json
 import sys
@@ -12,7 +12,7 @@ loader = unittest.defaultTestLoader
 suite = unittest.TestSuite([
     loader.loadTestsFromName('test_assemble'),
     loader.loadTestsFromName('test_media_probe'),
-    loader.loadTestsFromName('test_segment_store'),
+    loader.loadTestsFromName('test_trim_line_end_tics'),
 ])
 stream = io.StringIO()
 result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)

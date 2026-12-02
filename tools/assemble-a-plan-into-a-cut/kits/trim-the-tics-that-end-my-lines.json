@@ -1,0 +1,34 @@
+{
+  "drafted_from": "tools/assemble-a-plan-into-a-cut/what-this-tool-does-and-how-to-run-it.json, do-work/trim_line_end_tics.py, do-work/assemble.py, test/test_trim_line_end_tics.py",
+  "start_here": "Say to your AI: \"Trim the right? and okay? that end my lines out of spans.json, where the sound goes quiet.\" It reads your tic row, measures the sound around each tic and rewrites the spans, their graded files and the clip's word times.",
+  "lists": [],
+  "no_lists_because": "It keeps no list of yours: it reads your tic phrases and floor from the rows you give and rewrites only the spans, grades and word files you name, keeping each first as <name>.before-tics.json.",
+  "workflows": [],
+  "tools": [
+    "tool:trim-the-tics-that-end-my-lines"
+  ],
+  "instructions": [
+    "1. Clone the Workshop checkout and brew install ffmpeg; only python3 is needed besides.",
+    "2. Write request.json: spans (the graded spans file), tics {\"row\": \"piece_checks.no-verbal-tics-kept.bar.tics\"} and floor_db {\"row\": \"loudness.silence_below_db\"} with the rows they name, and grades, words {clip: words file} and sound {clip: {path, starts_at}} when you have them.",
+    "3. Say \"Trim the tics\"; the AI runs python3 tools/assemble-a-plan-into-a-cut/do-work/assemble.py trim-tics --request request.json after the sound step and before the cut.",
+    "4. Read the last JSON line: each tic with where the kept part ends, the tic's measured start and end, and whether a quiet run or a dip decided it. Spans with no tic are unchanged."
+  ],
+  "worked_examples": [
+    {
+      "title": "A line-end right? after a pause, and one run into the word before it",
+      "ask": "Trim the right? that ends each line of spans.json.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:trim-the-tics-that-end-my-lines"
+          }
+        }
+      },
+      "given": "From test_a_line_end_tic_after_a_pause_is_cut_where_the_sound_falls_quiet and test_a_tic_run_into_the_word_before_is_cut_at_their_dip_and_the_span_split in tools/assemble-a-plan-into-a-cut/test/test_trim_line_end_tics.py, run here on a made-up recording (tones over a -65 dB room): span b1 0.2-1.9 'Golf swing, right?' whose sound for swing, ends at 1.40, a breath at -48 dB at 1.55, and right? sounding 1.85-2.10 though the word timer heard it at 1.6; span b2 3.5-4.8 'Up here, right? So' where here, runs into right? with a dip to -36 dB at 3.80-3.83. Tics from the row: okay?, okay, right?, you know; floor -50 from the row.",
+      "hands_back": "trim-tics printed {\"result\": {\"tics\": [{\"span\": \"rec_0.20_1.90\", \"tic\": \"right?\", \"kept_end\": 1.4, \"tic_start\": 1.85, \"tic_end\": 2.1, \"by\": \"quiet run\", \"heard\": [1.6, 1.9]}], ...}} and b1 became 0.2-1.4 'Golf swing.', its graded file cut again from 0.05; for b2 {\"kept_end\": 3.825, \"tic_start\": 3.83, \"tic_end\": 4.1, \"by\": \"level minimum\"} and b2 became b2a 3.5-3.825 'Up here.' and b2b 4.4-4.8 'So', each with its own grade row derived_from rec_3.50_4.80. A span with no tic came back unchanged and nothing was written."
+    }
+  ]
+}

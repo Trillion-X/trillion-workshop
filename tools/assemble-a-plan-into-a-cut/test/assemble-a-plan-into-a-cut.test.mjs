@@ -17,7 +17,7 @@ const skip = environment.ok ? false : `needs python3 with numpy, soundfile, Pill
 
 test('every row runs the one script on the person\'s computer', () => {
   assert.deepEqual(rows.map(row => row.id), ['tool:assemble-a-plan-into-a-cut', 'tool:voice-the-lines-of-my-plans', 'tool:regroup-a-plans-segments',
-    'tool:apply-new-titles-to-my-plans', 'tool:string-my-cuts-into-one-reel']);
+    'tool:trim-the-tics-that-end-my-lines', 'tool:apply-new-titles-to-my-plans', 'tool:string-my-cuts-into-one-reel']);
   for (const row of rows) {
     assert.equal(row.invoke.kind, 'on-your-computer');
     assert.match(row.invoke.run, /^python3 tools\/assemble-a-plan-into-a-cut\/do-work\/assemble\.py /);

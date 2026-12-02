@@ -68,7 +68,8 @@ A plan that needs a device the request's `devices` (or the row it extends) does 
 
 | File | Purpose |
 |---|---|
-| `do-work/assemble.py` | The command: steps timeline, lay-out, build, check-plans, run, voice-lines, regroup, retitle, outline, titles-table, string-together. Last line `{"result"}` or `{"error"}`. |
+| `do-work/assemble.py` | The command: steps timeline, lay-out, build, check-plans, run, voice-lines, regroup, retitle, outline, titles-table, string-together, trim-tics. Last line `{"result"}` or `{"error"}`. |
+| `do-work/trim_line_end_tics.py` | Step trim-tics (tool:trim-the-tics-that-end-my-lines): the tic phrases that end spoken lines (from the person's row) trimmed out of a spans file where the sound measures quiet: 5 ms levels from the word before to the word after, cut at the row's floor; a quiet run between them gives the kept end and the tic's measured edges, else the cut is at the dip between the two words. A tic at a span's end shortens it, one inside splits it; each part gets its graded file and grade row (derived_from), the clip's word file gets the tic's measured edges, spans with no tic come back unchanged. Tests: `test/test_trim_line_end_tics.py`. |
 | `do-work/cut.py` | One plan into one cut: timing, the edit (pictures, held frames, sound placements, overlay layer), checks, the move; slides. |
 | `do-work/graphics.py` | Lays graphics out from the device templates and runs the overlay renderer. |
 | `do-work/faces.py` | Held frames and face-clear placement from the face reader. |
