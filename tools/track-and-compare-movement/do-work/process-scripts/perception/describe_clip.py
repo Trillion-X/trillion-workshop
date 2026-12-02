@@ -448,6 +448,9 @@ def swing_quality(person, lo, hi, hand, salience_keypoints=None):
     cleanness=1.0 if npk<=2 else max(0.0,1.0-(npk-2)*0.22)
     return round(0.3*prominence+0.25*magnitude+0.15*conf+0.1*dur_ok+0.2*cleanness,3)
 
+HEADING_FRAMES, ELEVATION_FRAMES = 16, 8          # frames each window's heading and elevation read
+
+
 def _elevation(source, t0, t1, peak_t=None, *, clip_properties=None):
     """Camera ELEVATION (pitch) — the 2nd camera-on-sphere axis (birdseye vs eye-level) that pose+facing
     can't supply. Read the SAME query-robust way as facing: CLIP text-projection on player crops
@@ -458,8 +461,8 @@ def _elevation(source, t0, t1, peak_t=None, *, clip_properties=None):
         import perception_backend
         if clip_properties is not None:
             return perception_backend.orientation_module().elevation_for_window(
-                source, t0, t1, frames=8, clip_properties=clip_properties)
-        return perception_backend.orientation_module().elevation_for_window(source, t0, t1, frames=8)
+                source, t0, t1, frames=ELEVATION_FRAMES, clip_properties=clip_properties)
+        return perception_backend.orientation_module().elevation_for_window(source, t0, t1, frames=ELEVATION_FRAMES)
     except Exception as e:
         if clip_properties is not None:
             raise RuntimeError("stream elevation window failed") from None
@@ -476,8 +479,8 @@ def _heading(source, t0, t1, *, clip_properties=None):
         import perception_backend
         if clip_properties is not None:
             return perception_backend.heading_module().heading_for_window(
-                source, t0, t1, frames=16, clip_properties=clip_properties)
-        return perception_backend.heading_module().heading_for_window(source, t0, t1, frames=16)
+                source, t0, t1, frames=HEADING_FRAMES, clip_properties=clip_properties)
+        return perception_backend.heading_module().heading_for_window(source, t0, t1, frames=HEADING_FRAMES)
     except Exception as e:
         if clip_properties is not None:
             raise RuntimeError("stream heading window failed") from None
@@ -531,6 +534,23 @@ def describe(kp, source, salience_cfg=DEFAULT_SALIENCE_CONFIG, *,
     sk=salience_cfg.salience_keypoints             # the effector pair the whole feature pack tracks (iter47; default wrists = byte-identical)
     sm=salience_series(person, salience_cfg) if wins else []   # the same signal detect_windows bracketed on (edge test)
     out_wins=[]
+    spans=[(round(person["frames"][lo]["t"],3), round(person["frames"][min(hi,len(person["frames"])-1)]["t"],3)) for lo,hi in wins]
+    if media_url and spans:
+        import window_frames                       # each window read once for heading and elevation, a window ahead
+        with window_frames.WindowsAhead(observed_source, spans, (HEADING_FRAMES, ELEVATION_FRAMES),
+                                        read_options["clip_properties"]):
+            out_wins=_describe_windows(person, wins, fps, sk, sm, clip_t0, clip_t1, salience_cfg, observed_source, read_options)
+    else:
+        out_wins=_describe_windows(person, wins, fps, sk, sm, clip_t0, clip_t1, salience_cfg, observed_source, read_options)
+    fp=source_identity or (_file_md5(source) if Path(source).exists() else hashlib.md5(source.encode()).hexdigest())
+    return {"schema":"motion-clip-descriptor.v1","source":{"path":str(source),"fingerprint":fp},
+            "fps":round(fps,3),"frames":len(person["frames"]),
+            "clip_t0":clip_t0,"clip_t1":clip_t1,                # clip time bounds — consumers verify truncation
+            "windows":out_wins}
+
+
+def _describe_windows(person, wins, fps, sk, sm, clip_t0, clip_t1, salience_cfg, observed_source, read_options):
+    out_wins=[]
     for lo,hi in wins:
         hand=active_side(person,lo,hi,sk)        # per-window moving side of the EFFECTOR pair (motion fact), NOT identity/stroke
         vec,conf=viewpoint_vec(person,lo,hi)
@@ -559,11 +579,7 @@ def describe(kp, source, salience_cfg=DEFAULT_SALIENCE_CONFIG, *,
             # multimodal slots the index layer fills later (Codex: pose isn't universal):
             "visual_embedding_ref":None,"motion_embedding_ref":None,"identity_ref":None
         })
-    fp=source_identity or (_file_md5(source) if Path(source).exists() else hashlib.md5(source.encode()).hexdigest())
-    return {"schema":"motion-clip-descriptor.v1","source":{"path":str(source),"fingerprint":fp},
-            "fps":round(fps,3),"frames":len(person["frames"]),
-            "clip_t0":clip_t0,"clip_t1":clip_t1,                # clip time bounds — consumers verify truncation
-            "windows":out_wins}
+    return out_wins
 
 def main()->int:
     ap=argparse.ArgumentParser()
