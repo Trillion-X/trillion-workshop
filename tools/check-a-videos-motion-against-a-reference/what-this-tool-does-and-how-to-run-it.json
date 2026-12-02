@@ -22,20 +22,20 @@
           "properties": {
             "reference": {
               "type": "string",
-              "description": "The video file being copied, put where {reference} is in the command."
+              "description": "The video file being copied."
             },
             "render": {
               "type": "string",
-              "description": "The video file made, put where {render} is in the command."
+              "description": "The video file made."
             },
             "end_card_start_seconds": {
               "type": "number",
               "exclusiveMinimum": 0,
-              "description": "The second the made video's end card begins; the piece is measured from 0 to there. Put where {end_card_start_seconds} is in the command."
+              "description": "The second the made video's end card begins; the piece is measured from 0 to there."
             },
             "bar": {
               "type": "string",
-              "description": "A JSON file holding a motion-bar record, put where {bar} is in the command: { kind: 'motion-bar', rows: [{ name, bar_key, measure, relation, times_reference | value }] }. The person's AI reads the person's own bar record and writes it to a file."
+              "description": "A JSON file holding a motion-bar record: { kind: 'motion-bar', rows: [{ name, bar_key, measure, relation, times_reference | value }] }. The person's AI reads the person's own bar record and writes it to a file."
             }
           }
         },
@@ -49,13 +49,13 @@
             "clone the Workshop repository (package.json repository.url)",
             "install ffmpeg (brew install ffmpeg), which brings ffprobe"
           ],
-          "run": "node tools/check-a-videos-motion-against-a-reference/do-work/check-motion.mjs --reference {reference} --render {render} --end-card-start {end_card_start_seconds} --bar {bar}",
+          "run": "node tools/check-a-videos-motion-against-a-reference/do-work/check-motion.mjs < {request}",
           "needs": [
             "node",
             "ffmpeg and ffprobe (declared programs; the measure calls them)",
             "the person's motion-bar record"
           ],
-          "say": "This runs on the person's own computer, from the root of the Workshop checkout. Find the person's bar: read their records of kind motion-bar through the records door and write the right one to a JSON file; if they have none, ask how close to the reference the piece must stay (how much of its movement, how long a hold) and write rows for that, then offer to keep it as a record. Run `run` with the reference video, the made video, the second its end card begins and the bar file, then read the last line: { result } or { error } saying what to change. Tell the person the verdict, then for each row the piece's value against the bar. When it failed, name which rows failed and say where to add motion or cut a hold; do not call a passed piece good, only as lively as the reference."
+          "say": "This runs on the person's own computer, from the root of the Workshop checkout. Find the person's bar: read their records of kind motion-bar through the records door and write the right one to a JSON file; if they have none, ask how close to the reference the piece must stay (how much of its movement, how long a hold) and write rows for that, then offer to keep it as a record. Run `run` with the step input (the reference video, the made video, the second its end card begins and the bar file) in the request file, then read the last line: { result } or { error } saying what to change. Tell the person the verdict, then for each row the piece's value against the bar. When it failed, name which rows failed and say where to add motion or cut a hold; do not call a passed piece good, only as lively as the reference."
         },
         "maker": "maker:check-a-videos-motion-against-a-reference",
         "licence_class": "licence:maker-own",

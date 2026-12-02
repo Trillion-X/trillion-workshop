@@ -16,7 +16,8 @@ const folder = fileURLToPath(new URL('..', import.meta.url));
 const command = join(folder, 'do-work', 'check-motion.mjs');
 const row = JSON.parse(readFileSync(join(folder, 'what-this-tool-does-and-how-to-run-it.json'), 'utf8')).records[0].payload;
 const work = tempFolder(join(tmpdir(), 'check-motion-'));
-const node = (...argv) => spawnSync('node', [command, ...argv], { encoding: 'utf8' });
+// The command reads its step input, one JSON object, from stdin; `input` is that object or, for a refusal test, any text.
+const node = input => spawnSync('node', [command], { encoding: 'utf8', input: typeof input === 'string' ? input : JSON.stringify(input) });
 const lastLine = run => JSON.parse(run.stdout.trim().split('\n').pop());
 
 // Made-up rows: not the numbers anyone's pieces were held to.
@@ -33,7 +34,7 @@ const skip = ffmpegThere ? false : 'needs ffmpeg and ffprobe on the PATH; run th
 test('the row runs on the person\'s computer, takes a bar and names the command that exists', () => {
   assert.equal(row.id, 'tool:check-a-videos-motion-against-a-reference');
   assert.equal(row.invoke.kind, 'on-your-computer');
-  assert.match(row.invoke.run, /do-work\/check-motion\.mjs --reference \{reference\} --render \{render\} --end-card-start \{end_card_start_seconds\} --bar \{bar\}/);
+  assert.match(row.invoke.run, /do-work\/check-motion\.mjs < \{request\}$/);
   assert.ok(existsSync(command));
   assert.deepEqual(row.placements, ['placement:your-computer']);
   assert.equal(row.licence_class, 'licence:maker-own');
@@ -121,40 +122,43 @@ test('a piece is measured at the reference\'s still level, not its own', { skip 
 
 test('the command: a moving video passes against itself and a still one fails against it', { skip }, () => {
   const reference = moving('reference.mp4');
-  const same = lastLine(node('--reference', reference, '--render', reference, '--end-card-start', '5', '--bar', bar)).result;
+  const asked = (over = {}) => ({ reference, render: reference, end_card_start_seconds: 5, bar, ...over });
+  const same = lastLine(node(asked())).result;
   assert.equal(same.verdict, 'passed');
   assert.ok(same.reference.moving_share > 0.5);
-  const run = node('--reference', reference, '--render', still('flat.mp4'), '--end-card-start', '5', '--bar', bar);
+  const run = node(asked({ render: still('flat.mp4') }));
   assert.equal(run.status, 0, 'a failed verdict is an answer, not an error');
   const flat = lastLine(run).result;
   assert.equal(flat.verdict, 'failed');
   assert.deepEqual(flat.pass, { moving: false, hold: false });
   const stricter = barFile('stricter.json', { kind: 'motion-bar', rows: [{ ...rows[0], times_reference: 2 }, rows[1]] });
-  assert.equal(lastLine(node('--reference', reference, '--render', reference, '--end-card-start', '5', '--bar', stricter)).result.verdict, 'failed',
+  assert.equal(lastLine(node(asked({ bar: stricter }))).result.verdict, 'failed',
     'a different bar gives a different verdict on the same pieces');
 });
 
-test('a missing flag, bar, bad end card, video or measure name are refused with what to change', { skip }, () => {
+test('a missing field, bar, bad end card, video or measure name are refused with what to change', { skip }, () => {
   const reference = moving('refusals.mp4');
-  const base = ['--reference', reference, '--render', reference, '--end-card-start', '5', '--bar', bar];
-  const without = flag => { const i = base.indexOf(flag); return [...base.slice(0, i), ...base.slice(i + 2)]; };
-  const swap = (flag, value) => { const i = base.indexOf(flag); return [...base.slice(0, i + 1), value, ...base.slice(i + 2)]; };
+  const base = { reference, render: reference, end_card_start_seconds: 5, bar };
+  const without = field => { const { [field]: _left, ...rest } = base; return rest; };
+  const swap = (field, value) => ({ ...base, [field]: value });
   const notAVideo = join(work, 'notes.txt');
   writeFileSync(notAVideo, 'not a video');
   const refusals = [
-    [without('--bar'), /usage:/],
-    [swap('--end-card-start', '0'), /end card begins, above 0/],
-    [swap('--reference', join(work, 'absent.mp4')), /reference file .* is not there/],
-    [swap('--bar', join(work, 'absent.json')), /bar file .* is not there/],
-    [swap('--bar', barFile('not-json.json', 'not json')), /not JSON/],
-    [swap('--bar', barFile('wrong.json', { kind: 'motion-bar', rows: [] })), /at least one row/],
-    [swap('--bar', barFile('unknown-measure.json', { kind: 'motion-bar', rows: [{ ...rows[0], measure: 'sparkle' }] })), /gives no number sparkle/],
-    [swap('--render', notAVideo), /ffmpeg and ffprobe on the PATH/],
-    [[...base, '--shape', reference], /Could not read --shape/],
+    [without('bar'), /usage:/],
+    ['not json', /step input is not JSON/],
+    [[base], /step input is not an object/],
+    [swap('end_card_start_seconds', 0), /end card begins, above 0/],
+    [swap('reference', join(work, 'absent.mp4')), /reference file .* is not there/],
+    [swap('bar', join(work, 'absent.json')), /bar file .* is not there/],
+    [swap('bar', barFile('not-json.json', 'not json')), /not JSON/],
+    [swap('bar', barFile('wrong.json', { kind: 'motion-bar', rows: [] })), /at least one row/],
+    [swap('bar', barFile('unknown-measure.json', { kind: 'motion-bar', rows: [{ ...rows[0], measure: 'sparkle' }] })), /gives no number sparkle/],
+    [swap('render', notAVideo), /ffmpeg and ffprobe on the PATH/],
+    [{ ...base, shape: reference }, /Could not read shape/],
   ];
-  for (const [argv, message] of refusals) {
-    const run = node(...argv);
-    assert.equal(run.status, 2, argv.join(' '));
+  for (const [input, message] of refusals) {
+    const run = node(input);
+    assert.equal(run.status, 2, JSON.stringify(input));
     assert.match(lastLine(run).error, message);
   }
 });

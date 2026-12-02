@@ -42,10 +42,11 @@ def tone(path, hz, seconds=0.5, level=0.5, lead=0.1, tail=0.1, rise=None, channe
     return str(path)
 
 
-def command(script, *args, expect=0):
+def command(script, *args, expect=0, stdin=None):
     """run a do-work command with the stand-in earshot; its last line parsed"""
     env = {**os.environ, 'PYTHONPATH': str(HERE / 'stubs')}
-    run = subprocess.run([sys.executable, str(DO_WORK / script), *map(str, args)], capture_output=True, text=True, env=env)
+    run = subprocess.run([sys.executable, str(DO_WORK / script), *map(str, args)], capture_output=True, text=True, env=env,
+                         input=None if stdin is None else json.dumps(stdin, default=str))
     if run.returncode != expect:
         raise AssertionError(f'{script} exit {run.returncode}\n{run.stdout}\n{run.stderr}')
     return json.loads(run.stdout.strip().splitlines()[-1])
@@ -239,7 +240,8 @@ class EffectsLayer(unittest.TestCase):
 
     def test_a_variant_palette_gets_one_common_gain_to_the_reference_layers_loudness(self):
         command('place_cues_into_an_effects_layer.py', self.dir / 'a', self.cues, self.dir / 'a-layer.wav')
-        level = command('match_an_effects_layer_loudness.py', self.dir / 'b', self.cues, self.dir / 'a-layer.wav')['result']
+        level = command('match_an_effects_layer_loudness.py',
+                        stdin={'palette': self.dir / 'b', 'cues': self.cues, 'reference': self.dir / 'a-layer.wav'})['result']
         self.assertAlmostEqual(level['common_gain_db'], 12.04, delta=0.3)
         self.assertEqual(json.loads((self.dir / 'b' / 'level.json').read_text()), level)
         after = command('place_cues_into_an_effects_layer.py', self.dir / 'b', self.cues, self.dir / 'b-layer.wav')['result']

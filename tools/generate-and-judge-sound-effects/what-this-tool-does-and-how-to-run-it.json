@@ -746,7 +746,7 @@
       "python3 -m pip install -U numpy soundfile",
       "ffmpeg on PATH"
      ],
-     "run": "python3 -I tools/generate-and-judge-sound-effects/do-work/match_an_effects_layer_loudness.py {palette} {cues} {reference}",
+     "run": "python3 -I tools/generate-and-judge-sound-effects/do-work/match_an_effects_layer_loudness.py < {request}",
      "needs": [
       "python",
       "numpy and soundfile",

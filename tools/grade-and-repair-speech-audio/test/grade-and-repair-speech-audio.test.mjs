@@ -182,3 +182,12 @@ test('no settings are baked in: every key the code reads from the settings is li
   for (const key of keys) assert.ok(read.has(key) || source.includes(key), `${key} is in settings-keys.json but nothing reads it`);
   assert.ok(!existsSync(join(folder, 'read-data', 'thresholds.json')), 'no file of tuned values ships with the tool');
 });
+
+test('the clone row reads its inputs from the step input: its run line holds only {request}, and the program reads them from stdin', () => {
+  const row = rows.find(candidate => candidate.id === 'tool:clone-speech-that-repair-could-not-fix');
+  assert.match(row.invoke.run, /do-work\/clone_speech\.py < \{request\}$/);
+  assert.deepEqual(row.invoke.run.match(/\{[^{}]*\}/g), ['{request}']);
+  const source = readFileSync(join(doWork, 'clone_speech.py'), 'utf8');
+  assert.ok(source.includes('json.load(sys.stdin)') && !source.includes('argparse'), 'clone_speech.py reads one JSON object from stdin');
+  for (const name of ['input', 'settings', 'output', 'reference', 'reference_text']) assert.ok(source.includes(`request["${name}"]`), `${name} is read from the step input`);
+});

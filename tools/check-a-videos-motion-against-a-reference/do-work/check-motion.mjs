@@ -2,43 +2,47 @@
 // whatever window it is given moves the bar when a piece is trimmed. Here the threshold always comes from the WHOLE
 // reference, and the piece is measured from 0 to its end card at that threshold. How much the piece must move is not in
 // this file: the person passes their own bar (--bar FILE, a record of kind motion-bar; see the README).
-// usage: node check-motion.mjs --reference REF.mp4 --render RENDER.mp4 --end-card-start SECONDS --bar BAR.json
+// usage: node check-motion.mjs < REQUEST.json, the step input: {"reference": "REF.mp4", "render": "RENDER.mp4",
+// "end_card_start_seconds": SECONDS, "bar": "BAR.json"}
 // The last line printed is {"result": {...}} or {"error": "what to change"}.
 import { existsSync, readFileSync } from 'node:fs';
 import { measureMotion } from '../read-data/measure-motion.mjs';
 import { barFor, judge, rowsOf } from '../read-data/motion-bar.mjs';
 
-const USAGE = 'usage: node check-motion.mjs --reference REF.mp4 --render RENDER.mp4 --end-card-start SECONDS --bar BAR.json';
-const FLAGS = ['--reference', '--render', '--end-card-start', '--bar'];
+const USAGE = 'usage: node check-motion.mjs < REQUEST.json, the step input {"reference": "REF.mp4", "render": "RENDER.mp4", "end_card_start_seconds": SECONDS, "bar": "BAR.json"}';
+const FIELDS = ['reference', 'render', 'end_card_start_seconds', 'bar'];
 
 const fail = (message, code = 2) => {
   console.log(JSON.stringify({ error: message }));
   process.exit(code);
 };
 
-function options(argv) {
-  const found = {};
-  for (let i = 0; i < argv.length; i += 2) {
-    const name = argv[i];
-    if (!FLAGS.includes(name) || argv[i + 1] === undefined) fail(`${USAGE}. Could not read ${name}.`);
-    found[name.slice(2)] = argv[i + 1];
+function request() {
+  let given;
+  try {
+    given = JSON.parse(readFileSync(0, 'utf8'));
+  } catch {
+    fail(`${USAGE}. The step input is not JSON.`);
   }
-  return found;
+  if (given === null || typeof given !== 'object' || Array.isArray(given)) fail(`${USAGE}. The step input is not an object.`);
+  const unknown = Object.keys(given).find(name => !FIELDS.includes(name));
+  if (unknown !== undefined) fail(`${USAGE}. Could not read ${unknown}.`);
+  return given;
 }
 
-const given = options(process.argv.slice(2));
-const { reference, render } = given;
-const endCard = Number(given['end-card-start']);
-if (!reference || !render || given['end-card-start'] === undefined || !given.bar) fail(USAGE);
-if (!(endCard > 0)) fail('--end-card-start is the second the end card begins, above 0; the piece is measured from 0 to there.');
-for (const [name, path] of [['reference', reference], ['render', render], ['bar', given.bar]]) {
+const given = request();
+const { reference, render, bar: barPath } = given;
+const endCard = Number(given.end_card_start_seconds);
+if (!reference || !render || given.end_card_start_seconds === undefined || !barPath) fail(USAGE);
+if (!(endCard > 0)) fail('end_card_start_seconds is the second the end card begins, above 0; the piece is measured from 0 to there.');
+for (const [name, path] of [['reference', reference], ['render', render], ['bar', barPath]]) {
   if (!existsSync(path)) fail(`The ${name} file ${path} is not there. Give the path of ${name === 'bar' ? 'a motion-bar JSON file' : 'a video file'}.`);
 }
 let record;
 try {
-  record = JSON.parse(readFileSync(given.bar, 'utf8'));
+  record = JSON.parse(readFileSync(barPath, 'utf8'));
 } catch {
-  fail(`The bar file ${given.bar} is not JSON. Give a motion-bar record as JSON.`);
+  fail(`The bar file ${barPath} is not JSON. Give a motion-bar record as JSON.`);
 }
 const rows = rowsOf(record);
 if (rows instanceof Error) fail(rows.message);

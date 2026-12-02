@@ -667,19 +667,19 @@
           "properties": {
             "input": {
               "type": "string",
-              "description": "The spans file the grade was made from, put where {input} is in the command."
+              "description": "The spans file the grade was made from."
             },
             "output": {
               "type": "string",
-              "description": "The folder tool:grade-and-repair-speech-audio wrote, put where {output} is in the command. grades.json and audio/ there are updated."
+              "description": "The folder tool:grade-and-repair-speech-audio wrote. grades.json and audio/ there are updated."
             },
             "reference": {
               "type": "string",
-              "description": "A clean recording of the speaker (about ten seconds, no pauses over 0.4 s), put where {reference} is in the command. tool:pick-the-cleanest-speech-to-clone-from finds one."
+              "description": "A clean recording of the speaker (about ten seconds, no pauses over 0.4 s). tool:pick-the-cleanest-speech-to-clone-from finds one."
             },
             "reference_text": {
               "type": "string",
-              "description": "The words said in the reference, put where {reference_text} is in the command."
+              "description": "The words said in the reference."
             },
             "settings": {
               "type": "string",
@@ -699,7 +699,7 @@
             "brew install ffmpeg",
             "python3 -m pip install -U numpy scipy soundfile librosa torch pyannote.audio mlx mlx-audio mlx-whisper"
           ],
-          "run": "python3 trillion-workshop/tools/grade-and-repair-speech-audio/do-work/clone_speech.py --spans {input} --settings {settings} --out {output} --reference {reference} --reference-text \"{reference_text}\"",
+          "run": "python3 trillion-workshop/tools/grade-and-repair-speech-audio/do-work/clone_speech.py < {request}",
           "needs": [
             "python",
             "ffmpeg",

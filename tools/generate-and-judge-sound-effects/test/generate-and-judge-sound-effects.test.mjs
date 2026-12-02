@@ -20,7 +20,8 @@ test('each row runs on the person\'s computer, names a script that exists, and e
     assert.equal(row.invoke.kind, 'on-your-computer', row.id);
     const script = row.invoke.run.match(/tools\/generate-and-judge-sound-effects\/(do-work\/\w+\.py)/)[1];
     assert.ok(existsSync(join(folder, script)), script);
-    for (const name of Object.keys(row.input_schema.properties)) assert.ok(row.invoke.run.includes(`{${name}}`), `${row.id} ${name}`);
+    // A row that reads its inputs from the request file ({request}, the step input) names none of them in its run line.
+    if (!row.invoke.run.includes('{request}')) for (const name of Object.keys(row.input_schema.properties)) assert.ok(row.invoke.run.includes(`{${name}}`), `${row.id} ${name}`);
     for (const name of row.input_schema.required) assert.ok(name in row.input_schema.properties, `${row.id} ${name}`);
     assert.deepEqual(row.placements, ['placement:your-computer']);
     assert.equal(row.invoke.run.includes('earshot') || !row.invoke.needs.some(need => need.startsWith('earshot')), true, `${row.id} says which Python runs it`);

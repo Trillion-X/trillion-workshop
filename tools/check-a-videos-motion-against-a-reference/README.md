@@ -14,7 +14,7 @@ This tool measures how much the whole frame moves. Tracking a subject or an obje
 |------|---------|
 | `what-this-tool-does-and-how-to-run-it.json` | The Workshop rows `tool:check-a-videos-motion-against-a-reference` and `tool:list-the-longest-still-holds-of-my-video`: `on-your-computer`, with what they need and the commands. |
 | `part.json` | The files other code may import: `read-data/motion-bar.mjs` and `read-data/measure-motion.mjs`. |
-| `do-work/check-motion.mjs` | The command. Measures the reference and the piece, builds the bar from the person's rows, prints `{"result": ...}` or `{"error": ...}`. Exit 0 whether the piece passed or not; 2 when a flag, file or bar row is wrong. |
+| `do-work/check-motion.mjs` | The command. Measures the reference and the piece, builds the bar from the person's rows, prints `{"result": ...}` or `{"error": ...}`. Exit 0 whether the piece passed or not; 2 when the step input, a file or a bar row is wrong. |
 | `do-work/list-holds.mjs` | The hold list, on the measure's own frame changes, cut level and still level. Prints `{"result": {video, seconds, still_threshold, holds: [{seconds, at}], text}}` or `{"error": ...}`. Exit 0 with an answer; 2 when a flag or file is wrong. |
 | `read-data/measure-motion.mjs` | The measure: `measureMotion(path, seconds, still)` decodes every frame as a small grey picture with ffmpeg, reads the change between neighbouring frames and returns `moving_share`, `longest_hold_s`, `holds_over_1s_per_min`, `seconds` and `still_threshold`. |
 | `read-data/motion-measure.json` | The measure's own settings as DATA (frame width, the cut level, how the still level is read). They define how a video is read; they are no one's bar. |
@@ -57,7 +57,7 @@ The numbers above are examples. The person chooses the ones their work is held t
 ## How to run it
 
 ```
-node do-work/check-motion.mjs --reference reference.mp4 --render mine.mp4 --end-card-start 44.2 --bar my-bar.json
+echo '{"reference":"reference.mp4","render":"mine.mp4","end_card_start_seconds":44.2,"bar":"my-bar.json"}' | node do-work/check-motion.mjs
 node do-work/list-holds.mjs --video mine.mp4 --seconds 44.2 --still 1.2 --top 12
 ```
 

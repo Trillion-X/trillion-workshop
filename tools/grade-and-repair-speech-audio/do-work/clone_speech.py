@@ -1,6 +1,7 @@
 """Re-voice, in the speaker's own voice, the exact words of spans that stay bad after the remaster.
 
-  clone_speech.py --spans FILE --settings FILE --out DIR --reference FILE --reference-text TEXT [--tries 6]
+  clone_speech.py < REQUEST.json, the step input {"input": SPANS FILE, "settings": FILE, "output": DIR, "reference": FILE,
+  "reference_text": TEXT, "tries": 6 (optional)}
 
 Only the voice of the reference is ever cloned, and the reference must be a clean cut of a recording of the person who
 agreed to be cloned. A span whose speaker does not match the reference (speaker_check.py, the settings'
@@ -14,11 +15,11 @@ stretch must stay within settings clone_phrase_stretch_max or the take is refuse
 the original length and every phrase starts where it started. A span passes only with zero word errors over the whole
 span. Kept spans are marked cloned:true in grades.json.
 """
-import argparse
 import json
 import os
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import mlx.core as mx
 import librosa
@@ -79,22 +80,23 @@ def clone_phrase(model, words, reference, tries, tmp, t):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--spans", required=True, help="the spans file the grade was made from")
-    ap.add_argument("--out", required=True, help="the folder grade_and_repair_speech.py wrote")
-    settings_file.add_arguments(ap)
-    ap.add_argument("--reference", required=True, help="a clean recording of the speaker, the voice to clone")
-    ap.add_argument("--reference-text", required=True)
-    ap.add_argument("--tries", type=int, default=6)
-    a = ap.parse_args()
-    t = settings_file.from_arguments(a)
+    try:
+        request = json.load(sys.stdin)
+        a = SimpleNamespace(spans=request["input"], out=request["output"], reference=request["reference"],
+                            reference_text=request["reference_text"], tries=int(request.get("tries", 6)))
+        settings_path = request["settings"]
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        raise SystemExit("the step input is one JSON object {input (the spans file the grade was made from), settings, output (the folder "
+                         "grade_and_repair_speech.py wrote), reference (a clean recording of the speaker), reference_text, tries?}: "
+                         f"{error!r}") from None
+    t = settings_file.load(settings_path)
     h = t["handle_seconds"]
     state = json.load(open(grader.state_path(a.out)))
     unique = spans_file.load_spans(a.spans)
     missing = spans_file.clone_spans_missing(state, unique)
     if missing:
         raise SystemExit(f"the grades name clone spans that {a.spans} does not hold: {', '.join(missing)}. Give the spans file the "
-                         "grade was made from (--spans), or grade again from this spans file; nothing was cloned")
+                         "grade was made from (`input`), or grade again from this spans file; nothing was cloned")
     model = load_model(t["clone_model"])
     out_dir = os.path.join(grader.work_dir(a.out), "clone")
     os.makedirs(out_dir, exist_ok=True)

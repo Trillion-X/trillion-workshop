@@ -11,7 +11,7 @@
   "instructions": [
     "1. Make the reference layer from the first palette with tool:place-sound-effect-cues-into-an-effects-layer (for example /work/sfx/a-layer.wav).",
     "2. Have the variant palette folder (for example /work/sfx/b) and the same cues.json. It is changed in place, so keep a copy if you want the original.",
-    "3. Say \"Level my variant to the reference\". The AI reads the row with tools:list and runs: python3 -I tools/generate-and-judge-sound-effects/do-work/match_an_effects_layer_loudness.py /work/sfx/b /work/sfx/cues.json /work/sfx/a-layer.wav",
+    "3. Say \"Level my variant to the reference\". The AI reads the row with tools:list and runs: python3 -I tools/generate-and-judge-sound-effects/do-work/match_an_effects_layer_loudness.py < request.json, where request.json holds {\"palette\":\"/work/sfx/b\",\"cues\":\"/work/sfx/cues.json\",\"reference\":\"/work/sfx/a-layer.wav\"}",
     "4. Read the last line: layer_lufs_before, target_lufs and common_gain_db; the same numbers are saved in /work/sfx/b/level.json. Every sound moved by the one gain, so balance between sounds is kept."
   ],
   "worked_examples": [
@@ -28,7 +28,7 @@
           }
         }
       },
-      "given": "From tools/generate-and-judge-sound-effects/test/test_judge_sound_effects.py (test_a_variant_palette_gets_one_common_gain_to_the_reference_layers_loudness, run for real): variant b has hit.wav (210 Hz) and tick.wav (1900 Hz) at level 0.1, the reference a-layer.wav was made from level 0.4 sounds with the same cues. Command: python3 -I tools/generate-and-judge-sound-effects/do-work/match_an_effects_layer_loudness.py /work/sfx/b /work/sfx/cues.json /work/sfx/a-layer.wav",
+      "given": "From tools/generate-and-judge-sound-effects/test/test_judge_sound_effects.py (test_a_variant_palette_gets_one_common_gain_to_the_reference_layers_loudness, run for real): variant b has hit.wav (210 Hz) and tick.wav (1900 Hz) at level 0.1, the reference a-layer.wav was made from level 0.4 sounds with the same cues. Command: python3 -I tools/generate-and-judge-sound-effects/do-work/match_an_effects_layer_loudness.py < request.json, where request.json holds {\"palette\":\"/work/sfx/b\",\"cues\":\"/work/sfx/cues.json\",\"reference\":\"/work/sfx/a-layer.wav\"}",
       "hands_back": "Last line: {\"result\": {\"layer_lufs_before\": -25.9, \"target_lufs\": -13.9, \"common_gain_db\": 12.0}}, also written to /work/sfx/b/level.json. Placing the cues from b again then gives a layer at -13.9 LUFS, within 0.2 of the target."
     }
   ]
