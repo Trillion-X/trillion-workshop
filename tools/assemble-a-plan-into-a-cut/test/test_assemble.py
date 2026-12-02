@@ -538,7 +538,7 @@ class World(unittest.TestCase):
         self.assertTrue(all(k['kept'].startswith('1f:') for k in kept))
         self.assertTrue(any(k['role'] == 'intermediate' and k['path'].endswith('.mov') for k in kept), kept)
         lines = (Path(req['scratch']) / 'kept.log').read_text().splitlines()
-        self.assertEqual([line.split('\t')[1] for line in lines[-len(kept):]], [k['path'] for k in kept])
+        self.assertEqual(sorted(line.split('\t')[1] for line in lines[-len(kept):]), sorted(k['path'] for k in kept), 'kept at once, every one logged')
 
     def test_2c_a_write_outside_the_run_scratch_or_a_refused_keep_stops_the_cut(self):
         req = self.fresh('outside')
@@ -720,6 +720,30 @@ class World(unittest.TestCase):
             sounds = json.loads(Path(out['result']['edit']).read_text())['audio_graph']['narration']
             own = [x for x in sounds if x.get('in') == 3.0]
             self.assertEqual([x.get('duck') for x in own], [want] if want else [], mode)
+
+    def test_8d_a_caption_line_clears_every_head_the_person_reader_finds_over_the_moving_span(self):
+        import faces
+        self.assertEqual(faces.clear_bottom([], (100, 350), 40, 10, 0), 350)
+        self.assertEqual(faces.clear_bottom([(0, 300, 640, 40)], (100, 350), 40, 10, 0), 290, 'lifted above the head and its clearance')
+        self.assertEqual(faces.clear_bottom([(0, 300, 640, 40)], (100, 350), 40, 10, 0.5), 270, 'the head grown upward by head_rise')
+        self.assertIsNone(faces.clear_bottom([(0, 90, 640, 270)], (100, 350), 40, 10, 0), 'no line clears a head filling the band')
+        for heads, want in (('', 350), (' head 0 300 640 40', 290)):
+            req = self.moving('place' + str(want), {'clip': 'take-one', 'from': 3.0, 'to': 7.0})
+            req['person_reader'] = {'argv': [PY, '-c', f'import sys,os; [print(os.path.basename(f) + {heads!r}) for f in sys.argv[1:]]'], 'samples': 3}
+            style = req['devices']['voiced_line']['styles']['lit']
+            style['place'] = {'value': 'cap_bottom', 'band': [100, 350], 'height': 40, 'clear_px': 10}
+            style['events'][1]['bottom'] = {'fill': 'cap_bottom'}
+            code, out = run_tool('lay-out', req, 'over-fixture')
+            self.assertEqual(code, 0, out)
+            spec = json.loads(Path(out['result']['spec']).read_text())
+            self.assertEqual(next(e for e in spec['events'] if e.get('id', '').endswith('-q'))['bottom'], want)
+
+    def test_8e_shown_words_take_their_heard_ends(self):
+        from timing import word_ends
+        heard = [{'text': 'one', 'start': 0.1, 'end': 0.4}, {'text': 'two', 'start': 0.6, 'end': 0.9}]
+        self.assertEqual(word_ends(['one', 'two'], heard, 3.0), [0.4, 0.9])
+        self.assertEqual(word_ends(['one', 'zebra', 'two'], heard, 3.0)[0], 0.4)
+        self.assertEqual(word_ends(['a', 'b'], [], 3.0), [word_ends(['a', 'b'], [], 3.0)[0], 2.7])
 
 if __name__ == '__main__':
     unittest.main()

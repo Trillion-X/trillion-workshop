@@ -8,6 +8,7 @@ finished cut (role deliverable) and for every other video the run left in the wo
 a keep fails, so nothing a run made is lost when the scratch drains.
 """
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from fill import Refused, fill
@@ -36,13 +37,19 @@ def require_keep(req):
 
 
 def keep_videos(req, slug, work, final):
-    """keep the deliverable and every other video left in work; [{path, role, kept}]; a failed keep refuses the cut"""
+    """keep the deliverable and every other video left in work, keep.at_once (default 4) at a time, since each keep waits mostly on the
+    file store; [{path, role, kept}] in that order; a failed keep refuses the cut"""
     found = sorted({p.resolve() for p in Path(work).rglob('*') if p.is_file() and p.suffix.lower() in VIDEO} - {Path(final).resolve()})
-    kept = []
-    for path, role in [*[(p, 'intermediate') for p in found], (Path(final).resolve(), 'deliverable')]:
+    todo = [*[(p, 'intermediate') for p in found], (Path(final).resolve(), 'deliverable')]
+
+    def one(item):
+        path, role = item
         argv = [str(a) for a in fill(req['keep']['argv'], {'path': str(path), 'role': role, 'slug': slug})]
-        r = subprocess.run(argv, capture_output=True, text=True)
-        if r.returncode:
-            raise Refused(f'{slug}: keeping {path} ({role}) failed ({r.returncode}): {(r.stdout + r.stderr).strip()[-400:]}')
-        kept.append({'path': str(path), 'role': role, 'kept': r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ''})
-    return kept
+        return path, role, subprocess.run(argv, capture_output=True, text=True)
+    with ThreadPoolExecutor(max_workers=max(1, int(req['keep'].get('at_once', 4)))) as pool:
+        done = list(pool.map(one, todo))
+    failed = [(path, role, r) for path, role, r in done if r.returncode]
+    if failed:
+        raise Refused('; '.join(f'{slug}: keeping {path} ({role}) failed ({r.returncode}): {(r.stdout + r.stderr).strip()[-400:]}'
+                                for path, role, r in failed))
+    return [{'path': str(path), 'role': role, 'kept': r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ''} for path, role, r in done]

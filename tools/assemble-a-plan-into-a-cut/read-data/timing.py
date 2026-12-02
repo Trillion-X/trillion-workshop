@@ -126,3 +126,17 @@ def times_of(e, fields):
         return v
     _walk(e, fields, keep)
     return found
+
+
+def word_ends(shown, heard, dur):
+    """one end time per shown word: the heard word it matches, else the next shown word's start (the last: the last heard end, or dur)"""
+    starts = word_times(shown, heard, dur)
+    if not heard:
+        return [round(starts[k + 1] if k + 1 < len(starts) else dur - 0.3, 3) for k in range(len(starts))]
+    e = [None] * len(shown)
+    sm = difflib.SequenceMatcher(None, [norm(w) for w in shown], [norm(w['text']) for w in heard], autojunk=False)
+    for blk in sm.get_matching_blocks():
+        for k in range(blk.size):
+            e[blk.a + k] = heard[blk.b + k]['end']
+    last = heard[-1]['end']
+    return [round(max(starts[k], e[k] if e[k] is not None else (starts[k + 1] if k + 1 < len(starts) else last)), 3) for k in range(len(shown))]

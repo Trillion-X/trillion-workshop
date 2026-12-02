@@ -5,8 +5,9 @@ a word still to come in the upcoming colour (a reel's caption: the box is always
      "font": "text_semibold", "size": 56, "fill": "white", "ink": "ink", "upcoming": "#969696", "height": 104, "pad_x": 32,
      "radius": 26, "center_x": 540, "bottom": 1232, "group": {"max_words": 4, "break_after": ".,?!", "hold_s": 0.25}}
 
-times: one start time per word of text (split on spaces). A group runs from its first word's time until the next group's first
-word or its last word plus hold_s, whichever is sooner (the last group holds until out). A group too wide for the title-safe
+times: one start time per word of text (split on spaces); ends (optional): one end time per word. A group runs from its first
+word's time until the next group's first word or its last word's end plus hold_s, whichever is sooner, and never past out; without
+ends a word ends at the next word's start, and the last group holds until out. A group too wide for the title-safe
 area stops the render by name."""
 from PIL import Image, ImageDraw
 from overlay import kit, stage
@@ -45,17 +46,26 @@ def line_image(group, lit, fnt, e):
 def ev_boxed_words(self, e):
     words = e['text'].split()
     times = [self.T(t) for t in e['times']]
+    ends = [self.T(t) for t in e['ends']] if e.get('ends') else None
+    if ends is not None and len(ends) != len(times):
+        raise SystemExit(f"{self.id}: {e.get('id', 'cap')} gives {len(times)} times and {len(ends)} ends; give one end per word")
     if len(times) != len(words):
         raise SystemExit(f"{self.id}: {e.get('id', 'cap')} gives {len(words)} words and {len(times)} times; give one time per word")
     g = e.get('group', {})
-    groups = groups_of(words, times, g.get('max_words', 4), g.get('break_after', '.,?!'))
+    groups = groups_of(words, list(zip(times, ends or [None] * len(times))), g.get('max_words', 4), g.get('break_after', '.,?!'))
+    groups = [[(w, t[0], t[1]) for w, t in grp] for grp in groups]
     fnt = kit.sf(e.get('font', 'text_semibold'), e['size'])
     t_end = self.T(e['out'])
     sid = e.get('id', 'cap')
     for n, group in enumerate(groups):
         t0 = group[0][1]
-        t1 = t_end if n == len(groups) - 1 else min(groups[n + 1][0][1], group[-1][1] + g.get('hold_s', 0.25))
+        nxt = groups[n + 1][0][1] if n + 1 < len(groups) else t_end
+        if ends is not None:
+            t1 = min(nxt, t_end, group[-1][2] + g.get('hold_s', 0.25))
+        else:
+            t1 = t_end if n == len(groups) - 1 else min(nxt, group[-1][1] + g.get('hold_s', 0.25))
         t1 = max(t1, t0 + 1 / stage.FPS)
+        group = [(w, t) for w, t, _ in group]
         for lit in range(1, len(group) + 1):
             a = group[lit - 1][1]
             b = group[lit][1] if lit < len(group) else t1

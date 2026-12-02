@@ -540,7 +540,8 @@ def build(req, plan_file, make=True):
                 ev, ov = cev + ev, max(ov, cov)
             elif (devices['recorded'].get('captions') or {}).get('style'):
                 rel = [{'text': w['text'], 'start': round(w['start'] - a, 3), 'end': round(w['end'] - a, 3)} for w in words]
-                cev, cov = g.spoken_captions(devices['recorded']['captions']['style'], rel, dur)
+                cev, cov = g.spoken_captions(devices['recorded']['captions']['style'], rel, dur,
+                                             heads_over(req, src, chain[s['clip']], a, dur, work, f'{i:02d}'))
                 ev, ov = cev + ev, max(ov, cov)
             if ev:
                 specs.append((t_start, sid, ev, graphics.recorded_spec(g, sid, ov, ev, bool(gev))))
@@ -558,7 +559,9 @@ def build(req, plan_file, make=True):
             line = [{'text': w['text'], 'start': round(t_start + w['start'], 3), 'end': round(t_start + w['end'], 3)} for w in heard]
             said += line
             asked += line
-            ev, ov = g.voiced_line(style, s['text'], dur, heard, stills[i], p.rows[s['kind']].get('tag'))
+            o = lay['over'].get(i)
+            hb = heads_over(req, srcs[o['clip']], chain[o['clip']], o['from'], dur, work, f'{i:02d}') if o else heads_in(req, stills[i])
+            ev, ov = g.voiced_line(style, s['text'], dur, heard, stills[i], p.rows[s['kind']].get('tag'), hb)
             specs.append((t_start, sid, ev, graphics.voiced_spec(g, sid, ov, ev, dur)))
             placed.append({'artifact': str(take), 'start': round(t_start, 4)})
             if i in lay['over']:
@@ -612,6 +615,22 @@ def build(req, plan_file, make=True):
     result['cut'] = str(final)
     result['seconds_made'] = round(media.probe_dur(final), 3)
     return result
+
+
+def heads_over(req, src, chain, t0, secs, work, name):
+    """every head the request's person reader finds on its samples (default 5) pictures of a moving span; none without a reader"""
+    pr = req.get('person_reader')
+    if not pr:
+        return []
+    folder = work / 'people' / name
+    found = faces.heads(pr, faces.frames_of(src, chain, t0, secs, folder, pr.get('samples', 5)))
+    shutil.rmtree(folder, ignore_errors=True)
+    return found
+
+
+def heads_in(req, still):
+    pr = req.get('person_reader')
+    return faces.heads(pr, [still]) if pr and still else []
 
 
 def own_sound(lay, i, start, dur, line_s, au):

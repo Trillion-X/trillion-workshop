@@ -78,6 +78,16 @@ class ChipsAndBoxedWords(unittest.TestCase):
         self.assertGreater(r2, 20, 'the second group opens with five still to come')
         self.assertEqual(second[299, 320][3], 255, 'the box sits on its bottom line')
 
+    def test_with_word_ends_each_group_leaves_after_its_last_word_ends_and_its_hold(self):
+        cap = {'type': 'boxed_words', 'id': 'cap', 'text': 'one two.', 'times': [0.2, 0.4], 'ends': [0.35, 0.6], 'out': 1.9,
+               'size': 22, 'fill': 'white', 'ink': '#000000', 'upcoming': '#ff0000', 'height': 40, 'pad_x': 12, 'radius': 10,
+               'center_x': 320, 'bottom': 300, 'group': {'max_words': 3, 'break_after': '.', 'hold_s': 0.25}}
+        with tempfile.TemporaryDirectory() as out:
+            up = self.still(os.path.join(out, 'a'), [cap], 0.8)
+            gone = self.still(os.path.join(out, 'b'), [cap], 1.0)
+        self.assertGreater(up[..., 3].max(), 0, 'up until 0.6 + 0.25')
+        self.assertEqual(gone[..., 3].max(), 0, 'gone after its last word and hold, long before out')
+
     def test_a_caption_with_a_time_short_or_wider_than_the_safe_area_stops_by_name(self):
         cap = {'type': 'boxed_words', 'id': 'cap', 'text': 'one two', 'times': [0.2], 'out': 1.0, 'size': 22, 'center_x': 320, 'bottom': 300}
         with tempfile.TemporaryDirectory() as out:

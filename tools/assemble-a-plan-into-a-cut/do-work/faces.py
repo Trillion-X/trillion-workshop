@@ -132,3 +132,36 @@ def corner(reader, src, chain, t0, secs, size, inset, heights, calm, work, name,
     best = min((c, k, y) for k, (left, right, y) in enumerate(places) for c in (left, right))
     left, right, y = places[best[1]]
     return left <= right, y
+
+
+HEAD = re.compile(r'head (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)')
+
+
+def heads(reader, pictures):
+    """[(x, y, w, h)] of every person's head the request's person_reader finds in the pictures (DATA: "person_reader": {"argv"}, a
+    command given picture files that prints one line per file holding " head x y w h" for each person; do-work/read_people.swift is
+    one, on a Mac)"""
+    if not pictures:
+        return []
+    r = subprocess.run([*(str(a) for a in reader['argv']), *map(str, pictures)], capture_output=True, text=True)
+    if r.returncode:
+        raise Refused(f'the person reader failed ({r.returncode}): {r.stderr.strip()[-400:]}')
+    return [tuple(float(v) for v in m.groups()) for m in HEAD.finditer(r.stdout)]
+
+
+def frames_of(src, chain, t0, secs, folder, count):
+    """count pictures spread over source seconds t0 .. t0+secs, in the clip's look and fitted to the frame"""
+    folder.mkdir(parents=True, exist_ok=True)
+    media.run(['-ss', f'{t0:.3f}', '-t', f'{secs:.3f}', '-i', src, '-an', '-vf', f'{chain},fps={count / max(secs, 0.5):.4f}', '-frames:v', str(count),
+               str(folder / 'p%02d.png')])
+    return sorted(folder.glob('p*.png'))
+
+
+def clear_bottom(head_boxes, band, height, clear, head_rise):
+    """the lowest bottom line, inside band (top, bottom), for a box of this height that overlaps no head grown by clear on each side
+    and head_rise of its own height upward (a pose's head points stop at the eyes and ears); None when no line clears every head"""
+    top, bottom = band
+    blocked = [(y - clear - h * head_rise, y + h + clear) for x, y, w, h in head_boxes]
+    lines = [bottom] + [a for a, _ in blocked] + [b + height for _, b in blocked]
+    fits = [c for c in lines if top + height <= c <= bottom and not any(a < c and c - height < b for a, b in blocked)]
+    return round(max(fits)) if fits else None

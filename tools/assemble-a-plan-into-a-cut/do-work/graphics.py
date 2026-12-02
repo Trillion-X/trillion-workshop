@@ -31,7 +31,7 @@ from PIL import Image, ImageFont
 
 import faces
 from fill import Refused, fill, merged, stdin_json
-from timing import caption_chunks, shifted, times_of, word_times
+from timing import caption_chunks, shifted, times_of, word_ends, word_times
 
 _FONTS = {}
 
@@ -113,7 +113,7 @@ class Graphics:
         return t['height_em'] * t['measure']['size']
 
     # ------------------------------------------------------------ over a voiced line
-    def voiced_line(self, style_name, text, qdur, heard, frame, tag_words):
+    def voiced_line(self, style_name, text, qdur, heard, frame, tag_words, head_boxes=()):
         """(events, overlay seconds) of one voiced line held for qdur seconds over the still frame; heard: the line's word times"""
         v = self.d['voiced_line']
         if style_name not in v['styles']:
@@ -150,13 +150,15 @@ class Graphics:
                 ty = block['typing']
                 speak = (heard[-1]['end'] if heard else qdur - ty['fallback_tail_s']) - ty['lead_s']
                 values['chars_per_s'] = round(min(ty['max'], max(ty['min'], len(''.join(lines)) / max(1.0, speak))), 2)
-        values.update({'text': '\n'.join(lines), 'times': word_times(' '.join(lines).split(), heard, qdur)})
+        shown = ' '.join(lines).split()
+        values.update({'text': '\n'.join(lines), 'times': word_times(shown, heard, qdur), 'ends': word_ends(shown, heard, qdur),
+                       **self.placed(st, head_boxes)})
         side = 'left' if left else 'right'
         ev = [uses[item['use']] if isinstance(item, dict) and set(item) == {'use'} else fill(item, values, side) for item in st['events']
               if not (isinstance(item, dict) and set(item) == {'use'} and item['use'] not in uses)]
         return ev, qdur + st['tail_s']
 
-    def spoken_captions(self, style_name, words, dur):
+    def spoken_captions(self, style_name, words, dur, head_boxes=()):
         """(events, overlay seconds) of a recorded span's own words captioned in a voiced_line style (devices recorded.captions.style):
         the style's events with its word times from the span's words (span seconds); its "use" items (the tag) are left out, since a
         recorded span carries no voiced line's tag"""
@@ -168,9 +170,20 @@ class Graphics:
             return [], 0.0
         shown = [x for w in words for x in w['text'].split()]
         out = min(dur, words[-1]['end'] + st['tail_s'])
-        values = {'out': round(out, 3), 'text': ' '.join(shown), 'times': word_times(shown, words, dur), 'size': st['block']['sizes'][0]}
+        values = {'out': round(out, 3), 'text': ' '.join(shown), 'times': word_times(shown, words, dur), 'ends': word_ends(shown, words, dur),
+                  'size': st['block']['sizes'][0], **self.placed(st, head_boxes)}
         ev = [fill(item, values, 'left') for item in st['events'] if not (isinstance(item, dict) and set(item) == {'use'})]
         return ev, out
+
+    @staticmethod
+    def placed(st, head_boxes):
+        """{value: bottom line} of a style's place rule (DATA "place": {value, band: [top, bottom], height, clear_px, head_rise}): the lowest
+        line in the band whose box clears every head the person reader found over the segment; the band's bottom when no line does"""
+        pl = st.get('place')
+        if not pl:
+            return {}
+        found = faces.clear_bottom(head_boxes, pl['band'], pl['height'], pl.get('clear_px', 0), pl.get('head_rise', 0))
+        return {pl['value']: pl['band'][1] if found is None else found}
 
     # ------------------------------------------------------------ over a recorded span
     def label_text(self, label):
