@@ -3,6 +3,7 @@ stand-in renderer, face reader, checker and speaker (test/fixtures). Run: python
 import hashlib
 import json
 import math
+import os
 import subprocess
 import sys
 import tempfile
@@ -418,6 +419,30 @@ class Shots(unittest.TestCase):
         self.assertEqual(media.filter_chain([{'filter': 'lut3d', 'options': {'file': '/a b/c.cube'}}, {'filter': 'eq', 'options': {'gamma': 1.1}}]),
                          'lut3d=file=/a b/c.cube,eq=gamma=1.1')
         self.assertEqual(media.filter_chain([{'filter': 'lut3d', 'options': {'file': '/a:b.cube'}}]), "lut3d=file='/a:b.cube'")
+
+
+class TakeWords(unittest.TestCase):
+    """A take's cached word times hold only for the take they were made from."""
+    def test_a_take_made_again_under_its_name_is_timed_again_and_then_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            take, count = Path(tmp) / 'line.wav', Path(tmp) / 'timed.count'
+            take.with_suffix('.words.json').write_text(json.dumps({'words': [{'text': 'Try', 'start': 0.74, 'end': 1.14}]}))
+            os.utime(take.with_suffix('.words.json'), (1, 1))  # made long before the take below
+            take.write_bytes(b'new take')
+            timer = Path(tmp) / 'timer.py'
+            timer.write_text('import json, sys\nfrom pathlib import Path\n'
+                             f'c = Path({str(count)!r}); c.write_text(str(int(c.read_text()) + 1 if c.exists() else 1))\n'
+                             'json.dump({"words": [{"text": "let", "start": 0.05, "end": 0.2}]}, open(sys.argv[2], "w"))\n')
+            row = {'argv': [sys.executable, str(timer), {'fill': 'media'}, {'fill': 'out'}]}
+            self.assertEqual(cut.take_words(take, row)[0]['text'], 'let', 'the old take\'s words are not used')
+            self.assertEqual(cut.take_words(take, row)[0]['text'], 'let')
+            self.assertEqual(count.read_text(), '1', 'timed once, then kept for this take')
+            take.write_bytes(b'another take')
+            cut.take_words(take, row)
+            self.assertEqual(count.read_text(), '2', 'a new take under the same name is timed again')
+            take.write_bytes(b'one more')
+            with self.assertRaisesRegex(Refused, 'made from another take'):
+                cut.take_words(take, None)
 
 
 class World(unittest.TestCase):

@@ -32,6 +32,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from blake3 import blake3
 from PIL import Image
 
 import faces
@@ -39,7 +40,7 @@ import scratch
 import streams
 import graphics
 import media
-from kept_facts import Kept, facts_of, part_of
+from kept_facts import Kept, part_of
 from fill import Devices, Refused, fill, merged, stdin_json
 from plan_pieces import aspects_of, is_slides, pieces_of
 from spans import clip_words, source_for, span_key
@@ -67,16 +68,28 @@ def voice_takes(folder):
 
 
 def take_words(take, timer):
-    """the take's word times, cached beside it as <name>.words.json ({"words": [...]}), made by the request's word timer"""
+    """the take's word times, cached beside it as <name>.words.json ({"words": [...], "take": <BLAKE3 of the take>}), made by the
+    request's word timer. The cache holds only for the take it was made from: a take made again under the same name (its text
+    unchanged) is timed again. Why: a cached file from an older take ("Try it again, let the racket tip get tugged.", 2.98 s)
+    stood for a new 1.79 s take of the last five words, so its captions ran 1.6 s late and past the segment's end."""
     out = take.with_suffix('.words.json')
-    if not out.exists():
+    made_from = blake3(take.read_bytes()).hexdigest()
+    cached = json.loads(out.read_text()) if out.exists() else None
+    if cached and 'take' not in cached and out.stat().st_mtime >= take.stat().st_mtime:
+        # written with or after this take (a speaker that writes its own word times): it is this take's; say so
+        cached['take'] = made_from
+        out.write_text(json.dumps(cached))
+    if not cached or cached.get('take') != made_from:
         if not timer:
-            raise Refused(f'{out} is missing and the request names no voice.word_timer to make it')
+            raise Refused(f'{out} is missing or was made from another take, and the request names no voice.word_timer to make it')
+        out.unlink(missing_ok=True)
         argv = [str(a) for a in fill(timer['argv'], {'media': str(take), 'out': str(out)})]
         r = subprocess.run(argv, capture_output=True, text=True)
         if r.returncode or not out.exists():
             raise Refused(f'the word timer did not write {out}: {r.stderr.strip()[-400:]}')
-    return json.loads(out.read_text())['words']
+        cached = json.loads(out.read_text())
+        out.write_text(json.dumps({**cached, 'take': made_from}))
+    return cached['words']
 
 
 class Plan:
@@ -719,7 +732,7 @@ def matched_shots(req, clips, ident, work, rules):
     """the clips matched to their groups' looks; each window's measure is read from the person's kept facts by its
     recording's identity (fact shot_look, kept_facts.py) and only the windows not kept are read from the recording"""
     encode, sm = encode_of(rules), rules['shot_match']
-    kept = Kept(facts_of(req), 'shot_look', {'encode': encode, 'samples': sm['samples'], 'edge_s': sm['edge_s'], 'min_span_s': sm['min_span_s']},
+    kept = Kept(req.get('facts'), 'shot_look', {'encode': encode, 'samples': sm['samples'], 'edge_s': sm['edge_s'], 'min_span_s': sm['min_span_s']},
                 [ident.get(c.get('source')) for c in clips])
     keyed, known = [], {}
     for c in clips:
@@ -757,7 +770,7 @@ def heads_of_all(req, lay, chain, devices, fr, work, ident=None):
     # the windows not kept are read from the recording and looked at.
     pr = req['person_reader']
     ident = ident or {}
-    kept = Kept(facts_of(req), 'heads', {'samples': pr.get('samples', 5), 'reader': pr.get('argv')}, [ident.get(j[0]) for j in jobs.values()])
+    kept = Kept(req.get('facts'), 'heads', {'samples': pr.get('samples', 5), 'reader': pr.get('argv')}, [ident.get(j[0]) for j in jobs.values()])
     part = {i: part_of(j[2], j[3]) + '|' + Kept.short({'chain': j[1]}) for i, j in jobs.items()}
     todo = {i: j for i, j in jobs.items() if kept.get(ident.get(j[0]), part[i]) is None}
     with ThreadPoolExecutor(max_workers=6) as pool:
