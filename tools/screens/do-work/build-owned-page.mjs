@@ -5,6 +5,7 @@ const pageAddress = /^\/pages\/tool:[a-z0-9][a-z0-9-]*\/[a-zA-Z0-9_.-]+(?:\/[a-z
 const ownImport = /^\.\.?\//;
 const outputName = /^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/;
 const sharedStyle = 'tool-owned-shared-style';
+const sharedAsset = 'tool-owned-shared-asset';
 const styleLoader = '/pages/tool:screens/load-screen.mjs';
 
 function inside(folder, path) {
@@ -43,7 +44,7 @@ export async function buildOwnedPage({ build, folder, entry, entries = { index: 
     write: false,
     metafile: true,
     outExtension: { '.js': '.mjs' },
-    loader: { '.svg': 'file', '.woff2': 'file', '.png': 'file', '.webp': 'file' },
+    loader: { '.svg': 'file', '.woff2': 'file', '.png': 'file', '.webp': 'file', '.wasm': 'file' },
     plugins: [{
       name: 'tool-owned-screen',
       setup(builder) {
@@ -53,6 +54,7 @@ export async function buildOwnedPage({ build, folder, entry, entries = { index: 
           const address = imports.get(args.path);
           if (address) {
             if (args.kind === 'import-statement' && address.endsWith('.css')) return { path: address, namespace: sharedStyle };
+            if (args.kind === 'import-statement' && address.endsWith('.wasm')) return { path: address, namespace: sharedAsset };
             return { path: address, external: true };
           }
           const refuse = () => ({ errors: [{ text: `${args.path} needs a shared page address to leave ${owner}.` }] });
@@ -71,6 +73,10 @@ export async function buildOwnedPage({ build, folder, entry, entries = { index: 
         builder.onLoad({ filter: /.*/, namespace: sharedStyle }, ({ path }) => ({
           contents: `import { linkSharedStyles } from ${JSON.stringify(styleLoader)};\n` +
             `await linkSharedStyles(document, ${JSON.stringify([{ tool: path.split('/')[2], address: path }])});`,
+          loader: 'js',
+        }));
+        builder.onLoad({ filter: /.*/, namespace: sharedAsset }, ({ path }) => ({
+          contents: `export default ${JSON.stringify(path)};`,
           loader: 'js',
         }));
       },
