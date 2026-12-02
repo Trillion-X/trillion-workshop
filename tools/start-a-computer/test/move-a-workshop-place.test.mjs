@@ -1,17 +1,17 @@
 // tools/start-a-computer/test/move-a-workshop-place.test.mjs
 //
-// A Workshop place moves by keeping a new commit's own folder, never by changing the folder the engine reads. On a made-up
-// person's computer (a home folder of its own, a real git repository with three commits, and an engine command that answers
-// tools:place as the engine does: the commit the kept folder is at, sealed, and the place kept before on a move), each move lays
-// the commit out as a linked checkout, keeps it, moves the repository's own checkout, and removes the linked checkouts that are
-// neither the new place nor the one kept before; an answer that names no place before removes none. The folder the engine read
-// before is never written. A commit the engine does not name, an unsealed keeping and a commit folder with changes are each
-// refused.
+// The one place step. On a made-up person's computer (a home folder of its own, a bare repository with three commits, and an
+// engine command that answers tools:place as the engine does: the commit the kept tree is at, sealed, and the place kept before
+// on a move), each move lays the commit out as a read-only tree of its own, has the engine keep it, and only then points
+// `current` at it in one rename. A tree can not be switched or edited; trees that are neither the new one, nor the one kept
+// before, nor the one `current` named before are removed, and an answer that names no place before removes none. A commit the
+// engine does not name and an unsealed keeping are refused and leave `current` where it was; a tree with changes, a `current`
+// that is a folder and a repository with a checkout of its own are refused.
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, readFileSync, realpathSync, writeFileSync, mkdirSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,96 +39,141 @@ console.log(JSON.stringify(answer, null, 2));
 ' "$input" "$ENGINE_STATE" "$HOME" "\${ENGINE_MODE:-}"
 `;
 
+const TREES = '.places/workshop-commits', CURRENT = '.places/workshop';
+
 function computer() {
   const base = realpathSync(tempFolder(join(tmpdir(), 'move-place-')));
-  const home = join(base, 'home'), bin = join(base, 'bin'), repo = join(home, '.places/workshop');
+  const home = join(base, 'home'), bin = join(base, 'bin'), source = join(base, 'source'), repo = join(home, '.places/workshop.git');
   mkdirSync(bin, { recursive: true });
   writeFileSync(join(bin, 'engine-cli'), ENGINE);
   chmodSync(join(bin, 'engine-cli'), 0o755);
-  mkdirSync(repo, { recursive: true });
-  const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', env: { ...process.env, HOME: home } }).trim();
-  git('init', '-q');
-  git('config', 'user.email', 'test@example.test');
-  git('config', 'user.name', 'test');
+  mkdirSync(source, { recursive: true });
+  const git = (folder, ...args) => execFileSync('git', ['-C', folder, ...args], { encoding: 'utf8', env: { ...process.env, HOME: home } }).trim();
+  git(source, 'init', '-q');
+  git(source, 'config', 'user.email', 'test@example.test');
+  git(source, 'config', 'user.name', 'test');
   const commits = ['one', 'two', 'three'].map(says => {
-    mkdirSync(join(repo, 'tools/say'), { recursive: true });
-    writeFileSync(join(repo, 'tools/say/says.txt'), `${says}\n`);
-    git('add', '-A');
-    git('commit', '-q', '-m', says);
-    return git('rev-parse', 'HEAD');
+    mkdirSync(join(source, 'tools/say'), { recursive: true });
+    writeFileSync(join(source, 'tools/say/says.txt'), `${says}\n`);
+    git(source, 'add', '-A');
+    git(source, 'commit', '-q', '-m', says);
+    return git(source, 'rev-parse', 'HEAD');
   });
+  mkdirSync(join(home, '.places'), { recursive: true });
+  execFileSync('git', ['clone', '-q', '--bare', source, repo]);
   const env = { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, ENGINE_STATE: join(base, 'engine.json') };
-  const run = (commit, mode) => {
+  const run = (commit, { mode, repository = repo } = {}) => {
     try {
-      return { summary: JSON.parse(execFileSync('node', [PROGRAM, '--command', 'engine-cli', '--pin', 'test-pin', '--commit', commit, '--checkout', repo, '--move-variable', 'PLACE_PIN_MOVE',
-        '--into', '.places/workshop-commits'], { encoding: 'utf8', env: { ...env, ENGINE_MODE: mode ?? '' }, stdio: ['ignore', 'pipe', 'pipe'] })) };
+      return { summary: JSON.parse(execFileSync('node', [PROGRAM, '--command', 'engine-cli', '--pin', 'test-pin', '--commit', commit,
+        '--repo', repository, '--trees', TREES, '--current', CURRENT, '--move-variable', 'PLACE_PIN_MOVE'],
+      { encoding: 'utf8', env: { ...env, ENGINE_MODE: mode ?? '' }, stdio: ['ignore', 'pipe', 'pipe'] })) };
     } catch (error) {
       return { status: error.status, stderr: String(error.stderr) };
     }
   };
-  const folder = commit => join(home, '.places/workshop-commits', commit);
+  const tree = commit => join(home, TREES, commit);
+  const current = () => readlinkSync(join(home, CURRENT));
+  const says = () => readFileSync(join(home, CURRENT, 'tools/say/says.txt'), 'utf8');
   const calls = () => readFileSync(`${env.ENGINE_STATE}.calls`, 'utf8').trim().split('\n').map(line => JSON.parse(line));
-  return { home, repo, git, commits, run, folder, calls };
+  // Read-only trees are made writable again before the temp folder is removed.
+  const done = () => execFileSync('chmod', ['-R', 'u+w', base]);
+  return { home, source, repo, git, commits, run, tree, current, says, calls, done };
 }
 
-test('each move keeps a new commit folder, and only the new and the one kept before stay', () => {
-  const { repo, git, commits, run, folder, calls } = computer();
-  const [one, two, three] = commits;
-  const first = run(one).summary;
-  assert.deepEqual(first.place, { home: `.places/workshop-commits/${one}` });
-  assert.equal(first.kept.commit, one);
-  assert.equal(first.kept.approvals_kept, undefined, 'the summary leaves the held names out');
-  assert.equal(readFileSync(join(folder(one), 'tools/say/says.txt'), 'utf8'), 'one\n');
-  assert.equal(git('rev-parse', 'HEAD'), one, "the repository's own checkout follows");
-  const second = run(two).summary;
-  assert.deepEqual(second.kept.before.place, first.place);
-  assert.deepEqual(second.removed, []);
-  assert.equal(readFileSync(join(folder(one), 'tools/say/says.txt'), 'utf8'), 'one\n', 'the folder the engine read before is never written');
-  const third = run(three).summary;
-  assert.deepEqual(third.removed, [folder(one)], 'the folder neither kept now nor kept before goes');
-  assert.ok(!existsSync(folder(one)) && existsSync(folder(two)) && existsSync(folder(three)));
-  assert.equal(git('rev-parse', 'HEAD'), three);
-  assert.deepEqual(calls().map(call => call.place.home.split('/').pop()), [one, two, three]);
-  assert.ok(calls().every(call => call.source === 'workshop' && call.packages === 'tools'));
-  // An engine that names no place before (one older than \`before\`): nothing goes.
-  const older = run(one, 'no-before').summary;
-  assert.deepEqual(older.removed, []);
-  assert.ok(existsSync(folder(two)) && existsSync(folder(three)));
-  // Moving back to a commit whose folder is there whole keeps it again without laying it out again.
-  const back = run(two).summary;
-  assert.equal(back.kept.commit, two);
-  assert.deepEqual(back.removed, [folder(three)], 'kept now: two; kept before: one');
-  assert.ok(existsSync(repo));
+test('each move keeps a read-only tree, then points current at it; only the trees still read stay', () => {
+  const { git, commits, run, tree, current, says, calls, done } = computer();
+  try {
+    const [one, two, three] = commits;
+    const first = run(one).summary;
+    assert.deepEqual(first.place, { home: `${TREES}/${one}` });
+    assert.equal(first.kept.commit, one);
+    assert.equal(first.kept.approvals_kept, undefined, 'the summary leaves the held names out');
+    assert.equal(current(), `workshop-commits/${one}`, 'current is a relative link to the tree');
+    assert.equal(says(), 'one\n');
+    // A placed tree can not be edited or switched.
+    assert.throws(() => writeFileSync(join(tree(one), 'tools/say/says.txt'), 'edited\n'), { code: 'EACCES' });
+    assert.throws(() => execFileSync('git', ['-C', tree(one), 'checkout', '-q', '--detach', two], { stdio: 'pipe' }), 'a checkout fails as a whole');
+    assert.throws(() => execFileSync('git', ['-C', tree(one), 'reset', '-q', '--hard', two], { stdio: 'pipe' }), 'so does a reset');
+    assert.equal(git(tree(one), 'rev-parse', 'HEAD'), one, 'HEAD stays');
+    assert.equal(readFileSync(join(tree(one), 'tools/say/says.txt'), 'utf8'), 'one\n');
+    const second = run(two).summary;
+    assert.deepEqual(second.kept.before.place, first.place);
+    assert.deepEqual(second.removed, []);
+    assert.deepEqual(second.current, { link: second.current.link, was: tree(one), now: tree(two) });
+    assert.equal(says(), 'two\n');
+    const third = run(three).summary;
+    assert.deepEqual(third.removed, [tree(one)], 'the tree neither kept now, nor kept before, nor current before goes');
+    assert.ok(!existsSync(tree(one)) && existsSync(tree(two)) && existsSync(tree(three)));
+    assert.deepEqual(calls().map(call => call.place.home.split('/').pop()), [one, two, three]);
+    assert.ok(calls().every(call => call.source === 'workshop' && call.packages === 'tools'));
+    // An engine that names no place before (one older than `before`): nothing goes.
+    const older = run(one, { mode: 'no-before' }).summary;
+    assert.deepEqual(older.removed, []);
+    assert.equal(says(), 'one\n');
+    assert.ok(existsSync(tree(two)) && existsSync(tree(three)));
+    // Moving to a commit whose tree is there whole keeps it again without laying it out again.
+    const back = run(two).summary;
+    assert.equal(back.kept.commit, two);
+    assert.deepEqual(back.removed, [tree(three)], 'kept now: two; kept before and current before: one');
+  } finally {
+    done();
+  }
 });
 
-test('a keeping that names another commit, an unsealed keeping and a commit folder with changes are refused', () => {
-  const { commits, run, folder } = computer();
-  const [one, two, three] = commits;
-  assert.equal(run(one).summary.kept.commit, one);
-  const other = run(two, 'other-commit');
-  assert.equal(other.status, 1);
-  assert.match(other.stderr, /the engine kept commit f{40}, not /);
-  const unsealed = run(two, 'unsealed');
-  assert.equal(unsealed.status, 1);
-  assert.match(unsealed.stderr, /unsealed, so it holds no value/);
-  writeFileSync(join(folder(two), 'tools/say/says.txt'), 'changed\n');
-  const changed = run(two);
-  assert.equal(changed.status, 1);
-  assert.match(changed.stderr, /has changes and is not one commit's folder/);
-  assert.equal(run(three).summary.kept.commit, three);
+test('a keeping that names another commit or is unsealed leaves current where it was; a changed tree is refused', () => {
+  const { commits, run, tree, current, done } = computer();
+  try {
+    const [one, two, three] = commits;
+    assert.equal(run(one).summary.kept.commit, one);
+    const other = run(two, { mode: 'other-commit' });
+    assert.equal(other.status, 1);
+    assert.match(other.stderr, /the engine kept commit f{40}, not /);
+    assert.equal(current(), `workshop-commits/${one}`, 'current does not move when the keeping is refused');
+    const unsealed = run(two, { mode: 'unsealed' });
+    assert.equal(unsealed.status, 1);
+    assert.match(unsealed.stderr, /unsealed, so it holds no value/);
+    assert.equal(current(), `workshop-commits/${one}`);
+    execFileSync('chmod', ['-R', 'u+w', tree(two)]);
+    writeFileSync(join(tree(two), 'tools/say/says.txt'), 'changed\n');
+    const changed = run(two);
+    assert.equal(changed.status, 1);
+    assert.match(changed.stderr, /has changes and is not one commit's tree/);
+    assert.equal(run(three).summary.kept.commit, three);
+    assert.equal(current(), `workshop-commits/${three}`);
+  } finally {
+    done();
+  }
 });
 
-test('the arguments are one way to make the folder and a commit id', () => {
-  const { run } = computer();
+test('a current that is a folder and a repository with a checkout of its own are refused before anything moves', () => {
+  const { home, source, commits, run, calls, done } = computer();
+  try {
+    mkdirSync(join(home, CURRENT), { recursive: true });
+    const folder = run(commits[0]);
+    assert.equal(folder.status, 1);
+    assert.match(folder.stderr, /is not a link \(a checkout from before\)/);
+    execFileSync('rmdir', [join(home, CURRENT)]);
+    const checkout = run(commits[0], { repository: source });
+    assert.equal(checkout.status, 1);
+    assert.match(checkout.stderr, /has a checkout of its own/);
+    assert.throws(() => calls(), { code: 'ENOENT' }, 'the engine was never asked');
+  } finally {
+    done();
+  }
+});
+
+test('the arguments are one way to make the tree and a commit id', () => {
+  const local = ['--repo', '/r', '--trees', 't', '--current', 'c'];
   for (const [argv, words] of [
     [['--pin', 'p', '--commit', 'a'.repeat(40), '--at', '/x'], /--command names the engine command/],
     [['--command', 'c', '--pin', 'p', '--commit', 'abc', '--at', '/x'], /one 40-hex commit id/],
-    [['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40)], /give --at COMMIT_FOLDER, or --checkout/],
-    [['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40), '--at', '/x', '--checkout', '/r', '--into', 'f'], /give --at COMMIT_FOLDER, or --checkout/],
+    [['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40)], /give --at COMMIT_FOLDER, or --repo/],
+    [['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40), '--at', '/x', ...local, '--move-variable', 'M'], /give --at COMMIT_FOLDER, or --repo/],
     [['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40), '--at', 'relative'], /one absolute folder/],
-    [['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40), '--checkout', '/r', '--into', '../out'], /relative to the home folder/],
+    [['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40), '--repo', '/r', '--trees', '../out', '--current', 'c', '--move-variable', 'M'], /relative to the home folder/],
+    [['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40), '--repo', '/r', '--trees', 't', '--move-variable', 'M'], /relative to the home folder/],
     [['--command', 'c', '--commit', 'a'.repeat(40), '--at', '/x'], /--pin names the computer/],
-    [['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40), '--checkout', '/r', '--into', 'f'], /--move-variable names the variable/],
+    [['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40), ...local], /--move-variable names the variable/],
     [['--pin', 'p', '--pin', 'q'], /unknown or repeated argument --pin/],
   ]) {
     let stderr = '';
@@ -139,5 +184,4 @@ test('the arguments are one way to make the folder and a commit id', () => {
     }
     assert.match(stderr, words, argv.join(' '));
   }
-  assert.ok(run);
 });
