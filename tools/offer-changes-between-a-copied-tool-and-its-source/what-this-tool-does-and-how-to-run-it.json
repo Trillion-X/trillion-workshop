@@ -78,6 +78,7 @@
             },
             "tool": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "The recorded copy to propose edits from." },
             "project_commit": { "type": "string", "pattern": "^[0-9a-f]{40}$", "description": "The exact project revision whose edits were selected." },
+            "projection_base": { "type": "string", "pattern": "^[0-9a-f]{40}$", "description": "For a published copy without a shopping receipt, the committed projection on the project main branch from which the approved draft took its tool files." },
             "source_repo": { "type": "string", "minLength": 1, "description": "The source repository allowed to receive selected edits." },
             "source_branch": { "type": "string", "minLength": 1, "description": "The source branch whose tip is used as the proposal parent." },
             "git_credential_name": {
@@ -494,6 +495,11 @@
                   "read-data"
                 ],
                 "at": "/opt/add-a-tool-to-a-project"
+              },
+              {
+                "package": "notice-when-something-shows-up",
+                "paths": ["read-data/workshop-projection.mjs"],
+                "at": "/opt/notice-when-something-shows-up"
               },
               {
                 "package": "content-identity",

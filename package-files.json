@@ -37283,6 +37283,13 @@
    "at": "/opt/add-a-tool-to-a-project"
   },
   {
+   "package": "notice-when-something-shows-up",
+   "paths": [
+    "read-data/workshop-projection.mjs"
+   ],
+   "at": "/opt/notice-when-something-shows-up"
+  },
+  {
    "package": "content-identity",
    "paths": [
     "read-data"

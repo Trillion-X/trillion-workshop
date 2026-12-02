@@ -56,7 +56,10 @@ not read at all (no registry read, no fetch, no file read). A `made-here` line i
 A change in a needed tool is an upstream change of the tool that needs it. Its `closure_blake3` (the identity the add tool
 makes over every folder it reaches through `needs_tools`) is made again over the upstream versions; when it differs, the
 plan names `closure: {recorded, upstream}` and a tool whose own files are all `none-changed` is `upstream-only`. It moves
-on the branch of the first needed tool that moves, and is refused `needs-not-settled` when none of them moves.
+on the branch of the first needed tool that moves. When every needed tool has settled already (the record's lines are
+their upstream versions) and only the tool's own `closure_blake3` is older (two parallel sync branches each wrote it and
+the merge kept one), it settles alone on a branch of its own that writes the closure the lines make. Otherwise it is
+refused `needs-not-settled` when none of its needed tools moves.
 
 A pointer's `paths` bound what upstream is. Only those files are fetched and compared, so a file outside them is never
 brought, and a file the pointer drops is `deleted-upstream` and goes from the branch; it is never added again. A file the
@@ -120,6 +123,12 @@ the named source branch's current commit. If a selected edit overlaps an import 
 tool cannot reconcile, it reports a conflict without publishing a branch. A successful run returns the exact
 source commit and proposal branch under `sync/proposal/`. Repeating the same offer reuses that branch. The
 source owner can accept it and publish a new registry pin. Existing copy sync then offers that pin to subscribers.
+
+A published Workshop copy has its own Git receipt. Give `projection_base`, the exact commit on Workshop main whose
+`Projection-Tool` and `Projection-Source` trailers identify the kept projection. Use a separate reviewed draft branch.
+The tool verifies the projection against the original source bytes and verifies the selected files' starting bytes against
+the draft's common base with main. It then strips the same import rewrites the publisher applied. Generated aliases,
+changed projection bases, and conflicts are left for review. The selection still names the approved commit and files.
 
 The proposal uses Git refs and can work with a local Git repository or a remote the runner has permission to use.
 A hosting-service change notification can start the same check. Its callers can also start it from a timer.
