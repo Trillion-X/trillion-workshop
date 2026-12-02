@@ -95,6 +95,11 @@ impl Quiet {
         Busy(self.clone())
     }
 
+    /// Nothing is under way now.
+    pub fn at_rest(&self) -> bool {
+        self.under_way.load(std::sync::atomic::Ordering::SeqCst) == 0
+    }
+
     /// Idle for at least `idle`, counted from `started` when nothing has been asked yet, with nothing under way.
     pub fn idle_for(&self, idle: std::time::Duration, started: Instant) -> bool {
         let last = self.since.lock().ok().and_then(|since| *since).unwrap_or(started);
@@ -202,12 +207,19 @@ pub fn run(namespace: Arc<Namespace>, idle: Option<std::time::Duration>) -> Resu
         println!("http://{host}/{route}/");
         std::io::stdout().flush()?;
         match idle {
-            // A shared run: no starter holds it; it ends once idle that long with nothing under way.
+            // A shared run: no starter holds it; it ends once idle that long with nothing under way, or, once the program file it
+            // was started from is another (rebuilt, or the link `current` moved), as soon as nothing is under way. Why (Dec 2 2026,
+            // 4:59 PM CST): a replaced run kept serving the streams that still held its address, and kept its database sessions
+            // (29 of one login's 90 when the person's database on Elestio went down); a stream that finds it gone starts or finds
+            // the current run (files-stream.mjs `renew`).
             Some(idle) => {
                 let started = Instant::now();
+                let program = std::env::args_os().next().map(std::path::PathBuf::from);
+                let first = program.as_deref().and_then(program_identity);
                 std::thread::spawn(move || loop {
                     std::thread::sleep(std::time::Duration::from_secs(1).min(idle));
-                    if quiet.idle_for(idle, started) {
+                    let replaced = first.is_some() && program.as_deref().and_then(program_identity) != first;
+                    if quiet.idle_for(idle, started) || (replaced && quiet.at_rest()) {
                         live_namespace::account_files::usage::flush_now();
                         std::process::exit(0);
                     }
@@ -229,6 +241,12 @@ pub fn run(namespace: Arc<Namespace>, idle: Option<std::time::Duration>) -> Resu
         axum::serve(listener, router).await?;
         Ok::<(), Refusal>(())
     })
+}
+
+/// What makes a program file the same file (as files-stream.mjs `programIdentity`): a rebuild or a moved link answers differently.
+fn program_identity(program: &std::path::Path) -> Option<(u64, u64, u64, i64)> {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(program).ok().map(|facts| (facts.dev(), facts.ino(), facts.size(), facts.ctime()))
 }
 
 fn local(reads: &Reads, headers: &HeaderMap) -> bool {
@@ -436,7 +454,35 @@ async fn call(State(reads): State<Arc<Reads>>, headers: HeaderMap, body: Bytes) 
 
 #[cfg(test)]
 mod tests {
-    use super::Quiet;
+    use super::{program_identity, Quiet};
+
+    #[test]
+    fn a_program_named_through_a_moved_link_is_another_program() {
+        let folder = tempfile::tempdir().unwrap();
+        let (old, new, current) = (folder.path().join("old"), folder.path().join("new"), folder.path().join("current"));
+        std::fs::write(&old, b"old build").unwrap();
+        std::fs::write(&new, b"new build").unwrap();
+        std::os::unix::fs::symlink(&old, &current).unwrap();
+        let first = program_identity(&current);
+        assert!(first.is_some());
+        assert_eq!(program_identity(&current), first, "the same file answers the same");
+        let next = folder.path().join("current.next");
+        std::os::unix::fs::symlink(&new, &next).unwrap();
+        std::fs::rename(&next, &current).unwrap();
+        assert_ne!(program_identity(&current), first, "the link moved to another build");
+        std::fs::remove_file(&current).unwrap();
+        assert_eq!(program_identity(&current), None, "no program there is no identity");
+    }
+
+    #[test]
+    fn a_run_is_at_rest_only_with_nothing_under_way() {
+        let quiet = Arc::new(Quiet::default());
+        assert!(quiet.at_rest());
+        let busy = quiet.begin();
+        assert!(!quiet.at_rest());
+        drop(busy);
+        assert!(quiet.at_rest());
+    }
     use std::{sync::Arc, thread::sleep, time::{Duration, Instant}};
 
     #[test]

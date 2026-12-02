@@ -118,6 +118,10 @@ pub(super) struct LinkSettings {
     transaction_seconds: u64,
     /// Inside a transaction: the longest a statement waits for a row another transaction holds.
     lock_wait_seconds: u64,
+    /// The most connections one store holds open at once (src/store/mod.rs `Pool`).
+    pub(super) most_connections: usize,
+    /// How long a call waits for a connection of its store when all are held, or the database has no room for its login's next one.
+    pub(super) connect_wait_seconds: u64,
 }
 const LINK_SETTINGS: &[u8] = include_bytes!("links.json");
 
@@ -258,9 +262,35 @@ fn refused_sqlite(statement: &str, error: &rusqlite::Error) -> Error {
     }
 }
 
+/// A Postgres connection that did not open: the store's error, and whether the database said it has no room for one more
+/// connection of this login or of anyone (SQLSTATE 53300, a role's CONNECTION LIMIT or the server's max_connections). A store waits
+/// and tries again on a full database (src/store/mod.rs `Pool`); every other failure is the caller's at once.
+pub(super) struct NotOpened {
+    pub(super) error: Error,
+    pub(super) full: bool,
+}
+
+impl From<Error> for NotOpened {
+    fn from(error: Error) -> Self {
+        NotOpened { error, full: false }
+    }
+}
+
+impl From<NotOpened> for Error {
+    fn from(failure: NotOpened) -> Self {
+        failure.error
+    }
+}
+
 /// Why opening a Postgres connection failed, as the store's error at the caller's site.
 #[track_caller]
-fn not_opened(failure: Opening) -> Error {
+fn not_opened(failure: Opening) -> NotOpened {
+    let full = matches!(&failure, Opening::Database(error) if error.code() == Some(&tokio_postgres::error::SqlState::TOO_MANY_CONNECTIONS));
+    NotOpened { error: opening_error(failure), full }
+}
+
+#[track_caller]
+fn opening_error(failure: Opening) -> Error {
     match failure {
         Opening::Database(error) => Error::Unavailable(said("CONNECT", &error)),
         Opening::Socket(error) if error.kind() == std::io::ErrorKind::InvalidInput => {
@@ -300,16 +330,22 @@ impl Link {
     /// Only a database on this computer's own loopback may be reached without encryption.
     /// In a run the engine keeps in its sandbox (HTTPS_PROXY naming the engine's loopback proxy), any other database is reached through it.
     pub fn postgres(connection: &str) -> Result<Self, Error> {
+        Ok(Self::postgres_or_full(connection)?)
+    }
+
+    /// `postgres`, saying apart a database with no room for this login's next connection (`NotOpened::full`).
+    pub(super) fn postgres_or_full(connection: &str) -> Result<Self, NotOpened> {
         let (inner, place) = Self::open_postgres(connection)?;
         Ok(Self { inner, place, reopen: Some(Reopen(Zeroizing::new(connection.to_owned()))), in_transaction: false, channels: Vec::new(), lost: false, fresh: false, waiting: Vec::new(), statements: Default::default() })
     }
 
-    fn open_postgres(connection: &str) -> Result<(Inner, String), Error> {
+    fn open_postgres(connection: &str) -> Result<(Inner, String), NotOpened> {
         // libpq's sslmode=verify-ca and verify-full (what a connection string for a database reached over the internet names) are not
         // values the client reads; its TLS here always checks the certificate's chain and the database's name, which is verify-full, so
         // both are read as `require`.
         let connection = connection.replace("sslmode=verify-full", "sslmode=require").replace("sslmode=verify-ca", "sslmode=require");
-        let mut config: tokio_postgres::Config = connection.parse().map_err(|_| Error::Invalid("the database connection is not a Postgres connection string", crate::cause!()))?;
+        let mut config: tokio_postgres::Config =
+            connection.parse().map_err(|_| NotOpened::from(Error::Invalid("the database connection is not a Postgres connection string", crate::cause!())))?;
         // The server's own error text can carry the connection string's parts; none of it is kept.
         config.application_name("live-namespace");
         let answer_within = Duration::from_secs(settings().answer_seconds);
@@ -343,7 +379,7 @@ impl Link {
                 .clone();
             let tls = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
                 .with_safe_default_protocol_versions()
-                .map_err(unavailable)?
+                .map_err(|error| NotOpened::from(unavailable(error)))?
                 .with_root_certificates(store)
                 .with_no_client_auth();
             let tls = tokio_postgres_rustls::MakeRustlsConnect::new(tls);

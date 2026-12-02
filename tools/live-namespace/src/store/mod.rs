@@ -451,18 +451,40 @@ enum Links {
 /// So a call takes the connection used last that is free, and opens one more only when every one is busy: as many as the calls
 /// that come together, never a number set ahead. A connection given back waits for the next call; one unused for
 /// src/store/links.json `idle_seconds` is closed, all but the one used last, which stays so the next call does not wait for a
-/// connection to open (TCP, TLS and the login: about 1 s from this Mac). Nothing here limits how many are open at once: the
-/// database owns its limit (`max_connections`), and a call it refuses fails as any connection that cannot open fails.
+/// connection to open (TCP, TLS and the login: about 1 s from this Mac).
+///
+/// At most `most` are open at once (src/store/links.json `most_connections`): a call that finds them all held waits for one given
+/// back, and a database with no room for this login's next connection (SQLSTATE 53300: the role's CONNECTION LIMIT, or the
+/// server's max_connections) is asked again each time a connection comes back or a short while passes, both within `wait`
+/// (`connect_wait_seconds`). Why (Dec 2 2026, 4:59 PM CST): with no bound, about 90 sessions of one login took the person's
+/// database on Elestio down, and once its login was held to 24 a program past the limit was refused at once.
 struct Pool {
     /// How every connection of the store is opened. It prints nothing and is wiped when the store goes.
     connection: Zeroizing<String>,
-    /// The connections no call holds, the one given back last at the end.
-    free: Mutex<Vec<Free>>,
+    /// The connections no call holds, and how many are open in all.
+    held: Mutex<Held>,
+    /// Told each time a connection is given back or closed, so a call waiting for one looks again.
+    returned: Condvar,
     /// How long a free connection stays open unused, all but the last one given back.
     idle: Duration,
+    /// The most connections open at once.
+    most: usize,
+    /// The longest a call waits for a connection.
+    wait: Duration,
     /// How many connections the store opened in its life (its tests count them).
     opened: AtomicUsize,
 }
+
+/// The pool's connections: the free ones, the one given back last at the end, and how many are open, free or held by a call.
+#[derive(Default)]
+struct Held {
+    free: Vec<Free>,
+    open: usize,
+}
+
+/// How often a call waiting on a full database asks it again when no connection of its own store comes back meanwhile (the
+/// room may come from another program of the same login).
+const FULL_ASK_AGAIN: Duration = Duration::from_millis(250);
 
 /// A connection no call holds, and when it was given back.
 struct Free {
@@ -476,44 +498,99 @@ fn idle_from_data() -> Duration {
 }
 
 impl Pool {
-    /// The connection given back last, or a new one when every connection is held by a call.
-    fn take(&self) -> Result<Link, Error> {
-        if let Some(free) = self.free.lock().map_err(unavailable)?.pop() {
-            return Ok(free.link);
+    fn new(connection: &str, idle: Duration) -> Self {
+        let settings = link::settings();
+        Pool {
+            connection: Zeroizing::new(connection.to_owned()),
+            held: Mutex::default(),
+            returned: Condvar::new(),
+            idle,
+            most: settings.most_connections.max(1),
+            wait: Duration::from_secs(settings.connect_wait_seconds),
+            opened: AtomicUsize::new(0),
         }
-        self.open()
     }
 
-    fn open(&self) -> Result<Link, Error> {
+    /// The connection given back last; else a new one while fewer than `most` are open; else, and while the database has no room
+    /// for one more, wait for one (at most `wait`).
+    fn take(&self) -> Result<Link, Error> {
+        let until = Instant::now() + self.wait;
+        let mut held = self.held.lock().map_err(unavailable)?;
+        loop {
+            if let Some(free) = held.free.pop() {
+                return Ok(free.link);
+            }
+            let mut ask_again = until;
+            if held.open < self.most {
+                held.open += 1;
+                drop(held);
+                match Link::postgres_or_full(&self.connection) {
+                    Ok(link) => {
+                        self.opened.fetch_add(1, AtomicOrdering::Relaxed);
+                        return Ok(link);
+                    }
+                    Err(failure) => {
+                        held = self.held.lock().map_err(unavailable)?;
+                        held.open -= 1;
+                        if !failure.full || Instant::now() >= until {
+                            return Err(failure.error);
+                        }
+                        ask_again = (Instant::now() + FULL_ASK_AGAIN).min(until);
+                    }
+                }
+            }
+            let now = Instant::now();
+            if now >= until {
+                return Err(Error::Unavailable(crate::refusal_cause::Cause::__caller_detail(
+                    module_path!(),
+                    format!("postgres every one of this store's {} connections stayed held {} s", held.open, self.wait.as_secs()),
+                )));
+            }
+            held = self.returned.wait_timeout(held, ask_again - now).map_err(unavailable)?.0;
+        }
+    }
+
+    /// The listening connection (`hearing`), one more beside the calls' connections and not counted in `most`.
+    fn open_listener(&self) -> Result<Link, Error> {
         let link = Link::postgres(&self.connection)?;
         self.opened.fetch_add(1, AtomicOrdering::Relaxed);
         Ok(link)
     }
 
     /// A call is done with `link`: it waits for the next call, unless something is left open on it (a transaction a failed call
-    /// did not end, a statement not sent), which closing it ends.
+    /// did not end, a statement not sent), which closing it ends. Either way a call waiting for a connection looks again.
     fn give_back(&self, link: Link) {
-        if !link.settled() {
-            return;
+        let settled = link.settled();
+        if let Ok(mut held) = self.held.lock() {
+            if settled {
+                held.free.push(Free { link, since: Instant::now() });
+            } else {
+                held.open -= 1;
+                drop(held);
+                drop(link);
+            }
         }
-        if let Ok(mut free) = self.free.lock() {
-            free.push(Free { link, since: Instant::now() });
-        }
+        self.returned.notify_one();
     }
 
     /// Close every free connection unused for `idle`, all but the one given back last. The closing happens after the list is let
     /// go, so no call waits on it.
     fn close_idle(&self) {
-        let closing: Vec<Free> = match self.free.lock() {
-            Ok(mut free) => {
+        let closing: Vec<Free> = match self.held.lock() {
+            Ok(mut held) => {
                 let now = Instant::now();
-                let keep_last = free.len().saturating_sub(1);
-                let stale = free[..keep_last].iter().take_while(|free| now.duration_since(free.since) >= self.idle).count();
-                free.drain(..stale).collect()
+                let keep_last = held.free.len().saturating_sub(1);
+                let stale = held.free[..keep_last].iter().take_while(|free| now.duration_since(free.since) >= self.idle).count();
+                held.open -= stale;
+                held.free.drain(..stale).collect()
             }
             Err(_) => Vec::new(),
         };
+        let closed = !closing.is_empty();
         drop(closing);
+        if closed {
+            self.returned.notify_all();
+        }
     }
 
     /// Close idle connections every `idle` until the store is gone.
@@ -652,8 +729,8 @@ impl SqlStore {
     }
 
     fn postgres_idle(connection: &str, idle: Duration) -> Result<Self, Error> {
-        let pool = Arc::new(Pool { connection: Zeroizing::new(connection.to_owned()), free: Mutex::default(), idle, opened: AtomicUsize::new(0) });
-        let first = pool.open()?;
+        let pool = Arc::new(Pool::new(connection, idle));
+        let first = pool.take()?;
         let place = first.place().to_owned();
         pool.give_back(first);
         Pool::keep_closing_idle(&pool)?;
@@ -724,7 +801,7 @@ impl SqlStore {
             .name("store-hearing".into())
             .spawn(move || {
                 let mut listener = loop {
-                    match pool.open().and_then(|mut listener| listener.listen(CHANNEL).map(|()| listener)) {
+                    match pool.open_listener().and_then(|mut listener| listener.listen(CHANNEL).map(|()| listener)) {
                         Ok(listener) => break listener,
                         Err(_) => std::thread::sleep(std::time::Duration::from_secs(1)),
                     }
@@ -1517,7 +1594,7 @@ mod tests {
         drop(held);
         std::thread::sleep(idle * 3);
         assert_eq!(sessions_become(&connection, 2), 2, "the unused ones close, all but the one used last, and the listener stays");
-        assert_eq!(pool.free.lock().unwrap().len(), 1);
+        assert_eq!(pool.held.lock().unwrap().free.len(), 1);
 
         let before = opened();
         for at in 0..50 {
