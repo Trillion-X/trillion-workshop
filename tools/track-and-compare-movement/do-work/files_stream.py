@@ -27,7 +27,8 @@ class FilesStreams:
         # The match workflow deliberately runs on this Mac and already uses the
         # installed account shell for Files, model and saved measurement calls.
         call = self.job["call"]
-        executable = shutil.which(call[0]) if len(call) == 2 and call[1] == "op" else None
+        # the engine-operation verb: "run-an-engine-operation" since the Dec 1 2026 rename, "op" before it
+        executable = shutil.which(call[0]) if len(call) == 2 and call[1] in ("run-an-engine-operation", "op") else None
         if not executable:
             raise StreamFailure("Streaming needs the workflow's local account shell")
         # the one owner of the seekable Files stream is the Workshop tool live-namespace, beside this tool in tools/
