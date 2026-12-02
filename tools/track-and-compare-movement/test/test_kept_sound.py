@@ -27,6 +27,8 @@ class KeptSound(unittest.TestCase):
         fake = types.ModuleType("files_road")
         fake.fetch = lambda call, identity, path: (self.fetched.append(identity), open(path, "wb").write(b"RIFF"))
         fake.keep = lambda call, path, name, media: (self.kept.append((name, media)), "1f:" + "b" * 64)[1]
+        fake.keep_dated = lambda call, path, original, media, day=None: (
+            self.kept.append((f"/{day}/{original}", media)), ("1f:" + "b" * 64, f"/{day}/{original}"))[1]
         sys.modules["files_road"] = fake
 
     def tearDown(self):

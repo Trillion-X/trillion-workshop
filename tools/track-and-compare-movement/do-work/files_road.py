@@ -55,8 +55,23 @@ def fetch(call, identity, dest, seconds=1800, tries=4):
 
 
 def keep(call, path, name, media_type, tries=4, piece=MAX_PIECE):
+    """Keep a local file of any size under `name`: its identity, or None. See keep_named."""
+    kept = keep_named(call, path, name, media_type, tries=tries, piece=piece)
+    return kept and kept[0]
+
+
+def keep_dated(call, path, original, media_type, day=None, tries=4, piece=MAX_PIECE):
+    """Keep a file the Files way (Dec 1 2026): asked as /{day}/{original file name}, day = the day it was made (today
+    unless given), named once by Files, which adds - and the identity's first 8 hex before the ending when other bytes
+    already hold that name that day. (identity, the name Files set), or None."""
+    day = day or time.strftime("%Y-%m-%d")
+    return keep_named(call, path, f"/{day}/{os.path.basename(original)}", media_type, once=True, tries=tries, piece=piece)
+
+
+def keep_named(call, path, name, media_type, once=False, tries=4, piece=MAX_PIECE):
     """Keep a local file of any size: start, one raw piece per `piece` bytes at its offset, finish. The answer is
-    trusted only when its identity is the local file's BLAKE3; a refused piece restarts the whole upload."""
+    trusted only when its identity is the local file's BLAKE3; a refused piece restarts the whole upload. With `once`
+    the name is set once by Files (name_once), which may answer a different name than asked. (identity, name), or None."""
     size = os.path.getsize(path)
     want = blake3_identity(path)
     with tempfile.TemporaryDirectory() as scratch:
@@ -65,7 +80,8 @@ def keep(call, path, name, media_type, tries=4, piece=MAX_PIECE):
                 time.sleep(15 * t)
             u = secrets.token_hex(16)
             s = _op(call, "write_file_start", {"app": "tool:track-and-compare-movement", "byte_length": size,
-                                         "media_type": media_type, "name": name, "upload_id": u})
+                                         "media_type": media_type, "name": name, "upload_id": u,
+                                         **({"name_once": True} if once else {})})
             if s.get("state") != "open":
                 continue
             offset = 0
@@ -82,5 +98,5 @@ def keep(call, path, name, media_type, tries=4, piece=MAX_PIECE):
                 continue
             f = _op(call, "write_file_finish", {"name": name, "upload_id": u})
             if f.get("identity") == want:
-                return want
+                return want, f.get("name") or name
     return None

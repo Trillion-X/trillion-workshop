@@ -22,7 +22,8 @@ call = json.loads(args[args.index("tools:run") + 1])["call"]
 name, a = call["name"], call["arguments"]
 data = os.path.join(store, a.get("upload_id", "x") + ".bin")
 log = os.path.join(store, "calls.jsonl")
-open(log, "a").write(json.dumps({"name": name, "offset": a.get("offset")}) + "\n")
+open(log, "a").write(json.dumps({"name": name, "offset": a.get("offset"), "once": a.get("name_once"),
+                                 "asked": a.get("name")}) + "\n")
 if name == "write_file_start":
     open(data, "wb").close(); out = {"state": "open"}
 elif name == "write_file_piece":
@@ -34,6 +35,8 @@ elif name == "write_file_piece":
 elif name == "write_file_finish":
     ident = subprocess.run(["b3sum", "--no-names", data], capture_output=True, text=True).stdout.strip()
     out = {"identity": "1f:" + ident}
+    if os.environ.get("FAKE_HELD"):     # Files already holds the plain name with other bytes: it adds the 8 hex
+        out["name"] = a["name"].replace(".json", "-" + ident[:8] + ".json")
 print(json.dumps({"result": {"structuredContent": out}}))
 '''
 
@@ -67,6 +70,23 @@ class KeepAnySize(unittest.TestCase):
         got, want, calls = self.keep(1000, piece=1000)
         self.assertEqual(got, want)
         self.assertEqual(sum(c["name"] == "write_file_piece" for c in calls), 1)
+
+    def test_a_dated_keep_asks_the_day_and_original_name_set_once(self):
+        with tempfile.TemporaryDirectory() as d:
+            stand_in = os.path.join(d, "engine.py")
+            open(stand_in, "w").write(STAND_IN)
+            path = os.path.join(d, "target-0123-abcd.desc.json")
+            open(path, "w").write("{}")
+            os.environ["FAKE_FILES"] = d
+            os.environ["FAKE_HELD"] = "1"
+            try:
+                got = files_road.keep_dated([sys.executable, stand_in], path, "descriptor.json", "application/json",
+                                            day="2026-12-02")
+            finally:
+                del os.environ["FAKE_HELD"]
+            start = [json.loads(line) for line in open(os.path.join(d, "calls.jsonl"))][0]
+        self.assertEqual((start["asked"], start["once"]), ("/2026-12-02/descriptor.json", True))
+        self.assertEqual(got[1], f"/2026-12-02/descriptor-{got[0][3:11]}.json")   # the name Files set, not the asked one
 
 
 if __name__ == "__main__":

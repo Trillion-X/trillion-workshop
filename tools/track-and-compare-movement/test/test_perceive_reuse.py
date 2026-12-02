@@ -188,6 +188,8 @@ class KeptTheMomentItIsMade(unittest.TestCase):
         kept, written = [], []
         fake = types.ModuleType("files_road")
         fake.keep = lambda call, path, name, media: (kept.append(name), "1f:" + "b" * 64)[1]
+        fake.keep_dated = lambda call, path, original, media, day=None: (
+            kept.append(f"/{day or '2026-12-02'}/{original}"), ("1f:" + "b" * 64, f"/{day or '2026-12-02'}/{original}"))[1]
         fake.fetch = lambda *a: None
         import measured_facts
         saved = (m.ensure_media, m.subprocess.run, measured_facts.write_rows, sys.modules.get("files_road"))
@@ -204,6 +206,9 @@ class KeptTheMomentItIsMade(unittest.TestCase):
                 del sys.modules["files_road"]
         self.assertEqual(got["kept_at_once"], 1)
         self.assertEqual(len(kept), 2)                                   # the descriptor and the pose track
+        self.assertEqual(sorted(kept), ["/2026-12-02/descriptor.json", "/2026-12-02/pose-track.json"])  # date names only
+        self.assertEqual(rows_name := json.load(open(os.path.join(d, "measured-rows.json")))[0]["value"]["pose_track_name"],
+                         "/2026-12-02/pose-track.json")
         self.assertEqual([(r["identity"], r["fact"]) for r in written], [(clip["identity"], "perception")])
         rows = json.load(open(os.path.join(d, "measured-rows.json")))
         self.assertEqual(rows[0]["value"]["pose_track"], "1f:" + "b" * 64)   # measure reads it as kept
@@ -224,6 +229,8 @@ class KeptTheMomentItIsMade(unittest.TestCase):
         kept, written = [], []
         fake = types.ModuleType("files_road")
         fake.keep = lambda call, path, name, media: (kept.append(name), "1f:" + "b" * 64)[1]
+        fake.keep_dated = lambda call, path, original, media, day=None: (
+            kept.append(f"/{day or '2026-12-02'}/{original}"), ("1f:" + "b" * 64, f"/{day or '2026-12-02'}/{original}"))[1]
         import measured_facts
         saved = (measured_facts.write_rows, sys.modules.get("files_road"))
         sys.modules["files_road"] = fake

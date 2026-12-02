@@ -38,9 +38,9 @@ JOB.json (DATA; nothing about a person, a sport or a folder is in this file):
                                                           from any camera angle; a "forehand_side" (spec.<side>_forehand_side,
                                                           +1/-1) overrides the forehand side read from the heading
   "stroke_side_rules": {"margin": 2.0, ...},              optional: over stroke-side.json for this job
-  "facts": {"sql": ["<engine command>", ...], "database": "...", "table": "recording_facts",
-            "files_folder": "/Recordings/..."},           where measurements are kept (measured_facts.py); without it
-                                                          nothing is read or kept and every clip is measured
+  "facts": {"sql": ["<engine command>", ...], "database": "...", "table": "recording_facts"},
+                                                          where measurements are kept (measured_facts.py); their files go
+                                                          to Files under date names; without it nothing is read or kept
   "model_identities": {"<model file>": "1f:..."},         prepare: the perception models (part of the settings fingerprint)
   "reference_max_seconds": 8,                             prepare leaves out longer references (their label may not hold)
   "movement": "forehand", "class_margin": 0.05, "class_admit": 0.6,   when references carry a class (a human label, e.g.
@@ -205,18 +205,22 @@ def measured_rows(job):
     return measured_facts.index_rows(read(path) if os.path.exists(path) else [])
 
 
+PERCEPTION_NAMES = {"descriptor": "descriptor.json", "pose_track": "pose-track.json"}
+
+
 def keep_perception(job, clip, desc_path, kp_path, pfp):
-    """A clip's pose track and descriptor kept in Files under job.facts.files_folder: the perception row's value
-    (their identities), or None when either was not kept. Decoding a recording reads all of it, so its result is kept
-    the moment it is made and every later run reads that instead of the video."""
+    """A clip's pose track and descriptor kept in Files: the perception row's value (their identities and the names
+    Files set), or None when either was not kept. Decoding a recording reads all of it, so its result is kept the
+    moment it is made and every later run reads that instead of the video. Names follow the Files rule (Dec 1 2026):
+    /{the day it was made}/{original file name}, set once by Files (-8 hex of the identity on a same-day clash); the
+    recording, the owner and the fingerprint are facts on the row, never in the name."""
     sys.path.insert(0, HERE)
     import files_road
-    facts = job["facts"]
-    folder = f"{facts['files_folder'].rstrip('/')}/{clip['identity'][3:]}/{pfp[3:19]}"
-    desc_id = files_road.keep(job["call"], desc_path, folder + ".desc.json", "application/json")
-    kp_id = files_road.keep(job["call"], kp_path, folder + ".kp.json", "application/json")
-    if not (desc_id and kp_id):
+    desc = files_road.keep_dated(job["call"], desc_path, PERCEPTION_NAMES["descriptor"], "application/json")
+    kp = files_road.keep_dated(job["call"], kp_path, PERCEPTION_NAMES["pose_track"], "application/json")
+    if not (desc and kp):
         return None
+    (desc_id, desc_name), (kp_id, kp_name) = desc, kp
     video = read(kp_path).get("video", {})
     seconds = clip.get("seconds") or video.get("duration") or video.get("duration_s")
     if seconds is None and job.get("_streams"):
@@ -225,7 +229,8 @@ def keep_perception(job, clip, desc_path, kp_path, pfp):
             check_stream(job, clip)
         except files_stream.StreamFailure:
             return None
-    return {"descriptor": desc_id, "pose_track": kp_id, "windows": len(read(desc_path).get("windows", [])),
+    return {"descriptor": desc_id, "pose_track": kp_id, "descriptor_name": desc_name, "pose_track_name": kp_name,
+            "windows": len(read(desc_path).get("windows", [])),
             "duration_s": seconds if job.get("_streams") else clip.get("seconds") or duration(ensure_media(job, clip)),
             "salience_fp": read(desc_path).get("salience_fp")}
 
@@ -348,8 +353,8 @@ def sound_of(job, clip, kept):
     owner = job.get("thing_owner")
     stem = os.path.splitext(os.path.basename(clip.get("name") or ident[3:19]))[0]
     day = clip.get("date") or datetime.date.today().isoformat()
-    name = f"/{day}/{stem}.wav"
-    identity = files_road.keep(job["call"], path, name, "audio/wav")
+    kept_as = files_road.keep_dated(job["call"], path, stem + ".wav", "audio/wav", day=day)
+    identity, name = kept_as or (None, None)
     if owner and identity:
         item = {"owner": owner, "kind": SOUND_KIND, "id": f"thing:{owner}:{SOUND_KIND}:{ident[3:19]}", "name": name,
                 "identity": identity, "title": f"Sound of {os.path.basename(clip.get('name') or ident)}",
@@ -446,7 +451,7 @@ def measure(job):
             out[side][k] = {"identity": ident, "perception_fp": pfp, "reading_fp": rfp, "recording": record, "swings": swings}
 
     def kept_outputs(item):
-        """The pose track and descriptor kept in Files under facts.files_folder; their identities, or why not."""
+        """The pose track and descriptor kept in Files under date names; their identities, or why not."""
         clip, desc_path, kp_path = item
         return clip, keep_perception(job, clip, desc_path, kp_path, pfp)
     kept, not_kept = 0, []
