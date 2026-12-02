@@ -217,14 +217,19 @@ def keep_perception(job, clip, desc_path, kp_path, pfp, sent=None):
     recording, the owner and the fingerprint are facts on the row, never in the name."""
     sys.path.insert(0, HERE)
     import files_road
-    if sent is None and job.get("files_direct"):     # the direct send road: one run, no engine round trips
-        sent = files_road.send_direct(job["files_direct"], [(desc_path, PERCEPTION_NAMES["descriptor"]),
-                                                            (kp_path, PERCEPTION_NAMES["pose_track"])])
-    if sent is not None:
-        desc, kp = sent.get(desc_path), sent.get(kp_path)
-    else:
-        desc = files_road.keep_dated(job["call"], desc_path, PERCEPTION_NAMES["descriptor"], "application/json")
-        kp = files_road.keep_dated(job["call"], kp_path, PERCEPTION_NAMES["pose_track"], "application/json")
+    with KEEP:
+        if sent is None and job.get("files_direct"):     # the direct send road: one run, no engine round trips
+            sent = files_road.send_direct(job["files_direct"], [(desc_path, PERCEPTION_NAMES["descriptor"]),
+                                                                (kp_path, PERCEPTION_NAMES["pose_track"])])
+        if sent is not None:
+            desc, kp = sent.get(desc_path), sent.get(kp_path)
+            for path, original in ((desc_path, PERCEPTION_NAMES["descriptor"]), (kp_path, PERCEPTION_NAMES["pose_track"])):
+                if sent.get(path) is None:   # held with no name: the set-once write names it (see kept_many)
+                    sent[path] = files_road.keep_dated(job["call"], path, original, "application/json")
+            desc, kp = sent.get(desc_path), sent.get(kp_path)
+        else:
+            desc = files_road.keep_dated(job["call"], desc_path, PERCEPTION_NAMES["descriptor"], "application/json")
+            kp = files_road.keep_dated(job["call"], kp_path, PERCEPTION_NAMES["pose_track"], "application/json")
     if not (desc and kp):
         return None
     (desc_id, desc_name), (kp_id, kp_name) = desc, kp
@@ -275,12 +280,14 @@ def kept_many(job, items, pfp):
     if not job.get("facts") or not items:
         return []
     wanted = [pair for _, d, kp in items for pair in ((d, PERCEPTION_NAMES["descriptor"]), (kp, PERCEPTION_NAMES["pose_track"]))]
-    sent = files_road.send_direct(job["files_direct"], wanted)
+    with KEEP:
+        sent = files_road.send_direct(job["files_direct"], wanted)
     # Files may hold a file's bytes under no name (an upload stopped after its bytes and before its name): the send
     # road answers it held with no name, so it is named through the set-once write, which reads the same bytes
     for path, original in wanted:
         if path not in sent:
-            kept = files_road.keep_dated(job["call"], path, original, "application/json")
+            with KEEP:
+                kept = files_road.keep_dated(job["call"], path, original, "application/json")
             if kept:
                 sent[path] = kept
     rows = []
@@ -349,6 +356,9 @@ def contact_of(job, side, clip, window, sound=None):
 
 
 LOCK = threading.Lock()
+# One Files keep at a time from this run: concurrent keeps held the Files database's rows against each other and
+# stopped every send on the computer (12:40-1:03 PM CST Dec 2 2026); results are small, so one at a time is enough.
+KEEP = threading.RLock()
 SOUND_KIND = "recording_sound"
 ALIGNED_SOUND = os.path.join(HERE, "..", "..", "audio-transcription", "do-work", "aligned-sound-of-a-video.mjs")
 
@@ -406,7 +416,8 @@ def sound_of(job, clip, kept):
         return path               # no smaller than the source's own sound: reading it again costs the same
     stem = os.path.splitext(os.path.basename(clip.get("name") or ident[3:19]))[0]
     day = clip.get("date") or datetime.date.today().isoformat()
-    kept_as = files_road.keep_dated(job["call"], path, stem + ".flac", "audio/flac", day=day)
+    with KEEP:
+        kept_as = files_road.keep_dated(job["call"], path, stem + ".flac", "audio/flac", day=day)
     identity, name = kept_as or (None, None)
     if owner and identity:
         source = {f"source_{k}": meta.get(k) for k in ("sample_rate", "channels", "codec")}
