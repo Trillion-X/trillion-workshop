@@ -13,7 +13,10 @@
         "status": "active",
         "input_schema": {
           "type": "object",
-          "required": ["videos", "output"],
+          "required": [
+            "videos",
+            "output"
+          ],
           "properties": {
             "videos": {
               "type": "string",
@@ -23,8 +26,14 @@
               "type": "string",
               "description": "The outliers table to write, put where {output} is in the command."
             },
-            "min_ratio": { "type": "number", "description": "--min-ratio: how many times the source median a video needs (default 5)." },
-            "min_views": { "type": "integer", "description": "--min-views: the fewest views an outlier may have (default 10000)." }
+            "min_ratio": {
+              "type": "number",
+              "description": "--min-ratio: how many times the source median a video needs (default 5)."
+            },
+            "min_views": {
+              "type": "integer",
+              "description": "--min-views: the fewest views an outlier may have (default 10000)."
+            }
           }
         },
         "output_schema": {
@@ -50,6 +59,83 @@
         ],
         "provenance": {
           "source": "The outlier rule used in title research: views over the channel's own median, with a floor of views"
+        }
+      }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:measure-how-each-video-did-against-its-channels-usual",
+        "label": "Measure how each given video did against its own channel's usual (runs on your computer)",
+        "job": "Say how many times its channel's usual views each given video got",
+        "description": "For each given video link or id: its views over the median views of its channel's newest videos of the same kind (long videos against long videos, shorts against shorts; the video itself is left out), with the median, how many videos it counts and where they were listed. Only metadata is read (the video's own page and the channel listing), never the video. A link the reader cannot measure (YouTube only today), a video that is gone, or a channel with too few counted videos is answered with ratio null and why. With a store, multiples kept within fresh_days are reused, and new ones are written onto the video's own row in the person's table (its views column and a key in its facts column), so the next run reads them in one statement.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "videos"
+          ],
+          "properties": {
+            "videos": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Video links or 11-character ids."
+            },
+            "latest": {
+              "type": "integer",
+              "description": "How many of the channel's newest videos make the usual (default 15)."
+            },
+            "least": {
+              "type": "integer",
+              "description": "The fewest counted videos a usual may have (default 3)."
+            },
+            "short_seconds": {
+              "type": "number",
+              "description": "A video this long or shorter is compared with the channel's shorts (default 180)."
+            },
+            "width": {
+              "type": "integer",
+              "description": "How many site requests run at once (default 6)."
+            },
+            "fresh_days": {
+              "type": "number",
+              "description": "A kept multiple younger than this is reused (default 30)."
+            },
+            "retry_days": {
+              "type": "number",
+              "description": "A video that gave no multiple is tried again after this many days (default 1)."
+            },
+            "store": {
+              "type": "object",
+              "description": "Optional: {sql: the command that runs one SQL statement from {database, sql, params} on stdin, database, table, id_column (video_id), views_column (views), facts_column (extra), fact_key (views_over_usual)}."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "One line: {\"result\": {\"multiples\": {id: {ratio, views, median, n, kind, channel, channel_url, title, usual_from, measured_at} or {ratio: null, why}}, \"measured\", \"reused\", \"not_kept\", \"seconds\"}} or {\"error\": \"what to change\"}."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url)"
+          ],
+          "run": "python3 -I tools/find-outlier-videos-against-their-channel-median/do-work/reference_multiples.py < {input}",
+          "needs": [
+            "python",
+            "yt-dlp on the PATH"
+          ],
+          "say": "This runs on the person's own computer, from the root of the Workshop checkout, with the job as JSON on stdin. Give the videos; give a store when the person keeps a table of videos so the next run reads the kept multiples instead of asking the site again. Show each video's ratio with the median it was divided by and how many videos that median counts; a null ratio comes with why."
+        },
+        "maker": "maker:find-outlier-videos-against-their-channel-median",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "The same outlier rule (views over the channel's own median), asked for a given video instead of a whole table"
         }
       }
     }
