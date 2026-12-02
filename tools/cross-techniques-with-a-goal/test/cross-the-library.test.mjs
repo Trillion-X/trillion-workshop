@@ -85,3 +85,28 @@ test('list_only reads the sources named by the map row and lists every row, cros
   assert.equal(listed.rows.filter(row => row.has_crossing_fields).length, tables.techniques.length);
   assert.deepEqual([...new Set(listed.rows.map(row => row.kind))].sort(), ['notes', 'techniques']);
 });
+
+test('describe gives fields only to the rows that lack them, writes them onto those rows, and crosses them in the same run', async () => {
+  const own = { owner_db: { techniques: [{ id: 'a', name: 'has fields', description: 'x', mechanism: ['outcome preview'], operates_on: ['trust'] },
+    { id: 'b', name: 'no fields', description: 'shows the end first' }] } };
+  const writesDone = [];
+  const ownRead = async ({ sql }) => {
+    if (sql.startsWith('SELECT count(*)')) return [{ n: 2, d: 'own' }];
+    if (sql.includes('information_schema')) return [{ c: 'id', t: 'text' }, { c: 'mechanism', t: 'jsonb' }, { c: 'operates_on', t: 'ARRAY' }];
+    const [, limit, offset] = sql.match(/LIMIT (\d+) OFFSET (\d+)/).map(Number);
+    return own.owner_db.techniques.slice(offset, offset + limit).map(row => ({ row }));
+  };
+  const asked = [];
+  const propose = async rows => { asked.push(...rows.map(row => row.id)); return { proposed: rows.map(row => ({ row, proposed: { mechanism: ['outcome preview'] } })), unread: [] }; };
+  const settle = async items => ({ rows: items.map(item => ({ id: item.id, mechanism: ['outcome preview'], operates_on: ['attention'], needs: [], produces: [], from_medium: 'video' })), waiting: [], admitted: [] });
+  const result = await crossTheLibrary({ sources: [{ database: 'owner_db', table: 'techniques' }], list_only: true, describe: {}, cache_folder: path.join(folder, 'c4') },
+    { read: ownRead, write, writeRows: async request => { writesDone.push(request); return {}; }, describe: { propose, settle } });
+  assert.equal(writesDone.length, 1);
+  assert.match(writesDone[0].statements.at(-1).sql, /operates_on = ARRAY\(SELECT jsonb_array_elements_text/);
+  assert.ok(writesDone[0].statements.some(statement => /ADD COLUMN IF NOT EXISTS needs jsonb/.test(statement.sql)), 'a missing column is added as jsonb');
+  assert.deepEqual(asked, ['owner_db.techniques:b'], 'only the row without fields is asked about');
+  assert.equal(result.described.described.length, 1);
+  assert.deepEqual(result.described.written, { 'owner_db.public.techniques': 1 });
+  assert.equal(result.crossed_rows.length, 2, 'the described row is crossed in the same run');
+});
+

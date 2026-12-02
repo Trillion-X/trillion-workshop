@@ -9,12 +9,15 @@
 //       map?: { database, pin? },                                     or: read the sources from that map row in this database
 //       goals: [{ id, goal, constraints? }],                          (none when list_only)
 //       list_only?: true,                                             only read and list the rows: no crossing, no vocabulary
+//       describe?: { models, vocabulary_file, concurrency? },         first give crossing fields to the rows that lack them
+//                                                                     (describe-the-library.mjs), written back onto each row
 //       vocabulary_file,                                              the person's crossing vocabulary (terms with says)
 //       cache_folder,                                                 where shaped rows and crossings are kept by digest
 //       model?: { job? } }                                            what tool:ask-a-model is asked as
 //   -> { rows_digest, read: { <source>: n }, crossed_rows: [id], not_crossed: [{ id, why }],
 //        crossings: [{ id, goal, techniques, pairs, ruled_out, unknown, cached, seconds }],
-//        rows: [{ id, kind, has_crossing_fields }] }                 every row read, crossed or not (kind is its table)
+//        rows: [{ id, kind, has_crossing_fields }],                  every row read, crossed or not (kind is its table)
+//        described?: { described, not_described, written } }         with describe: what was described and written back
 //
 // Non-negotiable invariants
 //   1. No source, table, field, person or goal is named here: the sources and goals are the caller's, how a row is read is
@@ -35,6 +38,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { crossTechniquesWithAGoal } from './cross.mjs';
+import { describeRows } from './describe-the-library.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const json = file => JSON.parse(readFileSync(file, 'utf8'));
@@ -69,6 +73,15 @@ export async function readRows({ database, sql, pin = null }, run) {
   const result = answer.result ?? answer;
   if (answer.error || result.error) throw new Error(`${database}: ${JSON.stringify(answer.error ?? result.error).slice(0, 300)}`);
   return result.rows ?? [];
+}
+
+/** One write to the person's own database, committed: { database, statements, pin? } -> the tool's answer. */
+export async function writeRows({ database, statements, pin = null }, run) {
+  const answer = await run(['run-an-engine-operation', 'tools:run', '-', ...(pin ? ['--pin', pin] : [])], { tool: 'tool:run-sql-in-my-database', input: { database, statements, then: 'commit' } });
+  const result = answer.result ?? answer;
+  const refused = answer.error ?? result.error ?? (result.rows ?? []).find(row => row?.error)?.error;
+  if (refused) throw new Error(`${database}: ${JSON.stringify(refused).slice(0, 300)}`);
+  return result;
 }
 
 /** A source's computer as a pin: the first word of the map's `computer` (for example "my-server (1.2.3.4, host)"). */
@@ -171,6 +184,21 @@ export async function crossTheLibrary(input, deps = {}) {
   await Promise.all(Array.from({ length: Math.min(sources.length, READING.read_lanes) }, async () => {
     while (nextSource < sources.length) { const at = nextSource++; perSource[at] = await sourceRows(sources[at], { read, cacheFolder }); }
   }));
+  let described = null;
+  if (input.describe) {
+    // Only rows that cannot be crossed (no required crossing fields) are described (invariant 1 of describe-the-library).
+    const lacking = perSource.map((rows, at) => ({ source: { ...sources[at], pin: pinOf(sources[at]) }, rows: rows.flatMap(row => {
+      const made = crossingRow(row, sources[at]);
+      const idField = READING.id_fields.find(field => row[field] !== undefined && row[field] !== null);
+      return !made.row && made.id && idField ? [{ id: made.id, row, idField, rawId: row[idField] }] : [];
+    }) })).filter(item => item.rows.length);
+    described = await describeRows({ sources: lacking, describe: input.describe }, { read, write: deps.writeRows ?? (request => writeRows(request, run)), ...(deps.describe ?? {}) });
+    const fieldsOf = new Map(described.described.map(item => [item.id, item.fields]));
+    perSource.forEach((rows, at) => rows.forEach(row => {
+      const made = crossingRow(row, sources[at]);
+      if (!made.row && fieldsOf.has(made.id)) Object.assign(row, fieldsOf.get(made.id));
+    }));
+  }
   perSource.forEach((rows, at) => {
     const source = sources[at];
     readCounts[`${source.database}.${source.schema ?? 'public'}.${source.table}`] = rows.length;
@@ -185,7 +213,7 @@ export async function crossTheLibrary(input, deps = {}) {
   const rowsDigest = digest({ rows: crossed, vocabulary: lexicon });
   const rowsFile = path.join(cacheFolder, `rows-${rowsDigest.slice(3, 35)}.json`);
   if (!existsSync(rowsFile)) keep(rowsFile, { rows: crossed });
-  if (listOnly) return { rows_digest: rowsDigest, rows_file: rowsFile, read: readCounts, crossed_rows: crossed.map(row => row.id), not_crossed: notCrossed, crossings: [], rows: listed };
+  if (listOnly) return { rows_digest: rowsDigest, rows_file: rowsFile, read: readCounts, crossed_rows: crossed.map(row => row.id), not_crossed: notCrossed, crossings: [], rows: listed, ...(described ? { described } : {}) };
   const write = deps.write ?? askAModel(input.model ?? {}, run);
   const now = deps.now ?? (() => Date.now());
   const crossings = await Promise.all(goals.map(async ({ id, goal, constraints = [] }) => {
@@ -198,7 +226,7 @@ export async function crossTheLibrary(input, deps = {}) {
     keep(file, result);
     return { id, goal, ...result, cached: false, seconds: Math.round((now() - started) / 100) / 10 };
   }));
-  return { rows_digest: rowsDigest, rows_file: rowsFile, read: readCounts, crossed_rows: crossed.map(row => row.id), not_crossed: notCrossed, crossings, rows: listed };
+  return { rows_digest: rowsDigest, rows_file: rowsFile, read: readCounts, crossed_rows: crossed.map(row => row.id), not_crossed: notCrossed, crossings, rows: listed, ...(described ? { described } : {}) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
