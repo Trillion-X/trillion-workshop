@@ -69698,6 +69698,15 @@
    "at": "/opt/workflows"
   }
  ],
+ "tool:wait-a-moment": [
+  {
+   "package": "wait-a-moment",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/wait-a-moment"
+  }
+ ],
  "tool:wait-for-a-composio-container": [
   {
    "package": "composio-connection",

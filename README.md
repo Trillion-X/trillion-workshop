@@ -405,6 +405,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `unit-economics` | `tool:work-out-unit-economics` |
 | `upload-a-file-to-a-signed-slot` | `tool:upload-a-file-to-a-signed-slot` |
 | `use-your-tools-from-a-shell` | `tool:use-your-tools-from-a-shell` |
+| `wait-a-moment` | `tool:wait-a-moment` |
 | `walk-a-new-person-through-first-setup` | `tool:start-or-resume-the-first-setup`, `tool:walk-a-new-person-through-first-setup` |
 | `walk-a-new-person-through-setup` | `tool:keep-what-my-devices-report-about-themselves` |
 | `walk-nested-input-within-limits` | `tool:check-nested-input` |

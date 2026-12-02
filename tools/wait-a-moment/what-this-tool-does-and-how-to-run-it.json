@@ -1,0 +1,53 @@
+{
+ "kind": "tool-rows",
+ "record_set": "wait-a-moment-tool-rows",
+ "what_this_is": "The Workshop row for tools/wait-a-moment: wait a given number of milliseconds and answer how long the wait took.",
+ "records": [
+  {
+   "id": "package::wait-a-moment::tool::wait-a-moment",
+   "address": "package::wait-a-moment::tool::wait-a-moment",
+   "path": ["current-item", "published-record"],
+   "payload": {
+    "kind": "ai-tool-descriptor",
+    "id": "tool:wait-a-moment",
+    "label": "Wait a moment",
+    "status": "active",
+    "job": "Wait a given number of milliseconds and say how long the wait took, so a workflow step takes a known time, for example to see from a run's timings which steps ran side by side",
+    "description": "Give ms, a whole number from 0 to 60,000. It waits that long and answers waited_ms, the time the wait took by the computer's steady clock. It reads and writes nothing and reaches no address. Steps that run side by side end together; steps that run one after another add up.",
+    "input_schema": {
+     "type": "object",
+     "required": ["ms"],
+     "additionalProperties": false,
+     "properties": {
+      "ms": { "type": "integer", "minimum": 0, "maximum": 60000, "description": "How many milliseconds to wait" }
+     }
+    },
+    "output_schema": {
+     "type": "object",
+     "required": ["waited_ms"],
+     "properties": {
+      "waited_ms": { "type": "integer", "description": "How many milliseconds the wait took" }
+     }
+    },
+    "invoke": {
+     "kind": "container",
+     "files": { "package_files": [ { "package": "wait-a-moment", "paths": ["do-work"], "at": "/opt/wait-a-moment" } ] },
+     "workdir": "/opt/wait-a-moment",
+     "stdout": "json",
+     "max_run_ms": 70000,
+     "run": ["node", "do-work/wait.mjs"],
+     "stdin": { "fill": { "from": "input" } }
+    },
+    "result_selector": "$.result",
+    "needs": { "expected_seconds": 60, "network_egress": false, "memory_mb": 64 },
+    "licence_class": "licence:maker-own",
+    "placements": ["placement:small-container", "placement:your-computer"],
+    "maker": "maker:wait-a-moment",
+    "provenance": { "source": "Dec 2 2026: a kept workflow row that proves a parallel loop and two independent steps run side by side needs a step of a known length that the installed wf runs from the kept Workshop place. The Workshop held no such tool, and the workflow engine keeps no timer (a wait step pauses the run). Node's standard library only." },
+    "verify": [
+     { "kind": "sample-run", "input": { "ms": 0 } }
+    ]
+   }
+  }
+ ]
+}

@@ -1926,6 +1926,20 @@
       ]
     },
     {
+      "capability": "wait a given number of milliseconds and say how long the wait took, so a workflow step takes a known time",
+      "owner": [
+        "tools/wait-a-moment/"
+      ],
+      "entry": "tools/wait-a-moment/what-this-tool-does-and-how-to-run-it.json",
+      "evidence": "tools/wait-a-moment/README.md: tool:wait-a-moment waits 0 to 60,000 ms and answers waited_ms by the steady clock; it reads, writes and reaches nothing; its test runs the program on stdin as its row runs it",
+      "distinct_from": [
+        {
+          "job": "run work later or on a repeat",
+          "why": "That owner wakes work at a time and keeps the schedule; this one only takes a known time inside one step and keeps nothing."
+        }
+      ]
+    },
+    {
       "capability": "refuse untrusted nested input that is too deep, too large or refers back to itself, before it is rendered or stored",
       "owner": [
         "tools/walk-nested-input-within-limits/"
