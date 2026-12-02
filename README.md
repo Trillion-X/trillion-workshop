@@ -1,6 +1,6 @@
 # Trillion Workshop
 
-The open-source tools [Trillion](https://gettrillion.ai) offers to every person's AI. When an AI asks Trillion for a job ("work out my unit economics", "read this web page", "check this video before it goes out"), Trillion finds the tool here by its job, runs it, checks what it gave back and hands the answer to the AI.
+An optional open-source source of tools for [Trillion](https://gettrillion.ai). Workshop holds tool source or published copies; it is not the runtime, the account's tool list, or a required intermediary. Tools can be obtained from other registries or repositories, copied into projects, registered independently and run on authorized compatible computers without Workshop. The account's registered tool list determines what is available to run.
 
 Each tool is one folder: its code, the rows that tell Trillion what it does and how to run it, a README and its tests. Fork the repository, add or improve a tool, and open a pull request. Once it is merged, Trillion offers it to everyone.
 
