@@ -65,8 +65,11 @@ export const kept = vector => vector.map(value => Math.round(value * 1e4) / 1e4)
 
 // What a vector was made by: the model, the dims it was cut to and the forms texts were wrapped in.
 export const meaningOf = meaning => ({ model: meaning.model, dims: meaning.dims, forms: meaning.forms });
+// Forms are compared by name and text, never by key order: a vocabulary read back from jsonb rows keeps its keys in
+// jsonb's order, not the order they were written in.
+const formsKey = forms => JSON.stringify(Object.entries(forms ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 export const sameMeaning = (one, other) => Boolean(one && other) && one.model === other.model && one.dims === other.dims
-  && JSON.stringify(one.forms) === JSON.stringify(other.forms);
+  && formsKey(one.forms) === formsKey(other.forms);
 
 // (meaning) -> { meaning: { model, dims }, texts: async (texts, form, slots?) -> unit vectors }. `form` is a key of
 // meaning.forms; each text fills {text}, and slots[i] fills the other slots of text i.
