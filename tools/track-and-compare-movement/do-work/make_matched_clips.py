@@ -59,6 +59,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 
 import files_stream
@@ -216,9 +217,11 @@ def reading_fingerprint(job, side, clip, pfp):
         "marks": (job.get("contact_marks") or {}).get(clip.get("identity"), [])})
 
 
-def contact_of(job, side, clip, window):
+def contact_of(job, side, clip, window, sound=None):
     """One swing's contact: a person's mark inside the window (the one nearest the wrist peak), else
-    contact_moment.py (the hit's sound less the side's audio lag, else the wrist peak). Says its source."""
+    contact_moment.py (the hit's sound less the side's audio lag, else the wrist peak). Says its source.
+    sound: the recording's sound kept apart, aligned to its timeline (sound_of); its pictures are then read only for a
+    window where motion could change the contact."""
     peak = window["peak_t"]
     marks = [m for m in (job.get("contact_marks") or {}).get(clip.get("identity"), []) if window["t0"] <= float(m) <= window["t1"]]
     if marks:  # a person's mark is the contact: no detector here is frame-exact on every kind of video
@@ -228,13 +231,80 @@ def contact_of(job, side, clip, window):
     name = "target" if side == "targets" else "reference"
     tolerance = (job.get("contact_tolerance_s") or {}).get(name, 0.25)
     lag = (job.get("contact_audio_lag_s") or {}).get(name, 0.0)  # how late this side's sound is (DATA); 0 = never the sound
-    got = run_json([sys.executable, os.path.join(HERE, "contact_moment.py"), "--clip", ensure_media(job, clip),
-                    "--t0", str(window["t0"]), "--t1", str(window["t1"]), "--wrist-peak", str(peak),
-                    "--media-composition", media_of(job), "--tolerance", str(tolerance), "--audio-lag", str(lag)])
+    argv = [sys.executable, os.path.join(HERE, "contact_moment.py"), "--clip", ensure_media(job, clip),
+            "--t0", str(window["t0"]), "--t1", str(window["t1"]), "--wrist-peak", str(peak),
+            "--media-composition", media_of(job), "--tolerance", str(tolerance), "--audio-lag", str(lag)]
+    if sound:
+        argv += ["--sound", sound] + (["--duration", str(clip["seconds"])] if clip.get("seconds") else [])
+    got = run_json(argv)
     check_stream(job, clip)
     if "error" in got:
         raise RuntimeError(f"contact: {clean_sources(job, got['error'])}")
     return got["result"]
+
+
+LOCK = threading.Lock()
+SOUND_KIND = "recording_sound"
+ALIGNED_SOUND = os.path.join(HERE, "..", "..", "audio-transcription", "do-work", "aligned-sound-of-a-video.mjs")
+
+
+def kept_sounds(job, identities):
+    """{source identity: its recording_sound thing} for the recordings whose sound the owner already keeps."""
+    import measured_facts
+    owner, facts = job.get("thing_owner"), job.get("facts")
+    if not owner or not facts or not identities:
+        return {}
+    rows = measured_facts.run_sql({**facts, "database": f"{owner}_for_who_runs_it"},
+                                  "select id, name, identity, facts from things where kind = $1 and "
+                                  "facts->>'source_identity' in (select jsonb_array_elements_text($2::jsonb))",
+                                  [SOUND_KIND, json.dumps(sorted(set(identities)))])
+    return {r["facts"]["source_identity"]: r for r in rows if r.get("identity")}
+
+
+def sound_of(job, clip, kept):
+    """The recording's sound as a local WAV aligned to its timeline (time t in it is time t in the video), or None.
+    One per source identity: the owner's kept recording_sound is fetched from Files (a small file); else the sound is
+    read from the video by its sound bytes only (audio-transcription aligned-sound-of-a-video.mjs), kept in Files, and
+    its owner-thing item is left in work/sound-things.json for the keep stage to record."""
+    import files_road
+    ident = clip.get("identity")
+    if not ident or not job.get("_streams"):
+        return None
+    folder = os.path.join(job["work"], "sounds")
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, ident[3:19] + ".wav")
+    if os.path.exists(path):
+        return path
+    if ident in kept:
+        files_road.fetch(job["call"], kept[ident]["identity"], path + ".part")
+        os.replace(path + ".part", path)
+        return path
+    ran = subprocess.run(["node", ALIGNED_SOUND, ensure_media(job, clip), path + ".part"], capture_output=True, text=True)
+    check_stream(job, clip)
+    if ran.returncode != 0:   # no sound track, or a sound this reader does not unpack: contacts read the video
+        return None
+    meta = json.loads(ran.stdout.strip().splitlines()[-1])
+    os.replace(path + ".part", path)
+    owner = job.get("thing_owner")
+    stem = os.path.splitext(os.path.basename(clip.get("name") or ident[3:19]))[0]
+    day = clip.get("date") or datetime.date.today().isoformat()
+    name = f"/{day}/{stem}.wav"
+    identity = files_road.keep(job["call"], path, name, "audio/wav")
+    if owner and identity:
+        item = {"owner": owner, "kind": SOUND_KIND, "id": f"thing:{owner}:{SOUND_KIND}:{ident[3:19]}", "name": name,
+                "identity": identity, "title": f"Sound of {os.path.basename(clip.get('name') or ident)}",
+                "state": "working", "made_by": "workflow:make-matched-movement-clips",
+                "facts": {"source_identity": ident, "aligned": True, "format": "wav", "bits": 16, **meta,
+                          "made_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+                          "run": job.get("run")}}
+        with LOCK:
+            items = read(SOUND_THINGS(job)) if os.path.exists(SOUND_THINGS(job)) else []
+            with open(SOUND_THINGS(job), "w") as f:
+                json.dump(items + [item], f)
+    return path
+
+
+SOUND_THINGS = lambda job: os.path.join(job["work"], "sound-things.json")  # noqa: E731
 
 
 def measure(job):
@@ -257,6 +327,10 @@ def measure(job):
     new, to_keep, out = [], [], {"targets": {}, "references": {}}
     counts = {"measured": 0, "read": 0, "refused": 0}
     stream_failed = []
+    try:   # the sounds the owner already keeps, read once; a store that does not answer leaves each one to be made
+        kept = kept_sounds(job, [c.get("identity") for side in ("targets", "references") for c in job[side]])
+    except RuntimeError:
+        kept = {}
     for side in ("targets", "references"):
         index = os.path.join(job["work"], f"{side}-index")
         refusals = os.path.join(job["work"], f"{side}-refused.json")
@@ -281,16 +355,23 @@ def measure(job):
                 desc, kp = read(desc_path), read(kp_path)
                 swings = {}
                 try:
-                    for w, window in enumerate(desc.get("windows", [])):
+                    sound = sound_of(job, clip, kept)
+
+                    def one(w_window):
+                        w, window = w_window
                         reading = stroke_side.read_stroke(kp, window, clip.get("hand"), clip.get("forehand_side"), rules) \
                             if readable(clip) else None
                         heading = window.get("heading") or {}
-                        swings[str(w)] = {"t0": window["t0"], "t1": window["t1"], "peak_t": window["peak_t"],
-                                          "full_swing": window.get("full_swing"),
-                                          "heading": {"traj": heading.get("traj"), "conf": heading.get("conf")},
-                                          "camera": stroke_side.camera_of(window, rules), "reading": reading,
-                                          "contact": contact_of(job, side, clip, window),
-                                          "people": clip.get("people") or [], "date": clip.get("date"), "name": clip.get("name")}
+                        return str(w), {"t0": window["t0"], "t1": window["t1"], "peak_t": window["peak_t"],
+                                        "full_swing": window.get("full_swing"),
+                                        "heading": {"traj": heading.get("traj"), "conf": heading.get("conf")},
+                                        "camera": stroke_side.camera_of(window, rules), "reading": reading,
+                                        "contact": contact_of(job, side, clip, window, sound),
+                                        "people": clip.get("people") or [], "date": clip.get("date"), "name": clip.get("name")}
+                    # a recording's windows several at once (job.contact_parallel, default 8): each is one small read
+                    # of the kept sound, and only a window where motion could change its contact reads pictures
+                    with ThreadPoolExecutor(max_workers=max(1, int(job.get("contact_parallel") or 8))) as pool:
+                        swings = dict(pool.map(one, enumerate(desc.get("windows", []))))
                 except files_stream.StreamFailure as error:
                     stream_failed.append({"identity": ident, "name": clip.get("name"), "why": str(error)})
                     continue
@@ -1057,6 +1138,8 @@ def keep(job):
                                  # the workflow run that made the clip: a clip is accepted only when it names it
                                  "run": job.get("run"),
                                  "made_in_seconds": round(sum(parts), 1) if None not in parts else None}})
+    if os.path.exists(SOUND_THINGS(job)):   # the recordings' sounds measure kept in Files, one owner thing each
+        things.extend(read(SOUND_THINGS(job)))
     return {"rows": rows, "failed": failed, "things": things}
 
 
