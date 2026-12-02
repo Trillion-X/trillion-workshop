@@ -47,7 +47,7 @@ export function skillFromWorkflow(recipe) {
     '',
     `The steps, their schemas and their checks are the rows of \`${recipe.id}\` in the person's list of workflows. Start it, then do each step in order:`,
     '',
-    `1. \`trillion tools\` finds \`tool:run-workflow-definition\`; run it with \`{"row":"${recipe.id}"}\`${inputs.length ? ` and the input (${inputs.map(name => `\`${name}\`${needed.has(name) ? ' (required)' : ''}`).join(', ')})` : ''}. It runs on the workflow engine and comes back paused at the first step, which \`waiting\` names with what it asks.`,
+    `1. \`trillion list-your-tools\` finds \`tool:run-workflow-definition\`; run it with \`{"row":"${recipe.id}"}\`${inputs.length ? ` and the input (${inputs.map(name => `\`${name}\`${needed.has(name) ? ' (required)' : ''}`).join(', ')})` : ''}. It runs on the workflow engine and comes back paused at the first step, which \`waiting\` names with what it asks.`,
     '2. Do that step, then run it again with every answer so far in `answers` (by step id): it goes on to the next step, or fails at a check naming the value. A step is done only when its checks pass. Keep the answers yourself; nothing is kept for you.',
     `3. The steps, in order: ${recipe.steps.map(step => `\`${step.id}\``).join(', ')}.`,
     '',

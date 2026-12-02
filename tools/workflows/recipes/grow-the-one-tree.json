@@ -531,7 +531,7 @@
           {
             "id": "relay",
             "title": "Hand the baton on",
-            "do": "For each branch that needs another branch's output, write its child task naming the output rows, and give the work with trillion give (a task whose words name the task id and the output rows and what done looks like). The next agent takes it and starts from the named outputs.",
+            "do": "For each branch that needs another branch's output, write its child task naming the output rows, and give the work with trillion give-a-task (a task whose words name the task id and the output rows and what done looks like). The next agent takes it and starts from the named outputs.",
             "submit": {
               "type": "object",
               "properties": {

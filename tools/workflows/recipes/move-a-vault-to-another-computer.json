@@ -81,7 +81,7 @@
                     "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
                     "Every time is in the person's local time zone"
                   ],
-                  "do": "Read the names on the computer the vault leaves and on the one it goes to: `{cli} op --pin <computer> secrets:names '{}'` for each. Names only.",
+                  "do": "Read the names on the computer the vault leaves and on the one it goes to: `{cli} run-an-engine-operation --pin <computer> secrets:names '{}'` for each. Names only.",
                   "flags": [
                     "public"
                   ],
@@ -148,7 +148,7 @@
                     "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
                     "Every time is in the person's local time zone"
                   ],
-                  "do": "Read the names on the computer the vault leaves and on the one it goes to: `{cli} op --pin <computer> secrets:names '{}'` for each. Names only.",
+                  "do": "Read the names on the computer the vault leaves and on the one it goes to: `{cli} run-an-engine-operation --pin <computer> secrets:names '{}'` for each. Names only.",
                   "submit": {
                     "properties": {
                       "found": {
@@ -358,7 +358,7 @@
                     "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
                     "Every time is in the person's local time zone"
                   ],
-                  "do": "On the new computer: `{cli} op --pin <new> secrets:receiver '{}'` answers {computer, receive_key}. Its engine must hold the vault carry (trillion-rust src/secrets/carry.rs).",
+                  "do": "On the new computer: `{cli} run-an-engine-operation --pin <new> secrets:receiver '{}'` answers {computer, receive_key}. Its engine must hold the vault carry (trillion-rust src/secrets/carry.rs).",
                   "flags": [
                     "public"
                   ],
@@ -426,7 +426,7 @@
                     "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
                     "Every time is in the person's local time zone"
                   ],
-                  "do": "On the new computer: `{cli} op --pin <new> secrets:receiver '{}'` answers {computer, receive_key}. Its engine must hold the vault carry (trillion-rust src/secrets/carry.rs).",
+                  "do": "On the new computer: `{cli} run-an-engine-operation --pin <new> secrets:receiver '{}'` answers {computer, receive_key}. Its engine must hold the vault carry (trillion-rust src/secrets/carry.rs).",
                   "submit": {
                     "properties": {
                       "found": {
@@ -775,7 +775,7 @@
                     "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
                     "Every time is in the person's local time zone"
                   ],
-                  "do": "For each needed name marked carry: `{cli} op --pin <old> secrets:seal-to '{\"name\":N,\"computer\":<new id>}'` answers {sealed}, a document only the new computer opens; hand it to `{cli} op --pin <new> secrets:receive '{\"sealed\":...}'`, which keeps it create-only with its hosts. A program does the handing, never a person typing it.",
+                  "do": "For each needed name marked carry: `{cli} run-an-engine-operation --pin <old> secrets:seal-to '{\"name\":N,\"computer\":<new id>}'` answers {sealed}, a document only the new computer opens; hand it to `{cli} run-an-engine-operation --pin <new> secrets:receive '{\"sealed\":...}'`, which keeps it create-only with its hosts. A program does the handing, never a person typing it.",
                   "flags": [
                     "public"
                   ],
@@ -844,7 +844,7 @@
                     "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
                     "Every time is in the person's local time zone"
                   ],
-                  "do": "For each needed name marked carry: `{cli} op --pin <old> secrets:seal-to '{\"name\":N,\"computer\":<new id>}'` answers {sealed}, a document only the new computer opens; hand it to `{cli} op --pin <new> secrets:receive '{\"sealed\":...}'`, which keeps it create-only with its hosts. A program does the handing, never a person typing it.",
+                  "do": "For each needed name marked carry: `{cli} run-an-engine-operation --pin <old> secrets:seal-to '{\"name\":N,\"computer\":<new id>}'` answers {sealed}, a document only the new computer opens; hand it to `{cli} run-an-engine-operation --pin <new> secrets:receive '{\"sealed\":...}'`, which keeps it create-only with its hosts. A program does the handing, never a person typing it.",
                   "submit": {
                     "properties": {
                       "found": {
@@ -1258,7 +1258,7 @@
                     "No key value is printed, copied, written to a file (a RAM disk or /dev/fd too), put in argv, env, a log or a chat",
                     "Every time is in the person's local time zone"
                   ],
-                  "do": "When the old computer gives up a name another computer keeps (switched off, or no longer the name's home), remove it there in one write that says where it lives on: `{cli} op --pin <old> secrets:remove '{\"name\":N,\"kept_on\":[<the computer that keeps it>]}'` (trillion-rust secrets.rs remove_kept_on): the value goes and the old computer's secret row secret-row-N keeps it on that computer, so a call there is refused naming that computer (tools_tool_credential_needs_computer) and the shell door sends an unpinned call on to it once, never refused as not held. An engine that refuses kept_on (original_input_refused, before the build that carries remove_kept_on) removed nothing: put the row first (secrets:put {name: secret-row-N, value: {\"copies\":[<that computer>]} as text}), then the plain remove. Prove it with one unpinned call from the old computer that names N and is answered by the computer that keeps it. Never a plain remove of a name another computer still keeps. Then revoke at its service any key that was copied rather than made fresh, once the new one is proved.",
+                  "do": "When the old computer gives up a name another computer keeps (switched off, or no longer the name's home), remove it there in one write that says where it lives on: `{cli} run-an-engine-operation --pin <old> secrets:remove '{\"name\":N,\"kept_on\":[<the computer that keeps it>]}'` (trillion-rust secrets.rs remove_kept_on): the value goes and the old computer's secret row secret-row-N keeps it on that computer, so a call there is refused naming that computer (tools_tool_credential_needs_computer) and the shell door sends an unpinned call on to it once, never refused as not held. An engine that refuses kept_on (original_input_refused, before the build that carries remove_kept_on) removed nothing: put the row first (secrets:put {name: secret-row-N, value: {\"copies\":[<that computer>]} as text}), then the plain remove. Prove it with one unpinned call from the old computer that names N and is answered by the computer that keeps it. Never a plain remove of a name another computer still keeps. Then revoke at its service any key that was copied rather than made fresh, once the new one is proved.",
                   "submit": {
                     "properties": {
                       "found": {

@@ -117,7 +117,7 @@ export function wakeOf(argv = process.argv.slice(2)) {
 /** One door operation `method` with `input` on the run's door (`door`: {url, resource, capability}): {response, result}. A
  *  JSON-RPC error carries no result: it is a refusal, never an empty success. Shared by the carrier and the signed-call
  *  receiver (do-work/signed-webhook-receiver.mjs), so both reach the engine one way.
- *  A door that names `pins` (computer ids, as `{cli} op --pin` sends them) sends them as the call's route, so a door that carries
+ *  A door that names `pins` (computer ids, as `{cli} run-an-engine-operation --pin` sends them) sends them as the call's route, so a door that carries
  *  calls to several computers (a meeting point) meets the call at that computer; a door without pins is called as before.
  *  A door with no `capability` sends no Authorization header: a door on a computer's own socket admits its caller by the
  *  kernel's peer credentials, not by a bearer. A door whose `resource` is null names no address, so the call is the bare

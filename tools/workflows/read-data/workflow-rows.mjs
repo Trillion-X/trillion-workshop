@@ -38,7 +38,7 @@ export function sqlRows(sql, params, { run = execFileSync, setting = SETTING } =
   let key = null;
   for (let attempt = 1; ; attempt += 1) {
     try {
-      text = run(setting.command, ['call', 'tool:run-sql-in-my-database', request, ...(key ? ['--request-key', key] : [])], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
+      text = run(setting.command, ['run-a-tool', 'tool:run-sql-in-my-database', request, ...(key ? ['--request-key', key] : [])], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
       break;
     } catch (error) {
       if (error.code === 'ENOENT') throw new NoRowsReachable(`the ${setting.command} command is not on this computer`);
