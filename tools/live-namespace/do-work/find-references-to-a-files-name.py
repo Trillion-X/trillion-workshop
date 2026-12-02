@@ -1,6 +1,7 @@
 """Find every row in every owner database that names a Files name, before that name is renamed.
 
-usage: find-references-to-a-files-name.py --cli COMMAND --map DATABASE --pin COMPUTER [--skip PREFIX,PREFIX] [--unread-ok DB,DB] NAME [NAME ...]
+usage: find-references-to-a-files-name.py --cli COMMAND --map DATABASE --pin COMPUTER [--skip PREFIX,PREFIX] [--unread-ok DB,DB]
+       [--held "PROGRAM WORD ..."] NAME [NAME ...]
 
 A rename leaves a reference dangling when a row a program reads still names the old name (Dec 2 2026: the voice rows and
 workflow:say-a-script-in-his-own-voice named /Voice/own-muxo8f9s.wav after it became /2026-10-07/own-muxo8f9s.wav). Rows
@@ -9,6 +10,12 @@ should name a file by its content identity (1f:...), which never changes; this p
 every table of each for the exact name, and prints one JSON object: {names, references: [{database, table, rows}],
 history: [...], unread: [...], count}. `count` counts references outside history tables and unread databases; a rename goes
 ahead only when it is 0. `--unread-ok` names databases the caller accepts as unread (each is still listed, as `unread_ok`). Settings: find-references-to-a-files-name.json. It reads only; it writes nothing.
+
+`--held` (Dec 2 2026): code on this computer runs directly. A database whose connection is held on this computer (as
+`<database>-connection`) is read through this computer's held-connection reader, a program that takes the held name as its last
+word and one SQL script on stdin and prints the rows as JSON lines; the engine at `--pin` is asked only when that reader
+cannot open it. Case: one pursuit's connection was held on this computer and not in the engine's vault, so every rename was
+refused as unread. The names go into the script as quoted literals (single quotes doubled), since the reader takes no params.
 """
 import json, os, subprocess, sys
 
@@ -16,10 +23,31 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = json.load(open(os.path.join(HERE, "find-references-to-a-files-name.json")))
 
 
-WHERE = {"database": None, "pin": None, "skip": (), "cli": None}
+WHERE = {"database": None, "pin": None, "skip": (), "cli": None, "held": None}
+
+
+def literal(text):
+    return "'" + str(text).replace("'", "''") + "'"
+
+
+def held_sql(database, text, params=None):
+    """Rows from this computer's held-connection reader; params ($1, ...) are text arrays or texts put in as literals."""
+    for at, value in sorted(enumerate(params or [], 1), reverse=True):
+        put = ("array[" + ",".join(literal(v) for v in value) + "]::text[]") if isinstance(value, list) else literal(value)
+        text = text.replace(f"${at}", put)
+    run = subprocess.run(WHERE["held"] + [database + "-connection"], input=text, capture_output=True, text=True, timeout=600)
+    lines = [line for line in run.stdout.splitlines() if line.startswith("{")]
+    if run.returncode != 0:
+        raise RuntimeError(run.stderr.strip()[-300:] or "the held reader did not open it")
+    return [json.loads(line) for line in lines]
 
 
 def sql(database, text, params=None, pin=None):
+    if WHERE["held"] and pin is None:
+        try:
+            return held_sql(database, text, params)
+        except (RuntimeError, OSError, ValueError, subprocess.SubprocessError):
+            pass
     payload = {"database": database, "sql": text}
     if params:
         payload["params"] = params
@@ -67,7 +95,7 @@ def main(names, unread_ok=()):
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        sys.exit("usage: find-references-to-a-files-name.py --cli COMMAND --map DATABASE --pin COMPUTER [--skip PREFIX,PREFIX] [--unread-ok DB,DB] NAME [NAME ...]")
+        sys.exit(__doc__)
     args = sys.argv[1:]
     unread_ok = ()
     while args and args[0].startswith("--") and len(args) > 1:
@@ -83,6 +111,8 @@ if __name__ == "__main__":
             WHERE["skip"] = listed
         elif flag == "--unread-ok":
             unread_ok = listed
+        elif flag == "--held":
+            WHERE["held"] = value.split()
         else:
             sys.exit("unknown flag " + flag)
     if not (WHERE["database"] and WHERE["pin"] and WHERE["cli"] and args):
