@@ -30,6 +30,8 @@ const blockBytes = 2 * 1024 * 1024;
 const runBlocks = 16;
 const windowBlocks = 48;
 const cacheBlocks = 384;
+// How many blocks all readers together may have asked ahead and not yet been served: the rest of the cache keeps blocks served.
+const aheadBlocks = 288;
 const retrySeconds = 300;
 // One attempt is given up only when no byte has come for this long, not when a slow but moving range passes a fixed total.
 // Dec 1 2026, 9:50 PM CST: a 25 s cap on the whole attempt was met twice in a row, then the third attempt answered: 61 s. A call
@@ -253,9 +255,21 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
   }));
   const route = '/' + randomUUID() + '/';
   const cache = new Map(), inFlight = new Map();
+  // Blocks asked ahead for a reader that has not been served them yet. Such a block is never the one let go when the cache is
+  // full, and read-ahead stops asking while they fill `aheadBlocks`. Why (Dec 2 2026, 3:07 AM CST): with many readers at once
+  // (the n x n library), each reader's window filled the shared cache, blocks were let go before their reader came to them and
+  // were read again one by one: 4.1 GB read for 1.9 to 2.1 GB served per recording.
+  const waiting = new Set();
+  let readers = 0;
   function keep(key, bytes) {
     cache.set(key, bytes);
-    while (cache.size > cacheBlocks) cache.delete(cache.keys().next().value);
+    if (cache.size <= cacheBlocks) return;
+    for (const held of cache.keys()) {
+      if (cache.size <= cacheBlocks) break;
+      if (!waiting.has(held)) cache.delete(held);
+    }
+    // A block still awaited is never let go: they are bounded by `aheadBlocks` (each reader's runs shrink as readers grow), so
+    // the cache stays within that much past its size.
   }
 
   // The size comes with the first block, which is kept: no separate one-byte call before the first bytes (it doubled the
@@ -358,18 +372,30 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
   // out as runs. A stretch cut short only by the window waits until it is a whole run (else the window, moving one block at a
   // time, asked one block a call again), unless it holds the block needed now. A failure here is left for the block's own read
   // to meet (and retry) when the reader reaches it.
-  function ahead(record, start, end) {
+  function ahead(record, start, end, asked) {
     const stop = Math.min(end, record.total - 1);
-    const last = Math.min(stop, start + windowBlocks * blockBytes - 1);
+    // The window is shared out: with more readers than the cache holds whole windows for, each looks less far ahead.
+    const share = Math.max(2, Math.min(windowBlocks, Math.floor(aheadBlocks / Math.max(1, readers))));
+    const length = Math.min(runBlocks, share);
+    const last = Math.min(stop, start + share * blockBytes - 1);
     let gap = null, n = 0;
     for (let at = start; ; at += blockBytes) {
       const key = record.identity + ':' + at;
       const open = at <= last && !cache.has(key) && !inFlight.has(key);
       if (open && gap === null) { gap = at; n = 0; }
       if (open) n++;
-      const short = at > last && last < stop && n < runBlocks && gap !== start;
-      if (gap !== null && (!open || n === runBlocks) && !short) {
-        run(record, gap, n);
+      const short = at > last && last < stop && n < length && gap !== start;
+      if (gap !== null && (!open || n === length) && !short) {
+        // A run waits while the blocks already asked ahead fill their share of the cache, unless it holds the block needed now.
+        // Every reader may keep one run going whatever the others hold, so none falls back to one block a call.
+        if (gap === start || asked.size === 0 || waiting.size + n <= aheadBlocks) {
+          for (let block = 0; block < n; block++) {
+            const key = record.identity + ':' + (gap + block * blockBytes);
+            waiting.add(key);
+            asked.add(key);
+          }
+          run(record, gap, n);
+        }
         gap = null;
       }
       if (at > last) break;
@@ -386,6 +412,9 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
         failed: used.filter(record => record.error).length,
         source_bytes: used.reduce((total, record) => total + (record.total ?? 0), 0),
         read_bytes: used.reduce((total, record) => total + record.read, 0),
+        // blocks asked ahead and not yet served, and readers being served now: both fall to 0 when every reader is done
+        ahead_blocks: waiting.size,
+        readers,
       }));
       return;
     }
@@ -422,10 +451,16 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds }) {
         ...(ranged ? { 'content-range': 'bytes ' + first + '-' + end + '/' + record.total } : {}),
       });
       if (request.method === 'GET') {
+        // The blocks this reader asked ahead: each is let go of as it is served, and all of them when the reader goes away.
+        const asked = new Set();
+        readers++;
+        response.once('close', () => { readers--; for (const key of asked) waiting.delete(key); });
         for (let offset = first; offset <= end && !response.destroyed;) {
           const start = offset - offset % blockBytes;
-          ahead(record, start, end);
+          ahead(record, start, end, asked);
           const data = await block(record, start);
+          const key = record.identity + ':' + start;
+          if (asked.delete(key)) waiting.delete(key);
           if (response.destroyed) return;
           const part = data.subarray(offset - start, Math.min(data.length, end - start + 1));
           if (!part.length) throw new Error('The Files range ended early');

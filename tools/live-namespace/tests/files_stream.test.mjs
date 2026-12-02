@@ -135,3 +135,55 @@ test('the direct road is chosen only when the program and a vault reader are her
   assert.equal(roadOf({ FILES_PROGRAM: here, FILES_VAULT_READER: here, FILES_ROAD: 'engine' }).road, 'engine');
   assert.match(roadOf({ HOME: '/h', XDG_STATE_HOME: '/s' }).state, /^\/s\/live-namespace\/reads$/);
 });
+
+test('many readers at once read each byte from Files once: read is within 5% of what was served', async () => {
+  const many = 24, each = 40 * 1024 * 1024 + 777;
+  const ids = [...Array(many).keys()].map(i => '1f:' + i.toString(16).padStart(2, '0').repeat(32));
+  let fetched = 0;
+  const read = async (id, offset, length, limit, onPart) => {
+    await new Promise(resolve => setTimeout(resolve, 10));
+    fetched += length;
+    const bytes = Buffer.alloc(length, ids.indexOf(id));
+    if (!onPart) return { total: each, bytes };
+    for (let at = 0; at < length; at += 1 << 20) onPart(each, bytes.subarray(at, Math.min(length, at + (1 << 20))));
+    return { total: each, bytes: null };
+  };
+  const { server, route } = streamServer({ identities: ids, read });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port + route;
+  try {
+    await Promise.all(ids.map(async (id, at) => {
+      const response = await fetch(base + id, { headers: { range: 'bytes=0-' } });
+      let got = 0;
+      // A slow reader, as a decoder is: the others' read-ahead must not push its blocks out before it reaches them.
+      for await (const piece of response.body) {
+        assert.ok(piece.every(byte => byte === at));
+        got += piece.length;
+        await new Promise(resolve => setImmediate(resolve));
+      }
+      assert.equal(got, each);
+    }));
+    const status = await (await fetch(base + 'status')).json();
+    assert.equal(status.source_bytes, many * each);
+    assert.ok(status.read_bytes <= 1.05 * many * each, `read ${status.read_bytes} for ${many * each} served`);
+    assert.equal(fetched, status.read_bytes);
+  } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('a reader that goes away part way lets go of its read-ahead, and the next reader is served whole', async () => {
+  const { read } = reader({ pause: 20 });
+  await serving(read, async base => {
+    const controller = new AbortController();
+    const response = await fetch(base + identity, { headers: { range: 'bytes=0-' }, signal: controller.signal });
+    await response.body.getReader().read();
+    controller.abort();
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const after = await (await fetch(base + 'status')).json();
+    assert.equal(after.readers, 0);
+    assert.equal(after.ahead_blocks, 0, 'the read-ahead of a reader gone is not held for it');
+    const got = await get(base + identity, `bytes=${20 * 1024 * 1024}-${size - 1}`);
+    assert.ok(got.bytes.equals(source.subarray(20 * 1024 * 1024)));
+    const done = await (await fetch(base + 'status')).json();
+    assert.equal(done.ahead_blocks, 0);
+  });
+});
