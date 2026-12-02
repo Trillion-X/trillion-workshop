@@ -15,6 +15,7 @@
 //       joins?: [{ table, alias, on: [their_column, our_column] }],
 //       points_to: { file, name?, start?, end? }  each { column, alias? } (alias t is the descriptor's own table)
 //       seconds_per_unit?: number               start/end times the unit (0.001 for milliseconds); 1 when absent
+//       only_rows_with?: [column]               columns a row must hold (not null) to belong to the index
 //     }
 //   }
 //
@@ -63,7 +64,7 @@ function searchFunction(where) {
   const facts = ident(where.facts_column, 'kept_vectors.facts_column');
   const kind = ident(where.kind_column, 'kept_vectors.kind_column');
   return `create function pg_temp.search_kept_vectors(queries jsonb, k int, descriptor_kind text, only_ids jsonb) returns setof jsonb language plpgsql as $f$
-declare d record; kv jsonb; j jsonb; joins text; per float8; q text; n bigint;
+declare d record; kv jsonb; j jsonb; joins text; per float8; q text; n bigint; row_filter text; c text;
   ref text; file_ref text; name_ref text; start_ref text; end_ref text;
 begin
   for d in select x.${facts} as facts from ${table} x where x.${kind} = descriptor_kind and x.${facts} ? 'kept_vectors'
@@ -75,6 +76,10 @@ begin
         joins := joins || format(' left join %I %I on %I.%I = t.%I', j->>'table', j->>'alias', j->>'alias', j->'on'->>0, j->'on'->>1);
       end loop;
       per := coalesce((kv->>'seconds_per_unit')::float8, 1);
+      row_filter := '';
+      for c in select * from jsonb_array_elements_text(coalesce(kv->'only_rows_with', '[]'::jsonb)) loop
+        row_filter := row_filter || format(' and t.%I is not null', c);
+      end loop;
       file_ref := format('(%I.%I)::text', coalesce(kv->'points_to'->'file'->>'alias', 't'), kv->'points_to'->'file'->>'column');
       name_ref := case when kv->'points_to' ? 'name' then format('(%I.%I)::text', coalesce(kv->'points_to'->'name'->>'alias', 't'), kv->'points_to'->'name'->>'column') else 'null' end;
       start_ref := case when kv->'points_to' ? 'start' then format('(%I.%I)::text', coalesce(kv->'points_to'->'start'->>'alias', 't'), kv->'points_to'->'start'->>'column') else 'null' end;
@@ -84,13 +89,13 @@ begin
           'start', case when %s ~ '^-?[0-9]+(\\.[0-9]+)?$' then (%s)::float8 * %s end,
           'end', case when %s ~ '^-?[0-9]+(\\.[0-9]+)?$' then (%s)::float8 * %s end,
           'score', 1 - (t.%I <=> $1::vector))
-        from %I t%s where t.%I is not null order by t.%I <=> $1::vector limit $2$q$,
+        from %I t%s where t.%I is not null%s order by t.%I <=> $1::vector limit $2$q$,
         d.facts->>'index_id', coalesce(d.facts->>'place', 'said'), kv->>'id', kv->>'text', file_ref, name_ref,
         start_ref, start_ref, per, end_ref, end_ref, per, kv->>'vector_column',
-        kv->>'table', joins, kv->>'vector_column', kv->>'vector_column');
+        kv->>'table', joins, kv->>'vector_column', row_filter, kv->>'vector_column');
       return query execute q using queries->>(d.facts->>'model_id'), k;
-      execute format('select count(*) from %I t where coalesce((t.%I)::text, '''') <> '''' and (t.%I is null or t.%I is distinct from md5((t.%I)::text))',
-        kv->>'table', kv->>'text', kv->>'vector_column', kv->>'digest_column', kv->>'text') into n;
+      execute format('select count(*) from %I t where coalesce((t.%I)::text, '''') <> '''' and (t.%I is null or t.%I is distinct from md5((t.%I)::text))%s',
+        kv->>'table', kv->>'text', kv->>'vector_column', kv->>'digest_column', kv->>'text', row_filter) into n;
       return next jsonb_build_object('index_id', d.facts->>'index_id', 'missing', n);
     exception when others then
       return next jsonb_build_object('index_id', d.facts->>'index_id', 'error', sqlerrm);
@@ -160,6 +165,9 @@ export async function refreshKeptVectors({ database, computer, index_ids = null,
     if (!encoder) { done.push({ index_id: descriptor.index_id, error: `no text encoder for ${descriptor.model_id} in settings` }); continue; }
     const kv = descriptor.kept_vectors;
     const [t, id, text, vec, digest] = [ident(kv.table, 'table'), ident(kv.id, 'id'), ident(kv.text, 'text'), ident(kv.vector_column, 'vector_column'), ident(kv.digest_column, 'digest_column')];
+    // only_rows_with: the columns a row must hold to belong to this index (a table that keeps other rows too); only
+    // those rows get a vector, so the vector index holds exactly the index's rows.
+    const only = (kv.only_rows_with ?? []).map(column => ` and ${ident(column, 'only_rows_with')} is not null`).join('');
     const began = Date.now();
     await sql({ statements: [
       { sql: `alter table ${t} add column if not exists ${vec} vector(${Number(encoder.dims)}), add column if not exists ${digest} text` },
@@ -167,7 +175,7 @@ export async function refreshKeptVectors({ database, computer, index_ids = null,
     ] }, 'commit');
     let embedded = 0;
     for (;;) {
-      const page = await sql({ sql: `select (${id})::text as id, (${text})::text as text from ${t} where coalesce((${text})::text, '') <> '' and (${vec} is null or ${digest} is distinct from md5((${text})::text)) order by ${id} limit $1`, params: [batch] });
+      const page = await sql({ sql: `select (${id})::text as id, (${text})::text as text from ${t} where coalesce((${text})::text, '') <> '' and (${vec} is null or ${digest} is distinct from md5((${text})::text))${only} order by ${id} limit $1`, params: [batch] });
       if (!page.rows.length) break;
       const vectors = await embedTexts(encoder, page.rows.map(row => row.text), 'document_form', fetchImpl);
       // Each row's digest is of the words that were embedded, so words changed meanwhile are embedded again next time.
