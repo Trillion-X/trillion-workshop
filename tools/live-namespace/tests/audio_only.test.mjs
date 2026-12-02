@@ -15,10 +15,10 @@ const folder = ffmpeg ? mkdtempSync(join(tmpdir(), 'audio-only-')) : null;
 
 /** A recording with a picture and a sound, interleaved, its index at the end (or at the start with `faststart`). The picture is
  *  40 Mbit/s, as a 4K camera's, so the picture's bytes between two sound chunks are more than the stream reads across. */
-function recording(name, { faststart = false, seconds = 8, codec = 'aac' } = {}) {
+function recording(name, { faststart = false, seconds = 8, codec = 'aac', soundLate = 0 } = {}) {
   const file = join(folder, name);
   const made = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=size=1280x720:rate=30:duration=${seconds}`,
-    '-f', 'lavfi', '-i', `sine=frequency=330:sample_rate=48000:duration=${seconds}`, '-f', 'lavfi', '-i',
+    ...(soundLate ? ['-itsoffset', String(soundLate)] : []), '-f', 'lavfi', '-i', `sine=frequency=330:sample_rate=48000:duration=${seconds}`, '-f', 'lavfi', '-i',
     `anoisesrc=color=pink:sample_rate=48000:duration=${seconds}:seed=7`, '-filter_complex', '[1][2]amix=inputs=2[a]',
     '-map', '0:v', '-map', '[a]', '-c:v', 'libx264', '-preset', 'ultrafast', '-b:v', '40M', '-maxrate', '40M', '-bufsize', '80M', '-c:a', codec,
     ...(codec === 'aac' ? ['-b:a', '128k'] : []), ...(faststart ? ['-movflags', '+faststart'] : []), file]);
@@ -68,7 +68,8 @@ async function serving(source, identity, run) {
   try { return await run(base, counted); } finally { server.closeAllConnections(); server.close(); }
 }
 
-for (const [name, options] of [['index at the end', {}], ['index at the start', { faststart: true }]]) {
+for (const [name, options] of [['index at the end', {}], ['index at the start', { faststart: true }],
+  ['sound starting 40 ms after the picture', { soundLate: 0.04 }]]) {
   test(`the sound alone decodes to the same samples as ffmpeg -vn on the recording (${name}), from a fraction of its bytes`,
     { skip: !ffmpeg && 'ffmpeg is not here' }, async () => {
       const file = name.replaceAll(' ', '-') + '.mp4';
@@ -81,14 +82,14 @@ for (const [name, options] of [['index at the end', {}], ['index at the start', 
         assert.ok((await samples(sound)).equals(await samples(recorded)), 'the whole sound');
         assert.ok((await samples(sound, [], ['-ss', '4', '-t', '3'])).equals(await samples(recorded, [], ['-ss', '4', '-t', '3'])),
           'a window cut after decoding');
-        // A window seeked to: the decoder starts at the sound's packet before the place instead of at the picture's key frame, so
-        // its first frame (1,024 samples a channel) differs as AAC's start does, and later samples by at most 1 (the decoder's
-        // state from an earlier start; a decode of the recording itself started at another place differs the same way).
+        // A window seeked to (-ss before -i, as readers seek): on the recording's timeline, so the same samples, bit for bit, at
+        // the same times (0 ms apart), whether the sound starts with the picture or after it.
         const before = counted.bytes;
-        const seeked = await samples(sound, ['-ss', '4', '-t', '3']);
-        const reference = await samples(recorded, ['-ss', '4', '-t', '3']);
-        const gap = apart(seeked, reference, 2 * 2048);
-        assert.ok(gap.same_length && gap.most <= 1, JSON.stringify(gap));
+        for (const at of ['4', '4.5', '0.01']) {
+          const seeked = await samples(sound, ['-ss', at, '-t', '3']);
+          const reference = await samples(recorded, ['-ss', at, '-t', '3']);
+          assert.ok(seeked.equals(reference), `-ss ${at}: ${JSON.stringify(apart(seeked, reference))}`);
+        }
         const all = await (await fetch(sound)).arrayBuffer();
         const sizes = audioOnly(await indexOf(async (at, length) => source.subarray(at, at + length), source.length));
         assert.equal(all.byteLength, sizes.size);

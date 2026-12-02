@@ -101,6 +101,51 @@ export function soundTrack(moov, track = 0) {
  * new moov and the mdat's header, kept in memory) and its `chunks` ({at, sourceAt, length}: where each chunk lies in the new file
  * and in the source), in order.
  */
+/** A full box (version and flags first) of `type` around `fields`, each a 32-bit number. */
+function fullBox(type, version, fields) {
+  const body = Buffer.alloc(4 + 4 * fields.length);
+  body.writeUInt32BE(version << 24 >>> 0, 0);
+  fields.forEach((field, i) => body.writeUInt32BE(field >>> 0, 4 + 4 * i));
+  return box(type, body);
+}
+
+/** The bytes of the placeholder tracks' one sample: none (a sample of a few bytes made ffmpeg try to parse it as a picture and
+ *  say so on every run; a sample of none is placed on the timeline the same and never read). */
+const placeholderBytes = 0;
+
+/**
+ * A track's sample table with one sample of no bytes at `offset`, as long as the track and presented where the track's
+ * first sample is (the same decoding time 0 and composition offset, the same sample description): with the track's own edit list
+ * kept, a reader places it on the timeline exactly where it places the track.
+ */
+function placeholderTable(stbl, offset) {
+  const stts = child(stbl, 'stts'), ctts = child(stbl, 'ctts'), stss = child(stbl, 'stss');
+  let duration = 0;
+  for (let i = 0, n = stts?.body.readUInt32BE(4) ?? 0; i < n; i++) duration += stts.body.readUInt32BE(8 + 8 * i) * stts.body.readUInt32BE(12 + 8 * i);
+  const parts = [box('stsd', child(stbl, 'stsd').body), fullBox('stts', 0, [1, 1, Math.min(duration, 0xffffffff)])];
+  if (ctts && ctts.body.readUInt32BE(4) > 0) parts.push(fullBox('ctts', ctts.body[0], [1, 1, ctts.body.readUInt32BE(12)]));
+  if (stss) parts.push(fullBox('stss', 0, [1, 1]));
+  parts.push(fullBox('stsc', 0, [1, 1, 1, 1]), fullBox('stsz', 0, [placeholderBytes, 1, placeholderBytes]));
+  const co64 = Buffer.alloc(16);
+  co64.writeUInt32BE(1, 4);
+  co64.writeBigUInt64BE(BigInt(offset), 8);
+  parts.push(box('co64', co64));
+  return box('stbl', Buffer.concat(parts));
+}
+
+/**
+ * The sound-only file of a recording: `ftyp` and `moov` are the source's boxes' bytes. Answers its `size`, its `head` (ftyp, the
+ * new moov and the mdat's header, kept in memory) and its `chunks` ({at, sourceAt, length}: where each chunk lies in the new file
+ * and in the source), in order.
+ *
+ * On the recording's timeline: the sound track is kept whole (its edit list, its priming, its times), and every other track of the
+ * recording is kept too, as a placeholder of one sample of no bytes with the track's own edit list, sample description and first
+ * presentation time. A reader then starts the file where it starts the recording (ffmpeg's start time is the earliest track's), so
+ * `-ss T` before `-i` is the same T in both and a sound's time is the picture's time. Why (Dec 2 2026, 3:15 PM CST): with the sound
+ * track alone, a recording whose sound starts 18 ms after its picture started the sound-only file 18 ms later, so every window
+ * seeked to was 18 ms off (the n x n library measured 21 to 48 ms on AAC recordings with its own reader before it applied the edit
+ * list and priming itself).
+ */
 export function audioOnly({ ftyp, moov: moovBytes, track = 0 }) {
   const [moov] = boxesOf(moovBytes);
   if (moov?.type !== 'moov') throw new AudioOnlyRefused('the index is not a moov box');
@@ -108,20 +153,26 @@ export function audioOnly({ ftyp, moov: moovBytes, track = 0 }) {
   const stbl = path(trak, 'mdia', 'minf', 'stbl');
   const chunks = chunksOf(stbl);
   if (!chunks.length) throw new AudioOnlyRefused('the sound track\'s index holds no samples (a recording kept in fragments)');
-  const dataBytes = chunks.reduce((total, chunk) => total + chunk.length, 0);
+  const dataBytes = placeholderBytes + chunks.reduce((total, chunk) => total + chunk.length, 0);
   const offsetBox = child(stbl, 'co64') ?? child(stbl, 'stco');
-  // The new moov: mvhd and the sound track, nothing else (other tracks, iods, udta and meta name things that are not here).
-  const keep = new Set([child(moov, 'mvhd'), trak]);
-  const build = offsets => {
+  // Every other track with a sample table becomes a placeholder; anything else of the moov (iods, udta, meta) names things that
+  // are not here and is left out.
+  const others = moov.children.filter(one => one.type === 'trak' && one !== trak && path(one, 'mdia', 'minf', 'stbl', 'stsd'));
+  const keep = new Set([child(moov, 'mvhd'), trak, ...others]);
+  const build = (offsets, placeholderAt) => {
     const table = Buffer.alloc(8 + 8 * offsets.length);
     table.writeUInt32BE(offsets.length, 4);
     offsets.forEach((offset, i) => table.writeBigUInt64BE(BigInt(offset), 8 + 8 * i));
     const replace = new Map([[offsetBox, box('co64', table)]]);
+    for (const other of others) {
+      const table = path(other, 'mdia', 'minf', 'stbl');
+      replace.set(table, placeholderTable(table, placeholderAt));
+    }
     for (const other of moov.children) if (!keep.has(other)) replace.set(other, null);
     return write(moov, replace);
   };
   const ftypBytes = ftyp ?? box('ftyp', Buffer.from('isom\0\0\x02\0isomiso2mp41', 'latin1'));
-  const moovLength = build(chunks.map(() => 0)).length;
+  const moovLength = build(chunks.map(() => 0), 0).length;
   const large = dataBytes + 8 > 0xffffffff;
   const mdatHead = Buffer.alloc(large ? 16 : 8);
   if (large) {
@@ -132,11 +183,12 @@ export function audioOnly({ ftyp, moov: moovBytes, track = 0 }) {
     mdatHead.writeUInt32BE(dataBytes + 8);
     mdatHead.write('mdat', 4, 'latin1');
   }
-  let at = ftypBytes.length + moovLength + mdatHead.length;
+  const placeholderAt = ftypBytes.length + moovLength + mdatHead.length;
+  let at = placeholderAt + placeholderBytes;
   const placed = chunks.map(chunk => { const one = { at, ...chunk }; at += chunk.length; return one; });
-  const head = Buffer.concat([ftypBytes, build(placed.map(chunk => chunk.at)), mdatHead]);
-  if (head.length !== placed[0]?.at && placed.length) throw new Error('the new moov changed size while it was written');
-  return { size: head.length + dataBytes, head, chunks: placed };
+  const head = Buffer.concat([ftypBytes, build(placed.map(chunk => chunk.at), placeholderAt), mdatHead, Buffer.alloc(placeholderBytes)]);
+  if (head.length !== placed[0].at) throw new Error('the new moov changed size while it was written');
+  return { size: head.length + dataBytes - placeholderBytes, head, chunks: placed };
 }
 
 /**
