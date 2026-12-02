@@ -58,3 +58,22 @@ test('a call the door refuses for its size is refused before it ran (status 2), 
     error.status === 2 && error.message.includes(words) && /before it ran/.test(error.message) && !/may have happened|could not be reached/.test(error.message));
   assert.equal(sent, 1);
 });
+
+test('a refusal for size names the hop that refused, its limit and the size sent, whichever hop it was', async () => {
+  const refusedWith = async (body, statusText = 'Request Entity Too Large') => {
+    const fetchImpl = async () => new Response(body === null ? null : JSON.stringify(body), { status: 413, statusText, headers: body === null ? {} : { 'content-type': 'application/json' } });
+    const client = engineClient({ door, credential, fetchImpl, wait: noWait });
+    return client.rpc('tools/call', { name: 'do_one_thing_in_my_account', arguments: {} }, { idempotent: false }).then(() => assert.fail('it was refused'), error => error);
+  };
+  const said = 'This request is larger than the engine door takes: at most 1114112 bytes in one request.';
+  const engine = await refusedWith({ error: 'request_too_large', said, limit_bytes: 1114112, sent_bytes: 5242880, refused_by: 'the engine door at door.example.test', cause: 'c1' });
+  assert.equal(engine.status, 2);
+  assert.ok(engine.message.endsWith(`${said} (refused by the engine door at door.example.test; limit 1114112 bytes; sent 5242880 bytes)`), engine.message);
+  const front = await refusedWith({ error: 'request_too_large', said: 'Larger than the front door takes.', limit: '4MB', upload_limit: '32MiB', sent_bytes: '5000000', refused_by: 'the front door at door.example.test' });
+  assert.ok(front.message.endsWith('Larger than the front door takes. (refused by the front door at door.example.test; limit 4MB; sent 5000000 bytes)'), front.message);
+  const unsaid = await refusedWith({ error: 'request_too_large', said, limit_bytes: 1114112, sent_bytes: null, refused_by: 'the engine door at door.example.test' });
+  assert.match(unsaid.message, /sent a size it did not give\)$/);
+  const bare = await refusedWith(null);
+  assert.equal(bare.status, 2);
+  assert.match(bare.message, /before it ran, so nothing happened: Request Entity Too Large$/, 'a hop with no words still says the status');
+});

@@ -953,6 +953,18 @@ export function retryGap(retry, attempt, asked = null, random = Math.random) {
  * with one request_key, reused on every retry) and `whoami()` (MCP initialize: the account in result._meta). A refusal
  * names the door: 401 is the door refusing this credential, 404 is a route the door does not serve.
  */
+/** The words of a refusal for size, from the hop that refused (trillion-rust src/calls.rs `too_large_refusal`; a Caddy front door's
+ * handle_errors 413): its own words (`said`, or an older door's `error` words) and, when it named them, which hop refused, its limit
+ * and the size sent. None when the answer carries no words (a hop that answers a bare status): the caller shows the status text.
+ * Dec 2 2026, 4:07 PM CST: a 5 MB step got only "Request Entity Too Large", and nobody could tell the hop, the limit or the size. */
+export function tooLargeWords(body, rules = settings) {
+  if (body === null || typeof body !== 'object') return null;
+  const said = typeof body.said === 'string' ? body.said : typeof body.error === 'string' ? body.error : null;
+  if (said === null || typeof body.refused_by !== 'string') return said;
+  const size = value => (typeof value === 'number' || /^\d+$/.test(String(value ?? '')) ? fill(rules.words.too_large_bytes, { bytes: value }) : value || rules.words.too_large_size_not_given);
+  return fill(rules.words.too_large_named, { said, by: body.refused_by, limit: size(body.limit_bytes ?? body.limit), sent: size(body.sent_bytes) });
+}
+
 export function engineClient({ door, credential, fetchImpl = fetch, rules = settings, wait = pause, random = Math.random, timeoutSeconds = rules.retry.attempt_seconds, renew = null, uploadAt = null, postAt = postNamingHost, say = text => process.stderr.write(`${text}\n`) } = {}) {
   if (!credential?.bearer) throw new CommandError(rules.words.no_credential, { status: 3 });
   const headers = { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${credential.bearer}`, 'user-agent': `${cliName()}-cli` };
@@ -1008,8 +1020,8 @@ export function engineClient({ door, credential, fetchImpl = fetch, rules = sett
       // "could not be reached; it may have happened". Dec 1 2026: a workflow's 1.7 MB tool:ask-a-model call was said to be
       // unreachable, so its step waited for good and its on_failure edge was never taken.
       if (response.status === 413) {
-        const why = await response.json().then(body => body?.error, () => null);
-        throw new CommandError(fill(rules.words.refused_before_running, { which: door.name, why: typeof why === 'string' ? why : response.statusText }),
+        const why = tooLargeWords(await response.json().catch(() => null), rules) ?? response.statusText;
+        throw new CommandError(fill(rules.words.refused_before_running, { which: door.name, why }),
           { status: 2, detail: fill(rules.words.details.refused_before_running, { mcp: door.mcp, status: response.status }) });
       }
       if (passing || !response.ok) throw new CommandError(fill(rules.words.unreachable, { which: door.name }) + maybe, { status: 4, detail: fill(rules.words.details.answered, { mcp: door.mcp, status: response.status }) });
