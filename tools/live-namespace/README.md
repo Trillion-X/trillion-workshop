@@ -121,7 +121,7 @@ shares).
 | `part.json` | The files the app imports from this folder. |
 | `do-work/blake3.mjs`, `do-work/content-chunks-browser.mjs`, `do-work/send-a-file-to-namespace-browser.mjs` | The chunked sender the browser and folder uploaders share (moved from trillion-apps). |
 | `do-work/send-files-from-this-computer.mjs` | Starts `live-namespace send-files` on the computer that holds the files and the program: each held value the settings attach (`<service>-<field>`) is read by the vault reader it is given into a pipe that becomes the program's descriptor, never an argument, variable or file. |
-| `on-a-computer/send-files-settings.json` | The settings of that direct run: the shipped account, key prefix and byte store fields, the rows opened by the run itself (`postgres`, the connection on descriptor 8) and `postgres_connections` for the files in flight. |
+| `on-a-computer/send-files-settings.json` | The settings of that direct run: the shipped account, key prefix and byte store fields, the rows opened by the run itself (`postgres`, the connection on descriptor 8); the run opens a database connection for each call that comes at the same moment and closes the unused ones (`src/store/mod.rs` `Pool`). |
 | `src/serve/send_files.rs` | `send-files`: a list's files a batch at a time: held identities, names (one `get_many` a folder), bytes several at once, the batch's rows as an export through `rows_of_export` and `add_new`, and a read back of each by `find_file`. |
 | `src/account_files/keep_bytes.rs` | `AccountFiles::keep_bytes_of`: one local file's bytes into the store at the layout and keys `write_file` / `write_file_piece` use, answering what its rows say and writing none. |
 | `src/main.rs` | The program: modes `mcp`, `account-files-bind`. |

@@ -406,6 +406,12 @@ impl Link {
         &self.place
     }
 
+    /// Nothing is open or written down on this link: no transaction and no statement waiting to go. A store hands only such a
+    /// link to its next call (src/store/mod.rs `Pool`); any other is closed, and closing ends on the database what was open.
+    pub(super) fn settled(&self) -> bool {
+        !self.in_transaction && self.waiting.is_empty()
+    }
+
     /// Run a statement that answers rows.
     pub fn query(&mut self, sql: &str, params: &[Cell]) -> Result<Vec<Vec<Cell>>, Error> {
         match self.unchanging(Waiting::bound(numbered(self.dialect(), sql, params), params), Want::Rows)? {

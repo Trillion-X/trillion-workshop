@@ -121,6 +121,6 @@ fn on_postgres_a_commit_through_another_connection_wakes_a_wait() {
 #[test]
 fn a_sqlite_store_refuses_a_listening_connection() {
     let store = SqlStore::memory().unwrap();
-    assert!(matches!(store.hearing(live_namespace::store::link::Link::memory().unwrap()), Err(Error::Invalid(..))));
+    assert!(matches!(store.hearing(), Err(Error::Invalid(..))));
 }
 

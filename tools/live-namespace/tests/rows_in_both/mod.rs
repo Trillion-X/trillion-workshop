@@ -53,19 +53,15 @@ pub fn new_database() -> String {
     connection(&database)
 }
 
-/// A connection to a new, empty database of the embedded server.
-pub fn postgres_link() -> Link {
-    Link::postgres(&new_database()).expect("the embedded Postgres answers")
-}
 
 /// The same store opened twice, each over its own connection and hearing the other's commits, as two processes open it.
 pub fn postgres_pair() -> (SqlStore, SqlStore) {
     let database = new_database();
-    let link = || Link::postgres(&database).expect("the embedded Postgres answers");
-    (SqlStore::open(link()).unwrap().hearing(link()).unwrap(), SqlStore::open(link()).unwrap().hearing(link()).unwrap())
+    let store = || SqlStore::postgres(&database).expect("the embedded Postgres answers").hearing().unwrap();
+    (store(), store())
 }
 
 /// A store over each database: (its name, the store).
 pub fn both() -> Vec<(&'static str, SqlStore)> {
-    vec![("sqlite", SqlStore::memory().unwrap()), ("postgres", SqlStore::open(postgres_link()).unwrap())]
+    vec![("sqlite", SqlStore::memory().unwrap()), ("postgres", SqlStore::postgres(&new_database()).unwrap())]
 }

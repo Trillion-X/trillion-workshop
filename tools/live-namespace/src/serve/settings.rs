@@ -57,11 +57,6 @@ pub struct Settings {
     pub site: Option<serde_json::Value>,
     /// The fields of the connections (`files-store`: the byte store; the database's own) and the descriptor each is attached on.
     pub attached: Vec<Attached>,
-    /// How many connections a `postgres` store holds when this run asks more than src/store/links.json's
-    /// `postgres_connections` (a run that sends many files at once, src/serve/send_files.rs: each file in flight waits on its own
-    /// database round trips, about 0.2 s each from this Mac on Dec 1 2026, so files in flight past the connections only queue).
-    #[serde(default)]
-    pub postgres_connections: Option<usize>,
 }
 
 /// Where the person's rows are kept.

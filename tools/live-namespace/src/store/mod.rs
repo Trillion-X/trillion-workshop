@@ -50,9 +50,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::{
     fmt,
-    sync::{Arc, Condvar, Mutex, OnceLock},
-    time::Instant,
+    sync::{
+        atomic::{AtomicUsize, Ordering as AtomicOrdering},
+        Arc, Condvar, Mutex, MutexGuard, OnceLock,
+    },
+    time::{Duration, Instant},
 };
+use zeroize::Zeroizing;
 
 pub const MAX_RECORD_BYTES: usize = 1024 * 1024;
 /// A page's serialized values, in bytes; a page ends before a value that would pass it (the first value is always taken).
@@ -408,23 +412,148 @@ struct Counted {
     rows: Vec<Total>,
 }
 
-/// The connections of one store (src/store/links.json): a call takes the first free one, else waits its turn on the next.
-struct Links {
-    all: Vec<Mutex<Link>>,
-    next: std::sync::atomic::AtomicUsize,
+/// The connections of one store.
+enum Links {
+    /// A SQLite file: its one connection, the file's one writer (a database in memory is that connection alone), each call in turn.
+    One(Mutex<Link>),
+    /// A Postgres database: a connection for each call that is asked at the same moment, opened when a call finds none free (`Pool`).
+    Opened(Arc<Pool>),
 }
 
-/// The pool size of a Postgres store, from src/store/links.json.
+/// The Postgres connections of one store, as many as its calls at one moment need, and no more held while nothing asks.
+///
+/// Why (Dec 1 2026): every store opened a fixed number of connections when it started (src/store/links.json
+/// `postgres_connections`, 6 since Nov 21; a send-files run's settings asked 24) and held all of them, used or not, until its
+/// process ended, with the listener as one more. At 11:02 PM CST the person's database on Elestio held 108 connections of its
+/// 100: 66 from this Mac, 47 of them idle (a send-files run 24, the engine's tunnels for its files sessions 22, a move-many run 6).
+/// The same work on Hetzner held about 8, one store's 6 and its listener: the connection string reaches Postgres directly (no
+/// pooler), and each program started that night (send-files, move-many, import-results) held its own fixed set besides.
+///
+/// So a call takes the connection used last that is free, and opens one more only when every one is busy: as many as the calls
+/// that come together, never a number set ahead. A connection given back waits for the next call; one unused for
+/// src/store/links.json `idle_seconds` is closed, all but the one used last, which stays so the next call does not wait for a
+/// connection to open (TCP, TLS and the login: about 1 s from this Mac). Nothing here limits how many are open at once: the
+/// database owns its limit (`max_connections`), and a call it refuses fails as any connection that cannot open fails.
+struct Pool {
+    /// How every connection of the store is opened. It prints nothing and is wiped when the store goes.
+    connection: Zeroizing<String>,
+    /// The connections no call holds, the one given back last at the end.
+    free: Mutex<Vec<Free>>,
+    /// How long a free connection stays open unused, all but the last one given back.
+    idle: Duration,
+    /// How many connections the store opened in its life (its tests count them).
+    opened: AtomicUsize,
+}
+
+/// A connection no call holds, and when it was given back.
+struct Free {
+    link: Link,
+    since: Instant,
+}
+
+/// How long a Postgres store keeps a connection no call uses, from src/store/links.json.
 #[derive(Deserialize)]
 struct LinkSettings {
-    postgres_connections: usize,
+    idle_seconds: u64,
 }
 const LINK_SETTINGS: &[u8] = include_bytes!("links.json");
 
-/// How many connections a Postgres store opens (src/store/links.json), at least one.
-pub fn postgres_connections() -> usize {
-    static HELD: OnceLock<usize> = OnceLock::new();
-    *HELD.get_or_init(|| serde_json::from_slice::<LinkSettings>(LINK_SETTINGS).expect("src/store/links.json is read once and is valid").postgres_connections.max(1))
+fn idle_from_data() -> Duration {
+    static HELD: OnceLock<u64> = OnceLock::new();
+    Duration::from_secs(*HELD.get_or_init(|| serde_json::from_slice::<LinkSettings>(LINK_SETTINGS).expect("src/store/links.json is read once and is valid").idle_seconds))
+}
+
+impl Pool {
+    /// The connection given back last, or a new one when every connection is held by a call.
+    fn take(&self) -> Result<Link, Error> {
+        if let Some(free) = self.free.lock().map_err(unavailable)?.pop() {
+            return Ok(free.link);
+        }
+        self.open()
+    }
+
+    fn open(&self) -> Result<Link, Error> {
+        let link = Link::postgres(&self.connection)?;
+        self.opened.fetch_add(1, AtomicOrdering::Relaxed);
+        Ok(link)
+    }
+
+    /// A call is done with `link`: it waits for the next call, unless something is left open on it (a transaction a failed call
+    /// did not end, a statement not sent), which closing it ends.
+    fn give_back(&self, link: Link) {
+        if !link.settled() {
+            return;
+        }
+        if let Ok(mut free) = self.free.lock() {
+            free.push(Free { link, since: Instant::now() });
+        }
+    }
+
+    /// Close every free connection unused for `idle`, all but the one given back last. The closing happens after the list is let
+    /// go, so no call waits on it.
+    fn close_idle(&self) {
+        let closing: Vec<Free> = match self.free.lock() {
+            Ok(mut free) => {
+                let now = Instant::now();
+                let keep_last = free.len().saturating_sub(1);
+                let stale = free[..keep_last].iter().take_while(|free| now.duration_since(free.since) >= self.idle).count();
+                free.drain(..stale).collect()
+            }
+            Err(_) => Vec::new(),
+        };
+        drop(closing);
+    }
+
+    /// Close idle connections every `idle` until the store is gone.
+    fn keep_closing_idle(pool: &Arc<Self>) -> Result<(), Error> {
+        let (watched, every) = (Arc::downgrade(pool), pool.idle.max(Duration::from_millis(10)));
+        std::thread::Builder::new()
+            .name("store-closes-idle".into())
+            .spawn(move || loop {
+                std::thread::sleep(every);
+                match watched.upgrade() {
+                    Some(pool) => pool.close_idle(),
+                    None => return,
+                }
+            })
+            .map(|_| ())
+            .map_err(unavailable)
+    }
+}
+
+/// A connection a call holds: the file's one connection, or a Postgres connection given back to the store when the call is done.
+enum Taken<'a> {
+    One(MutexGuard<'a, Link>),
+    Opened { pool: &'a Pool, link: Option<Link> },
+}
+
+impl std::ops::Deref for Taken<'_> {
+    type Target = Link;
+    fn deref(&self) -> &Link {
+        match self {
+            Taken::One(link) => link,
+            Taken::Opened { link, .. } => link.as_ref().expect("a taken connection is held until it is given back"),
+        }
+    }
+}
+
+impl std::ops::DerefMut for Taken<'_> {
+    fn deref_mut(&mut self) -> &mut Link {
+        match self {
+            Taken::One(link) => link,
+            Taken::Opened { link, .. } => link.as_mut().expect("a taken connection is held until it is given back"),
+        }
+    }
+}
+
+impl Drop for Taken<'_> {
+    fn drop(&mut self) {
+        if let Taken::Opened { pool, link } = self {
+            if let Some(link) = link.take() {
+                pool.give_back(link);
+            }
+        }
+    }
 }
 
 fn unavailable<E>(_: E) -> Error {
@@ -432,43 +561,53 @@ fn unavailable<E>(_: E) -> Error {
 }
 
 impl SqlStore {
-    /// The rows in `link`'s database, its tables made when they are not there.
+    /// The rows in a SQLite file, its tables made when they are not there.
     pub fn open(link: Link) -> Result<Self, Error> {
-        Self::open_many(vec![link])
+        if link.dialect() != Dialect::Sqlite {
+            return Err(Error::Invalid("a Postgres store is opened from its connection string (SqlStore::postgres)", crate::cause!()));
+        }
+        let place = link.place().to_owned();
+        Self::prepared(Links::One(Mutex::new(link)), Dialect::Sqlite, place)
     }
 
-    /// The rows in one database over several connections to it, each call on a free one (src/store/links.json); a SQLite
-    /// store, which has one writer, is refused more than one.
-    pub fn open_many(links: Vec<Link>) -> Result<Self, Error> {
-        let first = links.first().ok_or(Error::Invalid("a store needs a connection", crate::cause!()))?;
-        let (dialect, place) = (first.dialect(), first.place().to_owned());
-        if links.len() > 1 && (dialect != Dialect::Postgres || links.iter().any(|link| link.dialect() != Dialect::Postgres)) {
-            return Err(Error::Invalid("only a Postgres store holds more than one connection", crate::cause!()));
-        }
-        let links = Links { all: links.into_iter().map(Mutex::new).collect(), next: Default::default() };
+    /// The rows in the Postgres database `connection` names (`postgresql://user:password@host:port/database`), its tables made
+    /// when they are not there. One connection is opened now, so a database that cannot be reached is known at once; each other
+    /// one is opened when calls come together, and closed when unused (`Pool`).
+    pub fn postgres(connection: &str) -> Result<Self, Error> {
+        Self::postgres_idle(connection, idle_from_data())
+    }
+
+    fn postgres_idle(connection: &str, idle: Duration) -> Result<Self, Error> {
+        let pool = Arc::new(Pool { connection: Zeroizing::new(connection.to_owned()), free: Mutex::default(), idle, opened: AtomicUsize::new(0) });
+        let first = pool.open()?;
+        let place = first.place().to_owned();
+        pool.give_back(first);
+        Pool::keep_closing_idle(&pool)?;
+        Self::prepared(Links::Opened(pool), Dialect::Postgres, place)
+    }
+
+    fn prepared(links: Links, dialect: Dialect, place: String) -> Result<Self, Error> {
         let counted = Arc::new(Mutex::new(vec![None; declared().totals.len()]));
         let store = Self { links: Arc::new(links), dialect, place, signal: Arc::default(), counted };
         store.prepare()?;
         Ok(store)
     }
 
-    /// A free connection, or, when every one is busy, the next in turn once it is free.
-    fn link(&self) -> Result<std::sync::MutexGuard<'_, Link>, Error> {
-        for link in &self.links.all {
-            if let Ok(free) = link.try_lock() {
-                return Ok(free);
-            }
+    /// A connection for one call: the file's, in turn; or a free Postgres one, else a new one.
+    fn link(&self) -> Result<Taken<'_>, Error> {
+        match self.links.as_ref() {
+            Links::One(link) => Ok(Taken::One(link.lock().map_err(unavailable)?)),
+            Links::Opened(pool) => Ok(Taken::Opened { pool, link: Some(pool.take()?) }),
         }
-        let turn = self.links.next.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % self.links.all.len();
-        self.links.all[turn].lock().map_err(unavailable)
     }
 
-    /// The same store, woken by every commit to its database from any process: `listener` is a second connection to the same
-    /// Postgres database, kept by one thread that only listens. A SQLite store has no other process to hear and refuses one.
-    pub fn hearing(self, mut listener: Link) -> Result<Self, Error> {
-        if self.dialect != Dialect::Postgres || listener.dialect() != Dialect::Postgres {
+    /// The same store, woken by every commit to its database from any process: one more connection to the same Postgres
+    /// database, kept by one thread that only listens. A SQLite store has no other process to hear and refuses one.
+    pub fn hearing(self) -> Result<Self, Error> {
+        let Links::Opened(pool) = self.links.as_ref() else {
             return Err(Error::Invalid("only a Postgres store hears other processes' changes", crate::cause!()));
-        }
+        };
+        let mut listener = pool.open()?;
         listener.listen(CHANNEL)?;
         let signal = self.signal.clone();
         // The listener opens its connection again when it ends (link.rs); while it cannot, it is asked again each second.
@@ -1306,7 +1445,7 @@ mod tests {
         let schema = format!("t{}_{}", std::process::id(), NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
         Link::postgres(&connection).unwrap().batch(&format!("CREATE SCHEMA {schema}")).unwrap();
         let joiner = if connection.contains('?') { '&' } else { '?' };
-        SqlStore::open(Link::postgres(&format!("{connection}{joiner}options=-c%20search_path%3D{schema}")).unwrap()).unwrap()
+        SqlStore::postgres(&format!("{connection}{joiner}options=-c%20search_path%3D{schema}")).unwrap()
     }
 
     fn put(store: &SqlStore, scope: &str, id: &str, expected: i64, key: &str, value: Value) -> Result<Change, Error> {
@@ -1353,14 +1492,78 @@ mod tests {
         assert!(store.stamps(&[]).unwrap().is_empty());
     }
 
-    /// A SQLite store, which has one writer, refuses a second connection; a pool of one is the store it always was, and the
-    /// Postgres pool size is DATA (src/store/links.json), at least one.
+    /// A SQLite store keeps its one connection, and a Postgres link is never opened as one (a Postgres store opens its own from
+    /// its connection string); how long a Postgres store keeps an unused connection is DATA (src/store/links.json).
     #[test]
     fn a_sqlite_store_keeps_one_connection() {
-        assert!(SqlStore::open_many(vec![Link::memory().unwrap(), Link::memory().unwrap()]).is_err());
-        assert!(SqlStore::open_many(Vec::new()).is_err());
-        assert!(SqlStore::open_many(vec![Link::memory().unwrap()]).is_ok());
-        assert!(postgres_connections() >= 1);
+        let store = SqlStore::open(Link::memory().unwrap()).unwrap();
+        assert!(matches!(store.links.as_ref(), Links::One(_)));
+        assert!(matches!(store.hearing(), Err(Error::Invalid(..))));
+        assert!(idle_from_data() > Duration::ZERO);
+    }
+
+    /// The Postgres sessions this program has open on `connection`'s database, as the database counts them.
+    fn sessions(connection: &str) -> i64 {
+        let mut counter = postgres::Client::connect(connection, postgres::NoTls).unwrap();
+        counter.query_one("SELECT count(*) FROM pg_stat_activity WHERE application_name = 'live-namespace'", &[]).unwrap().get(0)
+    }
+
+    /// Wait until the database counts `want` sessions of this program (a closed connection's session ends a moment later).
+    fn sessions_become(connection: &str, want: i64) -> i64 {
+        let until = Instant::now() + Duration::from_secs(10);
+        loop {
+            let now = sessions(connection);
+            if now == want || Instant::now() > until {
+                return now;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    /// Many calls one after another reuse one connection; calls that come together open one each, never a number set ahead; once
+    /// they are done the unused ones close, all but the one used last, and the next calls reuse it (Dec 1 2026: every store held a
+    /// fixed 6, a send-files run 24, from start to end, and this Mac's programs held 47 idle sessions of the database's 100).
+    #[test]
+    fn a_postgres_store_opens_a_connection_a_call_at_once_and_closes_the_unused() {
+        let mut database = postgresql_embedded::blocking::PostgreSQL::new(postgresql_embedded::Settings { timeout: None, ..Default::default() });
+        database.setup().unwrap();
+        database.start().unwrap();
+        let settings = database.settings();
+        let connection = format!("postgresql://{}:{}@127.0.0.1:{}/postgres?sslmode=disable", settings.username, settings.password, settings.port);
+        let idle = Duration::from_millis(300);
+        let store = SqlStore::postgres_idle(&connection, idle).unwrap().hearing().unwrap();
+        let Links::Opened(pool) = store.links.as_ref() else { panic!("a Postgres store opens its connections itself") };
+        let opened = || pool.opened.load(AtomicOrdering::Relaxed);
+        assert_eq!((opened(), sessions(&connection)), (2, 2), "one connection for calls and the listener");
+
+        for at in 0..200 {
+            put(&store, "@namespace/names/a/", &format!("x{at}"), 0, &format!("k{at}"), json!({"name": format!("/a/x{at}")})).unwrap();
+            store.stamp("@namespace/names/a/").unwrap();
+        }
+        assert_eq!(opened(), 2, "400 calls one after another open no connection");
+        assert_eq!(sessions(&connection), 2);
+
+        let calls = 8;
+        let held: Vec<Taken<'_>> = (0..calls).map(|_| store.link().unwrap()).collect();
+        assert_eq!(opened(), 1 + calls, "calls that come together open one each beside the one that was free");
+        assert_eq!(sessions(&connection), 1 + calls as i64);
+        drop(held);
+        std::thread::sleep(idle * 3);
+        assert_eq!(sessions_become(&connection, 2), 2, "the unused ones close, all but the one used last, and the listener stays");
+        assert_eq!(pool.free.lock().unwrap().len(), 1);
+
+        let before = opened();
+        for at in 0..50 {
+            store.get("@namespace/names/a/", &format!("x{at}")).unwrap();
+        }
+        assert_eq!(opened(), before, "the one kept answers the next calls");
+
+        let mut open = store.link().unwrap();
+        open.begin().unwrap();
+        drop(open);
+        assert_eq!(sessions_become(&connection, 1), 1, "a connection given back inside a transaction is closed, never handed on");
+        drop(store);
+        let _ = database.stop();
     }
 
     #[test]

@@ -28,8 +28,9 @@ implementation, over SQLite (a file of the person's own) or Postgres (the person
 | `Rows::changes` | `(&[prefix], after, limit) -> Page<Changed, i64>` | The rows and tombstones of some scopes whose last change is after a number, in change order; a cursor never expires |
 | `Rows::minted` | `(&[prefix], minted) -> Option<(scope, Record)>` | The live row holding a minted id (tables.json `minted`, the stable `item` of names and folders) |
 | `Rows::wait_for_order` | `(after, until) -> i64` | Holds until a change past `after` commits (this process at once; on Postgres any process, by `NOTIFY` heard on the connection `SqlStore::hearing` gives) or `until` |
-| `SqlStore::open` / `memory` | `(Link)` / `()` | Rows in a database, its tables made when they are not there / rows that live as long as the store |
-| `SqlStore::open_many` / `postgres_connections` | `(Vec<Link>)` / `()` | The same rows over several connections to one Postgres database, each call on a free one / how many a store opens (`links.json`, 6); a SQLite store keeps one |
+| `SqlStore::open` / `memory` | `(Link)` / `()` | Rows in a SQLite file, its tables made when they are not there, over its one connection / rows that live as long as the store |
+| `SqlStore::postgres` | `(connection)` | Rows in a Postgres database: one connection opened at once, one more only when a call finds every one held, and a connection unused for `links.json` `idle_seconds` (30) closed, all but the one used last; no number of connections is set ahead |
+| `SqlStore::hearing` | `()` | The same store with one more connection that listens for every other process's commits (Postgres only) |
 
 ## How it works
 

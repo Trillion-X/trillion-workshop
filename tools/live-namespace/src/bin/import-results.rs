@@ -13,7 +13,7 @@
 use live_namespace::{
     account_files::import_results::{count_value, rows_of_result},
     secrets::{held_name, Held},
-    store::{link::Link, postgres_connections, Mutation, Rows, SqlStore},
+    store::{Mutation, Rows, SqlStore},
 };
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, io::BufRead, process::ExitCode};
@@ -41,9 +41,8 @@ fn run(args: &[String]) -> Result<(), String> {
     let held = Held::from_descriptors(&[("own-rows-postgres", "connection", fd)]).map_err(|error| format!("{error:?}"))?;
     let name = held_name("own-rows-postgres", "connection").map_err(|error| format!("{error:?}"))?;
     let login = held.plain(&name).map_err(|_| "the database login is not attached on the descriptor".to_owned())?;
-    let links = (0..postgres_connections().max(1)).map(|_| Link::postgres(login.as_str())).collect::<Result<Vec<_>, _>>().map_err(|error| format!("{error:?}"))?;
+    let store = SqlStore::postgres(login.as_str()).map_err(|error| format!("{error:?}"))?;
     drop(login);
-    let store = SqlStore::open_many(links).map_err(|error| format!("{error:?}"))?;
 
     let file = std::fs::File::open(&from).map_err(|error| format!("{from}: {error}"))?;
     let mut lines = std::io::BufReader::new(file).lines().enumerate().skip(start).peekable();
