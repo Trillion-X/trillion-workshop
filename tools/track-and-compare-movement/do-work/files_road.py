@@ -65,7 +65,22 @@ def keep_dated(call, path, original, media_type, day=None, tries=4, piece=MAX_PI
     unless given), named once by Files, which adds - and the identity's first 8 hex before the ending when other bytes
     already hold that name that day. (identity, the name Files set), or None."""
     day = day or time.strftime("%Y-%m-%d")
-    return keep_named(call, path, f"/{day}/{os.path.basename(original)}", media_type, once=True, tries=tries, piece=piece)
+    plain = f"/{day}/{os.path.basename(original)}"
+    want = blake3_identity(path)
+    holder = _op(call, "find_file", {"name_or_identity": plain})
+    held_by = holder.get("identity") if holder.get("names") else None
+    # Many results made the same day share one original name; asking each for the plain name makes every finish wait on
+    # that one name. When other bytes already hold it, the rule's answer is known: ask that name, still set once.
+    asked = with_identity(plain, want) if held_by and held_by != want else plain
+    return keep_named(call, path, asked, media_type, once=True, tries=tries, piece=piece)
+
+
+def with_identity(name, identity):
+    """/{day}/{stem}-{first 8 hex of the identity}{ending}: the Files rule's name when other bytes hold the plain one."""
+    folder, original = name.rsplit("/", 1)
+    stem, dot, ending = original.rpartition(".")
+    stem, ending = (stem, dot + ending) if stem else (original, "")
+    return f"{folder}/{stem}-{identity.split(':', 1)[-1][:8]}{ending}"
 
 
 def keep_named(call, path, name, media_type, once=False, tries=4, piece=MAX_PIECE):

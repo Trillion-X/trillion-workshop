@@ -32,10 +32,12 @@ elif name == "write_file_piece":
         out = {"code": "wrong_offset", "next_offset": have}
     else:
         open(data, "ab").write(open(upload, "rb").read()); out = {"next_offset": os.path.getsize(data)}
+elif name == "find_file":
+    out = {"names": [a["name_or_identity"]], "identity": "1f:other"} if os.environ.get("FAKE_HELD") else {}
 elif name == "write_file_finish":
     ident = subprocess.run(["b3sum", "--no-names", data], capture_output=True, text=True).stdout.strip()
     out = {"identity": "1f:" + ident}
-    if os.environ.get("FAKE_HELD"):     # Files already holds the plain name with other bytes: it adds the 8 hex
+    if os.environ.get("FAKE_HELD") and ident[:8] not in a["name"]:   # other bytes hold the plain name: Files adds the 8 hex
         out["name"] = a["name"].replace(".json", "-" + ident[:8] + ".json")
 print(json.dumps({"result": {"structuredContent": out}}))
 '''
@@ -84,9 +86,22 @@ class KeepAnySize(unittest.TestCase):
                                             day="2026-12-02")
             finally:
                 del os.environ["FAKE_HELD"]
-            start = [json.loads(line) for line in open(os.path.join(d, "calls.jsonl"))][0]
-        self.assertEqual((start["asked"], start["once"]), ("/2026-12-02/descriptor.json", True))
-        self.assertEqual(got[1], f"/2026-12-02/descriptor-{got[0][3:11]}.json")   # the name Files set, not the asked one
+            start = [c for c in map(json.loads, open(os.path.join(d, "calls.jsonl"))) if c["name"] == "write_file_start"][0]
+        # other bytes hold the plain name: the rule's name is asked at once (no wait on the plain name), set once
+        self.assertEqual((start["asked"], start["once"]), (f"/2026-12-02/descriptor-{got[0][3:11]}.json", True))
+        self.assertEqual(got[1], f"/2026-12-02/descriptor-{got[0][3:11]}.json")
+
+    def test_a_dated_keep_asks_the_plain_name_when_no_other_bytes_hold_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            stand_in = os.path.join(d, "engine.py")
+            open(stand_in, "w").write(STAND_IN)
+            path = os.path.join(d, "made.json")
+            open(path, "w").write("{}")
+            os.environ["FAKE_FILES"] = d
+            got = files_road.keep_dated([sys.executable, stand_in], path, "descriptor.json", "application/json",
+                                        day="2026-12-02")
+            start = [c for c in map(json.loads, open(os.path.join(d, "calls.jsonl"))) if c["name"] == "write_file_start"][0]
+        self.assertEqual((start["asked"], start["once"], got[1]), ("/2026-12-02/descriptor.json", True, "/2026-12-02/descriptor.json"))
 
 
 if __name__ == "__main__":
