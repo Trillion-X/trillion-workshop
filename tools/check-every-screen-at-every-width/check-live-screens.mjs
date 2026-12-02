@@ -12,16 +12,20 @@
 // NON-NEGOTIABLE INVARIANTS
 //   1. Measures only. A page is never passed or failed here, and no threshold is named here.
 //   2. Every view of a page is a cold load in a new browser context, so nothing of one view is cached into another.
-//   3. The pictures are the person's own: each is kept in their Files under /live-screens/<run>/ through the run's files right
-//      (read-data/whole-file.mjs writeWholeFile), and returned by its 1f: identity. A picture the files right cannot keep is
-//      returned as base64 only when it is at most inline_png_bytes, and the answer says why it was not kept.
+//   3. The pictures are the person's own: each is kept in their Files as /{YYYY-MM-DD}/{its file name} (the day it was taken,
+//      this computer's time zone; a name that day already holds for other bytes gets - and the first 8 hex of the identity
+//      before .png; Files' name rule, Dec 1 2026) through the run's files right (read-data/whole-file.mjs writeWholeFile), and
+//      returned by its 1f: identity and name. The run is never in the name: it is a fact. When the input gives keep_as
+//      { owner, kind }, the answer's `things` lists one row a picture for workflow:keep-many-things (facts: group = the run,
+//      check_run, page, view, side), which the calling workflow keeps. A picture the files right cannot keep is returned as
+//      base64 only when it is at most inline_png_bytes, and the answer says why it was not kept.
 //   4. A sign-in is the owner's handoff: its cookies are added to the page's context and never printed, returned, logged or
 //      put in a failure. A URL in the report has its query and fragment removed, where a sign-in token would sit.
 //   5. A view not begun by `until` is answered as skipped with its reason, never started late.
 //   6. Pages are opened by a browser that goes where the page sends its requests, as a phone's does; nothing here names a page.
 //
 // SHAPE
-//   checkLiveScreens({ pages, views?, until? }, host) -> { run, seconds, pages: [{ id, views: [{ view, new, old?, taps? }] }] }
+//   checkLiveScreens({ pages, views?, until?, keep_as? }, host) -> { run, seconds, pages: [{ id, views: [{ view, new, old?, taps? }] }], things? }
 //     pages   [{ id, url, old_url?, sign_in?, reach?, ready?, finds?, taps? }]: id is a name for the page; url is the address a person opens;
 //             old_url is the address of the old way, measured the same way; sign_in is { kind: 'held-session' } (the cookies of
 //             the page's origin, read from the proof session the signed-in row mounts on fd 4); ready is a CSS selector that must be visible before the page is usable;
@@ -53,7 +57,6 @@ const EXPECT_KEYS = ['appears', 'text', 'url_changes', 'changes'];
 const LIST_LIMIT = 20;
 const TEXT_LIMIT = 300;
 const POLL_MS = 50;
-const SHOT_FOLDER = '/live-screens';
 
 function refuse(message) {
   return Object.assign(new Error(message), { code: 'refused' });
@@ -331,11 +334,29 @@ const sinceBegan = (live, value, began) => (live && typeof value === 'number' ? 
 
 // A picture kept in the person's Files under its name, or else returned inline when it is small enough; the identity is the
 // BLAKE3 of the exact bytes, the same whether or not the picture was kept.
-export async function keepPicture(host, name, bytes) {
+// The day a picture is taken, on this computer's clock and in its time zone.
+export const dayOf = (when = new Date()) => `${when.getFullYear()}-${String(when.getMonth() + 1).padStart(2, '0')}-${String(when.getDate()).padStart(2, '0')}`;
+
+// The Files name a picture is kept under: /{day}/{file name}, or the file name with - and the identity's first 8 hex before its
+// ending when that day's name already holds other bytes. A file name given with folders keeps only its last part.
+export async function pictureName(host, fileName, picture, day = dayOf()) {
+  const file = String(fileName).split('/').pop();
+  const plain = `/${day}/${file}`;
+  let held = null;
+  try { held = await host.files('find_file', { name_or_identity: plain }); } catch { held = null; }
+  if (!held) return { name: plain, held: false };
+  if (JSON.stringify(held).includes(picture)) return { name: plain, held: true };
+  const dot = file.lastIndexOf('.');
+  const hex = picture.slice(3, 11);
+  return { name: `/${day}/${dot > 0 ? `${file.slice(0, dot)}-${hex}${file.slice(dot)}` : `${file}-${hex}`}`, held: false };
+}
+
+export async function keepPicture(host, fileName, bytes, day = dayOf()) {
   const picture = makeHashCodeHexFromBytes(bytes);
   try {
-    await writeWholeFile(host, name, bytes, { mediaType: 'image/png' });
-    return { picture, picture_kept: true };
+    const { name, held } = await pictureName(host, fileName, picture, day);
+    if (!held) await writeWholeFile(host, name, bytes, { mediaType: 'image/png' });
+    return { picture, picture_kept: true, picture_name: name };
   } catch (error) {
     const reason = clip(error?.code ?? error?.message ?? 'keep_failed');
     if (bytes.length <= LIVE.inline_png_bytes) return { picture, picture_kept: false, reason, png_base64: bytes.toString('base64') };
@@ -379,7 +400,7 @@ async function runTap({ page, startUrl, reach, tap, index, name, run, keep }) {
   const elapsed = Date.now() - began;
   const worked = missed.length === 0;
   const bytes = await page.screenshot({ type: 'png', caret: 'hide' }).catch(() => null);
-  const shot = bytes ? await keep(`${SHOT_FOLDER}/${run}/${name}-tap-${index + 1}-${slugOf(tap.name, 'tap')}.png`, bytes) : { picture: null, picture_kept: false, reason: 'no_picture' };
+  const shot = bytes ? await keep(`${name}-tap-${index + 1}-${slugOf(tap.name, 'tap')}.png`, bytes) : { picture: null, picture_kept: false, reason: 'no_picture' };
   if (page.url() !== before.url) {
     await page.goto(startUrl, { waitUntil: 'commit', timeout: LIVE.navigation_within_ms }).catch(() => {});
     await waitForUsable(page);
@@ -469,7 +490,7 @@ async function measureSide({ browser, url, view, signIn, ready, reach = [], name
     const live = after ?? before;
     const found = finds.length > 0 && !error ? (captureChanged
       ? finds.map(find => ({ ...find, found: null, rendered: null, error: 'capture_changed' })) : after.finds) : null;
-    const shot = bytes ? await keep(`${SHOT_FOLDER}/${run}/${name}.png`, bytes) : { picture: null, picture_kept: false, reason: 'no_picture' };
+    const shot = bytes ? await keep(`${name}.png`, bytes) : { picture: null, picture_kept: false, reason: 'no_picture' };
     const side = {
       status,
       // Every time is from the moment the page was asked for, to the document the person ends on.
@@ -505,6 +526,28 @@ async function measureSide({ browser, url, view, signIn, ready, reach = [], name
   }
 }
 
+// keep_as: { owner, kind } of the things rows the pictures are kept as; both are lower-case words (a database owner and a kind).
+function keepAsOf(keepAs) {
+  if (keepAs === undefined) return null;
+  const word = /^[a-z][a-z0-9_]*$/;
+  if (!keepAs || !word.test(keepAs.owner ?? '') || !word.test(keepAs.kind ?? '')) throw refuse('keep_as is { owner, kind }, each lower-case words.');
+  return { owner: keepAs.owner, kind: keepAs.kind };
+}
+
+// One row a kept picture for workflow:keep-many-things: the run is the group, never part of the name. The file name the run gave
+// the picture (<page>-<view>-<side>[-tap-N-<tap>].png) is kept as a fact.
+export function thingsOf(shots, run, { owner, kind }) {
+  const seen = new Set();
+  return shots.filter(shot => !seen.has(shot.picture) && seen.add(shot.picture)).map(shot => {
+    const words = shot.file.replace(/\.png$/, '');
+    return {
+      owner, kind, id: `thing:${owner}:${kind}:${shot.picture.slice(3, 35)}`, title: shot.file, identity: shot.picture, name: shot.picture_name,
+      facts: { group: run, check_run: run, file_name: shot.file, taken_on: shot.picture_name?.split('/')[1] ?? null, ...(words.includes('-tap-') ? { tap: words.split('-tap-')[1] } : {}) },
+      state: 'working', made_by: 'tool:check-live-screens',
+    };
+  });
+}
+
 /** The signed-in row's entry: every page signs in, so a page left without sign_in is refused rather than measured signed out. */
 export async function checkLiveScreensSignedIn(input = {}, host, deps) {
   const unsigned = (Array.isArray(input?.pages) ? input.pages : []).filter(page => page?.sign_in === undefined).map(page => page?.id);
@@ -515,10 +558,18 @@ export async function checkLiveScreensSignedIn(input = {}, host, deps) {
 }
 
 /** Every page at every view on a real browser, measured and pictured; see the header for the shapes. */
-export async function checkLiveScreens(input = {}, host, { keep = (name, bytes) => keepPicture(host, name, bytes), readHeld = readHeldSessions, capture = page => page.screenshot({ type: 'png', caret: 'hide' }) } = {}) {
+export async function checkLiveScreens(input = {}, host, { keep: keepOne = (name, bytes) => keepPicture(host, name, bytes), readHeld = readHeldSessions, capture = page => page.screenshot({ type: 'png', caret: 'hide' }) } = {}) {
   const plan = planOf(input);
+  const keepAs = keepAsOf(input?.keep_as);
   const started = Date.now();
   const run = randomUUID().slice(0, 8);
+  // Every kept picture, with the file name it was taken as, so the answer can list one things row each.
+  const shots = [];
+  const keep = async (fileName, bytes) => {
+    const shot = await keepOne(fileName, bytes);
+    if (shot?.picture_kept && shot.picture) shots.push({ file: fileName, ...shot });
+    return shot;
+  };
   // The held session is read once, before a browser starts, and each signed-in address takes its own origin's cookies; an origin
   // the session does not hold refuses the run here rather than measuring a signed-out screen as if it were signed in.
   const signing = plan.pages.filter(page => page.signIn);
@@ -557,7 +608,9 @@ export async function checkLiveScreens(input = {}, host, { keep = (name, bytes) 
       }
       pages.push({ id: page.id, views });
     }
-    return { run, seconds: Math.round((Date.now() - started) / 100) / 10, pages };
+    const answer = { run, seconds: Math.round((Date.now() - started) / 100) / 10, pages };
+    if (keepAs) answer.things = thingsOf(shots, run, keepAs);
+    return answer;
   } finally {
     await browser.close().catch(() => {});
   }

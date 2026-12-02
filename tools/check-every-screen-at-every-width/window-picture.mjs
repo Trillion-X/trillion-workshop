@@ -14,7 +14,7 @@
 // SHAPE
 //   windowPicture({ owner, name, keep }) -> { window: { id, name, width, height }, picture, picture_kept, ... } | { error, reason }
 //     owner  the process name the window server lists (e.g. "Trillion")
-//     name   the Files name the picture is kept under when keep is given
+//     name   the file name the picture is kept as when keep is given (keep dates it: /{YYYY-MM-DD}/{name})
 //     keep   (name, bytes) -> { picture, picture_kept, ... } (the live pages' keepPicture)
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -48,7 +48,7 @@ export async function windowsOf(owner, { exec = run } = {}) {
   return JSON.parse(out).filter(window => window.onscreen && window.layer === 0).sort((a, b) => b.width * b.height - a.width * a.height);
 }
 
-export async function windowPicture({ owner = 'Trillion', name = `/live-screens/window-${owner.toLowerCase()}.png`, keep }, { exec = run } = {}) {
+export async function windowPicture({ owner = 'Trillion', name = `window-${owner.toLowerCase()}.png`, keep }, { exec = run } = {}) {
   if (typeof owner !== 'string' || !owner) throw refuse('refused', 'owner is the process name the window server lists.');
   const [main] = await windowsOf(owner, { exec });
   if (!main) return { error: 'no_window', reason: `${owner} has no window on screen.` };

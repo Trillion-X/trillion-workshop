@@ -4,7 +4,8 @@
  "lists": [],
  "no_lists_because": "Its only state is vault values (proof-sessions, proof-sign-in-code), never rows; the proof accounts are the Workshop DATA proof-accounts.json.",
  "workflows": [
-  "workflow:keep-the-proof-sessions-signed-in"
+  "workflow:keep-the-proof-sessions-signed-in",
+  "workflow:keep-many-things"
  ],
  "tools": [
   "tool:check-live-screens-signed-in",

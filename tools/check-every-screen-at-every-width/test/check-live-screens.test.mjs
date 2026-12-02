@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import test, { after, before } from 'node:test';
 import { writeFile } from 'node:fs/promises';
-import { addressOf, checkLiveScreens, checkLiveScreensSignedIn, keepPicture, planOf } from '../check-live-screens.mjs';
+import { addressOf, checkLiveScreens, checkLiveScreensSignedIn, keepPicture, planOf, thingsOf } from '../check-live-screens.mjs';
 import { windowPicture } from '../window-picture.mjs';
 
 const pageOf = (body, script = '') => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>fixture</title></head><body style="margin:0;padding:16px;font:16px sans-serif"><main id="app">${body}</main><script>${script}</script></body></html>`;
@@ -131,7 +131,7 @@ test('a page that answers is measured, pictured, and its tap is worked when the 
   assert.equal(view.taps[1].worked, false);
   assert.match(view.taps[1].detail, /did not happen/);
   assert.equal(kept.length, 3, 'one picture of the page and one of each tap');
-  assert.match(kept[0].name, /^\/live-screens\/[0-9a-f-]+\/answers-desktop-new\.png$/);
+  assert.equal(kept[0].name, 'answers-desktop-new.png', 'the run is not in the name');
 });
 
 test('a page busy with a long task is usable only after the task and the idle time, and its longest task is reported', async () => {
@@ -170,6 +170,32 @@ test('a view that begins after until is answered as skipped and never opened', a
   const answer = await checkLiveScreens({ pages: [{ id: 'answers', url: `${origin}/answers` }], views: ['phone', 'desktop'], until: Date.now() - 1000 }, undefined, { keep });
   assert.deepEqual(answer.pages[0].views, [{ view: 'phone', skipped: 'until' }, { view: 'desktop', skipped: 'until' }]);
   assert.equal(kept.length, 0);
+});
+
+test('a picture is named by its day; the same day and name for other bytes adds the first 8 hex of the identity; the run is a fact', async () => {
+  const written = [];
+  const held = new Map([['/2026-12-02/a.png', { identity: `1f:${'a'.repeat(64)}` }]]);
+  const host = { files: async (method, input) => {
+    if (method === 'find_file') { if (held.has(input.name_or_identity)) return held.get(input.name_or_identity); throw new Error('namespace_not_found'); }
+    if (method === 'write_file_start') written.push(input.name);
+    return { upload_id: 'u', ok: true };
+  } };
+  const bytes = Buffer.from('a picture');
+  const answer = await keepPicture(host, 'a.png', bytes, '2026-12-02');
+  assert.equal(answer.picture_kept, true);
+  assert.equal(answer.picture_name, `/2026-12-02/a-${answer.picture.slice(3, 11)}.png`);
+  const fresh = await keepPicture(host, '/old-folder/b.png', bytes, '2026-12-02');
+  assert.equal(fresh.picture_name, '/2026-12-02/b.png');
+  held.set('/2026-12-02/c.png', { identity: fresh.picture });
+  const again = await keepPicture(host, 'c.png', bytes, '2026-12-02');
+  assert.equal(again.picture_name, '/2026-12-02/c.png', 'the same bytes under the same name are not sent again');
+  assert.ok(!written.includes('/2026-12-02/c.png'));
+  const things = thingsOf([{ file: 'p-desktop-new-tap-1-open.png', ...fresh }], 'run1', { owner: 'someone', kind: 'screen_picture' });
+  assert.equal(things[0].name, '/2026-12-02/b.png');
+  assert.equal(things[0].facts.group, 'run1');
+  assert.equal(things[0].facts.tap, '1-open');
+  assert.ok(!things[0].name.includes('run1'));
+  await assert.rejects(checkLiveScreens({ pages: [{ id: 'a', url: origin }], keep_as: { owner: 'Bad Owner', kind: 'x' } }, undefined, {}), /keep_as/);
 });
 
 test('a picture that cannot be kept is returned inline when it is small, and says why it was not kept', async () => {
