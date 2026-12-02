@@ -327,8 +327,8 @@ export async function directReader(road = roadOf(), environment = process.env) {
     });
   };
   setInterval(tell, deliveredEveryMilliseconds).unref();
-  const ask = (identity, from, length, signal) => reach('span?' + new URLSearchParams({
-    identity, offset: String(from), length: String(length), relay: '1' }), { redirect: 'error', signal });
+  const ask = (identity, from, length, signal, { hold } = {}) => reach('span?' + new URLSearchParams({
+    identity, offset: String(from), length: String(length), relay: '1', ...(hold ? { hold } : {}) }), { redirect: 'error', signal });
   const codeOf = body => JSON.parse(body)?.code;
   const read = rangeReader(ask, codeOf);
   read.call = async (name, args) => {
@@ -339,6 +339,9 @@ export async function directReader(road = roadOf(), environment = process.env) {
     return answer.result;
   };
   read.run = run;
+  // A holder's hold on the computer's block copies ends (serve-reads `release`): its blocks may be given back again.
+  read.release = holder => reach('release', { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ holder }) }).then(response => response.json(), () => null);
   // `field` is read_bytes or delivered_bytes.
   read.counted = (who, field, bytes) => {
     if (!untold.has(who)) untold.set(who, { read_bytes: 0, delivered_bytes: 0 });
@@ -376,7 +379,8 @@ export async function readerFor({ cli = existsSync(shellModule) ? shellModule : 
 // end. An attempt that breaks part way is taken up again from the first byte not yet had, so a retry never asks again for bytes
 // already come.
 function rangeReader(ask, codeOf) {
-  return async (identity, offset, length, limit = retrySeconds, onPart) => {
+  // `extra` reaches the road's ask as it is ({hold}: the holder the direct road's block copies keep this span's blocks for).
+  return async (identity, offset, length, limit = retrySeconds, onPart, extra) => {
     if (!Number.isFinite(limit) || limit <= 0) throw new Error('Files retry time must be positive');
     const deadline = Date.now() + limit * 1000;
     const parts = [];
@@ -395,7 +399,7 @@ function rangeReader(ask, codeOf) {
       };
       moving();
       try {
-        const response = await ask(identity, from, length - got, quiet.signal);
+        const response = await ask(identity, from, length - got, quiet.signal, extra);
         if (!response.ok || !response.headers.get('content-type')?.startsWith('application/octet-stream')) {
           const body = await response.text();
           let code;
@@ -446,7 +450,7 @@ function requestedRange(header, size) {
   return Number.isSafeInteger(first) && Number.isSafeInteger(end) && first <= end ? { first, end } : null;
 }
 
-export function streamServer({ identities, read, waitSeconds = retrySeconds, caller, read_cap_bytes: capOfNamed, read_caps = {} }) {
+export function streamServer({ identities, read, waitSeconds = retrySeconds, caller, read_cap_bytes: capOfNamed, read_caps = {}, hold }) {
   // Bytes by who asked: `served` handed to a caller, `read` fetched from Files for it (on the direct road, the byte store's own
   // bytes). A caller is named by `?caller=LABEL` on its address, else by the stream's `caller` option or FILES_CALLER, else
   // `unnamed`, so each lane can report its own downloads from the status answer (`callers`).
@@ -465,6 +469,22 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   // and from then on every request of that caller is refused at once with `read_cap_reached` (final: the caller's budget is
   // spent). Read-ahead that would pass it is not asked, and does not end the caller. Why (Dec 2 2026): three readers (n x n's
   // movement compare, said-search, outside guards on the shared count) had each built a cap of their own on the same count.
+  // Callers that hold the blocks they read in this computer's block copies until they release them (`?hold=1` on the address,
+  // the stream's `hold` option or FILES_HOLD=1 for its own caller; `<route>release?caller=LABEL` ends it, and every hold of this
+  // stream ends when the stream does): a reader that reads a recording again (a pose pass, then a describe pass) finds its blocks
+  // kept however much others read meanwhile, so its second pass reads nothing from the byte store. Held blocks count toward the
+  // copies' bound; while only held blocks could make room, others' new bytes are read and not kept. Each hold is named by this
+  // stream and the caller, so two streams of one label hold apart. Why (Dec 2 2026): the n x n library decoded 8 recordings of
+  // 1 to 3 GB at once, the copies (10 GiB, least recently used given back) were full, and its describe pass found the pose
+  // pass's blocks gone.
+  const holding = new Set();
+  const streamId = randomUUID().slice(0, 8);
+  const holdFor = who => (holding.has(who) ? { hold: streamId + ':' + who } : undefined);
+  if (hold || process.env.FILES_HOLD === '1') holding.add(named);
+  async function releaseHold(who) {
+    if (!holding.delete(who)) return null;
+    return (await read.release?.(streamId + ':' + who)) ?? null;
+  }
   const caps = new Map(), reserved = new Map(), spent = new Set();
   const capOf = who => caps.get(who);
   function stateCap(who, bytes) {
@@ -520,7 +540,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
     if (comingPieces.has(key)) return comingPieces.get(key);
     let release;
     try { release = spend(who, length); } catch (error) { return Promise.reject(error); }
-    const coming = read(record.identity, at, length, waitSeconds).then(result => {
+    const coming = read(record.identity, at, length, waitSeconds, undefined, holdFor(who)).then(result => {
       if (record.total !== null && result.total !== record.total) throw new Error('Files changed the source size');
       record.read += result.bytes.length;
       count(who, 'read_bytes', result.bytes.length);
@@ -558,7 +578,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
     if (!record.sizeRequest) {
       const counted = (from, bytes) => {
         const release = spend(who, bytes);
-        return read(record.identity, from, bytes, waitSeconds).finally(release);
+        return read(record.identity, from, bytes, waitSeconds, undefined, holdFor(who)).finally(release);
       };
       record.sizeRequest = Promise.resolve().then(() => counted(at, length)).then(result => ({ at, result }), error => {
         if (!error.permanent || error.code === 'read_cap_reached' || (at === 0 && length === 1)) throw error;
@@ -592,7 +612,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
     }
     const fetching = (async () => {
       const release = spend(who, length);
-      const result = await read(record.identity, offset, length, waitSeconds).finally(release);
+      const result = await read(record.identity, offset, length, waitSeconds, undefined, holdFor(who)).finally(release);
       if (record.total !== null && result.total !== record.total) throw new Error('Files changed the source size');
       record.total = result.total;
       record.read += result.bytes.length;
@@ -637,7 +657,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
         entry.resolve(bytes);
       }
     };
-    read(record.identity, start, length, waitSeconds, take).then(result => {
+    read(record.identity, start, length, waitSeconds, take, holdFor(who)).then(result => {
       if (result.bytes) take(result.total, result.bytes);
       if (waiting.length) throw new Error('The Files range ended early');
     }).catch(error => {
@@ -740,17 +760,25 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
         ahead_blocks: waiting.size,
         readers,
         version: streamVersion,
-        callers: Object.fromEntries([...new Set([...meter.keys(), ...caps.keys()])].map(who => [who, {
+        callers: Object.fromEntries([...new Set([...meter.keys(), ...caps.keys(), ...holding])].map(who => [who, {
           ...(meter.get(who) ?? { served_bytes: 0, read_bytes: 0 }),
           ...(caps.has(who) ? { read_cap_bytes: caps.get(who), read_cap_reached: spent.has(who) } : {}),
+          ...(holding.has(who) ? { holding: true } : {}),
         }])),
       }));
+      return;
+    }
+    if ((request.url ?? '').startsWith(route + 'release?') && request.headers.host === host && !request.headers.origin) {
+      const who = (new URLSearchParams(request.url.split('?', 2)[1]).get('caller') || named).slice(0, 80);
+      const released = await releaseHold(who);
+      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ caller: who, released }));
       return;
     }
     const [asked, query = ''] = (request.url ?? '').split('?', 2);
     const words = new URLSearchParams(query);
     const who = (words.get('caller') || named).slice(0, 80);
     if (words.has('read_cap_bytes')) stateCap(who, words.get('read_cap_bytes'));
+    if (words.get('hold') === '1') holding.add(who);
     // `<identity>/audio`: the recording's sound alone, as an MP4 of its sound track (audio-only.mjs).
     const sound = asked.endsWith('/audio');
     const path = sound ? asked.slice(0, -'/audio'.length) : asked;
@@ -904,7 +932,9 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       else response.writeHead(502).end();
     }
   });
-  return { server, route };
+  // Every hold of this stream ends (its owner calls this when the stream ends).
+  const releaseAll = () => Promise.all([...holding].map(releaseHold));
+  return { server, route, releaseAll };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '/').href) {
@@ -914,10 +944,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '/').href) {
       const options = JSON.parse(line);
       const read = await readerFor(options);
       console.error('files-stream: reading Files on the ' + read.road + ' road');
-      const { server, route } = streamServer({ ...options, read });
+      const { server, route, releaseAll } = streamServer({ ...options, read });
       input.once('close', () => {
         server.closeAllConnections();
-        server.close(() => Promise.resolve(read.tellDelivered?.()).finally(() => process.exit(0)));
+        server.close(() => Promise.all([read.tellDelivered?.(), releaseAll()]).finally(() => process.exit(0)));
       });
       server.listen(0, '127.0.0.1', () => console.log('http://127.0.0.1:' + server.address().port + route));
     } catch (error) {

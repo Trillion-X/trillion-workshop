@@ -474,3 +474,36 @@ test('a budget given when the stream starts holds for its own caller', async () 
     server.close();
   }
 });
+
+test('a caller that holds names its hold on every read, releases it when it asks, and every hold ends with the stream', async () => {
+  const holds = [];
+  const released = [];
+  const { read } = reader();
+  const holdingRead = Object.assign(async (id, offset, length, limit, onPart, extra) => {
+    holds.push(extra?.hold ?? null);
+    return read(id, offset, length, limit, onPart);
+  }, { release: async holder => { released.push(holder); return { released_blocks: 3 }; } });
+  const { server, route, releaseAll } = streamServer({ identities: [identity], read: holdingRead, waitSeconds: 5 });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port + route;
+  try {
+    assert.equal((await get(base + identity + '?caller=pose&hold=1', 'bytes=0-99999')).status, 206);
+    assert.equal((await get(base + identity + '?caller=other', `bytes=${30 * 1024 * 1024}-${30 * 1024 * 1024 + 9999}`)).status, 206);
+    const named = holds.filter(Boolean);
+    assert.ok(named.length >= 1 && named.every(holder => /^[0-9a-f]{8}:pose$/.test(holder)), JSON.stringify(holds));
+    assert.ok(holds.includes(null), 'a caller that does not hold names none');
+    assert.equal((await (await fetch(base + 'status')).json()).callers.pose.holding, true);
+    // Released when it asks; a second release has nothing left.
+    assert.deepEqual(await (await fetch(base + 'release?caller=pose')).json(), { caller: 'pose', released: { released_blocks: 3 } });
+    assert.deepEqual(released, [named[0]]);
+    assert.equal((await (await fetch(base + 'release?caller=pose')).json()).released, null);
+    // A hold still open when the stream ends is released then.
+    await get(base + identity + '?caller=describe&hold=1', 'bytes=0-999');
+    await releaseAll();
+    assert.equal(released.length, 2);
+    assert.match(released[1], /:describe$/);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});

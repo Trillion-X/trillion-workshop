@@ -8,13 +8,16 @@
 // been asked or answered for N seconds and none is under way (stdin is then not read: the run is shared by every stream on this
 // computer, do-work/files-stream.mjs `startShared`, so one start serves many builds):
 //
-//   GET  <base>span?identity=1f:<hex>&offset=N&length=N[&relay=1]   one span's bytes, raw, from the first byte the store sends (no
-//                    file on disk); with `relay=1` the asker hands the bytes on and tells its own deliveries, so none is counted here
+//   GET  <base>span?identity=1f:<hex>&offset=N&length=N[&relay=1][&hold=HOLDER]   one span's bytes, raw, from the first byte the
+//                    store sends (no file on disk); with `relay=1` the asker hands the bytes on and tells its own deliveries, so none
+//                    is counted here; with `hold` the computer's block copies keep the span's blocks for HOLDER until it releases them
 //   POST <base>call  {"name": OPERATION, "arguments": {...}} any account files operation (find_file, search_files, ...), JSON
 //   POST <base>delivered  {"callers": {LABEL: {"read_bytes": N, "delivered_bytes": N}}}   a relay's bytes, by caller label (the lane
 //                    or run it serves), read for and handed on to each caller since it last told: added to this process's reader
 //                    row (src/account_files/usage.rs `callers`), so each lane reports its own bytes
 //   GET  <base>alive   {"least_stream_version": N}: the run answers (a stream probes a shared run with it)
+//   POST <base>release  {"holder": HOLDER}   HOLDER's hold on the block copies ends: {"released_blocks": N}
+//   GET  <base>usage   the bytes this run read from the byte store, what the block copies answered, kept and hold
 //
 // The first line on stdout is `<base>` (`http://127.0.0.1:<port>/<random>/`). Why: since 1:40 AM CST Dec 2 2026 every engine
 // `tools:run` of tool:your-files was refused (its tool source's key list was empty) and every editor stopped; and through the
@@ -114,7 +117,18 @@ struct Span {
     /// `1`: the asker is a relay that tells its own deliveries (`delivered`).
     #[serde(default)]
     relay: Option<String>,
+    /// A holder: the computer's block copies keep this span's blocks for it until it releases them (`release`).
+    #[serde(default)]
+    hold: Option<String>,
 }
+
+#[derive(Deserialize)]
+struct Release {
+    holder: String,
+}
+
+/// A holder's name: what a stream gives (its own id and the caller's label), at most this many characters.
+const HOLDER_CHARS: usize = 160;
 
 /// What a relay tells: by caller label, the bytes it read for the caller and handed on to it since it last told.
 #[derive(Deserialize)]
@@ -177,6 +191,7 @@ pub fn run(namespace: Arc<Namespace>, idle: Option<std::time::Duration>) -> Resu
             .route(&format!("/{route}/delivered"), post(delivered))
             .route(&format!("/{route}/alive"), get(alive))
             .route(&format!("/{route}/usage"), get(usage))
+            .route(&format!("/{route}/release"), post(release))
             .with_state(reads);
         println!("http://{host}/{route}/");
         std::io::stdout().flush()?;
@@ -275,7 +290,10 @@ async fn span(State(reads): State<Arc<Reads>>, headers: HeaderMap, Query(asked):
     let (told, known) = oneshot::channel::<Result<(String, u64), Failure>>();
     let (sender, mut pieces) = mpsc::channel(WAITING_PIECES);
     let namespace = reads.namespace.clone();
-    let Span { identity, offset, length, relay } = asked;
+    let Span { identity, offset, length, relay, hold } = asked;
+    if hold.as_ref().is_some_and(|holder| holder.is_empty() || holder.chars().count() > HOLDER_CHARS) {
+        return refused("original_input_refused");
+    }
     // Under way until the store's last piece is handed to the socket (the read waits on the socket, so this is the span's end).
     let busy = reads.quiet.begin();
     tokio::task::spawn_blocking(move || {
@@ -283,6 +301,7 @@ async fn span(State(reads): State<Arc<Reads>>, headers: HeaderMap, Query(asked):
         let until = Instant::now() + namespace.call_limit;
         let control = CallControl::new(until, Arc::new(move || Instant::now() < until), namespace.door.bytes_let_in());
         let control = if relay.as_deref() == Some("1") { control.relayed() } else { control };
+        let control = match &hold { Some(holder) => control.holding(holder), None => control };
         let files = match namespace.door.open_counted(&namespace.state, &namespace.store, &namespace.account, control) {
             Ok(files) => files,
             Err(failure) => return drop(told.send(Err(failure))),
@@ -343,6 +362,20 @@ async fn alive(State(reads): State<Arc<Reads>>, headers: HeaderMap) -> Response 
         return refused("not_here");
     }
     let mut response = Response::new(Body::from(json!({ "least_stream_version": least_stream_version() }).to_string()));
+    response.headers_mut().insert(header::CONTENT_TYPE, header::HeaderValue::from_static("application/json"));
+    response
+}
+
+/// A holder's hold on the block copies ends (`span` with `hold`): its blocks may be given back again for others' copies. Answers
+/// how many blocks it named.
+async fn release(State(reads): State<Arc<Reads>>, headers: HeaderMap, body: Bytes) -> Response {
+    if !local(&reads, &headers) {
+        return refused("not_here");
+    }
+    let Ok(Release { holder }) = serde_json::from_slice::<Release>(&body) else { return refused("original_input_refused") };
+    let folder = reads.namespace.state.join(&live_namespace::account_files::settings::settings().block_copies.folder);
+    let released = live_namespace::account_files::block_copies::BlockCopies::shared(&folder).map_or(0, |copies| copies.release(&holder));
+    let mut response = Response::new(Body::from(json!({ "released_blocks": released }).to_string()));
     response.headers_mut().insert(header::CONTENT_TYPE, header::HeaderValue::from_static("application/json"));
     response
 }

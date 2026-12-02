@@ -113,6 +113,9 @@ pub struct CallControl {
     /// The bytes of this call go to a relay that hands them on and counts what it hands on itself (`serve-reads` under
     /// do-work/files-stream.mjs, which tells its deliveries with `delivered`): `read_range_into` then counts no delivery.
     relayed: bool,
+    /// The holder the block copies keep this call's blocks for, until it releases them (`BlockCopies::release`): a reader that
+    /// reads a recording more than once (a pose pass, then a describe pass) finds its blocks kept however many others read.
+    hold: Option<String>,
 }
 
 /// Where a run's raw bytes are (`CallControl::with_byte_results`).
@@ -133,6 +136,7 @@ impl Default for CallControl {
             idle: None,
             byte_results: None,
             relayed: false,
+            hold: None,
         }
     }
 }
@@ -153,7 +157,14 @@ impl CallControl {
             idle: None,
             byte_results: None,
             relayed: false,
+            hold: None,
         }
+    }
+
+    /// The same control, holding the blocks it reads for `holder` (`BlockCopies::release` lets them go).
+    pub fn holding(mut self, holder: &str) -> Self {
+        self.hold = Some(holder.to_owned());
+        self
     }
 
     /// The same control for a relay: the bytes go to a reader that hands them on and tells its own deliveries, so this call counts

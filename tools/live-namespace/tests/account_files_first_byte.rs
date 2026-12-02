@@ -134,7 +134,7 @@ fn a_raw_span_answers_with_its_first_bytes_not_after_its_last() {
     // The tool reads with this computer's block copies on: the first read of a range goes to the store and is kept, a later one is
     // answered from the copies.
     let copies = BlockCopies::open(&folder.path().join("block-copies"), Settings { folder: "block-copies".into(), most_bytes: 1 << 30,
-        free_bytes_floor: 0, block_bytes: 2 << 20, free_check_seconds: 5 });
+        free_bytes_floor: 0, block_bytes: 2 << 20, free_check_seconds: 5, hold_seconds: 3600 });
     for read in ["from the store", "from this computer's copy"] {
         let (first, whole) = first_and_last(&store, folder.path(), copies.clone(), length, &content);
         eprintln!("first-byte: a raw span of {length} bytes {read} answered at {} ms, its last byte written at {} ms", first.as_millis(), whole.as_millis());

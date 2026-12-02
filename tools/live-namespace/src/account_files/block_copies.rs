@@ -74,6 +74,8 @@ pub struct Settings {
     pub block_bytes: u64,
     /// The longest a read goes without checking the disk's free bytes against `free_bytes_floor`.
     pub free_check_seconds: u64,
+    /// The longest a hold lasts after its holder last read through it, when it is never released (a reader that stopped).
+    pub hold_seconds: u64,
 }
 
 /// The unit a disk gives a file (APFS and ext4 both allocate 4 KiB blocks), so a file of one byte is counted as what it takes.
@@ -113,6 +115,16 @@ struct State {
     writing: HashSet<Key>,
     /// When the free bytes were last checked against the floor by a read.
     free_checked: Option<Instant>,
+    /// Holds by holder: the blocks a reader read through while holding (`plan` with a holder) and when it last read.
+    holds: HashMap<String, Hold>,
+    /// How many holds name each block: a block named by any is never given back to make room (`reserve`), only under the floor.
+    holders_of: HashMap<Key, usize>,
+}
+
+/// One holder's blocks: every block its reads touched while it held, kept until it releases them or `hold_seconds` pass unused.
+struct Hold {
+    keys: HashSet<Key>,
+    touched: Instant,
 }
 
 /// The block copies of one folder.
@@ -319,7 +331,7 @@ impl BlockCopies {
         {
             // A bound lowered in DATA, or a disk that filled while no run held these copies, is met before the first read.
             let mut state = copies.lock();
-            while state.bytes > copies.settings.most_bytes && copies.let_go_oldest(&mut state).is_some() {}
+            while state.bytes > copies.settings.most_bytes && copies.let_go_oldest(&mut state, false).is_some() {}
             copies.give_back(&mut state, true);
         }
         Some(Arc::new(copies))
@@ -337,8 +349,10 @@ impl BlockCopies {
     /// The bytes all block files hold now (as `most_bytes` counts them), how many blocks, and the bound and floor they keep.
     pub fn held(&self) -> serde_json::Value {
         let state = self.lock();
+        let held_bytes: u64 = state.holders_of.keys().filter_map(|key| state.held.get(key)).map(|entry| entry.charged).sum();
         serde_json::json!({ "bytes": state.bytes, "blocks": state.held.len(), "most_bytes": self.settings.most_bytes,
-            "free_bytes_floor": self.settings.free_bytes_floor })
+            "free_bytes_floor": self.settings.free_bytes_floor, "holds": state.holds.len(), "held_blocks": state.holders_of.len(),
+            "held_bytes": held_bytes })
     }
 
     /// The block a file name `<stem><suffix><index>` names, where `suffix` is `-<block_bytes>-`.
@@ -357,9 +371,11 @@ impl BlockCopies {
         self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// Remove the least recently used block file; the bytes it gave back, or None when there is none.
-    fn let_go_oldest(&self, state: &mut State) -> Option<u64> {
-        let (_, key) = state.order.pop_first()?;
+    /// Remove the least recently used block file no hold names (or, with `held_too`, any); the bytes it gave back, or None when
+    /// there is none.
+    fn let_go_oldest(&self, state: &mut State, held_too: bool) -> Option<u64> {
+        let seq = state.order.iter().find(|(_, key)| held_too || !state.holders_of.contains_key(*key)).map(|(seq, _)| *seq)?;
+        let key = state.order.remove(&seq)?;
         let entry = state.held.remove(&key)?;
         state.bytes = state.bytes.saturating_sub(entry.charged);
         if let Some(path) = self.path_of(&key) {
@@ -389,10 +405,64 @@ impl BlockCopies {
         state.free_checked = Some(Instant::now());
         let Some(free) = (self.free)(&self.folder) else { return };
         let mut given = 0u64;
+        // The floor is absolute: blocks no hold names go first, then held ones.
         while free.saturating_add(given) < self.settings.free_bytes_floor {
-            let Some(bytes) = self.let_go_oldest(state) else { break };
+            let Some(bytes) = self.let_go_oldest(state, false).or_else(|| self.let_go_oldest(state, true)) else { break };
             given += bytes;
         }
+    }
+
+    /// Let go of the holds whose holder has not read through them for `hold_seconds`.
+    fn expire_holds(&self, state: &mut State) {
+        let most = Duration::from_secs(self.settings.hold_seconds);
+        let stale: Vec<String> = state.holds.iter().filter(|(_, hold)| hold.touched.elapsed() > most).map(|(holder, _)| holder.clone()).collect();
+        for holder in stale {
+            Self::drop_hold(state, &holder);
+        }
+    }
+
+    fn drop_hold(state: &mut State, holder: &str) -> usize {
+        let Some(hold) = state.holds.remove(holder) else { return 0 };
+        for key in &hold.keys {
+            if let Some(count) = state.holders_of.get_mut(key) {
+                *count -= 1;
+                if *count == 0 {
+                    state.holders_of.remove(key);
+                }
+            }
+        }
+        hold.keys.len()
+    }
+
+    /// Name every block of `wanted` in `holder`'s hold (the blocks it reads now are kept for it, as they come).
+    fn hold(&self, state: &mut State, holder: &str, wanted: &[Want<'_>]) {
+        let block = self.settings.block_bytes;
+        let hold = state.holds.entry(holder.to_owned()).or_insert_with(|| Hold { keys: HashSet::new(), touched: Instant::now() });
+        hold.touched = Instant::now();
+        let mut new = Vec::new();
+        for want in wanted {
+            let Some(identity) = want.identity else { continue };
+            if want.length == 0 {
+                continue;
+            }
+            for index in want.from / block..=(want.from + want.length - 1) / block {
+                let key = (identity.to_owned(), index);
+                if hold.keys.insert(key.clone()) {
+                    new.push(key);
+                }
+            }
+        }
+        for key in new {
+            *state.holders_of.entry(key).or_insert(0) += 1;
+        }
+    }
+
+    /// Release `holder`'s hold: its blocks may be given back again. The number of blocks it named.
+    pub fn release(&self, holder: &str) -> usize {
+        let mut state = self.lock();
+        let released = Self::drop_hold(&mut state, holder);
+        self.released.notify_all();
+        released
     }
 
     /// Room for a new file counted as `bytes`: least recently used blocks are let go until the copies with it stay within
@@ -404,8 +474,10 @@ impl BlockCopies {
         }
         let Some(free) = (self.free)(&self.folder) else { return false };
         let mut given = 0u64;
+        // Only blocks no hold names make room: with the rest held, the new bytes are read and not kept (a held block is never
+        // given back for another's copy).
         while state.bytes + bytes > self.settings.most_bytes || free.saturating_add(given) < self.settings.free_bytes_floor.saturating_add(bytes) {
-            let Some(back) = self.let_go_oldest(state) else { return false };
+            let Some(back) = self.let_go_oldest(state, false) else { return false };
             given += back;
         }
         state.bytes += bytes;
@@ -414,8 +486,16 @@ impl BlockCopies {
 
     /// The window `wanted` as pieces in order (bytes in hand from copies, or store reads of what is missing, kept when read), and
     /// the claims of the blocks it fetches, to be dropped after its reads. Waits while another read fetches a block it needs.
-    pub(super) fn plan<'a>(&self, wanted: &[Want<'a>]) -> (Vec<Piece<'a>>, Claims<'_>) {
+    /// With a `holder`, every block of the window is named in its hold first (`hold`), so what it reads stays until it releases it.
+    pub(super) fn plan<'a>(&self, wanted: &[Want<'a>], holder: Option<&str>) -> (Vec<Piece<'a>>, Claims<'_>) {
         let wait_until = Instant::now() + Duration::from_secs(super::settings::settings().transfer.idle_seconds);
+        {
+            let mut state = self.lock();
+            self.expire_holds(&mut state);
+            if let Some(holder) = holder {
+                self.hold(&mut state, holder, wanted);
+            }
+        }
         loop {
             let mut state = self.lock();
             self.give_back(&mut state, false);
@@ -696,7 +776,7 @@ impl super::AccountFiles {
     /// the rest from the store, kept as it is read.
     pub(super) fn read_wanted(&self, wanted: &[Want<'_>], out: &mut (dyn std::io::Write + Send)) -> super::Answer<()> {
         let Some(copies) = self.copies.as_deref() else { return self.read_pieces(wanted.iter().map(Want::store).collect(), out) };
-        let (pieces, _claims) = copies.plan(wanted);
+        let (pieces, _claims) = copies.plan(wanted, self.control.hold.as_deref());
         self.read_pieces(pieces, out)
     }
 }
@@ -709,7 +789,7 @@ mod tests {
     const BLOCK: u64 = 1024;
 
     fn settings(most_bytes: u64) -> Settings {
-        Settings { folder: "block-copies".into(), most_bytes, free_bytes_floor: 0, block_bytes: BLOCK, free_check_seconds: 0 }
+        Settings { folder: "block-copies".into(), most_bytes, free_bytes_floor: 0, block_bytes: BLOCK, free_check_seconds: 0, hold_seconds: 3600 }
     }
     fn identity(n: u8) -> String {
         format!("1f:{}", blake3::hash(&[n]).to_hex())
@@ -719,8 +799,12 @@ mod tests {
     }
     /// Plan one range of an object and answer it: the bytes, and how many came from the store (read from `bytes`, then kept).
     fn read(copies: &BlockCopies, id: &str, bytes: &[u8], from: u64, length: u64) -> (Vec<u8>, u64) {
+        read_holding(copies, id, bytes, from, length, None)
+    }
+    /// `read`, holding the blocks it reads for `holder`.
+    fn read_holding(copies: &BlockCopies, id: &str, bytes: &[u8], from: u64, length: u64, holder: Option<&str>) -> (Vec<u8>, u64) {
         let want = Want { identity: Some(id), size: bytes.len() as u64, origin: "o", key: "k", from, length };
-        let (pieces, claims) = copies.plan(&[want]);
+        let (pieces, claims) = copies.plan(&[want], holder);
         let (mut out, mut fetched) = (Vec::new(), 0);
         for piece in pieces {
             match piece {
@@ -740,6 +824,53 @@ mod tests {
     }
     fn on_disk(folder: &Path) -> u64 {
         std::fs::read_dir(folder).unwrap().flatten().map(|item| charged(item.metadata().unwrap().len())).sum()
+    }
+
+    /// A reader that holds the blocks it reads finds them all on its second pass, however much others read meanwhile: their
+    /// copies are not kept while only held blocks could make room, and its second pass asks the store for nothing. Without the
+    /// hold the same pressure gives its blocks back (least recently used) and the second pass reads again. Once released, its
+    /// blocks make room again; and under the disk's floor even held blocks go.
+    #[test]
+    fn a_held_recording_is_read_from_the_store_once_however_many_others_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let object_bytes = 8 * BLOCK as usize;
+        // Each block file of these 1 KiB blocks is counted as one 4 KiB unit: the copies hold 10 blocks.
+        let most = 10 * ALLOCATION_BYTES;
+        let mine = object(1, object_bytes);
+        for hold in [Some("pose-then-describe"), None] {
+            let copies = BlockCopies::open(&dir.path().join(format!("c-{}", hold.is_some())), settings(most)).unwrap();
+            let (first_pass, read_first) = read_holding(&copies, &identity(1), &mine, 0, object_bytes as u64, hold);
+            assert_eq!((first_pass, read_first), (mine.clone(), object_bytes as u64));
+            // Others read three times the copies' bound meanwhile.
+            for n in 2..5u8 {
+                let theirs = object(n, object_bytes);
+                assert_eq!(read(&copies, &identity(n), &theirs, 0, object_bytes as u64).0, theirs);
+            }
+            let (second_pass, read_again) = read_holding(&copies, &identity(1), &mine, 0, object_bytes as u64, hold);
+            assert_eq!(second_pass, mine);
+            assert!(on_disk(&dir.path().join(format!("c-{}", hold.is_some()))) <= most, "the bound holds");
+            if hold.is_some() {
+                assert_eq!(read_again, 0, "held: the second pass asks the store for nothing");
+                assert_eq!(copies.held()["held_blocks"], 8);
+                assert_eq!(copies.release("pose-then-describe"), 8);
+                for n in 9..11u8 {
+                    read(&copies, &identity(n), &object(n, object_bytes), 0, object_bytes as u64);
+                }
+                assert_eq!(read(&copies, &identity(1), &mine, 0, object_bytes as u64).1, object_bytes as u64, "released: given back for others");
+            } else {
+                assert_eq!(read_again, object_bytes as u64, "not held: given back, read again");
+            }
+        }
+        // Under the floor, held blocks go too: the floor is absolute.
+        let low = Arc::new(AtomicU64::new(u64::MAX));
+        let seen = low.clone();
+        let copies = BlockCopies::open_measuring(&dir.path().join("floor"), Settings { free_bytes_floor: 1 << 30, ..settings(1 << 30) },
+            Arc::new(move |_: &Path| Some(seen.load(Ordering::SeqCst)))).unwrap();
+        read_holding(&copies, &identity(1), &mine, 0, object_bytes as u64, Some("h"));
+        assert_eq!(copies.held()["blocks"], 8);
+        low.store(0, Ordering::SeqCst);
+        read(&copies, &identity(2), &object(2, 100), 0, 100);
+        assert_eq!(copies.held()["blocks"], 0, "under the floor every block goes, held or not");
     }
 
     /// A first read asks for what it asks; a repeat asks for nothing; an overlap asks only for its missing part; a read that does
