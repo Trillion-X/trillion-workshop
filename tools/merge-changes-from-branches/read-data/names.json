@@ -1,0 +1,28 @@
+{
+  "_what": "The names the merge tool's operations use, as DATA so the source names no ref and no kind (law L1): the ref a call means when it names none, the ref whose head is projected into the owner's things row, the prefixes of the refs the tool makes, the row kinds of the rule rows, where a container keeps its members and the way that opens them, the length of a hold when none is asked, the suffix that turns a database name into its owner's name, and the meaning of each ref statement (the history store's meanings rows, task T085), how many generations below the lowest head the first read of history goes (base_window, each further read 4 times deeper), and how many times an op that lost its ref move to another actor reads again and tries again (lost_race_attempts).",
+  "default_ref": "main",
+  "projected_ref": "main",
+  "conflict_prefix": "conflict/",
+  "upstream_prefix": "upstream/",
+  "proposal_prefix": "proposal/",
+  "rule_kinds": {
+    "merge": "merge_rule",
+    "ref": "ref_rule"
+  },
+  "members_path": "members",
+  "member_way": "tool:merge-changes-from-branches#open-a-member",
+  "hold_seconds": 900,
+  "undo": "retract",
+  "owner_suffix": "_for_who_runs_it",
+  "place": "refs",
+  "meanings": {
+    "made": "ref-made",
+    "moved": "ref-moved",
+    "held": "ref-held",
+    "released": "ref-released",
+    "closed": "ref-closed",
+    "undone": "ref-undone"
+  },
+  "base_window": 16,
+  "lost_race_attempts": 400
+}

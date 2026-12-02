@@ -1,0 +1,851 @@
+// tools/merge-changes-from-branches/do-work/merge.ts
+//
+// PURPOSE
+//   The merge tool's operations over one owner's database: record, branch, move, hold, release, merge, resolve, undo, diff,
+//   history, fetch and offer. Versions are rows of `versions`; a ref is the statements of the source `ref:<thing>#<ref>`, read
+//   through the views ref_heads and ref_holds; the projected ref's head is the thing's `things` row. Run directly where the code
+//   is: `node do-work/merge.ts < request.json` with TOOL_CALL_COMMAND naming the command that runs a tool (the answer is
+//   printed as JSON); behind the engine for callers without the code.
+//
+// NON-NEGOTIABLE INVARIANTS
+//   1. Every write goes through tool:run-sql-in-my-database as `statements` with `then: commit`: one transaction per operation
+//      and database. The caller hands in the SQL road (`Io.sql`); this file opens no connection and holds no connection string.
+//   2. A ref moves only by the compare-and-set insert: the next told number of the ref's source, `on conflict (source, told) do
+//      nothing`. The mentions and the projection are written in the same statement and only when that insert made a row, so a
+//      stale or refused operation writes no statement and no projection (law L4); its versions are written only while the told
+//      number is still free. An op whose move was lost to someone else reads afresh and tries again under
+//      pg_advisory_xact_lock of the source (up to names.json lost_race_attempts); with `expected` given it answers `stale`
+//      with what was expected and what was found.
+//   3. Every write names what it read: the statement's detail holds `expected` (the told number read), the actor, the run, the
+//      why and the checks that guarded it; a version's note holds the rule rows that merged it.
+//   4. A merge never spans databases and never lands a conflict: content still holding a `$conflict` (versions.open_conflicts,
+//      also for markers a merge carried over) is kept on `conflict/<into>/<id8>` and the into ref does not move. A resolved
+//      version whose parents are the same heads is landed by the next merge of those heads.
+//   5. The source names no kind and no ref: every name it uses is read from read-data/names.json and the rule rows.
+//   6. A merge reads history only as deep as its base needs: from the heads down by descending generation until the walk to
+//      the best common ancestors ends (read-data/history.ts paintDownToCommon). Several best common ancestors are merged first
+//      into one virtual base, kept as a version with note.virtual true (and the paths it left in conflict); its conflicts are
+//      answered in base.virtual_conflicts, and a place both final sides still disagree on is a conflict of the merge itself.
+//
+// AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { CompiledRule, chooseRule, units, type Json, type Rule } from '../read-data/units.ts';
+import { mergeContent, type Conflict, type Hooks, type ToolAnswer } from '../read-data/ways.ts';
+import {
+  ancestorsOf, applyResolutions, conflictRefOf, isAncestor, paintDownToCommon, refMatches, sortedParents, sourceOf, tips, toldOf,
+  unitDiff, versionId, type Graph, type Resolution,
+} from '../read-data/history.ts';
+
+const NAMES = JSON.parse(readFileSync(new URL('../read-data/names.json', import.meta.url), 'utf8'));
+
+// deno-lint-ignore no-explicit-any
+type Row = Record<string, any>;
+export type SqlRequest = { database: string; sql?: string; params?: Json[]; statements?: { sql: string; params?: Json[] }[]; then?: 'commit' | 'rollback' };
+export type SqlAnswer = { columns?: string[]; rows: Row[]; row_count?: number; refused?: number };
+export type Io = {
+  sql: (request: SqlRequest) => Promise<SqlAnswer>;
+  callTool?: (tool: string, input: Json) => Promise<ToolAnswer>;
+  readBytes?: Hooks['readBytes'];
+  keepBytes?: Hooks['keepBytes'];
+};
+export type Answer = {
+  status: 'done' | 'same' | 'stale' | 'refused' | 'conflicted';
+  thing?: string; ref?: string; sequence?: number; version?: string | null; parents?: string[];
+  conflicts?: Conflict[]; conflict_ref?: string;
+  refused?: { why: string; rule?: string; check?: string; failing?: Json[] };
+  stale?: { expected: number; found: number; found_head: string | null };
+  resolver?: string;
+  wrote?: { versions: number; statements: number; rows: number };
+  read_back?: { ref_head: string | null; things_head: string | null; landed: boolean };
+  [more: string]: unknown;
+};
+
+type Version = { id: string; thing: string; kind: string; content: Json; parents: string[]; note?: Json };
+type RefState = { ref: string; source: string; sequence: number; head: string | null; change: string | null; holder: string | null; held_now: boolean; holds_until: string | null };
+type Check = { check: string; runner: string; spec: string; why: string; rule: string };
+type Tell = {
+  database: string; thing: string; ref: string; change: string; read: number; before: string | null; after: string | null;
+  detail: Row; by: string; version?: string; retracts?: number; holdsUntilSeconds?: number; projection?: { kind: string; content: Json; version: string | null };
+  checks?: Check[]; checkValues?: Row; lock?: boolean;
+};
+
+// ---------------------------------------------------------------- the SQL road
+
+async function read(io: Io, database: string, sql: string, params: Json[] = []): Promise<Row[]> {
+  return (await io.sql({ database, sql, params })).rows;
+}
+
+/** One transaction (invariant 1); answers each statement's rows, and refuses when the database refused a statement. */
+async function transaction(io: Io, database: string, statements: { sql: string; params?: Json[] }[]): Promise<Row[]> {
+  const answer = await io.sql({ database, statements, then: 'commit' });
+  const failed = answer.rows.filter(row => row.error !== undefined && row.error !== null);
+  if (failed.length > 0) throw new Error(`The database refused statement ${failed[0].statement}: ${failed[0].error}`);
+  return answer.rows;
+}
+
+/** Replaces `$name` placeholders in DATA SQL (a check's spec) with numbered parameters after `offset`. */
+function bindNamed(sql: string, values: Row, offset: number): { sql: string; params: Json[] } {
+  const params: Json[] = [];
+  const order: string[] = [];
+  const text = sql.replace(/\$([a-z_][a-z0-9_]*)/g, (_whole, name: string) => {
+    if (!(name in values)) throw new Error(`The check names $${name}, which a move does not give (${Object.keys(values).join(', ')}).`);
+    let at = order.indexOf(name);
+    if (at < 0) { order.push(name); params.push(values[name]); at = order.length - 1; }
+    return `$${offset + at + 1}`;
+  });
+  return { sql: text, params };
+}
+
+const ownerOf = (database: string): string => (database.endsWith(NAMES.owner_suffix) ? database.slice(0, -NAMES.owner_suffix.length) : database);
+const isThingsRow = (thing: string): boolean => !thing.includes('/');
+const countConflicts = (value: Json): number => {
+  if (Array.isArray(value)) return value.reduce((sum: number, item) => sum + countConflicts(item), 0);
+  if (value !== null && typeof value === 'object') {
+    return (Object.prototype.hasOwnProperty.call(value, '$conflict') ? 1 : 0)
+      + Object.values(value).reduce((sum: number, item) => sum + countConflicts(item as Json), 0);
+  }
+  return 0;
+};
+
+// ---------------------------------------------------------------- reads
+
+async function readRefs(io: Io, database: string, thing: string, refs: string[]): Promise<Map<string, RefState>> {
+  const unique = [...new Set(refs)];
+  const rows = await read(io, database, `select s.ref, s.src as source,
+      coalesce((select max(x.told) from public.statements x where x.source = s.src), '0') as last_told,
+      h.head, h.change, o.holder, o.holds_until, coalesce(o.held_now, false) as held_now
+    from unnest($1::text[], $2::text[]) as s(src, ref)
+    left join public.ref_heads h on h.source = s.src
+    left join public.ref_holds o on o.source = s.src`, [unique.map(ref => sourceOf(thing, ref)), unique]);
+  return new Map(rows.map(row => [row.ref, {
+    ref: row.ref, source: row.source, sequence: Number(row.last_told), head: row.head ?? null, change: row.change ?? null,
+    holder: row.holder ?? null, held_now: row.held_now === true, holds_until: row.holds_until ?? null,
+  }]));
+}
+
+/** The graph of every version the heads descend from (ids, parents, generation, kind). */
+async function readGraph(io: Io, database: string, heads: string[]): Promise<{ graph: Graph; kinds: Map<string, string> }> {
+  const rows = heads.length === 0 ? [] : await read(io, database, `with recursive up(id) as (
+      select unnest($1::text[]) union select unnest(v.parents) from public.versions v join up on v.id = up.id)
+    select v.id, v.parents, v.generation, v.kind from public.versions v join up on v.id = up.id`, [heads]);
+  const graph: Graph = new Map(rows.map(row => [row.id, { id: row.id, parents: row.parents ?? [], generation: Number(row.generation) }]));
+  return { graph, kinds: new Map(rows.map(row => [row.id, row.kind])) };
+}
+
+/**
+ * The version graph read only as deep as a merge needs (invariant 6): from the heads down to a floor generation, the floor
+ * lowered (the window times 4 each time) only while the walk to the best common ancestors still reaches unread parents.
+ */
+function graphReader(io: Io, database: string) {
+  const graph: Graph = new Map();
+  const kinds = new Map<string, string>();
+  let floor = Number.POSITIVE_INFINITY;
+  const load = async (heads: string[], below: number) => {
+    const rows = await read(io, database, `with recursive up(id) as (
+        select unnest($1::text[]) union select unnest(v.parents) from public.versions v join up on v.id = up.id where v.generation >= $2)
+      select v.id, v.parents, v.generation, v.kind from public.versions v join up on v.id = up.id`, [heads, below]);
+    for (const row of rows) {
+      graph.set(row.id, { id: row.id, parents: row.parents ?? [], generation: Number(row.generation) });
+      kinds.set(row.id, row.kind);
+    }
+    floor = Math.min(floor, below);
+  };
+  const reach = async (heads: string[], window: number) => {
+    const generations = new Map(heads.filter(head => graph.has(head)).map(head => [head, graph.get(head)!.generation]));
+    const unread = heads.filter(head => !graph.has(head));
+    if (unread.length > 0) {
+      for (const row of await read(io, database, 'select id, generation from public.versions where id = any($1::text[])', [unread])) {
+        generations.set(row.id, Number(row.generation));
+      }
+      const missing = heads.filter(head => !generations.has(head));
+      if (missing.length > 0) throw new Error(`This database does not hold ${missing.join(', ')}.`);
+    }
+    const below = Math.max(0, Math.min(...generations.values()) - window);
+    if (below < floor || unread.length > 0) await load(heads, Math.min(below, floor));
+  };
+  return {
+    graph, kinds,
+    get floor() { return floor; },
+    /** Loads the graph deep enough to tell which heads descend from which. */
+    reach: (heads: string[]) => reach(heads, NAMES.base_window),
+    /** The best common ancestors of the heads, read no deeper than the walk needs. */
+    async basesOf(heads: string[]): Promise<{ bases: string[]; visited: number }> {
+      for (let window = NAMES.base_window; ; window *= 4) {
+        await reach(heads, window);
+        const painted = paintDownToCommon(graph, heads);
+        if (!painted.needsMore) return painted;
+        if (floor === 0) throw new Error('The history names a parent this database does not hold.');
+      }
+    },
+  };
+}
+
+async function readVersions(io: Io, database: string, ids: string[]): Promise<Map<string, Version & Row>> {
+  if (ids.length === 0) return new Map();
+  const rows = await read(io, database, `select id, thing, kind, content, parents, generation, made_by, made_by_run, note, open_conflicts
+    from public.versions where id = any($1::text[])`, [[...new Set(ids)]]);
+  return new Map(rows.map(row => [row.id, row as Version & Row]));
+}
+
+async function readThing(io: Io, database: string, thing: string): Promise<Row | null> {
+  if (!isThingsRow(thing)) return null;
+  return (await read(io, database, 'select id, kind, head from public.things where id = $1', [thing]))[0] ?? null;
+}
+
+type Rules = { merge: (kind: string) => { rule: Rule; id: string | null }; ref: (kind: string, ref: string) => (Row & { id: string })[] };
+
+/** The rule rows for a kind, owner database first, then each database in `rules_from` (the agency). */
+async function readRules(io: Io, database: string, rulesFrom: string[] = []): Promise<Rules> {
+  const layers: Row[][] = [];
+  for (const db of [database, ...rulesFrom]) {
+    layers.push(await read(io, db, `select id, kind, head, facts from public.things where kind = any($1::text[]) and state <> 'retired'
+      order by id`, [[NAMES.rule_kinds.merge, NAMES.rule_kinds.ref]]));
+  }
+  return {
+    merge: kind => {
+      const rows = layers.map(layer => layer.filter(row => row.kind === NAMES.rule_kinds.merge));
+      const chosen = chooseRule(kind, rows.map(layer => layer.map(row => ({ ...row.facts, $row: row }))));
+      const row = (chosen.rule as Row).$row as Row | undefined;
+      const { $row: _dropped, ...rule } = chosen.rule as Row;
+      return { rule: rule as Rule, id: row ? (row.head ?? row.id) : null };
+    },
+    ref: (kind, ref) => layers.flat().filter(row => row.kind === NAMES.rule_kinds.ref
+      && [kind, '*'].includes(row.facts?.for_kind) && refMatches(String(row.facts?.refs ?? ''), ref)) as (Row & { id: string })[],
+  };
+}
+
+// ---------------------------------------------------------------- writes
+
+function versionStatement(version: Version, by: string, run: string | null, guard?: { source: string; told: string }): { sql: string; params: Json[] } {
+  const params: Json[] = [version.id, version.thing, version.kind, JSON.stringify(version.content), JSON.stringify(sortedParents(version.parents)),
+    by, run, JSON.stringify(version.note ?? {})];
+  let where = '';
+  if (guard) { params.push(guard.source, guard.told); where = 'where not exists (select 1 from public.statements where source = $9 and told = $10)'; }
+  return {
+    sql: `insert into public.versions (id, thing, kind, content, parents, made_by, made_by_run, note)
+      select $1, $2, $3, $4::jsonb, array(select jsonb_array_elements_text($5::jsonb)), $6, $7, $8::jsonb ${where}
+      on conflict (id) do nothing`,
+    params,
+  };
+}
+
+/** The compare-and-set tell (invariant 2) with its mentions, its checks as conditions and the projection, as one statement. */
+function tellStatement(tell: Tell): { sql: string; params: Json[] } {
+  const told = toldOf(tell.read + 1);
+  const params: Json[] = [sourceOf(tell.thing, tell.ref), told, tell.change, tell.ref,
+    tell.before === null ? null : JSON.stringify(tell.before), tell.after === null ? null : JSON.stringify(tell.after),
+    JSON.stringify(tell.detail), NAMES.meanings[tell.change] ?? null, tell.retracts ?? null, tell.holdsUntilSeconds ?? null,
+    JSON.stringify([
+      { role: 'thing', scheme: 'thing', value: tell.thing },
+      { role: 'actor', scheme: 'actor', value: tell.by },
+      ...(tell.version ? [{ role: 'version', scheme: 'version', value: tell.version }] : []),
+    ])];
+  const conditions: string[] = [];
+  if (tell.version) { params.push(tell.version); conditions.push(`exists (select 1 from public.versions where id = $${params.length})`); }
+  for (const check of tell.checks ?? []) {
+    if (check.runner !== 'sql') continue;
+    const bound = bindNamed(check.spec, tell.checkValues ?? {}, params.length);
+    params.push(...bound.params);
+    conditions.push(`not exists (${bound.sql})`);
+  }
+  let projection = '';
+  let projected = '0';
+  if (tell.projection) {
+    const at = params.length;
+    params.push(tell.thing, tell.projection.kind, JSON.stringify(tell.projection.content), tell.projection.version, tell.by);
+    projection = `, projected as (
+      insert into public.things (id, kind, title, identity, facts, set_by, state, head, made_by)
+      select $${at + 1}, $${at + 2}, coalesce($${at + 3}::jsonb ->> 'title', $${at + 1}), $${at + 3}::jsonb ->> 'identity',
+        coalesce($${at + 3}::jsonb -> 'facts', '{}'::jsonb), coalesce($${at + 3}::jsonb -> 'set_by', '{}'::jsonb),
+        coalesce($${at + 3}::jsonb ->> 'state', 'working'), $${at + 4}, $${at + 5}
+      where exists (select 1 from moved)
+      on conflict (id) do update set kind = excluded.kind, title = excluded.title, identity = excluded.identity, facts = excluded.facts,
+        set_by = excluded.set_by, state = excluded.state, head = excluded.head, changed_at = now()
+      returning 1)`;
+    projected = '(select count(*) from projected)';
+  }
+  return {
+    sql: `with moved as (
+        insert into public.statements (source, told, place, change, at, key, before, after, detail, meaning, retracts, holds_until)
+        select $1, $2, '${NAMES.place}', $3, now(), $4, $5::jsonb, $6::jsonb, $7::jsonb, $8, $9::bigint,
+          case when $10::integer is null then null else now() + make_interval(secs => $10::integer) end
+        ${conditions.length ? `where ${conditions.join(' and ')}` : ''}
+        on conflict (source, told) do nothing
+        returning id),
+      mentioned as (
+        insert into public.mentions (statement, role, scheme, value)
+        select moved.id, m.role, m.scheme, m.value from moved, jsonb_to_recordset($11::jsonb) as m(role text, scheme text, value text)
+        on conflict do nothing returning 1)${projection}
+      select (select id from moved) as statement, (select count(*) from mentioned) as mentions, ${projected} as rows`,
+    params,
+  };
+}
+
+function checkStatements(checks: Check[], values: Row): { sql: string; params: Json[] }[] {
+  return checks.filter(check => check.runner === 'sql').map(check => bindNamed(check.spec, values, 0));
+}
+
+/** Writes the versions and one tell in one transaction; answers what the tell did and the failing rows of each check. */
+async function writeTell(io: Io, tell: Tell, versions: Version[], run: string | null): Promise<{ statement: number | null; rows: number; versions: number; failing: { check: Check; rows: Row[] }[] }> {
+  const guard = { source: sourceOf(tell.thing, tell.ref), told: toldOf(tell.read + 1) };
+  const sqlChecks = (tell.checks ?? []).filter(check => check.runner === 'sql');
+  const statements = [
+    ...(tell.lock ? [{ sql: 'select pg_advisory_xact_lock(hashtext($1))', params: [guard.source] as Json[] }] : []),
+    ...versions.map(version => versionStatement(version, tell.by, run, guard)),
+    ...checkStatements(sqlChecks, tell.checkValues ?? {}),
+    tellStatement(tell),
+  ];
+  const answers = await transaction(io, tell.database, statements);
+  const offset = tell.lock ? 1 : 0;
+  const last = answers[answers.length - 1].rows[0] ?? {};
+  return {
+    statement: last.statement === null || last.statement === undefined ? null : Number(last.statement),
+    rows: Number(last.rows ?? 0),
+    versions: answers.slice(offset, offset + versions.length).reduce((sum, answer) => sum + Number(answer.row_count ?? 0), 0),
+    failing: sqlChecks.map((check, index) => ({ check, rows: answers[offset + versions.length + index].rows })),
+  };
+}
+
+async function readBack(io: Io, database: string, thing: string, ref: string, version: string | null): Promise<Answer['read_back']> {
+  const row = (await read(io, database, `select (select head from public.ref_heads where source = $1) as ref_head,
+      (select head from public.things where id = $2) as things_head`, [sourceOf(thing, ref), thing]))[0] ?? {};
+  const projected = ref === NAMES.projected_ref && isThingsRow(thing);
+  return {
+    ref_head: row.ref_head ?? null, things_head: row.things_head ?? null,
+    landed: row.ref_head === version && (!projected || row.things_head === version),
+  };
+}
+
+// ---------------------------------------------------------------- the guards a move passes
+
+function moverRefused(rules: (Row & { id: string })[], by: string): Answer['refused'] | null {
+  for (const rule of rules) {
+    const movers: string[] | undefined = rule.facts?.movers;
+    if (!movers || movers.includes('*') || movers.includes(by) || movers.includes(`actor:${by}`)) continue;
+    return { why: `${by} is not among the movers of this ref (${movers.join(', ')}); a grant is read as its actor only when the grant names the actor.`, rule: rule.id };
+  }
+  return null;
+}
+
+function takeRefused(rules: (Row & { id: string })[], froms: string[]): Answer['refused'] | null {
+  for (const rule of rules) {
+    const may: string[] | undefined = rule.facts?.may_take_from;
+    if (!may) continue;
+    const outside = froms.filter(from => !may.some(glob => refMatches(glob, from)));
+    if (outside.length > 0) return { why: `This ref may take only from ${may.join(', ')}; ${outside.join(', ')} is not one of them.`, rule: rule.id };
+  }
+  return null;
+}
+
+function checksOf(rules: (Row & { id: string })[]): Check[] {
+  return rules.flatMap(rule => (rule.facts?.checks ?? []).map((check: Row) => ({ ...check, rule: rule.id }) as Check));
+}
+
+/** Checks a runner other than sql answers before the write: a tool asked with the move; any other runner is refused. */
+async function outsideChecks(io: Io, checks: Check[], values: Row): Promise<Answer['refused'] | null> {
+  for (const check of checks) {
+    if (check.runner === 'sql') continue;
+    if (check.runner.startsWith('tool:') && io.callTool) {
+      const answer = await io.callTool(check.runner, { check: check.check, spec: check.spec as Json, ...values } as Json) as Row;
+      if (answer.pass === true) continue;
+      return { why: answer.why ?? check.why, rule: check.rule, check: check.check, failing: answer.failing ?? [] };
+    }
+    return { why: `The check ${check.check} runs by ${check.runner}, which this run cannot reach, so the move is refused rather than unguarded.`, rule: check.rule, check: check.check };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- one move of a ref, used by every op that moves one
+
+type MoveAsk = {
+  io: Io; database: string; thing: string; ref: string; to: string; kind: string; content: Json; versions: Version[];
+  by: string; run: string | null; why?: string; expected?: number; change?: string; froms?: string[]; rules: Rules; note?: Row;
+  retracts?: number; lock?: boolean; state?: RefState;
+};
+
+async function moveRef(ask: MoveAsk): Promise<Answer> {
+  const { io, database, thing, ref, to, by } = ask;
+  const state = ask.state ?? (await readRefs(io, database, thing, [ref])).get(ref)!;
+  const base: Answer = { status: 'done', thing, ref, version: to, parents: ask.versions.find(version => version.id === to)?.parents };
+  if (ask.expected !== undefined && ask.expected !== state.sequence) {
+    return { ...base, status: 'stale', stale: { expected: ask.expected, found: state.sequence, found_head: state.head }, wrote: { versions: 0, statements: 0, rows: 0 } };
+  }
+  if (state.held_now && state.holder !== by) return { ...base, status: 'refused', refused: { why: `${ref} is held by ${state.holder} until ${state.holds_until}.` } };
+  if (state.head === to && ask.change !== 'undone') return { ...base, status: 'same', sequence: state.sequence, read_back: await readBack(io, database, thing, ref, to) };
+  const refRules = ask.rules.ref(ask.kind, ref);
+  const refused = moverRefused(refRules, by) ?? (ask.froms ? takeRefused(refRules, ask.froms) : null);
+  if (refused) return { ...base, status: 'refused', refused };
+  const checks = checksOf(refRules);
+  const values = { merged: to, merged_content: JSON.stringify(ask.content), thing, ref, by };
+  const outside = await outsideChecks(io, checks, values);
+  if (outside) return { ...base, status: 'refused', refused: outside };
+  const projected = ref === NAMES.projected_ref && isThingsRow(thing);
+  const tell: Tell = {
+    database, thing, ref, change: ask.change ?? (state.sequence === 0 && !state.head ? 'made' : 'moved'), read: state.sequence,
+    before: state.head, after: to, by, version: to, retracts: ask.retracts, checks, checkValues: values, lock: ask.lock,
+    detail: { by, run: ask.run, expected: state.sequence, why: ask.why ?? null, gates: checks.map(check => check.check), ...(ask.note ?? {}) },
+    projection: projected ? { kind: ask.kind, content: ask.content, version: to } : undefined,
+  };
+  const wrote = await writeTell(io, tell, ask.versions, ask.run);
+  if (wrote.statement === null) {
+    const failing = wrote.failing.find(found => found.rows.length > 0);
+    if (failing) {
+      return { ...base, status: 'refused', refused: { why: failing.check.why, rule: failing.check.rule, check: failing.check.check, failing: failing.rows as Json[] }, wrote: { versions: wrote.versions, statements: 0, rows: 0 } };
+    }
+    const now = (await readRefs(io, database, thing, [ref])).get(ref)!;
+    const retry = ask.expected === undefined;
+    return { ...base, status: 'stale', stale: { expected: state.sequence, found: now.sequence, found_head: now.head, ...(retry ? { retry } : {}) }, wrote: { versions: wrote.versions, statements: 0, rows: 0 } };
+  }
+  return {
+    ...base, sequence: state.sequence + 1, wrote: { versions: wrote.versions, statements: 1, rows: wrote.rows },
+    read_back: await readBack(io, database, thing, ref, to),
+  };
+}
+
+/** Tells a ref that is not moved by a version (held, released, closed): compare-and-set like every tell. */
+async function tellOnly(io: Io, database: string, thing: string, ref: string, change: string, by: string, detail: Row, state: RefState, holdsUntilSeconds?: number): Promise<Answer> {
+  const wrote = await writeTell(io, {
+    database, thing, ref, change, read: state.sequence, before: state.head, after: state.head, by, holdsUntilSeconds,
+    detail: { by, expected: state.sequence, ...detail },
+  }, [], null);
+  if (wrote.statement === null) {
+    const now = (await readRefs(io, database, thing, [ref])).get(ref)!;
+    return { status: 'stale', thing, ref, stale: { expected: state.sequence, found: now.sequence, found_head: now.head }, wrote: { versions: 0, statements: 0, rows: 0 } };
+  }
+  return { status: 'done', thing, ref, sequence: state.sequence + 1, version: state.head, wrote: { versions: 0, statements: 1, rows: 0 } };
+}
+
+// ---------------------------------------------------------------- the operations
+
+type Ask = Row & { op: string; database: string; thing: string; by: string };
+
+async function kindOf(io: Io, database: string, thing: string, head: string | null, given?: string, content?: Json): Promise<string> {
+  if (given) return given;
+  if (head) return (await readVersions(io, database, [head])).get(head)?.kind;
+  const row = await readThing(io, database, thing);
+  if (row?.kind) return row.kind;
+  const named = (content as Row | undefined)?.kind;
+  if (typeof named === 'string') return named;
+  throw new Error(`The kind of ${thing} is not known: give kind.`);
+}
+
+async function opRecord(ask: Ask, io: Io): Promise<Answer> {
+  const ref = ask.ref ?? NAMES.default_ref;
+  const state = (await readRefs(io, ask.database, ask.thing, [ref])).get(ref)!;
+  const kind = await kindOf(io, ask.database, ask.thing, state.head, ask.kind, ask.content);
+  const head = state.head ? (await readVersions(io, ask.database, [state.head])).get(state.head) : undefined;
+  const members: Version[] = [];
+  let content: Json;
+  if (ask.set !== undefined) {
+    content = structuredClone((head?.content ?? {}) as Json) as Row as Json;
+    for (const [path, given] of Object.entries(ask.set as Row)) {
+      const keys = path.split('.');
+      let here = content as Row;
+      for (const key of keys.slice(0, -1)) here = (here[key] ??= {});
+      const last = keys[keys.length - 1];
+      if (given !== null && typeof given === 'object' && 'kind' in given && 'content' in given && Object.keys(given).length === 2) {
+        const before = typeof here[last] === 'string' && here[last].startsWith('1f:') ? [here[last]] : [];
+        const member = { thing: last, kind: given.kind, content: given.content, parents: before } as Version;
+        member.id = versionId(member.thing, member.kind, member.content, member.parents);
+        members.push(member);
+        here[last] = member.id;
+      } else {
+        here[last] = given;
+      }
+    }
+  } else if (ask.content !== undefined) {
+    content = ask.content;
+  } else {
+    throw new Error('record needs content or set.');
+  }
+  const parents = state.head ? [state.head] : [];
+  const version: Version = { id: versionId(ask.thing, kind, content, parents), thing: ask.thing, kind, content, parents, note: ask.note ?? {} };
+  if (state.head && head && versionId(ask.thing, kind, content, head.parents) === state.head) {
+    return { status: 'same', thing: ask.thing, ref, version: state.head, sequence: state.sequence };
+  }
+  const rules = await readRules(io, ask.database, ask.rules_from);
+  return moveRef({
+    io, database: ask.database, thing: ask.thing, ref, to: version.id, kind, content, versions: [...members, version], by: ask.by,
+    run: ask.run ?? null, why: ask.why, expected: ask.expected, rules, state, lock: ask.$retried === true,
+  });
+}
+
+/** Resolves a ref name or a version id to a version id. */
+async function headOf(io: Io, database: string, thing: string, name: string): Promise<string | null> {
+  if (/^1f:[0-9a-f]{64}$/.test(name)) return (await readVersions(io, database, [name])).has(name) ? name : null;
+  return (await readRefs(io, database, thing, [name])).get(name)?.head ?? null;
+}
+
+async function opBranch(ask: Ask, io: Io): Promise<Answer> {
+  const from = await headOf(io, ask.database, ask.thing, ask.from);
+  if (!from) return { status: 'refused', thing: ask.thing, refused: { why: `${ask.from} names no version of ${ask.thing}.` } };
+  const names: string[] = ask.names ?? [];
+  const states = await readRefs(io, ask.database, ask.thing, names);
+  const taken = names.filter(name => states.get(name)!.sequence > 0);
+  if (taken.length > 0) return { status: 'refused', thing: ask.thing, refused: { why: `These refs already exist: ${taken.join(', ')}. Move them instead.` } };
+  const statements = names.map(name => tellStatement({
+    database: ask.database, thing: ask.thing, ref: name, change: 'made', read: 0, before: null, after: from, by: ask.by, version: from,
+    detail: { by: ask.by, run: ask.run ?? null, expected: 0, from: ask.from },
+  }));
+  const answers = await transaction(io, ask.database, statements);
+  const made = answers.filter(answer => answer.rows[0]?.statement !== null && answer.rows[0]?.statement !== undefined).length;
+  return {
+    status: made === names.length ? 'done' : 'stale', thing: ask.thing, version: from, refs: names, sequence: 1,
+    wrote: { versions: 0, statements: made, rows: 0 },
+  };
+}
+
+async function opMove(ask: Ask, io: Io): Promise<Answer> {
+  if (ask.expected === undefined) throw new Error('move needs expected: the told number of the ref you read.');
+  const versions = await readVersions(io, ask.database, [ask.to]);
+  const to = versions.get(ask.to);
+  if (!to || to.thing !== ask.thing) return { status: 'refused', thing: ask.thing, ref: ask.ref, refused: { why: `${ask.to} is not a version of ${ask.thing} in this database.` } };
+  const rules = await readRules(io, ask.database, ask.rules_from);
+  return moveRef({ io, database: ask.database, thing: ask.thing, ref: ask.ref, to: to.id, kind: to.kind, content: to.content, versions: [], by: ask.by, run: ask.run ?? null, why: ask.why, expected: ask.expected, rules, lock: ask.$retried === true });
+}
+
+async function opHold(ask: Ask, io: Io): Promise<Answer> {
+  const state = (await readRefs(io, ask.database, ask.thing, [ask.ref])).get(ask.ref)!;
+  if (state.held_now && state.holder !== ask.by) return { status: 'refused', thing: ask.thing, ref: ask.ref, refused: { why: `${ask.ref} is held by ${state.holder} until ${state.holds_until}.` } };
+  return tellOnly(io, ask.database, ask.thing, ask.ref, 'held', ask.by, { why: ask.why ?? null }, state, Number(ask.for_seconds ?? NAMES.hold_seconds));
+}
+
+async function opRelease(ask: Ask, io: Io): Promise<Answer> {
+  const state = (await readRefs(io, ask.database, ask.thing, [ask.ref])).get(ask.ref)!;
+  if (!state.held_now) return { status: 'same', thing: ask.thing, ref: ask.ref, sequence: state.sequence };
+  if (state.holder !== ask.by) return { status: 'refused', thing: ask.thing, ref: ask.ref, refused: { why: `${ask.ref} is held by ${state.holder}; only the holder releases it.` } };
+  return tellOnly(io, ask.database, ask.thing, ask.ref, 'released', ask.by, { why: ask.why ?? null }, state);
+}
+
+/** The merge hooks: bytes from the caller, tools from the caller, and members opened by merging their own versions. */
+function hooksFor(io: Io, database: string, rules: Rules, made: Version[], memberConflicts: Conflict[]): Hooks {
+  const hooks: Hooks = { readBytes: io.readBytes, keepBytes: io.keepBytes };
+  hooks.callTool = async (tool, input) => {
+    if (tool !== NAMES.member_way) {
+      if (!io.callTool) return { conflict: `No runner of ${tool} was given.` };
+      return io.callTool(tool, input);
+    }
+    const asked = input as Row;
+    const sides: { ref: string; value: string }[] = asked.sides.filter((side: Row) => typeof side.value === 'string');
+    if (sides.length !== asked.sides.length) return { conflict: 'A side removed this member while another changed it.' };
+    const ids = [...(typeof asked.base === 'string' ? [asked.base] : []), ...sides.map(side => side.value)];
+    const found = await readVersions(io, database, ids);
+    const missing = ids.filter(id => !found.has(id) && !made.some(version => version.id === id));
+    if (missing.length > 0) return { conflict: `The member versions ${missing.join(', ')} are not held here; fetch them first.` };
+    const contentOf = (id: string) => (found.get(id) ?? made.find(version => version.id === id))!;
+    const kinds = new Set(sides.map(side => contentOf(side.value).kind));
+    if (kinds.size !== 1) return { conflict: 'The sides hold members of different kinds.' };
+    const kind = [...kinds][0];
+    const thing = contentOf(sides[0].value).thing;
+    const memberRule = rules.merge(kind);
+    const done = await mergeContent({
+      base: typeof asked.base === 'string' ? contentOf(asked.base).content : undefined,
+      sides: sides.map(side => ({ ref: side.ref, value: contentOf(side.value).content })),
+      rule: withMembers(memberRule.rule), kind, hooks,
+    });
+    if (done.conflicts.length > 0) {
+      memberConflicts.push(...done.conflicts.map(conflict => ({ ...conflict, path: `${asked.path}>${conflict.path}` })));
+      return { conflict: `The member conflicts at ${done.conflicts.map(conflict => conflict.path).join(', ')}.` };
+    }
+    const parents = sides.map(side => side.value);
+    const member: Version = { id: versionId(thing, kind, done.content as Json, parents), thing, kind, content: done.content as Json, parents, note: { rules: { [kind]: memberRule.id } } };
+    made.push(member);
+    return { value: member.id };
+  };
+  return hooks;
+}
+
+/** A container's members are opened by the member way unless the rule says otherwise. */
+function withMembers(rule: Rule): Rule {
+  const path = `${NAMES.members_path}.*`;
+  return rule.units?.[path] ? rule : { ...rule, units: { ...(rule.units ?? {}), [path]: NAMES.member_way } };
+}
+
+async function opMerge(ask: Ask, io: Io): Promise<Answer> {
+  const { database, thing, into, by } = ask;
+  const froms: string[] = [...new Set<string>(ask.from ?? [])].filter(from => from !== into);
+  const states = await readRefs(io, database, thing, [into, ...froms]);
+  const intoState = states.get(into)!;
+  const answer = (more: Partial<Answer>): Answer => ({ status: 'done', thing, ref: into, ...more });
+  const missing = (ask.required ?? []).filter((ref: string) => !states.get(ref)?.head);
+  if (missing.length > 0) return answer({ status: 'refused', refused: { why: `Required refs did not arrive: ${missing.join(', ')}.` } });
+  if (ask.expected !== undefined && ask.expected !== intoState.sequence) {
+    return answer({ status: 'stale', stale: { expected: ask.expected, found: intoState.sequence, found_head: intoState.head }, wrote: { versions: 0, statements: 0, rows: 0 } });
+  }
+  if (intoState.held_now && intoState.holder !== by) return answer({ status: 'refused', refused: { why: `${into} is held by ${intoState.holder} until ${intoState.holds_until}.` } });
+  const arrived = froms.filter(from => states.get(from)!.head);
+  const heads = [...(intoState.head ? [intoState.head] : []), ...arrived.map(from => states.get(from)!.head!)];
+  if (arrived.length === 0) return answer({ status: 'same', version: intoState.head, sequence: intoState.sequence, skipped: froms });
+  const history = graphReader(io, database);
+  await history.reach(heads);
+  const { graph, kinds } = history;
+  const joined = tips(graph, heads);
+  const rules = await readRules(io, database, ask.rules_from);
+  const kind = kinds.get(joined[0])!;
+  const common = { io, database, thing, ref: into, kind, by, run: ask.run ?? null, why: ask.why, rules, froms: arrived, state: intoState, lock: ask.$retried === true };
+  if (intoState.head && joined.length === 1 && joined[0] === intoState.head) return answer({ status: 'same', version: intoState.head, sequence: intoState.sequence });
+  if (joined.length === 1) {
+    const target = (await readVersions(io, database, joined))!.get(joined[0])!;
+    if (ask.dry_run) return answer({ version: target.id, fast_forward: true, dry_run: true });
+    return { ...(await moveRef({ ...common, to: target.id, content: target.content, versions: [] })), fast_forward: true };
+  }
+  // The heads a merge joins, named by the first ref (into first, then the froms in byte order) that points at each.
+  const ordered = [...(intoState.head && joined.includes(intoState.head) ? [intoState.head] : []),
+    ...[...arrived].sort().map(from => states.get(from)!.head!).filter(head => joined.includes(head))];
+  const parents = [...new Set(ordered)];
+  const refOf = (head: string) => (head === intoState.head ? into : [...arrived].sort().find(from => states.get(from)!.head === head)!);
+  const resolved = (await read(io, database, `select id from public.versions where thing = $1 and parents @> $2::text[] and parents <@ $2::text[]
+      and open_conflicts = 0 and coalesce((note ->> 'virtual')::boolean, false) = false order by id limit 1`, [thing, parents]))[0];
+  if (resolved) {
+    const found = (await readVersions(io, database, [resolved.id])).get(resolved.id)!;
+    if (ask.dry_run) return answer({ version: found.id, parents, dry_run: true, resolved: true });
+    return { ...(await moveRef({ ...common, to: found.id, content: found.content, versions: [], note: { resolved: true } })), parents };
+  }
+  const made: Version[] = [];
+  const memberConflicts: Conflict[] = [];
+  const mergeRule = rules.merge(kind);
+  const hooks = hooksFor(io, database, rules, made, memberConflicts);
+  const first = await history.basesOf(parents);
+  const contents = await readVersions(io, database, [...parents, ...first.bases]);
+  const virtualConflicts: Conflict[] = [];
+  const baseOf = async (heads: string[], depth = 0): Promise<Json | undefined> => {
+    const best = depth === 0 ? first.bases : (await history.basesOf(heads)).bases;
+    if (best.length === 0) return undefined;
+    if (best.length === 1) return (contents.get(best[0]) ?? (await readVersions(io, database, best)).get(best[0]))!.content;
+    if (depth > 32) throw new Error('The history crosses itself more than 32 levels deep; merge the common ancestors first.');
+    const more = await readVersions(io, database, best);
+    const done = await mergeContent({
+      base: await baseOf(best, depth + 1), sides: best.map(id => ({ ref: id, value: more.get(id)!.content })), rule: withMembers(mergeRule.rule), kind, hooks,
+    });
+    virtualConflicts.push(...done.conflicts.map(conflict => ({ ...conflict, path: `${conflict.path}` })));
+    made.push({ id: versionId(thing, kind, done.content as Json, best), thing, kind, content: done.content as Json, parents: best, note: { virtual: true, conflicts: done.conflicts.map(conflict => conflict.path) } });
+    return done.content;
+  };
+  const base = await baseOf(parents);
+  const done = await mergeContent({ base, sides: parents.map(head => ({ ref: refOf(head), value: contents.get(head)!.content })), rule: withMembers(mergeRule.rule), kind, hooks });
+  const content = done.content as Json;
+  const version: Version = {
+    id: versionId(thing, kind, content, parents), thing, kind, content, parents,
+    note: { message: ask.message ?? `merge ${arrived.join(', ')} into ${into}`, rules: { [kind]: mergeRule.id }, from: [...arrived].sort(), into, into_head: intoState.head },
+  };
+  const conflicts = [...done.conflicts, ...memberConflicts];
+  const resolver = (mergeRule.rule as Row).resolver ?? rules.merge('*').rule.resolver;
+  const open = countConflicts(content);
+  if (ask.dry_run) return answer({ status: open > 0 ? 'conflicted' : 'done', version: version.id, parents, conflicts, resolver, dry_run: true, notes: done.notes });
+  if (open === 0) {
+    const moved = await moveRef({ ...common, to: version.id, content, versions: [...made, version] });
+    return { ...moved, parents, conflicts, notes: done.notes, base: { bases: first.bases, visited: first.visited, read: graph.size, floor: history.floor, virtual_conflicts: virtualConflicts } };
+  }
+  const conflictRef = conflictRefOf(NAMES.conflict_prefix, into, version.id);
+  const parked = await moveRef({ ...common, ref: conflictRef, to: version.id, content, versions: [...made, version], froms: undefined, state: undefined, why: `conflicts merging ${arrived.join(', ')} into ${into}` });
+  if (parked.status !== 'done' && parked.status !== 'same') return parked;
+  return answer({ status: 'conflicted', version: version.id, parents, conflicts, conflict_ref: conflictRef, resolver, wrote: parked.wrote, read_back: await readBack(io, database, thing, into, intoState.head),
+    base: { bases: first.bases, visited: first.visited, read: graph.size, floor: history.floor, virtual_conflicts: virtualConflicts } });
+}
+
+async function opResolve(ask: Ask, io: Io): Promise<Answer> {
+  const { database, thing, ref, by } = ask;
+  if (!String(ref).startsWith(NAMES.conflict_prefix)) return { status: 'refused', thing, ref, refused: { why: `${ref} is not a conflict ref (${NAMES.conflict_prefix}...).` } };
+  const into = String(ref).slice(NAMES.conflict_prefix.length).replace(/\/[0-9a-f]{8}$/, '');
+  const states = await readRefs(io, database, thing, [ref, into]);
+  const parked = states.get(ref)!;
+  if (!parked.head || parked.change === 'closed') return { status: 'refused', thing, ref, refused: { why: `${ref} holds no open conflict.` } };
+  const held = (await readVersions(io, database, [parked.head])).get(parked.head)!;
+  const rules = await readRules(io, database, ask.rules_from);
+  const rule = new CompiledRule(withMembers(rules.merge(held.kind).rule));
+  let content: Json;
+  try {
+    content = applyResolutions(held.content, ask.resolutions as Resolution[], rule);
+  } catch (error) {
+    return { status: 'refused', thing, ref, refused: { why: (error as Error).message } };
+  }
+  const note = { resolves: held.id, resolutions: (ask.resolutions as Resolution[]).map(resolution => ({ path: resolution.path, verb: resolution.verb, side: resolution.side ?? null, by })), rules: held.note?.rules ?? {} };
+  const version: Version = { id: versionId(thing, held.kind, content, held.parents), thing, kind: held.kind, content, parents: held.parents, note };
+  if (countConflicts(content) > 0) {
+    const moved = await moveRef({ io, database, thing, ref, to: version.id, kind: held.kind, content, versions: [version], by, run: ask.run ?? null, why: 'partly resolved', rules, state: parked });
+    return { ...moved, status: moved.status === 'done' ? 'conflicted' : moved.status, conflict_ref: ref, conflicts: [] };
+  }
+  const intoState = states.get(into)!;
+  const intoHead = intoState.head;
+  const { graph } = await readGraph(io, database, held.parents);
+  if (intoHead && !held.parents.some(parent => ancestorsOf(graph, parent).has(intoHead))) {
+    // into moved since the merge: keep the resolution on the conflict ref, where the next merge of the same heads lands it.
+    const moved = await moveRef({ io, database, thing, ref, to: version.id, kind: held.kind, content, versions: [version], by, run: ask.run ?? null, why: 'resolved; into moved meanwhile', rules, state: parked });
+    return { ...moved, status: 'stale', stale: { expected: intoState.sequence, found: intoState.sequence, found_head: intoHead }, conflict_ref: ref };
+  }
+  const landed = await moveRef({ io, database, thing, ref: into, to: version.id, kind: held.kind, content, versions: [version], by, run: ask.run ?? null, why: `resolved ${ref}`, rules, state: intoState, froms: [ref] });
+  if (landed.status !== 'done') return landed;
+  const closed = await tellOnly(io, database, thing, ref, 'closed', by, { resolved_into: into, version: version.id }, (await readRefs(io, database, thing, [ref])).get(ref)!);
+  return { ...landed, closed: closed.status === 'done' ? ref : null };
+}
+
+async function opUndo(ask: Ask, io: Io): Promise<Answer> {
+  const { database, thing, ref, by } = ask;
+  const source = sourceOf(thing, ref);
+  const last = (await read(io, database, `select s.id, s.after #>> '{}' as head, s.before #>> '{}' as before from public.statements s
+      where s.source = $1 and s.place = $2 and s.change in ('made', 'moved') and s.erased_at is null
+        and not exists (select 1 from public.statements r where r.retracts = s.id)
+      order by s.told desc limit 1`, [source, NAMES.place]))[0];
+  if (!last) return { status: 'refused', thing, ref, refused: { why: `${ref} has no move to undo.` } };
+  const state = (await readRefs(io, database, thing, [ref])).get(ref)!;
+  const rules = await readRules(io, database, ask.rules_from);
+  const current = (await readVersions(io, database, [last.head])).get(last.head)!;
+  const style = rules.ref(current.kind, ref).map(rule => rule.facts?.undo).find(Boolean) ?? NAMES.undo;
+  if (style === 'revert') {
+    if (!last.before) return { status: 'refused', thing, ref, refused: { why: `${ref} was made, not moved, so there is nothing to revert to.` } };
+    const earlier = (await readVersions(io, database, [last.before])).get(last.before)!;
+    const version: Version = { id: versionId(thing, current.kind, earlier.content, [current.id]), thing, kind: current.kind, content: earlier.content, parents: [current.id], note: { reverts: current.id } };
+    return moveRef({ io, database, thing, ref, to: version.id, kind: current.kind, content: earlier.content, versions: [version], by, run: ask.run ?? null, why: ask.why, rules, state });
+  }
+  // retract: the move is withdrawn; the ref's head is again whatever it was before (the projection follows).
+  const before: Version | undefined = last.before ? (await readVersions(io, database, [last.before])).get(last.before) : undefined;
+  const projected = ref === NAMES.projected_ref && isThingsRow(thing) && before;
+  const wrote = await writeTell(io, {
+    database, thing, ref, change: 'undone', read: state.sequence, before: last.head, after: last.before ?? null, by, retracts: Number(last.id),
+    version: before?.id, detail: { by, run: ask.run ?? null, expected: state.sequence, why: ask.why ?? null, retracts: Number(last.id) },
+    projection: projected ? { kind: before!.kind, content: before!.content, version: before!.id } : undefined,
+  }, [], ask.run ?? null);
+  if (wrote.statement === null) {
+    const now = (await readRefs(io, database, thing, [ref])).get(ref)!;
+    return { status: 'stale', thing, ref, stale: { expected: state.sequence, found: now.sequence, found_head: now.head } };
+  }
+  return { status: 'done', thing, ref, sequence: state.sequence + 1, version: before?.id ?? null, undone: last.head, wrote: { versions: 0, statements: 1, rows: wrote.rows }, read_back: await readBack(io, database, thing, ref, before?.id ?? null) };
+}
+
+async function opDiff(ask: Ask, io: Io): Promise<Answer> {
+  const [a, b] = [await headOf(io, ask.database, ask.thing, ask.a), await headOf(io, ask.database, ask.thing, ask.b)];
+  if (!a || !b) return { status: 'refused', thing: ask.thing, refused: { why: `${!a ? ask.a : ask.b} names no version of ${ask.thing}.` } };
+  const versions = await readVersions(io, ask.database, [a, b]);
+  const rules = await readRules(io, ask.database, ask.rules_from);
+  const rule = new CompiledRule(rules.merge(versions.get(a)!.kind).rule);
+  return { status: 'done', thing: ask.thing, a, b, diff: unitDiff(units(versions.get(a)!.content, rule), units(versions.get(b)!.content, rule)) };
+}
+
+async function opHistory(ask: Ask, io: Io): Promise<Answer> {
+  const prefix = sourceOf(ask.thing, '');
+  const rows = await read(io, ask.database, `select key as ref, told::numeric as sequence, change, after #>> '{}' as head, before #>> '{}' as before,
+      detail, retracts, holds_until, recorded_at
+    from public.statements
+    where place = $1 and (case when $2::text is null then left(source, length($3)) = $3 else source = $4 end)
+      and ($5::timestamptz is null or recorded_at <= $5::timestamptz)
+    order by source, told`, [NAMES.place, ask.ref ?? null, prefix, ask.ref ? sourceOf(ask.thing, ask.ref) : null, ask.as_known_at ?? null]);
+  return { status: 'done', thing: ask.thing, ref: ask.ref, history: rows as Json[] };
+}
+
+/** Every version a head needs where it is copied: its ancestors and, through containers, its members' versions. */
+async function closureOf(io: Io, database: string, head: string): Promise<(Version & Row)[]> {
+  const found = new Map<string, Version & Row>();
+  let wanted = [head];
+  while (wanted.length > 0) {
+    const got = await readVersions(io, database, wanted);
+    const missing = wanted.filter(id => !got.has(id));
+    if (missing.length > 0) throw new Error(`${database} does not hold ${missing.join(', ')}.`);
+    for (const [id, version] of got) found.set(id, version);
+    const next = new Set<string>();
+    for (const version of got.values()) {
+      for (const parent of version.parents) if (!found.has(parent)) next.add(parent);
+      const members = (version.content as Row)?.[NAMES.members_path];
+      if (members && typeof members === 'object') for (const id of Object.values(members)) if (typeof id === 'string' && /^1f:[0-9a-f]{64}$/.test(id) && !found.has(id)) next.add(id);
+    }
+    wanted = [...next];
+  }
+  return [...found.values()].sort((x, y) => Number(x.generation) - Number(y.generation) || (x.id < y.id ? -1 : 1));
+}
+
+async function copyAcross(ask: Ask, io: Io, asRef: string, why: string | null): Promise<Answer> {
+  const { from_database: fromDb, thing, ref, by } = ask;
+  const intoDb = ask.into_database ?? ask.to_database;
+  const head = (await readRefs(io, fromDb, thing, [ref])).get(ref)?.head;
+  if (!head) return { status: 'refused', thing, ref, refused: { why: `${ref} of ${thing} has no head in ${fromDb}.` } };
+  const closure = await closureOf(io, fromDb, head);
+  const held = new Set((await read(io, intoDb, 'select id from public.versions where id = any($1::text[])', [closure.map(version => version.id)])).map(row => row.id));
+  const copies = closure.filter(version => !held.has(version.id)).map(version => ({ ...version, note: { ...(version.note ?? {}), fetched_from: ownerOf(fromDb) } }));
+  const state = (await readRefs(io, intoDb, thing, [asRef])).get(asRef)!;
+  if (state.head === head) return { status: 'same', thing, ref: asRef, version: head, sequence: state.sequence };
+  const wrote = await writeTell(io, {
+    database: intoDb, thing, ref: asRef, change: state.head ? 'moved' : 'made', read: state.sequence, before: state.head, after: head, by, version: head,
+    detail: { by, run: ask.run ?? null, expected: state.sequence, from: `${ownerOf(fromDb)}:${ref}`, why },
+  }, copies, ask.run ?? null);
+  if (wrote.statement === null) {
+    const now = (await readRefs(io, intoDb, thing, [asRef])).get(asRef)!;
+    return { status: 'stale', thing, ref: asRef, stale: { expected: state.sequence, found: now.sequence, found_head: now.head } };
+  }
+  return { status: 'done', thing, ref: asRef, version: head, sequence: state.sequence + 1, wrote: { versions: wrote.versions, statements: 1, rows: 0 } };
+}
+
+async function opFetch(ask: Ask, io: Io): Promise<Answer> {
+  return copyAcross(ask, io, ask.as_ref ?? `${NAMES.upstream_prefix}${ownerOf(ask.from_database)}/${ask.ref}`, null);
+}
+
+async function opOffer(ask: Ask, io: Io): Promise<Answer> {
+  const prefix = `${NAMES.proposal_prefix}${ownerOf(ask.from_database)}/`;
+  const count = (await read(io, ask.to_database, `select count(distinct key) as n from public.statements where place = $1 and left(source, length($2)) = $2`,
+    [NAMES.place, sourceOf(ask.thing, prefix)]))[0]?.n ?? 0;
+  return copyAcross({ ...ask, into_database: ask.to_database }, io, `${prefix}${Number(count) + 1}`, ask.why ?? null);
+}
+
+const OPS: Record<string, (ask: Ask, io: Io) => Promise<Answer>> = {
+  record: opRecord, branch: opBranch, move: opMove, hold: opHold, release: opRelease, merge: opMerge, resolve: opResolve,
+  undo: opUndo, diff: opDiff, history: opHistory, fetch: opFetch, offer: opOffer,
+};
+
+/** Runs one operation. */
+export async function runOp(ask: Ask, io: Io): Promise<Answer> {
+  const op = OPS[ask.op];
+  if (!op) throw new Error(`op must be one of ${Object.keys(OPS).join(', ')}.`);
+  if (typeof ask.by !== 'string' || ask.by === '') throw new Error('by (who acts) is needed.');
+  if (typeof ask.thing !== 'string' || ask.thing === '' || ask.thing.includes('#')) throw new Error('thing must be a thing id without #.');
+  // A move lost to someone else between this op's read and its write (no expected given): the op reads afresh and tries
+  // again, its writes under pg_advisory_xact_lock of the ref's source, after a short random wait that grows with each loss,
+  // up to names.json lost_race_attempts (invariant 2). Every try is a whole op, so nothing another actor moved is lost.
+  let answer = await op(ask, io);
+  for (let attempt = 1; answer.status === 'stale' && (answer.stale as Record<string, unknown> | undefined)?.retry && attempt < NAMES.lost_race_attempts; attempt += 1) {
+    await new Promise(done => setTimeout(done, Math.random() * Math.min(200, 5 * attempt)));
+    answer = await op({ ...ask, $retried: true }, io);
+  }
+  if (answer.stale) delete (answer.stale as Record<string, unknown>).retry;
+  return answer;
+}
+
+// ---------------------------------------------------------------- run directly
+
+/**
+ * The SQL road and tools through the engine, for a run where the code is. The command that runs one tool is the caller's
+ * own: TOOL_CALL_COMMAND holds it as a JSON list (the program and its first words, before the tool id), the tool's input
+ * goes on stdin, and its answer is printed as JSON holding `result`. No command is guessed.
+ */
+function engineIo(): Io {
+  const given = process.env.TOOL_CALL_COMMAND;
+  const command: unknown = given ? JSON.parse(given) : null;
+  if (!Array.isArray(command) || command.length === 0 || !command.every(word => typeof word === 'string' && word !== '')) {
+    throw new Error('Give TOOL_CALL_COMMAND: the command that runs one tool on this computer, as a JSON list of words before the tool id (the input goes on stdin).');
+  }
+  const [program, ...first] = command as string[];
+  const call = (tool: string, input: Json) => {
+    const done = spawnSync(program, [...first, tool, '-'], { input: JSON.stringify(input), maxBuffer: 1 << 28 });
+    const text = done.stdout.toString('utf8');
+    const start = text.indexOf('{');
+    if (done.status !== 0 || start < 0) throw new Error(`${tool} failed: ${done.stderr.toString('utf8').trim() || text.trim()}`);
+    return JSON.parse(text.slice(start)).result;
+  };
+  return {
+    sql: async request => call('tool:run-sql-in-my-database', request as Json),
+    callTool: async (tool, input) => call(tool, input) as ToolAnswer,
+  };
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+  const ask = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  try {
+    process.stdout.write(`${JSON.stringify(await runOp(ask, engineIo()))}\n`);
+  } catch (error) {
+    process.stdout.write(`${JSON.stringify({ status: 'refused', refused: { why: (error as Error).message } })}\n`);
+    process.exitCode = 1;
+  }
+}
+
+export { ancestorsOf, isAncestor };

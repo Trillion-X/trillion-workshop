@@ -1,0 +1,235 @@
+// The operations on a real, throwaway PostgreSQL (embedded-postgres, started in this run's temp folder) holding the owner
+// tables of test/owner-database.sql, every request sent through the real tool:run-sql-in-my-database (runSql) as the engine
+// would send it. Read-back of task T090: (+) record, branch, two records on two refs, merge answers done with 3 parents and
+// things.head reads back; (-) a move with a stale expected answers stale with expected and found and writes zero statements.
+// Then the edges: conflicts parked and resolved, fast-forward, holds, undo, rule rows (merge and ref), containers, fetch and offer.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { runOp, type Io } from '../do-work/merge.ts';
+import { startThrowaway, type Throwaway } from './database.ts';
+
+const OWNER = 'owner_for_who_runs_it';
+const OTHER = 'agency_for_who_runs_it';
+let db: Throwaway;
+const asked: string[] = [];
+const io: Io = { sql: request => { asked.push(request.database); return db.io.sql(request); } };
+const plain = (database: string, sql: string, params: unknown[] = []) => db.plain(database, sql, params);
+
+before(async () => { db = await startThrowaway([OWNER, OTHER]); });
+after(async () => { await db?.stop(); });
+
+const op = (ask: Record<string, unknown>) => runOp({ database: OWNER, by: 'actor:tester', ...ask } as never, io);
+const statementsOf = async (thing: string) => Number((await plain(OWNER, "select count(*) as n from public.statements where source like $1", [`ref:${thing}#%`]))[0].n);
+const row = { title: 'A row', state: 'working', facts: { a: 0, b: 0, notes: 'one\ntwo\nthree\n' } };
+
+test('(+) record, branch, a record on each of two refs, then one merge with three parents, read back in things', async () => {
+  const first = await op({ op: 'record', thing: 'row:one', kind: 'kind-a', content: row });
+  assert.equal(first.status, 'done');
+  assert.equal(first.read_back?.landed, true);
+  const branched = await op({ op: 'branch', thing: 'row:one', from: 'main', names: ['track/a', 'track/b'] });
+  assert.equal(branched.status, 'done');
+  assert.equal((await op({ op: 'record', thing: 'row:one', ref: 'track/a', set: { 'facts.a': 1 } })).status, 'done');
+  assert.equal((await op({ op: 'record', thing: 'row:one', ref: 'track/b', set: { 'facts.b': 2 } })).status, 'done');
+  // main moves too, so neither track is a fast-forward: three heads, one merge.
+  assert.equal((await op({ op: 'record', thing: 'row:one', set: { title: 'A row, retitled' } })).status, 'done');
+  const merged = await op({ op: 'merge', thing: 'row:one', into: 'main', from: ['track/b', 'track/a'] });
+  assert.equal(merged.status, 'done', JSON.stringify(merged));
+  assert.equal(merged.parents?.length, 3);
+  assert.equal(merged.read_back?.landed, true);
+  const [thing] = await plain(OWNER, 'select head, title, facts from public.things where id = $1', ['row:one']);
+  assert.equal(thing.head, merged.version);
+  assert.deepEqual(thing.facts, { a: 1, b: 2, notes: 'one\ntwo\nthree\n' });
+  assert.equal(thing.title, 'A row, retitled');
+  const [version] = await plain(OWNER, 'select parents, generation, open_conflicts, note from public.versions where id = $1', [merged.version]);
+  assert.equal(version.parents.length, 3);
+  assert.equal(version.open_conflicts, 0);
+  assert.deepEqual(version.note.from, ['track/a', 'track/b']);
+  // L2: merging the same heads again changes nothing.
+  assert.equal((await op({ op: 'merge', thing: 'row:one', into: 'main', from: ['track/a', 'track/b'] })).status, 'same');
+});
+
+test('(-) a move with a stale expected answers stale, with expected and found, and writes zero statements', async () => {
+  const history = await op({ op: 'history', thing: 'row:one', ref: 'main' });
+  const sequence = (history.history as { sequence: string }[]).length;
+  const before = await statementsOf('row:one');
+  const versions = (await plain(OWNER, 'select id from public.versions where thing = $1 order by generation limit 1', ['row:one']))[0].id;
+  const moved = await op({ op: 'move', thing: 'row:one', ref: 'main', to: versions, expected: sequence - 1, why: 'go back' });
+  assert.equal(moved.status, 'stale');
+  assert.deepEqual(moved.stale, { expected: sequence - 1, found: sequence, found_head: moved.stale?.found_head });
+  assert.equal(await statementsOf('row:one'), before, 'zero statements written');
+  // The same move with the right expected moves main and the projection.
+  const done = await op({ op: 'move', thing: 'row:one', ref: 'main', to: versions, expected: sequence, why: 'go back' });
+  assert.equal(done.status, 'done');
+  assert.equal((await plain(OWNER, 'select head from public.things where id = $1', ['row:one']))[0].head, versions);
+});
+
+test('a conflict is parked on a conflict ref, main does not move, and a resolution lands it', async () => {
+  await op({ op: 'record', thing: 'row:two', kind: 'kind-a', content: row });
+  await op({ op: 'branch', thing: 'row:two', from: 'main', names: ['track/a', 'track/b'] });
+  await op({ op: 'record', thing: 'row:two', ref: 'track/a', set: { 'facts.a': 5 } });
+  await op({ op: 'record', thing: 'row:two', ref: 'track/b', set: { 'facts.a': 6 } });
+  const headBefore = (await plain(OWNER, 'select head from public.things where id = $1', ['row:two']))[0].head;
+  const merged = await op({ op: 'merge', thing: 'row:two', into: 'main', from: ['track/a', 'track/b'] });
+  assert.equal(merged.status, 'conflicted');
+  assert.match(String(merged.conflict_ref), /^conflict\/main\/[0-9a-f]{8}$/);
+  assert.deepEqual(merged.conflicts?.map(conflict => conflict.path), ['facts.a']);
+  assert.equal((await plain(OWNER, 'select head from public.things where id = $1', ['row:two']))[0].head, headBefore, 'main and things did not move');
+  assert.equal((await plain(OWNER, 'select open_conflicts from public.versions where id = $1', [merged.version]))[0].open_conflicts, 1);
+  const wrong = await op({ op: 'resolve', thing: 'row:two', ref: merged.conflict_ref, resolutions: [{ path: 'facts.b', verb: 'keep' }] });
+  assert.equal(wrong.status, 'refused', 'a path with no conflict is refused');
+  const resolved = await op({ op: 'resolve', thing: 'row:two', ref: merged.conflict_ref, resolutions: [{ path: 'facts.a', verb: 'take', side: 'track/b' }] });
+  assert.equal(resolved.status, 'done', JSON.stringify(resolved));
+  assert.equal(resolved.closed, merged.conflict_ref);
+  const [thing] = await plain(OWNER, 'select head, facts from public.things where id = $1', ['row:two']);
+  assert.equal(thing.facts.a, 6);
+  assert.equal(thing.head, resolved.version);
+  assert.equal((await op({ op: 'merge', thing: 'row:two', into: 'main', from: ['track/a', 'track/b'] })).status, 'same');
+});
+
+test('a single ref ahead of main is a fast-forward', async () => {
+  await op({ op: 'record', thing: 'row:three', kind: 'kind-a', content: row });
+  await op({ op: 'branch', thing: 'row:three', from: 'main', names: ['draft/x'] });
+  const ahead = await op({ op: 'record', thing: 'row:three', ref: 'draft/x', set: { 'facts.a': 9 } });
+  const merged = await op({ op: 'merge', thing: 'row:three', into: 'main', from: ['draft/x'] });
+  assert.equal(merged.status, 'done');
+  assert.equal(merged.fast_forward, true);
+  assert.equal(merged.version, ahead.version);
+});
+
+test('a hold refuses other actors until its holder releases it', async () => {
+  await op({ op: 'record', thing: 'row:four', kind: 'kind-a', content: row });
+  assert.equal((await op({ op: 'hold', thing: 'row:four', ref: 'main', by: 'actor:a', for_seconds: 600 })).status, 'done');
+  const before = await statementsOf('row:four');
+  const blocked = await op({ op: 'record', thing: 'row:four', set: { 'facts.a': 1 }, by: 'actor:b' });
+  assert.equal(blocked.status, 'refused');
+  assert.equal((await op({ op: 'release', thing: 'row:four', ref: 'main', by: 'actor:b' })).status, 'refused');
+  assert.equal(await statementsOf('row:four'), before);
+  assert.equal((await op({ op: 'record', thing: 'row:four', set: { 'facts.a': 2 }, by: 'actor:a' })).status, 'done', 'the holder may move it');
+  assert.equal((await op({ op: 'release', thing: 'row:four', ref: 'main', by: 'actor:a' })).status, 'done');
+  assert.equal((await op({ op: 'record', thing: 'row:four', set: { 'facts.a': 3 }, by: 'actor:b' })).status, 'done');
+});
+
+test('undo retracts the last move: the ref and the projection go back', async () => {
+  const one = await op({ op: 'record', thing: 'row:five', kind: 'kind-a', content: row });
+  await op({ op: 'record', thing: 'row:five', set: { 'facts.a': 1 } });
+  const undone = await op({ op: 'undo', thing: 'row:five', ref: 'main', why: 'wrong edit' });
+  assert.equal(undone.status, 'done');
+  assert.equal(undone.version, one.version);
+  assert.equal(undone.read_back?.landed, true);
+  assert.equal((await plain(OWNER, 'select head from public.things where id = $1', ['row:five']))[0].head, one.version);
+});
+
+test('rule rows: the kind merge rule sums, and a ref rule check refuses a move with no statement written', async () => {
+  await plain(OWNER, `insert into public.things (id, kind, title, facts, state, made_by) values
+    ('rule:counter', 'merge_rule', 'counter', '{"for_kind": "kind-counter", "units": {"facts.views": "sum"}}', 'active', 'actor:tester'),
+    ('rule:guard', 'ref_rule', 'guard', $1::jsonb, 'active', 'actor:tester')`,
+  [JSON.stringify({ for_kind: 'kind-counter', refs: 'main', checks: [{ check: 'no-forbidden', runner: 'sql', spec: "select $thing::text as thing where ($merged_content::jsonb -> 'facts') ? 'forbidden'", why: 'nothing forbidden on main' }] })]);
+  await op({ op: 'record', thing: 'count:one', kind: 'kind-counter', content: { title: 'c', facts: { views: 10 } } });
+  await op({ op: 'branch', thing: 'count:one', from: 'main', names: ['track/a', 'track/b'] });
+  await op({ op: 'record', thing: 'count:one', ref: 'track/a', set: { 'facts.views': 15 } });
+  await op({ op: 'record', thing: 'count:one', ref: 'track/b', set: { 'facts.views': 12 } });
+  const merged = await op({ op: 'merge', thing: 'count:one', into: 'main', from: ['track/a', 'track/b'] });
+  assert.equal(merged.status, 'done', JSON.stringify(merged));
+  assert.equal((await plain(OWNER, 'select facts from public.things where id = $1', ['count:one']))[0].facts.views, 17);
+  assert.deepEqual((await plain(OWNER, 'select note from public.versions where id = $1', [merged.version]))[0].note.rules, { 'kind-counter': 'rule:counter' });
+  const before = await statementsOf('count:one');
+  const refused = await op({ op: 'record', thing: 'count:one', set: { 'facts.forbidden': true } });
+  assert.equal(refused.status, 'refused');
+  assert.equal(refused.refused?.check, 'no-forbidden');
+  assert.deepEqual(refused.refused?.failing, [{ thing: 'count:one' }]);
+  assert.equal(await statementsOf('count:one'), before, 'a refused move writes no statement');
+});
+
+test('a container opens only the member both sides changed and merges inside it', async () => {
+  await op({ op: 'record', thing: 'box:one', kind: 'kind-box', content: { title: 'box', facts: {} } });
+  await op({ op: 'record', thing: 'box:one', set: { 'members.part:1': { kind: 'kind-part', content: { facts: { x: 0, y: 0 } } }, 'members.part:2': { kind: 'kind-part', content: { facts: { z: 0 } } } } });
+  await op({ op: 'branch', thing: 'box:one', from: 'main', names: ['track/a', 'track/b'] });
+  await op({ op: 'record', thing: 'box:one', ref: 'track/a', set: { 'members.part:1': { kind: 'kind-part', content: { facts: { x: 1, y: 0 } } } } });
+  await op({ op: 'record', thing: 'box:one', ref: 'track/b', set: { 'members.part:1': { kind: 'kind-part', content: { facts: { x: 0, y: 2 } } } } });
+  const merged = await op({ op: 'merge', thing: 'box:one', into: 'main', from: ['track/a', 'track/b'] });
+  assert.equal(merged.status, 'done', JSON.stringify(merged));
+  const [box] = await plain(OWNER, 'select content from public.versions where id = $1', [merged.version]);
+  const [part] = await plain(OWNER, 'select thing, content, array_length(parents, 1) as parents from public.versions where id = $1', [box.content.members['part:1']]);
+  assert.deepEqual(part, { thing: 'part:1', content: { facts: { x: 1, y: 2 } }, parents: 2 });
+});
+
+test('fetch copies a ref closure into another database as upstream/<owner>/<ref>; offer makes proposal/<owner>/1', async () => {
+  const fetched = await runOp({ op: 'fetch', from_database: OWNER, into_database: OTHER, thing: 'box:one', ref: 'main', by: 'actor:tester' } as never, io);
+  assert.equal(fetched.status, 'done', JSON.stringify(fetched));
+  assert.equal(fetched.ref, 'upstream/owner/main');
+  const [copied] = await plain(OTHER, 'select count(*) as n from public.versions');
+  assert.ok(Number(copied.n) >= 6, `${copied.n} versions copied`);
+  assert.equal((await plain(OTHER, "select head from public.ref_heads where source = 'ref:box:one#upstream/owner/main'"))[0].head, fetched.version);
+  assert.equal((await runOp({ op: 'fetch', from_database: OWNER, into_database: OTHER, thing: 'box:one', ref: 'main', by: 'actor:tester' } as never, io)).status, 'same');
+  const offered = await runOp({ op: 'offer', from_database: OWNER, to_database: OTHER, thing: 'row:one', ref: 'main', by: 'actor:tester', why: 'please take this' } as never, io);
+  assert.equal(offered.status, 'done');
+  assert.equal(offered.ref, 'proposal/owner/1');
+});
+
+test('diff names the changed units; history lists every tell of a ref', async () => {
+  const diff = await op({ op: 'diff', thing: 'row:two', a: 'track/a', b: 'track/b' });
+  assert.deepEqual(diff.diff, { added: [], removed: [], changed: ['facts.a'] });
+  const history = await op({ op: 'history', thing: 'row:two' });
+  const changes = (history.history as { ref: string; change: string }[]).map(entry => `${entry.ref}:${entry.change}`);
+  assert.ok(changes.includes('main:made') && changes.some(change => /^conflict\/main\/[0-9a-f]{8}:closed$/.test(change)), changes.join(' '));
+});
+
+test('a bad request is refused before anything is read', async () => {
+  const count = asked.length;
+  await assert.rejects(runOp({ op: 'rebase', database: OWNER, thing: 'row:one', by: 'x' } as never, io), /op must be one of/);
+  await assert.rejects(runOp({ op: 'record', database: OWNER, thing: 'row#one', by: 'x', content: {} } as never, io), /without #/);
+  await assert.rejects(runOp({ op: 'record', database: OWNER, thing: 'row:one', content: {} } as never, io), /by/);
+  assert.equal(asked.length, count);
+});
+
+test('a move lost to another actor between read and write is read again and made on top of theirs', async () => {
+  await op({ op: 'record', thing: 'row:race', kind: 'kind-a', content: row });
+  let raced = false;
+  const racing: Io = {
+    sql: async request => {
+      if (!raced && request.statements) {
+        raced = true;
+        const other = await runOp({ op: 'record', database: OWNER, thing: 'row:race', by: 'actor:other', set: { 'facts.b': 7 } } as never, io);
+        assert.equal(other.status, 'done');
+      }
+      return io.sql(request);
+    },
+  };
+  const mine = await runOp({ op: 'record', database: OWNER, thing: 'row:race', by: 'actor:me', set: { 'facts.a': 3 } } as never, racing);
+  assert.equal(mine.status, 'done', JSON.stringify(mine));
+  const [thing] = await plain(OWNER, 'select facts from public.things where id = $1', ['row:race']);
+  assert.equal(thing.facts.a, 3);
+  assert.equal(thing.facts.b, 7, 'the other actor\'s move is kept: the retry read it before writing');
+  const tells = (await plain(OWNER, "select detail ->> 'by' as by from public.statements where source = 'ref:row:race#main' order by told")).map(entry => entry.by);
+  assert.deepEqual(tells, ['actor:tester', 'actor:other', 'actor:me']);
+});
+
+test('refusals write nothing: a missing required ref, a held into, a dry run, a fetch of nothing', async () => {
+  await op({ op: 'record', thing: 'row:six', kind: 'kind-a', content: row });
+  await op({ op: 'branch', thing: 'row:six', from: 'main', names: ['track/a', 'track/b'] });
+  await op({ op: 'record', thing: 'row:six', ref: 'track/a', set: { 'facts.a': 1 } });
+  await op({ op: 'record', thing: 'row:six', ref: 'track/b', set: { 'facts.b': 1 } });
+  const before = await statementsOf('row:six');
+  const versionsBefore = Number((await plain(OWNER, 'select count(*) as n from public.versions'))[0].n);
+  const missing = await op({ op: 'merge', thing: 'row:six', into: 'main', from: ['track/a', 'track/b', 'track/c'], required: ['track/c'] });
+  assert.equal(missing.status, 'refused');
+  assert.match(String(missing.refused?.why), /track\/c/);
+  const dry = await op({ op: 'merge', thing: 'row:six', into: 'main', from: ['track/a', 'track/b'], dry_run: true });
+  assert.equal(dry.status, 'done');
+  assert.equal(dry.parents?.length, 2);
+  await op({ op: 'hold', thing: 'row:six', ref: 'main', by: 'actor:holder' });
+  const held = await op({ op: 'merge', thing: 'row:six', into: 'main', from: ['track/a', 'track/b'] });
+  assert.equal(held.status, 'refused');
+  assert.equal(await statementsOf('row:six'), before + 1, 'only the hold was written');
+  assert.equal(Number((await plain(OWNER, 'select count(*) as n from public.versions'))[0].n), versionsBefore, 'no version written');
+  const nothing = await runOp({ op: 'fetch', from_database: OWNER, into_database: OTHER, thing: 'row:none', ref: 'main', by: 'actor:tester' } as never, io);
+  assert.equal(nothing.status, 'refused');
+  assert.equal((await op({ op: 'release', thing: 'row:one', ref: 'main' })).status, 'same', 'releasing what nobody holds changes nothing');
+  assert.equal((await op({ op: 'resolve', thing: 'row:one', ref: 'main', resolutions: [] })).status, 'refused');
+  assert.equal((await op({ op: 'branch', thing: 'row:six', from: 'main', names: ['track/a'] })).status, 'refused', 'a ref is made once');
+});
+
+test('a second offer of the same thing is the next proposal', async () => {
+  const offered = await runOp({ op: 'offer', from_database: OWNER, to_database: OTHER, thing: 'row:one', ref: 'track/a', by: 'actor:tester', why: 'and this' } as never, io);
+  assert.equal(offered.ref, 'proposal/owner/2');
+});

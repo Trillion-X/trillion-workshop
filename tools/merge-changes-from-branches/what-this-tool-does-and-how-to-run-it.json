@@ -1,0 +1,257 @@
+{
+  "kind": "tool-cards",
+  "record_set": "merge-changes-from-branches-tool-cards",
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:merge-changes-from-branches",
+        "id": "tool:merge-changes-from-branches",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "needs": {
+          "expected_seconds": 30,
+          "network_egress": false
+        },
+        "label": "Branch and merge anything kept in an owner's database",
+        "job": "Keep every version of a thing, move named refs (main, track/..., release/...) only by compare-and-set, merge any number of refs by the thing's merge rule, park conflicts on a conflict ref until resolved, and copy versions between owners",
+        "description": "Give op and database (the owner's _for_who_runs_it database name or held connection name), thing (a things id) and by (who acts). record keeps content (or set: {dotted path: value, or {kind, content} for a container member}) as a new version on ref (main when not given) and projects main into the things row; branch makes refs (names) at from (a ref or version id); move sets ref to a version id when expected (the told number read) still holds; hold and release lease a ref (for_seconds); merge joins the heads of from refs into into: same, a fast-forward, a resolved version of the same heads, or a new version with every head as a parent, merged unit by unit by the kind's merge_rule row (owner first, then rules_from databases, then *), checked by the ref_rule rows of into, and parked on conflict/<into>/<id8> when any $conflict remains; resolve settles a conflict ref's places (keep, take a side, replace, merge) and lands it; undo retracts (or reverts, as the ref_rule says) the last move; diff lists the changed units of two refs or versions; history lists a thing's ref statements (as_known_at); fetch copies a ref's versions into another owner's database as upstream/<owner>/<ref>; offer does the same as proposal/<owner>/<n>. Every write is one transaction through tool:run-sql-in-my-database; a stale or refused op writes no statement and no projection. Answers status done, same, stale, refused or conflicted, with version, parents, conflicts, conflict_ref, refused, stale, wrote and read_back.",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "op",
+            "by"
+          ],
+          "properties": {
+            "op": {
+              "enum": [
+                "record",
+                "branch",
+                "move",
+                "hold",
+                "release",
+                "merge",
+                "resolve",
+                "undo",
+                "diff",
+                "history",
+                "fetch",
+                "offer"
+              ]
+            },
+            "database": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The owner database (or held connection name) the op reads and writes; fetch and offer use from_database and into_database/to_database instead."
+            },
+            "thing": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The thing's id: a things id, without #."
+            },
+            "by": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Who acts (any actor)."
+            },
+            "run": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The workflow run that asked, kept on every write."
+            },
+            "ref": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The ref an op reads or moves; main when not given (read-data/names.json default_ref)."
+            },
+            "kind": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The thing's kind, when it has no version and no things row yet."
+            },
+            "content": {
+              "description": "record: the whole new content."
+            },
+            "set": {
+              "type": "object",
+              "description": "record: dotted path -> value, or {kind, content} to keep a member version and put its id there."
+            },
+            "expected": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The told number of the ref as read; a move answers stale when it changed."
+            },
+            "from": {
+              "description": "branch: a ref or version id. merge: the list of refs to merge."
+            },
+            "names": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "branch: the refs to make."
+            },
+            "to": {
+              "type": "string",
+              "minLength": 1,
+              "description": "move: the version id."
+            },
+            "into": {
+              "type": "string",
+              "minLength": 1,
+              "description": "merge: the ref merged into."
+            },
+            "required": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "merge: refs that must have arrived, else refused."
+            },
+            "dry_run": {
+              "type": "boolean",
+              "description": "merge: answer without writing."
+            },
+            "rules_from": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Databases whose rule rows apply after the owner's own (the agency)."
+            },
+            "resolutions": {
+              "type": "array",
+              "description": "resolve: [{path, verb: keep | take | replace | merge, side?, value?}]."
+            },
+            "for_seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "hold: how long (900 when not given)."
+            },
+            "why": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Why, kept on the statement."
+            },
+            "a": {
+              "type": "string",
+              "minLength": 1,
+              "description": "diff: a ref or version id."
+            },
+            "b": {
+              "type": "string",
+              "minLength": 1,
+              "description": "diff: a ref or version id."
+            },
+            "as_known_at": {
+              "type": "string",
+              "minLength": 1,
+              "description": "history: only what was recorded by then (a timestamp)."
+            },
+            "from_database": {
+              "type": "string",
+              "minLength": 1,
+              "description": "fetch, offer: the database copied from."
+            },
+            "into_database": {
+              "type": "string",
+              "minLength": 1,
+              "description": "fetch: the database copied into."
+            },
+            "to_database": {
+              "type": "string",
+              "minLength": 1,
+              "description": "offer: the database offered to."
+            },
+            "as_ref": {
+              "type": "string",
+              "minLength": 1,
+              "description": "fetch: the ref made in the target (upstream/<owner>/<ref> when not given)."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "enum": [
+                "done",
+                "same",
+                "stale",
+                "refused",
+                "conflicted"
+              ]
+            },
+            "thing": {
+              "type": "string"
+            },
+            "ref": {
+              "type": "string"
+            },
+            "sequence": {
+              "type": "integer"
+            },
+            "version": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "parents": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "conflicts": {
+              "type": "array"
+            },
+            "conflict_ref": {
+              "type": "string"
+            },
+            "refused": {
+              "type": "object"
+            },
+            "stale": {
+              "type": "object"
+            },
+            "resolver": {
+              "type": "string"
+            },
+            "wrote": {
+              "type": "object"
+            },
+            "read_back": {
+              "type": "object"
+            }
+          }
+        },
+        "invoke": {
+          "kind": "computer",
+          "max_run_ms": 300000,
+          "stdout": "json",
+          "run": [
+            "node",
+            "do-work/merge.ts"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "may_reach": []
+        },
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "the command that runs a tool on this computer, named in TOOL_CALL_COMMAND (the SQL road), or a caller handing runOp its own Io; test/operations.test.ts proves every op on an embedded PostgreSQL",
+            "proved_on": "2026-12-01"
+          }
+        ]
+      }
+    }
+  ]
+}

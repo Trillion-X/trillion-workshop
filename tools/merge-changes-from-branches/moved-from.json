@@ -1,0 +1,23 @@
+{
+  "about": "Files moved here from tools/offer-changes-between-a-copied-tool-and-its-source/read-data on Dec 1 2026 (plan asset-organization-2026-12-01, task T088), so the three-way algebra has one owner. three-way.ts was classify.ts (header and wording changed for its new place); merge-text.ts changed only its path line and temp-folder prefix; golden-cases.json is byte-identical. The old folder keeps two one-line re-export files so existing importers still resolve.",
+  "files": [
+    {
+      "from": "tools/offer-changes-between-a-copied-tool-and-its-source/read-data/classify.ts",
+      "to": "tools/merge-changes-from-branches/read-data/three-way.ts",
+      "identity": "1f:81300be8d9a552e9c2bd14ecc1367e71de4cd2fa2ed769e96bf2f527ced842b0",
+      "changed_in_move": true
+    },
+    {
+      "from": "tools/offer-changes-between-a-copied-tool-and-its-source/read-data/merge-text.ts",
+      "to": "tools/merge-changes-from-branches/read-data/merge-text.ts",
+      "identity": "1f:98692cd43f22fdb1bff69a6b51a8965e8d5669f8e92d38a7cb137a002a86a08f",
+      "changed_in_move": true
+    },
+    {
+      "from": "tools/offer-changes-between-a-copied-tool-and-its-source/read-data/golden-cases.json",
+      "to": "tools/merge-changes-from-branches/read-data/golden-cases.json",
+      "identity": "1f:c39017b6a37f87682faef0764d47329ce62189ddb39e6b0e294809d5ce67e0f2",
+      "changed_in_move": false
+    }
+  ]
+}

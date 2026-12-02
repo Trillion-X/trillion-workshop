@@ -1,0 +1,31 @@
+# merge-changes-from-branches
+
+Three-way merge of anything kept as a map of unit path to BLAKE3 identity: the base, one side and another side.
+This folder is the one owner of that algebra. Other tools import it by relative path and never copy it.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `read-data/three-way.ts` | `classifyFile`, `classifyTool`: the per-file verdict and the tree verdict, no I/O (moved here from offer-changes, T088) |
+| `read-data/merge-text.ts` | `mergeText` (git merge-file -p), `threeWayDiff` |
+| `read-data/units.ts` | paths and rule patterns, `chooseRule` (kind, then `*`, then the shape default), `units` (content to unit map), identities, shard layout |
+| `read-data/ways.ts` | `mergeContent` (the N-way fold over a base and any number of sides), the ways (`map`, `sequence`, `set`, `lines`, `atomic`, `sum`, `precedence`, `derive`, `tool:<id>`), `together`, `fanIn`/`mergeByFanIn` (`max_parents`) |
+| `do-work/merge.ts` | `runOp`: the operations record, branch, move, hold, release, merge, resolve, undo, diff, history, fetch, offer (T090); `node do-work/merge.ts < request.json` runs one through the engine's SQL road |
+| `read-data/history.ts` | version ids, the version graph (ancestors, best common ancestors), ref sources and globs, resolutions, unit diffs |
+| `read-data/names.json` | every ref prefix, default ref, rule row kind and meaning the operations use (DATA, so the source names no ref and no kind) |
+| `what-this-tool-does-and-how-to-run-it.json` | the tool card: input and output of every op |
+| `test/operations.test.ts`, `test/owner-database.sql`, `test/database.ts` | every op on an embedded PostgreSQL holding the owner tables column for column, through the real run-sql tool |
+| `test/merge-base.test.ts` | criss-cross merges through one virtual base, and a base search that reads no deeper than it needs (T091) |
+| `test/contention.test.mjs` | 100 identical and 100 different merges into one ref at once, and a writer that dies between its versions and its move (T092) |
+| `read-data/golden-cases.json` | `cases`: the file state table and land_paths' result for each; `unit_cases`: the unit-map cases (T089) |
+| `test/golden.test.ts` | every golden case; laws L2, L3, L5 (fold at k = 1 equals classifyTool equals land_paths) and L6 |
+| `test/ways.test.ts` | adversarial edges: bytes never merged, `*` fallback, broken rules refused, ordered sequence vs commuting fields, merge of merges, sharding, fan-in bounds |
+| `workshop-imports.json` | the Workshop file this tool imports (the BLAKE3 identity owner) |
+| `moved-from.json` | where each file came from, with its identity |
+
+The algebra is pure: rows, bytes and tools are reached only through the hooks the caller hands to `mergeContent`
+(`readBytes`, `keepBytes`, `callTool`, `mergeLines`). Run the tests with the Workshop export at
+`node_modules/trillion-workshop`: `node --test tools/merge-changes-from-branches/test/*.test.ts`.
+offer-changes keeps its own held-equal tests (`test/classify.test.ts`, `test/golden.test.ts`) through its two re-export files
+`read-data/classify.ts` and `read-data/merge-text.ts`, which hold no logic.

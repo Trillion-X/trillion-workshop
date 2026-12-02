@@ -1,0 +1,59 @@
+{
+  "start_here": "Say to your AI: \"Run tool:merge-changes-from-branches with op merge, database my_for_who_runs_it, thing piece:launch-video, into main, from [\\\"track/captions\\\", \\\"track/grade\\\"] and by me.\" It joins both tracks into main in one version and moves main, or keeps the merge on a conflict ref and names each place the tracks disagree.",
+  "lists": [],
+  "no_lists_because": "This tool keeps versions and ref statements in the owner's own versions and statements tables and projects main into the owner's things row; it reads and writes no list rows.",
+  "workflows": [],
+  "tools": [
+    "tool:merge-changes-from-branches",
+    "tool:run-sql-in-my-database"
+  ],
+  "instructions": [
+    "1. Keep the thing's first version: run tool:merge-changes-from-branches with {\"op\":\"record\",\"database\":\"<your owner database>\",\"thing\":\"<thing id>\",\"kind\":\"<its kind>\",\"content\":{...},\"by\":\"<you>\"}. main now points at it and the things row shows it.",
+    "2. Open one ref per lane with {\"op\":\"branch\",\"from\":\"main\",\"names\":[\"track/a\",\"track/b\"]}, and let each lane keep its work with op record and its own ref.",
+    "3. Join them with {\"op\":\"merge\",\"into\":\"main\",\"from\":[\"track/a\",\"track/b\"]}. done: main moved (read_back.landed true). conflicted: resolve each place on conflict_ref with {\"op\":\"resolve\",\"ref\":\"<conflict_ref>\",\"resolutions\":[{\"path\":\"facts.a\",\"verb\":\"take\",\"side\":\"track/b\"}]}, which lands it on main.",
+    "4. Read what happened with op history, compare two refs with op diff, and take a move back with op undo."
+  ],
+  "worked_examples": [
+    {
+      "title": "Two lanes changed different fields: one merge, main moves",
+      "ask": "Merge the caption and grade tracks of piece:launch-video into main.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:merge-changes-from-branches",
+            "input": {
+              "op": "merge",
+              "database": "my_for_who_runs_it",
+              "thing": "piece:launch-video",
+              "into": "main",
+              "from": ["track/captions", "track/grade"],
+              "by": "actor:editor"
+            }
+          }
+        }
+      },
+      "given": "main and both tracks started from one version; track/captions changed facts.captions and track/grade changed facts.grade.",
+      "hands_back": "{\"status\": \"done\", \"ref\": \"main\", \"parents\": [\"1f:<main head>\", \"1f:<track/captions head>\", \"1f:<track/grade head>\"], \"conflicts\": [], \"read_back\": {\"landed\": true}}"
+    },
+    {
+      "title": "Two lanes set one field differently: the merge waits on a conflict ref",
+      "ask": "Merge track/a and track/b of row:two into main.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:merge-changes-from-branches",
+            "input": { "op": "merge", "database": "my_for_who_runs_it", "thing": "row:two", "into": "main", "from": ["track/a", "track/b"], "by": "actor:editor" }
+          }
+        }
+      },
+      "given": "track/a set facts.a to 5 and track/b set it to 6.",
+      "hands_back": "{\"status\": \"conflicted\", \"conflict_ref\": \"conflict/main/9f3c2a1b\", \"conflicts\": [{\"path\": \"facts.a\", \"base\": 0, \"sides\": [{\"ref\": \"track/a\", \"value\": 5}, {\"ref\": \"track/b\", \"value\": 6}]}]}"
+    }
+  ]
+}

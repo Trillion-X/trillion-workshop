@@ -1,0 +1,3937 @@
+{
+  "_what": "The sync state table: each case is one tool folder's base (the record's files), project and upstream files as text (null-free maps: an absent path is not listed), the verdict of each file and of the tool that read-data/classify.ts with git merge-file must give, and land_paths: what ai-command-center's land_paths.merged_tree made of the same three trees (landing = project, origin = upstream; 'conflict', or the merged tree as path -> text). Cut from land_paths' own per-file cases; land_paths was run once by hand on every case (README.md says how). differs_from_land_paths names the cases where this tool is stricter on purpose.",
+  "cases": [
+    {
+      "name": "nothing changed",
+      "base": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "project": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "upstream": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "files": {
+        "a.txt": "same"
+      },
+      "tool": "none-changed",
+      "land_paths": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      }
+    },
+    {
+      "name": "project only edit",
+      "base": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "project": {
+        "a.txt": "ONE\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "upstream": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "files": {
+        "a.txt": "project-only"
+      },
+      "tool": "project-only",
+      "land_paths": {
+        "a.txt": "ONE\ntwo\nthree\nfour\nfive\nsix\n"
+      }
+    },
+    {
+      "name": "upstream only edit",
+      "base": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "project": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "upstream": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nSIX\n"
+      },
+      "files": {
+        "a.txt": "upstream-only"
+      },
+      "tool": "upstream-only",
+      "land_paths": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nSIX\n"
+      }
+    },
+    {
+      "name": "both edit different lines: clean text merge",
+      "base": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "project": {
+        "a.txt": "ONE\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "upstream": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nSIX\n"
+      },
+      "files": {
+        "a.txt": "both-clean"
+      },
+      "tool": "both-clean",
+      "land_paths": {
+        "a.txt": "ONE\ntwo\nthree\nfour\nfive\nSIX\n"
+      }
+    },
+    {
+      "name": "both edit the same line: conflict",
+      "base": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "project": {
+        "a.txt": "ONE\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "upstream": {
+        "a.txt": "uno\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "files": {
+        "a.txt": "both-conflict"
+      },
+      "tool": "both-conflict",
+      "land_paths": "conflict"
+    },
+    {
+      "name": "project deletes, upstream edits",
+      "base": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "project": {},
+      "upstream": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nSIX\n"
+      },
+      "files": {
+        "a.txt": "both-conflict"
+      },
+      "tool": "both-conflict",
+      "land_paths": "conflict"
+    },
+    {
+      "name": "project edits, upstream deletes",
+      "base": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "project": {
+        "a.txt": "ONE\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "upstream": {},
+      "files": {
+        "a.txt": "both-conflict"
+      },
+      "tool": "both-conflict",
+      "land_paths": "conflict"
+    },
+    {
+      "name": "project deletes, upstream unchanged",
+      "base": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n",
+        "b.txt": "b\n"
+      },
+      "project": {
+        "b.txt": "b\n"
+      },
+      "upstream": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n",
+        "b.txt": "b\n"
+      },
+      "files": {
+        "a.txt": "deleted-project",
+        "b.txt": "same"
+      },
+      "tool": "project-only",
+      "land_paths": {
+        "b.txt": "b\n"
+      }
+    },
+    {
+      "name": "upstream deletes, project unchanged",
+      "base": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n",
+        "b.txt": "b\n"
+      },
+      "project": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n",
+        "b.txt": "b\n"
+      },
+      "upstream": {
+        "b.txt": "b\n"
+      },
+      "files": {
+        "a.txt": "deleted-upstream",
+        "b.txt": "same"
+      },
+      "tool": "upstream-only",
+      "land_paths": {
+        "b.txt": "b\n"
+      }
+    },
+    {
+      "name": "project adds a file",
+      "base": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "project": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n",
+        "n.txt": "new\n"
+      },
+      "upstream": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "files": {
+        "a.txt": "same",
+        "n.txt": "project-only"
+      },
+      "tool": "project-only",
+      "land_paths": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n",
+        "n.txt": "new\n"
+      }
+    },
+    {
+      "name": "upstream adds a file",
+      "base": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "project": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "upstream": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n",
+        "n.txt": "new\n"
+      },
+      "files": {
+        "a.txt": "same",
+        "n.txt": "upstream-only"
+      },
+      "tool": "upstream-only",
+      "land_paths": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n",
+        "n.txt": "new\n"
+      }
+    },
+    {
+      "name": "both add the same file",
+      "base": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "project": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n",
+        "n.txt": "new\n"
+      },
+      "upstream": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n",
+        "n.txt": "new\n"
+      },
+      "files": {
+        "a.txt": "same",
+        "n.txt": "same"
+      },
+      "tool": "upstream-only",
+      "land_paths": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n",
+        "n.txt": "new\n"
+      }
+    },
+    {
+      "name": "both add the same path, different bytes",
+      "base": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "project": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n",
+        "n.txt": "mine\n"
+      },
+      "upstream": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n",
+        "n.txt": "theirs\n"
+      },
+      "files": {
+        "a.txt": "same",
+        "n.txt": "both-conflict"
+      },
+      "tool": "both-conflict",
+      "land_paths": "conflict"
+    },
+    {
+      "name": "both make the same edit",
+      "base": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "project": {
+        "a.txt": "ONE\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "upstream": {
+        "a.txt": "ONE\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "files": {
+        "a.txt": "same"
+      },
+      "tool": "upstream-only",
+      "land_paths": {
+        "a.txt": "ONE\ntwo\nthree\nfour\nfive\nsix\n"
+      }
+    },
+    {
+      "name": "project renames a file",
+      "base": {
+        "old.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "project": {
+        "new.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "upstream": {
+        "old.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "files": {
+        "old.txt": "renamed-project",
+        "new.txt": "renamed-project"
+      },
+      "tool": "project-only",
+      "land_paths": {
+        "new.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      }
+    },
+    {
+      "name": "upstream renames a file",
+      "base": {
+        "old.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "project": {
+        "old.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "upstream": {
+        "new.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "files": {
+        "old.txt": "renamed-upstream",
+        "new.txt": "renamed-upstream"
+      },
+      "tool": "upstream-only",
+      "land_paths": {
+        "new.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      }
+    },
+    {
+      "name": "both rename the same file to different names",
+      "base": {
+        "old.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "project": {
+        "mine.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "upstream": {
+        "theirs.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "files": {
+        "old.txt": "both-conflict",
+        "mine.txt": "both-conflict",
+        "theirs.txt": "both-conflict"
+      },
+      "tool": "both-conflict",
+      "land_paths": {
+        "mine.txt": "one\ntwo\nthree\nfour\nfive\nsix\n",
+        "theirs.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "differs_from_land_paths": "land_paths has no rename rule: it keeps both new names (two copies of one file). This tool refuses it as a conflict so a person picks the name."
+    },
+    {
+      "name": "binary file changed on both sides",
+      "base": {
+        "i.bin": "PNG\u0000a\n"
+      },
+      "project": {
+        "i.bin": "PNG\u0000b\n"
+      },
+      "upstream": {
+        "i.bin": "PNG\u0000c\n"
+      },
+      "files": {
+        "i.bin": "both-conflict"
+      },
+      "tool": "both-conflict",
+      "land_paths": "conflict"
+    },
+    {
+      "name": "each side edits a different file",
+      "base": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n",
+        "b.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "project": {
+        "a.txt": "ONE\ntwo\nthree\nfour\nfive\nsix\n",
+        "b.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "upstream": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n",
+        "b.txt": "one\ntwo\nthree\nfour\nfive\nSIX\n"
+      },
+      "files": {
+        "a.txt": "project-only",
+        "b.txt": "upstream-only"
+      },
+      "tool": "both-clean",
+      "land_paths": {
+        "a.txt": "ONE\ntwo\nthree\nfour\nfive\nsix\n",
+        "b.txt": "one\ntwo\nthree\nfour\nfive\nSIX\n"
+      }
+    },
+    {
+      "name": "a clean merge beside a conflict: the tool is a conflict",
+      "base": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nsix\n",
+        "b.txt": "one\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "project": {
+        "a.txt": "ONE\ntwo\nthree\nfour\nfive\nsix\n",
+        "b.txt": "ONE\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "upstream": {
+        "a.txt": "one\ntwo\nthree\nfour\nfive\nSIX\n",
+        "b.txt": "uno\ntwo\nthree\nfour\nfive\nsix\n"
+      },
+      "files": {
+        "a.txt": "both-clean",
+        "b.txt": "both-conflict"
+      },
+      "tool": "both-conflict",
+      "land_paths": "conflict"
+    }
+  ],
+  "_unit_cases_what": "The unit-map cases (task T089): each is a base, sides {ref, value} (an absent base or value is left out), the rule (or rule layers and a kind), and what read-data/ways.ts mergeContent must give: merged content (a conflict place shown as {\"$conflict\": its way}), the printed paths of the conflicts, and where named the notes, renames, shard counts, tool calls and kept bytes. \"@bytes:NAME\" stands for the 1f: identity of bytes[NAME]; not_kept names bytes the reader does not hold. virtual is a criss-cross: its merge is the base. merge_of_merges cases must give the same content when merged as a fan-in tree (max_parents, default 2) (law L6). test/golden.test.ts runs every case.",
+  "unit_cases": [
+    {
+      "name": "row: different fields changed on each side merge",
+      "base": {
+        "title": "T",
+        "state": "working",
+        "facts": {
+          "notes": "n",
+          "size": 2
+        }
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "title": "T",
+            "state": "retired",
+            "facts": {
+              "notes": "n",
+              "size": 2
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "title": "T",
+            "state": "working",
+            "facts": {
+              "notes": "n2",
+              "size": 2
+            }
+          }
+        }
+      ],
+      "merged": {
+        "facts": {
+          "notes": "n2",
+          "size": 2
+        },
+        "state": "retired",
+        "title": "T"
+      },
+      "conflicts": [],
+      "merge_of_merges": true
+    },
+    {
+      "name": "row: one field set to different values conflicts",
+      "base": {
+        "title": "A",
+        "n": 1
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "title": "B",
+            "n": 1
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "title": "C",
+            "n": 2
+          }
+        }
+      ],
+      "merged": {
+        "n": 2,
+        "title": {
+          "$conflict": "atomic"
+        }
+      },
+      "conflicts": [
+        "title"
+      ]
+    },
+    {
+      "name": "row: both sides make the same change",
+      "base": {
+        "title": "A",
+        "n": 1
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "title": "B",
+            "n": 1
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "title": "B",
+            "n": 1
+          }
+        }
+      ],
+      "merged": {
+        "n": 1,
+        "title": "B"
+      },
+      "conflicts": []
+    },
+    {
+      "name": "row: one side removes a field the other left alone",
+      "base": {
+        "facts": {
+          "old": true,
+          "keep": 1
+        }
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "facts": {
+              "keep": 1
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "facts": {
+              "old": true,
+              "keep": 2
+            }
+          }
+        }
+      ],
+      "merged": {
+        "facts": {
+          "keep": 2
+        }
+      },
+      "conflicts": []
+    },
+    {
+      "name": "row: a removed field the other side changed conflicts",
+      "base": {
+        "facts": {
+          "size": 2,
+          "keep": 1
+        }
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "facts": {
+              "keep": 1
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "facts": {
+              "size": 3,
+              "keep": 1
+            }
+          }
+        }
+      ],
+      "merged": {
+        "facts": {
+          "keep": 1,
+          "size": {
+            "$conflict": "atomic"
+          }
+        }
+      },
+      "conflicts": [
+        "facts.size"
+      ]
+    },
+    {
+      "name": "row: both add the same new field with the same value",
+      "base": {
+        "a": 1
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "a": 1,
+            "b": [
+              1,
+              2
+            ]
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "a": 1,
+            "b": [
+              1,
+              2
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "a": 1,
+        "b": [
+          1,
+          2
+        ]
+      },
+      "conflicts": []
+    },
+    {
+      "name": "row: both add a new object at one key with different contents conflicts",
+      "base": {
+        "a": 1
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "a": 1,
+            "meta": {
+              "x": 1
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "a": 1,
+            "meta": {
+              "y": 1
+            }
+          }
+        }
+      ],
+      "merged": {
+        "a": 1,
+        "meta": {
+          "$conflict": "shape"
+        }
+      },
+      "conflicts": [
+        "meta"
+      ]
+    },
+    {
+      "name": "row: deep changes in different branches of the tree merge",
+      "base": {
+        "facts": {
+          "a": {
+            "b": {
+              "c": 1
+            },
+            "d": {
+              "e": 1
+            }
+          }
+        }
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "facts": {
+              "a": {
+                "b": {
+                  "c": 2
+                },
+                "d": {
+                  "e": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "facts": {
+              "a": {
+                "b": {
+                  "c": 1
+                },
+                "d": {
+                  "e": 3,
+                  "f": 4
+                }
+              }
+            }
+          }
+        }
+      ],
+      "merged": {
+        "facts": {
+          "a": {
+            "b": {
+              "c": 2
+            },
+            "d": {
+              "e": 3,
+              "f": 4
+            }
+          }
+        }
+      },
+      "conflicts": []
+    },
+    {
+      "name": "row: JSON null is a value, distinct from absence",
+      "base": {
+        "a": null,
+        "b": 1
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "a": null,
+            "b": 2
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "b": 1
+          }
+        }
+      ],
+      "merged": {
+        "b": 2
+      },
+      "conflicts": []
+    },
+    {
+      "name": "sequence: inserts at different places merge",
+      "base": {
+        "steps": [
+          {
+            "id": "s1",
+            "t": "a"
+          },
+          {
+            "id": "s2",
+            "t": "b"
+          },
+          {
+            "id": "s3",
+            "t": "c"
+          }
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "steps": [
+              {
+                "id": "s1",
+                "t": "a"
+              },
+              {
+                "id": "s1b",
+                "t": "new1"
+              },
+              {
+                "id": "s2",
+                "t": "b"
+              },
+              {
+                "id": "s3",
+                "t": "c"
+              }
+            ]
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "steps": [
+              {
+                "id": "s1",
+                "t": "a"
+              },
+              {
+                "id": "s2",
+                "t": "b"
+              },
+              {
+                "id": "s2b",
+                "t": "new2"
+              },
+              {
+                "id": "s3",
+                "t": "c"
+              }
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "steps": [
+          {
+            "id": "s1",
+            "t": "a"
+          },
+          {
+            "id": "s1b",
+            "t": "new1"
+          },
+          {
+            "id": "s2",
+            "t": "b"
+          },
+          {
+            "id": "s2b",
+            "t": "new2"
+          },
+          {
+            "id": "s3",
+            "t": "c"
+          }
+        ]
+      },
+      "conflicts": [],
+      "merge_of_merges": true
+    },
+    {
+      "name": "sequence: an insert on one side and an element edit on the other merge",
+      "base": {
+        "steps": [
+          {
+            "id": "s1",
+            "body": "a",
+            "delay": 1
+          },
+          {
+            "id": "s2",
+            "body": "b",
+            "delay": 1
+          },
+          {
+            "id": "s3",
+            "body": "c",
+            "delay": 1
+          },
+          {
+            "id": "s4",
+            "body": "d",
+            "delay": 1
+          },
+          {
+            "id": "s5",
+            "body": "e",
+            "delay": 1
+          }
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "steps": [
+              {
+                "id": "s1",
+                "body": "a",
+                "delay": 1
+              },
+              {
+                "id": "s2",
+                "body": "b",
+                "delay": 1
+              },
+              {
+                "id": "s2b",
+                "body": "new",
+                "delay": 2
+              },
+              {
+                "id": "s3",
+                "body": "c",
+                "delay": 1
+              },
+              {
+                "id": "s4",
+                "body": "d",
+                "delay": 1
+              },
+              {
+                "id": "s5",
+                "body": "e",
+                "delay": 1
+              }
+            ]
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "steps": [
+              {
+                "id": "s1",
+                "body": "a",
+                "delay": 1
+              },
+              {
+                "id": "s2",
+                "body": "b",
+                "delay": 1
+              },
+              {
+                "id": "s3",
+                "body": "c",
+                "delay": 1
+              },
+              {
+                "id": "s4",
+                "body": "d2",
+                "delay": 3
+              },
+              {
+                "id": "s5",
+                "body": "e",
+                "delay": 1
+              }
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "steps": [
+          {
+            "id": "s1",
+            "body": "a",
+            "delay": 1
+          },
+          {
+            "id": "s2",
+            "body": "b",
+            "delay": 1
+          },
+          {
+            "id": "s2b",
+            "body": "new",
+            "delay": 2
+          },
+          {
+            "id": "s3",
+            "body": "c",
+            "delay": 1
+          },
+          {
+            "id": "s4",
+            "body": "d2",
+            "delay": 3
+          },
+          {
+            "id": "s5",
+            "body": "e",
+            "delay": 1
+          }
+        ]
+      },
+      "conflicts": []
+    },
+    {
+      "name": "sequence: two inserts at the same place conflict on the order",
+      "base": {
+        "steps": [
+          {
+            "id": "s1"
+          },
+          {
+            "id": "s2"
+          }
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "steps": [
+              {
+                "id": "s1"
+              },
+              {
+                "id": "x"
+              },
+              {
+                "id": "s2"
+              }
+            ]
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "steps": [
+              {
+                "id": "s1"
+              },
+              {
+                "id": "y"
+              },
+              {
+                "id": "s2"
+              }
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "steps": {
+          "$conflict": "order"
+        }
+      },
+      "conflicts": [
+        "steps"
+      ]
+    },
+    {
+      "name": "sequence: two different moves conflict on the order",
+      "base": {
+        "steps": [
+          {
+            "id": "s1"
+          },
+          {
+            "id": "s2"
+          },
+          {
+            "id": "s3"
+          },
+          {
+            "id": "s4"
+          },
+          {
+            "id": "s5"
+          }
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "steps": [
+              {
+                "id": "s5"
+              },
+              {
+                "id": "s1"
+              },
+              {
+                "id": "s2"
+              },
+              {
+                "id": "s3"
+              },
+              {
+                "id": "s4"
+              }
+            ]
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "steps": [
+              {
+                "id": "s3"
+              },
+              {
+                "id": "s1"
+              },
+              {
+                "id": "s2"
+              },
+              {
+                "id": "s4"
+              },
+              {
+                "id": "s5"
+              }
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "steps": {
+          "$conflict": "order"
+        }
+      },
+      "conflicts": [
+        "steps"
+      ]
+    },
+    {
+      "name": "sequence: a move on one side and an element edit on the other merge",
+      "base": {
+        "steps": [
+          {
+            "id": "s1",
+            "t": "a"
+          },
+          {
+            "id": "s2",
+            "t": "b"
+          },
+          {
+            "id": "s3",
+            "t": "c"
+          }
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "steps": [
+              {
+                "id": "s3",
+                "t": "c"
+              },
+              {
+                "id": "s1",
+                "t": "a"
+              },
+              {
+                "id": "s2",
+                "t": "b"
+              }
+            ]
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "steps": [
+              {
+                "id": "s1",
+                "t": "a"
+              },
+              {
+                "id": "s2",
+                "t": "B"
+              },
+              {
+                "id": "s3",
+                "t": "c"
+              }
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "steps": [
+          {
+            "id": "s3",
+            "t": "c"
+          },
+          {
+            "id": "s1",
+            "t": "a"
+          },
+          {
+            "id": "s2",
+            "t": "B"
+          }
+        ]
+      },
+      "conflicts": []
+    },
+    {
+      "name": "sequence: a removal on one side and an edit of another element merge",
+      "base": {
+        "steps": [
+          {
+            "id": "s1",
+            "t": "a"
+          },
+          {
+            "id": "s2",
+            "t": "b"
+          },
+          {
+            "id": "s3",
+            "t": "c"
+          }
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "steps": [
+              {
+                "id": "s1",
+                "t": "a"
+              },
+              {
+                "id": "s3",
+                "t": "c"
+              }
+            ]
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "steps": [
+              {
+                "id": "s1",
+                "t": "A"
+              },
+              {
+                "id": "s2",
+                "t": "b"
+              },
+              {
+                "id": "s3",
+                "t": "c"
+              }
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "steps": [
+          {
+            "id": "s1",
+            "t": "A"
+          },
+          {
+            "id": "s3",
+            "t": "c"
+          }
+        ]
+      },
+      "conflicts": []
+    },
+    {
+      "name": "sequence: an element removed on one side and changed on the other conflicts in its place",
+      "base": {
+        "steps": [
+          {
+            "id": "s1",
+            "t": "a"
+          },
+          {
+            "id": "s2",
+            "t": "b"
+          },
+          {
+            "id": "s3",
+            "t": "c"
+          }
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "steps": [
+              {
+                "id": "s1",
+                "t": "a"
+              },
+              {
+                "id": "s3",
+                "t": "c"
+              }
+            ]
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "steps": [
+              {
+                "id": "s1",
+                "t": "a"
+              },
+              {
+                "id": "s2",
+                "t": "B"
+              },
+              {
+                "id": "s3",
+                "t": "c"
+              }
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "steps": [
+          {
+            "id": "s1",
+            "t": "a"
+          },
+          {
+            "$conflict": "shape"
+          },
+          {
+            "id": "s3",
+            "t": "c"
+          }
+        ]
+      },
+      "conflicts": [
+        "steps[s2]"
+      ]
+    },
+    {
+      "name": "sequence: one field of one element set differently conflicts there only",
+      "base": {
+        "steps": [
+          {
+            "id": "s1",
+            "t": "a",
+            "u": 1
+          },
+          {
+            "id": "s2",
+            "t": "b",
+            "u": 1
+          }
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "steps": [
+              {
+                "id": "s1",
+                "t": "a",
+                "u": 2
+              },
+              {
+                "id": "s2",
+                "t": "B",
+                "u": 1
+              }
+            ]
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "steps": [
+              {
+                "id": "s1",
+                "t": "a",
+                "u": 1
+              },
+              {
+                "id": "s2",
+                "t": "BB",
+                "u": 1
+              }
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "steps": [
+          {
+            "id": "s1",
+            "t": "a",
+            "u": 2
+          },
+          {
+            "id": "s2",
+            "t": {
+              "$conflict": "atomic"
+            },
+            "u": 1
+          }
+        ]
+      },
+      "conflicts": [
+        "steps[s2].t"
+      ]
+    },
+    {
+      "name": "sequence by a named key with text by lines: different elements edited merge",
+      "rule": {
+        "units": {
+          "facts.cues": {
+            "way": "sequence",
+            "key": "cue_id"
+          },
+          "facts.cues[].text": "lines",
+          "facts.cues[].start": "atomic"
+        }
+      },
+      "base": {
+        "facts": {
+          "cues": [
+            {
+              "cue_id": "c1",
+              "start": 0,
+              "text": "hello there\n"
+            },
+            {
+              "cue_id": "c2",
+              "start": 2,
+              "text": "we go\n"
+            },
+            {
+              "cue_id": "c3",
+              "start": 4,
+              "text": "to the net\n"
+            }
+          ]
+        }
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "facts": {
+              "cues": [
+                {
+                  "cue_id": "c1",
+                  "start": 0,
+                  "text": "hello, there\n"
+                },
+                {
+                  "cue_id": "c2",
+                  "start": 2,
+                  "text": "we go\n"
+                },
+                {
+                  "cue_id": "c3",
+                  "start": 4,
+                  "text": "to the net\n"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "facts": {
+              "cues": [
+                {
+                  "cue_id": "c1",
+                  "start": 0,
+                  "text": "hello there\n"
+                },
+                {
+                  "cue_id": "c2",
+                  "start": 2,
+                  "text": "we go\n"
+                },
+                {
+                  "cue_id": "c3",
+                  "start": 5,
+                  "text": "to the net!\n"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "merged": {
+        "facts": {
+          "cues": [
+            {
+              "cue_id": "c1",
+              "start": 0,
+              "text": "hello, there\n"
+            },
+            {
+              "cue_id": "c2",
+              "start": 2,
+              "text": "we go\n"
+            },
+            {
+              "cue_id": "c3",
+              "start": 5,
+              "text": "to the net!\n"
+            }
+          ]
+        }
+      },
+      "conflicts": []
+    },
+    {
+      "name": "sequence by a named key: one line of text changed on both sides conflicts",
+      "rule": {
+        "units": {
+          "facts.cues": {
+            "way": "sequence",
+            "key": "cue_id"
+          },
+          "facts.cues[].text": "lines"
+        }
+      },
+      "base": {
+        "facts": {
+          "cues": [
+            {
+              "cue_id": "c14",
+              "text": "we go to the net\n"
+            }
+          ]
+        }
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "facts": {
+              "cues": [
+                {
+                  "cue_id": "c14",
+                  "text": "we go to net\n"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "facts": {
+              "cues": [
+                {
+                  "cue_id": "c14",
+                  "text": "we rush the net\n"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "merged": {
+        "facts": {
+          "cues": [
+            {
+              "cue_id": "c14",
+              "text": {
+                "$conflict": "lines"
+              }
+            }
+          ]
+        }
+      },
+      "conflicts": [
+        "facts.cues[c14].text"
+      ]
+    },
+    {
+      "name": "a list of objects without distinct ids is one atomic value",
+      "base": {
+        "items": [
+          {
+            "v": 1
+          },
+          {
+            "v": 2
+          }
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "items": [
+              {
+                "v": 1
+              },
+              {
+                "v": 3
+              }
+            ]
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "items": [
+              {
+                "v": 0
+              },
+              {
+                "v": 2
+              }
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "items": {
+          "$conflict": "atomic"
+        }
+      },
+      "conflicts": [
+        "items"
+      ]
+    },
+    {
+      "name": "set: adds from both sides are both kept",
+      "rule": {
+        "units": {
+          "links": "set"
+        }
+      },
+      "base": {
+        "links": [
+          "L0"
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "links": [
+              "L0",
+              "L1"
+            ]
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "links": [
+              "L0",
+              "L2"
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "links": [
+          "L0",
+          "L1",
+          "L2"
+        ]
+      },
+      "conflicts": [],
+      "merge_of_merges": true
+    },
+    {
+      "name": "set: a removal on one side and an add on the other",
+      "rule": {
+        "units": {
+          "tags": "set"
+        }
+      },
+      "base": {
+        "tags": [
+          "a",
+          "b"
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "tags": [
+              "a"
+            ]
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "tags": [
+              "a",
+              "b",
+              "c"
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "tags": [
+          "a",
+          "c"
+        ]
+      },
+      "conflicts": []
+    },
+    {
+      "name": "set: both remove one member, one side adds another",
+      "rule": {
+        "units": {
+          "tags": "set"
+        }
+      },
+      "base": {
+        "tags": [
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "tags": [
+              "a",
+              "c",
+              "d"
+            ]
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "tags": [
+              "c",
+              "a"
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "tags": [
+          "a",
+          "c",
+          "d"
+        ]
+      },
+      "conflicts": []
+    },
+    {
+      "name": "set: never a conflict, even when one side empties it",
+      "rule": {
+        "units": {
+          "tags": "set"
+        }
+      },
+      "base": {
+        "tags": [
+          "a"
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "tags": []
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "tags": [
+              "a",
+              "e"
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "tags": [
+          "e"
+        ]
+      },
+      "conflicts": []
+    },
+    {
+      "name": "set of objects by element identity",
+      "rule": {
+        "units": {
+          "facts.allergens": "set"
+        }
+      },
+      "base": {
+        "facts": {
+          "allergens": [
+            {
+              "tag": "gluten"
+            }
+          ]
+        }
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "facts": {
+              "allergens": [
+                {
+                  "tag": "gluten"
+                },
+                {
+                  "tag": "nuts"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "facts": {
+              "allergens": [
+                {
+                  "tag": "soy"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "merged": {
+        "facts": {
+          "allergens": [
+            {
+              "tag": "soy"
+            },
+            {
+              "tag": "nuts"
+            }
+          ]
+        }
+      },
+      "conflicts": []
+    },
+    {
+      "name": "sum: both sides count up",
+      "rule": {
+        "units": {
+          "facts.views": "sum"
+        }
+      },
+      "base": {
+        "facts": {
+          "views": 10
+        }
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "facts": {
+              "views": 15
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "facts": {
+              "views": 12
+            }
+          }
+        }
+      ],
+      "merged": {
+        "facts": {
+          "views": 17
+        }
+      },
+      "conflicts": [],
+      "merge_of_merges": true
+    },
+    {
+      "name": "sum: three sides (N = 3), one counts down",
+      "rule": {
+        "units": {
+          "views": "sum"
+        }
+      },
+      "base": {
+        "views": 10
+      },
+      "sides": [
+        {
+          "ref": "a",
+          "value": {
+            "views": 11
+          }
+        },
+        {
+          "ref": "b",
+          "value": {
+            "views": 13
+          }
+        },
+        {
+          "ref": "c",
+          "value": {
+            "views": 7
+          }
+        }
+      ],
+      "merged": {
+        "views": 11
+      },
+      "conflicts": [],
+      "merge_of_merges": true
+    },
+    {
+      "name": "sum: a side that removed the counter conflicts",
+      "rule": {
+        "units": {
+          "views": "sum"
+        }
+      },
+      "base": {
+        "views": 10
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {}
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "views": 12
+          }
+        }
+      ],
+      "merged": {
+        "views": {
+          "$conflict": "sum"
+        }
+      },
+      "conflicts": [
+        "views"
+      ]
+    },
+    {
+      "name": "precedence: a person's value is kept over an AI's and the loser is noted",
+      "rule": {
+        "units": {
+          "title": "precedence"
+        }
+      },
+      "base": {
+        "title": {
+          "value": "Old",
+          "set_by": "import"
+        }
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "title": {
+              "value": "By AI",
+              "set_by": "ai"
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "title": {
+              "value": "By a person",
+              "set_by": "person"
+            }
+          }
+        }
+      ],
+      "merged": {
+        "title": {
+          "value": "By a person",
+          "set_by": "person"
+        }
+      },
+      "conflicts": [],
+      "notes": [
+        {
+          "path": "title",
+          "way": "precedence",
+          "kept": "track/b",
+          "lost": [
+            {
+              "ref": "main",
+              "value": {
+                "value": "By AI",
+                "set_by": "ai"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "precedence: setters of equal standing conflict",
+      "rule": {
+        "units": {
+          "title": "precedence"
+        }
+      },
+      "base": {
+        "title": {
+          "value": "Old",
+          "set_by": "import"
+        }
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "title": {
+              "value": "A",
+              "set_by": "ai"
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "title": {
+              "value": "B",
+              "set_by": "ai"
+            }
+          }
+        }
+      ],
+      "merged": {
+        "title": {
+          "$conflict": "precedence"
+        }
+      },
+      "conflicts": [
+        "title"
+      ]
+    },
+    {
+      "name": "precedence: the rule's own order is used",
+      "rule": {
+        "units": {
+          "title": {
+            "way": "precedence",
+            "precedence": [
+              "import",
+              "person"
+            ]
+          }
+        }
+      },
+      "base": {
+        "title": {
+          "value": "Old",
+          "set_by": "person"
+        }
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "title": {
+              "value": "Imported",
+              "set_by": "import"
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "title": {
+              "value": "Typed",
+              "set_by": "person"
+            }
+          }
+        }
+      ],
+      "merged": {
+        "title": {
+          "value": "Imported",
+          "set_by": "import"
+        }
+      },
+      "conflicts": [],
+      "notes": [
+        {
+          "path": "title",
+          "way": "precedence",
+          "kept": "main",
+          "lost": [
+            {
+              "ref": "track/b",
+              "value": {
+                "value": "Typed",
+                "set_by": "person"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "precedence: a value with no setter conflicts",
+      "rule": {
+        "units": {
+          "title": "precedence"
+        }
+      },
+      "base": {
+        "title": "Old"
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "title": "A"
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "title": {
+              "value": "B",
+              "set_by": "person"
+            }
+          }
+        }
+      ],
+      "merged": {
+        "title": {
+          "$conflict": "precedence"
+        }
+      },
+      "conflicts": [
+        "title"
+      ]
+    },
+    {
+      "name": "derive: computed by its tool after the other units merge",
+      "rule": {
+        "units": {
+          "items": "set",
+          "count": {
+            "way": "derive",
+            "tool": "tool:count-the-items"
+          }
+        }
+      },
+      "base": {
+        "items": [
+          "a"
+        ],
+        "count": 1
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "items": [
+              "a",
+              "b",
+              "d"
+            ],
+            "count": 3
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "items": [
+              "a",
+              "c"
+            ],
+            "count": 2
+          }
+        }
+      ],
+      "merged": {
+        "count": 4,
+        "items": [
+          "a",
+          "c",
+          "d",
+          "b"
+        ]
+      },
+      "conflicts": [],
+      "tool_calls": 1
+    },
+    {
+      "name": "derive: when one side changed everything, its value stands and no tool runs",
+      "rule": {
+        "units": {
+          "items": "set",
+          "count": {
+            "way": "derive",
+            "tool": "tool:count-the-items"
+          }
+        }
+      },
+      "base": {
+        "items": [
+          "a"
+        ],
+        "count": 1
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "items": [
+              "a",
+              "b"
+            ],
+            "count": 2
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "items": [
+              "a"
+            ],
+            "count": 1
+          }
+        }
+      ],
+      "merged": {
+        "count": 2,
+        "items": [
+          "a",
+          "b"
+        ]
+      },
+      "conflicts": [],
+      "tool_calls": 0
+    },
+    {
+      "name": "derive with together: the tool computes every member, so different runs never conflict",
+      "rule": {
+        "units": {
+          "summary": {
+            "way": "derive",
+            "tool": "tool:join-the-titles",
+            "together": [
+              "summary",
+              "summary_run"
+            ]
+          }
+        }
+      },
+      "base": {
+        "items": [
+          {
+            "id": "i1",
+            "title": "A"
+          }
+        ],
+        "summary": "A",
+        "summary_run": "run:0"
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "items": [
+              {
+                "id": "i1",
+                "title": "A"
+              },
+              {
+                "id": "i2",
+                "title": "B"
+              }
+            ],
+            "summary": "A, B",
+            "summary_run": "run:1"
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "items": [
+              {
+                "id": "i1",
+                "title": "A2"
+              }
+            ],
+            "summary": "A2",
+            "summary_run": "run:2"
+          }
+        }
+      ],
+      "merged": {
+        "items": [
+          {
+            "id": "i1",
+            "title": "A2"
+          },
+          {
+            "id": "i2",
+            "title": "B"
+          }
+        ],
+        "summary": "A2, B",
+        "summary_run": "run:derive"
+      },
+      "conflicts": [],
+      "tool_calls": 1
+    },
+    {
+      "name": "derive with no tool runner given conflicts rather than guess",
+      "rule": {
+        "units": {
+          "items": "set",
+          "count": {
+            "way": "derive",
+            "tool": "tool:count-the-items"
+          }
+        }
+      },
+      "no_tools": true,
+      "base": {
+        "items": [
+          "a"
+        ],
+        "count": 1
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "items": [
+              "a",
+              "b"
+            ],
+            "count": 2
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "items": [
+              "a",
+              "c"
+            ],
+            "count": 2
+          }
+        }
+      ],
+      "merged": {
+        "count": {
+          "$conflict": "derive"
+        },
+        "items": [
+          "a",
+          "c",
+          "b"
+        ]
+      },
+      "conflicts": [
+        "count"
+      ]
+    },
+    {
+      "name": "together: two members changed on different sides conflict as one unit",
+      "rule": {
+        "units": {
+          "facts.test_frame": {
+            "way": "atomic",
+            "together": [
+              "facts.test_frame",
+              "facts.cdl"
+            ]
+          }
+        }
+      },
+      "base": {
+        "facts": {
+          "test_frame": "f1",
+          "cdl": "c1",
+          "look": "L"
+        }
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "facts": {
+              "test_frame": "f2",
+              "cdl": "c1",
+              "look": "L"
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "facts": {
+              "test_frame": "f1",
+              "cdl": "c2",
+              "look": "L2"
+            }
+          }
+        }
+      ],
+      "merged": {
+        "facts": {
+          "cdl": "c1",
+          "look": "L2",
+          "test_frame": {
+            "$conflict": "together"
+          }
+        }
+      },
+      "conflicts": [
+        "facts.test_frame"
+      ]
+    },
+    {
+      "name": "together: one side changing every member merges",
+      "rule": {
+        "units": {
+          "facts.test_frame": {
+            "way": "atomic",
+            "together": [
+              "facts.test_frame",
+              "facts.cdl"
+            ]
+          }
+        }
+      },
+      "base": {
+        "facts": {
+          "test_frame": "f1",
+          "cdl": "c1",
+          "look": "L"
+        }
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "facts": {
+              "test_frame": "f2",
+              "cdl": "c2",
+              "look": "L"
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "facts": {
+              "test_frame": "f1",
+              "cdl": "c1",
+              "look": "L2"
+            }
+          }
+        }
+      ],
+      "merged": {
+        "facts": {
+          "cdl": "c2",
+          "look": "L2",
+          "test_frame": "f2"
+        }
+      },
+      "conflicts": []
+    },
+    {
+      "name": "together inside sequence elements: in and out of one clip move as one",
+      "rule": {
+        "units": {
+          "clips": {
+            "way": "sequence",
+            "key": "clip_id"
+          },
+          "clips[].in": {
+            "way": "atomic",
+            "together": [
+              "clips[].in",
+              "clips[].out"
+            ]
+          }
+        }
+      },
+      "base": {
+        "clips": [
+          {
+            "clip_id": "c1",
+            "in": 0,
+            "out": 10
+          },
+          {
+            "clip_id": "c2",
+            "in": 10,
+            "out": 20
+          },
+          {
+            "clip_id": "c3",
+            "in": 20,
+            "out": 30
+          }
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "clips": [
+              {
+                "clip_id": "c1",
+                "in": 1,
+                "out": 10
+              },
+              {
+                "clip_id": "c2",
+                "in": 11,
+                "out": 20
+              },
+              {
+                "clip_id": "c3",
+                "in": 20,
+                "out": 30
+              }
+            ]
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "clips": [
+              {
+                "clip_id": "c1",
+                "in": 0,
+                "out": 9
+              },
+              {
+                "clip_id": "c2",
+                "in": 10,
+                "out": 20
+              },
+              {
+                "clip_id": "c3",
+                "in": 20,
+                "out": 31
+              }
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "clips": [
+          {
+            "clip_id": "c1",
+            "in": {
+              "$conflict": "together"
+            },
+            "out": 10
+          },
+          {
+            "clip_id": "c2",
+            "in": 11,
+            "out": 20
+          },
+          {
+            "clip_id": "c3",
+            "in": 20,
+            "out": 31
+          }
+        ]
+      },
+      "conflicts": [
+        "clips[c1].in"
+      ]
+    },
+    {
+      "name": "lines over kept bytes: different lines merge into newly kept bytes",
+      "rule": {
+        "units": {
+          "identity": "lines"
+        }
+      },
+      "bytes": {
+        "b0": "one\ntwo\nthree\nfour\nfive\nsix\n",
+        "b1": "ONE\ntwo\nthree\nfour\nfive\nsix\n",
+        "b2": "one\ntwo\nthree\nfour\nfive\nSIX\n",
+        "m": "ONE\ntwo\nthree\nfour\nfive\nSIX\n"
+      },
+      "base": {
+        "identity": "@bytes:b0"
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "identity": "@bytes:b1"
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "identity": "@bytes:b2"
+          }
+        }
+      ],
+      "merged": {
+        "identity": "@bytes:m"
+      },
+      "conflicts": [],
+      "kept": 1
+    },
+    {
+      "name": "lines over kept bytes: base bytes that are not kept conflict",
+      "rule": {
+        "units": {
+          "identity": "lines"
+        }
+      },
+      "bytes": {
+        "gone": "one\ntwo\n",
+        "b1": "ONE\ntwo\n",
+        "b2": "one\nTWO\n"
+      },
+      "not_kept": [
+        "gone"
+      ],
+      "base": {
+        "identity": "@bytes:gone"
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "identity": "@bytes:b1"
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "identity": "@bytes:b2"
+          }
+        }
+      ],
+      "merged": {
+        "identity": {
+          "$conflict": "bytes"
+        }
+      },
+      "conflicts": [
+        "identity"
+      ],
+      "kept": 0
+    },
+    {
+      "name": "bytes are never merged when no rule says lines",
+      "bytes": {
+        "b0": "one\ntwo\nthree\nfour\nfive\nsix\n",
+        "b1": "ONE\ntwo\nthree\nfour\nfive\nsix\n",
+        "b2": "one\ntwo\nthree\nfour\nfive\nSIX\n"
+      },
+      "base": {
+        "identity": "@bytes:b0"
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "identity": "@bytes:b1"
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "identity": "@bytes:b2"
+          }
+        }
+      ],
+      "merged": {
+        "identity": {
+          "$conflict": "atomic"
+        }
+      },
+      "conflicts": [
+        "identity"
+      ],
+      "kept": 0
+    },
+    {
+      "name": "lines over bytes holding a NUL byte conflict and keep nothing",
+      "rule": {
+        "units": {
+          "identity": "lines"
+        }
+      },
+      "bytes": {
+        "n0": "a\u0000b\nc\nd\ne\n",
+        "n1": "A\u0000b\nc\nd\ne\n",
+        "n2": "a\u0000b\nc\nd\nE\n"
+      },
+      "base": {
+        "identity": "@bytes:n0"
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "identity": "@bytes:n1"
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "identity": "@bytes:n2"
+          }
+        }
+      ],
+      "merged": {
+        "identity": {
+          "$conflict": "lines"
+        }
+      },
+      "conflicts": [
+        "identity"
+      ],
+      "kept": 0
+    },
+    {
+      "name": "a kind with no rule of its own falls to the * rule",
+      "kind": "kind-b",
+      "rules": [
+        [
+          {
+            "for_kind": "kind-a",
+            "units": {
+              "tags": "atomic"
+            }
+          }
+        ],
+        [
+          {
+            "for_kind": "*",
+            "units": {
+              "**": "shape",
+              "tags": "set"
+            }
+          },
+          {
+            "for_kind": "kind-a",
+            "units": {
+              "tags": "atomic"
+            }
+          }
+        ]
+      ],
+      "base": {
+        "tags": [
+          "a"
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "tags": [
+              "a",
+              "c"
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "tags": [
+          "a",
+          "c",
+          "b"
+        ]
+      },
+      "conflicts": []
+    },
+    {
+      "name": "the owner's rule for a kind is used before the agency's",
+      "kind": "kind-a",
+      "rules": [
+        [
+          {
+            "for_kind": "kind-a",
+            "units": {
+              "tags": "set"
+            }
+          }
+        ],
+        [
+          {
+            "for_kind": "kind-a",
+            "units": {
+              "tags": "atomic"
+            }
+          }
+        ]
+      ],
+      "base": {
+        "tags": [
+          "a"
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "tags": [
+              "a",
+              "c"
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "tags": [
+          "a",
+          "c",
+          "b"
+        ]
+      },
+      "conflicts": []
+    },
+    {
+      "name": "a rule for the exact kind in any layer is used before * in an earlier layer",
+      "kind": "kind-a",
+      "rules": [
+        [
+          {
+            "for_kind": "*",
+            "units": {
+              "tags": "set"
+            }
+          }
+        ],
+        [
+          {
+            "for_kind": "kind-a",
+            "units": {
+              "tags": "atomic"
+            }
+          }
+        ]
+      ],
+      "base": {
+        "tags": [
+          "a"
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "tags": [
+              "a",
+              "c"
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "tags": {
+          "$conflict": "atomic"
+        }
+      },
+      "conflicts": [
+        "tags"
+      ]
+    },
+    {
+      "name": "no rule at all: the shape default merges objects by key",
+      "kind": "kind-c",
+      "rules": [],
+      "base": {
+        "a": {
+          "x": 1
+        },
+        "b": "s"
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "a": {
+              "x": 2
+            },
+            "b": "s"
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "a": {
+              "x": 1,
+              "y": 1
+            },
+            "b": "t"
+          }
+        }
+      ],
+      "merged": {
+        "a": {
+          "x": 2,
+          "y": 1
+        },
+        "b": "t"
+      },
+      "conflicts": []
+    },
+    {
+      "name": "the more specific pattern wins over * and **",
+      "rule": {
+        "units": {
+          "**": "shape",
+          "facts.*": "atomic",
+          "facts.tags": "set"
+        }
+      },
+      "base": {
+        "facts": {
+          "tags": [
+            "a"
+          ],
+          "note": "n"
+        }
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "facts": {
+              "tags": [
+                "a",
+                "b"
+              ],
+              "note": "n1"
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "facts": {
+              "tags": [
+                "a",
+                "c"
+              ],
+              "note": "n2"
+            }
+          }
+        }
+      ],
+      "merged": {
+        "facts": {
+          "note": {
+            "$conflict": "atomic"
+          },
+          "tags": [
+            "a",
+            "c",
+            "b"
+          ]
+        }
+      },
+      "conflicts": [
+        "facts.note"
+      ]
+    },
+    {
+      "name": "shape default: a list of objects with ids is a sequence, a list of text is atomic",
+      "base": {
+        "rows": [
+          {
+            "id": 1,
+            "v": "a"
+          },
+          {
+            "id": 2,
+            "v": "b"
+          }
+        ],
+        "words": [
+          "x"
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "rows": [
+              {
+                "id": 1,
+                "v": "A"
+              },
+              {
+                "id": 2,
+                "v": "b"
+              }
+            ],
+            "words": [
+              "x",
+              "y"
+            ]
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "rows": [
+              {
+                "id": 1,
+                "v": "a"
+              },
+              {
+                "id": 2,
+                "v": "B"
+              }
+            ],
+            "words": [
+              "x",
+              "z"
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "rows": [
+          {
+            "id": 1,
+            "v": "A"
+          },
+          {
+            "id": 2,
+            "v": "B"
+          }
+        ],
+        "words": {
+          "$conflict": "atomic"
+        }
+      },
+      "conflicts": [
+        "words"
+      ]
+    },
+    {
+      "name": "a tool way answers the merged value",
+      "rule": {
+        "units": {
+          "blurb": "tool:longer-text-wins"
+        }
+      },
+      "base": {
+        "blurb": "short"
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "blurb": "a longer one"
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "blurb": "the longest one here"
+          }
+        }
+      ],
+      "merged": {
+        "blurb": "the longest one here"
+      },
+      "conflicts": [],
+      "tool_calls": 1
+    },
+    {
+      "name": "a tool way that answers a conflict conflicts",
+      "rule": {
+        "units": {
+          "blurb": "tool:refuse"
+        }
+      },
+      "base": {
+        "blurb": "short"
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "blurb": "one"
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "blurb": "two"
+          }
+        }
+      ],
+      "merged": {
+        "blurb": {
+          "$conflict": "tool"
+        }
+      },
+      "conflicts": [
+        "blurb"
+      ],
+      "tool_calls": 1
+    },
+    {
+      "name": "N = 3: each side changes its own field",
+      "base": {
+        "a": 0,
+        "b": 0,
+        "c": 0
+      },
+      "sides": [
+        {
+          "ref": "track/a",
+          "value": {
+            "a": 1,
+            "b": 0,
+            "c": 0
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "a": 0,
+            "b": 2,
+            "c": 0
+          }
+        },
+        {
+          "ref": "track/c",
+          "value": {
+            "a": 0,
+            "b": 0,
+            "c": 3
+          }
+        }
+      ],
+      "merged": {
+        "a": 1,
+        "b": 2,
+        "c": 3
+      },
+      "conflicts": [],
+      "merge_of_merges": true
+    },
+    {
+      "name": "N = 3: two sides agree and the third differs, so the field conflicts",
+      "base": {
+        "title": "t"
+      },
+      "sides": [
+        {
+          "ref": "track/a",
+          "value": {
+            "title": "u"
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "title": "u"
+          }
+        },
+        {
+          "ref": "track/c",
+          "value": {
+            "title": "v"
+          }
+        }
+      ],
+      "merged": {
+        "title": {
+          "$conflict": "atomic"
+        }
+      },
+      "conflicts": [
+        "title"
+      ]
+    },
+    {
+      "name": "N = 7: each side adds its own member",
+      "base": {
+        "members": {
+          "m0": "v0"
+        }
+      },
+      "sides": [
+        {
+          "ref": "track/1",
+          "value": {
+            "members": {
+              "m0": "v0",
+              "m1": "v1"
+            }
+          }
+        },
+        {
+          "ref": "track/2",
+          "value": {
+            "members": {
+              "m0": "v0",
+              "m2": "v2"
+            }
+          }
+        },
+        {
+          "ref": "track/3",
+          "value": {
+            "members": {
+              "m0": "v0",
+              "m3": "v3"
+            }
+          }
+        },
+        {
+          "ref": "track/4",
+          "value": {
+            "members": {
+              "m0": "v0",
+              "m4": "v4"
+            }
+          }
+        },
+        {
+          "ref": "track/5",
+          "value": {
+            "members": {
+              "m0": "v0",
+              "m5": "v5"
+            }
+          }
+        },
+        {
+          "ref": "track/6",
+          "value": {
+            "members": {
+              "m0": "v0",
+              "m6": "v6"
+            }
+          }
+        },
+        {
+          "ref": "main",
+          "value": {
+            "members": {
+              "m0": "v0",
+              "m7": "v7"
+            }
+          }
+        }
+      ],
+      "merged": {
+        "members": {
+          "m0": "v0",
+          "m1": "v1",
+          "m2": "v2",
+          "m3": "v3",
+          "m4": "v4",
+          "m5": "v5",
+          "m6": "v6",
+          "m7": "v7"
+        }
+      },
+      "conflicts": [],
+      "merge_of_merges": true,
+      "max_parents": 3,
+      "fan_in_merges": 3
+    },
+    {
+      "name": "N = 7: a counter and a set across seven sides",
+      "rule": {
+        "units": {
+          "views": "sum",
+          "tags": "set"
+        }
+      },
+      "base": {
+        "views": 10,
+        "tags": [
+          "t-0"
+        ]
+      },
+      "sides": [
+        {
+          "ref": "r1",
+          "value": {
+            "views": 11,
+            "tags": [
+              "t-0",
+              "t-a"
+            ]
+          }
+        },
+        {
+          "ref": "r2",
+          "value": {
+            "views": 12,
+            "tags": [
+              "t-0",
+              "t-b"
+            ]
+          }
+        },
+        {
+          "ref": "r3",
+          "value": {
+            "views": 13,
+            "tags": [
+              "t-0",
+              "t-c"
+            ]
+          }
+        },
+        {
+          "ref": "r4",
+          "value": {
+            "views": 14,
+            "tags": [
+              "t-0",
+              "t-d"
+            ]
+          }
+        },
+        {
+          "ref": "r5",
+          "value": {
+            "views": 15,
+            "tags": [
+              "t-0",
+              "t-e"
+            ]
+          }
+        },
+        {
+          "ref": "r6",
+          "value": {
+            "views": 16,
+            "tags": [
+              "t-0",
+              "t-f"
+            ]
+          }
+        },
+        {
+          "ref": "r7",
+          "value": {
+            "views": 17,
+            "tags": [
+              "t-0",
+              "t-g"
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "tags": [
+          "t-0",
+          "t-e",
+          "t-f",
+          "t-g",
+          "t-a",
+          "t-d",
+          "t-b",
+          "t-c"
+        ],
+        "views": 38
+      },
+      "conflicts": [],
+      "merge_of_merges": true,
+      "max_parents": 2,
+      "fan_in_merges": 6
+    },
+    {
+      "name": "criss-cross: the virtual base of two best common ancestors decides",
+      "virtual": {
+        "base": {
+          "title": "t",
+          "facts": {
+            "a": 1,
+            "b": 1,
+            "c": 1
+          }
+        },
+        "sides": [
+          {
+            "ref": "x",
+            "value": {
+              "title": "t",
+              "facts": {
+                "a": 2,
+                "b": 1,
+                "c": 1
+              }
+            }
+          },
+          {
+            "ref": "y",
+            "value": {
+              "title": "t",
+              "facts": {
+                "a": 1,
+                "b": 2,
+                "c": 1
+              }
+            }
+          }
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "title": "t2",
+            "facts": {
+              "a": 1,
+              "b": 2,
+              "c": 1
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "title": "t",
+            "facts": {
+              "a": 2,
+              "b": 2,
+              "c": 3
+            }
+          }
+        }
+      ],
+      "merged": {
+        "facts": {
+          "a": 1,
+          "b": 2,
+          "c": 3
+        },
+        "title": "t2"
+      },
+      "conflicts": []
+    },
+    {
+      "name": "criss-cross: a conflict in the virtual base both sides resolved the same way is clean",
+      "virtual": {
+        "base": {
+          "title": "t",
+          "n": 0
+        },
+        "sides": [
+          {
+            "ref": "x",
+            "value": {
+              "title": "x",
+              "n": 0
+            }
+          },
+          {
+            "ref": "y",
+            "value": {
+              "title": "y",
+              "n": 0
+            }
+          }
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "title": "x",
+            "n": 1
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "title": "x",
+            "n": 0,
+            "m": 2
+          }
+        }
+      ],
+      "merged": {
+        "m": 2,
+        "n": 1,
+        "title": "x"
+      },
+      "conflicts": []
+    },
+    {
+      "name": "rename: both sides move one identity to different keys, so all three keys conflict",
+      "bytes": {
+        "t": "same text\n"
+      },
+      "base": {
+        "a.txt": "@bytes:t"
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "b.txt": "@bytes:t"
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "c.txt": "@bytes:t"
+          }
+        }
+      ],
+      "merged": {
+        "a.txt": {
+          "$conflict": "rename"
+        },
+        "b.txt": {
+          "$conflict": "rename"
+        },
+        "c.txt": {
+          "$conflict": "rename"
+        }
+      },
+      "conflicts": [
+        "a.txt",
+        "b.txt",
+        "c.txt"
+      ]
+    },
+    {
+      "name": "rename: one side's move is reported and merges",
+      "bytes": {
+        "t": "same text\n",
+        "z": "zed\n",
+        "z2": "zed two\n"
+      },
+      "base": {
+        "a.txt": "@bytes:t",
+        "z.txt": "@bytes:z"
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "b.txt": "@bytes:t",
+            "z.txt": "@bytes:z"
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "a.txt": "@bytes:t",
+            "z.txt": "@bytes:z2"
+          }
+        }
+      ],
+      "merged": {
+        "b.txt": "@bytes:t",
+        "z.txt": "@bytes:z2"
+      },
+      "conflicts": [],
+      "renames": [
+        {
+          "from": "a.txt",
+          "to": "b.txt",
+          "ref": "main"
+        }
+      ]
+    },
+    {
+      "name": "shard: a wide map opens only the shard both sides changed",
+      "rule": {
+        "shard_by": 4
+      },
+      "base": {
+        "rows": {
+          "k00": 0,
+          "k01": 0,
+          "k02": 0,
+          "k03": 0,
+          "k04": 0,
+          "k05": 0,
+          "k06": 0,
+          "k07": 0,
+          "k08": 0,
+          "k09": 0,
+          "k10": 0,
+          "k11": 0,
+          "k12": 0,
+          "k13": 0,
+          "k14": 0,
+          "k15": 0,
+          "k16": 0,
+          "k17": 0,
+          "k18": 0,
+          "k19": 0
+        }
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "rows": {
+              "k00": 0,
+              "k01": 0,
+              "k02": 1,
+              "k03": 1,
+              "k04": 0,
+              "k05": 0,
+              "k06": 0,
+              "k07": 0,
+              "k08": 0,
+              "k09": 0,
+              "k10": 0,
+              "k11": 0,
+              "k12": 0,
+              "k13": 0,
+              "k14": 0,
+              "k15": 0,
+              "k16": 0,
+              "k17": 0,
+              "k18": 0,
+              "k19": 0
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "rows": {
+              "k00": 0,
+              "k01": 0,
+              "k02": 0,
+              "k03": 0,
+              "k04": 0,
+              "k05": 2,
+              "k06": 0,
+              "k07": 0,
+              "k08": 0,
+              "k09": 0,
+              "k10": 0,
+              "k11": 0,
+              "k12": 0,
+              "k13": 0,
+              "k14": 2,
+              "k15": 0,
+              "k16": 0,
+              "k17": 0,
+              "k18": 0,
+              "k19": 0
+            }
+          }
+        }
+      ],
+      "merged": {
+        "rows": {
+          "k00": 0,
+          "k01": 0,
+          "k02": 1,
+          "k03": 1,
+          "k04": 0,
+          "k05": 2,
+          "k06": 0,
+          "k07": 0,
+          "k08": 0,
+          "k09": 0,
+          "k10": 0,
+          "k11": 0,
+          "k12": 0,
+          "k13": 0,
+          "k14": 2,
+          "k15": 0,
+          "k16": 0,
+          "k17": 0,
+          "k18": 0,
+          "k19": 0
+        }
+      },
+      "conflicts": [],
+      "shards": {
+        "opened": 1,
+        "skipped": 10
+      }
+    },
+    {
+      "name": "a container member removed on one side and changed on the other conflicts",
+      "bytes": {
+        "v1": "member one\n",
+        "v2": "member two\n",
+        "w": "other\n"
+      },
+      "base": {
+        "members": {
+          "m": "@bytes:v1",
+          "n": "@bytes:w"
+        }
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "members": {
+              "n": "@bytes:w"
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "members": {
+              "m": "@bytes:v2",
+              "n": "@bytes:w"
+            }
+          }
+        }
+      ],
+      "merged": {
+        "members": {
+          "m": {
+            "$conflict": "atomic"
+          },
+          "n": "@bytes:w"
+        }
+      },
+      "conflicts": [
+        "members.m"
+      ]
+    },
+    {
+      "name": "lines: text edited on different lines merges",
+      "rule": {
+        "units": {
+          "body": "lines"
+        }
+      },
+      "base": {
+        "body": "one\ntwo\nthree\nfour\n"
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "body": "ONE\ntwo\nthree\nfour\n"
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "body": "one\ntwo\nthree\nFOUR\n"
+          }
+        }
+      ],
+      "merged": {
+        "body": "ONE\ntwo\nthree\nFOUR\n"
+      },
+      "conflicts": [],
+      "merge_of_merges": true
+    },
+    {
+      "name": "lines: text removed on one side and edited on the other conflicts",
+      "rule": {
+        "units": {
+          "body": "lines"
+        }
+      },
+      "base": {
+        "body": "one\ntwo\n"
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {}
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "body": "one\nTWO\n"
+          }
+        }
+      ],
+      "merged": {
+        "body": {
+          "$conflict": "lines"
+        }
+      },
+      "conflicts": [
+        "body"
+      ]
+    },
+    {
+      "name": "a written text: body by lines, links as a set, title changed on one side",
+      "rule": {
+        "units": {
+          "body": "lines",
+          "links": "set"
+        }
+      },
+      "base": {
+        "title": "T",
+        "body": "p1\np2\np3\np4\np5\n",
+        "links": [
+          "L0"
+        ]
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "title": "T",
+            "body": "p1\nP2\np3\np4\np5\n",
+            "links": [
+              "L0",
+              "L1"
+            ]
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "title": "T2",
+            "body": "p1\np2\np3\np4\nP5\n",
+            "links": [
+              "L0",
+              "L2"
+            ]
+          }
+        }
+      ],
+      "merged": {
+        "body": "p1\nP2\np3\np4\nP5\n",
+        "links": [
+          "L0",
+          "L1",
+          "L2"
+        ],
+        "title": "T2"
+      },
+      "conflicts": []
+    },
+    {
+      "name": "merge rules are content too: two edits of a rule's units merge by shape",
+      "kind": "kind-d",
+      "rules": [
+        [
+          {
+            "for_kind": "*",
+            "units": {
+              "**": "shape"
+            }
+          }
+        ]
+      ],
+      "base": {
+        "facts": {
+          "for_kind": "kind-a",
+          "units": {
+            "facts.links": "set",
+            "body": "lines"
+          }
+        }
+      },
+      "sides": [
+        {
+          "ref": "main",
+          "value": {
+            "facts": {
+              "for_kind": "kind-a",
+              "units": {
+                "facts.links": "atomic",
+                "body": "lines"
+              }
+            }
+          }
+        },
+        {
+          "ref": "track/b",
+          "value": {
+            "facts": {
+              "for_kind": "kind-a",
+              "units": {
+                "facts.links": "set",
+                "body": "lines",
+                "facts.authors": "set"
+              }
+            }
+          }
+        }
+      ],
+      "merged": {
+        "facts": {
+          "for_kind": "kind-a",
+          "units": {
+            "body": "lines",
+            "facts.authors": "set",
+            "facts.links": "atomic"
+          }
+        }
+      },
+      "conflicts": []
+    }
+  ]
+}
