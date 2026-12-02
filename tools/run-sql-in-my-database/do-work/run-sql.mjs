@@ -76,10 +76,12 @@ const held = descriptor => {
   try { return readFileSync(descriptor, 'utf8').trim(); } catch { return ''; }
 };
 
-// One statement through the extended protocol; the answer is the columns, the rows and the rows' count.
-let sent = 0;
-const runOne = async (client, text, values = []) => {
-  const result = await client.query({ name: `statement_${sent += 1}`, text, values });
+// One statement through the extended protocol, as the unnamed statement: the server refuses text holding more than one command,
+// and keeps nothing of it after the statement, so a connection kept open for many calls (serve-sql-calls.mjs) never gathers
+// prepared statements. Dec 2 2026: each statement was a new named one, which a process that ends with its one call never noticed.
+// The answer is the columns, the rows and the rows' count.
+export const runOne = async (client, text, values = []) => {
+  const result = await client.query({ text, values, queryMode: 'extended' });
   return { columns: result.fields.map(field => field.name), rows: result.rows, row_count: result.rowCount ?? result.rows.length };
 };
 
@@ -554,23 +556,33 @@ export const fallbackNameOf = input => {
 };
 
 export async function connectTo(connection, timeLimit, fallbackName = undefined) {
-  // A run the engine sandboxes reaches its database by address through the run's own proxy (through-the-run-proxy.mjs).
-  // The server ends a statement or an open transaction past the run's time itself (timeLimitOf), so nothing outlives the run.
-  const proxy = process.env.HTTPS_PROXY;
-  // The driver is loaded only to connect, so a computer's render (prepare-a-database-unit.mjs) reads this file's recipe plan
-  // where no driver is installed.
-  const { default: pg } = await import('pg');
-  const client = new pg.Client({ connectionString: connection, keepAlive: true, keepAliveInitialDelayMillis: 30000, ...(fallbackName ? { fallback_application_name: fallbackName } : {}),
-    ...(proxy ? { stream: throughProxy(proxy) } : {}) });
-  await client.connect();
+  const client = await openClient(connection, fallbackName);
   try {
-    await runOne(client, "SELECT set_config(name, LEAST(COALESCE(NULLIF(setting::bigint, 0), $1::bigint), $1::bigint)::text, false) FROM pg_settings WHERE name = ANY($2::text[])", [timeLimit, ENDS_BY]);
+    await endStatementsBy(client, timeLimit);
   } catch (error) {
     await client.end().catch(() => {});
     throw error;
   }
   return client;
 }
+
+/** The connection's client, connected and holding no time limit of a call yet. A run the engine sandboxes reaches its database
+ * by address through the run's own proxy (through-the-run-proxy.mjs). The driver is loaded only to connect, so a computer's
+ * render (prepare-a-database-unit.mjs) reads this file's recipe plan where no driver is installed. */
+export async function openClient(connection, fallbackName = undefined) {
+  const proxy = process.env.HTTPS_PROXY;
+  const { default: pg } = await import('pg');
+  const client = new pg.Client({ connectionString: connection, keepAlive: true, keepAliveInitialDelayMillis: 30000, ...(fallbackName ? { fallback_application_name: fallbackName } : {}),
+    ...(proxy ? { stream: throughProxy(proxy) } : {}) });
+  await client.connect();
+  return client;
+}
+
+/** The server ends a statement or an open transaction past `timeLimit` itself (timeLimitOf), so nothing outlives the call. Each
+ * setting is lowered from the value the session started with (`reset_val`: the login's, its database's or the server's), never
+ * from one an earlier call on the same connection set, so a connection kept open for many calls gives each call its own time. */
+export const endStatementsBy = (client, timeLimit) =>
+  runOne(client, "SELECT set_config(name, LEAST(COALESCE(NULLIF(reset_val::bigint, 0), $1::bigint), $1::bigint)::text, false) FROM pg_settings WHERE name = ANY($2::text[])", [timeLimit, ENDS_BY]);
 
 // The text of a failure with each connection string and its secret parts taken out.
 export function sayWithout(error, ...connections) {

@@ -1013,6 +1013,13 @@
    "at": "/opt/query-and-change-list-rows"
   },
   {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
    "package": "run-work-later-or-on-a-repeat",
    "paths": [
     "built-stored-bytes/timed-action/timed_action.js",
@@ -1269,6 +1276,13 @@
     "src/list-refusals.mjs"
    ],
    "at": "/opt/query-and-change-list-rows"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -7341,6 +7355,13 @@
    "at": "/opt/query-and-change-list-rows"
   },
   {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
    "package": "run-work-later-or-on-a-repeat",
    "paths": [
     "built-stored-bytes/timed-action/timed_action.js",
@@ -8388,6 +8409,13 @@
     "read-data/gathered-words.mjs"
    ],
    "at": "/opt/gather-words-from-people"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:check-against-a-persons-rules-and-verdicts": [
@@ -10884,6 +10912,13 @@
     "src/list-refusals.mjs"
    ],
    "at": "/opt/query-and-change-list-rows"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -19879,6 +19914,13 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
    "package": "traffic-attribution",
    "paths": [
     "do-work/journey.mjs",
@@ -20847,6 +20889,13 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:give-a-stripe-customer-a-credit": [
@@ -23564,6 +23613,13 @@
    "at": "/opt/query-and-change-list-rows"
   },
   {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
    "package": "run-work-later-or-on-a-repeat",
    "paths": [
     "built-stored-bytes/timed-action/timed_action.js",
@@ -23844,6 +23900,13 @@
    "at": "/opt/query-and-change-list-rows"
   },
   {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
    "package": "run-work-later-or-on-a-repeat",
    "paths": [
     "built-stored-bytes/timed-action/timed_action.js",
@@ -24048,6 +24111,13 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   },
   {
    "package": "serve-articles-and-signup",
@@ -24715,6 +24785,13 @@
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   },
   {
    "package": "take-payments",
@@ -33434,6 +33511,13 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:match-colour": [
@@ -39564,6 +39648,13 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:plan-a-newsletter-signup": [
@@ -39690,6 +39781,13 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:plan-a-side-by-side-movement-comparison": [],
@@ -43341,6 +43439,13 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:read-a-bookings-open-times": [
@@ -43522,6 +43627,13 @@
     "src/list-refusals.mjs"
    ],
    "at": "/opt/query-and-change-list-rows"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -43809,6 +43921,13 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:read-a-decisions-worked-steps": [
@@ -44085,6 +44204,13 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:read-a-form-sittings-result": [
@@ -44258,6 +44384,13 @@
     "src/list-refusals.mjs"
    ],
    "at": "/opt/query-and-change-list-rows"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -44465,6 +44598,13 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:read-a-lesson": [
@@ -44589,6 +44729,13 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:read-a-lesson-i-hold": [
@@ -45245,6 +45392,13 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:read-a-sent-email": [
@@ -45394,6 +45548,13 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:read-a-task-result": [
@@ -48177,6 +48338,13 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:read-my-api-descriptions": [
@@ -49252,6 +49420,13 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:read-published-clips": [
@@ -50959,6 +51134,13 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:read-the-clips-published-to-a-site": [
@@ -51082,6 +51264,13 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:read-the-courses": [
@@ -51206,6 +51395,13 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:read-the-graph-around-a-record": [
@@ -51419,6 +51615,13 @@
    "at": "/opt/node_modules/@noble/hashes"
   },
   {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
    "package": "ui",
    "paths": [
     "show/consent-banner/consent-banner-style.mjs",
@@ -51548,6 +51751,13 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:read-this-computers-load": [],
@@ -51938,6 +52148,13 @@
     "src/list-refusals.mjs"
    ],
    "at": "/opt/query-and-change-list-rows"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   },
   {
    "package": "run-work-later-or-on-a-repeat",
@@ -56611,6 +56828,95 @@
  "tool:run-better-auth-sign-in": [],
  "tool:run-official-better-auth": [],
  "tool:run-sql-in-my-database": [
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work",
+    "read-data",
+    "what-this-tool-does-and-how-to-run-it.json"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "packages": [
+    "pg"
+   ],
+   "at": "/opt/node_modules/pg"
+  },
+  {
+   "packages": [
+    "pg-connection-string"
+   ],
+   "at": "/opt/node_modules/pg-connection-string"
+  },
+  {
+   "packages": [
+    "pg-pool"
+   ],
+   "at": "/opt/node_modules/pg-pool"
+  },
+  {
+   "packages": [
+    "pg-protocol"
+   ],
+   "at": "/opt/node_modules/pg-protocol"
+  },
+  {
+   "packages": [
+    "pg-types"
+   ],
+   "at": "/opt/node_modules/pg-types"
+  },
+  {
+   "packages": [
+    "pg-int8"
+   ],
+   "at": "/opt/node_modules/pg-int8"
+  },
+  {
+   "packages": [
+    "postgres-array"
+   ],
+   "at": "/opt/node_modules/postgres-array"
+  },
+  {
+   "packages": [
+    "postgres-bytea"
+   ],
+   "at": "/opt/node_modules/postgres-bytea"
+  },
+  {
+   "packages": [
+    "postgres-date"
+   ],
+   "at": "/opt/node_modules/postgres-date"
+  },
+  {
+   "packages": [
+    "postgres-interval"
+   ],
+   "at": "/opt/node_modules/postgres-interval"
+  },
+  {
+   "packages": [
+    "xtend"
+   ],
+   "at": "/opt/node_modules/xtend"
+  },
+  {
+   "packages": [
+    "pgpass"
+   ],
+   "at": "/opt/node_modules/pgpass"
+  },
+  {
+   "packages": [
+    "split2"
+   ],
+   "at": "/opt/node_modules/split2"
+  }
+ ],
+ "tool:run-sql-in-my-database-kept": [
   {
    "package": "run-sql-in-my-database",
    "paths": [
@@ -65098,6 +65404,13 @@
    "at": "/opt/query-and-change-list-rows"
   },
   {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
    "package": "run-work-later-or-on-a-repeat",
    "paths": [
     "built-stored-bytes/timed-action/timed_action.js",
@@ -65511,6 +65824,13 @@
    "at": "/opt/query-and-change-list-rows"
   },
   {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
    "package": "run-work-later-or-on-a-repeat",
    "paths": [
     "built-stored-bytes/timed-action/timed_action.js",
@@ -65706,6 +66026,13 @@
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   },
   {
    "package": "take-payments",
@@ -70960,6 +71287,13 @@
     "src/list-refusals.mjs"
    ],
    "at": "/opt/query-and-change-list-rows"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/serve-sql-calls.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   },
   {
    "package": "run-work-later-or-on-a-repeat",

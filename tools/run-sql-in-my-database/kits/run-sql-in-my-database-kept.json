@@ -1,0 +1,49 @@
+{
+ "drafted_from": "tools/run-sql-in-my-database/what-this-tool-does-and-how-to-run-it.json (tool:run-sql-in-my-database-kept, sql-call-cost lane, Dec 2 2026) and test/serve-sql-calls.test.mjs, where a warm call answered in about 1 ms at the median on a local server",
+ "start_here": "Say to your AI: \"Count my tasks, and keep the connection open for the next questions.\" It calls tool:run-sql-in-my-database-kept, whose connection to your database stays open between calls.",
+ "lists": [],
+ "no_lists_because": "It keeps no list of its own: it runs the statement you or your AI wrote in your own database, on a connection it keeps open.",
+ "workflows": [],
+ "tools": [
+  "tool:run-sql-in-my-database-kept",
+  "tool:run-sql-in-my-database"
+ ],
+ "instructions": [
+  "1. Hold your database's connection string in your vault (one of your databases is held under its name and -connection), as for tool:run-sql-in-my-database.",
+  "2. Call tools:run with tool tool:run-sql-in-my-database-kept, input {database: <one of your databases>} (or {credential_name: <the held connection>}), and call {name: run-sql, arguments: {sql, params}}, or arguments {statements: [{sql, params}], then: commit} for several in one transaction.",
+  "3. The first call for a database starts its session and connects; each later call answers on the open connection, in about the time the statement takes.",
+  "4. Read result.structuredContent: columns, rows and row_count, or result.isError with the database's own words.",
+  "5. A declared use, a fence or a role recipe runs as tool:run-sql-in-my-database: their per-run values are handed to one run alone."
+ ],
+ "worked_examples": [
+  {
+   "title": "Read two numbers on a kept connection",
+   "ask": "Add 2 and 3 in my database, on the open connection.",
+   "mcp": {
+    "server": "{cli}",
+    "tool": "do_one_thing_in_my_account",
+    "input": {
+     "method": "tools:run",
+     "input": {
+      "tool": "tool:run-sql-in-my-database-kept",
+      "input": {
+       "database": "shop_for_who_runs_it"
+      },
+      "call": {
+       "name": "run-sql",
+       "arguments": {
+        "sql": "SELECT $1::int + $2::int AS total",
+        "params": [
+         2,
+         3
+        ]
+       }
+      }
+     }
+    }
+   },
+   "given": "From tools/run-sql-in-my-database/test/serve-sql-calls.test.mjs: a PostgreSQL 18 server started in a temp folder (made-up names).",
+   "hands_back": "{\"tool\":\"tool:run-sql-in-my-database-kept\",\"result\":{\"structuredContent\":{\"columns\":[\"total\"],\"rows\":[{\"total\":5}],\"row_count\":1},\"isError\":false}}"
+  }
+ ]
+}
