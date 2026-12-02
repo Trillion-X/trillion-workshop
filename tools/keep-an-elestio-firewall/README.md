@@ -13,7 +13,7 @@ Why: on Nov 25 2026 two Elestio computers were found with their firewall off and
 | Compare | As sets of type, port, protocol and sorted targets. |
 | Send | Off: `enableFirewall` with the rules. On and different: `updateFirewall` with the rules. Both replace every rule, so a dashboard tool's port (Tail Logs 18445, VS Code 18345, Terminal 18344, File Explorer 18346, Open Terminal 18374) is closed unless the rules name it. |
 | Read back | Every `poll_seconds` until on with exactly the rules, or `wait_seconds` (300). |
-| `apply: false` | Reads and answers the difference; sends nothing. |
+| `apply: true` | Changes the firewall. Without it (missing, null, false or any other value) the tool reads and answers the difference and sends nothing. |
 
 It refuses, before any call, a rule set without 22/tcp and 4242/udp open to `0.0.0.0/0` and `::/0`: Elestio's automation SSH and its Nebula private network, which Elestio's own tools require exactly so. So the tool cannot cut Elestio off from the computer. The way back from a wrong set is this tool with a corrected set, or Elestio's `disableFirewall`.
 

@@ -6,7 +6,7 @@ import { checkedRules, keepAnElestioFirewall, makeElestio, normal } from '../do-
 const ALL = ['0.0.0.0/0', '::/0'];
 const rule = (port, protocol = 'tcp', targets = ALL) => ({ type: 'INPUT', port, protocol, targets });
 const WANT = [rule('22'), rule('4242', 'udp'), rule('80'), rule('443')];
-const request = { email: 'owner@example.test', project_id: '90000', vm_id: '170000000', rules: WANT, poll_seconds: 1 };
+const request = { email: 'owner@example.test', project_id: '90000', vm_id: '170000000', rules: WANT, poll_seconds: 1, apply: true };
 
 // A stand-in Elestio service: `on` and `rules` are its firewall; an enable or update takes effect after `lag` reads.
 function standIn({ on = false, rules = [], lag = 0 } = {}) {
@@ -68,13 +68,26 @@ test('a firewall that already equals the rules is left alone; the rules match in
   assert.equal(answer.reads, 0);
 });
 
-test('apply false reads and tells the difference, sending nothing', async () => {
-  const { answer, asked } = await run({ on: false }, { apply: false });
-  assert.equal(answer.ok, false);
-  assert.equal(answer.action, null);
-  assert.equal(answer.reason, 'apply was false: nothing was sent');
-  assert.equal(answer.still_differs.open.length, 4);
-  assert.equal(sent(asked).length, 0);
+test('only apply true changes the firewall: missing, null and false read and tell the difference, sending nothing', async () => {
+  // Dec 1 2026: a workflow bound apply from a run input that had none, so it came as null; `apply !== false` read that as
+  // apply. A tool that changes a live thing changes it only when asked to in so many words.
+  const { apply: _, ...unasked } = request;
+  const { asked: missingAsked, post } = standIn({ on: false });
+  const missing = await keepAnElestioFirewall(unasked, { read: () => 'made-up-token\n', post, ...clock() });
+  for (const [answer, asked] of [[missing, missingAsked], ...await Promise.all([null, false, 'yes', 1].map(async apply => {
+    const { answer, asked } = await run({ on: false }, { apply });
+    return [answer, asked];
+  }))]) {
+    assert.equal(answer.ok, false);
+    assert.equal(answer.action, null);
+    assert.equal(answer.reason, 'apply was not true: nothing was sent');
+    assert.equal(answer.still_differs.open.length, 4);
+    assert.equal(sent(asked).length, 0);
+  }
+  const { answer, asked } = await run({ on: false }, { apply: true });
+  assert.equal(answer.ok, true);
+  assert.equal(answer.action, 'enableFirewall');
+  assert.equal(sent(asked).length, 1);
 });
 
 test('Elestio taking a few reads to apply is waited for; one that never applies answers why', async () => {

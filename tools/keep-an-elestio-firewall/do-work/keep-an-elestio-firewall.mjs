@@ -6,7 +6,7 @@
 // 1. trades the vault's Elestio API token (descriptor 4, elestio-api-key) for a session (auth/checkAPIToken);
 // 2. reads whether the firewall is on (servers/getServerDetails, isFirewallActivated) and, when it is, its rules
 //    (servers/DoActionOnServer, action getFirewallRules);
-// 3. when apply is not false and the firewall is off or its rules differ, sends the whole rule set: enableFirewall when it
+// 3. when apply is true (exactly true: missing, null or any other value only reads) and the firewall is off or its rules differ, sends the whole rule set: enableFirewall when it
 //    is off, updateFirewall when it is on (both replace every rule; a dashboard tool port not in the rules is closed);
 // 4. reads both back every poll_seconds until the firewall is on with exactly the rules, or wait_seconds pass.
 // The rules are the caller's DATA (each computer's row); this file holds none of them. It refuses, before any call, a rule
@@ -104,7 +104,7 @@ export async function keepAnElestioFirewall(request, {
 } = {}) {
   const { email, project_id: projectID, vm_id: vmID } = request;
   const want = checkedRules(request.rules);
-  const apply = request.apply !== false;
+  const apply = request.apply === true;
   const waitMs = (request.wait_seconds ?? 300) * 1000;
   const pollMs = (request.poll_seconds ?? 5) * 1000;
 
@@ -144,7 +144,7 @@ export async function keepAnElestioFirewall(request, {
   const left = difference(after.rules);
   const ok = after.on && left.open.length === 0 && left.close.length === 0;
   const reason = ok ? null
-    : !apply ? 'apply was false: nothing was sent'
+    : !apply ? 'apply was not true: nothing was sent'
     : !after.on ? `the firewall is still off after ${Math.round(waitMs / 1000)} s`
     : `the rules still differ after ${Math.round(waitMs / 1000)} s`;
   return {

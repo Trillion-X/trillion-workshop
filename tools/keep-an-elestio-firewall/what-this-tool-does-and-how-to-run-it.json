@@ -15,7 +15,7 @@
         "status": "active",
         "id": "tool:keep-an-elestio-firewall",
         "label": "Make an Elestio service's firewall equal the rules kept for it",
-        "job": "Keep the firewall of one Elestio service (a CI/CD target or any other) equal to the rules its owner keeps as DATA (a computer's row), switching it on when it is off, and say what it opened and closed. With apply false it only reads and says the difference.",
+        "job": "Keep the firewall of one Elestio service (a CI/CD target or any other) equal to the rules its owner keeps as DATA (a computer's row), switching it on when it is off, and say what it opened and closed. Only apply true changes it; with apply missing, null or false it only reads and says the difference.",
         "description": "Trades the vault's Elestio API token (elestio-api-key, bound only to api.elest.io) for a session, reads whether the service's firewall is on (servers/getServerDetails, isFirewallActivated) and, when on, its rules (servers/DoActionOnServer, action getFirewallRules). When the firewall is off or its rules differ from the given ones (compared as sets: type, port, protocol and sorted targets), it sends the whole set: enableFirewall when off, updateFirewall when on. Both replace every rule, so a port a dashboard tool opened (Tail Logs 18445, VS Code 18345 and the like) is closed unless the rules name it. Then it reads the firewall back every poll_seconds until it is on with exactly the rules, or wait_seconds (300) pass. Before any call it refuses a rule set that does not keep 22/tcp and 4242/udp open to 0.0.0.0/0 and ::/0 (Elestio's automation SSH and its Nebula private network; Elestio accepts no other targets for them), a bad port, protocol or target, or a rule given twice. Returns ok, the action sent (or null), the firewall before and after, the rules it opened and closed, what still differs when not ok, when it asked, the seconds waited and the reads. Never the token or the session. Holding a key, it reaches only api.elest.io, so it cannot test the ports itself: prove which ports answer from outside in a step without a key. The way back from a wrong set is this tool with a corrected set, or Elestio's disableFirewall.",
         "input_schema": {
           "type": "object",
@@ -89,7 +89,7 @@
             },
             "apply": {
               "type": "boolean",
-              "description": "false: read and say the difference, change nothing."
+              "description": "true: change the firewall. Missing, null or false: read and say the difference, change nothing."
             },
             "wait_seconds": {
               "type": "integer",
@@ -300,7 +300,7 @@
             ],
             "shape_read_at": "2026-11-25",
             "output_selector": "$.reason",
-            "contains": "apply was false"
+            "contains": "apply was not true"
           }
         ]
       }
