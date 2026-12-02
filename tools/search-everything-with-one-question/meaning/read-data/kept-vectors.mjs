@@ -149,8 +149,6 @@ export async function refreshKeptVectors({ database, computer, index_ids = null,
       if (tries < (where.busy_retries ?? 0) && /too many clients|connection/i.test(error.message)) { await new Promise(done => setTimeout(done, 2000 * (tries + 1))); return sql(body, then, tries + 1); }
       throw error;
     }
-    const refused = (answer?.rows ?? []).find(row => row?.error);
-    if (body.statements && refused) throw fail('refused', refused.error);
     return answer;
   };
   const table = ident(where.descriptor_table, 'descriptor_table');

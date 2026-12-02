@@ -45,7 +45,7 @@ const NAMES = JSON.parse(readFileSync(new URL('../read-data/names.json', import.
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
 export type SqlRequest = { database: string; sql?: string; params?: Json[]; statements?: { sql: string; params?: Json[] }[]; then?: 'commit' | 'rollback' };
-export type SqlAnswer = { columns?: string[]; rows: Row[]; row_count?: number; refused?: number };
+export type SqlAnswer = { columns?: string[]; rows: Row[]; row_count?: number };
 export type Io = {
   sql: (request: SqlRequest) => Promise<SqlAnswer>;
   callTool?: (tool: string, input: Json) => Promise<ToolAnswer>;
@@ -79,12 +79,10 @@ async function read(io: Io, database: string, sql: string, params: Json[] = []):
   return (await io.sql({ database, sql, params })).rows;
 }
 
-/** One transaction (invariant 1); answers each statement's rows, and refuses when the database refused a statement. */
+/** One transaction (invariant 1); answers each statement's rows. A committed batch the database refuses is rolled back and the
+ *  sql tool fails the call with the database's words, so a refusal reaches the caller as the call's error. */
 async function transaction(io: Io, database: string, statements: { sql: string; params?: Json[] }[]): Promise<Row[]> {
-  const answer = await io.sql({ database, statements, then: 'commit' });
-  const failed = answer.rows.filter(row => row.error !== undefined && row.error !== null);
-  if (failed.length > 0) throw new Error(`The database refused statement ${failed[0].statement}: ${failed[0].error}`);
-  return answer.rows;
+  return (await io.sql({ database, statements, then: 'commit' })).rows;
 }
 
 /** Replaces `$name` placeholders in DATA SQL (a check's spec) with numbered parameters after `offset`. */
