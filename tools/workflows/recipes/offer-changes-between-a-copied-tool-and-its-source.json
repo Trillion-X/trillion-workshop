@@ -1,30 +1,591 @@
 {
-  "_what": "Compares the tool folders a project copied into its own tools folder (tool:add-a-tool-to-a-project's) with where they came from and offers the changes between them for review. It is chosen by workflow:route-each-row-change when a push fact arrives (a GitHub push the signed receiver receivers/github-push.json told, kind something-changed) whose ref is the main branch. Its two steps are tool:offer-changes-between-a-copied-tool-and-its-source: plan compares every copy with its base and its upstream and writes nothing; apply settles what plan found (upstream changes taken, project changes offered on a sync/ branch, conflicts answered with their diff, forks skipped). Every step is deterministic: no AI decides anything. The project's folder comes in on the person's own switch ({project: {computer: {use-git-in-a-folder: {folder}}}}); the row names none. The original is the pursuit's own workflow_recipes row; this file is the shipped form.",
+  "about": "workflow:offer-changes-between-a-copied-tool-and-its-source: rendered from its workflow_recipes row.",
   "records": [
     {
       "payload": {
+        "source_kept_at": "2026-12-02 05:21:14.332534+00:00",
         "kind": "workflow-recipe",
         "id": "workflow:offer-changes-between-a-copied-tool-and-its-source",
         "label": "Offer changes between each project's tool copies and their registry",
-        "job": "When a repository a project's tools come from (the registry, the Workshop) or the project itself is pushed on its main branch, compare every tool copy with its pointer and settle it: take upstream changes, offer project changes upstream on a branch, refuse conflicts with a diff, skip forks.",
-        "produces": "the project's record where-each-tool-comes-from.json advanced for each settled tool, sync/ branches offered upstream, and a list of conflicts with their diffs; nothing a person wrote is overwritten",
+        "job": "When a repository a project's tools come from (the registry, the Workshop) or the project itself is pushed on its main branch, or once a day, compare every tool copy with its pointer and offer each upstream change to the project only as one branch sync/upstream/<record line>/<upstream commit> on the project's repository: never merge, fast-forward or force-push, and never push any other ref. Refuse conflicts with a diff and skip forks. A project change stays in the project as project_only drift, which is fixed in the Workshop, never offered upstream.",
+        "produces": "waiting: one sync/upstream/<record line>/<upstream commit> branch on the project's repository per upstream change, each with created and would_open; project_only: the project's own changes, named as drift and pushed nowhere; conflicts with their diffs; forked and skipped lines. No other ref is pushed and nothing is merged.",
+        "source": {
+          "made_by": "the new-setup plan, Task 4.2 (Nov 26 2026); row made Nov 28 2026 by lane offer-changes-between-a-copied-tool-and-its-source",
+          "rendered_file": "tools/workflows/recipes/offer-changes-between-a-copied-tool-and-its-source.json",
+          "workshop_commit": "72d6aeb8f73af3b2a868b10602b7c392e4c01126"
+        },
         "input_schema": {
           "type": "object",
+          "required": [
+            "repo",
+            "computer"
+          ],
           "properties": {
             "fact": {
               "type": "object",
               "description": "The workflow-chosen fact: where (github:<repo>), place (the pushed ref), change (changed), key (the pushed head sha), at, before (the sha the ref moved from), after (the repository's full name)"
             },
-            "project": {
+            "repo": {
+              "type": "string",
+              "description": "The project's repository address, from the switch input of this computer's copy or the daily wake's input; the run keeps its own clone of it in the tool's kept folder and pushes only sync/upstream branches there"
+            },
+            "branch": {
+              "type": "string",
+              "description": "The project's branch whose tip is read (main when not given); it is never pushed."
+            },
+            "clones": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Local git folders inside the tool's kept folder to read commits from, as tool:add-a-tool-to-a-project reads them"
+            },
+            "computer": {
               "type": "object",
-              "description": "The project's folder as a capability target, on the person's own switch: {computer: {use-git-in-a-folder: {folder}}, clones?: [local git folders inside it to read commits from, as tool:add-a-tool-to-a-project reads them]}"
+              "description": "Where git may run, as a capability target on the person's own switch: {use-git-in-a-folder: {folder}}. The tool is a computer tool (invoke capabilities use-git-in-a-folder), so the engine refuses a run whose input names no folder; the row names none."
+            },
+            "approved_edit": {
+              "type": "object",
+              "required": [
+                "branch",
+                "project_commit",
+                "tool",
+                "source_repo",
+                "source_branch",
+                "paths"
+              ],
+              "properties": {
+                "tool": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
+                "paths": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                },
+                "branch": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "source_repo": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "source_branch": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "project_commit": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                }
+              },
+              "description": "The exact approved branch tip, source and tool-relative paths. A moved tip is refused.",
+              "additionalProperties": false
             }
           }
         },
+        "definition": {
+          "id": "workflow:offer-changes-between-a-copied-tool-and-its-source",
+          "kind": "workflow",
+          "name": "Offer changes between each project's tool copies and their registry",
+          "edges": [
+            {
+              "to": "apply",
+              "from": "plan",
+              "kind": "always"
+            },
+            {
+              "to": "done",
+              "from": "apply",
+              "kind": "always"
+            },
+            {
+              "to": "plan",
+              "from": "choose-change-direction",
+              "kind": "on_result",
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.equals",
+                    "args": {
+                      "value": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "to": "propose-reviewed-edit",
+              "from": "choose-change-direction",
+              "kind": "on_result",
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.equals",
+                    "args": {
+                      "value": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "to": "review-branch",
+              "from": "propose-reviewed-edit",
+              "kind": "always"
+            }
+          ],
+          "steps": [
+            {
+              "id": "choose-change-direction",
+              "kind": "return",
+              "config": {
+                "value": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "input",
+                    "path": "approved_edit.project_commit"
+                  },
+                  "transform": [
+                    {
+                      "op": "op:core.if_null",
+                      "args": {
+                        "fallback": ""
+                      }
+                    },
+                    {
+                      "op": "op:core.equals",
+                      "args": {
+                        "value": ""
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "id": "plan",
+              "kind": "ask",
+              "config": {
+                "name": "tool:offer-changes-between-a-copied-tool-and-its-source",
+                "input": {
+                  "op": "plan",
+                  "fact": {
+                    "$kind": "binding",
+                    "values": [
+                      "input",
+                      "fact"
+                    ],
+                    "omit_if_missing": true
+                  },
+                  "only": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "input",
+                      "only"
+                    ],
+                    "omit_if_missing": true
+                  },
+                  "repo": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "repo"
+                    }
+                  },
+                  "branch": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "branch"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.if_null",
+                        "args": {
+                          "fallback": "main"
+                        }
+                      }
+                    ]
+                  },
+                  "clones": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "clones"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.if_null",
+                        "args": {
+                          "fallback": []
+                        }
+                      }
+                    ]
+                  },
+                  "computer": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "computer"
+                    }
+                  },
+                  "git_credential_name": {
+                    "$kind": "binding",
+                    "values": [
+                      "input",
+                      "git_credential_name"
+                    ],
+                    "omit_if_missing": true
+                  }
+                },
+                "context": {
+                  "step_id": "plan"
+                }
+              }
+            },
+            {
+              "id": "apply",
+              "kind": "ask",
+              "config": {
+                "name": "tool:offer-changes-between-a-copied-tool-and-its-source",
+                "input": {
+                  "op": "apply",
+                  "plan": {
+                    "$kind": "binding",
+                    "select": {
+                      "key": "plan",
+                      "from": "steps",
+                      "path": "output"
+                    }
+                  },
+                  "repo": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "repo"
+                    }
+                  },
+                  "share": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "input",
+                      "share"
+                    ],
+                    "omit_if_missing": true
+                  },
+                  "branch": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "branch"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.if_null",
+                        "args": {
+                          "fallback": "main"
+                        }
+                      }
+                    ]
+                  },
+                  "clones": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "clones"
+                    },
+                    "transform": [
+                      {
+                        "op": "op:core.if_null",
+                        "args": {
+                          "fallback": []
+                        }
+                      }
+                    ]
+                  },
+                  "computer": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "computer"
+                    }
+                  },
+                  "git_credential_name": {
+                    "$kind": "binding",
+                    "values": [
+                      "input",
+                      "git_credential_name"
+                    ],
+                    "omit_if_missing": true
+                  }
+                },
+                "context": {
+                  "step_id": "apply"
+                }
+              }
+            },
+            {
+              "id": "done",
+              "kind": "return",
+              "config": {
+                "value": {
+                  "$kind": "binding",
+                  "select": {
+                    "key": "apply",
+                    "from": "steps",
+                    "path": "output"
+                  }
+                }
+              }
+            },
+            {
+              "id": "propose-reviewed-edit",
+              "kind": "ask",
+              "config": {
+                "name": "tool:offer-changes-between-a-copied-tool-and-its-source",
+                "input": {
+                  "op": "propose",
+                  "repo": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "repo"
+                    }
+                  },
+                  "tool": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "approved_edit.tool"
+                    }
+                  },
+                  "paths": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "input",
+                      "approved_edit",
+                      "paths"
+                    ]
+                  },
+                  "branch": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "approved_edit.branch"
+                    }
+                  },
+                  "clones": {
+                    "take": "all",
+                    "$kind": "binding",
+                    "values": [
+                      "input",
+                      "clones"
+                    ],
+                    "omit_if_missing": true
+                  },
+                  "computer": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "computer"
+                    }
+                  },
+                  "source_repo": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "approved_edit.source_repo"
+                    }
+                  },
+                  "source_branch": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "approved_edit.source_branch"
+                    }
+                  },
+                  "project_commit": {
+                    "$kind": "binding",
+                    "select": {
+                      "from": "input",
+                      "path": "approved_edit.project_commit"
+                    }
+                  },
+                  "git_credential_name": {
+                    "$kind": "binding",
+                    "values": [
+                      "input",
+                      "git_credential_name"
+                    ],
+                    "omit_if_missing": true
+                  }
+                },
+                "context": {
+                  "step_id": "propose-reviewed-edit"
+                }
+              }
+            },
+            {
+              "id": "review-branch",
+              "kind": "return",
+              "config": {
+                "value": {
+                  "$kind": "binding",
+                  "select": {
+                    "key": "propose-reviewed-edit",
+                    "from": "steps",
+                    "path": "output"
+                  }
+                }
+              }
+            }
+          ],
+          "version": 1,
+          "is_active": true
+        },
+        "wakes": [
+          {
+            "id": "daily--settle-every-line-no-push-reaches",
+            "on": {
+              "fact": {
+                "from": [
+                  "run"
+                ],
+                "kind": "due-time",
+                "match": {
+                  "schedule_id": "schedule:workflow:offer-changes-between-a-copied-tool-and-its-source:daily"
+                },
+                "watch": {
+                  "schedules": [
+                    {
+                      "dst": {
+                        "gap": "next-valid",
+                        "fold": "earlier"
+                      },
+                      "action": {
+                        "operation": "tell-the-engine",
+                        "owner_ref": "workflow:offer-changes-between-a-copied-tool-and-its-source",
+                        "completion": {
+                          "mode": "synchronous-owner-return"
+                        },
+                        "owner_dispatch": {
+                          "name": "workflow:offer-changes-between-a-copied-tool-and-its-source",
+                          "input": {}
+                        }
+                      },
+                      "cadence": {
+                        "unit": "day"
+                      },
+                      "timezone": "America/Chicago",
+                      "schedule_id": "schedule:workflow:offer-changes-between-a-copied-tool-and-its-source:daily",
+                      "local_window": {
+                        "start": "04:00",
+                        "duration_minutes": 1
+                      },
+                      "start_local_date": "2026-11-28",
+                      "schedule_revision": 1,
+                      "source_generation": 1
+                    }
+                  ]
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "needs_input": [
+              "repo",
+              "computer"
+            ],
+            "input": {
+              "start_at": "plan"
+            }
+          },
+          {
+            "id": "chosen--a-tool-source-or-a-project-was-pushed-on-its-main-branch",
+            "on": {
+              "fact": {
+                "kind": "workflow-chosen",
+                "from": [
+                  "run"
+                ],
+                "match": {
+                  "workflow": "workflow:offer-changes-between-a-copied-tool-and-its-source",
+                  "condition": "a tool source or a project was pushed on its main branch"
+                }
+              }
+            },
+            "budget": {
+              "steps": 10,
+              "wall_ms": 900000
+            },
+            "input": {
+              "start_at": "plan"
+            }
+          }
+        ],
         "fires_when": [
           {
+            "input": {
+              "start_at": "plan"
+            },
             "label": "a tool source or a project was pushed on its main branch",
+            "state": "On",
+            "made_by": "fires_when",
             "condition": {
+              "tree": {
+                "kind": "group",
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "where",
+                    "operator": "is_not_empty"
+                  },
+                  {
+                    "kind": "rule",
+                    "field": "place",
+                    "params": {
+                      "values": [
+                        "refs/heads/main"
+                      ]
+                    },
+                    "operator": "is_any_of"
+                  },
+                  {
+                    "kind": "rule",
+                    "field": "change",
+                    "params": {
+                      "values": [
+                        "changed"
+                      ]
+                    },
+                    "operator": "is_any_of"
+                  }
+                ],
+                "negate": false,
+                "combinator": "and"
+              },
               "fields": [
                 {
                   "id": "where",
@@ -47,195 +608,10 @@
                     "change"
                   ]
                 }
-              ],
-              "tree": {
-                "kind": "group",
-                "combinator": "and",
-                "negate": false,
-                "rules": [
-                  {
-                    "kind": "rule",
-                    "field": "where",
-                    "operator": "is_not_empty"
-                  },
-                  {
-                    "kind": "rule",
-                    "field": "place",
-                    "operator": "is_any_of",
-                    "params": {
-                      "values": [
-                        "refs/heads/main"
-                      ]
-                    }
-                  },
-                  {
-                    "kind": "rule",
-                    "field": "change",
-                    "operator": "is_any_of",
-                    "params": {
-                      "values": [
-                        "changed"
-                      ]
-                    }
-                  }
-                ]
-              }
-            },
-            "made_by": "fires_when",
-            "state": "On",
-            "input": {
-              "start_at": "plan"
-            },
-            "evidence": "Written Nov 26 2026 for the new setup (plan Task 4.2; decision 8: the push webhook is the trigger), made a row Nov 28 2026. A push on any branch other than main, a forged call (401, told to nobody) and a call that is not a push never reach here. The branch name is DATA in this rule: a repository whose default branch is not main gets its own value here, never code."
-          }
-        ],
-        "wakes": [
-          {
-            "id": "chosen--a-tool-source-or-a-project-was-pushed",
-            "needs_input": [
-              "project.computer"
-            ],
-            "on": {
-              "fact": {
-                "kind": "workflow-chosen",
-                "from": [
-                  "run"
-                ],
-                "match": {
-                  "workflow": "workflow:offer-changes-between-a-copied-tool-and-its-source",
-                  "condition": "a tool source or a project was pushed on its main branch"
-                }
-              }
-            },
-            "budget": {
-              "steps": 10,
-              "wall_ms": 900000
-            },
-            "input": {
-              "start_at": "plan"
+              ]
             }
           }
         ],
-        "definition": {
-          "id": "workflow:offer-changes-between-a-copied-tool-and-its-source",
-          "name": "Offer changes between each project's tool copies and their registry",
-          "kind": "workflow",
-          "is_active": true,
-          "version": 1,
-          "steps": [
-            {
-              "id": "plan",
-              "kind": "ask",
-              "config": {
-                "name": "tool:offer-changes-between-a-copied-tool-and-its-source",
-                "input": {
-                  "op": "plan",
-                  "computer": {
-                    "$kind": "binding",
-                    "select": {
-                      "from": "input",
-                      "path": "project.computer"
-                    }
-                  },
-                  "fact": {
-                    "$kind": "binding",
-                    "select": {
-                      "from": "input",
-                      "path": "fact"
-                    }
-                  },
-                  "clones": {
-                    "$kind": "binding",
-                    "select": {
-                      "from": "input",
-                      "path": "project.clones"
-                    },
-                    "transform": [
-                      {
-                        "op": "op:core.if_null",
-                        "args": {
-                          "fallback": []
-                        }
-                      }
-                    ]
-                  }
-                },
-                "context": {
-                  "step_id": "plan"
-                }
-              }
-            },
-            {
-              "id": "apply",
-              "kind": "ask",
-              "config": {
-                "name": "tool:offer-changes-between-a-copied-tool-and-its-source",
-                "input": {
-                  "op": "apply",
-                  "computer": {
-                    "$kind": "binding",
-                    "select": {
-                      "from": "input",
-                      "path": "project.computer"
-                    }
-                  },
-                  "plan": {
-                    "$kind": "binding",
-                    "select": {
-                      "from": "steps",
-                      "key": "plan",
-                      "path": "output"
-                    }
-                  },
-                  "clones": {
-                    "$kind": "binding",
-                    "select": {
-                      "from": "input",
-                      "path": "project.clones"
-                    },
-                    "transform": [
-                      {
-                        "op": "op:core.if_null",
-                        "args": {
-                          "fallback": []
-                        }
-                      }
-                    ]
-                  }
-                },
-                "context": {
-                  "step_id": "apply"
-                }
-              }
-            },
-            {
-              "id": "done",
-              "kind": "return",
-              "config": {
-                "value": {
-                  "$kind": "binding",
-                  "select": {
-                    "from": "steps",
-                    "key": "apply",
-                    "path": "output"
-                  }
-                }
-              }
-            }
-          ],
-          "edges": [
-            {
-              "from": "plan",
-              "to": "apply",
-              "kind": "always"
-            },
-            {
-              "from": "apply",
-              "to": "done",
-              "kind": "always"
-            }
-          ]
-        },
         "records": {
           "runs": [
             "tool:offer-changes-between-a-copied-tool-and-its-source"

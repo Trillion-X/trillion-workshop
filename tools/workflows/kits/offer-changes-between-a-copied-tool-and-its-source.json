@@ -1,59 +1,55 @@
 {
-  "start_here": "Say to your AI: \"Switch on workflow:offer-changes-between-a-copied-tool-and-its-source for my project folder /Volumes/Work/my-site.\" From then on each push to the main branch of the registry, the Workshop or the project, told by the signed GitHub receiver, settles every tool copy in the project's tools folder.",
   "lists": [],
-  "no_lists_because": "The workflow reads and writes the granted project folder and its own record file through tool:offer-changes-between-a-copied-tool-and-its-source and keeps no list rows.",
-  "workflows": [
-    "workflow:offer-changes-between-a-copied-tool-and-its-source",
-    "workflow:route-each-row-change"
-  ],
   "tools": [
     "tool:offer-changes-between-a-copied-tool-and-its-source",
     "tool:choose-the-workflows-that-fire"
   ],
+  "see_also": [
+    "workflow:route-each-row-change"
+  ],
+  "workflows": [
+    "workflow:offer-changes-between-a-copied-tool-and-its-source",
+    "workflow:route-each-row-change"
+  ],
+  "start_here": "Say to your AI: \"Switch on workflow:offer-changes-between-a-copied-tool-and-its-source for my project's repository https://github.com/OWNER/PROJECT.git.\" From then on, once a day and on each push the signed GitHub receiver tells, every upstream change to a tool copy waits on its own sync/upstream branch of your repository; nothing is merged for you.",
   "instructions": [
-    "1. Switch the wake chosen--a-tool-source-or-a-project-was-pushed on with the project's folder as its input: {\"project\":{\"computer\":{\"use-git-in-a-folder\":{\"folder\":\"/Volumes/Work/my-site\"}}}}.",
-    "2. Push to the main branch of the registry (or the Workshop, or the project): the receiver tells the push, workflow:route-each-row-change chooses this workflow, and it runs plan then apply.",
-    "3. Read the run's answer: settled tools changed in your project's tools folder (commit them), pushed sync/ branches wait for review upstream, and each conflict carries its diff for you to settle by hand."
+    "1. Switch a wake on with the project's repository as its input: the daily wake daily--settle-every-line-no-push-reaches with {\"repo\":\"https://github.com/OWNER/PROJECT.git\",\"branch\":\"main\"}, or the push wake chosen--a-tool-source-or-a-project-was-pushed with the same input.",
+    "2. Each run plans then applies: the tool reads your branch's tip from its own clone, and each upstream change becomes one branch sync/upstream/<record line>/<upstream commit> on your repository. Your branch and every other ref are never pushed.",
+    "3. Read the run's answer: waiting names each branch (created, would_open) for you to review and merge yourself; project_only names your own changes to a copy, which are drift to fix in the Workshop; each conflict carries its diff.",
+    "4. To offer an approved Workshop draft back, give repo, computer and approved_edit with the exact branch, commit, copied tool, its source repository and branch, and selected paths. The answer names only a source review branch. A draft that moved after review is refused."
   ],
   "worked_examples": [
     {
-      "title": "A registry pointer moves and the project's copy follows",
-      "ask": "The registry moved screen-look to a new commit; bring my project's copy up to it.",
+      "ask": "The registry moved screen-look to a new commit; offer my project's copy the change.",
       "mcp": {
-        "server": "{cli}",
         "tool": "do_one_thing_in_my_account",
         "input": {
-          "method": "tools:run",
           "input": {
             "tool": "tool:run-workflow-definition",
             "input": {
               "row": "workflow:offer-changes-between-a-copied-tool-and-its-source",
               "input": {
                 "fact": {
-                  "where": "github:my-registry-of-tools",
+                  "key": "9f2c6d5e4b3a29180716f5e4d3c2b1a0f9e8d7c6",
                   "place": "refs/heads/main",
-                  "change": "changed",
-                  "key": "9f2c6d5e4b3a29180716f5e4d3c2b1a0f9e8d7c6"
+                  "where": "github:my-registry-of-tools",
+                  "change": "changed"
                 },
-                "project": {
-                  "computer": {
-                    "use-git-in-a-folder": {
-                      "folder": "/Volumes/Work/my-site"
-                    }
-                  }
-                }
+                "repo": "https://github.com/OWNER/PROJECT.git",
+                "branch": "main"
               }
             }
-          }
-        }
+          },
+          "method": "tools:run"
+        },
+        "server": "{cli}"
       },
-      "workflow": "workflow:offer-changes-between-a-copied-tool-and-its-source",
       "step": "apply",
       "given": "The project's copy of screen-look is unedited since it was copied; the registry's screen-look pointer moved to a commit that changed show/coss-workspace.css.",
-      "hands_back": "{\"settled\": [\"screen-look\"], \"forked\": [], \"conflicts\": [], \"unchanged\": [\"ui\"], \"pushed\": [], \"skipped\": [], \"refused\": []}"
+      "title": "A registry pointer moves and the project's copy follows",
+      "workflow": "workflow:offer-changes-between-a-copied-tool-and-its-source",
+      "hands_back": "{\"forked\": [], \"conflicts\": [], \"unchanged\": [\"ui\"], \"project_only\": [], \"skipped\": [], \"refused\": [], \"waiting\": [{\"tools\": [\"screen-look\"], \"branch\": \"sync/upstream/screen-look/9f2c6d5e4b3a29180716f5e4d3c2b1a0f9e8d7c6\", \"created\": true, \"would_open\": true, \"pull_request\": null}], \"gap\": \"No GitHub key is held, so the pull request is not opened.\"}"
     }
   ],
-  "see_also": [
-    "workflow:route-each-row-change"
-  ]
+  "no_lists_because": "The workflow reads a private clone and offers review branches. It keeps no list rows."
 }
