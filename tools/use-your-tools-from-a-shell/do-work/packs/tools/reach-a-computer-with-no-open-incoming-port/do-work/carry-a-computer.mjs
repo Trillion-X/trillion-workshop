@@ -6,13 +6,12 @@
 // each is a row, and a new way is a new row. The meeting-point side port of a computer is a stable hash of its id.
 import { execFileSync, spawn } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, realpathSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, userInfo } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { fill } from '../../start-a-computer/do-work/fill-fields.mjs';
-import { INIT_ROWS, holds, installInit, removeInit, selectInit } from '../../start-a-computer/do-work/install-init.mjs';
+import { INIT_ROWS, holds, installUnit, removeUnit } from '../../start-a-computer/do-work/install-init.mjs';
 
 const DATA = name => JSON.parse(readFileSync(new URL(`../read-data/${name}.json`, import.meta.url), 'utf8'));
 export const WAYS = DATA('ways').rows;
@@ -291,23 +290,25 @@ export function copyCarrier(state) {
 }
 
 const SERVE_ARGUMENT = 'serve';
-function installValues(config, state, entry, configFile) {
-  return { label: config.label, command: [process.execPath, entry, SERVE_ARGUMENT, configFile], home: homedir(), uid: process.getuid?.() ?? 0, user: userInfo().username, state, log_file: join(state, `${config.label}.log`), description: `Carries computer ${config.computer_id} to its meeting point`, ...(config.init_values ?? {}) };
+/** The carrier as a unit the shared installer keeps running (install-init.mjs installUnit): its copy serving its config. */
+function carrierUnit(config, state, entry) {
+  const configFile = join(state, `${config.label}.json`);
+  return {
+    label: config.label, scope: config.way.install.scope, command: [process.execPath, entry, SERVE_ARGUMENT, configFile],
+    values: { state, log_file: join(state, `${config.label}.log`), description: `Carries computer ${config.computer_id} to its meeting point`, ...(config.init_values ?? {}) },
+    files: [{ path: configFile, text: `${JSON.stringify({ ...config, state })}\n`, mode: '0600' }],
+  };
 }
 
 /** Installs the carrier as the init row the way names (scope) for this computer, and loads it. */
 export function installCarrier(config, state, { have = here(), rows = INIT_ROWS, run, pause, now } = {}) {
-  if (!/^[a-z][a-z0-9.-]+$/.test(config.label ?? '')) throw new Error('config.label is lowercase letters, digits, dots and hyphens');
   mkdirSync(state, { recursive: true, mode: 0o700 });
-  const entry = copyCarrier(state), configFile = join(state, `${config.label}.json`);
-  writeFileSync(configFile, `${JSON.stringify({ ...config, state })}\n`, { mode: 0o600 });
-  const row = selectInit(rows, have, config.way.install.scope);
-  return { ...installInit(row, installValues(config, state, entry, configFile), { run, pause, now }), way: config.way.id, port: config.announce?.gives?.remote_port ? 'given by the meeting point at each start' : valuesFor(config).remote_port };
+  const entry = copyCarrier(state);
+  return { ...installUnit(carrierUnit(config, state, entry), { have, rows, run, pause, now }), way: config.way.id, port: config.announce?.gives?.remote_port ? 'given by the meeting point at each start' : valuesFor(config).remote_port };
 }
 
 export function removeCarrier(config, state, { have = here(), rows = INIT_ROWS, run, pause, now } = {}) {
-  const row = selectInit(rows, have, config.way.install.scope);
-  return removeInit(row, installValues(config, state, join(state, 'carrier'), join(state, `${config.label}.json`)), { run, pause, now });
+  return removeUnit(carrierUnit(config, state, join(state, 'carrier')), { have, rows, run, pause, now });
 }
 
 export async function runCLI(argv = process.argv.slice(2)) {

@@ -5,8 +5,10 @@
 // and load it; this file knows no init system and no operating system. A computer is described by `have` (the facts its
 // own probe wrote: platform, arch ...), and a row is chosen by whether its `match` holds for it.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, userInfo } from 'node:os';
 import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { fill } from './fill-fields.mjs';
 
 const TEMPLATE = name => readFileSync(new URL(`../read-data/unit-templates/${name}`, import.meta.url), 'utf8');
@@ -74,4 +76,60 @@ export function removeInit(row, values, { run = execFileSync, pause = ms => Atom
   const ran = unloadSteps(row, plan, { run, pause, now });
   rmSync(plan.path, { force: true });
   return { init: row.id, definition: plan.path, removed: ran };
+}
+
+/** What the computer this runs on is, for choosing its init row: its platform and arch. */
+export const thisComputer = () => ({ platform: process.platform, arch: process.arch });
+
+/** The values a unit's init row is filled from. A unit is what a computer's row names to keep running: `label`, `scope`,
+ * `command` (the program's argv), `values` (whatever else the row's template and steps read, such as log_file) and `files`
+ * ({ path, text, mode? }, written before it loads). home, uid and user are the account the installer runs as, unless the
+ * unit's values name them. */
+export function unitValues(unit) {
+  if (!/^[a-z][a-z0-9.-]+$/.test(unit?.label ?? '')) throw new Error('a unit\'s label is lowercase letters, digits, dots and hyphens');
+  if (typeof unit.scope !== 'string') throw new Error(`unit ${unit.label} names no scope`);
+  for (const file of unit.files ?? []) if (typeof file?.path !== 'string' || typeof file.text !== 'string') throw new Error(`unit ${unit.label}: each file is { path, text, mode? }`);
+  return { home: homedir(), uid: process.getuid?.() ?? 0, user: userInfo().username, ...(unit.values ?? {}), label: unit.label, command: unit.command };
+}
+
+/** What installing a unit would do, with nothing written or run: the init row chosen for this computer, the file it writes
+ * and its text, the steps that unload and load it, and the unit's own files. */
+export function planUnit(unit, { have = thisComputer(), rows = INIT_ROWS } = {}) {
+  const row = selectInit(rows, have, unit.scope);
+  const { path, text, mode: fileMode, unload, gone, load } = renderInit(row, unitValues(unit));
+  return { init: row.id, definition: path, text, mode: fileMode.toString(8), unload, gone, load, files: (unit.files ?? []).map(file => ({ path: file.path, mode: file.mode ?? '0600', text: file.text })) };
+}
+
+const writeWhole = file => {
+  mkdirSync(dirname(file.path), { recursive: true, mode: 0o700 });
+  const part = `${file.path}.${process.pid}.part`;
+  writeFileSync(part, file.text, { mode: parseInt(file.mode ?? '0600', 8) });
+  renameSync(part, file.path);
+};
+
+/** Writes the unit's files, then installs it through the init row chosen for this computer (installInit). */
+export function installUnit(unit, { have = thisComputer(), rows = INIT_ROWS, ...steps } = {}) {
+  const row = selectInit(rows, have, unit.scope);
+  const values = unitValues(unit);
+  for (const file of unit.files ?? []) writeWhole(file);
+  return installInit(row, values, steps);
+}
+
+/** Unloads the unit and removes the init row's file and the unit's own files. */
+export function removeUnit(unit, { have = thisComputer(), rows = INIT_ROWS, ...steps } = {}) {
+  const row = selectInit(rows, have, unit.scope);
+  const done = removeInit(row, unitValues(unit), steps);
+  for (const file of unit.files ?? []) rmSync(file.path, { force: true });
+  return done;
+}
+
+const isEntryScript = () => { try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } };
+if (isEntryScript()) {
+  const [operation] = process.argv.slice(2);
+  const operations = { plan: planUnit, install: installUnit, remove: removeUnit };
+  if (!operations[operation] || process.argv.length !== 3) {
+    process.stderr.write('usage: install-init.mjs plan | install | remove, with the unit ({ label, scope, command, values?, files? }) on standard input\n');
+    process.exit(2);
+  }
+  process.stdout.write(`${JSON.stringify(operations[operation](JSON.parse(readFileSync(0, 'utf8'))), null, 2)}\n`);
 }

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { INIT_ROWS, installInit, removeInit, renderInit, selectInit } from '../do-work/install-init.mjs';
+import { execFileSync } from 'node:child_process';
+import { INIT_ROWS, installInit, installUnit, planUnit, removeInit, removeUnit, renderInit, selectInit } from '../do-work/install-init.mjs';
 
 const values = { label: 'example-carrier', command: ['/opt/example/bin/program', '--config', '/opt/ex ample/a&b.toml'], home: '/home/example', uid: 501, user: 'example', state: '/var/example', log_file: '/var/example/example.log', description: 'Carries an example', image: 'registry.example.test/example:1' };
 
@@ -60,4 +61,37 @@ test('a synthetic init row works with no code change: file written, old unloaded
   assert.throws(() => installInit(row, { label: 'synthetic', command: ['/bin/x'] }, { run: command => { if (command === 'stop-it') throw Object.assign(new Error('boom'), { stderr: 'permission denied' }); }, pause: () => {} }), /boom/);
   removeInit(row, { label: 'synthetic', command: ['/bin/x'] }, { run: command => { if (command === 'is-it-there') throw new Error('gone'); }, pause: () => {} });
   assert.equal(existsSync(`${dir}/synthetic.conf`), false);
+});
+
+test('a unit a computer row names is planned with nothing written, then installed with its files and removed with them', t => {
+  const dir = tempFolder(join(tmpdir(), 'init-unit-')); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const unit = { label: 'example.unit', scope: 'user', command: ['/usr/bin/env', `HOME=${dir}`, '/bin/program', '--a'], values: { home: dir, uid: 501, log_file: `${dir}/unit.log` }, files: [{ path: `${dir}/state/settings.json`, text: '{"a":1}\n' }] };
+  const have = { platform: 'darwin', arch: 'arm64' };
+  const plan = planUnit(unit, { have });
+  assert.equal(plan.init, 'launchd-user-agent');
+  assert.equal(plan.definition, `${dir}/Library/LaunchAgents/example.unit.plist`);
+  assert.match(plan.text, /<string>\/usr\/bin\/env<\/string><string>HOME=/);
+  assert.deepEqual(plan.load, [['/bin/launchctl', 'bootstrap', 'gui/501', plan.definition]]);
+  assert.deepEqual(plan.files, [{ path: `${dir}/state/settings.json`, mode: '0600', text: '{"a":1}\n' }]);
+  assert.equal(existsSync(plan.definition), false);
+  assert.equal(existsSync(`${dir}/state/settings.json`), false);
+  const calls = [];
+  const run = (command, args) => { calls.push([command, ...args]); if (args[0] === 'bootout') throw Object.assign(new Error('x'), { stderr: 'Could not find service' }); };
+  installUnit(unit, { have, run, pause: () => {} });
+  assert.equal(readFileSync(`${dir}/state/settings.json`, 'utf8'), '{"a":1}\n');
+  assert.equal(readFileSync(plan.definition, 'utf8'), plan.text);
+  assert.deepEqual(calls.at(-1), plan.load[0]);
+  removeUnit(unit, { have, run, pause: () => {} });
+  assert.equal(existsSync(plan.definition), false);
+  assert.equal(existsSync(`${dir}/state/settings.json`), false);
+  assert.throws(() => planUnit({ ...unit, label: 'Bad Label' }, { have }), /lowercase/);
+  assert.throws(() => planUnit({ ...unit, files: [{ path: 'x' }] }, { have }), /each file/);
+});
+
+test('the command line plans a unit given on standard input', () => {
+  const unit = { label: 'example.unit', scope: 'user', command: ['/bin/program'], values: { home: '/home/example', uid: 501, log_file: '/tmp/x.log' } };
+  const planned = JSON.parse(execFileSync(process.execPath, [new URL('../do-work/install-init.mjs', import.meta.url).pathname, 'plan'], { input: JSON.stringify(unit), encoding: 'utf8' }));
+  assert.equal(planned.init, selectInit(INIT_ROWS, { platform: process.platform, arch: process.arch }, 'user').id);
+  assert.match(planned.definition, /example\.unit/);
+  assert.ok(planned.load.length > 0);
 });
