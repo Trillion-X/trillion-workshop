@@ -1,4 +1,4 @@
-// test-helpers/lay-pinned-packages.mjs lays a checkout's pinned npm packages into its own node_modules, each checked first.
+// do-work/lay-pinned-packages.mjs lays a checkout's pinned npm packages into its own node_modules, each checked first.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -6,10 +6,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { blake3 } from '../tools/content-identity/read-data/identity.mjs';
-import { LISTING, MARK, laidKeys, layPinnedPackages, pinnedPackages } from '../test-helpers/lay-pinned-packages.mjs';
+import { blake3 } from '../../content-identity/read-data/identity.mjs';
+import { LISTING, MARK, laidKeys, layPinnedPackages, pinnedPackages } from '../do-work/lay-pinned-packages.mjs';
 
-const top = resolve(import.meta.dirname, '..');
+const top = resolve(import.meta.dirname, '..', '..', '..');
 const hex = bytes => Buffer.from(blake3(bytes)).toString('hex');
 const tgz = (folder, files) => {
   mkdirSync(join(folder, 'package'), { recursive: true });

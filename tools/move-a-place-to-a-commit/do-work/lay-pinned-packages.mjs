@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// test-helpers/lay-pinned-packages.mjs
+// tools/move-a-place-to-a-commit/do-work/lay-pinned-packages.mjs
 //
-// Usage: node test-helpers/lay-pinned-packages.mjs PLACE [--kept FOLDER] [--dry]
+// Usage: node tools/move-a-place-to-a-commit/do-work/lay-pinned-packages.mjs PLACE [--kept FOLDER] [--dry]
 // Lays every npm package a Workshop checkout pins (its own pinned-files.json, each `node_modules/...` key) into that
 // checkout's node_modules, so a program run straight from the checkout (a plain process, no engine) finds what its tools
-// import, the same files an engine run gets (trillion-rust src/tool_runs/tools/package_fetch.rs puts the same pins into
-// each run's folder). The place step runs it each time it moves a place to a commit. No npm and no package manager.
+// import, the same files an engine run gets (the engine's src/tool_runs/tools/package_fetch.rs puts the same pins into
+// each run's folder). workflow:move-a-place-to-a-commit runs it each time it moves a place to a commit. No npm and no package manager.
 //
 // How each package is laid, at PLACE/KEY (KEY is `node_modules/NAME`, or `node_modules/A/node_modules/B` for a nested
 // one, the lockfile's own folder, so Node finds it by its own rules):
@@ -192,7 +192,7 @@ if (entry) {
   const [place, ...rest] = process.argv.slice(2);
   const flag = name => { const at = rest.indexOf(name); return at >= 0 ? rest[at + 1] : null; };
   if (!place || place.startsWith('--')) {
-    process.stderr.write('usage: node test-helpers/lay-pinned-packages.mjs PLACE [--kept FOLDER] [--dry]\n');
+    process.stderr.write('usage: node tools/move-a-place-to-a-commit/do-work/lay-pinned-packages.mjs PLACE [--kept FOLDER] [--dry]\n');
     process.exit(2);
   }
   const answer = await layPinnedPackages(place, { kept: flag('--kept'), dry: rest.includes('--dry') });
