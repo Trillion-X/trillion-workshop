@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import { FIRST_LOGIN_FD, keepRunSettings, missingLogins, mountedLogins, runSettings, runValues } from '../harness/take-open-work-in-a-run.mjs';
+// Headroom always met.
+const OPEN = { most_load_per_core: Infinity, least_free_memory_bytes: 0 };
 
 const VALUES = { granted_program: '/Programs/the-ai', granted_work: '/Work', kept_home: '/Kept' };
 
@@ -19,7 +21,7 @@ test('only {granted_program}, {granted_work} and {kept_home} are filled, at any 
     ais: [{ id: 'claude', command: ['{granted_program}', '-p', '{prompt}'] }],
     state: { note: '{kept_home}/notes and {program} stay {program}' },
     work_mcp: null,
-    max_concurrent: 1,
+    headroom: OPEN,
   };
   assert.deepEqual(runSettings(settings, VALUES), {
     computer_name: 'A computer',
@@ -27,7 +29,7 @@ test('only {granted_program}, {granted_work} and {kept_home} are filled, at any 
     ais: [{ id: 'claude', command: ['/Programs/the-ai', '-p', '{prompt}'] }],
     state: { note: '/Kept/notes and {program} stay {program}' },
     work_mcp: null,
-    max_concurrent: 1,
+    headroom: OPEN,
   });
 });
 

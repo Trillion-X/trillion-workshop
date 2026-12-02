@@ -7,22 +7,26 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { accountCaller, actedFor, chatFileOfActor, chatOf, envOf, eachLine, findChats, limitResetAt, listOpenWork, readPage, plan, releaseHeld, resultFileOf, restUntil, runPass, startedRecords, tailOf, takerCard, takesUnassigned, withComputerArgs, withWorkMcp, liveActorChats } from '../harness/take-open-work.mjs';
+import { accountCaller, actedFor, chatFileOfActor, chatOf, envOf, eachLine, findChats, limitResetAt, listOpenWork, readPage, plan, releaseHeld, resultFileOf, restUntil, runPass, startedRecords, tailOf, takerCard, takesUnassigned, hasHeadroom, measureHeadroom, unaskedStep, withComputerArgs, withWorkMcp, liveActorChats } from '../harness/take-open-work.mjs';
 import { runTriage } from '../harness/triage-open-work.mjs';
 import settingsFile from '../harness/take-open-work.json' with { type: 'json' };
+// Headroom always met, never met, and a measurement that meets any limit above no load.
+const OPEN = { most_load_per_core: Infinity, least_free_memory_bytes: 0 };
+const CLOSED = { most_load_per_core: 0, least_free_memory_bytes: 0 };
+const MEASURED = { load_per_core: 0, free_memory_bytes: Infinity };
 
 const NOW = '2026-09-30T10:00:00.000Z';
-// Two runs at once, whatever this computer is held to right now (the shipped max_concurrent is the person's own choice).
-const settings = { ...settingsFile, max_concurrent: 2, use_ai: 'claude', working_folder: '/work', triage: undefined, work_mcp: undefined };
+const settings = { ...settingsFile, headroom: OPEN, use_ai: 'claude', working_folder: '/work', triage: undefined, work_mcp: undefined };
 const job = (id, extra = {}) => ({ handoff_id: id, state: 'open', status: 'open', to_agent: null, input: {}, handed_at: `2026-09-30T0${id.slice(-1)}:00:00.000Z`, hold_until: null, ...extra });
-const base = { agents: [], settings, started: new Map(), today: 0, running: 0, chats: new Map(), agent_id: 'take-open-work-mac', computer: 'Mac', now: NOW };
+const base = { agents: [], settings, started: new Map(), headroom: MEASURED, chats: new Map(), agent_id: 'take-open-work-mac', computer: 'Mac', now: NOW };
 // The programs this file's runs are started with are found here, so no test depends on what this computer has installed.
 const located = name => `/fake/bin/${name}`;
 
-test('work handed to nobody is claimed oldest first, up to the free slots, with the chosen AI command from DATA', () => {
-  const { start, left } = plan({ ...base, open: [job('h3'), job('h1'), job('h2')] });
-  assert.deepEqual(start.map(item => item.handoff_id), ['h1', 'h2']);
-  assert.equal(left['no free slot now'], 1);
+test('work handed to nobody is claimed oldest first, one per pass while the computer has headroom, with the chosen AI command from DATA', () => {
+  const { start, ready, left } = plan({ ...base, open: [job('h3'), job('h1'), job('h2')] });
+  assert.deepEqual(ready.map(item => item.handoff_id), ['h1', 'h2', 'h3']);
+  assert.deepEqual(start, ready.slice(0, 1), 'one run starts per pass');
+  assert.equal(left['one run starts per pass'], 2);
   const [first] = start;
   assert.equal(first.mode, 'claim');
   assert.equal(first.agent_id, 'take-open-work-mac');
@@ -43,13 +47,34 @@ test('the AI is whichever row use_ai names', () => {
   assert.throws(() => plan({ ...base, settings: { ...settings, use_ai: undefined }, open: [job('h1')] }), /No AI is chosen on this computer yet/);
 });
 
-test('runs alive and the daily cap limit what starts', () => {
-  assert.equal(plan({ ...base, running: 1, open: [job('h1'), job('h2')] }).start.length, 1);
-  assert.equal(plan({ ...base, running: 2, open: [job('h1')] }).start.length, 0);
-  const capped = plan({ ...base, today: settings.daily_cap, open: [job('h1')] });
-  assert.equal(capped.start.length, 0);
-  assert.equal(capped.left['daily cap reached'], 1);
-  assert.equal(plan({ ...base, today: settings.daily_cap - 1, open: [job('h1'), job('h2')] }).start.length, 1);
+test('a run starts only while the measured load per core is below the limit and free memory at least the limit', () => {
+  const limits = { most_load_per_core: 4.5, least_free_memory_bytes: 4 * 2 ** 30 };
+  const at = (load_per_core, gib) => plan({ ...base, settings: { ...settings, headroom: limits }, headroom: { load_per_core, free_memory_bytes: gib * 2 ** 30 }, open: [job('h1'), job('h2')] });
+  assert.deepEqual(at(1, 20).start.map(item => item.handoff_id), ['h1']);
+  // 101 on 18 cores (5.6 per core, measured 1:30 AM CST Dec 2 2026): nothing starts, and every ready job says why.
+  const loaded = at(101 / 18, 20);
+  assert.deepEqual([loaded.start, loaded.ready.length, loaded.left], [[], 2, { 'the computer has no headroom now': 2 }]);
+  assert.equal(at(4.5, 20).start.length, 0, 'at the limit is not below it');
+  assert.equal(at(1, 3).start.length, 0, 'too little free memory');
+  assert.equal(at(1, 4).start.length, 1);
+  assert.equal(hasHeadroom({ load_per_core: 1, free_memory_bytes: 0 }, OPEN), true);
+  assert.throws(() => hasHeadroom({ load_per_core: 1, free_memory_bytes: 1 }, { most_load_per_core: 4 }), /headroom must name/);
+  const measured = measureHeadroom();
+  assert.ok(measured.load_per_core >= 0 && measured.free_memory_bytes > 0);
+});
+
+test('a workflow step with no asks is left for its owner, never run; a step with asks and any other task are taken', () => {
+  const me = 'ai:take-open-work-mac';
+  const named = (id, extra = {}) => job(id, { task: true, assignees: [me], priority: 'medium', sent_at: NOW, sent_by: 'workflow:grow-the-one-tree', ...extra });
+  const unasked = named('record:calendar-task:step-cbfb2e:plant-the-seed', { title: 'The seeds are input.seeds when ... read each changed row that is ' });
+  const asked = named('record:calendar-task:step-aa11:say', { asks: { do: 'Answer with the one word ready.', submit: { type: 'object' } } });
+  const plain = named('record:calendar-task:turn-proof-mac-1', { description: 'Prove a turn on the Mac.' });
+  assert.equal(settingsFile.tasks.step_task_prefix, 'record:calendar-task:step-');
+  assert.deepEqual([unasked, asked, plain].map(item => unaskedStep(item, settings)), [true, false, false]);
+  assert.equal(unaskedStep({ ...unasked, asks: {} }, settings), true, 'empty asks are no asks');
+  const { ready, left } = plan({ ...base, agent_id: me, open: [unasked, asked, plain], settings });
+  assert.deepEqual(ready.map(item => item.handoff_id).sort(), [asked.handoff_id, plain.handoff_id].sort());
+  assert.equal(left['a workflow step with no asks'], 1);
 });
 
 test('never twice: a job started here, one handed to a named agent, one held by another AI, waiting on other work or with something an AI said in the way is left; Trillion\'s own wait is taken', () => {
@@ -64,9 +89,9 @@ test('never twice: a job started here, one handed to a named agent, one held by 
     job('h6', { state: 'finished', status: 'finished' }),
   ];
   const started = new Map([['h1', { handoff_id: 'h1', mode: 'claim', ended_at: NOW }]]);
-  const { start, left } = plan({ ...base, settings: { ...settings, max_concurrent: 10 }, started, open });
-  assert.deepEqual(start.map(item => item.handoff_id), ['h5', 'h7']);
-  assert.deepEqual(left, { 'already started here': 1, 'handed to a named agent': 1, 'being worked on': 1, 'something is in the way': 1, 'waits for other work': 1 });
+  const { ready, left } = plan({ ...base, settings: { ...settings, headroom: OPEN }, started, open });
+  assert.deepEqual(ready.map(item => item.handoff_id), ['h5', 'h7']);
+  assert.deepEqual(left, { 'one run starts per pass': 1, 'already started here': 1, 'handed to a named agent': 1, 'being worked on': 1, 'something is in the way': 1, 'waits for other work': 1 });
 });
 
 test('with no shape in tasks.take_unassigned_when (as shipped), this worker takes only the tasks that name its own agent id; the shape {} takes every task naming nobody', () => {
@@ -74,11 +99,11 @@ test('with no shape in tasks.take_unassigned_when (as shipped), this worker take
   const task = (id, assignees) => job(id, { task: true, assignees, priority: 'medium', sent_at: NOW, sent_by: 'ai:sender' });
   const open = [task('t1', []), task('t2', [me]), task('t3', ['ai:someone-else'])];
   assert.deepEqual(settingsFile.tasks.take_unassigned_when, []);
-  const { start, left } = plan({ ...base, agent_id: me, open, settings: { ...settings, max_concurrent: 10 } });
+  const { start, left } = plan({ ...base, agent_id: me, open, settings: { ...settings, headroom: OPEN } });
   assert.deepEqual(start.map(item => item.handoff_id), ['t2']);
   assert.deepEqual(left, { 'handed to nobody': 1, 'handed to a named agent': 1 });
-  const every = plan({ ...base, agent_id: me, open, settings: { ...settings, max_concurrent: 10, tasks: { ...settings.tasks, take_unassigned_when: [{}] } } });
-  assert.deepEqual(every.start.map(item => item.handoff_id), ['t1', 't2']);
+  const every = plan({ ...base, agent_id: me, open, settings: { ...settings, headroom: OPEN, tasks: { ...settings.tasks, take_unassigned_when: [{}] } } });
+  assert.deepEqual(every.ready.map(item => item.handoff_id), ['t1', 't2']);
 });
 
 // A waiting workflow step as the give writes it: its details (for, asks, told_as) are the task's own fields.
@@ -105,7 +130,7 @@ test('a task naming nobody is taken only when it fits a declared shape: listed v
 
 test('a computer declaring the engine step shape claims those steps naming nobody, leaves the others, and the prompt carries the step\'s own input', () => {
   const me = 'ai:take-open-work-mac';
-  const scoped = { ...settings, max_concurrent: 10, tasks: { ...settings.tasks, take_unassigned_when: ENGINE_STEPS } };
+  const scoped = { ...settings, headroom: OPEN, tasks: { ...settings.tasks, take_unassigned_when: ENGINE_STEPS } };
   const open = [
     stepTask('s1', { asks: { do: 'List what the old code does', submit: { type: 'object' }, old: ['tools/a.mjs'], fact: { after: 'x' } } }),
     stepTask('s2', { told_as: { source: 'wf-step-answered' } }),
@@ -129,7 +154,7 @@ test('a step addressed to the actor that started its run is taken by the compute
   const me = 'ai:take-open-work-mac';
   // tasks.acts_for: the person whose engine runs here, and every chat or program named on this computer.
   const STEPS = { 'told_as.source': ['wf-step-answered', 'workflow-step-answered'] };
-  const here = { ...settings, max_concurrent: 10, tasks: { ...settings.tasks, acts_for: [{ id: 'person-account' }, { id_ends_with: '-on-macbook-pro-4', when: STEPS }] } };
+  const here = { ...settings, headroom: OPEN, tasks: { ...settings.tasks, acts_for: [{ id: 'person-account' }, { id_ends_with: '-on-macbook-pro-4', when: STEPS }] } };
   const addressed = (id, starter) => stepTask(id, { told_as: { source: 'wf-step-answered' } }, { assignees: [starter] });
   const open = [
     addressed('s1', 'ai:claude-code-0a95cb9afc5c-on-macbook-pro-4'),
@@ -141,14 +166,14 @@ test('a step addressed to the actor that started its run is taken by the compute
     // A task handed between chats on this computer is not a workflow step: the row's when leaves it.
     job('t7', { task: true, assignees: ['ai:codex-899639754521-on-macbook-pro-4'], priority: 'medium', sent_at: NOW, sent_by: 'ai:sender' }),
   ];
-  const { start, left } = plan({ ...base, agent_id: me, open, settings: here });
-  assert.deepEqual(start.map(item => item.handoff_id), ['s1', 's2', 's3']);
-  assert.deepEqual(left, { 'handed to a named agent': 3, 'handed to nobody': 1 });
-  assert.deepEqual(start.map(item => [item.mode, item.acting_for]), [['claim', 'ai:claude-code-0a95cb9afc5c-on-macbook-pro-4'], ['claim', 'ai:terminal-on-macbook-pro-4'], ['claim', 'person-account']]);
+  const { ready, left } = plan({ ...base, agent_id: me, open, settings: here });
+  assert.deepEqual(ready.map(item => item.handoff_id), ['s1', 's2', 's3']);
+  assert.deepEqual(left, { 'one run starts per pass': 2, 'handed to a named agent': 3, 'handed to nobody': 1 });
+  assert.deepEqual(ready.map(item => [item.mode, item.acting_for]), [['claim', 'ai:claude-code-0a95cb9afc5c-on-macbook-pro-4'], ['claim', 'ai:terminal-on-macbook-pro-4'], ['claim', 'person-account']]);
   assert.equal(plan({ ...base, agent_id: me, open: [addressed('s8', me)], settings: here }).start[0].acting_for, undefined, 'a task naming this worker is taken as itself');
   // Acting for nobody (as shipped), the same steps are all left.
   assert.deepEqual(settingsFile.tasks.acts_for ?? [], []);
-  assert.deepEqual(plan({ ...base, agent_id: me, open, settings: { ...settings, max_concurrent: 10 } }).start, []);
+  assert.deepEqual(plan({ ...base, agent_id: me, open, settings: { ...settings, headroom: OPEN } }).start, []);
   assert.equal(actedFor(here, addressed('s9', 'ai:other')), null);
   assert.equal(actedFor(here, { ...addressed('s9', 'ai:other'), assignees: ['ai:other', 'ai:x-on-macbook-pro-4'] }), 'ai:x-on-macbook-pro-4');
   assert.equal(actedFor(here, addressed('s10', 'ai:x-on-macbook-pro-40')), null, 'the end is matched as written, never as a pattern');
@@ -164,7 +189,7 @@ test('a step addressed to a chat is taken for it only once that chat has stalled
   const nowMs = Date.parse(NOW);
   const STEPS = { 'told_as.source': ['wf-step-answered'] };
   const chats = [{ ...settings.chats.find(row => row.id === 'claude-code'), session_file: `${root}/projects/*/{session}.jsonl` }, ...settings.chats.filter(row => row.id !== 'claude-code')];
-  const here = { ...settings, chats, max_concurrent: 10, tasks: { ...settings.tasks, acts_for: [{ id_ends_with: '-on-mac', when: STEPS, its_chat: { from_id: '^ai:(?<chat>[a-z0-9-]+?)-(?<session>[a-z0-9]{12})-on-' } }] } };
+  const here = { ...settings, chats, headroom: OPEN, tasks: { ...settings.tasks, acts_for: [{ id_ends_with: '-on-mac', when: STEPS, its_chat: { from_id: '^ai:(?<chat>[a-z0-9-]+?)-(?<session>[a-z0-9]{12})-on-' } }] } };
   const chatFile = (session, minutesAgo) => {
     const file = join(root, 'projects', 'a-project', `106e3b71-1c61-4fd2-b8a2-${session}.jsonl`);
     mkdirSync(join(root, 'projects', 'a-project'), { recursive: true });
@@ -184,9 +209,9 @@ test('a step addressed to a chat is taken for it only once that chat has stalled
   assert.equal(chatFileOfActor(here, here.tasks.acts_for[0], 'ai:claude-code-0a95cb9afc5c-on-mac'), `${root}/projects/*/*0a95cb9afc5c.jsonl`);
   const live = liveActorChats(here, new Set(open.flatMap(item => item.assignees)), nowMs);
   assert.deepEqual([...live].sort(), ['ai:claude-code-0a95cb9afc5c-on-mac', 'ai:lane-uploads-on-mac', 'ai:opencode-1234567890ab-on-mac']);
-  const { start, left } = plan({ ...base, agent_id: 'ai:take-open-work-mac', open, settings: here, liveChats: live });
-  assert.deepEqual(start.map(item => [item.handoff_id, item.acting_for]), [['stalled', 'ai:claude-code-26d266e884cf-on-mac'], ['gone', 'ai:claude-code-c85e9335c962-on-mac']]);
-  assert.deepEqual(left, { 'its chat is still live': 3 });
+  const { ready, left } = plan({ ...base, agent_id: 'ai:take-open-work-mac', open, settings: here, liveChats: live });
+  assert.deepEqual(ready.map(item => [item.handoff_id, item.acting_for]), [['stalled', 'ai:claude-code-26d266e884cf-on-mac'], ['gone', 'ai:claude-code-c85e9335c962-on-mac']]);
+  assert.deepEqual(left, { 'its chat is still live': 3, 'one run starts per pass': 1 });
   // Once the live chat stops writing for chat_idle_minutes, its step is taken.
   chatFile('0a95cb9afc5c', here.chat_idle_minutes + 1);
   assert.equal(liveActorChats(here, new Set(['ai:claude-code-0a95cb9afc5c-on-mac']), nowMs).size, 0);
@@ -197,7 +222,7 @@ test('a task whose step names checks is left before any claim, assigned or not, 
   const me = 'ai:take-open-work-mac';
   const checked = { do: 'Plant the seed.', submit: { type: 'object' }, checks: ['The root task id is given.'] };
   const open = [stepTask('s1', { assignees: [me], asks: checked }), stepTask('s2', { assignees: [me], asks: { ...checked, checks: [] } })];
-  const { start, left } = plan({ ...base, agent_id: me, open, settings: { ...settings, max_concurrent: 10 } });
+  const { start, left } = plan({ ...base, agent_id: me, open, settings: { ...settings, headroom: OPEN } });
   assert.deepEqual(start.map(item => item.handoff_id), ['s2']);
   assert.deepEqual(left, { 'the task names checks, which this computer does not evaluate': 1 });
 });
@@ -206,7 +231,7 @@ test('a task whose step\'s submit names a keyword this computer does not check i
   const me = 'ai:take-open-work-mac';
   const submit = extra => ({ type: 'object', required: ['capabilities'], properties: { capabilities: { type: 'array', minItems: 1, items: { type: 'object', properties: { id: { type: 'string', minLength: 1, description: 'short id' }, ...extra } } } } });
   const open = [stepTask('s1', { assignees: [me], asks: { do: 'List them', submit: submit({}) } }), stepTask('s2', { assignees: [me], asks: { do: 'List them', submit: submit({ at: { type: 'string', format: 'date' } }) } })];
-  const { start, left } = plan({ ...base, agent_id: me, open, settings: { ...settings, max_concurrent: 10 } });
+  const { start, left } = plan({ ...base, agent_id: me, open, settings: { ...settings, headroom: OPEN } });
   assert.deepEqual(start.map(item => item.handoff_id), ['s1']);
   assert.deepEqual(left, { 'the step\'s submit names the keyword "format", which this computer does not check': 1 });
 });
@@ -311,7 +336,7 @@ test('a pass claims by id, starts the AI once, and a second pass starts nothing 
   assert.deepEqual(await Promise.all(pass.runs), [{ handoff_id: 'h1', code: 0, finished: true }]);
   assert.equal(spawned.length, 1);
   assert.deepEqual(calls.filter(([path]) => path === '/handoffs/take').map(([, body]) => body), [{ agent_id: 'take-open-work-mac', handoff_id: 'h1' }]);
-  assert.ok(calls.some(([path, body]) => path === '/agents/publish' && body.agent_id === 'take-open-work-mac' && body.capacity.max_concurrent === settings.max_concurrent));
+  assert.ok(calls.some(([path, body]) => path === '/agents/publish' && body.agent_id === 'take-open-work-mac' && body.capacity.headroom === settings.headroom));
   finished = false;
   const again = await runPass({ locate: located, settings: { ...settings, state_folder: folder }, call, computer: 'Mac', spawnRun, now: () => new Date(NOW) });
   assert.deepEqual(again.started, []);
@@ -363,7 +388,7 @@ test('a failed Trillion MCP preflight leaves the job unclaimed and records the r
     if (path === '/handoffs/open-page') return { work: [job('h1')], agents: [], next_after: null };
     return {};
   };
-  const production = { ...settingsFile, max_concurrent: 1, use_ai: 'codex', working_folder: '/work', triage: undefined, state_folder: folder };
+  const production = { ...settingsFile, headroom: OPEN, use_ai: 'codex', working_folder: '/work', triage: undefined, state_folder: folder };
   const pass = await runPass({ locate: located, settings: production, call, computer: 'Mac', spawnRun: () => { throw new Error('must not spawn'); },
     checkConnection: async () => { throw new Error('Auth required'); }, now: () => new Date(NOW) });
   assert.deepEqual(pass.started, []);
@@ -563,19 +588,17 @@ test('the chosen AIs are tried in the person\'s order, and one resting after its
   assert.equal(reachedLimit(settings, 'The builders stopped: rate limit reached for claude-opus'), false);
 });
 
-test('what the person said themselves goes first and past the daily cap, held only by the free slots, and skips sorting', () => {
+test('what the person said themselves goes first, newest first, and skips sorting', () => {
   const own = (id, extra = {}) => job(id, { priority: 5, ...extra });
-  const capped = plan({ ...base, today: settings.daily_cap, open: [job('h1'), own('h4'), own('h3')] });
-  assert.deepEqual(capped.start.map(item => item.handoff_id), ['h4', 'h3'], 'the newest of the person\'s words goes first');
-  assert.ok(capped.start.every(item => item.own));
+  const first = plan({ ...base, open: [job('h1'), own('h4'), own('h3')] });
+  assert.deepEqual(first.ready.map(item => item.handoff_id), ['h4', 'h3', 'h1'], 'the newest of the person\'s words goes first');
+  assert.deepEqual(first.start.map(item => item.handoff_id), ['h4']);
   // A job a rule handed at a low priority for a message the person sent is still their words: ahead of older work at
-  // the line, past the cap, and not held for sorting (2026-10-08: a question waited behind 625 older jobs).
+  // the line, and not held for sorting (2026-10-08: a question waited behind 625 older jobs).
   const byRule = job('h6', { priority: 3, input: { arrived: { from_person: true } } });
-  const ruled = plan({ ...base, today: settings.daily_cap, settings: { ...settings, max_concurrent: 2, triage: settingsFile.triage }, triaged: new Map(), open: [own('h1'), job('h2'), byRule] });
-  assert.deepEqual(ruled.start.map(item => item.handoff_id), ['h6', 'h1']);
-  assert.ok(ruled.start.every(item => item.own));
-  assert.equal(capped.left['daily cap reached'], 1);
-  assert.equal(plan({ ...base, running: settings.max_concurrent, today: settings.daily_cap, open: [own('h3')] }).left['no free slot now'], 1);
+  const ruled = plan({ ...base, settings: { ...settings, triage: settingsFile.triage }, triaged: new Map(), open: [own('h1'), job('h2'), byRule] });
+  assert.deepEqual(ruled.ready.map(item => item.handoff_id), ['h6', 'h1']);
+  assert.equal(plan({ ...base, settings: { ...settings, headroom: CLOSED }, open: [own('h3')] }).left['the computer has no headroom now'], 1, 'the person\'s words wait for headroom too');
   const sorted = plan({ ...base, settings: { ...settings, triage: settingsFile.triage }, triaged: new Map(), open: [job('h1'), own('h2')] });
   assert.deepEqual(sorted.start.map(item => item.handoff_id), ['h2']);
   assert.equal(sorted.left['waits for triage'], 1);
@@ -613,12 +636,12 @@ test('one full pass reads the open work once for sorting and taking, a page at a
   assert.deepEqual(pages, [null, 'h1']);
   pages.length = 0;
   await runTriage({ settings: { ...settingsFile, state_folder: folder }, call, computer: 'Mac', ask: async () => null, listed });
-  const pass = await runPass({ locate: located, settings: { ...settings, max_concurrent: 0, state_folder: folder }, call, computer: 'Mac', spawnRun: () => {}, now: () => new Date(NOW), listed });
+  const pass = await runPass({ locate: located, settings: { ...settings, headroom: CLOSED, state_folder: folder }, call, computer: 'Mac', spawnRun: () => {}, now: () => new Date(NOW), listed });
   assert.deepEqual(pass.started, []);
   assert.deepEqual(pages, [], 'sorting and taking read the list the pass already read');
   assert.equal(pass.left['waits for its own chat'], 1, 'the first page source owner remains recognized');
   assert.equal(pass.left['handed to a named agent'], undefined);
-  const direct = await runPass({ locate: located, settings: { ...settings, max_concurrent: 0, state_folder: folder }, call, computer: 'Mac', spawnRun: () => {}, now: () => new Date(NOW) });
+  const direct = await runPass({ locate: located, settings: { ...settings, headroom: CLOSED, state_folder: folder }, call, computer: 'Mac', spawnRun: () => {}, now: () => new Date(NOW) });
   assert.deepEqual(pages, [null, 'h1']);
   assert.equal(direct.left['waits for its own chat'], 1, 'direct paging retains the same first page owner');
   assert.equal(direct.left['handed to a named agent'], undefined);
@@ -635,7 +658,7 @@ test('one announced job is read by its id, never by listing every open job, even
     return {};
   };
   writeFileSync(join(folder, settings.card.file), JSON.stringify({ at: NOW }), { flag: 'w' });
-  const run = (onlyHandoffId, knownAgents = null) => runPass({ locate: located, settings: { ...settings, max_concurrent: 0, state_folder: folder }, call, computer: 'Mac', spawnRun: () => {}, now: () => new Date(NOW), onlyHandoffId, knownAgents });
+  const run = (onlyHandoffId, knownAgents = null) => runPass({ locate: located, settings: { ...settings, headroom: CLOSED, state_folder: folder }, call, computer: 'Mac', spawnRun: () => {}, now: () => new Date(NOW), onlyHandoffId, knownAgents });
   await run('h3');
   assert.deepEqual(calls.map(([path]) => path), ['/handoffs/read'], 'a job from no chat is one read');
   calls.length = 0;
@@ -649,7 +672,7 @@ test('one announced job is read by its id, never by listing every open job, even
 test('the event pass takes a priority-6 job it read by id as the person\'s own work, not "waits for triage"', async () => {
   const folder = tempFolder(join(tmpdir(), 'take-open-work-'));
   const call = async (path, body) => (path === '/handoffs/read' ? { handoff: job(body.handoff_id, { priority: 6 }) } : {});
-  const triaged = { ...settings, max_concurrent: 1, triage: settingsFile.triage, state_folder: folder };
+  const triaged = { ...settings, headroom: OPEN, triage: settingsFile.triage, state_folder: folder };
   const pass = await runPass({ locate: located, settings: triaged, call, computer: 'Mac', spawnRun: () => {}, now: () => new Date(NOW), onlyHandoffId: 'h4' });
   assert.equal(pass.left['waits for triage'], undefined);
 });
@@ -750,7 +773,7 @@ async function jobFixture() {
     throw new Error(`Unexpected ${address} ${method}`);
   };
   const task = () => held.get(ID).value;
-  const configured = { ...settingsFile, use_ai: 'claude', max_concurrent: 1, state_folder: tempFolder(join(tmpdir(), 'synthetic-worker-')), working_folder: tmpdir(), triage: undefined, work_mcp: undefined, retry_unfinished_minutes: [0, 0], tasks: { ...settingsFile.tasks, recovery_after_seconds: 0 } };
+  const configured = { ...settingsFile, use_ai: 'claude', headroom: OPEN, state_folder: tempFolder(join(tmpdir(), 'synthetic-worker-')), working_folder: tmpdir(), triage: undefined, work_mcp: undefined, retry_unfinished_minutes: [0, 0], tasks: { ...settingsFile.tasks, recovery_after_seconds: 0 } };
   const raw = Object.assign(async () => { throw new Error('Legacy HTTP is forbidden in this fixture'); }, { resource });
   const wrap = () => taskCaller(raw, configured, { now: () => time, computer: 'Fixture' });
   const call = wrap();
@@ -841,7 +864,7 @@ test('task worker leaves a task that names nobody: no run starts and the task st
 test('a turn runs as the AI its chat row names, so it takes that AI\'s login; a row that names none is its own AI', () => {
   const turn = (ref, extra = {}) => ({ handoff_id: ref, task: true, state: 'open', status: 'To do', assignees: [], priority: 'medium', sent_at: NOW,
     sent_by: 'person:someone', input: {}, description: 'hello', source: { kind: 'chat', ref }, handed_at: NOW, hold_until: null, ...extra });
-  const base = { agents: [], settings: { ...settings, max_concurrent: 4 }, started: new Map(), today: 0, running: 0, chats: new Map(), agent_id: 'ai:t', computer: 'server', now: NOW };
+  const base = { agents: [], settings: { ...settings, headroom: OPEN }, started: new Map(), headroom: MEASURED, chats: new Map(), agent_id: 'ai:t', computer: 'server', now: NOW };
   for (const row of settings.chats.filter(row => row.turn)) {
     const [job] = plan({ ...base, open: [turn(`${row.source_prefix}new`, { assignees: ['ai:t'] })] }).start;
     if (!job) continue;
@@ -862,7 +885,7 @@ test('a taker with no fresh card publishes it on a pass with nothing to start, t
     return {};
   };
   let at = Date.parse(NOW);
-  const pass = () => runPass({ locate: located, settings: { ...settings, max_concurrent: 0, state_folder: folder }, call, computer: 'Mac', spawnRun: () => {}, now: () => new Date(at), onlyHandoffId: 'h3', log: line => logged.push(line) });
+  const pass = () => runPass({ locate: located, settings: { ...settings, headroom: CLOSED, state_folder: folder }, call, computer: 'Mac', spawnRun: () => {}, now: () => new Date(at), onlyHandoffId: 'h3', log: line => logged.push(line) });
   await pass();
   assert.equal(published.length, 1, 'no card yet: it is published although nothing starts');
   at += (settings.card.refresh_minutes - 1) * 60_000;
@@ -992,15 +1015,6 @@ test('task self-release cannot bypass the executor attempt bound', async () => {
   assert.equal(f.task().status, 'Waiting');
 });
 
-test('task retries count each started history receipt toward the daily cap without losing per-task count', async () => {
-  const f = await jobFixture(); f.configured.daily_cap = 2; f.task().priority = 'low';
-  for (let attempt = 0; attempt < 2; attempt += 1) { const pass = await f.pass(() => f.child()); await Promise.all(pass.runs); f.tick(); }
-  const capped = await f.pass(() => { throw new Error('The daily run cap was spent by retries'); });
-  assert.equal(capped.started.length, 0);
-  assert.equal(capped.left['daily cap reached'], 1);
-  assert.equal(startedRecords(f.configured.state_folder).all().get('calendar-task:synthetic').executor_starts, 2);
-});
-
 test('task asynchronous tool claims are read to completion before the child starts', async () => {
   const f = await jobFixture(); const original = f.raw.resource; let pending, reads = 0;
   f.raw.resource = async (address, method, input, key) => {
@@ -1097,7 +1111,7 @@ test('task missing original recovery fence stays pending across a pass without a
 
 test('an AI row may name its own environment, which the job it starts carries (Codex reads its settings from CODEX_HOME)', () => {
   const codex = { id: 'codex', label: 'Codex', command: ['codex', 'exec', '{prompt}'], env: { CODEX_HOME: '/home/someone/.codex' } };
-  const scoped = { ...settings, use_ai: 'codex', ais: [codex], max_concurrent: 10, tasks: { ...settings.tasks, take_unassigned_when: [{}] } };
+  const scoped = { ...settings, use_ai: 'codex', ais: [codex], headroom: OPEN, tasks: { ...settings.tasks, take_unassigned_when: [{}] } };
   const open = [job('t1', { task: true, assignees: [], priority: 'medium', sent_at: NOW, sent_by: 'ai:sender' })];
   assert.deepEqual(plan({ ...base, agent_id: 'ai:take-open-work-mac', open, settings: scoped }).start[0].env, { CODEX_HOME: '/home/someone/.codex' });
   assert.equal(plan({ ...base, agent_id: 'ai:take-open-work-mac', open, settings: { ...scoped, ais: [{ ...codex, env: undefined }] } }).start[0].env, undefined);

@@ -15,8 +15,7 @@ import { agentStoreForTests } from '../../shared-code/test/agent-store-for-tests
 import { closeMany } from '../../hand-off-jobs-between-agents/src/close-many.mjs';
 
 const NOW = '2026-09-30T12:00:00.000Z';
-// Two runs at once, whatever this computer is held to right now (the shipped max_concurrent is the person's own choice).
-const base = { ...settingsFile, max_concurrent: 2, use_ai: 'claude' };
+const base = { ...settingsFile, use_ai: 'claude' };
 
 test('sorting prefers the selected AI, retaining its provider configuration with customer tools disabled', async () => {
   const seen = [];
@@ -144,8 +143,8 @@ test('a pass closes what is handled, gathers information into one digest, and le
   assert.equal(agents.read({ handoff_id: ids[1] }).handoff.result.into, digest.into);
   assert.equal(agents.read({ handoff_id: digest.into }).handoff.input.arrived.count, 1);
   const open = agents.board({ limit: 50 }).work.filter(item => item.state !== 'finished');
-  const planned = plan({ open, agents: [], settings, started: new Map(), today: 0, running: 0, chats: new Map(), agent_id: 'a', computer: 'Mac', now: NOW, triaged: readTriaged(state) });
-  assert.deepEqual(new Set(planned.start.map(job => job.handoff_id)), new Set([ids[2], digest.into]), 'the job sorted as work runs, and so does the digest, which is never sorted again');
+  const planned = plan({ open, agents: [], settings, started: new Map(), headroom: { load_per_core: 0, free_memory_bytes: Infinity }, chats: new Map(), agent_id: 'a', computer: 'Mac', now: NOW, triaged: readTriaged(state) });
+  assert.deepEqual(new Set(planned.ready.map(job => job.handoff_id)), new Set([ids[2], digest.into]), 'the job sorted as work runs, and so does the digest, which is never sorted again');
   assert.deepEqual((await runTriage({ settings, call, computer: 'Mac', ask: async () => '{"outcome":"information","reason":"x"}', now: () => new Date(NOW) })).sorted, {}, 'a second pass has nothing new to sort');
 });
 

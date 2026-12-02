@@ -14,6 +14,9 @@ import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import settingsFile from '../harness/take-open-work.json' with { type: 'json' };
 import { chosenAi, childEnv, foldersTried, loginShellLookup, plan, programFolders, programMissingWords, resolveProgram, runPass } from '../harness/take-open-work.mjs';
+// Headroom always met and a measurement that meets any limit above no load.
+const OPEN = { most_load_per_core: Infinity, least_free_memory_bytes: 0 };
+const MEASURED = { load_per_core: 0, free_memory_bytes: Infinity };
 
 const NOW = '2026-09-30T10:00:00.000Z';
 const workFolder = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -26,8 +29,8 @@ const scratch = (t, name) => {
 };
 const executable = (file, text) => { fs.writeFileSync(file, text, { mode: 0o755 }); fs.chmodSync(file, 0o755); return file; };
 const job = (id, extra = {}) => ({ handoff_id: id, state: 'open', status: 'open', to_agent: null, input: {}, handed_at: `2026-09-30T0${id.slice(-1)}:00:00.000Z`, hold_until: null, ...extra });
-const settings = { ...settingsFile, max_concurrent: 2, use_ai: 'codex', working_folder: '/work', triage: undefined, resting: {}, trouble: {}, work_mcp: undefined };
-const base = { agents: [], settings, started: new Map(), today: 0, running: 0, chats: new Map(), agent_id: 'take-open-work-mac', computer: 'Mac', now: NOW };
+const settings = { ...settingsFile, headroom: OPEN, use_ai: 'codex', working_folder: '/work', triage: undefined, resting: {}, trouble: {}, work_mcp: undefined };
+const base = { agents: [], settings, started: new Map(), headroom: MEASURED, chats: new Map(), agent_id: 'take-open-work-mac', computer: 'Mac', now: NOW };
 const never = () => { throw new Error('this lookup should not be needed'); };
 
 test('a program on this PATH is found there, and the login shell is not asked', () => {

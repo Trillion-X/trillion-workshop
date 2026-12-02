@@ -11,13 +11,15 @@ import { resultFileOf, runPass, taskCaller, takerCard } from '../harness/take-op
 import { takeATask, changeATask } from '../../plan-tasks-and-todo-lists/task-moves.mjs';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import base from '../harness/take-open-work.json' with { type: 'json' };
+// Headroom always met.
+const OPEN = { most_load_per_core: Infinity, least_free_memory_bytes: 0 };
 
 const NOW = '2026-11-24T08:00:00.000Z';
 const LATER = '2026-11-24T08:01:00.000Z';
 const SUBMIT = { type: 'object', required: ['word'], properties: { word: { type: 'string', enum: ['ready'] } }, additionalProperties: false };
 
 function fixture({ afterStart, afterFinalRead, beforeAnswerWrite, missingFence = false } = {}) {
-  const settings = { ...base, use_ai: 'codex', ai_order: ['codex'], computer_name: 'Claim Return Fixture', max_concurrent: 1,
+  const settings = { ...base, use_ai: 'codex', ai_order: ['codex'], computer_name: 'Claim Return Fixture', headroom: OPEN,
     ais: [{ id: 'codex', label: 'Synthetic Codex', command: ['/synthetic/codex', 'exec', '{prompt}'] }], ai_auth: {},
     state_folder: tempFolder(join(tmpdir(), 'rwf06-claim-return-')), working_folder: tmpdir(), triage: undefined, work_mcp: undefined,
     tasks: { ...base.tasks, recovery_after_seconds: 0 } };

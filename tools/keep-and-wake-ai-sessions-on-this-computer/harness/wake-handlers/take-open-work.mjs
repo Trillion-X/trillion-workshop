@@ -3,8 +3,8 @@
 // Purpose
 //   A handler for harness/wake-sessions.mjs that gets the work given to this computer done: a full pass of the taker,
 //   harness/take-open-work.mjs (claim, run the person's chosen AI headless, record), when the helper starts, again every
-//   full_pass_every_minutes (take-open-work.json), and as soon as the runs a pass started have ended, so a freed slot is
-//   filled at once, highest priority first. A full pass that sorted nothing and started nothing doubles the wait before
+//   full_pass_every_minutes (take-open-work.json), and as soon as the runs a pass started have ended, so the next waiting work
+//   starts at once, highest priority first. A full pass that sorted nothing and started nothing doubles the wait before
 //   the next one, up to idle_pass_most_minutes; a pass that did something brings it back to full_pass_every_minutes.
 //
 // Non-negotiable invariants

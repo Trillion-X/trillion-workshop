@@ -9,13 +9,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { finishTurn, plan, readOut, runPass, turnOf } from '../harness/take-open-work.mjs';
 import settingsFile from '../harness/take-open-work.json' with { type: 'json' };
+// Headroom always met and a measurement that meets any limit above no load.
+const OPEN = { most_load_per_core: Infinity, least_free_memory_bytes: 0 };
+const MEASURED = { load_per_core: 0, free_memory_bytes: Infinity };
 
 const NOW = '2026-11-21T11:00:00.000Z';
-const settings = { ...settingsFile, max_concurrent: 4, use_ai: 'claude', working_folder: '/work', triage: undefined, work_mcp: undefined };
+const settings = { ...settingsFile, headroom: OPEN, use_ai: 'claude', working_folder: '/work', triage: undefined, work_mcp: undefined };
 const ME = 'ai:take-open-work-server';
 const task = (id, ref, extra = {}) => ({ handoff_id: id, task: true, state: 'open', status: 'To do', assignees: [], priority: 'medium',
   sent_at: NOW, sent_by: 'person:someone', input: {}, description: 'hello there', source: { kind: 'chat', ref }, handed_at: NOW, hold_until: null, ...extra });
-const base = { agents: [], settings, started: new Map(), today: 0, running: 0, chats: new Map(), agent_id: ME, computer: 'server', now: NOW };
+const base = { agents: [], settings, started: new Map(), headroom: MEASURED, chats: new Map(), agent_id: ME, computer: 'server', now: NOW };
 const here = (ref, extra = {}) => new Map([[ref, { cwd: '/home/j/project', idle: false, quiet: true, bytes: 100, ...extra }]]);
 const rowOf = id => settings.chats.find(row => row.id === id);
 
@@ -53,7 +56,7 @@ test('a new chat starts with the row\'s start command: a minted id where the row
   assert.equal(codex.session, '');
   assert.deepEqual(codex.command, rowOf('codex').turn.start);
   // Two new chats of one kind start side by side: a new chat is busy with nothing yet.
-  assert.equal(plan({ ...base, open: [task('a', 'codex:new'), task('b', 'codex:new')] }).start.length, 2);
+  assert.equal(plan({ ...base, open: [task('a', 'codex:new'), task('b', 'codex:new')] }).ready.length, 2);
 });
 
 test('a turn nobody can talk to, whose AI is not installed, or that says nothing, waits with words', () => {

@@ -6,7 +6,7 @@
 //   finds. Here a cheap model reads each job the computer's AI may take now, with what was said in its chat after it
 //   arrived, and sorts it by the outcome rows in take-open-work.json `triage`: close it with a one-line reason, gather
 //   it into one digest job with the other information, or pass it to the full run (take-open-work.mjs plan() runs only
-//   jobs sorted to `take`, within max_concurrent and daily_cap).
+//   jobs sorted to `take`, while the computer has headroom).
 //   Pure parts: candidates(), laterMessages(), verdictOf(). Runner: runTriage(). Standalone:
 //     node harness/triage-open-work.mjs --once [--dry-run] [--origin <url>] [--keychain-item <name>]
 //

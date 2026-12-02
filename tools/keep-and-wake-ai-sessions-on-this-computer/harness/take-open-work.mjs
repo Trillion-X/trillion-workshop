@@ -8,7 +8,7 @@
 //       headless with a prompt telling it to take that exact task, do it, and finish it;
 //     - work that came from one of the person's chats stays with that chat (only that chat's agent may take it), so
 //       when that chat is idle on this computer it is resumed headless with a prompt to take, do and finish it.
-//   Two layers: plan() is pure (open work, agent cards, settings, today's count → what to start now), and the runner
+//   Two layers: plan() is pure (open work, agent cards, settings, the computer's measured headroom → what to start now), and the runner
 //   (runPass) reads the account, claims, spawns and records.
 //   Programs: a command's first word is found by resolveProgram() before anything is claimed or started, because the Mac
 //   app starts this helper under launchd with a short PATH (/usr/bin:/bin:/usr/sbin:/sbin) where an AI's program (codex,
@@ -23,10 +23,15 @@
 // Non-negotiable invariants
 //   1. Never start a task twice: a task's local record (<state>/started/<handoff_id>.json) is created exclusively before
 //      anything runs, a task with a record is never planned again, and the account's take-by-id is the claim.
-//   2. Never more than max_concurrent runs alive and never more than daily_cap started in one local day. What the
-//      person said themselves goes first, newest first, and is held only by max_concurrent, never by daily_cap. What they
-//      said themselves is decided by src/own-work.mjs: an arrival from the person, or a priority at or above
+//   2. A run starts only while the computer has headroom, measured at the pass: the load average of the last minute per
+//      core below headroom.most_load_per_core and free memory at least headroom.least_free_memory_bytes (settings, the
+//      computer's row overrides them). A pass starts at most one run, since the load average cannot yet show a run the
+//      same pass started; the next pass measures again. What the person said themselves goes first, newest first. What
+//      they said themselves is decided by src/own-work.mjs: an arrival from the person, or a priority at or above
 //      src/inbound-words.json from_person, whatever priority the rule that handed it gave it.
+//   2a. A workflow step (a task whose id starts with tasks.step_task_prefix) that carries no asks is never started: no AI
+//      can do a step its workflow gave no instruction, inputs or answer shape. It is left for its workflow's owner, and
+//      logged once (unaskedStep; Dec 2 2026: plant-the-seed steps without asks spent up to 80k tokens a try).
 //   3. A chat's work goes only to that same chat, resumed only when it has been idle chat_idle_minutes and its transcript
 //      is at most chat_largest_bytes (a longer chat costs more to resume than the task is worth), one run per chat at a
 //      time; a chat with a published agent card takes its own work and is left alone.
@@ -51,7 +56,7 @@
 import { randomUUID } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import { accessSync, closeSync, constants, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { homedir, hostname } from 'node:os';
+import { availableParallelism, freemem, homedir, hostname, loadavg } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { aiOrder, chosenAi as chosenAiOnThisComputer, computerSettings } from './chosen-ai.mjs';
@@ -176,6 +181,19 @@ export function tasksThisWorkerMayTake(settings, ids) {
 // Why this computer could not finish a step task however its AI answers, or null: the step names checks, which this
 // computer does not evaluate, or its submit names a keyword answer-shape.mjs does not check. The one rule plan() (before
 // any claim, so no AI run is spent on it) and finishFromAnswer apply.
+/** Whether a task is a workflow step that carries no asks (no instruction, inputs or answer shape to do it by). Pure. */
+export const unaskedStep = (item, settings) => Boolean(item?.task) && typeof settings.tasks?.step_task_prefix === 'string'
+  && String(item.handoff_id ?? '').startsWith(settings.tasks.step_task_prefix) && !(item.asks && Object.keys(item.asks).length);
+
+/** The computer's headroom now: the load average of the last minute per core and the free memory in bytes. */
+export const measureHeadroom = () => ({ load_per_core: loadavg()[0] / availableParallelism(), free_memory_bytes: freemem() });
+
+/** Whether measured headroom (measureHeadroom) is within settings.headroom: below most_load_per_core, at least least_free_memory_bytes. Pure. */
+export function hasHeadroom(measured, limits) {
+  if (![limits?.most_load_per_core, limits?.least_free_memory_bytes].every(limit => typeof limit === 'number' && !Number.isNaN(limit))) throw new Error('headroom must name most_load_per_core and least_free_memory_bytes.');
+  return measured.load_per_core < limits.most_load_per_core && measured.free_memory_bytes >= limits.least_free_memory_bytes;
+}
+
 const cannotFinishHere = read => (Array.isArray(read?.asks?.checks) && read.asks.checks.length ? 'the task names checks, which this computer does not evaluate'
   : read?.asks?.submit ? uncheckable(read.asks.submit) : null);
 // What a step's AI works from, as its workflow gave it, for the task prompt: the step's own input (every asks field but do,
@@ -536,25 +554,25 @@ export async function finishTurn(call, settings, { job, read, out, outPath, logP
  *   agents:   published agent cards ({ agent_id, takes_work, source_id })
  *   settings: take-open-work.json
  *   started:  Map handoff_id → local record ({ mode, source_id, ended_at })
- *   today:    runs started today;  running: runs alive now
+ *   headroom: the computer's headroom measured now (measureHeadroom)
  *   chats:    Map source_id → { cwd, idle, bytes } for chat sessions found on this computer
  *   agent_id: this computer's agent id;  computer: its name;  now: ISO time
  *   runnable(row): whether a settings row's program is installed where Trillion looks (default: every row is)
- * → { start: [{ handoff_id, mode, agent_id, command, cwd, prompt, source_id? }], left: { reason: count } }
+ * → { ready: every job that could start, in taking order; start: the first of them while the computer has headroom
+ *     ([{ handoff_id, mode, agent_id, command, cwd, prompt, source_id? }]); left: { reason: count } }
  */
-export function plan({ open, agents, settings, started, today, running, chats, agent_id, computer, now, triaged = null, runnable = () => true, liveChats = new Set() }) {
+export function plan({ open, agents, settings, started, headroom, chats, agent_id, computer, now, triaged = null, runnable = () => true, liveChats = new Set() }) {
   // What the person said themselves (a share from their phone, their own message: priority at or above
-  // src/inbound-words.json from_person) goes first and is never held by daily_cap, only by the free slots.
+  // src/inbound-words.json from_person) goes first (takingOrder).
   const own = isOwnWork;
-  const slots = Math.max(0, settings.max_concurrent - running);
-  const room = Math.min(slots, Math.max(0, settings.daily_cap - today));
+  const room = hasHeadroom(headroom, settings.headroom) ? 1 : 0;
   const sourceOwners = new Map(agents.filter(card => card.takes_work && card.source_id).map(card => [card.source_id, card.agent_id]));
   const busyChats = new Set([...started.values()].filter(record => (record.mode === 'chat' || record.mode === 'turn') && record.source_id && !record.ended_at).map(record => record.source_id));
   // The AI that takes unnamed work now: the first chosen AI whose program is installed (null when none is).
   const ai = chosenAi(settings, now, runnable);
   const left = {};
   const leave = reason => { left[reason] = (left[reason] ?? 0) + 1; };
-  const start = [];
+  const ready = [];
   const ordered = [...open].sort(takingOrder);
   for (const item of ordered) {
     if (item.state === 'finished') continue;
@@ -563,7 +581,7 @@ export function plan({ open, agents, settings, started, today, running, chats, a
     // `started` holds every job this computer started that runPass did not admit for another attempt (a job stopped at a usage
     // limit is admitted through the same attempts as any other), so each one is left here. Dec 1 2026, 7:18 PM CST: a task
     // whose three attempts had all ended at limits (limit_hit) was planned into the only slot every pass and refused at its
-    // claim as already started, so 32 tasks waited behind it with "no free slot now".
+    // claim as already started, so 32 tasks waited behind it.
     if (started.has(item.handoff_id)) { leave('already started here'); continue; }
     const source_id = item.input?.arrived?.source_id;
     const turn = turnOf(settings, item);
@@ -626,6 +644,7 @@ export function plan({ open, agents, settings, started, today, running, chats, a
       }
     }
     if (!job) {
+      if (unaskedStep(item, settings)) { leave('a workflow step with no asks'); continue; }
       const unchecked = item.task ? cannotFinishHere(item) : null;
       if (unchecked) { leave(unchecked); continue; }
       if (!ai) { leave('no chosen AI is installed here'); continue; }
@@ -633,18 +652,17 @@ export function plan({ open, agents, settings, started, today, running, chats, a
       job = { handoff_id: item.handoff_id, mode: 'claim', agent_id, cwd: home(settings.working_folder), prompt,
         command: ai.command.map(part => fill(part, { prompt })), ai_id: ai.id, work_mcp: ai.work_mcp, ...(ai.env ? { env: envOf(ai) } : {}) };
     }
-    if (start.length >= (own(item) ? slots : room)) { leave(!own(item) && settings.daily_cap - today <= 0 ? 'daily cap reached' : 'no free slot now'); continue; }
     if (item.task) {
       job.job_contract = taskContract(item, settings);
       // The actor this computer takes it for: one of its assignees it acts for, when the task does not name this worker.
       if (item.assignees.length > 0 && !item.assignees.includes(agent_id)) job.acting_for = actedFor(settings, item, liveChats);
     }
-    job.own = own(item);
-    start.push(job);
+    ready.push(job);
     if (job.mode === 'chat') busyChats.add(source_id);
     if (job.mode === 'turn' && !job.fresh) busyChats.add(job.source_id);
   }
-  return { start, left };
+  ready.slice(room).forEach(() => leave(room ? 'one run starts per pass' : 'the computer has no headroom now'));
+  return { start: ready.slice(0, room), ready, left };
 }
 
 /** What the triage step sorted here: Map handoff_id → { outcome, then, reason } (harness/triage-open-work.mjs writes it). */
@@ -739,7 +757,11 @@ export function tailOf(file, bytes) {
   } finally { closeSync(fd); }
 }
 
-const localDay = iso => { const at = new Date(iso); return `${at.getFullYear()}-${at.getMonth() + 1}-${at.getDate()}`; };
+// Marks name once in folder (an exclusive create): true the first time, false after.
+function markOnce(folder, name) {
+  mkdirSync(folder, { recursive: true });
+  try { closeSync(openSync(join(folder, `${makeHashCodeHexFromBytes(Buffer.from(name)).replace(/^1f:/, '')}.mark`), 'wx')); return true; } catch { return false; }
+}
 
 /** Where each chat named by the open work lives on this computer, and whether it has been idle long enough. */
 export function findChats(settings, sourceIds, nowMs) {
@@ -893,7 +915,7 @@ function endLogin(auth, job, log, records) {
   }
 }
 
-export async function runPass({ settings, call, computer, log = () => {}, now = () => new Date(), spawnRun = spawn, knownAgents = null, onlyHandoffId = null, alreadyPublished = false, listed = null, locate = resolveProgram, checkConnection = preflightTrillion }) {
+export async function runPass({ settings, call, computer, log = () => {}, now = () => new Date(), spawnRun = spawn, knownAgents = null, onlyHandoffId = null, alreadyPublished = false, listed = null, locate = resolveProgram, checkConnection = preflightTrillion, measure = measureHeadroom }) {
   const folder = home(settings.state_folder);
   const records = startedRecords(folder);
   const ai = chosenAi(settings);
@@ -1019,9 +1041,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     if (await releaseHeld(call, settings, record)) { records.update(record.handoff_id, { release_pending: false, released_at: nowIso }); log({ did: 'released', handoff_id: record.handoff_id }); }
   }
   const current = records.all();
-  // The person's own words are not counted toward daily_cap (plan), so their runs are not counted here either.
-  const today = [...current.values(), ...records.history()].filter(record => record.pid && !record.own && localDay(record.started_at) === localDay(nowIso)).length;
-  const running = [...current.values()].filter(record => !record.ended_at || record.claim_pending).length;
+  const headroom = measure();
   const chats = findChats(settings, new Set(selected.map(item => turnOf(settings, item) ?? item.input?.arrived?.source_id).filter(Boolean)), now().getTime());
   // What the triage step (harness/triage-open-work.mjs) sorted, when this computer sorts work before running it.
   const triaged = settings.triage && !call.tasks ? readTriaged(folder) : null;
@@ -1045,8 +1065,12 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
   }
   if (programChanged) await republish();
   const liveChats = liveActorChats(settings, new Set(selected.flatMap(item => item.assignees ?? [])), now().getTime());
-  const planned = plan({ open: selected, agents, settings, started: new Map([...current].filter(([id]) => !attempts.has(id))), today, running, chats, agent_id, computer, now: nowIso, triaged, runnable, liveChats });
-  log({ did: 'planned', open: selected.length, starting: planned.start.map(job => job.handoff_id), left: planned.left });
+  const planned = plan({ open: selected, agents, settings, started: new Map([...current].filter(([id]) => !attempts.has(id))), headroom, chats, agent_id, computer, now: nowIso, triaged, runnable, liveChats });
+  log({ did: 'planned', open: selected.length, headroom, starting: planned.start.map(job => job.handoff_id), left: planned.left });
+  // A workflow step with no asks is left for its workflow's owner, and said once: its mark in the state folder's unasked/.
+  for (const item of selected.filter(row => unaskedStep(row, settings))) {
+    if (markOnce(join(folder, 'unasked'), item.handoff_id)) log({ did: 'left a workflow step with no asks for its owner', handoff_id: item.handoff_id, title: item.title ?? null });
+  }
   // The card is what makes this taker addressable (give --to refuses an id the store holds no record for) and ready (its
   // live.seen_at): it is published before work starts, and on any pass where it is older than card.refresh_minutes. Published
   // only when work started, a new computer could never be handed its first work: the always-on's taker planned every minute
@@ -1133,7 +1157,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     // A job this computer already started keeps its record; the login taken for it is let go at once, never held until it
     // goes stale (Nov 22 2026, 5:45 AM CST: one such login stayed locked with no run for its whole stale time).
     const actingFor = job.acting_for ?? null;
-    if (!records.claim({ handoff_id: job.handoff_id, mode: job.mode, source_id: job.fresh ? null : job.source_id ?? null, agent_id: job.agent_id, started_at: nowIso, attempt: attempts.get(job.handoff_id) ?? 1, request_key: randomUUID(), ...(actingFor ? { acting_for: actingFor } : {}), ...(job.job_contract ? { job_contract: job.job_contract } : {}), executor_starts: job.executor_starts, ...(job.own ? { own: true } : {}) })) { log({ did: 'already started here', handoff_id: job.handoff_id }); endLogin(auth, job, log, records); continue; }
+    if (!records.claim({ handoff_id: job.handoff_id, mode: job.mode, source_id: job.fresh ? null : job.source_id ?? null, agent_id: job.agent_id, started_at: nowIso, attempt: attempts.get(job.handoff_id) ?? 1, request_key: randomUUID(), ...(actingFor ? { acting_for: actingFor } : {}), ...(job.job_contract ? { job_contract: job.job_contract } : {}), executor_starts: job.executor_starts })) { log({ did: 'already started here', handoff_id: job.handoff_id }); endLogin(auth, job, log, records); continue; }
     // A claim and a turn are taken by this computer before they run; a chat's handed work is taken by the chat itself.
     if (job.mode === 'claim' || job.mode === 'turn') {
       let taken;
@@ -1600,7 +1624,7 @@ export function takerCard(settings, computer = computerName(), now = new Date().
     name: fill(settings.agent_name, { ai: ai.label, computer }),
     description: [fill(settings.agent_description, { ai: ai.label, computer }), ...lines].join(' '),
     harness: ai.label, where: computer, takes_work: true,
-    capacity: { max_concurrent: settings.max_concurrent, ttl_minutes: 60, ...(resting.length ? { resting, all_resting } : {}), ...(troubled.length ? { trouble: troubled } : {}) },
+    capacity: { headroom: settings.headroom, ttl_minutes: 60, ...(resting.length ? { resting, all_resting } : {}), ...(troubled.length ? { trouble: troubled } : {}) },
     delivery: { stream: true },
   };
 }

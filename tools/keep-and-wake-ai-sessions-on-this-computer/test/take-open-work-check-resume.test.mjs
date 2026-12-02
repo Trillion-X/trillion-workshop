@@ -11,13 +11,15 @@ import { join } from 'node:path';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import { ANSWER_CHECK, finishFromAnswer, parkedByAnOlderCheck, resultFileOf, runPass, startedRecords } from '../harness/take-open-work.mjs';
 import settingsFile from '../harness/take-open-work.json' with { type: 'json' };
+// Headroom always met.
+const OPEN = { most_load_per_core: Infinity, least_free_memory_bytes: 0 };
 
 const NOW = '2026-11-22T13:00:00.000Z';
 const ME = 'ai:take-open-work-mac';
 const OLD = '1f:' + '0'.repeat(64);
 const KEYWORD = 'The run\'s result does not match the step\'s answer shape (the step\'s submit names the keyword "minItems", which this computer does not check), so the task is given back; it is not finished.';
 const NO_LINKS = 'The run\'s result does not match the step\'s answer shape (The run input holds only a fact, with no links), so the task is given back; it is not finished.';
-const settings = { ...settingsFile, max_concurrent: 1, use_ai: 'claude', ai_order: ['claude'], working_folder: '/work', triage: undefined, work_mcp: undefined };
+const settings = { ...settingsFile, headroom: OPEN, use_ai: 'claude', ai_order: ['claude'], working_folder: '/work', triage: undefined, work_mcp: undefined };
 
 test('the answer check has a BLAKE3 identity of its own bytes', () => {
   assert.match(ANSWER_CHECK, /^1f:[0-9a-f]{64}$/);

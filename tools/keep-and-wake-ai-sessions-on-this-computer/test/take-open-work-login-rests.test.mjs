@@ -13,6 +13,9 @@ import { acquireAiAuth, restingLogins } from '../harness/ai-auth.mjs';
 import { keepRunValues } from '../harness/vault-value.mjs';
 import { chosenAi, parkedOnlyByLimits, plan, restOf, restsByLogin, runPass, startedRecords, takerCard } from '../harness/take-open-work.mjs';
 import settingsFile from '../harness/take-open-work.json' with { type: 'json' };
+// Headroom always met and a measurement that meets any limit above no load.
+const OPEN = { most_load_per_core: Infinity, least_free_memory_bytes: 0 };
+const MEASURED = { load_per_core: 0, free_memory_bytes: Infinity };
 
 const NOW = '2026-11-22T11:00:00.000Z';
 const LATER = '2026-11-25T03:00:00.000Z';
@@ -20,7 +23,7 @@ const SOONER = '2026-11-23T23:00:00.000Z';
 const POOL = { claude_env: 'CLAUDE_CODE_OAUTH_TOKEN', claude_token_names: ['login-5', 'login-1'] };
 const VAULT = { from: 'run mounts' };
 keepRunValues({ 'login-5': 'value-five', 'login-1': 'value-one', 'login-2': 'value-two' });
-const settings = { ...settingsFile, max_concurrent: 1, use_ai: 'claude', ai_order: ['claude'], working_folder: '/work', triage: undefined, work_mcp: undefined, vault: VAULT, ai_auth: { claude: POOL } };
+const settings = { ...settingsFile, headroom: OPEN, use_ai: 'claude', ai_order: ['claude'], working_folder: '/work', triage: undefined, work_mcp: undefined, vault: VAULT, ai_auth: { claude: POOL } };
 const located = name => `/fake/bin/${name}`;
 const job = id => ({ handoff_id: id, state: 'open', status: 'open', to_agent: null, input: {}, handed_at: '2026-11-22T10:00:00.000Z', hold_until: null });
 
@@ -128,7 +131,7 @@ test('a job already started here lets go of the login it was given at once, so t
   records.update('h1', { ended_at: NOW, limit_hit: true });
   const lines = [];
   const call = async path => (path === '/handoffs/open-page' ? { work: [job('h1'), job('h2')], agents: [], next_after: null } : {});
-  const pass = await runPass({ locate: located, settings: { ...settings, max_concurrent: 1, state_folder: folder, resting: {}, resting_because: {} }, call, computer: 'Mac', spawnRun: () => { throw new Error('must not start'); }, now: () => new Date(NOW), log: entry => lines.push(entry) });
+  const pass = await runPass({ locate: located, settings: { ...settings, headroom: OPEN, state_folder: folder, resting: {}, resting_because: {} }, call, computer: 'Mac', spawnRun: () => { throw new Error('must not start'); }, now: () => new Date(NOW), log: entry => lines.push(entry) });
   await Promise.all(pass.runs);
   // Not admitted for another attempt yet, it is left in the plan and never takes the only slot from the next job.
   const planned = lines.find(entry => entry.did === 'planned');
@@ -188,7 +191,7 @@ test('the taker resumes, as itself, work it parked only because its runs met spe
 test('with take_unassigned_when empty, a task handed to nobody is not taken; one naming this taker is', () => {
   assert.deepEqual(settings.tasks.take_unassigned_when, [], 'the shipped settings take no unassigned work');
   const open = [{ ...job('nobody'), task: true, assignees: [] }, { ...job('mine'), task: true, assignees: ['ai:take-open-work-mac'] }];
-  const { start } = plan({ open, agents: [], settings, started: new Map(), today: 0, running: 0, chats: new Map(), agent_id: 'ai:take-open-work-mac', computer: 'Mac', now: NOW });
+  const { start } = plan({ open, agents: [], settings, started: new Map(), headroom: MEASURED, chats: new Map(), agent_id: 'ai:take-open-work-mac', computer: 'Mac', now: NOW });
   assert.deepEqual(start.map(item => item.handoff_id), ['mine']);
 });
 
