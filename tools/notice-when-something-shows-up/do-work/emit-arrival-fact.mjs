@@ -713,6 +713,10 @@ async function startWaiter({ carrier, resolved, signal, nowMs, onWriteOutcome, c
     keepState: (state) => carrier.keepState?.(emitted.address_label, state, declared.waiter_ref),
     durableState: carrier.durableState,
     durableParityCapture: carrier.durableParityCapture,
+    // A pass the mechanism sees as not ok, or ok, without a fact to tell (a linked device whose session does not open):
+    // counted the same as a not_ok transition (do-work/waiter-health.mjs), never told as a fact of its own.
+    notOk: (report) => health.notOk(report),
+    ok: () => health.ok(),
     // A folder of this waiter's own that outlasts the run, when the carrier keeps one (a linked device's session lives
     // there); null otherwise.
     folder: carrier.folderFor ? carrier.folderFor(declared.waiter_ref) : null,

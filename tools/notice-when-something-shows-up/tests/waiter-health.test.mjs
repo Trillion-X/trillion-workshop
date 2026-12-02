@@ -12,7 +12,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { runResidentEmitter } from '../do-work/emit-arrival-fact.mjs';
 import { describeMechanism as describeLists } from '../do-work/mechanisms/service-lists.mjs';
-import { linkChange, unlinkedSince } from '../do-work/mechanisms/whatsapp-linked-device.mjs';
+import { linkChange, unlinkedSince, watchForTransitions } from '../do-work/mechanisms/whatsapp-linked-device.mjs';
 import { engineCarrier } from '../do-work/tell-the-engine.mjs';
 import { healthBounds, OK_AGAIN, STAYS_NOT_OK, waiterHealth, WAITER_HEALTH } from '../do-work/waiter-health.mjs';
 
@@ -143,6 +143,28 @@ test('WhatsApp: a pairing code is a not-ok pass since the logout its state keeps
   assert.equal(code.not_ok.since, T0);
   assert.equal(linkChange(own, { state: 'logged_out' }, '2026-11-20T01:26:50.250Z').not_ok.since, T0);
   assert.equal(linkChange(own, { state: 'connected', account: '1' }, 'x').not_ok, undefined, 'linked is ok');
+});
+
+test('WhatsApp: a linked session that does not open is a not-ok pass once a minute; a logout before the last linking is over', async () => {
+  assert.equal(unlinkedSince({ told: ['link:logged_out:2026-11-20T01:26:50.250Z'], linked_at: '2026-11-20T02:27:14.854Z' }), null);
+  const said = [];
+  let ok = 0;
+  let clock = Date.parse('2026-12-01T22:00:00.000Z');
+  const controller = new AbortController();
+  const connection = { status: () => ({ state: 'offline', linked: true, logged_out: false }), start: async () => ({ carried: false, why: 'the linked connection did not open' }), stop() {} };
+  const watching = watchForTransitions({ phone: '15555550100', where: 'whatsapp' }, {
+    signal: controller.signal, folder: tempFolder(path.join(tmpdir(), 'noticer-wa-')), state: { told: [], linked_at: '2026-11-20T02:27:14.854Z' },
+    connectionOf: () => connection, now: () => clock, look_ms: 1, proxy: null,
+    onTransition: async () => true, notOk: async (report) => { said.push(report); }, ok: async () => { ok += 1; },
+  });
+  for (let step = 0; step < 50 && said.length < 2; step++) { await new Promise(resolve => setTimeout(resolve, 5)); clock += 20_000; }
+  controller.abort();
+  await watching;
+  assert.ok(said.length >= 2);
+  assert.equal(said[0].state, 'not_open');
+  assert.equal(said[0].since, null, 'the Nov 19 logout was before the Nov 19 linking');
+  assert.match(said[0].detail, /does not open/);
+  assert.equal(ok, 0);
 });
 
 test('WhatsApp through the emitter: the first pairing code after the logout tells the stuck fact; linking again tells it ok', async () => {

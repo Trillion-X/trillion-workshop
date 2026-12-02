@@ -6,7 +6,8 @@
     "workflow:keep-media-edits-and-versions"
   ],
   "tools": [
-    "tool:run-workflow-definition"
+    "tool:run-workflow-definition",
+    "tool:merge-changes-from-branches"
   ],
   "instructions": [
     "1. Keep the store's login in your vault under a name you choose, and say where the store is and how it is spoken to.",

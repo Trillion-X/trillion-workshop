@@ -214,14 +214,21 @@ export function changesOf(event, data, context) {
 }
 
 /** Since when this linked device is not linked, as the waiter's own state says (ms, or null): the time it was logged out,
- *  kept as `unlinked_at`, or for a state kept before that was kept, the newest logged-out key it told. */
+ *  kept as `unlinked_at`, or for a state kept before that was kept, the newest logged-out key it told. A logout before the
+ *  last linking (`linked_at`) is over: it says nothing of now. */
 export function unlinkedSince(state) {
   const kept = Date.parse(state?.unlinked_at ?? "");
   if (Number.isFinite(kept)) return kept;
   const told = (state?.told ?? []).filter((key) => typeof key === "string" && key.startsWith("link:logged_out:")).map((key) => Date.parse(key.slice("link:logged_out:".length)));
   const found = told.filter(Number.isFinite);
-  return found.length ? Math.max(...found) : null;
+  const last = found.length ? Math.max(...found) : null;
+  const linked = Date.parse(state?.linked_at ?? "");
+  return last !== null && !(Number.isFinite(linked) && linked > last) ? last : null;
 }
+
+/** How often a session that does not open is said as a not-ok pass (waiter-health.mjs), at most: the loop looks every
+ *  look_ms (2 s), and one pass a minute is what a person reads as "every pass". */
+export const NOT_OPEN_PASS_MS = 60_000;
 
 /** The fact a linking step is told as: a phone code while one is open, then linked or logged out. A code or a logout is a
  *  pass that is not ok (`not_ok`, do-work/waiter-health.mjs): WhatsApp does not take this device until the person links it
@@ -328,8 +335,11 @@ export async function watchForTransitions(settings, handlers) {
   // A pairing told a code: the first time the socket then opens registered, however long after the code's window (WhatsApp
   // restarts the socket with 515 once the code is entered), linking is told, once.
   let pairing = false;
+  let notOpenSaidAt = null;
   const linked = async () => {
     state = { ...state, linked_at: state.linked_at ?? new Date(now()).toISOString(), unlinked_at: null };
+    notOpenSaidAt = null;
+    await handlers.ok?.();
     if (!pairing) return;
     pairing = false;
     await tell(linkChange(own, { state: "connected", account: connection.status().account }, new Date(now()).toISOString()));
@@ -352,7 +362,15 @@ export async function watchForTransitions(settings, handlers) {
           await linked();
           if (first) await handlers.keepState?.(state);
         }
-        if (!started.carried) await wait(look, signal);
+        if (!started.carried) {
+          // A linked session that does not open tells no fact, so without this a dead link is silent for ever (Nov 25 to
+          // Dec 1 2026: the Mac's waiter looped here, telling nothing, while no message came in).
+          if (notOpenSaidAt === null || now() - notOpenSaidAt >= NOT_OPEN_PASS_MS) {
+            notOpenSaidAt = now();
+            await handlers.notOk?.({ state: "not_open", detail: `WhatsApp holds a linked session on this computer, but it does not open (${started.why ?? "no reason given"}). Link it again from the phone: WhatsApp > Settings > Linked devices.`, since: unlinkedSince(state) });
+          }
+          await wait(look, signal);
+        }
         continue;
       }
       if (!own.phone) throw Object.assign(new Error("WhatsApp is not linked for this waiter and it names no phone to ask a code for."), { reason: "not-linked-and-no-phone" });
