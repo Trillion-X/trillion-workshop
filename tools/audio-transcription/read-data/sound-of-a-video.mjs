@@ -86,6 +86,36 @@ function trackStarts(moov) {
   return starts;
 }
 
+// An MPEG-4 descriptor at `at`: its tag, where its body starts, and where it ends (the length is 1 to 4 bytes of 7 bits).
+function descriptor(buf, at, end) {
+  if (at + 2 > end) return null;
+  const tag = buf[at];
+  let len = 0, p = at + 1;
+  for (let i = 0; i < 4 && p < end; i += 1) { const b = buf[p++]; len = (len << 7) | (b & 0x7f); if (!(b & 0x80)) break; }
+  return { tag, body: p, end: Math.min(p + len, end) };
+}
+
+// The AudioSpecificConfig of an esds box, found by walking its descriptors by their lengths: ES_Descriptor (tag 3),
+// then DecoderConfigDescriptor (tag 4), then DecoderSpecificInfo (tag 5). A 0x05 byte can sit inside the earlier
+// descriptors' fields (an ES id, a bit rate), so the first 0x05 after the header is not the tag.
+export function audioSpecificConfig(buf, esds) {
+  const es = descriptor(buf, esds.body + 4, esds.end); // after the box's version and flags
+  if (!es || es.tag !== 0x03) return null;
+  const flags = buf[es.body + 2];
+  let at = es.body + 3;
+  if (flags & 0x80) at += 2;                  // depends on another stream: its ES id
+  if (flags & 0x40) at += 1 + buf[at];        // a URL: its length and characters
+  if (flags & 0x20) at += 2;                  // an OCR stream id
+  for (let sub = descriptor(buf, at, es.end); sub; sub = descriptor(buf, sub.end, es.end)) {
+    if (sub.tag !== 0x04) continue;
+    for (let info = descriptor(buf, sub.body + 13, sub.end); info; info = descriptor(buf, info.end, sub.end)) {
+      if (info.tag === 0x05) return buf.subarray(info.body, info.end);
+    }
+    return null;
+  }
+  return null;
+}
+
 // The sound track's sample index: codec, rate, channels, bits, endianness and every chunk's [offset, bytes, samples].
 export function soundTrackIndex(moov) {
   const root = { body: 8, end: moov.length };
@@ -117,10 +147,8 @@ export function soundTrackIndex(moov) {
     if (version === 2) { rate = Math.round(moov.readDoubleBE(sd + 24)); channels = moov.readUInt32BE(sd + 32); bits = moov.readUInt32BE(sd + 40); bigEndian = Boolean(moov.readUInt32BE(sd + 44) & 2); }
     let asc = null;
     for (const ext of boxes(moov, extensionsAt, stsd.end)) {
-      if (ext.type === 'esds' || ext.type === 'wave') {
-        const at = moov.indexOf(Buffer.from([0x05]), ext.body + 4); // DecoderSpecificInfo tag
-        if (at > 0 && at < ext.end) { let len = 0, p = at + 1; for (let i = 0; i < 4; i += 1) { const b = moov[p++]; len = (len << 7) | (b & 0x7f); if (!(b & 0x80)) break; } asc = moov.subarray(p, p + len); }
-      }
+      if (ext.type === 'esds') asc = audioSpecificConfig(moov, ext) ?? asc;
+      if (ext.type === 'wave') for (const inner of boxes(moov, ext.body, ext.end)) if (inner.type === 'esds') asc = audioSpecificConfig(moov, inner) ?? asc;
       if (ext.type === 'pcmC') bigEndian = !(moov[ext.body + 4] & 1);
       // QuickTime keeps an in24/in32 track's byte order in an 'enda' atom inside 'wave' (1 = little-endian)
       if (ext.type === 'wave') for (const inner of boxes(moov, ext.body, ext.end)) if (inner.type === 'enda') bigEndian = moov.readUInt16BE(inner.body) === 0;

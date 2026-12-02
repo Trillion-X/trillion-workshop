@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, openSync, readSync, fstatSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { soundOfAVideo, alignedWav } from '../read-data/sound-of-a-video.mjs';
+import { soundOfAVideo, alignedWav, audioSpecificConfig } from '../read-data/sound-of-a-video.mjs';
 
 let ffmpeg = true;
 try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); } catch { ffmpeg = false; }
@@ -54,6 +54,18 @@ for (const [name, codec, late] of [['aac.mp4', 'aac', 0], ['aac-late.mp4', 'aac'
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 }
+
+test('the AAC config is found by walking the esds descriptors, not by the first 0x05 byte', () => {
+  // ES_Descriptor (3) with ES id 0x0005, DecoderConfigDescriptor (4) whose bit rates hold 0x05 bytes, DecoderSpecificInfo (5)
+  const config = [0x12, 0x10];
+  const decoderSpecific = [0x05, config.length, ...config];
+  const decoderConfig = [0x04, 13 + decoderSpecific.length, 0x40, 0x15, 0x00, 0x05, 0x05, 0x00, 0x05, 0x05, 0x05, 0x00, 0x05, 0x05, 0x05, ...decoderSpecific];
+  const sl = [0x06, 1, 0x02];
+  const es = [0x03, 3 + decoderConfig.length + sl.length, 0x00, 0x05, 0x00, ...decoderConfig, ...sl];
+  const body = Buffer.from([0, 0, 0, 0, ...es]);
+  const box = Buffer.concat([Buffer.from([0, 0, 0, 8 + body.length]), Buffer.from('esds'), body]);
+  assert.deepEqual([...audioSpecificConfig(box, { body: 8, end: box.length })], config);
+});
 
 test('a file that is not MP4 or QuickTime is refused by name', async () => {
   const bytes = Buffer.from('not a video at all, just words');
