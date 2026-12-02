@@ -88,6 +88,24 @@ test('the install line puts the site\'s command on PATH and names its site; run 
   } finally { server.close(); }
 });
 
+test('a separate download site installs the command with its original sign-in identity', async () => {
+  const pages = tempFolder(join('/tmp', 'separate-command-download-'));
+  const server = await serve(pages);
+  const download = 'http://127.0.0.1:' + server.address().port;
+  const signIn = 'https://acme.test';
+  try {
+    writeSitePages(signIn, { ...SITE, download_origin: download }, pages);
+    const home = tempFolder(join('/tmp', 'separate-command-home-'));
+    const bin = join(home, '.local/bin');
+    const ran = await install(download, home, bin + ':/usr/bin:/bin:' + join(process.execPath, '..'));
+    assert.equal(ran.status, 0, ran.stderr);
+    assert.deepEqual(JSON.parse(readFileSync(join(home, '.acmeco/cli', settings.site_file), 'utf8')),
+      { origin: signIn, site_name: SITE.name, cli: SITE.cli });
+    assert.equal(JSON.parse(readFileSync(join(pages, 'cli/client.json'), 'utf8')).client_id, signIn + '/cli/client.json');
+    assert.throws(() => sitePages(signIn, { ...SITE, download_origin: download + '/folder' }), /not an origin/);
+  } finally { server.close(); }
+});
+
 test('with no folder of its own on PATH it adds ~/.local/bin to the shell\'s start file once and says to open a new terminal; a file it did not make is left alone', async () => {
   const pages = tempFolder(join(tmpdir(), 'example-site-'));
   const server = await serve(pages);

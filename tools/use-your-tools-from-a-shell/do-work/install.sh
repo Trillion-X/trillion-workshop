@@ -2,13 +2,13 @@
 # tools/use-your-tools-from-a-shell/do-work/install.sh
 #
 # Purpose
-#   The install line a site gives: `curl -fsSL {origin}/cli/install | sh`. It puts the site's command ({cli}) on this
+#   The install line a site gives: `curl -fsSL {download_origin}/cli/install | sh`. It puts the site's command ({cli}) on this
 #   computer from the site that served it and writes that site, its site and its command to the site file (command.json
 #   `site_file`), so the person then types only `{cli} sign-in`. write-site-pages.mjs fills {origin}, {site_name}, {cli} and {program} from
 #   the serving site's own origin and site row and this tool's settings; this file names no product.
 #
 # Non-negotiable invariants
-#   1. Every file comes from {origin}/cli/program/ over https, named by its files.txt; a file that does not arrive stops the
+#   1. Every file comes from {download_origin}/cli/program/ over https, named by its files.txt; a file that does not arrive stops the
 #      install with nothing half-written: the new program replaces the old one in one rename.
 #   2. No address, setting or flag is asked of the person. The link goes where this command's link already is, else in
 #      ~/.local/bin, never in another program's folder; ~/.local/bin is added to the shell's own start file when it is not on
@@ -21,6 +21,7 @@
 set -eu
 
 origin='{origin}'
+download_origin='{download_origin}'
 site_name='{site_name}'
 cli='{cli}'
 program_file='{program}'
@@ -43,11 +44,11 @@ fi
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/$cli-install.XXXXXX")
 trap 'rm -rf "$work"' EXIT
-curl -fsSL "$origin/cli/program/files.txt" -o "$work/files.txt"
+curl -fsSL "$download_origin/cli/program/files.txt" -o "$work/files.txt"
 while IFS= read -r name; do
   [ -n "$name" ] || continue
   mkdir -p "$work/program/$(dirname "$name")"
-  curl -fsSL "$origin/cli/program/$name" -o "$work/program/$name"
+  curl -fsSL "$download_origin/cli/program/$name" -o "$work/program/$name"
 done < "$work/files.txt"
 chmod 755 "$work/program/$program_file"
 

@@ -5,9 +5,9 @@
 //   Writes the pages a site serves so anyone can put the site's own command on a computer with one line and sign in at that
 //   site: `cli/client.json` (this program's OAuth client document, client-metadata.json), `cli/install` (install.sh) and
 //   `cli/program/` (every file command.json `install.files` names, and files.txt listing them), and the other client
-//   documents command.json `site_clients` names (a tool's own file, at its page). {origin} in each is the
-//   site's own origin, and {site_name} and {cli} are the site's name and command word, read from any file of its owner's by JSON Pointer (the same values its sign-in pages
-//   wear), so one site's pages never name another's and this tool names no product.
+//   documents command.json `site_clients` names (a tool's own file, at its page). {origin} is the
+//   sign-in origin. {download_origin} is where the site puts the command, defaulting to the sign-in origin.
+//   {site_name} and {cli} are the site's own name and command word, so the tool names no product.
 //
 //   node write-site-pages.mjs ORIGIN PAGES_FOLDER FILE [NAME_POINTER] [CLI_POINTER]   (pointers default to /name and /cli)
 //
@@ -24,14 +24,17 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 
 /** The pages for `origin` and its site `{ name, cli }`, as [{ page, bytes }] with page relative to the pages folder. */
 export function sitePages(origin, site, { rules = settings, from = HERE } = {}) {
-  const url = URL.canParse(origin) ? new URL(origin) : null;
-  const loopback = url && url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
-  if (!url || (url.protocol !== 'https:' && !loopback) || url.origin !== origin) throw new Error(`${origin} is not an origin (https://host, no path)`);
+  const download = site?.download_origin ?? origin;
+  for (const address of [origin, download]) {
+    const url = typeof address === 'string' && URL.canParse(address) ? new URL(address) : null;
+    const loopback = url?.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
+    if (!url || (url.protocol !== 'https:' && !loopback) || url.origin !== address) throw new Error(`${address} is not an origin (https://host, no path)`);
+  }
   // A site's name is words in any script; only what could break the install line's quoting is refused.
   if (!/^[^\p{C}'"\\`$]{1,64}$/u.test(site?.name ?? '') || site.name.trim() !== site.name) throw new Error('the site\'s name must be words with no quote, backslash, backtick, dollar or control character');
   if (!/^[a-z][a-z0-9-]{0,31}$/.test(site?.cli ?? '')) throw new Error('the site\'s command word must be a plain command name');
-  const values = { origin, site_name: site.name, cli: site.cli, program: rules.install.files[0] };
-  const filled = name => Buffer.from(readFileSync(join(from, name), 'utf8').replace(/\{(origin|site_name|cli|program)\}/g, (whole, key) => values[key]));
+  const values = { origin, download_origin: download, site_name: site.name, cli: site.cli, program: rules.install.files[0] };
+  const filled = name => Buffer.from(readFileSync(join(from, name), 'utf8').replace(/\{(origin|download_origin|site_name|cli|program)\}/g, (whole, key) => values[key]));
   return [
     { page: 'cli/client.json', bytes: filled('client-metadata.json') },
     ...(rules.site_clients?.pages ?? []).map(({ page, file }) => ({ page, bytes: filled(file) })),
