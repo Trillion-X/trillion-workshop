@@ -23,6 +23,8 @@ export function hostOnThisComputer({ cli, timeoutSeconds = 120 } = {}) {
         if (answer.error !== undefined || (answer.exit_code !== undefined && answer.exit_code !== 0)) return reject(new Error(`${tool}: ${typeof answer.error === 'string' ? answer.error : JSON.stringify(answer.error ?? answer).slice(0, 300)}`));
         resolve(answer.result ?? answer);
       });
+      // A command that ends before reading its input closes the pipe: its own answer (or exit) is the result, not an EPIPE crash.
+      child.stdin.on('error', () => {});
       child.stdin.end(JSON.stringify(input));
     }),
   };
