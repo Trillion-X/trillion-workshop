@@ -213,11 +213,15 @@
             },
             "facts": {
               "type": "string",
-              "description": "--facts: a JSON file {sql, database, table} naming the person's measured-facts table (recording_facts) and the command that runs one SQL statement on it. With --files, every span is graded once ever: a span graded before under the same settings is read back (do-work/kept_grades.py)."
+              "description": "--facts: a JSON file {sql, database, table} naming the person's measured-facts table (recording_facts) and the command that runs one SQL statement on it. With --files, every span is graded once ever: a span graded before under the same settings is read back (do-work/kept_grades.py). A span of a stream with no identity is refused."
             },
             "files": {
               "type": "string",
               "description": "--files: a JSON file {keep, read}: keep is run with a file's path added and prints a JSON line with its Files identity; read is run with an identity and a path added and writes the file there."
+            },
+            "stream": {
+              "type": "string",
+              "description": "--stream: a JSON file, the Files stream job of track-and-compare-movement/do-work/files_stream.py ({call, stream_runner, stream_caller, read_cap_gb}). Each span that gives its recording's identity is cut from the shared Files reader by that identity, never from a share link; the result reports files_read_bytes."
             }
           }
         },

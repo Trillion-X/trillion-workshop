@@ -76,7 +76,7 @@ class KeptGrades(unittest.TestCase):
 
     def test_a_second_grade_reads_every_span_back_and_cuts_nothing(self):
         sids, first = self.grade('first')
-        kept = [sid for sid in sids if first[sid]['grade'] in kept_grades.KEPT]
+        kept = list(sids)
         self.assertTrue(kept)
         self.assertEqual(len(self.facts.rows), len(kept))
         self.assertFalse(any(first[sid].get('reused') for sid in sids))
@@ -115,8 +115,12 @@ class KeptGrades(unittest.TestCase):
 
     def test_a_changed_span_is_a_new_part(self):
         s = {'clip': 'c', 'source': 'https://files.example/share/x', 'from': 1, 'to': 2, 'text': 'one two'}
-        self.assertEqual(kept_grades.identity_of(s), 'source:https://files.example/share/x')
+        with self.assertRaises(SystemExit) as refused:
+            kept_grades.identity_of(s)
+        self.assertIn('names no recording identity', str(refused.exception))
         self.assertEqual(kept_grades.identity_of({**s, 'identity': '1f:' + '0' * 64}), '1f:' + '0' * 64)
+        local = kept_grades.identity_of({**s, 'source': os.path.join(self.dir, 'clean.wav')})
+        self.assertRegex(local, r'^1f:[0-9a-f]{64}$')
         self.assertNotEqual(kept_grades.part_of(s), kept_grades.part_of({**s, 'text': 'one three'}))
         self.assertNotEqual(kept_grades.part_of(s), kept_grades.part_of({**s, 'after_start': 2.1}))
         self.assertTrue(kept_grades.part_of(s).startswith('1.000-2.000~'))
@@ -138,6 +142,61 @@ class KeptGrades(unittest.TestCase):
         self.assertEqual(open(back['final_wav'], 'rb').read(), b'final' * 100)
         self.assertEqual(open(os.path.join(work, 'raw', 'c_0.40_5.00.wav'), 'rb').read(), b'raw' * 100)
         self.assertEqual((back['treatment'], back['reused']), ('remastered', True))
+
+    def test_a_clone_is_kept_beside_the_grade_and_read_back(self):
+        span = {'clip': 'c', 'identity': '1f:' + 'a' * 64, 'from': 1.0, 'to': 2.0, 'text': 'x'}
+        memo = kept_grades.Memo({'sql': ['unused'], 'database': 'd', 'table': 't'}, self.files, self.settings, 'clone', False)
+        fp = memo.clone_fp('1f:' + 'b' * 64, 'the reference words')
+        work = os.path.join(self.dir, 'clones', 'work')
+        made = os.path.join(self.dir, 'made.wav')
+        with open(made, 'wb') as f:
+            f.write(b'clone' * 50)
+        refused = {'clone_refused': 'voice not verified', 'speaker_similarity': 0.4}
+        written = memo.keep_clones({'s1': {'cloned_wav': made, 'clone': {'phrases': 2}, 'speaker_similarity': 0.7}, 's2': refused},
+                                   {'s1': span, 's2': {**span, 'from': 3.0, 'to': 4.0}}, fp)
+        self.assertEqual(written, 2)
+        back = memo.clones({'s1': span, 's2': {**span, 'from': 3.0, 'to': 4.0}}, fp, work)
+        self.assertEqual(open(back['s1']['cloned_wav'], 'rb').read(), b'clone' * 50)
+        self.assertEqual((back['s1']['clone'], back['s1']['speaker_similarity']), ({'phrases': 2}, 0.7))
+        self.assertEqual(back['s2'], refused)
+        self.assertEqual(memo.clones({'s1': span}, memo.clone_fp('1f:' + 'c' * 64, 'other'), work), {}, 'another reference clones again')
+
+    def test_spans_named_by_identity_are_cut_from_the_stream(self):
+        class Stream:
+            base = 'http://127.0.0.1:9/'
+        unique = {'a': {'identity': '1f:' + 'd' * 64, 'from': 0, 'to': 1}, 'b': {'source': '/x.wav', 'from': 0, 'to': 1}}
+        grader.streamed(unique, Stream())
+        self.assertEqual(unique['a']['source'], 'http://127.0.0.1:9/1f:' + 'd' * 64)
+        self.assertEqual(unique['b']['source'], '/x.wav')
+        with self.assertRaises(SystemExit):
+            grader.streamed({'a': {'identity': '1f:' + 'd' * 64}}, None)
+
+    @unittest.skipUnless(__import__('importlib.util').util.find_spec('mlx_audio'), 'clone_speech needs mlx-audio')
+    def test_cloning_adds_to_the_graded_set_and_refuses_a_span_not_graded(self):
+        measured_facts.run_sql = self.saved
+        out = os.path.join(self.dir, 'graded-set')
+        settings = os.path.join(HERE, 'settings-for-synthetic-speech.json')
+        spans = os.path.join(self.dir, 'spans.json')
+        grade = subprocess.run([sys.executable, os.path.join(HERE, '..', 'do-work', 'grade_and_repair_speech.py'), 'grade', '--spans', spans,
+                                '--settings', settings, '--out', out], capture_output=True, text=True)
+        self.assertEqual(grade.returncode, 0, grade.stderr)
+        everything = json.load(open(spans))['spans']
+        one = os.path.join(self.dir, 'one-span.json')
+        with open(one, 'w') as f:
+            json.dump({'spans': everything[:1]}, f)
+        clone = lambda spans_file: subprocess.run([sys.executable, os.path.join(HERE, '..', 'do-work', 'clone_speech.py')], input=json.dumps(
+            {'input': spans_file, 'settings': settings, 'output': out, 'reference': os.path.join(self.dir, 'clean.wav'), 'reference_text': 'x'}),
+            capture_output=True, text=True)
+        before = set(json.load(open(os.path.join(out, 'grades.json')))['spans'])
+        ran = clone(one)
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertEqual(set(json.load(open(os.path.join(out, 'grades.json')))['spans']), before, 'no graded span was dropped')
+        other = os.path.join(self.dir, 'other-span.json')
+        with open(other, 'w') as f:
+            json.dump({'spans': [{**everything[0], 'from': 1.0}]}, f)
+        refused = clone(other)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn('did not grade', refused.stderr)
 
     def test_no_memo_without_both_stores(self):
         self.assertIsNone(kept_grades.Memo.of(None, 'files.json', self.settings, 'grade', False))

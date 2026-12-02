@@ -14,10 +14,13 @@ remastered cut, or the cloned cut) and DIR/grades.json. Each audio file carries 
 The spans' cuts are read at once, `--width` at a time (8 when not given): each cut of a byte stream
 waits on the store, not on this computer (Dec 2 2026: 13 cuts one after another took 8 min of a 8 min 22 s grade).
 
+With `--stream` (a JSON file: the Files stream job of files_stream.py, {call, stream_runner, stream_caller, read_cap_gb}) every
+span is cut by its `identity` from the shared Files reader, never from a share link, and the bytes it read are reported.
 With `--facts` and `--files` every span is graded once ever (see kept_grades.py): a span already graded under the same
 settings is read back from the person's rows and Files instead of being cut, measured and remastered again.
 """
 import argparse
+import contextlib
 import json
 import os
 import shutil
@@ -32,6 +35,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "read-data"))
 import gap_duck  # noqa: E402
 import grade_rules  # noqa: E402
 import kept_grades  # noqa: E402
+import files_stream  # noqa: E402  (beside measured_facts, put on the path by kept_grades)
 import measure  # noqa: E402
 import reading  # noqa: E402
 import settings as settings_file  # noqa: E402
@@ -175,15 +179,38 @@ def remaster(sids, unique, state, work, t, dfn_python):
               "words_uncertain" if st["words_uncertain"] else "", flush=True)
 
 
+@contextlib.contextmanager
+def open_stream(stream_path, spans_path, out):
+    """The shared Files reader for every identity of the spans file (files_stream.FilesStreams), or None without --stream."""
+    if not stream_path:
+        yield None
+        return
+    identities = [s["identity"] for s in json.load(open(spans_path))["spans"] if s.get("identity")]
+    job = {**json.load(open(stream_path)), "work": work_dir(out)}
+    os.makedirs(job["work"], exist_ok=True)
+    with files_stream.FilesStreams(job, [{"path": i, "identity": i} for i in dict.fromkeys(identities)]) as stream:
+        yield stream
+
+
 def width_of(given=None):
     """How many cuts (and kept-file reads and writes) run at once: --width, else 8."""
     return max(1, int(given or 8))
 
 
-def run(stage, spans_path, out, t, dfn_python, width=None, memo=None):
+def streamed(unique, stream):
+    """Every span with an identity is cut from the Files stream; a span with neither a stream nor a source is refused."""
+    for sid, s in unique.items():
+        if stream is not None and s.get("identity"):
+            s["source"] = stream.base + s["identity"]
+        elif "source" not in s:
+            raise SystemExit(f"span {sid} names only its identity: give --stream so it is read from Files")
+
+
+def run(stage, spans_path, out, t, dfn_python, width=None, memo=None, stream=None):
     """Grade (and, for `all`, remaster) every span of the spans file. Returns the unique spans in file order and the state.
     With a memo (kept_grades.Memo), a span graded before under the same settings is read back, not graded again."""
     unique = spans_file.load_spans(spans_path)
+    streamed(unique, stream)
     work = work_dir(out)
     os.makedirs(work, exist_ok=True)
     state = json.load(open(state_path(out))) if os.path.exists(state_path(out)) else {}
@@ -207,7 +234,7 @@ def run(stage, spans_path, out, t, dfn_python, width=None, memo=None):
         st["grade"], st["reasons"] = grade_rules.grade_raw(st["raw"], t)
         st["treatment"] = "as-is" if st["grade"] == "good" else None
         st["final_wav"] = raw if st["grade"] == "good" else None
-        for stale in ("remastered", "remaster_choice", "remaster_candidates", "regrade_reasons", "words_uncertain", "kept_grade", "reused"):
+        for stale in ("remastered", "remaster_choice", "remaster_candidates", "regrade_reasons", "words_uncertain", "kept_grade", "reused", "reused_clone"):
             st.pop(stale, None)
         print(sid, st["grade"], flush=True)
     if stage == "all":
@@ -218,7 +245,7 @@ def run(stage, spans_path, out, t, dfn_python, width=None, memo=None):
     return list(unique), state
 
 
-def write_result(out, sids, state, t, groups=None):
+def write_result(out, sids, state, t, groups=None, read_bytes=None):
     audio = os.path.join(out, "audio")
     shutil.rmtree(audio, ignore_errors=True)
     os.makedirs(audio)
@@ -246,7 +273,8 @@ def write_result(out, sids, state, t, groups=None):
     json.dump(result, open(os.path.join(out, "grades.json"), "w"), indent=1)
     write_groups(out, groups, result)
     reused = sum(1 for sid in sids if state[sid].get("reused"))
-    print(json.dumps({"result": {"grades": os.path.join(out, "grades.json"), "counts": counts, "reused": reused}}))
+    print(json.dumps({"result": {"grades": os.path.join(out, "grades.json"), "counts": counts, "reused": reused,
+                                 **({"files_read_bytes": read_bytes} if read_bytes is not None else {})}}))
 
 
 def write_groups(out, groups, result):
@@ -270,8 +298,11 @@ if __name__ == "__main__":
     ap.add_argument("--width", type=int, help="how many cuts run at once (default 8)")
     ap.add_argument("--facts", help="the person's measured-facts store as JSON {sql, database, table} (with --files: grade each span once ever)")
     ap.add_argument("--files", help="the commands that keep a file in Files and read one back, as JSON {keep, read} (see kept_grades.py)")
+    ap.add_argument("--stream", help="the Files stream job as JSON {call, stream_runner, stream_caller, read_cap_gb}: spans are cut by identity")
     a = ap.parse_args()
     settings = settings_file.from_arguments(a)
-    memo = kept_grades.Memo.of(a.facts, a.files, settings, a.stage, bool(a.deepfilternet_python))
-    write_result(a.out, *run(a.stage, a.spans, a.out, settings, a.deepfilternet_python, a.width, memo), settings,
-                 json.load(open(a.spans)).get("groups"))
+    with open_stream(a.stream, a.spans, a.out) as stream:
+        memo = kept_grades.Memo.of(a.facts, a.files, settings, a.stage, bool(a.deepfilternet_python), stream)
+        sids, state = run(a.stage, a.spans, a.out, settings, a.deepfilternet_python, a.width, memo, stream)
+        read = int(stream.status().get("read_bytes") or 0) if stream else None
+    write_result(a.out, sids, state, settings, json.load(open(a.spans)).get("groups"), read)

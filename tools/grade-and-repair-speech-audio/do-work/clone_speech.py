@@ -14,6 +14,11 @@ whisper-read (zero word errors against its words), stretched with atempo to the 
 stretch must stay within settings clone_phrase_stretch_max or the take is refused) and laid at the original offset. So the cloned span has
 the original length and every phrase starts where it started. A span passes only with zero word errors over the whole
 span. Kept spans are marked cloned:true in grades.json.
+
+grades.json keeps every span the grade wrote: the clones are added to that set, never written over it, and a span of the
+spans file the grade did not grade is refused. With "facts", "files" and "stream" (the grader's --facts, --files and --stream
+files) each clone, or its refusal, is kept as a speech-clone fact of its span (kept_grades.py) and a later clone of the same
+span with the same reference and settings reads it back instead of cloning again.
 """
 import json
 import os
@@ -32,6 +37,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "read-data"))
 
 import grade_and_repair_speech as grader  # noqa: E402
+import kept_grades  # noqa: E402
 import measure  # noqa: E402
 from phrases import phrases  # noqa: E402
 import reading  # noqa: E402
@@ -83,7 +89,8 @@ if __name__ == "__main__":
     try:
         request = json.load(sys.stdin)
         a = SimpleNamespace(spans=request["input"], out=request["output"], reference=request["reference"],
-                            reference_text=request["reference_text"], tries=int(request.get("tries", 6)))
+                            reference_text=request["reference_text"], tries=int(request.get("tries", 6)),
+                            facts=request.get("facts"), files=request.get("files"), stream=request.get("stream"))
         settings_path = request["settings"]
     except (ValueError, KeyError, TypeError, AttributeError) as error:
         raise SystemExit("the step input is one JSON object {input (the spans file the grade was made from), settings, output (the folder "
@@ -97,12 +104,27 @@ if __name__ == "__main__":
     if missing:
         raise SystemExit(f"the grades name clone spans that {a.spans} does not hold: {', '.join(missing)}. Give the spans file the "
                          "grade was made from (`input`), or grade again from this spans file; nothing was cloned")
-    model = load_model(t["clone_model"])
+    grades_path = os.path.join(a.out, "grades.json")
+    graded = list(json.load(open(grades_path))["spans"]) if os.path.exists(grades_path) else list(unique)
+    ungraded = [sid for sid in unique if sid not in graded]
+    if ungraded:
+        raise SystemExit(f"{a.spans} holds spans the grade in {a.out} did not grade: {', '.join(ungraded)}. Grade them first; "
+                         "nothing was cloned")
     out_dir = os.path.join(grader.work_dir(a.out), "clone")
     os.makedirs(out_dir, exist_ok=True)
     tmp = os.path.join(out_dir, "tmp")
+    todo = {sid: unique[sid] for sid, st in state.items() if sid in unique and st["grade"] == "clone" and not st.get("cloned_wav")}
+    memo = clone_fp = None
+    with grader.open_stream(a.stream, a.spans, a.out) as stream:
+        memo = kept_grades.Memo.of(a.facts, a.files, t, "clone", False, stream)
+        if memo and todo:
+            clone_fp = memo.clone_fp(kept_grades.identity_of({"source": a.reference}), a.reference_text)
+            for sid, fields in memo.clones(todo, clone_fp, grader.work_dir(a.out)).items():
+                state[sid].update(fields, reused_clone=True)
+                print(sid, "clone kept before:", "cloned" if fields.get("cloned_wav") else fields.get("clone_refused"), flush=True)
+    model = load_model(t["clone_model"]) if any(not state[sid].get("reused_clone") for sid in todo) else None
     for sid, st in state.items():
-        if st["grade"] != "clone" or st.get("cloned_wav"):
+        if sid not in todo or st.get("reused_clone"):
             continue
         sim = speaker_check.similarity(a.reference, os.path.join(grader.work_dir(a.out), "raw", f"{sid}.wav"))
         st["speaker_similarity"] = round(sim, 3)
@@ -147,5 +169,9 @@ if __name__ == "__main__":
                            "phrases": len(ratios), "stretch_min": round(min(ratios), 3), "stretch_max": round(max(ratios), 3),
                            "duration_seconds": round(total - 2 * h, 3)}
             st["clone_measure"] = measure.measure(out, [])
+    if memo and todo:
+        made = {sid: state[sid] for sid in todo if not state[sid].get("reused_clone")
+                and (state[sid].get("cloned_wav") or state[sid].get("clone_refused"))}
+        memo.keep_clones(made, todo, clone_fp)
     json.dump(state, open(grader.state_path(a.out), "w"), indent=1)
-    grader.write_result(a.out, list(unique), state, t)
+    grader.write_result(a.out, graded, state, t)

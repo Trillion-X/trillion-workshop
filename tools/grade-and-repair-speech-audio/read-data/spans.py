@@ -3,6 +3,8 @@
 A JSON object with a `spans` list. Each span has `clip`, `source`, `from`, `to`, `text` and, optionally, `words`
 (a list of `text`, `start`, `end`).
 
+`identity` (optional) is the recording's content identity (1f:...): with a Files stream (the grader's --stream) the span
+is cut from that stream and needs no `source`, and its grade is kept under it (kept_grades.py).
 `clip` names the recording, `source` is its media file or an http(s) address that serves it in byte ranges (a Files
 stream: only the span's bytes are read, the recording is never copied whole), only ever read; `from` and `to` are source seconds, `text`
 is what is said in the span. `words` (optional) are the words with times in source seconds: with them the noise floor
@@ -36,12 +38,12 @@ def load_spans(path):
     """The spans of one spans file, a repeated cut once, in file order. Refuses a span that lacks a field or ends before it starts."""
     kept = {}
     for i, s in enumerate(json.load(open(path))["spans"]):
-        missing = [k for k in REQUIRED if k not in s]
+        missing = [k for k in REQUIRED if k not in s and not (k == "source" and s.get("identity"))]
         if missing:
             raise SystemExit(f"{path}: span {i} lacks {', '.join(missing)}")
         if not s["to"] > s["from"] >= 0:
             raise SystemExit(f"{path}: span {i} ({s['clip']}) ends at {s['to']}, before it starts at {s['from']}")
-        if not (is_stream(s["source"]) or os.path.exists(s["source"])):
+        if "source" in s and not (is_stream(s["source"]) or os.path.exists(s["source"])):
             raise SystemExit(f"{path}: span {i} ({s['clip']}): {s['source']} is not a file or a byte stream")
         kept.setdefault(span_id(s), s)
     return kept
