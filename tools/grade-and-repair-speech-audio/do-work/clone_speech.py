@@ -115,10 +115,14 @@ if __name__ == "__main__":
     tmp = os.path.join(out_dir, "tmp")
     todo = {sid: unique[sid] for sid, st in state.items() if sid in unique and st["grade"] == "clone" and not st.get("cloned_wav")}
     memo = clone_fp = None
-    with grader.open_stream(a.stream, a.spans, a.out) as stream:
-        memo = kept_grades.Memo.of(a.facts, a.files, t, "clone", False, stream)
+    memo = kept_grades.Memo.of(a.facts, a.files, t, "clone", False)
+    if memo and todo:
+        clone_fp = memo.clone_fp(kept_grades.identity_of({"source": a.reference}), a.reference_text)
+    kept = memo.kept_files(kept_grades.CLONE, clone_fp, todo) if memo and todo else []
+    with grader.open_stream(a.stream, a.spans, a.out, kept) as stream:
+        if memo:
+            memo.stream = stream
         if memo and todo:
-            clone_fp = memo.clone_fp(kept_grades.identity_of({"source": a.reference}), a.reference_text)
             for sid, fields in memo.clones(todo, clone_fp, grader.work_dir(a.out)).items():
                 state[sid].update(fields, reused_clone=True)
                 print(sid, "clone kept before:", "cloned" if fields.get("cloned_wav") else fields.get("clone_refused"), flush=True)

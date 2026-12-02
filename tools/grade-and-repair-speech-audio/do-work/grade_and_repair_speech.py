@@ -180,14 +180,19 @@ def remaster(sids, unique, state, work, t, dfn_python):
 
 
 @contextlib.contextmanager
-def open_stream(stream_path, spans_path, out):
-    """The shared Files reader for every identity of the spans file (files_stream.FilesStreams), or None without --stream."""
+def open_stream(stream_path, spans_path, out, kept=()):
+    """The shared Files reader for every identity of the spans file and every kept file to read back
+    (files_stream.FilesStreams), or None without --stream."""
     if not stream_path:
         yield None
         return
-    identities = [s["identity"] for s in json.load(open(spans_path))["spans"] if s.get("identity")]
+    identities = [s["identity"] for s in json.load(open(spans_path))["spans"] if s.get("identity")] + list(kept)
     job = {**json.load(open(stream_path)), "work": work_dir(out)}
     os.makedirs(job["work"], exist_ok=True)
+    if job.get("read_cap_gb"):
+        # the stream itself refuses every read past the budget (files-stream.mjs read_cap_bytes), not only a later check:
+        # Dec 2 2026, 3:07 PM CST, a cold grade of 13 spans read 1.45 GB against a 0.25 GB release
+        os.environ["FILES_READ_CAP_BYTES"] = str(int(float(job["read_cap_gb"]) * 1e9))
     with files_stream.FilesStreams(job, [{"path": i, "identity": i} for i in dict.fromkeys(identities)]) as stream:
         yield stream
 
@@ -301,8 +306,11 @@ if __name__ == "__main__":
     ap.add_argument("--stream", help="the Files stream job as JSON {call, stream_runner, stream_caller, read_cap_gb}: spans are cut by identity")
     a = ap.parse_args()
     settings = settings_file.from_arguments(a)
-    with open_stream(a.stream, a.spans, a.out) as stream:
-        memo = kept_grades.Memo.of(a.facts, a.files, settings, a.stage, bool(a.deepfilternet_python), stream)
+    memo = kept_grades.Memo.of(a.facts, a.files, settings, a.stage, bool(a.deepfilternet_python))
+    kept = memo.kept_files(kept_grades.FACT, memo.fp, spans_file.load_spans(a.spans)) if memo else []
+    with open_stream(a.stream, a.spans, a.out, kept) as stream:
+        if memo:
+            memo.stream = stream
         sids, state = run(a.stage, a.spans, a.out, settings, a.deepfilternet_python, a.width, memo, stream)
         read = int(stream.status().get("read_bytes") or 0) if stream else None
     write_result(a.out, sids, state, settings, json.load(open(a.spans)).get("groups"), read)

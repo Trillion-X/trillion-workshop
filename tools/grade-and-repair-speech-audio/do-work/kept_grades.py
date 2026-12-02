@@ -73,6 +73,7 @@ def last_json(text):
 class Memo:
     def __init__(self, facts, files, settings, stage, with_dfn, stream=None):
         self.facts, self.files, self.stream, self.settings = facts, files, stream, settings
+        self.read = {}
         self.fp = measured_facts.fingerprint({"settings": settings, "stage": stage, "deepfilternet": with_dfn, "version": VERSION})
 
     @classmethod
@@ -105,7 +106,18 @@ class Memo:
         return identity
 
     def rows(self, fact, fp, spans):
-        """{span id: value} of one fact under one fingerprint."""
+        """{span id: value} of one fact under one fingerprint (read once per fact and spans)."""
+        memo_key = (fact, fp, tuple(sorted(spans)))
+        if memo_key in self.read:
+            return self.read[memo_key]
+        self.read[memo_key] = found = self._rows(fact, fp, spans)
+        return found
+
+    def kept_files(self, fact, fp, spans):
+        """The Files identities the kept rows name: a Files stream must be opened with them to read them back."""
+        return [i for v in self.rows(fact, fp, spans).values() for i in (v.get("raw"), v.get("final"), v.get("cloned")) if i]
+
+    def _rows(self, fact, fp, spans):
         keys = {sid: (identity_of(s), part_of(s)) for sid, s in spans.items()}
         try:
             rows = measured_facts.read_rows(self.facts, [k[0] for k in keys.values()])
