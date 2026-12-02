@@ -1,0 +1,19 @@
+{
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:screen-look",
+        "label": "Look",
+        "job": "Provide the styles for a workspace's shared look.",
+        "description": "Serve the tools' shared color, font and control styles from Screen Look's own folder.",
+        "status": "active",
+        "maker": "maker:screen-look",
+        "licence_class": "licence:maker-own",
+        "invoke": {
+          "pages": { "package": "screen-look", "folder": "show" }
+        }
+      }
+    }
+  ]
+}

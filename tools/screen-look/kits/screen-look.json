@@ -1,0 +1,25 @@
+{
+  "start_here": "Ask your AI to link the shared Screen Look stylesheet at /pages/tool:screen-look/look-bridges.css so your screen uses your app's look.",
+  "lists": [],
+  "no_lists_because": "The screen loader reads these styles as files from the tool that owns them.",
+  "workflows": [],
+  "tools": ["tool:screen-look", "tool:screens"],
+  "instructions": [
+    "1. Place Screen Look beside the app's existing screens tool.",
+    "2. Open /pages/tool:screen-look/look-bridges.css on the app's local listener and check that it returns CSS.",
+    "3. Pass that address to the screen loader as a shared stylesheet. Open the screen and check that its text uses the selected look's font."
+  ],
+  "worked_examples": [
+    {
+      "title": "Link the shared look to an invoice screen",
+      "ask": "Find the shared Screen Look stylesheet for my invoice screen.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": { "method": "tools:list", "input": { "tool": "tool:screen-look" } }
+      },
+      "given": "The app's local listener can find the Screen Look tool.",
+      "hands_back": "The card declares the show folder. GET /pages/tool:screen-look/look-bridges.css returns 200 with Content-Type text/css."
+    }
+  ]
+}
