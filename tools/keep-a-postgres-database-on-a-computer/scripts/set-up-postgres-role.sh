@@ -18,7 +18,7 @@
 # Environment= word), as idle_in_transaction_session_timeout=300s,lock_timeout=60s: a transaction left open five minutes is ended and a lock
 # wait ends after one minute, for that role alone. Each named setting is set again at every run; a setting not named is left as it is.
 # Empty or absent: none.
-# PG_RETIRES=OLD_ROLE[ OLD_ROLE...] retires those roles into the role that owns DATABASE (PG_ACTS_AS, else the login), so a
+# PG_RETIRES=OLD_ROLE[,OLD_ROLE...] (commas, no space: one systemd Environment= word) retires those roles into the role that owns DATABASE (PG_ACTS_AS, else the login), so a
 # renamed database keeps one role named after it. It runs after the login and the database are set up and before PG_ACTS_AS
 # is checked and set. First it refuses, changing nothing, an old role that is the owning role, the login itself or a
 # superuser, an owning role that does not exist, and an old role with objects or rights in a database that takes no
@@ -71,14 +71,14 @@ if [ -n "$PG_RETIRES" ]; then
 \getenv role PG_ROLE
 \getenv taker PG_TAKER
 \getenv retires PG_RETIRES
-SELECT format('DO $refuse$ BEGIN RAISE EXCEPTION %L; END $refuse$', format('Refused: PG_RETIRES names %s, which %s. Nothing was changed.', old, CASE WHEN old = :'taker' THEN 'is the role that takes its place' WHEN old = :'role' THEN 'is this login itself' ELSE 'is a superuser' END)) FROM string_to_table(:'retires', ' ') AS old WHERE old = :'taker' OR old = :'role' OR EXISTS (SELECT FROM pg_roles WHERE rolname = old AND rolsuper) \gexec
+SELECT format('DO $refuse$ BEGIN RAISE EXCEPTION %L; END $refuse$', format('Refused: PG_RETIRES names %s, which %s. Nothing was changed.', old, CASE WHEN old = :'taker' THEN 'is the role that takes its place' WHEN old = :'role' THEN 'is this login itself' ELSE 'is a superuser' END)) FROM string_to_table(:'retires', ',') AS old WHERE old = :'taker' OR old = :'role' OR EXISTS (SELECT FROM pg_roles WHERE rolname = old AND rolsuper) \gexec
 SELECT format('DO $refuse$ BEGIN RAISE EXCEPTION %L; END $refuse$', format('Refused: PG_RETIRES would give the place of %s to role %s, which does not exist. Nothing was changed.', :'retires', :'taker')) WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'taker') \gexec
-SELECT format('DO $refuse$ BEGIN RAISE EXCEPTION %L; END $refuse$', format('Refused: role %s has objects or rights in database %s, which takes no connections, so it cannot be retired. Nothing was changed.', r.rolname, d.datname)) FROM pg_shdepend s JOIN pg_roles r ON r.oid = s.refobjid JOIN pg_database d ON d.oid = s.dbid WHERE s.refclassid = 'pg_authid'::regclass AND r.rolname IN (SELECT string_to_table(:'retires', ' ')) AND NOT d.datallowconn \gexec
+SELECT format('DO $refuse$ BEGIN RAISE EXCEPTION %L; END $refuse$', format('Refused: role %s has objects or rights in database %s, which takes no connections, so it cannot be retired. Nothing was changed.', r.rolname, d.datname)) FROM pg_shdepend s JOIN pg_roles r ON r.oid = s.refobjid JOIN pg_database d ON d.oid = s.dbid WHERE s.refclassid = 'pg_authid'::regclass AND r.rolname IN (SELECT string_to_table(:'retires', ',')) AND NOT d.datallowconn \gexec
 SQL
   others=$(psql -X -q -A -t -v ON_ERROR_STOP=1 -d postgres -f - <<'SQL'
 \getenv database PG_DATABASE
 \getenv retires PG_RETIRES
-SELECT DISTINCT d.datname FROM pg_shdepend s JOIN pg_database d ON d.oid = s.dbid JOIN pg_roles r ON r.oid = s.refobjid WHERE s.refclassid = 'pg_authid'::regclass AND r.rolname IN (SELECT string_to_table(:'retires', ' ')) AND d.datname <> :'database' ORDER BY 1;
+SELECT DISTINCT d.datname FROM pg_shdepend s JOIN pg_database d ON d.oid = s.dbid JOIN pg_roles r ON r.oid = s.refobjid WHERE s.refclassid = 'pg_authid'::regclass AND r.rolname IN (SELECT string_to_table(:'retires', ',')) AND d.datname <> :'database' ORDER BY 1;
 SQL
 )
   retire_in() {
@@ -89,7 +89,7 @@ SQL
 \getenv last PG_LAST
 \connect :"in"
 BEGIN;
-CREATE TEMP TABLE retiring ON COMMIT DROP AS SELECT r.oid, r.rolname FROM string_to_table(:'retires', ' ') AS old JOIN pg_roles r ON r.rolname = old;
+CREATE TEMP TABLE retiring ON COMMIT DROP AS SELECT r.oid, r.rolname FROM string_to_table(:'retires', ',') AS old JOIN pg_roles r ON r.rolname = old;
 SELECT format('REASSIGN OWNED BY %I TO %I', rolname, :'taker') FROM retiring \gexec
 SELECT format('GRANT %s ON %s %s TO %I%s', a.privilege_type, CASE WHEN c.relkind = 'S' THEN 'SEQUENCE' ELSE 'TABLE' END, c.oid::regclass, :'taker', CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END) FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) AS a JOIN retiring o ON o.oid = a.grantee \gexec
 SELECT format('GRANT %s (%I) ON TABLE %s TO %I%s', a.privilege_type, t.attname, t.attrelid::regclass, :'taker', CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END) FROM pg_attribute t CROSS JOIN LATERAL aclexplode(t.attacl) AS a JOIN retiring o ON o.oid = a.grantee WHERE NOT t.attisdropped \gexec

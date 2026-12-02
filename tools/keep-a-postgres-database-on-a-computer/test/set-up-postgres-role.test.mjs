@@ -124,7 +124,7 @@ test('set-up-postgres-role retires an old acts-as role into the role named after
   assert.equal(sql(`SELECT count(*) FROM pg_roles WHERE rolname = 'old_owner'`), '1');
   sql(`ALTER DATABASE stale_copy ALLOW_CONNECTIONS true;`);
 
-  const retired = runAs('new_owner', 'renamed_database', '', 'old_owner');
+  const retired = runAs('new_owner', 'renamed_database', '', 'old_owner,role_already_gone');
   assert.equal(retired.status, 0, retired.stderr);
   assert.equal(sql(`SELECT count(*) FROM pg_roles WHERE rolname = 'old_owner'`), '0', 'the old role is gone');
   assert.equal(sql(`SELECT string_agg(pg_get_userbyid(datdba), ',' ORDER BY datname) FROM pg_database WHERE datname IN ('renamed_database', 'stale_copy')`), 'new_owner,new_owner');
@@ -143,7 +143,7 @@ test('set-up-postgres-role retires an old acts-as role into the role named after
   assert.equal(sql(`SELECT s FROM pg_db_role_setting d, unnest(d.setconfig) s WHERE d.setrole = 'new_owner'::regrole AND s LIKE 'lock_timeout=%'`), 'lock_timeout=60s');
 
   // The same run again changes nothing.
-  const again = runAs('new_owner', 'renamed_database', '', 'old_owner');
+  const again = runAs('new_owner', 'renamed_database', '', 'old_owner,role_already_gone');
   assert.equal(again.status, 0, again.stderr);
   assert.equal(loginSettingOf('acting_login', 'renamed_database'), 'role=new_owner');
 });
