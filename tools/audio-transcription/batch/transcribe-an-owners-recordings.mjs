@@ -5,20 +5,28 @@
 //   1. a recording the Files result `sound-track` says has no sound is skipped (and one found without sound gets that result),
 //   2. its sound kept once (an owner things row of kind recording_sound whose facts.source_identity is the recording; the WAV is
 //      aligned to the video's time) is read, else the sound is made by do-work/aligned-sound-of-a-video.mjs, which reads only the
-//      sound's byte ranges,
+//      sound's byte ranges; a sound made here is kept once (keep_sound): the WAV in Files as /{day}/{stem}.wav by the direct send
+//      road, one keep at a time, and its things row (kind recording_sound) in the owner's database, so no reader reads that
+//      recording's sound from the video again,
 //   3. one warm Whisper process (batch/whisper_queue.py, mlx large-v3-turbo by default) hears it with segment times,
 //   4. its segments replace the recording's earlier ones in the owner's table, in the shape the job's `keep` names (DATA),
 //   5. a line goes to <state>/done.jsonl (or failed.jsonl) with the bytes read and the times, so a stopped run goes on.
+// Every Files byte goes through one counter: with read_budget_bytes, a span that would pass the budget is refused, no new
+// recording starts, and a recording stopped that way is written to neither file (the next run does it).
+// The Files reader and the send road are this Workshop's own tools/live-namespace (FILES_CALLER labels the run's bytes).
 // Nothing here names an owner, a table or a column: they are the input's DATA.
 //
 //   node transcribe-an-owners-recordings.mjs < input.json      (prints one JSON line: counts and seconds)
 // It lives in batch/, not do-work/, so the rows that pack do-work/ do not carry its reach into Files and the search tool.
-//   input: { cli, computer, state, jobs: [{ identity, name, owner_db }], keep: { <owner_db>: KEEP }, videos_at_once?, python?, model? }
+//   input: { cli, computer, state, jobs: [{ identity, name, owner_db, owner? }], keep: { <owner_db>: KEEP }, videos_at_once?,
+//            read_budget_bytes?, keep_sound?: { made_by, run? } (the send road's program and vault reader come from
+//            FILES_PROGRAM and FILES_VAULT_READER), python?, model? }
 //   KEEP: { entry?: { table, id, label, media, extra }, segment: { table, id, text, start, end, ref?, media?, title?, source?,
 //           unit: 's' | 'ms', fixed?: { column: value } }, replace_where?: { column: value } }
 import { execFile, spawn } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -61,8 +69,26 @@ export function keepStatements(keep, job, segments, source) {
 // The value of one Files result answer, whatever wrapper the road gives it.
 export const resultValue = answer => { if (!answer) return null; const r = answer.results ?? answer; if (Array.isArray(r)) return r[0]?.value ?? null; return r.value ?? null; };
 
+// The day a recording's derived file is named by: the /{YYYY-MM-DD}/ its own Files name carries, else null (the day it is kept).
+export const dayOf = filesName => /^\/(\d{4}-\d{2}-\d{2})\//.exec(filesName ?? '')?.[1] ?? null;
+
+// The owner's things row of a kept sound, the same shape every sound consumer reads (kind recording_sound, id
+// thing:<owner>:recording_sound:<16 hex of the recording>, facts.source_identity): a statement (pure, tested).
+export function soundThingStatement(job, owner, sound, kept, { made_by, run } = {}) {
+  name(owner, 'owner');
+  const key = job.identity.slice(3, 19);
+  const facts = { source_identity: job.identity, aligned: true, format: 'wav', bits: 16, start_s: sound.start_s, seconds: sound.seconds,
+    sample_rate: sound.sample_rate, channels: sound.channels, codec: sound.codec, read_bytes: sound.read_bytes, file_bytes: sound.file_bytes,
+    name: kept.name, bytes: kept.bytes, media_type: 'audio/wav', made_at: new Date().toISOString(), ...(run ? { run } : {}) };
+  return { sql: 'insert into things (id, kind, title, identity, facts, state, made_by) values ($1, $2, $3, $4, $5::jsonb, $6, $7) ' +
+    'on conflict (id) do update set identity = excluded.identity, facts = excluded.facts, changed_at = now()',
+  params: [`thing:${owner}:recording_sound:${key}`, 'recording_sound', `Sound of ${job.name.split('/').at(-1)}`, kept.identity,
+    JSON.stringify(facts), 'working', made_by ?? 'tool:transcribe-an-owners-recordings'] };
+}
+
 export async function transcribeRecordings(input, deps = {}) {
-  const { jobs, keep, state, computer, cli, videos_at_once: atOnce = 16, python = 'python3', model = 'mlx-community/whisper-large-v3-turbo' } = input;
+  const { jobs, keep, state, computer, cli, videos_at_once: atOnce = 4, read_budget_bytes: budget = Infinity, keep_sound: keepSound,
+    python = 'python3', model = 'mlx-community/whisper-large-v3-turbo' } = input;
   if (!Array.isArray(jobs) || !keep || !state || !cli) throw new Error('Send cli, state (a folder for done.jsonl), jobs and keep.');
   mkdirSync(state, { recursive: true });
   const doneFile = `${state}/done.jsonl`, failedFile = `${state}/failed.jsonl`;
@@ -70,7 +96,16 @@ export async function transcribeRecordings(input, deps = {}) {
   const todo = jobs.filter(j => !done.has(j.identity));
   // Nothing left to do opens no Files reader, no Whisper and no address.
   if (!todo.length) return { jobs: jobs.length, before: done.size, done: 0, failed: 0, skipped: 0, read_bytes: 0, embedded: [], seconds: 0 };
-  const read = deps.read ?? await (await import('../../live-namespace/do-work/files-stream.mjs')).directReader();
+  // This computer's Files reader (its stream version is the rule for which copy may read; FILES_CALLER labels this run's bytes).
+  const reader = deps.read ?? await (await import('../../live-namespace/do-work/files-stream.mjs')).directReader();
+  // One counter for every Files byte this run reads; past the budget a span is refused before it is asked.
+  const spent = { bytes: 0, over: false };
+  const overBudget = Object.assign(new Error('the read budget is spent'), { code: 'read_budget_spent' });
+  const read = Object.assign(async (identity, offset, length) => {
+    if (spent.bytes + length > budget) { spent.over = true; throw overBudget; }
+    spent.bytes += length;
+    return reader(identity, offset, length);
+  }, { call: (...args) => reader.call(...args) });
   const sql = deps.sql ?? (async (database, statements, then = 'commit') => {
     for (let attempt = 0; ; attempt += 1) {
       try {
@@ -93,7 +128,7 @@ export async function transcribeRecordings(input, deps = {}) {
       const { total, bytes } = await read(decodeURIComponent(req.url.slice(1)), Number(m[1]), Number(m[2]) - Number(m[1]) + 1);
       res.writeHead(206, { 'content-range': `bytes ${m[1]}-${Number(m[1]) + bytes.length - 1}/${total}`, 'content-length': bytes.length });
       res.end(bytes);
-    } catch (error) { res.writeHead(502); res.end(String(error.message)); }
+    } catch (error) { res.writeHead(error.code === 'read_budget_spent' ? 429 : 502); res.end(String(error.message)); }
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const proxy = `http://127.0.0.1:${server.address().port}`;
@@ -113,14 +148,48 @@ export async function transcribeRecordings(input, deps = {}) {
       .then(r => { if (r.error) throw new Error(r.error); return { ...JSON.parse(readFileSync(out, 'utf8')), seconds: r.seconds }; });
   }
   const source = `whisper ${model} over the recording's sound read by ranges (tools/audio-transcription transcribe-an-owners-recordings)`;
-  const counts = { done: 0, failed: 0, skipped: 0, read_bytes: 0 };
+  const counts = { done: 0, failed: 0, skipped: 0, stopped_by_budget: 0, read_bytes: 0, sounds_kept: 0, sounds_not_kept: 0 };
+  // A sound made here is kept once, one keep at a time: the WAV by the direct send road, then its things row in the owner's database.
+  const keepWav = deps.keepWav ?? (async (wav, job) => {
+    const key = job.identity.slice(3, 19);
+    const folder = `${state}/send/${key}`;
+    rmSync(folder, { recursive: true, force: true });
+    mkdirSync(folder, { recursive: true });
+    const link = join(folder, `${(job.name.split('/').at(-1) || key).replace(/\.[^.]*$/, '')}.wav`);
+    linkSync(wav, link);
+    const day = dayOf(job.name);   // the recording's own day names its sound; with none, the day it is kept
+    if (day) { const at = new Date(`${day}T12:00:00`); utimesSync(link, at, at); }
+    const identity = `1f:${(await run('b3sum', ['--no-names', link])).stdout.trim()}`;
+    const bytes = statSync(link).size;
+    writeFileSync(`${folder}/list.jsonl`, `${JSON.stringify({ path: link, identity, bytes })}\n`);
+
+    const sender = fileURLToPath(new URL('../../live-namespace/do-work/send-files-from-this-computer.mjs', import.meta.url));
+    try {
+      const { stdout } = await run(process.execPath, [sender, '--reader', process.env.FILES_VAULT_READER, '--program', process.env.FILES_PROGRAM,
+        '--state', `${state}/send-files`, '--list', `${folder}/list.jsonl`, '--priority', 'bulk'], { maxBuffer: 1 << 24, timeout: 900000 });
+      for (const line of stdout.split('\n').filter(l => l.startsWith('{'))) {
+        const answer = JSON.parse(line);
+        const named = [answer.name ?? answer.names].flat()[0];
+        if (answer.path === link && !answer.refused && named && answer.identity === identity && (answer.held || answer.read_back)) return { identity, name: named, bytes };
+      }
+      throw new Error(`the send road kept no ${link.split('/').at(-1)}: ${stdout.slice(-300)}`);
+    } finally { rmSync(folder, { recursive: true, force: true }); }
+  });
+  let keeping = Promise.resolve();
+  const keepOnce = (wav, job, sound) => (keeping = keeping.then(async () => {
+    const owner = job.owner ?? job.owner_db.replace(/_for_who_runs_it$/, '');
+    const kept = await keepWav(wav, job);
+    await sql(job.owner_db, [soundThingStatement(job, owner, sound, kept, keepSound)]);
+    return kept;
+  }, () => {}).catch(error => ({ error: String(error.message).slice(0, 300) })));
   let next = 0;
   const t0 = Date.now();
   async function lane() {
-    for (let i = next++; i < todo.length; i = next++) {
+    for (let i = next++; i < todo.length && !spent.over; i = next++) {
       const job = todo[i];
       const began = Date.now();
       const wav = `${state}/${job.identity.slice(3, 19)}.wav`, out = `${state}/${job.identity.slice(3, 19)}.json`;
+      let keptSound = null;
       try {
         if (resultValue(await read.call('read_file_results', { identity: job.identity, kind: 'sound-track' }).catch(() => null))?.present === false) { counts.skipped += 1; continue; }
         const shape = keep[job.owner_db];
@@ -134,7 +203,11 @@ export async function transcribeRecordings(input, deps = {}) {
           (await import('node:fs')).writeFileSync(wav, Buffer.concat(parts));
           readBytes = found.byte_length;
         } else {
-          try { readBytes = (await makeSound(job.identity, wav)).read_bytes ?? 0; }
+          try {
+            const sound = await makeSound(job.identity, wav);
+            readBytes = sound.read_bytes ?? 0;
+            if (keepSound) keptSound = keepOnce(wav, job, sound);
+          }
           catch (error) {
             if (/no sound track/i.test(String(error.stderr ?? error.message))) {
               await read.call('record_file_results', { results: [{ identity: job.identity, kind: 'sound-track', value: { present: false, found_by: 'aligned-sound-of-a-video.mjs' }, produced_by: 'tool:transcribe-an-owners-recordings' }] }).catch(() => {});
@@ -146,12 +219,15 @@ export async function transcribeRecordings(input, deps = {}) {
         const heard = await hear(wav, out);
         const segments = heard.segments.map(s => ({ start: s.start, end: s.end, text: String(s.text).trim() })).filter(s => s.text);
         await sql(job.owner_db, keepStatements(shape, job, segments, source));
+        const soundKept = keptSound ? await keptSound : null;   // the WAV stays on disk until its keep has read it
+        if (soundKept?.identity) counts.sounds_kept += 1; else if (keptSound) counts.sounds_not_kept += 1;
         counts.done += 1; counts.read_bytes += readBytes;
-        appendFileSync(doneFile, JSON.stringify({ identity: job.identity, name: job.name, owner_db: job.owner_db, kept_sound: kept?.identity ?? null, read_bytes: readBytes, segments: segments.length, whisper_s: heard.seconds, wall_s: (Date.now() - began) / 1000, at: new Date().toISOString() }) + '\n');
+        appendFileSync(doneFile, JSON.stringify({ identity: job.identity, name: job.name, owner_db: job.owner_db, kept_sound: kept?.identity ?? null, sound_kept: soundKept, read_bytes: readBytes, segments: segments.length, whisper_s: heard.seconds, wall_s: (Date.now() - began) / 1000, at: new Date().toISOString() }) + '\n');
       } catch (error) {
+        if (spent.over && (error.code === 'read_budget_spent' || /HTTP 429|read budget/.test(String(error.stderr ?? error.message)))) { counts.stopped_by_budget += 1; continue; }
         counts.failed += 1;
         appendFileSync(failedFile, JSON.stringify({ identity: job.identity, name: job.name, error: String(error.stderr || error.message).split('\n').filter(l => /error|refus|no |fail/i.test(l)).slice(-3).join(' | ').slice(0, 600) || String(error.message).slice(0, 600), at: new Date().toISOString() }) + '\n');
-      } finally { rmSync(wav, { force: true }); rmSync(out, { force: true }); }
+      } finally { if (keptSound) await keptSound; rmSync(wav, { force: true }); rmSync(out, { force: true }); }
     }
   }
   await Promise.all(Array.from({ length: atOnce }, lane));
@@ -163,7 +239,7 @@ export async function transcribeRecordings(input, deps = {}) {
     const { keepVectorsOfRows } = await import('../../search-everything-with-one-question/meaning/do-work/keep-vectors-of-rows.mjs');
     embedded.push(await keepVectorsOfRows({ cli, database, computer }).catch(error => ({ database, error: error.message })));
   }
-  return { jobs: jobs.length, before: done.size, ...counts, embedded, seconds: (Date.now() - t0) / 1000 };
+  return { jobs: jobs.length, before: done.size, ...counts, files_bytes_read: spent.bytes, budget_spent: spent.over, embedded, seconds: (Date.now() - t0) / 1000 };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
