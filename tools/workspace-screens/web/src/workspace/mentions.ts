@@ -19,6 +19,8 @@ import type { MentionCandidate, MentionKind } from '../../../../ui/show/mention-
 import type { RecordChipSetting } from '../../../../ui/show/record-chip';
 import { thingAddress } from './addresses.mjs';
 import { readJson } from './api';
+import { readLocalScreenAnswer } from './local-screen-answers';
+import { mentionRowsReading, mentionsFrom } from '../../../../send-one-message-to-all-of-my-ais-at-once/src/work-mentions.mjs';
 import { openAddress } from './open-screen';
 import surfaces from './screens.mjs';
 
@@ -28,6 +30,13 @@ type Mentions = { kinds: Record<string, AppMentionKind>; candidates: MentionCand
 const EMPTY: Mentions = { kinds: {}, candidates: [] };
 const read = (space: string | undefined, query = '') => readJson<Mentions>(`/work/api/mentions?${new URLSearchParams({ ...(space ? { space } : {}), ...(query ? { q: query } : { initial: 'true' }) })}`);
 const key = (one: MentionCandidate) => `${one.kind}\u0000${one.value}`;
+const fileRows = mentionRowsReading('/search');
+const readLocalFiles = (query = ''): Promise<Mentions> => mentionsFrom(
+  (_method: string, address: string) => {
+    const { searchParams } = new URL(address, location.origin);
+    return readLocalScreenAnswer('find.files', { question: searchParams.get('q'), limit: Number(searchParams.get('limit')) });
+  }, {}, query, fileRows,
+);
 
 // The record rows, from whichever of this device's copy (microseconds, and offline) and the store's own find answers
 // first (device-copy.ts findRecordsFirst). device-copy.ts is loaded once the page is idle (main.tsx), so the first
@@ -36,15 +45,15 @@ const recordsFirst = async (space: string | undefined, query: string): Promise<M
   (await import('./device-copy')).recordMentionsFirst(space ?? '', query) as Promise<Mentions>;
 
 /** The Composer's mention props for a box written in `space` (none: the person's own things only). */
-export function useMentions(space?: string) {
+export function useMentions(space?: string, localFiles = false) {
   const [base, setBase] = React.useState<Mentions>(EMPTY);
   const [found, setFound] = React.useState<MentionCandidate[]>([]);
   React.useEffect(() => {
     let live = true;
     // An answer missing either part (an older Worker) leaves the box with what it has.
-    read(space).then(answer => { if (live) setBase({ kinds: answer?.kinds ?? {}, candidates: answer?.candidates ?? [] }); }, () => undefined);
+    (localFiles ? readLocalFiles() : read(space)).then(answer => { if (live) setBase({ kinds: answer?.kinds ?? {}, candidates: answer?.candidates ?? [] }); }, () => undefined);
     return () => { live = false; };
-  }, [space]);
+  }, [space, localFiles]);
   const asked = React.useRef('');
   const onMentionQuery = React.useCallback((query: string | null) => {
     const sought = (query ?? '').trim();
@@ -59,9 +68,9 @@ export function useMentions(space?: string) {
       setBase(current => ({ ...current, kinds: { ...current.kinds, ...answer?.kinds } }));
       setFound(current => (final ? [...(answer?.candidates ?? []), ...current.filter(one => !(answer?.candidates ?? []).some(other => key(other) === key(one)))] : answer?.candidates ?? []));
     };
-    recordsFirst(space, sought).then(answer => { if (answer.candidates.length) take(answer, false); }, () => undefined);
-    read(space, sought).then(answer => take(answer, true), () => undefined);
-  }, [space]);
+    if (!localFiles) recordsFirst(space, sought).then(answer => { if (answer.candidates.length) take(answer, false); }, () => undefined);
+    (localFiles ? readLocalFiles(sought) : read(space, sought)).then(answer => take(answer, true), () => undefined);
+  }, [space, localFiles]);
   const mentions = React.useMemo(() => {
     const seen = new Set(base.candidates.map(key));
     return [...base.candidates, ...found.filter(one => !seen.has(key(one)))];

@@ -231,7 +231,7 @@ function HomeComposer({ reload }: { reload: () => void }) {
     reload();
     return said;
   }, [reload, choices.send]);
-  const { mentions, mentionKinds, onMentionQuery } = useMentions();
+  const { mentions, mentionKinds, onMentionQuery } = useMentions(undefined, hasLocalScreenAnswers());
   const snippets = useSnippets();
   // What each send from this box started shows under it, being done (job-run.tsx).
   return (
