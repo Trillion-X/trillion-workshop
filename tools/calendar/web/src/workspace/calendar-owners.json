@@ -12,7 +12,7 @@
   "_tasks": "The person's tasks: the owner's table public.calendar_tasks in his database, read and written through tool:run-sql-in-my-database. Rows are his when assignees names his signed-in id or sent_by is that id (calendar-task-rows.mjs). Every statement carries statement_timeout_ms and a row limit; the table's indexes are the owner's to make (see the calendar README).",
   "tasks": {
     "tool": "tool:run-sql-in-my-database",
-    "database": "trillion_for_who_runs_it",
+    "database": "trillion_x_pursuits_for_who_runs_it",
     "table": "calendar_tasks",
     "statement_timeout_ms": 5000,
     "most_tasks": 200,
