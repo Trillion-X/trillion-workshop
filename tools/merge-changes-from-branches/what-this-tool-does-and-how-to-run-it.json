@@ -230,8 +230,7 @@
           }
         },
         "invoke": {
-          "kind": "computer",
-          "capabilities": [],
+          "kind": "container",
           "workdir": "/opt/merge-changes-from-branches",
           "may_reach": [],
           "stdout": "json",
