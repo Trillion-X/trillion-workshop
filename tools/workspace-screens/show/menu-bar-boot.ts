@@ -40,4 +40,4 @@ if (!first) throw new Error('The menu bar screen has no row.');
 const mounts = { [first.id]: mountGreeting, 'screens-together': mountScreensTogether, notifications: mountNotificationPanel };
 for (const row of offered) if (homeCard(row)) mounts[row.id] = mountHomeCard;
 installScreenRunner(mounts, screens.address_label);
-await startAlone({ row: first, input: null }, offered, { place: mountScreen });
+await startAlone({ row: first, input: null }, offered, { place: mountScreen, nativeNotices: true });

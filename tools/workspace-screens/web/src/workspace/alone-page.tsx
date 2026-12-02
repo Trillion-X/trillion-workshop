@@ -33,9 +33,9 @@
 //      in the page would, else steps back out of a screen opened in place; answers whether there was anything to do), open(address), host(message) (a message the host sends to the page, of a kind alone-page.json host_kinds.from_host lists: notice_tapped), and tell(lines): what only the host can see (a drive the Mac is still copying), each line
 //      { id, title, kind, running, percent? }, shown as the page's own notifications (kept, quiet, never a card that
 //      pops up), with its percent as the notification's progress; a line the host stops telling is taken away.
-//   5. The live channel is kept exactly as on the full page, so a glance is never staler than the workspace. Like the
-//      full page, it asks neither /work/api/notifications nor /work/api/tell/notices at its start: the engine has no
-//      owner for either (macos/release.json route_owner_gate.retired).
+//   5. Hosted pages use the full page's live channel. The direct Mac panel uses the native device notice reader's
+//      snapshots through deviceNotices(rows), and only a panel press asks the native host to open or mark a notice.
+//      Neither page asks /work/api/notifications or /work/api/tell/notices at startup.
 //   6. The host's own controls never share the window with the screen, which keeps all of it: they are the Settings Menu
 //      bar page (settings-pages.tsx), which the host opens in place over the screen by its address (the Mac item's menu),
 //      drawn only when a host answers them (host-channel.ts). The shortcut row (panel-shortcut.tsx): { kind: 'shortcut' } asks, { kind: 'shortcut', id } picks (null is Off), and the host
@@ -70,7 +70,9 @@ import { askPanelSettings, panelSettingValue, panelSettingsState } from './panel
 import { PANEL_PERMISSIONS_EVENT, PANEL_PLACEMENT_EVENT } from './panel-setup';
 import { answerHost, hostChannel, tellHost } from './host-channel';
 import { deviceIdOf, keepNotices } from './alone-notices.mjs';
+import { receiveDeviceNotices } from './menu-device-notices.mjs';
 import { keptAccount } from '../../../../ui/show/page-storage/page-storage';
+import { setLiveChangesOffered } from './store-changes';
 import './alone-page.css';
 
 type Asked = { id: string; input?: Record<string, unknown> };
@@ -103,11 +105,14 @@ function Bar({ label, onBack }: { label: string; onBack: () => void }) {
 export async function startAlone(first: Routed, offered: ScreenRow[], {
   place = (element, _entry, _input, mount) => mount(element),
   mountPersonalHold,
+  nativeNotices = false,
 }: {
   place?: (element: HTMLElement, entry: string, input: Record<string, unknown>, mount: (body: HTMLElement) => Unmount) => Unmount;
   mountPersonalHold?: (beneath: HTMLElement) => (() => void) & { ready: Promise<void> };
+  nativeNotices?: boolean;
 } = {}): Promise<void> {
   document.body.classList.add('screen-look-page', 'trillion-alone-page');
+  if (nativeNotices) setLiveChangesOffered(false);
   // Changes going up and devices catching up are a running line in the bell, so the host's own mark (the Mac menu bar
   // item's ring) shows them from this page too (catch-up.tsx).
   keepCatchUp();
@@ -236,7 +241,7 @@ export async function startAlone(first: Routed, offered: ScreenRow[], {
   };
   // The notices loop (alone-notices.mjs): each new notice of this device is told to the host; a tap is answered through
   // host(). Read at the start, on its timer and when the page wakes; the cursor is kept in this browser.
-  const notices = keepNotices({
+  const notices = nativeNotices ? null : keepNotices({
     database: async () => keptAccount()?.store ?? null,
     deviceId: async () => deviceIdOf(window.localStorage),
     run: (row: string, input: Record<string, unknown>) => runWorkshopTool<Record<string, unknown>>('tool:run-workflow-definition', { row, ...input }).then(ran => ran.result ?? {}),
@@ -245,9 +250,12 @@ export async function startAlone(first: Routed, offered: ScreenRow[], {
     storage: window.localStorage,
     settings: settings.notices,
   });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') notices.wake(); });
-  void notices.readNew();
-  answerHost({ back, open: openHere, host: (message: unknown) => notices.host(message), tell, shortcut, placement, permissions, panelSettings });
+  if (notices) {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') notices.wake(); });
+    void notices.readNew();
+  }
+  const deviceNotices = nativeNotices ? receiveDeviceNotices(center, tellHost) : () => {};
+  answerHost({ back, open: openHere, host: (message: unknown) => notices?.host(message), tell, deviceNotices, shortcut, placement, permissions, panelSettings });
 
   // The host's window is as tall as the page (up to what the host allows), told whenever that changes.
   new ResizeObserver(() => tellHost({ kind: 'size', height: Math.ceil(page.scrollHeight) })).observe(page);

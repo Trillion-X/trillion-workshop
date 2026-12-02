@@ -32,7 +32,7 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
   const written = new Map();
   // A catalog can be declared by a separate project at runtime.
   const importsFromNpm = new Set(['zod']);
-  const fixedShared = new Set(['records-source.ts', 'records.ts', 'api.ts', 'open-screen.ts', 'screen-runner.ts', 'host-channel.ts'].map(name =>
+  const fixedShared = new Set(['records-source.ts', 'records.ts', 'api.ts', 'open-screen.ts', 'screen-runner.ts', 'host-channel.ts', 'store-changes.ts'].map(name =>
     join(shell, 'src/workspace', name)));
   const sources = [
     ['screen-look', 'screen', 'screen-look/show/mount-screen-look-full-surface.tsx'],
