@@ -12,7 +12,12 @@ picture, so nothing drifts. This file lays the edit out; it builds no filter gra
                quiet between their words and the picture cuts halfway. A source with no picture plays over a borrowed open-eyed
                still that pushes in, with its words as captions.
   voiced_line  the take of the segment's text from the voice folder over a held frame of the next clip (the previous clip's last
-               frame when no clip follows), the rules' room after the line.
+               frame when no clip follows), the rules' room after the line. A segment that gives over {clip, from, to?} plays the
+               take over that clip moving from its from instead: the span runs to its to (the line's length and room when no to),
+               and how the clip's own sound sits under the line and what a line longer than its span does are the over_moving rule
+               (cut rules' voiced_line.over_moving, laid over by the piece row's over_moving, then the segment's): own_sound.mode
+               under (gain_db while the line is heard, full after), duck (sidechain-compressed under the line, its duck settings),
+               or replace (not heard); when_longer refuse or extend (the picture runs on in its source).
   slide        one still per segment, drawn by the renderer at the plan's aspect, and all of them as one PDF.
   skip         not cut.
 
@@ -151,6 +156,34 @@ class Plan:
         return bool((grades or {}).get(span_key(s), {}).get(key) or s.get(key))
 
 
+OWN_SOUND = ('under', 'duck', 'replace')
+WHEN_LONGER = ('refuse', 'extend')
+
+
+def over_moving(p, s, rules):
+    """the rule of one voiced line over a moving clip: the cut rules' voiced_line.over_moving, the piece row's, then the segment's"""
+    rule = merged(merged(rules['voiced_line'].get('over_moving') or {}, p.rows[s['kind']].get('over_moving') or {}), s.get('over_moving') or {})
+    mode, longer = (rule.get('own_sound') or {}).get('mode'), rule.get('when_longer')
+    if mode not in OWN_SOUND:
+        raise Refused(f"{p.slug}: over_moving.own_sound.mode is {mode!r}; the cutter makes {', '.join(OWN_SOUND)}")
+    if mode == 'under' and not isinstance(rule['own_sound'].get('gain_db'), (int, float)):
+        raise Refused(f'{p.slug}: over_moving.own_sound.mode under needs a number gain_db')
+    if longer not in WHEN_LONGER:
+        raise Refused(f"{p.slug}: over_moving.when_longer is {longer!r}; the cutter does {', '.join(WHEN_LONGER)}")
+    return rule
+
+
+def over_of(p, i, s):
+    """a voiced line's over {clip, from, to?}, checked, or None when the line is over a held frame"""
+    o = s.get('over')
+    if not o:
+        return None
+    a, b = o.get('from'), o.get('to')
+    if not o.get('clip') or not isinstance(a, (int, float)) or a < 0 or (b is not None and (not isinstance(b, (int, float)) or b <= a)):
+        raise Refused(f'{p.slug}: segment {i} over needs clip, from >= 0 and (if given) to > from; it gives {json.dumps(o)}')
+    return o
+
+
 def frame_of(p):
     aspects = aspects_of(p.plan, p.req['pieces'])
     if len(aspects) != 1:
@@ -164,8 +197,14 @@ def lay_out(p, rules):
     segs = [s for s in p.plan['segments'] if p.rows[s['kind']]['piece'] != 'skip']
     piece = [p.rows[s['kind']]['piece'] for s in segs]
     is_clip = [x == 'clip' for x in piece]
-    srcs = p.media({x['clip'] for i, x in enumerate(segs) if is_clip[i]})
+    over = {i: o for i, x in enumerate(segs) if piece[i] == 'voiced_line' and (o := over_of(p, i, x))}
+    moving = {i: over_moving(p, segs[i], rules) for i in over}
+    srcs = p.media({x['clip'] for i, x in enumerate(segs) if is_clip[i]} | {o['clip'] for o in over.values()})
     sound_only = {c for c, f in srcs.items() if not media.has_picture(f)}
+    still = sorted({o['clip'] for o in over.values()} & sound_only)
+    if still:
+        raise Refused(f"{p.slug}: a voiced line is over {', '.join(still)}, which has no picture to move")
+    audible = {o['clip'] for o in over.values() if media.has_sound(srcs[o['clip']])}
     fr, e = media.frame_s(rules), rules['edges']
     xf_s = e['crossfade_frames'] * fr
     free = {i: (room(p.clip_words(x['clip']), x['from'], -1, e), room(p.clip_words(x['clip']), x['to'], 1, e))
@@ -189,14 +228,36 @@ def lay_out(p, rules):
             if s['text'] not in takes:
                 raise Refused(f"{p.slug}: segment {i} has no take of its line in {p.req['voice']['folder']}: run the voice-lines step first "
                               f"({s['text'][:80]!r})")
-            n = media.frames(media.probe_dur(takes[s['text']]) + rules['voiced_line']['room_after_s'], rules)
+            line = media.probe_dur(takes[s['text']]) + rules['voiced_line']['room_after_s']
+            if i in over:
+                line = span_over(p, i, over[i], moving[i], line, srcs, fr)
+            n = media.frames(line, rules)
         else:
             raise Refused(f"{p.slug}: segment kind {s['kind']} names piece {piece[i]}, which a film cut cannot hold")
         frames[i] = n
-        timeline.append({'seg': i, 'kind': s['kind'], 'text': s['text'], 'start': round(t, 4), 'dur': round(n * fr, 4)})
+        timeline.append({'seg': i, 'kind': s['kind'], 'text': s['text'], 'start': round(t, 4), 'dur': round(n * fr, 4),
+                         **({'over': over[i]['clip']} if i in over else {})})
         t += n * fr
     return {'segs': segs, 'piece': piece, 'is_clip': is_clip, 'srcs': srcs, 'sound_only': sound_only, 'xf': xf, 'edge': edge,
-            'takes': takes, 'frames': frames, 'timeline': timeline, 'seconds': t}
+            'takes': takes, 'frames': frames, 'timeline': timeline, 'seconds': t, 'over': over, 'moving': moving, 'audible': audible}
+
+
+def span_over(p, i, o, rule, line, srcs, fr):
+    """the seconds a voiced line over a moving clip lasts: its span (from-to), or the line and its room when it names no to. A line
+    longer than its span is refused, or runs on in its source when the rule says extend (refused when the source ends first)."""
+    if o.get('to') is None:
+        span = line
+    elif line <= o['to'] - o['from'] + fr / 2:
+        return o['to'] - o['from']
+    elif rule['when_longer'] == 'refuse':
+        raise Refused(f"{p.slug}: segment {i}'s line and room last {line:.2f} s but its span over {o['clip']} is {o['to'] - o['from']:.2f} s "
+                      f"(when_longer refuse): shorten the line, widen the span or set over_moving.when_longer extend")
+    else:
+        span = line
+    have = media.probe_dur(srcs[o['clip']]) - o['from']
+    if span > have + fr / 2:
+        raise Refused(f"{p.slug}: segment {i} needs {span:.2f} s of {o['clip']} from {o['from']} but the source holds {have:.2f} s there")
+    return span
 
 
 def timeline(req, plan_file):
@@ -343,6 +404,15 @@ def pictures(p, lay, reader, work, rules):
     dissolve = rules['hold']['dissolve_frames']
     for i, s in enumerate(segs):
         n = lay['frames'][i]
+        if i in lay['over']:
+            o = lay['over'][i]
+            seg = {'id': seg_id(i), 'kind': 'clip', 'source': srcs[o['clip']], 'in': round(o['from'], 3), 'out': round(o['from'] + n * fr, 4),
+                   'frames': n, 'muted': True, 'reframe': FIT, 'shot_match': {'group': SHOTS}}
+            if p.look(o['clip']):
+                seg['grade'] = p.look(o['clip'])
+            clips.append(seg)
+            stills[i] = work / f'{seg_id(i)}.png'
+            continue
         if piece[i] == 'clip' and i in spans:
             a = max(0.0, s['from'] - edge[i][2])
             seg = {'id': seg_id(i), 'kind': 'clip', 'source': srcs[s['clip']], 'in': round(a, 3), 'out': round(a + n * fr, 4), 'frames': n,
@@ -395,7 +465,12 @@ def read_stills(clips, stills, work, rules):
     if not stills:
         return
     at = {c['id']: c for c in clips}
-    one = [{k: v for k, v in at[seg_id(i)].items() if k != 'ken_burns'} | {'frames': 1} for i in sorted(stills)]
+    one = []
+    for i in sorted(stills):
+        c = at[seg_id(i)]
+        # a moving clip's still is its first frame
+        one.append({k: v for k, v in c.items() if k not in ('ken_burns', 'in', 'out', 'muted')} | {'frames': 1}
+                   | ({'still': {'at': c['in']}} if 'in' in c else {}))
     folder = work / 'stills'
     media.render({'encode': encode_of(rules, crf=0, preset='ultrafast'), 'spine': {'segments': one}}, folder / 'stills.mp4', folder / 'pieces')
     media.run(['-i', str(folder / 'stills.mp4'), str(folder / 'f%03d.png')])
@@ -419,7 +494,7 @@ def build(req, plan_file, make=True):
     renderer = graphics.Renderer(req.get('overlay_renderer'), rules)
     lay = lay_out(p, rules)
     segs, piece, is_clip, srcs, sound_only, xf, edge = (lay[k] for k in ('segs', 'piece', 'is_clip', 'srcs', 'sound_only', 'xf', 'edge'))
-    reader = faces.FaceReader(req.get('face_reader')) if any(is_clip) else None
+    reader = faces.FaceReader(req.get('face_reader')) if any(is_clip) or lay['over'] else None
     g = graphics.Graphics(devices, renderer, reader, rules)
     style = req.get('style') or devices['voiced_line']['default_style']
     work, seen = folders_of(req, p)
@@ -480,6 +555,8 @@ def build(req, plan_file, make=True):
             ev, ov = g.voiced_line(style, s['text'], dur, heard, stills[i], p.rows[s['kind']]['tag'])
             specs.append((t_start, sid, ev, graphics.voiced_spec(g, sid, ov, ev, dur)))
             placed.append({'artifact': str(take), 'start': round(t_start, 4)})
+            if i in lay['over']:
+                placed += own_sound(lay, i, t_start, dur, media.probe_dur(take), au)
         t_start += dur
     (work / 'timeline.json').write_text(json.dumps(lay['timeline'], indent=1))
     oid = renderer.ident('cut', style)
@@ -529,6 +606,21 @@ def build(req, plan_file, make=True):
     result['cut'] = str(final)
     result['seconds_made'] = round(media.probe_dur(final), 3)
     return result
+
+
+def own_sound(lay, i, start, dur, line_s, au):
+    """the placements of a moving clip's own sound under a voiced line over it, as its over_moving rule says: under (its gain_db while
+    the line is heard, full after it), duck (sidechain-compressed by everything else heard, with the rule's duck settings) or replace
+    (none). A clip with no sound has none."""
+    o, rule = lay['over'][i], lay['moving'][i]['own_sound']
+    if rule['mode'] == 'replace' or o['clip'] not in lay['audible']:
+        return []
+    base = {'artifact': str(lay['srcs'][o['clip']]), 'start': round(start, 4), 'in': round(o['from'], 3), 'out': round(o['from'] + dur, 3),
+            'fade_in': au['edge_fade_s']['head'], 'fade_out': au['edge_fade_s']['tail']}
+    if rule['mode'] == 'duck':
+        return [{**base, 'duck': rule.get('duck') or True}]
+    gain = 10 ** (rule['gain_db'] / 20)
+    return [{**base, 'audio_filters': f"volume=volume={gain:.4f}:enable='between(t,0,{line_s:.3f})'"}]
 
 
 def cut_spec(req, p, final, dur, specs, said, asked, work, renderer, oid, aspects):

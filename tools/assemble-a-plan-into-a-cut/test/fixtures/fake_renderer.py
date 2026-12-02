@@ -44,7 +44,7 @@ def main():
         return
     dur = spec['duration_s']
     subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-f', 'lavfi', '-i', f'color=c=black@0.0:s={w}x{h}:r=24000/1001:d={dur}',
-                    '-vf', 'format=rgba', '-c:v', 'png', str(out / 'overlay.mov')], check=True)
+                    '-vf', 'format=rgba,colorchannelmixer=aa=0', '-c:v', 'png', str(out / 'overlay.mov')], check=True)
     sr = 48000
     y = np.zeros((int(dur * sr) + 1, 2), dtype=np.float32)
     for e in spec['events']:

@@ -18,7 +18,11 @@
   "speech_lead_s": 0.09,
   "why": "an edge takes at most handle_s beyond from/to, and less when the neighbouring word is closer (kept safety_s clear), so no cut catches the word before or after; two recorded spans that follow each other cross-fade over crossfade_frames (never under crossfade_min_s) and the picture cuts halfway; a span after a held frame starts speech_lead_s before its first word"
  },
- "voiced_line": {"room_after_s": 0.3},
+ "voiced_line": {
+  "room_after_s": 0.3,
+  "over_moving": {"own_sound": {"mode": "under", "gain_db": -18}, "when_longer": "refuse"},
+  "why": "a voiced line over a moving clip keeps the clip's own sound 18 dB under the voice while the line is heard (a common voice-over duck) and back to full after it; a line longer than its span is refused unless the plan says extend"
+ },
  "shot_match": {"samples": 5, "strength": 1.0, "edge_s": 0.25, "min_span_s": 0.5, "why": "each video span is measured on samples frames (edge_s in from its ends; one middle frame when shorter than min_span_s) and moved to the cut's pooled L*a*b* statistics by strength"},
  "hold": {
   "eyes_open": 0.32,

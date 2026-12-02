@@ -36,6 +36,11 @@ def has_picture(p):
     return any(s.get('codec_type') == 'video' and not s.get('disposition', {}).get('attached_pic') for s in stream_kinds(p).get('streams', []))
 
 
+def has_sound(p):
+    """True when the file has an audio stream"""
+    return any(s.get('codec_type') == 'audio' for s in stream_kinds(p).get('streams', []))
+
+
 def fps_text(rules):
     n, d = rules['frame']['fps']
     return f'{n}/{d}'

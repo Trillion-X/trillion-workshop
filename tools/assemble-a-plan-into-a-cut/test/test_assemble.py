@@ -1,6 +1,8 @@
 """The cutter's tests, on made-up data only: pure readers first, then real ffmpeg runs on recordings drawn by ffmpeg, with a
 stand-in renderer, face reader, checker and speaker (test/fixtures). Run: python3 test/run_tests.py"""
+import hashlib
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -629,6 +631,83 @@ class World(unittest.TestCase):
         self.assertEqual(out['result']['kept'][-1]['role'], 'deliverable')
         self.assertGreater(out['result']['films'][1]['start'], out['result']['films'][0]['seconds'] + 0.9)
 
+
+    def moving(self, name, over, **rule):
+        """a request whose one plan voices the made-up question over take-one moving, then cuts a reply"""
+        req = self.fresh(name)
+        ask = {'kind': 'ask', 'text': 'What is the made-up question?', 'over': over, **({'over_moving': rule} if rule else {})}
+        plan = {'slug': 'over-fixture', 'format': {'option': 'chain', 'medium': 'film'},
+                'segments': [ask, {'kind': 'reply', 'clip': 'take-two', 'from': 0.6, 'to': 2.7, 'text': 'three four five. six seven'}]}
+        folder = Path(self.tmp.name) / name / 'plans'
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / 'over-fixture.json').write_text(json.dumps(plan))
+        req['plans'] = {'folder': str(folder)}
+        code, out = run_tool('voice-lines', req)
+        self.assertEqual(code, 0, out)
+        return req
+
+    def frame_grey(self, cut_file, t):
+        r = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-ss', str(t), '-i', cut_file, '-frames:v', '1', '-vf', 'scale=64:36,format=gray',
+                            '-f', 'rawvideo', '-'], capture_output=True, check=True)
+        return r.stdout
+
+    def test_8_a_voiced_line_over_a_moving_clip_plays_in_sync_with_its_sound_under(self):
+        req = self.moving('over', {'clip': 'take-one', 'from': 3.0, 'to': 7.0})
+        code, out = run_tool('build', req, 'over-fixture')
+        self.assertEqual(code, 0, out)
+        made = out['result']
+        timeline = json.loads(Path(made['timeline']).read_text())
+        self.assertEqual((timeline[0]['kind'], timeline[0]['over'], timeline[0]['start']), ('ask', 'take-one', 0.0))
+        self.assertAlmostEqual(timeline[0]['dur'], 4.0, delta=0.05)
+        edit = json.loads(Path(made['edit']).read_text())
+        first = edit['spine']['segments'][0]
+        self.assertEqual((first['in'], first['muted'], 'still' in first), (3.0, True, False))
+        self.assertRegex(first['grade'], r'/grade/00\.cube$', 'the moving span is shot-matched like a recorded one')
+        sounds = edit['audio_graph']['narration']
+        take = next(x for x in sounds if x['artifact'].endswith('.wav') and '/voice/' in x['artifact'])
+        own = [x for x in sounds if x.get('in') == 3.0 and x['start'] == 0.0]
+        self.assertEqual(take['start'], 0.0, 'the line starts with its moving picture')
+        self.assertEqual(len(own), 1, sounds)
+        self.assertRegex(own[0]['audio_filters'], r"^volume=volume=0\.1259:enable='between\(t,0,2\.3\d*\)'$")
+        self.assertAlmostEqual(own[0]['out'] - own[0]['in'], timeline[0]['dur'], delta=0.01)
+        spec = json.loads(Path(made['spec']).read_text())
+        self.assertIn('q00-t-lit-asker', [e.get('id') for e in spec['events']])
+        a, b = self.frame_grey(made['cut'], 0.5), self.frame_grey(made['cut'], 2.5)
+        self.assertGreater(max(a) - min(a), 50, 'the picture is seen, not covered by the overlay layer')
+        self.assertNotEqual(hashlib.sha256(a).hexdigest(), hashlib.sha256(b).hexdigest(), 'the picture under the line moves')
+        self.assertAlmostEqual(made['seconds_made'], timeline[-1]['start'] + timeline[-1]['dur'], delta=0.1)
+
+    def test_8b_a_line_longer_than_its_span_is_refused_or_extends_by_the_plans_rule(self):
+        req = self.moving('short', {'clip': 'take-one', 'from': 3.0, 'to': 4.0})
+        code, out = run_tool('timeline', req, 'over-fixture')
+        self.assertEqual(code, 1)
+        self.assertIn('when_longer refuse', out['error'])
+        req = self.moving('extend', {'clip': 'take-one', 'from': 3.0, 'to': 4.0}, when_longer='extend')
+        code, out = run_tool('timeline', req, 'over-fixture')
+        self.assertEqual(code, 0, out)
+        self.assertAlmostEqual(out['result']['timeline'][0]['dur'], 0.08 * 29 + 0.3, delta=0.05)
+        req = self.moving('past-end', {'clip': 'take-one', 'from': 11.0, 'to': 11.5}, when_longer='extend')
+        code, out = run_tool('timeline', req, 'over-fixture')
+        self.assertEqual(code, 1)
+        self.assertIn('the source holds', out['error'])
+        req = self.moving('odd', {'clip': 'take-one', 'from': 3.0}, own_sound={'mode': 'louder'})
+        code, out = run_tool('timeline', req, 'over-fixture')
+        self.assertEqual((code, 'own_sound.mode' in out['error']), (1, True))
+        req = self.moving('no-from', {'clip': 'take-one', 'to': 4.0})
+        code, out = run_tool('timeline', req, 'over-fixture')
+        self.assertEqual((code, 'over needs clip, from' in out['error']), (1, True))
+        req = self.moving('sound-only', {'clip': 'memo', 'from': 0.0})
+        code, out = run_tool('timeline', req, 'over-fixture')
+        self.assertEqual((code, 'no picture to move' in out['error']), (1, True))
+
+    def test_8c_the_clips_own_sound_is_replaced_or_ducked_by_the_rule(self):
+        for mode, want in (('replace', None), ('duck', {'ratio': 8})):
+            req = self.moving(mode, {'clip': 'take-one', 'from': 3.0}, own_sound={'mode': mode, 'duck': {'ratio': 8}})
+            code, out = run_tool('lay-out', req, 'over-fixture')
+            self.assertEqual(code, 0, out)
+            sounds = json.loads(Path(out['result']['edit']).read_text())['audio_graph']['narration']
+            own = [x for x in sounds if x.get('in') == 3.0]
+            self.assertEqual([x.get('duck') for x in own], [want] if want else [], mode)
 
 if __name__ == '__main__':
     unittest.main()
