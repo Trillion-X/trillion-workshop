@@ -47,6 +47,45 @@ async function readMoov(size, readSpan) {
 
 const LPCM = new Set(['sowt', 'twos', 'lpcm', 'in24', 'in32', 'ipcm', 'raw ']);
 
+// The movie's timescale (mvhd), in which edit-list segment durations are counted.
+function movieTimescale(moov) {
+  const mvhd = child(moov, { body: 8, end: moov.length }, 'mvhd');
+  if (!mvhd) return 0;
+  return moov.readUInt32BE(mvhd.body + (moov[mvhd.body] === 1 ? 20 : 12));
+}
+
+// Where a track's media starts on the presentation timeline (its edit list, trak/edts/elst): the seconds of empty edits
+// before its first media edit, and the media time (in the track's own timescale) that edit starts from. An AAC track's
+// media time is its encoder delay (priming): the decoder's first samples come before presentation time 0. No edit
+// list: the media starts at 0 from media time 0.
+export function editOf(moov, trak, movieScale) {
+  const elst = path(moov, trak, 'edts', 'elst');
+  if (!elst || !movieScale) return { empty_s: 0, media_time: 0 };
+  const v1 = moov[elst.body] === 1;
+  const count = moov.readUInt32BE(elst.body + 4);
+  let empty = 0;
+  for (let i = 0, at = elst.body + 8; i < count; i += 1, at += v1 ? 20 : 12) {
+    const duration = v1 ? Number(moov.readBigUInt64BE(at)) : moov.readUInt32BE(at);
+    const mediaTime = v1 ? Number(moov.readBigInt64BE(at + 8)) : moov.readInt32BE(at + 4);
+    if (mediaTime === -1) { empty += duration; continue; }
+    return { empty_s: empty / movieScale, media_time: mediaTime };
+  }
+  return { empty_s: empty / movieScale, media_time: 0 };
+}
+
+// The presentation start (seconds) of every sound and picture track: a player's timeline starts at the earliest.
+function trackStarts(moov) {
+  const scale = movieTimescale(moov);
+  const starts = [];
+  for (const trak of boxes(moov, 8, moov.length)) {
+    if (trak.type !== 'trak') continue;
+    const hdlr = path(moov, trak, 'mdia', 'hdlr');
+    const kind = hdlr && moov.toString('latin1', hdlr.body + 8, hdlr.body + 12);
+    if (kind === 'soun' || kind === 'vide') starts.push(editOf(moov, trak, scale).empty_s);
+  }
+  return starts;
+}
+
 // The sound track's sample index: codec, rate, channels, bits, endianness and every chunk's [offset, bytes, samples].
 export function soundTrackIndex(moov) {
   const root = { body: 8, end: moov.length };
@@ -69,6 +108,11 @@ export function soundTrackIndex(moov) {
     let rate = moov.readUInt32BE(sd + 16) >>> 16;
     let bigEndian = codec === 'twos' || codec === 'in24' || codec === 'in32';
     const extensionsAt = sd + 20 + (version === 1 ? 16 : version === 2 ? 36 : 0);
+    // QuickTime sound description v1 keeps 16 in its sample-size field for in24/in32; the true width is its bytes per
+    // packet (one sample of one channel), and in24/in32 name it too.
+    if (version === 1 && LPCM.has(codec)) { const perPacket = moov.readUInt32BE(sd + 24); if (perPacket >= 1 && perPacket <= 4) bits = perPacket * 8; }
+    if (codec === 'in24') bits = 24;
+    if (codec === 'in32') bits = 32;
     // QuickTime sound description v2: rate as a double, channels, bits, and format flags (bit 1 = big-endian).
     if (version === 2) { rate = Math.round(moov.readDoubleBE(sd + 24)); channels = moov.readUInt32BE(sd + 32); bits = moov.readUInt32BE(sd + 40); bigEndian = Boolean(moov.readUInt32BE(sd + 44) & 2); }
     let asc = null;
@@ -78,6 +122,8 @@ export function soundTrackIndex(moov) {
         if (at > 0 && at < ext.end) { let len = 0, p = at + 1; for (let i = 0; i < 4; i += 1) { const b = moov[p++]; len = (len << 7) | (b & 0x7f); if (!(b & 0x80)) break; } asc = moov.subarray(p, p + len); }
       }
       if (ext.type === 'pcmC') bigEndian = !(moov[ext.body + 4] & 1);
+      // QuickTime keeps an in24/in32 track's byte order in an 'enda' atom inside 'wave' (1 = little-endian)
+      if (ext.type === 'wave') for (const inner of boxes(moov, ext.body, ext.end)) if (inner.type === 'enda') bigEndian = moov.readUInt16BE(inner.body) === 0;
     }
     if (codec === 'sowt' || codec === 'raw ') bigEndian = false;
     const stsz = child(moov, stbl, 'stsz');
@@ -105,7 +151,8 @@ export function soundTrackIndex(moov) {
       }
       out.push({ offset: offsetOf(c), bytes, sizes });
     }
-    return { codec, lpcm, channels, bits, rate, bigEndian, asc, timescale, seconds: duration / timescale, chunks: out };
+    return { codec, lpcm, channels, bits, rate, bigEndian, asc, timescale, seconds: duration / timescale, chunks: out,
+      edit: editOf(moov, trak, movieTimescale(moov)) };
   }
   throw Object.assign(new Error('The video has no sound track.'), { code: 'no_sound' });
 }
@@ -160,7 +207,13 @@ export async function soundOfAVideo({ size, readSpan, parallel = 8, joinGap = 0 
   const { moov, read: moovBytes } = await readMoov(size, readSpan);
   const track = soundTrackIndex(moov);
   const { pieces, ranges, read } = await readChunks(track.chunks, readSpan, parallel, joinGap);
-  const base = { seconds: track.seconds, sample_rate: track.rate, channels: track.channels, codec: track.codec, read_bytes: read + moovBytes, file_bytes: size, ranges };
+  // start_s: where the first sample of `bytes` sits on the video's timeline (the one a player and ffmpeg -ss use, which
+  // starts at the earliest track): the sound's empty edits, less its media time (an AAC encoder delay makes it
+  // negative). A consumer that times sounds against the video adds start_s, or uses alignedWav.
+  const starts = trackStarts(moov);
+  const origin = starts.length ? Math.min(...starts) : 0;
+  const start_s = track.edit.empty_s - origin - track.edit.media_time / track.timescale;
+  const base = { seconds: track.seconds, sample_rate: track.rate, channels: track.channels, codec: track.codec, read_bytes: read + moovBytes, file_bytes: size, ranges, start_s };
   if (track.lpcm) {
     const width = Math.ceil(track.bits / 8);
     const pcm = Buffer.concat(pieces);
@@ -173,4 +226,29 @@ export async function soundOfAVideo({ size, readSpan, parallel = 8, joinGap = 0 
     return { ...base, format: 'adts', bytes: adts(frames, track.asc, track.channels) };
   }
   throw Object.assign(new Error(`The sound is ${track.codec}, which this reader does not unpack (it reads LPCM and AAC).`), { code: 'codec_not_read' });
+}
+
+/**
+ * The sound as a WAV whose time 0 is the video's time 0: decoded (AAC) with ffmpeg, then the samples before the video's
+ * start dropped (start_s < 0, an encoder delay) or silence put before it (start_s > 0, a sound that starts late), so a
+ * sound found at t seconds in it is at t seconds in the video. 16-bit at the sound's own rate and channels, written to
+ * `out` (a file, so the WAV header carries its true length).
+ */
+export async function alignedWav(sound, out, { ffmpeg = 'ffmpeg' } = {}) {
+  const { spawn } = await import('node:child_process');
+  const shift = sound.start_s || 0;
+  const filters = shift < 0 ? [`atrim=start_sample=${Math.round(-shift * sound.sample_rate)}`, 'asetpts=PTS-STARTPTS']
+    : shift > 0 ? [`adelay=delays=${Math.round(shift * sound.sample_rate)}S:all=1`] : [];
+  const args = ['-v', 'error', '-f', sound.format === 'wav' ? 'wav' : 'aac', '-i', 'pipe:0',
+    ...(filters.length ? ['-af', filters.join(',')] : []), '-c:a', 'pcm_s16le', '-f', 'wav', '-y', out];
+  return await new Promise((resolve, reject) => {
+    const run = spawn(ffmpeg, args, { stdio: ['pipe', 'pipe', 'pipe'] });
+    const err = [];
+    run.stderr.on('data', d => err.push(d));
+    run.on('error', reject);
+    run.on('close', code => (code === 0 ? resolve(out)
+      : reject(new Error(`ffmpeg could not decode the sound: ${Buffer.concat(err).toString().slice(-300)}`))));
+    run.stdin.on('error', () => {});
+    run.stdin.end(sound.bytes);
+  });
 }

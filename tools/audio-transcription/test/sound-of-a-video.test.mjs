@@ -6,13 +6,16 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, openSync, readSync, fstatSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { soundOfAVideo } from '../read-data/sound-of-a-video.mjs';
+import { soundOfAVideo, alignedWav } from '../read-data/sound-of-a-video.mjs';
 
 let ffmpeg = true;
 try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); } catch { ffmpeg = false; }
 const pcm = file => execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-vn', '-f', 's16le', '-ac', '2', '-ar', '48000', '-'], { maxBuffer: 1 << 26 });
+// The sound from `from` for `seconds` as ffmpeg -ss sees it on the timeline: what a sound consumer reads from the video.
+const stretch = (file, from, seconds) => execFileSync('ffmpeg', ['-v', 'error', '-ss', String(from), '-t', String(seconds), '-i', file, '-map', 'a:0', '-f', 's16le', '-ac', '1', '-ar', '48000', '-'], { maxBuffer: 1 << 26 });
+const loudest = buf => { let at = 0, best = 0; for (let i = 0; i + 2 <= buf.length; i += 2) { const v = Math.abs(buf.readInt16LE(i)); if (v > best) { best = v; at = i / 2; } } return at / 48000; };
 
-for (const [name, codec] of [['big.mov', 'pcm_s16be'], ['little.mov', 'pcm_s16le'], ['aac.mp4', 'aac']]) {
+for (const [name, codec] of [['big.mov', 'pcm_s16be'], ['little.mov', 'pcm_s16le'], ['in24.mov', 'pcm_s24le'], ['in24be.mov', 'pcm_s24be'], ['aac.mp4', 'aac']]) {
   test(`${codec}: the sound read by ranges is the file's sound`, { skip: !ffmpeg && 'ffmpeg is not on this computer' }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'sound-of-a-video-'));
     try {
@@ -28,6 +31,26 @@ for (const [name, codec] of [['big.mov', 'pcm_s16be'], ['little.mov', 'pcm_s16le
       assert.ok(sound.read_bytes < size, 'the pictures are not read');
       if (sound.format === 'wav') assert.ok(pcm(out).equals(pcm(file)), 'the same samples as ffmpeg decodes');
       else assert.ok(Math.abs(pcm(out).length - pcm(file).length) < 48000 * 4 * 0.1, 'the same length of sound within 0.1 s');
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+}
+
+// A click every 1.37 s over a quiet tone; the sound starts on time, late (an empty edit), and with an AAC encoder delay.
+for (const [name, codec, late] of [['aac.mp4', 'aac', 0], ['aac-late.mp4', 'aac', 0.3], ['in24.mov', 'pcm_s24le', 0], ['late.mov', 'pcm_s16le', 0.25]]) {
+  test(`${name}: the aligned WAV keeps every sound at the video's time`, { skip: !ffmpeg && 'ffmpeg is not on this computer' }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sound-of-a-video-'));
+    try {
+      const file = join(dir, name);
+      execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=160x120:rate=120', ...(late ? ['-itsoffset', String(late)] : []),
+        '-f', 'lavfi', '-i', 'aevalsrc=exprs=if(lt(mod(t\\,1.37)\\,0.002)\\,0.9\\,0)+0.01*sin(2*PI*300*t):s=48000:d=8', '-t', '6',
+        '-c:v', 'libx264', '-bf', '2', '-c:a', codec, '-ac', '2', file]);
+      const fd = openSync(file, 'r');
+      const sound = await soundOfAVideo({ size: fstatSync(fd).size, readSpan: async (offset, length) => { const b = Buffer.alloc(length); return b.subarray(0, readSync(fd, b, 0, length, offset)); } });
+      if (codec === 'aac') assert.ok(sound.start_s < 0 + late, 'the AAC encoder delay puts the first sample before its time');
+      const wav = await alignedWav(sound, join(dir, 'aligned.wav'));
+      for (const from of [1.0, 2.5, 3.9]) {
+        assert.ok(Math.abs(loudest(stretch(file, from, 0.8)) - loudest(stretch(wav, from, 0.8))) <= 0.001, `the click near ${from} s is at the same time`);
+      }
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 }
