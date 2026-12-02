@@ -1,0 +1,20 @@
+{
+ "_what": "What do-work/find-references-to-a-files-name.py reads once. The caller names where the list of every database is kept (`--map DATABASE --pin COMPUTER`: the database whose where_each_kind_lives row of kind `databases` names each database in its sources' `database` field, several in one field separated by commas) and the databases to pass over (`--skip PREFIX,PREFIX`: ones that hold no row a program reads by a file's name, such as a names index or sign-ins). `history_tables` are tables that record what happened (tasks, changes, runs, research text, memories): a name there is history, not a reference a program follows, so it is reported but does not refuse a rename. A database the SQL tool cannot open is reported as unread, and a rename is refused while any database is unread, unless the caller accepts it (`--unread-ok`).",
+ "history_tables": [
+  "calendar_tasks",
+  "row_changes",
+  "wf_runs",
+  "research_files",
+  "memories",
+  "library",
+  "library_document_parts",
+  "findings",
+  "notes",
+  "lessons",
+  "skills",
+  "file_intake_manifest_evidence",
+  "content_check_outcomes",
+  "creative_eval_cases",
+  "content_engine_execution_items"
+ ]
+}

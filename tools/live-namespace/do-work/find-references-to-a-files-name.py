@@ -1,0 +1,90 @@
+"""Find every row in every owner database that names a Files name, before that name is renamed.
+
+usage: find-references-to-a-files-name.py --cli COMMAND --map DATABASE --pin COMPUTER [--skip PREFIX,PREFIX] [--unread-ok DB,DB] NAME [NAME ...]
+
+A rename leaves a reference dangling when a row a program reads still names the old name (Dec 2 2026: the voice rows and
+workflow:say-a-script-in-his-own-voice named /Voice/own-muxo8f9s.wav after it became /2026-10-07/own-muxo8f9s.wav). Rows
+should name a file by its content identity (1f:...), which never changes; this program is the check a rename goes through
+(workflow:rename-a-files-name-with-no-dangling-reference): it reads the list of databases from the central map, looks in
+every table of each for the exact name, and prints one JSON object: {names, references: [{database, table, rows}],
+history: [...], unread: [...], count}. `count` counts references outside history tables and unread databases; a rename goes
+ahead only when it is 0. `--unread-ok` names databases the caller accepts as unread (each is still listed, as `unread_ok`). Settings: find-references-to-a-files-name.json. It reads only; it writes nothing.
+"""
+import json, os, subprocess, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SETTINGS = json.load(open(os.path.join(HERE, "find-references-to-a-files-name.json")))
+
+
+WHERE = {"database": None, "pin": None, "skip": (), "cli": None}
+
+
+def sql(database, text, params=None, pin=None):
+    payload = {"database": database, "sql": text}
+    if params:
+        payload["params"] = params
+    run = subprocess.run([WHERE["cli"], "run-a-tool", "tool:run-sql-in-my-database", "-", "--pin", pin or WHERE["pin"]],
+                         input=json.dumps(payload), capture_output=True, text=True)
+    out = run.stdout[run.stdout.find("{"):] if "{" in run.stdout else ""
+    answer = json.loads(out) if out else {}
+    if answer.get("error") or "result" not in answer:
+        raise RuntimeError(answer.get("error") or run.stderr.strip()[-300:] or "no answer")
+    return answer["result"]["rows"]
+
+
+def databases():
+    rows = sql(WHERE["database"], "select s->>'database' d from public.where_each_kind_lives, jsonb_array_elements(sources) s where kind = 'databases'")
+    found = []
+    for row in rows:
+        for name in (row["d"] or "").split(","):
+            name = name.strip()
+            if name and name not in found and not any(name.startswith(skip) for skip in WHERE["skip"]):
+                found.append(name)
+    return found
+
+
+def main(names, unread_ok=()):
+    references, history, unread = [], [], []
+    # One statement a database: each table's rows whose text holds any of the names, counted.
+    count_sql = ("select table_name t, (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from public.%I x where "
+                 "position(%L in x::text) > 0', table_name, n), false, true, '')))[1]::text::int c, n "
+                 "from information_schema.tables, unnest($1::text[]) n where table_schema = 'public' and table_type = 'BASE TABLE'")
+    for database in databases():
+        try:
+            rows = sql(database, count_sql, [names])
+        except Exception as error:
+            unread.append({"database": database, "why": str(error)[:200]})
+            continue
+        for row in rows:
+            if row["c"] and int(row["c"]) > 0:
+                hit = {"database": database, "table": row["t"], "name": row["n"], "rows": int(row["c"])}
+                (history if row["t"] in SETTINGS["history_tables"] else references).append(hit)
+    accepted = [item for item in unread if item["database"] in unread_ok]
+    unread = [item for item in unread if item["database"] not in unread_ok]
+    count = sum(hit["rows"] for hit in references) + len(unread)
+    print(json.dumps({"names": names, "count": count, "references": references, "history": history, "unread": unread, "unread_ok": accepted}))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        sys.exit("usage: find-references-to-a-files-name.py --cli COMMAND --map DATABASE --pin COMPUTER [--skip PREFIX,PREFIX] [--unread-ok DB,DB] NAME [NAME ...]")
+    args = sys.argv[1:]
+    unread_ok = ()
+    while args and args[0].startswith("--") and len(args) > 1:
+        flag, value, args = args[0], args[1], args[2:]
+        listed = tuple(item for item in value.split(",") if item)
+        if flag == "--map":
+            WHERE["database"] = value
+        elif flag == "--pin":
+            WHERE["pin"] = value
+        elif flag == "--cli":
+            WHERE["cli"] = value
+        elif flag == "--skip":
+            WHERE["skip"] = listed
+        elif flag == "--unread-ok":
+            unread_ok = listed
+        else:
+            sys.exit("unknown flag " + flag)
+    if not (WHERE["database"] and WHERE["pin"] and WHERE["cli"] and args):
+        sys.exit(__doc__)
+    main(args, unread_ok)
