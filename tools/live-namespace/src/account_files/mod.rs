@@ -57,6 +57,7 @@ pub mod chunk_copies;
 pub mod counters;
 pub mod folder;
 pub mod import_index;
+pub mod keep_bytes;
 pub mod import_results;
 pub(crate) mod names;
 pub mod media_type;

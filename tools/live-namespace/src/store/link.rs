@@ -185,11 +185,19 @@ impl Link {
         let client = if loopback {
             config.connect(postgres::NoTls).map_err(unavailable)?
         } else {
-            let roots = rustls_native_certs::load_native_certs();
-            let mut store = rustls::RootCertStore::empty();
-            for certificate in roots.certs {
-                let _ = store.add(certificate);
-            }
+            // The platform's roots are read once a process: on macOS one read asks the keychain for every certificate's trust
+            // settings and took seconds a connection under load (Dec 1 2026: a send-files run's 17 connections), the same once
+            // as src/host/https.rs `trust`.
+            static ROOTS: std::sync::OnceLock<rustls::RootCertStore> = std::sync::OnceLock::new();
+            let store = ROOTS
+                .get_or_init(|| {
+                    let mut store = rustls::RootCertStore::empty();
+                    for certificate in rustls_native_certs::load_native_certs().certs {
+                        let _ = store.add(certificate);
+                    }
+                    store
+                })
+                .clone();
             let tls = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
                 .with_safe_default_protocol_versions()
                 .map_err(unavailable)?

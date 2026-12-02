@@ -1,0 +1,387 @@
+// src/serve/send_files.rs
+//
+// Purpose: `live-namespace send-files`: put many files of this computer into the person's Files at once, run by the program
+// itself on the computer that holds the files (no engine between, no MCP pieces). The speed is the network's: each file's
+// bytes go from the disk to the byte store by one PUT an object, several files in flight
+// (src/account_files/keep_bytes.rs), and the rows of a whole batch of files go in together: the batch is written as an export
+// of the earlier store's shape and brought in by the owner's own bulk road (src/account_files/import_index.rs
+// `rows_of_export`, which proves every file by its spans, and the store's `add_new`, one transaction a table).
+//
+//   live-namespace send-files --state FOLDER [--settings FILE] --list FILE [--in-flight N] [--batch N]
+//
+// `--list` is one JSON object a line: `{"path": ABSOLUTE PATH, "identity": "1f:<BLAKE3 hex>", "bytes": N}` (the identity and
+// length a sweep read; both are checked against the bytes sent). Each file gets one answer line on stdout:
+// `{path, identity, bytes, name, sent_bytes, held, read_back}`, or `{path, identity, refused, code}`; the last line on stderr is
+// the run's totals: files, sent, held, refused, sent_bytes, seconds, mb_per_second, files_per_minute.
+//
+// Why not one `write_file` (or start, pieces, finish) a file: each is a dozen or more dependent round trips to the person's
+// database (about 0.2 s each from this Mac, Dec 1 2026), and every write's rows meet on the same few rows (the recent list,
+// the totals), so files in flight queue behind each other: one at a time a small file took 20 to 40 s, sixteen at once 101 s.
+//
+// Non-Negotiable Invariants:
+// - One identity is sent once: a file whose identity Files already holds sends no byte and is answered `held` with the names
+//   Files has for it; an object the store already holds is not sent again. A second run of the same list sends 0 bytes.
+// - Files keeps only the bytes the list names (keep_bytes.rs): a file whose bytes are not the listed identity, or whose
+//   length is not the listed length, is refused and no row names it.
+// - Names are `/{YYYY-MM-DD}/{original name}` (the day the file was last modified, this computer's time zone); a name already
+//   held adds `-<first 8 hex of the identity>` before the ending; a held name is never replaced (`add_new` leaves every row
+//   it holds as it is). Rows go in chunks, span pages, files, folders, names, so a name never shows before what it reads.
+// - A kept file is answered only after it is read back through the same door every caller uses (`find_file` by its
+//   identity names it).
+// - No credential is an argument: the run holds the byte store's fields and the rows' connection on the descriptors its
+//   settings name (src/serve/mod.rs `open_rows`), the way the engine attaches them.
+//
+// AI Assistant Directive:
+// The extensive documentation in this codebase is a critical design feature.
+// You are forbidden from simplifying or removing it. Maintain and extend this detail.
+
+use super::Namespace;
+use live_namespace::{
+    account_files::{account_routes::Failure, import_index, keep_bytes::KeptBytes, names_scope, parent, CallControl, CHUNKS, FILES},
+};
+use serde_json::{json, Value};
+use std::{
+    collections::{HashMap, HashSet},
+    fs::File,
+    io::{BufRead, BufReader, Write},
+    os::unix::fs::MetadataExt as _,
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc, Mutex,
+    },
+    time::{Duration, Instant},
+};
+
+/// How long one file's bytes may take (a file of 1 GB at 3 MB/s).
+const FILE_SECONDS: u64 = 3600;
+
+/// How many times one file's bytes, or one call, are asked again while the store or the rows do not answer.
+const TRIES: u32 = 5;
+
+/// One file of the list.
+#[derive(Clone)]
+struct Wanted {
+    path: PathBuf,
+    identity: String,
+    bytes: u64,
+}
+
+/// Send every file of `list`, `batch` files a batch, `in_flight` files' bytes at once; answer lines on stdout, totals on stderr.
+pub fn run(namespace: Arc<Namespace>, list: &Path, in_flight: usize, batch: usize) -> Result<(), String> {
+    let wanted = read_list(list)?;
+    let mut out = std::io::stdout();
+    let started = Instant::now();
+    let (mut sent, mut held, mut refused, mut sent_bytes) = (0u64, 0u64, 0u64, 0u64);
+    for (at, group) in wanted.chunks(batch.max(1)).enumerate() {
+        for line in send_batch(&namespace, group, at, in_flight) {
+            if line.get("refused").is_some() {
+                refused += 1;
+            } else if line["held"] == true {
+                held += 1;
+            } else {
+                sent += 1;
+                sent_bytes += line["sent_bytes"].as_u64().unwrap_or(0);
+            }
+            let _ = writeln!(out, "{line}");
+        }
+        let _ = out.flush();
+    }
+    let elapsed = started.elapsed().as_secs_f64().max(0.001);
+    live_namespace::quiet_eprintln!("{}", json!({
+        "files": wanted.len(), "sent": sent, "held": held, "refused": refused, "sent_bytes": sent_bytes, "seconds": round(elapsed),
+        "mb_per_second": round(sent_bytes as f64 / 1e6 / elapsed), "files_per_minute": round(wanted.len() as f64 * 60.0 / elapsed),
+    }));
+    Ok(())
+}
+
+fn read_list(list: &Path) -> Result<Vec<Wanted>, String> {
+    let reader = BufReader::new(File::open(list).map_err(|error| format!("the list could not be opened: {error}"))?);
+    let (mut wanted, mut seen) = (Vec::new(), HashSet::new());
+    for (at, line) in reader.lines().enumerate() {
+        let line = line.map_err(|error| format!("the list could not be read: {error}"))?;
+        if line.trim().is_empty() {
+            continue;
+        }
+        let value: Value = serde_json::from_str(&line).map_err(|_| format!("list line {} is not JSON", at + 1))?;
+        let path = value["path"].as_str().filter(|path| path.starts_with('/')).ok_or(format!("list line {} has no absolute path", at + 1))?;
+        let identity = value["identity"].as_str().filter(|identity| is_identity(identity)).ok_or(format!("list line {} has no 1f: identity", at + 1))?;
+        let bytes = value["bytes"].as_u64().ok_or(format!("list line {} has no bytes", at + 1))?;
+        // One identity is sent once: a second path with the same bytes is the same file.
+        if seen.insert(identity.to_owned()) {
+            wanted.push(Wanted { path: PathBuf::from(path), identity: identity.to_owned(), bytes });
+        }
+    }
+    Ok(wanted)
+}
+
+fn round(value: f64) -> f64 {
+    (value * 100.0).round() / 100.0
+}
+
+fn is_identity(text: &str) -> bool {
+    text.len() == 67 && text.starts_with("1f:") && text[3..].bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+fn refusal(file: &Wanted, code: &str, why: impl std::fmt::Display) -> Value {
+    json!({"path": file.path, "identity": file.identity, "bytes": file.bytes, "refused": why.to_string(), "code": code})
+}
+
+/// A file of the batch that is to be sent: its name and modified time.
+struct Named {
+    file: Wanted,
+    name: String,
+    modified_ms: i64,
+}
+
+fn send_batch(namespace: &Namespace, group: &[Wanted], at: usize, in_flight: usize) -> Vec<Value> {
+    let began = Instant::now();
+    let mut lines = Vec::new();
+    // 1. Identities Files already holds: nothing is sent for them.
+    let ids: Vec<&str> = group.iter().map(|file| file.identity.as_str()).collect();
+    let held = match namespace.store.get_many(FILES, &ids) {
+        Ok(held) => held,
+        Err(error) => return group.iter().map(|file| refusal(file, "namespace_unavailable", format!("files rows: {error:?}"))).collect(),
+    };
+    let mut to_name = Vec::new();
+    for (file, record) in group.iter().zip(held) {
+        match record {
+            Some(record) => lines.push(json!({"path": file.path, "identity": file.identity, "bytes": file.bytes, "held": true, "sent_bytes": 0,
+                "names": record.value.get("names").cloned().unwrap_or(Value::Null)})),
+            None => to_name.push(file.clone()),
+        }
+    }
+    // 2. Names: the plain one, else with the identity's first 8 hex when the plain one is held.
+    let named = match names_for(namespace, to_name, &mut lines) {
+        Ok(named) => named,
+        Err(refused) => {
+            lines.extend(refused);
+            return lines;
+        }
+    };
+    // 3. Bytes, `in_flight` files at once.
+    let kept: Mutex<Vec<(usize, KeptBytes)>> = Mutex::new(Vec::new());
+    let failed: Mutex<Vec<Value>> = Mutex::new(Vec::new());
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..in_flight.max(1) {
+            scope.spawn(|| loop {
+                let at = next.fetch_add(1, Ordering::Relaxed);
+                let Some(one) = named.get(at) else { break };
+                match keep_one(namespace, one) {
+                    Ok(bytes) => kept.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push((at, bytes)),
+                    Err(line) => failed.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(line),
+                }
+            });
+        }
+    });
+    lines.extend(failed.into_inner().unwrap_or_default());
+    let mut kept = kept.into_inner().unwrap_or_default();
+    kept.sort_by_key(|(at, _)| *at);
+    // 4. Rows of the whole batch, through the owner's bulk road.
+    if let Err(why) = add_rows(namespace, at, &named, &kept) {
+        lines.extend(kept.iter().map(|(at, _)| refusal(&named[*at].file, "namespace_unavailable", &why)));
+        return lines;
+    }
+    // 5. Each kept file read back through the door by its identity.
+    let checked: Mutex<Vec<Value>> = Mutex::new(Vec::new());
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..in_flight.max(1) {
+            scope.spawn(|| loop {
+                let at = next.fetch_add(1, Ordering::Relaxed);
+                let Some((index, bytes)) = kept.get(at) else { break };
+                let one = &named[*index];
+                let line = match call(namespace, "find_file", &json!({"name_or_identity": one.file.identity})) {
+                    Ok(found) if found.to_string().contains(&json!(one.name).to_string()) => json!({
+                        "path": one.file.path, "identity": one.file.identity, "bytes": one.file.bytes, "name": one.name, "held": false,
+                        "sent_bytes": bytes.sent_bytes, "chunks": bytes.chunks.len(), "media_type": bytes.media_type, "read_back": true}),
+                    Ok(_) => refusal(&one.file, "namespace_name_not_kept", "the read back does not name it (a row of that id was held or removed)"),
+                    Err(why) => refusal(&one.file, "namespace_not_read_back", why),
+                };
+                checked.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(line);
+            });
+        }
+    });
+    lines.extend(checked.into_inner().unwrap_or_default());
+    live_namespace::quiet_eprintln!("send-files batch={at} files={} seconds={}", group.len(), round(began.elapsed().as_secs_f64()));
+    lines
+}
+
+/// The name each file is kept under; a file whose two names are both held, or whose time cannot be read, is answered refused.
+fn names_for(namespace: &Namespace, files: Vec<Wanted>, lines: &mut Vec<Value>) -> Result<Vec<Named>, Vec<Value>> {
+    let mut named = Vec::new();
+    for file in files {
+        let meta = match std::fs::metadata(&file.path) {
+            Ok(meta) if meta.is_file() => meta,
+            _ => {
+                lines.push(refusal(&file, "local_file_unreadable", "not a plain file here"));
+                continue;
+            }
+        };
+        let (Some(original), Some(day)) = (
+            file.path.file_name().and_then(|name| name.to_str()).map(str::to_owned),
+            chrono::DateTime::from_timestamp(meta.mtime(), 0).map(|time| time.with_timezone(&chrono::Local).format("%Y-%m-%d").to_string()),
+        ) else {
+            lines.push(refusal(&file, "local_file_unreadable", "the name is not text or the modified time is out of range"));
+            continue;
+        };
+        let modified_ms = meta.mtime() * 1000 + meta.mtime_nsec() / 1_000_000;
+        named.push(Named { name: format!("/{day}/{original}"), file, modified_ms });
+    }
+    // Every plain name and every name with the identity's 8 hex, asked a folder at a time.
+    let mut asked: HashMap<String, Vec<String>> = HashMap::new();
+    for one in &named {
+        for name in [one.name.clone(), with_hex(one)] {
+            asked.entry(names_scope(parent(&name))).or_default().push(name);
+        }
+    }
+    let mut taken: HashSet<String> = HashSet::new();
+    for (scope, names) in &asked {
+        let ids: Vec<&str> = names.iter().map(String::as_str).collect();
+        let held = namespace.store.get_many(scope, &ids).map_err(|error| {
+            named.iter().map(|one| refusal(&one.file, "namespace_unavailable", format!("names rows: {error:?}"))).collect::<Vec<_>>()
+        })?;
+        taken.extend(names.iter().zip(held).filter(|(_, record)| record.is_some()).map(|(name, _)| name.clone()));
+    }
+    let mut chosen = Vec::new();
+    let mut this_batch: HashSet<String> = HashSet::new();
+    for mut one in named {
+        if taken.contains(&one.name) || this_batch.contains(&one.name) {
+            let other = with_hex(&one);
+            if taken.contains(&other) || this_batch.contains(&other) {
+                lines.push(refusal(&one.file, "namespace_name_held", format!("{} and {other} are both held", one.name)));
+                continue;
+            }
+            one.name = other;
+        }
+        this_batch.insert(one.name.clone());
+        chosen.push(one);
+    }
+    Ok(chosen)
+}
+
+/// `/{day}/{stem}-<first 8 hex of the identity>{ending}`: the name of a file whose plain name is held.
+fn with_hex(one: &Named) -> String {
+    let original = one.name.rsplit('/').next().unwrap_or_default();
+    let (stem, ending) = match original.rfind('.') {
+        Some(at) if at > 0 => original.split_at(at),
+        _ => (original, ""),
+    };
+    format!("{}/{stem}-{}{ending}", parent(&one.name), &one.file.identity[3..11])
+}
+
+/// The bytes of one file, through the account files opened for it with its own deadline and the account's byte count. A store or
+/// rows that did not answer (B2 answers 503 when it is busy and asks the writer to try again) is asked again, up to `TRIES` times
+/// with a growing wait; objects kept by an earlier try are not sent again (keep_bytes.rs looks first).
+fn keep_one(namespace: &Namespace, one: &Named) -> Result<KeptBytes, Value> {
+    let mut last = Value::Null;
+    for attempt in 0..TRIES {
+        if attempt > 0 {
+            std::thread::sleep(Duration::from_secs(1 << attempt));
+        }
+        let control = CallControl::new(Instant::now() + Duration::from_secs(FILE_SECONDS), Arc::new(|| true), namespace.door.bytes_let_in());
+        let answer = namespace
+            .door
+            .open_counted(&namespace.state, &namespace.store, &namespace.account, control)
+            .and_then(|mut files| {
+                files
+                    .keep_bytes_of(&one.file.path, &one.name, &one.file.identity, one.file.bytes)
+                    .map_err(|error| Failure::AccountFiles(error, live_namespace::cause!()))
+            });
+        match answer {
+            Ok(kept) => return Ok(kept),
+            Err(failure) => {
+                let code = failure.code().0;
+                last = refusal(&one.file, code, format!("{failure:?}").chars().take(240).collect::<String>());
+                if !matches!(code, "namespace_unavailable" | "namespace_source_unavailable") {
+                    break;
+                }
+            }
+        }
+    }
+    Err(last)
+}
+
+/// The batch written as an export of the earlier store's shape in the run's own folder, and brought in by `rows_of_export` and
+/// `add_new`. Each chunk is used by the file that first kept it (release.rs invariant 3: its bytes go when that file's do).
+fn add_rows(namespace: &Namespace, at: usize, named: &[Named], kept: &[(usize, KeptBytes)]) -> Result<(), String> {
+    if kept.is_empty() {
+        return Ok(());
+    }
+    let folder = namespace.state.join("send-files").join(format!("{}-{at:06}", std::process::id()));
+    std::fs::create_dir_all(&folder).map_err(|error| format!("the batch folder could not be made: {error}"))?;
+    let mut by_origin: HashMap<&str, Vec<&(usize, KeptBytes)>> = HashMap::new();
+    for one in kept {
+        by_origin.entry(one.1.origin.as_str()).or_default().push(one);
+    }
+    let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+    for (origin, kept) in by_origin {
+        let (mut chunks, mut spans, mut files, mut names) = (String::new(), String::new(), String::new(), String::new());
+        let mut first_user: HashMap<&str, &str> = HashMap::new();
+        for (index, bytes) in kept {
+            let one = &named[*index];
+            let mut offset = 0;
+            for (ordinal, (chunk, length, key)) in bytes.chunks.iter().enumerate() {
+                chunks += &format!("{}\n", json!({"chunk": chunk, "byte_length": length, "key": key, "stored_at": bytes.stored_at}));
+                spans += &format!("{}\n", json!({"file": bytes.identity, "ordinal": ordinal, "offset": offset, "length": length, "chunk": chunk}));
+                first_user.entry(chunk.as_str()).or_insert(bytes.identity.as_str());
+                offset += length;
+            }
+            files += &format!("{}\n", json!({"identity": bytes.identity, "byte_length": bytes.byte_length, "media_type": bytes.media_type,
+                "key": bytes.key, "stored_at": bytes.stored_at, "checked_at": bytes.stored_at}));
+            names += &format!("{}\n", json!({"name": one.name, "identity": bytes.identity, "modified_at_ms": one.modified_ms, "named_at": now}));
+        }
+        for (table, text) in [("namespace_chunks", chunks), ("namespace_spans", spans), ("namespace_files", files), ("namespace_names", names)] {
+            std::fs::write(folder.join(format!("{table}__000000.ndjson")), text).map_err(|error| format!("{table} could not be written: {error}"))?;
+        }
+        let (mut rows, found) = import_index::rows_of_export(&folder, origin, None)?;
+        if !found.left_out.is_empty() {
+            return Err(format!("the batch's rows did not prove every file: {:?}", found.left_out));
+        }
+        for (scope, id, value) in &mut rows {
+            if scope == CHUNKS {
+                if let Some(user) = first_user.get(id.as_str()) {
+                    value["used_by"] = json!(user);
+                }
+            }
+        }
+        let sql = namespace.sql.as_ref().ok_or("the run's rows are another tool's session's: send-files opens its own (settings `store` postgres or sqlite)")?;
+        sql.add_new(&rows, "send-files:").map_err(|error| format!("the batch's rows were not added: {error:?}"))?;
+    }
+    Ok(())
+}
+
+/// One call through the run's door, asked again while the store or the rows do not answer.
+fn call(namespace: &Namespace, operation: &str, input: &Value) -> Result<Value, String> {
+    let mut last = String::new();
+    for attempt in 0..TRIES {
+        if attempt > 0 {
+            std::thread::sleep(Duration::from_secs(1 << attempt));
+        }
+        match namespace.call(operation, input, Arc::new(|| true), &|_| true, Arc::new(|_| {})) {
+            Ok(answer) => return Ok(answer),
+            Err(failure) => {
+                let (code, _) = failure.code();
+                last = format!("{operation}: {code}: {}", failure.cause().condition());
+                if !matches!(code, "namespace_unavailable" | "namespace_source_unavailable") {
+                    break;
+                }
+            }
+        }
+    }
+    Err(last)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_identity_is_1f_and_64_lowercase_hex_digits() {
+        assert!(is_identity(&format!("1f:{}", "a".repeat(64))));
+        assert!(!is_identity(&format!("1f:{}", "A".repeat(64))));
+        assert!(!is_identity(&format!("1e:{}", "a".repeat(64))));
+        assert!(!is_identity("1f:abc"));
+    }
+}
