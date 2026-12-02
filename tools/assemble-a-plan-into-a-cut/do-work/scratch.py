@@ -14,6 +14,7 @@ row that names one of them when neither gives it is refused before anything is k
 """
 import os
 import subprocess
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -52,6 +53,47 @@ def made_by_run(req):
         raise Refused('made_by_run is {run, recipe, step}: the workflow run, recipe and step that asked for this build')
     out = {k: given.get(k) or os.environ.get(f'WF_{k.upper()}') for k in ('run', 'recipe', 'step')}
     return {k: str(v) for k, v in out.items() if v}
+
+
+class Keeper:
+    """Keeps a build's videos as they are made: start(path, role) begins a keep in the background (keep.at_once at a time,
+    default 4), so an intermediate (the overlay) uploads while the edit renders and the checks run; finish(work, final) keeps the
+    deliverable and what is left and waits for all. Each file's start, end, bytes and MB/s are in `files`. Why (Dec 2 2026): keep
+    took 107 s after the checks for a 74 s cut, 78% of its bytes the overlay, which nothing after the cut reads."""
+
+    def __init__(self, req, slug):
+        self.req, self.slug, self.run = req, slug, made_by_run(req)
+        self.pool = ThreadPoolExecutor(max_workers=max(1, int(req['keep'].get('at_once', 4))))
+        self.started, self.files, self.t0 = {}, [], time.monotonic()
+
+    def _one(self, path, role):
+        argv = [str(a) for a in fill(self.req['keep']['argv'], {'path': str(path), 'role': role, 'slug': self.slug, **self.run})]
+        a = time.monotonic()
+        r = subprocess.run(argv, capture_output=True, text=True)
+        b = time.monotonic()
+        size = path.stat().st_size if path.exists() else 0
+        self.files.append({'file': path.name, 'role': role, 'bytes': size, 'start_s': round(a - self.t0, 2), 'end_s': round(b - self.t0, 2),
+                           'seconds': round(b - a, 2), 'mb_s': round(size / 1e6 / max(b - a, 1e-6), 2), 'exit': r.returncode})
+        return path, role, r
+
+    def start(self, path, role='intermediate'):
+        path = Path(path).resolve()
+        if path.is_file() and path not in self.started:
+            self.started[path] = self.pool.submit(self._one, path, role)
+
+    def finish(self, work, final):
+        """keep the deliverable and every other video left in work; [{path, role, kept}] in start order; a failed keep refuses the cut"""
+        final = Path(final).resolve()
+        for p in sorted({p.resolve() for p in Path(work).rglob('*') if p.is_file() and p.suffix.lower() in VIDEO} - {final}):
+            self.start(p, 'intermediate')
+        self.start(final, 'deliverable')
+        done = [f.result() for f in self.started.values()]
+        self.pool.shutdown()
+        failed = [(path, role, r) for path, role, r in done if r.returncode]
+        if failed:
+            raise Refused('; '.join(f'{self.slug}: keeping {path} ({role}) failed ({r.returncode}): {(r.stdout + r.stderr).strip()[-400:]}'
+                                    for path, role, r in failed))
+        return [{'path': str(path), 'role': role, 'kept': r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ''} for path, role, r in done]
 
 
 def keep_videos(req, slug, work, final):

@@ -14,6 +14,7 @@ suite = unittest.TestSuite([
     loader.loadTestsFromName('test_media_probe'),
     loader.loadTestsFromName('test_trim_line_end_tics'),
     loader.loadTestsFromName('test_segment_store'),
+    loader.loadTestsFromName('test_keeper'),
     loader.loadTestsFromName('test_layout_dry_check'),
 ])
 stream = io.StringIO()

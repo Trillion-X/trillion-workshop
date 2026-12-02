@@ -600,6 +600,10 @@ def segment_store(req, work):
     keep = [str(a) for a in fill(req['keep']['argv'], {'path': '{path}', 'role': 'intermediate', 'slug': 'piece',
                                                         **scratch.made_by_run(req)})]
     stream = {'call': [shell, 'run-an-engine-operation'], 'stream_caller': os.environ.get('FILES_CALLER') or 'cutter'}
+    runner = (req.get('files_stream') or {}).get('argv') or []
+    if len(runner) == 2 and os.path.basename(str(runner[0])) == 'node':
+        # the same reader the request names for the recordings (a counted wrapper sees this stream open and close too)
+        stream['stream_runner'] = str(runner[1])
     # the kept pieces are looked up once for the build and read through one stream opened over them, not one query and one
     # stream per piece (Dec 2 2026, 4:15 PM CST: 16 kept pieces took 5 to 12 s each to look up and open)
     index, base = segment_index.opened(facts, stream)
@@ -777,6 +781,9 @@ def build(req, plan_file, make=True):
         return result
     od = renderer.render(work / 'gfx', spec['for_render'], oid)
     took('overlay_render')
+    # every video made is kept; the overlay is not read after the cut, so it uploads while the edit renders and the checks run
+    keeper = scratch.Keeper(req, p.slug)
+    keeper.start(overlay)
     if sound and not sound.is_file():
         edit['audio_graph']['narration'] = placed
     (work / 'edit.json').write_text(json.dumps(edit, indent=1))
@@ -800,9 +807,11 @@ def build(req, plan_file, make=True):
     if failed:
         raise Refused(f'{p.slug}: {", ".join(c["id"] for c in failed)} did not pass on {unfinished}; not moved to {final}\n'
                       + '\n'.join(line for c in failed for line in (c['fail_lines'] or [c['output_tail']])))
-    result['kept'] = scratch.keep_videos(req, p.slug, work, unfinished)
+    result['kept'] = keeper.finish(work, unfinished)
     took('keep')
     result['took_s'] = took.seconds
+    result['keep_files'] = keeper.files
+    took.also('keep_files', keeper.files)
     final.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(unfinished), str(final))
     log = (req.get('folders') or {}).get('holds_log')
@@ -926,14 +935,22 @@ class Took:
     says where its time went), so the slow stage is measured, not guessed"""
 
     def __init__(self):
-        self.seconds, self.t, self.file = {}, time.monotonic(), None
+        self.seconds, self.t, self.file, self.more = {}, time.monotonic(), None, {}
 
     def __call__(self, stage):
         now = time.monotonic()
         self.seconds[stage] = round(now - self.t, 2)
         self.t = now
+        self.write()
+
+    def also(self, key, value):
+        """a record beside the stage seconds in took.json (keep_files: each kept file's start, end, bytes and MB/s)"""
+        self.more[key] = value
+        self.write()
+
+    def write(self):
         if self.file:
-            self.file.write_text(json.dumps(self.seconds))
+            self.file.write_text(json.dumps({**self.seconds, **self.more}))
 
 
 def cut_spec(req, p, final, dur, specs, said, asked, work, renderer, oid, aspects):
