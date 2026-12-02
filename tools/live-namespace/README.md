@@ -57,7 +57,10 @@ Worker holds no key. The road is off unless the run's own state folder holds `fi
 `{"endpoint": "<the Worker's address>", "url_seconds": 60}`. On this Mac's direct road that folder is
 `~/.local/state/live-namespace/reads`. The Worker's address is the person's own fact, so it is never in this tool's DATA. A file
 that is there but does not read stops the run. Writes, HEAD, listings and removals always go straight to the store. Bytes read
-through the Worker are counted as `namespace.front.bytes`.
+through the Worker are counted as `namespace.front.bytes`. A read the Worker does not answer goes straight to the store and is
+counted by why: a 429 (`namespace.front.fallback.status_429`), a 5xx (`.status_5xx`), or no answer within the call's idle bound or
+a failed connection (`.no_answer`). serve-reads answers all of these at `GET <base>usage`. A 401 or 403 is the store refusing the
+signature and stays the answer.
 
 The program opens no port. Each tool call is answered on a thread of its own under its own id (`src/serve/mcp.rs`), so a call
 that waits (`list_changes` with `wait`) never holds back the calls after it. A caller reaches it only through the engine: tools:run

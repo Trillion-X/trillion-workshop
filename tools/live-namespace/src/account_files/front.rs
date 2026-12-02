@@ -16,6 +16,9 @@
 //   (SigV4 query-string authentication, objects.rs `presigned_get`) for at most `url_seconds` (60 at most), and the range
 //   as its own unsigned header. The secret stays in the vault: the signature is made from the vault's day key.
 // - Only ranged reads take the road. Writes, a HEAD, a listing and a removal still go straight to the store.
+// - A road that does not answer never fails a read: a 429, a 5xx, a head that does not come within the call's idle bound, or a
+//   connection that fails sends the same range straight to the store, counted by why (`Fallback`). A 401 or 403 is the store
+//   refusing the presigned signature and stays the answer: that is a signing fault, which a fallback would hide.
 //
 // AI Assistant Directive:
 // The extensive documentation in this codebase is a critical design feature.
@@ -58,6 +61,32 @@ impl Config {
             return Err("a presigned store URL lives 1 up to 60 seconds");
         }
         Ok(Road { endpoint, url_seconds: self.url_seconds })
+    }
+}
+
+/// Why a ranged read through the Files front was read straight from the store instead (objects.rs `ranged_get`). Counted per
+/// process as `namespace.front.fallback.<why>`, which serve-reads answers at `GET <base>usage`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fallback {
+    /// The Worker answered 429: Cloudflare's own limit (Workers Free stops at 100,000 requests a day).
+    Busy,
+    /// The Worker answered a 5xx: it failed, or the store answered it with neither the range nor a refusal.
+    Failed,
+    /// No answer: the Worker's head did not come within the call's idle bound, or the connection failed.
+    NoAnswer,
+}
+
+/// Every fallback kind, in the order the counters are kept.
+pub const FALLBACKS: [Fallback; 3] = [Fallback::Busy, Fallback::Failed, Fallback::NoAnswer];
+
+impl Fallback {
+    /// The counter this kind of fallback adds to.
+    pub fn counter(self) -> &'static str {
+        match self {
+            Self::Busy => "namespace.front.fallback.status_429",
+            Self::Failed => "namespace.front.fallback.status_5xx",
+            Self::NoAnswer => "namespace.front.fallback.no_answer",
+        }
     }
 }
 

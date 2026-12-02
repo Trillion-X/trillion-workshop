@@ -437,6 +437,22 @@ impl Client {
     }
 }
 
+impl Client {
+    /// Send `ask` (no body) and wait for the answer's head at most `head_wait`, never past `deadline`; then each read of its
+    /// body waits at most `head_wait` and the whole body is read within `deadline`. For a caller that gives up a server whose
+    /// answer does not start in time while it can still ask another (the Files front, src/account_files/objects.rs).
+    pub(crate) fn open_headed_within(&self, ask: &Ask<'_>, head_wait: Duration, deadline: Instant) -> io::Result<Opened> {
+        if !ask.body.is_empty() {
+            return crate::io_operation!(Err(io::Error::new(io::ErrorKind::InvalidInput, "a request whose head is awaited sends no body")));
+        }
+        let request = crate::io_operation!(self.prepared(ask))?;
+        let wait = deadline.saturating_duration_since(Instant::now()).min(head_wait);
+        let mut body = crate::io_operation!(started(request, wait))?;
+        body.deadline = Some(deadline);
+        crate::io_operation!(headed(body, &mut one_wait(wait)))
+    }
+}
+
 /// Read `upload` a part at a time into `give`, each part only once the connection has taken the one before (told on
 /// `taken`), so one part waits for the connection at most and a reader is read no faster than the server takes the
 /// body. Each wait is at most `stall`, never past `deadline`. Done when every byte is given, or when the request stopped

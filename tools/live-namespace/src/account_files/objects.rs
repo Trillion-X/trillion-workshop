@@ -346,6 +346,11 @@ pub struct S3Objects {
     /// The bytes this process read through the Files front (`namespace.front.bytes`), so the store's own day count can be
     /// set beside them.
     front_bytes: Arc<AtomicU64>,
+    /// The road this port's ranged reads take (front.rs `chosen`, read when the port is made): the Files front, or none.
+    front: Option<super::front::Road>,
+    /// The ranged reads the Files front did not answer and that were then read straight from the store, by why
+    /// (`namespace.front.fallback.<why>`, front.rs `FALLBACKS`).
+    front_fallbacks: [(super::front::Fallback, Arc<AtomicU64>); 3],
 }
 
 impl S3Objects {
@@ -355,7 +360,9 @@ impl S3Objects {
             .map_err(|error| ObjectError::Unavailable(format!("TLS verifier unavailable: {error}"), crate::cause!()))?;
         Ok(Self { origins, vault, client, connections: Mutex::default(), signing: Mutex::default(),
             control: super::CallControl::default(), unmetered: None,
-            front_bytes: super::counters::Registry::global().cell("namespace.front.bytes") })
+            front_bytes: super::counters::Registry::global().cell("namespace.front.bytes"),
+            front: super::front::chosen().cloned(),
+            front_fallbacks: super::front::FALLBACKS.map(|why| (why, super::counters::Registry::global().cell(why.counter()))) })
     }
 
     /// The same stores read and written with no allowance, for an operator tool or a stand-in test that truly needs
@@ -492,26 +499,30 @@ impl S3Objects {
         // The client writes `Host` (the URL's authority, which is what was signed), `Content-Length` and the framing.
         let mut headers = vec![("x-amz-content-sha256", payload_hash.as_str()), ("x-amz-date", amz_date.as_str()), ("authorization", authorization.as_str())];
         headers.extend(extra.iter().map(|(name, value)| (*name, value.as_str())));
-        self.open_observed(method, &url, &headers, body, progress)
+        self.open_observed(method, &url, &headers, body, progress, None)
     }
 
     /// Send one request as it was made (signed in its headers, or to the Files front with its store URL presigned): while the
-    /// body is sent each part waits at most the call's idle bound, and the answer is bounded by the call's total.
+    /// body is sent each part waits at most the call's idle bound, and the answer is bounded by the call's total. `head_within`,
+    /// for a request that sends no body, is the longest its answer's head may take (the Files front's: a Worker that does not
+    /// answer is given up while the call still has time to read the range from the store).
     fn open_observed(
         &self, method: &str, url: &Url, headers: &[(&str, &str)], body: Body<'_>, progress: Option<Arc<ReadProgress>>,
+        head_within: Option<Duration>,
     ) -> Result<Response, ObjectError> {
         let stall = self.control.timeout(self.control.idle())?;
         let deadline = Instant::now() + self.control.timeout(REPLY_BOUND)?;
         if let Some(progress) = &progress {
             progress.request_started.store(true, Ordering::Release);
         }
-        let mut bytes = Checked { bytes: body.bytes, control: &self.control };
-        let opened = self.client.open_uploading(
-            &https::Ask { method, url, headers, body: &[] },
-            https::Upload { length: body.length, reader: &mut bytes },
-            stall,
-            deadline,
-        ).map_err(|error| self.failed("send", error))?;
+        let ask = https::Ask { method, url, headers, body: &[] };
+        let opened = match head_within {
+            Some(head_within) if body.length == 0 => self.client.open_headed_within(&ask, head_within.min(stall), deadline),
+            _ => {
+                let mut bytes = Checked { bytes: body.bytes, control: &self.control };
+                self.client.open_uploading(&ask, https::Upload { length: body.length, reader: &mut bytes }, stall, deadline)
+            }
+        }.map_err(|error| self.failed("send", error))?;
         if let Some(progress) = &progress {
             progress.status.store(opened.status as u64, Ordering::Release);
             progress.head_complete.store(true, Ordering::Release);
@@ -553,7 +564,29 @@ impl S3Objects {
         self.control.timeout(self.control.idle())?;
         let presigned = self.presigned_get(origin, key, road.url_seconds)?;
         let headers = [("files-url", presigned.as_str()), ("range", range)];
-        self.open_observed("GET", &road.endpoint, &headers, no_body(&mut std::io::empty()), Some(progress))
+        self.open_observed("GET", &road.endpoint, &headers, no_body(&mut std::io::empty()), Some(progress), Some(self.control.idle()))
+    }
+
+    /// The answer of a ranged GET: through the Files front when this port takes it, else straight from the store. When the
+    /// front does not answer the range (429 or any 5xx, or no answer: a timeout or a connection that failed), the same range is
+    /// read straight from the store and the fallback is counted by why. Any other answer of the front is the answer: a 401 or 403
+    /// is the store refusing the signature, which is a signing fault to see, not to read around.
+    fn ranged_get(&self, origin: &str, key: &str, range: String, progress: Arc<ReadProgress>) -> Result<(Response, bool), ObjectError> {
+        let direct = |range: String, progress| self.send_observed(origin, "GET", key, &[], &[("range", range)], no_body(&mut std::io::empty()), Some(progress));
+        let Some(road) = &self.front else { return Ok((direct(range, progress)?, false)) };
+        let why = match self.send_through_front(road, origin, key, &range, progress.clone()) {
+            Ok((status, _, _)) if status == 429 => super::front::Fallback::Busy,
+            Ok((status, _, _)) if (500..600).contains(&status) => super::front::Fallback::Failed,
+            Ok(answer) => return Ok((answer, true)),
+            // The call itself stopped (withdrawn or out of time): there is no time to read it again.
+            Err(error) if self.control.check().is_err() => return Err(error),
+            Err(ObjectError::Unavailable(_, _)) => super::front::Fallback::NoAnswer,
+            Err(other) => return Err(other),
+        };
+        if let Some((_, count)) = self.front_fallbacks.iter().find(|(kind, _)| *kind == why) {
+            count.fetch_add(1, Ordering::Relaxed);
+        }
+        Ok((direct(range, progress)?, false))
     }
 }
 
@@ -800,11 +833,7 @@ impl S3Objects {
     #[allow(clippy::too_many_arguments)]
     fn read_reserved(&self, origin: &str, key: &str, offset: u64, last: u64, progress: Arc<ReadProgress>, total: Option<u64>, out: &mut Counted<'_>) -> Result<(), ObjectError> {
         let range = format!("bytes={offset}-{last}");
-        let front = super::front::chosen();
-        let (status, headers, mut body) = match front {
-            Some(road) => self.send_through_front(road, origin, key, &range, progress)?,
-            None => self.send_observed(origin, "GET", key, &[], &[("range", range)], no_body(&mut std::io::empty()), Some(progress))?,
-        };
+        let ((status, headers, mut body), through_front) = self.ranged_get(origin, key, range, progress)?;
         if status != 206 {
             // Never read a body that is not the asked range: a 200 would be the whole object.
             return Err(if status == 200 { crate::cause!(ObjectError::RangeNotHonoured) } else { refusal(status, &mut body) });
@@ -840,7 +869,7 @@ impl S3Objects {
         if past != 0 {
             return Err(crate::cause!(ObjectError::RangeNotHonoured));
         }
-        if front.is_some() {
+        if through_front {
             self.front_bytes.fetch_add(expected, Ordering::Relaxed);
         }
         Ok(())
@@ -1356,5 +1385,125 @@ mod tests {
         }
         let presign = Presign { key_id: "KEYID", region: "us-west-004", amz_date: &query["X-Amz-Date"], seconds: 60 };
         assert_eq!(url.query(), Some(presigned_query("GET", "s3.us-west-004.backblazeb2.com", url.path(), &presign, &signing).as_str()));
+    }
+
+    /// What a stand-in Files front answers every request with.
+    #[derive(Clone, Copy)]
+    enum FrontAnswers {
+        Status(u16),
+        Hang,
+    }
+
+    /// A loopback stand-in for the Files front Worker: each request must carry a presigned store URL (`files-url`) and the range;
+    /// it is answered as `answers` says. Answers its port and how many requests it was asked.
+    fn stand_in_front(answers: FrontAnswers) -> (u16, Arc<std::sync::atomic::AtomicUsize>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let asked = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = asked.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { return };
+                let counter = counter.clone();
+                std::thread::spawn(move || {
+                    let mut head = Vec::new();
+                    while !head.ends_with(b"\r\n\r\n") {
+                        let mut byte = [0u8; 1];
+                        if stream.read(&mut byte).unwrap_or(0) == 0 {
+                            return;
+                        }
+                        head.push(byte[0]);
+                    }
+                    let head = String::from_utf8(head).unwrap().to_ascii_lowercase();
+                    assert!(head.contains("files-url: http://127.0.0.1:") && head.contains("x-amz-signature=") && head.contains("x-amz-expires=60"), "{head}");
+                    assert!(head.contains("range: bytes=100-149"), "{head}");
+                    counter.fetch_add(1, Ordering::AcqRel);
+                    match answers {
+                        FrontAnswers::Status(status) => {
+                            let _ = stream.write_all(format!("HTTP/1.1 {status} Refused\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").as_bytes());
+                        }
+                        FrontAnswers::Hang => std::thread::sleep(Duration::from_secs(5)),
+                    }
+                });
+            }
+        });
+        (port, asked)
+    }
+
+    /// A port whose ranged reads go through the stand-in front at `front_port`, with the store at `store_port`, a call of 10 s
+    /// and an idle bound of 1 s.
+    fn through_front(front_port: u16, store_port: u16) -> S3Objects {
+        let mut objects = span_store(store_port, std::time::Instant::now() + Duration::from_secs(10), Duration::from_secs(1));
+        objects.front = Some(super::super::front::Road { endpoint: Url::parse(&format!("http://127.0.0.1:{front_port}/")).unwrap(), url_seconds: 60 });
+        objects
+    }
+
+    /// One read of bytes 100..150 through the front at `front_port`: the read, how much the fallback of kind `why` grew, and how
+    /// long the read took.
+    fn read_through_front(front_port: u16, store_port: u16, why: super::super::front::Fallback) -> (Result<Vec<u8>, ObjectError>, u64, Duration) {
+        let objects = through_front(front_port, store_port);
+        let count = objects.front_fallbacks.iter().find(|(kind, _)| *kind == why).unwrap().1.clone();
+        let before = count.load(Ordering::Acquire);
+        let started = std::time::Instant::now();
+        let read = objects.read("origin", "a", 100, 50);
+        (read, count.load(Ordering::Acquire) - before, started.elapsed())
+    }
+
+    fn bytes_100_to_150() -> Vec<u8> {
+        (100..150).map(|at| (at % 251) as u8).collect()
+    }
+
+    /// A front that answers 429 (Cloudflare's limit) or 503 is read around: the same range comes straight from the store, and the
+    /// fallback is counted by why.
+    #[test]
+    fn a_front_that_answers_429_or_503_is_read_around_and_counted() {
+        use super::super::front::Fallback;
+        for (status, why) in [(429, Fallback::Busy), (503, Fallback::Failed)] {
+            let (front, asked) = stand_in_front(FrontAnswers::Status(status));
+            let (store, _, stop) = ranged_store(AfterFirst::KeepAnswering);
+            let (read, counted, _) = read_through_front(front, store, why);
+            assert_eq!(read.unwrap(), bytes_100_to_150(), "{status}");
+            assert_eq!((asked.load(Ordering::Acquire), counted), (1, 1), "{status}");
+            stop.store(true, Ordering::Release);
+        }
+    }
+
+    /// A front whose answer does not start within the call's idle bound (1 s here) is given up, and the range is read straight
+    /// from the store well inside the call's 10 s.
+    #[test]
+    fn a_front_that_hangs_is_given_up_after_the_idle_bound_and_read_around() {
+        let (front, asked) = stand_in_front(FrontAnswers::Hang);
+        let (store, _, stop) = ranged_store(AfterFirst::KeepAnswering);
+        let (read, counted, took) = read_through_front(front, store, super::super::front::Fallback::NoAnswer);
+        assert_eq!(read.unwrap(), bytes_100_to_150());
+        assert_eq!(asked.load(Ordering::Acquire), 1);
+        assert!(counted >= 1);
+        assert!(took >= Duration::from_millis(900) && took < Duration::from_secs(4), "took {took:?}");
+        stop.store(true, Ordering::Release);
+    }
+
+    /// A front that cannot be reached (nothing listens) is read around as no answer.
+    #[test]
+    fn a_front_that_cannot_be_reached_is_read_around() {
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let front = closed.local_addr().unwrap().port();
+        drop(closed);
+        let (store, _, stop) = ranged_store(AfterFirst::KeepAnswering);
+        let (read, counted, _) = read_through_front(front, store, super::super::front::Fallback::NoAnswer);
+        assert_eq!(read.unwrap(), bytes_100_to_150());
+        assert!(counted >= 1);
+        stop.store(true, Ordering::Release);
+    }
+
+    /// A 403 through the front is the store refusing the presigned signature: it is the answer, never read around, and no store
+    /// read is made.
+    #[test]
+    fn a_403_through_the_front_is_the_answer_and_not_read_around() {
+        let (front, asked) = stand_in_front(FrontAnswers::Status(403));
+        let (store, accepted, stop) = ranged_store(AfterFirst::KeepAnswering);
+        let error = through_front(front, store).read("origin", "a", 100, 50).unwrap_err();
+        assert!(matches!(error, ObjectError::Denied(403, _, _)), "{error:?}");
+        assert_eq!((asked.load(Ordering::Acquire), accepted.load(Ordering::Acquire)), (1, 0));
+        stop.store(true, Ordering::Release);
     }
 }

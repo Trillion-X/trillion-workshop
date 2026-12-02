@@ -18,7 +18,9 @@
 //   GET  <base>alive   {"least_stream_version": N}: the run answers (a stream probes a shared run with it)
 //   POST <base>release  {"holder": HOLDER[, "identity": "1f:<hex>"]}   HOLDER's hold on the block copies ends (with `identity`,
 //                    only on that recording's blocks): {"released_blocks": N}
-//   GET  <base>usage   the bytes this run read from the byte store, what the block copies answered, kept and hold
+//   GET  <base>usage   the bytes this run read from the byte store, what the block copies answered, kept and hold, and what the
+//                    Files front carried (namespace.front.bytes) and the reads it did not answer that went straight to the store,
+//                    by why (namespace.front.fallback.status_429, .status_5xx, .no_answer; src/account_files/front.rs)
 //
 // The first line on stdout is `<base>` (`http://127.0.0.1:<port>/<random>/`). Why: since 1:40 AM CST Dec 2 2026 every engine
 // `tools:run` of tool:your-files was refused (its tool source's key list was empty) and every editor stopped; and through the
@@ -397,7 +399,7 @@ async fn usage(State(reads): State<Arc<Reads>>, headers: HeaderMap) -> Response 
     let process = live_namespace::account_files::usage::Meters::global().tally(&namespace.state, &namespace.store, &namespace.account)
         .this_process_counts();
     let counters: serde_json::Map<String, Value> = live_namespace::account_files::counters::Registry::global().snapshot().into_iter()
-        .filter(|(key, _)| key.starts_with("namespace.copies.")).map(|(key, value)| (key, json!(value))).collect();
+        .filter(|(key, _)| key.starts_with("namespace.copies.") || key.starts_with("namespace.front.")).map(|(key, value)| (key, json!(value))).collect();
     let folder = namespace.state.join(&live_namespace::account_files::settings::settings().block_copies.folder);
     let copies = live_namespace::account_files::block_copies::BlockCopies::shared(&folder).map(|copies| copies.held());
     let mut response = Response::new(Body::from(json!({ "process": process, "counters": counters, "copies": copies }).to_string()));
