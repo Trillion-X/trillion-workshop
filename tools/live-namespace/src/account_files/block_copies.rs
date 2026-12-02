@@ -334,6 +334,13 @@ impl BlockCopies {
             .clone()
     }
 
+    /// The bytes all block files hold now (as `most_bytes` counts them), how many blocks, and the bound and floor they keep.
+    pub fn held(&self) -> serde_json::Value {
+        let state = self.lock();
+        serde_json::json!({ "bytes": state.bytes, "blocks": state.held.len(), "most_bytes": self.settings.most_bytes,
+            "free_bytes_floor": self.settings.free_bytes_floor })
+    }
+
     /// The block a file name `<stem><suffix><index>` names, where `suffix` is `-<block_bytes>-`.
     fn key_of_name(name: &str, suffix: &str) -> Option<Key> {
         let (stem, index_text) = name.split_once(suffix)?;

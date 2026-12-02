@@ -176,6 +176,7 @@ pub fn run(namespace: Arc<Namespace>, idle: Option<std::time::Duration>) -> Resu
             .route(&format!("/{route}/call"), post(call))
             .route(&format!("/{route}/delivered"), post(delivered))
             .route(&format!("/{route}/alive"), get(alive))
+            .route(&format!("/{route}/usage"), get(usage))
             .with_state(reads);
         println!("http://{host}/{route}/");
         std::io::stdout().flush()?;
@@ -342,6 +343,27 @@ async fn alive(State(reads): State<Arc<Reads>>, headers: HeaderMap) -> Response 
         return refused("not_here");
     }
     let mut response = Response::new(Body::from(json!({ "least_stream_version": least_stream_version() }).to_string()));
+    response.headers_mut().insert(header::CONTENT_TYPE, header::HeaderValue::from_static("application/json"));
+    response
+}
+
+/// What this run has read and handed on, for its account: the bytes it read from the byte store (`source_bytes_read`), the bytes
+/// handed on and by caller label as relays told them (its reader row's counts), what the computer's block copies answered and kept
+/// (`namespace.copies.bytes.answered` and `.kept`: bytes that did not come from the store), and what the copies hold now against
+/// their bound. Why (Dec 2 2026): a reader's own count (the stream's `read_bytes`) counts bytes the copies answered too, so a second
+/// pass over a recording looked like store reads; this says which bytes came from the store.
+async fn usage(State(reads): State<Arc<Reads>>, headers: HeaderMap) -> Response {
+    if !local(&reads, &headers) {
+        return refused("not_here");
+    }
+    let namespace = &reads.namespace;
+    let process = live_namespace::account_files::usage::Meters::global().tally(&namespace.state, &namespace.store, &namespace.account)
+        .this_process_counts();
+    let counters: serde_json::Map<String, Value> = live_namespace::account_files::counters::Registry::global().snapshot().into_iter()
+        .filter(|(key, _)| key.starts_with("namespace.copies.")).map(|(key, value)| (key, json!(value))).collect();
+    let folder = namespace.state.join(&live_namespace::account_files::settings::settings().block_copies.folder);
+    let copies = live_namespace::account_files::block_copies::BlockCopies::shared(&folder).map(|copies| copies.held());
+    let mut response = Response::new(Body::from(json!({ "process": process, "counters": counters, "copies": copies }).to_string()));
     response.headers_mut().insert(header::CONTENT_TYPE, header::HeaderValue::from_static("application/json"));
     response
 }

@@ -289,6 +289,9 @@ impl Tally {
     }
     /// This process's reads from the byte store and deliveries for this account, as its reader row will carry them.
     pub fn this_process(&self) -> (u64, u64) { self.process.now() }
+    /// This process's counts as its reader row carries them: source_bytes_read, delivered_bytes and, by caller label, the bytes
+    /// read and handed on (serve-reads `usage`).
+    pub fn this_process_counts(&self) -> Value { self.process.counts() }
     /// One tool run that worked `ms` milliseconds for this account.
     pub fn worked(&self, ms: u64) {
         self.add(WORK_MS, ms);
