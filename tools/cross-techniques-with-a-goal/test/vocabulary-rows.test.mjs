@@ -1,0 +1,43 @@
+// tools/cross-techniques-with-a-goal/test/vocabulary-rows.test.mjs
+//
+// The crossing vocabulary as rows (do-work/vocabulary-rows.mjs): read page by page into the lexicon shape, kept by count
+// and newest kept_at, and only new terms are added, insert-only. The database stands in as stubs.
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { keepNewTerms, readVocabulary, termKeys } from '../do-work/vocabulary-rows.mjs';
+
+const folder = mkdtempSync(path.join(os.tmpdir(), 'vocabulary-rows-'));
+test.after(() => rmSync(folder, { recursive: true, force: true }));
+const terms = Array.from({ length: 401 }, (_, at) => ({ kind: at % 2 ? 'property' : 'mechanism', term: `t${String(at).padStart(3, '0')}`, says: 's', aliases: '[]', from_text: null, meaning: '[0.1,0.2]' }));
+const reads = [];
+const read = async ({ sql }) => {
+  reads.push(sql);
+  if (sql.startsWith('SELECT count(*)')) return [{ n: terms.length, m: '2026-12-02 12:00:00+00' }];
+  if (sql.includes('_kinds')) return [{ kind: 'mechanism', says: 'why', reuse_at: 0.8, new_below: 0.6, meaning: '{"model":"m","dims":2}' }, { kind: 'property', says: 'what', reuse_at: 0.8, new_below: 0.6, meaning: '{"model":"m","dims":2}' }];
+  const [, limit, offset] = sql.match(/LIMIT (\d+) OFFSET (\d+)/).map(Number);
+  return terms.slice(offset, offset + limit);
+};
+
+test('the rows read into the lexicon shape, page by page, and again only when they change', async () => {
+  const lexicon = await readVocabulary({ database: 'owner_db' }, { read, cacheFolder: folder });
+  assert.equal(lexicon.vocabularies.mechanism.terms.length + lexicon.vocabularies.property.terms.length, 401);
+  assert.deepEqual(lexicon.vocabularies.mechanism.terms[0].vector, [0.1, 0.2]);
+  assert.equal(lexicon.meaning.model, 'm');
+  reads.length = 0;
+  await readVocabulary({ database: 'owner_db' }, { read, cacheFolder: folder });
+  assert.equal(reads.length, 1, 'unchanged rows are not read again');
+});
+
+test('only terms the run added are written, insert-only', async () => {
+  const lexicon = await readVocabulary({ database: 'owner_db' }, { read, cacheFolder: folder });
+  const known = termKeys(lexicon);
+  lexicon.vocabularies.mechanism.terms.push({ term: 'new one', says: 'n', aliases: [], vector: [0.3, 0.4] }, { term: 'maybe', provisional: true });
+  const writes = [];
+  const added = await keepNewTerms(lexicon, known, { database: 'owner_db', madeBy: 'a test' }, { write: async request => { writes.push(request); return {}; } });
+  assert.equal(added, 1);
+  assert.match(writes[0].statements[0].sql, /ON CONFLICT \(kind, term\) DO NOTHING/);
+  assert.equal(JSON.parse(writes[0].statements[0].params[0])[0].term, 'new one');
+});

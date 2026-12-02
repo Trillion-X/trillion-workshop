@@ -11,7 +11,7 @@
 //       list_only?: true,                                             only read and list the rows: no crossing, no vocabulary
 //       describe?: { models, vocabulary_file, concurrency? },         first give crossing fields to the rows that lack them
 //                                                                     (describe-the-library.mjs), written back onto each row
-//       vocabulary_file,                                              the person's crossing vocabulary (terms with says)
+//       vocabulary: { database, pin? } | vocabulary_file,             the person's crossing vocabulary rows (vocabulary-rows.mjs), or a file of it
 //       cache_folder,                                                 where shaped rows and crossings are kept by digest
 //       model?: { job? } }                                            what tool:ask-a-model is asked as
 //   -> { rows_digest, read: { <source>: n }, crossed_rows: [id], not_crossed: [{ id, why }],
@@ -39,6 +39,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { crossTechniquesWithAGoal } from './cross.mjs';
 import { describeRows } from './describe-the-library.mjs';
+import { readVocabulary } from './vocabulary-rows.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const json = file => JSON.parse(readFileSync(file, 'utf8'));
@@ -170,10 +171,10 @@ export async function crossTheLibrary(input, deps = {}) {
   }
   if (!Array.isArray(sources) || !sources.length) throw new Error('sources are the library row of the person\'s where_each_kind_lives map: [{ database, schema, table, where? }].');
   if (!listOnly && (!Array.isArray(goals) || !goals.length || goals.some(goal => !goal?.id || !goal?.goal))) throw new Error('goals are [{ id, goal, constraints? }], at least one.');
-  if (!listOnly && (!vocabularyFile || !existsSync(vocabularyFile))) throw new Error('vocabulary_file is the person\'s crossing vocabulary, a file on this computer.');
+  if (!listOnly && !input?.vocabulary?.database && (!vocabularyFile || !existsSync(vocabularyFile))) throw new Error('vocabulary is { database } (the person\'s crossing vocabulary rows), or vocabulary_file a file of it on this computer.');
   if (!cacheFolder) throw new Error('cache_folder is where the crossed rows and crossings are kept by digest.');
   mkdirSync(cacheFolder, { recursive: true });
-  const vocabulary = listOnly ? { vocabularies: {} } : json(vocabularyFile);
+  const vocabulary = listOnly ? { vocabularies: {} } : input?.vocabulary?.database ? await readVocabulary({ ...input.vocabulary, vectors: false }, { read, cacheFolder }) : json(vocabularyFile);
   const terms = Object.fromEntries(Object.entries(vocabulary.vocabularies).map(([name, voc]) => [name,
     { ...(Array.isArray(voc) ? {} : voc), terms: (Array.isArray(voc) ? voc : voc.terms ?? []).map(({ vector: _vector, ...term }) => term) }]));
   const lexicon = { ...vocabulary, vocabularies: terms };
@@ -193,7 +194,7 @@ export async function crossTheLibrary(input, deps = {}) {
       const idField = READING.id_fields.find(field => row[field] !== undefined && row[field] !== null);
       return !made.row && made.id && idField ? [{ id: made.id, row, idField, rawId: row[idField] }] : [];
     }) })).filter(item => item.rows.length);
-    described = await describeRows({ sources: lacking, describe: input.describe }, { read, write: deps.writeRows ?? (request => writeRows(request, run)), ...(deps.describe ?? {}) });
+    described = await describeRows({ sources: lacking, describe: input.describe }, { read, write: deps.writeRows ?? (request => writeRows(request, run)), cacheFolder, ...(deps.describe ?? {}) });
     const fieldsOf = new Map(described.described.map(item => [item.id, item.fields]));
     perSource.forEach((rows, at) => rows.forEach(row => {
       const made = crossingRow(row, sources[at]);

@@ -7,7 +7,8 @@
 //   the proposals are folded into the person's shared vocabulary one after another (makeSettler, so two rows never add the
 //   same term twice), and each settled row's fields are written back onto its own row where it is kept.
 //
-//     describeRows({ sources: [{ source, rows }], describe: { models, vocabulary_file, concurrency? } }, { read, write })
+//     describeRows({ sources: [{ source, rows }], describe: { models, vocabulary: { database, pin? } | vocabulary_file, concurrency?, run?, made_by? } },
+//                  { read, write, cacheFolder? })
 //       -> { described: [{ id, fields }], not_described: [{ id, why }], written: { <source>: n }, admitted }
 //
 // Non-negotiable invariants
@@ -17,7 +18,8 @@
 //      that column is missing (added as jsonb) or already jsonb holding crossing fields; when the table has its own
 //      column of that name of another type, the field goes in crossing_<field> (jsonb) instead. Dec 2 2026: crossing
 //      `needs` overwrote 23 content_formats rows' own words in their text column `needs`.
-//   3. The vocabulary file is the person's (its terms carry their meaning vectors) and is saved after the settle.
+//   3. The vocabulary is the person's (its terms carry their meaning vectors): rows in their database (vocabulary-rows.mjs,
+//      new terms added insert-only after the settle), or a file saved after the settle.
 //   4. No source, table, person or model is named here: they are the caller's.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
@@ -25,21 +27,24 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { embedder, writer } from './meaning.mjs';
 import { askingJudge, forRows, makeProposer, makeSettler } from './say-why.mjs';
 import { withoutProvisional } from './vocabulary.mjs';
+import { keepNewTerms, readVocabulary, termKeys } from './vocabulary-rows.mjs';
 
 const FIELDS = ['mechanism', 'operates_on', 'needs', 'produces', 'from_medium'];
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const json = file => JSON.parse(readFileSync(file, 'utf8'));
 const conventionsFile = new URL('./technique-conventions.json', import.meta.url);
 
-export async function describeRows({ sources, describe }, { read, write, propose = null, settle = null }) {
+export async function describeRows({ sources, describe }, { read, write, propose = null, settle = null, cacheFolder = null }) {
   const todo = sources.flatMap(({ source, rows }) => rows.map(item => ({ source, ...item })));
   if (!todo.length) return { described: [], not_described: [], written: {}, admitted: [] };
   if (!propose || !settle) {
-    if (!describe?.vocabulary_file || !existsSync(describe.vocabulary_file)) throw new Error('describe.vocabulary_file is the person\'s crossing vocabulary with its meaning vectors, a file on this computer.');
+    if (!describe?.vocabulary?.database && (!describe?.vocabulary_file || !existsSync(describe.vocabulary_file))) throw new Error('describe.vocabulary is { database } (the person\'s crossing vocabulary rows), or describe.vocabulary_file a file of it with its meaning vectors.');
     if (!describe?.models?.writing || !describe?.models?.meaning) throw new Error('describe.models are { writing, meaning }: the chat model that writes the fields and the embedding model the vocabulary was made with.');
   }
   const conventions = forRows(json(conventionsFile), {});
-  const lexicon = propose ? null : json(describe.vocabulary_file);
+  const rows = !propose && describe.vocabulary?.database ? describe.vocabulary : null;
+  const lexicon = propose ? null : rows ? await readVocabulary(rows, { read, cacheFolder }) : json(describe.vocabulary_file);
+  const known = rows ? termKeys(lexicon) : null;
   const embed = propose ? null : embedder(describe.models.meaning);
   const writeModel = propose ? null : writer(describe.models.writing);
   const proposeRows = propose ?? makeProposer({ lexicon, conventions, write: writeModel, embed });
@@ -47,7 +52,9 @@ export async function describeRows({ sources, describe }, { read, write, propose
   const proposed = await proposeRows(todo.map(item => ({ ...item.row, id: item.id })), { concurrency: describe?.concurrency ?? 4 });
   const notDescribed = (proposed.unread ?? []).map(id => ({ id: String(id?.id ?? id), why: 'the writer did not read it' }));
   const settled = await settleRows(proposed.proposed.filter(item => item.proposed).map(({ row, proposed: answer }) => ({ id: String(row.id), proposed: answer })));
-  if (lexicon) {
+  let termsAdded = 0;
+  if (rows) termsAdded = await keepNewTerms(lexicon, known, { ...rows, run: describe.run ?? null, madeBy: describe.made_by ?? 'tool:cross-the-library-with-goals' }, { write });
+  else if (lexicon) {
     writeFileSync(`${describe.vocabulary_file}.part`, `${JSON.stringify({ ...lexicon, vocabularies: Object.fromEntries(Object.entries(lexicon.vocabularies).map(([name, voc]) => [name, withoutProvisional(voc)])) }, null, 1)}\n`);
     renameSync(`${describe.vocabulary_file}.part`, describe.vocabulary_file);
   }
@@ -84,5 +91,5 @@ export async function describeRows({ sources, describe }, { read, write, propose
     await write({ database: source.database, pin: source.pin ?? null, statements });
     written[key] = items.length;
   }
-  return { described, not_described: notDescribed, written, admitted: settled.admitted ?? [] };
+  return { described, not_described: notDescribed, written, admitted: settled.admitted ?? [], terms_added: termsAdded };
 }
