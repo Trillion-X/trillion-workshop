@@ -44,7 +44,7 @@ fn run(args: &[String]) -> Result<(), String> {
     drop(login);
     if let Some(file) = empty {
         // Deepest first, one depth a list, so a parent is judged after its children were taken away.
-        let mut folders: Vec<String> = std::fs::read_to_string(&file).map_err(|error| format!("{file}: {error}"))?.lines().map(str::trim).filter(|line| line.starts_with('/')).map(str::to_owned).collect();
+        let mut folders: Vec<String> = std::fs::read_to_string(&file).map_err(|error| format!("{file}: {error}"))?.lines().map(|line| line.trim_end_matches('\r')).filter(|line| line.starts_with('/')).map(str::to_owned).collect();
         folders.sort_by_key(|folder| std::cmp::Reverse(folder.matches('/').count()));
         let (mut removed, mut left) = (0, 0);
         let mut at = 0;
