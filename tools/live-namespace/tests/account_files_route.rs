@@ -718,14 +718,16 @@ fn upload_pages_cross_a_page_boundary_and_unknown_layout_fails_closed() {
     let read = account_files.read_file(name, boundary, Some(20)).unwrap();
     assert_eq!(read["encoding"], "utf-8");
     assert_eq!(read["content"], "x".repeat(20));
-    let asks: Vec<(u64, u64)> = held
+    // The two pages' reads are in flight together, so the order they reach the store in is not fixed.
+    let mut asks: Vec<(u64, u64)> = held
         .reads
         .lock()
         .unwrap()
         .iter()
         .map(|(_, offset, length)| (*offset, *length))
         .collect();
-    assert_eq!(asks, [(32 * 1024 - 5, 5), (0, 15)]);
+    asks.sort_unstable();
+    assert_eq!(asks, [(0, 15), (32 * 1024 - 5, 5)]);
 
     let mut unknown = file.value.clone();
     unknown["span_layout"] = json!("future-layout");
