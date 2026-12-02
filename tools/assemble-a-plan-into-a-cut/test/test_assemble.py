@@ -727,6 +727,7 @@ class World(unittest.TestCase):
         self.assertEqual(faces.clear_bottom([(0, 300, 640, 40)], (100, 350), 40, 10, 0), 290, 'lifted above the head and its clearance')
         self.assertEqual(faces.clear_bottom([(0, 300, 640, 40)], (100, 350), 40, 10, 0.5), 270, 'the head grown upward by head_rise')
         self.assertIsNone(faces.clear_bottom([(0, 90, 640, 270)], (100, 350), 40, 10, 0), 'no line clears a head filling the band')
+        self.assertEqual(faces.clear_bottom([(0, 90, 640, 270)], (100, 350), 40, 10, 0, head_max_px=200), 350, 'a box taller than a head is not one')
         for heads, want in (('', 350), (' head 0 300 640 40', 290)):
             req = self.moving('place' + str(want), {'clip': 'take-one', 'from': 3.0, 'to': 7.0})
             req['person_reader'] = {'argv': [PY, '-c', f'import sys,os; [print(os.path.basename(f) + {heads!r}) for f in sys.argv[1:]]'], 'samples': 3}

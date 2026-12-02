@@ -1,13 +1,14 @@
 // The people in pictures, with Apple Vision body pose (VNDetectHumanBodyPoseRequest), for the cutter's person_reader.
 // Usage: read_people <picture> [<picture> ...]
 // Prints one line per picture: "<file name>" then, for each person found, " box x y w h" (pixels, origin top-left) around the
-// joints Vision is sure of (confidence over 0.3), and " head x y w h" around the nose, eyes, ears and neck, so graphics can keep
+// joints Vision is sure of (confidence over 0.3), and " head x y w h", the head drawn around the nose, eyes and ears (two or more of them; the neck is left out, since a pose that joins two
+// people can put one's neck under the other's face), so graphics can keep
 // clear of each person's head and may cover the body. A picture it cannot read prints "<file name> unreadable".
 import Foundation
 import Vision
 import AppKit
 
-let headJoints: [VNHumanBodyPoseObservation.JointName] = [.nose, .leftEye, .rightEye, .leftEar, .rightEar, .neck]
+let headJoints: [VNHumanBodyPoseObservation.JointName] = [.nose, .leftEye, .rightEye, .leftEar, .rightEar]
 
 func boxText(_ label: String, _ pts: [CGPoint], _ W: Double, _ H: Double) -> String {
     guard !pts.isEmpty else { return "" }
@@ -26,7 +27,15 @@ for path in CommandLine.arguments.dropFirst() {
         guard let joints = try? p.recognizedPoints(.all) else { continue }
         let sure = joints.filter { $0.value.confidence > 0.3 }
         line += boxText("box", sure.values.map { $0.location }, W, H)
-        line += boxText("head", sure.filter { headJoints.contains($0.key) }.values.map { $0.location }, W, H)
+        let head = sure.filter { headJoints.contains($0.key) }.values.map { $0.location }
+        if head.count >= 2 {
+            // the face points span about the head's width at eye height: the head is that wide and 1.4 times as tall, its eyes a
+            // little above its middle
+            let xs = head.map { Double($0.x) * W }, ys = head.map { (1 - Double($0.y)) * H }
+            let side = max(xs.max()! - xs.min()!, ys.max()! - ys.min()!, 8)
+            let cx = (xs.max()! + xs.min()!) / 2, cy = (ys.max()! + ys.min()!) / 2, tall = side * 1.4
+            line += String(format: " head %.0f %.0f %.0f %.0f", cx - side / 2, cy - tall * 0.55, side, tall)
+        }
     }
     print(line)
 }

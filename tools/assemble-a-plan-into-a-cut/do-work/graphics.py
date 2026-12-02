@@ -177,12 +177,12 @@ class Graphics:
 
     @staticmethod
     def placed(st, head_boxes):
-        """{value: bottom line} of a style's place rule (DATA "place": {value, band: [top, bottom], height, clear_px, head_rise}): the lowest
+        """{value: bottom line} of a style's place rule (DATA "place": {value, band: [top, bottom], height, clear_px, head_rise, head_max_px?}): the lowest
         line in the band whose box clears every head the person reader found over the segment; the band's bottom when no line does"""
         pl = st.get('place')
         if not pl:
             return {}
-        found = faces.clear_bottom(head_boxes, pl['band'], pl['height'], pl.get('clear_px', 0), pl.get('head_rise', 0))
+        found = faces.clear_bottom(head_boxes, pl['band'], pl['height'], pl.get('clear_px', 0), pl.get('head_rise', 0), pl.get('head_max_px'))
         return {pl['value']: pl['band'][1] if found is None else found}
 
     # ------------------------------------------------------------ over a recorded span

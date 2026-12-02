@@ -157,11 +157,12 @@ def frames_of(src, chain, t0, secs, folder, count):
     return sorted(folder.glob('p*.png'))
 
 
-def clear_bottom(head_boxes, band, height, clear, head_rise):
+def clear_bottom(head_boxes, band, height, clear, head_rise, head_max_px=None):
     """the lowest bottom line, inside band (top, bottom), for a box of this height that overlaps no head grown by clear on each side
-    and head_rise of its own height upward (a pose's head points stop at the eyes and ears); None when no line clears every head"""
+    and head_rise of its own height upward (a pose's head points stop at the eyes and ears); a box taller than head_max_px is not a
+    head (a pose that joined two people) and is left out; None when no line clears every head"""
     top, bottom = band
-    blocked = [(y - clear - h * head_rise, y + h + clear) for x, y, w, h in head_boxes]
+    blocked = [(y - clear - h * head_rise, y + h + clear) for x, y, w, h in head_boxes if head_max_px is None or h <= head_max_px]
     lines = [bottom] + [a for a, _ in blocked] + [b + height for _, b in blocked]
     fits = [c for c in lines if top + height <= c <= bottom and not any(a < c and c - height < b for a, b in blocked)]
     return round(max(fits)) if fits else None
