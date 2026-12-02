@@ -15,7 +15,7 @@ use super::{
     parent, text,
 };
 use crate::{
-    store::{Mutation},
+    store::{Error, Mutation, Record},
 };
 use content_crypto::{
     Multihash,
@@ -41,22 +41,24 @@ impl AccountFiles {
         media_type: &str,
         app: Option<&str>,
     ) -> Answer<Value> {
-        self.write_file_start_with_length(upload_id, name, Some(byte_length), media_type, app, None)
+        self.write_file_start_named(upload_id, name, Some(byte_length), media_type, app, Naming::At(None))
     }
 
     /// Start or resume one generic account files file write. The upload token is
     /// account-scoped and bound to a name and original length declaration. Starting
-    /// never creates a file name or reuses an arbitrary content identity. `expected` is the
-    /// name's version the caller read (0: the name must not be there): a start that finds
-    /// another is refused with a conflict, and the finish writes the name at the version kept here.
-    pub(super) fn write_file_start_with_length(
+    /// never creates a file name or reuses an arbitrary content identity. `naming` says how the
+    /// finish names the file: `At(expected)` writes the asked name, replacing what it held, at the
+    /// version the caller read (0: the name must not be there; a start that finds another is refused
+    /// with a conflict); `Once` gives the asked name only when it is free or already names the same
+    /// bytes, else the name with the identity's 8 hex (`name_with_identity`), and never replaces a name.
+    pub(super) fn write_file_start_named(
         &mut self,
         upload_id: &str,
         name: &str,
         byte_length: Option<u64>,
         media_type: &str,
         app: Option<&str>,
-        expected: Option<i64>,
+        naming: Naming,
     ) -> Answer<Value> {
         self.expire_abandoned_upload()?;
         validate_upload_id(upload_id)?;
@@ -75,7 +77,8 @@ impl AccountFiles {
             } else {
                 upload.value.get("byte_length").and_then(Value::as_u64)
             };
-            if text(&upload.value, "name") != Some(name)
+            if !asked_for(&upload.value, name)
+                || (upload.value.get("name_once") == Some(&Value::Bool(true))) != (naming == Naming::Once)
                 || (!append_layout
                     && upload
                         .value
@@ -100,10 +103,7 @@ impl AccountFiles {
                         json!({"upload_id":upload_id,"state":"open","next_offset":upload.value["next_offset"],"length_known":false})
                     })
                 }
-                "finished" => self.with_name_row(
-                    name,
-                    json!({"upload_id":upload_id,"state":"finished","identity":upload.value["identity"],"name":name,"byte_length":upload.value["byte_length"]}),
-                ),
+                "finished" => self.finished_answer(upload_id, &upload.value),
                 "cancelled" => Ok(
                     json!({"upload_id":upload_id,"state":"cancelled","bytes_retained":true,"byte_length":upload.value["byte_length"]}),
                 ),
@@ -115,7 +115,10 @@ impl AccountFiles {
             return Err(AccountFilesError::Invalid("upload id cannot be reused", crate::cause!()));
         }
         let (name_version, name_record) = self.held(&names_scope(parent(name)), name)?;
-        super::expect_name_version(expected, name_version, name_record.is_some())?;
+        let once = naming == Naming::Once;
+        if let Naming::At(expected) = naming {
+            super::expect_name_version(expected, name_version, name_record.is_some())?;
+        }
         let checkpoint = byte_length.map(|length| Accumulator::new(length).checkpoint());
         let stored_length = byte_length.map_or(Value::Null, |length| json!(length));
         let value = json!({
@@ -123,7 +126,9 @@ impl AccountFiles {
             "length_known": byte_length.is_some(), "span_layout": if byte_length.is_some() { paged_spans::CHUNKS_LAYOUT } else { paged_spans::APPEND_LAYOUT },
             "span_count": 0, "media_type": media_type, "next_offset": 0, "checkpoint": checkpoint,
             "name_version": name_version,
-            "prior_file": name_record.as_ref().and_then(|record| text(&record.value, "file")).unwrap_or("").to_owned(),
+            // A name set once replaces nothing: no prior file loses the name.
+            "prior_file": if once { "" } else { name_record.as_ref().and_then(|record| text(&record.value, "file")).unwrap_or("") },
+            "name_once": once, "asked_name": name,
             "app": app, "origin": null, "started_at": now_iso(),
         });
         self.mutate(
@@ -636,16 +641,13 @@ impl AccountFiles {
         let upload = self
             .get(UPLOADS, upload_id)?
             .ok_or(crate::cause!(AccountFilesError::NotFound))?;
-        if text(&upload.value, "name") != Some(name) {
+        if !asked_for(&upload.value, name) {
             return Err(AccountFilesError::Invalid(
                 "upload belongs to a different name",
              crate::cause!()));
         }
         if text(&upload.value, "status") == Some("finished") {
-            return self.with_name_row(
-                name,
-                json!({"upload_id":upload_id,"state":"finished","identity":upload.value["identity"],"name":name,"byte_length":upload.value["byte_length"]}),
-            );
+            return self.finished_answer(upload_id, &upload.value);
         }
         if text(&upload.value, "status") != Some("open") {
             return Err(AccountFilesError::Invalid("upload is not open", crate::cause!()));
@@ -697,6 +699,14 @@ impl AccountFiles {
         if expected.is_some_and(|asked| asked != identity) {
             return Err(AccountFilesError::IdentityMismatch(identity.clone(), byte_length, crate::cause!()));
         }
+        // A name set once is chosen now that the bytes' identity is known; the upload is bound to it.
+        let (upload, chosen) = if upload.value.get("name_once") == Some(&Value::Bool(true)) {
+            let chosen = self.name_once(upload_id, &upload, &identity)?;
+            (self.get(UPLOADS, upload_id)?.ok_or(crate::cause!(AccountFilesError::NotFound))?, chosen)
+        } else {
+            (upload, name.to_owned())
+        };
+        let name = chosen.as_str();
         self.ensure_name_version_for_identity(&upload.value, name, &identity)?;
 
         let now = now_iso();
@@ -769,6 +779,43 @@ impl AccountFiles {
         )?;
         self.drop_described_spans(upload_id)?;
         self.with_name_row(name, json!({"upload_id":upload_id,"state":"finished","identity":identity,"name":name,"byte_length":byte_length}))
+    }
+
+    /// A finished upload's answer: the name the file was given (for a name set once, perhaps not the asked one) and its row.
+    fn finished_answer(&self, upload_id: &str, upload: &Value) -> Answer<Value> {
+        let name = text(upload, "name").ok_or(AccountFilesError::Invalid("upload has no name", crate::cause!()))?;
+        self.with_name_row(
+            name,
+            json!({"upload_id":upload_id,"state":"finished","identity":upload["identity"],"name":name,"byte_length":upload["byte_length"]}),
+        )
+    }
+
+    /// The name a file whose name is set once gets: the asked name when no file holds it or it already names `identity`, else
+    /// the asked name with the identity's first 8 hex (`name_with_identity`); both held by other bytes is a conflict and
+    /// nothing is named. The upload is bound to the chosen name at that name's version now, with no prior file, so the rest of
+    /// the finish writes it as any name and replaces nothing.
+    fn name_once(&mut self, upload_id: &str, upload: &Record, identity: &str) -> Answer<String> {
+        let asked = text(&upload.value, "asked_name").ok_or(AccountFilesError::Invalid("upload has no asked name", crate::cause!()))?.to_owned();
+        let marked = super::name_with_identity(&asked, identity);
+        for candidate in [asked, marked] {
+            let (version, record) = self.held(&names_scope(parent(&candidate)), &candidate)?;
+            let file = record.as_ref().and_then(|record| text(&record.value, "file"));
+            if file.is_some_and(|file| file != identity) {
+                continue;
+            }
+            if text(&upload.value, "name") != Some(candidate.as_str()) || upload.value.get("name_version").and_then(Value::as_i64) != Some(version) {
+                let mut bound = upload.value.clone();
+                bound["name"] = json!(candidate);
+                bound["name_version"] = json!(version);
+                bound["prior_file"] = json!("");
+                self.mutate(UPLOADS, Mutation {
+                    id: upload_id.to_owned(), expected_version: upload.version,
+                    request_key: request_key(upload_id, "name-once", upload.version.unsigned_abs()), deleted: false, value: bound,
+                })?;
+            }
+            return Ok(candidate);
+        }
+        Err(AccountFilesError::Records(crate::cause!(Error::Conflict), crate::cause!()))
     }
 
     /// Retire an open upload without deleting any bytes. A cancelled token
@@ -1819,6 +1866,37 @@ mod growing_tests {
         assert_eq!(readback["content"], "hello world");
     }
 
+    /// A name set once (the Files naming rule, Dec 1 2026: /{YYYY-MM-DD}/{original file name}, a same-day clash adds - and the identity's first
+    /// 8 hex, a name is never renamed): the first bytes get the plain name, other bytes asked for the same name get the name with
+    /// their 8 hex and the first file keeps its name, the same bytes again get the plain name they already hold, and a start or a
+    /// finish asked again under the asked name answers the name chosen.
+    #[test]
+    fn a_name_set_once_is_never_replaced_and_a_clash_adds_the_identitys_8_hex() {
+        let (mut files, _) = growing_files();
+        let name = "/2026-12-02/clip.txt";
+        let keep = |files: &mut AccountFiles, upload: &str, bytes: &[u8]| -> Value {
+            let start = json!({"upload_id":upload,"name":name,"length_known":false,"media_type":"text/plain","name_once":true});
+            files.call("write_file_start", &start).unwrap().unwrap();
+            files.write_file_piece(upload, name, 0, bytes).unwrap();
+            let finished = files.write_file_finish(upload, name).unwrap();
+            assert_eq!(files.call("write_file_start", &start).unwrap().unwrap()["name"], finished["name"], "a start asked again answers the name chosen");
+            assert_eq!(files.write_file_finish(upload, name).unwrap()["name"], finished["name"], "a finish asked again too");
+            finished
+        };
+        let first = keep(&mut files, "11111111111111111111111111111111", b"first take");
+        assert_eq!(first["name"], name);
+        let second = keep(&mut files, "22222222222222222222222222222222", b"second take");
+        let hex = &second["identity"].as_str().unwrap()[3..11];
+        assert_eq!(second["name"], format!("/2026-12-02/clip-{hex}.txt"));
+        assert_eq!(files.read_file(name, 0, None).unwrap()["content"], "first take", "the first file keeps its name");
+        assert_eq!(files.read_file(&format!("/2026-12-02/clip-{hex}.txt"), 0, None).unwrap()["content"], "second take");
+        let again = keep(&mut files, "33333333333333333333333333333333", b"first take");
+        assert_eq!(again["name"], name, "the same bytes again hold the name they have");
+        assert_eq!(super::super::name_with_identity("/2026-12-02/notes", "1f:abcdef0123456789"), "/2026-12-02/notes-abcdef01");
+        let both = json!({"upload_id":"44444444444444444444444444444444","name":name,"byte_length":1,"name_once":true,"expected_version":0});
+        assert!(files.call("write_file_start", &both).unwrap().is_err(), "a name set once names no version");
+    }
+
     #[test]
     fn cancelled_upload_id_does_not_keep_provisional_read_authority() {
         let (mut files, _) = growing_files();
@@ -1884,7 +1962,7 @@ mod growing_tests {
         let name = "/chunked.bin";
         let content: Vec<u8> = (0..(5 * SUBTREE_BYTES + 5)).map(|index| (index % 251) as u8).collect();
         files
-            .write_file_start_with_length(upload, name, Some(content.len() as u64), "application/octet-stream", None, None)
+            .write_file_start_named(upload, name, Some(content.len() as u64), "application/octet-stream", None, Naming::At(None))
             .unwrap();
         let cuts = [(0, 2 * SUBTREE_BYTES), (2 * SUBTREE_BYTES, 3 * SUBTREE_BYTES), (5 * SUBTREE_BYTES, 5)];
         for (offset, length) in cuts {
@@ -1908,7 +1986,7 @@ mod growing_tests {
         // The first chunk again, in another file: the chunk is already kept, so no object is added.
         let other = "2222222222222222bbbbbbbbbbbbbbbb";
         files
-            .write_file_start_with_length(other, "/again.bin", Some(2 * SUBTREE_BYTES as u64), "application/octet-stream", None, None)
+            .write_file_start_named(other, "/again.bin", Some(2 * SUBTREE_BYTES as u64), "application/octet-stream", None, Naming::At(None))
             .unwrap();
         let accepted = files.write_file_piece(other, "/again.bin", 0, &content[..2 * SUBTREE_BYTES]).unwrap();
         assert_eq!(accepted["length_known"], json!(true));
@@ -1926,7 +2004,7 @@ mod growing_tests {
         let name = "/kept-pages.bin";
         let content: Vec<u8> = (0..(5 * SUBTREE_BYTES + 9)).map(|index| (index % 241) as u8).collect();
         files
-            .write_file_start_with_length(upload, name, Some(content.len() as u64), "application/octet-stream", None, None)
+            .write_file_start_named(upload, name, Some(content.len() as u64), "application/octet-stream", None, Naming::At(None))
             .unwrap();
         for (offset, length) in [(0, 2 * SUBTREE_BYTES), (2 * SUBTREE_BYTES, 3 * SUBTREE_BYTES), (5 * SUBTREE_BYTES, 9)] {
             files.write_file_piece(upload, name, offset as u64, &content[offset..offset + length]).unwrap();
@@ -1966,7 +2044,7 @@ mod growing_tests {
         let (mut files, _held) = growing_files();
         let abandoned = "5555555555555555eeeeeeeeeeeeeeee";
         let name = "/abandoned.bin";
-        files.write_file_start_with_length(abandoned, name, Some(64 * 1024), "application/octet-stream", None, None).unwrap();
+        files.write_file_start_named(abandoned, name, Some(64 * 1024), "application/octet-stream", None, Naming::At(None)).unwrap();
         let chunk = vec![3u8; 64 * 1024];
         let spans = vec![json!({"ordinal": 0, "offset": 0, "length": chunk.len(), "chunk": Multihash::blake3(&chunk).to_code_hex()})];
         files.write_described_spans(abandoned, name, &spans).unwrap();
@@ -1976,7 +2054,7 @@ mod growing_tests {
             id: abandoned.to_owned(), expected_version: record.version, request_key: request_key(abandoned, "aged", 0),
             deleted: false, value: record.value,
         }).unwrap();
-        files.write_file_start_with_length("6666666666666666ffffffffffffffff", "/fresh.bin", Some(1), "application/octet-stream", None, None).unwrap();
+        files.write_file_start_named("6666666666666666ffffffffffffffff", "/fresh.bin", Some(1), "application/octet-stream", None, Naming::At(None)).unwrap();
         assert_eq!(files.get(UPLOADS, abandoned).unwrap().unwrap().value["status"], json!("cancelled"));
         assert_eq!(files.read_described_spans(abandoned).unwrap()["spans"], json!([]));
     }
@@ -1989,7 +2067,7 @@ mod growing_tests {
     fn the_expiry_sweep_keeps_a_cursor_and_wraps() {
         let (mut files, _held) = growing_files();
         let abandoned = "7777777777777777aaaaaaaaaaaaaaaa";
-        files.write_file_start_with_length(abandoned, "/abandoned-cursor.bin", Some(64 * 1024), "application/octet-stream", None, None).unwrap();
+        files.write_file_start_named(abandoned, "/abandoned-cursor.bin", Some(64 * 1024), "application/octet-stream", None, Naming::At(None)).unwrap();
         let mut record = files.get(UPLOADS, abandoned).unwrap().unwrap();
         record.value["started_at"] = json!("2026-11-01T00:00:00.000Z");
         files.mutate(UPLOADS, Mutation {
@@ -2002,9 +2080,9 @@ mod growing_tests {
             id: "expiry-cursor".to_owned(), expected_version: cursor_version, request_key: request_key("expiry-cursor", "place", 0),
             deleted: false, value: json!({"kind": "namespace-expiry-cursor", "after": "~"}),
         }).unwrap();
-        files.write_file_start_with_length("8888888888888888bbbbbbbbbbbbbbbb", "/first-start.bin", Some(1), "application/octet-stream", None, None).unwrap();
+        files.write_file_start_named("8888888888888888bbbbbbbbbbbbbbbb", "/first-start.bin", Some(1), "application/octet-stream", None, Naming::At(None)).unwrap();
         assert_eq!(files.get(UPLOADS, abandoned).unwrap().unwrap().value["status"], json!("open"), "the first start reads nothing past the cursor");
-        files.write_file_start_with_length("9999999999999999cccccccccccccccc", "/second-start.bin", Some(1), "application/octet-stream", None, None).unwrap();
+        files.write_file_start_named("9999999999999999cccccccccccccccc", "/second-start.bin", Some(1), "application/octet-stream", None, Naming::At(None)).unwrap();
         assert_eq!(files.get(UPLOADS, abandoned).unwrap().unwrap().value["status"], json!("cancelled"));
     }
 
@@ -2018,7 +2096,7 @@ mod growing_tests {
         let name = "/asked.bin";
         let content: Vec<u8> = (0..(2 * SUBTREE_BYTES) as usize).map(|index| (index % 239) as u8).collect();
         files
-            .write_file_start_with_length(upload, name, Some(content.len() as u64), "application/octet-stream", None, None)
+            .write_file_start_named(upload, name, Some(content.len() as u64), "application/octet-stream", None, Naming::At(None))
             .unwrap();
         files.write_file_piece(upload, name, 0, &content).unwrap();
         let actual = Multihash::blake3(&content).to_code_hex();
@@ -2041,7 +2119,7 @@ mod growing_tests {
         let name = "/odd-chunks.bin";
         let content: Vec<u8> = (0..172_772usize).map(|index| (index * 31 % 253) as u8).collect();
         files
-            .write_file_start_with_length(upload, name, Some(content.len() as u64), "application/octet-stream", None, None)
+            .write_file_start_named(upload, name, Some(content.len() as u64), "application/octet-stream", None, Naming::At(None))
             .unwrap();
         let mut offset = 0usize;
         for length in [1, SUBTREE_BYTES - 1, 1, 40_000, 100_000, 3, 0] {
@@ -2066,7 +2144,7 @@ mod growing_tests {
         let upload = "5555555555555555eeeeeeeeeeeeeeee";
         let name = "/bounded-chunks.bin";
         files
-            .write_file_start_with_length(upload, name, Some(2 * SUBTREE_BYTES as u64 + 7), "application/octet-stream", None, None)
+            .write_file_start_named(upload, name, Some(2 * SUBTREE_BYTES as u64 + 7), "application/octet-stream", None, Naming::At(None))
             .unwrap();
         assert!(files.write_file_piece(upload, name, 0, &vec![1u8; 2 * SUBTREE_BYTES + 8]).is_err());
         let chunk_bytes = crate::account_files::settings::settings().chunks.bytes as usize;
@@ -2113,7 +2191,7 @@ mod growing_tests {
         let name = "/fixed-layout.bin";
         let content: Vec<u8> = (0..(SUBTREE_BYTES + 9)).map(|index| index as u8).collect();
         files
-            .write_file_start_with_length(upload, name, Some(content.len() as u64), "application/octet-stream", None, None)
+            .write_file_start_named(upload, name, Some(content.len() as u64), "application/octet-stream", None, Naming::At(None))
             .unwrap();
         let record = files.get(UPLOADS, upload).unwrap().unwrap();
         let mut value = record.value.clone();
@@ -2171,7 +2249,7 @@ mod growing_tests {
         let (mut files, held) = growing_files();
         let upload = "ffffffffffffffffffffffffffffffff";
         let name = "/changed-page.bin";
-        files.write_file_start_with_length(upload, name, None, "application/octet-stream", None, None).unwrap();
+        files.write_file_start_named(upload, name, None, "application/octet-stream", None, Naming::At(None)).unwrap();
         files.write_file_piece(upload, name, 0, b"ab").unwrap();
         files.write_file_piece(upload, name, 2, b"cd").unwrap();
         let page_id = paged_spans::page_id(upload, 0);
@@ -2212,7 +2290,7 @@ mod growing_tests {
         let upload = "13579bdf13579bdf13579bdf13579bdf";
         let name = "/empty.bin";
         files
-            .write_file_start_with_length(upload, name, None, "application/octet-stream", None, None)
+            .write_file_start_named(upload, name, None, "application/octet-stream", None, Naming::At(None))
             .unwrap();
         let result = files.write_file_finish(upload, name).unwrap();
         assert_eq!(result["byte_length"], 0);
@@ -2226,7 +2304,7 @@ mod growing_tests {
         let upload = "2468ace02468ace02468ace02468ace0";
         let name = "/malformed.bin";
         files
-            .write_file_start_with_length(upload, name, None, "application/octet-stream", None, None)
+            .write_file_start_named(upload, name, None, "application/octet-stream", None, Naming::At(None))
             .unwrap();
         files.write_file_piece(upload, name, 0, b"stored").unwrap();
         held.reads.store(0, Ordering::SeqCst);
@@ -2265,7 +2343,7 @@ mod growing_tests {
         let name = "/recovered.bin";
         let bytes = b"crash-safe";
         files
-            .write_file_start_with_length(upload, name, None, "application/octet-stream", None, None)
+            .write_file_start_named(upload, name, None, "application/octet-stream", None, Naming::At(None))
             .unwrap();
         let identity = Multihash::blake3(bytes).to_code_hex();
         let origins = files.origins().unwrap();
@@ -2310,7 +2388,7 @@ mod growing_tests {
         let name = "/replace.bin";
         let open_token = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
         files
-            .write_file_start_with_length(open_token, name, None, "application/octet-stream", None, None)
+            .write_file_start_named(open_token, name, None, "application/octet-stream", None, Naming::At(None))
             .unwrap();
         files.write_file_piece(open_token, name, 0, b"one").unwrap();
         let origins = files.origins().unwrap();
@@ -2329,13 +2407,13 @@ mod growing_tests {
 
         let finished_token = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
         files
-            .write_file_start_with_length(
+            .write_file_start_named(
                 finished_token,
                 name,
                 None,
                 "application/octet-stream",
                 None,
-                None,
+                Naming::At(None),
             )
             .unwrap();
         files
@@ -2366,7 +2444,7 @@ mod growing_tests {
             .map(|value| value as u8)
             .collect();
         files
-            .write_file_start_with_length(upload, name, None, "application/octet-stream", None, None)
+            .write_file_start_named(upload, name, None, "application/octet-stream", None, Naming::At(None))
             .unwrap();
         for (offset, byte) in content.iter().enumerate() {
             files
@@ -2411,6 +2489,22 @@ fn validate_app(app: Option<&str>) -> Answer<()> {
         return Err(AccountFilesError::Invalid("app attribution is invalid", crate::cause!()));
     }
     Ok(())
+}
+
+/// How a finish names the file a start began (`write_file_start_named`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Naming {
+    /// The asked name, replacing what it holds, at the version the caller read (None: whatever version it has).
+    At(Option<i64>),
+    /// The asked name only when it is free or already names the same bytes, else the name with the identity's 8 hex
+    /// (`name_with_identity`): a Files name is set once and never replaced (the Files naming rule, Dec 1 2026).
+    Once,
+}
+
+/// The upload was started for `name`: its name now, or, for a name set once, the name it was asked for before the finish
+/// chose another.
+fn asked_for(upload: &Value, name: &str) -> bool {
+    text(upload, "name") == Some(name) || text(upload, "asked_name") == Some(name)
 }
 
 pub(super) fn ensure_name_binding(upload: &Value, name: &str) -> Answer<()> {

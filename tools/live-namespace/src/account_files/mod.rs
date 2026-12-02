@@ -347,6 +347,20 @@ pub fn parent(path: &str) -> &str {
         Some(at) => &path[..at],
     }
 }
+/// `name` with the identity's first 8 hex before its ending (`/{day}/{stem}-<8 hex>{ending}`): the Files name of a file whose
+/// plain name (`/{YYYY-MM-DD}/{original file name}`) other bytes already hold on the same day (the Files naming rule, Dec 1 2026). Names are
+/// set once, so a clash never replaces the name that is there.
+pub fn name_with_identity(name: &str, identity: &str) -> String {
+    let original = name.rsplit('/').next().unwrap_or_default();
+    let (stem, ending) = match original.rfind('.') {
+        Some(at) if at > 0 => original.split_at(at),
+        _ => (original, ""),
+    };
+    let hex = identity.split_once(':').map_or(identity, |(_, hex)| hex);
+    let folder = parent(name);
+    let joiner = if folder == "/" { "" } else { "/" };
+    format!("{folder}{joiner}{stem}-{}{ending}", &hex[..hex.len().min(8)])
+}
 /// A folder as the contract names it: absolute, no trailing slash except the root.
 pub fn folder_name(folder: &str) -> String {
     let trimmed = folder.trim_end_matches('/');
@@ -2422,7 +2436,19 @@ impl AccountFiles {
                 let expected = input.get("expected_version").map(|version| {
                     version.as_i64().ok_or(AccountFilesError::Invalid("expected_version is a whole number", crate::cause!()))
                 });
-                self.write_file_start_with_length(upload_id, name, byte_length, media_type, app, expected.transpose()?)
+                let once = match input.get("name_once") {
+                    None | Some(Value::Null) | Some(Value::Bool(false)) => false,
+                    Some(Value::Bool(true)) => true,
+                    _ => return Err(AccountFilesError::Invalid("name_once must be a boolean", crate::cause!())),
+                };
+                let naming = match (once, expected.transpose()?) {
+                    (true, Some(_)) => {
+                        return Err(AccountFilesError::Invalid("name_once and expected_version are not asked together", crate::cause!()));
+                    }
+                    (true, None) => write::Naming::Once,
+                    (false, expected) => write::Naming::At(expected),
+                };
+                self.write_file_start_named(upload_id, name, byte_length, media_type, app, naming)
             })(),
             "write_file_piece" => (|| {
                 let upload_id = field("upload_id")

@@ -37,7 +37,7 @@
 
 use super::Namespace;
 use live_namespace::{
-    account_files::{account_routes::Failure, import_index, keep_bytes::KeptBytes, names_scope, parent, CallControl, CHUNKS, FILES},
+    account_files::{account_routes::Failure, import_index, keep_bytes::KeptBytes, name_with_identity, names_scope, parent, CallControl, CHUNKS, FILES},
 };
 use serde_json::{json, Value};
 use std::{
@@ -263,12 +263,7 @@ fn names_for(namespace: &Namespace, files: Vec<Wanted>, lines: &mut Vec<Value>) 
 
 /// `/{day}/{stem}-<first 8 hex of the identity>{ending}`: the name of a file whose plain name is held.
 fn with_hex(one: &Named) -> String {
-    let original = one.name.rsplit('/').next().unwrap_or_default();
-    let (stem, ending) = match original.rfind('.') {
-        Some(at) if at > 0 => original.split_at(at),
-        _ => (original, ""),
-    };
-    format!("{}/{stem}-{}{ending}", parent(&one.name), &one.file.identity[3..11])
+    name_with_identity(&one.name, &one.file.identity)
 }
 
 /// The bytes of one file, through the account files opened for it with its own deadline and the account's byte count. A store or

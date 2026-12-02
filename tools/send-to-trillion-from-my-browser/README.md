@@ -126,7 +126,7 @@ Under the page, the popup offers four capture buttons. Each lands in their Files
 
 - **Record this tab**: records what the person does in the tab, with its sound, until they press **Stop and keep** (or close the tab). The toolbar button shows REC while it records; the popup can be closed. The video is kept as `/Sent to Trillion/<date time> <title>.mp4` (WebM on a browser that cannot make MP4).
 - **Add the whole page**: Trillion reads the page on its own compute with the Workshop tool `tool:read-public-web-page` (public pages only: private addresses are refused, 2 MB at most, 30,000 characters and 100 links) and keeps its title, text and links as `/Sent to Trillion/<date time> <title>.json`.
-- **Make a video of this page**: Trillion opens the page in a browser in the cloud with `tool:record-a-web-demo`, scrolls through it (the steps are the row's DATA), and keeps `demo.mp4`, `demo.gif` and a cover picture under `/Made by tools/Record a demo of a web page/<when>/`. It takes a few minutes, so the popup says so and offers Open Files.
+- **Make a video of this page**: Trillion opens the page in a browser in the cloud with `tool:record-a-web-demo`, scrolls through it (the steps are the row's DATA), and keeps `demo.mp4`, `demo.gif` and a cover picture as `/{YYYY-MM-DD}/demo.mp4` and so on (the day the run made them; a name another file holds that day gets `-` and the identity's first 8 hex), with the tool and run kept as a fact on each file. It takes a few minutes, so the popup says so and offers Open Files.
 
 The two Workshop rows run as the signed-in person through `@tools` `tools:run`, the same road any AI on the account takes; a page behind a sign-in cannot be read or filmed that way, and Record this tab is the way to capture it.
 

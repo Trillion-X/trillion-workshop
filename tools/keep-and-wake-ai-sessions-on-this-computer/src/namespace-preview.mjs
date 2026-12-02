@@ -21,17 +21,6 @@ export function scoredCoverAttempt(identity, requestKey) {
   const attempt = Number(match?.[1]);
   return Number.isSafeInteger(attempt) && attempt > 0 ? attempt : null;
 }
-// A cover run keeps its JPEG as a Workshop file so the preview saver can read
-// it. Once the poster is saved under the video, remove only that internal
-// output name; the picture's bytes and task result remain reachable by ID.
-export function unnameMadeCover(namespace, picture) {
-  if (!CONTENT_IDENTITY.test(picture?.identity ?? '') || typeof picture?.name !== 'string'
-    || !picture.name.startsWith('/Made by tools/')) return false;
-  const named = namespace.entry(picture.name);
-  if (named?.folder || named?.identity !== picture.identity) return false;
-  namespace.putNames([{ name: picture.name, remove: true }]);
-  return true;
-}
 // The stored result is limited to 1.5 MB, and base64 expands JPEG bytes by a third.
 const IMAGE_BYTES_LIMIT = 1_100_000;
 

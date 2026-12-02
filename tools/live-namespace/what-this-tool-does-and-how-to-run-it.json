@@ -224,9 +224,8 @@
           }
         },
         "keeps_outputs": {
-          "_what": "How the files a run makes are kept in the person's own files (trillion-rust src/tool_runs/tools/output_files.rs reads this, and names no word, call or field of its own): a row's `invoke.outputs` item whose `keep_in` is this `keep_in` is written here after the run's process exits 0, as the run's caller. The engine asks `bounds.call` for the most bytes one piece carries (`piece_field`), starts one upload with `start.call` {`upload_id`: 32 hex from the run's key, the output and the name, `name`: under `under`, then the row's label, then the name the input asks for or the run's start time, `length`, `media_type`, `app`: the row's id}, sends the file from the start's `next_field` on in pieces with `piece.call` {`upload_id`, `name`, `offset`}, each piece's bytes sent raw (this row's session.byte_argument), finishes with `finish.call` and keeps the output's results with `results.call`; the run's answer holds files.<output> = {identity, name, bytes, media_type}. A start asked again answers the same upload (open, or finished with its identity), so nothing is written twice. Ported from the old harness's keepOutput, keptName and keptResults (tools/shared-code/src/repo-explorer.mjs).",
+          "_what": "How the files a run makes are kept in the person's own files (trillion-rust src/tool_runs/tools/output_files.rs reads this, and names no word, call or field of its own): a row's `invoke.outputs` item whose `keep_in` is this `keep_in` is written here after the run's process exits 0, as the run's caller. The engine asks `bounds.call` for the most bytes one piece carries (`piece_field`), starts one upload with `start.call` {`upload_id`: 32 hex from the run's key, the output and the name, `name`: the Files name /{YYYY-MM-DD}/{original file name} (the day the run made it, then the name the input asks for or the file's own), `name_once`: true (the finish gives the name only when it is free or already names the same bytes, else adds - and the identity's first 8 hex, and answers the name given at `name_field`), `length`, `media_type`, `app`: the row's id}, sends the file from the start's `next_field` on in pieces with `piece.call` {`upload_id`, `name`, `offset`}, each piece's bytes sent raw (this row's session.byte_argument), finishes with `finish.call` and keeps the output's results with `results.call`, the first of them always which tool, run and output made the file (output-files.json `run_result_kind`); the run's answer holds files.<output> = {identity, name, bytes, media_type}. A start asked again answers the same upload (open, or finished with its identity), so nothing is written twice. Ported from the old harness's keepOutput, keptName and keptResults (tools/shared-code/src/repo-explorer.mjs).",
           "keep_in": "files",
-          "under": "/Made by tools",
           "bounds": {
             "call": "bounds",
             "piece_field": "piece_most"
@@ -238,10 +237,12 @@
             "length": "byte_length",
             "media_type": "media_type",
             "app": "app",
+            "name_once": "name_once",
             "state_field": "state",
             "finished": "finished",
             "next_field": "next_offset",
-            "identity_field": "identity"
+            "identity_field": "identity",
+            "name_field": "name"
           },
           "piece": {
             "call": "write_file_piece",
@@ -254,7 +255,8 @@
             "call": "write_file_finish",
             "upload_id": "upload_id",
             "name": "name",
-            "identity_field": "identity"
+            "identity_field": "identity",
+            "name_field": "name"
           },
           "results": {
             "call": "record_file_results",

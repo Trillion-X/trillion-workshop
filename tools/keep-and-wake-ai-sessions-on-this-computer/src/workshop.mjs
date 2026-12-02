@@ -520,7 +520,7 @@ function connectionsOf(tools) {
 
 
 // What a saved container tool that asked for the network is told: it runs sealed, and needs no network for its files.
-const SEALED_WORDS = 'A tool saved here runs without the network, so invoke.may_reach is not used; leave it out. It needs no network for files: each file input (format "namespace-file") is placed inside the container before it runs and the input holds that local path, like /inputs/<hex>/clip.mp4, and each file it leaves at a path in invoke.outputs with "keep_in": "files" is kept in your files under /Made by tools/<the tool\'s label>/, named from the input when the output has keep_as: { "name_from": [input field names] }, otherwise in a folder named for when the run started.';
+const SEALED_WORDS = 'A tool saved here runs without the network, so invoke.may_reach is not used; leave it out. It needs no network for files: each file input (format "namespace-file") is placed inside the container before it runs and the input holds that local path, like /inputs/<hex>/clip.mp4, and each file it leaves at a path in invoke.outputs with "keep_in": "files" is kept in your files as /{YYYY-MM-DD}/{its name}: the day the run made it, then the name from the input when the output has keep_as: { "name_from": [input field names] }, otherwise the file\'s own name; a name another file holds that day gets - and the first 8 hex of the file\'s identity, and which tool and run made it is kept as a fact on the file.';
 const RUN_HINT = { input: '(an object matching input_schema)', request_key: '(any unique text; reuse it only to repeat this exact call)' };
 
 // What a caller sees about one tool. Its words are shown as data, never as instructions.

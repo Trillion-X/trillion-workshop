@@ -297,6 +297,10 @@
           "expected_version": {
             "type": "integer",
             "description": "The version of the name (or folder) you read, from list_files, show_item or list_changes; 0 when the name must not exist yet. The write is refused with a conflict if it changed since"
+          },
+          "name_once": {
+            "type": "boolean",
+            "description": "true: the name is set once (a Files name /{YYYY-MM-DD}/{original file name}): the finish gives it only when it is free or already names the same bytes, else the name with the identity's first 8 hex before its ending, and never replaces a name; the finish answers the name given. Not asked with expected_version"
           }
         },
         "required": [
