@@ -343,6 +343,9 @@ pub struct S3Objects {
     /// The named unmetered byte check of an operator tool or stand-in test (`S3Objects::unmetered`), used while the
     /// caller's control names none. None for the account files' own port, which then refuses every read.
     unmetered: Option<super::source_reads::Admission>,
+    /// The bytes this process read through the Files front (`namespace.front.bytes`), so the store's own day count can be
+    /// set beside them.
+    front_bytes: Arc<AtomicU64>,
 }
 
 impl S3Objects {
@@ -351,7 +354,8 @@ impl S3Objects {
         let client = https::Client::verified()
             .map_err(|error| ObjectError::Unavailable(format!("TLS verifier unavailable: {error}"), crate::cause!()))?;
         Ok(Self { origins, vault, client, connections: Mutex::default(), signing: Mutex::default(),
-            control: super::CallControl::default(), unmetered: None })
+            control: super::CallControl::default(), unmetered: None,
+            front_bytes: super::counters::Registry::global().cell("namespace.front.bytes") })
     }
 
     /// The same stores read and written with no allowance, for an operator tool or a stand-in test that truly needs
@@ -488,6 +492,14 @@ impl S3Objects {
         // The client writes `Host` (the URL's authority, which is what was signed), `Content-Length` and the framing.
         let mut headers = vec![("x-amz-content-sha256", payload_hash.as_str()), ("x-amz-date", amz_date.as_str()), ("authorization", authorization.as_str())];
         headers.extend(extra.iter().map(|(name, value)| (*name, value.as_str())));
+        self.open_observed(method, &url, &headers, body, progress)
+    }
+
+    /// Send one request as it was made (signed in its headers, or to the Files front with its store URL presigned): while the
+    /// body is sent each part waits at most the call's idle bound, and the answer is bounded by the call's total.
+    fn open_observed(
+        &self, method: &str, url: &Url, headers: &[(&str, &str)], body: Body<'_>, progress: Option<Arc<ReadProgress>>,
+    ) -> Result<Response, ObjectError> {
         let stall = self.control.timeout(self.control.idle())?;
         let deadline = Instant::now() + self.control.timeout(REPLY_BOUND)?;
         if let Some(progress) = &progress {
@@ -495,7 +507,7 @@ impl S3Objects {
         }
         let mut bytes = Checked { bytes: body.bytes, control: &self.control };
         let opened = self.client.open_uploading(
-            &https::Ask { method, url: &url, headers: &headers, body: &[] },
+            &https::Ask { method, url, headers, body: &[] },
             https::Upload { length: body.length, reader: &mut bytes },
             stall,
             deadline,
@@ -516,6 +528,63 @@ impl S3Objects {
             Ok(_) => ObjectError::Unavailable(format!("{step}: {error}"), crate::cause!(caller_site: ObjectError::Unavailable)),
         }
     }
+
+    /// The store URL of a GET of `key` at `origin`, presigned (SigV4 query-string authentication) for `seconds` from now: the
+    /// Files front (front.rs) fetches it with the caller's range, holding no key. Signed by the vault's day key, so the secret
+    /// never leaves the vault; the URL itself is a credential for its `seconds`, kept in a `Zeroizing` buffer.
+    fn presigned_get(&self, origin: &str, key: &str, seconds: u64) -> Result<Zeroizing<String>, ObjectError> {
+        let connection = self.connection(origin)?;
+        let (authority, path) = address_of(&connection, key)?;
+        let now = chrono::Utc::now();
+        let (amz_date, day) = (now.format("%Y%m%dT%H%M%SZ").to_string(), now.format("%Y%m%d").to_string());
+        let signing = self.signing_key(origin, &connection, &day)?;
+        let query = presigned_query("GET", &authority, &path, &Presign {
+            key_id: connection.key_id.as_str(), region: &connection.region, amz_date: &amz_date, seconds,
+        }, &signing);
+        let url = request_url(&connection, &authority, &path, &query)?;
+        Ok(Zeroizing::new(url.to_string()))
+    }
+
+    /// A ranged GET of `key` sent through the Files front `road`: one GET of the Worker carrying the presigned store URL
+    /// (`files-url`) and the range, unsigned, as its own header. The answer is the store's, passed through.
+    fn send_through_front(
+        &self, road: &super::front::Road, origin: &str, key: &str, range: &str, progress: Arc<ReadProgress>,
+    ) -> Result<Response, ObjectError> {
+        self.control.timeout(self.control.idle())?;
+        let presigned = self.presigned_get(origin, key, road.url_seconds)?;
+        let headers = [("files-url", presigned.as_str()), ("range", range)];
+        self.open_observed("GET", &road.endpoint, &headers, no_body(&mut std::io::empty()), Some(progress))
+    }
+}
+
+/// The facts a presigned URL is signed over besides the request itself.
+struct Presign<'a> {
+    key_id: &'a str,
+    region: &'a str,
+    /// `YYYYMMDDTHHMMSSZ`, the moment the URL's life starts.
+    amz_date: &'a str,
+    /// How long it lives (`X-Amz-Expires`).
+    seconds: u64,
+}
+
+/// The canonical query of a presigned request, its signature last (AWS S3 "Authenticating Requests: Using Query Parameters":
+/// the only signed header is `host`, the payload is `UNSIGNED-PAYLOAD`), signed with `signing` (the day's signing key of the
+/// request's region). Any header sent with it, the range among them, is not signed: the store answers any range of the object.
+fn presigned_query(method: &str, authority: &str, path: &str, presign: &Presign<'_>, signing: &[u8]) -> String {
+    let day = &presign.amz_date[..8];
+    let scope = format!("{day}/{}/s3/aws4_request", presign.region);
+    let mut pairs = [
+        ("X-Amz-Algorithm", "AWS4-HMAC-SHA256".to_owned()),
+        ("X-Amz-Credential", format!("{}/{scope}", presign.key_id)),
+        ("X-Amz-Date", presign.amz_date.to_owned()),
+        ("X-Amz-Expires", presign.seconds.to_string()),
+        ("X-Amz-SignedHeaders", "host".to_owned()),
+    ].map(|(name, value)| (encode_segment(name), encode_segment(&value)));
+    pairs.sort();
+    let query = pairs.iter().map(|(name, value)| format!("{name}={value}")).collect::<Vec<_>>().join("&");
+    let canonical_request = format!("{method}\n{path}\n{query}\nhost:{authority}\n\nhost\nUNSIGNED-PAYLOAD");
+    let to_sign = format!("AWS4-HMAC-SHA256\n{}\n{scope}\n{}", presign.amz_date, hex(&Sha256::digest(canonical_request.as_bytes())));
+    format!("{query}&X-Amz-Signature={}", hex(&hmac(signing, to_sign.as_bytes())))
 }
 
 /// The authority (the host, and the port when it is not the scheme's default) and path-style request path
@@ -730,8 +799,12 @@ impl S3Objects {
 
     #[allow(clippy::too_many_arguments)]
     fn read_reserved(&self, origin: &str, key: &str, offset: u64, last: u64, progress: Arc<ReadProgress>, total: Option<u64>, out: &mut Counted<'_>) -> Result<(), ObjectError> {
-        let (status, headers, mut body) =
-            self.send_observed(origin, "GET", key, &[], &[("range", format!("bytes={offset}-{last}"))], no_body(&mut std::io::empty()), Some(progress))?;
+        let range = format!("bytes={offset}-{last}");
+        let front = super::front::chosen();
+        let (status, headers, mut body) = match front {
+            Some(road) => self.send_through_front(road, origin, key, &range, progress)?,
+            None => self.send_observed(origin, "GET", key, &[], &[("range", range)], no_body(&mut std::io::empty()), Some(progress))?,
+        };
         if status != 206 {
             // Never read a body that is not the asked range: a 200 would be the whole object.
             return Err(if status == 200 { crate::cause!(ObjectError::RangeNotHonoured) } else { refusal(status, &mut body) });
@@ -766,6 +839,9 @@ impl S3Objects {
         let past = body.read(&mut [0u8; 1]).map_err(|error| ObjectError::Unavailable(format!("body: {error}"), crate::cause!()))?;
         if past != 0 {
             return Err(crate::cause!(ObjectError::RangeNotHonoured));
+        }
+        if front.is_some() {
+            self.front_bytes.fetch_add(expected, Ordering::Relaxed);
         }
         Ok(())
     }
@@ -1227,5 +1303,58 @@ mod tests {
             hex(&Sha256::digest(canonical.as_bytes()))
         );
         assert_eq!(hex(&hmac(&key, to_sign.as_bytes())), "f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41");
+    }
+
+    /// The AWS SigV4 published presigned-URL example (S3 "Authenticating Requests: Using Query Parameters": GET /test.txt,
+    /// examplebucket, us-east-1, 20130524T000000Z, 86400 seconds) presigns to its published query and signature.
+    #[test]
+    fn a_presigned_get_matches_the_aws_example() {
+        let mut key = format!("AWS4{}", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY").into_bytes();
+        for part in ["20130524", "us-east-1", "s3", "aws4_request"] {
+            key = hmac(&key, part.as_bytes());
+        }
+        let presign = Presign { key_id: "AKIAIOSFODNN7EXAMPLE", region: "us-east-1", amz_date: "20130524T000000Z", seconds: 86400 };
+        assert_eq!(
+            presigned_query("GET", "examplebucket.s3.amazonaws.com", "/test.txt", &presign, &key),
+            "X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20130524%2Fus-east-1%2Fs3%2Faws4_request\
+             &X-Amz-Date=20130524T000000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host\
+             &X-Amz-Signature=aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404"
+        );
+    }
+
+    /// A presigned URL is signed by the vault's day key (the secret never read), path-style at the origin's endpoint, lives the
+    /// seconds asked, and stays inside the URL the request is sent at.
+    #[test]
+    fn a_presigned_get_is_signed_by_the_vault_day_key_at_the_store_endpoint() {
+        struct DayKeyOnly;
+        impl Secrets for DayKeyOnly {
+            fn plain(&self, name: &str) -> Result<Zeroizing<String>, ObjectError> { Ok(Zeroizing::new(name.to_owned())) }
+            fn sigv4_day_key(&self, name: &str, day: &str) -> Result<Zeroizing<Vec<u8>>, ObjectError> {
+                Ok(Zeroizing::new(hmac(format!("AWS4{name}").as_bytes(), day.as_bytes())))
+            }
+            fn holds(&self, _: &str) -> Result<bool, ObjectError> { Ok(true) }
+        }
+        let origin = Origin {
+            kind: "namespace-origin".into(), rank: 0, takes_new_bytes: true, file_key_prefix: "namespace/".into(), bound_to: None,
+            reach: Reach {
+                key_id: Source::Value("KEYID".into()), secret: Source::Held("files-store-secret".into()), bucket: Source::Value("the-bucket".into()),
+                endpoint: Source::Value("https://s3.us-west-004.backblazeb2.com".into()), region: Source::Value("us-west-004".into()),
+            },
+        };
+        let objects = S3Objects::new(vec![("b2".into(), origin)], Box::new(DayKeyOnly)).unwrap();
+        let url = Url::parse(&objects.presigned_get("b2", "namespace/1f:ab cd", 60).unwrap()).unwrap();
+        assert_eq!(url.host_str(), Some("s3.us-west-004.backblazeb2.com"));
+        assert_eq!(url.path(), "/the-bucket/namespace/1f%3Aab%20cd");
+        let query: HashMap<_, _> = url.query_pairs().into_owned().collect();
+        assert_eq!(query["X-Amz-Expires"], "60");
+        assert_eq!(query["X-Amz-SignedHeaders"], "host");
+        let day = &query["X-Amz-Date"][..8];
+        assert_eq!(query["X-Amz-Credential"], format!("KEYID/{day}/us-west-004/s3/aws4_request"));
+        let mut signing = hmac(b"AWS4files-store-secret", day.as_bytes());
+        for part in ["us-west-004", "s3", "aws4_request"] {
+            signing = hmac(&signing, part.as_bytes());
+        }
+        let presign = Presign { key_id: "KEYID", region: "us-west-004", amz_date: &query["X-Amz-Date"], seconds: 60 };
+        assert_eq!(url.query(), Some(presigned_query("GET", "s3.us-west-004.backblazeb2.com", url.path(), &presign, &signing).as_str()));
     }
 }

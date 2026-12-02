@@ -1,0 +1,118 @@
+{
+  "kind": "tool-rows",
+  "record_set": "deploy-the-files-front-tool-rows",
+  "what_this_is": "The Workshop row for the tool in tools/deploy-the-files-front.",
+  "records": [
+    {
+      "id": "package::deploy-the-files-front::tool::deploy-the-files-front",
+      "address": "package::deploy-the-files-front::tool::deploy-the-files-front",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:small-container"
+        ],
+        "maker": "maker:deploy-the-files-front",
+        "needs": {
+          "expected_seconds": 60,
+          "network_egress": true
+        },
+        "read_only": false,
+        "id": "tool:deploy-the-files-front",
+        "label": "Put the Files front Worker on my Cloudflare account",
+        "job": "Put the Worker my Files reads go through on my Cloudflare account, so my byte store sends its bytes to Cloudflare, where Backblaze B2 does not bill them",
+        "description": "Uploads the Files front Worker (do-work/worker.mjs, script name files-front) to the person's Cloudflare account with the held cloudflare-api-token, and turns on its workers.dev address. The Worker holds no key: live-namespace presigns each byte store GET for at most 60 seconds and sends that URL in the files-url header, with the range as its own unsigned header. The Worker fetches only that store and bucket, which it knows by SHA-256 (store_origin_sha256 of the endpoint's origin, bucket_sha256 of the bucket name: `node do-work/deploy.mjs pin origin` and `pin name` make each from one held value on stdin, on the computer that holds it), and streams the store's 206 back. Run again, it replaces the Worker with this source. Answers account_id, name, address (live-namespace settings.json files_front.endpoint) and most_range_bytes; never the token.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "store_origin_sha256",
+            "bucket_sha256"
+          ],
+          "properties": {
+            "store_origin_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "SHA-256 of the byte store endpoint's origin, such as of https://s3.us-west-004.backblazeb2.com"
+            },
+            "bucket_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "SHA-256 of the bucket's name"
+            },
+            "account_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "The Cloudflare account; needed only when the token reaches more than one"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "account_id",
+            "name",
+            "address",
+            "most_range_bytes"
+          ],
+          "properties": {
+            "account_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "address": {
+              "type": "string",
+              "description": "The Worker's https address: live-namespace settings.json files_front.endpoint"
+            },
+            "most_range_bytes": {
+              "type": "integer"
+            }
+          }
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [],
+          "may_reach": [],
+          "workdir": "/opt/deploy-the-files-front",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/deploy-the-files-front/do-work/deploy.mjs"
+          ],
+          "files": {
+            "package_files": [
+              {
+                "package": "deploy-the-files-front",
+                "paths": [
+                  "do-work"
+                ],
+                "at": "/opt/deploy-the-files-front"
+              }
+            ]
+          },
+          "stdin": {
+            "input": {
+              "fill": {
+                "from": "input"
+              }
+            }
+          },
+          "key": [
+            {
+              "secret_name": "cloudflare-api-token",
+              "fd": 3
+            }
+          ]
+        },
+        "result_selector": "$"
+      }
+    }
+  ]
+}

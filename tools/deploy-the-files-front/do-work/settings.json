@@ -1,0 +1,7 @@
+{
+  "_what": "What deploy.mjs deploys (tools/deploy-the-files-front). `name` is the Worker's script name, so its address is https://<name>.<the account's workers.dev subdomain>/ (live-namespace settings.json files_front.endpoint names it). `compatibility_date` is the Workers runtime date the Worker is run at. `most_range_bytes` is the largest range one request may ask (MOST_RANGE_BYTES), live-namespace's own bound on one ranged read (src/account_files/objects.rs MAX_RANGE_BYTES, 32 MiB). `api` is Cloudflare's API root; the token (held name cloudflare-api-token) goes only there.",
+  "name": "files-front",
+  "compatibility_date": "2026-12-01",
+  "most_range_bytes": 33554432,
+  "api": "https://api.cloudflare.com/client/v4"
+}

@@ -56,6 +56,7 @@ pub mod bind;
 pub mod block_copies;
 pub mod counters;
 pub mod folder;
+pub mod front;
 pub mod import_index;
 pub mod keep_bytes;
 pub mod import_results;

@@ -32,6 +32,7 @@ use live_namespace::{
         account_routes::{AccountFilesDoor, Failure},
         CallControl,
         bind::{self, NewAccountFiles},
+        front,
         settings::call_deadline,
         usage,
     },
@@ -88,6 +89,8 @@ impl Namespace {
     pub fn open(settings: &Settings, state: &Path, computer: Value) -> Result<Self, Refusal> {
         let door = AccountFilesDoor::shipped().ok_or("the account files door DATA is refused")?;
         let (state, held, store, sql) = open_rows(settings, state)?;
+        // The road this run's ranged reads take (the Files front, when this run's own state folder holds its switch), decided once.
+        front::choose(&state)?;
         ensure_files(&store, settings, &held)?;
         usage::flush_rows_every(door.usage_flush_period(), |line| live_namespace::quiet_eprintln!("{line}"));
         let share = settings.share.as_ref().map(|share| share.origin.clone());

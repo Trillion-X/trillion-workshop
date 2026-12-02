@@ -14533,6 +14533,15 @@
    "at": "/opt/node_modules/tldts-core"
   }
  ],
+ "tool:deploy-the-files-front": [
+  {
+   "package": "deploy-the-files-front",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/deploy-the-files-front"
+  }
+ ],
  "tool:derive-current-api-description-rows": [
   {
    "package": "workflows",

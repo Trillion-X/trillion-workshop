@@ -50,6 +50,15 @@ connection: the engine attaches each field to the run on a file descriptor `sett
 bucket 5, endpoint 6, region 7); they are read once and never printed, logged or written. A first run makes the files from the
 connection's endpoint, bucket, region and key id.
 
+A ranged read can go through the Files front instead of straight to the store (`src/account_files/front.rs`). The Files front
+is the person's own Cloudflare Worker, `tools/deploy-the-files-front`. B2 does not bill bytes it sends to Cloudflare. The run
+presigns the GET for at most 60 seconds with the vault's day key and sends that URL to the Worker with the range unsigned. The
+Worker holds no key. The road is off unless the run's own state folder holds `files-front.json`,
+`{"endpoint": "<the Worker's address>", "url_seconds": 60}`. On this Mac's direct road that folder is
+`~/.local/state/live-namespace/reads`. The Worker's address is the person's own fact, so it is never in this tool's DATA. A file
+that is there but does not read stops the run. Writes, HEAD, listings and removals always go straight to the store. Bytes read
+through the Worker are counted as `namespace.front.bytes`.
+
 The program opens no port. Each tool call is answered on a thread of its own under its own id (`src/serve/mcp.rs`), so a call
 that waits (`list_changes` with `wait`) never holds back the calls after it. A caller reaches it only through the engine: tools:run
 at `@tools` with `{tool: "tool:your-files", call: {name, arguments}}` sends one MCP `tools/call` to the

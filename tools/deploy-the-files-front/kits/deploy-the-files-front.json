@@ -1,0 +1,38 @@
+{
+  "drafted_from": "tool:deploy-the-files-front row in what-this-tool-does-and-how-to-run-it.json, do-work/deploy.mjs, do-work/worker.mjs and test/deploy.test.mjs",
+  "start_here": "Say to your AI: \"Put my Files front Worker on Cloudflare, pinned to store origin hash 9565556b3697e62f496e14f89c9eb95fbb61217231181e6e1eb5f4d4693ef69b and bucket hash 9359f3bb2efa7aabd0264fb67fb1d99f91871778e9b887179d6b2debaa251ec6.\" It runs tool:deploy-the-files-front and answers the Worker's address, https://files-front.<your workers.dev subdomain>.workers.dev/, for live-namespace settings.json files_front.endpoint.",
+  "lists": [],
+  "no_lists_because": "It names no list: it uploads one Worker to the person's Cloudflare account with the token the person keeps in their vault.",
+  "workflows": [],
+  "tools": [
+    "tool:deploy-the-files-front"
+  ],
+  "instructions": [
+    "1. Keep a Cloudflare API token that may edit Workers scripts in your vault as cloudflare-api-token. It goes only to api.cloudflare.com.",
+    "2. On the computer that holds your byte store's values, make the two pins: pipe the held files-store-endpoint into `node do-work/deploy.mjs pin origin`, and the held files-store-bucket into `node do-work/deploy.mjs pin name`. Each prints a 64-character SHA-256; the values themselves never go to Cloudflare.",
+    "3. Say which pins to deploy with; your AI calls do_one_thing_in_my_account with method tools:run, tool tool:deploy-the-files-front and input {store_origin_sha256, bucket_sha256, account_id?}.",
+    "4. Put the answered address in live-namespace settings.json files_front.endpoint, and name one computer in files_front.reader to send that computer's Files range reads through the Worker. Run the tool again to replace the Worker with a newer worker.mjs."
+  ],
+  "worked_examples": [
+    {
+      "title": "Deploy the Worker on an account with one Cloudflare account",
+      "ask": "Put my Files front Worker on Cloudflare with my store and bucket pins.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:deploy-the-files-front",
+            "input": {
+              "store_origin_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "bucket_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          }
+        }
+      },
+      "given": "From tools/deploy-the-files-front/test/deploy.test.mjs: a made-up Cloudflare API whose token reaches one account, 0123456789abcdef0123456789abcdef, with the workers.dev subdomain someone. The tool lists the accounts, uploads worker.mjs as the module files-front with the two pins and MOST_RANGE_BYTES 33554432 as plain text bindings, turns on its workers.dev address and reads the subdomain.",
+      "hands_back": "{account_id: \"0123456789abcdef0123456789abcdef\", name: \"files-front\", address: \"https://files-front.someone.workers.dev/\", most_range_bytes: 33554432}. A refusal answers \"Cloudflare refused PUT /accounts/{account}/workers/scripts/files-front: HTTP 403 10000 Authentication error\", never the token."
+    }
+  ]
+}

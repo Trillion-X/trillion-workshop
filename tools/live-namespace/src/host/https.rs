@@ -23,7 +23,7 @@
 //   on any thread (a tokio worker too) waits for its answer on a channel, so no caller blocks inside that runtime.
 //
 // Security Considerations:
-// - A credential header (`authorization`, `cookie`) is marked sensitive, so no debug print or log shows it.
+// - A credential header (`authorization`, `cookie`, `files-url`) is marked sensitive, so no debug print or log shows it.
 // - A request names its own headers; `Host`, `Content-Length`, `Connection` and `Transfer-Encoding` are the client's
 //   alone, so nothing an asker passes can split or reframe the request.
 //
@@ -210,7 +210,8 @@ impl Client {
                 return crate::io_operation!(Err(refused("a header the client writes itself")));
             }
             let mut value = crate::io_operation!(HeaderValue::from_str(value).map_err(|_| refused("invalid header value")))?;
-            if matches!(name.as_str(), "authorization" | "cookie") {
+            // `files-url` carries a presigned store URL to the Files front (src/account_files/front.rs): a credential for its minute.
+            if matches!(name.as_str(), "authorization" | "cookie" | "files-url") {
                 value.set_sensitive(true);
             }
             headers.append(name, value);
