@@ -21,6 +21,7 @@
 import rules from '../../shared-code/src/work-media-session.json' with { type: 'json' };
 import { openEditLog } from '../../media-composition/read-data/edit-command-log.mjs';
 import { canPublish, newVersionsState, publishVersion, removeVersion, setDefaultVersion, versionServed } from '../../media-composition/read-data/media-versions.mjs';
+import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { measureAlignment } from '../../media-composition/read-data/track-alignment.mjs';
 
 const SESSION = '/work/api/media/session';
@@ -65,15 +66,24 @@ export function reduceEdit(state, command, settings = rules) {
 }
 
 /** The log's store on the person's facts: commands after the newest snapshot, and that snapshot. */
-function factStore(person, settings) {
+export function factStore(person, settings) {
   return {
     async append(session, entry) {
       const log = (await person.fact(keyOf('log', session))) ?? [];
       await person.setFact(keyOf('log', session), [...log, entry].slice(-settings.most_log_entries));
     },
+    /** A snapshot is a version: its id is the identity of its session, seq, machine and parents, its parent the previous snapshot. */
     async putSnapshot(session, snapshot) {
-      await person.setFact(keyOf('snapshot', session), snapshot);
-      await person.setFact(keyOf('log', session), []);
+      const previous = (await person.fact(keyOf('snapshot', session))) ?? null;
+      const parents = previous?.id ? [previous.id] : [];
+      if (snapshot.parents !== undefined && JSON.stringify(snapshot.parents) !== JSON.stringify(parents)) {
+        throw new Error(fill(settings.words.snapshot_parent, { previous: previous?.id ?? 'none' }));
+      }
+      const made = { ...snapshot, parents, id: makeHashCodeHexFromJson({ session, seq: snapshot.seq, machine: snapshot.machine, parents }) };
+      const chain = (await person.fact(keyOf('snapshot_versions', session))) ?? [];
+      await person.setFact(keyOf('snapshot_versions', session), [...chain, { id: made.id, parents, seq: made.seq }]);
+      await person.setFact(keyOf('snapshot', session), made);
+      await person.setFact(keyOf('log', session), []); // the command log stays the working log between versions
     },
     latestSnapshot: async (session) => (await person.fact(keyOf('snapshot', session))) ?? null,
     entriesAfter: async (session, seq) => ((await person.fact(keyOf('log', session))) ?? []).filter((entry) => entry.seq > seq),
@@ -130,7 +140,13 @@ async function versions(request, { person, userId, origin, url }, settings) {
   };
   if (!owns(actions, body.action)) return json({ error: settings.words.unknown_action }, 400);
   const result = actions[body.action]();
-  if (result.ok && body.action !== 'can_publish') await person.setFact(keyOf('versions', body.id), result.state);
+  if (result.ok && body.action !== 'can_publish') {
+    // The recording's versions state is told as statements: each change names the statement it follows (before) and what it makes (after).
+    const told = (await person.fact(keyOf('versions_told', body.id))) ?? [];
+    const after = makeHashCodeHexFromJson(result.state);
+    if (told.at(-1)?.after !== after) await person.setFact(keyOf('versions_told', body.id), [...told, { told: told.length + 1, before: told.at(-1)?.after ?? null, after, at: now }]);
+    await person.setFact(keyOf('versions', body.id), result.state);
+  }
   return json(result, result.ok ? 200 : 409);
 }
 
