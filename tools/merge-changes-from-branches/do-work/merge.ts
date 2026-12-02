@@ -119,10 +119,38 @@ async function readRefs(io: Io, database: string, thing: string, refs: string[])
     from unnest($1::text[], $2::text[]) as s(src, ref)
     left join public.ref_heads h on h.source = s.src
     left join public.ref_holds o on o.source = s.src`, [unique.map(ref => sourceOf(thing, ref)), unique]);
-  return new Map(rows.map(row => [row.ref, {
+  return new Map(rows.map(row => [row.ref, refStateOf(row)]));
+}
+
+const REF_STATE_SQL = `select s.ref, s.src as source,
+      coalesce((select max(x.told) from public.statements x where x.source = s.src), '0') as last_told,
+      h.head, h.change, o.holder, o.holds_until, coalesce(o.held_now, false) as held_now`;
+
+function refStateOf(row: Row): RefState {
+  return {
     ref: row.ref, source: row.source, sequence: Number(row.last_told), head: row.head ?? null, change: row.change ?? null,
     holder: row.holder ?? null, held_now: row.held_now === true, holds_until: row.holds_until ?? null,
-  }]));
+  };
+}
+
+/**
+ * What a record needs from the owner database, in one round trip: the ref's state, its head version, the thing's kind
+ * and the owner's rule rows. Each round trip through the engine's door costs seconds, so a record reads once.
+ */
+async function readForRecord(io: Io, database: string, thing: string, ref: string): Promise<{ state: RefState; head: (Version & Row) | undefined; thingKind: string | null; ownerRules: Row[] }> {
+  const row = (await read(io, database, `with st as (${REF_STATE_SQL}
+    from (select $1::text as src, $2::text as ref) as s
+    left join public.ref_heads h on h.source = s.src
+    left join public.ref_holds o on o.source = s.src)
+    select row_to_json(st) as state,
+      (select row_to_json(v) from (select id, thing, kind, content, parents, generation, made_by, made_by_run, note, open_conflicts
+        from public.versions where id = (select head from st)) as v) as head,
+      (select kind from public.things where id = $3) as thing_kind,
+      coalesce((select json_agg(r order by r.id) from (select id, kind, head, facts from public.things
+        where kind = any($4::text[]) and state <> 'retired') as r), '[]') as rules
+    from st`, [sourceOf(thing, ref), ref, isThingsRow(thing) ? thing : null, [NAMES.rule_kinds.merge, NAMES.rule_kinds.ref]]))[0] ?? {};
+  return { state: refStateOf(row.state ?? { ref, source: sourceOf(thing, ref), last_told: '0' }), head: row.head ?? undefined,
+    thingKind: row.thing_kind ?? null, ownerRules: row.rules ?? [] };
 }
 
 /** The graph of every version the heads descend from (ids, parents, generation, kind). */
@@ -189,17 +217,12 @@ async function readVersions(io: Io, database: string, ids: string[]): Promise<Ma
   return new Map(rows.map(row => [row.id, row as Version & Row]));
 }
 
-async function readThing(io: Io, database: string, thing: string): Promise<Row | null> {
-  if (!isThingsRow(thing)) return null;
-  return (await read(io, database, 'select id, kind, head from public.things where id = $1', [thing]))[0] ?? null;
-}
-
 type Rules = { merge: (kind: string) => { rule: Rule; id: string | null }; ref: (kind: string, ref: string) => (Row & { id: string })[] };
 
 /** The rule rows for a kind, owner database first, then each database in `rules_from` (the agency). */
-async function readRules(io: Io, database: string, rulesFrom: string[] = []): Promise<Rules> {
-  const layers: Row[][] = [];
-  for (const db of [database, ...rulesFrom]) {
+async function readRules(io: Io, database: string, rulesFrom: string[] = [], ownerRules?: Row[]): Promise<Rules> {
+  const layers: Row[][] = ownerRules ? [ownerRules] : [];
+  for (const db of ownerRules ? rulesFrom : [database, ...rulesFrom]) {
     layers.push(await read(io, db, `select id, kind, head, facts from public.things where kind = any($1::text[]) and state <> 'retired'
       order by id`, [[NAMES.rule_kinds.merge, NAMES.rule_kinds.ref]]));
   }
@@ -288,7 +311,7 @@ function checkStatements(checks: Check[], values: Row): { sql: string; params: J
 }
 
 /** Writes the versions and one tell in one transaction; answers what the tell did and the failing rows of each check. */
-async function writeTell(io: Io, tell: Tell, versions: Version[], run: string | null): Promise<{ statement: number | null; rows: number; versions: number; failing: { check: Check; rows: Row[] }[] }> {
+async function writeTell(io: Io, tell: Tell, versions: Version[], run: string | null, readBackToo = false): Promise<{ statement: number | null; rows: number; versions: number; failing: { check: Check; rows: Row[] }[]; readBack?: Row }> {
   const guard = { source: sourceOf(tell.thing, tell.ref), told: toldOf(tell.read + 1) };
   const sqlChecks = (tell.checks ?? []).filter(check => check.runner === 'sql');
   const statements = [
@@ -296,11 +319,14 @@ async function writeTell(io: Io, tell: Tell, versions: Version[], run: string | 
     ...versions.map(version => versionStatement(version, tell.by, run, guard)),
     ...checkStatements(sqlChecks, tell.checkValues ?? {}),
     tellStatement(tell),
+    // The read-back in the same transaction, after the tell: one round trip, not two.
+    ...(readBackToo ? [{ sql: READ_BACK_SQL, params: [guard.source, tell.thing] as Json[] }] : []),
   ];
   const answers = await transaction(io, tell.database, statements);
   const offset = tell.lock ? 1 : 0;
-  const last = answers[answers.length - 1].rows[0] ?? {};
+  const last = answers[answers.length - (readBackToo ? 2 : 1)].rows[0] ?? {};
   return {
+    readBack: readBackToo ? (answers[answers.length - 1].rows[0] ?? {}) : undefined,
     statement: last.statement === null || last.statement === undefined ? null : Number(last.statement),
     rows: Number(last.rows ?? 0),
     versions: answers.slice(offset, offset + versions.length).reduce((sum, answer) => sum + Number(answer.row_count ?? 0), 0),
@@ -308,9 +334,11 @@ async function writeTell(io: Io, tell: Tell, versions: Version[], run: string | 
   };
 }
 
-async function readBack(io: Io, database: string, thing: string, ref: string, version: string | null): Promise<Answer['read_back']> {
-  const row = (await read(io, database, `select (select head from public.ref_heads where source = $1) as ref_head,
-      (select head from public.things where id = $2) as things_head`, [sourceOf(thing, ref), thing]))[0] ?? {};
+const READ_BACK_SQL = `select (select head from public.ref_heads where source = $1) as ref_head,
+      (select head from public.things where id = $2) as things_head`;
+
+async function readBack(io: Io, database: string, thing: string, ref: string, version: string | null, given?: Row): Promise<Answer['read_back']> {
+  const row = given ?? (await read(io, database, READ_BACK_SQL, [sourceOf(thing, ref), thing]))[0] ?? {};
   const projected = ref === NAMES.projected_ref && isThingsRow(thing);
   return {
     ref_head: row.ref_head ?? null, things_head: row.things_head ?? null,
@@ -388,7 +416,7 @@ async function moveRef(ask: MoveAsk): Promise<Answer> {
     detail: { by, run: ask.run, expected: state.sequence, why: ask.why ?? null, gates: checks.map(check => check.check), ...(ask.note ?? {}) },
     projection: projected ? { kind: ask.kind, content: ask.content, version: to } : undefined,
   };
-  const wrote = await writeTell(io, tell, ask.versions, ask.run);
+  const wrote = await writeTell(io, tell, ask.versions, ask.run, true);
   if (wrote.statement === null) {
     const failing = wrote.failing.find(found => found.rows.length > 0);
     if (failing) {
@@ -400,7 +428,7 @@ async function moveRef(ask: MoveAsk): Promise<Answer> {
   }
   return {
     ...base, sequence: state.sequence + 1, wrote: { versions: wrote.versions, statements: 1, rows: wrote.rows },
-    read_back: await readBack(io, database, thing, ref, to),
+    read_back: await readBack(io, database, thing, ref, to, wrote.readBack),
   };
 }
 
@@ -421,21 +449,14 @@ async function tellOnly(io: Io, database: string, thing: string, ref: string, ch
 
 type Ask = Row & { op: string; database: string; thing: string; by: string };
 
-async function kindOf(io: Io, database: string, thing: string, head: string | null, given?: string, content?: Json): Promise<string> {
-  if (given) return given;
-  if (head) return (await readVersions(io, database, [head])).get(head)?.kind;
-  const row = await readThing(io, database, thing);
-  if (row?.kind) return row.kind;
-  const named = (content as Row | undefined)?.kind;
-  if (typeof named === 'string') return named;
-  throw new Error(`The kind of ${thing} is not known: give kind.`);
-}
-
 async function opRecord(ask: Ask, io: Io): Promise<Answer> {
   const ref = ask.ref ?? NAMES.default_ref;
-  const state = (await readRefs(io, ask.database, ask.thing, [ref])).get(ref)!;
-  const kind = await kindOf(io, ask.database, ask.thing, state.head, ask.kind, ask.content);
-  const head = state.head ? (await readVersions(io, ask.database, [state.head])).get(state.head) : undefined;
+  const known = await readForRecord(io, ask.database, ask.thing, ref);
+  const state = known.state;
+  const head = known.head;
+  const named = (ask.content as Row | undefined)?.kind;
+  const kind = ask.kind ?? head?.kind ?? known.thingKind ?? (typeof named === 'string' ? named : undefined);
+  if (!kind) throw new Error(`The kind of ${ask.thing} is not known: give kind.`);
   const members: Version[] = [];
   let content: Json;
   if (ask.set !== undefined) {
@@ -469,7 +490,7 @@ async function opRecord(ask: Ask, io: Io): Promise<Answer> {
   if (state.head && head && versionId(ask.thing, kind, content, head.parents) === state.head) {
     return { status: 'same', thing: ask.thing, ref, version: state.head, sequence: state.sequence };
   }
-  const rules = await readRules(io, ask.database, ask.rules_from);
+  const rules = await readRules(io, ask.database, ask.rules_from, known.ownerRules);
   return moveRef({
     io, database: ask.database, thing: ask.thing, ref, to: version.id, kind, content, versions: [...members, version], by: ask.by,
     run: ask.run ?? null, why: ask.why, expected: ask.expected, rules, state, lock: ask.$retried === true,
