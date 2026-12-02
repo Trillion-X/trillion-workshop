@@ -175,6 +175,7 @@ const V = ENCODER === 'libx264'
   : ['-c:v', ENCODER, '-q:v', String(enc.quality ?? 65), '-pix_fmt', 'yuv420p', ...(ENCODER === 'hevc_videotoolbox' ? ['-tag:v', 'hvc1'] : [])];
 const A = ['-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', enc.audio_bitrate ?? '256k'];
 const VF_NORM = `scale=${W}:${H},setsar=1,fps=${FPS},format=yuv420p`;
+const SEGMENT_COLOUR = 'scale=out_range=tv:out_color_matrix=bt709,format=yuv420p,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709';
 
 // `-filter_threads 1` (a global option, valid right after -y) forces single-threaded
 // filtergraph evaluation so geq/eq/blend slice threads cannot introduce per-run pixel
@@ -1647,6 +1648,12 @@ function buildClip(segment) {
     vParts.push(`tpad=stop_mode=clone:stop=${frameCount}`);
     if (!silent) aParts.push(`apad=whole_dur=${exactLen}`, `atrim=end=${exactLen}`);
   }
+
+  // Every clip leaves in one colour form (limited range, bt709, yuv420p), whatever its source: clips are joined by
+  // stream copy, so a full-range phone clip next to a limited-range one changes the joined stream's properties
+  // mid-way, every later filtering pass rebuilds its graph there and drops frames (5 at one join of a 41.5 s cut), and
+  // a player reads the whole cut with the first clip's range. Full-range pixels are converted, not only relabelled.
+  vParts.push(SEGMENT_COLOUR);
 
   const sourceFrameRate = segment.source_frame_rate;
   if (sourceFrameRate !== undefined && (!Number.isFinite(sourceFrameRate) || sourceFrameRate <= 0))
