@@ -94,6 +94,26 @@ class SegmentStore(unittest.TestCase):
             self.assertEqual(store.get(self.config, out, {'args': args(7000, 's2', self.b), 'work': self.b}), 0)
         self.assertEqual(open(out, 'rb').read(), b'piece' * 100)
 
+    def test_a_build_index_reads_a_piece_with_no_query(self):
+        made = os.path.join(self.a, 'edit', 'seg002.mp4')
+        with open(made, 'wb') as f:
+            f.write(b'indexed' * 10)
+        with redirect_stdout(io.StringIO()):
+            store.keep(self.config, made, {'args': args(5000, 's1', self.a), 'work': self.a})
+        import segment_index
+        segment_index.measured_facts.run_sql = lambda facts, sql, params: [
+            {'fingerprint': r['fingerprint'], 'value': r['value']} for r in self.facts.rows if r['fact'] == params[0]]
+        self.addCleanup(setattr, segment_index.measured_facts, 'run_sql', self.facts)
+        index = segment_index.index_of(self.config['facts'])
+        self.assertEqual(len(index), 1)
+        self.facts.rows.clear()  # no query may answer now: the index alone finds the piece
+        config = {**self.config, 'index': index, 'base': 'file://' + self.files + '/'}
+        out = os.path.join(self.b, 'edit', 'seg002.mp4')
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(store.get(config, out, {'args': args(7000, 's2', self.b), 'work': self.b}), 0)
+        self.assertEqual(open(out, 'rb').read(), b'indexed' * 10)
+        self.assertEqual(store.get(config, out + '.x', {'args': args(7000, 's2', self.b, start='9'), 'work': self.b}), 3)
+
     def test_an_unkept_piece_or_one_reading_no_recording_is_rendered(self):
         out = os.path.join(self.b, 'edit', 'seg009.mp4')
         self.assertEqual(store.get(self.config, out, {'args': args(7000, 's2', self.b, start='9'), 'work': self.b}), 3)

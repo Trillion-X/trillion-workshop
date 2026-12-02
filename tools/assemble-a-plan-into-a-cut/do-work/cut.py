@@ -40,6 +40,7 @@ from PIL import Image
 
 import faces
 import scratch
+import segment_index
 import streams
 import graphics
 import media
@@ -593,9 +594,12 @@ def segment_store(req, work):
         return None
     keep = [str(a) for a in fill(req['keep']['argv'], {'path': '{path}', 'role': 'intermediate', 'slug': 'piece',
                                                         **scratch.made_by_run(req)})]
+    stream = {'call': [shell, 'run-an-engine-operation'], 'stream_caller': os.environ.get('FILES_CALLER') or 'cutter'}
+    # the kept pieces are looked up once for the build and read through one stream opened over them, not one query and one
+    # stream per piece (Dec 2 2026, 4:15 PM CST: 16 kept pieces took 5 to 12 s each to look up and open)
+    index, base = segment_index.opened(facts, stream)
     config = work / 'segment-store.json'
-    config.write_text(json.dumps({'facts': facts, 'keep': keep, 'stream': {
-        'call': [shell, 'run-an-engine-operation'], 'stream_caller': os.environ.get('FILES_CALLER') or 'cutter'}}))
+    config.write_text(json.dumps({'facts': facts, 'keep': keep, 'stream': stream, 'index': index, 'base': base}))
     return {'argv': [sys.executable, '-I', str(Path(__file__).with_name('segment_store.py')), '--config', str(config)]}
 
 

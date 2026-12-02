@@ -65,18 +65,29 @@ def kept_file(config, recording, key):
     return (json.loads(v) if isinstance(v, str) else v).get('file')
 
 
+def fetch(base, file, part):
+    with urllib.request.urlopen(base + file, timeout=300) as reply, open(part, 'wb') as f:
+        while chunk := reply.read(1 << 20):
+            f.write(chunk)
+
+
 def get(config, out, job):
     recordings, key = key_of(job['args'], job.get('work'))
     if not recordings:
         return 3
-    file = kept_file(config, recordings[0], key)
+    if config.get('base') is not None:
+        # the build's index and its open stream (segment_index.opened): no query and no new stream for a piece
+        file = (config.get('index') or {}).get(key)
+    else:
+        file = kept_file(config, recordings[0], key)
     if not file:
         return 3
     part = out + '.part'
-    with files_stream.FilesStreams({**config['stream'], 'work': None}, [{'path': file, 'identity': file}]) as stream:
-        with urllib.request.urlopen(stream.base + file, timeout=300) as reply, open(part, 'wb') as f:
-            while chunk := reply.read(1 << 20):
-                f.write(chunk)
+    if config.get('base') is not None:
+        fetch(config['base'], file, part)
+    else:
+        with files_stream.FilesStreams({**config['stream'], 'work': None}, [{'path': file, 'identity': file}]) as stream:
+            fetch(stream.base, file, part)
     if os.path.getsize(part) == 0:
         os.remove(part)
         return 3
