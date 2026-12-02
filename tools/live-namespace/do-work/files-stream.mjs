@@ -53,6 +53,11 @@ const aheadBlocks = 288;
 // store for far fewer delivered: an open range read 1 KiB and closed fetched 72 MiB (73,728 times), 64 KiB 1,440 times, 2 MiB 48
 // times, and a 1 KiB range a 2 MiB block.
 const firstBytes = 64 * 1024;
+// Exact reads (the first bytes of a place, a range with an end, an open range still short) are kept too, up to this many bytes for
+// all recordings, oldest let go first: a decoder opened again on the same recording (a frame grab per clip) reads its header and
+// index from here, not from Files again. Dec 2 2026, 11:40 AM CST: 20 grabs of one recording asked Files 202 times, the same
+// header and index each time, about 10 waits on Files a grab.
+const pieceBytes = 128 * 1024 * 1024;
 const retrySeconds = 300;
 // One attempt is given up only when no byte has come for this long, not when a slow but moving range passes a fixed total.
 // Dec 1 2026, 9:50 PM CST: a 25 s cap on the whole attempt was met twice in a row, then the third attempt answered: 61 s. A call
@@ -313,10 +318,40 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   };
   const records = new Map(identities.map(identity => {
     if (!identityPattern.test(identity)) throw new Error(refusal + ' (got ' + JSON.stringify(String(identity).slice(0, 80)) + ')');
-    return [identity, { identity, total: null, error: null, requested: 0, read: 0 }];
+    return [identity, { identity, total: null, error: null, requested: 0, read: 0, pieces: [] }];
   }));
   const route = '/' + randomUUID() + '/';
   const cache = new Map(), inFlight = new Map();
+  // Exact pieces kept (oldest first) and those on their way, by identity and first byte.
+  const pieces = [];
+  let piecesHeld = 0;
+  const comingPieces = new Map();
+  function keepPiece(record, at, bytes) {
+    const piece = { record, at, bytes };
+    pieces.push(piece);
+    record.pieces.push(piece);
+    piecesHeld += bytes.length;
+    while (piecesHeld > pieceBytes && pieces.length > 1) {
+      const old = pieces.shift();
+      piecesHeld -= old.bytes.length;
+      old.record.pieces.splice(old.record.pieces.indexOf(old), 1);
+    }
+  }
+  const pieceAt = (record, offset) => record.pieces.findLast(piece => offset >= piece.at && offset < piece.at + piece.bytes.length);
+  // One exact read of `length` bytes at `at`, kept; asked once however many readers want it.
+  function exact(record, at, length, who) {
+    const key = record.identity + ':' + at;
+    if (comingPieces.has(key)) return comingPieces.get(key);
+    const coming = read(record.identity, at, length, waitSeconds).then(result => {
+      if (record.total !== null && result.total !== record.total) throw new Error('Files changed the source size');
+      record.read += result.bytes.length;
+      count(who, 'read_bytes', result.bytes.length);
+      keepPiece(record, at, result.bytes);
+      return { at, bytes: result.bytes };
+    }).finally(() => { if (comingPieces.get(key) === coming) comingPieces.delete(key); });
+    comingPieces.set(key, coming);
+    return coming;
+  }
   // Blocks asked ahead for a reader that has not been served them yet. Such a block is never the one let go when the cache is
   // full, and read-ahead stops asking while they fill `aheadBlocks`. Why (Dec 2 2026, 3:07 AM CST): with many readers at once
   // (the n x n library), each reader's window filled the shared cache, blocks were let go before their reader came to them and
@@ -347,7 +382,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
         if (record.total === null) record.total = result.total;
         record.read += result.bytes.length;
         count(who, 'read_bytes', result.bytes.length);
-        record.probe = { at, bytes: result.bytes };
+        keepPiece(record, at, result.bytes);
       }).finally(() => { record.sizeRequest = null; });
     }
     await record.sizeRequest;
@@ -489,7 +524,8 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       return;
     }
     if (reported) {
-      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(record));
+      const { pieces: kept, sizeRequest, ...facts } = record;
+      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ...facts, kept_pieces: kept.length }));
       return;
     }
     try {
@@ -523,11 +559,12 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
           const key = record.identity + ':' + start;
           const blockEnd = Math.min(start + blockBytes, record.total) - 1;
           const useful = Math.min(end, blockEnd) - offset + 1;
-          const probe = record.probe;
+          const held = pieceAt(record, offset) ?? (comingPieces.has(record.identity + ':' + offset)
+            ? await comingPieces.get(record.identity + ':' + offset).catch(() => null) : null);
           let data, from;
-          if (probe && offset >= probe.at && offset < probe.at + probe.bytes.length) {
-            data = probe.bytes;
-            from = probe.at;
+          if (held && offset >= held.at && offset < held.at + held.bytes.length) {
+            data = held.bytes;
+            from = held.at;
           } else if (cache.has(key) || inFlight.has(key) || useful >= blockEnd - start + 1 || (open && taken >= 2 * blockBytes)) {
             // An open range looks ahead half of what it has taken: one that stops at any point has fetched at most half again.
             ahead(record, start, end, asked, open ? Math.floor(taken / blockBytes / 2) : Infinity, who);
@@ -538,12 +575,14 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
             // Only the bytes asked, or as many as this request has taken so far: nothing kept, nothing read ahead.
             // An open range doubles: one that stops while it is still short has been fetched at most twice what it took, a few MiB.
             const length = Math.min(useful, open ? Math.max(firstBytes, taken) : useful);
-            const result = await read(record.identity, offset, length, waitSeconds);
-            if (result.total !== record.total) throw new Error('Files changed the source size');
-            record.read += result.bytes.length;
-            count(who, 'read_bytes', result.bytes.length);
-            data = result.bytes;
-            from = offset;
+            const now = exact(record, offset, length, who);
+            // An open range asks its next piece, as long as this one, while this one comes: one wait for two pieces, and a reader
+            // that stops has been fetched at most one piece more than it took.
+            const next = offset + length;
+            if (open && next <= Math.min(end, blockEnd) && !pieceAt(record, next)) {
+              exact(record, next, Math.min(length, Math.min(end, blockEnd) - next + 1), who).catch(() => {});
+            }
+            ({ at: from, bytes: data } = await now);
           }
           if (response.destroyed) return;
           const part = data.subarray(offset - from, Math.min(data.length, end - from + 1));

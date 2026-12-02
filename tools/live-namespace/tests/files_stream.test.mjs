@@ -256,3 +256,30 @@ test('the status counts bytes by caller: served and read from Files, named by ?c
     assert.equal(status.callers['lane-a'].read_bytes + status.callers['lane-b'].read_bytes, status.read_bytes);
   } finally { server.closeAllConnections(); server.close(); }
 });
+
+test('a decoder opened again on the same recording reads its header and index from kept pieces, not from Files again', async () => {
+  const { read, calls } = reader({ pause: 20 });
+  await serving(read, async base => {
+    // What a frame grab asks first: the start, the index at the end, then a little at its place.
+    const grab = async place => {
+      for (const [range, take] of [['bytes=0-', 100_000], [`bytes=${size - 50_000}-`, 50_000], [`bytes=${place}-`, 300_000]]) {
+        const controller = new AbortController();
+        const response = await fetch(base + identity, { headers: { range }, signal: controller.signal });
+        const pieces = response.body.getReader();
+        let got = 0;
+        while (got < take) {
+          const { value, done } = await pieces.read();
+          if (done) break;
+          got += value.length;
+        }
+        controller.abort();
+      }
+    };
+    await grab(10 * 1024 * 1024);
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const first = calls.length;
+    await grab(10 * 1024 * 1024 + 50_000);
+    await new Promise(resolve => setTimeout(resolve, 100));
+    assert.ok(calls.length - first <= 1, `the second grab asked Files ${calls.length - first} times: ${JSON.stringify(calls.slice(first))}`);
+  });
+});
