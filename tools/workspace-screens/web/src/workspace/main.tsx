@@ -57,7 +57,7 @@ import { failedState } from './failure';
 import { screens } from './screen-mounts';
 import { goTo } from './open-screen';
 import { mountWorkspace, newWorkspaceRoot, openScreens, openSurface } from './mount-workspace';
-import { installScreenRunner, type Around } from './screen-runner';
+import { installScreenRunner, mountScreen, type Around } from './screen-runner';
 import surfaces, { screenOpenedEvent } from './screens.mjs';
 import { replaceWorkspaceAddress } from './addresses.mjs';
 import { addressOpener } from './address-open.mjs';
@@ -205,7 +205,13 @@ async function start() {
   const initialHold = await holdModule?.readInitialPersonalHold();
   const mountPersonalHold = holdModule ? (beneath: HTMLElement) => holdModule.mountNeedsYouHold(beneath, initialHold) : undefined;
   const alone = aloneRow(offered, location.pathname, location.search);
-  if (alone) { dropOpeningNote(); await startAlone(alone, offered, mountPersonalHold); return; }
+  if (alone) {
+    dropOpeningNote();
+    installScreenRunner(screens, surfaces.address_label);
+    void import('./global-composer').then(module => module.publishMessageBox());
+    await startAlone(alone, offered, { place: mountScreen, mountPersonalHold });
+    return;
+  }
   const root = newWorkspaceRoot();
   root.hidden = Boolean(initialHold);
   dropOpeningNote();

@@ -14,9 +14,7 @@
 //   does the job inside the small window instead of being sent somewhere else.
 //
 // NON-NEGOTIABLE INVARIANTS
-//   1. One screen implementation: every screen is mounted from screen-mounts.ts, the list the workspace and the AI-app
-//      screen view mount from, through the same screen runner (screen-runner.ts), so a screen made of screens draws its
-//      pieces here as it does on the full page; nothing here draws a screen of its own.
+//   1. The window supplies the screen mount. A screen made of screens uses the same mounts as it does on the full page.
 //   2. Every word is DATA (src/alone-page.json); the bar is shared parts (Button, NamedIcon, Text).
 //   3. A host is told through one message channel, `window.webkit.messageHandlers[alone-page.json host_channel]`, with
 //      { kind: 'size', height } when the page's height changes, { kind: 'glance', count, working, running, now, list }
@@ -61,9 +59,8 @@ import { keepCatchUp } from '../../../../compare-each-device-copy-with-the-store
 import { Button, Container, NamedIcon, Text } from '../../../../ui';
 import { screenOfAddress } from './addresses.mjs';
 import type { ScreenRow } from './offered-screens';
-import { screens } from './screen-mounts';
-import { installScreenRunner, mountScreen } from './screen-runner';
-import surfaces from './surfaces.json';
+import { screenMountFor } from './open-screen';
+import type { Unmount } from './lazy-screen';
 import { keepNextCommitment, type CommitmentReach } from './keep-next-commitment';
 import { newRunKey, runWorkshopTool } from './workshop-tool-api';
 import settings from '../alone-page.json';
@@ -102,7 +99,13 @@ function Bar({ label, onBack }: { label: string; onBack: () => void }) {
 
 /** Shows the screen `first` names alone in the page, keeps every screen it opens in place over it, and keeps the host
  *  told. `offered` are the screens this person is offered. */
-export async function startAlone(first: Routed, offered: ScreenRow[], mountPersonalHold?: (beneath: HTMLElement) => (() => void) & { ready: Promise<void> }): Promise<void> {
+export async function startAlone(first: Routed, offered: ScreenRow[], {
+  place = (element, _entry, _input, mount) => mount(element),
+  mountPersonalHold,
+}: {
+  place?: (element: HTMLElement, entry: string, input: Record<string, unknown>, mount: (body: HTMLElement) => Unmount) => Unmount;
+  mountPersonalHold?: (beneath: HTMLElement) => (() => void) & { ready: Promise<void> };
+} = {}): Promise<void> {
   document.body.classList.add('screen-look-page', 'trillion-alone-page');
   // Changes going up and devices catching up are a running line in the bell, so the host's own mark (the Mac menu bar
   // item's ring) shows them from this page too (catch-up.tsx).
@@ -121,11 +124,6 @@ export async function startAlone(first: Routed, offered: ScreenRow[], mountPerso
   document.body.prepend(page);
   mountScreenLook({ el: look, props: {} });
   installTitleTooltips();
-  // A screen made of screens (Home, the menu bar panel) draws its pieces through the same runner as the full page.
-  installScreenRunner(screens, surfaces.address_label);
-  // The message box's entry point (window.trillionComposer.open), so a host can hand it a screenshot or a file; the box
-  // itself opens in place like any other screen.
-  void import('./global-composer').then(module => module.publishMessageBox());
   // The hold (needs-you-hold.tsx) covers a screen shown alone too (the Mac menu bar panel), so no window of Trillion
   // is a way around the one thing that needs the person.
   const personalHold = mountPersonalHold?.(page);
@@ -148,11 +146,11 @@ export async function startAlone(first: Routed, offered: ScreenRow[], mountPerso
     if (!top) return;
     const row = offered.find(item => item.id === top.id);
     const entry = (row?.package_entry as { entry_name?: string } | undefined)?.entry_name;
-    const mount = entry ? screens[entry] : undefined;
+    const mount = row ? screenMountFor(row) : undefined;
     if (!row || !mount) { mountScreenState(host, { status: 'empty', icon: 'LayoutPanelLeft', title: settings.words.missing }); return; }
     const surfaceInput = { ...(row.surface_input as Record<string, unknown> | undefined), ...(top.input ?? {}) };
     host.dataset.trillionScreen = typeof surfaceInput.screen === 'string' ? surfaceInput.screen : entry;
-    unmount = mountScreen(host, entry!, surfaceInput, element => mount(element, { surfaceInput }));
+    unmount = place(host, entry ?? row.id, surfaceInput, element => mount(element, { surfaceInput }));
   }
   function open(asked: Asked) {
     const top = opened.at(-1);
