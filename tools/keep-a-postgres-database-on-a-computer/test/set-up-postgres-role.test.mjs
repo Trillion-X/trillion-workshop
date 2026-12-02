@@ -25,7 +25,7 @@ const sqlIn = (database, text) => { const done = docker(['exec', '-i', container
 const shims = mkdtempSync(join(tmpdir(), 'set-up-postgres-role-shims-'));
 const creds = mkdtempSync(join(tmpdir(), 'set-up-postgres-role-creds-'));
 mkdirSync(shims, { recursive: true });
-writeFileSync(join(shims, 'psql'), `#!/bin/sh\nexec docker exec -i -e PG_ROLE -e PG_PASSWORD -e PG_DATABASE -e PG_MAKES_ROLES -e PG_MAKES_DATABASES -e PG_ACTS_AS -e PG_ROLE_SETTINGS -e PG_RETIRES ${container} psql -U postgres "$@"\n`);
+writeFileSync(join(shims, 'psql'), `#!/bin/sh\nexec docker exec -i -e PG_ROLE -e PG_PASSWORD -e PG_DATABASE -e PG_MAKES_ROLES -e PG_MAKES_DATABASES -e PG_ACTS_AS -e PG_ROLE_SETTINGS -e PG_RETIRES -e PG_TAKER -e PG_IN -e PG_LAST ${container} psql -U postgres "$@"\n`);
 chmodSync(join(shims, 'psql'), 0o755);
 
 const run = (database, actsAs, retires = '') => {
@@ -112,20 +112,23 @@ test('set-up-postgres-role retires an old acts-as role into the role named after
   assert.equal(itself.status, 3, itself.stderr);
   assert.match(itself.stderr, /PG_RETIRES names new_owner, which is the role that takes its place/);
 
-  // An old role that still owns something in another database: the transaction rolls back and nothing moved.
-  sql(`CREATE DATABASE elsewhere OWNER postgres;`);
-  sqlAt('elsewhere', `CREATE TABLE public.held_there (id int); ALTER TABLE public.held_there OWNER TO old_owner;`);
+  // The old role also owns a table in a stale copy (another database): that copy is carried too. While that copy takes no
+  // connections, the run is refused before anything moves.
+  sql(`CREATE DATABASE stale_copy OWNER old_owner;`);
+  sqlAt('stale_copy', `SET ROLE old_owner; CREATE TABLE public.held_there (id int);`);
+  sql(`ALTER DATABASE stale_copy ALLOW_CONNECTIONS false;`);
   const blocked = runAs('new_owner', 'renamed_database', '', 'old_owner');
-  assert.notEqual(blocked.status, 0, 'a retirement that cannot drop the role fails');
-  assert.match(blocked.stderr, /old_owner/);
+  assert.equal(blocked.status, 3, blocked.stderr);
+  assert.match(blocked.stderr, /role old_owner has objects or rights in database stale_copy, which takes no connections/);
   assert.equal(sqlAt('renamed_database', `SELECT tableowner FROM pg_tables WHERE tablename = 'things'`), 'old_owner', 'nothing moved');
   assert.equal(sql(`SELECT count(*) FROM pg_roles WHERE rolname = 'old_owner'`), '1');
-  sqlAt('elsewhere', `ALTER TABLE public.held_there OWNER TO postgres;`);
+  sql(`ALTER DATABASE stale_copy ALLOW_CONNECTIONS true;`);
 
   const retired = runAs('new_owner', 'renamed_database', '', 'old_owner');
   assert.equal(retired.status, 0, retired.stderr);
   assert.equal(sql(`SELECT count(*) FROM pg_roles WHERE rolname = 'old_owner'`), '0', 'the old role is gone');
-  assert.equal(sql(`SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'renamed_database'`), 'new_owner');
+  assert.equal(sql(`SELECT string_agg(pg_get_userbyid(datdba), ',' ORDER BY datname) FROM pg_database WHERE datname IN ('renamed_database', 'stale_copy')`), 'new_owner,new_owner');
+  assert.equal(sqlAt('stale_copy', `SELECT tableowner FROM pg_tables WHERE tablename = 'held_there'`), 'new_owner', 'the stale copy is carried too');
   assert.equal(sqlAt('renamed_database', `SELECT string_agg(DISTINCT pg_get_userbyid(relowner), ',') FROM pg_class WHERE relname IN ('things', 'recent', 'counter', 'rows')`), 'new_owner');
   assert.equal(sqlAt('renamed_database', `SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'kept'`), 'new_owner');
   assert.equal(sqlAt('renamed_database', `SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE proname = 'answer'`), 'new_owner');
