@@ -237,8 +237,10 @@ def lay_out(p, rules):
             vh = max(vh, e['speech_lead_s'])
         edge[i] = (ah, at, vh, xf[i] / 2 if i in xf else free[i][1])
     takes = voice_takes(p.req['voice']['folder']) if 'voiced_line' in piece else {}
+    pause = breath_pauses(p, segs, piece, edge, rules)
     timeline, t, frames = [], 0.0, {}
     for i, s in enumerate(segs):
+        t += pause.get(i, 0) * fr
         if piece[i] == 'clip':
             ah, at, vh, vt = edge[i]
             n = max(1, media.frames(s['to'] - s['from'] + vh + vt, rules))
@@ -257,7 +259,32 @@ def lay_out(p, rules):
                          **({'over': over[i]['clip']} if i in over else {})})
         t += n * fr
     return {'segs': segs, 'piece': piece, 'is_clip': is_clip, 'srcs': srcs, 'sound_only': sound_only, 'xf': xf, 'edge': edge,
-            'takes': takes, 'frames': frames, 'timeline': timeline, 'seconds': t, 'over': over, 'moving': moving, 'audible': audible}
+            'takes': takes, 'frames': frames, 'timeline': timeline, 'seconds': t, 'over': over, 'moving': moving, 'audible': audible,
+            'pause': pause}
+
+
+def breath_pauses(p, segs, piece, edge, rules):
+    """{segment: frames} of silence put before a segment whose join with the recorded span before it leaves less than the rules'
+    edges.breath_s of non-speech (the span's own room after its last word, plus the room before the next segment's first word: a
+    recorded span's before its first word, a voiced line's none). The pause holds the earlier span's last frame, in silence. No
+    breath_s (or 0), no pauses."""
+    e, fr = rules['edges'], media.frame_s(rules)
+    breath = e.get('breath_s') or 0
+    out = {}
+    for i in range(1, len(segs)):
+        a, b = segs[i - 1], segs[i]
+        if not breath or piece[i - 1] != 'clip':
+            continue
+        said = p.clip_words(a['clip'])
+        last = max((w['end'] for w in said if a['from'] - e['word_slack_s'] <= w['start'] and w['end'] <= a['to'] + e['word_slack_s']),
+                   default=a['to'])
+        gap = a['to'] + edge[i - 1][3] - last
+        if piece[i] == 'clip':
+            first = min((w['start'] for w in p.clip_words(b['clip']) if w['start'] >= b['from'] - e['word_slack_s']), default=b['from'])
+            gap += first - (b['from'] - edge[i][2])
+        if gap < breath - fr / 2:
+            out[i] = media.frames(breath - gap, rules)
+    return out
 
 
 def span_over(p, i, o, rule, line, srcs, fr):
@@ -432,6 +459,12 @@ def pictures(p, lay, reader, work, rules):
     clips, transitions, holds, stills = [], [None] * len(segs), [], {}
     dissolve = rules['hold']['dissolve_frames']
     for i, s in enumerate(segs):
+        if (lay.get('pause') or {}).get(i):
+            # a breath before this segment: the earlier span's last frame held, in silence (lay_out's breath_pauses)
+            prev = clips[-1]
+            hold = held(p, i, segs[i - 1]['clip'], srcs[segs[i - 1]['clip']], max(prev['in'], prev['out'] - fr), lay['pause'][i], spans)
+            hold['id'] = seg_id(i) + 'p'
+            clips.append(hold)
         n = lay['frames'][i]
         if i in lay['over']:
             parts = spans_of(lay['over'][i])
@@ -553,6 +586,7 @@ def build(req, plan_file, make=True):
     placed, specs, said, asked = [], [], [], []
     t_start = 0.0
     for i, s in enumerate(segs):
+        t_start += lay['pause'].get(i, 0) * fr
         dur = lay['frames'][i] * fr
         sid = renderer.ident(f'{"q" if piece[i] == "voiced_line" else "s"}{i:02d}', style)
         if piece[i] == 'clip':

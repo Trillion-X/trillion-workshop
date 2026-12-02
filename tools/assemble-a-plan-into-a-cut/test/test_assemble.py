@@ -622,6 +622,24 @@ class World(unittest.TestCase):
         self.assertNotIn('why', e)
         self.assertAlmostEqual(end, 3.1 + 1.0)
 
+    def test_5b_a_join_with_too_little_breath_gets_a_silent_hold_of_the_span_before(self):
+        req = self.fresh('breath')
+        run_tool('voice-lines', req)
+        code, plain = run_tool('timeline', req, 'chain-fixture')
+        self.assertEqual(code, 0, plain)
+        req['rules'] = {**req.get('rules', {}), 'edges': {**req.get('rules', {}).get('edges', {}), 'breath_s': 1.5}}
+        code, breathed = run_tool('timeline', req, 'chain-fixture')
+        self.assertEqual(code, 0, breathed)
+        a, b = plain['result']['timeline'], breathed['result']['timeline']
+        self.assertEqual([x['dur'] for x in a], [x['dur'] for x in b], 'a pause sits between segments, never inside one')
+        moved = [round(y['start'] - x['start'], 3) for x, y in zip(a, b)]
+        self.assertEqual(moved[0], 0.0, 'nothing before the first span')
+        self.assertGreater(moved[1], 0.5, 'a recorded span then a voiced line: held for breath')
+        self.assertEqual(moved[2], moved[1], 'a voiced line keeps its own room after it: no new pause')
+        self.assertGreater(moved[3], moved[2] + 0.5, 'the join of two recorded spans of take-two is held for breath')
+        self.assertGreaterEqual(moved[4], moved[3], 'later segments move with it')
+        self.assertGreater(breathed['result']['seconds'], plain['result']['seconds'] + 0.5)
+
     def test_6a_stand_in_stills_are_searched_only_when_a_sound_only_span_needs_one(self):
         rules = cut.rules_of({}, (640, 360))
         searched = []
