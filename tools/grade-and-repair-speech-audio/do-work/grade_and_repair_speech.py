@@ -39,6 +39,7 @@ import files_stream  # noqa: E402  (beside measured_facts, put on the path by ke
 import measure  # noqa: E402
 import reading  # noqa: E402
 import settings as settings_file  # noqa: E402
+import sound_ranges  # noqa: E402
 import spans as spans_file  # noqa: E402
 
 
@@ -85,17 +86,44 @@ def cut(s, sid, work, t):
     if not os.path.exists(dst):
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         start = max(0.0, s["from"] - h)
-        sources = [s["source"]] + ([s["whole_source"]] if s.get("whole_source") else [])
-        for at, source in enumerate(sources):
+        source, held = s["source"], None
+        if s.get("sound_url"):
+            # only the span's sound bytes, read as exact ranges and handed to ffmpeg from memory (sound_ranges.py); a recording
+            # with no sound-only file (the stream answers 422) or no index at its front is read whole instead
             try:
-                sh(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(start), "-t", str(s["to"] - start + h), "-i", source,
-                    "-vn", "-ac", "1", "-ar", "48000", *handle_quiet(s, start), "-c:a", "pcm_s24le", dst])
-                break
-            except subprocess.CalledProcessError:
-                # the stream answers 422 when a recording has no sound-only file: read the whole recording instead
-                if at + 1 == len(sources):
-                    raise
+                size, parts = sound_ranges.parts_of(s["sound_url"], start, s["to"] + h, exact_read)
+                source = held = HELD().add(sid, size, parts)
+            except (sound_ranges.NotIndexed, OSError, ValueError) as e:
+                print(sid, f"sound read whole ({e})", flush=True)
+                source = s["whole_source"]
+        try:
+            sh(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(start), "-t", str(s["to"] - start + h), "-i", source,
+                "-vn", "-ac", "1", "-ar", "48000", *handle_quiet(s, start), "-c:a", "pcm_s24le", dst])
+        finally:
+            if held:
+                HELD().drop(sid)
+        if os.path.getsize(dst) <= 1024:
+            os.remove(dst)
+            raise SystemExit(f"{sid}: the cut holds no sound: the recording could not be read (a Files read cap or refusal)")
     return dst
+
+
+_HELD = []
+
+
+def HELD():
+    """The one local address that serves the spans' read sound bytes (sound_ranges.Held), started on first use."""
+    if not _HELD:
+        _HELD.append(sound_ranges.Held())
+    return _HELD[0]
+
+
+def exact_read(url, first, last):
+    """One exact range of a stream address: (its bytes, the file's size)."""
+    import urllib.request
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"Range": f"bytes={first}-{last}"}), timeout=300) as reply:
+        data = reply.read()
+        return data, int(reply.headers["Content-Range"].split("/")[1])
 
 
 def handle_quiet(s, start):
@@ -240,8 +268,8 @@ def streamed(unique, stream):
     whole recording as the fallback; a span with neither a stream nor a source is refused."""
     for sid, s in unique.items():
         if stream is not None and s.get("identity"):
-            s["source"] = stream.base + s["identity"] + "/audio"
-            s["whole_source"] = stream.base + s["identity"]
+            s["sound_url"] = stream.base + s["identity"] + "/audio"
+            s["source"] = s["whole_source"] = stream.base + s["identity"]
         elif "source" not in s:
             raise SystemExit(f"span {sid} names only its identity: give --stream so it is read from Files")
 
