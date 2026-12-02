@@ -36,6 +36,16 @@ Edit this source copy in `trillion-rust`. The Workshop publication workflow uses
 
 The screen tool’s card serves `show/load-screen.mjs` at `/pages/tool:screens/load-screen.mjs`. The file is the shared browser loader. An app can link it at that address from any tool’s boot module.
 
+The native host can open a reviewed level-3 HTML file directly. Its tool card
+declares the file as level 3 and records its `made_by`. The computer owner
+keeps an array of approvals in `approved-screen-files.json` beside its computer
+config. Each entry names `tool`, `path`, `made_by`, and the file’s lowercase
+`sha256`. The native host reads this file at startup and compares the bytes
+on every load. A direct reviewed document can render and respond to local input.
+It has its own browser origin and cannot use the signed-in page’s storage
+or call the account door. Composing another maker’s code alongside signed-in
+screens requires a separate admission path for its actions.
+
 The host can pass shared CSS as `sharedStyles: [{ tool, address }]` to `loadScreen`.
 Use the stylesheet owner's `/pages/tool:<name>/...` address. The loader waits for
 the sheet before mounting and reuses a global sheet already applied by the window.
