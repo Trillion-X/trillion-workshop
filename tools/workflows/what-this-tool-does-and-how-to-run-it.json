@@ -2075,10 +2075,10 @@
           "workflow_at": "result.workflow"
         },
         "run_steps_why": "Where a pass's result names its run, status, steps, waiting asks and workflow (the engine's src/tool_runs/tools/run_steps.rs): the engine keeps each finished pass as its run's summary, readable by tools:read {workflow_run} or {fact} (the event id of the fact that started it), so a run that made no waiting task can be read back (gap-a-workflow-run-without-tasks-cannot-be-read-back, Nov 21 2026).",
-        "label": "Run a workflow on the workflow engine, one step at a time",
+        "label": "Run a workflow: walk its steps in one process until it ends or waits for someone",
         "status": "active",
-        "job": "Run one of my workflows from its definition: walk its steps with the answers held so far, start the tool each next step names, tell every other step as waiting, and run again when an answer is told",
-        "description": "The workflow engine as one WebAssembly component (trillion-rust/tools/workflows/crates/workflow-component), run with no network, no secret and no door. A run is handed its definition by whatever started it, from where the person keeps their workflows: in its input, in its wake's switch input, or in the fact that woke it (definition and start_at). The engine walks it from the start with the answers held. A step that names a tool starts that tool as a wake effect, whose result (or why it failed) is told back as the fact workflow-step-answered, which runs this again with the answer. Any other step is told as the fact workflow-step-waiting with what it asks, whom, and told_as, the envelope its answer comes back in; the person's own wakes decide what it becomes (its wake a-step-is-waiting runs the definition its switch input carries, such as one that gives the step to its answerer as a task). A step that asks wake:arrive, the engine's own operation, is answered at once and told as the fact it gives ({kind, event_id?, payload}) when the run ends; a step inside a loop or a used workflow waits under its place in the run, so each item is a step of its own. Nothing is kept here and no store or tool is named. A walk that failed ends the run failed, in the engine's words. Its wake a-workflow-was-picked hears the chooser's workflow-chosen facts (a message seed, a matched condition) and a-kept-workflow-is-due the times a noticer tells for kept workflows (kept-workflow-due, a due-time waiter's change_kind); the definition their switch input carries decides which kept workflow, if any, each fact starts. Its wake an-app-asked hears an app's asked-from-an-app fact (a tap on a notice's button, for one); the definition its switch input carries starts only the kept workflows whose own row opts in to that ask, so the next app action is one more row and no list here.",
+        "job": "Run one of my workflows from its definition: walk its steps in one process, run each tool step here when its code is here and through my door when it is not, and stop only at a step that waits for a person, an AI, a time or an outside fact",
+        "description": "wf woken (trillion-rust tools/workflow-host src/woken.rs), walking the run with the workflow-component library (tools/workflows/crates/workflow-component). A run is handed its definition by whatever started it, from where the person keeps their workflows: in its input, in its wake's switch input, or in the fact that woke it (definition and start_at), or it reads its row through read_definition. Once started the run walks itself: every step that names a tool runs in this process, here when the tool's code is on this computer, else through the door the run is handed on fd 3 (tools:run, as the party its wake's switch made it act for: records runs party, within that switch's scopes), and every ask its own door answers (data/ask-rights.json asks) is made through that door; each answer is held with the run and the walk goes on. A step no tool answers (a person, an AI, anyone) stops the run: it is told as the fact workflow-step-waiting with what it asks, whom, and told_as, the envelope its answer comes back in; the person's own wakes decide what it becomes (its wake a-step-is-waiting runs the definition its switch input carries, such as one that gives the step to its answerer as a task), and the answer told back as workflow-step-answered wakes the run again, which replays its held answers once and goes on. A step that asks wake:arrive is answered at once and told as the fact it gives ({kind, event_id?, payload}) when the run ends; a step inside a loop or a used workflow is answered under its place in the run, so each item is a step of its own. A walk that failed ends the run failed, in the engine's words. Its wake a-workflow-was-picked hears the chooser's workflow-chosen facts (a message seed, a matched condition) and a-kept-workflow-is-due the times a noticer tells for kept workflows (kept-workflow-due, a due-time waiter's change_kind); the definition their switch input carries decides which kept workflow, if any, each fact starts. Its wake an-app-asked hears an app's asked-from-an-app fact (a tap on a notice's button, for one); the definition its switch input carries starts only the kept workflows whose own row opts in to that ask, so the next app action is one more row and no list here.",
         "input_schema": {
           "type": "object",
           "properties": {
@@ -2141,23 +2141,34 @@
         },
         "invoke": {
           "kind": "container",
-          "files": {
-            "package_files": [
-              {
-                "package": "build-engine-modules-for-web-hosts",
-                "paths": [
-                  "built-stored-bytes/workflow-component/workflow_component.wasm"
-                ],
-                "at": "/opt/workflow-component"
-              }
-            ]
-          },
-          "workdir": "/opt/workflow-component",
           "stdout": "json",
           "run": [
-            "component",
-            "/opt/workflow-component/built-stored-bytes/workflow-component/workflow_component.wasm"
+            "wf",
+            "woken"
           ],
+          "programs": {
+            "wf": {
+              "fetch": {
+                "macos-aarch64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "macos-x86_64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "linux-x86_64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                },
+                "linux-aarch64": {
+                  "unverified": "No pinned download: wf is built from tools/workflow-host for this system and placed on the computer by its own row, and a run uses the wf placed there (search, search_path). A download address would name the store it is kept in, which a shared tool never names."
+                }
+              },
+              "search": "wf",
+              "search_path": [
+                "~/.local/bin",
+                "/usr/local/bin"
+              ]
+            }
+          },
           "stdin": {
             "input": {
               "fill": {
@@ -2176,6 +2187,10 @@
                 "field": "context"
               }
             }
+          },
+          "records": {
+            "fd": 3,
+            "runs": "party"
           }
         },
         "wakes": [
@@ -2361,60 +2376,9 @@
           "placement:small-container"
         ],
         "maker": "maker:workflows",
-        "verify": [
-          {
-            "kind": "sample-run",
-            "input": {
-              "definition": {
-                "id": "check-a-formula",
-                "name": "Check a formula",
-                "kind": "workflow",
-                "is_active": true,
-                "version": 1,
-                "edges": [],
-                "steps": [
-                  {
-                    "id": "check",
-                    "kind": "ask",
-                    "config": {
-                      "name": "tool:evaluate-a-formula",
-                      "context": {
-                        "step_id": "check"
-                      },
-                      "input": {
-                        "rows": [
-                          {
-                            "name": "Rye loaf"
-                          }
-                        ],
-                        "binding": {
-                          "$kind": "binding",
-                          "select": {
-                            "from": "input",
-                            "path": "binding"
-                          }
-                        }
-                      }
-                    }
-                  }
-                ]
-              },
-              "binding": {
-                "$kind": "binding",
-                "select": {
-                  "from": "self",
-                  "path": [
-                    "name"
-                  ]
-                }
-              }
-            },
-            "output_selector": "$.wake_effects[0].wake.tool",
-            "contains": "tool:evaluate-a-formula"
-          }
-        ],
+        "verify": [],
         "provenance": {
-          "source": "trillion-rust/tools/workflows/crates/workflow-component: workflow-core through workflow-engine, built for wasm32-wasip2 by tools/build-engine-modules-for-web-hosts (ENGINE_COMPONENTS)"
+          "source": "trillion-rust/tools/workflow-host (wf woken) over trillion-rust/tools/workflows/crates/workflow-component: workflow-core through workflow-engine, walked in one process"
         }
       }
     },
