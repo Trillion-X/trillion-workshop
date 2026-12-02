@@ -174,6 +174,17 @@
     }
    }
   },
+  "node_modules/@a2ui/web_core": {
+   "version": "0.10.4",
+   "archive": "tgz",
+   "fetch": {
+    "any": {
+     "url": "https://registry.npmjs.org/@a2ui/web_core/-/web_core-0.10.4.tgz",
+     "blake3": "d71c679f018b03b136137783171025ed7ca127a9d5203a32d1ebbdb1014da050",
+     "checked_against": "https://registry.npmjs.org/@a2ui/web_core/0.10.4"
+    }
+   }
+  },
   "node_modules/@babel/helper-string-parser": {
    "version": "7.29.13",
    "archive": "tgz",
@@ -1252,6 +1263,17 @@
     }
    }
   },
+  "node_modules/@preact/signals-core": {
+   "version": "1.14.5",
+   "archive": "tgz",
+   "fetch": {
+    "any": {
+     "url": "https://registry.npmjs.org/@preact/signals-core/-/signals-core-1.14.5.tgz",
+     "blake3": "eabd4c04490188f5f07da4243580b37d4a988ba714d4fb03ebe2682b85164961",
+     "checked_against": "https://registry.npmjs.org/@preact/signals-core/1.14.5"
+    }
+   }
+  },
   "node_modules/@protobufjs/aspromise": {
    "version": "1.1.2",
    "archive": "tgz",
@@ -2305,6 +2327,17 @@
      "url": "https://registry.npmjs.org/data-uri-to-buffer/-/data-uri-to-buffer-6.0.2.tgz",
      "blake3": "f5309bf103042396156c2ff70f98e27ecf8575220147e8d88fb30f89bccf9cf2",
      "checked_against": "https://registry.npmjs.org/data-uri-to-buffer/6.0.2"
+    }
+   }
+  },
+  "node_modules/date-fns": {
+   "version": "4.4.0",
+   "archive": "tgz",
+   "fetch": {
+    "any": {
+     "url": "https://registry.npmjs.org/date-fns/-/date-fns-4.4.0.tgz",
+     "blake3": "f260dad78350e0fce25781be550f6ca8e819c34c20eaf0c09b1ea9d6219e8bb4",
+     "checked_against": "https://registry.npmjs.org/date-fns/4.4.0"
     }
    }
   },
@@ -4318,6 +4351,28 @@
      "url": "https://registry.npmjs.org/yauzl/-/yauzl-2.10.0.tgz",
      "blake3": "149b0ca7dece24c8d3c2a7170b24b0ab964795ff23cda082e786f318a1cf4aa1",
      "checked_against": "https://registry.npmjs.org/yauzl/2.10.0"
+    }
+   }
+  },
+  "node_modules/zod": {
+   "version": "3.25.76",
+   "archive": "tgz",
+   "fetch": {
+    "any": {
+     "url": "https://registry.npmjs.org/zod/-/zod-3.25.76.tgz",
+     "blake3": "f96900c38e5c1eadcfdc0d8fd486995aeb577225e4b6eb04ae1c3da5d462cdb2",
+     "checked_against": "https://registry.npmjs.org/zod/3.25.76"
+    }
+   }
+  },
+  "node_modules/zod-to-json-schema": {
+   "version": "3.25.2",
+   "archive": "tgz",
+   "fetch": {
+    "any": {
+     "url": "https://registry.npmjs.org/zod-to-json-schema/-/zod-to-json-schema-3.25.2.tgz",
+     "blake3": "1a9d18da2c03bf7e57885c6f7c088c5a595a017c7a54f074a8071f36d720b042",
+     "checked_against": "https://registry.npmjs.org/zod-to-json-schema/3.25.2"
     }
    }
   },

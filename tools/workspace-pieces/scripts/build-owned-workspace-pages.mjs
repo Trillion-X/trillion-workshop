@@ -30,7 +30,8 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
   const names = new Map();
   const compiled = new Map();
   const written = new Map();
-  const importsFromNpm = new Set();
+  // A catalog can be declared by a separate project at runtime.
+  const importsFromNpm = new Set(['zod']);
   const fixedShared = new Set(['records-source.ts', 'records.ts', 'api.ts', 'open-screen.ts', 'screen-runner.ts', 'host-channel.ts'].map(name =>
     join(shell, 'src/workspace', name)));
   const sources = [
@@ -71,6 +72,8 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
   promiseOutput('keep-goals-and-focus', 'menu-greeting.mjs', join(tools, 'keep-goals-and-focus/show/home-mount.tsx'));
   promiseOutput('workspace-screens', 'screens-together.mjs', join(shell, 'src/workspace/screen-own-arrangement.ts'));
   promiseOutput('ui', 'notification-panel.mjs', join(tools, 'ui/show/coss/notification-panel.tsx'));
+  promiseOutput('ui', 'card.mjs', join(tools, 'ui/show/card/Card.tsx'));
+  promiseOutput('screens', 'a2ui.mjs', join(tools, 'screens/show/a2ui.ts'));
   promiseOutput('screen-look', 'wear.mjs', join(tools, 'screen-look/show/apply-chosen-screen-look.ts'));
   promiseOutput('screen-look', 'start-owned-screen-look.mjs', join(tools, 'screen-look/show/start-owned-screen-look.ts'));
   for (const [owner, entry] of sources) {
