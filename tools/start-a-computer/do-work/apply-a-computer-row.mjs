@@ -696,7 +696,7 @@ const ownSession = (workshop, connection) => async () => {
   const pg = createRequire(join(sqlTool, 'package.json'))('pg');
   const proxy = process.env.HTTPS_PROXY;
   const stream = proxy ? (await import(pathToFileURL(join(sqlTool, 'do-work/through-the-run-proxy.mjs')).href)).throughProxy(proxy) : undefined;
-  const client = new pg.Client({ connectionString: connection, keepAlive: true, ...(stream ? { stream } : {}) });
+  const client = new pg.Client({ connectionString: connection, keepAlive: true, keepAliveInitialDelayMillis: 30000, ...(stream ? { stream } : {}) });
   await client.connect();
   return client;
 };

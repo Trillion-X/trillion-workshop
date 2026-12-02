@@ -554,7 +554,7 @@ export async function connectTo(connection, timeLimit, fallbackName = undefined)
   // The driver is loaded only to connect, so a computer's render (prepare-a-database-unit.mjs) reads this file's recipe plan
   // where no driver is installed.
   const { default: pg } = await import('pg');
-  const client = new pg.Client({ connectionString: connection, ...(fallbackName ? { fallback_application_name: fallbackName } : {}),
+  const client = new pg.Client({ connectionString: connection, keepAlive: true, keepAliveInitialDelayMillis: 30000, ...(fallbackName ? { fallback_application_name: fallbackName } : {}),
     ...(proxy ? { stream: throughProxy(proxy) } : {}) });
   await client.connect();
   try {
