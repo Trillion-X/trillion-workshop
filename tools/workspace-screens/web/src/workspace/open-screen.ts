@@ -7,6 +7,7 @@
 // NON-NEGOTIABLE INVARIANTS
 //   1. A screen is named by its id in surfaces.json; nothing here lists screens.
 
+import { useMemo } from 'react';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
 import type { StateAction } from '../../../../ui/show/screen-state';
 import { screenOfAddress } from './addresses.mjs';
@@ -49,7 +50,10 @@ const offeredFrom = (rows: unknown) => (Array.isArray(rows) && rows.length
 export const offeredScreens = (): OfferedScreen[] => offeredFrom(readInputValue<unknown[]>(SCREEN_LIST));
 
 /** The same list, read again in a React screen whenever it changes (a tool's screen added on another device). */
-export const useOfferedScreens = (): OfferedScreen[] => offeredFrom(useBitfieldData<unknown[]>(SCREEN_LIST));
+export function useOfferedScreens(): OfferedScreen[] {
+  const rows = useBitfieldData<unknown[]>(SCREEN_LIST);
+  return useMemo(() => offeredFrom(rows), [rows]);
+}
 const offered = offeredScreens;
 
 type Surface = { id: string; package_entry?: { package_name?: string; entry_name?: string }; surface_input?: Record<string, unknown> };

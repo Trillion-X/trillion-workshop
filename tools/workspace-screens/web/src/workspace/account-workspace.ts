@@ -92,7 +92,7 @@ const keptScreens = new Map<string, Record<string, unknown>>();
 const reofferCatalogue = () => {
   const rows = catalogueRows(catalogue, keptScreens) as ScreenRow[];
   offered.splice(0, offered.length, ...offeredScreens(viewer, [...(screensToolsOffer as ScreenRow[]), ...rows]));
-  showRecords({ [surfaces.address_label]: offered });
+  showRecords({ [surfaces.address_label]: [...offered] });
   workspace.reoffer(offered, { catalogComplete: catalogueComplete });
 };
 /** The screen each listed tool declared in the copy this computer kept of its description (none is asked for). */
