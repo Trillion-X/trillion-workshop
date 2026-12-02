@@ -463,3 +463,54 @@ test('each name its own folder: Caddy reads the redirect that leaves out the ACM
   assert.equal(adapted.status, 0, adapted.stderr);
   assert.match(adapted.stdout, /"not":\[\{"path":\["\/\.well-known\/acme-challenge\/\*"\]\}\]/);
 });
+
+// A body past the front door's limit is refused by name, as the engine door refuses one past its own (Dec 2 2026, 4:16 PM CST: a
+// 5 MB body got only Go's bare "Request Entity Too Large" at a front door, and its sender could not tell which hop, which
+// limit or why). Run by the site's real Caddy, with an upstream that reads every body.
+test('single name front door: a body past its limit is refused by name with the hop, both limits and the size sent', { skip: spawnSync('caddy', ['version']).status !== 0 && 'caddy is not installed' }, async () => {
+  const { createServer } = await import('node:http');
+  const { spawn } = await import('node:child_process');
+  const upstream = createServer((request, response) => { let length = 0; request.on('data', chunk => { length += chunk.length; }); request.on('end', () => response.end(JSON.stringify({ read: length }))); });
+  await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve));
+  const free = createServer(); await new Promise(resolve => free.listen(0, '127.0.0.1', resolve));
+  const port = free.address().port; await new Promise(resolve => free.close(resolve));
+  const door = `http://127.0.0.1:${port}`;
+  const rendered = (await siteFile({ site_file: 'single-name-front-door', door_host: door, engine_paths: [], request_max: '1KB', upload_max: '2KB', pages_root: '/var/lib/front-door-pages', routes: [], engine_routes: [], grace_period: '1s', pools: {} })).text;
+  assert.match(rendered, /handle_errors 413 \{/);
+  // Only what lets it run here changes: no admin port, no certificates, and the catch-all handler reads the body as the engine does.
+  const text = rendered.slice(0, rendered.lastIndexOf(REFUSE)).replace('admin localhost:2019', 'admin off\n\tauto_https off')
+    .replace('respond "Not found" 404', `reverse_proxy 127.0.0.1:${upstream.address().port}`);
+  const dir = mkdtempSync(join(tmpdir(), 'front-door-413-'));
+  writeFileSync(join(dir, 'Caddyfile'), text);
+  const caddy = spawn('caddy', ['run', '--config', join(dir, 'Caddyfile'), '--adapter', 'caddyfile'], { stdio: 'ignore' });
+  try {
+    const post = async (bytes, type) => {
+      for (let tries = 0; ; tries += 1) {
+        try {
+          const answer = await fetch(`${door}/a/thing`, { method: 'POST', headers: { 'content-type': type }, body: 'x'.repeat(bytes) });
+          return { status: answer.status, type: answer.headers.get('content-type'), body: await answer.text() };
+        } catch (error) { if (tries > 100) throw error; await new Promise(resolve => setTimeout(resolve, 100)); }
+      }
+    };
+    const within = await post(500, 'application/json');
+    assert.equal(within.status, 200, within.body);
+    const refused = await post(5000, 'application/json');
+    assert.equal(refused.status, 413);
+    assert.equal(refused.type, 'application/json');
+    const named = JSON.parse(refused.body);
+    assert.equal(named.error, 'request_too_large');
+    assert.equal(named.refused_by, `the front door at ${door}`);
+    assert.equal(named.limit, '1KB');
+    assert.equal(named.upload_limit, '2KB');
+    assert.equal(named.sent_bytes, '5000', 'the size the caller said it sent');
+    assert.match(named.said, /by reference/);
+    const upload = await post(1500, 'application/octet-stream');
+    assert.equal(upload.status, 200, 'a raw upload is held to upload_max, not request_max');
+    const bigUpload = await post(5000, 'application/octet-stream');
+    assert.equal(bigUpload.status, 413);
+    assert.equal(JSON.parse(bigUpload.body).error, 'request_too_large');
+  } finally {
+    caddy.kill();
+    upstream.close();
+  }
+});

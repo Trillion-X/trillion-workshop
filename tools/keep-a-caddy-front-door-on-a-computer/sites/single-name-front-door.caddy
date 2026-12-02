@@ -52,6 +52,14 @@
 	handle {
 		respond "Not found" 404
 	}
+	# A body past request_max or upload_max is refused by name, as the engine door refuses one past its own limit
+	# (trillion-rust src/calls/words.json too_large): which hop, both limits and the size the caller said it sent. Without this
+	# a 5 MB body got only Go's bare "Request Entity Too Large" (Dec 2 2026, 4:16 PM CST) and its sender could not tell why.
+	handle_errors 413 {
+		header Cache-Control no-store
+		header Content-Type application/json
+		respond `{"error":"request_too_large","refused_by":"the front door at {{door_host}}","limit":"{{request_max}}","upload_limit":"{{upload_max}}","sent_bytes":"{http.request.header.Content-Length}","said":"This request is larger than the front door at {{door_host}} takes: at most {{request_max}}, or {{upload_max}} for one raw upload (Content-Type application/octet-stream with X-Call). Send a large input by reference (its Files identity and a byte range) or as a raw upload."}` 413
+	}
 	handle_errors 502 503 504 {
 		header Retry-After 5
 		header Cache-Control no-store
