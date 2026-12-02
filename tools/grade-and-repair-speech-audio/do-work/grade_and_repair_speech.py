@@ -85,8 +85,16 @@ def cut(s, sid, work, t):
     if not os.path.exists(dst):
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         start = max(0.0, s["from"] - h)
-        sh(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(start), "-t", str(s["to"] - start + h), "-i", s["source"],
-            "-vn", "-ac", "1", "-ar", "48000", *handle_quiet(s, start), "-c:a", "pcm_s24le", dst])
+        sources = [s["source"]] + ([s["whole_source"]] if s.get("whole_source") else [])
+        for at, source in enumerate(sources):
+            try:
+                sh(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(start), "-t", str(s["to"] - start + h), "-i", source,
+                    "-vn", "-ac", "1", "-ar", "48000", *handle_quiet(s, start), "-c:a", "pcm_s24le", dst])
+                break
+            except subprocess.CalledProcessError:
+                # the stream answers 422 when a recording has no sound-only file: read the whole recording instead
+                if at + 1 == len(sources):
+                    raise
     return dst
 
 
@@ -227,10 +235,13 @@ def width_of(given=None):
 
 
 def streamed(unique, stream):
-    """Every span with an identity is cut from the Files stream; a span with neither a stream nor a source is refused."""
+    """Every span with an identity is cut from the Files stream's sound-only address (<identity>/audio: the recording's sound
+    track alone, so a cut reads its sound's bytes, not the picture's; 1.6 MB for 40 s against 291.6 MB, Dec 2 2026), with the
+    whole recording as the fallback; a span with neither a stream nor a source is refused."""
     for sid, s in unique.items():
         if stream is not None and s.get("identity"):
-            s["source"] = stream.base + s["identity"]
+            s["source"] = stream.base + s["identity"] + "/audio"
+            s["whole_source"] = stream.base + s["identity"]
         elif "source" not in s:
             raise SystemExit(f"span {sid} names only its identity: give --stream so it is read from Files")
 

@@ -166,7 +166,8 @@ class KeptGrades(unittest.TestCase):
             base = 'http://127.0.0.1:9/'
         unique = {'a': {'identity': '1f:' + 'd' * 64, 'from': 0, 'to': 1}, 'b': {'source': '/x.wav', 'from': 0, 'to': 1}}
         grader.streamed(unique, Stream())
-        self.assertEqual(unique['a']['source'], 'http://127.0.0.1:9/1f:' + 'd' * 64)
+        self.assertEqual(unique['a']['source'], 'http://127.0.0.1:9/1f:' + 'd' * 64 + '/audio')
+        self.assertEqual(unique['a']['whole_source'], 'http://127.0.0.1:9/1f:' + 'd' * 64)
         self.assertEqual(unique['b']['source'], '/x.wav')
         with self.assertRaises(SystemExit):
             grader.streamed({'a': {'identity': '1f:' + 'd' * 64}}, None)
