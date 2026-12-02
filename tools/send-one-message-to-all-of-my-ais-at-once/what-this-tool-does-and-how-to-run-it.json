@@ -1,0 +1,9 @@
+{
+  "invoke": {
+    "pages": {
+      "package": "send-one-message-to-all-of-my-ais-at-once",
+      "folder": "show"
+    }
+  },
+  "records": []
+}
