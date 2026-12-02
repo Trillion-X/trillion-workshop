@@ -15,7 +15,7 @@ use super::{
     parent, text,
 };
 use crate::{
-    store::{Error, Mutation, Record},
+    store::{Mutation, Record},
 };
 use content_crypto::{
     Multihash,
@@ -795,27 +795,19 @@ impl AccountFiles {
     /// nothing is named. The upload is bound to the chosen name at that name's version now, with no prior file, so the rest of
     /// the finish writes it as any name and replaces nothing.
     fn name_once(&mut self, upload_id: &str, upload: &Record, identity: &str) -> Answer<String> {
-        let asked = text(&upload.value, "asked_name").ok_or(AccountFilesError::Invalid("upload has no asked name", crate::cause!()))?.to_owned();
-        let marked = super::name_with_identity(&asked, identity);
-        for candidate in [asked, marked] {
-            let (version, record) = self.held(&names_scope(parent(&candidate)), &candidate)?;
-            let file = record.as_ref().and_then(|record| text(&record.value, "file"));
-            if file.is_some_and(|file| file != identity) {
-                continue;
-            }
-            if text(&upload.value, "name") != Some(candidate.as_str()) || upload.value.get("name_version").and_then(Value::as_i64) != Some(version) {
-                let mut bound = upload.value.clone();
-                bound["name"] = json!(candidate);
-                bound["name_version"] = json!(version);
-                bound["prior_file"] = json!("");
-                self.mutate(UPLOADS, Mutation {
-                    id: upload_id.to_owned(), expected_version: upload.version,
-                    request_key: request_key(upload_id, "name-once", upload.version.unsigned_abs()), deleted: false, value: bound,
-                })?;
-            }
-            return Ok(candidate);
+        let asked = text(&upload.value, "asked_name").ok_or(AccountFilesError::Invalid("upload has no asked name", crate::cause!()))?;
+        let (chosen, version) = self.name_set_once(asked, identity)?;
+        if text(&upload.value, "name") != Some(chosen.as_str()) || upload.value.get("name_version").and_then(Value::as_i64) != Some(version) {
+            let mut bound = upload.value.clone();
+            bound["name"] = json!(chosen);
+            bound["name_version"] = json!(version);
+            bound["prior_file"] = json!("");
+            self.mutate(UPLOADS, Mutation {
+                id: upload_id.to_owned(), expected_version: upload.version,
+                request_key: request_key(upload_id, "name-once", upload.version.unsigned_abs()), deleted: false, value: bound,
+            })?;
         }
-        Err(AccountFilesError::Records(crate::cause!(Error::Conflict), crate::cause!()))
+        Ok(chosen)
     }
 
     /// Retire an open upload without deleting any bytes. A cancelled token
@@ -1893,6 +1885,15 @@ mod growing_tests {
         let again = keep(&mut files, "33333333333333333333333333333333", b"first take");
         assert_eq!(again["name"], name, "the same bytes again hold the name they have");
         assert_eq!(super::super::name_with_identity("/2026-12-02/notes", "1f:abcdef0123456789"), "/2026-12-02/notes-abcdef01");
+        let whole = |files: &mut AccountFiles, text: &str| -> Value {
+            files.call("write_file", &json!({"name":"/2026-12-02/digest.json","text":text,"name_once":true})).unwrap().unwrap()
+        };
+        let digest = whole(&mut files, "{\"run\":1}");
+        assert_eq!(digest["name"], "/2026-12-02/digest.json", "a whole small file written once takes the plain name");
+        let later = whole(&mut files, "{\"run\":2}");
+        assert_eq!(later["name"], format!("/2026-12-02/digest-{}.json", &later["identity"].as_str().unwrap()[3..11]));
+        assert_eq!(files.read_file("/2026-12-02/digest.json", 0, None).unwrap()["content"], "{\"run\":1}", "and keeps it");
+        assert_eq!(whole(&mut files, "{\"run\":1}")["name"], "/2026-12-02/digest.json", "the same bytes again hold their name");
         let both = json!({"upload_id":"44444444444444444444444444444444","name":name,"byte_length":1,"name_once":true,"expected_version":0});
         assert!(files.call("write_file_start", &both).unwrap().is_err(), "a name set once names no version");
     }

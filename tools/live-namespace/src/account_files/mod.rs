@@ -347,6 +347,24 @@ pub fn parent(path: &str) -> &str {
         Some(at) => &path[..at],
     }
 }
+/// How a write names its file, from the call's input: `name_once` true (a Files name set once, `write::Naming::Once`), or
+/// `expected_version` (the version the caller read, `write::Naming::At`); never both.
+fn naming(input: &Value) -> Answer<write::Naming> {
+    let expected = input.get("expected_version").map(|version| {
+        version.as_i64().ok_or(AccountFilesError::Invalid("expected_version is a whole number", crate::cause!()))
+    });
+    let once = match input.get("name_once") {
+        None | Some(Value::Null) | Some(Value::Bool(false)) => false,
+        Some(Value::Bool(true)) => true,
+        _ => return Err(AccountFilesError::Invalid("name_once must be a boolean", crate::cause!())),
+    };
+    match (once, expected.transpose()?) {
+        (true, Some(_)) => Err(AccountFilesError::Invalid("name_once and expected_version are not asked together", crate::cause!())),
+        (true, None) => Ok(write::Naming::Once),
+        (false, expected) => Ok(write::Naming::At(expected)),
+    }
+}
+
 /// `name` with the identity's first 8 hex before its ending (`/{day}/{stem}-<8 hex>{ending}`): the Files name of a file whose
 /// plain name (`/{YYYY-MM-DD}/{original file name}`) other bytes already hold on the same day (the Files naming rule, Dec 1 2026). Names are
 /// set once, so a clash never replaces the name that is there.
@@ -1909,7 +1927,7 @@ impl AccountFiles {
         media_type: &str,
         origins: &[(String, Origin)],
     ) -> Answer<Value> {
-        self.write_file_expecting(name, bytes, media_type, origins, None)
+        self.write_file_expecting(name, bytes, media_type, origins, write::Naming::At(None))
     }
 
     /// `retype_files`: decide the type of each file record that kept none (a missing or octet-stream type), from its first bytes and
@@ -1951,13 +1969,27 @@ impl AccountFiles {
 
     /// The same write. When `expected` is given it is the name's version the caller read (0: the name must not be there): a name
     /// that is another version now is refused with a conflict before any byte is sent, and the name is written only at that version.
+    /// The name a file whose name is set once gets, with that name's version now: `asked` when no file holds it or it
+    /// already names `identity`, else `asked` with the identity's first 8 hex (`name_with_identity`); both held by other bytes
+    /// is a conflict. A name is never replaced.
+    pub(super) fn name_set_once(&self, asked: &str, identity: &str) -> Answer<(String, i64)> {
+        for candidate in [asked.to_owned(), name_with_identity(asked, identity)] {
+            let (version, record) = self.held(&names_scope(parent(&candidate)), &candidate)?;
+            if record.as_ref().and_then(|record| text(&record.value, "file")).is_some_and(|file| file != identity) {
+                continue;
+            }
+            return Ok((candidate, version));
+        }
+        Err(AccountFilesError::Records(crate::cause!(Error::Conflict), crate::cause!()))
+    }
+
     pub fn write_file_expecting(
         &mut self,
         name: &str,
         bytes: &[u8],
         media_type: &str,
         origins: &[(String, Origin)],
-        expected: Option<i64>,
+        naming: write::Naming,
     ) -> Answer<Value> {
         self.check_current()?;
         let recorded = media_type::recorded(name, bytes, media_type);
@@ -1973,11 +2005,18 @@ impl AccountFiles {
              crate::cause!()));
         }
         let identity = format!("1f:{}", blake3::hash(bytes).to_hex());
-        let name_version = {
-            let (version, named) = self.held(&names_scope(parent(name)), name)?;
-            expect_name_version(expected, version, named.is_some())?;
-            expected.map(|_| version)
+        let (name, name_version) = match naming {
+            write::Naming::At(expected) => {
+                let (version, named) = self.held(&names_scope(parent(name)), name)?;
+                expect_name_version(expected, version, named.is_some())?;
+                (name.to_owned(), expected.map(|_| version))
+            }
+            write::Naming::Once => {
+                let (chosen, version) = self.name_set_once(name, &identity)?;
+                (chosen, Some(version))
+            }
         };
+        let name = name.as_str();
         let now = now_iso();
         let held = self.get(FILES, &identity)?;
         let already_kept = held.is_some();
@@ -2388,11 +2427,9 @@ impl AccountFiles {
                 let media_type = field("media_type")
                     .unwrap_or("application/octet-stream")
                     .to_owned();
-                let expected = input.get("expected_version").map(|version| {
-                    version.as_i64().ok_or(AccountFilesError::Invalid("expected_version is a whole number", crate::cause!()))
-                });
+                let naming = naming(&input)?;
                 let origins = self.origins()?;
-                self.write_file_expecting(name, &bytes, &media_type, &origins, expected.transpose()?)
+                self.write_file_expecting(name, &bytes, &media_type, &origins, naming)
             })(),
             "write_file_start" => (|| {
                 let upload_id = field("upload_id")
@@ -2433,21 +2470,7 @@ impl AccountFiles {
                          crate::cause!()));
                     }
                 };
-                let expected = input.get("expected_version").map(|version| {
-                    version.as_i64().ok_or(AccountFilesError::Invalid("expected_version is a whole number", crate::cause!()))
-                });
-                let once = match input.get("name_once") {
-                    None | Some(Value::Null) | Some(Value::Bool(false)) => false,
-                    Some(Value::Bool(true)) => true,
-                    _ => return Err(AccountFilesError::Invalid("name_once must be a boolean", crate::cause!())),
-                };
-                let naming = match (once, expected.transpose()?) {
-                    (true, Some(_)) => {
-                        return Err(AccountFilesError::Invalid("name_once and expected_version are not asked together", crate::cause!()));
-                    }
-                    (true, None) => write::Naming::Once,
-                    (false, expected) => write::Naming::At(expected),
-                };
+                let naming = naming(&input)?;
                 self.write_file_start_named(upload_id, name, byte_length, media_type, app, naming)
             })(),
             "write_file_piece" => (|| {
