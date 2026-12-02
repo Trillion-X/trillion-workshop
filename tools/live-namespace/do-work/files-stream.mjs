@@ -503,13 +503,16 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   }
 
   // The size comes with the first read of a recording: the bytes the first request asked first, at most `firstBytes`, read where it
-  // asked (one call, so a cold seek costs one wait), kept as the recording's `probe` and served from there. A place past the end is
-  // refused by Files; its size is then asked with one byte at the start.
+  // asked (one call, so a cold seek costs one wait), kept as the recording's `probe` and served from there. A read that runs past
+  // the end is refused by Files (the span must lie inside the file), a place past the end too; the size is then asked with one byte
+  // at the start. Dec 2 2026, 2:10 PM CST: every file shorter than `firstBytes` (a 64,401-byte cut) failed an open range
+  // (`bytes=0-`, how a decoder opens a file) with 502, because its first read asked 64 KiB from 0 and only a place past 0 was asked
+  // again.
   async function sizeOf(record, at, length, who) {
     if (record.total !== null) return;
     if (!record.sizeRequest) {
       record.sizeRequest = read(record.identity, at, length, waitSeconds).then(result => ({ at, result }), error => {
-        if (!error.permanent || at === 0) throw error;
+        if (!error.permanent || (at === 0 && length === 1)) throw error;
         return read(record.identity, 0, 1, waitSeconds).then(result => ({ at: 0, result }));
       }).then(({ at, result }) => {
         if (record.total === null) record.total = result.total;

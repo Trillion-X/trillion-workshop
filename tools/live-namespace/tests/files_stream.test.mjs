@@ -391,3 +391,36 @@ test('a cold render never reads more from Files than its readers asked plus the 
   const most = taken + earned + requests * 64 * 1024;
   assert.ok(fetched <= most, `Files sent ${fetched} bytes for ${taken} taken (at most ${most}: taken, ${earned} earned, ${requests} first reads)`);
 });
+
+test('a file shorter than the first read opens with an open range, at once, through a stream already running', async () => {
+  // Files refuses a span that runs past the end of the file, as the program does (the span must lie inside the file).
+  const small = '1f:' + 'cd'.repeat(32);
+  const bytes = source.subarray(0, 64_401);
+  const asked = [];
+  const read = async (id, offset, length) => {
+    asked.push({ offset, length });
+    if (id === identity) return { total: size, bytes: Buffer.from(source.subarray(offset, offset + length)) };
+    if (id !== small || offset + length > bytes.length) {
+      throw Object.assign(new Error('Files rejected the raw range (original_input_refused)'), { permanent: true });
+    }
+    return { total: bytes.length, bytes: Buffer.from(bytes.subarray(offset, offset + length)) };
+  };
+  const { server, route } = streamServer({ identities: [identity, small], read, waitSeconds: 5 });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port + route;
+  try {
+    // The stream is already serving another recording when the new, small one is first opened.
+    assert.equal((await get(base + identity, 'bytes=0-999')).status, 206);
+    for (const range of ['bytes=0-', null, 'bytes=60000-']) {
+      const got = await get(base + small, range);
+      assert.equal(got.status, range ? 206 : 200, String(range));
+      const first = range ? Number(/\d+/.exec(range)[0]) : 0;
+      assert.ok(got.bytes.equals(bytes.subarray(first)), String(range));
+    }
+    // Asked once past the end, then one byte for the size, then what was asked.
+    assert.ok(asked.filter(call => call.offset + call.length > bytes.length && call.length > 1).length <= 1);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
