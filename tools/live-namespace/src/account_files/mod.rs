@@ -59,6 +59,7 @@ pub mod folder;
 pub mod import_index;
 pub mod keep_bytes;
 pub mod import_results;
+pub mod move_many;
 pub(crate) mod names;
 pub mod media_type;
 pub mod objects;
