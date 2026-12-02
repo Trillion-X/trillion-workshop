@@ -113,6 +113,18 @@ class Wholeness(unittest.TestCase):
         self.assertFalse(after['whole'] or after['mended'])
         self.assertIn('the picture lasts 2.500 s', after['why'])
 
+    def test_frames_dropped_inside_the_cut_are_found_with_their_times(self):
+        out = self.folder / 'dropped.mp4'
+        media.run(['-f', 'lavfi', '-i', 'testsrc2=size=64x36:rate=30:duration=3', '-f', 'lavfi', '-i', 'sine=f=440:d=3',
+                   '-vf', "select='not(between(n\\,30\\,34))'", '-fps_mode', 'passthrough', '-c:v', 'libx264', '-c:a', 'aac', '-ar', '48000', str(out)])
+        w = media.wholeness(out, 3.0, self.RULES)
+        self.assertFalse(w['whole'])
+        self.assertEqual(len(w['frame_gaps']), 1)
+        self.assertAlmostEqual(w['frame_gaps'][0][0], 29 / 30, delta=0.01)
+        self.assertAlmostEqual(w['frame_gaps'][0][1], 6 / 30, delta=0.01)
+        self.assertIn('skips frames at 0.967 s', w['why'])
+        self.assertFalse(media.end_sound_with_picture(out, 3.0, self.RULES)['mended'], 'a dropped frame is not a remux-sized fault')
+
     def test_a_whole_cut_is_left_alone(self):
         cut = self.made('whole.mp4', 2.0, 2.0)
         self.assertEqual((media.end_sound_with_picture(cut, 2.0, self.RULES)['mended'], media.complete(cut, 2.0, self.RULES)), (False, True))

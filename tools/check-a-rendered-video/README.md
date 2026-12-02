@@ -181,6 +181,7 @@ Two more commands, each its own row, for cuts made from a plan by tool:assemble-
 | `words_vs_script` (`per_word`) | word edit distance between the script and the words heard, with the words missing and extra |
 | `overlay_seconds` (`types`) | the shortest time an overlay is up: `out - at`, or per word group (`group.max_words`, `group.break_after`) of an event with `times` |
 | `inside_zone` (`zone`, `boxes`) | overlay boxes outside the zone; `boxes` are expressions over the event's numbers (`pos_x`, `pos_y`, `height`, `bottom`) |
+| `frame_gaps` | how many times the picture skips (a step between presentation times over 1.5 frames), each with its time, and the frame count against the seconds held |
 | `probe` (`field`) | `width`, `height`, `fps`, `average_fps`, `duration_s`, `video_codec`, `audio_codec`, `audio_rate`, `bitrate_kbps` |
 
 A null limit is measured and reported with `passed: null` and `not_judged`, never passed. Exit 0 whenever it measured, failed checks included (the step after it routes them); exit 2 only when it could not measure; the last line is `{"result": {cut, passed, checks: [{id, measure, value, relation, limit, passed, detail, took_s}], took_s}}`. Tests: `test/test_measure_a_cut.py`.

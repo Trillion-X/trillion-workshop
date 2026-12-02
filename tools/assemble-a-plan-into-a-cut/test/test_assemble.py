@@ -421,6 +421,27 @@ class Shots(unittest.TestCase):
         self.assertEqual(media.filter_chain([{'filter': 'lut3d', 'options': {'file': '/a:b.cube'}}]), "lut3d=file='/a:b.cube'")
 
 
+class KeepMadeBy(unittest.TestCase):
+    """The keep row is filled with the run, recipe and step that asked for the build."""
+    ROW = {'argv': ['keep', {'fill': 'path'}, '--run', {'fill': 'run'}, '--recipe', {'fill': 'recipe'}, '--step', {'fill': 'step'}]}
+
+    def setUp(self):
+        import scratch
+        self.scratch = scratch
+        self.saved = {k: os.environ.pop(k, None) for k in ('WF_RUN', 'WF_RECIPE', 'WF_STEP')}
+        self.addCleanup(lambda: [os.environ.__setitem__(k, v) for k, v in self.saved.items() if v is not None])
+
+    def test_the_request_names_the_run_and_the_environment_stands_in(self):
+        req = {'keep': self.ROW, 'made_by_run': {'run': 'r1', 'recipe': 'workflow:make-one-piece-edit', 'step': 'edit'}}
+        self.scratch.require_keep(req)
+        self.assertEqual(self.scratch.made_by_run(req), {'run': 'r1', 'recipe': 'workflow:make-one-piece-edit', 'step': 'edit'})
+        os.environ.update(WF_RUN='r2', WF_RECIPE='workflow:x', WF_STEP='s')
+        self.assertEqual(self.scratch.made_by_run({'keep': self.ROW}), {'run': 'r2', 'recipe': 'workflow:x', 'step': 's'})
+
+    def test_a_keep_row_naming_a_run_nobody_gives_is_refused_before_the_build(self):
+        with self.assertRaisesRegex(Refused, 'run'):
+            self.scratch.require_keep({'keep': self.ROW})
+        self.scratch.require_keep({'keep': {'argv': ['keep', {'fill': 'path'}]}})
 class TakeWords(unittest.TestCase):
     """A take's cached word times hold only for the take they were made from."""
     def test_a_take_made_again_under_its_name_is_timed_again_and_then_kept(self):

@@ -21,7 +21,8 @@ The request:
   script       the words the cut must say, a list of lines or one text, used only when no timeline is given: with a timeline
                the words are its spoken beats' texts in order (a segment with "spoken": false is left out), never a plan's
                on-screen words (8 of 21 differences on one cut were a pill's words compared as speech)
-  spoken_forms {written: spoken} pairs counted as the same word in the word diff ({"going to": "gonna"})
+  spoken_forms pairs counted as the same word in the word diff ({"going to": "gonna"}); either way round, since both the script
+               and the words heard are rewritten the same way
   rows         the person's rows the limits come from, by any name ({"loudness": {...}, "breath": {...}, "zone": {...}})
   checks       [{id, measure, <relation>: limit, ...the measure's own fields}]: the format's measurable checks, as DATA
                relation: at_least, at_most, equals, one_of, or within [target, tolerance];
@@ -49,6 +50,8 @@ Measures (the field each reads):
                        expressions over the event's fields (pos_x, pos_y and the event's own numbers); value is the count outside
   (the cut's sound is decoded once to the work folder, as float samples at its own rate, and every sound measure and the word
   timer read that; ffprobe reads only the container's header)
+  frame_gaps           how many times the picture skips: each step between its presentation times longer than 1.5 frames, with
+                       its time (detail.gaps), and the frame count against the seconds it holds; read from the packets' times
   probe                a field of the cut: width, height, fps (the stream's frame rate), average_fps (frames over seconds), duration_s, video_codec, audio_codec, audio_rate, bitrate_kbps
 
 Exit 0 whenever it measured, whether the checks passed or failed (a failed check is an answer about the cut, for the step
@@ -342,6 +345,18 @@ def measure(c, cut, ctx):
         return (round(max(r[1] for r in runs), 3) if runs else 0.0), {'below_db': c['below_db'], 'runs': [[round(a, 3), round(b, 3)] for a, b in runs]}
     if kind == 'probe':
         return cut.probe()[c['field']], {'field': c['field']}
+    if kind == 'frame_gaps':
+        fps = cut.probe()['fps']
+        if not fps:
+            raise Refused('frame_gaps needs a picture with a frame rate')
+        r = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'packet=pts_time', '-of', 'csv=p=0', cut.url],
+                           capture_output=True, text=True)
+        if r.returncode:
+            raise Refused(f'ffprobe could not list the picture times: {r.stderr.strip()[-300:]}')
+        times = sorted(float(x.strip(',')) for x in r.stdout.split() if x.strip(',') not in ('', 'N/A'))
+        gaps = [[round(a, 3), round(b - a, 4)] for a, b in zip(times, times[1:]) if b - a > 1.5 / fps]
+        return len(gaps), {'gaps': gaps[:40], 'frames': len(times), 'frames_held': round(cut.probe()['duration_s'] * fps),
+                           'why': 'a step between picture times longer than 1.5 frames is a dropped frame, wherever it is in the cut'}
     if kind == 'breath_s' and c.get('by', 'sound') == 'sound':
         tl = ctx['timeline']
         if not tl:

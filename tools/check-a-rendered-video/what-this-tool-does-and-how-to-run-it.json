@@ -991,7 +991,7 @@
         "label": "Measure a made cut against its format's limits: loudness, true peak, silence, breath, words against the script, overlay seconds, safe zone, render (runs on your computer)",
         "status": "active",
         "job": "Measure my cut against the limits in my rows and tell me pass or fail for each, with the number and the limit",
-        "description": "One deterministic program, no AI turn. Reads a made cut (a path, a URL, or a Files identity read as byte ranges through live-namespace's files-stream.mjs), the timeline and overlay spec tool:assemble-a-plan-into-a-cut wrote, and the person's rows, and answers each check of the request's checks list (DATA: id, measure, one relation and its limit, a limit may name a row value) pass or fail with the measured number and the limit. Measures: integrated loudness, true peak and loudness range (ffmpeg ebur128), the longest silence under a level, the breath at each join (the quiet run of the cut's sound under the row's threshold; word times only as a labelled fallback) and the longest stretch without a word, a word diff against the script with spoken forms (word times from audio-transcription's wordtime.py, whisper large-v3-turbo by default, words past the cut's end dropped), the shortest time an overlay is up, overlay boxes outside a safe zone, and probe fields (size, frame rate, length, codecs, bitrate). The cut's sound is decoded once. Exit 0 whenever it measured, the pass or fail of each check in the result; exit 2 only when it could not measure.",
+        "description": "One deterministic program, no AI turn. Reads a made cut (a path, a URL, or a Files identity read as byte ranges through live-namespace's files-stream.mjs), the timeline and overlay spec tool:assemble-a-plan-into-a-cut wrote, and the person's rows, and answers each check of the request's checks list (DATA: id, measure, one relation and its limit, a limit may name a row value) pass or fail with the measured number and the limit. Measures: integrated loudness, true peak and loudness range (ffmpeg ebur128), the longest silence under a level, the breath at each join (the quiet run of the cut's sound under the row's threshold; word times only as a labelled fallback) and the longest stretch without a word, a word diff against the script with spoken forms (word times from audio-transcription's wordtime.py, whisper large-v3-turbo by default, words past the cut's end dropped), the shortest time an overlay is up, overlay boxes outside a safe zone, frames the picture skips anywhere in the cut, and probe fields (size, frame rate, length, codecs, bitrate). The cut's sound is decoded once. Exit 0 whenever it measured, the pass or fail of each check in the result; exit 2 only when it could not measure.",
         "input_schema": {
           "type": "object",
           "properties": {
@@ -1044,7 +1044,7 @@
             "brew install ffmpeg",
             "python3 -m pip install -U mlx-whisper   # Apple silicon, only when no word times are given"
           ],
-          "run": "python3 tools/check-a-rendered-video/do-work/measure_a_cut.py",
+          "run": "python3 tools/check-a-rendered-video/do-work/measure_a_cut.py --request {request}",
           "needs": [
             "python",
             "ffmpeg",
@@ -1076,12 +1076,7 @@
               }
             ]
           },
-          "say": "This runs on the person's own computer, from the root of the Workshop checkout. Tell the person each failed check with its number and its limit; a check with passed null was measured but not judged (its row holds no limit yet, or nothing of that kind is in the cut): say so.",
-          "stdin": {
-            "fill": {
-              "from": "input"
-            }
-          }
+          "say": "This runs on the person's own computer, from the root of the Workshop checkout. Tell the person each failed check with its number and its limit; a check with passed null was measured but not judged (its row holds no limit yet, or nothing of that kind is in the cut): say so."
         },
         "result_selector": "$.result",
         "licence_class": "licence:maker-own",

@@ -227,6 +227,17 @@ def match_shots(edl, folder, rules, known=None):
                                              '--edge-s', str(sm['edge_s']), '--min-span-s', str(sm['min_span_s']), '--strength', str(sm['strength']), *extra])
 
 
+def picture_gaps(path, frame):
+    """(frames, [[time, gap seconds]]) of a file's picture: each step between presentation times longer than 1.5 frames, from
+    its packets' times (the container's index; no picture is decoded). A dropped frame anywhere in a cut shows as one."""
+    r = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'packet=pts_time', '-of', 'csv=p=0', str(path)],
+                       capture_output=True, text=True)
+    if r.returncode:
+        raise Refused(f'ffprobe could not list the picture times of {path}: {r.stderr.strip()[-300:]}')
+    times = sorted(float(x.strip(',')) for x in r.stdout.split() if x.strip(',') not in ('', 'N/A'))
+    return len(times), [[round(a, 3), round(b - a, 4)] for a, b in zip(times, times[1:]) if b - a > 1.5 * frame]
+
+
 def wholeness(path, seconds, rules):
     """how a rendered cut's streams meet its seconds: {whole, picture_over_s, sound_over_s, picture_s, sound_s, why}. The picture
     must last the cut's seconds within rules.complete.picture_frames frames, and the sound must end within sound_frames AAC frames
@@ -250,8 +261,16 @@ def wholeness(path, seconds, rules):
     out = {'picture_s': round(pic, 4), 'sound_s': round(snd, 4), 'picture_end_s': round(picture_end, 4),
            'picture_over_s': round(pic - seconds, 4), 'sound_over_s': round(snd - pic, 4)}
     bad = []
-    out['picture_whole'] = abs(pic - seconds) <= pic_room + 1e-6
-    if not out['picture_whole']:
+    fr = frame_s(rules)
+    out['frames'], out['frame_gaps'] = picture_gaps(path, fr)
+    out['frames_planned'] = round(seconds / fr)
+    out['picture_whole'] = abs(pic - seconds) <= pic_room + 1e-6 and not out['frame_gaps'] \
+        and abs(out['frames'] - out['frames_planned']) <= c['picture_frames']
+    if out['frame_gaps']:
+        bad.append('the picture skips frames at ' + ', '.join(f'{a:.3f} s ({g:.3f} s)' for a, g in out['frame_gaps'][:8]))
+    if abs(out['frames'] - out['frames_planned']) > c['picture_frames']:
+        bad.append(f'the picture has {out["frames"]} frames, not the {out["frames_planned"]} its {seconds:.3f} s hold')
+    if abs(pic - seconds) > pic_room + 1e-6:
         bad.append(f'the picture lasts {pic:.3f} s, not {seconds:.3f} s within {c["picture_frames"]} frame(s)')
     if min(abs(snd - pic), abs(snd - seconds)) > snd_room + 1e-6:
         bad.append(f'the sound lasts {snd:.3f} s, not the cut\'s {seconds:.3f} s or the picture\'s {pic:.3f} s within {c["sound_frames"]} AAC frame(s) ({snd_room:.4f} s)')

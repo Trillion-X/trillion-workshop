@@ -83,6 +83,7 @@ class MeasureACut(unittest.TestCase):
             {'id': 'zone', 'measure': 'inside_zone', 'zone': {'row': 'zone.safe.rect_px'}, 'boxes': BOXES, 'at_most': 0},
             {'id': 'height', 'measure': 'probe', 'field': 'height', 'equals': 1920},
             {'id': 'fps', 'measure': 'probe', 'field': 'fps', 'equals': 30},
+            {'id': 'gaps', 'measure': 'frame_gaps', 'at_most': 0},
         ]
         code, r = run(self.request(checks), self.folder / 'w1')
         got = {c['id']: c for c in r['checks']}
@@ -104,6 +105,7 @@ class MeasureACut(unittest.TestCase):
         self.assertEqual(got['zone']['detail']['outside'][0]['id'], 'chip')
         self.assertEqual(got['zone']['detail']['outside'][0]['sides'], ['top'])
         self.assertTrue(got['height']['passed'] and got['fps']['passed'])
+        self.assertEqual((got['gaps']['value'], got['gaps']['detail']['frames'], got['gaps']['passed']), (0, 105, True))
 
     def test_a_missing_word_is_counted_and_named(self):
         code, r = run(self.request([{'id': 'words', 'measure': 'words_vs_script', 'at_most': 0}], timeline=None,

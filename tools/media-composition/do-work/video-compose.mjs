@@ -1665,7 +1665,9 @@ function buildClip(segment) {
     // output length PLUS any freeze extension (tpad grows the video by freezeDur), or
     // `-shortest` truncates the freeze/ramp tail against a too-short anullsrc.
     ffArgs.push('-f', 'lavfi', '-t', String(exactLen ?? outLen + freezeDur), '-i', 'anullsrc=r=48000:cl=stereo',
-      '-vf', vParts.join(','), '-map', '0:v', '-map', '1:a', '-shortest');
+      // With `frames` the picture stops at -frames:v and the silence at -t; -shortest would end at the AAC-rounded
+      // silence and drop the last frame, which a concat then shows as a skip of one frame.
+      '-vf', vParts.join(','), '-map', '0:v', '-map', '1:a', ...(exactLen ? [] : ['-shortest']));
   } else if (cleanedAudio) {
     // External-denoised audio: take video from input 0, audio from the cleaned WAV
     // (input 1). The cleaned track is already trimmed by the same seek at extract.
@@ -2018,10 +2020,21 @@ const spine = join(T, 'spine.mp4');
 // xfade+expr and a `process` row still produces every transition. No transitions means hard-cut concat.
 let trSeq = 0;
 const trPath = () => join(T, `tr${String(trSeq++).padStart(4, '0')}.mp4`); // transition helpers get their own names (segPath advances only on push)
-function subclip(src, ss, dur) {
+// A transition piece is counted in whole frames, never seconds: frames [from, from+count) of a normalized segment
+// and its sound over exactly the same seconds. Cutting by rounded seconds took one frame too many on one side of a
+// boundary and one too few on the other, and the copy-concat then skipped a frame (Dec 2 2026: 6.924 s of a fixture).
+function subclip(src, from, count) {
   const out = trPath();
-  ff(['-ss', String(ss), '-t', String(dur), '-i', src, '-vf', VF_NORM, ...V, ...A, out], 'transition subclip');
+  ff(['-i', src, '-vf', `trim=start_frame=${from}:end_frame=${from + count},setpts=PTS-STARTPTS,${VF_NORM}`,
+    '-af', `atrim=start=${from / fpsNum}:end=${(from + count) / fpsNum},asetpts=PTS-STARTPTS`,
+    '-frames:v', String(count), ...V, ...A, out], 'transition subclip');
   return out;
+}
+/** how many pictures a rendered piece holds (its index's count; else its seconds at the cut's rate) */
+function probeFrames(file) {
+  const out = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=nb_frames', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim();
+  const n = Number(out);
+  return Number.isInteger(n) && n > 0 ? n : Math.round(probeDuration(file) * fpsNum);
 }
 // #plugin-arch Stage 2: the transition renderers now live in the effect-registry as OUT-OF-PROCESS
 // capabilities (xfade/expr/process), dispatched blindly by `spec.renderer` in renderTransition below.
@@ -2037,24 +2050,23 @@ function renderTransition(a, b, dur, spec) {
 const transitions = edl.spine?.transitions;
 if (Array.isArray(transitions) && transitions.length > 0 && segments.length > 1) {
   const n = segments.length;
-  const durs = segments.map((f) => probeDuration(f));
-  const d = [];
-  const cutFloor = 2 / (fpsNum || 30);
+  const frames = segments.map((f) => probeFrames(f));
+  const d = []; // each transition's length in whole frames; under 2 frames is a hard cut
   for (let i = 0; i < n - 1; i += 1) {
     const tr = transitions[i] ?? null;
-    const cand = tr && tr.duration > 0 ? round3(Math.min(tr.duration, durs[i], durs[i + 1])) : 0;
-    d[i] = cand > cutFloor ? cand : 0;
+    const cand = tr && tr.duration > 0 ? Math.min(Math.round(tr.duration * fpsNum), frames[i], frames[i + 1]) : 0;
+    d[i] = cand > 2 ? cand : 0;
   }
   const pieces = [];
   for (let i = 0; i < n; i += 1) {
     const head = i > 0 ? d[i - 1] : 0;
     const tail = i < n - 1 ? d[i] : 0;
-    const midDur = round3(durs[i] - head - tail);
-    if (midDur > 0.02) pieces.push(subclip(segments[i], head, midDur));
+    const mid = frames[i] - head - tail;
+    if (mid > 0) pieces.push(subclip(segments[i], head, mid));
     if (i < n - 1 && d[i] > 0) {
-      const aTail = subclip(segments[i], round3(durs[i] - d[i]), d[i]);
+      const aTail = subclip(segments[i], frames[i] - d[i], d[i]);
       const bHead = subclip(segments[i + 1], 0, d[i]);
-      pieces.push(renderTransition(aTail, bHead, d[i], transitions[i]));
+      pieces.push(renderTransition(aTail, bHead, d[i] / fpsNum, transitions[i]));
     }
   }
   const list = join(T, 'trans-list.txt');
@@ -2519,14 +2531,17 @@ if (adjustmentLayers.length > 0) {
   mixed = adjusted;
 }
 
-// The true peak (dBTP) of a file's sound as ebur128 measures it on the decoded, encoded audio.
-function truePeakOf(file) {
+// The integrated loudness (LUFS) and true peak (dBTP) of a file's sound as ebur128 measures them on the decoded, encoded audio.
+function loudnessOf(file) {
   const run = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-vn', '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 26 });
   const said = run.stderr ?? '';
-  const found = said.slice(said.lastIndexOf('Summary:')).match(/Peak:\s+(-?[\d.]+|-inf)/);
-  if (run.status !== 0 || !found) throw new Error(`[video.compose] ffmpeg could not measure the true peak of ${file}: ${said.slice(-400)}`);
-  return found[1] === '-inf' ? -Infinity : Number(found[1]);
+  const summary = said.slice(said.lastIndexOf('Summary:'));
+  const value = label => { const m = summary.match(new RegExp(`${label}:\\s+(-?[\\d.]+|-inf)`)); return m ? (m[1] === '-inf' ? -Infinity : Number(m[1])) : NaN; };
+  const found = { lufs: value('I'), true_peak_db: value('Peak') };
+  if (run.status !== 0 || !Number.isFinite(found.lufs) && found.lufs !== -Infinity) throw new Error(`[video.compose] ffmpeg could not measure the loudness of ${file}: ${said.slice(-400)}`);
+  return found;
 }
+
 let masterPeak = null;
 
 // #93 Master-bus loudness normalization: normalize the WHOLE mixed program to a target integrated
@@ -2557,23 +2572,43 @@ if (edl.master_loudnorm !== undefined && edl.master_loudnorm !== false) {
   ff(['-i', mixed, '-af', target, '-c:v', 'copy', ...A, mastered], 'master loudnorm');
   // The true peak is a limit of the delivered file, so it is measured on the encoded audio, after loudnorm: the AAC encode
   // rebuilds the wave between samples and lifts its true peak (about 0.2 dB on a 76 s cut mastered to -2 that came out at
-  // -1.8). Over the limit, the master is made again from the same unencoded mix with one more gain of (limit - measured -
-  // master_true_peak_margin_db) after loudnorm, so each try is one encode from the mix, never an encode of an encode (that
-  // adds the codec's error again and can rise instead of fall); at most two tries, and a file still over is refused.
+  // -1.8). Over the limit, the master is made again from the same unencoded mix (never an encode of an encode, which adds
+  // the codec's error again) with a peak limiter after loudnorm, run at 4 times the sample rate so it sees the peaks between
+  // samples, its ceiling lowered by the overshoot the encode added (plus master_true_peak_margin_db): only the peaks come
+  // down, so the integrated loudness stays at the target. Lowering the whole gain instead (6b14e5a6f) also lowered the
+  // loudness: a rotation cut mastered to -16 LUFS came out at -17.1 with its true peak at -2.6. Two limiter tries, then one
+  // that also lowers the whole gain by what is left over; the
+  // encoded file passes only when its true peak is at most master_true_peak_dbfs AND its integrated loudness is within
+  // master_loudness_tolerance_lu (default 1) of master_loudnorm, both measured on the encoded file, else it is refused.
   const margin = edl.master_true_peak_margin_db ?? 0.05;
   if (!Number.isFinite(margin) || margin < 0 || margin > 3) throw new Error(`[video.compose] invalid master_true_peak_margin_db ${margin}: expected dB in 0..3`);
-  masterPeak = { limit_db: truePeak, measured_db: truePeakOf(mastered), corrections: [] };
+  const tolerance = edl.master_loudness_tolerance_lu ?? 1;
+  if (!Number.isFinite(tolerance) || tolerance <= 0 || tolerance > 6) throw new Error(`[video.compose] invalid master_loudness_tolerance_lu ${tolerance}: expected LU in (0,6]`);
+  let heard = loudnessOf(mastered);
+  masterPeak = { limit_db: truePeak, target_lufs: lufs, measured_db: heard.true_peak_db, integrated_lufs: heard.lufs, corrections: [] };
   let made = mastered;
+  let ceiling = truePeak;
   let gain = 0;
-  for (let pass = 0; masterPeak.measured_db > truePeak && pass < 2; pass++) {
-    gain += truePeak - masterPeak.measured_db - margin;
+  for (let pass = 0; heard.true_peak_db > truePeak && pass < 3; pass++) {
+    // two tries with the limiter alone; when the encode itself still lifts the peak (its error, not the mix's peaks), a third
+    // try also lowers the whole gain by what is left over, and the loudness check below says whether that cost too much
+    const over = heard.true_peak_db - truePeak + margin;
+    if (pass < 2) ceiling -= over;
+    else gain -= over;
     made = join(T, `mastered-peak-${pass}.mp4`);
-    ff(['-i', mixed, '-af', `${target},volume=${round3(gain)}dB`, '-c:v', 'copy', ...A, made], 'master true peak after encode');
-    masterPeak.corrections.push({ measured_db: masterPeak.measured_db, gain_db: round3(gain) });
-    masterPeak.measured_db = truePeakOf(made);
+    const limit = Math.max(0.0625, Math.min(1, 10 ** (ceiling / 20)));
+    const limiter = `aresample=192000,alimiter=limit=${limit.toFixed(6)}:level=false:attack=1:release=50:latency=true,aresample=48000`;
+    ff(['-i', mixed, '-af', `${target},${limiter}${gain ? `,volume=${round3(gain)}dB` : ''}`, '-c:v', 'copy', ...A, made], 'master true peak after encode');
+    heard = loudnessOf(made);
+    masterPeak.corrections.push({ ceiling_db: round3(ceiling), ...(gain ? { gain_db: round3(gain) } : {}), measured_db: heard.true_peak_db, integrated_lufs: heard.lufs });
   }
-  if (masterPeak.measured_db > truePeak) {
-    throw new Error(`[video.compose] the encoded master's true peak is ${masterPeak.measured_db} dBTP after ${masterPeak.corrections.length} correction(s), over master_true_peak_dbfs ${truePeak}`);
+  masterPeak.measured_db = heard.true_peak_db;
+  masterPeak.integrated_lufs = heard.lufs;
+  if (heard.true_peak_db > truePeak) {
+    throw new Error(`[video.compose] the encoded master's true peak is ${heard.true_peak_db} dBTP after ${masterPeak.corrections.length} correction(s), over master_true_peak_dbfs ${truePeak}`);
+  }
+  if (Math.abs(heard.lufs - lufs) > tolerance) {
+    throw new Error(`[video.compose] the encoded master is ${heard.lufs} LUFS, not ${lufs} within ${tolerance} LU (master_loudness_tolerance_lu)`);
   }
   mixed = made;
 }

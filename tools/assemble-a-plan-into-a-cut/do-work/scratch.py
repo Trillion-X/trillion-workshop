@@ -6,7 +6,13 @@ inside it; anything else is refused before a process starts, naming the field. T
 {"fill": "path"}, {"fill": "role"} and {"fill": "slug"}) keeps one file in the person's own file store: the tool runs it for the
 finished cut (role deliverable) and for every other video the run left in the work folder (role intermediate) and refuses the cut when
 a keep fails, so nothing a run made is lost when the scratch drains.
+
+The keep row is also filled with {"fill": "run"}, {"fill": "recipe"} and {"fill": "step"}: the workflow run, recipe and step that
+asked for the build, from the request's `made_by_run` ({run, recipe, step}), else the environment's WF_RUN, WF_RECIPE and WF_STEP,
+so the store records which run made each video (keep_first.py --run RUN --recipe RECIPE --step STEP writes facts.made_by_run). A keep
+row that names one of them when neither gives it is refused before anything is kept, naming the field.
 """
+import os
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -34,17 +40,30 @@ def inside(req, **places):
 def require_keep(req):
     if not (req.get('keep') or {}).get('argv'):
         raise Refused('the request needs keep.argv: the command that keeps one file of this run in the file store, so no video is lost when the scratch drains')
+    # a keep row naming the run, recipe or step that neither the request nor the environment gives is refused now, before a build
+    fill(req['keep']['argv'], {'path': '', 'role': '', 'slug': '', **made_by_run(req)})
+
+
+def made_by_run(req):
+    """{run, recipe, step} of the workflow step that asked for this build, from the request's made_by_run, else WF_RUN, WF_RECIPE
+    and WF_STEP; a value neither gives is left out, so a keep row that names it is refused by fill"""
+    given = req.get('made_by_run') or {}
+    if not isinstance(given, dict):
+        raise Refused('made_by_run is {run, recipe, step}: the workflow run, recipe and step that asked for this build')
+    out = {k: given.get(k) or os.environ.get(f'WF_{k.upper()}') for k in ('run', 'recipe', 'step')}
+    return {k: str(v) for k, v in out.items() if v}
 
 
 def keep_videos(req, slug, work, final):
     """keep the deliverable and every other video left in work, keep.at_once (default 4) at a time, since each keep waits mostly on the
     file store; [{path, role, kept}] in that order; a failed keep refuses the cut"""
+    run = made_by_run(req)
     found = sorted({p.resolve() for p in Path(work).rglob('*') if p.is_file() and p.suffix.lower() in VIDEO} - {Path(final).resolve()})
     todo = [*[(p, 'intermediate') for p in found], (Path(final).resolve(), 'deliverable')]
 
     def one(item):
         path, role = item
-        argv = [str(a) for a in fill(req['keep']['argv'], {'path': str(path), 'role': role, 'slug': slug})]
+        argv = [str(a) for a in fill(req['keep']['argv'], {'path': str(path), 'role': role, 'slug': slug, **run})]
         return path, role, subprocess.run(argv, capture_output=True, text=True)
     with ThreadPoolExecutor(max_workers=max(1, int(req['keep'].get('at_once', 4)))) as pool:
         done = list(pool.map(one, todo))
