@@ -60,6 +60,12 @@ test('set-up-postgres-role refuses an acts-as role that reads nothing, and sets 
   assert.equal(allowed.status, 0, allowed.stderr);
   assert.equal(loginSetting('renamed_database'), 'role=new_owner');
 
+  // The held login is the acts-as role itself (a role cannot be its own member): refused before anything is written, the setting stays.
+  const itself = run('renamed_database', 'example_login');
+  assert.equal(itself.status, 3, itself.stderr);
+  assert.match(itself.stderr, /login role example_login is named as the role it would act as/);
+  assert.equal(loginSetting('renamed_database'), 'role=new_owner');
+
   // A database made by the run, owned by the acts-as role, has no tables: it is set.
   const fresh = run('fresh_database', 'new_owner');
   assert.equal(fresh.status, 0, fresh.stderr);

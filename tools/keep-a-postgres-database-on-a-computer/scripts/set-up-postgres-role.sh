@@ -13,7 +13,7 @@
 # inherits its rights, whose sessions in DATABASE start as ROLE, so what it makes is ROLE's; DATABASE is then ROLE's, never the
 # login's. The run refuses (exit 3, in plain words, naming the role, the database and one table) before it grants ROLE or sets `role`, when ROLE
 # cannot SELECT a table of the database's public schema or use that schema, so a database renamed or moved to another owner cannot leave a login acting as a role
-# that reads nothing; the login's earlier setting stays as it was. PG_ROLE_SETTINGS is the settings that role keeps for every session it opens (ALTER ROLE ... SET, never the whole
+# that reads nothing, and refuses at once, changing nothing, when ROLE is the login itself (a role cannot be its own member); the login's earlier setting stays as it was. PG_ROLE_SETTINGS is the settings that role keeps for every session it opens (ALTER ROLE ... SET, never the whole
 # server), written from the computer's row, so a rebuilt role has them too: NAME=VALUE pairs separated by commas, with no space (one systemd
 # Environment= word), as idle_in_transaction_session_timeout=300s,lock_timeout=60s: a transaction left open five minutes is ended and a lock
 # wait ends after one minute, for that role alone. Each named setting is set again at every run; a setting not named is left as it is.
@@ -41,6 +41,7 @@ exec psql -X -q -v ON_ERROR_STOP=1 -d postgres -f - <<'SQL'
 \getenv makes_databases PG_MAKES_DATABASES
 \getenv acts_as PG_ACTS_AS
 \getenv role_settings PG_ROLE_SETTINGS
+SELECT format('DO $refuse$ BEGIN RAISE EXCEPTION %L; END $refuse$', format('Refused: login role %s is named as the role it would act as. A role cannot be a member of itself, so its PG_ACTS_AS must be empty or another role. Nothing was changed.', :'role')) WHERE :'acts_as' = :'role' \gexec
 SELECT format('CREATE ROLE %I LOGIN', :'role') WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'role') \gexec
 SELECT format('ALTER ROLE %I PASSWORD %L', :'role', :'password') \gexec
 SELECT format('ALTER ROLE %I %s', :'role', CASE WHEN :'makes_roles' = 'yes' THEN 'CREATEROLE' ELSE 'NOCREATEROLE' END) \gexec
