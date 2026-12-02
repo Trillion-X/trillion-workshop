@@ -40,6 +40,7 @@ from PIL import Image
 
 import faces
 import layout_dry_check
+import clip_geometry
 import scratch
 import segment_index
 import streams
@@ -773,8 +774,14 @@ def build(req, plan_file, make=True):
             'audio_graph': {'narration': placed + ([{'artifact': str(sound), 'start': 0}] if sound else [])},
             'video_overlays': [{'source_path': str(overlay), 'start': 0}],
             'master_loudnorm': ln['I'], 'master_true_peak_dbfs': ln['TP'], 'master_loudness_range': ln['LRA'], 'master_loudnorm_linear': True}
+    # what each clip's picture is and how far it is scaled (check R20: scale cap and source bitrate floor), beside the edit
+    try:
+        (work / 'geometry.json').write_text(json.dumps(clip_geometry.geometry(edit, rules['frame']), indent=1))
+    except RuntimeError as e:
+        raise Refused(f"{p.slug}: the picture of a clip's source could not be read for its geometry: {e}")
+    took('geometry')
     result = {'slug': p.slug, 'seconds': round(t_start, 4), 'timeline': str(work / 'timeline.json'), 'spec': spec['file'],
-              'edit': str(work / 'edit.json'), 'holds': holds, 'crossfades': [round(v, 3) for v in xf.values()], 'graphics': len(specs),
+              'edit': str(work / 'edit.json'), 'geometry': str(work / 'geometry.json'), 'holds': holds, 'crossfades': [round(v, 3) for v in xf.values()], 'graphics': len(specs),
               'layout_check': checked}
     if not make:
         (work / 'edit.json').write_text(json.dumps(edit, indent=1))

@@ -1,0 +1,58 @@
+{
+  "kind": "package-set-records",
+  "record_set": "check-clip-scale-and-bitrate-tool-rows",
+  "what_this_is": "The Workshop row for the check-clip-scale-and-bitrate folder: a program that holds every clip of a cut to a cap on how far its picture is enlarged and a floor on its source's bit rate.",
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:check-clip-scale-and-bitrate",
+        "label": "Check that no clip of my cut is enlarged too far or comes from a source of too low a bit rate (runs on your Mac)",
+        "job": "Before I publish a cut, make sure no clip is upscaled past my cap or cut from a low-quality source",
+        "description": "Reads geometry.json, which the cutter writes beside the edit (per clip: the source's width, height and bit rate, the crop box, the output box, the scale and the ken_burns zoom), and fails every clip whose effective scale is over max_scale or whose source bit rate is under min_source_mbps_1080p (scaled by the source's pixels over 1920 x 1080). Names each failed clip with its numbers. A source with no known bit rate fails.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "geometry",
+            "rule"
+          ],
+          "properties": {
+            "geometry": {
+              "type": "string",
+              "description": "Path of the cut's geometry.json (the cutter's result names it as `geometry`), or the geometry itself."
+            },
+            "rule": {
+              "type": "object",
+              "description": "{ max_scale, min_source_mbps_1080p }, read from the person's required-checks row no-upscaled-low-quality-sources."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "{ verdict: pass|fail, clips, failed: [{clip, source, reasons, effective_scale, source_mbps, floor_mbps, source_width, source_height}], worst_scale } or { error }."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url)"
+          ],
+          "run": "python3 -I tools/check-clip-scale-and-bitrate/do-work/check_clip_quality.py < {request}",
+          "needs": [
+            "a Mac",
+            "python"
+          ],
+          "say": "Runs on the person's own Mac from the root of the Workshop checkout. Read verdict and failed: each failed clip's reasons give its numbers."
+        },
+        "maker": "maker:check-clip-scale-and-bitrate",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "Built for the required check no-upscaled-low-quality-sources; the numbers come from the cutter's clip_geometry.py"
+        }
+      }
+    }
+  ]
+}

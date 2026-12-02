@@ -635,6 +635,26 @@ class World(unittest.TestCase):
         lines = (Path(req['scratch']) / 'kept.log').read_text().splitlines()
         self.assertEqual(sorted(line.split('\t')[1] for line in lines[-len(kept):]), sorted(k['path'] for k in kept), 'kept at once, every one logged')
 
+    def test_2d_the_edit_records_each_clips_source_crop_output_scale_and_bitrate(self):
+        req = self.fresh('geometry')
+        run_tool('voice-lines', req)
+        code, out = run_tool('lay-out', req, 'chain-fixture')
+        self.assertEqual(code, 0, out)
+        made = out['result']
+        geometry = json.loads(Path(made['geometry']).read_text())
+        edit = json.loads(Path(made['edit']).read_text())
+        W, H = geometry['frame']['width'], geometry['frame']['height']
+        self.assertEqual([c['id'] for c in geometry['clips']], [s['id'] for s in edit['spine']['segments'] if s.get('source')])
+        row = geometry['clips'][0]
+        sw, sh = row['source_width'], row['source_height']
+        self.assertEqual(row['crop'], {'x': 0.0, 'y': 0.0, 'w': float(sw), 'h': float(sh)}, 'nothing is cropped')
+        self.assertAlmostEqual(row['scale'], min(W / sw, H / sh), places=3, msg='the cutter fits a picture inside the frame')
+        self.assertAlmostEqual(row['output']['w'], sw * row['scale'], delta=0.01)
+        self.assertGreater(row['source_mbps'], 0)
+        self.assertEqual(row['effective_scale'], round(row['scale'] * row['zoom'], 4))
+        stand_in = [c for c, s in zip(geometry['clips'], [s for s in edit['spine']['segments'] if s.get('source')]) if s.get('ken_burns')]
+        self.assertTrue(all(c['zoom'] > 1 for c in stand_in))
+
     def test_2c_a_write_outside_the_run_scratch_or_a_refused_keep_stops_the_cut(self):
         req = self.fresh('outside')
         elsewhere = tempfile.TemporaryDirectory()

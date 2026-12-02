@@ -1,0 +1,136 @@
+{
+  "drafted_from": "tool row in tools/check-clip-scale-and-bitrate/what-this-tool-does-and-how-to-run-it.json, do-work/check_clip_quality.py and test/test_check_clip_quality.py",
+  "start_here": "Say to your AI: \"Check that no clip of my cut is enlarged more than 1.25 times or comes from a source under 4 Mbps, using its geometry.json.\"",
+  "lists": [
+    {
+      "list": "list:piece-required-checks",
+      "label": "Checks a piece must pass",
+      "row_type": "record:piece-required-check",
+      "holds": "One row per check a made piece must pass before it is published, with the numbers it is judged by.",
+      "fields": [
+        {
+          "id": "kind",
+          "kind": "text",
+          "label": "Kind of piece",
+          "alike": [
+            "format",
+            "type"
+          ]
+        },
+        {
+          "id": "check_id",
+          "kind": "text",
+          "label": "Check",
+          "alike": [
+            "name",
+            "rule"
+          ]
+        },
+        {
+          "id": "required",
+          "kind": "checkbox",
+          "label": "Required",
+          "alike": [
+            "must pass",
+            "blocking"
+          ]
+        },
+        {
+          "id": "threshold",
+          "kind": "long-text",
+          "label": "Numbers (JSON)",
+          "alike": [
+            "limits",
+            "bar",
+            "settings"
+          ]
+        }
+      ],
+      "example_rows": [
+        {
+          "id": "no-upscaled-low-quality-sources",
+          "values": {
+            "kind": "Video",
+            "check_id": "no-upscaled-low-quality-sources",
+            "required": true,
+            "threshold": "{\"max_value\":\"1.25\",\"bar\":{\"min_source_mbps_1080p\":4}}"
+          }
+        },
+        {
+          "id": "breath-between-cuts",
+          "values": {
+            "kind": "Video",
+            "check_id": "breath-between-cuts",
+            "required": true,
+            "threshold": "{\"min_value\":\"0.3\"}"
+          }
+        }
+      ],
+      "alike": [
+        "a publishing checklist",
+        "a QA checklist spreadsheet",
+        "a video review form"
+      ]
+    }
+  ],
+  "workflows": [],
+  "tools": [
+    "tool:check-clip-scale-and-bitrate",
+    "tool:pour-example-rows-into-my-list"
+  ],
+  "instructions": [
+    "1. Have the cut's geometry.json (the cutter's result names it as `geometry`) and the required-checks row with its two numbers.",
+    "2. Say the line in start_here. Your AI builds the request with geometry and rule and runs the command in the tool row.",
+    "3. Read the answer: verdict, and for each failed clip its reasons with its numbers (enlargement, source size, bit rate, floor).",
+    "4. On fail, cut the clip from a larger or better source, or crop less, and build the cut again."
+  ],
+  "worked_examples": [
+    {
+      "title": "A small source enlarged past the cap",
+      "ask": "Check my cut's clips for upscaling and low bit rate.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:check-clip-scale-and-bitrate"
+          }
+        }
+      },
+      "given": "A geometry.json with clip 07 from a 1480x832 source at 9 Mbps shown at an effective scale of 1.3, and clip 00 from a 3840x2160 source at 50 Mbps at 0.5. Rule {\"max_scale\": 1.25, \"min_source_mbps_1080p\": 4}. Run: python3 -I tools/check-clip-scale-and-bitrate/do-work/check_clip_quality.py < request.json",
+      "hands_back": "{\"verdict\":\"fail\",\"clips\":2,\"failed\":[{\"clip\":\"07\",\"reasons\":[\"clip 07 is enlarged 1.3x (at most 1.25x): its 1480x832 source is spread over 1920x1080 pixels\"],\"effective_scale\":1.3,...}],\"worst_scale\":{\"clip\":\"07\",\"effective_scale\":1.3}}: clip 00 passes."
+    }
+  ],
+  "pour": {
+    "tool": "tool:pour-example-rows-into-my-list",
+    "least_coverage": 0.8,
+    "how": "Name the list you already keep for the same job and read its fields and row type from your own store. Run tool:pour-example-rows-into-my-list with that list as into and this kit list as kit_list: it matches each kit field to one of yours, pours nothing under 80% and names the fields with no home, and otherwise answers the example rows to keep beside your own.",
+    "example": {
+      "kit_list": "list:piece-required-checks",
+      "into": {
+        "list": "list:my-publish-checks",
+        "row_type": "record:publish-check",
+        "fields": [
+          {
+            "id": "format",
+            "label": "Format"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          },
+          {
+            "id": "blocking",
+            "label": "Blocking"
+          },
+          {
+            "id": "limits",
+            "label": "Limits"
+          }
+        ]
+      },
+      "field_map": {}
+    }
+  }
+}
