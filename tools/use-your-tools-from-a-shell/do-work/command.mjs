@@ -893,7 +893,7 @@ export async function carryThisComputer(context, { rules = settings, home = home
     label: rules.carry.label, way, relay_host: { id: 'site', hostname: new URL(site).hostname },
     computer_id: Buffer.from(blake3(new TextEncoder().encode(key.public))).toString('hex').slice(0, 16), local_port: Number(listen.split(':').at(-1)),
     values: { public_key: key.public, have: JSON.stringify(haveOf(engine.report, await readOffers(listen))) }, credential_command: [...self, 'print-the-carrier-key-on-descriptor-3'],
-    announce: { argv: [...self, 'run-an-engine-operation', '--origin', site, '--address', announce.address, announce.method, announce.input], every_seconds: announce.every_seconds, settle_seconds: announce.settle_seconds, gives: announce.gives },
+    announce: { argv: [...self, 'run-an-engine-operation', '--origin', site, '--address', announce.address, announce.method, announce.input], every_seconds: announce.every_seconds, gives: announce.gives },
   }, state);
 }
 

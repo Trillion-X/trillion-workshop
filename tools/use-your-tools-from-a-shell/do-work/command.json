@@ -757,7 +757,6 @@
       "method": "computers:announce",
       "input": "{\"computer_id\": \"{computer_id}\", \"public_key\": \"{public_key}\", \"salt\": \"{salt}\", \"carried\": {carried}, \"have\": {have}}",
       "every_seconds": 60,
-      "settle_seconds": 3,
       "gives": {
         "remote_port": "port",
         "certificate": "certificate",

@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { WAYS, copyCarrier, ensureProgram, keptKey, makeKey, installCarrier, pickArtifact, portFor, removeCarrier, renderClient, renderMeetingPoint, serveCarrier, valuesFor } from '../do-work/carry-a-computer.mjs';
+import { WAYS, copyCarrier, ensureProgram, keptKey, localTime, makeKey, installCarrier, pickArtifact, portFor, removeCarrier, renderClient, renderMeetingPoint, serveCarrier, valuesFor } from '../do-work/carry-a-computer.mjs';
 
 const relayHost = { id: 'relay-example', hostname: 'relay.example.test', params: { control_port: 2333, ssh_port: 22, host_key: 'ssh-ed25519 AAAAEXAMPLE' } };
 const way = id => WAYS.find(row => row.id === id);
@@ -216,8 +216,8 @@ test('a carrier the meeting point gives a port and a certificate asks first, the
   const state = folder(t);
   const answer = { port: 31337, seconds: 120, certificate: 'CERTIFICATE port-31337' };
   const config = { way: way('ssh-certificate'), relay_host: relayHost, computer_id: 'mac-1', local_port: 9000, values: { public_key: 'ssh-ed25519 AAAAPUB carrier' },
-    announce: { argv: ['/bin/announce', '{"computer_id": "{computer_id}", "public_key": "{public_key}", "salt": "{salt}", "carried": {carried}}'], every_seconds: 0.05, settle_seconds: 0.03, gives: { remote_port: 'port', certificate: 'certificate' } } };
-  const asked = [], dialed = [], written = [];
+    announce: { argv: ['/bin/announce', '{"computer_id": "{computer_id}", "public_key": "{public_key}", "salt": "{salt}", "carried": {carried}}'], every_seconds: 0.05, gives: { remote_port: 'port', certificate: 'certificate' } } };
+  const asked = [], dialed = [], written = [], rows = [];
   const controller = new AbortController();
   let answers = [null, answer, answer, null];
   const spawnImpl = (exe, argv, options) => {
@@ -232,13 +232,19 @@ test('a carrier the meeting point gives a port and a certificate asks first, the
     const dir = argv[argv.indexOf('-i') + 1].replace(/\/identity$/, '');
     written.push(readFileSync(join(dir, 'identity-cert.pub'), 'utf8'));
     child.kill = () => { killed += 1; setTimeout(() => { child.emit('exit', 143); controller.abort(); }, 1); };
+    // The client takes a while to be admitted, then says it holds its port in two pieces, as a stream may cut a line.
+    setTimeout(() => { child.stderr.write('debug1: Authenticated to meeting-point\ndebug1: remote forward success '); }, 30);
+    setTimeout(() => { child.stderr.write('for: listen 127.0.0.1:31337, connect 127.0.0.1:9000\n'); }, 60);
     return child;
   };
   let killed = 0;
-  await serveCarrier(config, { credential: async () => 'PRIVATE', state, spawnImpl, wait: async () => {}, signal: controller.signal });
+  await serveCarrier(config, { credential: async () => 'PRIVATE', state, spawnImpl, wait: async () => {}, signal: controller.signal, report: row => rows.push(row) });
   assert.deepEqual(asked[0], ['{"computer_id": "mac-1", "public_key": "ssh-ed25519 AAAAPUB carrier", "salt": "", "carried": false}']);
   assert.deepEqual(asked[1], ['{"computer_id": "mac-1", "public_key": "ssh-ed25519 AAAAPUB carrier", "salt": "1", "carried": false}'], 'a refused try moves to another salt');
   assert.ok(asked[2][0].endsWith('"carried": true}'), 'carried is said only once the client held its port');
+  assert.equal(asked.length >= 3 && rows.find(row => row.carried)?.after_ms >= 60, true, 'and not before the client said it holds it, however long that took');
+  const ended = rows.find(row => row.ended && row.why === 'the meeting point refused the carried announcement');
+  assert.ok(ended && ended.held_ms >= 60, 'an ended client says why and how long it ran');
   assert.ok(killed >= 1, 'a refused renewal ends the client (nothing else stops it here)');
   assert.equal(dialed.length, 1, 'no dialing until the meeting point answered');
   assert.ok(dialed[0].includes('127.0.0.1:31337:127.0.0.1:9000'), 'the given port, not a local hash');
@@ -250,7 +256,7 @@ test('a client that ignores the ask to end is made to end end_seconds later', as
   const state = folder(t);
   const answer = { port: 31337, seconds: 120, certificate: 'CERTIFICATE port-31337' };
   const config = { way: way('ssh-certificate'), relay_host: relayHost, computer_id: 'mac-1', local_port: 9000, values: { public_key: 'ssh-ed25519 AAAAPUB carrier' }, end_seconds: 0.05,
-    announce: { argv: ['/bin/announce', '{"carried": {carried}}'], every_seconds: 10, settle_seconds: 0.01, gives: { remote_port: 'port', certificate: 'certificate' } } };
+    announce: { argv: ['/bin/announce', '{"carried": {carried}}'], every_seconds: 10, gives: { remote_port: 'port', certificate: 'certificate' } } };
   const controller = new AbortController();
   const answers = [answer, null];
   const signals = [];
@@ -262,6 +268,7 @@ test('a client that ignores the ask to end is made to end end_seconds later', as
       return child;
     }
     child.kill = signal => { signals.push(signal); if (signal === 'SIGKILL') setTimeout(() => { child.emit('exit', null); controller.abort(); }, 1); };
+    setTimeout(() => child.stderr.write('debug1: remote forward success for: listen 127.0.0.1:31337, connect 127.0.0.1:9000\n'), 5);
     return child;
   };
   await serveCarrier(config, { credential: async () => 'PRIVATE', state, spawnImpl, wait: async () => {}, signal: controller.signal });
@@ -367,4 +374,19 @@ test('an announcement reads the computer have fresh from its own engine each tim
   const own = await freshValues({ argv: [], fresh: { have: { url: 'http://127.0.0.1:{local_port}/other', field: 'have' } } }, values, { fetchJson: engine({ doors: [{ name: 'gpu', port: 1 }] }) });
   assert.equal(asked.at(-1), 'http://127.0.0.1:8788/other');
   assert.deepEqual(JSON.parse(own.have), { doors: [{ name: 'gpu', port: 1 }] });
+});
+
+test('a carrier log line says when, in this computer\'s own time zone with its offset', () => {
+  const at = new Date('2026-12-02T17:21:53.120Z');
+  const said = localTime(at);
+  assert.match(said, /^2026-12-0[23]T\d\d:\d\d:53\.120[+-]\d\d:\d\d$/);
+  const [, sign, hours, minutes] = said.match(/([+-])(\d\d):(\d\d)$/);
+  const offset = (sign === '-' ? -1 : 1) * (Number(hours) * 60 + Number(minutes));
+  assert.equal(new Date(`${said.slice(0, 23)}Z`).getTime() - offset * 60000, at.getTime(), 'the time and offset name the same moment');
+});
+
+test('a carrier whose meeting point gives the port refuses a way that cannot say it holds it', async t => {
+  const config = { way: { ...way('ssh-certificate'), client: { ...way('ssh-certificate').client, holds_port_when: undefined } }, relay_host: relayHost, computer_id: 'mac-1', local_port: 9000,
+    values: { public_key: 'ssh-ed25519 AAAAPUB carrier' }, announce: { argv: ['/bin/announce', '{}'], every_seconds: 10, gives: { remote_port: 'port' } } };
+  await assert.rejects(serveCarrier(config, { credential: async () => 'PRIVATE', state: folder(t), spawnImpl: () => { throw new Error('nothing runs'); } }), /holds_port_when/);
 });

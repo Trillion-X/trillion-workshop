@@ -167,6 +167,7 @@ export async function serveCarrier(given, { credential, state, have = here(), sp
   const { way } = config;
   const exe = await ensureProgram(way.client.program, { have, state, fetchBytes, run });
   const gives = config.announce?.gives;
+  if (gives && !way.client.holds_port_when) throw new Error(`way ${way.id}: a meeting point that gives the port needs client.holds_port_when, the line the client writes once it holds it`);
   // A try that failed (the meeting point refused the port, or the client ended before it was carried) moves to another salt,
   // so a port that collides with another person's is left for the next one the meeting point derives.
   let failed = 0;
@@ -183,7 +184,7 @@ export async function serveCarrier(given, { credential, state, have = here(), sp
       const given = answer && Object.entries(gives).map(([name, field]) => [name, answer[field]]);
       if (!given || given.some(([, value]) => value === undefined || value === null)) {
         failed += 1;
-        report({ way: way.id, ended: true, exit_code: null, said: 'the meeting point did not answer the announcement' });
+        report({ way: way.id, ended: true, exit_code: null, why: 'the meeting point did not answer the announcement', held_ms: 0, said: '' });
         if (!signal?.aborted) await wait(2000);
         continue;
       }
@@ -195,40 +196,53 @@ export async function serveCarrier(given, { credential, state, have = here(), sp
     try {
       const { files, argv } = renderClient(way, values, { secret, dir });
       for (const file of files) writeFileSync(join(dir, file.name), file.text, { mode: file.mode });
+      const started = Date.now();
       const child = spawnImpl(exe, argv, { stdio: ['ignore', 'ignore', 'pipe'] });
       // While the carrier runs, the meeting point is told whose computer is at this port (`announce`, with {remote_port} and
       // {carried} filled) every `every_seconds`, so the announcement lasts only while carried. One the meeting point answers
-      // (`gives`) is first told once the client has held its port for `settle_seconds`, and a refused one ends the client: a
-      // computer is never announced at a port it does not hold.
+      // (`gives`) is first told when the client says it holds its port (the way's `client.holds_port_when`, a line the client
+      // writes on its error stream), and a refused one ends the client: a computer is never announced at a port it does not
+      // hold. Until Dec 2 2026 it was told a fixed 3 s after the client started: the meeting point's ssh took 4 s or more to
+      // admit a client that day, so the meeting point looked through a forward not yet made, refused the announcement, and the
+      // carrier ended the client it had just started, every 7 s for minutes (9:43-9:47 and 11:15-11:21 AM CST).
       let carried = false;
+      let why = 'the client exited';
       const timers = [];
       // A client is asked to end, and made to end `end_seconds` later if it has not (one whose forward stopped passing
       // anything on ignored the ask for twenty minutes on Nov 19 2026).
       let exited = false;
-      const end = () => {
+      const end = reason => {
         if (exited) return;
+        why = reason;
         child.kill('SIGTERM');
         timers.push(setTimeout(() => { if (!exited) child.kill('SIGKILL'); }, (config.end_seconds ?? 10) * 1000));
       };
       const announce = async () => {
         const argv = await announceArgv(true);
         if (!gives) { spawnImpl(argv[0], argv.slice(1), { stdio: 'ignore' }).on?.('error', () => {}); return; }
-        answerOf(spawnImpl, argv).then(answer => { if (answer) carried = true; else end(); });
+        answerOf(spawnImpl, argv).then(answer => {
+          if (!answer) { end('the meeting point refused the carried announcement'); return; }
+          if (!carried) report({ way: way.id, carried: true, port: values.remote_port, after_ms: Date.now() - started });
+          carried = true;
+        });
       };
-      if (config.announce) {
-        const every = () => timers.push(setInterval(announce, config.announce.every_seconds * 1000));
-        if (gives) timers.push(setTimeout(() => { announce(); every(); }, (config.announce.settle_seconds ?? 3) * 1000));
-        else { announce(); every(); }
-      }
+      const every = () => timers.push(setInterval(announce, config.announce.every_seconds * 1000));
+      if (config.announce && !gives) { announce(); every(); }
       child.once('exit', () => { exited = true; timers.forEach(timer => clearInterval(timer)); });
-      const abort = end;
+      const abort = () => end('the carrier was stopped');
       signal?.addEventListener('abort', abort, { once: true });
-      let said = '';
-      child.stderr.on('data', bytes => { if (said.length < 4096) said += bytes.toString().slice(0, 4096 - said.length); });
+      // The client's last 4096 bytes are kept, so the line it ended with is said; the port is held once `holds` is heard.
+      const holds = way.client.holds_port_when;
+      let said = '', held = false;
+      child.stderr.on('data', bytes => {
+        said = (said + bytes.toString()).slice(-4096);
+        if (gives && !held && said.includes(holds)) { held = true; announce(); every(); }
+      });
       const code = await new Promise(resolveExit => { child.once('error', () => resolveExit(null)); child.once('exit', resolveExit); });
       signal?.removeEventListener('abort', abort);
       if (gives && !carried) failed += 1;
-      report({ way: way.id, ended: true, exit_code: code, said: said.trim().split('\n').at(-1) ?? '' });
+      const last = said.trim().split('\n').filter(line => !line.startsWith('debug1: ')).at(-1) ?? '';
+      report({ way: way.id, ended: true, exit_code: code, why, held_ms: Date.now() - started, said: last });
     } finally { rmSync(dir, { recursive: true, force: true }); }
     if (!signal?.aborted) await wait(2000);
   }
@@ -311,6 +325,14 @@ export function removeCarrier(config, state, { have = here(), rows = INIT_ROWS, 
   return removeUnit(carrierUnit(config, state, join(state, 'carrier')), { have, rows, run, pause, now });
 }
 
+/** `date` as ISO 8601 in this computer's own time zone, with its offset (2026-12-02T11:21:53.120-06:00): a log line a person
+ * reads in their local time, and a machine reads exactly. */
+export function localTime(date = new Date()) {
+  const offset = -date.getTimezoneOffset();
+  const two = number => String(Math.trunc(Math.abs(number))).padStart(2, '0');
+  return `${new Date(date.getTime() + offset * 60000).toISOString().slice(0, 23)}${offset < 0 ? '-' : '+'}${two(offset / 60)}:${two(offset % 60)}`;
+}
+
 export async function runCLI(argv = process.argv.slice(2)) {
   const [command, ...rest] = argv;
   const out = value => process.stdout.write(`${JSON.stringify(value)}\n`);
@@ -318,7 +340,7 @@ export async function runCLI(argv = process.argv.slice(2)) {
     const config = JSON.parse(readFileSync(rest[0], 'utf8'));
     const stop = new AbortController();
     for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => stop.abort());
-    await serveCarrier(config, { credential: config.credential_command ? credentialFrom(config.credential_command) : undefined, state: config.state, signal: stop.signal, report: row => process.stderr.write(`${JSON.stringify(row)}\n`) });
+    await serveCarrier(config, { credential: config.credential_command ? credentialFrom(config.credential_command) : undefined, state: config.state, signal: stop.signal, report: row => process.stderr.write(`${JSON.stringify({ at: localTime(), ...row })}\n`) });
   } else if (command === 'install' && rest.length === 2) out(installCarrier(JSON.parse(readFileSync(rest[0], 'utf8')), resolve(rest[1])));
   else if (command === 'remove' && rest.length === 2) out(removeCarrier(JSON.parse(readFileSync(rest[0], 'utf8')), resolve(rest[1])));
   else if (command === 'render-meeting-point' && rest.length === 0) {
