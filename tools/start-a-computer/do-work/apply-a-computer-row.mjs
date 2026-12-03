@@ -422,6 +422,16 @@ async function applyHeld(request, { dryRun, plan }, deps, hold) {
   const problems = [];
   try {
     await hold?.check();
+    // A hold taken back after a loss (hold-a-computer-row.mjs) proves no one holds the row now, not that no one changed it in the
+    // gap: the row is read again and must be what this apply read, whether or not this apply changes it. The row write below
+    // also only succeeds on the row as it was read, but an apply that changes nothing writes nothing.
+    if (hold?.retaken?.length) {
+      const { computer: now } = await deps.store.read(row.name);
+      if (!isDeepStrictEqual(now, computer)) {
+        const gaps = hold.retaken.map(({ lost_at, cause, retaken_at }) => `lost at ${lost_at} (${cause}), taken back at ${retaken_at}`).join('; ');
+        throw refused(`the ${row.name} row changed while the hold was lost (${gaps}); nothing was written or applied. Read it again and redo the edit.`);
+      }
+    }
     written = changed && (await deps.store.write(row.name, row)).read_back_equal === true;
     if (changed && !written) throw new Error('the database did not read back what was written; no apply was run.');
     if (request.links) put = setLinks(placed(request.links.folder), Object.fromEntries(Object.entries(request.links.set).map(([name, target]) => [name, placed(target)])));
@@ -484,6 +494,7 @@ async function applyHeld(request, { dryRun, plan }, deps, hold) {
     summary: {
       computer: row.name, workshop_commit: request.workshop_commit, workshop_check: workshopCheck, row_written: written, ...putBack, ...refusal,
       ...(hold && { row_held_since: hold.holder.since }),
+      ...(hold?.retaken?.length && { row_hold_retaken: hold.retaken }),
       started: timeOf(started), ended: timeOf(ended), apply_exit: code,
       ...(code === SWITCH_UNCONFIRMED && { apply_outcome: 'slot_switch_unconfirmed' }),
       ...(request.links && { links: code === 1 || code === 2 ? 'put back' : 'set' }),

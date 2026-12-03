@@ -363,3 +363,47 @@ test('one beat at a time: a beat still waiting for its answer is not sent again'
   waiting.shift()();
   await held.release();
 });
+
+// An apply whose hold is lost while its probe starts (the gap the computer's plan makes), with a row store whose row `during`
+// may change in that gap, as another apply of the row would.
+async function applyLosingItsHold(t, during) {
+  const { mkdirSync, rmSync } = await import('node:fs');
+  mkdirSync('/tmp/row-box-gap-test', { recursive: true });
+  t.after(() => rmSync('/tmp/row-box-gap-test', { recursive: true, force: true }));
+  const db = database();
+  const { deps } = applyWorld(db);
+  let stored = { _what: 'x', name: 'box-gap', address: '192.0.2.7', os: 'linux', arch: 'x86_64', runs: { units: [] } };
+  const writes = [], applies = [];
+  deps.store = {
+    read: async () => ({ computer: structuredClone(stored), siteSetting: null }),
+    write: async (name, computer) => { writes.push(computer); stored = structuredClone(computer); return { read_back_equal: true }; },
+  };
+  deps.holdRow = name => holdComputerRow(name, { connect: db.connect, holder: holder(`apply of ${name}`), timers: handTimers(), now: db.now });
+  const startProbe = deps.startProbe;
+  deps.startProbe = async options => {
+    db.pass(7 * 60_000, QUIET);
+    stored = during(stored);
+    return startProbe(options);
+  };
+  deps.runApply = async () => { applies.push(1); return { exit: 0, receipt: { row_apply_protocol: 1, written: [], restarted: [] } }; };
+  const run = applyARow({ computer: 'box-gap', workshop_commit: COMMIT, edits: [{ at: 'os', to: 'linux' }] }, {}, deps);
+  return { run, writes, applies, db };
+}
+
+test('a hold taken back after a loss refuses when the row changed in the gap, and writes and applies nothing', async t => {
+  const { run, writes, applies, db } = await applyLosingItsHold(t, row => ({ ...row, address: '192.0.2.8' }));
+  await assert.rejects(run, error => {
+    assert.match(error.message, /^the box-gap row changed while the hold was lost \(lost at 2026-12-03T08:23:00\.000Z \(read ECONNRESET\), taken back at 2026-12-03T08:23:00\.000Z\); nothing was written or applied\. Read it again and redo the edit\.$/);
+    return true;
+  });
+  assert.deepEqual([writes.length, applies.length], [0, 0]);
+  assert.equal(db.locks.size, 0, 'the hold was given back');
+});
+
+test('a hold taken back after a loss goes on when the row is as it was read, and says it was taken back', async t => {
+  const { run, writes, applies } = await applyLosingItsHold(t, row => row);
+  const { code, summary } = await run;
+  assert.equal(code, 0);
+  assert.deepEqual([writes.length, applies.length], [1, 1]);
+  assert.deepEqual(summary.row_hold_retaken.map(({ cause }) => cause), ['read ECONNRESET']);
+});
