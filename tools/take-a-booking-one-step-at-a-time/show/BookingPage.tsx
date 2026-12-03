@@ -291,7 +291,8 @@ export function View({ page, title, timezone, duration_minutes, questions, words
     else if (step === CONFIRM && chosen) setScreen({ kind: 'confirm', slot: chosen });
   };
   const names = [words.welcome_step, words.email_step, ...questions.map(item => stepNameOf(answers.find(({ next }) => next.position === item.position)?.next.prompt ?? item.prompt)), words.review_step, words.time_step, words.confirm_step];
-  const pieces: Pieces = { count, names, reached, onJump: screen.kind === 'booked' ? undefined : jump };
+  const bookingEnded = screen.kind === 'booked' || screen.kind === 'cancel-confirm' || screen.kind === 'cancelled';
+  const pieces: Pieces = { count, names, reached, onJump: bookingEnded ? undefined : jump };
 
   const sendAnswer = (given: Answer) => {
     if (!sending && screen.kind === 'question') asking.send(screen.next.question, given);
