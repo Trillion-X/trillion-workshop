@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { checkStoredRows } from '../do-work/check-stored-workflow-rows.mjs';
-import { operation } from '../do-work/read-stored-rows.mjs';
+import { definitionsOf, listPlaces, operation } from '../do-work/read-stored-rows.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = execFileSync('git', ['-C', here, 'rev-parse', '--show-toplevel']).toString().trim();
@@ -170,14 +170,15 @@ wfTest('rows are read through every computer\'s pin, one place per database, and
   assert.deepEqual(first.failing.map(row => row.recipe), ['workflow:send', 'workflow:broken']);
   const fetches = () => readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line))
     .filter(call => call.method === 'tools:run' && call.input.input.statements[0].sql.startsWith('select md5'));
-  assert.equal(fetches().length, 2);
+  // Two fetches by md5 for the rows as listed, one more for the row that changed while it was read.
+  assert.equal(fetches().length, 3);
   // Every call meets its computer by pin and only reads: each call is then rollback.
   for (const call of readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line))) {
     assert.ok(call.pin);
     if (call.method === 'tools:run') assert.equal(call.input.input.then, 'rollback');
   }
   const second = await checkStoredRows(input);
-  assert.equal(fetches().length, 2, 'a second run fetches no definition it keeps');
+  assert.equal(fetches().length, 3, 'a second run fetches no definition it keeps');
   assert.deepEqual(second.failing, first.failing);
   // With the kept roads, a run reads only the road of each place that held rows: no secrets:names, two listings.
   const before = readFileSync(log, 'utf8').trim().split('\n').length;
@@ -205,14 +206,14 @@ wfTest('a definition longer than one page is read in parts by its md5, and a lon
     judge_with: [{ label: 'now', wf: WF }], keep_folder: join(keep, 'long') });
   assert.deepEqual(answer.rows.map(row => [row.recipe, row.pass, row.md5]), [
     ['workflow:long', true, createHash('md5').update(long(1)).digest('hex')],
-    ['workflow:short', true, createHash('md5').update(JSON.stringify(V17)).digest('hex')],
-    ['workflow:long-while-read', true, createHash('md5').update(long(3)).digest('hex')]]);
+    ['workflow:long-while-read', true, createHash('md5').update(long(3)).digest('hex')],
+    ['workflow:short', true, createHash('md5').update(JSON.stringify(V17)).digest('hex')]]);
   const statements = readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line))
     .filter(call => call.method === 'tools:run').flatMap(call => call.input.input.statements);
-  // Every part asks at most 64 Ki characters; no page asks for a text longer than 256 KiB.
+  // Every part asks at most 50,000 characters; no page asks for a text longer than 256 KiB.
   const parts = statements.filter(statement => statement.sql.startsWith('select substr'));
-  assert.ok(parts.length >= 2 * Math.ceil(long(1).length / (64 * 1024)), `${parts.length} parts`);
-  assert.ok(parts.every(statement => statement.params[2] === 64 * 1024));
+  assert.ok(parts.length >= 2 * Math.ceil(long(1).length / (50_000)), `${parts.length} parts`);
+  assert.ok(parts.every(statement => statement.params[2] === 50_000));
   const pages = statements.filter(statement => statement.sql.startsWith('select md5'));
   assert.deepEqual(pages.map(statement => statement.params[0]), [[createHash('md5').update(JSON.stringify(V17)).digest('hex')]]);
 });
@@ -364,4 +365,35 @@ wfTest('judge_with reads a placed copy\'s HEAD when it runs, and records a compu
 test('answer_paths reads the cards at a Workshop commit, so a judge naming none is refused', async () => {
   await assert.rejects(checkStoredRows({ judge_with: [{ label: 'now', wf: '/bin/sh' }], keep_folder: keep, answer_paths: true,
     rows: [{ recipe: 'workflow:fixed', definition: V17 }] }), /answer_paths reads the cards at a Workshop commit, and now names none/);
+});
+
+// Dec 2 2026, 11:40 PM CST: every read was refused as `reply_too_large`: 3,220 rows listed in one answer, 6 MB pages of
+// definitions, and one definition of 1.2 MB as JSON. The stand-in refuses any statement whose rows pass reply_limit.
+test('every answer stays under the reply limit: a long listing in keyset pages, many small rows, one row far over the limit', async () => {
+  const world = join(keep, 'big-world.json');
+  const log = join(keep, 'big-calls.jsonl');
+  // Recipe names of 2,000 characters: a listing page holds about 140 of them, so 420 rows take three pages and more.
+  const small = Array.from({ length: 420 }, (_, at) => ({ recipe: `workflow:small-${String(at).padStart(4, '0')}-${'n'.repeat(2000)}`, text: JSON.stringify({ ...V17, version: at }) }));
+  // A definition whose JSON text is mostly escapes (quotes and newlines), four times the reply limit, so no slice length is a guess.
+  const huge = JSON.stringify({ ...V17, steps: V17.steps, note: 'a "quoted"\nline\t'.repeat(60_000) });
+  // A row whose wire size is just under what one fetch page holds, and one just over it.
+  const fits = JSON.stringify({ ...V17, note: 'x'.repeat(299_000 - 80 - 2 - JSON.stringify({ ...V17, note: '' }).length) });
+  const over = JSON.stringify({ ...V17, note: 'y'.repeat(300_000) });
+  const rows = [...small, { recipe: 'workflow:fits', text: fits }, { recipe: 'workflow:huge', text: huge }, { recipe: 'workflow:over', text: over }];
+  writeFileSync(world, JSON.stringify({ computers: { mac: ['big-connection'] }, roads: { 'mac/big-connection': 'one/big' }, databases: { 'one/big': { rows } }, reply_limit: 371_370 }));
+  process.env.FAKE_OP_WORLD = world;
+  process.env.FAKE_OP_LOG = log;
+  const input = { command: [process.execPath, join(here, 'fake-op.mjs')], computers: [{ pin: 'mac' }], judge_with: [{ label: 'now', wf: WF }], keep_folder: join(keep, 'big-read') };
+  const { places, unread } = await listPlaces({ command: input.command, computers: input.computers });
+  assert.deepEqual(unread, []);
+  assert.equal(places[0].rows.length, rows.length);
+  const read = await definitionsOf({ command: input.command, place: places[0], keep: input.keep_folder });
+  assert.equal(read.length, rows.length);
+  // Every row's text came back whole, byte for byte as the database holds it.
+  const held = new Map(rows.map(row => [row.recipe, row.text]));
+  for (const row of read) assert.equal(row.text, held.get(row.recipe), row.recipe);
+  const calls = readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line)).filter(call => call.method === 'tools:run');
+  const sql = call => call.input.input.statements[0].sql;
+  assert.ok(calls.filter(call => sql(call).startsWith('with r as')).length >= 3, 'the listing is read in pages');
+  assert.ok(calls.filter(call => sql(call).startsWith('select substr')).length >= 2 * 4, 'a definition over the budget is read in slices');
 });

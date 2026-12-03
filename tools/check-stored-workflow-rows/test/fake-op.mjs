@@ -8,8 +8,8 @@
 //    save_refuses: {recipe: words} (what its save-time triggers say to that row saved as a new one, named save-check/ + recipe)
 //    switches: {PIN: [wake]} answers wake:list {inputs: true, after?} two wakes a page, `next` the index after the page
 //    (an input that does not ask for inputs is refused); a database
+//    reply_limit: the most bytes one statement's rows may take as JSON (a statement over it is answered {error: 'reply_too_large'})
 //    and keeps nothing of an insert (every call ends in a rollback); a row's then_text is what it holds once it has been listed (a row changed while it is read)
-// A row's then_text may also be long, to be read in parts once it has changed.
 // Each SQL statement is recognised by its first words, as read-stored-rows.mjs sends them; every call is appended to the log
 // file FAKE_OP_LOG as one JSON line, so a test can count what was fetched.
 import { createHash } from 'node:crypto';
@@ -52,18 +52,33 @@ if (method === 'wake:list') {
       }
       // A row with then_text changes right after it is listed: the fetch and the read by recipe see then_text.
       const after = row => row.then_text ?? row.text;
-      // The read by recipe carries a text only when it is at most params[1] characters long, as the database's case says.
-      if (sql.includes('where recipe = any')) return { rows: database.rows.filter(row => params[0].includes(row.recipe)).map(row => ({ recipe: row.recipe, md5: md5(after(row)), bytes: String(after(row).length), body: after(row).length <= params[1] ? after(row) : null })) };
-      // substr(text, from, count) by md5, characters counted from 1 (the made-up texts are ASCII).
-      if (sql.startsWith('select substr')) return { rows: database.rows.filter(row => md5(after(row)) === params[0]).slice(0, 1).map(row => ({ part: after(row).slice(params[1] - 1, params[1] - 1 + params[2]) })) };
-      if (sql.startsWith('select recipe, md5')) {
-        // Only the first listing of the database sees the text before the change.
-        const listed = readFileSync(process.env.FAKE_OP_LOG, 'utf8').trim().split('\n').map(line => JSON.parse(line))
-          .filter(call => call.method === 'tools:run' && world.roads[`${call.pin}/${call.input.input.credential_name}`] === where
-            && call.input.input.statements.some(statement => statement.sql.startsWith('select recipe, md5'))).length;
-        return { rows: database.rows.map(row => { const now = listed > 1 ? after(row) : row.text; return { recipe: row.recipe, md5: md5(now), bytes: String(now.length) }; }) };
+      const wire = text => Buffer.byteLength(JSON.stringify(text));
+      const fields = (row, now) => ({ recipe: row.recipe, md5: md5(now), bytes: String([...now].length), wire: String(wire(now)) });
+      const first = call => call.method === 'tools:run' && world.roads[`${call.pin}/${call.input.input.credential_name}`] === where
+        && call.input.input.statements.some(statement => statement.sql.startsWith('with r as') && statement.params[0] === null);
+      let answer;
+      if (sql.startsWith('select recipe, md5') && sql.includes('any($1)')) answer = { rows: database.rows.filter(row => params[0].includes(row.recipe)).map(row => ({ ...fields(row, after(row)), more: false })) };
+      else if (sql.startsWith('with r as')) {
+        // The keyset page: rows after params[0] in recipe order while the costs before a row are under the budget (the first row always); only the first listing of the database sees the text before the change.
+        const listed = readFileSync(process.env.FAKE_OP_LOG, 'utf8').trim().split('\n').map(line => JSON.parse(line)).filter(first).length;
+        const rest = [...database.rows].sort((a, b) => (a.recipe < b.recipe ? -1 : 1)).filter(row => params[0] === null || row.recipe > params[0]);
+        const page = [];
+        let before = 0;
+        for (const row of rest) {
+          if (before >= params[1] && page.length) break;
+          const now = listed > 1 || params[0] !== null ? after(row) : row.text;
+          page.push({ ...fields(row, now), more: false });
+          before += Buffer.byteLength(JSON.stringify(row.recipe)) + 160;
+        }
+        if (page.length) page.forEach(row => { row.more = page.length < rest.length; });
+        answer = { rows: page };
+      } else if (sql.startsWith('select md5')) answer = { rows: database.rows.filter(row => params[0].includes(md5(after(row)))).map(row => ({ md5: md5(after(row)), body: after(row) })) };
+      else if (sql.startsWith('select substr')) answer = { rows: database.rows.filter(row => row.recipe === params[0]).map(row => ({ body: [...after(row)].slice(params[1] - 1, params[1] - 1 + params[2]).join('') })) };
+      if (answer) {
+        // What one door message carries (the real one is three times this: a session answers its rows twice, the text copy escaped again).
+        if (world.reply_limit && Buffer.byteLength(JSON.stringify(answer.rows)) > world.reply_limit) return { error: 'reply_too_large' };
+        return answer;
       }
-      if (sql.startsWith('select md5')) return { rows: database.rows.filter(row => params[0].includes(md5(after(row)))).map(row => ({ md5: md5(after(row)), body: after(row) })) };
       return { error: `the stand-in does not know ${sql}` };
     });
     say({ exit_code: 0, result: { rows } });
