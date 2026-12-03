@@ -10,7 +10,8 @@
 //   3. the face: Tailwind compiles exactly the class words of the Button's own files (bundled from ./index.ts, so every
 //      part it draws with is read) against Screen Look's theme and variants, the same theme the Workshop's web build uses.
 // Another site gives its own look and gets its own colours: nothing here is one site's.
-// usage: const css = await buttonFaceCss({ lookCss })   (lookCss: the site's look CSS, `:root{--button-primary-bg:...}`)
+// usage: const css = await buttonFaceCss({ lookCss, themeCss })
+// A copied Button can supply the Screen Look coss-workspace.css source as themeCss. The Workshop uses its sibling copy.
 import esbuild from 'esbuild';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -54,11 +55,15 @@ function declarationsOf(lookCss) {
 
 const namesRead = text => new Set([...text.matchAll(/var\(\s*(--[\w-]+)/g)].map(match => match[1]));
 
-export async function buttonFaceCss({ lookCss }) {
+export async function buttonFaceCss({ lookCss, themeCss }) {
   if (typeof lookCss !== 'string' || !lookCss.trim()) throw new TypeError("Give the site's look CSS: the face takes its colours from it.");
+  const screenLook = themeCss === undefined
+    ? readFileSync(path.join(here, '..', '..', '..', 'screen-look', 'show', 'coss-workspace.css'), 'utf8')
+    : themeCss;
+  if (typeof screenLook !== 'string' || !screenLook.trim()) throw new TypeError('Give the Screen Look theme source as CSS.');
+  const theme = themeOf(screenLook);
   const bundled = await esbuild.build({ bundle: true, entryPoints: [path.join(here, 'index.ts')], format: 'esm', jsx: 'automatic', logLevel: 'silent', packages: 'external', platform: 'neutral', write: false });
   const words = classWords(bundled.outputFiles[0].text);
-  const theme = themeOf(readFileSync(path.join(here, '..', '..', '..', 'screen-look', 'show', 'coss-workspace.css'), 'utf8'));
   const compiled = await compile(`@layer theme, base, components, utilities;\n@import "tailwindcss/theme" layer(theme);\n@tailwind utilities;\n${theme}`, {
     base: path.dirname(require.resolve('tailwindcss/package.json')),
     onDependency: () => {},

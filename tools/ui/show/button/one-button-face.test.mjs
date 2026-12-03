@@ -71,3 +71,13 @@ test("the face sheet is painted by the look it is given, and only the Button wea
   assert.match(other, /--button-primary-bg:#abcdef/, "another site's look gives its own colour");
   await assert.rejects(() => buttonFaceCss({ lookCss: '' }), /look CSS/);
 });
+
+test('a copied Button compiles against the Screen Look theme its project supplies', async () => {
+  const css = await buttonFaceCss({
+    lookCss: ':root{}',
+    themeCss: '@theme { --spacing: 7px; } .unrelated-part { padding: 23px; }',
+  });
+  assert.match(css, /--spacing:\s*7px/);
+  assert.doesNotMatch(css, /\.unrelated-part/);
+  await assert.rejects(() => buttonFaceCss({ lookCss: ':root{}', themeCss: '' }), /theme source/);
+});
