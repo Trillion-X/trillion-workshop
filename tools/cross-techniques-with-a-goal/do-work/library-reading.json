@@ -6,6 +6,7 @@
   "crossing_fields": ["mechanism", "operates_on", "needs", "produces", "from_medium"],
   "required": ["mechanism", "operates_on"],
   "page_rows": 400,
+  "statements_per_call": 200,
   "read_lanes": 3,
   "name_max_chars": 200,
   "words_max_chars": 600,

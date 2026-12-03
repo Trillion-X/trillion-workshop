@@ -23,7 +23,8 @@
 //   1. No source, table, field, person or goal is named here: the sources and goals are the caller's, how a row is read is
 //      DATA (library-reading.json), the crossing is cross.mjs with technique-conventions.json.
 //   2. Every row of every source is read (page by page until a page comes back short) and accounted for: a row holding
-//      the crossing fields is crossed; any other is listed in not_crossed with why. Never a sample.
+//      the crossing fields is crossed; a page the door refuses as reply_too_large is read again as half as many rows, and only the
+//      fields a row is read by (library-reading.json) are asked for; any other is listed in not_crossed with why. Never a sample.
 //   3. Each source's rows are kept by the source's content digest (its row count and the md5 of its rows, read in one
 //      query), the crossed rows by their content digest (BLAKE3 of the shaped rows and the vocabulary), and each crossing
 //      by the digest of those rows, its goal and its constraints: an unchanged source is not read again, the same library
@@ -63,25 +64,34 @@ export const commandOf = cli => (args, input) => {
   });
 };
 
+/** The door refuses an answer over its size limit with reply_too_large; asking again for the same rows cannot help. */
+export const isTooLarge = error => String(error?.message ?? error).includes('reply_too_large');
+
 /** One SQL read of the person's own database: { database, sql, pin? } -> rows. A read changes nothing, so one whose
  *  outcome the door could not tell (a lost answer) is asked again, up to three times. */
 export async function readRows({ database, sql, pin = null }, run) {
   let answer;
   for (let attempt = 1; ; attempt++) {
     try { answer = await run(['run-an-engine-operation', 'tools:run', '-', ...(pin ? ['--pin', pin] : [])], { tool: 'tool:run-sql-in-my-database', input: { database, sql } }); break; }
-    catch (error) { if (attempt >= 3) throw error; }
+    catch (error) { if (attempt >= 3 || isTooLarge(error)) throw error; }
   }
   const result = answer.result ?? answer;
   if (answer.error || result.error) throw new Error(`${database}: ${JSON.stringify(answer.error ?? result.error).slice(0, 300)}`);
   return result.rows ?? [];
 }
 
-/** One write to the person's own database, committed: { database, statements, pin? } -> the tool's answer. */
+/** One write to the person's own database, committed: { database, statements, pin? } -> the tool's answer. The SQL tool takes 1
+ *  to 200 statements a call, so the statements go 200 at a time, each batch committed; a statement writes only its own row's
+ *  fields, so a later batch failing leaves only whole rows written. */
 export async function writeRows({ database, statements, pin = null }, run) {
-  const answer = await run(['run-an-engine-operation', 'tools:run', '-', ...(pin ? ['--pin', pin] : [])], { tool: 'tool:run-sql-in-my-database', input: { database, statements, then: 'commit' } });
-  const result = answer.result ?? answer;
-  const refused = answer.error ?? result.error ?? (result.rows ?? []).find(row => row?.error)?.error;
-  if (refused) throw new Error(`${database}: ${JSON.stringify(refused).slice(0, 300)}`);
+  const all = statements ?? [];
+  let result = { rows: [] };
+  for (let at = 0; at < all.length; at += READING.statements_per_call) {
+    const answer = await run(['run-an-engine-operation', 'tools:run', '-', ...(pin ? ['--pin', pin] : [])], { tool: 'tool:run-sql-in-my-database', input: { database, statements: all.slice(at, at + READING.statements_per_call), then: 'commit' } });
+    result = answer.result ?? answer;
+    const refused = answer.error ?? result.error ?? (result.rows ?? []).find(row => row?.error)?.error;
+    if (refused) throw new Error(`${database}: ${JSON.stringify(refused).slice(0, 300)}`);
+  }
   return result;
 }
 
@@ -128,13 +138,34 @@ export async function sourceRows(source, { read, reading = READING, cacheFolder 
   return rows;
 }
 
+/** The row's own fields the reading needs (its id, name, words and crossing fields), never the rest of the row. */
+const wantedFields = reading => {
+  const fields = [...new Set([...reading.id_fields, ...reading.name_fields, ...reading.words_fields, ...reading.crossing_fields, ...reading.crossing_fields.map(field => `crossing_${field}`)])];
+  for (const field of fields) if (!IDENT.test(field)) throw new Error(`${field} is not a plain field name`);
+  return fields;
+};
+
+/** Pages of rows. A page the door refuses as too large (reply_too_large) is asked again as half as many rows, down to one row,
+ *  and the smaller size is kept for the pages after it; a page shorter than asked ends the source. */
 async function pages(source, where, { read, reading }) {
   const rows = [];
-  for (let offset = 0; ; offset += reading.page_rows) {
-    const page = await read({ database: source.database, pin: pinOf(source),
-      sql: `SELECT to_jsonb(t) AS row FROM "${source.schema ?? 'public'}"."${source.table}" t${where} ORDER BY 1 LIMIT ${reading.page_rows} OFFSET ${offset}` });
+  const keys = wantedFields(reading).map(field => `'${field}'`).join(', ');
+  let size = reading.page_rows;
+  for (let offset = 0; ;) {
+    let page;
+    for (;;) {
+      try {
+        page = await read({ database: source.database, pin: pinOf(source),
+          sql: `SELECT (SELECT coalesce(jsonb_object_agg(k, v), '{}'::jsonb) FROM jsonb_each(to_jsonb(t)) AS e(k, v) WHERE k = ANY (ARRAY[${keys}])) AS row FROM "${source.schema ?? 'public'}"."${source.table}" t${where} ORDER BY to_jsonb(t)::text LIMIT ${size} OFFSET ${offset}` });
+        break;
+      } catch (error) {
+        if (!isTooLarge(error) || size < 2) throw error;
+        size = Math.ceil(size / 2);
+      }
+    }
     rows.push(...page.map(item => (typeof item.row === 'string' ? JSON.parse(item.row) : item.row)));
-    if (page.length < reading.page_rows) return rows;
+    if (page.length < size) return rows;
+    offset += size;
   }
 }
 
