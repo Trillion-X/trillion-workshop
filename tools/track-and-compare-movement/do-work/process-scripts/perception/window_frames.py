@@ -59,7 +59,8 @@ class StreamLimits:
             raise ValueError("bounded media requires a local Files range address")
         # Disallow file, concat and other external-input protocols. Do not follow
         # MP4 data references to other resources.
-        return ["-protocol_whitelist", "http,tcp", "-format_whitelist", "mov", "-enable_drefs", "0"]
+        return ["-protocol_whitelist", "http,tcp", "-format_whitelist", "mov", "-enable_drefs", "0",
+                "-max_pixels", str(self.decoder_max_pixels())]
 
     def decoder_max_pixels(self) -> int:
         # Video decoders may allocate whole 64-pixel blocks at the picture edges.

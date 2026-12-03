@@ -75,7 +75,7 @@ def _iter_frames(ffmpeg: str, video: str, w: int, h: int, *, streamed=False,
     if streamed:
         argv += ["-xerror"]
     if limits:
-        argv += [*limits.input_args(video), "-max_pixels", str(limits.decoder_max_pixels())]
+        argv += limits.input_args(video)
     argv += ["-i", video]
     if streamed:
         argv += ["-map", "0:v:0", "-fps_mode", "passthrough"]
