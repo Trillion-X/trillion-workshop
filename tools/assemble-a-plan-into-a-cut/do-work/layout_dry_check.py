@@ -10,6 +10,9 @@ element, refusing one that leaves its title-safe margin, and draws only the aske
   face         no graphic over a person's head while that segment is on screen: each head the person reader found for the segment
                (grown upward by the caption style's place.head_rise, heads taller than place.head_max_px left out, the same head
                geometry captions are placed with)
+  legs         no caption over a person's legs or feet while that segment is on screen (a caption covers the torso only): the
+               captions alone are laid out at the segment's sample times and looked at over each legs box the person reader
+               found for it (from the hips down, feet included)
   end margin   every event ends at least layout_check.end_margin_s before the cut's end (DATA: cut-rules.json, or the
                request's rules from a row); what is still drawn on the last frame, fades and exits included, is the final-frame
                fault above
@@ -19,7 +22,7 @@ element, refusing one that leaves its title-safe margin, and draws only the aske
 Two moments, one check (cut.py):
   plan     right after lay_out, before pictures, shot matching, people or graphics layout: the plan's own graphics (README:
            plan_graphics), moved to the cut's seconds. The `check-layout` step runs this alone, as the first thing an edit does.
-  cut      the whole cut spec, before the overlay render and the edit render, with the heads read for its captions.
+  cut      the whole cut spec, before the overlay render and the edit render, with the heads and legs read for its captions.
 
 A fault is refused with the item and its numbers (README: The layout check). Numbers are DATA: cut-rules.json layout_check
 {alpha_threshold, min_px} and the request's safe_zone; nothing here knows what a graphic looks like.
@@ -114,7 +117,7 @@ def heads_rule(req, devices):
     return place.get('head_rise', 0.0), place.get('head_max_px')
 
 
-def check(req, renderer, rules, lay, events, work, *, moment, seconds=None, heads=None, devices=None):
+def check(req, renderer, rules, lay, events, work, *, moment, seconds=None, heads=None, legs=None, captions=None, devices=None):
     """{passed, moment, faults, events, stills, took_s}; refused (Refused, every fault on its own line) when any fault is found"""
     started = time.monotonic()
     lc, fr = rules['layout_check'], media.frame_s(rules)
@@ -136,10 +139,11 @@ def check(req, renderer, rules, lay, events, work, *, moment, seconds=None, head
                 times.setdefault('event', []).append((min(ts) + max(ts)) / 2)
         windows = {r['seg']: (r['start'], r['start'] + r['dur']) for r in lay['timeline']}
         samples = (req.get('person_reader') or {}).get('samples', 5)
-        for i in (heads or {}):
-            if heads[i] and i in windows:
-                t0, t1 = windows[i]
-                times.setdefault('face', []).extend(t0 + (k + 0.5) * (t1 - t0) / samples for k in range(samples))
+        for name, found in (('face', heads), ('legs', legs if captions else None)):
+            for i in (found or {}):
+                if found[i] and i in windows:
+                    t0, t1 = windows[i]
+                    times.setdefault(name, []).extend(t0 + (k + 0.5) * (t1 - t0) / samples for k in range(samples))
         wanted = sorted({round(min(max(t, 0.0), end), 2) for ts in times.values() for t in ts})
         folder = work / 'layout-check' / moment
         ident = renderer.ident('layout', moment)
@@ -164,6 +168,8 @@ def check(req, renderer, rules, lay, events, work, *, moment, seconds=None, head
                 raise Refused(f'layout check: the renderer drew {len(pngs)} stills for {len(wanted)} asked times')
             stills = {t: opaque(f, lc['alpha_threshold']) for t, f in zip(wanted, pngs)}
             faults += looked(req, renderer, events, stills, times, lay, heads, devices, lc, end, fr)
+            if times.get('legs'):
+                faults += legs_covered(renderer, captions, legs, times['legs'], lay, lc, end, folder, moment)
         shutil.rmtree(folder, ignore_errors=True)
     result = {'passed': not faults, 'moment': moment, 'faults': faults, 'events': len(events), 'stills': len(stills),
               'took_s': round(time.monotonic() - started, 2)}
@@ -218,4 +224,38 @@ def looked(req, renderer, events, stills, times, lay, heads, devices, lc, end, f
                         break
             if found:
                 faults.append(found)
+    return faults
+
+
+def legs_covered(renderer, captions, legs, at, lay, lc, end, folder, moment):
+    """the captions alone, laid out at the legs' sample times: one fault per segment whose captions cover a person's legs or feet"""
+    wanted = sorted({round(min(max(t, 0.0), end), 2) for t in at})
+    ident = renderer.ident('layout', f'{moment}-captions')
+    spec = renderer.spec('measure', {'id': ident, 'duration': round(end, 3), 'events': captions})
+    out = renderer.render(folder / 'captions', spec, ident, stills=wanted)
+    pngs = sorted(out.glob('*.png'), key=lambda f: float(STILL_SECONDS.search(f.name).group(1)) if STILL_SECONDS.search(f.name) else 0)
+    if len(pngs) != len(wanted):
+        raise Refused(f'layout check: the renderer drew {len(pngs)} caption stills for {len(wanted)} asked times')
+    stills = {t: opaque(f, lc['alpha_threshold']) for t, f in zip(wanted, pngs)}
+    windows = {r['seg']: (r['start'], r['start'] + r['dur']) for r in lay['timeline']}
+    faults = []
+    for i, boxes in sorted(legs.items()):
+        if not boxes or i not in windows:
+            continue
+        t0, t1 = windows[i]
+        found = None
+        for t, mask in sorted(stills.items()):
+            if found or not t0 <= t <= t1:
+                continue
+            for x, y, w, h in boxes:
+                covered = int(mask[max(0, int(y)):int(y + h), max(0, int(x)):int(x + w)].sum())
+                if covered > lc['min_px']:
+                    cy, cx = mask.any(axis=1).nonzero()[0], mask.any(axis=0).nonzero()[0]
+                    found = (f'legs: at {t:.2f} s (segment {i}) captions at [{cx.min()},{cy.min()},{cx.max() + 1},{cy.max() + 1}] cover '
+                             f'{covered} px of a person\'s legs and feet at [{x:.0f},{y:.0f},{x + w:.0f},{y + h:.0f}] (rule: a caption '
+                             f'covers the torso only, never the face, legs or feet; legs from the person reader, the hips down); '
+                             f'up then: {up_at(captions, t, renderer)}')
+                    break
+        if found:
+            faults.append(found)
     return faults

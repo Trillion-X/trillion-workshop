@@ -6,7 +6,8 @@ The rows are the person's measured-facts table (the request's `facts`: {sql, dat
 tools/track-and-compare-movement/do-work/measured_facts.py, whose code reads and writes them): identity, fact, part,
 fingerprint, value, measured_by. Here
   fact         shot_look   a window's L*a*b* mean and spread as the shot match measures it (media-composition match-shots.mjs)
-               heads       the head boxes the request's person reader finds on a window's sample pictures
+               people      {heads, legs}: the head boxes and the legs-and-feet boxes the request's person reader finds on a
+                           window's sample pictures (the older fact heads, boxes of heads alone, is no longer read)
   part         the window: '<from>+<seconds>' in seconds, 3 decimals
   fingerprint  the BLAKE3 identity of everything else the value depends on (the look chain, picture size, sample rules,
                the reader's command)

@@ -103,6 +103,32 @@ class LayoutCheck(unittest.TestCase):
         self.check(over, lay, heads={1: [(250, 120, 80, 200)]})
         self.check(over, lay, heads={0: [(250, 120, 80, 100)]})
 
+    def test_a_caption_over_legs_or_feet_is_refused_and_one_over_the_torso_or_a_chip_over_legs_is_not(self):
+        lay = lay_of([60, 60])
+        legs = {1: [(200, 250, 120, 100)]}  # hips at y 250, feet to y 350
+        caption = {'id': 's01-cap', 'text': 'natural hip shoulder separation', 'box': [100, 280, 540, 330], 'at': 2.0, 'out': 3.5}
+        said = self.refused([caption], lay, legs=legs, captions=[caption])
+        self.assertIn('legs: at', said)
+        self.assertIn('(segment 1)', said)
+        self.assertIn('[200,250,320,350]', said, 'the legs box as the person reader found it')
+        self.assertIn('s01-cap "natural hip shoulder separation"', said)
+        self.assertIn('covers the torso only', said)
+        torso = dict(caption, box=[100, 170, 540, 220])
+        self.check([torso], lay, legs=legs, captions=[torso])
+        chip = {'id': 's01-chip', 'box': [100, 280, 540, 330], 'at': 2.0, 'out': 3.5}
+        self.check([chip], lay, legs=legs, captions=[])
+        self.check([caption], lay, legs={0: legs[1]}, captions=[caption])
+
+    def test_a_caption_is_placed_over_the_torso_clear_of_the_head_and_the_legs(self):
+        band, height, clear = (20, 340), 50, 10
+        head, legs = [(250, 40, 80, 100)], [(220, 250, 140, 100)]
+        self.assertEqual(cut.faces.clear_bottom(head, band, height, clear, 0), 340, 'without legs it sits at the band bottom, over the shins')
+        self.assertEqual(cut.faces.clear_bottom(head, band, height, clear, 0, leg_boxes=legs), 240, 'moved up to just above the hips')
+        self.assertEqual(cut.faces.clear_bottom([(250, 40, 80, 170)], band, height, clear, 0, leg_boxes=legs), 270,
+                         'no torso room: the head-clear line over the fewest rows of legs (30 rows of the hips, not 50 of the shins)')
+        self.assertEqual(cut.faces.clear_bottom([(250, 40, 80, 170)], band, height, clear, 0, leg_boxes=[(220, 230, 140, 60)]), 340,
+                         'below the feet when the torso has no room')
+
     def test_frames_that_do_not_add_up_and_events_outside_the_cut_are_refused(self):
         lay = lay_of([60, 30], pauses={1: 3})
         lay['timeline'][1]['start'] = 2.0

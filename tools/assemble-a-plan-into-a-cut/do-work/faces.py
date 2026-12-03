@@ -135,18 +135,25 @@ def corner(reader, src, chain, t0, secs, size, inset, heights, calm, work, name,
 
 
 HEAD = re.compile(r'head (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)')
+LEGS = re.compile(r'legs (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)')
 
 
-def heads(reader, pictures):
-    """[(x, y, w, h)] of every person's head the request's person_reader finds in the pictures (DATA: "person_reader": {"argv"}, a
-    command given picture files that prints one line per file holding " head x y w h" for each person; do-work/read_people.swift is
-    one, on a Mac)"""
+def people(reader, pictures):
+    """{heads, legs}: [(x, y, w, h)] of every person's head and of every person's legs and feet (from the hips down) the request's
+    person_reader finds in the pictures (DATA: "person_reader": {"argv"}, a command given picture files that prints one line per file
+    holding " head x y w h" and " legs x y w h" for each person it finds them for; do-work/read_people.swift is one, on a Mac). The
+    torso, between them, is the only part of a person a caption may cover."""
     if not pictures:
-        return []
+        return {'heads': [], 'legs': []}
     r = subprocess.run([*(str(a) for a in reader['argv']), *map(str, pictures)], capture_output=True, text=True)
     if r.returncode:
         raise Refused(f'the person reader failed ({r.returncode}): {r.stderr.strip()[-400:]}')
-    return [tuple(float(v) for v in m.groups()) for m in HEAD.finditer(r.stdout)]
+    return {name: [tuple(float(v) for v in m.groups()) for m in rx.finditer(r.stdout)] for name, rx in (('heads', HEAD), ('legs', LEGS))}
+
+
+def heads(reader, pictures):
+    """[(x, y, w, h)] of every person's head the person reader finds in the pictures (people(), heads only)"""
+    return people(reader, pictures)['heads']
 
 
 def frames_of(src, chain, t0, secs, folder, count):
@@ -157,12 +164,20 @@ def frames_of(src, chain, t0, secs, folder, count):
     return sorted(folder.glob('p*.png'))
 
 
-def clear_bottom(head_boxes, band, height, clear, head_rise, head_max_px=None):
+def clear_bottom(head_boxes, band, height, clear, head_rise, head_max_px=None, leg_boxes=()):
     """the lowest bottom line, inside band (top, bottom), for a box of this height that overlaps no head grown by clear on each side
-    and head_rise of its own height upward (a pose's head points stop at the eyes and ears); a box taller than head_max_px is not a
-    head (a pose that joined two people) and is left out; None when no line clears every head"""
+    and head_rise of its own height upward (a pose's head points stop at the eyes and ears) and no person's legs or feet grown by
+    clear (a caption covers the torso only); a box taller than head_max_px is not a head (a pose that joined two people) and is left
+    out. When no line clears both, the line clear of every head that covers the fewest rows of legs (the lowest of equals); None when
+    no line clears every head"""
     top, bottom = band
-    blocked = [(y - clear - h * head_rise, y + h + clear) for x, y, w, h in head_boxes if head_max_px is None or h <= head_max_px]
+    heads = [(y - clear - h * head_rise, y + h + clear) for x, y, w, h in head_boxes if head_max_px is None or h <= head_max_px]
+    legs = [(y - clear, y + h + clear) for x, y, w, h in leg_boxes]
+    blocked = heads + legs
     lines = [bottom] + [a for a, _ in blocked] + [b + height for _, b in blocked]
-    fits = [c for c in lines if top + height <= c <= bottom and not any(a < c and c - height < b for a, b in blocked)]
-    return round(max(fits)) if fits else None
+    within = [c for c in lines if top + height <= c <= bottom and not any(a < c and c - height < b for a, b in heads)]
+    over = lambda c: sum(max(0.0, min(c, b) - max(c - height, a)) for a, b in legs)
+    clear_of_all = [c for c in within if over(c) == 0]
+    if clear_of_all:
+        return round(max(clear_of_all))
+    return round(min(within, key=lambda c: (over(c), -c))) if within else None

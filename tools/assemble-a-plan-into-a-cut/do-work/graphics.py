@@ -115,7 +115,7 @@ class Graphics:
         return t['height_em'] * t['measure']['size']
 
     # ------------------------------------------------------------ over a voiced line
-    def voiced_line(self, style_name, text, qdur, heard, frame, tag_words, head_boxes=()):
+    def voiced_line(self, style_name, text, qdur, heard, frame, tag_words, head_boxes=(), leg_boxes=()):
         """(events, overlay seconds) of one voiced line held for qdur seconds over the still frame; heard: the line's word times"""
         v = self.d['voiced_line']
         if style_name not in v['styles']:
@@ -154,13 +154,13 @@ class Graphics:
                 values['chars_per_s'] = round(min(ty['max'], max(ty['min'], len(''.join(lines)) / max(1.0, speak))), 2)
         shown = ' '.join(lines).split()
         values.update({'text': '\n'.join(lines), 'times': word_times(shown, heard, qdur), 'ends': word_ends(shown, heard, qdur),
-                       **self.placed(st, head_boxes)})
+                       **self.placed(st, head_boxes, leg_boxes)})
         side = 'left' if left else 'right'
         ev = [uses[item['use']] if isinstance(item, dict) and set(item) == {'use'} else with_why(spoken(fill(item, values, side)), item.get('why'), st.get('why'), v.get('why')) for item in st['events']
               if not (isinstance(item, dict) and set(item) == {'use'} and item['use'] not in uses)]
         return ev, qdur + st['tail_s']
 
-    def spoken_captions(self, style_name, words, dur, head_boxes=()):
+    def spoken_captions(self, style_name, words, dur, head_boxes=(), leg_boxes=()):
         """(events, overlay seconds) of a recorded span's own words captioned in a voiced_line style (devices recorded.captions.style):
         the style's events with its word times from the span's words (span seconds); its "use" items (the tag) are left out, since a
         recorded span carries no voiced line's tag"""
@@ -173,19 +173,26 @@ class Graphics:
         shown = [x for w in words for x in w['text'].split()]
         out = min(dur, words[-1]['end'] + st['tail_s'])
         values = {'out': round(out, 3), 'text': ' '.join(shown), 'times': word_times(shown, words, dur), 'ends': word_ends(shown, words, dur),
-                  'size': st['block']['sizes'][0], **self.placed(st, head_boxes)}
+                  'size': st['block']['sizes'][0], **self.placed(st, head_boxes, leg_boxes)}
         ev = [with_why(spoken(fill(item, values, 'left')), item.get('why'), st.get('why'), self.d['voiced_line'].get('why'))
               for item in st['events'] if not (isinstance(item, dict) and set(item) == {'use'})]
         return ev, out
 
+    def line_ids(self, style_name):
+        """the ids of a voiced_line style's own events (its words, not the tag it uses): the caption a person reads"""
+        st = self.d['voiced_line']['styles'].get(style_name) or {}
+        return {item['id'] for item in st.get('events', []) if isinstance(item, dict) and isinstance(item.get('id'), str)}
+
     @staticmethod
-    def placed(st, head_boxes):
+    def placed(st, head_boxes, leg_boxes=()):
         """{value: bottom line} of a style's place rule (DATA "place": {value, band: [top, bottom], height, clear_px, head_rise, head_max_px?}): the lowest
-        line in the band whose box clears every head the person reader found over the segment; the band's bottom when no line does"""
+        line in the band whose box clears every head and every person's legs and feet the person reader found over the segment (it
+        covers the torso only), else the head-clear line over the fewest rows of legs; the band's bottom when no line clears the heads"""
         pl = st.get('place')
         if not pl:
             return {}
-        found = faces.clear_bottom(head_boxes, pl['band'], pl['height'], pl.get('clear_px', 0), pl.get('head_rise', 0), pl.get('head_max_px'))
+        found = faces.clear_bottom(head_boxes, pl['band'], pl['height'], pl.get('clear_px', 0), pl.get('head_rise', 0), pl.get('head_max_px'),
+                                   leg_boxes)
         return {pl['value']: pl['band'][1] if found is None else found}
 
     # ------------------------------------------------------------ over a recorded span

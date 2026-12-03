@@ -823,10 +823,10 @@ def build(req, plan_file, make=True):
     took('match_shots')
     read_stills(clips, stills, work, rules, store)
     took('stills')
-    heads = heads_of_all(req, lay, chain, devices, fr, work, ident)
+    people = people_of_all(req, lay, chain, devices, fr, work, ident)
     took('people')
     level = level_of(au)
-    placed, specs, said, asked = [], [], [], []
+    placed, specs, said, asked, caps = [], [], [], [], []
     t_start = 0.0
     for i, s in enumerate(segs):
         t_start += lay['pause'].get(i, 0) * fr
@@ -850,10 +850,13 @@ def build(req, plan_file, make=True):
                      if w.get('start_heard', w['start']) >= s['from'] - 0.02 and w.get('end_heard', w['end']) <= s['to'] + 0.02]
             if s['clip'] in sound_only:
                 cev, cov = g.captions(words, a, dur, stills[i], ends_cut=i == len(segs) - 1)
+                caps += renderer.prefixed(cev, t_start, sid)
                 ev, ov = cev + ev, max(ov, cov)
             elif (devices['recorded'].get('captions') or {}).get('style'):
                 rel = [{'text': w['text'], 'start': round(w['start'] - a, 3), 'end': round(w['end'] - a, 3)} for w in words]
-                cev, cov = g.spoken_captions(devices['recorded']['captions']['style'], rel, dur, heads.get(i, []))
+                seen = people.get(i) or {}
+                cev, cov = g.spoken_captions(devices['recorded']['captions']['style'], rel, dur, seen.get('heads', []), seen.get('legs', []))
+                caps += renderer.prefixed(cev, t_start, sid)
                 ev, ov = cev + ev, max(ov, cov)
             if ev:
                 specs.append((t_start, sid, ev, graphics.recorded_spec(g, sid, ov, ev, bool(gev))))
@@ -873,8 +876,12 @@ def build(req, plan_file, make=True):
             said += line
             asked += line
             o = lay['over'].get(i)
-            hb = heads.get(i, []) if o else heads_in(req, stills[i])
-            ev, ov = g.voiced_line(style, s['text'], dur, heard, stills[i], p.rows[s['kind']].get('tag'), hb)
+            if not o:
+                people[i] = people_in(req, stills[i])
+            seen = people.get(i) or {}
+            ev, ov = g.voiced_line(style, s['text'], dur, heard, stills[i], p.rows[s['kind']].get('tag'), seen.get('heads', []), seen.get('legs', []))
+            line_ids = g.line_ids(style)
+            caps += renderer.prefixed([e for e in ev if e.get('id') in line_ids], t_start, sid)
             if o:
                 ev = ev + credits(devices, spans_of(o), dur, i)
             specs.append((t_start, sid, ev, graphics.voiced_spec(g, sid, ov, ev, dur)))
@@ -889,10 +896,12 @@ def build(req, plan_file, make=True):
     (work / 'timeline.json').write_text(json.dumps(lay['timeline'], indent=1))
     oid = renderer.ident('cut', style)
     spec = cut_spec(req, p, final, t_start, specs, said, asked, work, renderer, oid, aspects)
-    # the whole cut's graphics, with the heads its captions keep clear of, looked at before the overlay and edit renders
+    # the whole cut's graphics, with the heads its captions keep clear of and the legs and feet they never cover, looked at before
+    # the overlay and edit renders
     cut_events = [e for at, sid, ev, _ in specs for e in renderer.prefixed(ev, at, sid)]
-    checked.append(layout_dry_check.check(req, renderer, rules, lay, cut_events, work, moment='cut', seconds=t_start, heads=heads,
-                                          devices=devices))
+    checked.append(layout_dry_check.check(req, renderer, rules, lay, cut_events, work, moment='cut', seconds=t_start,
+                                          heads={i: v.get('heads', []) for i, v in people.items()},
+                                          legs={i: v.get('legs', []) for i, v in people.items()}, captions=caps, devices=devices))
     took('layout_check_cut')
     outs = renderer.row['outputs']
     overlay = renderer.render_out(work / 'gfx', oid) / outs['overlay']
@@ -984,9 +993,10 @@ def matched_shots(req, clips, ident, work, rules):
     return out['spine']['segments']
 
 
-def heads_of_all(req, lay, chain, devices, fr, work, ident=None):
-    """{segment: heads} for every moving segment whose captions are placed clear of heads (a recorded span captioned in a style, a voiced
-    line over a moving clip), read at once: each read over the stream mostly waits for its first bytes"""
+def people_of_all(req, lay, chain, devices, fr, work, ident=None):
+    """{segment: {heads, legs}} for every moving segment whose captions are placed clear of heads and of legs and feet (a recorded
+    span captioned in a style, a voiced line over a moving clip), read at once: each read over the stream mostly waits for its first
+    bytes"""
     if not req.get('person_reader'):
         return {}
     captioned = ((devices.get('recorded') or {}).get('captions') or {}).get('style')
@@ -998,35 +1008,36 @@ def heads_of_all(req, lay, chain, devices, fr, work, ident=None):
         elif i in lay['over']:
             o = lay['over'][i]
             jobs[i] = (lay['srcs'][o['clip']], chain[o['clip']], o['from'], dur)
-    # Each window's heads are read from the person's kept facts by its recording's identity (fact heads, kept_facts.py); only
-    # the windows not kept are read from the recording and looked at.
+    # Each window's people are read from the person's kept facts by its recording's identity (fact people, kept_facts.py); only
+    # the windows not kept are read from the recording and looked at. (The older fact heads holds no legs, so it is not read.)
     pr = req['person_reader']
     ident = ident or {}
-    kept = Kept(facts_of(req), 'heads', {'samples': pr.get('samples', 5), 'reader': pr.get('argv')}, [ident.get(j[0]) for j in jobs.values()])
+    kept = Kept(facts_of(req), 'people', {'samples': pr.get('samples', 5), 'reader': pr.get('argv')}, [ident.get(j[0]) for j in jobs.values()])
     part = {i: part_of(j[2], j[3]) + '|' + Kept.short({'chain': j[1]}) for i, j in jobs.items()}
     todo = {i: j for i, j in jobs.items() if kept.get(ident.get(j[0]), part[i]) is None}
     with ThreadPoolExecutor(max_workers=6) as pool:
-        found = dict(zip(todo, pool.map(lambda job: heads_over(req, *job[1], work, f'{job[0]:02d}'), todo.items())))
+        found = dict(zip(todo, pool.map(lambda job: people_over(req, *job[1], work, f'{job[0]:02d}'), todo.items())))
     for i in todo:
         kept.put(ident.get(jobs[i][0]), part[i], found[i])
     kept.keep()
     return {i: (found[i] if i in found else kept.get(ident.get(jobs[i][0]), part[i])) for i in jobs}
 
 
-def heads_over(req, src, chain, t0, secs, work, name):
-    """every head the request's person reader finds on its samples (default 5) pictures of a moving span; none without a reader"""
+def people_over(req, src, chain, t0, secs, work, name):
+    """every head and every person's legs the request's person reader finds on its samples (default 5) pictures of a moving span;
+    none without a reader"""
     pr = req.get('person_reader')
     if not pr:
-        return []
+        return {'heads': [], 'legs': []}
     folder = work / 'people' / name
-    found = faces.heads(pr, faces.frames_of(src, chain, t0, secs, folder, pr.get('samples', 5)))
+    found = faces.people(pr, faces.frames_of(src, chain, t0, secs, folder, pr.get('samples', 5)))
     shutil.rmtree(folder, ignore_errors=True)
     return found
 
 
-def heads_in(req, still):
+def people_in(req, still):
     pr = req.get('person_reader')
-    return faces.heads(pr, [still]) if pr and still else []
+    return faces.people(pr, [still]) if pr and still else {'heads': [], 'legs': []}
 
 
 def credits(devices, spans, dur, i):
