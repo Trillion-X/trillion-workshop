@@ -409,6 +409,306 @@
     "a React Three Fiber project"
    ],
    "readme_quote": "import { Physics, RigidBody, CuboidCollider } from \"@react-three/rapier\";"
+  },
+  {
+   "repo": "ARahim3/DigUp",
+   "job": "Search your own files (photos, PDFs, documents, videos) by what is in them, on your own Mac",
+   "install": [
+    "cd DigUp",
+    "scripts/build-llama.sh",
+    "swift build -c release && swift test",
+    "./build.sh"
+   ],
+   "run": "open build.noindex/DigUp.app",
+   "needs": [
+    "git",
+    "Xcode and Swift",
+    "a Mac"
+   ],
+   "readme_quote": "git clone https://github.com/ARahim3/DigUp && cd DigUp"
+  },
+  {
+   "repo": "CopilotKit/CopilotKit",
+   "job": "Put an AI agent inside a React app as a chat or generative interface",
+   "install": [],
+   "run": "npx copilotkit@latest create",
+   "needs": [
+    "node"
+   ],
+   "readme_quote": "npx copilotkit@latest create"
+  },
+  {
+   "repo": "FavioVazquez/showtime",
+   "job": "Make a finished video (launch, demo, explainer, with voice-over and music) by describing it to a coding agent",
+   "install": [
+    "npx skills add FavioVazquez/showtime"
+   ],
+   "run": "claude -p \"Make a 20-second launch video for {input}, with a voice-over and upbeat music\"",
+   "needs": [
+    "Claude Code",
+    "node",
+    "ffmpeg"
+   ],
+   "readme_quote": "Make a 20-second launch video for this repo, with a voice-over and upbeat music."
+  },
+  {
+   "repo": "Leonxlnx/taste-skill",
+   "job": "Give a coding agent taste for design: art direction and reference-led front-end work",
+   "install": [
+    "npx skills add https://github.com/Leonxlnx/taste-skill --skill \"design-taste-frontend\""
+   ],
+   "run": "claude -p \"Use design-taste-frontend to design {input}\"",
+   "needs": [
+    "Claude Code",
+    "node"
+   ],
+   "readme_quote": "npx skills add https://github.com/Leonxlnx/taste-skill --skill \"design-taste-frontend\""
+  },
+  {
+   "repo": "Sac-Y/match-cut",
+   "job": "Make match-cut (beat-matched transition) product promo edits with an agent",
+   "install": [
+    "npx skills add Sac-Y/match-cut"
+   ],
+   "run": "claude -p \"Use match-cut to make a promo for {input}\"",
+   "needs": [
+    "Claude Code",
+    "node",
+    "an account at the Renoise service for its MCP"
+   ],
+   "readme_quote": "npx skills add Sac-Y/match-cut"
+  },
+  {
+   "repo": "ag-ui-protocol/ag-ui",
+   "job": "Connect an AI agent to a front end with the open agent-to-user event protocol",
+   "install": [
+    "pip install ag-ui-protocol fastapi uvicorn"
+   ],
+   "run": "npx create-ag-ui-app@latest",
+   "needs": [
+    "node",
+    "python"
+   ],
+   "readme_quote": "npx create-ag-ui-app@latest"
+  },
+  {
+   "repo": "artbyjazi/autoclip",
+   "job": "Cut a long video into short captioned clips on your own computer",
+   "install": [
+    "cd autoclip",
+    "uv venv --python 3.11 && uv pip install -e \".[dev]\"",
+    "cd frontend && npm install && npm run build && cd .."
+   ],
+   "run": "cd autoclip && uv run autoclip --help",
+   "needs": [
+    "git",
+    "uv",
+    "node",
+    "ffmpeg"
+   ],
+   "readme_quote": "git clone https://github.com/artbyjazi/autoclip.git"
+  },
+  {
+   "repo": "coldteadotai/pr-lens",
+   "job": "Draw a map of what a code change touches, to understand a pull request fast",
+   "install": [
+    "npx skills add coldteadotai/pr-lens"
+   ],
+   "run": "npx @coldtea/pr-lens-cli analyze --base origin/main",
+   "needs": [
+    "node",
+    "git",
+    "a model key such as GEMINI_API_KEY"
+   ],
+   "readme_quote": "npx @coldtea/pr-lens-cli analyze --base origin/main"
+  },
+  {
+   "repo": "danyuchn/asd-ste100-skill",
+   "job": "Rewrite text into ASD-STE100 Simplified Technical English with a coding agent",
+   "install": [
+    "npx skills add danyuchn/asd-ste100-skill"
+   ],
+   "run": "claude -p \"Rewrite this in ASD-STE100: {input}\"",
+   "needs": [
+    "Claude Code",
+    "node"
+   ],
+   "readme_quote": "npx skills add danyuchn/asd-ste100-skill"
+  },
+  {
+   "repo": "imtamiliniyan/claude-video-skills",
+   "job": "Edit a talking-head short, long-form video or faceless motion reel with captions, b-roll, zooms and score, driven by Claude Code and Remotion",
+   "install": [
+    "cd claude-video-skills",
+    "python3.11 -m venv .venv && source .venv/bin/activate",
+    "pip install -r requirements.txt",
+    "cp .env.example .env"
+   ],
+   "run": "claude -p \"/make-video {input}\"",
+   "needs": [
+    "git",
+    "Claude Code",
+    "node",
+    "ffmpeg",
+    "python 3.11",
+    "an AssemblyAI or OpenAI key for transcription"
+   ],
+   "readme_quote": "brew install node ffmpeg"
+  },
+  {
+   "repo": "kailashsr38/ascii-magic-art",
+   "job": "Show an animated ASCII art piece in a terminal or put it on a web page",
+   "install": [
+    "npm install ascii-magic-art"
+   ],
+   "run": "npx ascii-magic-art {input} --seconds=3",
+   "needs": [
+    "node"
+   ],
+   "readme_quote": "npx ascii-magic-art prompt matrix-rain"
+  },
+  {
+   "repo": "kuratlielia/arc-library",
+   "job": "Add calm-motion React components (buttons, dialogs) to a project, copied in with the shadcn tool",
+   "install": [],
+   "run": "npx shadcn@latest add @uiarc/{input}",
+   "needs": [
+    "node",
+    "a React project"
+   ],
+   "readme_quote": "npx shadcn@latest add @uiarc/button @uiarc/dialog"
+  },
+  {
+   "repo": "mapbox/pixelmatch",
+   "job": "Compare two images pixel by pixel and say how many differ, to check a screenshot or a render",
+   "install": [
+    "npm install pixelmatch"
+   ],
+   "run": "npx pixelmatch {input} {output}",
+   "needs": [
+    "node"
+   ],
+   "readme_quote": "const numDiffPixels = pixelmatch(img1, img2, diff, 800, 600, {threshold: 0.1});"
+  },
+  {
+   "repo": "muscriptor/muscriptor",
+   "job": "Write down the notes of a song (many instruments) from an audio file",
+   "install": [
+    "uvx hf auth login"
+   ],
+   "run": "uvx muscriptor transcribe {input}",
+   "needs": [
+    "uv",
+    "a Hugging Face login"
+   ],
+   "readme_quote": "uvx muscriptor transcribe path/to/audio_file.wav"
+  },
+  {
+   "repo": "obsidianmd/pele",
+   "job": "Draw Mermaid diagrams as SVG fast, in a web page or in code",
+   "install": [
+    "npm install pele"
+   ],
+   "run": "node --input-type=module -e \"import { render } from 'pele'; console.log(render('flowchart LR\\n A[Mermaid text] --> B[SVG]').svg)\"",
+   "needs": [
+    "node"
+   ],
+   "readme_quote": "import { render } from 'pele';",
+   "licence_file": "LICENSE",
+   "licence_file_spdx": "MIT",
+   "licence_file_says": "MIT License"
+  },
+  {
+   "repo": "pgrundev/pgbook",
+   "job": "Read a book about Postgres one topic at a time in a terminal",
+   "install": [
+    "go install github.com/pgrundev/pgbook@latest"
+   ],
+   "run": "pgbook read {input}",
+   "needs": [
+    "go"
+   ],
+   "readme_quote": "pgbook read indexes"
+  },
+  {
+   "repo": "pgrundev/pggo",
+   "job": "Run a SQL query against Postgres from a tiny fast command made for agents",
+   "install": [
+    "go install github.com/pgrundev/pggo/cmd/pggo@latest"
+   ],
+   "run": "pggo query \"$DATABASE_URL\" {input}",
+   "needs": [
+    "go",
+    "a Postgres address"
+   ],
+   "readme_quote": "pggo query \"$DATABASE_URL\" 'SELECT id, email FROM users WHERE id = $1' --param 42"
+  },
+  {
+   "repo": "pgrundev/pgbot",
+   "job": "Give an AI agent read-only Postgres intelligence through an MCP server",
+   "install": [
+    "npx skills add pgrundev/pgbot"
+   ],
+   "run": "pgbot mcp",
+   "needs": [
+    "a Postgres read-only login"
+   ],
+   "readme_quote": "pgbot mcp",
+   "licence_file": "LICENSE",
+   "licence_file_spdx": "Apache-2.0",
+   "licence_file_says": "Apache License"
+  },
+  {
+   "repo": "pixel-point/toolcraft",
+   "job": "Build your own small design app with AI from a starter kit and UI library",
+   "install": [],
+   "run": "npx @pixel-point/toolcraft create",
+   "needs": [
+    "node"
+   ],
+   "readme_quote": "npx @pixel-point/toolcraft create"
+  },
+  {
+   "repo": "snarktank/ralph",
+   "job": "Run an autonomous coding-agent loop that repeats until every item of a requirements list is done",
+   "install": [
+    "cp -r skills/prd ~/.claude/skills/",
+    "cp -r skills/ralph ~/.claude/skills/"
+   ],
+   "run": "./scripts/ralph/ralph.sh",
+   "needs": [
+    "git",
+    "Claude Code or Amp",
+    "jq"
+   ],
+   "readme_quote": "cp /path/to/ralph/ralph.sh scripts/ralph/"
+  },
+  {
+   "repo": "trycua/cua",
+   "job": "Let an AI use a computer (see the screen, click, type) inside a separate sandbox virtual machine",
+   "install": [
+    "curl -fsSL https://cua.ai/install.sh | sh"
+   ],
+   "run": "cua --help",
+   "needs": [
+    "a Mac or Linux computer"
+   ],
+   "readme_quote": "curl -fsSL https://cua.ai/install.sh | sh"
+  },
+  {
+   "repo": "wevm/ondine",
+   "job": "Draw Mermaid-style diagrams (flows, sequences) fast and simple",
+   "install": [
+    "npm install ondine"
+   ],
+   "run": "npx ondine {input}",
+   "needs": [
+    "node"
+   ],
+   "readme_quote": "Read github.com/wevm/ondine and help me render my Mermaid diagrams with Ondine.",
+   "licence_file": "LICENSE",
+   "licence_file_spdx": "MIT",
+   "licence_file_says": "MIT License"
   }
  ]
 }

@@ -1,0 +1,34 @@
+{
+  "drafted_from": "tool:github:artbyjazi-autoclip's row in tools/tools-from-github/what-this-tool-does-and-how-to-run-it.json (job, run, get_it, needs) and its sources row in sources.json; the command is the row's own run line with synthetic input filled in. What it prints or writes is read from the repository's own README; the folder test test/index-github-tools.test.mjs only checks the row, never runs autoclip.",
+  "start_here": "Say to your AI: \"Use autoclip on my computer: cut a long video into short captioned clips on your own computer, with a small example.\" It reads the row, installs autoclip if it is missing, runs it and shows you what it made.",
+  "lists": [],
+  "no_lists_because": "It keeps no list: autoclip runs on the person's own computer and works on what it is handed there.",
+  "workflows": [],
+  "tools": [
+    "tool:github:artbyjazi-autoclip"
+  ],
+  "instructions": [
+    "1. Say to your AI: \"Use autoclip on my computer: cut a long video into short captioned clips on your own computer, with a small example.\" It reads the row with do_one_thing_in_my_account at @tools, method tools:list, input {tool: \"tool:github:artbyjazi-autoclip\"}.",
+    "2. It checks that git, uv, node, ffmpeg are on your computer, and if autoclip is missing it runs the get_it steps: git clone https://github.com/artbyjazi/autoclip.git ; cd autoclip ; uv venv --python 3.11 && uv pip install -e \".[dev]\" ; cd frontend && npm install && npm run build && cd ...",
+    "3. It runs the row's command: cd autoclip && uv run autoclip --help",
+    "4. Read what it shows you and open the result. The site you asked through runs none of this; it all happens on your own computer."
+  ],
+  "worked_examples": [
+    {
+      "title": "autoclip: a small example",
+      "ask": "Use autoclip on my computer: cut a long video into short captioned clips on your own computer, with a small example.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:github:artbyjazi-autoclip"
+          }
+        }
+      },
+      "given": "Read from tools/tools-from-github/what-this-tool-does-and-how-to-run-it.json: tool:github:artbyjazi-autoclip runs on your computer, so after tools:list the AI runs, in the folder it got autoclip in, the command line: cd autoclip && uv run autoclip --help",
+      "hands_back": "autoclip follows its own README: its line \"git clone https://github.com/artbyjazi/autoclip.git\" is the one this command comes from, and what it makes (a result in the folder it ran in, or text it prints) is shown to you."
+    }
+  ]
+}

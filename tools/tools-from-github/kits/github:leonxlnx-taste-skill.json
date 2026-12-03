@@ -1,0 +1,34 @@
+{
+  "drafted_from": "tool:github:leonxlnx-taste-skill's row in tools/tools-from-github/what-this-tool-does-and-how-to-run-it.json (job, run, get_it, needs) and its sources row in sources.json; the command is the row's own run line with synthetic input filled in. What it prints or writes is read from the repository's own README; the folder test test/index-github-tools.test.mjs only checks the row, never runs taste-skill.",
+  "start_here": "Say to your AI: \"Use taste-skill on my computer: give a coding agent taste for design: art direction and reference-led front-end work, with a landing page for a tennis school.\" It reads the row, installs taste-skill if it is missing, runs it and shows you what it made.",
+  "lists": [],
+  "no_lists_because": "It keeps no list: taste-skill runs on the person's own computer and works on what it is handed there.",
+  "workflows": [],
+  "tools": [
+    "tool:github:leonxlnx-taste-skill"
+  ],
+  "instructions": [
+    "1. Say to your AI: \"Use taste-skill on my computer: give a coding agent taste for design: art direction and reference-led front-end work, with a landing page for a tennis school.\" It reads the row with do_one_thing_in_my_account at @tools, method tools:list, input {tool: \"tool:github:leonxlnx-taste-skill\"}.",
+    "2. It checks that Claude Code, node are on your computer, and if taste-skill is missing it runs the get_it steps: git clone https://github.com/Leonxlnx/taste-skill.git ; npx skills add https://github.com/Leonxlnx/taste-skill --skill \"design-taste-frontend\".",
+    "3. It runs the row's command: claude -p \"Use design-taste-frontend to design a landing page for a tennis school\"",
+    "4. Read what it shows you and open the result. The site you asked through runs none of this; it all happens on your own computer."
+  ],
+  "worked_examples": [
+    {
+      "title": "taste-skill: a landing page for a tennis school",
+      "ask": "Use taste-skill on my computer: give a coding agent taste for design: art direction and reference-led front-end work, with a landing page for a tennis school.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:github:leonxlnx-taste-skill"
+          }
+        }
+      },
+      "given": "Read from tools/tools-from-github/what-this-tool-does-and-how-to-run-it.json: tool:github:leonxlnx-taste-skill runs on your computer, so after tools:list the AI runs, in the folder it got taste-skill in, the command line: claude -p \"Use design-taste-frontend to design a landing page for a tennis school\"",
+      "hands_back": "taste-skill follows its own README: its line \"npx skills add https://github.com/Leonxlnx/taste-skill --skill 'design-taste-frontend'\" is the one this command comes from, and what it makes (a result in the folder it ran in, or text it prints) is shown to you."
+    }
+  ]
+}
