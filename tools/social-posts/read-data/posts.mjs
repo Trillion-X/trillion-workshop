@@ -116,10 +116,19 @@ function destinationOf(place, connection) {
   const plain = object(connection.plain) ? connection.plain : {};
   const held = new Set(Array.isArray(connection.held) ? connection.held : []);
   const needsPlain = object(place.account) && 'plain' in place.account && !text(plain[place.account.plain], 500) ? place.account.plain : null;
-  const needsHeld = heldFields(place.options).find(field => !held.has(field)) ?? null;
-  const said = needsPlain ? `This ${place.label} connection does not say its ${needsPlain.replace(/_/g, ' ')}. Connect ${place.label} again.`
-    : needsHeld ? `This ${place.label} connection holds no ${needsHeld.replace(/_/g, ' ')}. Connect ${place.label} again.`
-      : connection.can_send === false ? `This ${place.label} connection may not post. Connect ${place.label} again and allow posting.` : null;
+  const relayId = plain.relay;
+  const slug = place.id.replace(/^post-place:/, '');
+  const relay = (placeRows.relays ?? []).find(candidate => candidate.id === relayId && candidate.reaches.includes(slug));
+  let said = null;
+  if (connection.can_send === false) said = `This ${place.label} connection may not post. Connect ${place.label} again and allow posting.`;
+  else if (needsPlain) said = `This ${place.label} connection does not say its ${needsPlain.replace(/_/g, ' ')}. Connect ${place.label} again.`;
+  else if (relayId != null) {
+    if (!relay) said = `This connection's account relay does not reach ${place.label}.`;
+    else if (!text(plain[relay.request.account.plain], 500)) said = `This ${place.label} connection does not name its account at ${relay.label}. Connect ${place.label} again.`;
+  } else {
+    const needsHeld = heldFields(place.options).find(field => !held.has(field));
+    if (needsHeld) said = `This ${place.label} connection holds no ${needsHeld.replace(/_/g, ' ')}. Connect ${place.label} again.`;
+  }
   return { account_id: connection.connection_id, platform: place.platform, label: place.label, name: connection.account_label ?? null, ready: !said, ...(said ? { said } : {}) };
 }
 

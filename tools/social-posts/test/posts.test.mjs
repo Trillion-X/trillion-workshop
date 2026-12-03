@@ -43,6 +43,25 @@ test('where a post can go: each account ready or not and why, and each place wit
   assert.equal(ran.result.said, '3 accounts are connected for posting.');
 });
 
+test('destinations distinguish a relayed account from a missing, unsupported or read-only connection', async () => {
+  const instagram = (suffix, plain, extra = {}) => connection({
+    connection_id: `service_connection:instagram:${suffix}`,
+    vendor: 'instagram', plain: { ig_user_id: '1000000002', ...plain }, ...extra,
+  });
+  const ran = await step('list-post-destinations', {}, [
+    instagram('relay', { relay: 'relay:composio', relay_account_id: 'test-account' }),
+    instagram('missing', { relay: 'relay:composio' }),
+    instagram('wrong', { relay: 'relay:unknown', relay_account_id: 'test-account' }),
+    instagram('read-only', { relay: 'relay:composio', relay_account_id: 'test-account' }, { can_send: false }),
+  ]);
+  assert.equal(ran.status, 0, ran.error);
+  const destinations = Object.fromEntries(ran.result.destinations.map(item => [item.account_id.split(':').at(-1), item]));
+  assert.equal(destinations.relay.ready, true);
+  assert.match(destinations.missing.said, /does not name its account/);
+  assert.match(destinations.wrong.said, /relay does not reach Instagram/);
+  assert.match(destinations['read-only'].said, /connection may not post/);
+});
+
 test('a draft goes nowhere until it has destinations, and an account that is not the person\'s is refused', async () => {
   const draft = await step('draft-a-post', { caption: 'Words only, for now', drafted_by: 'Sample AI' }, accounts);
   assert.equal(draft.status, 0, draft.error);
