@@ -230,10 +230,29 @@
         },
         "output_schema": {
           "type": "object",
-          "required": [
-            "files",
-            "done",
-            "more"
+          "anyOf": [
+            {
+              "required": [
+                "files",
+                "done",
+                "more"
+              ]
+            },
+            {
+              "required": [
+                "needs",
+                "keep",
+                "complete"
+              ],
+              "properties": {
+                "keep": {
+                  "const": []
+                },
+                "complete": {
+                  "const": false
+                }
+              }
+            }
           ],
           "properties": {
             "files": {
@@ -2505,10 +2524,29 @@
         },
         "output_schema": {
           "type": "object",
-          "required": [
-            "source",
-            "done",
-            "more"
+          "anyOf": [
+            {
+              "required": [
+                "source",
+                "done",
+                "more"
+              ]
+            },
+            {
+              "required": [
+                "needs",
+                "keep",
+                "complete"
+              ],
+              "properties": {
+                "keep": {
+                  "const": []
+                },
+                "complete": {
+                  "const": false
+                }
+              }
+            }
           ],
           "properties": {
             "source": {
@@ -3505,8 +3543,27 @@
         },
         "output_schema": {
           "type": "object",
-          "required": [
-            "sources"
+          "anyOf": [
+            {
+              "required": [
+                "sources"
+              ]
+            },
+            {
+              "required": [
+                "needs",
+                "keep",
+                "complete"
+              ],
+              "properties": {
+                "keep": {
+                  "const": []
+                },
+                "complete": {
+                  "const": false
+                }
+              }
+            }
           ],
           "properties": {
             "sources": {
@@ -3923,9 +3980,28 @@
         },
         "output_schema": {
           "type": "object",
-          "required": [
-            "conversations",
-            "apps"
+          "anyOf": [
+            {
+              "required": [
+                "conversations",
+                "apps"
+              ]
+            },
+            {
+              "required": [
+                "needs",
+                "keep",
+                "complete"
+              ],
+              "properties": {
+                "keep": {
+                  "const": []
+                },
+                "complete": {
+                  "const": false
+                }
+              }
+            }
           ],
           "properties": {
             "conversations": {
@@ -4429,11 +4505,30 @@
         },
         "output_schema": {
           "type": "object",
-          "required": [
-            "conversation_id",
-            "messages",
-            "added",
-            "already_kept"
+          "anyOf": [
+            {
+              "required": [
+                "conversation_id",
+                "messages",
+                "added",
+                "already_kept"
+              ]
+            },
+            {
+              "required": [
+                "needs",
+                "keep",
+                "complete"
+              ],
+              "properties": {
+                "keep": {
+                  "const": []
+                },
+                "complete": {
+                  "const": false
+                }
+              }
+            }
           ],
           "properties": {
             "conversation_id": {

@@ -1556,16 +1556,8 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result"
-     ],
-     "properties": {
-      "result": {
-       "type": "object",
-       "required": [
-        "courses"
-       ]
-      }
-     }
+      "courses"
+     ]
     },
     "invoke": {
      "kind": "container",
@@ -1923,16 +1915,8 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result"
-     ],
-     "properties": {
-      "result": {
-       "type": "object",
-       "required": [
-        "courses"
-       ]
-      }
-     }
+      "courses"
+     ]
     },
     "invoke": {
      "kind": "container",

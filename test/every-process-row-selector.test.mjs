@@ -1,8 +1,8 @@
 // Every row that runs a program and declares a result_selector: the selector picks from the parsed last JSON line the
 // program prints (the engine's rule under every kind that runs a process, as an http row's picks from its reply), so a
 // row's own sample run (verify, kind sample-run) is run here the way the container runner runs it
-// (test-helpers/run-a-row.mjs) and the selector must find a value in that line. "$" is the line itself; "$.result" is
-// right only for a program that prints { result: ... }. A selector the line does not hold fails here, not as a failed
+// (test-helpers/run-a-row.mjs) and the selected value must fit the tool's declared output shape. "$" is the line itself; "$.result" is
+// right only for a program that prints { result: ... }. A missing or mismatched answer fails here, not as a failed
 // run on someone's computer. A row with no sample that runs is named with why, and fails the test. A sample
 // seeds the records a row reads (records), answers a row that holds may_reach from recorded replies (replies, read on
 // shape_read_at) and gives made-up held values (held). A row no sample here can run because its run needs a real
@@ -14,6 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { basename } from 'node:path';
 import { availableParallelism, loadavg } from 'node:os';
+import Ajv from 'ajv';
 import { rows as readRows } from '../test-helpers/tool-rows.mjs';
 import { runRow, select } from '../test-helpers/run-a-row.mjs';
 import { staleReplies } from '../test-helpers/stand-in-egress.mjs';
@@ -52,8 +53,14 @@ async function runAll(limit = samplesAtOnce()) {
   await Promise.all(Array.from({ length: limit }, async () => {
     while (next < work.length) {
       const { row, sample } = work[next++];
-      const stale = staleReplies(sample);
-      done.push({ row, sample, ran: stale ? { cannot: stale } : await runRow(row, sample.input, sample) });
+      let ran;
+      try {
+        const stale = staleReplies(sample);
+        ran = stale ? { cannot: stale } : await runRow(row, sample.input, sample);
+      } catch (error) {
+        ran = { cannot: error.message };
+      }
+      done.push({ row, sample, ran });
     }
   }));
   return done;
@@ -61,10 +68,57 @@ async function runAll(limit = samplesAtOnce()) {
 
 const shown = value => { const text = JSON.stringify(value) ?? String(value); return text.length > 160 ? `${text.slice(0, 160)}…` : text; };
 
-test('every process row\'s result_selector finds a value in the last line its own sample prints', { timeout: 600_000 }, async t => {
+// The engine's answer scanner recognizes these JSON Schema keywords. Ignore presentation and workflow-submit constraints
+// here, and treat oneOf as a choice of any matching branch, as the engine does.
+const shapeKeywords = ['type', 'required', 'enum', 'const'];
+const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+function toolShape(schema) {
+  if (!isObject(schema)) return {};
+  const shape = {};
+  for (const key of shapeKeywords) {
+    const value = schema[key];
+    if (value !== undefined && !(Array.isArray(value) && value.length === 0 && (key === 'type' || key === 'required'))) shape[key] = value;
+  }
+  if (isObject(schema.properties)) {
+    shape.properties = Object.fromEntries(Object.entries(schema.properties).map(([name, child]) => [name, toolShape(child)]));
+  }
+  if (isObject(schema.items)) shape.items = toolShape(schema.items);
+  const choices = [schema.anyOf, schema.oneOf].filter(list => Array.isArray(list) && list.length);
+  if (choices.length) shape.allOf = choices.map(list => ({ anyOf: list.map(toolShape) }));
+  return shape;
+}
+
+const ajv = new Ajv({ strict: false, validateSchema: false });
+const checkers = new WeakMap();
+function selectedAnswerProblem(row, last) {
+  const value = select(last, row.result_selector);
+  if (value === undefined) return `result_selector ${row.result_selector} finds nothing in the last line ${shown(last)}`;
+  if (!checkers.has(row)) checkers.set(row, ajv.compile(toolShape(row.output_schema)));
+  const check = checkers.get(row);
+  if (!check(value)) {
+    const error = check.errors[0];
+    return `result_selector ${row.result_selector} picks an answer that leaves output_schema at $${error.instancePath}: ${error.message}`;
+  }
+  return null;
+}
+
+test('a selected answer is checked against the declared shape after selection', () => {
+  const output_schema = {
+    type: 'object', required: ['op'], properties: { op: { oneOf: [{ const: 'settle' }, { type: 'string' }], minLength: 20 } },
+  };
+  const raw = { result: { op: 'settle' } };
+  assert.match(selectedAnswerProblem({ result_selector: '$', output_schema }, raw), /required property 'op'/);
+  assert.equal(selectedAnswerProblem({ result_selector: '$.result', output_schema }, raw), null);
+  assert.equal(selectedAnswerProblem({ result_selector: '$', output_schema }, raw.result), null);
+  assert.match(selectedAnswerProblem({ result_selector: '$.result', output_schema }, raw.result), /finds nothing/);
+  assert.match(selectedAnswerProblem({ result_selector: '$.result', output_schema }, { result: { op: 1 } }), /output_schema/);
+});
+
+test('every process row\'s result_selector picks the declared shape from the last line its own sample prints', { timeout: 600_000 }, async t => {
   const runs = await runAll();
   const wrong = [];
   const proved = new Set();
+  const mismatched = new Set();
   const why = new Map();
   for (const { row, ran } of runs) {
     if (ran.cannot) { why.set(row.id, `its sample cannot run here: ${ran.cannot}`); continue; }
@@ -75,26 +129,30 @@ test('every process row\'s result_selector finds a value in the last line its ow
       why.set(row.id, `its sample exits ${ran.code}: ${shown(said)}`);
       continue;
     }
-    proved.add(row.id);
-    if (select(ran.last, row.result_selector) === undefined) {
-      const wrapped = ran.last !== null && typeof ran.last === 'object' && !Array.isArray(ran.last) && 'result' in ran.last;
-      wrong.push(`${row.id}: result_selector ${row.result_selector} finds nothing in the last line ${shown(ran.last)}; `
-        + (wrapped ? 'it prints { result }, so the selector is "$.result"' : 'it prints the value itself, so the selector is "$"'));
-    }
+    const problem = selectedAnswerProblem(row, ran.last);
+    if (problem) {
+      wrong.push(`${row.id}: ${problem}`);
+      mismatched.add(row.id);
+    } else proved.add(row.id);
   }
   const machine = [];
   const unproved = [];
   for (const row of processRows) {
+    if (mismatched.has(row.id)) {
+      proved.delete(row.id);
+      continue;
+    }
     const accounted = accountFor(row, proved, why);
     if (accounted.machine) machine.push(`${row.id}: needs a machine: ${accounted.machine}`);
     else if (accounted.unproved) unproved.push(`${row.id}: ${accounted.unproved}`);
   }
   machine.sort(); unproved.sort();
   t.diagnostic(`${processRows.length} process rows${unit ? ` in tools/${unit}` : ''}: ${proved.size} proved by their own sample, `
-    + `${machine.length} need a machine, ${unproved.length} neither`);
+    + `${mismatched.size} mismatch the answer shape, ${machine.length} need a machine, ${unproved.length} neither`);
   for (const line of machine) t.diagnostic(`  ${line}`);
   for (const line of unproved) t.diagnostic(`  ${line}`);
-  assert.deepEqual(wrong, [], `a selector its program's last line does not hold:\n${wrong.join('\n')}`);
+  wrong.sort();
+  assert.deepEqual(wrong, [], `a program answer that does not fit its selector and output shape:\n${wrong.join('\n')}`);
   assert.deepEqual(unproved, [], `a process row with neither a passing sample run nor a needs-a-machine item with its requires:\n${unproved.join('\n')}`);
 });
 

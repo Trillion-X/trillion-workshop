@@ -69,21 +69,13 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result"
-     ],
-     "properties": {
-      "result": {
-       "type": "object",
-       "required": [
-        "kind",
-        "count",
-        "working",
-        "running",
-        "now",
-        "list"
-       ]
-      }
-     }
+      "kind",
+      "count",
+      "working",
+      "running",
+      "now",
+      "list"
+     ]
     },
     "result_selector": "$.result",
     "invoke": {

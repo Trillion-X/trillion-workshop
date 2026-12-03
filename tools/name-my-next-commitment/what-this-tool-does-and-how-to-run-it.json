@@ -80,38 +80,30 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result"
+      "line",
+      "within_hours",
+      "reach_ends_at",
+      "refresh_seconds",
+      "look_ahead_minutes"
      ],
      "properties": {
-      "result": {
-       "type": "object",
-       "required": [
-        "line",
-        "within_hours",
-        "reach_ends_at",
-        "refresh_seconds",
-        "look_ahead_minutes"
-       ],
-       "properties": {
-        "line": {
-         "type": [
-          "string",
-          "null"
-         ]
-        },
-        "within_hours": {
-         "type": "integer"
-        },
-        "reach_ends_at": {
-         "type": "string"
-        },
-        "refresh_seconds": {
-         "type": "integer"
-        },
-        "look_ahead_minutes": {
-         "type": "integer"
-        }
-       }
+      "line": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "within_hours": {
+       "type": "integer"
+      },
+      "reach_ends_at": {
+       "type": "string"
+      },
+      "refresh_seconds": {
+       "type": "integer"
+      },
+      "look_ahead_minutes": {
+       "type": "integer"
       }
      }
     },

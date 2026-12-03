@@ -1165,19 +1165,12 @@
           "type": "object",
           "required": [
             "rules",
-            "types",
             "keep",
             "said"
           ],
           "properties": {
             "rules": {
               "type": "array"
-            },
-            "types": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
             },
             "keep": {
               "type": "array",

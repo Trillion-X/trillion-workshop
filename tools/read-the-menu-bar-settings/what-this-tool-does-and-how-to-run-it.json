@@ -42,17 +42,9 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result"
-     ],
-     "properties": {
-      "result": {
-       "type": "object",
-       "required": [
-        "rows",
-        "held"
-       ]
-      }
-     }
+      "rows",
+      "held"
+     ]
     },
     "result_selector": "$.result",
     "invoke": {

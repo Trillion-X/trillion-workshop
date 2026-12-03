@@ -271,39 +271,31 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result"
+      "schema",
+      "workflow",
+      "read_call"
      ],
      "properties": {
-      "result": {
-       "type": "object",
-       "required": [
-        "schema",
-        "workflow",
-        "read_call"
-       ],
-       "properties": {
-        "schema": {
-         "const": "trillion.setup-plan/v1"
-        },
-        "workflow": {
-         "type": "object"
-        },
-        "read_call": {
-         "type": "object"
-        },
-        "next_calls": {
-         "type": "array"
-        },
-        "install": {
-         "type": "object"
-        },
-        "entry_point": {
-         "type": "object"
-        },
-        "toolkits": {
-         "type": "object"
-        }
-       }
+      "schema": {
+       "const": "trillion.setup-plan/v1"
+      },
+      "workflow": {
+       "type": "object"
+      },
+      "read_call": {
+       "type": "object"
+      },
+      "next_calls": {
+       "type": "array"
+      },
+      "install": {
+       "type": "object"
+      },
+      "entry_point": {
+       "type": "object"
+      },
+      "toolkits": {
+       "type": "object"
       }
      }
     },
@@ -977,43 +969,35 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result"
+      "schema",
+      "action",
+      "steps",
+      "next",
+      "wrote"
      ],
      "properties": {
-      "result": {
-       "type": "object",
-       "required": [
-        "schema",
-        "action",
-        "steps",
-        "next",
-        "wrote"
-       ],
-       "properties": {
-        "schema": {
-         "const": "trillion.setup-start/v1"
-        },
-        "action": {
-         "enum": [
-          "start",
-          "resume",
-          "stopped",
-          "finished"
-         ]
-        },
-        "steps": {
-         "type": "array"
-        },
-        "next": {
-         "type": [
-          "string",
-          "null"
-         ]
-        },
-        "wrote": {
-         "const": false
-        }
-       }
+      "schema": {
+       "const": "trillion.setup-start/v1"
+      },
+      "action": {
+       "enum": [
+        "start",
+        "resume",
+        "stopped",
+        "finished"
+       ]
+      },
+      "steps": {
+       "type": "array"
+      },
+      "next": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "wrote": {
+       "const": false
       }
      }
     },

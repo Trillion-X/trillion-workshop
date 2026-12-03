@@ -78,18 +78,10 @@
     "output_schema": {
      "type": "object",
      "required": [
-      "result"
-     ],
-     "properties": {
-      "result": {
-       "type": "object",
-       "required": [
-        "surface",
-        "feeds_in_order",
-        "widgets"
-       ]
-      }
-     }
+      "surface",
+      "feeds_in_order",
+      "widgets"
+     ]
     },
     "result_selector": "$.result",
     "invoke": {
