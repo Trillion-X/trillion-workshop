@@ -9,6 +9,7 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '../button/Button';
+import '../../../screen-look/show/media-carousel.css';
 
 export type MediaCarouselItem = {
   id?: string;
@@ -187,14 +188,8 @@ export const MediaCarousel = forwardRef<HTMLDivElement, MediaCarouselProps>(
           .bf-media-carousel__label { background: rgba(255,255,255,.94); border-top: 1px solid rgba(15,23,42,.1); display: grid; gap: 3px; padding: 13px 15px 15px; }
           .bf-media-carousel__label strong { color: var(--media-carousel-ink); font-size: .9375rem; line-height: 1.45; }
           .bf-media-carousel__label span { color: #64748b; font-size: .9375rem; line-height: 1.5; }
-          .bf-media-carousel__controls { align-items: center; display: grid; gap: 14px; grid-template-columns: 38px auto 38px; justify-content: center; }
-          .bf-media-carousel__dots { align-items: center; display: flex; gap: 8px; justify-content: center; }
-          .bf-media-carousel__dot { background: rgba(15,23,42,.2); border: 0; border-radius: 999px; cursor: pointer; height: 8px; padding: 0; transition: background 160ms ease,transform 160ms ease,width 160ms ease; width: 8px; }
-          .bf-media-carousel__dot[data-active="true"] { background: var(--media-carousel-accent); width: 22px; }
-          .bf-media-carousel__dot:focus-visible { outline: 2px solid var(--media-carousel-accent); outline-offset: 3px; }
           .bf-media-carousel__sr { clip: rect(0 0 0 0); clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
           @media (max-width:760px) { .bf-media-carousel__rail { padding-inline: 26px; scroll-padding-inline: 26px; } .bf-media-carousel__item { flex-basis: min(82vw,340px); } }
-          @media (prefers-reduced-motion:reduce) { .bf-media-carousel__dot { transition: none; } }
           @media (forced-colors:active) { .bf-media-carousel__rail { -webkit-mask-image: none!important; mask-image: none!important; } }
         `}</style>
         <div
