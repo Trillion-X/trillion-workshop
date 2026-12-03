@@ -8,13 +8,17 @@ import React from 'react';
 import { Button } from '../../ui/show/button/Button.tsx';
 import { Text } from '../../ui/show/marketing-page/MarketingPagePrimitives.tsx';
 import { CitedVideo } from '../../ui/show/source-citation/CitedVideo.tsx';
+import { ThingLink } from '../../ui/show/source-citation/ThingLink.tsx';
 
 const SAFE_ADDRESS = /^(https?:\/\/|\/(?!\/)|#|mailto:)/i;
+const LOCAL_PATH = /^\/(?!\/)/;
 
 /** What a footnote's source says about the video passage it cites, or null for a source that cites none. */
 export type CitedOf = (n: number) => { passage: string; title?: string; excerpt?: string } | null;
 
-export function Inline({ text, cited, cited_path = '/target/cited-video' }: { text: string; cited?: CitedOf; cited_path?: string }) {
+export function Inline({ text, cited, cited_path = '/target/cited-video', link_preview_path }: {
+  text: string; cited?: CitedOf; cited_path?: string; link_preview_path?: string;
+}) {
   const parts = text.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/g).filter(Boolean);
   return (
     <>
@@ -28,6 +32,10 @@ export function Inline({ text, cited, cited_path = '/target/cited-video' }: { te
         const note = /^#source-(\d+)$/.exec(href);
         const cite = note ? cited?.(Number(note[1])) ?? null : null;
         const mark = note ? /^[\d¹²³⁴⁵⁶⁷⁸⁹⁰]+$/.test(label) : false;
+        if (link_preview_path && (cite || LOCAL_PATH.test(href))) {
+          return <ThingLink key={index} href={href} label={mark && note ? note[1] : label} answerPath={link_preview_path}
+            passage={cite?.passage} footnote={mark} title={cite?.title} excerpt={cite?.excerpt} />;
+        }
         if (cite) return <CitedVideo key={index} passage={cite.passage} answer_path={cited_path} label={mark ? note![1] : label} footnote={mark} title={cite.title} excerpt={cite.excerpt} href={href} />;
         if (note && mark) return <Text as="sup" key={index}><Button href={href} variant="plain" size="xs">{note[1]}</Button></Text>;
         return <Button key={index} href={href} variant="link">{label}</Button>;

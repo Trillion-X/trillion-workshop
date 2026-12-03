@@ -17,6 +17,8 @@
 //      code token's own colour variables (`--shiki-light` / `--shiki-dark`), which the stylesheet picks between.
 //   5. A code block is drawn plain until the caller's `highlight` answers for it, then as its coloured tokens.
 
+'use client';
+
 import React from 'react';
 import type { Token, Tokens } from 'marked';
 
@@ -35,7 +37,10 @@ export interface MarkdownNodesProps {
 /** One line of highlighted code: its tokens, each with its colour variables. */
 export type HighlightedLine = readonly { content: string; style?: Readonly<Record<string, string>> }[];
 
-type Draw = (text: string, key: string) => React.ReactNode;
+export type MarkdownLinkRenderer = (link: Pick<Tokens.Link, 'href' | 'text' | 'title'>, words: React.ReactNode, key: string) => React.ReactNode | undefined;
+export const MarkdownLinkContext = React.createContext<MarkdownLinkRenderer | null>(null);
+
+type Draw = ((text: string, key: string) => React.ReactNode) & { link?: MarkdownLinkRenderer | null };
 type Highlight = NonNullable<MarkdownNodesProps['highlight']>;
 
 const SAFE_LINK = /^(?:https?:|mailto:)/i;
@@ -59,6 +64,8 @@ function inlineToken(token: Token, draw: Draw, key: string): React.ReactNode {
     case 'link': {
       const link = token as Tokens.Link;
       const words = inline(link.tokens, draw, key);
+      const owned = draw.link?.(link, words, key);
+      if (owned !== undefined) return owned;
       return SAFE_LINK.test(link.href)
         ? <a key={key} href={link.href} title={link.title ?? undefined} target="_blank" rel="noopener noreferrer" className="markdown-nodes-link">{words}</a>
         : <React.Fragment key={key}>{words}</React.Fragment>;
@@ -134,6 +141,8 @@ function blocks(tokens: readonly Token[], draw: Draw, prefix: string, highlight?
 const plain: Draw = text => text;
 
 /** Markdown tokens drawn as React elements. */
-export function MarkdownNodes({ tokens, renderText = plain, highlight, className }: MarkdownNodesProps) {
+export function MarkdownNodes({ tokens, renderText: drawText = plain, highlight, className }: MarkdownNodesProps) {
+  const link = React.useContext(MarkdownLinkContext);
+  const renderText: Draw = link ? Object.assign((text: string, key: string) => drawText(text, key), { link }) : drawText;
   return <div className={cn('markdown-nodes', className)}>{blocks(tokens, renderText, 'm', highlight)}</div>;
 }

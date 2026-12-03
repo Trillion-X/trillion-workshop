@@ -682,11 +682,12 @@ export function documentChromeHtml({ header, footer }) {
  * page: { lang, theme_attributes: {name: value}, title, description, canonical_url, share_image_url,
  *         share_kind, site_name, published_at, noindex, alternates[], stylesheets[], icons[],
  *         json_ld[], header: {brand, nav, icons}, article: { title, lead, byline, markdown, toc: bool, contents_label, share }, blocks[], footer,
- *         cited_path }
+ *         cited_path, link_preview: { path, script } }
  *         (a block's link may name a cited `passage`: its title, and every link in the article's words to its `id` anchor
  *         (`[words](#source-N)`), is drawn as that passage's marker, and only then the page carries the card's look and
  *         script, ../source-citation/cited-passage-card.mjs, which asks `cited_path` (a path on the site, else
- *         /target/cited-video) for the passage's answer)
+ *         /target/cited-video) for the passage's answer. A host with the shared link-preview bundle can supply its
+ *         same-site script and answer path for citations and ordinary document links.)
  *         (`article.toc` draws the article's minimap: every section of the article and of the page's blocks, see minimapHtml)
  *         (`article.share` and a block's `share`, { url, text, compact? }, draw the shared share row, ../share-row)
  */
@@ -698,15 +699,16 @@ export function documentPageHtml(page) {
   const icons = list(page?.icons).map((icon) => (safeHref(icon?.href)
     ? `<link rel="${escapeHtml(plainWord(icon?.rel) ?? 'icon')}"${icon?.type ? ` type="${escapeHtml(icon.type)}"` : ''} href="${escapeHtml(icon.href)}"/>` : '')).join('');
   const body = documentBodyHtml(page);
+  const previewRuntime = linkPreviewRuntimeOf(page, body);
   return `<!doctype html><html lang="${escapeHtml(page?.lang ?? 'en')}"${attributes}><head>`
     + '<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>'
     + documentHeadHtml(page) + icons + stylesheets
-    + `<style>${DOCUMENT_CSS}${SITE_NAV_CSS}${SITE_FOOTER_CSS}${usedPartsCss(body)}</style>`
+    + `<style>${DOCUMENT_CSS}${SITE_NAV_CSS}${SITE_FOOTER_CSS}${usedPartsCss(body, Boolean(previewRuntime))}</style>`
     + `</head><body class="doc-page">${body}<script>${SITE_NAV_SCRIPT}</script>`
     + (/data-minimap/.test(body) ? `<script>${MINIMAP_SCRIPT}</script>` : '')
     + (/data-share-row/.test(body) ? `<script>${SHARE_ROW_SCRIPT}</script>` : '')
     + (/data-timeline/.test(body) ? `<script>${TIMELINE_SCRIPT}</script>` : '')
-    + (/ data-passage="/.test(body) ? `<script data-cited-path="${escapeHtml(citedPathOf(page))}">${CITED_PASSAGE_SCRIPT}</script>` : '')
+    + (previewRuntime || (/ data-passage="/.test(body) ? `<script data-cited-path="${escapeHtml(citedPathOf(page))}">${CITED_PASSAGE_SCRIPT}</script>` : ''))
     + (list(page?.placements).length ? '<script type="module" src="/capabilities/runtime.js"></script>' : '')
     + '</body></html>';
 }
@@ -716,6 +718,15 @@ function citedPathOf(page) {
   const path = safeHref(page?.cited_path);
   if (path && path.startsWith('/') && !path.includes('\\') && !path.includes('?') && !path.includes('#')) return path;
   return '/target/cited-video';
+}
+
+function linkPreviewRuntimeOf(page, body) {
+  const { path, script } = page?.link_preview ?? {};
+  const ownPath = value => typeof value === 'string' && /^\/(?!\/)[a-z0-9._~/\-]+$/i.test(value);
+  const links = /class="doc-link(?:s-title)?"| data-passage="/.test(body);
+  return links && ownPath(path) && ownPath(script)
+    ? `<script type="module" src="${escapeHtml(script)}" data-link-preview-path="${escapeHtml(path)}"></script>`
+    : '';
 }
 
 // Public Sites resolves the declared placement ids and owns their controls and
@@ -789,7 +800,9 @@ function minimapHtml(sections, label) {
 
 // Looks a page sends only when it draws the part they style (the class each one names), so a page without them is drawn
 // exactly as before and carries none of their rules.
-const usedPartsCss = (body) => PART_LOOKS.filter(([marker]) => body.includes(marker)).map(([, css]) => css).join('');
+const usedPartsCss = (body, hasLinkPreview = false) => PART_LOOKS
+  .filter(([marker, css]) => body.includes(marker) && (!hasLinkPreview || css !== CITED_PASSAGE_CSS))
+  .map(([, css]) => css).join('');
 
 const DOCUMENT_CSS = `
 .doc-page{margin:0;background:var(--ground-surface, var(--surface-base));color:var(--words-primary, var(--ink));font-family:var(--font-primary,var(--font-primary));-webkit-font-smoothing:antialiased}

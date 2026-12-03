@@ -37,6 +37,7 @@ import { emitPackageSurfaceEntered } from '../../guided-overlay/show/package-onb
 import { PresetPopover } from './PresetPopover';
 import { focusConversationKey } from './initial-source-keys';
 import { ChatPanel, resetChatPanelScrollState } from './ChatPanel';
+import { LinkPreviewScope } from '../../ui/show/source-citation/LinkPreviewScope';
 import { ConversationNavigation } from './ConversationNavigation';
 import { useConversationPages } from './use-conversation-pages';
 import { ChatErrorBanner, plainChatError } from './ChatErrorBanner';
@@ -3584,10 +3585,16 @@ function ChatViewContents({ onStartConversation: _onStartConversation, surfaceIn
 }
 
 export function ChatView(props: ChatViewProps) {
-  const subject = typeof props.surfaceInput?.subject_ref === 'string' ? props.surfaceInput.subject_ref.trim() : '';
-  useChatDraftAuthority(subject, typeof props.surfaceInput?.authority_ref === 'string' ? props.surfaceInput.authority_ref : '');
-  if (subject) return <PrivateChatView key={subject} subject={subject} surfaceInput={props.surfaceInput} />;
-  return <ChatViewContents {...props} />;
+  const { surfaceInput } = props;
+  const subject = typeof surfaceInput?.subject_ref === 'string' ? surfaceInput.subject_ref.trim() : '';
+  useChatDraftAuthority(subject, typeof surfaceInput?.authority_ref === 'string' ? surfaceInput.authority_ref : '');
+  const answerPath = typeof surfaceInput?.link_preview_path === 'string' ? surfaceInput.link_preview_path : undefined;
+  const origin = typeof surfaceInput?.link_preview_origin === 'string' ? surfaceInput.link_preview_origin : undefined;
+  return (
+    <LinkPreviewScope answerPath={answerPath} origin={origin}>
+      {subject ? <PrivateChatView key={subject} subject={subject} surfaceInput={surfaceInput} /> : <ChatViewContents {...props} />}
+    </LinkPreviewScope>
+  );
 }
 
 /** A private placement never mounts personal history, source assembly or agent

@@ -6,8 +6,7 @@
 // characters. Its props are the answer of tool:read-a-published-article. Pure: nothing is fetched, no window is read, and
 // every word is drawn as text, never as markup. A title names content, so it is never a Button: the articles to read next
 // are the list's link cards (ArticleList.tsx ArticleCards) and the course is one link card with its title as a heading. A
-// source's address and every link in the words (Inline.tsx) are the Button's plain face given `wrap`, so a sentence or an
-// address wraps instead of making the page wider than the screen (an address, which has no spaces, may break anywhere).
+// source's address can wrap. Links in the words (Inline.tsx) draw the shared link face and can open a preview.
 // A source that cites a passage of a video (its `passage`) is a cited video (ui/show/source-citation CitedVideo): its title in
 // the sources, and every link to #source-N in the words, opens the video's card from the cited second; what plays there is
 // the host's answer at `cited_path`.
@@ -21,14 +20,38 @@ import { ARTICLE_LOOK_CSS, ARTICLE_TITLE_STYLE } from './article-look.ts';
 import { Card } from '../../ui/show/card/Card.tsx';
 import { Text as Words } from '../../ui/show/text/Text.tsx';
 import { CitedVideo, SOURCE_CITATION_CSS } from '../../ui/show/source-citation/CitedVideo.tsx';
+import { ThingLink } from '../../ui/show/source-citation/ThingLink.tsx';
 
-export type ArticleProps = ArticleAnswer & { base_path?: string; course_path?: string; not_found?: string; cited_path?: string };
+export type ArticleProps = ArticleAnswer & {
+  base_path?: string; course_path?: string; not_found?: string; cited_path?: string; link_preview_path?: string;
+  course_preview?: { image?: string; price?: string; action?: string };
+};
 
-export function View({ article, base_path = '/articles', course_path = '/courses', not_found = '', cited_path = '/target/cited-video' }: ArticleProps) {
+export function View({
+  article, base_path = '/articles', course_path = '/courses', not_found = '', cited_path = '/target/cited-video',
+  link_preview_path, course_preview,
+}: ArticleProps) {
   if (!article) return <SectionShell paddingY="hero" size="narrow"><Text color="muted">{not_found}</Text></SectionShell>;
   const cites = new Map(article.sources.filter(source => source.passage).map(source => [source.n, { passage: source.passage!, title: source.title, excerpt: source.excerpt }]));
   const cited = (n: number) => cites.get(n) ?? null;
-  const words = (text: string) => <Inline text={text} cited={cited} cited_path={cited_path} />;
+  const words = (text: string) => <Inline text={text} cited={cited} cited_path={cited_path} link_preview_path={link_preview_path} />;
+  const sourceTitle = (source: typeof article.sources[number]) => {
+    if (!source.passage) return source.title;
+    const href = `#source-${source.n}`;
+    if (link_preview_path) return <ThingLink href={href} label={source.title} answerPath={link_preview_path}
+      passage={source.passage} title={source.title} excerpt={source.excerpt} />;
+    return <CitedVideo href={href} label={source.title} answer_path={cited_path} passage={source.passage}
+      title={source.title} excerpt={source.excerpt} />;
+  };
+  const courseHref = article.course ? `${course_path}/${encodeURIComponent(article.course.slug)}` : null;
+  const courseCard = article.course && courseHref ? (
+    <Card href={courseHref} variant="surface" padding="none" borderless layout="stack" minWidth="0" interactive className="gap-3 no-underline">
+      <Words as="h2" variant="heading-lg">{article.course.title}</Words>
+      {course_preview?.image ? <Text as="img" src={course_preview.image} alt="" loading="lazy"
+        className="block max-w-full rounded-[var(--radius-card)] object-cover" /> : null}
+      {course_preview?.price ? <Text>{course_preview.price}</Text> : null}
+    </Card>
+  ) : null;
   const date = dateWords(article.published_at);
   const facts = [
     article.category ? <Text as="span" key="category">{article.category}</Text> : null,
@@ -38,7 +61,7 @@ export function View({ article, base_path = '/articles', course_path = '/courses
   return (
     <Text as="div" className="article-reading-page">
       <style>{ARTICLE_LOOK_CSS}</style>
-      {cites.size ? <style>{SOURCE_CITATION_CSS}</style> : null}
+      {cites.size || link_preview_path ? <style>{SOURCE_CITATION_CSS}</style> : null}
       <Text as="article" className="article-reading">
         <Text as="header" className="article-reading__head">
           <Text as="h1" className="article-reading__title">
@@ -77,9 +100,7 @@ export function View({ article, base_path = '/articles', course_path = '/courses
               <Text as="ol">
                 {article.sources.map(source => (
                   <Text as="li" id={`source-${source.n}`} key={source.n}>
-                    {source.passage
-                      ? <Text as="strong"><CitedVideo passage={source.passage} answer_path={cited_path} label={source.title} title={source.title} excerpt={source.excerpt} href={`#source-${source.n}`} /></Text>
-                      : <Text as="strong">{source.title}</Text>}, {source.label}. {source.excerpt ? `“${source.excerpt}” ` : null}
+                    <Text as="strong">{sourceTitle(source)}</Text>, {source.label}. {source.excerpt ? `“${source.excerpt}” ` : null}
                     {!source.passage && /^https?:\/\/|^\//i.test(source.href) ? <Button href={source.href} variant="plain" size="xs" wrap className="[overflow-wrap:anywhere]">{source.href}</Button> : null}
                   </Text>
                 ))}
@@ -90,15 +111,16 @@ export function View({ article, base_path = '/articles', course_path = '/courses
         {article.related.length ? (
           <Text as="nav" aria-label="Other articles">
             <Text as="h2" className="article-reading__label">Read next</Text>
-            <ArticleCards articles={article.related} base_path={base_path} label="Other articles" level="h3" />
+            <ArticleCards articles={article.related} base_path={base_path} label="Other articles" level="h3" link_preview_path={link_preview_path} />
           </Text>
         ) : null}
-        {article.course ? (
-          <Text as="div" className="article-reading__course">
-            {article.course_cta ? <Text>{article.course_cta}</Text> : null}
-            <Card href={`${course_path}/${encodeURIComponent(article.course.slug)}`} variant="surface" padding="lg" layout="stack" minWidth="0" interactive className="gap-2 no-underline">
-              <Words as="h2" variant="heading-lg">{article.course.title}</Words>
-            </Card>
+        {article.course && courseHref && courseCard ? (
+          <Text as="section" className="article-reading__course">
+            {article.course_cta ? <Text>{words(article.course_cta)}</Text> : null}
+            {link_preview_path
+              ? <ThingLink href={courseHref} label={article.course.title} answerPath={link_preview_path} trigger={courseCard} />
+              : courseCard}
+            {course_preview?.action ? <Button href={courseHref} variant="primary">{course_preview.action}</Button> : null}
           </Text>
         ) : null}
       </Text>

@@ -28,15 +28,16 @@
 //      colour or timing: colours are the page look's variables, every duration and curve the look's own motion variables
 //      (--motion-fast, --motion-base, --motion-slow, --ease-enter, --ease-exit), which --motion-scale already shrinks for a
 //      person who asks for less motion.
-//   6. The card stays while the pointer or focus is inside it, including the gap between the link and the card (the card's
-//      outer box covers that gap). It closes only after the pointer and focus have both been out for the answer's
+//   6. The card stays while the pointer or focus is inside it, including the gap between the link and the card through
+//      the shared PreviewCard's Floating UI safe polygon. It closes only after the pointer and focus have both been out for the answer's
 //      `close_delay_ms` (the host's settings row, never a number here), or at Escape, its close button, or a tap outside a
 //      card a tap opened. A tap opens it and keeps it open (touch has no hover).
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useId, useRef, useState } from 'react';
 import { Button } from '../button/Button.tsx';
 import { Text } from '../text/Text.tsx';
+import { ThingLinkCard } from './ThingLinkCard.tsx';
 
 /** One plan that includes the cited video, as the host sells it. */
 export type CitedVideoPlan = { label: string; price_text: string; href: string };
@@ -58,6 +59,8 @@ export type CitedVideoAnswer = {
   /** The recording's own address, served by range from start_s: the whole file for access 'full', only the preview's bytes
    *  for 'preview' (the host's server refuses the rest). Played in a video element; preferred to `embed` when both are given. */
   media?: string | null;
+  /** Starting point inside media when the host serves a separate excerpt. start_s stays the time in the original lesson. */
+  media_start_s?: number;
   sign_in?: string | null; sign_up?: string | null; plans?: CitedVideoPlan[]; words: CitedVideoWords;
 };
 
@@ -86,23 +89,24 @@ function MediaPlayer({ answer, onLocked }: { answer: CitedVideoAnswer; onLocked:
   const [locked, setLocked] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const preview = answer.access === 'preview';
+  const mediaStart = answer.media_start_s ?? answer.start_s;
   const lock = useCallback(() => {
     if (!preview) return;
     video.current?.pause();
     setLocked(true);
     onLocked();
   }, [preview, onLocked]);
-  const pastEnd = useCallback(() => (video.current?.currentTime ?? 0) >= answer.start_s + answer.preview_seconds - 0.25, [answer.start_s, answer.preview_seconds]);
+  const pastEnd = useCallback(() => (video.current?.currentTime ?? 0) >= mediaStart + answer.preview_seconds, [mediaStart, answer.preview_seconds]);
   return (
     <Text as="span" className={`source-citation__player${locked ? ' source-citation__player--locked' : ''}`} data-locked={locked ? 'true' : undefined}>
-      <Text as="video" className="source-citation__preview" src={`${answer.media}#t=${answer.start_s}`} autoPlay playsInline
+      <Text as="video" className="source-citation__preview" src={`${answer.media}#t=${mediaStart}`} autoPlay playsInline
         controls={!locked} controlsList={preview ? 'nodownload noplaybackrate' : undefined} disablePictureInPicture={preview} preload="auto"
         aria-label={answer.title}
-        onLoadedMetadata={(event: React.SyntheticEvent<HTMLVideoElement>) => { video.current = event.currentTarget; if (event.currentTarget.currentTime < answer.start_s) event.currentTarget.currentTime = answer.start_s; }}
-        onTimeUpdate={(event: React.SyntheticEvent<HTMLVideoElement>) => { setElapsed(Math.max(0, event.currentTarget.currentTime - answer.start_s)); if (preview && pastEnd()) lock(); }}
+        onLoadedMetadata={(event: React.SyntheticEvent<HTMLVideoElement>) => { video.current = event.currentTarget; if (event.currentTarget.currentTime < mediaStart) event.currentTarget.currentTime = mediaStart; }}
+        onTimeUpdate={(event: React.SyntheticEvent<HTMLVideoElement>) => { setElapsed(Math.max(0, event.currentTarget.currentTime - mediaStart)); if (preview && pastEnd()) lock(); }}
         onEnded={lock}
         onError={lock}
-        onSeeking={(event: React.SyntheticEvent<HTMLVideoElement>) => { if (preview && (event.currentTarget.currentTime < answer.start_s - 2 || pastEnd())) lock(); }} />
+        onSeeking={(event: React.SyntheticEvent<HTMLVideoElement>) => { if (preview && (event.currentTarget.currentTime < mediaStart - 2 || pastEnd())) lock(); }} />
       {preview ? <Text as="progress" className="source-citation__progress" max={answer.preview_seconds} value={locked ? answer.preview_seconds : Math.min(elapsed, answer.preview_seconds)} aria-hidden="true" /> : null}
     </Text>
   );
@@ -120,7 +124,7 @@ function Player({ answer }: { answer: CitedVideoAnswer & { embed: string } }) {
 }
 
 /** The card's inside once the answer is here: the picture and play, the player, and after a preview what comes next. */
-function Panel({ answer }: { answer: CitedVideoAnswer }) {
+export function CitedVideoBody({ answer }: { answer: CitedVideoAnswer }) {
   const [playing, setPlaying] = useState(false);
   const [ended, setEnded] = useState(false);
   const onLocked = useCallback(() => setEnded(true), []);
@@ -176,114 +180,37 @@ function Panel({ answer }: { answer: CitedVideoAnswer }) {
 
 export function CitedVideo({ passage, answer_path, label, footnote = false, title, excerpt, href }: CitedVideoProps) {
   const id = useId();
-  const trigger = useRef<HTMLButtonElement | null>(null);
-  const rootOf = useCallback(() => document.getElementById(`${id}-root`), [id]);
-  const [open, setOpen] = useState(false);
-  const [closing, setClosing] = useState(false);
-  const [leaving, setLeaving] = useState(false);
-  const [pinned, setPinned] = useState(false);
-  const [above, setAbove] = useState(false);
-  const [answer, setAnswer] = useState<CitedVideoAnswer | null>(null);
-  const asked = useRef(false);
-  const inside = useRef({ pointer: false, focus: false });
-  const ask = useCallback(() => {
-    if (asked.current) return;
-    asked.current = true;
-    fetch(`${answer_path}?${new URLSearchParams({ passage })}`, { credentials: 'same-origin', headers: { accept: 'application/json' } })
-      .then(async reply => { if (reply.ok) setAnswer(await reply.json() as CitedVideoAnswer); else asked.current = false; })
-      .catch(() => { asked.current = false; });
-  }, [answer_path, passage]);
-  const show = useCallback(() => { setClosing(false); setLeaving(false); setOpen(true); ask(); }, [ask]);
-  // The card draws its exit, then goes (onAnimationEnd below); the card's own closing is never cut short by a new hover.
-  const close = useCallback(() => { setPinned(false); setLeaving(false); inside.current = { pointer: false, focus: false }; setClosing(true); }, []);
-  const held = () => inside.current.pointer || inside.current.focus;
-  const release = useCallback(() => { if (!held()) setLeaving(true); }, []);
-  // Out of both pointer and focus: wait the host's close delay (from the answer), then close, unless the person returns.
-  useEffect(() => {
-    if (!open || closing || pinned || !leaving || !answer) return;
-    const timer = window.setTimeout(close, answer.close_delay_ms);
-    return () => window.clearTimeout(timer);
-  }, [open, closing, pinned, leaving, answer, close]);
-  // A card whose exit animation never ends (no animation support) still goes.
-  useEffect(() => {
-    if (!closing) return;
-    const timer = window.setTimeout(() => { setOpen(false); setClosing(false); }, 1000);
-    return () => window.clearTimeout(timer);
-  }, [closing]);
-  // Escape anywhere closes the open card and gives focus back to its link; a tap outside a card a tap opened closes it.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      const focused = rootOf()?.contains(document.activeElement);
-      close();
-      if (focused) trigger.current?.focus({ preventScroll: true });
-    };
-    const onOutside = (event: PointerEvent) => { const from = rootOf(); if (from && !from.contains(event.target as Node)) close(); };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onOutside);
-    return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onOutside); };
-  }, [open, close, rootOf]);
-  // The card opens below its link, or above it when there is no room below.
-  useEffect(() => {
-    const node = document.getElementById(`${id}-panel`);
-    const from = rootOf();
-    if (!open || !node || !from) return;
-    const link = from.getBoundingClientRect();
-    const room = { below: window.innerHeight - link.bottom, above: link.top };
-    setAbove(room.below < node.offsetHeight + 16 && room.above > room.below);
-  }, [open, answer, id, rootOf]);
-  const mouse = (event: React.PointerEvent) => event.pointerType !== 'touch';
+  const load = async () => {
+    const reply = await fetch(`${answer_path}?${new URLSearchParams({ passage })}`, {
+      credentials: 'same-origin', headers: { accept: 'application/json' },
+    });
+    if (reply.status === 404) return null;
+    if (!reply.ok) throw new Error(`Citation preview request failed: ${reply.status}`);
+    return await reply.json() as CitedVideoAnswer;
+  };
+
   return (
-    <Text as="span" className="source-citation" data-source-citation="" data-open={open ? 'true' : undefined} id={`${id}-root`}
-      onPointerEnter={(event: React.PointerEvent) => { if (!mouse(event)) return; inside.current.pointer = true; show(); }}
-      onPointerLeave={(event: React.PointerEvent) => { if (!mouse(event)) return; inside.current.pointer = false; release(); }}
-      onFocus={() => { inside.current.focus = true; show(); }}
-      onBlur={(event: React.FocusEvent) => { if (rootOf()?.contains(event.relatedTarget as Node | null)) return; inside.current.focus = false; release(); }}>
-      <Button href={href ?? `#${id}-panel`} variant="plain" size="xs" wrap={!footnote} ref={trigger}
-        className={footnote ? 'source-citation__trigger source-citation__trigger--mark' : 'source-citation__trigger source-citation__trigger--words'}
-        aria-expanded={open && !closing} aria-controls={`${id}-panel`}
-        onClick={(event: React.MouseEvent) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); setPinned(true); show(); }}>
-        {footnote ? <Text as="sup">{label}</Text> : label}
-      </Button>
-      {open ? (
-        <Text as="span" className="source-citation__panel" id={`${id}-panel`} role="dialog" aria-label={title ?? label}
-          data-state={closing ? 'closing' : 'open'} data-side={above ? 'above' : 'below'}
-          onAnimationEnd={(event: React.AnimationEvent) => { if (closing && event.target === event.currentTarget) { setOpen(false); setClosing(false); } }}>
-          <Text as="span" className="source-citation__card">
-            {answer ? (
-              <>
-                <Button className="source-citation__close" variant="plain" size="icon" aria-label={answer.words.close} onClick={close}>×</Button>
-                <Panel answer={answer} />
-              </>
-            ) : (
-              <>
-                {title ? <Text as="strong" className="source-citation__title">{title}</Text> : null}
-                {excerpt ? <Text as="span" className="source-citation__excerpt">{`“${excerpt}”`}</Text> : null}
-              </>
-            )}
-          </Text>
-        </Text>
-      ) : null}
-    </Text>
+    <ThingLinkCard key={passage} href={href ?? `#${id}`} label={label} footnote={footnote}
+      title={title} excerpt={excerpt} activateOnClick load={load} closeLabel={answer => answer.words.close}
+      closeDelay={answer => answer.close_delay_ms ?? 300}>
+      {answer => <CitedVideoBody answer={answer} />}
+    </ThingLinkCard>
   );
 }
 
 /** The card's look, for any page that draws a CitedVideo (an article, a chat answer). Every colour is the page look's own
  *  variable (--accent-primary, --text-primary, --text-secondary, --surface-raised, --surface-sunken, --surface-overlay,
  *  --border-primary, --elevation-3, --radius-card, --radius-default), every duration and curve the look's motion variables. The
- *  panel is the outer box that covers the gap between the link and the card (so moving across the gap never leaves the
- *  card); the card inside it is what is seen. Enter and exit are one pair of keyframes, each in the look's own timing. */
+ *  standard Floating UI safe polygon keeps the panel open across the actual gap. The body draws with the look's motion. */
 export const SOURCE_CITATION_CSS = `
 .source-citation { display: inline; position: relative; }
 .source-citation__trigger--words { display: inline; height: auto; min-height: 0; padding: 0; font: inherit; color: var(--accent-primary); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent-primary) 45%, transparent); text-decoration-thickness: 1px; text-underline-offset: .18em; white-space: normal; transition: text-decoration-color var(--motion-fast) var(--ease-enter), text-decoration-thickness var(--motion-fast) var(--ease-enter); }
 .source-citation__trigger--words:hover, .source-citation__trigger--words[aria-expanded="true"] { text-decoration-color: var(--accent-primary); text-decoration-thickness: 2px; }
 .source-citation__trigger--mark { display: inline; height: auto; min-height: 0; padding: 0 .1em; font-size: .8em; color: var(--accent-primary); }
-.source-citation__panel { position: absolute; z-index: 60; left: 50%; translate: -50% 0; display: block; width: min(360px, calc(100vw - 32px)); padding: 10px 0; text-align: left; font-size: .9rem; line-height: 1.45; }
-.source-citation__panel[data-side="below"] { top: 100%; transform-origin: 50% 0; }
-.source-citation__panel[data-side="above"] { bottom: 100%; transform-origin: 50% 100%; }
-.source-citation__panel[data-state="open"] { animation: source-citation-in var(--motion-base) var(--ease-enter) both; }
-.source-citation__panel[data-state="closing"] { animation: source-citation-out var(--motion-fast) var(--ease-exit) both; pointer-events: none; }
+.source-citation__positioner { z-index: var(--layer-floating-panel, 60); }
+.source-citation__positioner[data-preview-loading] { visibility: hidden; }
+.source-citation__panel { width: min(360px, calc(100vw - 32px)); max-height: min(var(--available-height), calc(100dvh - 32px)); overflow: auto; text-align: left; font-size: .9rem; line-height: 1.45; transform-origin: var(--transform-origin); border-radius: var(--radius-card); animation: source-citation-in var(--motion-base) var(--ease-enter) both; }
+.source-citation__panel[data-ending-style] { animation: source-citation-out var(--motion-fast) var(--ease-exit) both; pointer-events: none; }
 .source-citation__card { position: relative; display: flex; flex-direction: column; gap: 7px; padding: 12px; border: 1px solid var(--border-primary); border-radius: var(--radius-card); background: var(--surface-raised); color: var(--text-primary); box-shadow: var(--elevation-3); }
 .source-citation__card > * { animation: source-citation-rise var(--motion-base) var(--ease-enter) both; }
 .source-citation__card > :nth-child(2) { animation-delay: calc(var(--motion-instant) * 1); }
@@ -323,5 +250,4 @@ export const SOURCE_CITATION_CSS = `
   @keyframes source-citation-rise { from { opacity: 0; } to { opacity: 1; } }
   .source-citation__thumbnail, .source-citation__play { transition: none; }
 }
-@media (max-width: 640px) { .source-citation__panel { position: fixed; left: 16px; right: 16px; top: auto !important; bottom: 16px; translate: none; width: auto; padding: 0; } .source-citation__panel[data-side] { transform-origin: 50% 100%; } }
 `;

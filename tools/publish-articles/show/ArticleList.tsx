@@ -10,6 +10,7 @@ import React from 'react';
 import { StatementText, Text } from '../../ui/show/marketing-page/MarketingPagePrimitives.tsx';
 import { Card } from '../../ui/show/card/Card.tsx';
 import { Text as Words } from '../../ui/show/text/Text.tsx';
+import { ThingLink } from '../../ui/show/source-citation/ThingLink.tsx';
 import type { ArticleListAnswer, Card as ArticleCard } from '../do-work/articles.ts';
 import { ARTICLE_LOOK_CSS, ARTICLE_TITLE_STYLE } from './article-look.ts';
 
@@ -25,18 +26,24 @@ export function dateWords(published_at: string | null): string {
 }
 
 /** Articles as a list of link cards: each card's title is a heading of `level`, its description and its facts under it. */
-export function ArticleCards({ articles, base_path, label, level }: { articles: readonly ArticleCard[]; base_path: string; label: string; level: 'h2' | 'h3' }) {
+export function ArticleCards({ articles, base_path, label, level, link_preview_path }: {
+  articles: readonly ArticleCard[]; base_path: string; label: string; level: 'h2' | 'h3'; link_preview_path?: string;
+}) {
   return (
     <Text as="ul" aria-label={label} className="m-0 grid list-none gap-4 p-0">
       {articles.map(article => {
         const facts = [article.category, dateWords(article.published_at)].filter(Boolean).join(' · ');
+        const href = `${base_path}/${encodeURIComponent(article.slug)}`;
+        const card = (
+          <Card href={href} variant="surface" padding="lg" layout="stack" minWidth="0" interactive className="gap-2 no-underline">
+            <Words as={level} variant="heading-lg">{article.title}</Words>
+            {article.description ? <Words color="muted">{article.description}</Words> : null}
+            {facts ? <Text className="article-reading__card-meta">{facts}</Text> : null}
+          </Card>
+        );
         return (
           <Text as="li" key={article.slug}>
-            <Card href={`${base_path}/${encodeURIComponent(article.slug)}`} variant="surface" padding="lg" layout="stack" minWidth="0" interactive className="gap-2 no-underline">
-              <Words as={level} variant="heading-lg">{article.title}</Words>
-              {article.description ? <Words color="muted">{article.description}</Words> : null}
-              {facts ? <Text className="article-reading__card-meta">{facts}</Text> : null}
-            </Card>
+            {link_preview_path ? <ThingLink href={href} label={article.title} answerPath={link_preview_path} trigger={card} /> : card}
           </Text>
         );
       })}

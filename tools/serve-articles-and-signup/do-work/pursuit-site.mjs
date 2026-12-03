@@ -96,7 +96,7 @@ export function bodyHtml(markdown) {
   }).join('\n');
 }
 
-export function createSite({ db, mail, origin, brand, secret, signupText, words, header = null, footer = null, icons = [], order = DEFAULT_ORDER, coursePath = '/courses', locale = 'en-US', signupTags = [], sourceTags = {}, layout = null, stylesheets = [], themeAttributes = {}, tokens = {}, author = null, now = nowIso, draw = null }) {
+export function createSite({ db, mail, origin, brand, secret, signupText, words, header = null, footer = null, icons = [], order = DEFAULT_ORDER, coursePath = '/courses', locale = 'en-US', signupTags = [], sourceTags = {}, layout = null, stylesheets = [], themeAttributes = {}, tokens = {}, author = null, now = nowIso, draw = null, linkPreview = null }) {
   if (!secret || secret.length < 32) throw new Error('createSite needs a secret of at least 32 characters (the caller holds it).');
   const missing = PAGE_WORDS.filter((name) => !textOf(words?.[name]));
   if (missing.length) throw new TypeError(`createSite needs the site's own words for: ${missing.join(', ')}.`);
@@ -116,7 +116,7 @@ export function createSite({ db, mail, origin, brand, secret, signupText, words,
   function drawn({ head, status = 200, article = null, blocks = [], bare = null }) {
     const html = layout
       ? layout({ title: head.title, description: head.description, body: bare() })
-      : documentPageHtml({ lang: 'en', theme_attributes: themeAttributes, stylesheets, header: header ?? { brand: { name: brand, href: '/' } }, footer, icons, article, blocks }).replace('</head>', `${tokenStyle}</head>`);
+      : documentPageHtml({ lang: 'en', theme_attributes: themeAttributes, stylesheets, header: header ?? { brand: { name: brand, href: '/' } }, footer, icons, article, blocks, link_preview: linkPreview }).replace('</head>', `${tokenStyle}</head>`);
     return new Response(withSearchHead(html, head), {
       status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
     });
