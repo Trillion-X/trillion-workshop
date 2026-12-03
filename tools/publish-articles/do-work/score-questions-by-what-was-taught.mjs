@@ -5,16 +5,18 @@
 //   tool:search-everything-with-one-question (run here, on this computer) the question's own words over the owner's map,
 //   keep only lesson-passage hits whose passage id matches the question's own theme lessons (the theme row's lessons
 //   fact, SQL LIKE patterns), and take the best meaning score. A question below the floor is dropped: no lesson on its
-//   own theme answers it, and a lesson on another stroke never stands in for one (no stretching).
+//   own theme answers it, and a lesson on another stroke never stands in for one (no stretching). A question whose
+//   best passages a published article was already written from is dropped too (cited_passages on the row: at least
+//   two of its three best passages cited), since its article would repeat that one.
 //
 // USE
 //   node score-questions-by-what-was-taught.mjs SHORTLIST_JSON MAP_IN COMPUTER LESSONS_INDEX CLI [FLOOR] [KEEP]
-//   SHORTLIST_JSON: the rank step's rows, [{id, words, theme, score, lesson_patterns, ...}]. MAP_IN: the database whose
+//   SHORTLIST_JSON: the rank step's rows, [{id, words, theme, score, lesson_patterns, cited_passages, ...}]. MAP_IN: the database whose
 //   map names the lesson passages index. COMPUTER: where that database is reached. LESSONS_INDEX: the id of the owner's
 //   semantic-index-descriptor row over their lesson passages (only its hits count). CLI: the command the person
 //   installed, the one that runs run-a-tool (the search reaches the owner's database through it). FLOOR defaults to 0.45 (a nonsense
 //   question's best lesson passage was 0.144 on Dec 2 2026); KEEP defaults to 5.
-//   Prints {"rows": [...best first, each with said and passages], "dropped": [...], "floor", "seconds"}.
+//   Prints {"rows": [...best first, each with said and its six best passages], "dropped": [...], "floor", "seconds"}.
 //
 // NON-NEGOTIABLE INVARIANTS
 //   1. Every question is asked at once, each with its own time limit; one that fails or times out is dropped with its
@@ -56,7 +58,11 @@ shortlist.forEach((row, i) => {
     .sort((a, b) => b.score - a.score);
   const best = passages[0]?.score ?? 0;
   if (best < floor) return dropped.push({ id: row.id, theme: row.theme, reason: `best lesson on its own theme scores ${best.toFixed(3)}, below the floor ${floor}` });
-  rows.push({ ...row, said: Number(best.toFixed(3)), passages: passages.slice(0, 3), lessons: [...new Set(passages.slice(0, 3).map(p => p.title))] });
+  const cited = new Set(Array.isArray(row.cited_passages) ? row.cited_passages : []);
+  const repeated = passages.slice(0, 3).filter(p => cited.has(p.id));
+  if (repeated.length >= 2) return dropped.push({ id: row.id, theme: row.theme, reason: `a published article was already written from ${repeated.length} of its 3 best passages`, passages: repeated.map(p => p.id) });
+  const { cited_passages, ...kept } = row;
+  rows.push({ ...kept, said: Number(best.toFixed(3)), passages: passages.slice(0, 6), lessons: [...new Set(passages.slice(0, 3).map(p => p.title))] });
 });
 // One question per theme, best meaning first, then the rank's own score.
 rows.sort((a, b) => b.said - a.said || Number(b.score ?? 0) - Number(a.score ?? 0));
