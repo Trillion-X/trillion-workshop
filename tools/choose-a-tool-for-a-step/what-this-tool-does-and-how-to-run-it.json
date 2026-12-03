@@ -1,0 +1,118 @@
+{
+ "kind": "tool-rows",
+ "record_set": "choose-a-tool-for-a-step-tool-rows",
+ "what_this_is": "The Workshop row for tools/choose-a-tool-for-a-step: choosing tools for a workflow step by the kinds it has and needs, never by a hand-made list.",
+ "records": [
+  {
+   "id": "package::choose-a-tool-for-a-step::tool::choose-a-tool-for-a-step",
+   "address": "package::choose-a-tool-for-a-step::tool::choose-a-tool-for-a-step",
+   "path": [
+    "current-item",
+    "published-record"
+   ],
+   "payload": {
+    "kind": "ai-tool-descriptor",
+    "id": "tool:choose-a-tool-for-a-step",
+    "label": "Choose the tools that fit a step by what it has and what it needs (runs on your computer)",
+    "status": "active",
+    "job": "Take what a workflow step has (kinds such as footage or music_track) and what it must make (such as transcripts or a render), and whether the work is commercial, and answer the tools whose cards fit, best first, with their licence and commercial-use facts and why each ranked where it did",
+    "description": "Reads every tool card that states a capability (does, takes, makes). A tool fits when it makes every kind asked for and takes at least one kind the step has. With commercial true, a tool whose licence or model weights forbid commercial work is left out and listed in left_out with the condition. The order uses facts only (fewest extra kinds made, most of what the step has taken, words matched, licence class, recency, id), so the same cards and request always give the same answer. It names no tool: a new tool is chosen as soon as its card says its capability.",
+    "input_schema": {
+     "type": "object",
+     "required": [
+      "makes"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "makes": {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "type": "string"
+       },
+       "description": "The kinds the step must end up with, in the words of the owner's where_each_kind_lives map"
+      },
+      "takes": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "The kinds the step has; a tool must take at least one"
+      },
+      "commercial": {
+       "type": "boolean",
+       "description": "True when the work is commercial: tools that forbid it are left out"
+      },
+      "words": {
+       "type": "string",
+       "description": "Plain words about the job, used only to order tools that fit equally"
+      },
+      "limit": {
+       "type": "integer",
+       "minimum": 1,
+       "description": "How many tools to answer; the rest are counted in more"
+      }
+     }
+    },
+    "output_schema": {
+     "type": "object",
+     "required": [
+      "chosen",
+      "more",
+      "left_out"
+     ],
+     "properties": {
+      "chosen": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "required": [
+         "id",
+         "does",
+         "takes",
+         "makes",
+         "licence_class",
+         "commercial_use",
+         "reasons"
+        ]
+       }
+      },
+      "more": {
+       "type": "integer"
+      },
+      "left_out": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "required": [
+         "id",
+         "why"
+        ]
+       }
+      }
+     }
+    },
+    "invoke": {
+     "kind": "on-your-computer",
+     "get_it": [
+      "clone the Workshop repository (package.json repository.url)"
+     ],
+     "run": "node tools/choose-a-tool-for-a-step/do-work/choose.mjs < {input}",
+     "needs": [
+      "node"
+     ],
+     "say": "This runs on the person's own computer, from the root of the Workshop checkout. Write the request (makes, and takes, commercial and words when the step has them) to a file, run `run` with that file as {input}, and read the last line: { result } or { error } saying what to change. Take the first tool in chosen unless the step knows better, and tell the person which tools were left out of commercial work and why."
+    },
+    "result_selector": "$.result",
+    "licence_class": "licence:maker-own",
+    "placements": [
+     "placement:your-computer"
+    ],
+    "maker": "maker:choose-a-tool-for-a-step",
+    "provenance": {
+     "source": "Written so a workflow step chooses a tool by the capability each card states, not by a hand-wired tool id"
+    }
+   }
+  }
+ ]
+}

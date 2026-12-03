@@ -71,7 +71,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for ggml-org/whisper.cpp",
      "read_on": "2026-12-03",
-     "stars": 55814,
+     "stars": 55820,
      "last_pushed_at": "2026-12-01T06:11:25Z",
      "default_branch": "master",
      "readme_quote": "./build/bin/whisper-cli -m models/ggml-base.en.bin -f samples/jfk.wav"
@@ -141,7 +141,7 @@
      "licence_spdx": "BSD-2-Clause",
      "licence_read_from": "GitHub's licence field for m-bain/whisperX",
      "read_on": "2026-12-03",
-     "stars": 26443,
+     "stars": 26445,
      "last_pushed_at": "2026-11-21T12:32:21Z",
      "default_branch": "main",
      "readme_quote": "whisperx path/to/audio.wav --compute_type int8 --device cpu"
@@ -210,7 +210,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for SYSTRAN/faster-whisper",
      "read_on": "2026-12-03",
-     "stars": 27196,
+     "stars": 27201,
      "last_pushed_at": "2026-11-25T18:03:50Z",
      "default_branch": "master",
      "readme_quote": "model = WhisperModel(model_size, device=\"cpu\", compute_type=\"int8\")"
@@ -347,7 +347,7 @@
      "licence_spdx": "Unlicense",
      "licence_read_from": "GitHub's licence field for yt-dlp/yt-dlp",
      "read_on": "2026-12-03",
-     "stars": 212523,
+     "stars": 212536,
      "last_pushed_at": "2026-12-02T23:15:54Z",
      "default_branch": "master",
      "readme_quote": "yt-dlp [OPTIONS] [--] URL [URL...]"
@@ -415,7 +415,7 @@
      "licence_spdx": "LGPL-2.1-or-later",
      "licence_read_from": "https://raw.githubusercontent.com/FFmpeg/FFmpeg/master/LICENSE.md",
      "read_on": "2026-12-03",
-     "stars": 68769,
+     "stars": 68775,
      "last_pushed_at": "2026-12-03T06:59:45Z",
      "default_branch": "master",
      "readme_quote": "ffmpeg is a command line toolbox to manipulate, convert and stream multimedia content."
@@ -554,7 +554,7 @@
      "licence_spdx": "GPL-3.0",
      "licence_read_from": "GitHub's licence field for OHF-Voice/piper1-gpl",
      "read_on": "2026-12-03",
-     "stars": 6503,
+     "stars": 6504,
      "last_pushed_at": "2026-12-02T21:12:09Z",
      "default_branch": "main",
      "readme_quote": "python3 -m piper -m en_US-lessac-medium -f test.wav -- 'This is a test.'"
@@ -622,7 +622,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for microsoft/markitdown",
      "read_on": "2026-12-03",
-     "stars": 199563,
+     "stars": 199575,
      "last_pushed_at": "2026-12-03T04:59:30Z",
      "default_branch": "main",
      "readme_quote": "markitdown path-to-file.pdf -o document.md"
@@ -690,7 +690,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for docling-project/docling",
      "read_on": "2026-12-03",
-     "stars": 71371,
+     "stars": 71373,
      "last_pushed_at": "2026-12-03T08:07:51Z",
      "default_branch": "main",
      "readme_quote": "docling https://arxiv.org/pdf/2206.01062"
@@ -759,7 +759,7 @@
      "licence_spdx": "BSD-3-Clause",
      "licence_read_from": "GitHub's licence field for Breakthrough/PySceneDetect",
      "read_on": "2026-12-03",
-     "stars": 5740,
+     "stars": 5741,
      "last_pushed_at": "2026-12-02T03:20:09Z",
      "default_branch": "main",
      "readme_quote": "scenedetect -i video.mp4 split-video"
@@ -825,7 +825,7 @@
      "licence_spdx": "BSD-3-Clause",
      "licence_read_from": "GitHub's licence field for xinntao/Real-ESRGAN",
      "read_on": "2026-12-03",
-     "stars": 37869,
+     "stars": 37871,
      "last_pushed_at": "2024-08-06T13:15:18Z",
      "default_branch": "master",
      "readme_quote": "./realesrgan-ncnn-vulkan.exe -i input.jpg -o output.png -n model_name"
@@ -892,7 +892,7 @@
      "licence_read_from": "GitHub's licence field for tesseract-ocr/tesseract",
      "read_on": "2026-12-03",
      "stars": 77768,
-     "last_pushed_at": "2026-12-02T21:24:09Z",
+     "last_pushed_at": "2026-12-03T08:32:25Z",
      "default_branch": "main",
      "readme_quote": "tesseract imagename outputbase [-l lang] [--oem ocrenginemode] [--psm pagesegmode] [configfiles...]"
     }
@@ -960,7 +960,7 @@
      "licence_spdx": "MPL-2.0",
      "licence_read_from": "GitHub's licence field for ocrmypdf/OCRmyPDF",
      "read_on": "2026-12-03",
-     "stars": 35461,
+     "stars": 35462,
      "last_pushed_at": "2026-12-02T21:37:06Z",
      "default_branch": "main",
      "readme_quote": "ocrmypdf input.jpg output.pdf"
@@ -1029,7 +1029,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for coreyhaines31/marketingskills",
      "read_on": "2026-12-03",
-     "stars": 64082,
+     "stars": 64091,
      "last_pushed_at": "2026-12-03T01:48:50Z",
      "default_branch": "main",
      "readme_quote": "git clone https://github.com/coreyhaines31/marketingskills.git"
@@ -1240,7 +1240,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for govijr/terminal-mac",
      "read_on": "2026-12-03",
-     "stars": 3033,
+     "stars": 3035,
      "last_pushed_at": "2026-11-27T07:40:08Z",
      "default_branch": "main",
      "readme_quote": "terminal-mac up work                  # another virtual Mac"
@@ -1519,7 +1519,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for mflux-community/mflux",
      "read_on": "2026-12-03",
-     "stars": 2666,
+     "stars": 2667,
      "last_pushed_at": "2026-11-29T05:09:56Z",
      "default_branch": "main",
      "readme_quote": "uv tool install --upgrade mflux"
@@ -1602,7 +1602,7 @@
      "licence_spdx": "NOASSERTION",
      "licence_read_from": "https://raw.githubusercontent.com/lemomo-ai/lemo-opuscar/main/LICENSE",
      "read_on": "2026-12-03",
-     "stars": 24490,
+     "stars": 24527,
      "last_pushed_at": "2026-11-26T09:48:06Z",
      "default_branch": "main",
      "readme_quote": "Make a film in the Neon Tubes style about the coffee farm my family runs."
@@ -1675,7 +1675,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for ManimCommunity/manim",
      "read_on": "2026-12-03",
-     "stars": 43299,
+     "stars": 43304,
      "last_pushed_at": "2026-11-30T10:10:34Z",
      "default_branch": "main",
      "readme_quote": "manim -p -ql example.py SquareToCircle"
@@ -1744,7 +1744,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for patch-gg/pixelfx",
      "read_on": "2026-12-03",
-     "stars": 10738,
+     "stars": 10758,
      "last_pushed_at": "2026-11-13T08:43:39Z",
      "default_branch": "main",
      "readme_quote": "node tools/render.mjs fire/torch --gif --opts '{\"palette\": [\"#102\",\"#215\",\"#43a\",\"#8cf\",\"#cff\",\"#fff\"]}'"
@@ -1812,7 +1812,7 @@
      "licence_spdx": "ISC",
      "licence_read_from": "GitHub's licence field for librosa/librosa",
      "read_on": "2026-12-03",
-     "stars": 9391,
+     "stars": 9400,
      "last_pushed_at": "2026-12-02T19:32:08Z",
      "default_branch": "main",
      "readme_quote": "import librosa"
@@ -1890,7 +1890,7 @@
      "licence_spdx": "Apache-2.0",
      "licence_read_from": "GitHub's licence field for Vincentwei1021/video-shotcraft",
      "read_on": "2026-12-03",
-     "stars": 24409,
+     "stars": 24436,
      "last_pushed_at": "2026-12-02T08:39:53Z",
      "default_branch": "main",
      "readme_quote": "Use video-shotcraft to make a promo for my product."
@@ -1964,7 +1964,7 @@
      "licence_spdx": "GPL-3.0",
      "licence_read_from": "GitHub's licence field for ahujasid/mcp-for-blender",
      "read_on": "2026-12-03",
-     "stars": 36912,
+     "stars": 36925,
      "last_pushed_at": "2026-12-03T03:16:40Z",
      "default_branch": "main",
      "readme_quote": "claude mcp add blender uvx mcp-for-blender"
@@ -2033,7 +2033,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for pmndrs/react-three-rapier",
      "read_on": "2026-12-03",
-     "stars": 1899,
+     "stars": 1903,
      "last_pushed_at": "2026-10-12T05:06:24Z",
      "default_branch": "main",
      "readme_quote": "import { Physics, RigidBody, CuboidCollider } from \"@react-three/rapier\";"
@@ -2106,7 +2106,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for ARahim3/DigUp",
      "read_on": "2026-12-03",
-     "stars": 6619,
+     "stars": 6620,
      "last_pushed_at": "2026-10-26T20:44:04Z",
      "default_branch": "main",
      "readme_quote": "git clone https://github.com/ARahim3/DigUp && cd DigUp"
@@ -2173,7 +2173,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for CopilotKit/CopilotKit",
      "read_on": "2026-12-03",
-     "stars": 39108,
+     "stars": 39114,
      "last_pushed_at": "2026-12-03T01:16:21Z",
      "default_branch": "main",
      "readme_quote": "npx copilotkit@latest create"
@@ -2312,7 +2312,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for Leonxlnx/taste-skill",
      "read_on": "2026-12-03",
-     "stars": 124900,
+     "stars": 124933,
      "last_pushed_at": "2026-11-26T23:58:12Z",
      "default_branch": "main",
      "readme_quote": "npx skills add https://github.com/Leonxlnx/taste-skill --skill \"design-taste-frontend\""
@@ -2452,8 +2452,8 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for ag-ui-protocol/ag-ui",
      "read_on": "2026-12-03",
-     "stars": 22521,
-     "last_pushed_at": "2026-12-03T00:09:04Z",
+     "stars": 22527,
+     "last_pushed_at": "2026-12-03T08:48:17Z",
      "default_branch": "main",
      "readme_quote": "npx create-ag-ui-app@latest"
     }
@@ -2596,7 +2596,7 @@
      "licence_read_from": "GitHub's licence field for coldteadotai/pr-lens",
      "read_on": "2026-12-03",
      "stars": 2463,
-     "last_pushed_at": "2026-11-24T08:39:42Z",
+     "last_pushed_at": "2026-12-03T09:27:51Z",
      "default_branch": "main",
      "readme_quote": "npx @coldtea/pr-lens-cli analyze --base origin/main"
     }
@@ -2664,7 +2664,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for danyuchn/asd-ste100-skill",
      "read_on": "2026-12-03",
-     "stars": 7092,
+     "stars": 7096,
      "last_pushed_at": "2026-11-30T11:17:37Z",
      "default_branch": "master",
      "readme_quote": "npx skills add danyuchn/asd-ste100-skill"
@@ -2808,7 +2808,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for kailashsr38/ascii-magic-art",
      "read_on": "2026-12-03",
-     "stars": 536,
+     "stars": 537,
      "last_pushed_at": "2026-10-26T19:25:50Z",
      "default_branch": "main",
      "readme_quote": "npx ascii-magic-art prompt matrix-rain"
@@ -2944,7 +2944,7 @@
      "licence_spdx": "ISC",
      "licence_read_from": "GitHub's licence field for mapbox/pixelmatch",
      "read_on": "2026-12-03",
-     "stars": 7043,
+     "stars": 7044,
      "last_pushed_at": "2026-11-24T16:22:10Z",
      "default_branch": "main",
      "readme_quote": "const numDiffPixels = pixelmatch(img1, img2, diff, 800, 600, {threshold: 0.1});"
@@ -3000,6 +3000,7 @@
      "Code: MIT (README 'License': \"The code in this repository is released under the MIT license\").",
      "Model weights: CC BY-NC 4.0 (README: weights are downloaded after accepting \"the CC BY-NC 4.0 license\" on each model page). Non-commercial only: do not use it for commercial work unless the maker grants a commercial licence."
     ],
+    "commercial_use": "no",
     "capability": {
      "does": "write down the notes of a song",
      "takes": [
@@ -3496,8 +3497,8 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for trycua/cua",
      "read_on": "2026-12-03",
-     "stars": 33883,
-     "last_pushed_at": "2026-12-03T06:30:33Z",
+     "stars": 33898,
+     "last_pushed_at": "2026-12-03T09:16:15Z",
      "default_branch": "main",
      "readme_quote": "curl -fsSL https://cua.ai/install.sh | sh"
     }

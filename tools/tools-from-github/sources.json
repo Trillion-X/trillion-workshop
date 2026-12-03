@@ -1001,7 +1001,8 @@
    "conditions": [
     "Code: MIT (README 'License': \"The code in this repository is released under the MIT license\").",
     "Model weights: CC BY-NC 4.0 (README: weights are downloaded after accepting \"the CC BY-NC 4.0 license\" on each model page). Non-commercial only: do not use it for commercial work unless the maker grants a commercial licence."
-   ]
+   ],
+   "commercial_use": "no"
   },
   {
    "repo": "obsidianmd/pele",

@@ -916,6 +916,15 @@
       "evidence": "README.md:3 when an AI asks for a job, it finds the repository and hands back how to get it and run it on the person's own computer"
     },
     {
+      "capability": "choose the tools that fit a workflow step by the kinds it has and must make and whether the work is commercial, from the capability each tool card states",
+      "owner": ["tools/choose-a-tool-for-a-step/"],
+      "entry": "tools/choose-a-tool-for-a-step/what-this-tool-does-and-how-to-run-it.json",
+      "evidence": "README.md:3 a step names kinds and this answers the tools whose cards take and make them, with licence and commercial-use facts",
+      "distinct_from": [
+        {"job": "find an open-source repository that does a job and say how to get it and run it on the person's computer", "why": "that owner finds a repository for a job and states each repository's capability; this owner reads the capability every card states and ranks the tools for one step, whatever folder they come from"}
+      ]
+    },
+    {
       "capability": "measure traffic by where it came from: tracked links, visitors, leads and sales by source, ad return, conversions sent back to ad platforms",
       "owner": ["tools/traffic-attribution/"],
       "entry": "tools/traffic-attribution/what-this-tool-does-and-how-to-run-it.json",

@@ -1,0 +1,33 @@
+{
+  "drafted_from": "tool:choose-a-tool-for-a-step's row and do-work/choose.mjs; the answer was observed by running the program on the real cards of this checkout (test/choose.test.mjs)",
+  "start_here": "Say to your AI: \"Which tool should the transcript step use for my footage, for commercial work?\" It writes the request, runs the tool and tells you the first choice and what was left out.",
+  "lists": [],
+  "no_lists_because": "It reads the tool cards and keeps nothing of its own.",
+  "workflows": [],
+  "tools": [
+    "tool:choose-a-tool-for-a-step"
+  ],
+  "instructions": [
+    "1. Say what the step has and what it must make, in kinds (footage, music_track, transcripts, render).",
+    "2. Write {makes, takes, commercial} to a file and run the tool's command from the root of the Workshop checkout with that file as input.",
+    "3. Read chosen from the top; read left_out for tools kept out of commercial work and why."
+  ],
+  "worked_examples": [
+    {
+      "title": "Footage in, transcripts out, commercial work",
+      "ask": "Which tool should the transcript step use for my footage, for commercial work?",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:choose-a-tool-for-a-step"
+          }
+        }
+      },
+      "given": "The request {\"takes\":[\"footage\"],\"makes\":[\"transcripts\"],\"commercial\":true} run on this checkout's cards on 2026-12-03.",
+      "hands_back": "{\"result\": {\"chosen\": [the tools whose cards make transcripts from footage, each with its does, licence_class, commercial_use yes and reasons], \"more\": 0, \"left_out\": []}}"
+    }
+  ]
+}
