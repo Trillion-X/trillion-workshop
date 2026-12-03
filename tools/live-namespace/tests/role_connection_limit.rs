@@ -19,7 +19,7 @@ mod account_files_common;
 use account_files_common::*;
 use live_namespace::{
     account_files::AccountFiles,
-    store::{link::Link, Rows, SqlStore, Store},
+    store::{link::{Cell, Link}, Rows, SqlStore, Store},
 };
 use postgresql_embedded::{blocking::PostgreSQL, Settings, BOOTSTRAP_DATABASE};
 use serde_json::{json, Value};
@@ -146,8 +146,9 @@ fn counted_back(store: &SqlStore, kind: &str, identities: &[String]) -> (usize, 
     }
 }
 
-/// A store whose login may hold at most `limit` sessions (Postgres CONNECTION LIMIT, as Elestio's per-role cap).
-fn capped_store(limit: usize) -> Arc<SqlStore> {
+/// A login the database holds to `limit` sessions (Postgres CONNECTION LIMIT, as Elestio's per-role cap), with a database of its
+/// own: its connection string over the far link, and its name.
+fn capped_login(limit: usize) -> (String, String) {
     static MADE: AtomicUsize = AtomicUsize::new(0);
     let (_, port, user, password) = server();
     let n = MADE.fetch_add(1, Ordering::SeqCst);
@@ -156,7 +157,91 @@ fn capped_store(limit: usize) -> Arc<SqlStore> {
     admin.batch(&format!("CREATE ROLE {role} LOGIN PASSWORD 'capped' CONNECTION LIMIT {limit}")).unwrap();
     admin.batch(&format!("CREATE DATABASE {database} OWNER {role}")).unwrap();
     let far = far_port();
-    Arc::new(SqlStore::postgres(&format!("postgresql://{role}:capped@127.0.0.1:{far}/{database}?sslmode=disable")).unwrap())
+    (format!("postgresql://{role}:capped@127.0.0.1:{far}/{database}?sslmode=disable"), role)
+}
+
+/// A store whose login may hold at most `limit` sessions.
+fn capped_store(limit: usize) -> Arc<SqlStore> {
+    Arc::new(SqlStore::postgres(&capped_login(limit).0).unwrap())
+}
+
+/// The sessions `role` holds on the database now, asked by the server's own login.
+fn sessions_of(role: &str) -> i64 {
+    let (_, port, user, password) = server();
+    let mut admin = Link::postgres(&format!("postgresql://{user}:{password}@127.0.0.1:{port}/{BOOTSTRAP_DATABASE}?sslmode=disable")).unwrap();
+    let rows = admin.query("SELECT count(*)::bigint FROM pg_stat_activity WHERE usename = $1", &[Cell::text(role)]).unwrap();
+    match rows[0][0] {
+        Cell::Int(Some(count)) => count,
+        _ => panic!("a count"),
+    }
+}
+
+/// 40 writers at once on `store`, each keeping one result; answers (recorded, refused, failed) and how long it took.
+fn forty_writers(store: &Arc<SqlStore>, from: usize) -> ((usize, usize, usize), Duration) {
+    const WRITERS: usize = 40;
+    let start = Arc::new(Barrier::new(WRITERS));
+    let began = Instant::now();
+    let answers: Vec<Result<Value, String>> = (0..WRITERS)
+        .map(|n| {
+            let (store, start) = (store.clone(), start.clone());
+            std::thread::spawn(move || {
+                let mut files = another_caller(&store);
+                start.wait();
+                call(&mut files, "record_file_results", json!({"results": results(from + n, 1, "capped")})).map_err(|error| format!("{error:?}"))
+            })
+        })
+        .collect::<Vec<_>>()
+        .into_iter()
+        .map(|writer| writer.join().unwrap())
+        .collect();
+    let recorded = answers.iter().filter(|answer| matches!(answer, Ok(answer) if answer["recorded"] == 1)).count();
+    let refused = answers.iter().filter(|answer| matches!(answer, Ok(answer) if answer["refused"].as_array().is_some_and(|r| !r.is_empty()))).count();
+    let failed = answers.iter().filter(|answer| answer.is_err()).count();
+    ((recorded, refused, failed), began.elapsed())
+}
+
+#[test]
+fn a_store_holds_no_more_than_its_logins_limit_less_the_room_left_for_others() {
+    let _alone = alone();
+    let (connection, role) = capped_login(6);
+    let store = Arc::new(SqlStore::postgres(&connection).unwrap());
+    let _ = account_files_over(store.clone());
+    let most = Arc::new(AtomicUsize::new(0));
+    let watching = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let watcher = {
+        let (most, watching, role) = (most.clone(), watching.clone(), role.clone());
+        std::thread::spawn(move || {
+            while watching.load(Ordering::SeqCst) {
+                most.fetch_max(usize::try_from(sessions_of(&role)).unwrap(), Ordering::SeqCst);
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        })
+    };
+    let (answers, took) = forty_writers(&store, 40_000);
+    watching.store(false, Ordering::SeqCst);
+    watcher.join().unwrap();
+    eprintln!("measured login limit 6 writers=40 ms={} answers={answers:?} most_sessions={}", took.as_millis(), most.load(Ordering::SeqCst));
+    assert_eq!(answers, (40, 0, 0), "every writer is kept");
+    assert!(most.load(Ordering::SeqCst) <= 2, "6 less the 4 left for the login's other programs");
+}
+
+#[test]
+fn a_store_waits_while_the_logins_other_programs_hold_its_room() {
+    let _alone = alone();
+    let (connection, role) = capped_login(6);
+    let store = Arc::new(SqlStore::postgres(&connection).unwrap());
+    let _ = account_files_over(store.clone());
+    // The login's other programs take every session the database lets it have but the store's one, for a second.
+    let others: Vec<Link> = (0..5).filter_map(|_| Link::postgres(&connection).ok()).collect();
+    assert_eq!(sessions_of(&role), 6, "the login is at its limit");
+    let letting_go = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(1));
+        drop(others);
+    });
+    let (answers, took) = forty_writers(&store, 50_000);
+    letting_go.join().unwrap();
+    eprintln!("measured login at its limit writers=40 ms={} answers={answers:?}", took.as_millis());
+    assert_eq!(answers, (40, 0, 0), "every writer is kept: a store with no room waits for it");
 }
 
 #[test]

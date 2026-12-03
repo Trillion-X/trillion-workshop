@@ -697,6 +697,14 @@ mod tests {
             self.gate()?;
             self.rows.ids(scope, after, limit)
         }
+        fn mutate_many(&self, changes: &[(String, Mutation)]) -> Result<Vec<Change>, Error> {
+            self.gate()?;
+            self.rows.mutate_many(changes)
+        }
+        fn count_under(&self, prefix: &str) -> Result<Vec<(String, i64)>, Error> {
+            self.gate()?;
+            self.rows.count_under(prefix)
+        }
         fn mutate(&self, scope: &str, input: Mutation) -> Result<Change, Error> {
             self.gate()?;
             self.rows.mutate(scope, input)

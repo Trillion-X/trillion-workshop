@@ -467,8 +467,9 @@ struct Pool {
     returned: Condvar,
     /// How long a free connection stays open unused, all but the last one given back.
     idle: Duration,
-    /// The most connections open at once.
-    most: usize,
+    /// The most connections open at once: links.json `most_connections`, lowered at the store's first open to the login's own
+    /// limit less `connections_left_for_others` (`room_from_the_login`).
+    most: AtomicUsize,
     /// The longest a call waits for a connection.
     wait: Duration,
     /// How many connections the store opened in its life (its tests count them).
@@ -505,7 +506,7 @@ impl Pool {
             held: Mutex::default(),
             returned: Condvar::new(),
             idle,
-            most: settings.most_connections.max(1),
+            most: AtomicUsize::new(settings.most_connections.max(1)),
             wait: Duration::from_secs(settings.connect_wait_seconds),
             opened: AtomicUsize::new(0),
         }
@@ -521,7 +522,7 @@ impl Pool {
                 return Ok(free.link);
             }
             let mut ask_again = until;
-            if held.open < self.most {
+            if held.open < self.most.load(AtomicOrdering::Relaxed) {
                 held.open += 1;
                 drop(held);
                 match Link::postgres_or_full(&self.connection) {
@@ -548,6 +549,21 @@ impl Pool {
             }
             held = self.returned.wait_timeout(held, ask_again - now).map_err(unavailable)?.0;
         }
+    }
+
+    /// Hold the calls' connections inside the login's own limit (the role's CONNECTION LIMIT, which Elestio's row sets per login:
+    /// 24 for each Mac login since Dec 2 2026), leaving `connections_left_for_others` of it for the login's other programs (the
+    /// shared reader, send-files runs, a run still draining after a restart), each with its listener. The number is the
+    /// database's, read once at the first open; a login with no limit (-1) keeps links.json `most_connections`.
+    fn room_from_the_login(&self, link: &mut Link) -> Result<(), Error> {
+        let rows = link.query("SELECT rolconnlimit::bigint FROM pg_roles WHERE rolname = current_user", &[])?;
+        if let Some(Cell::Int(Some(limit))) = rows.first().and_then(|row| row.first()) {
+            if *limit >= 0 {
+                let room = usize::try_from(*limit).unwrap_or(0).saturating_sub(link::settings().connections_left_for_others).max(1);
+                self.most.fetch_min(room, AtomicOrdering::Relaxed);
+            }
+        }
+        Ok(())
     }
 
     /// The listening connection (`hearing`), one more beside the calls' connections and not counted in `most`.
@@ -730,7 +746,8 @@ impl SqlStore {
 
     fn postgres_idle(connection: &str, idle: Duration) -> Result<Self, Error> {
         let pool = Arc::new(Pool::new(connection, idle));
-        let first = pool.take()?;
+        let mut first = pool.take()?;
+        pool.room_from_the_login(&mut first)?;
         let place = first.place().to_owned();
         pool.give_back(first);
         Pool::keep_closing_idle(&pool)?;
