@@ -90,7 +90,7 @@ footer.site-footer{box-sizing:border-box;width:100%;margin-top:var(--site-footer
 .site-footer .site-footer__list{display:grid;gap:10px}
 .site-footer .site-footer__link{color:var(--words-secondary, var(--grey-strong));text-decoration:none;overflow-wrap:anywhere}
 .site-footer .site-footer__link:hover,.site-footer .site-footer__cta:hover,.site-footer .site-footer__brand-link:hover{color:var(--words-accent, var(--thread))}
-.site-footer .site-footer__link:focus-visible,.site-footer .site-footer__cta:focus-visible,.site-footer .site-footer__brand-link:focus-visible{outline:2px solid var(--focus-ring);outline-offset:3px;border-radius:4px}
+.site-footer .site-footer__link:focus-visible,.site-footer .site-footer__cta:focus-visible,.site-footer .site-footer__brand-link:focus-visible{outline:var(--focus-ring-width,2px) solid var(--focus-ring-color,currentColor);outline-offset:var(--focus-ring-offset,2px);border-radius:4px}
 .site-footer .site-footer__bar{border-top:1px solid var(--grey-soft)}
 .site-footer .site-footer__bar-inner{max-width:var(--site-nav-width,1200px);margin:0 auto;padding:20px 24px 28px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;font-size:13px}
 .site-footer .site-footer__legal-text{margin:0}
