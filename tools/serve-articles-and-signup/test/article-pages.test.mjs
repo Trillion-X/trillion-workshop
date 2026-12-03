@@ -132,3 +132,31 @@ test('the sign-up block carries the site\'s words, its trap field only when the 
   assert.deepEqual(bare.form.fields.map((field) => field.name), ['email', 'source']);
   assert.equal(bare.form.fields[0].value, 'typed@example.test');
 });
+
+test('the sign-up block with an offer is a lead magnet: the offer\'s heading, what the reader gets and its button, the same form', () => {
+  const offer = { heading: 'Five free lessons', markdown: 'Start today.', gets: ['Lesson 1: the grip', 'Lesson 2: the stance'], button: 'Send me the lessons' };
+  const block = signupBlock({ ...SIGNUP, offer }, '/articles/x');
+  assert.equal(block.heading, 'Five free lessons');
+  assert.equal(block.markdown, 'Start today.\n\n- Lesson 1: the grip\n- Lesson 2: the stance');
+  assert.equal(block.form.submit_label, 'Send me the lessons');
+  assert.equal(block.form.note, SIGNUP.note);
+  assert.deepEqual(block.form.fields.map((field) => field.name), ['email', 'website', 'source']);
+  const plain = signupBlock(SIGNUP, '/articles/x');
+  assert.equal(plain.heading, SIGNUP.heading);
+  assert.equal(plain.form.submit_label, SIGNUP.submit_label);
+  const onlyGets = signupBlock({ ...SIGNUP, offer: { heading: 'Free', gets: ['One'] } }, '/x');
+  assert.equal(onlyGets.markdown, '- One');
+  assert.equal(onlyGets.form.submit_label, SIGNUP.submit_label, 'an offer with no button keeps the form\'s');
+});
+
+test('a source\'s preview data rides on its item under its own anchor, for an inline cite; a source without one carries none', () => {
+  const preview = { title: 'The grip', excerpt: 'Hold it loose.', preview_url: '/previews/grip-15s.mp4', thumbnail_url: '/previews/grip.jpg' };
+  const { blocks } = page(article('x', { related: [], markdown: 'Hold it loose [1](#source-1).', sources: [{ n: 1, title: 'Lesson', label: 'Video lessons', excerpt: '', href: '/lessons/grip', preview }, { n: 2, title: 'Book', label: 'Press', excerpt: '', href: '' }] }));
+  assert.deepEqual(blocks[0].links[0], { id: 'source-1', title: 'Lesson', href: '/lessons/grip', detail: 'Video lessons', preview });
+  assert.equal('preview' in blocks[0].links[1], false);
+});
+
+test('related articles are drawn from each related article\'s own row, so a stored copy of its title or words is never shown', () => {
+  const { blocks } = page(article('x', { related: ['b'] }), { articles: ALL.map((a) => (a.slug === 'b' ? { ...a, title: 'New title of b', description: 'New words.' } : a)) });
+  assert.deepEqual(blocks[0].links, [{ title: 'New title of b', href: '/articles/b', detail: 'New words.' }]);
+});

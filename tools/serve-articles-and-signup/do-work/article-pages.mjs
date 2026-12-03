@@ -13,13 +13,17 @@
 //   - picture: { src, alt, width, height } or null; the index draws it on the article's card.
 //   - related: the slugs of the articles to read next, in order (a row's own list). With no list, `meaning` (an embedding)
 //     ranks the other articles by likeness and the nearest four are read next.
-//   - questions: [{ question, answer }]; short_version: [words]; sources: [{ n, title, label, excerpt, href }];
+//   - questions: [{ question, answer }]; short_version: [words]; sources: [{ n, title, label, excerpt, href, preview? }], where
+//     `preview` (a cite's preview data: a picture, a short clip, links) rides on the source's item, under its anchor
+//     `source-<n>`, for the inline cite marker that a body's `[n](#source-n)` link opens;
 //     course: { title, href, cta }.
 //
 // The words a reader sees are the site's own, handed in as `words` (none are written here); a word left out leaves its piece
 // out: index_title, index_lead, all_label, shelves_label, byline_prefix, reading_time ('{minutes} ...'), related_heading,
-// questions_heading, short_version_heading, sources_heading, course_heading, contents_label. `signup` is the sign-up offer's
-// words (heading, markdown, email_label, email_placeholder, submit_label, note, trap_field, trap_label); none means no offer.
+// questions_heading, short_version_heading, sources_heading, course_heading, contents_label. `signup` is the sign-up form's
+// words (heading, markdown, email_label, email_placeholder, submit_label, note, trap_field, trap_label); none means no form. Its
+// optional `offer` ({ heading, markdown, gets: [words], button }) makes the same block a lead magnet: the offer's heading, what
+// the reader gets as a list and its button replace the newsletter's heading, words and button; the form and its note stay.
 //
 // Invariants:
 //   - A link to an article that is not live reads as its words (withoutDeadLinks), so removing an article leaves no dead link.
@@ -103,15 +107,20 @@ export function bylineOf(article, words, locale) {
 
 /**
  * The sign-up form as a document block, the same words everywhere it appears. With a heading and markdown it is the offer under
- * an article; `bare` gives the form alone (the page that answers a sign-up), and `email` fills the field with what was typed.
+ * an article (a newsletter, or with `signup.offer` a lead magnet: its heading, what the reader gets and its button); `bare`
+ * gives the form alone (the page that answers a sign-up), and `email` fills the field with what was typed.
  */
 export function signupBlock(signup, source, { email = '', bare = false } = {}) {
+  const offer = signup.offer ?? null;
+  const words = offer
+    ? { heading: offer.heading, markdown: [offer.markdown, list(offer.gets).map((line) => `- ${line}`).join('\n')].filter(Boolean).join('\n\n') }
+    : { heading: signup.heading, markdown: signup.markdown };
   return {
     tone: 'callout',
-    ...(bare ? {} : { heading: signup.heading, markdown: signup.markdown }),
+    ...(bare ? {} : words),
     form: {
       action: '/subscribe',
-      submit_label: signup.submit_label,
+      submit_label: offer?.button ?? signup.submit_label,
       note: signup.note,
       fields: [
         { name: 'email', kind: 'email', label: signup.email_label, placeholder: signup.email_placeholder, required: true, autocomplete: 'email', value: email },
@@ -170,6 +179,7 @@ export function articlePageParts({ article, articles, url, words, signup = null,
       links: sources.map((source) => ({
         id: `source-${source.n}`, title: source.title, href: source.href,
         detail: [source.label, source.excerpt ? `“${source.excerpt}”` : null].filter(Boolean).join('. '),
+        ...(source.preview ? { preview: source.preview } : {}),
       })),
     } : null,
     questions: questions.length ? { heading: words.questions_heading, markdown: questions.map((f) => `### ${f.question}\n\n${f.answer}`).join('\n\n') } : null,

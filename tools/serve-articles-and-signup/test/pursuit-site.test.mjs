@@ -239,7 +239,8 @@ const kept = {
   sections: JSON.stringify([{ heading: 'The toss', paragraphs: [{ text: 'Toss it up.' }, { items: ['Low', 'Still'] }, { quote: 'Watch the ball.' }] }, { heading: 'The swing', paragraphs: [{ text: 'Swing [read this](/articles/a-guide) and [gone](/articles/gone).' }] }]),
   short_version: [{ text: 'Toss low.' }, { text: 'Swing loose.' }],
   sources: [{ n: 1, title: 'A study', label: 'Journal, 2024', excerpt: 'It held.', href: 'https://example.test/study' }],
-  related: ['a-guide'],
+  // Stored as the rows keep it: a slug with a stale copy of its title; the card is drawn from the related row itself.
+  related: [{ slug: 'a-guide', title: 'An old stored title', description: '' }],
 };
 const keptSite = (row = kept, options = {}) => site({
   db: async (sql, params = []) => {
@@ -259,6 +260,7 @@ test('a kept article draws its sections, byline, short version, sources, related
   assert.match(html, /<section class="doc-block doc-block--callout"><h2 class="doc-h2" id="the-short-version">The short version<\/h2><ul class="doc-list"><li>Toss low\.<\/li><li>Swing loose\.<\/li><\/ul><\/section>/);
   assert.match(html, /<section class="doc-block doc-block--quiet"><h2 class="doc-h2" id="sources">Sources<\/h2><ul class="doc-links"><li class="doc-links-item" id="source-1"><a class="doc-links-title" href="https:\/\/example\.test\/study">A study<\/a><span class="doc-links-detail">Journal, 2024\. “It held\.”<\/span><\/li><\/ul><\/section>/);
   assert.match(html, /<h2 class="doc-h2" id="keep-reading">Keep reading<\/h2><ul class="doc-links"><li class="doc-links-item"><a class="doc-links-title" href="\/articles\/a-guide">A Guide<\/a>/);
+  assert.equal(html.includes('An old stored title'), false);
   assert.match(html, /<h2 class="doc-h2" id="go-further">Go further<\/h2><p class="doc-p">Learn the serve step by step\.<\/p><ul class="doc-links"><li class="doc-links-item"><a class="doc-links-title" href="\/courses\/serve-course">The serve course<\/a>/);
   assert.match(html, /<h2 class="doc-h2" id="get-the-guide-checklist">Get the guide checklist<\/h2>/);
   assert.match(html, /<nav class="doc-minimap" data-minimap aria-label="On this page">/);
