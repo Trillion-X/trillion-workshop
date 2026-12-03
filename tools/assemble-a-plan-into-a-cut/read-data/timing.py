@@ -18,11 +18,13 @@ def room(words, t, side, edges):
     """seconds the source leaves free between t and its neighbouring word (side -1: the word before t, +1: the word after), less
     edges.safety_s, at most edges.handle_s"""
     slack, handle, safety = edges['word_slack_s'], edges['handle_s'], edges['safety_s']
+    # which word is the neighbour is read from the word timer's own times (start_heard / end_heard when the edges were moved to
+    # the sound); how far its sound reaches, from the moved edges
     if side < 0:
-        before = [w['end'] for w in words if w['end'] <= t + slack]
+        before = [w['end'] for w in words if w.get('end_heard', w['end']) <= t + slack]
         free = t - max(before) if before else t
     else:
-        after = [w['start'] for w in words if w['start'] >= t - slack]
+        after = [w['start'] for w in words if w.get('start_heard', w['start']) >= t - slack]
         free = min(after) - t if after else handle + safety
     return max(0.0, min(handle, free - safety))
 

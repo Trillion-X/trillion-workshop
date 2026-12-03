@@ -31,6 +31,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -54,6 +55,10 @@ from timing import room
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_RULES = HERE.parent / 'read-data' / 'cut-rules.json'
+# word edges have one owner: audio-transcription's wordtime.py sets a word's start and end where its sound crosses a floor, and the
+# measure step times the made cut with it; the cutter sets the edges of the words it cuts and captions with the same functions
+sys.path.insert(0, str(HERE.parents[1] / 'audio-transcription' / 'do-work'))
+import wordtime  # noqa: E402
 
 
 def rules_of(req, frame=None):
@@ -128,7 +133,7 @@ class Plan:
         self.slug = self.plan['slug']
         self.rows = pieces_of(self.plan, req['pieces'])
         self.folder = self.file.with_suffix('')
-        self._words = {}
+        self._words, self._heard, self._grades = {}, {}, False
 
     def _clips(self):
         return self.req.get('clips') or {}
@@ -167,11 +172,53 @@ class Plan:
         return media.filter_chain(looks['chains'][name])
 
     def grades(self):
-        g = self.req.get('grades')
-        if not g:
-            return None
-        path = self.folder / g.get('file', 'grades.json')
-        return json.loads(path.read_text())['spans'] if path.is_file() else {}
+        if self._grades is False:
+            g = self.req.get('grades')
+            path = self.folder / g.get('file', 'grades.json') if g else None
+            self._grades = None if not g else (json.loads(path.read_text())['spans'] if path.is_file() else {})
+        return self._grades
+
+    def heard_words(self, s, rules, source, purpose):
+        """the clip's words with the edges of those around span s set from the sound the cut plays for it (its graded file, or the
+        source for an as-is span), by wordtime.sound_bounds, the function the measure step's word timer uses: for captions at
+        edges.sound_floor_db as the cut will be heard (the span is brought to the piece level, so the floor is moved by that gain);
+        for breath at the lower of that and the span's own room plus 6 dB, the measure's breath line, so a join the cutter counts
+        as quiet is quiet to the measure too (Dec 2 2026: whisper's edges made joins the cutter thought were 0.3 s measure
+        0.21-0.27 s, and caption groups land up to 0.3 s off their words)"""
+        key = (span_key(s), purpose)
+        if key in self._heard:
+            return self._heard[key]
+        words = self.clip_words(s['clip'])
+        e, au = rules['edges'], rules['audio']
+        audio, first = self.span_audio(s, self.grades(), source)
+        a = max(first, s['from'] - e['handle_s'] - 0.5)
+        b = s['to'] + e['handle_s'] + 0.5
+        with tempfile.TemporaryDirectory() as tmp:
+            wav = Path(tmp) / 'heard.wav'
+            r = subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-ss', f'{a - first:.3f}', '-t', f'{b - a:.3f}', '-i', str(audio),
+                                '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', str(wav)], capture_output=True, text=True)
+            if r.returncode or not wav.is_file():
+                raise Refused(f'{self.slug}: the sound of span {span_key(s)} could not be read to set its word edges: {r.stderr.strip()[-300:]}')
+            levels, step = wordtime.levels_of(str(wav), wordtime.LEVEL_WINDOW_S)
+            lufs = media_lufs(str(wav))
+        lo, hi = au['piece_gain_db']
+        gain = min(hi, max(lo, au['piece_lufs'] - lufs)) if lufs is not None else 0.0
+        floor = e['sound_floor_db'] - gain
+        end = a + len(levels) * step
+        inside = [i for i, w in enumerate(words) if w['start'] >= a and w['end'] <= end]
+        for want in ('captions', 'breath'):
+            line = floor
+            if want == 'breath':
+                said = [(words[i]['start'] - 0.03, words[i]['end'] + 0.03) for i in inside]
+                room = sorted(v for n, v in enumerate(levels) if not any(x <= a + n * step <= y for x, y in said))
+                if room:
+                    line = min(floor, room[len(room) // 2] + 6)
+            edged = wordtime.sound_bounds([words[i] for i in inside], levels, step, line, offset=a)
+            out = list(words)
+            for i, w in zip(inside, edged):
+                out[i] = w
+            self._heard[(span_key(s), want)] = out
+        return self._heard[key]
 
     def span_audio(self, s, grades, source):
         """(file, its first source second) the span's sound is read from: the source for an as-is grade, else the row's graded file
@@ -274,8 +321,7 @@ def lay_out(p, rules):
         audible = {c for c, yes in zip(under, pool.map(lambda c: media.has_sound(srcs[c]), under)) if yes}
     fr, e = media.frame_s(rules), rules['edges']
     xf_s = e['crossfade_frames'] * fr
-    free = {i: (room(p.clip_words(x['clip']), x['from'], -1, e), room(p.clip_words(x['clip']), x['to'], 1, e))
-            for i, x in enumerate(segs) if is_clip[i]}
+    free = {i: free_room(p, x, rules, srcs) for i, x in enumerate(segs) if is_clip[i]}
     xf = {i: max(e['crossfade_min_s'], min(xf_s, free[i][1], free[i + 1][0])) for i in range(len(segs) - 1) if is_clip[i] and is_clip[i + 1]}
     edge = {}
     for i in free:
@@ -286,7 +332,7 @@ def lay_out(p, rules):
             vh = max(vh, e['speech_lead_s'])
         edge[i] = (ah, at, vh, xf[i] / 2 if i in xf else free[i][1])
     takes = voice_takes(p.req['voice']['folder']) if 'voiced_line' in piece else {}
-    pause = breath_pauses(p, segs, piece, edge, rules)
+    pause = breath_pauses(p, segs, piece, edge, rules, srcs)
     timeline, t, frames = [], 0.0, {}
     for i, s in enumerate(segs):
         t += pause.get(i, 0) * fr
@@ -312,7 +358,35 @@ def lay_out(p, rules):
             'pause': pause}
 
 
-def breath_pauses(p, segs, piece, edge, rules):
+def media_lufs(wav):
+    """the integrated loudness of a sound file (ffmpeg ebur128), or None when it has none"""
+    err = subprocess.run(['ffmpeg', '-nostdin', '-hide_banner', '-nostats', '-i', wav, '-af', 'ebur128', '-f', 'null', '-'],
+                         capture_output=True, text=True).stderr
+    m = re.search(r'I:\s+(-?[\d.]+) LUFS', err[err.rfind('Summary:'):])
+    return float(m.group(1)) if m else None
+
+
+def free_room(p, s, rules, srcs=None):
+    """(head, tail): the seconds a recorded span takes before its from and after its to: the room to its neighbouring words (at most
+    edges.handle_s, safety_s clear of them), and never less than its own first and last words' sound reaches past from and to, so
+    a word whose sound runs on past the plan's to is never cut off"""
+    e = rules['edges']
+    words = edged_words(p, s, rules, srcs, 'breath')
+    own = [w for w in words if s['from'] - e['word_slack_s'] <= w.get('start_heard', w['start']) and w.get('end_heard', w['end']) <= s['to'] + e['word_slack_s']]
+    head = max(room(words, s['from'], -1, e), s['from'] - min((w['start'] for w in own), default=s['from']))
+    tail = max(room(words, s['to'], 1, e), max((w['end'] for w in own), default=s['to']) - s['to'])
+    return round(head, 4), round(tail, 4)
+
+
+def edged_words(p, s, rules, srcs, purpose):
+    """the words around span s with edges from the cut's sound (Plan.heard_words) when the rules give edges.sound_floor_db and the
+    span's source is known, else the word file's own"""
+    if srcs is None or rules['edges'].get('sound_floor_db') is None or not hasattr(p, 'heard_words'):
+        return p.clip_words(s['clip'])
+    return p.heard_words(s, rules, srcs[s['clip']], purpose)
+
+
+def breath_pauses(p, segs, piece, edge, rules, srcs=None):
     """{segment: frames} of silence put before a segment whose join with the segment before it leaves less than the rules'
     edges.breath_s of non-speech: the room after the earlier one's last word (a recorded span's own, counted to the middle of a
     crossfade on the picture and to its end on the sound, so a crossfade's overlap is never counted twice; a voiced line's
@@ -330,12 +404,14 @@ def breath_pauses(p, segs, piece, edge, rules):
         if piece[i - 1] == 'voiced_line':
             gap = rules['voiced_line']['room_after_s']
         else:
-            said = p.clip_words(a['clip'])
-            last = max((w['end'] for w in said if a['from'] - e['word_slack_s'] <= w['start'] and w['end'] <= a['to'] + e['word_slack_s']),
+            said = edged_words(p, a, rules, srcs, 'breath')
+            last = max((w['end'] for w in said if a['from'] - e['word_slack_s'] <= w.get('start_heard', w['start'])
+                        and w.get('end_heard', w['end']) <= a['to'] + e['word_slack_s']),
                        default=a['to'])
             gap = a['to'] + edge[i - 1][3] - last
         if piece[i] == 'clip':
-            first = min((w['start'] for w in p.clip_words(b['clip']) if w['start'] >= b['from'] - e['word_slack_s']), default=b['from'])
+            first = min((w['start'] for w in edged_words(p, b, rules, srcs, 'breath') if w.get('start_heard', w['start']) >= b['from'] - e['word_slack_s']),
+                        default=b['from'])
             gap += first - (b['from'] - edge[i][2])
         # the estimate is from source word times; the made cut's frames may land up to a frame off, so the pause aims a frame
         # above the floor and rounds up (one short-form cut: estimates of about 0.27 s measured 0.241 s and 0.222 s once cut)
@@ -768,7 +844,9 @@ def build(req, plan_file, make=True):
             ev, ov = g.recorded_events(s.get('label'), recreated, dur, left, top)
             gev, gov = g.plan_graphics(s, a, src, chain[s['clip']], s['clip'] in sound_only, work, f'{i:02d}')
             ev, ov = ev + gev, max(ov, gov)
-            words = [w for w in p.clip_words(s['clip']) if w['start'] >= s['from'] - 0.02 and w['end'] <= s['to'] + 0.02]
+            # which words are the span's is read from the word timer's own times; their edges from the sound
+            words = [w for w in edged_words(p, s, rules, srcs, 'captions')
+                     if w.get('start_heard', w['start']) >= s['from'] - 0.02 and w.get('end_heard', w['end']) <= s['to'] + 0.02]
             if s['clip'] in sound_only:
                 cev, cov = g.captions(words, a, dur, stills[i], ends_cut=i == len(segs) - 1)
                 ev, ov = cev + ev, max(ov, cov)
