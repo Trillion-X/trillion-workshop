@@ -319,7 +319,7 @@
             ]
           }
         },
-        "result_selector": "$",
+        "result_selector": "$.result",
         "needs": {
           "expected_seconds": 60,
           "network_egress": true
