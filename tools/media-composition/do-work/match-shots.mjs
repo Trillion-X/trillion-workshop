@@ -63,7 +63,7 @@ import { execFile } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolveRenderDimensions } from './resolve-render-dimensions.mjs';
-import { encodedAs } from './recording-colour.mjs';
+import { encodedAs, withMatrices } from './recording-colour.mjs';
 import { pathToFileURL } from 'node:url';
 
 const M = [[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]];
@@ -765,7 +765,11 @@ export async function matchShots(edl, folder, rules = {}) {
     } catch { /* a step log that cannot be written never stops the match */ }
   };
   const size = resolveRenderDimensions(edl.encode ?? {});
-  const segments = edl.spine?.segments ?? [];
+  // each measured clip is read with its matrix, as video-compose renders it (recording-colour.mjs withMatrices)
+  const given = edl.spine?.segments ?? [];
+  const read = await withMatrices(given.map(s => (s?.shot_match ? s : null)));
+  const segments = given.map((s, k) => read[k] ?? s);
+  edl = { ...edl, spine: { ...edl.spine, segments } };
   const groups = new Map();
   const measuring = segments.filter(s => s.shot_match?.group);
   for (const s of measuring) {

@@ -8,6 +8,7 @@
  *   gamut      's-gamut3.cine' | 's-gamut3' | 's-gamut' | 'bt2020' | 'bt709' | null
  *   matrix     the Y'CbCr coefficients the picture was encoded with: 'bt709' | 'bt2020' | 'bt601' | null
  *   range      'tv' (limited, 64-940 of 1023) | 'pc' (full) | null
+ *   bits       the picture's bit depth (8, 10, ...) | null
  *   from       'camera metadata' (the camera's own acquisition record inside the file), 'stream tags' (the codec's colour
  *              description), or 'none'
  *   confidence 'high' (camera metadata), 'medium' (stream tags that name a transfer), 'none' (nothing said: the shot match
@@ -42,6 +43,44 @@ const MATRIX_NAMES = { bt709: 'bt709', bt601: 'smpte170m', bt2020: 'bt2020nc' };
 export function encodedAs(segment) {
   const name = MATRIX_NAMES[segment?.matrix];
   return name ? [`setparams=colorspace=${name}`] : [];
+}
+
+// a picture this many lines or more that does not say how it was coded is Rec.709, as players and ITU-R BT.709 HD practice
+// take it; under it (standard definition) BT.601, which is what ffmpeg already does
+const HD_LINES = 720;
+
+/** the stream description of a source for the matrix default: read from its H.264 parameter set inside moov, else ffprobe */
+async function streamOf(source) {
+  const reader = await rangeReader(source);
+  try {
+    const header = await headerOf(reader);
+    const found = await streamFromMoov(reader, header.moov).catch(() => null);
+    if (found) return found;
+  } catch { /* not an MP4 or QuickTime file: ffprobe reads it */ } finally { reader.close?.(); }
+  return (await ffprobe(source)).stream ?? null;
+}
+
+/** the matrix a clip's picture is read with and why: its matrix fact; else, when its stream does not say, Rec.709 for a
+ * picture of HD_LINES or more (ffmpeg would read it as BT.601, a colour shift of dE 10 on a chart, Dec 3 2026); else
+ * nothing to add (a stream that says its matrix is read by it). {matrix, matrix_from} or {} */
+export function matrixDefault(stream) {
+  // only a Y'CbCr picture has a matrix: an RGB picture (a still image) is left as it is
+  if (!stream || stream.color_space || !/^yuv/.test(stream.pix_fmt ?? '')) return {};
+  const lines = Number(stream.height);
+  return Number.isFinite(lines) && lines >= HD_LINES ? { matrix: 'bt709', matrix_from: `default: the stream says no matrix and has ${lines} lines (HD is Rec.709)` } : {};
+}
+
+/** the clips of an edit, each video clip given the matrix it is read with (matrixDefault) when it has no matrix fact; one
+ * read of each source's header (moov), shared by every clip of that source */
+export async function withMatrices(segments, streamFor = streamOf) {
+  const asked = new Map();
+  return Promise.all(segments.map(async (segment) => {
+    if (!segment || (segment.matrix && segment.bits) || typeof segment.source !== 'string' || (segment.kind && segment.kind !== 'clip')) return segment;
+    if (!asked.has(segment.source)) asked.set(segment.source, streamFor(segment.source).catch(() => null));
+    const stream = await asked.get(segment.source);
+    const bits = Number(stream?.bits_per_raw_sample) || null;
+    return { ...segment, ...(segment.matrix ? {} : matrixDefault(stream)), ...(segment.bits || !bits ? {} : { bits }) };
+  }));
 }
 
 /** a reader of byte ranges of a source: {read(offset, length) -> Buffer, size, bytes} */
@@ -102,11 +141,14 @@ async function boxes(reader, start, end) {
   return out;
 }
 
-/** the camera's XML acquisition record inside the file, or null: searches top-level meta/uuid and moov's meta/udta */
-export async function cameraRecord(reader) {
+/** the camera's XML acquisition record inside the file and where its moov box is: {xml, moov: {at, size} | null}. Searches the
+ * top-level meta/uuid boxes and moov's meta/udta, never a track. */
+export async function headerOf(reader) {
+  let moov = null;
   const search = async (start, end, depth) => {
     for (const box of await boxes(reader, start, end)) {
       if (box.type === 'mdat') continue;
+      if (depth === 0 && box.type === 'moov') moov = { at: box.at, size: box.size };
       const isXmlHolder = box.type === 'meta' || box.type === 'uuid' || box.type === 'xml ';
       if (isXmlHolder && box.size <= MAX_XML_BOX) {
         const bytes = await reader.read(box.at, box.size);
@@ -117,14 +159,109 @@ export async function cameraRecord(reader) {
           return text.slice(at, endAt >= 0 ? endAt + 18 : undefined);
         }
       }
-      if (depth < 3 && CONTAINERS.has(box.type) && box.type !== 'meta') {
+      if (depth < 3 && CONTAINERS.has(box.type)) {
         const found = await search(box.at + box.header, box.at + box.size, depth + 1);
         if (found) return found;
       }
     }
     return null;
   };
-  return search(0, null, 0);
+  const xml = await search(0, null, 0);
+  return { xml, moov };
+}
+
+/** the camera's XML acquisition record inside the file, or null */
+export async function cameraRecord(reader) {
+  return (await headerOf(reader)).xml;
+}
+
+/** an H.264 parameter set's bits, with its emulation-prevention bytes (00 00 03) taken out */
+function rbsp(nal) {
+  const out = [];
+  for (let i = 0; i < nal.length; i += 1) {
+    if (i >= 2 && nal[i] === 3 && nal[i - 1] === 0 && nal[i - 2] === 0) continue;
+    out.push(nal[i]);
+  }
+  return Buffer.from(out);
+}
+
+function bits(buf) {
+  let pos = 0;
+  const u = n => { let v = 0; for (let k = 0; k < n; k += 1) { if (pos >= buf.length * 8) throw new Error('the parameter set ended early'); v = v * 2 + ((buf[pos >> 3] >> (7 - (pos & 7))) & 1); pos += 1; } return v; };
+  const ue = () => { let zeros = 0; while (u(1) === 0) { zeros += 1; if (zeros > 31) throw new Error('a bad exp-Golomb code'); } return zeros ? (2 ** zeros - 1) + u(zeros) : 0; };
+  const se = () => { const k = ue(); return k % 2 ? (k + 1) / 2 : -k / 2; };
+  return { u, ue, se };
+}
+
+const HIGH_PROFILES = new Set([100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135]);
+
+/** the video signal an H.264 sequence parameter set (the NAL unit, header byte first) declares in its VUI:
+ * {full_range, primaries, transfer, matrix, bit_depth, chroma_format, width, height} (codes as ITU-T H.273 numbers them; null when absent) */
+export function spsSignal(nal) {
+  const b = bits(rbsp(nal.subarray(1)));
+  const profile = b.u(8); b.u(8); b.u(8); b.ue();
+  let chroma = 1, depth = 8;
+  if (HIGH_PROFILES.has(profile)) {
+    chroma = b.ue();
+    if (chroma === 3) b.u(1);
+    depth = b.ue() + 8; b.ue(); b.u(1);
+    if (b.u(1)) {
+      for (let i = 0; i < (chroma === 3 ? 12 : 8); i += 1) {
+        if (!b.u(1)) continue;
+        let last = 8, next = 8;
+        for (let j = 0; j < (i < 6 ? 16 : 64); j += 1) { if (next !== 0) next = (last + b.se() + 256) % 256; last = next === 0 ? last : next; }
+      }
+    }
+  }
+  b.ue();
+  const poc = b.ue();
+  if (poc === 0) b.ue();
+  else if (poc === 1) { b.u(1); b.se(); b.se(); const n = b.ue(); for (let i = 0; i < n; i += 1) b.se(); }
+  b.ue(); b.u(1);
+  const widthMbs = b.ue() + 1, heightUnits = b.ue() + 1;
+  const frameMbsOnly = b.u(1);
+  if (!frameMbsOnly) b.u(1);
+  b.u(1);
+  const crop = b.u(1) ? [b.ue(), b.ue(), b.ue(), b.ue()] : [0, 0, 0, 0];
+  const cropX = chroma === 1 || chroma === 2 ? 2 : 1, cropY = (chroma === 1 ? 2 : 1) * (2 - frameMbsOnly);
+  const width = widthMbs * 16 - cropX * (crop[0] + crop[1]), height = heightUnits * 16 * (2 - frameMbsOnly) - cropY * (crop[2] + crop[3]);
+  const none = { full_range: null, primaries: null, transfer: null, matrix: null, bit_depth: depth, chroma_format: chroma, width, height };
+  if (!b.u(1)) return none;
+  if (b.u(1)) { if (b.u(8) === 255) { b.u(16); b.u(16); } }
+  if (b.u(1)) b.u(1);
+  if (!b.u(1)) return none;
+  b.u(3);
+  const full = b.u(1);
+  const described = b.u(1);
+  return { ...none, full_range: full === 1, ...(described ? { primaries: b.u(8), transfer: b.u(8), matrix: b.u(8) } : {}) };
+}
+
+/** the first H.264 sequence parameter set in an avcC box inside `bytes`, or null */
+export function avcSps(bytes) {
+  const at = bytes.indexOf('avcC', 0, 'latin1');
+  if (at < 0) return null;
+  const c = at + 4;
+  if (c + 8 > bytes.length || (bytes[c + 5] & 0x1f) < 1) return null;
+  const len = bytes.readUInt16BE(c + 6);
+  return c + 8 + len <= bytes.length ? bytes.subarray(c + 8, c + 8 + len) : null;
+}
+
+// H.273 codes as the stream tags name them
+const H273 = { primaries: { 1: 'bt709', 9: 'bt2020', 5: 'bt470bg', 6: 'smpte170m' }, transfer: { 1: 'bt709', 14: 'bt2020-10', 15: 'bt2020-12', 16: 'smpte2084', 18: 'arib-std-b67', 6: 'smpte170m', 13: 'iec61966-2-1' },
+  matrix: { 1: 'bt709', 9: 'bt2020nc', 5: 'bt470bg', 6: 'smpte170m' } };
+
+/** the picture stream's colour description read from its H.264 parameter set inside moov (one read of moov), in the shape
+ * ffprobe gives it, or null when moov holds no H.264 parameter set (HEVC and the rest go to ffprobe) */
+export async function streamFromMoov(reader, moov, most = 4 * 1024 * 1024) {
+  if (!moov || moov.size > most) return null;
+  const sps = avcSps(await reader.read(moov.at, moov.size));
+  if (!sps) return null;
+  const v = spsSignal(sps);
+  const pix = `yuv${v.chroma_format === 2 ? 422 : v.chroma_format === 3 ? 444 : 420}p${v.bit_depth > 8 ? `${v.bit_depth}le` : ''}`;
+  return { codec_name: 'h264', pix_fmt: pix, bits_per_raw_sample: String(v.bit_depth), width: v.width, height: v.height,
+    color_range: v.full_range === null ? undefined : v.full_range ? 'pc' : 'tv',
+    color_primaries: H273.primaries[v.primaries], color_transfer: H273.transfer[v.transfer], color_space: H273.matrix[v.matrix],
+    from: 'h264 parameter set' };
 }
 
 /** the value of an <Item name="NAME" value="..."/> in the camera record */
@@ -165,7 +302,7 @@ function ffprobe(source) {
     // prematurely" on 2 of the first 14 recordings of the backfill), as video-compose reads one
     const reconnect = /^https?:\/\//.test(source) ? ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_at_eof', '1', '-reconnect_delay_max', '2'] : [];
     execFile('ffprobe', ['-v', 'error', ...reconnect, '-select_streams', 'v:0', '-show_entries',
-      'stream=codec_name,pix_fmt,bits_per_raw_sample,color_range,color_space,color_transfer,color_primaries', '-of', 'json', source],
+      'stream=codec_name,pix_fmt,bits_per_raw_sample,width,height,color_range,color_space,color_transfer,color_primaries', '-of', 'json', source],
     { maxBuffer: 1 << 20, timeout: 120_000 }, (error, stdout, stderr) => {
       if (error) return resolve({ error: String(stderr || error.message).slice(-300) });
       try { resolve({ stream: JSON.parse(stdout).streams?.[0] ?? null }); } catch (e) { resolve({ error: e.message }); }
@@ -190,6 +327,7 @@ export function colourFact(xml, stream) {
     gamut: camera.gamut ?? tags.gamut,
     matrix: camera.matrix ?? tags.matrix,
     range: tags.range,
+    bits: Number(stream?.bits_per_raw_sample) || (/p(10|12|16)/.test(stream?.pix_fmt ?? '') ? Number(/p(10|12|16)/.exec(stream.pix_fmt)[1]) : stream?.pix_fmt ? 8 : null),
     from: fromCamera ? 'camera metadata' : tags.transfer ? 'stream tags' : 'none',
     confidence: fromCamera ? 'high' : tags.transfer ? 'medium' : 'none',
     raw,
@@ -199,12 +337,17 @@ export function colourFact(xml, stream) {
 /** read a recording's colour fact: {colour, bytes_read} */
 export async function readRecordingColour(source) {
   const reader = await rangeReader(source);
-  let xml = null, xmlError = null;
-  try { xml = await cameraRecord(reader); } catch (e) { xmlError = e.message; }
+  let header = { xml: null, moov: null }, xmlError = null, stream = null, streamError = null;
+  try { header = await headerOf(reader); } catch (e) { xmlError = e.message; }
+  // a recording with the camera's record and an H.264 parameter set is read from moov alone: ffprobe's own walk of the file
+  // waits on the Files stream about 15-20 s a cold recording (Dec 3 2026), so it runs only for what moov does not answer
+  if (header.xml) { try { stream = await streamFromMoov(reader, header.moov); } catch (e) { streamError = e.message; } }
   reader.close?.();
-  const probe = await ffprobe(source);
-  const colour = colourFact(xml, probe.stream ?? null);
+  const probe = stream ? { stream } : await ffprobe(source);
+  const colour = colourFact(header.xml, probe.stream ?? null);
+  if (stream) colour.raw.stream.read_from = 'h264 parameter set';
   if (xmlError) colour.raw.camera_error = xmlError.slice(0, 200);
+  if (streamError) colour.raw.parameter_set_error = streamError.slice(0, 200);
   if (probe.error) colour.raw.probe_error = probe.error;
   return { colour, bytes_read: reader.counter.bytes };
 }

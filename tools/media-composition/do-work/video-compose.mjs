@@ -36,7 +36,7 @@ import { channelStats, computeColorTransfer, colorMatchFilter } from './color-ma
 import { floorArgs, floorOfLevels, loudnessArgs, measureFloor, measureLoudness, readLoudnessSummary } from './measure-loudness.mjs';
 import { createStageHashSession, markStage, reusable, stageIdentity, stageInputChunks } from './stage-reuse.mjs';
 import { makeHashCodeHexFromChunks } from '../../content-identity/read-data/identity.mjs';
-import { encodedAs } from './recording-colour.mjs';
+import { encodedAs, withMatrices } from './recording-colour.mjs';
 
 import { createKeyframeEffects, resolveEffectFragment, createTransitionRenderers, resolveTemplateEffect, VIZ_PRODUCERS, createEffectProducers, createComputeEffects, createPulseEffects, createStabilizeEffect, resolveLookStack } from './effect-registry.mjs';
 
@@ -1032,7 +1032,13 @@ function buildClip(segment) {
   if (segment.motion_blur === true) {
     vParts.push(COMPUTE_EFFECTS.motion_blur(segment.motion_blur_frames));
   }
-  vParts.push(VF_NORM, 'setpts=PTS-STARTPTS');
+  // a clip graded in 16 bits (its grade starts with match-shots' format=gbrp16le) is normalized straight into 16-bit RGB, not
+  // through 8-bit 4:2:0 first: a 10-bit 4:2:2 recording reached its LUTs at 8 bits (Dec 3 2026)
+  // An 8-bit recording gains nothing from it and its render costs about a fifth more (Dec 3 2026, a 3 s 1080p span: 25.1 s of
+  // CPU against 29.4 s; on a 10-bit ramp under a log decode and look, the largest step between neighbouring pixels was 5.7
+  // codes through 8 bits and 2.6 in 16): only a recording of more than 8 bits, or of unknown depth, is carried so.
+  const precise16 = typeof segment.grade === 'string' && /^format=gbrp16le(,|$)/.test(segment.grade.trim()) && !(Number(segment.bits) <= 8);
+  vParts.push(precise16 ? VF_NORM.replace(/format=yuv420p$/, 'format=gbrp16le') : VF_NORM, 'setpts=PTS-STARTPTS');
 
   // ---- generic color-grade / look seam (L090: self-describing DATA, blind handler) ----
   // `grade` is an opaque ffmpeg video-filter string supplied by DATA (a STYLE row).
@@ -2310,6 +2316,8 @@ if (edl.master_loudnorm_linear === true && typeof edl.master_loudnorm === 'numbe
   const done = masterLinear(sound, { lufs: edl.master_loudnorm, truePeak, video: false, tag: '-preflight' });
   preflight = { sound, seed: done.seed, said: { integrated_lufs: done.masterPeak.integrated_lufs, true_peak_db: done.masterPeak.measured_db, gain_db: done.seed.gain, ceiling_db: done.seed.ceiling, passes: done.masterPeak.corrections.length + 1, took_s: round3((Date.now() - started) / 1000) } };
 }
+// each clip is read with its matrix: its fact, else Rec.709 when an HD stream says none (recording-colour.mjs withMatrices)
+edl.spine.segments = await withMatrices(edl.spine.segments);
 heldRenders = SEGMENTS_AT_ONCE > 1 ? [] : null;
 for (const segment of edl.spine.segments) {
   const track = segment.track_id != null ? trackById.get(segment.track_id) : undefined;

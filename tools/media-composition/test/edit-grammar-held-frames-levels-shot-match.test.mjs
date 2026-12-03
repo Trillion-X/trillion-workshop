@@ -350,6 +350,38 @@ describe('the edit grammar of a frame-exact cut', { concurrency: true }, () => {
     assert.ok(skin && skin.pixels === 200 && skin.hue > 45 && skin.hue < 75, `skin pixels are read and hair is not (${JSON.stringify(skin)})`);
   });
 
+  test('an untagged HD picture with no matrix fact is read as Rec.709, an untagged SD one as BT.601', { timeout: 400000 }, async () => {
+    const { matrixDefault, withMatrices } = await import('../do-work/recording-colour.mjs');
+    assert.deepEqual(matrixDefault({ pix_fmt: 'yuv422p10le', height: 1080 }).matrix, 'bt709');
+    assert.deepEqual(matrixDefault({ pix_fmt: 'yuv420p', height: 2160 }).matrix, 'bt709');
+    assert.deepEqual(matrixDefault({ pix_fmt: 'yuv420p', height: 480 }), {}, 'standard definition stays BT.601');
+    assert.deepEqual(matrixDefault({ pix_fmt: 'yuv420p', height: 1080, color_space: 'bt470bg' }), {}, 'a stream that says its matrix is read by it');
+    assert.deepEqual(matrixDefault({ pix_fmt: 'rgb24', height: 1080 }), {}, 'an RGB picture has no matrix');
+    const asked = [];
+    const out = await withMatrices([{ id: 'a', kind: 'clip', source: 's1' }, { id: 'b', kind: 'clip', source: 's1' }, { id: 'c', kind: 'clip', source: 's2', matrix: 'bt2020', bits: 10 }],
+      async (src) => { asked.push(src); return { pix_fmt: 'yuv420p', height: 1080 }; });
+    assert.deepEqual(out.map(s => s.matrix), ['bt709', 'bt709', 'bt2020'], 'the fact wins');
+    assert.deepEqual(asked, ['s1'], 'one read a source; none for a clip whose facts say its matrix and depth');
+    assert.deepEqual(out.map(s => s.bits), [undefined, undefined, 10]);
+    // through the render: the same 1280x720 chart, coded Rec.709 and untagged, with no fact, comes out within dE 2
+    const hexes = ['735244', 'c29682', '627a9d', '576c43', '8580b1', '67bdaa', 'd67e2c', '505ba6', 'c15a63', '5e3c6c', '9dbc40', 'e0a32e'];
+    const boxes = hexes.map((h, i) => `drawbox=x=${(i % 6) * 213}:y=${Math.floor(i / 6) * 360}:w=213:h=360:color=0x${h}:t=fill`).join(',');
+    const tagged = lavfi('chart-hd.mp4', [`color=c=black:s=1280x720:r=30:d=1,format=rgb24,${boxes},scale=out_color_matrix=bt709:out_range=tv,format=yuv420p`],
+      ['-colorspace', 'bt709', '-color_range', 'tv', '-c:v', 'libx264', '-crf', '4']);
+    const bare = join(made, 'chart-hd-untagged.mp4');
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', tagged, '-c', 'copy', '-bsf:v', 'h264_metadata=colour_primaries=2:transfer_characteristics=2:matrix_coefficients=2', bare]);
+    const encode = { width: 1280, height: 720, fps: '30/1', crf: 4, preset: 'ultrafast' };
+    const made2 = await render('chart-hd', { encode, spine: { segments: [{ id: 'bare', kind: 'clip', source: bare, in: 0, out: 0.5, frames: 15, reframe: { fill_mode: 'black' } }] } });
+    const f = frames(made2, 1280, 720)[7];
+    const dE = hexes.map((h, i) => {
+      const x0 = (i % 6) * 213 + 60, y0 = Math.floor(i / 6) * 360 + 120, sum = [0, 0, 0];
+      for (let y = y0; y < y0 + 60; y += 1) for (let x = x0; x < x0 + 60; x += 1) for (let c = 0; c < 3; c += 1) sum[c] += f[(y * 1280 + x) * 3 + c];
+      const got = lab(sum.map(v => v / 3600 / 255)), want = lab([0, 2, 4].map(k => parseInt(h.slice(k, k + 2), 16) / 255));
+      return Math.hypot(got[0] - want[0], got[1] - want[1], got[2] - want[2]);
+    });
+    assert.ok(Math.max(...dE) <= 2, `untagged HD read as Rec.709: largest dE ${Math.max(...dE).toFixed(2)}`);
+  });
+
   test('a colour chart comes through the whole cut chain within dE 2: bt709 tags, a graded clip, an overlay layer', { timeout: 400000 }, async () => {
     // 24 patches (a ColorChecker's sRGB values); a green-blue cast like the one seen on four side-by-side spans of a long-form
     // cut (a* -6.5, b* -3.7, Dec 2 2026) would move them by more than 6

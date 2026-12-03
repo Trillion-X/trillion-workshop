@@ -88,7 +88,7 @@ def of_cut(req, plan, identities, run_sql=None):
 
 # the parts of a recording's colour fact (things.facts.colour, read from the file by media-composition recording-colour.mjs)
 # the shot match reads: how its picture is encoded, so a log recording is decoded by its own curve, gamut and range
-ENCODING = ('transfer', 'gamut', 'matrix', 'range')
+ENCODING = ('transfer', 'gamut', 'matrix', 'range', 'bits')
 
 
 def encodings_of(req, identities, run_sql=None):

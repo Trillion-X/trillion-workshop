@@ -59,3 +59,32 @@ test('a file is read by its boxes: a camera record in a meta box, tags alone, or
   const c = await readRecordingColour(bare);
   assert.deepEqual([c.colour.transfer, c.colour.from, c.colour.confidence], [null, 'none', 'none']);
 });
+
+test('the H.264 parameter set inside moov says what ffprobe says: range, matrix, depth and chroma', async () => {
+  const { headerOf, rangeReader, streamFromMoov } = await import('../do-work/recording-colour.mjs');
+  const folder = mkdtempSync(join(tmpdir(), 'recording-colour-sps-'));
+  const cases = [
+    ['full422.mp4', ['-pix_fmt', 'yuv422p10le', '-x264-params', 'fullrange=on:colormatrix=bt709'], { color_range: 'pc', color_space: 'bt709', pix_fmt: 'yuv422p10le' }],
+    ['full420.mp4', ['-pix_fmt', 'yuvj420p'], { color_range: 'pc', pix_fmt: 'yuv420p' }],
+    ['plain.mp4', ['-pix_fmt', 'yuv420p'], { pix_fmt: 'yuv420p' }],
+    ['hlg.mp4', ['-pix_fmt', 'yuv420p10le', '-x264-params', 'transfer=arib-std-b67:colorprim=bt2020:colormatrix=bt2020nc'], { color_transfer: 'arib-std-b67', color_primaries: 'bt2020', color_space: 'bt2020nc', color_range: 'tv' }],
+  ];
+  for (const [name, args, want] of cases) {
+    const path = join(folder, name);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=gray:s=64x64:d=0.2', '-c:v', 'libx264', ...args, path]);
+    const reader = await rangeReader(path);
+    const got = await streamFromMoov(reader, (await headerOf(reader)).moov);
+    for (const [k, v] of Object.entries(want)) assert.equal(got[k], v, `${name} ${k}`);
+    if (!want.color_range) assert.equal(got.color_range, undefined, `${name}: no range said, none read`);
+  }
+});
+
+test('a recording with the camera record and an H.264 parameter set is read without ffprobe', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'recording-colour-noprobe-'));
+  const path = join(folder, 'log.mp4');
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=gray:s=64x64:d=0.2', '-c:v', 'libx264', '-pix_fmt', 'yuvj420p', path]);
+  appendFileSync(path, box('meta', Buffer.concat([Buffer.alloc(4), Buffer.from(record('s-log3-cine', 's-gamut3-cine', 'rec709'))])));
+  const { colour } = await readRecordingColour(path);
+  assert.deepEqual([colour.transfer, colour.gamut, colour.matrix, colour.range, colour.raw.stream.read_from],
+    ['s-log3', 's-gamut3.cine', 'bt709', 'pc', 'h264 parameter set']);
+});
