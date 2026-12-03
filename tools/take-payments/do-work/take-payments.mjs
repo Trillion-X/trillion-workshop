@@ -40,7 +40,7 @@ import {
 import { ensureOfferPaymentLinks, ensureOfferPrices } from './ensure-offer-payment-links.mjs';
 import { destinationCheckoutSubject, onboardingLinkSubject, payeeAccountSubject, payeeReadiness, shareTransferSubject } from './connect-payees.mjs';
 import { call } from '../../shared-code/src/build-provider-request.mjs';
-import { fileDigest } from '../../content-identity/read-data/manifest.mjs';
+import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
 import { orderItemsOf, writeOrderLines } from '../read-data/order-lines.mjs';
 import { verifyStripeWebhookSignature } from './admit-a-webhook.mjs';
 import { invoiceNeedingPaymentIntent, mapStripeWebhookEvent, paymentEventNamedBy } from './map-webhook-event.mjs';
@@ -165,7 +165,7 @@ export async function startAStripeOrder(input, context = {}) {
       product_name: offerLabel, billing_mode: 'one_time', quantity: 1,
     })),
   };
-  const idempotency_key = `checkout-order:create:${first.checkoutAttemptId}:${fileDigest(new TextEncoder().encode(JSON.stringify(session)))}`;
+  const idempotency_key = `checkout-order:create:${first.checkoutAttemptId}:${makeHashCodeHexFromJson(session)}`;
   const made = await createHostedSession({ session, idempotency_key }, { send: sender(context, input) });
   return { providerSessionId: made.provider_session_id, redirectUrl: made.url };
 }
