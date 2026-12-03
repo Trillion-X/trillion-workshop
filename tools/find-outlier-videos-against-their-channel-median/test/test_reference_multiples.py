@@ -117,6 +117,7 @@ class ReferenceMultiples(unittest.TestCase):
         self.assertEqual(m['aaaaaaaaaaa']['kind'], 'video')
         self.assertIn('/videos', m['aaaaaaaaaaa']['usual_from'])
         self.assertEqual((m['bbbbbbbbbbb']['ratio'], m['bbbbbbbbbbb']['kind']), (0.25, 'short'))
+        self.assertEqual((m['aaaaaaaaaaa']['duration_s'], m['bbbbbbbbbbb']['duration_s']), (600, 30), 'each reference keeps its own length')
         self.assertIsNone(m['https://www.instagram.com/reel/C43blUVJIi4/']['ratio'])
 
     def test_no_multiple_says_why(self):
@@ -125,6 +126,7 @@ class ReferenceMultiples(unittest.TestCase):
         self.assertIsNone(m['ccccccccccc']['ratio'])
         self.assertIn('only 1 videos', m['ccccccccccc']['why'])
         self.assertIn('no view count', m['ddddddddddd']['why'])
+        self.assertEqual((m['ddddddddddd']['kind'], m['ddddddddddd']['duration_s']), ('video', 600), 'a video with no views still has its length')
         self.assertIn('not available', m['eeeeeeeeeee']['why'])
 
     def test_kept_multiples_are_reused_and_new_ones_kept_on_their_rows(self):
@@ -149,6 +151,16 @@ class ReferenceMultiples(unittest.TestCase):
         code, out = self.run_main({'videos': ['aaaaaaaaaaa', 'eeeeeeeeeee'], 'store': {'sql': ['unused'], 'database': 'd', 'table': 'videos'}})
         self.assertEqual((out['result']['measured'], out['result']['reused']), (2, 0))
         self.assertEqual(out['result']['multiples']['aaaaaaaaaaa']['ratio'], 3.0)
+
+    def test_a_fresh_multiple_kept_without_its_length_is_measured_again(self):
+        fresh = (datetime.now(timezone.utc) - timedelta(days=1)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        store = Store([{'video_id': 'aaaaaaaaaaa', 'extra': json.dumps({'views_over_usual': {'ratio': 3.0, 'measured_at': fresh}})}])
+        rm.run_sql = store
+        code, out = self.run_main({'videos': ['aaaaaaaaaaa'], 'store': {'sql': ['unused'], 'database': 'd', 'table': 'videos'}})
+        self.assertEqual((out['result']['measured'], out['result']['reused']), (1, 0))
+        self.assertEqual(out['result']['multiples']['aaaaaaaaaaa']['duration_s'], 600)
+        code, again = self.run_main({'videos': ['aaaaaaaaaaa'], 'store': {'sql': ['unused'], 'database': 'd', 'table': 'videos'}})
+        self.assertEqual((again['result']['measured'], again['result']['reused']), (0, 1), 'kept with its length: reused')
 
     def test_refusals(self):
         self.assertEqual(self.run_main({'videos': 'aaaaaaaaaaa'})[0], 2)

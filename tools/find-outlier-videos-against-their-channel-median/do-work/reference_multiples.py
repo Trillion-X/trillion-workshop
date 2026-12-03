@@ -125,6 +125,8 @@ def kept(store, ids, fresh_days, retry_days):
             at = datetime.fromisoformat(m["measured_at"].replace("Z", "+00:00"))
         except (TypeError, KeyError, ValueError, AttributeError):
             continue
+        if m.get("ratio") is not None and "duration_s" not in m:
+            continue  # kept before lengths were kept beside multiples: measured once more, so every reference has its length
         if at >= now - timedelta(days=fresh_days if m.get("ratio") is not None else retry_days):
             out[r["id"]] = m
     return out
@@ -189,6 +191,10 @@ def measure(ids, latest, least, short_seconds, width, reader=None):
             continue
         out[i] = {**multiple(m, entries, latest, least, key[1], url), "measured_at": now,
                   "measured_by": {"tool": "find-outlier-videos-against-their-channel-median/reference_multiples"}}
+    # the reference's own length and kind ride on its row from the same metadata read, so a format's length is measured, not guessed
+    for i, m in metas.items():
+        if "error" not in m:
+            out[i] = {**out[i], "kind": kind_of(m), "duration_s": m["duration"] if isinstance(m.get("duration"), (int, float)) else None}
     return out
 
 
