@@ -88,3 +88,29 @@ test('the rows the request carries are the rows used; nothing is read or kept', 
 test('a request with no buyer is an error, never "holds nothing"', () => {
   assert.throws(() => heldAccessOfRequest({ payment_events: [classBought], offers }, { nowMs: NOW }), /subject must name the buyer/);
 });
+
+test('a price option can make one access ref last a number of days from the purchase; the other refs last as long as the purchase', () => {
+  const day = 86_400_000;
+  const shop = [{ id: 'offer:school', access_refs: ['access:lessons', 'access:helper'], price_options: [
+    { id: 'p:monthly', amount_cents: 2000, interval: 'month' },
+    { id: 'p:forever', amount_cents: 20000, access_lasts_days: { 'access:helper': 365 } },
+  ], retired_price_options: [{ id: 'p:forever-old', amount_cents: 15000, access_lasts_days: { 'access:helper': 30 } }] }];
+  const at = '2026-01-10T00:00:00Z';
+  const forever = bought('evt_f', at, ana, { offer_id: 'offer:school', price_option_id: 'p:forever', payment_intent_ref: 'pi_f' });
+  const held = nowMs => heldAccess({ emailVerified: true, subject: ana, nowMs, paymentEvents: [forever], offers: shop }).held_access_refs;
+  assert.deepEqual(held(Date.parse(at) + 364 * day), ['access:helper', 'access:lessons'], 'inside the year both refs are held');
+  assert.deepEqual(held(Date.parse(at) + 365 * day), ['access:lessons'], 'the helper ends on the 365th day; the lessons stay');
+  assert.deepEqual(held(undefined), ['access:lessons'], 'with no clock a ref with an end is not held');
+  const monthly = bought('evt_m', at, bo, { offer_id: 'offer:school', price_option_id: 'p:monthly', subscription_id: 'sub_m' });
+  assert.deepEqual(heldAccess({ emailVerified: true, subject: bo, nowMs: Date.parse(at) + 900 * day, paymentEvents: [monthly], offers: shop }).held_access_refs,
+    ['access:helper', 'access:lessons'], 'an option without an end gives every ref while the purchase lasts');
+  const old = bought('evt_o', at, bo, { offer_id: 'offer:school', price_option_id: 'p:forever-old', payment_intent_ref: 'pi_o' });
+  assert.deepEqual(heldAccess({ emailVerified: true, subject: bo, nowMs: Date.parse(at) + 31 * day, paymentEvents: [old], offers: shop }).held_access_refs,
+    ['access:lessons'], 'a retired option is still read by its own terms');
+  const bad = [{ ...shop[0], price_options: [{ id: 'p:forever', amount_cents: 20000, access_lasts_days: { 'access:helper': 1.5 } }] }];
+  assert.deepEqual(heldAccess({ emailVerified: true, subject: ana, nowMs: Date.parse(at) + day / 2, paymentEvents: [forever], offers: bad }).held_access_refs,
+    ['access:lessons'], 'a malformed number of days gives nothing for that ref');
+  const refunded = { event_id: 'evt_r', event_kind: 'payment.refunded', occurred_at: '2026-01-11T00:00:00Z', attributes: { provider_event_id: 'evt_r', provider_object_ref: 'ch_f', payment_intent_ref: 'pi_f' } };
+  assert.deepEqual(heldAccess({ emailVerified: true, subject: ana, nowMs: Date.parse(at) + 2 * day, paymentEvents: [forever, refunded], offers: shop }).held_access_refs, [],
+    'a refund ends both, the window does not outlive the purchase');
+});

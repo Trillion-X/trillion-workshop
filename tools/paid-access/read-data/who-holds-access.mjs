@@ -29,7 +29,7 @@ export function heldAccess({ subject, nowMs, paymentEvents = [], offers = [], ru
   // A purchase names its buyer by the email on the payment, so it follows a subject only when that subject's email is
   // verified (anyone can type any email at sign-up); grants name the account and need no such proof.
   const { effects, problems } = effectsFromPaymentEvents(emailVerified === true ? paymentEvents : [], rules ?? defaults.effect_rules);
-  const state = currentCapabilityState({ effects, offers, lifecycle: lifecycle ?? defaults.lifecycle, subject: buyer });
+  const state = currentCapabilityState({ effects, offers, lifecycle: lifecycle ?? defaults.lifecycle, subject: buyer, nowMs });
   const granted = grantedAccessProjectionFromEffects(grants.filter(object).filter(grant => grant.subject === buyer), nowMs);
   return {
     subject: buyer,

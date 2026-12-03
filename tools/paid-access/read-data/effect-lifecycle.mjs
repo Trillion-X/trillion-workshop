@@ -5,7 +5,7 @@
 // bitfield-packages packages/capability-effect-lifecycle (do-work/current-capability-state.mjs) with its tests.
 //
 //   observedLifecycleFactSet({ effects, lifecycle })                  -> [{ episode_ref, offer_id, subject, state, started_at, ended_at?, events }]
-//   currentCapabilityState({ effects, offers, lifecycle, subject? })  -> { episodes, active_offers, capabilities, limits }
+//   currentCapabilityState({ effects, offers, lifecycle, subject?, nowMs? })  -> { episodes, active_offers, capabilities, limits }
 //
 // Blind to products and providers: an episode is found by the lifecycle row's `episode_keys`, a state change by its
 // `transitions` rows, and a capability by the offer row's `access_refs`. Nothing here names an offer, a provider or an
@@ -18,6 +18,13 @@
 // effect that started each episode, so a refund or a cancellation that names someone else's address (or only its own
 // provider reference) still ends the episode it belongs to; the installed lifecycle row is the person's own record
 // (or read-data/take-payments-events.json), not a table inside the package.
+//
+// A price option may say how long one of its offer's access refs lasts after the purchase: `access_lasts_days`
+// ({ [access_ref]: whole days }). The episode keeps the price option its starting effect names, and that ref is held
+// only from the episode's start until that many days later, by the caller's clock (`nowMs`); with no clock it is not
+// held, since nobody can say the window is open. Every other ref of the offer lasts as long as the episode. The option is
+// looked up among the offer's `price_options` and its `retired_price_options` (options no longer sold, kept so a purchase
+// made under one is still read by its own terms).
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const present = value => value !== undefined && value !== null && value !== '';
@@ -48,6 +55,7 @@ export function observedLifecycleFactSet({ effects, lifecycle }) {
     // The offer is named by the effect that starts the episode; a later effect may not know it (a renewal of a
     // subscription bought before its offer was recorded), and then the episode keeps the one it has.
     if (!episode.offer_id && present(effect.material?.offer_id)) episode.offer_id = effect.material.offer_id;
+    if (!episode.price_option_id && present(effect.material?.price_option_id)) episode.price_option_id = String(effect.material.price_option_id);
     if (transition.to === 'active' && episode.state !== 'active') { episode.started_at = occurredAt(effect); delete episode.ended_at; }
     if (transition.to === 'ended' && episode.state !== 'ended') episode.ended_at = occurredAt(effect);
     episode.state = transition.to;
@@ -57,14 +65,41 @@ export function observedLifecycleFactSet({ effects, lifecycle }) {
   return [...episodes.values()];
 }
 
-export function currentCapabilityState({ effects, offers, lifecycle, subject }) {
+const DAY_MS = 86_400_000;
+
+/** The price option an episode was bought under, among the offer's sold and retired options, or null. */
+function optionOf(offer, priceOptionId) {
+  if (!present(priceOptionId)) return null;
+  const options = [...(Array.isArray(offer.price_options) ? offer.price_options : []), ...(Array.isArray(offer.retired_price_options) ? offer.retired_price_options : [])];
+  return options.find(option => object(option) && option.id === priceOptionId) ?? null;
+}
+
+/** The refs one active episode gives now: the offer's access refs, less each one whose option-given days are over. */
+function refsOfEpisode(offer, episode, nowMs) {
+  const lasts = optionOf(offer, episode.price_option_id)?.access_lasts_days;
+  const refs = Array.isArray(offer.access_refs) ? offer.access_refs : [];
+  if (!object(lasts)) return refs;
+  const startedMs = Date.parse(episode.started_at);
+  return refs.filter(ref => {
+    if (!Object.hasOwn(lasts, ref)) return true;
+    const days = lasts[ref];
+    if (!Number.isSafeInteger(days) || days <= 0 || !Number.isFinite(startedMs) || !Number.isFinite(nowMs)) return false;
+    return nowMs >= startedMs && nowMs < startedMs + days * DAY_MS;
+  });
+}
+
+export function currentCapabilityState({ effects, offers, lifecycle, subject, nowMs }) {
   const episodes = observedLifecycleFactSet({ effects, lifecycle }).filter(episode => subject === undefined || episode.subject === subject);
   const offerById = new Map((offers ?? []).filter(object).map(offer => [offer.id, offer]));
   // An offer that asks for no money is held by everyone, with no episode.
   const free = [...offerById.values()].filter(offer => (offer.price_options ?? []).every(option => !(option?.amount_cents > 0))).map(offer => offer.id);
-  const paid = episodes.filter(episode => episode.state === 'active' && offerById.has(episode.offer_id)).map(episode => episode.offer_id);
+  const activeEpisodes = episodes.filter(episode => episode.state === 'active' && offerById.has(episode.offer_id));
+  const paid = activeEpisodes.map(episode => episode.offer_id);
   const activeOffers = [...new Set([...free, ...paid])];
-  const capabilities = [...new Set(activeOffers.flatMap(id => offerById.get(id).access_refs ?? []))].sort();
+  const capabilities = [...new Set([
+    ...free.flatMap(id => offerById.get(id).access_refs ?? []),
+    ...activeEpisodes.flatMap(episode => refsOfEpisode(offerById.get(episode.offer_id), episode, nowMs)),
+  ])].sort();
   const limits = {};
   for (const access of capabilities) {
     const granted = activeOffers.map(id => offerById.get(id)).filter(offer => (offer.access_refs ?? []).includes(access))

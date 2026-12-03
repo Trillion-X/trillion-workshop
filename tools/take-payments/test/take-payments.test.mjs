@@ -254,3 +254,22 @@ test('an installment plan with no valid count, a free quote and missing return a
   assert.throws(() => sessionIntentFromQuote(quoteOf(free, 'offer:cake', 'f'), urls), /positive amount is required/);
   assert.throws(() => sessionIntentFromQuote(quoteOf(offerRows, 'offer:cake', 'price:cake'), {}), /success_url and cancel_url are required/);
 });
+
+test('a checkout charges the option\'s provider price when the line is that price\'s own amount, and prices inline otherwise', () => {
+  const rows = [{ kind: 'commercial-offer', id: 'offer:school', label: 'School', access_refs: [], sort_order: 1, price_options: [
+    { id: 'price:school:monthly', label: 'Monthly', amount_cents: 24900, currency: 'usd', payment_timing: 'recurring', interval: 'month', provider_price_ref: 'price_live_1', provider_product_ref: 'prod_1' },
+    { id: 'price:school:lifetime', label: 'Lifetime', amount_cents: 199900, currency: 'usd', payment_timing: 'one_time', provider_price_ref: 'price_live_2' },
+    { id: 'price:school:plain', label: 'Plain', amount_cents: 5000, currency: 'usd', payment_timing: 'one_time' },
+  ] }];
+  const offers = readCheckoutOffers(rows);
+  const intentOf = priceOptionId => sessionIntentFromQuote(serializeQuote(buildCheckoutMaterialQuote(offers, { ...attempt, offerId: 'offer:school', priceOptionId })), urls);
+  const monthly = intentOf('price:school:monthly').session;
+  assert.equal(monthly.payment_mode, 'subscription');
+  assert.deepEqual(monthly.line_items, [{ price_ref: 'price_live_1', billing_mode: 'recurring', product_name: 'School', quantity: 1 }]);
+  assert.deepEqual(intentOf('price:school:lifetime').session.line_items, [{ price_ref: 'price_live_2', billing_mode: 'one_time', product_name: 'School', quantity: 1 }]);
+  assert.deepEqual(intentOf('price:school:plain').session.line_items, [{ amount_cents: 5000, billing_mode: 'one_time', product_name: 'School', quantity: 1 }]);
+  // A row whose provider price was made at another amount is never charged through it.
+  const drifted = readCheckoutOffers([{ ...rows[0], price_options: [{ ...rows[0].price_options[1], amount_cents: 99900 }] }]);
+  const quote = serializeQuote(buildCheckoutMaterialQuote(drifted, { ...attempt, offerId: 'offer:school', priceOptionId: 'price:school:lifetime' }));
+  assert.deepEqual(sessionIntentFromQuote({ ...quote, providerPrice: { ref: 'price_live_2', amountCents: 199900 } }, urls).session.line_items[0].amount_cents, 99900);
+});

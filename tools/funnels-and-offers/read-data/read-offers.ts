@@ -14,6 +14,16 @@ export type CommercialPriceOption = {
   interval?: string;
   label: string;
   payment_timing?: string;
+  /**
+   * The payment provider's own price for this option (a Stripe Price id), made from this row by the take-payments
+   * price setup with the option id as its lookup key, and the provider product it sits on. A checkout charges the
+   * provider price when the line is this option's own amount; any other line (a chosen amount, extra units, a code
+   * that changes the repeating amount) is priced inline from the row.
+   */
+  provider_price_ref?: string;
+  provider_product_ref?: string;
+  /** How many days one of the offer's access refs lasts from the purchase under this option ({ access ref: days }). */
+  access_lasts_days?: Record<string, number>;
   // Free-trial length in days before the subscription first charges (DATA, not a
   // per-plan code branch). 0/absent → charge immediately. Flows to the payment
   // provider as trial_period_days.
@@ -599,6 +609,9 @@ function readPriceOptions(value: unknown, lists: SuggestionLists | undefined, of
       ...(isRecord(option.repeat) ? { repeat: option.repeat } : {}),
       ...(isRecord(option.quantity) ? { quantity: option.quantity } : {}),
       ...(isRecord(option.seats) ? { seats: option.seats } : {}),
+      ...(readString(option.provider_price_ref) ? { provider_price_ref: readString(option.provider_price_ref) } : {}),
+      ...(readString(option.provider_product_ref) ? { provider_product_ref: readString(option.provider_product_ref) } : {}),
+      ...(isRecord(option.access_lasts_days) ? { access_lasts_days: option.access_lasts_days as Record<string, number> } : {}),
     }] : [];
   });
 }

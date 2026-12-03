@@ -37,6 +37,8 @@ export type CheckoutQuote = {
   paymentMode: string;
   priceLabel: string;
   priceOptionId: string;
+  /** The provider's own price for the chosen option and the amount it was made at (the option's amount_cents). */
+  providerPrice?: { ref: string; amountCents: number };
   recurringAmountCents: bigint;
   /**
    * When this price takes money and how much, as one thing. Absent only when
@@ -408,6 +410,7 @@ export function buildCheckoutMaterialQuote(
     paymentMode: adjustedMode,
     priceLabel: appliedAdjustment?.resultLabel ?? price.label,
     priceOptionId: price.id,
+    ...(price.provider_price_ref && typeof price.amount_cents === 'number' ? { providerPrice: { ref: price.provider_price_ref, amountCents: price.amount_cents } } : {}),
     recurringAmountCents: recurringAmount,
     ...(schedule ? { schedule } : {}),
     trialDays,

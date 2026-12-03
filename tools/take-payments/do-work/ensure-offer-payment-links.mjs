@@ -72,7 +72,8 @@ export function pricedOptions(offers) {
     for (const option of offer.price_options ?? []) {
       if (!Number.isInteger(option?.amount_cents) || option.amount_cents <= 0) continue;
       if (typeof option.id !== 'string' || typeof option.currency !== 'string') throw new Error(`${offer.id} has a price option without an id or currency.`);
-      const recurring = option.payment_timing === 'subscription';
+      // Both names a row may give a repeating price ('subscription', and 'recurring' as the checkout quote also reads it).
+      const recurring = option.payment_timing === 'subscription' || option.payment_timing === 'recurring';
       if (recurring && !INTERVALS.has(option.interval)) throw new Error(`${option.id} is a subscription without a day, week, month or year interval.`);
       quantityForCheckout(option); // Validate all quantities before any provider call.
       options.push({ offer, option, recurring });
@@ -92,10 +93,11 @@ async function ensurePrice(send, owner, { offer, option, recurring }) {
     }
     return found;
   }
-  // A changed amount gets a new price that takes the lookup key over; buyers already paying keep their old price.
-  const product = await call(send, 'operation:create-product', { name: offer.label, description: offer.summary || undefined, metadata: { owner, offer_id: offer.id } });
+  // A changed amount gets a new price that takes the lookup key over; buyers already paying keep their old price. The
+  // price goes on the product the offer already has (a sibling option's `provider_product_ref`), else on a new one.
+  const product = productRefOf(offer) ?? (await call(send, 'operation:create-product', { name: offer.label, description: offer.summary || undefined, metadata: { owner, offer_id: offer.id } })).id;
   return call(send, 'operation:create-price', {
-    product: product.id,
+    product,
     unit_amount: option.amount_cents,
     currency: option.currency.toLowerCase(),
     ...(recurring ? { recurring: { interval: option.interval } } : {}),
@@ -103,6 +105,40 @@ async function ensurePrice(send, owner, { offer, option, recurring }) {
     transfer_lookup_key: true,
     metadata: { owner, offer_id: offer.id, price_option_id: option.id },
   });
+}
+
+/** The provider product an offer's options already name (`provider_product_ref`), or null. */
+function productRefOf(offer) {
+  const refs = [...new Set((offer.price_options ?? []).map(option => option?.provider_product_ref).filter(ref => typeof ref === 'string' && ref))];
+  if (refs.length > 1) throw new Error(`${offer.id} names more than one provider product (${refs.join(', ')}); one offer sells on one product.`);
+  return refs[0] ?? null;
+}
+
+/**
+ * One Stripe price per priced option of every offer row, found again by its lookup key (the option id) or made on the
+ * offer's product, and nothing else (no payment link, billing page or code). The answer is what the caller keeps on each
+ * option: `provider_product_ref` and `provider_price_ref`. With `apply` false nothing is written: each option says
+ * whether its price is already held or would be made.
+ */
+export async function ensureOfferPrices({ offers, owner, send, apply = false }) {
+  if (typeof owner !== 'string' || !owner) throw new Error('owner names whose Stripe objects these are.');
+  if (typeof send !== 'function') throw new Error('send delivers one built request and returns its decoded reply.');
+  const prices = [];
+  for (const priced of pricedOptions(offers)) {
+    const { offer, option, recurring } = priced;
+    const found = (await call(send, 'operation:find-prices', { lookup_keys: [option.id], active: true, limit: 1 })).data?.[0];
+    const same = found && found.unit_amount === option.amount_cents && found.currency === option.currency.toLowerCase()
+      && (found.recurring?.interval ?? null) === (recurring ? option.interval : null);
+    if (!apply) {
+      prices.push({ offer_id: offer.id, price_option_id: option.id, amount_cents: option.amount_cents, interval: recurring ? option.interval : null, held: Boolean(same), ...(same ? { provider_price_ref: found.id, provider_product_ref: found.product } : {}) });
+      continue;
+    }
+    const price = same ? found : await ensurePrice(send, owner, priced);
+    const product = typeof price.product === 'string' ? price.product : price.product?.id;
+    if (price.unit_amount !== option.amount_cents) throw new Error(`Stripe holds ${price.id} at ${price.unit_amount}, not the row's ${option.amount_cents}.`);
+    prices.push({ offer_id: offer.id, price_option_id: option.id, amount_cents: option.amount_cents, interval: recurring ? option.interval : null, held: true, provider_price_ref: price.id, provider_product_ref: product });
+  }
+  return { prices };
 }
 
 /** The recurring prices of each product the offers sell, for the billing page's plan change (keyed by product id). */

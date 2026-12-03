@@ -25,6 +25,7 @@ export class SessionIntentError extends Error {
 export type SerializedQuote = {
   accessRefs?: string[];
   amountDueTodayCents?: string;
+  providerPrice?: { ref: string; amountCents: number };
   billingMode?: string;
   cadence?: string;
   canonicalPlanId?: string;
@@ -177,6 +178,12 @@ export function sessionIntentFromQuote(quote: SerializedQuote, urls: Partial<Ret
   const validatedAmountCents = intOf(quote.validatedAmountCents);
   const name = text(quote.offerLabel) || offerId;
   if (!name) throw new SessionIntentError('A charge needs a name for what is being bought.');
+  // The provider's own price is charged only when the line is exactly the amount that price was made at, one unit of it:
+  // a chosen amount, extra units or a code that changes the repeating amount is priced inline from the row instead.
+  const providerPrice = quote.providerPrice;
+  const providerPriceRef = providerPrice && text(providerPrice.ref) && Number(providerPrice.amountCents) === lineAmountCents && unitCount <= 1
+    ? text(providerPrice.ref)
+    : '';
 
   const idempotencyKey = `checkout-session:create:${attemptId}:${stableHash([
     offerId,
@@ -224,7 +231,7 @@ export function sessionIntentFromQuote(quote: SerializedQuote, urls: Partial<Ret
       // conversion.
       line_items: [
         {
-          amount_cents: lineAmountCents,
+          ...(providerPriceRef ? { price_ref: providerPriceRef } : { amount_cents: lineAmountCents }),
           billing_mode: isRecurringSession ? 'recurring' : 'one_time',
           product_name: name,
           quantity: 1,

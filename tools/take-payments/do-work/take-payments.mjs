@@ -37,7 +37,7 @@ import {
   readHostedSession,
   updateSubscriptionMetadata,
 } from './hosted-session.ts';
-import { ensureOfferPaymentLinks } from './ensure-offer-payment-links.mjs';
+import { ensureOfferPaymentLinks, ensureOfferPrices } from './ensure-offer-payment-links.mjs';
 import { destinationCheckoutSubject, onboardingLinkSubject, payeeAccountSubject, payeeReadiness, shareTransferSubject } from './connect-payees.mjs';
 import { call } from '../../shared-code/src/build-provider-request.mjs';
 import { verifyStripeWebhookSignature } from './admit-a-webhook.mjs';
@@ -198,6 +198,11 @@ export async function setUpStripePaymentLinks(input, context = {}) {
     apply: input.apply === true,
     send: sender(context, input),
   });
+}
+
+/** One Stripe price per priced option of every offer, on the offer's product, and nothing else; dry unless `apply`. */
+export async function setUpStripePrices(input, context = {}) {
+  return ensureOfferPrices({ offers: offersOf(input), owner: input.owner, apply: input.apply === true, send: sender(context, input) });
 }
 
 /**
