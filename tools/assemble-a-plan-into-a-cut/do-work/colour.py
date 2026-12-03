@@ -9,9 +9,8 @@
               Whatever either says, a span already within tolerance of the target gets no LUT (media-composition match-shots.mjs).
 
 The owner is the request's `owner`, which build settles before anything is laid out (scratch.with_owner: the request's, the keep
-row's --owner, else the asking run's database), so this file decides no owner of its own. The rows are read through the person's installed command (the request's files_stream.shell) with
-tool:run-sql-in-my-database, as kept_facts.py reads the owner's map. With no owner or no command nothing is read, and the cut
-says so in grade/colour.json.
+row's --owner, else the asking run's database), so this file decides no owner of its own. The rows use the same request SQL
+reader as kept_facts.py. With no owner or no reader nothing is read, and the cut says so in grade/colour.json.
 
 Why (Dec 2 2026, a short-form cut v18): a graded export was graded again into dark and green, and the fix that first named the
 target and the graded clips in the request would have to be remembered by every editor of every cut.
@@ -22,6 +21,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'track-and-compare-movement', 'do-work'))
 import measured_facts  # noqa: E402
+from kept_facts import sql_ask  # noqa: E402
 
 
 def owner_of(req):
@@ -31,8 +31,7 @@ def owner_of(req):
 
 
 def _ask(req, owner):
-    cli = (req.get('files_stream') or {}).get('shell')
-    return {'sql': [cli, 'run-a-tool', 'tool:run-sql-in-my-database', '-'], 'database': f'{owner}_for_who_runs_it'} if cli and owner else None
+    return sql_ask(req, f'{owner}_for_who_runs_it') if owner else None
 
 
 def target_row_id(owner, plan):

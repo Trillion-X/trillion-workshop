@@ -13,8 +13,8 @@ fingerprint, value, measured_by. Here
                the reader's command)
 Where the rows are: the request's `facts` when it gives one (an override); else the person's own map: the request's (or
 the plan's) `owner` names the pursuit, and the source of its where_each_kind_lives map whose table is recording_facts (of any
-kind) gives the database and table, read through the person's installed command (the request's files_stream.shell) with
-tool:run-sql-in-my-database. With neither, nothing is read or kept and every window is measured."""
+kind) gives the database and table. The request names its local `sql_reader` or its account command (`files_stream.shell`).
+With neither, nothing is read or kept and every window is measured."""
 import json
 import os
 import subprocess
@@ -40,6 +40,24 @@ def _commit():
 FOUND = {}
 
 
+def sql_ask(req, database):
+    """The owner's SQL request road, with a local reader supplied as data where the connection is held."""
+    cli = (req.get('files_stream') or {}).get('shell')
+    account = [cli, 'run-a-tool', 'tool:run-sql-in-my-database', '-'] if cli else None
+    reader = req.get('sql_reader')
+    if reader is not None:
+        argv = reader.get('argv') if isinstance(reader, dict) else None
+        if not isinstance(argv, list) or not argv or not all(isinstance(word, str) for word in argv) or not argv[0]:
+            raise Refused('sql_reader requires argv: [program, ...arguments]')
+        lines = reader.get('lines', False)
+        if not isinstance(lines, bool):
+            raise Refused('sql_reader.lines must be true or false')
+        return {'sql': argv, 'database': database, 'direct': True, 'lines': lines, 'write_sql': account}
+    if account:
+        return {'sql': account, 'database': database}
+    return None
+
+
 def facts_of(req, plan=None):
     """the facts store of this request: its `facts` (an override), else the owner's recording_facts source from their map"""
     if req.get('facts'):
@@ -47,20 +65,20 @@ def facts_of(req, plan=None):
     owner = req.get('owner') or (plan or {}).get('owner')
     if not owner or not str(owner).replace('_', '').isalnum():
         return None
-    if owner in FOUND:
-        return FOUND[owner]
-    cli = (req.get('files_stream') or {}).get('shell')
-    if not cli:
+    ask = sql_ask(req, f'{owner}_for_who_runs_it')
+    if not ask:
         return None
-    ask = {'sql': [cli, 'run-a-tool', 'tool:run-sql-in-my-database', '-'], 'database': f'{owner}_for_who_runs_it'}
+    key = (owner, tuple(ask['sql']), ask.get('direct'), ask.get('lines'), tuple(ask.get('write_sql') or ()))
+    if key in FOUND:
+        return FOUND[key]
     try:
         rows = measured_facts.run_sql(ask, "select s->>'database' as database, s->>'table' as tbl from public.where_each_kind_lives, "
                                            "jsonb_array_elements(sources) s where s->>'table' = 'recording_facts' limit 1", [])
     except RuntimeError as e:
         print(f'kept facts: the map of {owner} could not be read ({e}); every window is measured', file=sys.stderr)
-        rows = []
-    FOUND[owner] = {**ask, 'database': rows[0]['database'] or ask['database'], 'table': rows[0]['tbl']} if rows else None
-    return FOUND[owner]
+        return None
+    FOUND[key] = {**ask, 'database': rows[0]['database'] or ask['database'], 'table': rows[0]['tbl']} if rows else None
+    return FOUND[key]
 
 
 def run_answer(folder, step):
@@ -113,13 +131,15 @@ def with_overlay_encode(req, frame):
       3. that of the owner's one format_references row whose reference.frame is this cut's frame (how the measure pairs a cut
          with its format row);
       4. none: the build is refused by name.
-    Rows are read from <owner>_for_who_runs_it through the request's files_stream.shell; with no owner or no shell there are no
-    rows to read and the renderer's own default (ProRes 4444) stays. frame is (width, height)."""
+    Rows are read from <owner>_for_who_runs_it using the request's SQL road. Without an owner or reader the renderer's
+    default (ProRes 4444) stays. frame is (width, height)."""
     cut = ((req.get('overlay_renderer') or {}).get('specs') or {}).get('cut')
-    owner, cli = req.get('owner'), (req.get('files_stream') or {}).get('shell')
-    if not isinstance(cut, dict) or 'encode' in cut or not owner or not cli or not str(owner).replace('_', '').isalnum():
+    owner = req.get('owner')
+    if not isinstance(cut, dict) or 'encode' in cut or not owner or not str(owner).replace('_', '').isalnum():
         return req
-    ask = {'sql': [cli, 'run-a-tool', 'tool:run-sql-in-my-database', '-'], 'database': f'{owner}_for_who_runs_it'}
+    ask = sql_ask(req, f'{owner}_for_who_runs_it')
+    if not ask:
+        return req
 
     def rows(sql, params):
         try:

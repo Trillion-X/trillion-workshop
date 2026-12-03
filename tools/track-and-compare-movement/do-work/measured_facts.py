@@ -17,12 +17,15 @@ One row per fact, in a table of the pursuit's own database (job.facts.table; the
   measured_by  {"tool", "commit"} or {"person"}
 A row is written once: a second measurement under the same fingerprint is never made, so a conflict keeps the first.
 
-The rows are read and written through the command the job gives (job.facts.sql: an engine command that runs one SQL
-statement from {"database", "sql", "params"} on stdin), never around it. Without job.facts nothing is read or kept.
+The rows are read and written through the command the job gives in job.facts.sql. It takes a SQL request with database,
+sql, and params on stdin. On a computer that holds the connection, set direct for the local reader and lines if that
+reader accepts a sequence of JSON lines. Without job.facts nothing is read or kept.
 """
+import atexit
 import json
 import re
 import subprocess
+import threading
 
 COLUMNS = ("identity", "fact", "part", "fingerprint", "value", "measured_by")
 TABLE = re.compile(r"^[a-z_][a-z0-9_]*$")
@@ -50,6 +53,9 @@ NOT_REACHED = ("no answer", "sessions_full", "No computer of yours answered", "t
 
 def run_sql(facts, sql, params, waits=RETRY_WAITS_S):
     """One statement through job.facts.sql; its rows, or RuntimeError with the store's reason."""
+    if facts.get("direct"):
+        return _run_sql_once(facts, sql, params)
+
     import time
     for wait in (*waits, None):
         try:
@@ -60,14 +66,88 @@ def run_sql(facts, sql, params, waits=RETRY_WAITS_S):
             time.sleep(wait)
 
 
+class _LineReader:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.child = None
+
+    def ask(self, argv, request):
+        with self.lock:
+            if self.child is None or self.child.poll() is not None:
+                self.close()
+                try:
+                    self.child = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+                except OSError as error:
+                    raise RuntimeError(f"facts store: the local reader could not start ({error.strerror})") from error
+            try:
+                self.child.stdin.write(request + "\n")
+                self.child.stdin.flush()
+                answer = self.child.stdout.readline()
+            except OSError:
+                answer = ""
+            if not answer.endswith("\n"):
+                self.close()
+                raise RuntimeError("facts store: the local reader ended without answering")
+            try:
+                return json.loads(answer)
+            except ValueError as error:
+                self.close()
+                raise RuntimeError("facts store: the local reader returned invalid JSON") from error
+
+    def close(self):
+        if self.child is None:
+            return
+        child, self.child = self.child, None
+        try:
+            child.stdin.close()
+        except OSError:
+            pass
+        child.stdout.close()
+        try:
+            child.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait()
+
+
+_READERS = {}
+_READERS_LOCK = threading.Lock()
+
+
+@atexit.register
+def _close_readers():
+    for reader in _READERS.values():
+        with reader.lock:
+            reader.close()
+    _READERS.clear()
+
+
 def _run_sql_once(facts, sql, params):
-    r = subprocess.run(list(facts["sql"]), input=json.dumps({"database": facts["database"], "sql": sql, "params": params}),
-                       capture_output=True, text=True)
+    request = json.dumps({"database": facts["database"], "sql": sql, "params": params})
+    if facts.get("lines"):
+        argv = tuple(facts["sql"])
+        with _READERS_LOCK:
+            reader = _READERS.get(argv)
+            if reader is None:
+                reader = _READERS[argv] = _LineReader()
+        answer = reader.ask(argv, request)
+        return _answer_rows(answer, facts.get("direct"))
+
+    try:
+        r = subprocess.run(facts["sql"], input=request, capture_output=True, text=True)
+    except OSError as error:
+        raise RuntimeError(f"facts store: the reader could not start ({error.strerror})") from error
     try:
         answer = json.loads(r.stdout)
     except ValueError:
         raise RuntimeError(f"facts store: no answer ({(r.stderr.strip().splitlines() or ['empty'])[-1][:200]})")
-    if answer.get("exit_code") != 0 or "result" not in answer:
+    return _answer_rows(answer, facts.get("direct"))
+
+
+def _answer_rows(answer, direct):
+    if not isinstance(answer, dict):
+        raise RuntimeError("facts store: expected one SQL answer object")
+    if answer.get("exit_code", 0 if direct else None) != 0 or answer.get("error") or not isinstance(answer.get("result"), dict):
         raise RuntimeError(f"facts store: {str(answer.get('error') or answer)[:300]}")
     return answer["result"].get("rows") or []
 
@@ -85,11 +165,17 @@ def read_rows(facts, identities, page=READ_PAGE):
         return []
     ids, rows = sorted(set(identities)), []
 
+    def read_part(part):
+        return run_sql(facts, f"select identity, fact, part, fingerprint, value from {_table(facts)} "
+                             "where identity in (select jsonb_array_elements_text($1::jsonb))",
+                       [json.dumps(part)])
+
+    if facts.get("direct"):
+        return read_part(ids)
+
     def read_page(part):
         try:
-            return run_sql(facts, f"select identity, fact, part, fingerprint, value from {_table(facts)} "
-                                  "where identity in (select jsonb_array_elements_text($1::jsonb))",
-                           [json.dumps(part)])
+            return read_part(part)
         except RuntimeError as error:   # a page over one message (1 MiB): its halves are asked instead
             if "reply_too_large" not in str(error) or len(part) == 1:
                 raise
@@ -105,6 +191,10 @@ def write_rows(facts, rows):
     Answers how many were written."""
     if not facts or not rows:
         return 0
+    if facts.get("direct"):
+        if not facts.get("write_sql"):
+            raise RuntimeError("facts store: no existing owner write command was supplied")
+        facts = {**facts, "sql": facts["write_sql"], "direct": False, "lines": False}
     written = 0
     for i in range(0, len(rows), CHUNK):
         got = run_sql(facts, f"insert into {_table(facts)} (identity, fact, part, fingerprint, value, measured_by) "
