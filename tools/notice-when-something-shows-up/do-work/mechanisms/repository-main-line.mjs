@@ -21,6 +21,13 @@
  *     not told; the head is reset to the new main line and the reset is reported as detail.
  *   - Public repositories need no credential. A private GitHub repository opts in
  *     to the credential the wake was given. It goes only to the GitHub API.
+ *   - A private repository with no API credential is read over git: when the waiter was
+ *     given a credential and use_github_credential is not true, the credential is a list of
+ *     Git logins (a read-only deploy key, the shape add-a-tool-to-a-project's git-access.ts
+ *     reads), main is fetched into a bare repository in the waiter's own folder, and the move
+ *     is read with git diff between the kept head and the new head. The summary, the kinds,
+ *     the fact and its event key are the compare path's; one key, no API token. The logins
+ *     live only in this process and go only to the repositories they name.
  *
  * Settings (mechanism_settings)
  *   repository              "owner/name", or the repository's https address (required)
@@ -35,7 +42,9 @@
  *   removed_files_at_least  removed files that make a removal worth a kind (default 2)
  *   park_at_least           parked files that make a park worth a kind (default 1)
  *   look_again_seconds      how long between reads (default 300)
- *   use_github_credential   read the mounted credential for a private GitHub repository (default false)
+ *   use_github_credential   read the mounted credential as a GitHub API token for a private repository (default false)
+ *   git_address             where the git path fetches from (default https://github.com/<repository>.git; it must
+ *                           be the address one of the Git logins names, or a local path, which needs none)
  *   watched_paths           file paths and folder prefixes (trailing slash) that make a move worth telling
  *
  * Kinds (the fact's `kinds`, JSON text, only when a kind holds)
@@ -51,7 +60,10 @@
  *   The compare API lists at most 300 files and 250 commits. A read past that is told with
  *   `truncated: true`; its counts are then lower bounds and the kinds still hold.
  */
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { readGivenCredential } from "./given-credential.mjs";
+import { gitEnv, runGit, withGitAccess } from "../../../add-a-tool-to-a-project/read-data/git-access.ts";
 
 export const MECHANISM_REF = "package::notice-when-something-shows-up::mechanism::repository-main-line";
 export const FIELD_BYTES = 1000;
@@ -81,8 +93,11 @@ export function readSettings(settings = {}) {
     path.replace(/\/$/, "").split("/").some(part => !part || part === "." || part === ".."))) {
     throw new Error("watched_paths needs repository-relative paths or folder prefixes ending in a slash.");
   }
+  const gitAddress = typeof settings.git_address === "string" && settings.git_address.trim()
+    ? settings.git_address.trim() : `https://github.com/${repository}.git`;
   return {
     repository,
+    git_address: gitAddress,
     where: typeof settings.where === "string" && settings.where.trim() ? settings.where.trim() : repository,
     api_base: apiBase,
     use_github_credential: useCredential,
@@ -211,6 +226,82 @@ async function replayOnce(own, handlers, read) {
   if (one.kinds.length) await tellMove(own, handlers, from, to, answer, one);
 }
 
+/** The words a waiter is refused with when the credential it was given is no list of Git logins. */
+export const NOT_GIT_LOGINS = "The credential this waiter was given is not a list of Git logins, so the main line cannot be read over git. " +
+  "Give the vault name of a list of Git logins (each {repo, ssh: {endpoint, private_key, host_key}} or {repo, username, password}) " +
+  "that names this repository, or set use_github_credential: true and give a GitHub API token instead.";
+
+/** One git command in the bare repository, with the Git logins bound to this call alone; its stdout as text. */
+function git(bare, args) {
+  const done = runGit(["-C", bare, ...args], { env: gitEnv(), encoding: "utf8", maxBuffer: 1 << 26 });
+  if (done.error) throw done.error;
+  if (done.status !== 0) {
+    throw new Error(`git ${args[0]} answered ${done.status}: ${String(done.stderr).trim().split("\n").at(-1) ?? ""}`);
+  }
+  return done.stdout;
+}
+
+/** The move from `base` to `head` as the compare answer's shape: files (filename, status, deletions, previous_filename),
+ *  total_commits and the head's commit time. A base the bare repository does not hold (a rewritten main) is told with no
+ *  file list, which summarize() reads as truncated, so a watched path still holds. */
+export function gitCompare(bare, base, head) {
+  const holds = runGit(["-C", bare, "cat-file", "-e", `${base}^{commit}`], { env: gitEnv() }).status === 0;
+  const when = git(bare, ["log", "-1", "--format=%cI", head]).trim();
+  const commits = [{ commit: { committer: { date: when } } }];
+  if (!holds) return { files: undefined, total_commits: 0, commits, base_missing: true };
+  const names = git(bare, ["diff", "-M", "--name-status", "-z", base, head]).split("\0");
+  const files = [];
+  for (let i = 0; i < names.length - 1;) {
+    const code = names[i++];
+    if (code.startsWith("R")) {
+      files.push({ status: "renamed", previous_filename: names[i++], filename: names[i++], deletions: 0 });
+    } else {
+      const status = code === "A" || code.startsWith("C") ? "added" : code === "D" ? "removed" : "modified";
+      files.push({ status, filename: names[i++], deletions: 0 });
+    }
+  }
+  const counts = git(bare, ["diff", "-M", "--numstat", "-z", base, head]).split("\0");
+  const deleted = new Map();
+  for (let i = 0; i < counts.length - 1;) {
+    const [, removed, path] = counts[i++].split("\t");
+    const name = path === "" ? (i++, counts[i++]) : path;
+    deleted.set(name, Number(removed) || 0);
+  }
+  for (const file of files) file.deletions = deleted.get(file.filename) ?? 0;
+  const total = Number(git(bare, ["rev-list", "--count", `${base}..${head}`]).trim()) || 0;
+  return { files, total_commits: total, commits };
+}
+
+/** Read the main line over git: fetch the branch into a bare repository in the waiter's own folder and answer its head. */
+function gitReader(own, handlers, logins) {
+  if (!handlers.folder) throw new Error("Reading the main line over git needs the waiter's own folder; this carrier keeps none.");
+  const bare = join(handlers.folder, "main-line.git");
+  mkdirSync(bare, { recursive: true });
+  const bound = (work) => withGitAccess(logins, work);
+  // Always init: asking whether it is a repository would find an enclosing one and fetch into that instead. Init again
+  // on a bare repository changes nothing.
+  bound(() => git(bare, ["init", "--bare", "-q"]));
+  const ref = `refs/remotes/main-line/${own.branch}`;
+  return {
+    head: () => bound(() => {
+      git(bare, ["fetch", "-q", "--no-tags", "--force", own.git_address, `+refs/heads/${own.branch}:${ref}`]);
+      return git(bare, ["rev-parse", ref]).trim();
+    }),
+    compare: (base, head) => bound(() => gitCompare(bare, base, head)),
+  };
+}
+
+/** The Git logins the waiter was given, checked by their one owner; refused in words that name what to change. */
+function gitLogins(handlers) {
+  const value = readGivenCredential(handlers, 4);
+  try {
+    withGitAccess(value, () => null);
+  } catch {
+    throw Object.assign(new Error(NOT_GIT_LOGINS), { reason: "not-git-logins" });
+  }
+  return value;
+}
+
 export async function watchForTransitions(settings, handlers) {
   const own = readSettings(settings);
   const signal = handlers.signal;
@@ -219,21 +310,26 @@ export async function watchForTransitions(settings, handlers) {
   const credential = own.use_github_credential ? readGivenCredential(handlers, 4) : null;
   if (own.use_github_credential && !credential) throw new Error("The GitHub credential is empty.");
   const read = (url) => readJson(url, fetchImpl, credential);
+  // Given a credential but no API token: a private repository read over git with its Git logins.
+  const overGit = !own.use_github_credential && (handlers.credentialFd != null || handlers.credentialMounted === true)
+    ? gitReader(own, handlers, gitLogins(handlers)) : null;
   if (own.replay) return replayOnce(own, handlers, read);
   const headUrl = `${own.api_base}/repos/${own.repository}/commits/${encodeURIComponent(own.branch)}`;
+  const readHead = overGit ? async () => overGit.head() : async () => (await read(headUrl)).sha;
+  const readMove = overGit ? async (base, head) => overGit.compare(base, head)
+    : (base, head) => read(`${own.api_base}/repos/${own.repository}/compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`);
   let state = handlers.state?.head ? handlers.state : null;
   try {
     while (!signal?.aborted) {
-      const head = (await read(headUrl)).sha;
+      const head = await readHead();
       if (state === null) {
         state = { head };
         await keepState(state);
       } else if (head !== state.head) {
         const base = state.head;
-        const compareUrl = `${own.api_base}/repos/${own.repository}/compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`;
         let answer = null;
         try {
-          answer = await read(compareUrl);
+          answer = await readMove(base, head);
         } catch (error) {
           if (own.watched_paths.length) throw error;
           if (error.status !== 404 && error.status !== 422) throw error;

@@ -10,7 +10,8 @@ const escaped = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The one list of published tools (tools/published-tools.json): which file kinds are projected, which top-level names stay
  *  at the source, which top-level folders hold tests, the folder each tool is published at, its own rewrites and its copies
- *  (a file of a source-only folder published at another path of the tool). The push gate and the Workshop's build read the
+ *  (a file of a source-only folder published at another path of the tool), and the source-only folders it publishes as they are
+ *  (`publishes`). The push gate and the Workshop's build read the
  *  same list, so a new published tool is one entry, never code. */
 export function loadPublished(file = publishedFile) {
   const list = JSON.parse(readFileSync(file, 'utf8'));
@@ -20,7 +21,8 @@ export function loadPublished(file = publishedFile) {
       !words(list.source_only) || !words(list.test_folders) || !folders.length || !folders.every(folder => /^tools\/[a-z0-9-]+$/.test(folder)) ||
       new Set(folders).size !== folders.length ||
       !list.tools.every(tool => (tool.rewrites ?? []).every(row => typeof row?.from === 'string' && asPath(row.to)) &&
-        (tool.copies ?? []).every(row => asPath(row?.from) && asPath(row?.to) && !list.source_only.includes(row.to.split('/')[0])))) {
+        (tool.copies ?? []).every(row => asPath(row?.from) && asPath(row?.to) && !list.source_only.includes(row.to.split('/')[0])) &&
+        (tool.publishes === undefined || (words(tool.publishes) && tool.publishes.every(name => list.source_only.includes(name)))))) {
     throw new Error('Invalid list of published tools.');
   }
   return list;
@@ -100,7 +102,10 @@ export function projectPackage(sourceFolder, published = loadPublished()) {
   const declared = dependencies(JSON.parse(readFileSync(join(sourceFolder, manifestFile), 'utf8')));
   const distribution = posix.join('tools', basename(resolve(sourceFolder)));
   const projected = new RegExp(`(${published.kinds.map(escaped).join('|')})$`);
-  const files = filesUnder(sourceFolder, new Set([manifestFile, ...published.source_only]));
+  // A tool's `publishes` names source-only folders it publishes as they are: a folder a tool brought from the Workshop
+  // (browse-and-upload-my-files/crates, which the Workshop builds) is its own source, not an engine crate.
+  const own = new Set(published.tools.find(tool => tool.folder === distribution)?.publishes ?? []);
+  const files = filesUnder(sourceFolder, new Set([manifestFile, ...published.source_only.filter(name => !own.has(name))]));
   for (const [path, content] of files) {
     if (projected.test(path)) files.set(path, Buffer.from(projectFile(path, content.toString('utf8'), declared, distribution, published)));
   }

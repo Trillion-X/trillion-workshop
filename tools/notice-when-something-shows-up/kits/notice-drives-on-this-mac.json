@@ -1,0 +1,79 @@
+{
+  "drafted_from": "tool:notice-drives-on-this-mac's own row (its words, its see-connected-drives capability, its one wake) and the filesystem-volume-attachment leaf's tests (tests/emit-arrival-fact.test.mjs); read it before relying on it",
+  "start_here": "Say to your AI: \"Tell my engine each drive or camera card I plug into this Mac, and each one I take away\". It switches on tool:notice-drives-on-this-mac's wake keep-noticing-one-source on your Mac with one waiter naming filesystem-volume-attachment.mjs, and each attachment then arrives at your engine as a something-changed fact at place attached-drives, for example {\"where\":\"attached-drives\",\"place\":\"attached-drives\",\"change\":\"added\",\"after\":\"{\\\"attachment_path\\\":\\\"/Volumes/1TB SSD\\\",...}\"}.",
+  "lists": [],
+  "no_lists_because": "It names no list of yours: it tells your engine facts, and the workflows that hear them keep the rows.",
+  "workflows": [
+    "workflow:route-each-row-change"
+  ],
+  "tools": [
+    "tool:notice-drives-on-this-mac",
+    "tool:notice-when-something-shows-up"
+  ],
+  "instructions": [
+    "1. Grant tool:notice-drives-on-this-mac the see-connected-drives capability at your engine's grants door; a run without the grant is refused before it starts.",
+    "2. Switch the wake on with your own waiter: wake:switch {tool: tool:notice-drives-on-this-mac, id: keep-noticing-one-source, on: true, input: {waiters: [one waiter with mechanism_leaf filesystem-volume-attachment.mjs]}} (the worked example shows the waiter). place and kinds in its mechanism_settings are yours to name; they default to attached-drives and [\"drive-attached\"].",
+    "3. Read what arrives: each drive that becomes reachable under /Volumes is one something-changed fact with change added, and each one taken away one with change removed; after holds its filesystem identity, where it is attached and its visible name. When it starts it tells every drive already attached, so the workflows it starts skip what they already kept.",
+    "4. To act on a drive, give a kept workflow a fires_when that hears place attached-drives and change added; workflow:route-each-row-change chooses it.",
+    "5. It only looks: it reads no file's bytes and changes no drive."
+  ],
+  "worked_examples": [
+    {
+      "title": "Tell the engine each drive attached to this Mac",
+      "ask": "Tell my engine each drive or camera card I plug into this Mac, and each one I take away",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:notice-drives-on-this-mac",
+            "input": {
+              "waiters": [
+                {
+                  "kind": "notice-when-something-shows-up.waiter-descriptor",
+                  "id": "waiter:attached-drives",
+                  "is_active": true,
+                  "mechanism_capability_ref": "package::notice-when-something-shows-up::mechanism::filesystem-volume-attachment",
+                  "mechanism_leaf": "filesystem-volume-attachment.mjs",
+                  "where": "attached-drives",
+                  "mechanism_settings": {
+                    "attachment_place": "/Volumes",
+                    "settle_milliseconds": 750,
+                    "place": "attached-drives",
+                    "kinds": [
+                      "drive-attached"
+                    ]
+                  },
+                  "emitted_record": {
+                    "change_kind": "something-changed",
+                    "address_label": "where::something-changed",
+                    "path_labels": [
+                      "current-item",
+                      "something-changed"
+                    ],
+                    "payload_fields": [
+                      "where",
+                      "place",
+                      "change",
+                      "at",
+                      "key",
+                      "by",
+                      "after",
+                      "kinds"
+                    ]
+                  },
+                  "candidate_identity_feed": null,
+                  "why": "Each drive or camera card attached to this Mac, or taken away, told as a something-changed fact at place attached-drives so the router chooses the kept workflows that keep what is on it."
+                }
+              ],
+              "for_seconds": 2
+            }
+          }
+        }
+      },
+      "given": "The input {\"waiters\": [{\"kind\": \"notice-when-something-shows-up.waiter-descriptor\", \"id\": \"waiter:attached-drives\", \"mechanism_leaf\": \"filesystem-volume-attachment.mjs\", \"where\": \"attached-drives\", ...}], \"for_seconds\": 2} on a Mac with one camera card attached.",
+      "hands_back": "It answered {\"told\": [{\"kind\": \"something-changed\", \"event_id\": \"where::something-changed#attached-drives:AC54F9DF-9505-476D-B057-FC17B494DF55:added@1796262660000\", \"payload\": {\"where\": \"attached-drives\", \"place\": \"attached-drives\", \"change\": \"added\", \"at\": \"2026-12-03T01:51:00.000Z\", \"key\": \"attached-drives:AC54F9DF-9505-476D-B057-FC17B494DF55:added@1796262660000\", \"by\": null, \"after\": \"{\\\"filesystem_identity\\\":\\\"AC54F9DF-9505-476D-B057-FC17B494DF55\\\",\\\"attachment_path\\\":\\\"/Volumes/1TB SSD\\\",\\\"visible_name\\\":\\\"1TB SSD\\\"}\", \"kinds\": \"[\\\"drive-attached\\\"]\"}}], \"refused\": []}"
+    }
+  ]
+}

@@ -41,7 +41,11 @@ export const MECHANISM_REF = "package::notice-when-something-shows-up::mechanism
 export function describeMechanism() {
   return {
     mechanism_ref: MECHANISM_REF,
-    detail_fields: [],
+    // The eight fields every source tells a change with (where comes from the waiter row), so a waiter row that tells
+    // something-changed is routed by workflow:route-each-row-change like a message: place, change (added when a volume
+    // became reachable, removed when it stopped), at, key, by (none: a drive has no sender), after (JSON text of the
+    // observed identity) and kinds (JSON text of the settings' kinds). A row that tells something-showed-up ignores them.
+    detail_fields: ["place", "change", "at", "key", "by", "after", "kinds"],
     conditions: ["became-reachable", "became-unreachable"],
   };
 }
@@ -56,9 +60,38 @@ export function readSettings(settings = {}) {
     ? settings.attachment_place.trim()
     : "/Volumes";
   const settleMs = Number(settings.settle_milliseconds);
+  const kinds = Array.isArray(settings.kinds) && settings.kinds.length && settings.kinds.every((kind) => typeof kind === "string" && kind.trim())
+    ? settings.kinds
+    : ["drive-attached"];
   return {
     attachment_place: place,
     settle_milliseconds: Number.isFinite(settleMs) && settleMs >= 0 ? settleMs : 750,
+    place: typeof settings.place === "string" && settings.place.trim() ? settings.place.trim() : "attached-drives",
+    kinds,
+  };
+}
+
+/** The change fields and event key of one transition: pure, so the shape is tested without a volume.
+ *
+ *  The key names the volume by its filesystem identity (its visible name only when it has none) and the moment it was
+ *  seen, so each attachment is its own fact and a volume seen again after a restart is told again, which is the one
+ *  failure this leaf may have. */
+export function changeOf(condition, observed, { place, kinds }, nowMs) {
+  const at = new Date(nowMs).toISOString();
+  const who = observed.filesystem_identity ?? `name:${observed.visible_name}`;
+  const change = condition === "became-reachable" ? "added" : "removed";
+  const key = `${place}:${who}:${change}@${nowMs}`;
+  return {
+    event_key: key,
+    detail: {
+      place,
+      change,
+      at,
+      key,
+      by: null,
+      after: JSON.stringify(observed),
+      kinds: JSON.stringify(kinds),
+    },
   };
 }
 
@@ -154,6 +187,7 @@ export async function observeVolume(attachmentPlace, visibleName, options = {}) 
  * @param {(place:string)=>string[]} [handlers.listNames] injected listing, for tests
  * @param {object} [handlers.identityOptions] injected identity reader, for tests
  * @param {(place:string, onChange:()=>void)=>{close:()=>void}} [handlers.watchPlace] injected watcher, for tests
+ * @param {()=>number} [handlers.now] injected clock, for tests
  */
 export async function watchForTransitions(settings, handlers) {
   const resolved = readSettings(settings);
@@ -161,6 +195,7 @@ export async function watchForTransitions(settings, handlers) {
   const identityOptions = handlers.identityOptions ?? {};
   const watchPlace = handlers.watchPlace ?? defaultWatchPlace;
   const signal = handlers.signal;
+  const now = handlers.now ?? (() => Date.now());
 
   // The set this leaf believes is reachable. It starts empty on purpose, so the
   // first pass reports everything currently there. A restart therefore repeats
@@ -179,7 +214,7 @@ export async function watchForTransitions(settings, handlers) {
       await handlers.onTransition({
         condition: "became-reachable",
         observed_identity: observed,
-        detail: {},
+        ...changeOf("became-reachable", observed, resolved, now()),
       });
     }
     for (const [name, observed] of reachable) {
@@ -187,7 +222,7 @@ export async function watchForTransitions(settings, handlers) {
       await handlers.onTransition({
         condition: "became-unreachable",
         observed_identity: observed,
-        detail: {},
+        ...changeOf("became-unreachable", observed, resolved, now()),
       });
     }
     reachable = seen;

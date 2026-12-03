@@ -1471,6 +1471,7 @@
   {
    "package": "formula-engine",
    "paths": [
+    "built-stored-bytes/formula-engine",
     "rules/rule-operators.json"
    ],
    "at": "/opt/formula-engine"
@@ -1499,6 +1500,11 @@
     "lists.mjs",
     "read-data/configuration-aspects.json",
     "read-data/configuration-values.mjs",
+    "read-data/value-history/list-refusals.mjs",
+    "read-data/value-history/list-value-history.mjs",
+    "read-data/value-history/lists.json",
+    "read-data/value-history/write-via.json",
+    "read-data/value-history/write-via.mjs",
     "read-data/saved-view-engine.mjs",
     "record-at.mjs"
    ],
@@ -1544,6 +1550,7 @@
     "src/choice-mapping.mjs",
     "src/configurations.mjs",
     "src/document-properties.json",
+    "src/formula-engine.mjs",
     "src/list-aggregates.mjs",
     "src/list-filters.mjs",
     "src/list-identity.mjs",
@@ -1694,32 +1701,6 @@
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
    ],
    "at": "/opt/browse-and-upload-my-files"
-  },
-  {
-   "package": "formula-engine",
-   "paths": [
-    "built-stored-bytes/formula-engine/formula_engine.js",
-    "built-stored-bytes/formula-engine/formula_engine_bg.wasm"
-   ],
-   "at": "/opt/formula-engine"
-  },
-  {
-   "package": "keep-lists-of-rows",
-   "paths": [
-    "read-data/value-history/list-refusals.mjs",
-    "read-data/value-history/list-value-history.mjs",
-    "read-data/value-history/lists.json",
-    "read-data/value-history/write-via.json",
-    "read-data/value-history/write-via.mjs"
-   ],
-   "at": "/opt/keep-lists-of-rows"
-  },
-  {
-   "package": "query-and-change-list-rows",
-   "paths": [
-    "src/formula-engine.mjs"
-   ],
-   "at": "/opt/query-and-change-list-rows"
   },
   {
    "package": "records-door",
@@ -8716,6 +8697,7 @@
    "at": "/opt/shared-code"
   }
  ],
+ "tool:check-clip-scale-and-bitrate": [],
  "tool:check-community-matching-settings": [
   {
    "package": "form-groups-and-matches",
@@ -13281,6 +13263,7 @@
   }
  ],
  "tool:cross-techniques-with-a-goal": [],
+ "tool:cross-the-library-with-goals": [],
  "tool:cut-a-hostname-over-to-a-new-address": [
   {
    "package": "move-the-public-door",
@@ -20665,6 +20648,7 @@
   }
  ],
  "tool:get-the-judges-ready": [],
+ "tool:github:ahujasid-mcp-for-blender": [],
  "tool:github:blaizzy-mlx-video": [],
  "tool:github:breakthrough-pyscenedetect": [],
  "tool:github:coreyhaines31-marketingskills": [],
@@ -20676,14 +20660,20 @@
  "tool:github:govijr-fix-storage": [],
  "tool:github:govijr-terminal-mac": [],
  "tool:github:govijr-terminal-phone": [],
+ "tool:github:lemomo-ai-lemo-opuscar": [],
+ "tool:github:librosa-librosa": [],
  "tool:github:m-bain-whisperx": [],
+ "tool:github:manimcommunity-manim": [],
  "tool:github:mflux-community-mflux": [],
  "tool:github:microsoft-markitdown": [],
  "tool:github:mikf-gallery-dl": [],
  "tool:github:ocrmypdf-ocrmypdf": [],
  "tool:github:ohf-voice-piper1-gpl": [],
+ "tool:github:patch-gg-pixelfx": [],
+ "tool:github:pmndrs-react-three-rapier": [],
  "tool:github:systran-faster-whisper": [],
  "tool:github:tesseract-ocr-tesseract": [],
+ "tool:github:vincentwei1021-video-shotcraft": [],
  "tool:github:xinntao-real-esrgan": [],
  "tool:github:yt-dlp-yt-dlp": [],
  "tool:github:zenbu-labs-terminal-browser": [],
@@ -31189,6 +31179,7 @@
     "do-work/overlay/events/bfull3.py",
     "do-work/overlay/events/bigword.py",
     "do-work/overlay/events/bottle_drop.py",
+    "do-work/overlay/events/boxed_words.py",
     "do-work/overlay/events/branch_map.py",
     "do-work/overlay/events/brush.py",
     "do-work/overlay/events/callout.py",
@@ -31255,6 +31246,7 @@
     "do-work/overlay/events/photo_proof.py",
     "do-work/overlay/events/pictogram.py",
     "do-work/overlay/events/pile.py",
+    "do-work/overlay/events/pill.py",
     "do-work/overlay/events/plate_card.py",
     "do-work/overlay/events/print.py",
     "do-work/overlay/events/proglucagon_cut.py",
@@ -31659,6 +31651,7 @@
     "do-work/overlay/events/bfull3.py",
     "do-work/overlay/events/bigword.py",
     "do-work/overlay/events/bottle_drop.py",
+    "do-work/overlay/events/boxed_words.py",
     "do-work/overlay/events/branch_map.py",
     "do-work/overlay/events/brush.py",
     "do-work/overlay/events/callout.py",
@@ -31725,6 +31718,7 @@
     "do-work/overlay/events/photo_proof.py",
     "do-work/overlay/events/pictogram.py",
     "do-work/overlay/events/pile.py",
+    "do-work/overlay/events/pill.py",
     "do-work/overlay/events/plate_card.py",
     "do-work/overlay/events/print.py",
     "do-work/overlay/events/proglucagon_cut.py",
@@ -34225,6 +34219,9 @@
    "at": "/opt/measure-a-characters-voice-lines-and-staging"
   }
  ],
+ "tool:measure-how-each-video-did-against-its-channels-usual": [],
+ "tool:measure-lip-sync": [],
+ "tool:measure-lip-sync-of-a-piece": [],
  "tool:measure-loudness": [
   {
    "package": "media-composition",
@@ -36469,6 +36466,49 @@
    "at": "/opt/run-sql-in-my-database"
   }
  ],
+ "tool:notice-drives-on-this-mac": [
+  {
+   "package": "notice-when-something-shows-up",
+   "paths": [
+    "do-work/tell-the-engine.mjs",
+    "do-work/emit-arrival-fact.mjs",
+    "do-work/mechanisms/filesystem-volume-attachment.mjs"
+   ],
+   "at": "/opt/notice-when-something-shows-up"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "notice-when-something-shows-up",
+   "paths": [
+    "do-work/door-call.json",
+    "do-work/kept-places.mjs",
+    "do-work/mechanisms/given-credential.mjs",
+    "do-work/mechanisms/postgres-connection.mjs",
+    "do-work/waiter-health.json",
+    "do-work/waiter-health.mjs"
+   ],
+   "at": "/opt/notice-when-something-shows-up"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
  "tool:notice-messages-on-this-mac": [
   {
    "package": "notice-when-something-shows-up",
@@ -36626,6 +36666,46 @@
     "read-data"
    ],
    "at": "/opt/content-identity"
+  },
+  {
+   "package": "add-a-tool-to-a-project",
+   "paths": [
+    "read-data/git-access.ts",
+    "read-data/git-login.mjs",
+    "read-data/git-ssh.mjs",
+    "read-data/git-with-ssh.mjs"
+   ],
+   "at": "/opt/add-a-tool-to-a-project"
+  },
+  {
+   "packages": [
+    "ssh2"
+   ],
+   "at": "/opt/node_modules/ssh2"
+  },
+  {
+   "packages": [
+    "asn1"
+   ],
+   "at": "/opt/node_modules/asn1"
+  },
+  {
+   "packages": [
+    "safer-buffer"
+   ],
+   "at": "/opt/node_modules/safer-buffer"
+  },
+  {
+   "packages": [
+    "bcrypt-pbkdf"
+   ],
+   "at": "/opt/node_modules/bcrypt-pbkdf"
+  },
+  {
+   "packages": [
+    "tweetnacl"
+   ],
+   "at": "/opt/node_modules/tweetnacl"
   },
   {
    "package": "run-sql-in-my-database",
@@ -41467,6 +41547,7 @@
     "do-work/overlay/events/bfull3.py",
     "do-work/overlay/events/bigword.py",
     "do-work/overlay/events/bottle_drop.py",
+    "do-work/overlay/events/boxed_words.py",
     "do-work/overlay/events/branch_map.py",
     "do-work/overlay/events/brush.py",
     "do-work/overlay/events/callout.py",
@@ -41533,6 +41614,7 @@
     "do-work/overlay/events/photo_proof.py",
     "do-work/overlay/events/pictogram.py",
     "do-work/overlay/events/pile.py",
+    "do-work/overlay/events/pill.py",
     "do-work/overlay/events/plate_card.py",
     "do-work/overlay/events/print.py",
     "do-work/overlay/events/proglucagon_cut.py",
@@ -56796,15 +56878,7 @@
    "at": "/opt/run-a-typescript-program-with-no-build"
   }
  ],
- "tool:run-a-workflow": [
-  {
-   "package": "build-engine-modules-for-web-hosts",
-   "paths": [
-    "built-stored-bytes/workflow-component/workflow_component.wasm"
-   ],
-   "at": "/opt/workflow-component"
-  }
- ],
+ "tool:run-a-workflow": [],
  "tool:run-an-installed-apps-command-line": [],
  "tool:run-at-a-time": [
   {
@@ -59140,6 +59214,8 @@
    "at": "/opt/workflows"
   }
  ],
+ "tool:screen-look": [],
+ "tool:screens": [],
  "tool:seal-a-paid-file": [
   {
    "package": "formula-engine",
@@ -68655,6 +68731,7 @@
  "tool:train-a-small-model-on-a-persons-rules": [],
  "tool:train-a-small-model-on-a-persons-writing": [],
  "tool:train-a-writing-voice-adapter": [],
+ "tool:transcribe-an-owners-recordings": [],
  "tool:transcribe-audio-and-repair-whisper-loops": [],
  "tool:transcribe-file": [
   {
@@ -68882,6 +68959,7 @@
    "at": "/opt/node_modules/@noble/hashes"
   }
  ],
+ "tool:trim-the-tics-that-end-my-lines": [],
  "tool:turn-a-drawn-stroke-into-a-mark-shape": [
   {
    "package": "draw-ink-marks",

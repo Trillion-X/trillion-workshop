@@ -18,6 +18,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
+  assertNoShadowedArrivalField,
   ARRIVAL_FIELDS,
   CONDITIONS,
   WaiterRowRefused,
@@ -306,6 +307,53 @@ test("the volume mechanism reports what it can currently see on start, and ident
   assert.equal(volumeAttachment.filesystemIdentityFromFileText(""), null);
   // A volume with no identity file is still reported, with a null identity.
   assert.equal(await volumeAttachment.readFilesystemIdentity("/nowhere", { readIdentityFile: async () => { throw new Error("ENOENT"); } }), null);
+});
+
+test("a drive told as something-changed: the eight fields, added then removed, its own key per attachment, no identity named by its visible name", async () => {
+  const seen = [];
+  const controller = new AbortController();
+  let listing = ["1TB SSD", "No Identity"];
+  let fire = null;
+  let clock = 1_796_262_660_000;
+  const done = volumeAttachment.watchForTransitions({ attachment_place: "/Volumes", settle_milliseconds: 0, kinds: ["drive-attached"] }, {
+    signal: controller.signal,
+    now: () => clock,
+    listNames: () => listing,
+    identityOptions: {
+      readIdentityFile: async (filePath) => {
+        if (filePath.includes("No Identity")) throw new Error("ENOENT");
+        return "AC54F9DF-9505-476D-B057-FC17B494DF55\n";
+      },
+    },
+    watchPlace: (_place, onChange) => { fire = onChange; return { close() {} }; },
+    onTransition: async (transition) => seen.push(transition),
+  });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  clock += 60_000;
+  listing = ["No Identity"];
+  fire();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  controller.abort();
+  await done;
+  assert.deepEqual(seen.map((t) => [t.condition, t.detail.change, t.detail.place]), [
+    [CONDITIONS.reachable, "added", "attached-drives"],
+    [CONDITIONS.reachable, "added", "attached-drives"],
+    [CONDITIONS.unreachable, "removed", "attached-drives"],
+  ]);
+  const [ssd, bare, gone] = seen;
+  assert.deepEqual(Object.keys(ssd.detail).sort(), ["after", "at", "by", "change", "key", "kinds", "place"]);
+  assert.deepEqual(JSON.parse(ssd.detail.after), { filesystem_identity: "AC54F9DF-9505-476D-B057-FC17B494DF55", attachment_path: "/Volumes/1TB SSD", visible_name: "1TB SSD" });
+  assert.deepEqual(JSON.parse(ssd.detail.kinds), ["drive-attached"]);
+  assert.equal(ssd.detail.at, new Date(1_796_262_660_000).toISOString());
+  assert.equal(ssd.event_key, ssd.detail.key);
+  assert.equal(ssd.detail.key, "attached-drives:AC54F9DF-9505-476D-B057-FC17B494DF55:added@1796262660000");
+  assert.equal(bare.detail.key, "attached-drives:name:No Identity:added@1796262660000");
+  assert.equal(gone.detail.key, "attached-drives:AC54F9DF-9505-476D-B057-FC17B494DF55:removed@1796262720000");
+  assert.notEqual(gone.event_key, ssd.event_key);
+  // The fields never shadow the arrival fact's own.
+  assert.doesNotThrow(() => assertNoShadowedArrivalField(volumeAttachment.describeMechanism(), "waiter:attached-drives"));
+  assert.deepEqual(volumeAttachment.readSettings({ place: " cards ", kinds: ["camera-card"] }).place, "cards");
+  assert.deepEqual(volumeAttachment.readSettings({ kinds: [""] }).kinds, ["drive-attached"]);
 });
 
 test("a mechanism that cannot wait becomes a recorded fact and does not take the other waiters down", async () => {
