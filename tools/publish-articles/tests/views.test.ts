@@ -70,7 +70,8 @@ test('every title is a link card with its title as a heading, never a button, an
 // an h2 in the body, a quote a blockquote, the short version an aside, and the picture a figure.
 test('an article is laid out to be read: one h1, h2 section headings, a blockquote, the short version aside and the picture figure', () => {
   const html = draw('article', { article: { ...article, image: '/p.jpg' } });
-  assert.match(html, /<style>[^<]*\.article-reading \{[^}]*max-width: 680px/);
+  assert.match(html, /<style>[^<]*\.article-reading \{[^}]*max-width: 960px/);
+  assert.doesNotMatch(html, /\.article-reading__figure \{[^}]*(transform|min\()/, 'the picture fills the same column as the words');
   assert.equal(html.match(/<h1/g)?.length, 1);
   // The look's Text draws an empty class on an element given none; the markup below reads past it.
   const bare = html.replace(/ class=""/g, '');

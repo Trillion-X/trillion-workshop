@@ -1,8 +1,8 @@
 // tools/publish-articles/show/article-look.ts
 //
 // PURPOSE
-//   How an article reads: one column of about 70 characters (680 px), the title, its description and a line naming the
-//   category, the date and the reading minutes, the picture a little wider than the words, headings sized above the words
+//   How an article reads: one column as wide as the picture (960 px, the screen less 32 px), the title, its description and a line naming the
+//   category, the date and the reading minutes, the picture and the words the same width, headings sized above the words
 //   with room before them, room between paragraphs, a quote set apart on a tinted card in larger words, lists, the short
 //   version in a card and the sources in small type. The articles list uses the same column. The reference is a published
 //   Substack article (Mobbin screen ead3cbe7-4562-452b-a96c-69c20066bae7): a left-aligned head, the description under the
@@ -13,8 +13,8 @@
 //      --border-primary, --surface-2, --surface-3, --radius-3xl, --type-*), each with the value it has in the default look
 //      as its fallback, so a site's look rows paint the article and no colour is decided here.
 //   2. Every rule is scoped under .article-reading, so nothing outside an article or the articles list changes.
-//   3. Nothing is wider than the screen: the picture is min(960 px, the screen less 32 px), centred on the column, and
-//      every word may wrap (overflow-wrap: anywhere on the column).
+//   3. Nothing is wider than the screen: the column is 960 px at most, the picture and the words fill it, and every word
+//      may wrap (overflow-wrap: anywhere on the column).
 //   4. Words keep the case they were written in, and the title is the first line of the head (the screen-look checker's
 //      rules).
 //   5. It is drawn by the View that uses it, in one <style> element, as the marketing page's PageShell draws its sheet.
@@ -31,7 +31,7 @@ export const ARTICLE_LOOK_CSS = `
   .article-reading {
     color: var(--text-primary, #0f172a);
     margin: 0 auto;
-    max-width: 680px;
+    max-width: 960px;
     overflow-wrap: anywhere;
     padding: 40px 16px 72px;
   }
@@ -48,9 +48,8 @@ export const ARTICLE_LOOK_CSS = `
     display: flex; flex-wrap: wrap; font-size: .875rem; gap: 4px 8px; margin: 10px 0 0; padding: 12px 0;
   }
   .article-reading__figure {
-    margin: 32px 0 0 50%;
-    transform: translateX(-50%);
-    width: min(960px, calc(100vw - 32px));
+    margin: 32px 0 0;
+    width: 100%;
   }
   .article-reading__figure img {
     aspect-ratio: 16 / 9; border-radius: var(--radius-3xl, 16px); display: block; height: auto; object-fit: cover; width: 100%;
