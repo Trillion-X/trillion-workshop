@@ -62,3 +62,31 @@ test('op tools:run --timeout sends until in the request, the same on a second co
   assert.ok(sent[0].until >= before + 600_000 && sent[0].until <= Date.now() + 600_000, String(sent[0].until));
   assert.equal(sent[1].until, sent[0].until);
 });
+
+test('run-a-tool with no --request-key keeps its until under the key it made, so asking again with that key sends the same request', async () => {
+  const state = stateOf({ home: home() });
+  const sent = [];
+  const fetchImpl = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    const args = body.params?.arguments ?? {};
+    if (args.method === RUN) sent.push({ key: args.request_key, request: args.input });
+    const result = args.method === RUN ? { result: { ok: true } } : { id: 'tool:x' };
+    return Response.json({ jsonrpc: '2.0', id: body.id, result: { structuredContent: result, content: [] } });
+  };
+  const run = (...extra) => main(['run-a-tool', 'tool:x', '{"b":2,"a":1}', ...extra, '--origin', ORIGIN], {
+    env: { EXAMPLE_KEY: KEY }, store: { read: () => KEY, where: 'test key' }, grants: noGrants, state,
+    fetchImpl, wait: async () => {}, localDoor: () => null, computerName: 'Mac', model: null, place: () => ({}),
+  });
+  await run('--timeout', '600');
+  assert.equal(sent.length, 1);
+  const [first] = sent;
+  assert.ok(Number.isInteger(first.request.until), JSON.stringify(first));
+  // Asked again under the key a refusal names, with another --timeout: the same key, the same tool, input and until.
+  await run('--timeout', '900', '--request-key', first.key);
+  assert.equal(sent.length, 2);
+  assert.equal(sent[1].key, first.key);
+  assert.deepEqual(sent[1].request, first.request);
+  // A command asked with no key is another request: a new key.
+  await run('--timeout', '600');
+  assert.notEqual(sent[2].key, first.key);
+});

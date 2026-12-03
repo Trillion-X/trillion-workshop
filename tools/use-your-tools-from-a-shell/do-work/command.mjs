@@ -2399,18 +2399,24 @@ export async function main(argv, seams = {}) {
       say(answeredByWords(sent.client.door, sent.pins.length ? sent.pins : pinned.pins, { verbose: flags.verbose === true }));
       return sent.answer;
     };
+    // One request key for the command, made here when --request-key gives none, so the `until` it sends is kept under the
+    // key a refusal names (`retry_with_key`): the command asked again with that key sends the same request, whatever its
+    // --timeout says now. Dec 2 2026: run 6e409002 of tool:check-live-screens-signed-in was asked first with a key this
+    // command made and kept no `until` for, then again with --request-key 6e409002 and --timeout 600, then 900: each ask
+    // sent another `until`.
+    const requestKey = flags['request-key'] ?? randomUUID();
     if (command === 'run-a-tool') {
       const tool = need(words[0], `Name the tool: ${cliName()} run-a-tool TOOL JSON, with an id from ${cliName()} list-your-tools.`);
       const input = await readJson(words[1], '{"text": "..."}');
       const timeoutSeconds = flags.timeout === undefined ? undefined : timeoutOf(flags.timeout);
-      const request = withUntil(engine.tools_run, { tool, input }, { requestKey: flags['request-key'] ?? null, timeoutSeconds, state: context.state });
-      return sendOnce((at, route) => opWhole(at, null, engine.tools_run, request, { requestKey: flags['request-key'], route, upload: uploadOf(flags.upload) }),
+      const request = withUntil(engine.tools_run, { tool, input }, { requestKey, timeoutSeconds, state: context.state });
+      return sendOnce((at, route) => opWhole(at, null, engine.tools_run, request, { requestKey, route, upload: uploadOf(flags.upload) }),
         async (at, pins) => ({ ...await routeOf(at, tool), ...pins }));
     }
     const method = opMethod(words[0]);
     const timeoutSeconds = flags.timeout === undefined ? undefined : timeoutOf(flags.timeout);
-    const request = withUntil(method, await readJson(words[1], '{"id": "..."}'), { requestKey: flags['request-key'] ?? null, timeoutSeconds, state: context.state });
-    return sendOnce((at, route) => opWhole(at, flags.address ?? null, method, request, { requestKey: flags['request-key'], route, upload: uploadOf(flags.upload) }),
+    const request = withUntil(method, await readJson(words[1], '{"id": "..."}'), { requestKey, timeoutSeconds, state: context.state });
+    return sendOnce((at, route) => opWhole(at, flags.address ?? null, method, request, { requestKey, route, upload: uploadOf(flags.upload) }),
       async (_at, pins) => pins);
   }
   if (command === 'list-your-ais-and-what-each-is-doing') {
