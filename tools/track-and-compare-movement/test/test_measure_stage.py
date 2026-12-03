@@ -202,19 +202,33 @@ class AStoreThatDoesNotAnswer(unittest.TestCase):
     def test_a_refused_write_is_asked_again(self):
         calls = []
 
-        def run_sql(facts, sql, params):
+        def once(facts, sql, params):
             calls.append(1)
             if len(calls) < 3:
                 raise RuntimeError("facts store: no answer (No computer of yours answered)")
             return [{"identity": "1f:a"}]
-        saved = measured_facts.run_sql
-        measured_facts.run_sql = run_sql
+        saved = (measured_facts._run_sql_once, measured_facts.RETRY_WAITS_S)
+        measured_facts._run_sql_once = once
         try:
-            n = measured_facts.write_rows({"table": "t", "database": "d", "sql": ["x"]},
-                                          [{c: "v" for c in measured_facts.COLUMNS}], waits=(0, 0, 0))
+            n = measured_facts.run_sql({"sql": ["x"], "database": "d"}, "insert", [], waits=(0, 0, 0))
         finally:
-            measured_facts.run_sql = saved
-        self.assertEqual((n, len(calls)), (1, 3))
+            measured_facts._run_sql_once = saved[0]
+        self.assertEqual((len(n), len(calls)), (1, 3))
+
+    def test_an_answer_is_final_and_never_asked_again(self):
+        calls = []
+
+        def once(facts, sql, params):
+            calls.append(1)
+            raise RuntimeError("facts store: reply_too_large")
+        saved = measured_facts._run_sql_once
+        measured_facts._run_sql_once = once
+        try:
+            with self.assertRaises(RuntimeError):
+                measured_facts.run_sql({"sql": ["x"], "database": "d"}, "select", [], waits=(0, 0))
+        finally:
+            measured_facts._run_sql_once = saved
+        self.assertEqual(len(calls), 1)
 
     def test_rows_are_kept_here_as_each_recording_finishes_and_read_next_time(self):
         case = MeasureStage("test_each_window_is_measured_once_with_its_camera_reading_and_contact")

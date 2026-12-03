@@ -42,8 +42,25 @@ def _table(facts):
     return facts["table"]
 
 
-def run_sql(facts, sql, params):
+# A store the call did not reach (an engine restarting, no free session: 20-60 s, Dec 2-3 2026) is asked again, the
+# waits adding up to about two minutes. Only a call that never reached the store: an answer, even a refusal, is final.
+RETRY_WAITS_S = (5, 10, 20, 30, 60)
+NOT_REACHED = ("no answer", "sessions_full", "No computer of yours answered", "timed out", "connection")
+
+
+def run_sql(facts, sql, params, waits=RETRY_WAITS_S):
     """One statement through job.facts.sql; its rows, or RuntimeError with the store's reason."""
+    import time
+    for wait in (*waits, None):
+        try:
+            return _run_sql_once(facts, sql, params)
+        except RuntimeError as error:
+            if wait is None or not any(word in str(error) for word in NOT_REACHED):
+                raise
+            time.sleep(wait)
+
+
+def _run_sql_once(facts, sql, params):
     r = subprocess.run(list(facts["sql"]), input=json.dumps({"database": facts["database"], "sql": sql, "params": params}),
                        capture_output=True, text=True)
     try:
@@ -55,40 +72,46 @@ def run_sql(facts, sql, params):
     return answer["result"].get("rows") or []
 
 
-def read_rows(facts, identities):
-    """Every kept row about these recordings."""
+# Recordings per page of read_rows. One reply carries one engine message, and 574 recordings' rows (about 4 MB) were
+# refused as reply_too_large (Dec 3 2026). Paging here stands in for the engine's byte_result paging of big replies:
+# once run-sql answers any size, this goes back to one query (finding row: recording_facts read paged in the reader).
+READ_PAGE = 100
+
+
+def read_rows(facts, identities, page=READ_PAGE):
+    """Every kept row about these recordings: the columns prepare and measure read (who measured a row is kept on it,
+    and never read back), a page of recordings at a time in identity order."""
     if not facts or not identities:
         return []
-    return run_sql(facts, f"select identity, fact, part, fingerprint, value, measured_by from {_table(facts)} "
-                          "where identity in (select jsonb_array_elements_text($1::jsonb))",
-                   [json.dumps(sorted(set(identities)))])
+    ids, rows = sorted(set(identities)), []
+
+    def read_page(part):
+        try:
+            return run_sql(facts, f"select identity, fact, part, fingerprint, value from {_table(facts)} "
+                                  "where identity in (select jsonb_array_elements_text($1::jsonb))",
+                           [json.dumps(part)])
+        except RuntimeError as error:   # a page over one message (1 MiB): its halves are asked instead
+            if "reply_too_large" not in str(error) or len(part) == 1:
+                raise
+            half = len(part) // 2
+            return read_page(part[:half]) + read_page(part[half:])
+    for i in range(0, len(ids), page):
+        rows += read_page(ids[i:i + page])
+    return rows
 
 
-# A store that does not answer for a moment (an engine restarting: 20-60 s, Dec 2 2026) is asked again, the waits
-# adding up to about two minutes; the insert keeps a row once, so asking again never doubles one.
-RETRY_WAITS_S = (5, 10, 20, 30, 60)
-
-
-def write_rows(facts, rows, waits=RETRY_WAITS_S):
+def write_rows(facts, rows):
     """Keep new rows; a row already kept under the same identity, fact, part and fingerprint stays as it was.
     Answers how many were written."""
-    import time
     if not facts or not rows:
         return 0
     written = 0
     for i in range(0, len(rows), CHUNK):
-        for attempt, wait in enumerate((*waits, None)):
-            try:
-                got = run_sql(facts, f"insert into {_table(facts)} (identity, fact, part, fingerprint, value, measured_by) "
-                                     "select r->>'identity', r->>'fact', r->>'part', r->>'fingerprint', r->'value', r->'measured_by' "
-                                     "from jsonb_array_elements($1::jsonb) r on conflict (identity, fact, part, fingerprint) do nothing "
-                                     "returning identity",
-                              [json.dumps([{c: row[c] for c in COLUMNS} for row in rows[i:i + CHUNK]])])
-                break
-            except RuntimeError:
-                if wait is None:
-                    raise
-                time.sleep(wait)
+        got = run_sql(facts, f"insert into {_table(facts)} (identity, fact, part, fingerprint, value, measured_by) "
+                             "select r->>'identity', r->>'fact', r->>'part', r->>'fingerprint', r->'value', r->'measured_by' "
+                             "from jsonb_array_elements($1::jsonb) r on conflict (identity, fact, part, fingerprint) do nothing "
+                             "returning identity",
+                      [json.dumps([{c: row[c] for c in COLUMNS} for row in rows[i:i + CHUNK]])])
         written += len(got)
     return written
 

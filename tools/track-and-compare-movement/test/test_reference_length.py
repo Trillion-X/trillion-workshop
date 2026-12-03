@@ -122,3 +122,42 @@ class ReferenceLength(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReadRowsIsPaged(unittest.TestCase):
+    def setUp(self):
+        global measured_facts
+        import measured_facts  # noqa: F401
+    def test_no_page_asks_for_more_than_a_page_of_recordings(self):
+        asked = []
+
+        def run_sql(facts, sql, params):
+            ids = json.loads(params[0])
+            asked.append(len(ids))
+            assert "measured_by" not in sql.split("from")[0]
+            return [{"identity": i, "fact": "length", "part": "", "fingerprint": "f", "value": {}} for i in ids]
+        saved = measured_facts.run_sql
+        measured_facts.run_sql = run_sql
+        try:
+            rows = measured_facts.read_rows({"table": "t", "database": "d", "sql": ["x"]}, [f"1f:{n:03d}" for n in range(250)])
+        finally:
+            measured_facts.run_sql = saved
+        self.assertEqual((asked, len(rows)), ([100, 100, 50], 250))
+
+    def test_a_page_over_one_message_is_asked_in_halves(self):
+        asked = []
+
+        def run_sql(facts, sql, params):
+            ids = json.loads(params[0])
+            asked.append(len(ids))
+            if len(ids) > 30:
+                raise RuntimeError("facts store: reply_too_large")
+            return [{"identity": i, "fact": "length", "part": "", "fingerprint": "f", "value": {}} for i in ids]
+        saved = measured_facts.run_sql
+        measured_facts.run_sql = run_sql
+        try:
+            rows = measured_facts.read_rows({"table": "t", "database": "d", "sql": ["x"]}, [f"1f:{n:03d}" for n in range(100)])
+        finally:
+            measured_facts.run_sql = saved
+        self.assertEqual((len(rows), len({r["identity"] for r in rows})), (100, 100))
+        self.assertEqual(asked, [100, 50, 25, 25, 50, 25, 25])        # refused pages, then their halves
