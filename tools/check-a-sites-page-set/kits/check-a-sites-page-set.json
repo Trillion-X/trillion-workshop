@@ -1,0 +1,288 @@
+{
+  "drafted_from": "tool:check-a-sites-page-set's own row (its words, input schema and invoke) and do-work/check-a-sites-page-set.mjs",
+  "start_here": "Say to your AI: \"Check that my site still serves every page type and links each one where it should.\" It reads your site's page types from your rows, asks the live site, and answers ok and a plain list of each missing page or link.",
+  "lists": [
+    {
+      "list": "list:site-page-sets",
+      "label": "Site page sets",
+      "row_type": "record:site-page-set",
+      "holds": "One row per site whose page set is checked: the address it answers at, the database keeping its page types and the database its own pages read.",
+      "fields": [
+        {
+          "id": "site",
+          "kind": "text",
+          "label": "Site",
+          "alike": [
+            "domain",
+            "site name"
+          ]
+        },
+        {
+          "id": "origin",
+          "kind": "url",
+          "label": "Origin",
+          "alike": [
+            "address",
+            "base url",
+            "home address"
+          ]
+        },
+        {
+          "id": "page_types_database",
+          "kind": "text",
+          "label": "Database of its page types",
+          "alike": [
+            "page types store",
+            "rows database"
+          ]
+        },
+        {
+          "id": "site_database",
+          "kind": "text",
+          "label": "Database its pages read",
+          "alike": [
+            "content database",
+            "site store"
+          ]
+        }
+      ],
+      "example_rows": [
+        {
+          "id": "site-page-set-example",
+          "values": {
+            "site": "shop.example",
+            "origin": "https://shop.example",
+            "page_types_database": "shop_for_who_runs_it",
+            "site_database": "shop_for_who_uses_it"
+          }
+        },
+        {
+          "id": "site-page-set-example-two",
+          "values": {
+            "site": "school.example",
+            "origin": "https://school.example",
+            "page_types_database": "school_for_who_runs_it",
+            "site_database": "school_for_who_uses_it"
+          }
+        }
+      ],
+      "alike": [
+        "sites",
+        "site settings",
+        "site list"
+      ]
+    },
+    {
+      "list": "list:site-page-types",
+      "label": "Site page types",
+      "row_type": "record:site-page-type",
+      "holds": "One row per page type of a site: its route pattern, an example address, the places that must link it, and how many links each place needs.",
+      "fields": [
+        {
+          "id": "site",
+          "kind": "text",
+          "label": "Site",
+          "alike": [
+            "domain"
+          ]
+        },
+        {
+          "id": "page_type",
+          "kind": "text",
+          "label": "Page type",
+          "alike": [
+            "kind of page",
+            "template"
+          ]
+        },
+        {
+          "id": "route_pattern",
+          "kind": "text",
+          "label": "Route pattern",
+          "alike": [
+            "route",
+            "url pattern",
+            "path pattern"
+          ]
+        },
+        {
+          "id": "example_path",
+          "kind": "text",
+          "label": "Example path",
+          "alike": [
+            "sample page",
+            "example address"
+          ]
+        },
+        {
+          "id": "linked_from",
+          "kind": "tags",
+          "label": "Linked from",
+          "alike": [
+            "places",
+            "linked in",
+            "appears in"
+          ]
+        },
+        {
+          "id": "min_count",
+          "kind": "number",
+          "label": "Fewest links",
+          "alike": [
+            "minimum",
+            "least links"
+          ]
+        },
+        {
+          "id": "count_from",
+          "kind": "text",
+          "label": "Counted from",
+          "alike": [
+            "list page",
+            "index page"
+          ]
+        },
+        {
+          "id": "status",
+          "kind": "text",
+          "label": "Status",
+          "alike": [
+            "state",
+            "live or replaced"
+          ]
+        }
+      ],
+      "example_rows": [
+        {
+          "id": "site-page-type-home",
+          "values": {
+            "site": "shop.example",
+            "page_type": "home",
+            "route_pattern": "/",
+            "example_path": "/",
+            "linked_from": [
+              "sitemap"
+            ],
+            "min_count": 1,
+            "count_from": null,
+            "status": "live"
+          }
+        },
+        {
+          "id": "site-page-type-guide",
+          "values": {
+            "site": "shop.example",
+            "page_type": "guide",
+            "route_pattern": "/guides/<slug>",
+            "example_path": "/guides",
+            "linked_from": [
+              "sitemap",
+              "llms"
+            ],
+            "min_count": 1,
+            "count_from": "/guides",
+            "status": "live"
+          }
+        }
+      ],
+      "alike": [
+        "page types",
+        "site map rows",
+        "page inventory"
+      ]
+    }
+  ],
+  "pour": {
+    "tool": "tool:pour-example-rows-into-my-list",
+    "least_coverage": 0.8,
+    "how": "Name the list you already keep for your site's page types and its fields. The tool matches each kit field to one of yours (by the map you give, the same id, the same label, or a name in alike), refuses when fewer than 80% match, and otherwise answers with the write that adds the example rows, leaving your own rows untouched.",
+    "example": {
+      "kit_list": "list:site-page-types",
+      "into": {
+        "list": "list:my-page-types",
+        "row_type": "record:my-page-type",
+        "fields": [
+          {
+            "id": "site",
+            "label": "Site"
+          },
+          {
+            "id": "page_type",
+            "label": "Page type"
+          },
+          {
+            "id": "route_pattern",
+            "label": "Route pattern"
+          },
+          {
+            "id": "example_path",
+            "label": "Example path"
+          },
+          {
+            "id": "linked_from",
+            "label": "Linked from"
+          },
+          {
+            "id": "min_count",
+            "label": "Fewest links"
+          },
+          {
+            "id": "count_from",
+            "label": "Counted from"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      },
+      "field_map": {}
+    }
+  },
+  "workflows": [
+    "workflow:give-a-pursuits-site-the-full-page-set"
+  ],
+  "tools": [
+    "tool:check-a-sites-page-set"
+  ],
+  "instructions": [
+    "1. Keep one site_page_sets row for the site in your account's store: its origin, the database of its site_page_types rows and the database its pages read.",
+    "2. Keep one site_page_types row per page type: its route pattern, an example path, the places that must link it (nav, footer, home, sitemap, llms), min_count and, for a type with many pages, count_from (the page that lists them all).",
+    "3. Run it: with the code on your computer, node do-work/check-a-sites-page-set.mjs --site NAME --store DATABASE --read-rows-with READER; from an AI without the code, through your account with {origin, rows}.",
+    "4. Read missing: each line names the page type and the page or place that lacks it. Fix the site or its rows, then run it again until it passes."
+  ],
+  "worked_examples": [
+    {
+      "title": "Every page type of a site is served and linked",
+      "ask": "Check that my site still serves its home page and lists it in its sitemap.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:check-a-sites-page-set",
+            "input": {
+              "origin": "https://page.example",
+              "rows": [
+                {
+                  "page_type": "home",
+                  "route_pattern": "/",
+                  "example_path": "/",
+                  "linked_from": [
+                    "sitemap"
+                  ],
+                  "min_count": 1,
+                  "count_from": null,
+                  "status": "live"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "given": "A site whose homepage answers 200 and whose sitemap lists it.",
+      "hands_back": "{\"ok\":true,\"missing\":[]}"
+    }
+  ]
+}

@@ -8211,6 +8211,52 @@
  "tool:check-a-rendered-video": [],
  "tool:check-a-sign-up": [],
  "tool:check-a-site-build-in-a-browser": [],
+ "tool:check-a-sites-page-set": [
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/check-a-sites-page-set-tree/tools/run-sql-in-my-database"
+  },
+  {
+   "package": "check-a-sites-page-set",
+   "paths": [
+    "do-work/check-a-sites-page-set.mjs"
+   ],
+   "at": "/opt/check-a-sites-page-set-tree/tools/check-a-sites-page-set"
+  },
+  {
+   "package": "http-client",
+   "paths": [
+    "do-work/node-public-fetch.mjs",
+    "do-work/resolved-address.mjs",
+    "do-work/resolved-address.json",
+    "do-work/same-origin.mjs"
+   ],
+   "at": "/opt/check-a-sites-page-set-tree/tools/http-client"
+  },
+  {
+   "package": "refuse-requests-to-private-addresses",
+   "paths": [
+    "public-address.mjs",
+    "public-address.json"
+   ],
+   "at": "/opt/check-a-sites-page-set-tree/tools/refuse-requests-to-private-addresses"
+  },
+  {
+   "packages": [
+    "node_modules/tldts"
+   ],
+   "at": "/opt/node_modules/tldts"
+  },
+  {
+   "packages": [
+    "node_modules/tldts-core"
+   ],
+   "at": "/opt/node_modules/tldts-core"
+  }
+ ],
  "tool:check-a-sound-effect-palette": [],
  "tool:check-a-spoken-line-reads-back": [],
  "tool:check-a-stage-move": [

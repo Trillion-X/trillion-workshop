@@ -1,0 +1,215 @@
+{
+  "kind": "tool-rows",
+  "record_set": "check-a-sites-page-set-tool-rows",
+  "what_this_is": "The Workshop row for the tool in tools/check-a-sites-page-set: checks that a site still serves every page type its site_page_types rows name and links each where its row says.",
+  "records": [
+    {
+      "id": "package::check-a-sites-page-set::tool::check-a-sites-page-set",
+      "address": "package::check-a-sites-page-set::tool::check-a-sites-page-set",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "id": "tool:check-a-sites-page-set",
+        "label": "Check that a site still serves every page type its rows name",
+        "job": "Before or after a site's release, say whether the site still answers every page type in its site_page_types rows and links each one from every place its row names: the header (nav), the last footer, the homepage, /sitemap.xml and /llms.txt. A release that drops a page or a link is refused by it.",
+        "description": "Asks the origin through the public-address guard, the way a crawler reads it (a redirect is answered, not followed): each live row's example_path must answer 200, and each place in linked_from must hold enough links of the row's route_pattern. A pattern with no part needs one link; a pattern with a part needs at least min_count, and at least as many as its count_from page links to, so the number comes from the site's own list page. Returns ok and missing, one plain line per missing page or link. On a computer that holds the code, run the file with --site NAME: it reads the site's site_page_sets row (its origin and the database of its page types) and its site_page_types rows directly, through a reader program the caller names with --read-rows-with, and a site's release check imports checkPageSet and passes the built release's reader.",
+        "result_selector": "$",
+        "invoke": {
+          "kind": "container",
+          "may_reach": [],
+          "public_read": true,
+          "workdir": "/work",
+          "stdout": "json",
+          "run": [
+            "/usr/local/bin/node",
+            "/opt/check-a-sites-page-set-tree/tools/check-a-sites-page-set/do-work/check-a-sites-page-set.mjs"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "do-work/through-the-run-proxy.mjs"
+                ],
+                "at": "/opt/check-a-sites-page-set-tree/tools/run-sql-in-my-database"
+              },
+              {
+                "package": "check-a-sites-page-set",
+                "paths": [
+                  "do-work/check-a-sites-page-set.mjs"
+                ],
+                "at": "/opt/check-a-sites-page-set-tree/tools/check-a-sites-page-set"
+              },
+              {
+                "package": "http-client",
+                "paths": [
+                  "do-work/node-public-fetch.mjs",
+                  "do-work/resolved-address.mjs",
+                  "do-work/resolved-address.json",
+                  "do-work/same-origin.mjs"
+                ],
+                "at": "/opt/check-a-sites-page-set-tree/tools/http-client"
+              },
+              {
+                "package": "refuse-requests-to-private-addresses",
+                "paths": [
+                  "public-address.mjs",
+                  "public-address.json"
+                ],
+                "at": "/opt/check-a-sites-page-set-tree/tools/refuse-requests-to-private-addresses"
+              },
+              {
+                "packages": [
+                  "node_modules/tldts"
+                ],
+                "at": "/opt/node_modules/tldts"
+              },
+              {
+                "packages": [
+                  "node_modules/tldts-core"
+                ],
+                "at": "/opt/node_modules/tldts-core"
+              }
+            ]
+          }
+        },
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "origin",
+            "rows"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "origin": {
+              "type": "string",
+              "pattern": "^https://[^/]+/?$"
+            },
+            "rows": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "page_type",
+                  "route_pattern",
+                  "example_path",
+                  "linked_from",
+                  "min_count",
+                  "status"
+                ],
+                "properties": {
+                  "page_type": {
+                    "type": "string"
+                  },
+                  "route_pattern": {
+                    "type": "string",
+                    "description": "A site path; a part written in angle brackets stands for one path part; * is every link of a place."
+                  },
+                  "example_path": {
+                    "type": "string",
+                    "pattern": "^/"
+                  },
+                  "linked_from": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "nav",
+                        "footer",
+                        "home",
+                        "sitemap",
+                        "llms"
+                      ]
+                    }
+                  },
+                  "min_count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "count_from": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "replaced_by": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "ok",
+            "missing"
+          ],
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            },
+            "missing": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "needs": {
+          "expected_seconds": 60,
+          "network_egress": true,
+          "memory_mb": 256
+        },
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:small-container"
+        ],
+        "maker": "maker:check-a-sites-page-set",
+        "provenance": {
+          "source": "Moved from a site repository's release gate (scripts/check-page-set.mjs) into the Workshop as one shared check: the site, its origin and the database of its page types are read from rows (site_page_sets, site_page_types), never from a settings file"
+        },
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "origin": "https://page.example",
+              "rows": [
+                {
+                  "page_type": "home",
+                  "route_pattern": "/",
+                  "example_path": "/",
+                  "linked_from": [
+                    "sitemap"
+                  ],
+                  "min_count": 1,
+                  "count_from": null,
+                  "status": "live"
+                }
+              ]
+            },
+            "output_selector": "$.ok",
+            "contains": "true"
+          }
+        ]
+      }
+    }
+  ]
+}
