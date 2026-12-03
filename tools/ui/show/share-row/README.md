@@ -13,7 +13,7 @@ The row under an article, a changelog entry or a story that lets a reader pass i
 
 | Export | Signature / Shape | Role |
 |--------|-------------------|------|
-| `shareRowHtml` | `(share: { url, text, compact?, words?: { label, copy, copied, more }, places?: Place[], native?: false }) => string` | The row; `''` when `url` is not an absolute web address. Words and places not given come from `share-row.json`. `places: []` with `native: false` is Copy link alone (the Android share page offers it for the link it just received). |
+| `shareRowHtml` | `(share: { url, text, compact?, words?: { label, copy, copied, more }, places?: Place[], native?: false }, options?: { buttonFace?: boolean }) => string` | The row; `''` when `url` is not an absolute web address. Words and places not given come from `share-row.json`. `places: []` with `native: false` is Copy link alone (the Android share page offers it for the link it just received). Set `buttonFace` when the page loads the compiled shared Button stylesheet. Document pages opt in via `header.button_face`. |
 | `shareHref` | `(template, { url, text }) => string \| null` | `template` with `{url}` and `{text}` URI-encoded in; null unless the result is a web address. |
 | `SHARE_ROW_CSS` | string | Rules for `.share-row` and its parts; colours only from `--share-ink`, `--share-muted`, `--share-line`, `--share-fill`, `--share-strong`, `--share-on-strong`, `--share-focus`, which each host maps from its theme roles. |
 | `SHARE_ROW_SCRIPT` | string | For every `[data-share-row]`: shows Copy link where the clipboard can be written (the label says `Link copied` for 1.8 s, announced politely) and the share-sheet button where `navigator.share` exists and the pointer is coarse. |
@@ -21,7 +21,7 @@ The row under an article, a changelog entry or a story that lets a reader pass i
 
 ## Dependencies
 
-**Depends on:** `../server-rendered-page/escape-html.mjs` (`escapeHtml`).
+**Depends on:** the [shared Button face](../button/README.md) and `../server-rendered-page/escape-html.mjs` (`escapeHtml`).
 
 **Depended on by:** `../document-page/document-page-html.mjs` (`article.share`, a block's `share`: example.com articles and changelog entries), `../server-rendered-page/page-sections-html.mjs` (a section's `share`: Trillion's public stories). Tested by `test/share-row.test.mjs`.
 

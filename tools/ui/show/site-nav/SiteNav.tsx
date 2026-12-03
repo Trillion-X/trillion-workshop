@@ -119,9 +119,11 @@ function FeatureMenu({ entry, icons, open, soft, onOpen, onClose, onPin }: {
       data-nav-menu=""
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onClose(); }}
     >
-      <button
+      <Button
         ref={buttonRef}
         className="site-nav__link site-nav__trigger"
+        variant="plain"
+        size={null}
         type="button"
         aria-expanded={open}
         aria-controls={entry.id}
@@ -134,7 +136,7 @@ function FeatureMenu({ entry, icons, open, soft, onOpen, onClose, onPin }: {
       >
         {entry.label}
         <IconShapes nodes={CHEVRON} className="site-nav__chevron" />
-      </button>
+      </Button>
       <div className="site-nav__menu" id={entry.id}>
         <div className="site-nav__menu-card">
           <div className="site-nav__menu-main">

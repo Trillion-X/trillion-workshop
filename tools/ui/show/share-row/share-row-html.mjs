@@ -19,6 +19,7 @@
 //
 // Key concepts: `shareRowHtml(share)`, `shareHref(template, values)`, `SHARE_ROW_CSS`, `SHARE_ROW_SCRIPT`.
 
+import { buttonClass } from '../button/button-variants.mjs';
 import { escapeHtml } from '../server-rendered-page/escape-html.mjs';
 import DEFAULTS from './share-row.json' with { type: 'json' };
 
@@ -49,19 +50,25 @@ function markSvg(mark) {
  * The row. share: { url (absolute web address), text (what the link is, e.g. its title), compact?: bool,
  * words?: { label, copy, copied, more }, places?: [{ id, label, aria_label, href, mark }], native?: false }. `native:
  * false` leaves out the phone's share sheet button (a page that just received a share). Words and places not
- * given come from share-row.json. Returns '' when there is no web address to share.
+ * given come from share-row.json. Set buttonFace when the page loads the shared Button stylesheet.
+ * Returns '' when there is no web address to share.
  */
-export function shareRowHtml(share) {
+export function shareRowHtml(share, { buttonFace = false } = {}) {
   const url = web(share?.url);
   if (!url) return '';
   const words = { ...DEFAULTS.words, ...(share?.words ?? {}) };
   const places = Array.isArray(share?.places) ? share.places : DEFAULTS.places;
   const values = { url, text: text(share?.text) ?? '' };
+  const controls = (className, variant, size) => buttonFace
+    ? `class="${className} ${buttonClass({ variant, size })}" data-button-face="${variant}"`
+    : `class="${className}"`;
+  const copyControl = controls('share-row__copy', 'primary', share?.compact ? 'md' : 'lg');
+  const iconControl = controls('share-row__place', 'secondary', 'icon');
   const placeLinks = places.map((place) => {
     const href = shareHref(place?.href, values);
     const label = text(place?.label);
     if (!href || !label) return '';
-    return `<a class="share-row__place" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer"`
+    return `<a ${iconControl} href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer"`
       + ` aria-label="${escapeHtml(text(place?.aria_label) ?? label)}" title="${escapeHtml(label)}" data-share-place="${escapeHtml(text(place?.id) ?? label)}">`
       + `${markSvg(place?.mark) || `<span class="share-row__place-word">${escapeHtml(label)}</span>`}</a>`;
   }).join('');
@@ -69,11 +76,11 @@ export function shareRowHtml(share) {
   return `<div class="share-row${share?.compact ? ' share-row--compact' : ''}" role="group" aria-label="${escapeHtml(words.label)}"`
     + ` data-share-row data-share-url="${escapeHtml(url)}" data-share-text="${escapeHtml(values.text)}">`
     + `<span class="share-row__label" aria-hidden="true">${escapeHtml(words.label)}</span>`
-    + `<button class="share-row__copy" type="button" data-share-copy data-share-copied="${escapeHtml(words.copied)}" hidden>`
+    + `<button ${copyControl} type="button" data-share-copy data-share-copied="${escapeHtml(words.copied)}" hidden>`
     + `<span class="share-row__copy-mark">${markSvg(marks.copy)}</span><span class="share-row__copy-done">${markSvg(marks.copied)}</span>`
     + `<span class="share-row__copy-label" aria-live="polite">${escapeHtml(words.copy)}</span></button>`
     + placeLinks
-    + (share?.native === false ? '' : `<button class="share-row__place" type="button" data-share-native aria-label="${escapeHtml(words.more)}" title="${escapeHtml(words.more)}" hidden>${markSvg(marks.more)}</button>`)
+    + (share?.native === false ? '' : `<button ${iconControl} type="button" data-share-native aria-label="${escapeHtml(words.more)}" title="${escapeHtml(words.more)}" hidden>${markSvg(marks.more)}</button>`)
     + '</div>';
 }
 
@@ -82,23 +89,25 @@ export const SHARE_ROW_CSS = `
 .share-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:36px 0 0}
 .share-row [hidden]{display:none!important}
 .share-row__label{margin-right:4px;font-size:14px;color:var(--share-muted)}
-.share-row__copy{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px 0 14px;border:0;border-radius:999px;background:var(--share-strong);color:var(--share-on-strong);font:inherit;font-size:15px;font-weight:600;line-height:1;cursor:pointer;transition:transform .12s ease}
+.share-row__copy:not([data-button-face]){display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px 0 14px;border:0;border-radius:999px;background:var(--share-strong);color:var(--share-on-strong);font:inherit;font-size:15px;font-weight:600;line-height:1;cursor:pointer;transition:transform .12s ease}
 .share-row__copy-mark,.share-row__copy-done{display:inline-flex}
 .share-row__copy-done,.share-row__copy[data-share-done] .share-row__copy-mark{display:none}
 .share-row__copy[data-share-done] .share-row__copy-done{display:inline-flex}
-.share-row__place{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:1px solid var(--share-line);border-radius:14px;background:var(--share-fill);color:var(--share-ink);text-decoration:none;font:inherit;cursor:pointer;transition:border-color .15s ease,transform .12s ease}
-.share-row__place:hover{border-color:var(--share-ink)}
-.share-row__copy:active,.share-row__place:active{transform:scale(.96)}
-.share-row__copy:focus-visible,.share-row__place:focus-visible{outline:2px solid var(--share-focus);outline-offset:2px}
+.share-row__place{width:44px;height:44px;padding:0}
+.share-row__place:not([data-button-face]){box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--share-line);border-radius:14px;background:var(--share-fill);color:var(--share-ink);text-decoration:none;font:inherit;cursor:pointer;transition:border-color .15s ease,transform .12s ease}
+.share-row__place:not([data-button-face]):hover{border-color:var(--share-ink)}
+.share-row__copy:not([data-button-face]):active,.share-row__place:not([data-button-face]):active{transform:scale(.96)}
+.share-row__copy:not([data-button-face]):focus-visible,.share-row__place:not([data-button-face]):focus-visible{outline:2px solid var(--share-focus);outline-offset:2px}
 .share-row__mark{width:18px;height:18px}
 .share-row__place-word{font-size:13px;font-weight:600}
 .share-row--compact{gap:8px;margin-top:20px}
 .share-row--compact .share-row__label{font-size:12px}
-.share-row--compact .share-row__copy{min-height:36px;padding:0 14px 0 12px;font-size:14px}
-.share-row--compact .share-row__place{width:36px;height:36px;border-radius:12px}
+.share-row--compact .share-row__copy:not([data-button-face]){min-height:36px;padding:0 14px 0 12px;font-size:14px}
+.share-row--compact .share-row__place{width:36px;height:36px}
+.share-row--compact .share-row__place:not([data-button-face]){border-radius:12px}
 .share-row--compact .share-row__mark{width:16px;height:16px}
 @media (max-width:480px){.share-row__label{display:none}}
-@media (prefers-reduced-motion:reduce){.share-row__copy,.share-row__place{transition:none}.share-row__copy:active,.share-row__place:active{transform:none}}
+@media (prefers-reduced-motion:reduce){.share-row__copy:not([data-button-face]),.share-row__place:not([data-button-face]){transition:none}.share-row__copy:not([data-button-face]):active,.share-row__place:not([data-button-face]):active{transform:none}}
 `;
 
 // Shows Copy link where the clipboard can be written and the share sheet where the device has one and the pointer

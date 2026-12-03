@@ -489,7 +489,7 @@ function actionHtml(action) {
   return `<p class="doc-action"><a class="${DOC_BUTTON_CLASS}" data-button-face="primary" href="${escapeHtml(href)}">${escapeHtml(label)}</a></p>`;
 }
 
-function blockHtml(block) {
+function blockHtml(block, shareControls) {
   const tone = plainWord(block?.tone);
   const heading = textOrNull(block?.heading);
   const anchor = anchorFor(textOrNull(block?.id) ?? heading ?? '');
@@ -508,7 +508,7 @@ function blockHtml(block) {
     + actionHtml(block?.action)
     + (block?.form ? formHtml(block.form) : '')
     + (textOrNull(block?.note) ? `<p class="doc-note">${escapeHtml(block.note)}</p>` : '')
-    + shareRowHtml(block?.share);
+    + shareRowHtml(block?.share, shareControls);
   if (!date && !words && !figure) return '';
   // On a timeline the date keeps its own column (held in view while its entry scrolls past on a wide
   // screen), so the rest of the entry is one body beside it. A split block holds its picture beside its words.
@@ -520,7 +520,7 @@ function blockHtml(block) {
 
 // The blocks in order; each run of timeline blocks shares one rail, whose thread fills as the reader
 // scrolls down it (TIMELINE_SCRIPT) and is simply full where no script runs or motion is reduced.
-function blocksHtml(blocks) {
+function blocksHtml(blocks, shareControls) {
   let out = '';
   let run = '';
   const close = () => {
@@ -528,9 +528,9 @@ function blocksHtml(blocks) {
     run = '';
   };
   for (const block of list(blocks)) {
-    if (plainWord(block?.tone) === 'timeline') { run += blockHtml(block); continue; }
+    if (plainWord(block?.tone) === 'timeline') { run += blockHtml(block, shareControls); continue; }
     close();
-    out += blockHtml(block);
+    out += blockHtml(block, shareControls);
   }
   close();
   return out;
@@ -593,7 +593,7 @@ function navLinkHtml(label, href, className) {
   return safe ? `<a class="${className}" href="${escapeHtml(safe)}" data-nav-item="${escapeHtml(safe)}">${escapeHtml(label)}</a>` : '';
 }
 
-function navMenuHtml(entry, icons) {
+function navMenuHtml(entry, icons, sharedFaces) {
   const { menu } = entry;
   const features = menu.items.map((row) => (safeHref(row.href) ? `<li><a class="site-nav__feature" href="${escapeHtml(safeHref(row.href))}" data-nav-item="${escapeHtml(safeHref(row.href))}">`
     + `<span class="site-nav__feature-icon">${iconSvg(icons?.[row.icon], 'site-nav__feature-svg')}</span>`
@@ -604,8 +604,10 @@ function navMenuHtml(entry, icons) {
   const footer = menu.footer && safeHref(menu.footer.href) ? `<a class="site-nav__menu-footer" href="${escapeHtml(safeHref(menu.footer.href))}" data-nav-item="${escapeHtml(safeHref(menu.footer.href))}">`
     + `<span class="site-nav__menu-footer-label">${escapeHtml(menu.footer.label)}</span>`
     + (menu.footer.line ? `<span class="site-nav__menu-footer-line">${escapeHtml(menu.footer.line)}</span>` : '') + '</a>' : '';
+  const triggerClass = sharedFaces ? `site-nav__link site-nav__trigger ${buttonClass({ variant: 'plain', size: null })}` : 'site-nav__link site-nav__trigger';
+  const triggerFace = sharedFaces ? ' data-button-face="plain"' : '';
   return `<li class="site-nav__item site-nav__item--menu" data-nav-menu>`
-    + `<button class="site-nav__link site-nav__trigger" type="button" aria-expanded="false" aria-controls="${entry.id}" data-nav-item="">${escapeHtml(entry.label)}${iconSvg(CHEVRON, 'site-nav__chevron', 12)}</button>`
+    + `<button class="${triggerClass}"${triggerFace} type="button" aria-expanded="false" aria-controls="${entry.id}" data-nav-item="">${escapeHtml(entry.label)}${iconSvg(CHEVRON, 'site-nav__chevron', 12)}</button>`
     + `<div class="site-nav__menu" id="${entry.id}"><div class="site-nav__menu-card"><div class="site-nav__menu-main">`
     + (menu.heading ? `<p class="site-nav__menu-heading">${escapeHtml(menu.heading)}</p>` : '')
     + `<ul class="site-nav__features">${features}</ul></div><div class="site-nav__menu-side">${previews}${footer}</div></div></div></li>`;
@@ -619,9 +621,9 @@ function navMenuHtml(entry, icons) {
  */
 function headerHtml(header) {
   const entries = siteNavEntries(header?.nav);
-  const items = entries.items.map((entry) => (entry.menu ? navMenuHtml(entry, header.icons)
-    : `<li class="site-nav__item">${navLinkHtml(entry.label, entry.href, 'site-nav__link')}</li>`)).join('');
   const sharedFaces = header?.button_face === true;
+  const items = entries.items.map((entry) => (entry.menu ? navMenuHtml(entry, header.icons, sharedFaces)
+    : `<li class="site-nav__item">${navLinkHtml(entry.label, entry.href, 'site-nav__link')}</li>`)).join('');
   const actions = entries.actions.map((action) => {
     if (!sharedFaces) return navLinkHtml(action.label, action.href, `site-nav__action${action.primary ? ' site-nav__action--primary' : ''}`);
     const href = safeHref(action.href);
@@ -756,6 +758,7 @@ export function documentHeadHtml(page) {
  */
 export function documentBodyHtml(page) {
   const article = page?.article;
+  const shareControls = { buttonFace: page?.header?.button_face === true };
   // The contents links use the same anchors the body's headings get (headingAnchors over the same blocks).
   const articleBlocks = article?.toc ? markdownBlocks(article.markdown) : [];
   const articleAnchors = headingAnchors(articleBlocks);
@@ -770,9 +773,9 @@ export function documentBodyHtml(page) {
     + (list(article.dates).map(dateHtml).join('') ? `<div class="doc-dates">${list(article.dates).map(dateHtml).join('')}</div>` : '')
     + minimapHtml(sections, textOrNull(article.contents_label) ?? 'On this page')
     + `<div class="doc-body">${markdownHtml(article.markdown, { cites: citedPassages(page?.blocks) })}</div>`
-    + shareRowHtml(article.share)
+    + shareRowHtml(article.share, shareControls)
     + '</article>' : '';
-  const body = `${headerHtml(page?.header)}<main class="doc-main">${articleHtml}${blocksHtml(page?.blocks)}${capabilityMountsHtml(page?.placements)}</main>${footerHtml(page?.footer)}`;
+  const body = `${headerHtml(page?.header)}<main class="doc-main">${articleHtml}${blocksHtml(page?.blocks, shareControls)}${capabilityMountsHtml(page?.placements)}</main>${footerHtml(page?.footer)}`;
   return page?.hidden_when_scripted
     ? `<script>document.documentElement.setAttribute('data-scripted','')</script><style>[data-scripted] .doc-unscripted{display:none}${DOCUMENT_CSS}${SITE_NAV_CSS}${SITE_FOOTER_CSS}${usedPartsCss(body)}</style><div class="doc-unscripted doc-page">${body}</div>`
     : body;
