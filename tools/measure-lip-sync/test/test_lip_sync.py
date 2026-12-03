@@ -192,6 +192,69 @@ class NoTalkingFace(unittest.TestCase):
         self.assertEqual(out['spans'][1]['state'], 'no talking face shown')
 
 
+class NotApplicable(unittest.TestCase):
+    """The measure applies only where the recording's kept word times say someone speaks, and the face is big enough to judge."""
+    REC = '1f:' + 'ab' * 32
+    WORDS = [{'text': 'backswing.', 'start': 100.5, 'end': 101.88}, {'text': 'So', 'start': 108.06, 'end': 108.3}, {'text': 'now', 'start': 108.3, 'end': 108.6}]
+
+    def run_piece(self, spans, rule=None, measure=None):
+        import json, tempfile, os
+        edit = {'spine': {'segments': [{'frames': 2400}]}, 'audio_graph': {'narration': [
+            {'artifact': 'a.wav', 'start': s, 'in': 0.0, 'out': e - s, 'converted_voice': True, 'original': {'recording': self.REC, 'identity': self.REC, 'in': o}}
+            for s, e, o in spans]}}
+        calls = []
+        real = (L.measure, L.load_model, L.detector)
+        L.measure = lambda request, **_: calls.append(request) or (measure or (lambda: {'verdict': 'pass', 'reasons': [], 'offset_ms': 40, 'confidence': 5.0}))()
+        L.load_model, L.detector = (lambda d: None), (lambda: None)
+        with tempfile.TemporaryDirectory() as d:
+            json.dump({'source': self.REC, 'words': self.WORDS}, open(os.path.join(d, 'C6824.words.json'), 'w'))
+            json.dump(edit, open(os.path.join(d, 'edit.json'), 'w'))
+            try:
+                out = P.run({'edit': os.path.join(d, 'edit.json'), 'piece': {'file': 'x'}, 'words': {'folder': d},
+                             'rule': rule or {'max_offset_ms': 120, 'min_confidence': 3.0}})
+            finally:
+                L.measure, L.load_model, L.detector = real
+        return out, calls
+
+    def test_b28_nobody_speaks_in_the_source_so_it_is_not_applicable_and_nothing_is_measured(self):
+        out, calls = self.run_piece([(10.0, 14.75, 103.25)])
+        self.assertEqual((out['verdict'], out['failed'], calls), ('pass', [], []))
+        s = out['spans'][0]
+        self.assertEqual((s['verdict'], s['spoken_seconds']), ('not_applicable', 0.0))
+        self.assertIn('no one is speaking', s['reasons'][0])
+
+    def test_a_talking_span_is_measured_and_a_failure_still_fails(self):
+        out, calls = self.run_piece([(10.0, 12.0, 100.0)], measure=lambda: {'verdict': 'fail', 'reasons': ['x'], 'offset_ms': 300, 'confidence': 1.0})
+        self.assertEqual((out['verdict'], out['failed'], len(calls)), ('fail', [0], 1))
+        self.assertGreater(out['spans'][0]['spoken_seconds'], 0.5)
+
+    def test_the_least_speech_is_a_rule_number(self):
+        out, _ = self.run_piece([(10.0, 12.0, 107.0)], rule={'max_offset_ms': 120, 'min_confidence': 3.0, 'min_speech_s': 0.6})
+        self.assertEqual((out['spans'][0]['verdict'], round(out['spans'][0]['spoken_seconds'], 2)), ('not_applicable', 0.54))
+        out, _ = self.run_piece([(10.0, 12.0, 107.0)], rule={'max_offset_ms': 120, 'min_confidence': 3.0, 'min_speech_s': 0.3})
+        self.assertEqual(out['spans'][0]['verdict'], 'pass')
+
+    def test_a_face_too_small_to_judge_is_not_applicable(self):
+        import numpy as np
+        real = (L.read_frames, L.face_crops, L.crop_all, L.embed_video)
+        L.read_frames = lambda *a, **k: iter([np.zeros((4, 4, 3), dtype=np.uint8)] * 100)
+        L.face_crops = lambda frames, app: (np.array([[0.0, 0.0, 12.0, 20.0]] * 100), 1.0, 100)
+        L.crop_all = lambda *a: (_ for _ in ()).throw(AssertionError('a face too small is never embedded'))
+        real_models = (L.load_model, L.detector, L.read_sound)
+        L.read_sound = lambda *a: np.ones(32000, dtype=np.int16)
+        L.load_model, L.detector = (lambda d: None), (lambda: None)
+        try:
+            out = L.measure({'video': {'file': 'x', 'start': 0, 'end': 4}, 'rule': {'max_offset_ms': 120, 'min_confidence': 3.0, 'min_face_px': 40}})
+            ok = L.judge  # a rule with no min_face_px does not exclude (the face is then measured: crop_all is reached)
+            with self.assertRaises(AssertionError):
+                L.measure({'video': {'file': 'x', 'start': 0, 'end': 4}, 'rule': {'max_offset_ms': 120, 'min_confidence': 3.0}})
+        finally:
+            L.read_frames, L.face_crops, L.crop_all, L.embed_video = real
+            L.load_model, L.detector, L.read_sound = real_models
+        self.assertEqual((out['verdict'], out['face_height_px']), ('not_applicable', 20.0))
+        self.assertIn('20 px tall in the picture (at least 40 px', out['reasons'][0])
+
+
 class Relative(unittest.TestCase):
     """A span is judged by what the conversion changed when the original sound is known."""
     RULE = {'max_offset_ms': 120, 'min_confidence': 3.0, 'max_confidence_drop': 2.0, 'max_offset_change_ms': 80}

@@ -25,7 +25,7 @@ class Marks(unittest.TestCase):
     def test_a_graded_original_file_the_row_names_is_used_at_no_cost(self):
         grades = {span_key(SEG): {'original_audio': 'audio/orig/C1.wav', 'original_audio_from': 9.0}}
         m = C.marks(Plan, SEG, grades, f'http://127.0.0.1:5/r/{IDENT}', 0.11, 9.89)
-        self.assertEqual(m['original'], {'file': '/plans/piece/audio/orig/C1.wav', 'in': 1.0})
+        self.assertEqual(m['original'], {'file': '/plans/piece/audio/orig/C1.wav', 'in': 1.0, 'recording': IDENT}, 'the recording is named so its kept word times can be found')
 
     def test_a_source_that_is_a_path_is_named_by_file(self):
         self.assertEqual(C.marks(Plan, SEG, None, '/media/a.mp4', 0, 10.0)['original'], {'file': '/media/a.mp4', 'in': 10.0})

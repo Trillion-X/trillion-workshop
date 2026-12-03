@@ -7,7 +7,8 @@ A request names a stretch of a picture and the sound to measure against it:
     "audio": optional { "identity": "1f:...", "start": s } | { "file": "/path/take.wav", "start": s }  (its sound from `start`, for the
               video's `end - start`; without it, the video's own sound, which is the sound of a rendered piece)
     "audio_shift_ms": optional, the sound is read this much LATER (+) or earlier (-) than the picture, from the real sound around the stretch
-    "rule": { "max_offset_ms": 80, "min_confidence": 3.0, "min_face_fraction": 0.8 }   read by the caller from its rows
+    "rule": { "max_offset_ms": 80, "min_confidence": 3.0, "min_face_fraction": 0.8, "min_face_px": optional }   read by the caller from its rows;
+              a face shorter than min_face_px (median over the stretch, in the picture's pixels) is too small to judge a mouth: verdict not_applicable
     "stream": { "base": "http://127.0.0.1:PORT/ROUTE/" }   the Files stream (live-namespace files-stream.mjs) an identity is read through }
 Answer: { "verdict": "pass" | "fail" | "cannot_measure", "reasons": [...], "offset_ms", "confidence", "distance",
           "per_second": [{ "second", "confidence" }], "faces_found_fraction", "seconds", "took_seconds", "stream_bytes_read" }
@@ -337,6 +338,13 @@ def measure(request, app=None, model=None, device=None):
     samples = read_sound(sound_source, sound_start - shift, length)
     result = {'seconds': round(n / FPS, 2), 'faces_found_fraction': round(fraction, 3), 'device': device, 'rule': rule}
     measured = None
+    height = float(np.median(track[:, 3] - track[:, 1])) if track is not None else None
+    if height is not None:
+        result['face_height_px'] = round(height, 1)
+    if height is not None and fraction >= rule.get('min_face_fraction', 0.8) and height < rule.get('min_face_px', 0):
+        result.update({'verdict': 'not_applicable', 'reasons': ['the face is %.0f px tall in the picture (at least %g px to judge a mouth)' % (height, rule['min_face_px'])],
+                       'took_seconds': round(time.time() - began, 1)})
+        return result
     if track is not None and fraction >= rule.get('min_face_fraction', 0.8):
         crops = crop_all(pictures, track)
         measured = score(embed_video(model, crops, device), embed_sound(model, samples, device))

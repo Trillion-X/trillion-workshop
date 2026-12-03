@@ -12,12 +12,15 @@ When the placement names its `original` (the span's own unconverted sound: { fil
 rule gives max_confidence_drop and max_offset_change_ms, the same picture is also measured with that sound, and the span is judged by what the
 conversion changed: the drop in confidence and the change in offset (a person's action footage can score low with the original too). A span
 with no original, or one that could not be measured, is judged by the absolute rule alone.
-A converted span whose picture shows the person's face in fewer pictures than rule.min_face_fraction has no mouth to be out of sync with: it passes with the
+A span whose original recording's kept word times (request.words.folder: the <clip>.words.json files, matched by their `source` identity) hold
+less than rule.min_speech_s (0.5) of speech in its stretch is not_applicable (nobody speaks, so there is no mouth to match), and so is one whose face
+is under rule.min_face_px tall: neither fails the piece. A converted span whose picture shows the person's face in fewer pictures than rule.min_face_fraction has no mouth to be out of sync with: it passes with the
 state "no talking face shown" (the person's ruling). Any other span that cannot be measured (no sound read) fails. One shorter than 2 s is widened evenly to 2 s (inside the piece)
 and says so. Answer: { "verdict": "pass" | "fail", "converted_spans": n, "spans": [ lip_sync.measure's answer + start, end, widened,
 stream_bytes_read ], "failed": [span index...] } -- a span that cannot be measured counts as failed (a person has to look), and a piece with
 no converted span passes with "converted_spans": 0.
 """
+import glob
 import json
 import os
 import sys
@@ -84,6 +87,26 @@ def no_talking_face(answer, rule):
             and answer['faces_found_fraction'] < rule.get('min_face_fraction', 0.8) and 'offset_ms' not in answer)
 
 
+def spoken_seconds(words_by_recording, original, start, end):
+    """seconds of the recording's own kept word times inside [start, end) (source seconds), or None when the recording's words are not known"""
+    words = words_by_recording.get((original or {}).get('recording') or (original or {}).get('identity'))
+    if words is None:
+        return None
+    return sum(max(0.0, min(w['end'], end) - max(w['start'], start)) for w in words)
+
+
+def kept_words(request):
+    """{recording identity: [word {start, end}]} from the request's words folder (the kept <clip>.words.json files: {source, words})"""
+    folder = (request.get('words') or {}).get('folder')
+    out = {}
+    for path in glob.glob(os.path.join(folder, '*.words.json')) if folder else []:
+        with open(path) as f:
+            d = json.load(f)
+        if d.get('source'):
+            out[d['source']] = d['words']
+    return out
+
+
 def relative(request):
     rule = request['rule']
     return rule.get('max_confidence_drop') is not None and rule.get('max_offset_change_ms') is not None
@@ -127,8 +150,19 @@ def measure_spans(request, spans, stream, edit):
     device = L.device_for()
     model, app = L.load_model(device), L.detector()
     total = piece_seconds(edit)
+    words = kept_words(request)
+    least_speech = request['rule'].get('min_speech_s', 0.5)
     for i, span in enumerate(spans):
         start, end, widened = window(span, total)
+        said = None
+        if span.get('original'):
+            at = float(span['original']['in']) + (start - span['start'])
+            said = spoken_seconds(words, span['original'], at, at + (end - start))
+        if said is not None and said < least_speech:
+            # the recording's own kept word times say no one speaks here: there is no mouth to match
+            result['spans'].append({'verdict': 'not_applicable', 'reasons': ['the recording has %.2f s of spoken words in this stretch (at least %g s needed): no one is speaking, so there is no mouth to match' % (said, least_speech)],
+                                    'spoken_seconds': round(said, 3), 'start': round(span['start'], 3), 'end': round(span['end'], 3), 'measured': [start, end], 'widened': widened})
+            continue
         try:
             answer = L.measure({'video': {**request['piece'], 'start': start, 'end': end}, 'rule': request['rule'],
                                 'stream': stream}, app=app, model=model, device=device)
@@ -141,8 +175,12 @@ def measure_spans(request, spans, stream, edit):
             answer.update({'state': 'no talking face shown', 'absolute_verdict': answer['verdict'], 'verdict': 'pass'})
         if span.get('original') and relative(request) and answer.get('offset_ms') is not None:
             judge_against_original(request, span, (start, end), stream, answer, app, model, device)
+        if answer['verdict'] == 'not_applicable':
+            answer.update({'start': round(span['start'], 3), 'end': round(span['end'], 3)})
+        if said is not None:
+            answer['spoken_seconds'] = round(said, 3)
         result['spans'].append(answer)
-        if answer['verdict'] != 'pass':
+        if answer['verdict'] not in ('pass', 'not_applicable'):
             result['failed'].append(i)
     result['verdict'] = 'fail' if result['failed'] else 'pass'
     return result

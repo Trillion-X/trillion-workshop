@@ -50,3 +50,10 @@ So when the rule gives `max_confidence_drop` and `max_offset_change_ms` and the 
 file, read at no cost, else the recording's sound-only address, about 30 MB for 4K), the span is judged by what the conversion changed: the
 confidence it lost and the ms its offset moved, and its offset must still be within `max_offset_ms`. The answer keeps both measures
 (`reference`, `absolute_verdict`). A span with no original is judged by the absolute floor.
+
+### Where it applies
+
+The measure applies only where the source recording's own kept word times say someone is speaking (`words.folder` of `<clip>.words.json` files,
+matched by identity; at least `min_speech_s`, 0.5 s, of words inside the stretch) and the face is at least `min_face_px` tall. Elsewhere a span
+answers `not_applicable` with the reason (`spoken_seconds`, `face_height_px`), which does not fail the piece. A span whose recording's words are
+not known is measured as before.
