@@ -17,7 +17,7 @@
 //      entry with `href` is a link; an action with `primary: true` is the call to action. A new item,
 //      feature or action is a DATA row.
 //   2. No colour value is written here; every colour is a theme role token (`--ink`, `--thread`,
-//      `--grey-strong`, `--grey-soft`, `--surface-base`, `--paper-tint`, `--on-accent`, `--focus-ring`). A card's fill (the open
+//      `--grey-strong`, `--grey-soft`, `--surface-base`, `--paper-tint`, `--on-accent`, `--focus-ring-color`). A card's fill (the open
 //      panel, a menu card) falls back to the screen look's `--bg-surface`, then `--bg-primary`, so a look that names no card
 //      fill never draws the panel see-through over the page.
 //   3. Hover timing and the pointer path live in `siteNavHover` only. `SiteNav.tsx` calls it and `SITE_NAV_SCRIPT`
@@ -107,7 +107,7 @@ export const SITE_NAV_CSS = `
 .site-nav__link::after,.site-nav__action:not(.site-nav__action--primary)::after{content:"";position:absolute;left:0;right:0;bottom:1px;height:2px;border-radius:2px;background:var(--ground-accent, var(--thread));transform:scaleX(0);transform-origin:left center;transition:transform 200ms cubic-bezier(.22,1,.36,1)}
 .site-nav__link:hover::after,.site-nav__link:focus-visible::after,.site-nav__trigger[aria-expanded="true"]::after,.site-nav__action:not(.site-nav__action--primary):hover::after{transform:scaleX(1)}
 @media (prefers-reduced-motion:reduce){.site-nav__link::after,.site-nav__action::after{transition:none}}
-.site-nav__link:focus-visible,.site-nav__feature:focus-visible,.site-nav__preview:focus-visible,.site-nav__menu-footer:focus-visible,.site-nav__toggle:focus-visible,.site-nav__action:focus-visible{outline:2px solid var(--focus-ring);outline-offset:3px;border-radius:6px}
+.site-nav__link:focus-visible,.site-nav__feature:focus-visible,.site-nav__preview:focus-visible,.site-nav__menu-footer:focus-visible,.site-nav__toggle:focus-visible,.site-nav__action:focus-visible{outline:var(--focus-ring-width,2px) solid var(--focus-ring-color,currentColor);outline-offset:var(--focus-ring-offset,2px);border-radius:6px}
 .site-nav__chevron{width:12px;height:12px;transition:transform 160ms ease}
 .site-nav__trigger[aria-expanded="true"] .site-nav__chevron{transform:rotate(180deg)}
 .site-nav__menu{display:none;position:absolute;top:calc(50% + 14px);left:0;right:0;width:min(880px,calc(100% - 32px));margin:0 auto;padding-top:9.5px}
