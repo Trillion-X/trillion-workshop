@@ -12,13 +12,11 @@
 //      a term another run made.
 //   2. With a cache folder, the rows are read again only when their count or newest kept_at changes. A cache file is kept under a
 //      name only this call uses (keep-a-file.mjs), so two runs on one folder never share one.
-//   2b. A page of rows the door refuses as too large is read again in smaller pages (door-reply.mjs), never as an error.
 //   3. No table, person or model is named here beyond the table's default name; the database is the caller's.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { isTooLarge } from './door-reply.mjs';
 import { keepFile } from './keep-a-file.mjs';
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -32,26 +30,14 @@ export async function readVocabulary({ database, pin = null, table = 'crossing_v
   if (file && existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'));
   const kinds = await read({ database, pin, sql: `SELECT kind, says, reuse_at, new_below, meaning FROM public."${table}_kinds" ORDER BY kind` });
   const vocabularies = Object.fromEntries(kinds.map(kind => [kind.kind, { says: kind.says, reuse_at: Number(kind.reuse_at), new_below: Number(kind.new_below), terms: [] }]));
-  // A page the door refuses as too large (a meaning vector is about 15 KB as text) is asked again as half as many rows, down to one
-  // row, and the smaller size is kept for the pages after it; a page shorter than asked ends the table.
-  let size = PAGE;
-  for (let offset = 0; ; offset += size) {
-    let page;
-    for (;;) {
-      try {
-        page = await read({ database, pin, sql: `SELECT kind, term, says, aliases, from_text${vectors ? ', meaning::text AS meaning' : ''} FROM public."${table}" ORDER BY kind, term LIMIT ${size} OFFSET ${offset}` });
-        break;
-      } catch (error) {
-        if (!isTooLarge(error) || size < 2) throw error;
-        size = Math.ceil(size / 2);
-      }
-    }
+  for (let offset = 0; ; offset += PAGE) {
+    const page = await read({ database, pin, sql: `SELECT kind, term, says, aliases, from_text${vectors ? ', meaning::text AS meaning' : ''} FROM public."${table}" ORDER BY kind, term LIMIT ${PAGE} OFFSET ${offset}` });
     for (const row of page) {
       vocabularies[row.kind] ??= { terms: [] };
       vocabularies[row.kind].terms.push({ term: row.term, says: row.says, aliases: typeof row.aliases === 'string' ? JSON.parse(row.aliases) : row.aliases ?? [],
         from: row.from_text, ...(vectors ? { vector: vectorOf(row.meaning) } : {}) });
     }
-    if (page.length < size) break;
+    if (page.length < PAGE) break;
   }
   const meaning = typeof kinds[0]?.meaning === 'string' ? JSON.parse(kinds[0].meaning) : kinds[0]?.meaning ?? null;
   const lexicon = { kind: 'technique-vocabulary', meaning, vocabularies };

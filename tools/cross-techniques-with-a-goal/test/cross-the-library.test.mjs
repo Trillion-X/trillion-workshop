@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { crossTheLibrary, crossingRow, READING, sourceRows, writeRows } from '../do-work/cross-the-library.mjs';
+import { crossTheLibrary, crossingRow, READING, readRows, sourceRows, writeRows } from '../do-work/cross-the-library.mjs';
 import { stampOf } from '../do-work/describe-the-library.mjs';
 
 const folder = mkdtempSync(path.join(os.tmpdir(), 'cross-the-library-'));
@@ -154,43 +154,45 @@ test('a description is made once per change: a row whose stamp matches its words
   assert.equal(again.described.described.length, 0);
 });
 
-// A library of 1,296 rows with long fields (the shape of a content_devices table) read through a door that refuses an
-// answer over its size (reply_too_large) and a write of over 200 statements.
+// A library of 1,296 rows with long fields (the shape of a content_devices table).
 const wide = Array.from({ length: 1296 }, (_, at) => ({ id: `DV${at}`, device: `device ${at}`, what_it_does: 'x'.repeat(300), how_built: 'y'.repeat(3000), extra: 'z'.repeat(9000),
   mechanism: ['outcome preview'], operates_on: ['attention'], needs: [], produces: [], from_medium: 'video' }));
-const REPLY_LIMIT = 200_000;
 
-test('a source whose pages are too large is read in smaller pages, only the fields it needs, every row once', async () => {
+test('a source is read page by page, only the fields it needs, every row once', async () => {
   const asked = [];
-  const doorRead = async ({ sql }) => {
+  const read = async ({ sql }) => {
     asked.push(sql);
     const keys = [...sql.match(/ARRAY\[([^\]]*)\]/)[1].matchAll(/'(\w+)'/g)].map(match => match[1]);
     const [, limit, offset] = sql.match(/LIMIT (\d+) OFFSET (\d+)/).map(Number);
-    const page = wide.slice(offset, offset + limit).map(row => ({ row: Object.fromEntries(Object.entries(row).filter(([key]) => keys.includes(key))) }));
-    if (JSON.stringify(page).length > REPLY_LIMIT) throw new Error('the door refused: reply_too_large');
-    return page;
+    return wide.slice(offset, offset + limit).map(row => ({ row: Object.fromEntries(Object.entries(row).filter(([key]) => keys.includes(key))) }));
   };
-  const rows = await sourceRows({ database: 'owner_db', table: 'content_devices' }, { read: doorRead });
+  const rows = await sourceRows({ database: 'owner_db', table: 'content_devices' }, { read });
   assert.equal(rows.length, 1296);
   assert.deepEqual(rows.map(row => row.id), wide.map(row => row.id), 'every row once, in order');
   assert.ok(rows.every(row => !('extra' in row) && !('how_built' in row)), 'fields the reading does not need are not read');
   assert.ok(asked.every(sql => !sql.includes('to_jsonb(t) AS row')), 'no page reads whole rows');
-  // Even with whole rows the size is the door's: a page that is too large at one row is an error, not a loop.
-  await assert.rejects(sourceRows({ database: 'owner_db', table: 'content_devices' }, { read: async () => { throw new Error('reply_too_large'); } }), /reply_too_large/);
 });
 
-test('a page too large is not asked again as the same page, and the smaller size is kept for the pages after it', async () => {
-  const sizes = [];
-  const doorRead = async ({ sql }) => {
-    const [, limit, offset] = sql.match(/LIMIT (\d+) OFFSET (\d+)/).map(Number);
-    sizes.push(limit);
-    if (limit > 100) throw new Error('reply_too_large');
-    return wide.slice(offset, offset + limit).map(row => ({ row: { id: row.id } }));
-  };
-  const rows = await sourceRows({ database: 'owner_db', table: 'content_devices' }, { read: doorRead });
-  assert.equal(rows.length, 1296);
-  assert.deepEqual(sizes.slice(0, 4), [400, 200, 100, 100]);
-  assert.ok(sizes.slice(2).every(size => size === 100));
+test('with an sql_reader the SQL goes to it directly with the tool\'s own input, a model call still goes through the command, and a big reply comes whole', async () => {
+  const { directSql } = await import('../do-work/direct-sql.mjs');
+  const reader = path.join(folder, 'reader.mjs');
+  writeFileSync(reader, `let text = ''; for await (const chunk of process.stdin) text += chunk;
+const given = JSON.parse(text);
+if (given.statements) { process.stdout.write(JSON.stringify({ result: { rows: [], saw: given } })); }
+else { process.stdout.write('login line\\n' + JSON.stringify({ result: { rows: Array.from({ length: 3000 }, (_, at) => ({ id: at, pad: 'p'.repeat(1000), sql: given.sql, database: given.database })) } })); }`);
+  const viaCommand = [];
+  const run = directSql(async (args, input) => { viaCommand.push([args, input]); return { result: { text: 'model' } }; }, { argv: [process.execPath, reader] });
+  const rows = await readRows({ database: 'owner_db', sql: 'SELECT 1' }, run);
+  assert.equal(rows.length, 3000, 'a 3 MB reply is not refused');
+  assert.equal(rows[0].database, 'owner_db');
+  assert.equal(rows[0].sql, 'SELECT 1');
+  const wrote = await writeRows({ database: 'owner_db', statements: [{ sql: 'UPDATE t SET a = 1' }] }, run);
+  assert.equal(wrote.saw.then, 'commit');
+  assert.equal(wrote.saw.statements.length, 1);
+  assert.deepEqual(await run(['run-a-tool', 'tool:ask-a-model', '-'], { messages: [] }), { result: { text: 'model' } });
+  assert.equal(viaCommand.length, 1, 'only the model call went through the command');
+  assert.throws(() => directSql(run, { argv: 'python' }), /sql_reader is/);
+  assert.equal(directSql(run, null), run, 'with no reader the command road is unchanged');
 });
 
 test('a write of more than 200 statements goes 200 at a time, each batch committed, in order', async () => {
