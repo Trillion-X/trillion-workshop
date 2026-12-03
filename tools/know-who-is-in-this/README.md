@@ -1,13 +1,17 @@
 # tools/know-who-is-in-this/
 
-Tells who is in a recording or a picture, from voices and faces the person enrolled with consent: enrol a voice or face, name who said each stretch of a recording, and find and name the faces in a picture or video. It measures with the models `tools/media-composition` already holds and keeps no second copy of them. A recording alone is heard through `tools/audio-transcription`'s existing Whisper chooser; an existing timed transcript can be supplied instead. Nothing is named unless the person enrolled and agreed.
+Tells who is in a recording or a picture, from voices and faces the person enrolled with consent: enrol a voice or face, name who said each stretch of a recording, and find and name the faces in a picture or video. It measures with one model for each job, chosen by measurement (see Models); it holds no second voice or face model. A recording alone is heard through `tools/audio-transcription`'s existing Whisper chooser; an existing timed transcript can be supplied instead. Nothing is named unless the person enrolled and agreed.
 
 ## Files
 
 | File | Purpose |
 |------|---------|
 | `read-data/who_is_in.py` | Pure, standard library only: the consent check, the print record, who a voice or face is (named only when one enrolled person is clearly the closest, else every person it could be, else nobody), naming the voices of a recording with unknown voices that keep their number through a listening, joining stretches into turns, naming faces. |
-| `do-work/measure.py` | Loads media-composition's `find-recurring-voices.py` (CAM++ voice vectors, speech windows) and `blur-faces-not-agreed.py` (YuNet, SFace). For a recording without a transcript, decodes a bounded temporary WAV and calls audio-transcription's existing `whisper_here.py`; removes that WAV on success or failure. |
+| `do-work/measure.py` | Voice vectors (wespeaker ResNet34, 256 numbers, through pyannote.audio) and face prints (`arcface.py`, 512 numbers). For a recording without a transcript, decodes a bounded temporary WAV and calls audio-transcription's existing `whisper_here.py`; removes that WAV on success or failure. |
+| `do-work/arcface.py` | SCRFD finds faces, ArcFace w600k_r50 (insightface's buffalo_l pack, folder `BUFFALO_L`) makes the print. |
+| `do-work/keyframes.py` | One keyframe of an H.264 MP4 or MOV read by its own byte range (the moov index first): about 2-4 MB a 4K frame, where `ffmpeg -ss` over the stream read about 37 MB. H.265 files answer None and are seeked with ffmpeg (about 6-9 MB a 1080p frame). |
+| `do-work/who-in-recording.py` | Who is in one recording of Files, by byte ranges only over the shared files-stream: speaker turns named by voice, faces named per keyframe, unknown voices and faces keeping a stable number (`voice-N`, `face-N`) in the private prints folder. Never answers a print's numbers. A low score is not guessed: it answers Unsure with the people it could be. |
+| `do-work/backfill-who-is-in-this.py` | Runs the above over every already transcribed recording, two at a time, pausing above a connection count, resumable, within a byte budget, keeping `facts.who_is_in_this` on each recording's row and each stretch's speaker. Table names come only from its request (the owner's `where_each_kind_lives` rows). |
 | `do-work/enrol-a-print.py` | `tool:enrol-a-voice-or-face`. Refuses without consent words or a known kind before it measures anything. |
 | `do-work/who-is-in-this.py` | `tool:who-is-in-this`. A recording and optional timed transcript in, who said each turn out, plus the listening's listening-voices record. Explicit invalid transcripts refuse before model loading; empty hearing creates no voice or record. |
 | `do-work/find-faces.py` | `tool:find-faces`. Faces of a picture or video with their place and who they are. Changes no file. |
@@ -37,9 +41,17 @@ Tells who is in a recording or a picture, from voices and faces the person enrol
 
 `workflow:keep-who-appeared-in-a-recording` is how it is filled: `tool:who-is-in-this` and `tool:find-faces` (which change no file) answer, `tool:keep-who-appeared` answers the rows to keep, and `workflow:find-where-someone-appeared` reads it back (the person's own store; its row was deleted, see `tools/workflows/recipes/find-where-someone-appeared.json`).
 
+## Models (chosen by measurement, Dec 3 2026)
+
+One model for each job, so a print has one source. Voice: wespeaker ResNet34 against CAM++ (3D-Speaker), on 18 speaker voices from 17 real phone clips (9 of the owner, 9 of others, split by a wespeaker reference voice, so the margin favours wespeaker a little): same-person cosine 0.83 mean, 0.70 lowest, other people 0.50 highest for wespeaker (d' 6.4); 0.83, 0.74 and 0.59 for CAM++ (d' 5.4). The order held on two solo clips (0.85 against 0.82). Face: ArcFace against SFace on 78 faces from the same clips and 93 consented photos: ArcFace's lowest same-person score 0.23 against 0.24 highest for others (faces under 40 px), SFace's lowest -0.01 against 0.45; on the 93 photos ArcFace separated the owner (lowest 0.50) from every other cluster (highest 0.14). The wider tool image of CAM++, YuNet and SFace (tools/media-composition) is still the blurring tool's own; this tool does not use it.
+
+## Turned faces are nobody
+
+A face turned down, up or away is named nobody: `who_is_in.facing` reads the five landmarks (eye-to-mouth height 0.85-1.6 eye widths, nose 0.40-0.60 of the way down, nose off-centre at most 0.5 eye widths; `face_height_between`, `nose_between`, `turned_at_most` in `FACE_RULES`). Such a face is answered `Someone (turned away)` with `turned: true`, takes no `face-N` number, and is never compared with a print. Measured on 4 s keyframes of one phone clip and a second clip: the owner's facing faces passed, and the other man's head-down and side-on frames were refused, so a wrong name from a bad angle cannot happen; some good faces at the edge are lost as unknown, by design.
+
 ## Calibration
 
-The thresholds are inputs (`rules`), with starting values in `read-data/who_is_in.py` (`VOICE_RULES`, `FACE_RULES`): a voice counts as a person from 0.72 cosine, a face from 0.363, the best must lead the next person by 0.05, and a possibility is listed from 0.55 (voices) or 0.25 (faces). They are written for CAM++ and SFace prints and have not been calibrated on anyone's own consented clips. Calibrate before relying on a name: enrol each person from a few consented clips, run `tool:who-is-in-this` on held-out clips of each of them and of strangers, and set the thresholds where wrong names stop. Tests here use made-up vectors only; no real person's voice or face is in this repository.
+The thresholds are inputs (`rules`), with starting values in `read-data/who_is_in.py` (`VOICE_RULES`, `FACE_RULES`): a voice counts as a person from 0.62 cosine, a face from 0.45, the best must lead the next person by 0.05, and a possibility is listed from 0.52 (voices) or 0.30 (faces); a face under 28 px in a 1920 px picture is not named. They were set from measurements (see Models) and should be checked again on each new person:  enrol each person from a few consented clips, run `tool:who-is-in-this` on held-out clips of each of them and of strangers, and set the thresholds where wrong names stop. Tests here use made-up vectors only; no real person's voice or face is in this repository.
 
 ## Not yet
 

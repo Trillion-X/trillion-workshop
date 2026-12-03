@@ -27,7 +27,7 @@ measure = load("recording_measure", ROOT / "do-work/measure.py")
 class RecordingComposition(unittest.TestCase):
     def setUp(self):
         self.segments = [{"start": 1.25, "end": 4.75, "text": "Actual adapter words."}]
-        self.vector = [1.0] + [0.0] * 191
+        self.vector = [1.0] + [0.0] * 255
         self.measuring = SimpleNamespace(transcript_segments=Mock(return_value=self.segments),
                                          voice_vectors=Mock(return_value=[self.vector]))
         self.modules = patch.dict(sys.modules, {"measure": self.measuring})
@@ -99,7 +99,7 @@ class SharedTranscriptionAdapter(unittest.TestCase):
     def setUp(self):
         self.pcm = np.array([0, 1200, -2300, 32767, -32768], dtype="<i2")
         self.audio_from = Mock(return_value=self.pcm)
-        self.voices = patch.object(measure, "voices", return_value=SimpleNamespace(audio_from=self.audio_from))
+        self.voices = patch.object(measure, "audio_from", self.audio_from)
         self.voices.start()
         self.addCleanup(self.voices.stop)
         self.recordings = []

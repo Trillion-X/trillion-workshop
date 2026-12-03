@@ -1,9 +1,8 @@
 """The measuring the three know-who-is-in-this scripts share: a voice vector for a stretch of a recording and a face
-vector for a face in a picture. The CAM++ voice model and the YuNet and SFace face models are the ones
-tools/media-composition already holds (find-recurring-voices.py, blur-faces-not-agreed.py); this file loads those
-scripts and calls them, so the models and their preparation exist once. The container mounts media-composition's
-do-work folder beside this tool's folder (the same two levels up that audio-transcription is found by); MEDIA_COMPOSITION_WORK
-names another place for running by hand.
+vector for a face in a picture. One model for each job, chosen by measurement on real consented clips (Dec 3 2026, README):
+the wespeaker ResNet34 voice model (256 numbers, through pyannote.audio, the pyannote/wespeaker-voxceleb-resnet34-LM weights)
+and insightface's ArcFace w600k_r50 face model with its SCRFD detector (512 numbers, arcface.py). The speech-hearing
+(Whisper chooser) stays audio-transcription's.
 """
 
 from __future__ import annotations
@@ -30,23 +29,19 @@ def module(file: str, name: str, folder: str = WORK):
     return loaded
 
 
-def voices():
-    return module("find-recurring-voices.py", "find_recurring_voices")
 
-
-def faces():
-    return module("blur-faces-not-agreed.py", "blur_faces_not_agreed")
+def audio_from(path: str, seconds: float, start: float = 0.0) -> np.ndarray:
+    """Mono 16 kHz audio of a recording as int16 numbers, `seconds` long from `start`, decoded by ffmpeg."""
+    ran = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(start), "-t", str(seconds), "-i", path, "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"],
+                         capture_output=True, check=True)
+    return np.frombuffer(ran.stdout, dtype="<i2")
 
 
 def transcript_segments(path: str, seconds: int) -> list[dict]:
-    """Hear the bounded recording through audio-transcription's existing Whisper chooser.
-
-    Engine/model failures remain failures. The temporary WAV is removed on every outcome; no transcript or timing
-    is invented here. Inference runs here, while the selected provider may fetch its public model weights.
-    """
+    """Hear the bounded recording through audio-transcription's existing Whisper chooser (see the README)."""
     folder = os.environ.get("AUDIO_TRANSCRIPTION_WORK", os.path.join(os.path.dirname(__file__), "..", "..", "audio-transcription", "do-work"))
     transcriber = module("whisper_here.py", "speaker_audio_transcription", folder)
-    audio = voices().audio_from(path, seconds)
+    audio = audio_from(path, seconds)
     with tempfile.TemporaryDirectory(prefix="speaker-transcript-") as temporary:
         recording = os.path.join(temporary, "recording.wav")
         with wave.open(recording, "wb") as output:
@@ -60,36 +55,55 @@ def transcript_segments(path: str, seconds: int) -> list[dict]:
     return heard["segments"]
 
 
+_voice_model = None
+
+
+def voice_model():
+    """The wespeaker voice model, loaded once."""
+    global _voice_model
+    if _voice_model is None:
+        from pyannote.audio import Inference, Model
+        _voice_model = Inference(Model.from_pretrained("pyannote/wespeaker-voxceleb-resnet34-LM"), window="whole")
+    return _voice_model
+
+
+def embed(samples: np.ndarray):
+    """The 256-number voice print of float32 samples (16 kHz), unit length, or None when under one second."""
+    if len(samples) < RATE:
+        return None
+    import torch
+    vector = np.asarray(voice_model()({"waveform": torch.from_numpy(samples.astype(np.float32))[None], "sample_rate": RATE}), dtype=np.float64)
+    return vector / np.linalg.norm(vector)
+
+
 def voice_vectors(path: str, spans: list[dict], seconds: int, model_path: str | None = None) -> list[list[float] | None]:
-    """One 192-number vector per span (None when the span is too short to measure), from the recording at `path`."""
-    import onnxruntime as ort
-    heard = voices()
-    session = ort.InferenceSession(model_path or heard.MODEL, providers=["CPUExecutionProvider"])
-    audio = heard.audio_from(path, seconds)
+    """One 256-number vector per span (None when the span is under a second), from the recording at `path`."""
+    audio = audio_from(path, seconds)
     out = []
     for span in spans:
         piece = audio[int(float(span["start"]) * RATE):int(float(span["end"]) * RATE)]
-        vector = heard.embed(session, piece.astype(np.float32) / 32768.0) if len(piece) else None
+        vector = embed(piece.astype(np.float32) / 32768.0) if len(piece) else None
         out.append(None if vector is None else vector.tolist())
     return out
 
 
+def speech_windows(audio: np.ndarray, window: float = 4.0, loud: float = 0.01) -> list[tuple[int, int]]:
+    """Windows of `window` seconds that hold speech, found by their loudness (a recording of one person talking)."""
+    size = int(window * RATE)
+    return [(i, i + size) for i in range(0, len(audio) - size + 1, size)
+            if float(np.sqrt(np.mean((audio[i:i + size].astype(np.float32) / 32768.0) ** 2))) >= loud]
+
+
 def speech_vectors(path: str, seconds: int, model_path: str | None = None) -> list[list[float]]:
-    """One vector per window of speech (the voice activity windows find-recurring-voices uses) in a recording that holds
-    one person talking, for enrolling that voice."""
-    import onnxruntime as ort
-    heard = voices()
-    session = ort.InferenceSession(model_path or heard.MODEL, providers=["CPUExecutionProvider"])
-    audio = heard.audio_from(path, seconds)
-    vectors = (heard.embed(session, audio[first:last].astype(np.float32) / 32768.0) for first, last in heard.speech_windows(audio))
+    """One vector per window of speech in a recording that holds one person talking, for enrolling that voice."""
+    audio = audio_from(path, seconds)
+    vectors = (embed(audio[first:last].astype(np.float32) / 32768.0) for first, last in speech_windows(audio))
     return [vector.tolist() for vector in vectors if vector is not None]
 
 
 def face_finder(models: dict | None = None):
     """The detector and recognizer, loaded once: finder.find(rgb) and finder.print_of(rgb, face)."""
-    blur = faces()
-    paths = {**blur.MODELS, **(models or {})}
-    return blur.Faces(paths["detector"], paths["recognizer"])
+    return module("arcface.py", "know_who_arcface", os.path.dirname(os.path.abspath(__file__))).Faces(models)
 
 
 def picture(path: str) -> np.ndarray:
@@ -98,8 +112,9 @@ def picture(path: str) -> np.ndarray:
 
 def video_pictures(path: str, every_seconds: float):
     """(second, RGB picture) every `every_seconds` of a video, read with ffmpeg."""
-    blur = faces()
-    width, height, _, _ = blur.probe(path)
+    shown = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", path],
+                           capture_output=True, text=True, check=True).stdout.strip().split(",")
+    width, height = int(shown[0]), int(shown[1])
     size = width * height * 3
     reader = subprocess.Popen(["ffmpeg", "-v", "error", "-i", path, "-vf", f"fps=1/{every_seconds}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                               stdout=subprocess.PIPE)

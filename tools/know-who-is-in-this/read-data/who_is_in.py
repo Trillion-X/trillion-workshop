@@ -19,13 +19,15 @@ import math
 import re
 from datetime import datetime, timezone
 
-KINDS = {"voice": {"record": "voice-print", "size": 192}, "face": {"record": "face-print", "size": 128}}
+KINDS = {"voice": {"record": "voice-print", "size": 256}, "face": {"record": "face-print", "size": 512}}
 
-# Starting values for the 192-number CAM++ voice print and the 128-number SFace face print. They have not been
-# calibrated on a person's own consented clips; the README says how.
-VOICE_RULES = {"shortest_seconds": 1.0, "person_at_least": 0.72, "sure_by": 0.05, "maybe_at_least": 0.55,
-               "same_unknown_at_least": 0.72, "same_in_piece_at_least": 0.72, "new_voice_shortest_seconds": 2.5}
-FACE_RULES = {"person_at_least": 0.363, "sure_by": 0.05, "maybe_at_least": 0.25}
+# Values for the 256-number wespeaker voice print and the 512-number ArcFace face print (the two models chosen by
+# measurement, Dec 3 2026: see the README). Voice: one person's clips scored 0.70 to 1.0 against each other and other
+# people 0.50 or less. Face: faces narrower than 28 px (in a 1920 px picture) are not named.
+VOICE_RULES = {"shortest_seconds": 1.0, "person_at_least": 0.62, "sure_by": 0.05, "maybe_at_least": 0.52,
+               "same_unknown_at_least": 0.62, "same_in_piece_at_least": 0.62, "new_voice_shortest_seconds": 2.5}
+FACE_RULES = {"person_at_least": 0.45, "sure_by": 0.05, "maybe_at_least": 0.30, "same_unknown_at_least": 0.45, "smallest_face_px": 28,
+              "face_height_between": [0.85, 1.6], "nose_between": [0.40, 0.60], "turned_at_most": 0.5}
 WORDS = {"unknown": "Someone ({voice})", "unsure": "Unsure ({names}?)", "or": "or"}
 
 
@@ -248,6 +250,32 @@ def speakers_of(segments, answers, join_within_seconds=2.0, words=None):
     return [{"start": t["start"], "end": t["end"], "who": speaker_label(t, words), "person": t["who"]["id"] if t["who"] else None, "me": bool(t["who"] and t["who"]["me"]),
              "voice": t["voice"], "score": t["score"], **({"unsure": [p["name"] for p in t["unsure"]]} if t["unsure"] else {}),
              "text": t["text"]} for t in turns]
+
+
+def facing(landmarks, rules=None):
+    """True when the face looks at the camera, from its five landmarks (two eyes, nose, two mouth corners; ten numbers).
+    A face turned down, up or away answers False: its print is not trustworthy, so it is named nobody. Measured on a phone
+    clip of the owner: facing faces gave eye-to-mouth height 0.97-1.5 eye widths, nose 0.46-0.56 of the way down, nose
+    off-centre under 0.5 eye widths; the other faces of the clip, at angles, fell outside all three."""
+    rules = {**FACE_RULES, **(rules or {})}
+    if landmarks is None or len(landmarks) < 10:
+        return False
+    (lx, ly), (rx, ry), (nx, ny), (ax, ay), (bx, by) = [(float(landmarks[i]), float(landmarks[i + 1])) for i in range(0, 10, 2)]
+    wx, wy = rx - lx, ry - ly
+    width = (wx * wx + wy * wy) ** 0.5
+    if width <= 0:
+        return False
+    ux, uy = wx / width, wy / width
+    vx, vy = -uy, ux
+    ex, ey = (lx + rx) / 2, (ly + ry) / 2
+    height = ((ax + bx) / 2 - ex) * vx + ((ay + by) / 2 - ey) * vy
+    if height <= 0:
+        return False
+    nose = ((nx - ex) * vx + (ny - ey) * vy) / height
+    side = ((nx - lx) * ux + (ny - ly) * uy) / width - 0.5
+    lo, hi = rules["face_height_between"]
+    nlo, nhi = rules["nose_between"]
+    return lo <= height / width <= hi and nlo <= nose <= nhi and abs(side) <= rules["turned_at_most"]
 
 
 def name_faces(vectors, prints, rules=None):

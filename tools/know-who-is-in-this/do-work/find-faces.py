@@ -40,9 +40,10 @@ def main():
     out = []
     for at, rgb in pictures:
         found = finder.find(rgb)
-        named = who_is_in.name_faces([finder.print_of(rgb, face).tolist() for face in found], prints, request.get("rules"))
-        for face, answer in zip(found, named):
-            out.append({"at": at, "box": [round(float(x), 1) for x in face[:4]], "found": round(float(face[4]), 3), **answer})
+        looks = [who_is_in.facing([float(v) for v in face[5:15]], request.get("rules")) for face in found]
+        named = who_is_in.name_faces([finder.print_of(rgb, face).tolist() if look else None for face, look in zip(found, looks)], prints, request.get("rules"))
+        for face, answer, look in zip(found, named, looks):
+            out.append({"at": at, "box": [round(float(x), 1) for x in face[:4]], "found": round(float(face[4]), 3), "turned": not look, **answer})
     print(json.dumps({"faces": out}, separators=(",", ":")))
 
 

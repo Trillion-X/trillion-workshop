@@ -14,7 +14,7 @@ AXIS = {"ann": 0, "bo": 1, "cy": 2, "di": 3}
 RNG = random.Random(7)
 
 
-def sample(person, size=192, noise=0.03, between=None):
+def sample(person, size=256, noise=0.03, between=None):
     """One measurement of a made-up person: their axis, or a mix of two axes, plus noise."""
     vector = [RNG.uniform(-noise, noise) for _ in range(size)]
     for axis, weight in ((AXIS[person], 1.0),) if between is None else ((AXIS[person], 1 - between[1]), (AXIS[between[0]], between[1])):
@@ -22,7 +22,7 @@ def sample(person, size=192, noise=0.03, between=None):
     return w.unit(vector)
 
 
-def enrolled(name, kind="voice", me=False, size=192, **more):
+def enrolled(name, kind="voice", me=False, size=256, **more):
     spec = w.KINDS[kind]
     record = w.print_record(kind, name, [sample(name.lower(), size), sample(name.lower(), size)], "She said yes on the call", me=me, **more)
     assert record["type"] == spec["record"]
@@ -49,9 +49,9 @@ class Enrolment(unittest.TestCase):
         with self.assertRaises(w.Refused):
             w.print_record("voice", "Ann", [sample("ann", size=10)], "yes")
         with self.assertRaises(w.Refused):
-            w.print_record("voice", "Ann", [[0.0] * 192], "yes")
+            w.print_record("voice", "Ann", [[0.0] * 256], "yes")
         with self.assertRaises(w.Refused):
-            w.print_record("voice", "Ann", [[float("nan")] * 192], "yes")
+            w.print_record("voice", "Ann", [[float("nan")] * 256], "yes")
 
     def test_a_second_enrolment_extends_the_person_and_keeps_every_consent(self):
         first = w.print_record("voice", "Ann Lee", [sample("ann")], "Said yes in the standup", me=True)
@@ -63,16 +63,16 @@ class Enrolment(unittest.TestCase):
         self.assertEqual(len(first["value"]["samples"]), 1, "the earlier record value is not changed")
 
     def test_a_face_print_is_a_different_kind_of_a_different_size(self):
-        record = w.print_record("face", "Bo", [sample("bo", 128)], "Agreed to be recognised, in writing")
+        record = w.print_record("face", "Bo", [sample("bo", 512)], "Agreed to be recognised, in writing")
         self.assertEqual(record["type"], "face-print")
         with self.assertRaises(w.Refused):
-            w.print_record("face", "Bo", [sample("bo", 192)], "yes")
+            w.print_record("face", "Bo", [sample("bo", 256)], "yes")
 
     def test_a_heard_voice_enrols_under_every_label_it_was_heard_under(self):
         session = {"unknown": [{"id": "voice-1", "mean": sample("cy"), "also": ["voice-3"]}], "made": 3}
         mean, labels = w.heard_voice_as_sample(session, "voice-3")
         self.assertEqual(labels, ["voice-1", "voice-3"])
-        self.assertEqual(len(mean), 192)
+        self.assertEqual(len(mean), 256)
         with self.assertRaises(w.Refused):
             w.heard_voice_as_sample(session, "voice-9")
 
@@ -177,11 +177,32 @@ class Turns(unittest.TestCase):
 
 class Faces(unittest.TestCase):
     def test_a_face_is_named_by_the_same_rule_and_a_missing_vector_is_nobody(self):
-        prints = [enrolled("Ann", "face", size=128), enrolled("Bo", "face", size=128)]
-        named = w.name_faces([sample("ann", 128), sample("cy", 128), None], prints)
+        prints = [enrolled("Ann", "face", size=512), enrolled("Bo", "face", size=512)]
+        named = w.name_faces([sample("ann", 512), sample("cy", 512), None], prints)
         self.assertEqual(named[0]["who"]["name"], "Ann")
         self.assertIsNone(named[1]["who"])
         self.assertEqual(named[2], {"who": None, "score": None, "unsure": []})
+
+
+class Facing(unittest.TestCase):
+    FRONT = [38.3, 51.7, 73.5, 51.5, 56.0, 71.7, 41.5, 92.4, 70.7, 92.2]
+
+    def test_a_face_looking_at_the_camera_is_trusted(self):
+        self.assertTrue(w.facing(self.FRONT))
+
+    def test_a_face_turned_down_or_away_is_not(self):
+        down = [38.3, 60.0, 73.5, 59.8, 56.0, 78.0, 41.5, 84.0, 70.7, 83.8]       # mouth rises toward the eyes, nose sinks toward the mouth
+        away = [38.3, 51.7, 73.5, 51.5, 80.0, 71.7, 41.5, 92.4, 70.7, 92.2]        # nose far off centre
+        for landmarks in (down, away, None, [0.0] * 10, self.FRONT[:6]):
+            self.assertFalse(w.facing(landmarks))
+
+    def test_a_tilted_head_that_still_faces_the_camera_is_trusted(self):
+        import math
+        c, s = math.cos(0.3), math.sin(0.3)
+        tilted = []
+        for x, y in zip(self.FRONT[0::2], self.FRONT[1::2]):
+            tilted += [c * x - s * y, s * x + c * y]
+        self.assertTrue(w.facing(tilted))
 
 
 if __name__ == "__main__":

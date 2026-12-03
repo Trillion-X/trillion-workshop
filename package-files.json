@@ -4394,6 +4394,7 @@
   {
    "package": "know-who-is-in-this",
    "paths": [
+    "do-work/arcface.py",
     "do-work/measure.py",
     "do-work/who-is-in-this.py",
     "read-data/who_is_in.py"
@@ -6307,6 +6308,7 @@
   {
    "package": "know-who-is-in-this",
    "paths": [
+    "do-work/arcface.py",
     "do-work/measure.py",
     "do-work/who-is-in-this.py",
     "read-data/who_is_in.py"
@@ -16154,6 +16156,7 @@
    "paths": [
     "do-work/enrol-a-print.py",
     "do-work/find-faces.py",
+    "do-work/arcface.py",
     "do-work/measure.py",
     "do-work/who-is-in-this.py",
     "read-data"
@@ -17755,6 +17758,7 @@
    "paths": [
     "do-work/enrol-a-print.py",
     "do-work/find-faces.py",
+    "do-work/arcface.py",
     "do-work/measure.py",
     "do-work/who-is-in-this.py",
     "read-data"
@@ -25775,6 +25779,7 @@
   {
    "package": "know-who-is-in-this",
    "paths": [
+    "do-work/arcface.py",
     "do-work/measure.py",
     "do-work/who-is-in-this.py",
     "read-data/who_is_in.py"
@@ -36317,6 +36322,7 @@
   {
    "package": "know-who-is-in-this",
    "paths": [
+    "do-work/arcface.py",
     "do-work/measure.py",
     "do-work/who-is-in-this.py",
     "read-data/who_is_in.py"
@@ -71346,6 +71352,7 @@
    "paths": [
     "do-work/enrol-a-print.py",
     "do-work/find-faces.py",
+    "do-work/arcface.py",
     "do-work/measure.py",
     "do-work/who-is-in-this.py",
     "read-data"
