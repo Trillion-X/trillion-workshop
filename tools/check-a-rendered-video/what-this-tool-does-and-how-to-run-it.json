@@ -486,13 +486,14 @@
             "clone the Workshop repository (package.json repository.url)",
             "python3 -m pip install -U numpy soundfile",
             "brew install ffmpeg",
-            "python3 -m pip install -U mlx-whisper   # Apple silicon only; or give --reader, a command that prints the words of a wav"
+            "uv venv --python 3.12 ~/.local/share/tool-environments/audio-transcription",
+            "uv pip install --python ~/.local/share/tool-environments/audio-transcription/bin/python -r tools/audio-transcription/hearing/requirements.txt"
           ],
           "run": "python3 tools/check-a-rendered-video/do-work/check_plan_cuts.py --plans {input} --words-folder {words_folder} --report {output} --settings {settings}",
           "needs": [
             "python",
             "ffmpeg",
-            "a speech reader: mlx-whisper on Apple silicon, or a command given with --reader"
+            "the audio-transcription tool environment, or a command given with --reader"
           ],
           "files": {
             "package_files": [
@@ -503,6 +504,15 @@
                   "do-work/speech_reading.py"
                 ],
                 "at": "/opt/check-a-rendered-video"
+              },
+              {
+                "package": "audio-transcription",
+                "paths": [
+                  "do-work/tool_python.py",
+                  "do-work/whisper_here.py",
+                  "hearing"
+                ],
+                "at": "/opt/audio-transcription"
               },
               {
                 "package": "assemble-a-plan-into-a-cut",
@@ -763,13 +773,14 @@
             "clone the Workshop repository (package.json repository.url)",
             "python3 -m pip install -U numpy soundfile",
             "brew install ffmpeg",
-            "python3 -m pip install -U mlx-whisper   # Apple silicon only; or give --reader, a command that prints the words of a wav"
+            "uv venv --python 3.12 ~/.local/share/tool-environments/audio-transcription",
+            "uv pip install --python ~/.local/share/tool-environments/audio-transcription/bin/python -r tools/audio-transcription/hearing/requirements.txt"
           ],
           "run": "python3 tools/check-a-rendered-video/do-work/check_cut_speech.py --cut {input} --timeline {timeline} --work {output} --kinds {kinds} --frames {frames}",
           "needs": [
             "python",
             "ffmpeg",
-            "a speech reader: mlx-whisper on Apple silicon, or a command given with --reader"
+            "the audio-transcription tool environment, or a command given with --reader"
           ],
           "files": {
             "package_files": [
@@ -780,6 +791,15 @@
                   "do-work/speech_reading.py"
                 ],
                 "at": "/opt/check-a-rendered-video"
+              },
+              {
+                "package": "audio-transcription",
+                "paths": [
+                  "do-work/tool_python.py",
+                  "do-work/whisper_here.py",
+                  "hearing"
+                ],
+                "at": "/opt/audio-transcription"
               }
             ]
           },

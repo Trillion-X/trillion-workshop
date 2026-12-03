@@ -78,15 +78,21 @@ def segments_of(words):
     return out
 
 
-def hear(audio, model="auto", language=None, work_dir=None):
-    """one recording through the hearing road, in mlx_whisper's shape plus the road's model and engine"""
+def hear(audio, model="auto", language=None, work_dir=None, *, allow_silence=False):
+    """Hear one recording. A checker may treat a silent track as an empty read so it can report missing words."""
     import sys
     import tempfile
     if HEARING not in sys.path:
         sys.path.insert(0, HEARING)
     from hearing.footage import transcribe as T
     with tempfile.TemporaryDirectory(dir=work_dir) as tmp:
-        heard, _ = T.transcribe(str(audio), model=model, language=language, edit_dir=tmp, out_path=os.path.join(tmp, "heard.json"))
+        out = os.path.join(tmp, "heard.json")
+        try:
+            heard, _ = T.transcribe(str(audio), model=model, language=language, edit_dir=tmp, out_path=out)
+        except T.SilentTrackError:
+            if not allow_silence:
+                raise
+            return {"text": "", "language": language, "model": model, "engine": "hearing:silence", "segments": []}
     return {"text": heard.get("text", ""), "language": heard.get("language"), "model": heard.get("model"),
             "engine": "hearing:" + str(heard.get("engine") or heard.get("model")), "segments": segments_of(heard.get("words") or [])}
 

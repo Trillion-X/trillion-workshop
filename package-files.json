@@ -7695,6 +7695,30 @@
     "do-work/speech_reading.py"
    ],
    "at": "/opt/check-a-rendered-video"
+  },
+  {
+   "package": "audio-transcription",
+   "paths": [
+    "do-work/tool_python.py",
+    "do-work/whisper_here.py",
+    "hearing"
+   ],
+   "at": "/opt/audio-transcription"
+  },
+  {
+   "packages": [
+    "blake3",
+    "coloredlogs",
+    "flatbuffers",
+    "humanfriendly",
+    "mpmath",
+    "numpy",
+    "onnxruntime",
+    "packaging",
+    "protobuf",
+    "sympy"
+   ],
+   "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
   }
  ],
  "tool:check-a-destination-is-honest": [
@@ -9211,6 +9235,30 @@
     "pillow"
    ],
    "at": "/opt/check-a-rendered-video/do-work/rendercheck/checks"
+  },
+  {
+   "package": "audio-transcription",
+   "paths": [
+    "do-work/tool_python.py",
+    "do-work/whisper_here.py",
+    "hearing"
+   ],
+   "at": "/opt/audio-transcription"
+  },
+  {
+   "packages": [
+    "blake3",
+    "coloredlogs",
+    "flatbuffers",
+    "humanfriendly",
+    "mpmath",
+    "numpy",
+    "onnxruntime",
+    "packaging",
+    "protobuf",
+    "sympy"
+   ],
+   "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
   }
  ],
  "tool:check-every-claim-against-its-facts-and-sources": [],

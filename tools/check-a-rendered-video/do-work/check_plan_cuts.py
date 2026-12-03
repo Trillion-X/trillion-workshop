@@ -38,7 +38,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[1] / 'assemble-a-plan-into-a-cut' / 'read-data')]
 
 import spans  # noqa: E402   the cutter's span lookup: tool:assemble-a-plan-into-a-cut, packed by this row
-from speech_reading import add_reader_options, cut_audio, reader_of, words  # noqa: E402
+from speech_reading import add_reader_options, cut_audio, reader_of, use_hearing_python, words  # noqa: E402
 
 
 def question_evidence(settings):
@@ -152,4 +152,5 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
+    use_hearing_python()
     sys.exit(main())

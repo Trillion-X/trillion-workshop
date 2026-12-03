@@ -31,6 +31,9 @@ test('each row runs its script from this folder and packs what the script import
     for (const file of packed) assert.ok(existsSync(file), `${file} exists`);
     assert.ok(packed.includes(join(folder, script)), `${id} packs ${script}`);
     assert.ok(packed.includes(join(folder, 'do-work', 'speech_reading.py')), `${id} packs speech_reading.py`);
+    for (const path of ['do-work/tool_python.py', 'do-work/whisper_here.py', 'hearing']) {
+      assert.ok(packed.includes(join(tools, 'audio-transcription', path)), `${id} packs audio-transcription/${path}`);
+    }
   }
   const plan = rows.find(r => r.id === 'tool:check-each-cut-of-my-plans-by-ear');
   assert.ok(plan.invoke.files.package_files.some(spec => spec.package === 'assemble-a-plan-into-a-cut' && spec.paths.includes('read-data/spans.py')),

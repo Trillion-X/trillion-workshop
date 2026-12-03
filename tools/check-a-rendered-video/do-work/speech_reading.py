@@ -2,19 +2,36 @@
 words of a text as the checks compare them, and a stretch of a media file cut out as a 16 kHz mono wav.
 
 The reader is the person's choice: `--reader '["cmd", "arg", ...]'` runs that command with the wav added as its last argument and
-reads the text it prints; without it, mlx-whisper (Apple silicon) reads with `--model` and `--language`.
+reads the text it prints. Otherwise the audio-transcription tool reads with `--model` and `--language`.
 """
 import json
+import os
 import re
 import subprocess
+import sys
+from pathlib import Path
 
-DEFAULT_MODEL = 'mlx-community/whisper-large-v3-turbo'
+AUDIO_TRANSCRIPTION = Path(__file__).resolve().parents[2] / 'audio-transcription'
+sys.path.insert(0, str(AUDIO_TRANSCRIPTION / 'do-work'))
+import whisper_here  # noqa: E402
+from tool_python import tool_python  # noqa: E402
+
+DEFAULT_MODEL = 'auto'
+
+
+def use_hearing_python():
+    """Start the CLI with the audio-transcription environment so all WAVs share its loaded model."""
+    if any(arg == '--reader' or arg.startswith('--reader=') for arg in sys.argv[1:]):
+        return
+    python = tool_python()
+    if python != sys.executable:
+        os.execv(python, [python, '-I', *sys.argv])
 
 
 def add_reader_options(ap):
     ap.add_argument('--reader', help='a JSON list: the command that reads a wav (given as its last argument) and prints its words')
-    ap.add_argument('--model', default=DEFAULT_MODEL, help=f'the mlx-whisper model when no --reader is given (default {DEFAULT_MODEL})')
-    ap.add_argument('--language', help='the language mlx-whisper reads in (default: it detects)')
+    ap.add_argument('--model', default=DEFAULT_MODEL, help=f'the audio-transcription model when no --reader is given (default {DEFAULT_MODEL})')
+    ap.add_argument('--language', help='the language to hear (default: it detects)')
 
 
 def reader_of(args):
@@ -30,14 +47,18 @@ def reader_of(args):
                 raise SystemExit(f'the reader {argv[0]} failed on {wav}: {r.stderr.strip()[-400:]}')
             return r.stdout.strip()
         return read
-    try:
-        import mlx_whisper
-    except ImportError as e:
-        raise SystemExit('no reader: install mlx-whisper (Apple silicon) or give --reader, a command that prints the words of a wav') from e
+    model = whisper_here.hearing_model(args.model)
+    if model == 'auto' and args.model != 'auto':
+        raise SystemExit(f'unknown audio-transcription model {args.model!r}; give a supported model or use --reader')
 
     def read(wav):
-        options = {'language': args.language} if args.language else {}
-        return mlx_whisper.transcribe(str(wav), path_or_hf_repo=args.model, **options)['text'].strip()
+        try:
+            heard = whisper_here.hear(str(wav), model, args.language, work_dir=Path(wav).parent, allow_silence=True)
+            return heard['text'].strip()
+        except ImportError as error:
+            requirements = AUDIO_TRANSCRIPTION / 'hearing' / 'requirements.txt'
+            raise SystemExit(f'no hearing environment: install {requirements} in the audio-transcription tool environment, '
+                             'or give --reader, a command that prints the words of a WAV') from error
     return read
 
 

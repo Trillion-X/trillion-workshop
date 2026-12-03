@@ -718,6 +718,10 @@ def _cache_key(qh: str, track: int, engine: str, name: str, language: Optional[s
     return blake3(blob.encode()).hexdigest()[:24]
 
 
+class SilentTrackError(ShowtimeError):
+    """The selected audio track is present but below the hearing road's speech-activity floor."""
+
+
 def transcribe(media, *, model: str = "auto", language: Optional[str] = None, speakers: Optional[str] = None,
                events: str = "auto", audio_track: int = 0, vad: bool = True, refine: bool = True,
                prompt: Optional[str] = None, edit_dir=None, force: bool = False, threads: Optional[int] = None,
@@ -836,7 +840,7 @@ def transcribe(media, *, model: str = "auto", language: Optional[str] = None, sp
             others = " This file has %d audio tracks; try --audio-track %s." % (
                 n_tracks, " or ".join(str(i) for i in range(n_tracks) if i != audio_track))
         where = (" between %s and %s" % (U.fmt_time(rng[0]), U.fmt_time(rng[1]))) if rng else ""
-        raise ShowtimeError("audio track %d of %s is silent%s (peak %.1f dBFS): nothing to transcribe.%s" % (
+        raise SilentTrackError("audio track %d of %s is silent%s (peak %.1f dBFS): nothing to transcribe.%s" % (
             audio_track, src.name, where, levels["peak_db"], others))
 
     est = duration * COST.get("parakeet" if engine == "parakeet" else name.split("/")[-1], 0.5) * 6.0 / max(1, threads)

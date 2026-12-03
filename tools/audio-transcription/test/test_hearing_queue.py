@@ -42,6 +42,14 @@ class HearingQueue(unittest.TestCase):
             r = whisper_here.transcribe('a.wav', path_or_hf_repo='mlx-community/whisper-large-v3-turbo', language='en', word_timestamps=True)
         self.assertEqual((seen['model'], seen['language'], r['engine']), ('large-v3-turbo', 'en', 'hearing:parakeet'))
 
+    def test_a_silent_track_is_an_empty_read_only_when_the_caller_allows_it(self):
+        from hearing.footage import transcribe
+        with mock.patch.object(transcribe, 'transcribe', side_effect=transcribe.SilentTrackError('silent track')):
+            with self.assertRaises(transcribe.SilentTrackError):
+                whisper_here.hear('silent.wav')
+            heard = whisper_here.hear('silent.wav', language='en', allow_silence=True)
+        self.assertEqual((heard['text'], heard['segments'], heard['engine']), ('', [], 'hearing:silence'))
+
     def test_the_one_snapper_lands_on_known_edges(self):
         import numpy as np
         from hearing.footage.refine import snap_on_levels

@@ -28,7 +28,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from speech_reading import add_reader_options, reader_of, words  # noqa: E402
+from speech_reading import add_reader_options, reader_of, use_hearing_python, words  # noqa: E402
 
 
 def heard_share(text, heard):
@@ -130,4 +130,5 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
+    use_hearing_python()
     sys.exit(main())

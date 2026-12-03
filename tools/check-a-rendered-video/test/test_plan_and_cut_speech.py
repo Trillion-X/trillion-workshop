@@ -8,6 +8,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from argparse import Namespace
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE / 'fixtures'), str(HERE.parent / 'do-work')]
@@ -15,7 +17,7 @@ sys.path[:0] = [str(HERE / 'fixtures'), str(HERE.parent / 'do-work')]
 import check_cut_speech  # noqa: E402
 import check_plan_cuts  # noqa: E402
 import tone_words  # noqa: E402
-from speech_reading import words  # noqa: E402
+from speech_reading import reader_of, words  # noqa: E402
 
 READER = json.dumps([sys.executable, str(HERE / 'fixtures' / 'tone_words.py')])
 WORDS = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel']
@@ -32,6 +34,12 @@ def quietly(fn, argv):
 class Words(unittest.TestCase):
     def test_words_drop_case_possessives_hyphens_and_punctuation(self):
         self.assertEqual(words("Alpha's well-made, BRAVO! charlie’s"), ['alpha', 'well', 'made', 'bravo', 'charlie'])
+
+    def test_the_default_reader_uses_audio_transcription_and_preserves_model_and_language(self):
+        args = Namespace(reader=None, model='mlx-community/whisper-large-v3-turbo', language='en')
+        with patch('whisper_here.hear', return_value={'text': ' words from the audio '}) as hear:
+            self.assertEqual(reader_of(args)(Path('work/take.wav')), 'words from the audio')
+        hear.assert_called_once_with('work/take.wav', 'large-v3-turbo', 'en', work_dir=Path('work'), allow_silence=True)
 
     def test_the_heard_share_and_the_ends(self):
         share, miss, ends = check_cut_speech.heard_share('alpha bravo charlie delta', 'alpha bravo charlie delta echo')
