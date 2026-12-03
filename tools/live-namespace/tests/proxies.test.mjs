@@ -67,10 +67,10 @@ test('a kept copy is served under the original address to a reader it meets; fac
     assert.equal(plain.headers.get('x-files-served'), 'original');
     await plain.arrayBuffer();
     // No copy yet: the original now, and the recording noted for the backfill.
-    const miss = await fetch(base + x + '?for=ties&caller=nxn');
+    const miss = await fetch(base + x + '?for=framing&caller=nxn');
     assert.equal(miss.headers.get('x-files-served'), 'original');
     assert.equal((await miss.arrayBuffer()).byteLength, other.length);
-    assert.deepEqual(wantedOf(folder), [{ identity: x, kind: '540p' }]);
+    assert.deepEqual(wantedOf(folder), [{ identity: x, kind: '540p', caller: 'nxn' }]);
     assert.deepEqual(asked, [folder]);
     // A copy made with other settings than its kind's now is not served: the original, and the copy noted to be made again.
     results.set(x + ' proxy-540p', { identity: c, ...now, group_seconds: 0.2 });
@@ -78,7 +78,7 @@ test('a kept copy is served under the original address to a reader it meets; fac
       waitSeconds: 5, proxy_folder: folder, backfill: at => asked.push(at) });
     await new Promise(resolve => second.listen(0, '127.0.0.1', resolve));
     try {
-      const stale = await fetch('http://127.0.0.1:' + second.address().port + again + x + '?for=ties');
+      const stale = await fetch('http://127.0.0.1:' + second.address().port + again + x + '?for=framing');
       assert.equal(stale.headers.get('x-files-served'), 'original');
       await stale.arrayBuffer();
       assert.equal(asked.length, 2);
@@ -92,12 +92,39 @@ test('a kept copy is served under the original address to a reader it meets; fac
   }
 });
 
+test('a recording with no copy is looked up again: a copy kept while the stream runs is served once the stream asks again', async () => {
+  const original = Buffer.alloc(80000, 5), copy = Buffer.alloc(9000, 6);
+  const [o, c] = [original, copy].map(identityOf);
+  const results = new Map();
+  const kind = proxies.kinds[0];
+  const { server, route } = streamServer({ identities: [o], read: files(new Map([[o, original], [c, copy]]), results), waitSeconds: 5,
+    proxy_folder: mkdtempSync(join(tmpdir(), 'proxies-again-')), backfill: () => {}, proxy_look_again_ms: 200 });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = 'http://127.0.0.1:' + server.address().port + route + o + '?for=ties';
+  try {
+    const before = await fetch(address);
+    assert.equal(before.headers.get('x-files-served'), 'original');
+    await before.arrayBuffer();
+    results.set(o + ' proxy-540p', { identity: c, height: kind.height, group_seconds: kind.group_seconds, crf: kind.crf, preset: kind.preset });
+    const soon = await fetch(address);
+    assert.equal(soon.headers.get('x-files-served'), 'original', 'within the wait the stream trusts what it found');
+    await soon.arrayBuffer();
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const later = await fetch(address);
+    assert.equal(later.headers.get('x-files-served'), 'proxy-540p ' + c);
+    assert.deepEqual(Buffer.from(await later.arrayBuffer()), copy);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
 test('the backfill makes the first asked first, each once, and stops at the day budget', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'proxies-drain-'));
   const line = (identity, kind = '540p') => JSON.stringify({ identity, kind, at: new Date().toISOString() }) + '\n';
-  const [a, b, c] = ['1f:' + 'a'.repeat(64), '1f:' + 'b'.repeat(64), '1f:' + 'c'.repeat(64)];
+  const [a, b, c, d, e] = ['a', 'b', 'c', 'd', 'e'].map(letter => '1f:' + letter.repeat(64));
   appendFileSync(join(folder, 'wanted.jsonl'), line(b) + line(a) + line(b) + line(c));
-  const sizes = { [a]: 40, [b]: 50, [c]: 30 };
+  const sizes = { [a]: 40, [b]: 50, [c]: 30, [d]: 10, [e]: 10 };
   const read = { call: async (name, args) => ({ byte_length: sizes[args.name_or_identity] }) };
   const made = [];
   const answer = await drain({ folder, read, budget: 100, today: () => '2026-12-02',
@@ -109,6 +136,18 @@ test('the backfill makes the first asked first, each once, and stops at the day 
   const tomorrow = await drain({ folder, read, budget: 100, today: () => '2026-12-03', make: async ({ identity }) => { made.push(identity); return { value: {}, read_bytes: 30 }; } });
   assert.deepEqual(made, [b, a, c]);
   assert.equal(tomorrow.made.length, 1);
+  // A failure is not done: the drain stops, and the next drain makes it again.
+  appendFileSync(join(folder, 'wanted.jsonl'), line(d) + line(e));
+  let fail = true;
+  const tried = [];
+  const make = async ({ identity }) => { tried.push(identity); if (fail) throw new Error('fetch failed'); return { value: {}, read_bytes: 1 }; };
+  await drain({ folder, read, budget: 1000, today: () => '2026-12-04', make });
+  assert.deepEqual(tried, [d], 'the drain stops at a failure');
+  assert.deepEqual(wantedOf(folder).map(one => one.identity), [d, e]);
+  fail = false;
+  await drain({ folder, read, budget: 1000, today: () => '2026-12-04', make });
+  assert.deepEqual(tried.slice(1), [d, e]);
+  assert.deepEqual(wantedOf(folder), []);
 });
 
 test('a copy keeps the original frame rate, a key frame every group_seconds of it, at the kind height, and is recorded on the original',

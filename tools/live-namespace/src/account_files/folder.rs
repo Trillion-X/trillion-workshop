@@ -142,6 +142,28 @@ impl AccountFiles {
             heard = self.store.wait_for_order(heard, until)?;
         };
         let next = page.items.last().map_or(after, |change| change.changed);
+        // A removed row whose item a live name or folder holds now was carried there: the carry's own `put` says so. The page's
+        // removed items are looked up in one read. Until Dec 3 2026 each was its own read, and on a computer whose rows are reached
+        // by calls (tool:your-files-names) each was its own call: a page of 1000 changes made hundreds of calls, so it outlasted its
+        // call's time (account_files_call_time_ended) and workflow:place-new-names-in-files failed at its `changes` step from
+        // 1:25 AM CST on the Mac, every 5 minutes.
+        let removed: Vec<i64> = page
+            .items
+            .iter()
+            .filter_map(|change| match change {
+                Changed { record: None, minted: Some(item), .. } => Some(*item),
+                _ => None,
+            })
+            .collect();
+        let carried: BTreeSet<i64> = if removed.is_empty() {
+            BTreeSet::new()
+        } else {
+            removed
+                .iter()
+                .zip(self.store.minted(&live_prefixes(), &removed)?)
+                .filter_map(|(item, held)| held.map(|_| *item))
+                .collect()
+        };
         let mut changes = Vec::new();
         let (mut names, mut at_name) = (Vec::new(), Vec::new());
         for change in &page.items {
@@ -153,8 +175,7 @@ impl AccountFiles {
                     changes.push(None);
                 }
                 Changed { record: None, minted: Some(item), changed, .. } => {
-                    // A removed row whose item a live name or folder holds now was carried there: the carry's own `put` says so.
-                    if self.store.minted(&live_prefixes(), *item)?.is_none() {
+                    if !carried.contains(item) {
                         changes.push(Some(json!({ "op": "remove", "item": item.to_string(), "generation": changed })));
                     }
                 }
@@ -195,7 +216,12 @@ impl AccountFiles {
     /// `show_item`: the live name or folder that holds `item` now.
     pub fn show_item(&self, item: &str, device: Option<&str>) -> Answer<Value> {
         let item = number("item must be an item id list_files, show_item or list_changes gave", item)?;
-        let (scope, record) = self.store.minted(&live_prefixes(), item)?.ok_or(crate::cause!(AccountFilesError::NotFound))?;
+        let (scope, record) = self
+            .store
+            .minted(&live_prefixes(), &[item])?
+            .pop()
+            .flatten()
+            .ok_or(crate::cause!(AccountFilesError::NotFound))?;
         if scope.starts_with(LIVE.folders) {
             return Ok(folder_row(&record));
         }

@@ -96,6 +96,11 @@ pub enum ObjectError {
     NotBound(String, crate::refusal_cause::Cause),
     /// The request did not complete (DNS, TCP, TLS, timeout, malformed response).
     Unavailable(String, crate::refusal_cause::Cause),
+    /// The store did not take a write now and asks it to be sent again: HTTP 408, 429 or 500-599, with the seconds of its
+    /// `Retry-After` when it gave them (Backblaze's integration checklist: an upload answered 408 or 500-599 is sent again;
+    /// 429 and 503 may say in `Retry-After` how many seconds to wait). Only a write answers this (`write_stream`); a read
+    /// answered so is `Refused` with its status.
+    Busy(u16, Option<u64>, crate::refusal_cause::Cause),
 }
 impl ObjectError {
     pub fn cause(&self) -> crate::refusal_cause::Cause { self.cause_ref().clone() }
@@ -104,7 +109,7 @@ impl ObjectError {
         match self {
             Self::UnknownOrigin(_, cause) | Self::NotHeld(_, cause) | Self::Refused(_, cause)
             | Self::NotBound(_, cause) | Self::Unavailable(_, cause) | Self::Denied(_, _, cause)
-            | Self::RangeNotHonoured(cause) => cause,
+            | Self::RangeNotHonoured(cause) | Self::Busy(_, _, cause) => cause,
         }
     }
 }
@@ -116,6 +121,10 @@ impl fmt::Display for ObjectError {
             Self::UnknownOrigin(origin, _) => write!(f, "no store row for origin {origin}"),
             Self::NotHeld(name, _) => write!(f, "no value is held under {name}"),
             Self::Refused(status, _) => write!(f, "the store refused the request (HTTP {status})"),
+            Self::Busy(status, after, _) => match after {
+                Some(seconds) => write!(f, "the store asked the write to be sent again after {seconds} s (HTTP {status})"),
+                None => write!(f, "the store asked the write to be sent again (HTTP {status})"),
+            },
             Self::Denied(status, why, _) => write!(f, "the store denied access (HTTP {status}: {why})"),
             Self::RangeNotHonoured(_) => f.write_str("the store did not honour the asked byte range"),
             Self::NotBound(origin, _) => write!(f, "store {origin} is not bound to this account files; bind it on purpose (the engine's account-files-bind subcommand) before it takes new bytes here"),
@@ -733,7 +742,11 @@ impl Objects for S3Objects {
         admission.admit_write(length)?;
         let sent = self.send(origin, "PUT", key, &[], &[("Content-Type", media_type.to_owned())], body);
         admission.wrote(length);
-        let (status, _, mut answer) = sent?;
+        let (status, headers, mut answer) = sent?;
+        if is_busy(status) {
+            let after = header(&headers, "retry-after").and_then(|value| value.trim().parse::<u64>().ok());
+            return Err(ObjectError::Busy(status, after, crate::cause!(caller_site: ObjectError::Busy)));
+        }
         if status != 200 {
             return Err(refusal(status, &mut answer));
         }
@@ -930,6 +943,11 @@ impl S3Objects {
 /// Why the store refused: for a 401 or 403, the `Code` and `Message` of its error body (S3 XML), so a revoked key and
 /// a spending cap can be told apart; any other status alone, its body never read.
 #[track_caller]
+/// A write's answer that asks it to be sent again (`ObjectError::Busy`): 408, 429 and 500-599.
+pub fn is_busy(status: u16) -> bool {
+    matches!(status, 408 | 429 | 500..=599)
+}
+
 fn refusal(status: u16, body: &mut dyn Read) -> ObjectError {
     if !matches!(status, 401 | 403) {
         return ObjectError::Refused(status, crate::cause!(caller_site: ObjectError::Refused));

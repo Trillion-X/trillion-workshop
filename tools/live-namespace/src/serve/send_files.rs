@@ -18,9 +18,20 @@
 // back to its full width. The link is shared by every sender on the computer (an 8.1 MB/s uplink on Dec 2 2026): a bulk run
 // at 48 in flight left a 17 MB editor keep 0.52 MB/s.
 //
+// The machine's send queue (`Queue`, settings `send_files` `put_places`, `put_queue_from_bytes`, `put_queue_check_ms`): every
+// object of at least `put_queue_from_bytes` that any send-files run on this computer puts takes one of `put_places` places first
+// (a lock file `put-place-N` in the same shared folder, held only while one try of that object is sent, given back by the kernel
+// when its process ends), and an interactive sender waiting for a place goes before every bulk sender (it holds a
+// `put-waiting-*` lock file while it waits; a bulk sender takes a place only while none is held). Why: on Dec 3 2026 at 3:05 AM
+// CST four send-files runs each sent their own objects on a 0.5-1.8 MB/s uplink, parts waited more than the 30 s stall bound
+// and whole files were refused (runs 1796284862 and others). Each piece's try is sent again when it fails
+// (src/account_files/keep_bytes.rs `put_with_tries`), and each chunk's row is written when it lands, so a file sent again
+// starts at its first chunk not yet kept.
+//
 // `--list` is one JSON object a line: `{"path": ABSOLUTE PATH, "identity": "1f:<BLAKE3 hex>", "bytes": N}` (the identity and
 // length a sweep read; both are checked against the bytes sent). Each file gets one answer line on stdout:
-// `{path, identity, bytes, name, sent_bytes, held, read_back}`, or `{path, identity, refused, code}`; the last line on stderr is
+// `{path, identity, bytes, name, sent_bytes, held, read_back, pieces}` (`pieces`: each piece's `offset`, `bytes`, `seconds` from its
+// first try to its landing, `tries`, and `held` when the rows held it already), or `{path, identity, refused, code}`; the last line on stderr is
 // the run's totals: files, sent, held, refused, sent_bytes, seconds, mb_per_second, files_per_minute.
 //
 // Why not one `write_file` (or start, pieces, finish) a file: each is a dozen or more dependent round trips to the person's
@@ -49,7 +60,7 @@
 
 use super::Namespace;
 use live_namespace::{
-    account_files::{account_routes::Failure, import_index, keep_bytes::{KeptBytes, Pieces, Sending}, name_with_identity, names_scope, parent, CallControl, CHUNKS, FILES},
+    account_files::{account_routes::Failure, import_index, keep_bytes::{KeptBytes, Pieces, Sending}, name_with_identity, names_scope, objects::ObjectError, parent, CallControl, CHUNKS, FILES},
 };
 use serde_json::{json, Value};
 use std::{
@@ -97,6 +108,69 @@ pub struct Priority {
     pub least_bytes_per_second: u64,
     /// How fast this bulk run's bytes may go now (see `Pace`, `steer`).
     pub pace: Arc<Pace>,
+    /// The places every send-files run on this computer shares to put objects (see `Queue`).
+    pub queue: Queue,
+}
+
+/// The machine's send queue: `places` lock files `put-place-N` in the shared folder, one held for each try of an object of at
+/// least `from_bytes` that any send-files run on this computer is putting. A waiting interactive sender holds a `put-waiting-*`
+/// lock file, and no bulk sender takes a place while one is held. A lock goes with its descriptor, so a run that ends, however
+/// it ends, gives back its places and its waiting file's lock.
+pub struct Queue {
+    folder: PathBuf,
+    places: usize,
+    from_bytes: u64,
+    check: Duration,
+    waiting: AtomicU64,
+}
+
+/// A place in the machine's send queue, held while it lives.
+pub struct Turn {
+    _place: Option<File>,
+}
+
+impl Queue {
+    /// The queue of the shared `folder` with (places, from bytes, check) (src/serve/settings.rs `SendFiles::queue_of`).
+    pub fn new(folder: PathBuf, (places, from_bytes, check): (usize, u64, Duration)) -> Self {
+        Self { folder, places: places.max(1), from_bytes, check, waiting: AtomicU64::new(0) }
+    }
+
+    /// Wait for a place for an object of `bytes` bytes and hold it while the answer lives; an object under `from_bytes` takes none.
+    /// A bulk sender waits while any interactive sender waits.
+    pub fn take(&self, bytes: u64, bulk: bool) -> Turn {
+        if bytes < self.from_bytes || std::fs::create_dir_all(&self.folder).is_err() {
+            return Turn { _place: None };
+        }
+        let waiting = (!bulk).then(|| self.announce_waiting()).flatten();
+        loop {
+            if !(bulk && held_any(&self.folder, "put-waiting-")) {
+                if let Some(place) = (0..self.places).find_map(|at| lock_exclusive(&self.folder.join(format!("put-place-{at}")))) {
+                    if let Some((_, path)) = waiting {
+                        let _ = std::fs::remove_file(path);
+                    }
+                    return Turn { _place: Some(place) };
+                }
+            }
+            std::thread::sleep(self.check);
+        }
+    }
+
+    /// An interactive sender's waiting file, locked while it waits.
+    fn announce_waiting(&self) -> Option<(File, PathBuf)> {
+        let path = self.folder.join(format!("put-waiting-{}-{}", std::process::id(), self.waiting.fetch_add(1, Ordering::Relaxed)));
+        let file = File::create(&path).ok()?;
+        use std::os::fd::AsRawFd as _;
+        // SAFETY: flock on a descriptor this process owns; the lock goes with the descriptor.
+        (unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0).then_some((file, path))
+    }
+}
+
+/// The file at `path` (made when missing), locked exclusively now, or none when another holds it.
+fn lock_exclusive(path: &Path) -> Option<File> {
+    let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(path).ok()?;
+    use std::os::fd::AsRawFd as _;
+    // SAFETY: a non-blocking flock on a descriptor this process owns; released when `file` drops.
+    (unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0).then_some(file)
 }
 
 /// How fast a bulk run's bytes may go now, shared by its senders: unbounded while nothing waits on the link, else a token
@@ -167,6 +241,10 @@ impl Sending for Slot<'_> {
         if self.priority.bulk {
             self.priority.pace.take(bytes);
         }
+    }
+    fn put_in_turn(&self, bytes: u64, put: &mut dyn FnMut() -> Result<(), ObjectError>) -> Result<(), ObjectError> {
+        let _turn = self.priority.queue.take(bytes, self.priority.bulk);
+        put()
     }
 }
 
@@ -290,10 +368,16 @@ impl Priority {
 /// Whether any interactive run holds its lock file in `folder` now. A lock file no process holds (its run ended without taking
 /// it away) is taken away.
 fn interactive_running(folder: &Path) -> bool {
+    held_any(folder, "interactive-")
+}
+
+/// Whether any process holds a lock file of `folder` whose name starts with `prefix` now. A lock file no process holds (its
+/// holder ended without taking it away) is taken away.
+fn held_any(folder: &Path, prefix: &str) -> bool {
     let Ok(entries) = std::fs::read_dir(folder) else { return false };
     let mut held = false;
     for entry in entries.flatten() {
-        if !entry.file_name().to_string_lossy().starts_with("interactive-") {
+        if !entry.file_name().to_string_lossy().starts_with(prefix) {
             continue;
         }
         let Ok(file) = File::open(entry.path()) else { continue };
@@ -429,6 +513,140 @@ fn follow(namespace: &Namespace, in_flight: usize, priority: &Priority) -> Resul
         let _ = out.flush();
     }
     Ok(())
+}
+
+/// What `one` needs of a file to say whether it changed: its length and its modified time to the nanosecond.
+fn facts_of(path: &Path) -> Option<(u64, i64, i64)> {
+    std::fs::metadata(path).ok().filter(std::fs::Metadata::is_file).map(|meta| (meta.len(), meta.mtime(), meta.mtime_nsec()))
+}
+
+/// How many bytes one read of `one`'s hashing pass takes.
+const ONE_HASH_READ: usize = 1 << 20;
+
+/// `send-files --one` (tool:send-a-local-file-to-files): keep the one file named on `input` (`{path, owner?}`) and write one answer
+/// on `out`: `{identity, bytes, name, held, sent_bytes, pieces, queued_seconds, owner?}`, or `{path, refused, code}`.
+///
+/// - The path is read only when, resolved (links followed), it starts with one of `roots` or lies in a repository's scratch folder
+///   (`/.git/scratch/`): a card or drive under /Volumes, or a scratch folder (settings `send_files` `one_file_roots`); and, when
+///   the run was granted a folder (`granted`, the engine's read-a-folder grant, `--root`), only when it lies in that folder too.
+/// - The input is `{path, owner?}`; a `computer` field (the engine's: the capability targets a run is granted, such as
+///   `computer.read-a-folder.folder`) is taken and not read here.
+/// - One such send runs on this computer at a time: a second waits for the first (a lock file `send-one.lock` in the shared
+///   priority folder, held for the send; the kernel gives it back when its process ends, however it ends), says `queued` on stderr
+///   while it waits, and answers how long it waited (`queued_seconds`). Its objects then go through the machine's send queue as an
+///   interactive sender's.
+/// - The file is hashed here, so its identity is its bytes'; a file Files already holds sends nothing (`held`).
+/// - A file whose length or modified time changes while it is hashed or sent is refused `still_being_written`; a file that is gone
+///   or can no longer be read (a card taken out) is refused `source_went_away`. Each chunk that landed before either kept its row
+///   (src/account_files/keep_bytes.rs), so the same call once the file is whole again, or the card is back, sends only the rest.
+/// - `owner` is said back as it was given: who owns a kept thing is a fact on the owner's things rows (workflow:keep-a-thing), not
+///   in Files' rows or names.
+pub fn one(namespace: &Namespace, priority: &Priority, roots: &[String], granted: Option<&Path>, mut input: impl std::io::Read,
+    out: &mut dyn Write) -> Result<(), String> {
+    let mut text = String::new();
+    input.read_to_string(&mut text).map_err(|error| format!("stdin could not be read: {error}"))?;
+    let answer = one_answer(namespace, priority, roots, granted, &text);
+    writeln!(out, "{answer}").and_then(|()| out.flush()).map_err(|error| format!("the answer could not be written: {error}"))
+}
+
+fn one_refused(path: &str, code: &str, why: impl std::fmt::Display) -> Value {
+    json!({"path": path, "refused": why.to_string(), "code": code})
+}
+
+fn one_answer(namespace: &Namespace, priority: &Priority, roots: &[String], granted: Option<&Path>, text: &str) -> Value {
+    let Ok(input) = serde_json::from_str::<Value>(text) else {
+        return one_refused("", "original_input_refused", "the input is not JSON");
+    };
+    let owner = input.get("owner").cloned();
+    if input.as_object().is_none_or(|fields| fields.keys().any(|key| !matches!(key.as_str(), "path" | "owner" | "computer"))) || owner.as_ref().is_some_and(|owner| !owner.is_string()) {
+        return one_refused("", "original_input_refused", "the input is {path, owner?}, owner a string");
+    }
+    let Some(asked) = input["path"].as_str().filter(|path| path.starts_with('/')) else {
+        return one_refused("", "original_input_refused", "path is not an absolute path");
+    };
+    let path = match std::fs::canonicalize(asked) {
+        Ok(path) => path,
+        Err(_) => return one_refused(asked, "source_went_away", "no file is at the path (a card not in, or the file gone)"),
+    };
+    let shown = path.to_string_lossy().into_owned();
+    if !roots.iter().any(|root| shown.starts_with(root.as_str())) && !shown.contains("/.git/scratch/") {
+        return one_refused(asked, "original_input_refused", format!("the file is not under {} or a repository's scratch folder", roots.join(", ")));
+    }
+    if let Some(granted) = granted {
+        if !std::fs::canonicalize(granted).is_ok_and(|granted| path.starts_with(granted)) {
+            return one_refused(asked, "original_input_refused", "the file is not in the folder this run was granted");
+        }
+    }
+    // One send at a time on this computer.
+    let waited = Instant::now();
+    let lock = std::fs::create_dir_all(&priority.folder).ok().and_then(|()| {
+        std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(priority.folder.join("send-one.lock")).ok()
+    });
+    let Some(lock) = lock else {
+        return one_refused(asked, "local_file_unreadable", "the send queue's lock file could not be made");
+    };
+    {
+        use std::os::fd::AsRawFd as _;
+        // SAFETY: flock on a descriptor this process owns; the lock goes with the descriptor (`lock`, held to the end of this call).
+        if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+            live_namespace::quiet_eprintln!("{}", json!({"queued": true, "path": asked}));
+            // SAFETY: as above, waiting for the send before this one to end.
+            if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX) } != 0 {
+                return one_refused(asked, "local_file_unreadable", "the send queue's lock could not be taken");
+            }
+        }
+    }
+    let queued_seconds = round(waited.elapsed().as_secs_f64());
+    let Some(before) = facts_of(&path) else {
+        return one_refused(asked, "source_went_away", "the file is gone or not a plain file");
+    };
+    // Its identity, from its bytes.
+    let mut hasher = content_crypto::advanced::blake3::Hasher::new();
+    let read = File::open(&path).and_then(|mut file| {
+        let mut buffer = vec![0u8; ONE_HASH_READ];
+        loop {
+            let got = std::io::Read::read(&mut file, &mut buffer)?;
+            if got == 0 {
+                return Ok(());
+            }
+            hasher.update(&buffer[..got]);
+        }
+    });
+    let changed = |now: Option<(u64, i64, i64)>| match now {
+        None => Some(one_refused(asked, "source_went_away", "the file went away while it was read (a card taken out)")),
+        Some(now) if now != before => Some(one_refused(asked, "still_being_written", "the file's length or time changed while it was read")),
+        Some(_) => None,
+    };
+    if let Some(refused) = changed(facts_of(&path)) {
+        return refused;
+    }
+    if let Err(error) = read {
+        return one_refused(asked, "source_went_away", format!("the file could not be read whole: {error}"));
+    }
+    let wanted = Wanted { path: path.clone(), identity: format!("1f:{}", hasher.finalize().to_hex()), bytes: before.0 };
+    let line = {
+        let _interactive = match priority.announce() {
+            Ok(held) => held,
+            Err(why) => return one_refused(asked, "local_file_unreadable", why),
+        };
+        send_batch(namespace, std::slice::from_ref(&wanted), 0, 1, priority, &Places::new(1)).pop().unwrap_or(Value::Null)
+    };
+    if let Some(refused) = changed(facts_of(&path)) {
+        return refused;
+    }
+    if line.get("refused").is_some() || line.is_null() {
+        return line;
+    }
+    let name = line.get("name").filter(|name| name.is_string()).cloned().or_else(|| line["names"].as_array().and_then(|names| names.first()).map(|first| {
+        first.get("name").cloned().unwrap_or_else(|| first.clone())
+    }));
+    let mut answer = json!({"path": asked, "identity": wanted.identity, "bytes": wanted.bytes, "name": name, "held": line["held"] == true,
+        "sent_bytes": line["sent_bytes"].as_u64().unwrap_or(0), "pieces": line.get("pieces").cloned().unwrap_or(json!([])),
+        "queued_seconds": queued_seconds});
+    if let Some(owner) = owner {
+        answer["owner"] = owner;
+    }
+    answer
 }
 
 /// One list line: `{path, identity, bytes}`.
@@ -586,7 +804,8 @@ fn send_batch(namespace: &Namespace, group: &[Wanted], at: usize, in_flight: usi
                 let line = match call(namespace, "find_file", &json!({"name_or_identity": one.file.identity})) {
                     Ok(found) if found.to_string().contains(&json!(one.name).to_string()) => json!({
                         "path": one.file.path, "identity": one.file.identity, "bytes": one.file.bytes, "name": one.name, "held": false,
-                        "sent_bytes": bytes.sent_bytes, "chunks": bytes.chunks.len(), "media_type": bytes.media_type, "read_back": true}),
+                        "sent_bytes": bytes.sent_bytes, "chunks": bytes.chunks.len(), "media_type": bytes.media_type, "read_back": true,
+                        "pieces": pieces_of(bytes)}),
                     Ok(_) => refusal(&one.file, "namespace_name_not_kept", "the read back does not name it (a row of that id was held or removed)"),
                     Err(why) => refusal(&one.file, "namespace_not_read_back", why),
                 };
@@ -688,8 +907,9 @@ fn with_hex(one: &Named) -> String {
 }
 
 /// The bytes of one file, through the account files opened for it with its own deadline and the account's byte count. A store or
-/// rows that did not answer (B2 answers 503 when it is busy and asks the writer to try again) is asked again, up to `TRIES` times
-/// with a growing wait; objects kept by an earlier try are not sent again (keep_bytes.rs looks first).
+/// rows that did not answer is asked again, up to `TRIES` times with a growing wait (each object's own PUT is already tried again
+/// inside, keep_bytes.rs `put_with_tries`); chunks kept by an earlier try have their rows and are not sent again (keep_bytes.rs
+/// looks first).
 fn keep_one(namespace: &Namespace, one: &Named, pieces: Pieces, sending: &dyn Sending) -> Result<KeptBytes, Value> {
     let mut last = Value::Null;
     for attempt in 0..TRIES {
@@ -717,6 +937,12 @@ fn keep_one(namespace: &Namespace, one: &Named, pieces: Pieces, sending: &dyn Se
         }
     }
     Err(last)
+}
+
+/// Each piece of a kept file as its answer line says it: offset, bytes, seconds from its first try to its landing, tries, held.
+fn pieces_of(kept: &KeptBytes) -> Value {
+    kept.pieces.iter().map(|piece| json!({"offset": piece.offset, "bytes": piece.bytes, "seconds": piece.seconds, "tries": piece.tries,
+        "held": piece.held})).collect()
 }
 
 /// The batch written as an export of the earlier store's shape in the run's own folder, and brought in by `rows_of_export` and
@@ -762,14 +988,13 @@ fn add_rows(namespace: &Namespace, at: usize, named: &[Named], kept: &[(usize, K
                 }
             }
         }
-        let sql = namespace.sql.as_ref().ok_or("the run's rows are another tool's session's: send-files opens its own (settings `store` postgres or sqlite)")?;
         // In transactions of at most ROWS_AT_ONCE rows, in the export's order (chunks, span pages, files, folders, names), so a name
         // still never shows before what it reads: one transaction of a 1000-file batch's rows was cut on the way to the person's
         // database (Dec 2 2026, 0.6-0.9 s a round trip).
         for part in rows.chunks(ROWS_AT_ONCE) {
             let mut tries = 0;
             loop {
-                match sql.add_new(part, "send-files:") {
+                match namespace.store.add_new(part, "send-files:") {
                     Ok(_) => break,
                     Err(_) if tries < 4 => {
                         tries += 1;
@@ -833,6 +1058,67 @@ mod tests {
         let took = began.elapsed();
         assert!(took >= Duration::from_millis(740) && took < Duration::from_millis(1500), "bounded took {took:?}");
         assert_eq!(pace.sent.load(Ordering::Relaxed), 128 * 64 * 1024);
+    }
+
+    fn queue_folder(name: &str) -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("send-queue-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    /// Two senders of one place never put at once: the second takes the place only once the first gives it back. An object under
+    /// `from_bytes` takes no place.
+    #[test]
+    fn two_senders_of_one_place_are_sent_one_after_the_other() {
+        let queue = Queue::new(queue_folder("two"), (1, 1024, Duration::from_millis(5)));
+        let (inside, most) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        let order = Mutex::new(Vec::new());
+        std::thread::scope(|scope| {
+            for sender in 0..2 {
+                let (queue, inside, most, order) = (&queue, &inside, &most, &order);
+                scope.spawn(move || {
+                    for _ in 0..5 {
+                        let _turn = queue.take(4096, sender == 1);
+                        let now = inside.fetch_add(1, Ordering::SeqCst) + 1;
+                        most.fetch_max(now, Ordering::SeqCst);
+                        order.lock().unwrap().push(sender);
+                        std::thread::sleep(Duration::from_millis(20));
+                        inside.fetch_sub(1, Ordering::SeqCst);
+                    }
+                });
+            }
+        });
+        assert_eq!(most.load(Ordering::SeqCst), 1, "two senders put at once");
+        assert_eq!(order.lock().unwrap().len(), 10);
+        // A small object goes at once even while the one place is held.
+        let _held = queue.take(4096, false);
+        let began = Instant::now();
+        let _small = queue.take(10, true);
+        assert!(began.elapsed() < Duration::from_millis(50));
+    }
+
+    /// While an interactive sender waits, a bulk sender takes no place: the interactive one gets the place given back first.
+    #[test]
+    fn a_waiting_interactive_sender_goes_before_a_waiting_bulk_sender() {
+        let queue = Queue::new(queue_folder("first"), (1, 0, Duration::from_millis(5)));
+        let order = Mutex::new(Vec::new());
+        let held = queue.take(1, false);
+        std::thread::scope(|scope| {
+            let (queue, order) = (&queue, &order);
+            scope.spawn(move || {
+                let _turn = queue.take(1, true);
+                order.lock().unwrap().push("bulk");
+            });
+            std::thread::sleep(Duration::from_millis(50));
+            scope.spawn(move || {
+                let _turn = queue.take(1, false);
+                order.lock().unwrap().push("interactive");
+                std::thread::sleep(Duration::from_millis(30));
+            });
+            std::thread::sleep(Duration::from_millis(50));
+            drop(held);
+        });
+        assert_eq!(*order.lock().unwrap(), vec!["interactive", "bulk"]);
     }
 
     /// A followed line is taken only with an absolute path, a 1f: identity and a byte count; anything else is answered refused.

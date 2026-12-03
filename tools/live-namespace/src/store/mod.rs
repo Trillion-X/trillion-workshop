@@ -128,7 +128,7 @@ pub struct Change {
 }
 
 /// What `add_new` did: how many rows it added, and how many it left because the store held them (or their tombstones) already.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Added {
     pub added: u64,
     pub skipped: u64,
@@ -242,6 +242,11 @@ pub trait Rows: Send + Sync {
     /// order (src/store/many.rs). A list costs a few round trips and takes the change order row once, where a `mutate` a change
     /// is a transaction a change, each waiting its turn on that row.
     fn mutate_many(&self, changes: &[(String, Mutation)]) -> Result<Vec<Change>, Error>;
+    /// Add the rows `(scope, id, value)` the store does not hold yet (nor a tombstone of), many in one transaction, each at version 1
+    /// with the request key `request_key_prefix` and its id; every other is left as it is and counted skipped (`SqlStore::add_new`).
+    /// The bulk road of an index made elsewhere and of send-files' batches, by calls too, so a run that holds the byte store's key
+    /// adds them through the run that holds the database's login.
+    fn add_new(&self, rows: &[(String, String, Value)], request_key_prefix: &str) -> Result<Added, Error>;
     /// How many changes the scope has had; moves whenever any row of the scope changes.
     fn stamp(&self, scope: &str) -> Result<i64, Error>;
     /// The stamps of several scopes, in their order, asked together: a folder's child folders' revisions are one read, not
@@ -265,9 +270,10 @@ pub trait Rows: Send + Sync {
     /// The rows and tombstones of the scopes that start with one of `prefixes` whose last change is after `after` in the change
     /// order, in that order, at most `limit`; `next` is the order of the last one when there are more.
     fn changes(&self, prefixes: &[&str], after: i64, limit: usize) -> Result<Page<Changed, i64>, Error>;
-    /// The row of a scope starting with one of `prefixes` whose minted column holds `minted` (the newest, while a carry has it in two
-    /// places), or none.
-    fn minted(&self, prefixes: &[&str], minted: i64) -> Result<Option<(String, Record)>, Error>;
+    /// For each of `minted`, in its order: the row of a scope starting with one of `prefixes` whose minted column holds it (the
+    /// newest, while a carry has it in two places), or none. The whole list is one read, so a page of changes asks once for all its
+    /// removed items (`list_changes`), never once for each.
+    fn minted(&self, prefixes: &[&str], minted: &[i64]) -> Result<Vec<Option<(String, Record)>>, Error>;
     /// The change order, once it is past `after` or once `until` comes, whichever is first.
     fn wait_for_order(&self, after: i64, until: Instant) -> Result<i64, Error>;
 }
@@ -356,6 +362,29 @@ impl DeclaredTable {
         self.exact.iter().any(|exact| exact.starts_with(prefix))
             || self.prefixes.iter().any(|held| held.starts_with(prefix) || prefix.starts_with(held.as_str()))
     }
+}
+
+/// The LIKE pattern that holds `word` anywhere, lowercased, its `%`, `_` and `\` escaped (with `ESCAPE '\'`).
+fn contains_pattern(word: &str) -> Cell {
+    let escaped: String = word.to_lowercase().chars().flat_map(|c| if matches!(c, '%' | '_' | '\\') { vec!['\\', c] } else { vec![c] }).collect();
+    Cell::text(&format!("%{escaped}%"))
+}
+
+/// The statement test that `column`, a path, may hold the asked `word` the way `account_files::words::holds_every` reads a path, and
+/// its value; none for a word the database cannot test exactly. It only proposes: every path `holds_every` takes passes it, and the
+/// caller still decides with `holds_every`.
+///
+/// `words` lowercases a path the Unicode way and drops apostrophes; SQL `LOWER` lowercases ASCII alike in SQLite and Postgres (a
+/// `COLLATE "C"` column lowercases nothing else), so the test is exact for a word of ASCII letters and digits: an asked word that
+/// starts a word of the path is then a run of the path's lowercased ASCII. The only characters outside ASCII whose lowercase holds an
+/// ASCII letter are KELVIN SIGN (to `k`) and LATIN CAPITAL LETTER I WITH DOT ABOVE (to `i` and a combining dot, which is no letter,
+/// so it ends the word); the test writes them as that letter first. A word with other characters is left to `holds_every` alone.
+fn path_holds_test(column: &str, word: &str) -> Option<(String, Cell)> {
+    if word.is_empty() || !word.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return None;
+    }
+    let read = format!("LOWER(REPLACE(REPLACE(REPLACE(REPLACE({column}, '''', ''), '\u{2019}', ''), '\u{212A}', 'k'), '\u{130}', 'i'))");
+    Some((format!("{read} LIKE ? ESCAPE '\\'"), contains_pattern(word)))
 }
 
 /// The statement text that keeps a row to scopes starting with one of `prefixes`, and its values.
@@ -1256,19 +1285,34 @@ impl Rows for SqlStore {
         // The (scope, id) index sorts by bytes (Dialect::id_type). The slash prefix bounds descendants
         // without including a sibling folder whose name merely starts the same way.
         // Read only paths until there is a page of matches. The reverse alias list can omit live names.
+        // The database proposes only the paths that hold each asked word (`path_holds_test`), and `holds_every` below decides. Until
+        // Dec 3 2026 it sent every path under the folder and this run threw away those without the words: from the Mac, whose rows
+        // are about 209 ms away, one search_files read the whole names table back in pages and took 24 to 41 s, past the 30 s a call
+        // through tool:your-files-names may take, so every search there was refused as `record supply unavailable`.
         let mut batch = if words.is_empty() { limit + 1 } else { (limit + 1).max(256) };
+        let mut word_tests = String::new();
+        let mut word_params = Vec::new();
+        for word in words {
+            if let Some((test, pattern)) = path_holds_test("id", word) {
+                word_tests.push_str(&format!(" AND {test}"));
+                word_params.push(pattern);
+            }
+        }
         let sql = format!(
             "SELECT scope, id FROM {} WHERE scope >= ? AND scope < ?
-             AND (scope = ? OR scope >= ?) AND (scope, id) > (?, ?)
+             AND (scope = ? OR scope >= ?) AND (scope, id) > (?, ?){word_tests}
              ORDER BY scope, id LIMIT ?",
             table.table,
         );
         let mut matches = Vec::new();
         while matches.len() <= limit {
-            let rows = link.query(&sql, &[
+            let mut params = vec![
                 Cell::text(&scope), Cell::text(&end), Cell::text(&scope), Cell::text(&descendants),
-                Cell::text(&cursor.0), Cell::text(&cursor.1), Cell::int(batch as i64),
-            ])?;
+                Cell::text(&cursor.0), Cell::text(&cursor.1),
+            ];
+            params.extend(word_params.iter().cloned());
+            params.push(Cell::int(batch as i64));
+            let rows = link.query(&sql, &params)?;
             let scanned = rows.len();
             for cells in rows {
                 let (Some(parent_scope), Some(id)) = (cells[0].as_text(), cells[1].as_text()) else {
@@ -1333,6 +1377,10 @@ impl Rows for SqlStore {
         self.change_many(changes)
     }
 
+    fn add_new(&self, rows: &[(String, String, Value)], request_key_prefix: &str) -> Result<Added, Error> {
+        SqlStore::add_new(self, rows, request_key_prefix)
+    }
+
     /// One change is a list of one: the store has one way to write (src/store/many.rs).
     fn mutate(&self, scope: &str, input: Mutation) -> Result<Change, Error> {
         self.change_many(&[(scope.to_owned(), input)])?.pop().ok_or(crate::cause!(Error::Unavailable))
@@ -1366,9 +1414,8 @@ impl Rows for SqlStore {
         let mut tail = String::new();
         let mut params = Vec::new();
         for word in words {
-            let escaped: String = word.to_lowercase().chars().flat_map(|c| if matches!(c, '%' | '_' | '\\') { vec!['\\', c] } else { vec![c] }).collect();
             tail.push_str(" AND LOWER(\"names\") LIKE ? ESCAPE '\\'");
-            params.push(Cell::text(&format!("%{escaped}%")));
+            params.push(contains_pattern(word));
         }
         tail.push_str(" ORDER BY id LIMIT ?");
         params.push(Cell::int(hits as i64));
@@ -1453,23 +1500,43 @@ impl Rows for SqlStore {
         Ok(Page { items: found, next, serialized_item_bytes: 0 })
     }
 
-    fn minted(&self, prefixes: &[&str], minted: i64) -> Result<Option<(String, Record)>, Error> {
+    fn minted(&self, prefixes: &[&str], minted: &[i64]) -> Result<Vec<Option<(String, Record)>>, Error> {
+        let mut newest: std::collections::BTreeMap<i64, (String, Record)> = std::collections::BTreeMap::new();
+        if minted.is_empty() {
+            return Ok(Vec::new());
+        }
         let (starts, scope_params) = scope_starts(prefixes);
-        let mut newest: Option<(String, Record)> = None;
+        let tables: Vec<&DeclaredTable> =
+            declared().tables.iter().filter(|table| table.minted.is_some() && prefixes.iter().any(|prefix| table.may_hold(prefix))).collect();
+        let asked: std::collections::BTreeSet<i64> = minted.iter().copied().collect();
+        let asked: Vec<i64> = asked.into_iter().collect();
         let mut link = self.link()?;
-        for table in declared().tables.iter().filter(|table| table.minted.is_some() && prefixes.iter().any(|prefix| table.may_hold(prefix))) {
-            let field = table.minted.as_deref().unwrap_or_default();
-            let mut params = vec![Cell::int(minted)];
-            params.extend(scope_params.clone());
-            let text = format!("SELECT scope, {} FROM {} WHERE \"{field}\" = ? AND {starts} ORDER BY changed DESC LIMIT 1", table.selected(), table.table);
-            if let Some(cells) = link.query(&text, &params)?.first() {
-                let (record, _, _) = Self::record(table, &cells[1..])?;
-                if newest.as_ref().is_none_or(|(_, held)| held.changed < record.changed) {
-                    newest = Some((cells[0].as_text().unwrap_or_default(), record));
+        // At most a page of items in one statement (MAX_PAGE_ITEMS, inside every dialect's count of parameters); each part asks every
+        // table together, one round trip on Postgres.
+        for part in asked.chunks(MAX_PAGE_ITEMS) {
+            let marks = vec!["?"; part.len()].join(", ");
+            let statements: Vec<(String, Vec<Cell>)> = tables
+                .iter()
+                .map(|table| {
+                    let field = table.minted.as_deref().unwrap_or_default();
+                    let mut params: Vec<Cell> = part.iter().map(|item| Cell::int(*item)).collect();
+                    params.extend(scope_params.clone());
+                    (format!("SELECT scope, {} FROM {} WHERE \"{field}\" IN ({marks}) AND {starts}", table.selected(), table.table), params)
+                })
+                .collect();
+            let together: Vec<(&str, &[Cell])> = statements.iter().map(|(text, params)| (text.as_str(), params.as_slice())).collect();
+            for (table, rows) in tables.iter().zip(link.query_together(&together)?) {
+                let field = table.minted.as_deref().unwrap_or_default();
+                for cells in rows {
+                    let (record, _, _) = Self::record(table, &cells[1..])?;
+                    let Some(item) = record.value.get(field).and_then(Value::as_i64) else { continue };
+                    if newest.get(&item).is_none_or(|(_, held)| held.changed < record.changed) {
+                        newest.insert(item, (cells[0].as_text().unwrap_or_default(), record));
+                    }
                 }
             }
         }
-        Ok(newest)
+        Ok(minted.iter().map(|item| newest.get(item).cloned()).collect())
     }
 
     fn wait_for_order(&self, after: i64, until: Instant) -> Result<i64, Error> {
@@ -1819,6 +1886,65 @@ mod tests {
         assert_eq!(found(&["100%"]), ["1f:3"], "a percent sign in a word is a character, not a wildcard");
         assert!(found(&["_"]).len() == 1 && found(&["zzz"]).is_empty());
         assert_eq!(store.search(&["annual".to_owned()], 1).unwrap().len(), 1);
+    }
+
+    /// A name search under a folder is answered from the paths the database proposes for its words, never from every path under the
+    /// folder (Dec 3 2026: from the Mac it read the whole names table, 24 to 41 s, past its call's 30 s). The proposal keeps every path
+    /// `holds_every` takes: a word in another case, a word with an apostrophe dropped, a KELVIN SIGN read as `k`; and a word outside
+    /// ASCII the database cannot test is still found by `holds_every` alone.
+    #[test]
+    fn a_name_search_reads_only_the_paths_that_hold_its_words() {
+        use crate::account_files::names_scope;
+        let store = under_test();
+        let scope = names_scope("/Clips");
+        let mut key = 0;
+        let mut name = |id: &str| {
+            key += 1;
+            put(&store, &scope, id, 0, &format!("n{key}"), json!({"name": id})).unwrap();
+        };
+        for at in 0..600 {
+            name(&format!("/Clips/practice serve {at:04}.mp4"));
+        }
+        for id in ["/Clips/TENNIS Lesson video.mp4", "/Clips/Don\u{2019}t stop.mov", "/Clips/\u{212A}ilo run.mp4", "/Clips/\u{c9}quipe.mov", "/Clips/tennis-notes.txt"] {
+            name(id);
+        }
+        let found = |words: &[&str], limit: usize| -> Vec<String> {
+            let words: Vec<String> = words.iter().map(|word| word.to_string()).collect();
+            store.names_under("/Clips", "", limit, &words).unwrap().items.into_iter().map(|record| record.id).collect()
+        };
+        assert_eq!(found(&["tennis", "lesson", "video"], 2), ["/Clips/TENNIS Lesson video.mp4"]);
+        assert_eq!(found(&["tennis"], 10), ["/Clips/TENNIS Lesson video.mp4", "/Clips/tennis-notes.txt"]);
+        assert_eq!(found(&["dont", "stop"], 2), ["/Clips/Don\u{2019}t stop.mov"], "an apostrophe is dropped, not split on");
+        assert_eq!(found(&["kilo"], 2), ["/Clips/\u{212A}ilo run.mp4"], "KELVIN SIGN lowercases to k");
+        assert_eq!(found(&["\u{e9}quipe"], 2), ["/Clips/\u{c9}quipe.mov"], "a word outside ASCII is decided by holds_every alone");
+        assert_eq!(found(&["ennis"], 10), Vec::<String>::new(), "a word matches the start of a word only");
+        // The database itself proposes only the paths holding the words, not the 600 others.
+        let table = SqlStore::table_of(&scope).unwrap();
+        let (test, pattern) = path_holds_test("id", "tennis").unwrap();
+        let mut link = store.link().unwrap();
+        let proposed = link.query(&format!("SELECT COUNT(*) FROM {} WHERE scope = ? AND {test}", table.table), &[Cell::text(&scope), pattern]).unwrap();
+        assert_eq!(proposed[0][0].as_int(), Some(2));
+        assert!(path_holds_test("id", "\u{e9}quipe").is_none() && path_holds_test("id", "").is_none());
+    }
+
+    /// The rows holding a list of minted items now are one read, answered in the asked order, a repeated item answered each time
+    /// and an item no live row holds answered as none (Rows::minted; `list_changes` asks it once for a page's removed items).
+    #[test]
+    fn minted_items_are_read_together_in_the_asked_order() {
+        let store = under_test();
+        let made = |scope: &str, id: &str, key: &str| -> i64 {
+            put(&store, scope, id, 0, key, json!({"name": id})).unwrap().value.unwrap()["item"].as_i64().unwrap()
+        };
+        let a = made("@namespace/names/A", "/A/a", "1");
+        let folder = made("@namespace/folders/", "/F", "2");
+        let gone = made("@namespace/names/A", "/A/gone", "3");
+        remove(&store, "@namespace/names/A", "/A/gone", 1, "4").unwrap();
+        let held = store.minted(&["@namespace/names", "@namespace/folders"], &[folder, gone, a, 999_999, a]).unwrap();
+        let ids: Vec<Option<&str>> = held.iter().map(|held| held.as_ref().map(|(_, record)| record.id.as_str())).collect();
+        assert_eq!(ids, [Some("/F"), None, Some("/A/a"), None, Some("/A/a")]);
+        assert_eq!(held[2].as_ref().unwrap().0, "@namespace/names/A");
+        assert!(store.minted(&["@namespace/names"], &[]).unwrap().is_empty());
+        assert_eq!(store.minted(&["@namespace/set-aside/names"], &[a]).unwrap(), vec![None], "only the scopes asked");
     }
 
     #[test]

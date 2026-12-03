@@ -187,6 +187,7 @@ mod far_rows {
         fn ids(&self, scope: &str, after: Option<&str>, limit: usize) -> Result<(Vec<String>, Option<String>), Error> { self.trip(); self.rows.ids(scope, after, limit) }
         fn mutate(&self, scope: &str, input: Mutation) -> Result<Change, Error> { self.trip(); self.rows.mutate(scope, input) }
         fn mutate_many(&self, changes: &[(String, Mutation)]) -> Result<Vec<Change>, Error> { self.trip(); self.rows.mutate_many(changes) }
+        fn add_new(&self, rows: &[(String, String, serde_json::Value)], prefix: &str) -> Result<live_namespace::store::Added, Error> { self.trip(); self.rows.add_new(rows, prefix) }
         fn stamp(&self, scope: &str) -> Result<i64, Error> { self.trip(); self.rows.stamp(scope) }
         fn totals(&self) -> Result<Vec<Total>, Error> { self.trip(); self.rows.totals() }
         fn count_under(&self, prefix: &str) -> Result<Vec<(String, i64)>, Error> { self.trip(); self.rows.count_under(prefix) }
@@ -194,7 +195,7 @@ mod far_rows {
         fn place(&self) -> String { self.rows.place() }
         fn order(&self) -> Result<i64, Error> { self.trip(); self.rows.order() }
         fn changes(&self, prefixes: &[&str], after: i64, limit: usize) -> Result<Page<Changed, i64>, Error> { self.trip(); self.rows.changes(prefixes, after, limit) }
-        fn minted(&self, prefixes: &[&str], minted: i64) -> Result<Option<(String, Record)>, Error> { self.trip(); self.rows.minted(prefixes, minted) }
+        fn minted(&self, prefixes: &[&str], minted: &[i64]) -> Result<Vec<Option<(String, Record)>>, Error> { self.trip(); self.rows.minted(prefixes, minted) }
         fn wait_for_order(&self, after: i64, until: Instant) -> Result<i64, Error> { self.rows.wait_for_order(after, until) }
     }
 }

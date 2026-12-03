@@ -1,0 +1,46 @@
+{
+  "drafted_from": "tool:send-a-local-file-to-files in what-this-tool-does-and-how-to-run-it.json and the single-file send in src/serve/send_files.rs",
+  "draft": true,
+  "start_here": "Say to your AI: \"Keep notes.txt from my Field Card in Files and tell me its name and identity.\"",
+  "lists": [],
+  "no_lists_because": "The tool keeps one file in Files and calls the session that keeps its names. It uses no separate list of yours.",
+  "workflows": [
+    "workflow:keep-a-thing"
+  ],
+  "tools": [
+    "tool:send-a-local-file-to-files",
+    "tool:your-files-names"
+  ],
+  "instructions": [
+    "1. Connect the drive to the computer that will send the file. Give your AI the file's path and grant the folder that holds it.",
+    "2. Ask your AI to keep the file. The call answers with the name in Files, its BLAKE3 identity, and how many bytes it sent.",
+    "3. If Files already holds the same bytes, the call returns held: true and sent_bytes: 0. Keep the returned name so you can find the file again.",
+    "4. If the drive was removed or the file was still being written, reconnect the drive or wait for the write to finish. Ask again with the same path. Chunks that are already kept are reused."
+  ],
+  "worked_examples": [
+    {
+      "title": "Keep a note from a field card",
+      "ask": "Keep notes.txt from my Field Card in Files and tell me its name and identity.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:send-a-local-file-to-files",
+            "input": {
+              "path": "/Volumes/Field Card/notes.txt",
+              "computer": {
+                "read-a-folder": {
+                  "folder": "/Volumes/Field Card"
+                }
+              }
+            }
+          }
+        }
+      },
+      "given": "Example fixture with the five UTF-8 bytes test followed by a newline, held in Files already under the stated name.",
+      "hands_back": "Expected result for the fixture: {identity: \"1f:dea2b412aa90f1b43a06ca5e8b8feafec45ae1357971322749480f4e1572eaa2\", bytes: 5, name: \"/2026-12-03/notes.txt\", held: true, sent_bytes: 0}."
+    }
+  ]
+}

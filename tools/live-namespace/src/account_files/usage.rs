@@ -736,6 +736,10 @@ mod tests {
             self.gate()?;
             self.rows.mutate_many(changes)
         }
+        fn add_new(&self, rows: &[(String, String, Value)], prefix: &str) -> Result<crate::store::Added, Error> {
+            self.gate()?;
+            self.rows.add_new(rows, prefix)
+        }
         fn stamp(&self, scope: &str) -> Result<i64, Error> {
             self.gate()?;
             self.rows.stamp(scope)
@@ -763,7 +767,7 @@ mod tests {
             self.gate()?;
             self.rows.changes(prefixes, after, limit)
         }
-        fn minted(&self, prefixes: &[&str], minted: i64) -> Result<Option<(String, Record)>, Error> {
+        fn minted(&self, prefixes: &[&str], minted: &[i64]) -> Result<Vec<Option<(String, Record)>>, Error> {
             self.gate()?;
             self.rows.minted(prefixes, minted)
         }

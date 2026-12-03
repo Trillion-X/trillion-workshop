@@ -72,9 +72,6 @@ pub struct Namespace {
     computer: Value,
     /// Every operation a call may name: the door's and `THIS_COMPUTER`.
     operations: Vec<String>,
-    /// The same rows as `store` when this run opened them itself (`postgres`, `sqlite`): what a run that adds many rows at once
-    /// asks (`SqlStore::add_new`, src/serve/send_files.rs). None when the rows are another tool's session's.
-    sql: Option<Arc<SqlStore>>,
 }
 
 /// The one operation the run answers itself, not the door: the computer it is on.
@@ -88,7 +85,7 @@ impl Namespace {
     /// usage flush.
     pub fn open(settings: &Settings, state: &Path, computer: Value) -> Result<Self, Refusal> {
         let door = AccountFilesDoor::shipped().ok_or("the account files door DATA is refused")?;
-        let (state, held, store, sql) = open_rows(settings, state)?;
+        let (state, held, store) = open_rows(settings, state)?;
         // The road this run's ranged reads take (the Files front, when this run's own state folder holds its switch), decided once.
         front::choose(&state)?;
         ensure_files(&store, settings, &held)?;
@@ -96,7 +93,7 @@ impl Namespace {
         let share = settings.share.as_ref().map(|share| share.origin.clone());
         let operations = door.operations().iter().cloned().chain([THIS_COMPUTER.to_owned()]).collect();
         Ok(Self { door, state, store, account: settings.account.clone(), call_limit: Duration::from_secs(settings.call_seconds), share,
-            computer, operations, sql })
+            computer, operations })
     }
 
     /// The person's rows, opened as a run opens them, for a command that only reads or binds them.
@@ -144,7 +141,7 @@ impl Namespace {
 /// The state folder (made when it is not there, readable by its owner only), what the run holds of its attached connections, and the
 /// person's rows opened as `settings` says: a SQL store this run opens itself, or the rows another tool's session keeps, reached by
 /// calls through this run's door (so this run never holds that database's login).
-pub(crate) fn open_rows(settings: &Settings, state: &Path) -> Result<(PathBuf, Arc<Held>, Store, Option<Arc<SqlStore>>), Refusal> {
+pub(crate) fn open_rows(settings: &Settings, state: &Path) -> Result<(PathBuf, Arc<Held>, Store), Refusal> {
     make_private_folder(state)?;
     let state = std::fs::canonicalize(state)?;
     let fields: Vec<(&str, &str, i32)> = settings.attached.iter().map(|attached| (attached.service.as_str(), attached.field.as_str(), attached.fd)).collect();
@@ -163,7 +160,7 @@ pub(crate) fn open_rows(settings: &Settings, state: &Path) -> Result<(PathBuf, A
         (None, Rows::Run { tool, fd }) => Arc::new(RowsByCalls::new(Door::from_descriptor(*fd, tool)?.sender())),
         (None, _) => return Err("the rows were not opened".into()),
     };
-    Ok((state, held, store, sql))
+    Ok((state, held, store))
 }
 
 /// Make the state folder when it is not there, readable by its owner only.

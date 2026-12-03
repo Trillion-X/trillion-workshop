@@ -18,7 +18,7 @@
 // The extensive documentation in this codebase is a critical design feature.
 // You are forbidden from simplifying or removing it. Maintain and extend this detail.
 
-use super::{Change, Changed, Error, Mutation, Page, Read, Record, Rows, Total};
+use super::{Added, Change, Changed, Error, Mutation, Page, Read, Record, Rows, Total};
 use serde_json::{json, Value};
 use std::{
     sync::OnceLock,
@@ -26,14 +26,14 @@ use std::{
 };
 
 /// Every operation of `Rows`, by the name it crosses under.
-pub const OPERATIONS: [&str; 19] = [
-    "get", "get_many", "get_scoped", "held_record_with_version", "list_page", "ids", "mutate", "mutate_many", "stamp", "stamps", "totals",
+pub const OPERATIONS: [&str; 20] = [
+    "get", "get_many", "get_scoped", "held_record_with_version", "list_page", "ids", "mutate", "mutate_many", "add_new", "stamp", "stamps", "totals",
     "count_under", "search", "place", "order", "names_under", "changes", "minted", "wait_for_order",
 ];
 
 /// The operations that change rows: a call of one that failed on its way (sent, and no answer came back) may have changed them,
 /// so its failure is `OutcomeUnknown`. A refusal the store answered is known, and crosses as itself.
-const CHANGES: [&str; 2] = ["mutate", "mutate_many"];
+const CHANGES: [&str; 3] = ["mutate", "mutate_many", "add_new"];
 
 /// One call: the operation's name and its arguments, answered with the JSON `answer` gives (`{"answer": ..}` or
 /// `{"refused": ..}`), or the call's own failure.
@@ -139,6 +139,13 @@ impl Rows for RowsByCalls {
         serde_json::from_value(answer).map_err(|_| crate::cause!(Error::OutcomeUnknown))
     }
 
+    fn add_new(&self, rows: &[(String, String, Value)], request_key_prefix: &str) -> Result<Added, Error> {
+        let rows: Vec<Value> = rows.iter().map(|(scope, id, value)| json!([scope, id, value])).collect();
+        // A call that failed on its way may have added them (`CHANGES`): adding the same rows again adds nothing twice.
+        let answer = self.ask("add_new", json!({"rows": rows, "request_key_prefix": request_key_prefix}))?;
+        serde_json::from_value(answer).map_err(|_| crate::cause!(Error::OutcomeUnknown))
+    }
+
     fn stamp(&self, scope: &str) -> Result<i64, Error> {
         int(&self.ask("stamp", json!({"scope": scope}))?)
     }
@@ -189,12 +196,17 @@ impl Rows for RowsByCalls {
         Ok(Page { items, next, serialized_item_bytes: count(&answer["serialized_item_bytes"])? })
     }
 
-    fn minted(&self, prefixes: &[&str], minted: i64) -> Result<Option<(String, Record)>, Error> {
+    fn minted(&self, prefixes: &[&str], minted: &[i64]) -> Result<Vec<Option<(String, Record)>>, Error> {
         let answer = self.ask("minted", json!({"prefixes": prefixes, "minted": minted}))?;
-        if answer.is_null() {
-            return Ok(None);
+        let held = array(&answer)?
+            .iter()
+            .map(|held| if held.is_null() { Ok(None) } else { Ok(Some((text(&held["scope"])?, record(&held["record"])?))) })
+            .collect::<Result<Vec<_>, Error>>()?;
+        // One answer for each asked item, in the asked order: any other count is not an answer of these rows.
+        if held.len() != minted.len() {
+            return Err(unreadable());
         }
-        Ok(Some((text(&answer["scope"])?, record(&answer["record"])?)))
+        Ok(held)
     }
 
     fn wait_for_order(&self, after: i64, until: Instant) -> Result<i64, Error> {
@@ -266,6 +278,13 @@ fn answered(store: &dyn Rows, operation: &str, a: &Value) -> Result<Value, Error
                 .collect::<Result<Vec<(String, Mutation)>, Error>>()?;
             serde_json::to_value(store.mutate_many(&changes)?).map_err(|_| crate::cause!(Error::OutcomeUnknown))?
         }
+        "add_new" => {
+            let rows = array(&a["rows"])?
+                .iter()
+                .map(|row| Ok((text(&row[0])?, text(&row[1])?, row[2].clone())))
+                .collect::<Result<Vec<(String, String, Value)>, Error>>()?;
+            json!(store.add_new(&rows, &text_at(a, "request_key_prefix")?)?)
+        }
         "stamp" => json!(store.stamp(&scope()?)?),
         "stamps" => {
             let scopes = array(&a["scopes"])?.iter().map(text).collect::<Result<Vec<_>, _>>()?;
@@ -290,10 +309,14 @@ fn answered(store: &dyn Rows, operation: &str, a: &Value) -> Result<Value, Error
         "minted" => {
             let prefixes = prefixes()?;
             let prefixes: Vec<&str> = prefixes.iter().map(String::as_str).collect();
-            match store.minted(&prefixes, int(&a["minted"])?)? {
-                Some((scope, record)) => json!({"scope": scope, "record": record}),
-                None => Value::Null,
-            }
+            let minted = array(&a["minted"])?.iter().map(int).collect::<Result<Vec<_>, _>>()?;
+            Value::Array(
+                store
+                    .minted(&prefixes, &minted)?
+                    .into_iter()
+                    .map(|held| held.map_or(Value::Null, |(scope, record)| json!({"scope": scope, "record": record})))
+                    .collect(),
+            )
         }
         "wait_for_order" => {
             let wait = Duration::from_millis(a["wait_ms"].as_u64().ok_or(Error::Invalid("a wait names its milliseconds", crate::cause!()))?);
@@ -421,10 +444,26 @@ mod tests {
         assert_eq!(calls.order().unwrap(), store.order().unwrap());
         let (by_call, direct) = (calls.changes(&["@namespace/"], 0, 10).unwrap(), store.changes(&["@namespace/"], 0, 10).unwrap());
         assert_eq!((by_call.items, by_call.next), (direct.items, direct.next));
-        assert_eq!(calls.minted(&["@namespace/"], 1).unwrap(), store.minted(&["@namespace/"], 1).unwrap());
+        assert_eq!(calls.minted(&["@namespace/"], &[2, 999, 1]).unwrap(), store.minted(&["@namespace/"], &[2, 999, 1]).unwrap());
+        assert_eq!(calls.minted(&["@namespace/"], &[]).unwrap(), Vec::new());
         assert_eq!(calls.place(), store.place());
         let order = store.order().unwrap();
         assert_eq!(calls.wait_for_order(order, Instant::now() + Duration::from_millis(20)).unwrap(), order);
+    }
+
+    /// Rows added by calls are added once: the same rows again are skipped, and a row the store held is left as it was (send-files'
+    /// batches through the run that holds the database's login).
+    #[test]
+    fn rows_added_by_calls_are_added_once_and_a_held_row_is_left() {
+        let store = Arc::new(SqlStore::memory().unwrap());
+        let calls = by_calls(store.clone());
+        let scope = "@namespace/chunks";
+        put(store.as_ref(), scope, "held", 0, "k", json!({"kind": "x", "used_by": "first"})).unwrap();
+        let rows = vec![(scope.to_owned(), "new".to_owned(), json!({"kind": "x"})), (scope.to_owned(), "held".to_owned(), json!({"kind": "x", "used_by": "second"}))];
+        assert_eq!(calls.add_new(&rows, "t:").unwrap(), super::super::Added { added: 1, skipped: 1 });
+        assert_eq!(calls.add_new(&rows, "t:").unwrap(), super::super::Added { added: 0, skipped: 2 });
+        assert_eq!(store.get(scope, "held").unwrap().record.unwrap().value["used_by"], json!("first"));
+        assert_eq!(store.get(scope, "new").unwrap().record.unwrap().version, 1);
     }
 
     #[test]

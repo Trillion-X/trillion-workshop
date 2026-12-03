@@ -44,13 +44,21 @@ pub struct Described {
     pub open_upload_expiry_days: u64,
 }
 
-/// How long a store request may wait for progress (`idle_seconds`, per socket read or write) and how long a stream call
-/// may take in all (`outer_cap_seconds`).
+/// How long a store request may wait for progress (`idle_seconds`, per socket read or write), how long a stream call
+/// may take in all (`outer_cap_seconds`), and how one object's PUT is tried again (`put_*`, `retry_after_most_seconds`).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Transfer {
     pub idle_seconds: u64,
     pub outer_cap_seconds: u64,
+    /// How many times one object's PUT is sent in all when the store is busy or the request breaks or stalls (`put_with_tries`).
+    pub put_tries: u32,
+    /// The wait before the second try, doubled each later try...
+    pub put_first_wait_ms: u64,
+    /// ...up to this.
+    pub put_most_wait_ms: u64,
+    /// The longest a store's `Retry-After` is honoured.
+    pub retry_after_most_seconds: u64,
 }
 
 /// The response metadata room held aside when a read's answer is fit to its transport.
@@ -140,6 +148,10 @@ impl Settings {
             && (content_crypto::subtree::SUBTREE_BYTES as u64..=super::objects::MAX_RANGE_BYTES).contains(&self.chunks.bytes)
             && self.transfer.idle_seconds > 0
             && self.transfer.outer_cap_seconds >= self.transfer.idle_seconds
+            && (1..=16).contains(&self.transfer.put_tries)
+            && self.transfer.put_first_wait_ms > 0
+            && self.transfer.put_most_wait_ms >= self.transfer.put_first_wait_ms
+            && self.transfer.retry_after_most_seconds * 1000 >= self.transfer.put_first_wait_ms
             && (1..=4096).contains(&self.described.spans_per_page)
             && self.described.open_upload_expiry_days > 0
     }

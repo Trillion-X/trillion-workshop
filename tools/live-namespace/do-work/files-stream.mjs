@@ -6,6 +6,8 @@
  *     computer's vault reader, never an argument, a file or a line of output (as send-files-from-this-computer.mjs starts
  *     `send-files`). No engine call. Chosen when the program and a vault reader are here (`roadOf`).
  *   - engine (`filesReader`): through the local door's tools:run of tool:your-files, for a computer without the program.
+ * Capped streams share one local admission book with the preview drain, by caller label. Use a new caller label for a new
+ * release. This counts requested span bytes on this computer, separately from the native account's physical-byte meter.
  */
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -19,6 +21,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { building, startBuildIfMoved, waitForABuild, waitWhileBuilding } from './build-the-placed-program.mjs';
 import { AudioOnlyRefused, audioOnly, indexOf, keyframesOf, readsFor } from './audio-only.mjs';
+import { callerReadBudget, reserveCallerRead } from './caller-read-budget.mjs';
 
 // How often a direct reader tells its Files program, by caller, the bytes it read and handed on since it last told (`delivered`).
 const deliveredEveryMilliseconds = 5_000;
@@ -80,6 +83,8 @@ const audioReadBytes = 4 * 1024 * 1024;
 // /audio) read 12 MB in 27.8 s, and 8 such cuts at once read 200 MB for spans of under 2 MB, because each open range asked 16
 // reads of 4 MiB at once.
 const audioOpenFirstReadBytes = 256 * 1024;
+// How long a stream trusts that a recording has no copy of a kind before it asks Files again (proxyOf).
+const proxyLookAgainMs = 60 * 1000;
 const audioOpenDoublingMs = 100;
 // A seek that lands on a key frame of the picture reads its group of pictures at once (`groupEnd`): a decoder asked for one frame
 // at a time decodes from the key frame before it, so the bytes from there to the next key frame are what it reads, and one call at
@@ -118,7 +123,8 @@ export async function filesReader(cli = shellModule, invoked) {
   let credential = await shell.credentialFor();
   if (!credential) throw new Error('The local Files door requires an existing sign-in');
   let renewed = false;
-  const ask = async (identity, from, length, signal) => {
+  // One Files call through the door's tools:run of tool:your-files; a 401 renews the sign-in once.
+  const door = async (name, args, signal) => {
     for (;;) {
       const response = await fetch(address, { method: 'POST', redirect: 'error', signal, headers: {
         authorization: 'Bearer ' + credential.bearer,
@@ -128,8 +134,7 @@ export async function filesReader(cli = shellModule, invoked) {
       }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: {
         name: 'do_one_thing_in_my_account', arguments: {
           address: '@tools', method: 'tools:run', request_key: randomUUID(),
-          input: { tool: 'tool:your-files', call: { name: 'read_file_span',
-            arguments: { name_or_identity: identity, offset: from, length, raw: true } } },
+          input: { tool: 'tool:your-files', call: { name, arguments: args } },
         },
       } }) });
       if (response.status !== 401 || renewed) return response;
@@ -139,6 +144,8 @@ export async function filesReader(cli = shellModule, invoked) {
       if (!credential) throw Object.assign(new Error('Files sign-in ended'), { permanent: true });
     }
   };
+  const ask = (identity, from, length, signal) => door('read_file_span',
+    { name_or_identity: identity, offset: from, length, raw: true }, signal);
   const codeOf = body => {
     const reply = shell.repliesOf(body)[0];
     const answer = reply?.result?.structuredContent;
@@ -146,7 +153,22 @@ export async function filesReader(cli = shellModule, invoked) {
     // (Dec 1 2026: namespace_source_unavailable came there, was not read, and a retryable wait failed the clip).
     return answer?.code ?? answer?.result?.code ?? answer?.result?.structuredContent?.code ?? reply?.error?.code;
   };
-  return rangeReader(ask, codeOf);
+  const read = rangeReader(ask, codeOf);
+  // A Files call that answers its result (not bytes), as the direct reader's `call` does, so a copy's record (proxyOf), a file's
+  // facts (make-proxies) and a result kept (record_file_results) are had on this road too (Dec 3 2026: without it the engine
+  // road never served a recording's smaller copy).
+  read.call = async (name, args) => {
+    const response = await door(name, args);
+    const reply = shell.repliesOf(await response.text())[0];
+    const answer = reply?.result?.structuredContent ?? reply?.result;
+    const inner = answer?.result?.structuredContent ?? answer?.result ?? answer;
+    const code = inner?.code ?? reply?.error?.code;
+    if (!response.ok || reply?.error || reply?.result?.isError || inner?.code) {
+      throw Object.assign(new Error('Files refused ' + name + ' (' + (code ?? response.status) + ')'), { code });
+    }
+    return inner;
+  };
+  return read;
 }
 
 /**
@@ -311,13 +333,21 @@ async function startDirectOnce({ program, reader, state, settings }, { idleSecon
  * (`relay=1`): the program then counts no delivery for it, and this reader tells it, by caller label, the bytes it read for that
  * caller and the bytes it handed on to it (`delivered`), so the program's reader row compares the bytes read from the byte store
  * with the bytes that reached each caller (each lane reports its own).
+ * `reuseOnly` requires an already running shared reader, including after a restart. `reserveSpan` must finish before every
+ * raw attempt, including retries and read-ahead. A refused reservation ends the range without another attempt.
  */
-export async function directReader(road = roadOf(), environment = process.env) {
+export async function directReader(road = roadOf(), environment = process.env, { reuseOnly = false, reserveSpan } = {}) {
   // Shared by every stream on this computer unless FILES_SHARED=0 (then this stream's own, ended with it).
-  const shared = environment.FILES_SHARED !== '0';
+  const shared = reuseOnly || environment.FILES_SHARED !== '0';
+  const reuse = async () => {
+    const program = programIdentity(road.program);
+    const active = await sharedRun(join(road.state, 'shared-reader.json'), program);
+    if (!active) throw new Error('The existing shared Files reader is unavailable');
+    return active;
+  };
   // A build from before shared runs (no --idle-seconds: it ends at once with its usage) still serves this stream alone, so the
   // build that serves while the next one builds is never refused by a newer stream.
-  const start = () => shared ? startShared(road).catch(() => startDirect(road)) : startDirect(road);
+  const start = reuseOnly ? reuse : () => shared ? startShared(road).catch(() => startDirect(road)) : startDirect(road);
   let { base, run } = await start();
   if (run) process.once('exit', () => run.kill());
   // A shared program that ended (idle while this stream waited, or stopped) is found again or started again, once for all the
@@ -344,11 +374,22 @@ export async function directReader(road = roadOf(), environment = process.env) {
     });
   };
   setInterval(tell, deliveredEveryMilliseconds).unref();
-  const ask = (identity, from, length, signal, { hold } = {}) => reach('span?' + new URLSearchParams({
-    identity, offset: String(from), length: String(length), relay: '1', ...(hold ? { hold } : {}) }), { redirect: 'error', signal });
+  const ask = async (identity, from, length, signal, { hold } = {}) => {
+    if (reserveSpan) {
+      try {
+        await reserveSpan(length, { identity, offset: from });
+      } catch (error) {
+        throw Object.assign(new Error(error?.message ?? 'The Files byte reservation was refused', { cause: error }),
+          { code: error?.code, permanent: true });
+      }
+    }
+    return reach('span?' + new URLSearchParams({
+      identity, offset: String(from), length: String(length), relay: '1', ...(hold ? { hold } : {}) }), { redirect: 'error', signal });
+  };
   const codeOf = body => JSON.parse(body)?.code;
   const read = rangeReader(ask, codeOf);
   read.call = async (name, args) => {
+    if (reserveSpan && name === 'read_file_span') throw new Error('Use the bounded Files range reader for a byte span.');
     const response = await reach('call', { method: 'POST', redirect: 'error',
       headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, arguments: args }) });
     const answer = await response.json();
@@ -369,6 +410,12 @@ export async function directReader(road = roadOf(), environment = process.env) {
   };
   read.tellDelivered = tell;
   return read;
+}
+
+/** An admitted byte budget must never start a reader of its own, or ask for bytes without the caller's reservation. */
+export function boundedSharedReader(reserveSpan, road, environment) {
+  if (typeof reserveSpan !== 'function') throw new Error('A bounded shared Files reader needs a span reservation.');
+  return directReader(road, environment, { reuseOnly: true, reserveSpan });
 }
 
 /** The reader of this computer's road: direct when the program is here, the engine's door otherwise. */
@@ -419,6 +466,7 @@ function rangeReader(ask, codeOf) {
       };
       moving();
       try {
+        if (lastError) await extra?.reserveRetry?.(length - got);
         const response = await ask(identity, from, length - got, quiet.signal, extra);
         if (!response.ok || !response.headers.get('content-type')?.startsWith('application/octet-stream')) {
           const body = await response.text();
@@ -477,6 +525,9 @@ export const proxies = JSON.parse(readFileSync(new URL('./proxies.json', import.
 export const proxyFolder = (environment = process.env) =>
   environment.FILES_PROXY_STATE || join(homedir(), '.local', 'state', 'live-namespace', 'proxies');
 
+/** Copy bytes committed to the caller's release, including any in-flight copy reservation. */
+export const drainSpentBy = (folder, who) => callerReadBudget(folder, who).copies;
+
 /** What a request needs of the picture: its reader's row (`?for=READER`), or `?min_height=N` with `&colour=1`; null: the original. */
 export function needOf(words, list = proxies) {
   const reader = words.get('for');
@@ -504,7 +555,8 @@ function startBackfill(folder) {
 }
 
 export function streamServer({ identities, read, waitSeconds = retrySeconds, caller, read_cap_bytes: capOfNamed, read_caps = {}, hold,
-  proxy_folder: proxiesAt = proxyFolder(), backfill = startBackfill, range_log: rangeLog = process.env.FILES_STREAM_LOG || null }) {
+  proxy_folder: proxiesAt = proxyFolder(), backfill = startBackfill, range_log: rangeLog = process.env.FILES_STREAM_LOG || null,
+  proxy_look_again_ms: lookAgainMs = proxyLookAgainMs }) {
   // Bytes by who asked: `served` handed to a caller, `read` fetched from Files for it (on the direct road, the byte store's own
   // bytes). A caller is named by `?caller=LABEL` on its address, else by the stream's `caller` option or FILES_CALLER, else
   // `unnamed`, so each lane can report its own downloads from the status answer (`callers`).
@@ -540,32 +592,37 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
     if (identity ? !holding.has(who) : !holding.delete(who)) return null;
     return (await read.release?.(streamId + ':' + who, identity)) ?? null;
   }
-  const caps = new Map(), reserved = new Map(), spent = new Set();
+  const caps = new Map(), spent = new Set();
   const capOf = who => caps.get(who);
   function stateCap(who, bytes) {
     const cap = Number(bytes);
     if (!Number.isSafeInteger(cap) || cap < 0) return;
-    if (!caps.has(who) || cap < caps.get(who)) caps.set(who, cap);
+    const current = caps.get(who);
+    if (current !== undefined && current <= cap) return;
+    reserveCallerRead(proxiesAt, who, 0, { cap });
+    caps.set(who, callerReadBudget(proxiesAt, who).cap);
   }
   stateCap(named, capOfNamed ?? process.env.FILES_READ_CAP_BYTES);
   for (const [who, bytes] of Object.entries(read_caps)) stateCap(String(who).slice(0, 80), bytes);
   const capReached = who => Object.assign(new Error('read_cap_reached: the caller ' + who + ' has read ' +
     (meter.get(who)?.read_bytes ?? 0) + ' of its ' + capOf(who) + ' bytes'), { code: 'read_cap_reached', permanent: true });
-  // Count `length` bytes against the caller's budget before they are asked; answers the release for when the read has ended
-  // (its bytes are then in read_bytes). `ahead`: a read-ahead, which is left out (null) instead of ending the caller.
+  // Commit every requested byte before opening the range. A failed attempt can have read bytes that never reached this
+  // socket, so the reservation is kept, and a retry commits its own bytes. A speculative refusal leaves the caller open.
   function spend(who, length, { ahead = false } = {}) {
+    const recorded = callerReadBudget(proxiesAt, who).cap;
+    if (recorded !== null) stateCap(who, recorded);
     const cap = capOf(who);
-    if (cap === undefined) return () => {};
-    if (spent.has(who)) { if (ahead) return null; throw capReached(who); }
-    const now = (meter.get(who)?.read_bytes ?? 0) + (reserved.get(who) ?? 0);
-    if (now + length > cap) {
-      if (ahead) return null;
-      spent.add(who);
-      throw capReached(who);
-    }
-    reserved.set(who, (reserved.get(who) ?? 0) + length);
-    let released = false;
-    return () => { if (!released) { released = true; reserved.set(who, reserved.get(who) - length); } };
+    if (cap === undefined) return true;
+    if (!spent.has(who) && reserveCallerRead(proxiesAt, who, length, { cap })) return true;
+    if (ahead) return false;
+    spent.add(who);
+    throw capReached(who);
+  }
+  function readRange(record, at, length, who, onPart, ahead = false) {
+    return read(record.identity, at, length, waitSeconds, onPart, {
+      ...holdFor(who),
+      reserveRetry: bytes => { if (!spend(who, bytes, { ahead })) throw capReached(who); },
+    });
   }
   const records = new Map(identities.map(identity => {
     if (!identityPattern.test(identity)) throw new Error(refusal + ' (got ' + JSON.stringify(String(identity).slice(0, 80)) + ')');
@@ -574,28 +631,55 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   const route = '/' + randomUUID() + '/';
   // A recording's copy for a need (kindFor): its record, read from the copy's Files result once per kind; a recording with none
   // yet is noted in wanted.jsonl (the first asked are made first) and served the original.
-  async function proxyOf(record, need, who) {
+  // Whether a recording found with no copy is worth making one for: its reader is one that names a copy at once (proxies.json
+  // read_again.queue_for: an editor, a framing road), or it has been asked by `read_again.asked_by` different reads (a stream and its
+  // caller each count once, noted in asked.jsonl). A one-off measure reads a byte range of the original and queues nothing.
+  function worthACopy(identity, kindName, who, reader) {
+    const again = proxies.read_again ?? {};
+    if ((again.queue_for ?? []).includes(reader)) return true;
+    const file = join(proxiesAt, 'asked.jsonl');
+    const askers = new Set();
+    try {
+      for (const line of readFileSync(file, 'utf8').split('\n').filter(Boolean)) {
+        try { const one = JSON.parse(line); if (one.identity === identity && one.kind === kindName) askers.add(one.asker); } catch {}
+      }
+    } catch {}
+    const asker = streamId + ':' + who;
+    if (!askers.has(asker)) {
+      appendFileSync(file, JSON.stringify({ identity, kind: kindName, reader: reader ?? null, caller: who, asker, at: new Date().toISOString() }) + '\n');
+      askers.add(asker);
+    }
+    return askers.size >= (again.asked_by ?? 2);
+  }
+  async function proxyOf(record, need, who, reader) {
     const kind = kindFor(need);
     if (!kind || !read.call) return null;
     record.proxies ??= new Map();
-    if (!record.proxies.has(kind.name)) {
-      record.proxies.set(kind.name, read.call('read_file_results', { identity: record.identity, kind: 'proxy-' + kind.name }).then(answer => {
+    // A recording found with no copy is looked up again after proxyLookAgainMs: its copy may be kept while this stream runs
+    // (Dec 3 2026: a stream started before the backfill kept a clip's copy went on serving the original).
+    const known = record.proxies.get(kind.name);
+    if (!known || (known.none && Date.now() - known.at > lookAgainMs)) {
+      const entry = { at: Date.now(), none: false };
+      record.proxies.set(kind.name, entry);
+      entry.found = read.call('read_file_results', { identity: record.identity, kind: 'proxy-' + kind.name }).then(answer => {
         const found = answer?.results ?? answer;
         const value = Array.isArray(found) ? found[0]?.value : found?.value;
         // No copy yet, or one made with other settings than its kind's now (a reader would judge from what proxies.json no longer
         // says): the original, and the copy made (again) by the backfill. A recording no taller than the copy is its own copy.
         if (!value?.identity || (!value.no_taller_than_the_copy && !sameSettings(value, kind))) {
           mkdirSync(proxiesAt, { recursive: true });
-          appendFileSync(join(proxiesAt, 'wanted.jsonl'), JSON.stringify({ identity: record.identity, kind: kind.name, caller: who,
-            at: new Date().toISOString() }) + '\n');
-          backfill(proxiesAt);
+          if (worthACopy(record.identity, kind.name, who, reader)) {
+            appendFileSync(join(proxiesAt, 'wanted.jsonl'), JSON.stringify({ identity: record.identity, kind: kind.name, caller: who, reader: reader ?? null,
+              ...(capOf(who) === undefined ? {} : { read_cap_bytes: capOf(who) }), at: new Date().toISOString() }) + '\n');
+            backfill(proxiesAt);
+          }
           return null;
         }
         // A recording no taller than the copy is its own copy.
         return value.identity === record.identity || !identityPattern.test(value.identity) ? null : value.identity;
-      }, () => null));
+      }, () => null).then(identity => { entry.none = !identity; return identity; });
     }
-    const identity = await record.proxies.get(kind.name);
+    const identity = await record.proxies.get(kind.name).found;
     if (!identity) return null;
     if (!records.has(identity)) records.set(identity, { identity, total: null, error: null, requested: 0, read: 0, pieces: [] });
     return { kind: kind.name, identity, record: records.get(identity) };
@@ -621,15 +705,14 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   function exact(record, at, length, who) {
     const key = record.identity + ':' + at;
     if (comingPieces.has(key)) return comingPieces.get(key);
-    let release;
-    try { release = spend(who, length); } catch (error) { return Promise.reject(error); }
-    const coming = read(record.identity, at, length, waitSeconds, undefined, holdFor(who)).then(result => {
+    try { spend(who, length); } catch (error) { return Promise.reject(error); }
+    const coming = readRange(record, at, length, who).then(result => {
       if (record.total !== null && result.total !== record.total) throw new Error('Files changed the source size');
       record.read += result.bytes.length;
       count(who, 'read_bytes', result.bytes.length);
       keepPiece(record, at, result.bytes);
       return { at, bytes: result.bytes };
-    }).finally(() => { release(); if (comingPieces.get(key) === coming) comingPieces.delete(key); });
+    }).finally(() => { if (comingPieces.get(key) === coming) comingPieces.delete(key); });
     comingPieces.set(key, coming);
     return coming;
   }
@@ -660,8 +743,8 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
     if (record.total !== null) return;
     if (!record.sizeRequest) {
       const counted = (from, bytes) => {
-        const release = spend(who, bytes);
-        return read(record.identity, from, bytes, waitSeconds, undefined, holdFor(who)).finally(release);
+        spend(who, bytes);
+        return readRange(record, from, bytes, who);
       };
       record.sizeRequest = Promise.resolve().then(() => counted(at, length)).then(result => ({ at, result }), error => {
         if (!error.permanent || error.code === 'read_cap_reached' || (at === 0 && length === 1)) throw error;
@@ -694,8 +777,8 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       if (inFlight.get(key) === pending) inFlight.delete(key);
     }
     const fetching = (async () => {
-      const release = spend(who, length);
-      const result = await read(record.identity, offset, length, waitSeconds, undefined, holdFor(who)).finally(release);
+      spend(who, length);
+      const result = await readRange(record, offset, length, who);
       if (record.total !== null && result.total !== record.total) throw new Error('Files changed the source size');
       record.total = result.total;
       record.read += result.bytes.length;
@@ -712,8 +795,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   function run(record, start, blocks, who) {
     const length = Math.min(blocks * blockBytes, record.total - start);
     // Read-ahead past the caller's budget is not asked: each block is then read on its own when the reader reaches it.
-    const release = spend(who, length, { ahead: true });
-    if (!release) return;
+    if (!spend(who, length, { ahead: true })) return;
     const waiting = [];
     for (let at = start; at < start + length; at += blockBytes) {
       const entry = { key: record.identity + ':' + at, length: Math.min(blockBytes, record.total - at) };
@@ -740,12 +822,12 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
         entry.resolve(bytes);
       }
     };
-    read(record.identity, start, length, waitSeconds, take, holdFor(who)).then(result => {
+    readRange(record, start, length, who, take, true).then(result => {
       if (result.bytes) take(result.total, result.bytes);
       if (waiting.length) throw new Error('The Files range ended early');
     }).catch(error => {
       for (const entry of waiting.splice(0)) { settle(entry); entry.reject(error); }
-    }).finally(release);
+    });
   }
 
   // Keep the next `windowBlocks` blocks of a range asked for, from the one being served: each stretch nobody has asked yet goes
@@ -924,7 +1006,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
         version: streamVersion,
         callers: Object.fromEntries([...new Set([...meter.keys(), ...caps.keys(), ...holding])].map(who => [who, {
           ...(meter.get(who) ?? { served_bytes: 0, read_bytes: 0 }),
-          ...(caps.has(who) ? { read_cap_bytes: caps.get(who), read_cap_reached: spent.has(who) } : {}),
+          ...(caps.has(who) ? { read_cap_bytes: caps.get(who), read_cap_reached: spent.has(who), read_budget: callerReadBudget(proxiesAt, who) } : {}),
           ...(holding.has(who) ? { holding: true, held_bytes_by_identity: holds[streamId + ':' + who] ?? {} } : {}),
         }])),
       }));
@@ -964,7 +1046,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
     let served = 'original';
     const need = !sound && !reported ? needOf(words) : null;
     if (need) {
-      const proxy = await proxyOf(record, need, who).catch(() => null);
+      const proxy = await proxyOf(record, need, who, words.get('for')).catch(() => null);
       if (proxy) { record = proxy.record; served = 'proxy-' + proxy.kind + ' ' + proxy.identity; }
     }
     // Each request, logged when it ends (FILES_STREAM_LOG or the `range_log` option names the file): who asked, the recording
@@ -1077,6 +1159,11 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
           if (held && offset >= held.at && offset < held.at + held.bytes.length) {
             data = held.bytes;
             from = held.at;
+          } else if (group !== null && offset < group && groupBytes <= blockBytes && !cache.has(key) && !inFlight.has(key)) {
+            // A seek to a key frame whose group of pictures is no longer than a block (a smaller copy's: about 50 to 150 KB): the
+            // group's own bytes are read, not the blocks it lies in, which cost two whole blocks when it crossed a block's end
+            // (Dec 3 2026: 20 seeks in a 195 MB copy read 4 MiB each for under 1.3 MB served).
+            ({ at: from, bytes: data } = await exact(record, offset, Math.min(group, end + 1) - offset, who));
           } else if (cache.has(key) || inFlight.has(key) || useful >= blockEnd - start + 1 || (open && taken >= 2 * blockBytes) ||
               (group !== null && offset < group)) {
             // An open range looks ahead half of what it has taken: one that stops at any point has fetched at most half again. In a

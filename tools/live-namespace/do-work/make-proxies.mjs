@@ -28,6 +28,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rena
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { claimPreviewDrain, reserveCallerRead } from './caller-read-budget.mjs';
 import { proxies, proxyFolder, sameSettings, streamServer } from './files-stream.mjs';
 
 const run = promisify(execFile);
@@ -51,13 +52,16 @@ export function copyArgs(input, out, kind, fps) {
 }
 
 /** Keep a made file in Files by the direct send road; answers {identity, name, bytes}. */
-async function keepByTheSendRoad(path, folder) {
+export async function keepByTheSendRoad(path, folder, environment = process.env) {
+  // No vault reader named: the send road would start with an empty `--reader` and fail with an unreadable message after the copy
+  // was made (Dec 3 2026, 14 copies). Say so before any work.
+  if (!environment.FILES_VAULT_READER) throw new Error('FILES_VAULT_READER names no vault reader, so no copy can be kept');
   const identity = '1f:' + (await run('b3sum', ['--no-names', path])).stdout.trim();
   const bytes = statSync(path).size;
   writeFileSync(join(folder, 'list.jsonl'), JSON.stringify({ path, identity, bytes }) + '\n');
   const sender = fileURLToPath(new URL('./send-files-from-this-computer.mjs', import.meta.url));
-  const { stdout } = await run(process.execPath, [sender, '--reader', process.env.FILES_VAULT_READER ?? '', '--program',
-    process.env.FILES_PROGRAM || join(process.env.HOME, '.local', 'share', 'live-namespace', 'current', 'live-namespace'),
+  const { stdout } = await run(process.execPath, [sender, '--reader', environment.FILES_VAULT_READER, '--program',
+    environment.FILES_PROGRAM || join(environment.HOME, '.local', 'share', 'live-namespace', 'current', 'live-namespace'),
     '--state', join(folder, '..', 'send-files'), '--list', join(folder, 'list.jsonl'), '--priority', 'bulk'], { maxBuffer: 1 << 24, timeout: 1800000 });
   for (const line of stdout.split('\n').filter(text => text.startsWith('{'))) {
     const answer = JSON.parse(line);
@@ -72,14 +76,30 @@ async function keepByTheSendRoad(path, folder) {
  * bytes read. `read` is a Files reader with `.call` (files-stream.mjs `directReader`); `keepFile(path, folder)` keeps a file.
  */
 export async function makeProxy({ identity, kind = proxies.kinds[0], read, folder = proxyFolder(), keepFile = keepByTheSendRoad,
-  ffmpeg = 'ffmpeg', ffprobe = 'ffprobe' }) {
+  ffmpeg = 'ffmpeg', ffprobe = 'ffprobe', max_read_bytes = Infinity, reserve_extra = () => false }) {
   const resultKind = 'proxy-' + kind.name;
   const kept = valueOf(await read.call('read_file_results', { identity, kind: resultKind }).catch(() => null));
   // A copy made with the kind's settings now is kept; one made with others (proxies.json changed since) is made again.
   if (kept?.identity && (kept.no_taller_than_the_copy || sameSettings(kept, kind))) return { value: kept, read_bytes: 0, already: true };
   let readBytes = 0;
-  const counted = Object.assign(async (...args) => { readBytes += args[2] ?? 0; return read(...args); }, read);
-  const { server, route } = streamServer({ identities: [identity], read: counted, caller: 'make-proxies', backfill: () => {} });
+  const count = length => {
+    const extra = length - (max_read_bytes - readBytes);
+    if (extra > 0) {
+      if (!reserve_extra(extra)) {
+        throw Object.assign(new Error('The preview has spent its Files read reservation.'), { code: 'read_cap_reached', permanent: true });
+      }
+      max_read_bytes += extra;
+    }
+    readBytes += length;
+  };
+  const counted = Object.assign(async (id, offset, length, limit, onPart, extra) => {
+    count(length);
+    return read(id, offset, length, limit, onPart, {
+      ...extra,
+      reserveRetry: retry => { count(retry); extra?.reserveRetry?.(retry); },
+    });
+  }, read);
+  const { server, route } = streamServer({ identities: [identity], read: counted, caller: 'make-proxies', proxy_folder: folder, backfill: () => {} });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const work = join(folder, 'work', identity.slice(3, 19));
   mkdirSync(work, { recursive: true });
@@ -109,6 +129,8 @@ export async function makeProxy({ identity, kind = proxies.kinds[0], read, folde
     }
     await read.call('record_file_results', { results: [{ identity, kind: resultKind, value, produced_by: 'tool:live-namespace make-proxies' }] });
     return { value, read_bytes: readBytes };
+  } catch (error) {
+    throw Object.assign(error, { read_bytes: readBytes });
   } finally {
     server.closeAllConnections();
     server.close();
@@ -126,7 +148,8 @@ export function wantedOf(folder) {
     const key = one.identity + ' ' + one.kind;
     if (seen.has(key) || done.has(key)) continue;
     seen.add(key);
-    order.push({ identity: one.identity, kind: one.kind });
+    order.push({ identity: one.identity, kind: one.kind, ...(one.caller ? { caller: one.caller } : {}),
+      ...(one.read_cap_bytes === undefined ? {} : { read_cap_bytes: one.read_cap_bytes }) });
   }
   return order;
 }
@@ -135,37 +158,62 @@ export function wantedOf(folder) {
 const spentFile = (folder, day) => join(folder, 'spent-' + day + '.json');
 export const spentOn = (folder, day) => (existsSync(spentFile(folder, day)) ? JSON.parse(readFileSync(spentFile(folder, day), 'utf8')).bytes : 0);
 
+function saveSpent(folder, day, bytes) {
+  const file = spentFile(folder, day);
+  writeFileSync(file + '.' + process.pid, JSON.stringify({ bytes }));
+  renameSync(file + '.' + process.pid, file);
+}
+
 /** Make the copies asked for, one at a time, while the day's budget lasts; one drain at a time. */
 export async function drain({ folder = proxyFolder(), read, budget = proxies.backfill.bytes_per_day, make = makeProxy, today = () => new Date().toISOString().slice(0, 10) }) {
-  mkdirSync(folder, { recursive: true });
-  const lock = join(folder, 'drain.lock');
-  try {
-    const held = Number(readFileSync(lock, 'utf8'));
-    if (held && held !== process.pid) { try { process.kill(held, 0); return { running: held }; } catch {} }
-  } catch {}
-  writeFileSync(lock + '.' + process.pid, String(process.pid));
-  renameSync(lock + '.' + process.pid, lock);
-  const made = [];
+  const claim = claimPreviewDrain(folder);
+  if (claim.running) return claim;
+  const made = [], tried = new Set(), held = [];
   try {
     for (;;) {
-      const next = wantedOf(folder)[0];
+      const next = wantedOf(folder).find(one => !tried.has(one.identity + ' ' + one.kind));
       if (!next) break;
+      tried.add(next.identity + ' ' + next.kind);
       const kind = proxies.kinds.find(one => one.name === next.kind);
-      const size = (await read.call('find_file', { name_or_identity: next.identity }).catch(() => ({}))).byte_length ?? 0;
+      const size = (await read.call('find_file', { name_or_identity: next.identity }).catch(() => ({}))).byte_length;
       const day = today();
-      if (!kind || spentOn(folder, day) + size > budget) break;
+      if (!kind || !Number.isSafeInteger(size) || size <= 0) { held.push(next); continue; }
+      const dayBefore = spentOn(folder, day);
+      if (size > budget - dayBefore) break;
+      // Reserve the whole copy before any read. Foreground calls and other streams see it even while the copy is still running.
+      const reserve = bytes => next.caller ? reserveCallerRead(folder, next.caller, bytes, { cap: next.read_cap_bytes, copy: true }) : undefined;
+      const settle = reserve(size);
+      if (settle === null) { held.push(next); continue; }
+      // A stopped drain can have spent bytes that never reached its report. Keep the conservative charge before opening them.
+      let reserved = size;
+      saveSpent(folder, day, dayBefore + reserved);
+      const reserveExtra = bytes => {
+        if (bytes > budget - dayBefore - reserved || reserve(bytes) === null) return false;
+        reserved += bytes;
+        saveSpent(folder, day, dayBefore + reserved);
+        return true;
+      };
       let outcome;
-      try { outcome = await make({ identity: next.identity, kind, read, folder }); }
-      catch (error) { outcome = { error: String(error.message).slice(0, 300), read_bytes: 0 }; }
-      writeFileSync(spentFile(folder, day), JSON.stringify({ bytes: spentOn(folder, day) + (outcome.read_bytes ?? 0) }));
-      appendFileSync(join(folder, 'done.jsonl'), JSON.stringify({ ...next, at: new Date().toISOString(), read_bytes: outcome.read_bytes ?? 0,
-        ...(outcome.error ? { error: outcome.error } : { copy: outcome.value?.identity }) }) + '\n');
+      try { outcome = await make({ identity: next.identity, kind, read, folder, max_read_bytes: size, reserve_extra: reserveExtra }); }
+      catch (error) { outcome = { error: String(error.message).slice(0, 300), read_bytes: error.read_bytes ?? reserved }; }
+      const used = outcome.read_bytes ?? reserved;
+      if (used > reserved || (reserved > size && used !== reserved)) throw new Error('The preview exceeded or misreported its read reservation.');
+      saveSpent(folder, day, dayBefore + used);
+      settle?.(Math.min(used, size));
+      const line = { ...next, at: new Date().toISOString(), read_bytes: used };
       made.push({ ...next, ...outcome });
+      // A failure is not done: it is noted in failed.jsonl and the drain stops, so the recording is made again by the next drain
+      // (Files unreachable fails every recording alike; Dec 3 2026, 2:23 AM CST a failure was written as done and never made).
+      if (outcome.error) {
+        appendFileSync(join(folder, 'failed.jsonl'), JSON.stringify({ ...line, error: outcome.error }) + '\n');
+        break;
+      }
+      appendFileSync(join(folder, 'done.jsonl'), JSON.stringify({ ...line, copy: outcome.value?.identity }) + '\n');
     }
   } finally {
-    try { if (Number(readFileSync(lock, 'utf8')) === process.pid) unlinkSync(lock); } catch {}
+    claim.release();
   }
-  return { made };
+  return { made, held };
 }
 
 const isProgram = () => { try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } };

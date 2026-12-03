@@ -51,7 +51,7 @@ impl Reader for FilesReader {
 pub fn run(settings: &Settings, state: &Path) -> Result<(), Refusal> {
     let config = settings.share_bytes.clone().ok_or("settings.json names no share_bytes: the route has nowhere to listen")?;
     let door = AccountFilesDoor::shipped().ok_or("the account files door DATA is refused")?;
-    let (state, _held, store, _) = open_rows(settings, state)?;
+    let (state, _held, store) = open_rows(settings, state)?;
     if let Some(share) = &settings.share {
         announce(&store, &share.origin)?;
     }

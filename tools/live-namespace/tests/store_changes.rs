@@ -69,14 +69,14 @@ fn a_minted_id_is_given_by_the_store_kept_through_changes_and_its_tombstone_and_
         let carried = store.get("@namespace/names/A", "/A/a").unwrap().record.unwrap().value;
         put(&store, "@namespace/names/B", "/B/a", 0, "3", carried).unwrap();
         remove(&store, "@namespace/names/A", "/A/a", 2, "4").unwrap();
-        let (scope, held) = store.minted(&["@namespace/names"], item).unwrap().unwrap();
+        let (scope, held) = store.minted(&["@namespace/names"], &[item]).unwrap().pop().flatten().unwrap();
         assert_eq!((scope.as_str(), held.id.as_str()), ("@namespace/names/B", "/B/a"), "{database}");
         let tombstone = store.changes(&["@namespace/names/A"], 0, 10).unwrap().items.pop().unwrap();
         assert_eq!((tombstone.record.is_none(), tombstone.minted), (true, Some(item)), "{database}");
         // A row made again at an id that was removed is a new row with its own item.
         let again = put(&store, "@namespace/names/A", "/A/a", 3, "5", name("/A/a")).unwrap();
         assert_ne!(again.value.unwrap()["item"], item, "{database}");
-        assert!(store.minted(&["@namespace/set-aside/names"], item).unwrap().is_none(), "{database}: only the scopes asked");
+        assert_eq!(store.minted(&["@namespace/set-aside/names"], &[item]).unwrap(), vec![None], "{database}: only the scopes asked");
         // The retry of a change answers it again, item and all.
         let replay = put(&store, "@namespace/names/A", "/A/a", 3, "5", name("/A/a")).unwrap();
         assert_eq!(replay.version, 4, "{database}");

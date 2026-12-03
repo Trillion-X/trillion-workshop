@@ -4,11 +4,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { roadOf, startDirect, startShared, streamServer, streamVersion } from '../do-work/files-stream.mjs';
+import { boundedSharedReader, roadOf, startDirect, startShared, streamServer, streamVersion } from '../do-work/files-stream.mjs';
 
 const identity = '1f:' + 'ab'.repeat(32);
 const size = 37 * 1024 * 1024 + 12345;
@@ -334,6 +335,47 @@ test('every stream on this computer shares one Files program: started once, foun
     assert.notEqual(after.base, rebuilt.base);
   } finally {
     for (const pid of pids) try { process.kill(pid); } catch { /* already ended */ }
+  }
+});
+
+test('a bounded reader reuses the shared program, reserves retries, and refuses before an uncovered attempt', async () => {
+  const state = mkdtempSync(join(tmpdir(), 'bounded-shared-reader-'));
+  const road = { program: process.execPath, state };
+  const named = join(state, 'shared-reader.json');
+  const route = '/' + 'a'.repeat(32) + '/';
+  const calls = [];
+  const server = createServer((request, response) => {
+    const url = new URL(request.url, 'http://127.0.0.1');
+    if (url.pathname === route + 'alive') {
+      response.writeHead(200).end();
+      return;
+    }
+    assert.equal(url.pathname, route + 'span');
+    calls.push({ identity: url.searchParams.get('identity'), offset: url.searchParams.get('offset'),
+      length: url.searchParams.get('length') });
+    response.writeHead(503, { 'content-type': 'application/json' }).end('{"code":"busy"}');
+  });
+  const reserved = [];
+  const reserve = async (length, request) => {
+    reserved.push({ length, ...request });
+    if (reserved.length === 2) throw Object.assign(new Error('the limit is spent'), { code: 'read_cap_reached' });
+  };
+  try {
+    await assert.rejects(boundedSharedReader(reserve, road), /existing shared Files reader is unavailable/);
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const facts = statSync(road.program);
+    const program = [facts.dev, facts.ino, facts.size, Math.round(facts.ctimeMs)].join(':');
+    writeFileSync(named, JSON.stringify({ pid: process.pid, program, stream_version: streamVersion,
+      base: 'http://127.0.0.1:' + server.address().port + route }));
+    const read = await boundedSharedReader(reserve, road);
+    await assert.rejects(read.call('read_file_span', { identity }), /Use the bounded Files range reader/);
+    await assert.rejects(read(identity, 10, 25, 2), { code: 'read_cap_reached', permanent: true });
+    assert.deepEqual(reserved, [{ identity, offset: 10, length: 25 }, { identity, offset: 10, length: 25 }]);
+    assert.deepEqual(calls, [{ identity, offset: '10', length: '25' }]);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+    rmSync(state, { recursive: true, force: true });
   }
 });
 

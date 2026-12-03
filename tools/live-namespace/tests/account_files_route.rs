@@ -1132,6 +1132,9 @@ impl live_namespace::store::Rows for Counted {
         self.applied.fetch_add(done.len(), Ordering::SeqCst);
         Ok(done)
     }
+    fn add_new(&self, rows: &[(String, String, serde_json::Value)], prefix: &str) -> Result<live_namespace::store::Added, live_namespace::store::Error> {
+        self.rows.add_new(rows, prefix)
+    }
     fn stamp(&self, scope: &str) -> Result<i64, live_namespace::store::Error> { self.rows.stamp(scope) }
     fn totals(&self) -> Result<Vec<live_namespace::store::Total>, live_namespace::store::Error> { self.rows.totals() }
     fn count_under(&self, prefix: &str) -> Result<Vec<(String, i64)>, live_namespace::store::Error> { self.rows.count_under(prefix) }
@@ -1139,7 +1142,7 @@ impl live_namespace::store::Rows for Counted {
     fn place(&self) -> String { self.rows.place() }
     fn order(&self) -> Result<i64, live_namespace::store::Error> { self.rows.order() }
     fn changes(&self, prefixes: &[&str], after: i64, limit: usize) -> Result<live_namespace::store::Page<live_namespace::store::Changed, i64>, live_namespace::store::Error> { self.rows.changes(prefixes, after, limit) }
-    fn minted(&self, prefixes: &[&str], minted: i64) -> Result<Option<(String, live_namespace::store::Record)>, live_namespace::store::Error> { self.rows.minted(prefixes, minted) }
+    fn minted(&self, prefixes: &[&str], minted: &[i64]) -> Result<Vec<Option<(String, live_namespace::store::Record)>>, live_namespace::store::Error> { self.rows.minted(prefixes, minted) }
     fn wait_for_order(&self, after: i64, until: std::time::Instant) -> Result<i64, live_namespace::store::Error> { self.rows.wait_for_order(after, until) }
 }
 

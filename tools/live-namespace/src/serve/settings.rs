@@ -84,6 +84,58 @@ pub struct SendFiles {
     /// ...and while an interactive run is sending, its bytes go at most this fast (and never slower).
     #[serde(default = "bulk_least_bytes_per_second")]
     pub bulk_least_bytes_per_second: u64,
+    /// The machine's send queue (src/serve/send_files.rs `Queue`): how many objects every send-files run on this computer puts at
+    /// once, together...
+    #[serde(default = "put_places")]
+    pub put_places: usize,
+    /// ...counting only objects of at least this many bytes (a smaller one is a round trip, not a share of the uplink)...
+    #[serde(default = "put_queue_from_bytes")]
+    pub put_queue_from_bytes: u64,
+    /// ...and how often a waiting sender looks for a free place.
+    #[serde(default = "put_queue_check_ms")]
+    pub put_queue_check_ms: u64,
+    /// Where `send-files --one` (tool:send-a-local-file-to-files) may read a file: a path is taken only when it starts with one of
+    /// these (`{home}` is the home folder) or holds `/.git/scratch/` (a repository's scratch folder); anything else is refused.
+    #[serde(default = "one_file_roots")]
+    pub one_file_roots: Vec<String>,
+}
+
+impl SendFiles {
+    /// The send queue's numbers of `shared`, or their defaults when the settings name no `send_files`: (places, from bytes, check).
+    pub fn queue_of(shared: Option<&SendFiles>) -> (usize, u64, std::time::Duration) {
+        let (places, from, check) = shared.map_or((put_places(), put_queue_from_bytes(), put_queue_check_ms()), |s| (s.put_places, s.put_queue_from_bytes, s.put_queue_check_ms));
+        (places.max(1), from, std::time::Duration::from_millis(check.max(1)))
+    }
+}
+
+impl SendFiles {
+    /// The places `send-files --one` may read from, `{home}` filled (`one_file_roots`, or its default).
+    pub fn one_file_roots_of(shared: Option<&SendFiles>, home: &std::path::Path) -> Vec<String> {
+        let home = home.to_string_lossy();
+        shared.map_or_else(one_file_roots, |s| s.one_file_roots.clone()).iter().map(|root| root.replace("{home}", &home)).collect()
+    }
+}
+
+/// A card or drive (`/Volumes/`) and the AI scratch folder; a repository's scratch folder is taken by its `/.git/scratch/`.
+fn one_file_roots() -> Vec<String> {
+    vec!["/Volumes/".into()]
+}
+
+/// Four: one PUT stream from this Mac moved 0.67 MB/s, four 4 MiB PUTs at once 3.59 MB/s, eight 2.10 MB/s (2:58 AM CST Dec 2
+/// 2026); on Dec 3 2026 at 3:05 AM CST four send-files runs each sending on their own on a 0.5-1.8 MB/s uplink left parts
+/// untaken past the 30 s stall bound.
+fn put_places() -> usize {
+    4
+}
+
+/// 1 MiB.
+fn put_queue_from_bytes() -> u64 {
+    1 << 20
+}
+
+/// 50 ms: a freed place waits at most this long for its next sender.
+fn put_queue_check_ms() -> u64 {
+    50
 }
 
 /// LEDBAT's target queuing delay (RFC 6817 section 2.5.1: 100 ms).
@@ -224,6 +276,17 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_file_roots_default_to_volumes_and_take_roots_from_the_computers_settings() {
+        let home = std::path::Path::new("/home/owner");
+        assert_eq!(SendFiles::one_file_roots_of(None, home), ["/Volumes/"]);
+        let direct: Settings = serde_json::from_str(include_str!("../../on-a-computer/send-files-settings.json")).unwrap();
+        let mut configured = direct.send_files.unwrap();
+        assert_eq!(SendFiles::one_file_roots_of(Some(&configured), home), ["/Volumes/"]);
+        configured.one_file_roots = vec!["{home}/kept-scratch/".into()];
+        assert_eq!(SendFiles::one_file_roots_of(Some(&configured), home), ["/home/owner/kept-scratch/"]);
+    }
 
     #[test]
     fn the_shipped_settings_reach_the_names_through_the_tool_that_holds_the_login_and_attach_no_login() {

@@ -72,6 +72,9 @@ impl Rows for Counting {
     fn mutate_many(&self, changes: &[(String, Mutation)]) -> Result<Vec<Change>, Error> {
         self.rows.mutate_many(changes)
     }
+    fn add_new(&self, rows: &[(String, String, serde_json::Value)], prefix: &str) -> Result<live_namespace::store::Added, Error> {
+        self.rows.add_new(rows, prefix)
+    }
     fn stamp(&self, scope: &str) -> Result<i64, Error> {
         self.rows.stamp(scope)
     }
@@ -95,7 +98,7 @@ impl Rows for Counting {
     fn changes(&self, prefixes: &[&str], after: i64, limit: usize) -> Result<Page<Changed, i64>, Error> {
         self.rows.changes(prefixes, after, limit)
     }
-    fn minted(&self, prefixes: &[&str], minted: i64) -> Result<Option<(String, Record)>, Error> {
+    fn minted(&self, prefixes: &[&str], minted: &[i64]) -> Result<Vec<Option<(String, Record)>>, Error> {
         self.rows.minted(prefixes, minted)
     }
     fn wait_for_order(&self, after: i64, until: Instant) -> Result<i64, Error> {

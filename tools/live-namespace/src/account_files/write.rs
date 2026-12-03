@@ -1132,34 +1132,9 @@ impl AccountFiles {
              crate::cause!()))?;
             self.check_current()?;
             let started = self.now_ms();
-            match self
-                .objects
-                .write(id, &key, bytes, "application/octet-stream")
-            {
-                Ok(()) => {
-                    self.check_current()?;
-                    let (version, existing) = self.held(CHUNKS, identity)?;
-                    if let Some(record) = existing {
-                        if record.value.get("byte_length").and_then(Value::as_u64)
-                            == Some(bytes.len() as u64)
-                        {
-                            self.share_chunk(&record, upload_id, ordinal)?;
-                            return Ok(text(&record.value, "origin").unwrap_or(id).to_owned());
-                        }
-                        return Err(AccountFilesError::Invalid(
-                            "chunk identity conflicts with its stored length",
-                         crate::cause!()));
-                    }
-                    // Bytes that raced a release of the same object are sent again (release.rs `may_record`).
-                    self.record_or_again(id, &key, started)?;
-                    // The one upload that first kept this chunk (release.rs invariant 3).
-                    self.mutate(CHUNKS, Mutation {
-                        id: identity.to_owned(), expected_version: version,
-                        request_key: request_key(upload_id, "chunk", ordinal), deleted: false,
-                        value: json!({"kind":CHUNK_KIND,"byte_length":bytes.len(),"origin":id,"key":key,"stored_at":now_iso(),"used_by":upload_id}),
-                    })?;
-                    return Ok(id.clone());
-                }
+            // Tried again while the store is busy or the request breaks or stalls (keep_bytes.rs `put_with_tries`).
+            match super::keep_bytes::put_with_tries(&*self.objects, &self.control, id, &key, bytes, "application/octet-stream", &super::keep_bytes::AtOnce) {
+                Ok(_) => return self.record_kept_chunk(identity, bytes.len() as u64, id, &key, upload_id, ordinal, started),
                 Err(error) => refused = Some(error),
             }
         }
@@ -1169,9 +1144,36 @@ impl AccountFiles {
         ))
     }
 
+    /// The row of a chunk whose bytes `user` (an upload, or the file send-files keeps, keep_bytes.rs) just kept at `origin` and
+    /// `key`, the write having begun at `started_ms`: a chunk the rows already hold at this length is shared with `user`
+    /// (`share_chunk`), else, once `record_or_again` lets the bytes be recorded (they raced no release of the same object), its
+    /// row is made naming `user` as the one that first kept it (release.rs invariant 3). `ordinal` makes the row's request key
+    /// with `user`. Answers the origin the row names.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn record_kept_chunk(&mut self, identity: &str, length: u64, origin: &str, key: &str, user: &str, ordinal: u64,
+        started_ms: u64) -> Answer<String> {
+        self.check_current()?;
+        let (version, existing) = self.held(CHUNKS, identity)?;
+        if let Some(record) = existing {
+            if record.value.get("byte_length").and_then(Value::as_u64) == Some(length) {
+                self.share_chunk(&record, user, ordinal)?;
+                return Ok(text(&record.value, "origin").unwrap_or(origin).to_owned());
+            }
+            return Err(AccountFilesError::Invalid("chunk identity conflicts with its stored length", crate::cause!()));
+        }
+        // Bytes that raced a release of the same object are sent again (release.rs `may_record`).
+        self.record_or_again(origin, key, started_ms)?;
+        self.mutate(CHUNKS, Mutation {
+            id: identity.to_owned(), expected_version: version,
+            request_key: request_key(user, "chunk", ordinal), deleted: false,
+            value: json!({"kind":CHUNK_KIND,"byte_length":length,"origin":origin,"key":key,"stored_at":now_iso(),"used_by":user}),
+        })?;
+        Ok(origin.to_owned())
+    }
+
     /// A chunk kept by one upload and now used by another is `shared` (release.rs invariant 3): its bytes then stay
     /// when either file goes. A chunk with no first user (migrated) stays as it is: it is never released.
-    fn share_chunk(
+    pub(super) fn share_chunk(
         &mut self,
         chunk: &crate::store::Record,
         upload_id: &str,

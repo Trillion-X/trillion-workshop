@@ -7,7 +7,7 @@
   },
   "kind": "package-set-records",
   "record_set": "live-namespace-tool-rows",
-  "what_this_is": "The Workshop rows for the person's files in tools/live-namespace: tool:your-files (the bytes, holding the byte store's key) and tool:your-files-names (the names, holding the database login), each a session the engine keeps open and reaches by calls through its one door.",
+  "what_this_is": "The Workshop rows for the person's files in tools/live-namespace: tool:your-files (the bytes, holding the byte store's key) and tool:your-files-names (the names, holding the database login), each a session the engine keeps open and reaches by calls through its one door; and tool:send-a-local-file-to-files, a computer row that keeps one file of the computer it runs on (send-files --one), holding the byte store's key and reaching the rows through tool:your-files-names.",
   "records": [
     {
       "payload": {
@@ -352,24 +352,24 @@
             "live-namespace": {
               "fetch": {
                 "macos-aarch64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f117a77776d263486_d20261203_m012606_c005_v0501052_t0009_u01796261166629",
-                  "version": "0.1.24-stream-six",
-                  "blake3": "6e6ca18cc444403a6312c34c4f737055821bc5a22f0e522c17333c598e43652a",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f105a9e073ad4711f_d20261203_m144520_c005_v0501035_t0053_u01796309120937",
+                  "version": "0.1.25",
+                  "blake3": "a2edd8cf36ac467b11b0f2194bb93351891677d7ceaa2bda66c26dcccc8a2ed6",
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f109d132608d6db21_d20261203_m012618_c005_v0501028_t0054_u01796261178788"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1095eff289095708_d20261203_m144556_c005_v0501053_t0030_u01796309156081"
                 },
                 "macos-x86_64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.24-stream-six in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.25 in the B2 downloads store)."
                 },
                 "linux-x86_64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1156308f5e3fb37c_d20261203_m012624_c005_v0501052_t0011_u01796261184599",
-                  "version": "0.1.24-stream-six",
-                  "blake3": "92799f2d4f99a145775579e322f447b45a505580bbe80f4514ff16da0ef59eff",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1036b4ae1057a3dd_d20261203_m144723_c005_v0501052_t0059_u01796309243024",
+                  "version": "0.1.25",
+                  "blake3": "1ed0f368ff81731261051f566144fa51627cef432443fa80bca8dc3f6aeac9cc",
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1106c65e66b70c21_d20261203_m012634_c005_v0501027_t0017_u01796261194879"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1036d6b0b46af48c_d20261203_m144902_c005_v0501054_t0009_u01796309342442"
                 },
                 "linux-aarch64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.24-stream-six in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.25 in the B2 downloads store)."
                 }
               },
               "search": "live-namespace"
@@ -642,24 +642,24 @@
             "live-namespace": {
               "fetch": {
                 "macos-aarch64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f117a77776d263486_d20261203_m012606_c005_v0501052_t0009_u01796261166629",
-                  "version": "0.1.24-stream-six",
-                  "blake3": "6e6ca18cc444403a6312c34c4f737055821bc5a22f0e522c17333c598e43652a",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f105a9e073ad4711f_d20261203_m144520_c005_v0501035_t0053_u01796309120937",
+                  "version": "0.1.25",
+                  "blake3": "a2edd8cf36ac467b11b0f2194bb93351891677d7ceaa2bda66c26dcccc8a2ed6",
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f109d132608d6db21_d20261203_m012618_c005_v0501028_t0054_u01796261178788"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1095eff289095708_d20261203_m144556_c005_v0501053_t0030_u01796309156081"
                 },
                 "macos-x86_64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.24-stream-six in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.25 in the B2 downloads store)."
                 },
                 "linux-x86_64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1156308f5e3fb37c_d20261203_m012624_c005_v0501052_t0011_u01796261184599",
-                  "version": "0.1.24-stream-six",
-                  "blake3": "92799f2d4f99a145775579e322f447b45a505580bbe80f4514ff16da0ef59eff",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1036b4ae1057a3dd_d20261203_m144723_c005_v0501052_t0059_u01796309243024",
+                  "version": "0.1.25",
+                  "blake3": "1ed0f368ff81731261051f566144fa51627cef432443fa80bca8dc3f6aeac9cc",
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1106c65e66b70c21_d20261203_m012634_c005_v0501027_t0017_u01796261194879"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1036d6b0b46af48c_d20261203_m144902_c005_v0501054_t0009_u01796309342442"
                 },
                 "linux-aarch64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.24-stream-six in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.25 in the B2 downloads store)."
                 }
               },
               "search": "live-namespace"
@@ -699,6 +699,411 @@
         ],
         "provenance": {
           "source": "written beside tool:your-files in tools/live-namespace (src/serve/rows.rs), over the same rows (src/store)"
+        }
+      }
+    },
+    {
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/account-dashboard",
+          "trillion-workshop/account-session",
+          "trillion-workshop/addressed-marks",
+          "trillion-workshop/agents-hub",
+          "trillion-workshop/ai-execution-history",
+          "trillion-workshop/ai-guided-work",
+          "trillion-workshop/ai-memory",
+          "trillion-workshop/ai-records-producer",
+          "trillion-workshop/ai-tool-catalog",
+          "trillion-workshop/ambience",
+          "trillion-workshop/arrange-screens-in-panes",
+          "trillion-workshop/ask-a-small-model-for-a-verdict",
+          "trillion-workshop/audio-transcription",
+          "trillion-workshop/away-summary",
+          "trillion-workshop/background-runner-control",
+          "trillion-workshop/bring-in-new-items-from-this-computer",
+          "trillion-workshop/browse-and-upload-my-files",
+          "trillion-workshop/browse-inspiration-clips",
+          "trillion-workshop/browse-public-page",
+          "trillion-workshop/build-a-screen-from-patches",
+          "trillion-workshop/build-engine-modules-for-web-hosts",
+          "trillion-workshop/calibrate-a-camera-frame",
+          "trillion-workshop/chat",
+          "trillion-workshop/check-a-packages-declared-permissions",
+          "trillion-workshop/check-against-a-persons-rules-and-verdicts",
+          "trillion-workshop/check-bundle-package-boundaries",
+          "trillion-workshop/check-consent-to-an-introduction",
+          "trillion-workshop/choose-and-publish-screen-looks",
+          "trillion-workshop/command-palette",
+          "trillion-workshop/compare-each-device-copy-with-the-store-and-settle-conflicts",
+          "trillion-workshop/composition-scene-renderer",
+          "trillion-workshop/computer-programs",
+          "trillion-workshop/connect-a-service-and-seal-its-key",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/content-media-evidence",
+          "trillion-workshop/conversations",
+          "trillion-workshop/copy-a-site",
+          "trillion-workshop/decide-when-things-show",
+          "trillion-workshop/decide-with-a-method",
+          "trillion-workshop/delight-moments",
+          "trillion-workshop/describe-the-workshop",
+          "trillion-workshop/documents",
+          "trillion-workshop/documents-as-list-rows",
+          "trillion-workshop/draw-lists-on-a-canvas",
+          "trillion-workshop/draw-the-apps-icon-in-every-size-from",
+          "trillion-workshop/drive-the-screen",
+          "trillion-workshop/edit-a-document-together",
+          "trillion-workshop/edit-a-site-visually",
+          "trillion-workshop/feel",
+          "trillion-workshop/file-content-renderer",
+          "trillion-workshop/fill-a-list-from-a-feed",
+          "trillion-workshop/find-anything-from-one-box",
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/founder-growth-engine-screens",
+          "trillion-workshop/funnel-offer-graph",
+          "trillion-workshop/funnels-screen",
+          "trillion-workshop/graph-canvas",
+          "trillion-workshop/guided-overlay",
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/hand-work-to-ais",
+          "trillion-workshop/headless-browser",
+          "trillion-workshop/hold-one-thing-until-done",
+          "trillion-workshop/http-client",
+          "trillion-workshop/introduce-two-people",
+          "trillion-workshop/judge-words",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/keep-lists-of-rows",
+          "trillion-workshop/keep-records-only-my-devices-can-read",
+          "trillion-workshop/know-the-projects-on-this-computer",
+          "trillion-workshop/know-who-is-in-this",
+          "trillion-workshop/learn-a-workflow-from-a-job",
+          "trillion-workshop/learn-from-everyones-results",
+          "trillion-workshop/leave-a-makers-private-starting-values-out",
+          "trillion-workshop/lessons-and-learning-paths",
+          "trillion-workshop/let-someone-look-at-my-account-read",
+          "trillion-workshop/list-tools-for-an-ai",
+          "trillion-workshop/listen-for-a-while",
+          "trillion-workshop/local-files",
+          "trillion-workshop/look-at-screen",
+          "trillion-workshop/make-a-video-playable-at-ingest",
+          "trillion-workshop/make-screen-layouts-and-controls",
+          "trillion-workshop/make-things-feel-good",
+          "trillion-workshop/marketplace-defaults",
+          "trillion-workshop/media-composition",
+          "trillion-workshop/media-identity",
+          "trillion-workshop/media-playback",
+          "trillion-workshop/messages-screen",
+          "trillion-workshop/model-response",
+          "trillion-workshop/models-on-this-computer",
+          "trillion-workshop/move-records-through-declared-states",
+          "trillion-workshop/native-space-source-release",
+          "trillion-workshop/network-people",
+          "trillion-workshop/operation-records",
+          "trillion-workshop/organize-my-files",
+          "trillion-workshop/organize-the-sidebar",
+          "trillion-workshop/outside-conversations",
+          "trillion-workshop/paid-access",
+          "trillion-workshop/pair-unknown-senders",
+          "trillion-workshop/permission-lease",
+          "trillion-workshop/person-list",
+          "trillion-workshop/pick-a-screen-as-you-type",
+          "trillion-workshop/pick-where-one-piece-of-work-runs-the-device",
+          "trillion-workshop/pin-files-by-content",
+          "trillion-workshop/plan-tasks-and-todo-lists",
+          "trillion-workshop/process-session",
+          "trillion-workshop/query-and-change-list-rows",
+          "trillion-workshop/quote-untrusted-words",
+          "trillion-workshop/read-and-write-mail",
+          "trillion-workshop/recently-deleted-and-storage",
+          "trillion-workshop/record-audio",
+          "trillion-workshop/record-graph",
+          "trillion-workshop/record-log",
+          "trillion-workshop/record-video",
+          "trillion-workshop/record-video-with-teleprompter",
+          "trillion-workshop/record-voice-and-meetings",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/require-that-a-workflow-steps-ai-answer-comes",
+          "trillion-workshop/review-what-a-list-says",
+          "trillion-workshop/run-a-workflow-definition-on-the-workflow-engine-in-one-call",
+          "trillion-workshop/run-experiments",
+          "trillion-workshop/run-on-a-persons-computer",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/run-tools-in-my-signed-in-browser",
+          "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/screen-arrangement",
+          "trillion-workshop/screen-look",
+          "trillion-workshop/screen-looks",
+          "trillion-workshop/screen-ready-records",
+          "trillion-workshop/screen-recording",
+          "trillion-workshop/sealed-records",
+          "trillion-workshop/see-a-pursuit-through-the-lens",
+          "trillion-workshop/see-what-is-being-worked-on",
+          "trillion-workshop/see-what-my-ais-did",
+          "trillion-workshop/selected-agent",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/send-to-trillion-from-my-browser",
+          "trillion-workshop/serialized-content",
+          "trillion-workshop/set-storage-release-rules",
+          "trillion-workshop/set-up-my-account",
+          "trillion-workshop/set-up-my-devices-and-cameras",
+          "trillion-workshop/settings",
+          "trillion-workshop/settle-amounts-and-reconcile",
+          "trillion-workshop/shared-code",
+          "trillion-workshop/show-any-file-as-itself",
+          "trillion-workshop/show-each-setup-step-with-the-real-things-found",
+          "trillion-workshop/show-ideas-as-records",
+          "trillion-workshop/show-one-shelf-of-everything-a-person-or-their-ai-can",
+          "trillion-workshop/sidebar",
+          "trillion-workshop/slot-table",
+          "trillion-workshop/social-posts",
+          "trillion-workshop/start-from-any-landing-page",
+          "trillion-workshop/starting-set",
+          "trillion-workshop/stream-an-answer-in-keyed-parts",
+          "trillion-workshop/take-pictures-out-of-a-zip-archive",
+          "trillion-workshop/tell-one-person-something-through-every-way-they",
+          "trillion-workshop/tell-the-person-something-on-all-of-their-own-phones-computers",
+          "trillion-workshop/tours-screen",
+          "trillion-workshop/transcript-reader",
+          "trillion-workshop/turn-a-list-column-that-holds-names-into",
+          "trillion-workshop/turn-frames-into-slides",
+          "trillion-workshop/tweak-live-controls",
+          "trillion-workshop/ui",
+          "trillion-workshop/view-as",
+          "trillion-workshop/walk-a-new-person-through-first-setup",
+          "trillion-workshop/walk-nested-input-within-limits",
+          "trillion-workshop/watch-my-sources",
+          "trillion-workshop/what-is-waiting-on-me",
+          "trillion-workshop/where-a-person-stands",
+          "trillion-workshop/who-does-each-step",
+          "trillion-workshop/work-map",
+          "trillion-workshop/workflow-canvas",
+          "trillion-workshop/workflow-interruptions",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-pieces",
+          "trillion-workshop/workspace-screens",
+          "trillion-workshop/write-a-job-done-in-several-steps-have",
+          "trillion-workshop/write-a-post-for-each-place"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:send-a-local-file-to-files",
+        "label": "Send a file on this computer to Files",
+        "job": "Keep one file of this computer (a card or drive under /Volumes, or a scratch folder) in the person's Files, sent once by its BLAKE3 identity, and say its identity, length and name.",
+        "description": "Runs `live-namespace send-files --one` on the computer that holds the file (src/serve/send_files.rs `one`). The file is hashed there; when Files already holds its identity nothing is sent (`held`). Otherwise its bytes go to the byte store in chunks (src/account_files/keep_bytes.rs): each chunk's PUT is tried again on 408, 429, 500-599, a broken send or a stall (DATA src/account_files/settings.json `transfer`, honouring Retry-After), and each chunk's row is written the moment it lands, so a send stopped by the store, a stop or a card taken out is sent again from its first chunk not kept. One such send runs on a computer at a time: a second waits for the first (it says queued, and answers queued_seconds). A file whose length or modified time changes while it is read or sent is refused still_being_written; a file gone or unreadable (a card taken out) is refused source_went_away. The name is /{YYYY-MM-DD}/{original name} (the day it was last modified; -<8 hex> on a clash). The byte store's key is held here; the rows are reached through tool:your-files-names, which alone holds the database's login. Grant the folder that holds the file as computer.read-a-folder.folder; the file must also lie under a permitted send root, such as /Volumes or a repository's .git/scratch. owner is said back as given: who owns a kept thing is a fact on the owner's things rows (workflow:keep-a-thing).",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "computer"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "pattern": "^/",
+              "description": "The absolute path of the file on this computer"
+            },
+            "owner": {
+              "type": "string",
+              "description": "Who owns the file, said back as given"
+            },
+            "computer": {
+              "type": "object",
+              "required": [
+                "read-a-folder"
+              ],
+              "properties": {
+                "read-a-folder": {
+                  "type": "object",
+                  "required": [
+                    "folder"
+                  ],
+                  "properties": {
+                    "folder": {
+                      "type": "string",
+                      "description": "The folder that holds the file, the one folder this run may read"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "identity": {
+              "type": "string",
+              "pattern": "^1f:[0-9a-f]{64}$"
+            },
+            "bytes": {
+              "type": "integer"
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "held": {
+              "type": "boolean",
+              "description": "Files held the identity already: nothing was sent"
+            },
+            "sent_bytes": {
+              "type": "integer"
+            },
+            "pieces": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "offset": {
+                    "type": "integer"
+                  },
+                  "bytes": {
+                    "type": "integer"
+                  },
+                  "seconds": {
+                    "type": "number"
+                  },
+                  "tries": {
+                    "type": "integer"
+                  },
+                  "held": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "queued_seconds": {
+              "type": "number",
+              "description": "How long the send waited for the one before it on this computer"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "refused": {
+              "type": "string"
+            },
+            "code": {
+              "enum": [
+                "still_being_written",
+                "source_went_away",
+                "original_input_refused",
+                "local_file_unreadable",
+                "namespace_unavailable",
+                "namespace_source_unavailable",
+                "namespace_source_denied",
+                "namespace_identity_mismatch",
+                "namespace_name_held",
+                "namespace_name_not_kept",
+                "namespace_not_read_back",
+                "namespace_conflict",
+                "namespace_origin_not_bound",
+                "namespace_bytes_missing",
+                "namespace_not_found"
+              ]
+            }
+          }
+        },
+        "invoke": {
+          "kind": "computer",
+          "capabilities": [
+            "read-a-folder"
+          ],
+          "programs": {
+            "live-namespace": {
+              "fetch": {
+                "macos-aarch64": {
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f105a9e073ad4711f_d20261203_m144520_c005_v0501035_t0053_u01796309120937",
+                  "version": "0.1.25",
+                  "blake3": "a2edd8cf36ac467b11b0f2194bb93351891677d7ceaa2bda66c26dcccc8a2ed6",
+                  "executable": "live-namespace",
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1095eff289095708_d20261203_m144556_c005_v0501053_t0030_u01796309156081"
+                },
+                "macos-x86_64": {
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.25 in the B2 downloads store)."
+                },
+                "linux-x86_64": {
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1036b4ae1057a3dd_d20261203_m144723_c005_v0501052_t0059_u01796309243024",
+                  "version": "0.1.25",
+                  "blake3": "1ed0f368ff81731261051f566144fa51627cef432443fa80bca8dc3f6aeac9cc",
+                  "executable": "live-namespace",
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1036d6b0b46af48c_d20261203_m144902_c005_v0501054_t0009_u01796309342442"
+                },
+                "linux-aarch64": {
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.25 in the B2 downloads store)."
+                }
+              },
+              "search": "live-namespace"
+            }
+          },
+          "run": [
+            "live-namespace",
+            "send-files",
+            "--state",
+            {
+              "fill": {
+                "from": "task",
+                "field": "kept_folder"
+              }
+            },
+            "--one",
+            "--root",
+            {
+              "fill": {
+                "from": "task",
+                "field": "grants.read-a-folder.folder"
+              }
+            }
+          ],
+          "kept_folder": true,
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "stdout": "json",
+          "may_reach": [],
+          "key": [
+            {
+              "secret_name": "files-store-secret",
+              "fd": 3
+            },
+            {
+              "secret_name": "files-store-key-id",
+              "fd": 4
+            },
+            {
+              "secret_name": "files-store-bucket",
+              "fd": 5
+            },
+            {
+              "secret_name": "files-store-endpoint",
+              "fd": 6
+            },
+            {
+              "secret_name": "files-store-region",
+              "fd": 7
+            }
+          ],
+          "records": {
+            "fd": 9,
+            "runs": [
+              "tool:your-files-names"
+            ]
+          }
+        },
+        "maker": "maker:live-namespace",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "written beside tool:your-files in tools/live-namespace (src/serve/send_files.rs `one`), over the same byte store and rows"
         }
       }
     }
