@@ -101,13 +101,14 @@ class Graphics:
         p = float(np.percentile(lum(png, (self.W, self.H))[y0:y1, x0:x1], b['percentile']))
         lo, hi = b['alpha']
         alpha = min(hi, max(lo, 1 - (1.05 / b['contrast'] - 0.05) / max(p, 1e-3)))
-        return fill(b['event'], {'box': [round(v) for v in box], 'alpha': round(alpha, 2), 'at': round(at, 3), 'out': round(out, 3)})
+        return with_why(fill(b['event'], {'box': [round(v) for v in box], 'alpha': round(alpha, 2), 'at': round(at, 3), 'out': round(out, 3)}),
+                        b['event'].get('why'), b.get('why'))
 
     def tag(self, ident, words, left, at, out, y=None):
         t = self.d['tag']
         x = self.x_of(left, measure(t['measure'], words), t['inset'])
         values = {'id': ident, 'words': words, 'x': x, 'y': t['y'] if y is None else y, 'at': round(at, 3), 'out': round(out, 3)}
-        return fill(t['event'], values, 'left' if left else 'right')
+        return with_why(fill(t['event'], values, 'left' if left else 'right'), t['event'].get('why'), t.get('why'))
 
     def tag_height(self):
         t = self.d['tag']
@@ -155,7 +156,7 @@ class Graphics:
         values.update({'text': '\n'.join(lines), 'times': word_times(shown, heard, qdur), 'ends': word_ends(shown, heard, qdur),
                        **self.placed(st, head_boxes)})
         side = 'left' if left else 'right'
-        ev = [uses[item['use']] if isinstance(item, dict) and set(item) == {'use'} else spoken(fill(item, values, side)) for item in st['events']
+        ev = [uses[item['use']] if isinstance(item, dict) and set(item) == {'use'} else with_why(spoken(fill(item, values, side)), item.get('why'), st.get('why'), v.get('why')) for item in st['events']
               if not (isinstance(item, dict) and set(item) == {'use'} and item['use'] not in uses)]
         return ev, qdur + st['tail_s']
 
@@ -173,7 +174,8 @@ class Graphics:
         out = min(dur, words[-1]['end'] + st['tail_s'])
         values = {'out': round(out, 3), 'text': ' '.join(shown), 'times': word_times(shown, words, dur), 'ends': word_ends(shown, words, dur),
                   'size': st['block']['sizes'][0], **self.placed(st, head_boxes)}
-        ev = [spoken(fill(item, values, 'left')) for item in st['events'] if not (isinstance(item, dict) and set(item) == {'use'})]
+        ev = [with_why(spoken(fill(item, values, 'left')), item.get('why'), st.get('why'), self.d['voiced_line'].get('why'))
+              for item in st['events'] if not (isinstance(item, dict) and set(item) == {'use'})]
         return ev, out
 
     @staticmethod
@@ -215,7 +217,7 @@ class Graphics:
             text = self.label_text(label)
             values = {'text': text, 'x': self.x_of(left, measure(lb['measure'], text), lb['inset']),
                       'y': top + self.tag_height() + lb['gap_below_tag'] if recreated else top, 'at': lb['at'], 'out': round(out, 3)}
-            ev += [fill(e, values, 'left' if left else 'right') for e in lb['events']]
+            ev += [with_why(fill(e, values, 'left' if left else 'right'), e.get('why'), lb.get('why')) for e in lb['events']]
             end = max(end, out + lb['exit_s'])
         return ev, end + self.d['recorded']['tail_s']
 
@@ -255,8 +257,9 @@ class Graphics:
             if last is not None:
                 out = min(out, last - c['fade_s'])
             gone = max(gone, out + c['fade_s'])
-            ev.append(spoken(fill(c['event'], {'id': f'c{n}', 'text': '\n'.join(lines), 'size': c['size'], 'center': [self.W // 2, c['center_y']],
-                                               'ready_at': round(t0, 3), 'times': times, 'out': round(out, 3)})))
+            ev.append(with_why(spoken(fill(c['event'], {'id': f'c{n}', 'text': '\n'.join(lines), 'size': c['size'], 'center': [self.W // 2, c['center_y']],
+                                                        'ready_at': round(t0, 3), 'times': times, 'out': round(out, 3)})),
+                               c['event'].get('why'), c.get('why')))
         half = tallest * lh / 2
         pl, pt, pr, pb = c['backing_pad']
         cy = c['center_y']
@@ -278,7 +281,7 @@ class Graphics:
             if g.get(pg['times']['key']) != pg['times']['value']:
                 raise Refused(f"segment {s['clip']} {s['from']}: graphic {g.get('id')} gives {pg['times']['key']} as "
                               f"{g.get(pg['times']['key'])}; the cutter reads {pg['times']['key']}: {pg['times']['value']}")
-            e = shifted({k: v for k, v in g.items() if k not in pg['notes']}, -a, tf)
+            e = with_why(shifted({k: v for k, v in g.items() if k not in pg['notes']}, -a, tf), g.get('why'), s.get('why'))
             t0, t1 = min(times_of(g, tf)), max(times_of(g, tf))
             boxes = [] if sound_only else self.reader.boxes(src, chain, t0, t1 - t0, work, f"{name}-{g['id']}", self.rules['placement']['face_frames'])
             x0, x1 = self.r.opaque_columns(e, work, f"{name}-{g['id']}")
@@ -346,9 +349,9 @@ class Renderer:
         """the renderer run on spec under folder; returns its out folder"""
         spec_file = self.spec_file(folder, ident)
         values = {'folder': str(folder), 'id': ident, 'stills': [str(s) for s in stills], 'stills_seconds': [float(s) for s in stills],
-                  'spec': spec, 'spec_file': str(spec_file), 'out': str(self.render_out(folder, ident))}
+                  'spec': without_why(spec), 'spec_file': str(spec_file), 'out': str(self.render_out(folder, ident))}
         spec_file.parent.mkdir(parents=True, exist_ok=True)
-        spec_file.write_text(json.dumps(spec, indent=1))
+        spec_file.write_text(json.dumps(without_why(spec), indent=1))
         argv = [str(a) for a in fill(self.row['argv'], values) + (fill(self.row.get('stills_argv', []), values) if stills else [])]
         r = subprocess.run(argv, env={**os.environ, **fill(self.row.get('env', {}), values)},
                            input=stdin_json(self.row, values), capture_output=True, text=True)
@@ -414,6 +417,23 @@ class Renderer:
                     got[k] = v
             out[key] = got
         return out
+
+
+def with_why(event, *whys):
+    """the event with the reason it is on screen (R12: every element says why): its own why, else the first given (the template's, the
+    device's, or the plan line's reason). An event nobody gives a reason is left bare, and the cut refuses it by name (cut.py cut_spec)."""
+    if isinstance(event, dict) and not str(event.get('why') or '').strip():
+        reason = next((w.strip() for w in whys if isinstance(w, str) and w.strip()), None)
+        if reason:
+            return {**event, 'why': reason}
+    return event
+
+
+def without_why(spec):
+    """a renderer's spec without the events' reasons: they are the cut's record, not the renderer's input"""
+    if not isinstance(spec, dict) or not isinstance(spec.get('events'), list):
+        return spec
+    return {**spec, 'events': [{k: v for k, v in e.items() if k != 'why'} if isinstance(e, dict) else e for e in spec['events']]}
 
 
 def spoken(event):

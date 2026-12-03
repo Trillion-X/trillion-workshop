@@ -444,6 +444,21 @@ class KeepMadeBy(unittest.TestCase):
         with self.assertRaisesRegex(Refused, 'run'):
             self.scratch.require_keep({'keep': self.ROW})
         self.scratch.require_keep({'keep': {'argv': ['keep', {'fill': 'path'}]}})
+class Whys(unittest.TestCase):
+    def test_an_event_takes_its_own_why_else_the_first_given_and_none_is_left_bare(self):
+        import graphics
+        self.assertEqual(graphics.with_why({'id': 'a', 'why': 'own'}, 'device')['why'], 'own')
+        self.assertEqual(graphics.with_why({'id': 'a'}, None, ' ', 'device', 'plan')['why'], 'device')
+        self.assertNotIn('why', graphics.with_why({'id': 'a'}, None, ''))
+        self.assertEqual(graphics.with_why('not an event', 'x'), 'not an event')
+
+    def test_the_renderers_spec_has_no_whys_and_the_original_keeps_them(self):
+        import graphics
+        spec = {'id': 's', 'events': [{'id': 'a', 'why': 'because', 'at': 1}, 'text']}
+        self.assertEqual(graphics.without_why(spec)['events'], [{'id': 'a', 'at': 1}, 'text'])
+        self.assertEqual(spec['events'][0]['why'], 'because')
+
+
 class KeptIdentity(unittest.TestCase):
     """A keep that exits 0 must name the identity Files read back, or the cut stops by the file's name."""
     ID = '1f:' + 'ab' * 32
@@ -571,7 +586,7 @@ class World(unittest.TestCase):
         self.assertTrue(any(i and i.startswith('s04-t-lit-c') for i in ids), ids)
         leave = next(e for e in spec['events'] if e['type'] == 'leave')
         self.assertEqual(leave['targets'], ['s02-t-lit-part'])
-        self.assertTrue(all('why' not in e for e in spec['events']))
+        self.assertTrue(all(e.get('why') for e in spec['events']), 'every event says why it is on screen (R12): the device\'s reason rode onto it')
         # the written spec marks each event: every running caption chunk of the sound-only span follows the speech, whatever its
         # template carries; read text (the leave note, the pills) does not; the renderer is given the events without the mark
         self.assertTrue(all(isinstance(e['follows_speech'], bool) for e in spec['events']))
@@ -627,6 +642,10 @@ class World(unittest.TestCase):
         self.assertEqual(len(marked), 1, 'only the span the plan says was cloned is marked; the others and the voiced line are not')
         self.assertTrue(all('converted_voice' not in x for x in sounds if x is not marked[0]))
         self.assertGreater(marked[0]['out'] - marked[0]['in'], 1.0)
+        original = marked[0]['original']
+        self.assertEqual(set(original), {'identity', 'in'}, 'the recording the span was cut from, named by its Files identity')
+        self.assertRegex(original['identity'], r'^1f:[0-9a-f]{64}$')
+        self.assertAlmostEqual(original['in'], marked[0]['in'], delta=3.0, msg='the original second is on the source clock (handles aside)')
 
     def test_2d_the_level_target_and_floor_are_read_from_the_persons_rows(self):
         req = self.fresh('level-rows')
@@ -673,6 +692,24 @@ class World(unittest.TestCase):
         self.assertEqual(row['effective_scale'], round(row['scale'] * row['zoom'], 4))
         stand_in = [c for c, s in zip(geometry['clips'], [s for s in edit['spine']['segments'] if s.get('source')]) if s.get('ken_burns')]
         self.assertTrue(all(c['zoom'] > 1 for c in stand_in))
+
+    def test_2e_an_event_with_no_why_stops_the_cut_by_name_and_the_renderer_is_never_given_whys(self):
+        req = self.fresh('why')
+        run_tool('voice-lines', req)
+        code, out = run_tool('lay-out', req, 'chain-fixture')
+        self.assertEqual(code, 0, out)
+        spec = json.loads(Path(out['result']['spec']).read_text())
+        self.assertTrue(all(e.get('why') for e in spec['events']), 'every event says why it is on screen')
+        leave = next(e for e in spec['events'] if e['type'] == 'leave')
+        self.assertEqual(leave['why'], next(e['why'] for e in spec['events'] if e.get('id') == leave['targets'][0]), 'a leave is there for its target')
+        self.assertTrue(any(e['why'] == 'a made-up caption: the words of a span as they are said' for e in spec['events']))
+        req = self.fresh('why-missing')
+        run_tool('voice-lines', req)
+        del req['devices']['caption']['why']
+        code, out = run_tool('lay-out', req, 'chain-fixture')
+        self.assertEqual(code, 1)
+        self.assertRegex(out['error'], r'chain-fixture: \d+ overlay event\(s\) carry no why: s\d\d-t-lit-c0 \(caption: ')
+        self.assertIn('give the device', out['error'])
 
     def test_2c_a_write_outside_the_run_scratch_or_a_refused_keep_stops_the_cut(self):
         req = self.fresh('outside')
@@ -753,7 +790,7 @@ class World(unittest.TestCase):
             (e,), end = g.plan_graphics(seg, 1.9, str(self.world['media'] / 'take-one.mp4'), media.fitted('', rules), False, Path(tmp), '00')
         self.assertEqual((e['at'], e['out'], e['enter']), (1.1, 3.1, 'right'))
         self.assertEqual(e['pos'], [419, 30])   # mirrored over the columns the stand-in drew: 20 .. 221
-        self.assertNotIn('why', e)
+        self.assertEqual(e['why'], 'made-up', 'the plan graphic carries its own reason onto the event (R12)')
         self.assertAlmostEqual(end, 3.1 + 1.0)
 
     def test_5b_a_join_with_too_little_breath_gets_a_silent_hold_of_the_span_before(self):
@@ -1007,7 +1044,7 @@ class World(unittest.TestCase):
     def test_8a_a_voiced_line_plays_over_several_spans_each_with_its_own_sound_and_credit(self):
         req = self.moving('then', {'clip': 'take-one', 'from': 3.0, 'to': 4.0, 'credit': 'Made-up footage, credited',
                                    'then': [{'clip': 'take-one', 'from': 8.0, 'own_sound': 'replace'}]})
-        req['devices']['credit'] = {'event': {'type': 'pill', 'id': {'fill': 'id'}, 'text': {'fill': 'text'}, 'at': {'fill': 'at'},
+        req['devices']['credit'] = {'why': 'a made-up credit: names the third-party footage', 'event': {'type': 'pill', 'id': {'fill': 'id'}, 'text': {'fill': 'text'}, 'at': {'fill': 'at'},
                                               'out': {'fill': 'out'}}}
         code, out = run_tool('build', req, 'over-fixture')
         self.assertEqual(code, 0, out)

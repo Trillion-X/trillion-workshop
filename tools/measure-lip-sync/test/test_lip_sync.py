@@ -158,6 +158,87 @@ class Spans(unittest.TestCase):
         self.assertIn('no sound was read', out['spans'][0]['reasons'][0])
 
 
+class NoTalkingFace(unittest.TestCase):
+    RULE = {'max_offset_ms': 120, 'min_confidence': 3.0, 'min_face_fraction': 0.8}
+
+    def run_with(self, answers):
+        import json, tempfile
+        edit = {'spine': {'segments': [{'frames': 720}]}, 'audio_graph': {'narration': [
+            {'artifact': 'a.wav', 'start': 1.0 + 5 * i, 'in': 0.0, 'out': 3.0, 'converted_voice': True} for i in range(len(answers))]}}
+        queue = list(answers)
+        real = (L.measure, L.load_model, L.detector)
+        L.measure, L.load_model, L.detector = (lambda request, **_: dict(queue.pop(0))), (lambda d: None), (lambda: None)
+        try:
+            with tempfile.NamedTemporaryFile('w', suffix='.json') as f:
+                json.dump(edit, f)
+                f.flush()
+                return P.run({'edit': f.name, 'piece': {'file': 'x'}, 'rule': self.RULE})
+        finally:
+            L.measure, L.load_model, L.detector = real
+
+    def test_a_converted_span_with_no_talking_face_passes_with_its_state(self):
+        out = self.run_with([{'verdict': 'cannot_measure', 'reasons': ['a face was found in 36% of the pictures (needs 80%)'], 'faces_found_fraction': 0.359}])
+        self.assertEqual((out['verdict'], out['failed']), ('pass', []))
+        self.assertEqual((out['spans'][0]['state'], out['spans'][0]['absolute_verdict']), ('no talking face shown', 'cannot_measure'))
+
+    def test_a_span_that_cannot_be_measured_for_any_other_reason_still_fails(self):
+        out = self.run_with([{'verdict': 'cannot_measure', 'reasons': ['too short'], 'faces_found_fraction': None}])
+        self.assertEqual((out['verdict'], out['failed']), ('fail', [0]))
+
+    def test_a_face_that_was_there_and_failed_is_not_excused(self):
+        out = self.run_with([{'verdict': 'fail', 'reasons': ['0.5'], 'faces_found_fraction': 1.0, 'offset_ms': -130},
+                             {'verdict': 'cannot_measure', 'reasons': ['x'], 'faces_found_fraction': 0.1}])
+        self.assertEqual((out['verdict'], out['failed']), ('fail', [0]))
+        self.assertEqual(out['spans'][1]['state'], 'no talking face shown')
+
+
+class Relative(unittest.TestCase):
+    """A span is judged by what the conversion changed when the original sound is known."""
+    RULE = {'max_offset_ms': 120, 'min_confidence': 3.0, 'max_confidence_drop': 2.0, 'max_offset_change_ms': 80}
+
+    def judged(self, converted, reference, original=None, rule=None):
+        asked = []
+
+        def measure(request, **_):
+            asked.append(request['audio'])
+            if isinstance(reference, Exception):
+                raise reference
+            return {'verdict': 'x', **reference}
+        real = L.measure
+        L.measure = measure
+        try:
+            answer = {'verdict': 'fail', 'reasons': ['absolute'], **converted}
+            span = {'start': 3.0, 'original': original or {'identity': '1f:' + 'cd' * 32, 'in': 100.0}}
+            P.judge_against_original({'piece': {'file': 'x'}, 'rule': rule or self.RULE}, span, (2.5, 5.0), None, answer, None, None, 'cpu')
+        finally:
+            L.measure = real
+        return answer, asked
+
+    def test_the_measured_pair_from_the_austin_piece_fails_on_both_changes(self):
+        a, asked = self.judged({'offset_ms': -130, 'confidence': 1.692}, {'offset_ms': 50, 'confidence': 5.912})
+        self.assertEqual((a['verdict'], a['judged_by'], a['confidence_drop'], a['offset_change_ms']), ('fail', 'original', 4.22, -180))
+        self.assertEqual(len(a['reasons']), 3, a['reasons'])
+        self.assertIn('lost 4.22 of confidence (5.91 with the original sound, 1.69 converted; at most 2.00)', a['reasons'][0])
+        self.assertEqual(asked, [{'identity': '1f:' + 'cd' * 32, 'start': 99.5}], 'the original at piece time 2.5 is in + (2.5 - span start 3.0)')
+
+    def test_action_footage_that_scores_low_with_its_own_voice_passes_when_the_conversion_changed_nothing(self):
+        a, _ = self.judged({'offset_ms': -60, 'confidence': 1.9}, {'offset_ms': -70, 'confidence': 2.04})
+        self.assertEqual((a['verdict'], a['reasons'], a['absolute_verdict']), ('pass', [], 'fail'))
+
+    def test_a_kept_original_file_is_read_by_its_file(self):
+        a, asked = self.judged({'offset_ms': 40, 'confidence': 5.0}, {'offset_ms': 50, 'confidence': 5.2}, {'file': '/kept/c.wav', 'in': 1.0})
+        self.assertEqual((a['verdict'], a['reference']['source']), ('pass', 'file'))
+        self.assertEqual(asked, [{'file': '/kept/c.wav', 'start': 0.5}])
+
+    def test_an_original_that_cannot_be_read_leaves_the_absolute_verdict(self):
+        a, _ = self.judged({'offset_ms': -130, 'confidence': 1.7}, L.Refusal('no sound was read'))
+        self.assertEqual((a['verdict'], a['reasons'], a['reference']['verdict']), ('fail', ['absolute'], 'cannot_measure'))
+
+    def test_without_the_two_limits_no_original_is_read(self):
+        self.assertFalse(P.relative({'rule': {'max_offset_ms': 120, 'min_confidence': 3.0}}))
+        self.assertTrue(P.relative({'rule': self.RULE}))
+
+
 class Stream(unittest.TestCase):
     RUNNER = os.path.join(HERE, 'fixtures', 'fake_files_stream.mjs')
 

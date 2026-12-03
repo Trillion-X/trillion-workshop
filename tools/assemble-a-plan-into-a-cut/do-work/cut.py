@@ -42,6 +42,7 @@ from PIL import Image
 import faces
 import layout_dry_check
 import clip_geometry
+import converted_original
 import scratch
 import segment_index
 import streams
@@ -863,7 +864,7 @@ def build(req, plan_file, make=True):
             placed.append({'artifact': str(heard), 'start': round(t_start - (ah - vh), 4), 'in': round(sound_in, 3),
                            'out': round(sound_in + s['to'] - s['from'] + ah + at, 3), 'fade_in': xf.get(i - 1) or au['edge_fade_s']['head'],
                            'fade_out': xf.get(i) or au['edge_fade_s']['tail'], 'level': level, 'name': span_key(s), 'audio_filters': f"alimiter=limit={au['limit']}",
-                           **({'converted_voice': True} if recreated else {})})
+                           **(converted_original.marks(p, s, grades, src, sound_in, first) if recreated else {})})
             said += [{'text': w['text'], 'start': round(t_start + w['start'] - a, 3), 'end': round(t_start + w['end'] - a, 3)} for w in words]
         else:
             take = lay['takes'][s['text']]
@@ -1036,7 +1037,8 @@ def credits(devices, spans, dur, i):
         if o.get('credit'):
             if 'credit' not in devices:
                 raise Refused(f"segment {i}: a span over {o['clip']} names a credit, and the devices hold no credit event to draw it")
-            out.append(fill(devices['credit']['event'], {'id': f'credit{k}', 'text': o['credit'], 'at': round(at, 3), 'out': round(at + secs, 3)}))
+            out.append(graphics.with_why(fill(devices['credit']['event'], {'id': f'credit{k}', 'text': o['credit'], 'at': round(at, 3), 'out': round(at + secs, 3)}),
+                                         devices['credit']['event'].get('why'), devices['credit'].get('why'), o.get('why')))
         at += secs
     return out
 
@@ -1106,6 +1108,15 @@ def cut_spec(req, p, final, dur, specs, said, asked, work, renderer, oid, aspect
     words.write_text(json.dumps({'source': str(final), 'timing': 'word', 'words': said}, indent=1))
     voice.write_text(json.dumps({'source': str(final), 'timing': 'word', 'words': asked}, indent=1))
     events = [e for at, sid, ev, _ in specs for e in renderer.prefixed(ev, at, sid)]
+    # every element says why it is on screen (R12): the device's or the plan line's reason rode onto the event; one with none is refused here
+    # a leave removes an event: it is there for the reason the event it removes is
+    reasons = {e.get('id'): e['why'] for e in events if isinstance(e, dict) and e.get('why') and e.get('id')}
+    events = [dict(e, why=next((reasons[t] for t in e.get('targets') or [] if t in reasons), None)) if isinstance(e, dict) and e.get('type') == 'leave'
+              and not e.get('why') and any(t in reasons for t in e.get('targets') or []) else e for e in events]
+    bare = [f"{e.get('id')} ({e.get('type')}: {str(e.get('text', ''))[:40]!r})" for e in events if isinstance(e, dict) and not str(e.get('why') or '').strip()]
+    if bare:
+        raise Refused(f"{p.slug}: {len(bare)} overlay event(s) carry no why: {', '.join(bare[:6])}{' ...' if len(bare) > 6 else ''}; "
+                      'give the device (its event template, or the device itself) or the plan line a why')
     refs = req.get('refs') or {}
     values = {'cut': ref(final, refs.get('cut_relative_to')), 'plan': ref(p.file, refs.get('plan_relative_to')), 'duration': round(dur, 3),
               'overlay_file': str(renderer.render_out(work / 'gfx', oid) / renderer.row['outputs']['overlay']),

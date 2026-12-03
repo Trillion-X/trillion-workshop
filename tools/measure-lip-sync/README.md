@@ -42,3 +42,11 @@ CPU only: SyncNet's 3D max-pool has no Apple GPU kernel in torch 2.8. A stretch 
 `[start, start + out - in]`, and measures each on the RENDERED piece, not on the recordings: the piece is small, so a span costs a few
 MB of Files bytes against about 120 MB for 2 s of a 4K recording. A span under 2 s is widened to 2 s. A span that cannot be measured
 counts as failed.
+
+### Against the original sound
+
+A conversion can fail on footage where even the person's own voice scores low (a swing demonstration scored 2.04 with the original voice).
+So when the rule gives `max_confidence_drop` and `max_offset_change_ms` and the cutter has named the span's `original` sound (a kept graded
+file, read at no cost, else the recording's sound-only address, about 30 MB for 4K), the span is judged by what the conversion changed: the
+confidence it lost and the ms its offset moved, and its offset must still be within `max_offset_ms`. The answer keeps both measures
+(`reference`, `absolute_verdict`). A span with no original is judged by the absolute floor.

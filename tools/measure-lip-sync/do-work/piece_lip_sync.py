@@ -7,7 +7,13 @@ usage: python3 -I piece_lip_sync.py < request.json     (one JSON value on stdout
     "piece": { "file": "/path/piece.mp4" | "identity": "1f:..." },   the RENDERED piece (small), never the recordings it was cut from
     "rule":  { "max_offset_ms", "min_confidence", "min_face_fraction" },   read by the caller from the person's required-checks row
     "stream": { "base": "http://127.0.0.1:PORT/ROUTE/" }               needed for an identity }
-A span is [start, start + out - in] on the piece's timeline (its sound placement). One shorter than 2 s is widened evenly to 2 s (inside the piece)
+A span is [start, start + out - in] on the piece's timeline (its sound placement).
+When the placement names its `original` (the span's own unconverted sound: { file | identity, in }, converted_original.py in the cutter) and the
+rule gives max_confidence_drop and max_offset_change_ms, the same picture is also measured with that sound, and the span is judged by what the
+conversion changed: the drop in confidence and the change in offset (a person's action footage can score low with the original too). A span
+with no original, or one that could not be measured, is judged by the absolute rule alone.
+A converted span whose picture shows the person's face in fewer pictures than rule.min_face_fraction has no mouth to be out of sync with: it passes with the
+state "no talking face shown" (the person's ruling). Any other span that cannot be measured (no sound read) fails. One shorter than 2 s is widened evenly to 2 s (inside the piece)
 and says so. Answer: { "verdict": "pass" | "fail", "converted_spans": n, "spans": [ lip_sync.measure's answer + start, end, widened,
 stream_bytes_read ], "failed": [span index...] } -- a span that cannot be measured counts as failed (a person has to look), and a piece with
 no converted span passes with "converted_spans": 0.
@@ -29,7 +35,8 @@ def converted_spans(edit):
         if x.get('converted_voice'):
             if 'in' not in x or 'out' not in x:
                 raise L.Refusal('a converted-voice placement has no in/out: %s' % json.dumps(x)[:200])
-            out.append({'start': float(x['start']), 'end': float(x['start']) + float(x['out']) - float(x['in']), 'artifact': x['artifact']})
+            out.append({'start': float(x['start']), 'end': float(x['start']) + float(x['out']) - float(x['in']), 'artifact': x['artifact'],
+                        **({'original': x['original']} if x.get('original') else {})})
     return sorted(out, key=lambda s: s['start'])
 
 
@@ -59,12 +66,60 @@ def run(request):
         result['verdict'] = 'pass'
         return result
     if request['piece'].get('identity') and not (request.get('stream') or {}).get('base'):
-        # no stream was handed in: start the Files stream here, with the caller's read budget (stream.read_cap_bytes), and say what it read
-        with L.files_stream([request['piece']['identity']], request.get('stream')) as stream:
+        # no stream was handed in: start the Files stream here, with the caller's read budget (stream.read_cap_bytes), and say what it read.
+        # Unless given, the budget is 15 MB a span for the piece's pictures and 30 MB for each original sound read from a recording.
+        options = dict(request.get('stream') or {})
+        wanted = relative(request) and [x['original']['identity'] for x in spans if (x.get('original') or {}).get('identity')]
+        options.setdefault('read_cap_bytes', 5_000_000 + 15_000_000 * len(spans) + 30_000_000 * len(wanted or []))
+        with L.files_stream([request['piece']['identity'], *(wanted or [])], options) as stream:
             result = measure_spans(request, spans, stream, edit)
-            result['files'] = {'read_bytes': L.stream_total(stream), 'read_cap_bytes': int((request.get('stream') or {}).get('read_cap_bytes', 150_000_000))}
+            result['files'] = {'read_bytes': L.stream_total(stream), 'read_cap_bytes': options['read_cap_bytes']}
             return result
     return measure_spans(request, spans, request.get('stream'), edit)
+
+
+def no_talking_face(answer, rule):
+    """True when a span could not be measured only because a face was found in too few pictures (under rule.min_face_fraction, 0.8 if none)"""
+    return (answer.get('verdict') == 'cannot_measure' and answer.get('faces_found_fraction') is not None
+            and answer['faces_found_fraction'] < rule.get('min_face_fraction', 0.8) and 'offset_ms' not in answer)
+
+
+def relative(request):
+    rule = request['rule']
+    return rule.get('max_confidence_drop') is not None and rule.get('max_offset_change_ms') is not None
+
+
+def judge_against_original(request, span, window_, stream, answer, app, model, device):
+    """Measure the same picture with the span's original sound and judge by the change: the confidence it lost and the ms its offset moved.
+    The answer's verdict is then the relative one (absolute_verdict keeps the first); a reference that cannot be read leaves the absolute verdict."""
+    original = span['original']
+    start, end = window_
+    at = round(float(original['in']) + (start - span['start']), 3)
+    audio = {'file': original['file'], 'start': at} if original.get('file') else {'identity': original['identity'], 'start': at}
+    try:
+        ref = L.measure({'video': {**request['piece'], 'start': start, 'end': end}, 'audio': audio, 'rule': request['rule'], 'stream': stream},
+                        app=app, model=model, device=device)
+    except L.Refusal as e:
+        answer['reference'] = {'verdict': 'cannot_measure', 'reasons': [str(e)]}
+        return
+    answer['reference'] = {k: ref.get(k) for k in ('verdict', 'offset_ms', 'confidence', 'distance', 'per_second', 'reasons', 'stream_bytes_read')}
+    answer['reference']['source'] = 'file' if original.get('file') else 'recording'
+    if ref.get('offset_ms') is None:
+        return
+    rule = request['rule']
+    drop = round(ref['confidence'] - answer['confidence'], 3)
+    change = answer['offset_ms'] - ref['offset_ms']
+    reasons = []
+    if drop > rule['max_confidence_drop']:
+        reasons.append('the conversion lost %.2f of confidence (%.2f with the original sound, %.2f converted; at most %.2f)' % (
+            drop, ref['confidence'], answer['confidence'], rule['max_confidence_drop']))
+    if abs(change) > rule['max_offset_change_ms']:
+        reasons.append('the conversion moved the sound %+d ms (%+d ms with the original sound, %+d ms converted; at most %d ms)' % (
+            change, ref['offset_ms'], answer['offset_ms'], rule['max_offset_change_ms']))
+    if abs(answer['offset_ms']) > rule['max_offset_ms']:
+        reasons.append('the sound that fits the mouth is %+d ms from the picture (at most %d ms)' % (answer['offset_ms'], rule['max_offset_ms']))
+    answer.update({'absolute_verdict': answer['verdict'], 'absolute_reasons': answer['reasons'], 'judged_by': 'original',
+                   'confidence_drop': drop, 'offset_change_ms': change, 'verdict': 'fail' if reasons else 'pass', 'reasons': reasons})
 
 
 def measure_spans(request, spans, stream, edit):
@@ -80,6 +135,12 @@ def measure_spans(request, spans, stream, edit):
         except L.Refusal as e:      # a span that cannot be read or measured fails by name; it never ends the others' measures
             answer = {'verdict': 'cannot_measure', 'reasons': [str(e)]}
         answer.update({'start': round(span['start'], 3), 'end': round(span['end'], 3), 'measured': [start, end], 'widened': widened})
+        if no_talking_face(answer, request['rule']):
+            # converted voice laid where no mouth of the person is on screen (a held frame, a graphic, the person turned away): there is
+            # nothing for the voice to be out of sync with. This is the person's ruling (Dec 2 2026), only for a converted span.
+            answer.update({'state': 'no talking face shown', 'absolute_verdict': answer['verdict'], 'verdict': 'pass'})
+        if span.get('original') and relative(request) and answer.get('offset_ms') is not None:
+            judge_against_original(request, span, (start, end), stream, answer, app, model, device)
         result['spans'].append(answer)
         if answer['verdict'] != 'pass':
             result['failed'].append(i)
