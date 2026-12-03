@@ -2,9 +2,11 @@
 """Name who is in every already transcribed recording, two at a time, by byte ranges only, and keep it on the recording's row.
 
 Reads one JSON object on stdin:
-  database       the owner's database (its name, for tool:run-sql-in-my-database)
-  engine         the argv that runs one engine operation, for example [<command>, <verb>] (the caller names them)
-  pin            the computer that runs that tool (the engine's --pin)
+  database       the owner's database
+  sql_reader     {argv: [program, ...arguments]} for the caller's local SQL opener. It reads the SQL request on stdin and
+                 prints one object with result.rows (one statement), result.statements (transaction), or error.
+  engine         when no local opener is given, the argv that runs one engine operation, for example [<command>, <verb>]
+  pin            when no local opener is given, the computer that runs the SQL tool
   cli            the engine command's path, passed on to who-in-recording.py
   tables         { entries, segments, things }: the owner's tables for transcript entries (id, label, media_ref = the recording's
                  identity), their timed stretches (id, transcript_ref, start_ms, end_ms, text, speaker) and the recordings'
@@ -28,16 +30,37 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def sql_runner(request):
+    reader = None
+    if "sql_reader" in request:
+        specification = request["sql_reader"]
+        reader = specification.get("argv") if isinstance(specification, dict) else None
+        if not isinstance(reader, list) or not reader or not all(isinstance(part, str) for part in reader) or not reader[0]:
+            raise ValueError("sql_reader must give argv with a program and optional arguments")
+
     def run(sql, params=None, statements=None, commit=False):
         body = {"database": request["database"]}
         if statements:
             body.update(statements=statements, then="commit" if commit else "rollback")
         else:
             body.update(sql=sql, **({"params": params} if params else {}))
-        ran = subprocess.run([*request["engine"], "tools:run", json.dumps({"tool": "tool:run-sql-in-my-database", "input": body}), "--pin", request["pin"]],
-                             capture_output=True, text=True)
-        answer = json.loads(ran.stdout[ran.stdout.index("{"):])
-        return (answer.get("result") or {}).get("rows") or []
+        if reader:
+            ran = subprocess.run(reader, input=json.dumps(body), capture_output=True, text=True)
+        else:
+            call = {"tool": "tool:run-sql-in-my-database", "input": body}
+            ran = subprocess.run([*request["engine"], "tools:run", json.dumps(call), "--pin", request["pin"]],
+                                 capture_output=True, text=True)
+        start = ran.stdout.find("{")
+        try:
+            answer = json.loads(ran.stdout[start:]) if start >= 0 else {}
+        except ValueError:
+            answer = {}
+        if ran.returncode or answer.get("error"):
+            raise RuntimeError(str(answer.get("error") or f"SQL reader exited {ran.returncode}"))
+        result = answer.get("result")
+        key = "statements" if reader and statements else "rows"
+        if not isinstance(result, dict) or not isinstance(result.get(key), list):
+            raise RuntimeError("SQL reader returned no statement results")
+        return result[key]
     return run
 
 
