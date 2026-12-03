@@ -13,7 +13,11 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "do-work/process-scripts/perception"))
+WORKSHOP_TOOLS = Path(__file__).resolve().parents[2]
+MOVEMENT_WORK = WORKSHOP_TOOLS / "track-and-compare-movement/do-work"
+sys.path.insert(0, str(MOVEMENT_WORK))
+sys.path.insert(0, str(MOVEMENT_WORK / "process-scripts/perception"))
+from contact_moment import contact
 from pose_estimate_onnx import _iter_frames, _probe_video
 from window_frames import StreamLimits, read_frames, stream_video_info
 
@@ -117,6 +121,24 @@ class PerceptionStreamTest(unittest.TestCase):
             with self.subTest(source=source):
                 with self.assertRaisesRegex(RuntimeError, "failed to read valid video metadata"):
                     stream_video_info(source, self.limits)
+
+    @unittest.skipUnless(shutil.which("node"), "Node required for action moments")
+    def test_bounded_contact_reads_the_same_hit_and_refuses_a_local_path(self):
+        with tempfile.TemporaryDirectory() as stage:
+            video = Path(stage) / "contact.mp4"
+            subprocess.run([
+                "ffmpeg", "-v", "error", "-i", str(self.video), "-f", "lavfi", "-i",
+                "aevalsrc=exprs=if(between(t\\,0.95\\,0.97)\\,0.5*sin(2*PI*1000*t)\\,0):duration=2",
+                "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-movflags", "+faststart", str(video),
+            ], check=True)
+            media = WORKSHOP_TOOLS / "media-composition"
+            with serve_video(video) as url:
+                expected = contact(str(video), 0.5, 1.5, 0.95, media)
+                observed = contact(url, 0.5, 1.5, 0.95, media, limits=self.limits)
+                self.assertEqual(expected["source"], "hit")
+                self.assertEqual(observed, expected)
+            with self.assertRaisesRegex(RuntimeError, "could not read the bounded recording"):
+                contact(str(video), 0.5, 1.5, 0.95, media, limits=self.limits)
 
     def test_decode_frame_limit_still_applies_when_the_probe_is_wrong(self):
         with serve_video(self.video) as url:

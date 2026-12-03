@@ -38,8 +38,8 @@ const MOTION_FPS = 12;
 const MOTION_FLOOR = 0.75;
 const round3 = value => Math.round(value * 1000) / 1000;
 
-export function probe(video) {
-  const text = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type', '-of', 'json', video], { encoding: 'utf8' });
+export function probe(video, { args = [], timeout } = {}) {
+  const text = execFileSync('ffprobe', ['-v', 'error', ...args, '-show_entries', 'format=duration:stream=codec_type', '-of', 'json', video], { encoding: 'utf8', timeout });
   const probed = JSON.parse(text);
   const duration = Number(probed.format?.duration);
   if (!(duration > 0)) throw new Error('The recording has no length ffprobe can read.');
@@ -47,19 +47,19 @@ export function probe(video) {
 }
 
 /** The audio of [from, from+length) as mono float samples. */
-export function audioSamples(video, from, length) {
-  const raw = execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-ss', String(from), '-t', String(length), '-i', video,
-    '-map', 'a:0', '-ac', '1', '-ar', String(SAMPLE_RATE), '-f', 'f32le', '-'], { maxBuffer: 1 << 30 });
+export function audioSamples(video, from, length, { args = [], timeout } = {}) {
+  const raw = execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', ...args, '-ss', String(from), '-t', String(length), '-i', video,
+    '-map', 'a:0', '-ac', '1', '-ar', String(SAMPLE_RATE), '-f', 'f32le', '-'], { maxBuffer: 1 << 30, timeout });
   const aligned = new Uint8Array(raw.length - (raw.length % 4));
   aligned.set(raw.subarray(0, aligned.length));
   return new Float32Array(aligned.buffer);
 }
 
 /** Per-frame picture change over [from, from+length): [{ t (source seconds), value }]. */
-export function motionSeries(video, from, length) {
-  const ran = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-ss', String(from), '-t', String(length), '-i', video, '-an',
+export function motionSeries(video, from, length, { args = [], timeout } = {}) {
+  const ran = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', ...args, '-ss', String(from), '-t', String(length), '-i', video, '-an',
     '-vf', `fps=${MOTION_FPS},scale=160:-2,format=gray,tblend=all_mode=difference,signalstats,metadata=print:file=-`, '-f', 'null', '-'],
-  { encoding: 'utf8', maxBuffer: 1 << 28 });
+  { encoding: 'utf8', maxBuffer: 1 << 28, timeout });
   if (ran.status !== 0) throw new Error(`ffmpeg could not read the picture: ${String(ran.stderr).slice(-300)}`);
   const series = [];
   let time = null;
@@ -104,14 +104,14 @@ const meanAndDeviation = values => {
  *   needs (no rival sound within MOTION_FLOOR of the loudest), and reads the pictures only when it can.
  * duration: the video's length when the caller knows it (with `sound`, the video is then not probed at all).
  */
-export function findActionMoments(video, { from = 0, to, count = 5, minGap = 1, sound = null, motion: withMotion = true, duration: known = null } = {}) {
-  const probed = probe(sound || video);
+export function findActionMoments(video, { from = 0, to, count = 5, minGap = 1, sound = null, motion: withMotion = true, duration: known = null, input } = {}) {
+  const probed = probe(sound || video, input);
   const duration = Number(known) > 0 ? Number(known) : probed.duration;
   const { hasAudio } = probed;
   const start = Math.max(0, Math.min(Number(from) || 0, duration));
   const end = Math.min(Number.isFinite(Number(to)) && Number(to) > start ? Number(to) : duration, duration);
   if (!(end > start)) throw new Error(`The stretch to search must end after it starts; it was ${from} to ${to}.`);
-  const motion = withMotion ? motionSeries(video, start, end - start) : [];
+  const motion = withMotion ? motionSeries(video, start, end - start, input) : [];
   // Motion is scaled by a high percentile, not the single largest frame, so one burst (someone walking past the
   // lens) does not flatten every other moment to nothing.
   const motionScale = percentile(motion.map(point => point.value), 0.95);
@@ -121,7 +121,7 @@ export function findActionMoments(video, { from = 0, to, count = 5, minGap = 1, 
   };
   let candidates;
   if (hasAudio) {
-    const { flux } = frameEnergyFlux(audioSamples(sound || video, start, end - start), HOP);
+    const { flux } = frameEnergyFlux(audioSamples(sound || video, start, end - start, input), HOP);
     const values = Array.from(flux);
     const fluxPeak = Math.max(0, ...values);
     const { mean, deviation } = meanAndDeviation(values);
@@ -153,12 +153,14 @@ export function findActionMoments(video, { from = 0, to, count = 5, minGap = 1, 
 if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.argv[1])).href : '')) {
   const [video, ...rest] = process.argv.slice(2);
   const options = new Map();
-  for (let at = 0; at < rest.length; at += 2) options.set(rest[at].replace(/^--/, ''), rest[at] === '--sound' ? rest[at + 1] : Number(rest[at + 1]));
   try {
     if (!video) throw new Error('usage: find-action-moments.mjs VIDEO [--from S] [--to S] [--count N] [--min-gap S]');
+    for (let at = 0; at < rest.length; at += 2) options.set(rest[at].replace(/^--/, ''), rest[at + 1]);
     process.stdout.write(`${JSON.stringify(findActionMoments(video, {
-      from: options.get('from'), to: options.get('to'), count: options.get('count') ?? 5, minGap: options.get('min-gap') ?? 1,
-      sound: options.get('sound') ?? null, motion: options.get('motion') !== 0, duration: options.get('duration') ?? null,
+      from: Number(options.get('from') ?? 0), to: Number(options.get('to')), count: Number(options.get('count') ?? 5),
+      minGap: Number(options.get('min-gap') ?? 1), sound: options.get('sound') ?? null,
+      motion: Number(options.get('motion')) !== 0, duration: Number(options.get('duration')),
+      input: options.has('input-options') ? JSON.parse(options.get('input-options')) : undefined,
     }))}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);

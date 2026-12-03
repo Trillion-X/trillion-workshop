@@ -34,7 +34,7 @@ def finder_path(media_composition_dir):
     raise FileNotFoundError(f"{FINDER} is not in {media_composition_dir}")
 
 
-def moments_between(clip_path, t0, t1, finder, *, sound=None, motion=True, count=COUNT, duration=None):
+def moments_between(clip_path, t0, t1, finder, *, sound=None, motion=True, count=COUNT, duration=None, limits=None):
     argv = ["node", finder, clip_path, "--from", str(t0), "--to", str(t1), "--count", str(count), "--min-gap", str(MIN_GAP_S)]
     if sound:
         argv += ["--sound", sound]
@@ -42,6 +42,13 @@ def moments_between(clip_path, t0, t1, finder, *, sound=None, motion=True, count
         argv += ["--motion", "0"]
     if duration:
         argv += ["--duration", str(duration)]
+    if limits:
+        if sound:
+            limits.input_args(sound)
+        argv += ["--input-options", json.dumps({
+            "args": limits.input_args(clip_path),
+            "timeout": max(1, round(limits.probe_timeout_seconds * 1000)),
+        })]
     ran = subprocess.run(argv, capture_output=True, text=True, check=False)
     if ran.returncode != 0:
         raise RuntimeError((ran.stderr or "the finder failed").strip().splitlines()[-1])
@@ -70,13 +77,15 @@ def sound_margin(moments, t0, t1, wrist_peak, tolerance_s):
 
 
 def contact(clip_path, t0, t1, wrist_peak, media_composition_dir, tolerance_s=0.25, audio_lag_s=0.0, sound=None, duration=None,
-            sound_margin_least=None, picture_clip=None):
+            sound_margin_least=None, picture_clip=None, *, limits=None):
     """sound: the video's sound kept apart and aligned to its timeline; the pictures are then read only for a window
     where motion could change the answer (motion_matters), and the answer is the one reading the video gives.
     sound_margin_least: a tie whose loudest sound leads the next by at least this share is decided by the sound alone
     (measured Dec 3 2026 on 385 ties the pictures decided: every pick the loudest sound got wrong led by 0.052 or less,
     and above 0.08 the loudest sound agreed on 263 of 263); only a closer tie reads pictures. picture_clip: where those
-    pictures are read (a small copy kept for ties), else the clip itself."""
+    pictures are read (a small copy kept for ties), else the clip itself.
+    limits: the server's StreamLimits for an untrusted recording already admitted by the bounded pose decoder.
+    The same input restrictions apply to the sound and motion subprocesses. A failed limited read refuses contact."""
     if not (t1 > t0):
         raise ValueError(f"the window must end after it starts; it was {t0} to {t1}")
     fallback = min(max(float(wrist_peak), float(t0)), float(t1))
@@ -85,18 +94,23 @@ def contact(clip_path, t0, t1, wrist_peak, media_composition_dir, tolerance_s=0.
         return {"time": fallback, "source": "wrist", "hit": None, "why": why}
 
     finder = finder_path(media_composition_dir)  # a missing finder is a set-up fault, not a clip without a hit
+    bounded = {"limits": limits} if limits else {}
     try:
         if sound:
-            moments = moments_between(clip_path, t0, t1, finder, sound=sound, motion=False, count=EVERY, duration=duration)
+            moments = moments_between(clip_path, t0, t1, finder, sound=sound, motion=False, count=EVERY,
+                                      duration=duration, **bounded)
             if motion_matters(moments, t0, t1, wrist_peak, tolerance_s) and not (
                     sound_margin_least is not None
                     and sound_margin(moments, t0, t1, wrist_peak, tolerance_s) >= float(sound_margin_least)):
-                moments = moments_between(picture_clip or clip_path, t0, t1, finder, sound=sound, duration=duration)
+                moments = moments_between(picture_clip or clip_path, t0, t1, finder, sound=sound,
+                                          duration=duration, **bounded)
             else:   # every candidate is in the top COUNT and the loudest near one wins: rank by sound, as motion would
                 moments = sorted(moments, key=lambda m: -m["sound"])
         else:
-            moments = moments_between(clip_path, t0, t1, finder)
+            moments = moments_between(clip_path, t0, t1, finder, **bounded)
     except (RuntimeError, ValueError, KeyError) as err:
+        if limits:
+            raise RuntimeError("The contact finder could not read the bounded recording.") from None
         return wrist(f"the hit finder could not read the clip ({err}); the wrist peak stands")
     sounds = [m for m in moments if m.get("sound", 0) > 0 and t0 <= m["time"] <= t1]
     if not sounds:
