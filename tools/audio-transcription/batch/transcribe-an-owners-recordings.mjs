@@ -22,6 +22,7 @@
 // Nothing here names an owner, a table or a column: they are the input's DATA.
 //
 //   node transcribe-an-owners-recordings.mjs < input.json      (prints one JSON line: counts and seconds)
+// Workflow handback wraps the same input as { request: path } on stdin.
 // It lives in batch/, not do-work/, so the rows that pack do-work/ do not carry its reach into Files and the search tool.
 //   input: { cli, computer, sql_reader?: { argv: [program, ...arguments] }, state,
 //            jobs: [{ identity, name, owner_db, owner? }], keep: { <owner_db>: KEEP }, videos_at_once?,
@@ -328,7 +329,11 @@ export async function transcribeRecordings(input, deps = {}) {
 // path, so comparing the two strings left a run through the place silent with exit 0 (Dec 2 2026).
 const isMain = () => { try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } };
 if (process.argv[1] && isMain()) {
-  const answer = await transcribeRecordings(JSON.parse(readFileSync(0, 'utf8')));
+  const input = JSON.parse(readFileSync(0, 'utf8'));
+  const request = typeof input?.request === 'string' && Object.keys(input).length === 1
+    ? JSON.parse(readFileSync(input.request, 'utf8'))
+    : input;
+  const answer = await transcribeRecordings(request);
   process.stdout.write(`${JSON.stringify(answer)}\n`);
   process.exit(0);
 }

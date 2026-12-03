@@ -280,3 +280,19 @@ test('run through a linked folder (how a placed tool is named) it still answers 
     assert.equal(JSON.parse(r.stdout.trim()).jobs, 0, 'one answer line, not silence');
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 });
+
+test('the workflow handback envelope reads the same batch request as bare stdin', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'transcribe-request-'));
+  try {
+    const program = fileURLToPath(new URL('../batch/transcribe-an-owners-recordings.mjs', import.meta.url));
+    const request = join(directory, 'batch request.json');
+    const input = JSON.stringify({ cli: 'unused', state: join(directory, 'state'), jobs: [], keep: {}, hard_read_budget: true, read_budget_bytes: 80_000_000 });
+    writeFileSync(request, input);
+    const call = input => {
+      const result = spawnSync(process.execPath, [program], { input, encoding: 'utf8' });
+      assert.equal(result.status, 0, result.stderr);
+      return JSON.parse(result.stdout);
+    };
+    assert.deepEqual(call(JSON.stringify({ request })), call(input));
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
