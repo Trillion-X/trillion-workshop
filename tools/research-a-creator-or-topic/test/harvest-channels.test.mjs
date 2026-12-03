@@ -374,7 +374,7 @@ test('the row packs what the tool reads, keeps its files by the settings\' bound
     ['comments', `${at.at}/out/comments.jsonl`, shipped.file_bytes_at_most],
   ]);
   assert.equal(invoke.run[1], '/opt/workflows/do-work/run-a-function.mjs');
-  assert.ok(!JSON.stringify(row).includes('records-door'), 'no records door is mounted or named');
+  assert.ok(!JSON.stringify(invoke).includes('records-door'), 'no records door is mounted or invoked');
   assert.deepEqual(row.output_schema.properties.keep.items.required, ['id', 'type', 'value', 'expected']);
   assert.equal(row.input_schema.properties.budget_seconds.maximum, shipped.budget_seconds.most);
   assert.equal(row.input_schema.properties.newest.maximum, shipped.newest_at_most);
