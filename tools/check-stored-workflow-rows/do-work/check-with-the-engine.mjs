@@ -160,7 +160,11 @@ function startBuild({ repo, commit, keep, buildScript, home, program }) {
   mkdirSync(place, { recursive: true });
   const target = join(place, 'target');
   const env = { ...process.env, WF_HOME: place, WF_CHECKOUT: repo, WF_REVISION: commit, CARGO_TARGET_DIR: target };
-  if (kept) env.WF_STAGE = join(place, 'stage'); else delete env.WF_STAGE;
+  // Since trillion-x bf951bc (Dec 3 2026, 1:04 AM CST) a script that keeps stages reads WF_STAGE as a folder name kept at
+  // $WF_HOME/build/stages/NAME, and refuses a path (`WF_STAGE is a folder name with no slash`: every push that changes the
+  // workflow engine was refused as one the gate could not judge); an older script reads it as the folder itself.
+  const stageIsAName = text.includes('/stages/');
+  if (kept) env.WF_STAGE = stageIsAName ? 'stage' : join(place, 'stage'); else delete env.WF_STAGE;
   for (const old of [`${program}.exit`, `${program}.part`]) if (existsSync(old)) unlinkSync(old);
   const since = Date.now();
   writeFileSync(marker, JSON.stringify({ pid: null, since, log }), { flag: 'wx' });
