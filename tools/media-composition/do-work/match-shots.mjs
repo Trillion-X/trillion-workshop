@@ -63,6 +63,7 @@ import { execFile } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolveRenderDimensions } from './resolve-render-dimensions.mjs';
+import { encodedAs } from './recording-colour.mjs';
 import { pathToFileURL } from 'node:url';
 
 const M = [[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]];
@@ -358,30 +359,42 @@ export function offsetCube(offsets, title, n = 17, decode = null) {
   const lines = [`TITLE "${title}"`, `LUT_3D_SIZE ${n}`];
   for (let bi = 0; bi < n; bi += 1) for (let gi = 0; gi < n; gi += 1) for (let ri = 0; ri < n; ri += 1) {
     const code = [ri / (n - 1), gi / (n - 1), bi / (n - 1)];
-    const out = decode ? decoded(code, decode.stops ?? 0, offsets) : code.map((v, c) => Math.min(1, Math.max(0, v + offsets[c])));
+    const out = decode ? decoded(code, decode.stops ?? 0, offsets, decode) : code.map((v, c) => Math.min(1, Math.max(0, v + offsets[c])));
     lines.push(out.map(v => v.toFixed(6)).join(' '));
   }
   return `${lines.join('\n')}\n`;
 }
 
-/** S-Log3 code value (0..1 of the full 10-bit range) to scene light (0.18 is mid grey), Sony's published curve */
+/** S-Log3 code value (0..1 of the full 10-bit range, 0 to 1023) to scene light (0.18 is mid grey), Sony's published curve */
 export function slog3ToLinear(v) {
   const code = v * 1023;
   return code >= 171.2102946929 ? 10 ** ((code - 420) / 261.5) * 0.19 - 0.01 : ((code - 95) * 0.01125) / (171.2102946929 - 95);
 }
-// S-Gamut3.Cine to CIE XYZ (Sony's published matrix), then XYZ to Rec.709 primaries (INV, D65): one matrix
-const SGAMUT3CINE = [[0.5990839208, 0.2489255161, 0.1024464902], [0.2150758201, 0.8850685017, -0.1001443219], [-0.0320658495, -0.0276583907, 1.148781991]];
-const SG3C_TO_709 = [0, 1, 2].map(i => [0, 1, 2].map(j => [0, 1, 2].reduce((t, k) => t + INV[i][k] * SGAMUT3CINE[k][j], 0)));
+// each log gamut's primaries to CIE XYZ (D65), as its maker publishes them; a recording's `gamut` fact names one
+export const LOG_GAMUTS = {
+  's-gamut3.cine': [[0.5990839208, 0.2489255161, 0.1024464902], [0.2150758201, 0.8850685017, -0.1001443219], [-0.0320658495, -0.0276583907, 1.148781991]],
+  's-gamut3': [[0.7064827132, 0.1288010498, 0.1151721641], [0.2709796708, 0.7866064112, -0.057586082], [-0.0096778454, 0.0046000375, 1.0941355587]],
+};
+// a log gamut to Rec.709 primaries: its matrix to XYZ, then XYZ to Rec.709 (INV)
+export const toRec709 = gamut => [0, 1, 2].map(i => [0, 1, 2].map(j => [0, 1, 2].reduce((t, k) => t + INV[i][k] * LOG_GAMUTS[gamut][k][j], 0)));
+const TO_709 = Object.fromEntries(Object.keys(LOG_GAMUTS).map(g => [g, toRec709(g)]));
 // scene light above the knee rolls off smoothly toward white instead of clipping (slope 1 at the knee)
 const knee = 0.6;
 const shoulder = x => (x <= knee ? x : knee + (1 - knee) * (1 - Math.exp(-(x - knee) / (1 - knee))));
+// ffmpeg hands a limited-range recording ('tv', the default) over as RGB 0..1 for its codes 64..940 of 1023
+const VIDEO_RANGE = { tv: [64, 940], pc: [0, 1023] };
 
-/** a log recording's code values [r, g, b] to display code values: decoded to scene light, moved into Rec.709 primaries,
- * white-balanced by gains 2^(4*offset) per channel, exposed by 2^stops, rolled off at the top and encoded for display */
-export function decoded(code, stops = 0, offsets = [0, 0, 0]) {
-  const lin = code.map(slog3ToLinear);
-  const rgb = SG3C_TO_709.map(row => row[0] * lin[0] + row[1] * lin[1] + row[2] * lin[2]);
-  return rgb.map((v, c) => toSrgb(shoulder(Math.max(0, v * 2 ** stops * 2 ** (4 * offsets[c])))));
+/** a log recording's RGB [r, g, b] (0..1, as ffmpeg gives it) to display code values: back to the recording's own 10-bit codes
+ * by its range (`tv` unless it says `pc`), decoded to scene light, moved from its gamut (`s-gamut3.cine` unless it says another)
+ * into Rec.709 primaries, white-balanced by gains 2^(4*offset) per channel, exposed by 2^stops, rolled off at the top and encoded
+ * for display. Dec 3 2026: read as if 0..1 were codes 0..1023, a limited-range recording's highlights came out too bright for
+ * its mid-tones and its colours bent with them. */
+export function decoded(rgb, stops = 0, offsets = [0, 0, 0], { gamut = 's-gamut3.cine', range = 'tv' } = {}) {
+  const [lo, hi] = VIDEO_RANGE[range] ?? VIDEO_RANGE.tv;
+  const matrix = TO_709[gamut] ?? TO_709['s-gamut3.cine'];
+  const lin = rgb.map(v => slog3ToLinear((lo + v * (hi - lo)) / 1023));
+  const out = matrix.map(row => row[0] * lin[0] + row[1] * lin[1] + row[2] * lin[2]);
+  return out.map((v, c) => toSrgb(shoulder(Math.max(0, v * 2 ** stops * 2 ** (4 * offsets[c])))));
 }
 
 /** whether a recording's own code values read as a log recording: nothing near black (the 2nd percentile of luma over 0.08,
@@ -449,7 +462,7 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
   // the heads, found once on the recording's own full-size picture through its look (fitted into a tall frame a person in a wide
   // recording is too small for the reader); their skin is read from the picture before the look, through each try
   const heads = reader && Number.isFinite(target.skin_hue)
-    ? (await inTurns(times.map((t, k) => () => headsAt(segment.source, t, ['format=yuv420p', segment.grade], reader, folder, `${id}-head-${k}`,
+    ? (await inTurns(times.map((t, k) => () => headsAt(segment.source, t, [...encodedAs(segment), 'format=yuv420p', segment.grade], reader, folder, `${id}-head-${k}`,
       ['format=rgb48le'])), atOnce)).flat() : [];
   const file = join(folder, `${id}.before-look.cube`);
   let tries = 0;
@@ -502,7 +515,7 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
     const gapOf = (v, want, t) => (Number.isFinite(v) && Number.isFinite(want) ? ((v - want) / t) ** 2 : 0);
     const score = st => (tone ? 100 * outsideLimits(st, tone).length : 0) + gapOf(st.chroma, target.chroma, tol.chroma ?? 6) + gapOf(st.std[0], target.std_L, tol.std_L ?? 4);
     const plain = now;
-    decode = { transfer };
+    decode = { transfer, gamut: segment.gamut ?? 's-gamut3.cine', range: segment.range === 'pc' ? 'pc' : 'tv' };
     const log = await along(await through([0, 0, 0, 0]), exposure(), toMedian, target.median_L, tol.median_L / 2);
     if (score(log.stats) < score(plain.stats)) now = log;
     else decode = null;
@@ -568,7 +581,7 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
   }
   writeFileSync(file, cube(now.offsets));
   return { offsets: now.offsets.slice(0, 3), stats: now.stats, frames: now.frames, tries, file,
-    decoded: decode ? { transfer: decode.transfer, stops: round(now.offsets[3], 2), from: segment.transfer ? 'the recording\'s transfer fact' : 'its code values', signature } : null,
+    decoded: decode ? { transfer: decode.transfer, gamut: decode.gamut, gamut_from: segment.gamut ? 'the recording\'s gamut fact' : 'the default (S-Gamut3.Cine)', range: decode.range, stops: round(now.offsets[3], 2), from: segment.transfer ? 'the recording\'s transfer fact' : 'its code values', signature } : null,
     signature };
 }
 
@@ -611,7 +624,8 @@ function quoted(path) {
  * track (a window that slides keeps the same look). A blurred fill is refused: its frame mixes two pictures this measure does not draw.
  */
 function fitted(segment, size) {
-  const parts = [];
+  // how the recording was encoded comes first, as video-compose renders it (recording-colour.mjs encodedAs)
+  const parts = [...encodedAs(segment)];
   const r = segment.crop_rect;
   if (r && typeof r === 'object' && r.w > 0 && r.h > 0) {
     const n = (v) => Math.round(Math.min(1, Math.max(0, Number(v) || 0)) * 1000) / 1000;
@@ -789,10 +803,10 @@ export async function matchShots(edl, folder, rules = {}) {
         // fitted ONCE per recording and look: the light of one recording is one light, and a fit per span on its own few frames
         // put two spans of one shot 1 s apart 23 degrees of foliage hue apart (Dec 3 2026, rotation b4a/b4b). The fit samples
         // every span of the recording in this group; each span is then measured through it on its own frames.
-        const recording = `${segment.source}\u0000${segment.grade}\u0000${segment.transfer ?? ''}`;
+        const recording = `${segment.source}\u0000${segment.grade}\u0000${segment.transfer ?? ''}\u0000${segment.gamut ?? ''}`;
         if (!fits.has(recording)) {
           const spans = [...measured.keys()].map(k => segments.find(x => x.id === k))
-            .filter(x => `${x.source}\u0000${x.grade}\u0000${x.transfer ?? ''}` === recording);
+            .filter(x => `${x.source}\u0000${x.grade}\u0000${x.transfer ?? ''}\u0000${x.gamut ?? ''}` === recording);
           const all = spans.flatMap(x => sampleTimes(x.in, x.out, r));
           const times = all.length > 8 ? Array.from({ length: 8 }, (_, k) => all[Math.round((k * (all.length - 1)) / 7)]) : all;
           fits.set(recording, { by: id, fit: await beforeLook(segment, times, size, target, r.tolerance, folder, id, r.at_once, r.person_reader, r.limits) });

@@ -275,6 +275,18 @@ describe('the edit grammar of a frame-exact cut', { concurrency: true }, () => {
     assert.ok(Math.abs(slog3ToLinear(95 / 1023)) < 1e-9 && Math.abs(slog3ToLinear(420 / 1023) - 0.18) < 1e-9);
     const grey = decoded([420 / 1023, 420 / 1023, 420 / 1023]);
     assert.ok(Math.max(...grey) - Math.min(...grey) < 0.01 && grey[0] > 0.4 && grey[0] < 0.5, `mid grey stays grey, near sRGB 0.46 (${grey})`);
+    // ffmpeg hands a limited-range recording over as 0..1 for codes 64..940: mid grey (code 420) is decoded to exactly 0.18,
+    // in either log gamut (each keeps white white); a saturated green moves with the gamut the recording names
+    const tvGrey = (420 - 64) / 876;
+    for (const gamut of ['s-gamut3.cine', 's-gamut3']) {
+      const g = decoded([tvGrey, tvGrey, tvGrey], 0, [0, 0, 0], { gamut, range: 'tv' });
+      assert.ok(g.every(v => Math.abs(v - 0.4613) < 0.002), `${gamut}: code 420 is mid grey, sRGB 0.461 (${g})`);
+    }
+    const pcGrey = decoded([420 / 1023, 420 / 1023, 420 / 1023], 0, [0, 0, 0], { range: 'pc' });
+    assert.ok(pcGrey.every(v => Math.abs(v - 0.4613) < 0.002), `a full-range recording is read as its own codes (${pcGrey})`);
+    const green = [0.35, 0.5, 0.33].map(c => (c * 1023 - 64) / 876);
+    const [cine, wide] = ['s-gamut3.cine', 's-gamut3'].map(gamut => decoded(green, 0, [0, 0, 0], { gamut }));
+    assert.ok(Math.abs(cine[0] - wide[0]) > 0.01 || Math.abs(cine[2] - wide[2]) > 0.01, `the gamut changes a saturated colour (${cine} vs ${wide})`);
     // the measured spans of Dec 3 2026 (raw code values, 16-bit RGB, 5 frames each): Austin b1 (C8564, 10-bit 4:2:2),
     // rotation b4a and b4b (C2976, 8-bit). Each signature is rebuilt as luma spread evenly from its 2nd to its 98th percentile
     // with its mean channel spread; the graded comparison export (a display picture) is not log
@@ -351,13 +363,27 @@ describe('the edit grammar of a frame-exact cut', { concurrency: true }, () => {
     const overlay = join(made, 'overlay.mov');
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=black@0.0:s=960x540:r=30:d=2,format=rgba,drawbox=x=900:y=500:w=50:h=30:color=white:t=fill',
       '-c:v', 'prores_ks', '-profile:v', '4444', '-pix_fmt', 'yuva444p10le', overlay]);
+    // the same picture with its colour description removed, as two S-Log3 recordings' streams came (Dec 3 2026): only the
+    // recording's matrix fact says it is Rec.709 coded
+    const bare = join(made, 'chart-untagged.mp4');
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', chart, '-c', 'copy', '-bsf:v', 'h264_metadata=colour_primaries=2:transfer_characteristics=2:matrix_coefficients=2', bare]);
     const encode = { width: 960, height: 540, fps: '30/1', crf: 4, preset: 'ultrafast' };
     const out = await render('chart-trip', { encode, video_overlays: [{ source_path: overlay, start: 0 }], spine: { segments: [
       { id: 'plain', kind: 'clip', source: chart, in: 0, out: 1, frames: 30, reframe: { fill_mode: 'black' } },
       { id: 'graded', kind: 'clip', source: chart, in: 0, out: 1, frames: 30, reframe: { fill_mode: 'black' }, grade: `${precise},lut3d=file=${identity}` },
+      { id: 'untagged-with-fact', kind: 'clip', source: bare, matrix: 'bt709', in: 0, out: 1, frames: 30, reframe: { fill_mode: 'black' }, grade: `${precise},lut3d=file=${identity}` },
+      { id: 'untagged-plain-with-fact', kind: 'clip', source: bare, matrix: 'bt709', in: 0, out: 1, frames: 30, reframe: { fill_mode: 'black' } },
+      { id: 'untagged-no-fact', kind: 'clip', source: bare, in: 0, out: 1, frames: 30, reframe: { fill_mode: 'black' }, grade: `${precise},lut3d=file=${identity}` },
     ] } });
     const all = frames(out, 960, 540);
-    for (const [name, f] of [['plain', all[15]], ['graded', all[45]]]) {
+    const worst = f => Math.max(...hexes.map((h, i) => {
+      const x0 = (i % 6) * 160 + 50, y0 = Math.floor(i / 6) * 135 + 40, sum = [0, 0, 0];
+      for (let y = y0; y < y0 + 50; y += 1) for (let x = x0; x < x0 + 60; x += 1) for (let c = 0; c < 3; c += 1) sum[c] += f[(y * 960 + x) * 3 + c];
+      const got = lab(sum.map(v => v / 3000 / 255)), want = lab([0, 2, 4].map(k => parseInt(h.slice(k, k + 2), 16) / 255));
+      return Math.hypot(got[0] - want[0], got[1] - want[1], got[2] - want[2]);
+    }));
+    assert.ok(worst(all[135]) > 2, `without its matrix fact an untagged Rec.709 picture is read as BT.601 and moves (largest dE ${worst(all[135]).toFixed(2)})`);
+    for (const [name, f] of [['plain', all[15]], ['graded', all[45]], ['untagged with its matrix fact', all[75]], ['untagged, no grade, with its matrix fact', all[105]]]) {
       const dE = hexes.map((h, i) => {
         const x0 = (i % 6) * 160 + 50, y0 = Math.floor(i / 6) * 135 + 40, sum = [0, 0, 0];
         for (let y = y0; y < y0 + 50; y += 1) for (let x = x0; x < x0 + 60; x += 1) for (let c = 0; c < 3; c += 1) sum[c] += f[(y * 960 + x) * 3 + c];

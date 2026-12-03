@@ -36,6 +36,7 @@ import { channelStats, computeColorTransfer, colorMatchFilter } from './color-ma
 import { measureFloor, measureLoudness } from './measure-loudness.mjs';
 import { createStageHashSession, markStage, reusable, stageIdentity, stageInputChunks } from './stage-reuse.mjs';
 import { makeHashCodeHexFromChunks } from '../../content-identity/read-data/identity.mjs';
+import { encodedAs } from './recording-colour.mjs';
 
 import { createKeyframeEffects, resolveEffectFragment, createTransitionRenderers, resolveTemplateEffect, VIZ_PRODUCERS, createEffectProducers, createComputeEffects, createPulseEffects, createStabilizeEffect, resolveLookStack } from './effect-registry.mjs';
 
@@ -718,6 +719,8 @@ function buildClip(segment) {
 
   // ---- video chain ----
   const vParts = [];
+  // How the recording was encoded (its matrix fact), before any filter reads or converts it (recording-colour.mjs encodedAs)
+  vParts.push(...encodedAs(segment));
   // A still is its one frame, held: everything after this sees a clip `stillLen` seconds long.
   if (still) vParts.push(holdFirstFrame(stillLen));
   // #85 Stabilization / deshake (DaVinci warp-stabilizer class) as a DATA flag. vidstab is two passes;

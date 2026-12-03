@@ -84,3 +84,31 @@ def of_cut(req, plan, identities, run_sql=None):
                 graded.add(clip)
                 why['graded'][clip] = by_identity[identity]
     return colour, graded, why
+
+
+# the parts of a recording's colour fact (things.facts.colour, read from the file by media-composition recording-colour.mjs)
+# the shot match reads: how its picture is encoded, so a log recording is decoded by its own curve, gamut and range
+ENCODING = ('transfer', 'gamut', 'matrix', 'range')
+
+
+def encodings_of(req, identities, run_sql=None):
+    """({clip: {transfer, gamut, matrix, range}} for each clip whose recording's things row carries a colour fact that names
+    a transfer, why). A clip with no such fact is left out: the shot match then reads its transfer from its own code values."""
+    run_sql = run_sql or measured_facts.run_sql
+    ask = _ask(req, owner_of(req))
+    if not ask or not identities:
+        return {}, 'no owner or command to read the recordings\' colour facts with: transfers are read from code values'
+    try:
+        rows = run_sql(ask, "select identity, facts->'colour' as colour from public.things where identity in "
+                            "(select jsonb_array_elements_text($1::jsonb)) and facts ? 'colour'",
+                       [json.dumps(sorted(set(identities.values())))])
+    except RuntimeError as e:
+        return {}, f'the recordings\' colour facts could not be read ({str(e)[:200]}): transfers are read from code values'
+    by_identity = {}
+    for r in rows:
+        c = r.get('colour')
+        c = json.loads(c) if isinstance(c, str) else c
+        if isinstance(c, dict) and c.get('transfer'):
+            by_identity[r['identity']] = {k: c[k] for k in ENCODING if c.get(k)}
+    found = {clip: by_identity[i] for clip, i in identities.items() if i in by_identity}
+    return found, f'{len(found)} of {len(identities)} recordings carry a colour fact'

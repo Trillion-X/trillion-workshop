@@ -62,3 +62,23 @@ class OfCut(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Encodings(unittest.TestCase):
+    def test_each_recordings_colour_fact_reaches_its_clip_and_a_recording_without_one_is_left_to_its_code_values(self):
+        asked = []
+
+        def run_sql(ask, sql, params):
+            asked.append((ask['database'], sql, params))
+            return [{'identity': IDS['C2979'], 'colour': {'transfer': 's-log3', 'gamut': 's-gamut3', 'matrix': 'bt709', 'range': None,
+                                                          'from': 'camera metadata', 'confidence': 'high'}},
+                    {'identity': IDS['kept-look'], 'colour': '{"transfer": null, "from": "none", "confidence": "none"}'}]
+        found, why = colour.encodings_of(REQ, IDS, run_sql)
+        self.assertEqual(found, {'C2979': {'transfer': 's-log3', 'gamut': 's-gamut3', 'matrix': 'bt709'}})
+        self.assertEqual(asked[0][0], 'acme_for_who_runs_it')
+        self.assertIn('1 of 3', why)
+
+    def test_with_no_command_nothing_is_asked(self):
+        found, why = colour.encodings_of({}, IDS, lambda *a: self.fail('asked'))
+        self.assertEqual(found, {})
+        self.assertIn('code values', why)
