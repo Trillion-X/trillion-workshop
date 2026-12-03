@@ -508,6 +508,14 @@ def measure(job):
     from concurrent.futures import ThreadPoolExecutor
     facts = job.get("facts")
     have = measured_rows(job)
+    # rows an earlier measure saved here but the store never took: kept first below, and read now like kept rows,
+    # so a recording measured before a later step failed is read, not measured again
+    pending = os.path.join(job["work"], "rows-not-kept.jsonl")
+    earlier = []
+    if os.path.exists(pending):
+        with open(pending) as f:
+            earlier = [json.loads(line) for line in f if line.strip()]
+        have.update(measured_facts.index_rows(earlier))
     pfp = perception_fingerprint(job)
     rules = stroke_side.rules_of(job)
     by = {"tool": "track-and-compare-movement", "commit": job.get("code_commit")}
@@ -596,9 +604,12 @@ def measure(job):
                       "hand": clip.get("hand"), "windows": len(swings),
                       "forehand_side": sides[0] if len(sides) == 1 else None, "forehand_sides_seen": sides,
                       "cameras": sorted({s["camera"]["class"] for s in swings.values()})}
+            done = [row(ident, "swing", part, rfp, value) for part, value in swings.items()] + \
+                   [row(ident, "recording", "", rfp, record)]
             with lock:
-                new.extend(row(ident, "swing", part, rfp, value) for part, value in swings.items())
-                new.append(row(ident, "recording", "", rfp, record))
+                new.extend(done)
+                with open(pending, "a") as f:     # on this computer the moment the recording is measured
+                    f.write("".join(json.dumps(r) + "\n" for r in done))
                 counts["measured"] += 1
                 counts["contacts_reused"] = counts.get("contacts_reused", 0) + sum(1 for c in known.values() if c is not None)
         with lock:
@@ -663,11 +674,11 @@ def measure(job):
     path = os.path.join(job["work"], "measured.json")
     with open(path, "w") as f:
         json.dump(out, f)
-    pending = os.path.join(job["work"], "rows-not-kept.json")
-    earlier = read(pending) if os.path.exists(pending) else []
-    with open(pending, "w") as f:
-        json.dump(earlier + new, f)
-    written = measured_facts.write_rows(facts, earlier + new)
+    with lock, open(pending, "a") as f:   # rows made after the recordings (perception, text) join the line file too
+        f.write("".join(json.dumps(r) + "\n" for r in new if r["fact"] not in ("swing", "recording")))
+    with open(pending) as f:
+        to_write = [json.loads(line) for line in f if line.strip()]
+    written = measured_facts.write_rows(facts, to_write)
     os.remove(pending)
     if stopped:     # the rows are kept; the stage still says it stopped, so nothing after it reads a partial library
         raise stopped[0]

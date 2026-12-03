@@ -216,22 +216,23 @@ class AStoreThatDoesNotAnswer(unittest.TestCase):
             measured_facts.run_sql = saved
         self.assertEqual((n, len(calls)), (1, 3))
 
-    def test_rows_the_store_never_took_are_kept_here_and_written_next_time(self):
+    def test_rows_are_kept_here_as_each_recording_finishes_and_read_next_time(self):
         case = MeasureStage("test_each_window_is_measured_once_with_its_camera_reading_and_contact")
         case.setUp()
         try:
             def refuse(facts, rows):
                 raise RuntimeError("facts store: no answer")
-            measured_facts.write_rows = refuse
+            measured_facts.write_rows = refuse                       # every later step fails: the store never answers
             with self.assertRaises(RuntimeError):
                 m.measure(case.job)
-            self.assertTrue(os.path.exists(os.path.join(case.work, "measured.json")))
-            pending = m.read(os.path.join(case.work, "rows-not-kept.json"))
+            with open(os.path.join(case.work, "rows-not-kept.jsonl")) as f:
+                pending = [json.loads(line) for line in f]
             self.assertEqual(sorted(r["fact"] for r in pending), ["recording", "recording", "swing", "swing"])
-            got = []
+            got, case.calls = [], []
             measured_facts.write_rows = lambda facts, rows: got.extend(rows) or len(rows)
-            m.measure(case.job)
-            self.assertGreaterEqual(len(got), 4)                       # the earlier rows go first, then this run's
-            self.assertFalse(os.path.exists(os.path.join(case.work, "rows-not-kept.json")))
+            again = m.measure(case.job)
+            self.assertEqual((again["measured"], again["read"], case.calls), (0, 2, []))   # read, not measured again
+            self.assertEqual(sorted(r["fact"] for r in got), ["recording", "recording", "swing", "swing"])
+            self.assertFalse(os.path.exists(os.path.join(case.work, "rows-not-kept.jsonl")))
         finally:
             case.tearDown()
