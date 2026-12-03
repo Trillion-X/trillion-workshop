@@ -192,6 +192,43 @@ export function audioOnly({ ftyp, moov: moovBytes, track = 0 }) {
 }
 
 /**
+ * Where each key frame of a recording's picture lies in it: the source byte offsets of the samples its first video track (handler
+ * `vide`) marks as sync samples (stss), in order. Null when the track has no stss (every sample is a key frame) or there is no
+ * picture: then no stretch of the recording is one group of pictures.
+ */
+export function keyframesOf(moovBytes) {
+  const moov = boxesOf(moovBytes)[0];
+  const trak = (moov?.children ?? []).find(one => one.type === 'trak' && path(one, 'mdia', 'hdlr')?.body.toString('latin1', 8, 12) === 'vide');
+  const stbl = trak && path(trak, 'mdia', 'minf', 'stbl');
+  const stss = stbl && child(stbl, 'stss');
+  if (!stss) return null;
+  const stco = child(stbl, 'stco'), co64 = child(stbl, 'co64'), stsc = child(stbl, 'stsc'), stsz = child(stbl, 'stsz');
+  if (!(stco || co64) || !stsc || !stsz) return null;
+  const offsets = [];
+  if (co64) for (let i = 0, n = co64.body.readUInt32BE(4); i < n; i++) offsets.push(Number(co64.body.readBigUInt64BE(8 + 8 * i)));
+  else for (let i = 0, n = stco.body.readUInt32BE(4); i < n; i++) offsets.push(stco.body.readUInt32BE(8 + 4 * i));
+  const runs = [];
+  for (let i = 0, n = stsc.body.readUInt32BE(4); i < n; i++) runs.push({ first: stsc.body.readUInt32BE(8 + 12 * i), samples: stsc.body.readUInt32BE(12 + 12 * i) });
+  const fixed = stsz.body.readUInt32BE(4), count = stsz.body.readUInt32BE(8);
+  // Each sample's place: its chunk's offset and the sizes of the samples before it in the chunk.
+  const places = new Float64Array(count);
+  for (let chunk = 0, run = 0, sample = 0; chunk < offsets.length && sample < count; chunk++) {
+    while (run + 1 < runs.length && runs[run + 1].first <= chunk + 1) run++;
+    let at = offsets[chunk];
+    for (let k = 0; k < runs[run].samples && sample < count; k++, sample++) {
+      places[sample] = at;
+      at += fixed || stsz.body.readUInt32BE(12 + 4 * sample);
+    }
+  }
+  const keys = [];
+  for (let i = 0, n = stss.body.readUInt32BE(4); i < n; i++) {
+    const sample = stss.body.readUInt32BE(8 + 4 * i) - 1;
+    if (sample >= 0 && sample < count) keys.push(places[sample]);
+  }
+  return keys.sort((a, b) => a - b);
+}
+
+/**
  * The top-level ftyp and moov of a recording, read with `readAt(at, length)` (a Buffer) from a recording of `total` bytes: each box
  * header is 16 bytes, the moov and ftyp are read whole, nothing of the mdat is read.
  */

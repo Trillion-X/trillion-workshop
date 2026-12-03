@@ -18,7 +18,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { building, startBuildIfMoved, waitForABuild, waitWhileBuilding } from './build-the-placed-program.mjs';
-import { AudioOnlyRefused, audioOnly, indexOf, readsFor } from './audio-only.mjs';
+import { AudioOnlyRefused, audioOnly, indexOf, keyframesOf, readsFor } from './audio-only.mjs';
 
 // How often a direct reader tells its Files program, by caller, the bytes it read and handed on since it last told (`delivered`).
 const deliveredEveryMilliseconds = 5_000;
@@ -81,6 +81,13 @@ const audioReadBytes = 4 * 1024 * 1024;
 // reads of 4 MiB at once.
 const audioOpenFirstReadBytes = 256 * 1024;
 const audioOpenDoublingMs = 100;
+// A seek that lands on a key frame of the picture reads its group of pictures at once (`groupEnd`): a decoder asked for one frame
+// at a time decodes from the key frame before it, so the bytes from there to the next key frame are what it reads, and one call at
+// a time on a 4K recording with long groups made a frame grab 15 s (Dec 2 2026, 5:14 PM CST: 40 MB at 3 MB/s, 3.22 GB recording,
+// one Files call in flight). The seek may start this many bytes before the key frame (a sound chunk in front of it), and a group
+// counts as at most groupMostBytes (a recording with key frames far apart still earns the rest).
+const keyframeLeadBytes = 4 * 1024 * 1024;
+const groupMostBytes = 256 * 1024 * 1024;
 const retrySeconds = 300;
 // One attempt is given up only when no byte has come for this long, not when a slow but moving range passes a fixed total.
 // Dec 1 2026, 9:50 PM CST: a 25 s cap on the whole attempt was met twice in a row, then the third attempt answered: 61 s. A call
@@ -725,11 +732,35 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   }
 
   // The sound-only file of a recording (audio-only.mjs), made once from its index: the ftyp and moov read whole, nothing else.
-  function soundOf(record, who) {
-    record.sound ??= (async () => {
+  // A recording's ftyp and moov (audio-only.mjs `indexOf`), read once: a decoder has read them through this stream before it seeks,
+  // so they come from the kept pieces.
+  function indexOfRecord(record, who) {
+    record.index ??= (async () => {
       await sizeOf(record, 0, firstBytes, who);
-      return audioOnly(await indexOf((at, length) => bytesAt(record, at, length, who), record.total));
+      return indexOf((at, length) => bytesAt(record, at, length, who), record.total);
     })();
+    record.index.catch(() => { record.index = null; });
+    return record.index;
+  }
+
+  // Where the group of pictures an open range starts in ends: when the range starts at a key frame of the picture, or at most
+  // keyframeLeadBytes before one (a decoder that seeks starts at the earliest sample it needs, a sound chunk just before the key
+  // frame included), the source offset of the next key frame after it; else null. A decoder that seeks to a time reads from the
+  // key frame before it up to the frame it wants, all in that group, so the group's bytes are asked at once, in runs.
+  async function groupEnd(record, first, who) {
+    record.keyframes ??= indexOfRecord(record, who).then(({ moov }) => keyframesOf(moov), () => null);
+    const keys = await record.keyframes.catch(() => null);
+    if (!keys?.length) return null;
+    let low = 0, high = keys.length;
+    while (low < high) { const mid = (low + high) >> 1; if (keys[mid] < first) low = mid + 1; else high = mid; }
+    // The first key frame is where every decoder starts reading (its probe of the first bytes), not a seek: it earns as before.
+    if (low === 0 || low >= keys.length || keys[low] - first > keyframeLeadBytes) return null;
+    const next = low + 1 < keys.length ? keys[low + 1] : record.total;
+    return Math.min(next, keys[low] + groupMostBytes);
+  }
+
+  function soundOf(record, who) {
+    record.sound ??= (async () => audioOnly(await indexOfRecord(record, who)))();
     record.sound.catch(() => { record.sound = null; });
     return record.sound;
   }
@@ -933,6 +964,10 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
         // asks) earns read-ahead only by what it has taken.
         const open = !/^bytes=\d*-\d+$/.test(request.headers.range ?? '') && request.headers.range !== undefined;
         let taken = 0;
+        // A seek to a key frame (groupEnd): its group of pictures is what the decoder reads, so it is asked at once, as runs of
+        // blocks, as if the range ended there; past it the range earns read-ahead again by what it takes past the group.
+        const group = open && first > 0 ? await groupEnd(record, first, who).catch(() => null) : null;
+        const groupBytes = group === null ? 0 : group - first;
         for (let offset = first; offset <= end && !response.destroyed;) {
           const start = offset - offset % blockBytes;
           const key = record.identity + ':' + start;
@@ -944,9 +979,13 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
           if (held && offset >= held.at && offset < held.at + held.bytes.length) {
             data = held.bytes;
             from = held.at;
-          } else if (cache.has(key) || inFlight.has(key) || useful >= blockEnd - start + 1 || (open && taken >= 2 * blockBytes)) {
-            // An open range looks ahead half of what it has taken: one that stops at any point has fetched at most half again.
-            ahead(record, start, end, asked, open ? Math.floor(taken / blockBytes / 2) : Infinity, who);
+          } else if (cache.has(key) || inFlight.has(key) || useful >= blockEnd - start + 1 || (open && taken >= 2 * blockBytes) ||
+              (group !== null && offset < group)) {
+            // An open range looks ahead half of what it has taken: one that stops at any point has fetched at most half again. In a
+            // seek's group of pictures, the whole group is looked ahead at once.
+            const inGroup = group !== null && offset < group;
+            ahead(record, start, inGroup ? Math.min(end, group - 1) : end, asked,
+              !open || inGroup ? Infinity : Math.floor(Math.max(0, taken - groupBytes) / blockBytes / 2), who);
             data = await block(record, start, who);
             from = start;
             if (asked.delete(key)) waiting.delete(key);
