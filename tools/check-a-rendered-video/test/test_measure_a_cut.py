@@ -219,6 +219,36 @@ class MeasureACut(unittest.TestCase):
         self.assertEqual(c['detail']['problems'][0]['at'], 0.4)
         self.assertIn("'alpha'", c['detail']['problems'][0]['problem'])
 
+    def test_captions_are_held_to_the_edits_own_word_times_and_two_reads_give_one_verdict(self):
+        edit_words = WORDS['words']
+        checks = [{'id': 'captions', 'measure': 'caption_sync', 'at_most': 0}]
+        drifting = {**WORDS, 'words': [dict(w, start=w['start'] + 0.3) for w in WORDS['words']]}  # a timer that drifts on this read
+        saved = WORDS['words']
+        verdicts = []
+        try:
+            for k, timer_words in enumerate((saved, drifting['words'])):
+                WORDS['words'] = timer_words
+                code, r = run(self.request(checks, cut_words=edit_words), self.folder / f'w11-{k}')
+                c = r['checks'][0]
+                verdicts.append({key: c[key] for key in ('value', 'passed', 'detail')})
+        finally:
+            WORDS['words'] = saved
+        self.assertEqual(verdicts[0], verdicts[1], 'the same cut and edit give the same verdict, whatever the timer hears')
+        self.assertEqual((verdicts[0]['passed'], verdicts[0]['detail']['words_from']), (True, 'the edit'))
+        # a word the edit places where the cut is silent is named: its sound is not there
+        quiet = [dict(edit_words[0], start=1.5, end=1.8), *edit_words[1:]]
+        spec = {'events': [dict(SPEC['events'][1], times=[1.5, 1.8, 2.6, 2.8, 3.0])]}
+        code, r = run(self.request(checks, cut_words=quiet, spec=spec), self.folder / 'w12')
+        problems = r['checks'][0]['detail']['problems']
+        self.assertTrue(any('no sound' in x['problem'] and x['at'] == 1.5 for x in problems), problems)
+
+    def test_word_timed_text_is_a_caption_whatever_its_mark(self):
+        marked_read = {'events': [SPEC['events'][0], dict(SPEC['events'][1], follows_speech=False)]}
+        code, r = run(self.request([{'id': 'read', 'measure': 'overlay_seconds', 'follows_speech': False, 'at_least': 1.0}], spec=marked_read),
+                      self.folder / 'w13')
+        c = r['checks'][0]
+        self.assertEqual((c['value'], c['detail']['overlays'], c['passed']), (2.85, 1, True), 'only the pill is read text; captions never count')
+
     def test_breath_reads_the_rooms_own_tone_not_a_fixed_line(self):
         # a pink-noise room between the tones: a -50 line would call it sound and read no breath at all
         cut = self.folder / 'room.mp4'

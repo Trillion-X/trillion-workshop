@@ -528,11 +528,14 @@ def room_tone(cut, c):
 
 
 def follows_speech(e):
-    """(True|False, marked): whether an overlay event follows the spoken words, by the cutter's follows_speech mark; an unmarked event
-    with word times and a group is read as following speech"""
+    """(True|False, marked): whether an overlay event follows the spoken words. An event that carries word times is a caption, by what
+    it is, whatever its mark says (Dec 2 2026: 45 word captions of one cut, 0.32-0.97 s each, were counted as cards and failed the
+    reading minimum); else the cutter's follows_speech mark; an unmarked event without word times is read text (a card, a pill)"""
+    if e.get('times'):
+        return True, isinstance(e.get('follows_speech'), bool)
     if isinstance(e.get('follows_speech'), bool):
         return e['follows_speech'], True
-    return bool(e.get('times') and e.get('group') is not None), False
+    return False, False
 
 
 def caption_groups(e):
@@ -844,7 +847,20 @@ def measure(c, cut, ctx):
             return None, {'captions': 0}
         fps = cut.probe()['fps'] or 30
         tol = c.get('tolerance_s', round(1 / fps, 4))
-        heard = cut.words()
+        # the words a caption is held to: the edit's own kept word times (cut_words: each word's source times, bounded by its own
+        # sound, mapped through the edit to the cut), so the verdict is the same on every read; a model hearing the cut again
+        # drifts 0.13-0.48 s and hears other words on identical sound (Dec 2 2026), so it is the reference only when no cut_words
+        # are given, labelled so
+        words_from = 'the edit' if ctx.get('cut_words') else 'the word timer (no cut_words given)'
+        heard = ctx['cut_words'] if ctx.get('cut_words') else cut.words()
+        lv = cut.levels()
+        line, _ = room_and_quiet.room_line([db for _, db in lv], LEVEL_FRAME_S, [(w['start'], w['end']) for w in heard], lv[0][0])
+        t0 = lv[0][0]
+
+        def sounds_at(a):
+            """whether the cut's sound rises over its room line within 0.1 s from a (the word's sound is there)"""
+            k0, k1 = max(0, int((a - t0) / LEVEL_FRAME_S)), int((a + 0.1 - t0) / LEVEL_FRAME_S) + 1
+            return any(db >= line for _, db in lv[k0:k1])
         problems, groups_seen = [], 0
         for e in events:
             t, ends = e['times'], e.get('ends') or []
@@ -857,7 +873,10 @@ def measure(c, cut, ctx):
                 said = [h for h in heard if bare(h.get('text', h.get('word', ''))) == bare(words[a]) and abs(h['start'] - t[a]) <= 0.5]
                 if said:
                     near = min(said, key=lambda h: abs(h['start'] - t[a]))
-                    if abs(near['start'] - w0) > tol:
+                    if ctx.get('cut_words') and not sounds_at(near['start']):
+                        problems.append({'group': name, 'at': round(near['start'], 3), 'problem': f"no sound in the cut where its first word "
+                                         f"{words[a]!r} starts ({round(near['start'], 3)}): the word is not heard there"})
+                    elif abs(near['start'] - w0) > tol:
                         problems.append({'group': name, 'at': round(w0, 3), 'problem': f"shows {round(w0 - near['start'], 3)} s from its first word "
                                          f"{words[a]!r} as heard at {round(near['start'], 3)}"})
                 else:
@@ -869,7 +888,8 @@ def measure(c, cut, ctx):
             for h in heard:
                 if first <= h['start'] < out and not any(w0 - tol <= h['start'] < w1 + tol for w0, w1 in windows):
                     problems.append({'group': e.get('id'), 'at': round(h['start'], 3), 'problem': f"no caption shows while {h.get('text', '')!r} is said"})
-        return len(problems), {'captions': len(events), 'groups': groups_seen, 'tolerance_s': tol, 'problems': problems[:40]}
+        return len(problems), {'captions': len(events), 'groups': groups_seen, 'tolerance_s': tol, 'words_from': words_from,
+                               'room_line_db': line, 'problems': problems[:40]}
     if kind == 'span_picture':
         return span_picture(c, cut, ctx)
     if kind == 'inside_zone':
@@ -935,6 +955,8 @@ def run(req, work):
         if script is None:
             script, script_from = '', 'none'
     ctx = {'timeline': timeline, 'events': spec.get('events', []), 'script': script, 'script_from': script_from,
+           'cut_words': (loaded(req.get('cut_words'), 'cut_words') or {}).get('words') if isinstance(loaded(req.get('cut_words'), 'cut_words'), dict)
+           else loaded(req.get('cut_words'), 'cut_words'),
            'spoken_forms': from_rows(req.get('spoken_forms') or {}, rows), 'geometry': req.get('geometry'), 'framing': req.get('framing')}
     if 'words' in req:
         raise Refused('the request hands in words: the cut is always word-timed here (see word_timer), never by a word file')
