@@ -4,7 +4,18 @@
 def faults(m, t):
     """Return (reasons, hard) where hard are faults a remaster cannot be trusted to fix."""
     reasons, hard = [], []
-    if m["snr_db"] < t["snr_db_min"]:
+    bg = t.get("background")
+    if bg:
+        # the background is read from a word-free quality score (quality.py), the SNR only reported beside it
+        q = m.get("dnsmos")
+        if not q:
+            raise ValueError("the settings grade the background by its quality score, but this measure has none (measure quality=True)")
+        if q["bak"] < bg["bak_min"]:
+            reasons.append(f"noise: background score {q['bak']} < {bg['bak_min']} (snr {m['snr_db']} dB)")
+        if q["ovrl"] < bg["ovrl_hard_min"]:
+            hard.append("snr")
+            reasons.append(f"noise: overall score {q['ovrl']} < {bg['ovrl_hard_min']}, past what a remaster is trusted to fix")
+    elif m["snr_db"] < t["snr_db_min"]:
         reasons.append(f"noise: snr {m['snr_db']} dB < {t['snr_db_min']} (floor {m['noise_floor_dbfs']} dBFS)")
         if m["snr_db"] < t["snr_db_hard_min"]:
             hard.append("snr")
@@ -51,7 +62,7 @@ def choose_repair(cands, t):
     chain. Only a candidate whose read keeps every word (none lost against the original read or against the script) is ever
     used: a denoiser that changes a word changes what was said (Dec 2 2026: afftdn heard "hips" as "hip"), so a gentler
     candidate, and last the original with its level only, is taken instead. Among those that keep the words the one with no
-    fault a remaster cannot fix wins, then the one with fewer faults, then the higher signal to noise. The span goes to clone only when the chosen sound still
+    fault a remaster cannot fix wins, then the one with fewer faults, then the higher overall quality score (the higher signal to noise when the settings grade by SNR). The span goes to clone only when the chosen sound still
     has such a fault. Returns (name, grade, reasons, why) where why is said when no candidate kept the words."""
     def lost(n):
         return min(cands[n]["vs_original"], cands[n]["vs_transcript"])
@@ -63,7 +74,8 @@ def choose_repair(cands, t):
                f"the {keep[0]} recording is kept")
     def rank(n):
         reasons, hard = faults(cands[n]["measure"], t)
-        return bool(hard), len(reasons), -cands[n]["measure"]["snr_db"]
+        q = cands[n]["measure"].get("dnsmos")
+        return bool(hard), len(reasons), -(q["ovrl"] if q else cands[n]["measure"]["snr_db"])
     best = min(keep, key=rank)
     grade, reasons = grade_after_remaster(cands[best]["measure"], t)
     return best, grade, reasons, why

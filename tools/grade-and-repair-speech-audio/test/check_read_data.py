@@ -131,6 +131,7 @@ for broken, why in (({k: v for k, v in json.load(open(here / "settings-for-synth
         assert why in str(stop), stop
     else:
         raise AssertionError(f"settings where {why} are refused")
-assert set(T) == set(settings.KEYS)
+# the test settings hold every required key and only declared keys (an optional key such as background may be left out)
+assert {k for k, spec in settings.KEYS.items() if not spec.get("optional")} <= set(T) <= set(settings.KEYS), set(T) ^ set(settings.KEYS)
 
 print("ok")

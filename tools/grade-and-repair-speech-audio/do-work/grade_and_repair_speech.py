@@ -189,7 +189,7 @@ def candidates(sid, unique, state, work, t, with_dfn, plain=False):
             src = shaped
         level_to_target(src, wav, t)
         heard = reading.cached_read(wav, t, reads_dir(work, sid))
-        out[name] = {"wav": wav, "measure": measure.measure(wav, words_for(unique[sid], t)),
+        out[name] = {"wav": wav, "measure": measure.measure(wav, words_for(unique[sid], t), quality=bool(t.get("background"))),
                      "vs_original": reading.errors(original, heard, forms), "vs_transcript": reading.errors(text, heard, forms)}
     return out, reading.errors(original, text, forms)
 
@@ -337,7 +337,7 @@ def run(stage, spans_path, out, t, dfn_python, width=None, memo=None, stream=Non
         st["audio_to"] = round(s["to"] + h, 3)
         st["clip"] = s["clip"]
         st["text"] = s["text"]
-        st["raw"] = measure.measure(raw, words_for(s, t))
+        st["raw"] = measure.measure(raw, words_for(s, t), quality=bool(t.get("background")))
         st["grade"], st["reasons"] = grade_rules.grade_raw(st["raw"], t)
         st["treatment"] = "as-is" if st["grade"] == "good" else None
         st["final_wav"] = raw if st["grade"] == "good" else None

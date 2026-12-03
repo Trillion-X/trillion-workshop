@@ -111,8 +111,9 @@ def speech_runs(path, min_gap_s=0.0):
     return [{**r, "start": round(r["start"], 3), "end": round(r["end"], 3)} for r in joined]
 
 
-def measure(path, words=()):
-    """the measures of one span's audio; `words` is accepted for callers that pass it and not used (see the module's words)"""
+def measure(path, words=(), quality=False):
+    """the measures of one span's audio; `words` is accepted for callers that pass it and not used (see the module's words);
+    with quality, also its word-free DNSMOS P.835 score as dnsmos {sig, bak, ovrl} (quality.py)"""
     x, sr, ch = read_mono(path)
     dur = len(x) / sr
     fp, ft = frame_power(x, sr)
@@ -157,4 +158,5 @@ def measure(path, words=()):
         "hum_prominence_db": round(hum_db, 1), "hum_hz": hum_hz,
         "lf_rumble_dbfs": round(float(lf_db), 1), "lf_noise_share": round(lf_share, 2),
         "room_tail_db": None if tail_db is None else round(tail_db, 1), "tail_samples": len(tails),
+        **({"dnsmos": __import__("quality").dnsmos(path)} if quality else {}),
     }

@@ -19,13 +19,8 @@ import sys
 import time
 
 
-def dnsmos(path):
-    import librosa
-    import torch
-    from torchmetrics.functional.audio.dnsmos import deep_noise_suppression_mean_opinion_score as score
-    x, _ = librosa.load(path, sr=16000, mono=True)
-    s = score(torch.tensor(x), 16000, False)
-    return {'sig': round(float(s[1]), 3), 'bak': round(float(s[2]), 3), 'ovrl': round(float(s[3]), 3)}
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'read-data'))
+from quality import dnsmos  # noqa: E402
 
 
 def score_grades(grades_path):
