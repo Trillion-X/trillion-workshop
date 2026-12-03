@@ -116,13 +116,12 @@ test('a ticket is claimed once, only when this database\'s key signed it, and on
   await assert.rejects(under(publish, `SELECT * FROM use_binding.claim_use('${ticketOf(coach)}')`), /this transaction holds a use/, 'a second claim inside the run');
 });
 
-// The tool's process as the engine runs it under a use (do-work/serve-sql-calls.mjs): the reader login on descriptor 3, the run
+// The tool's process as the engine runs it under a use (do-work/serve-sql-calls.mjs): the reader login handed in the call (held "3"), the run
 // as one tools/call with its input as arguments, and the ticket the engine signed for that run in its _meta under descriptor 5
 // (trillion-rust served_runs.rs): a ticket is claimed once, so it comes with each run, never at the session's start.
 const runCommand = (input, given) => new Promise((resolve) => {
-  const child = spawn(process.execPath, [fileURLToPath(new URL('../do-work/serve-sql-calls.mjs', import.meta.url))], { stdio: ['pipe', 'pipe', 'pipe', 'pipe'], env: {} });
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../do-work/serve-sql-calls.mjs', import.meta.url))], { stdio: ['pipe', 'pipe', 'pipe'], env: {} });
   let reply = '';
-  child.stdio[3].end(reader);
   child.stdout.on('data', chunk => {
     reply += chunk;
     const line = reply.split('\n').find(text => text.includes('"id":1'));
@@ -131,7 +130,7 @@ const runCommand = (input, given) => new Promise((resolve) => {
     const { result } = JSON.parse(line);
     resolve(result.isError ? { code: 1, out: '', err: result.content.map(part => part.text).join('\n') } : { code: 0, out: JSON.stringify(result.structuredContent), err: '' });
   });
-  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'run-sql', arguments: input, _meta: { tickets: { 5: given } } } })}\n`);
+  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'run-sql', arguments: input, _meta: { tickets: { 5: given }, held: { 3: reader } } } })}\n`);
 });
 
 test('the process takes each run\'s ticket from its _meta when its input declares a use, and its error holds neither secret', async () => {

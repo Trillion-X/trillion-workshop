@@ -196,18 +196,15 @@ const TIME_PAST_DEFAULT_MS = 125_000;
 // its own process and keeps the default.
 const runSql = options => runSqlWithClock({ usedMs: 0, ...options });
 
-// The tool's process as the engine runs it (do-work/serve-sql-calls.mjs, the row's kept session): the connection on descriptor 3
-// (and a recipe's standing role connection on descriptor 4), one run as one MCP tools/call whose arguments are the run's input,
+// The tool's process as the engine runs it (do-work/serve-sql-calls.mjs, the row's kept session): the connection, and a recipe's
+// standing role connection, handed in the call's _meta (held "3" and "4"), one run as one MCP tools/call whose arguments are the run's input,
 // its answer the call's result. Read here as a one-run process was: code 0 and the answer on `out`, or code 1 and the words on
 // `err`. Nothing is written to a descriptor the run's input does not name.
 const runCommand = (connection, input, roleConnection = '', { write = true } = {}) => new Promise((resolve) => {
-  const child = spawn(process.execPath, [fileURLToPath(new URL('../do-work/serve-sql-calls.mjs', import.meta.url))], { stdio: ['pipe', 'pipe', 'pipe', 'pipe', 'pipe'], env: {} });
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../do-work/serve-sql-calls.mjs', import.meta.url))], { stdio: ['pipe', 'pipe', 'pipe'], env: {} });
   let reply = ''; let stderr = '';
   child.stderr.on('data', chunk => { stderr += chunk; });
-  if (write) {
-    child.stdio[3].end(connection);
-    child.stdio[4].end(roleConnection);
-  }
+  const held = write ? { 3: connection, ...(roleConnection ? { 4: roleConnection } : {}) } : {};
   const waited = setTimeout(() => { child.kill(); resolve({ code: 'hung', out: '', err: stderr }); }, 10000);
   child.stdout.on('data', chunk => {
     reply += chunk;
@@ -219,7 +216,7 @@ const runCommand = (connection, input, roleConnection = '', { write = true } = {
     resolve(result.isError ? { code: 1, out: '', err: result.content.map(part => part.text).join('\n') } : { code: 0, out: JSON.stringify(result.structuredContent), err: '' });
   });
   child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'initialize', params: {} })}\n`);
-  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'run-sql', arguments: input } })}\n`);
+  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'run-sql', arguments: input, _meta: { held } } })}\n`);
 });
 
 const runWithoutConnection = input => runCommand('', input, '', { write: false });

@@ -18544,11 +18544,24 @@
    "at": "/opt/node_modules/split2"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "run-sql-in-my-database",
    "paths": [
     "what-this-tool-does-and-how-to-run-it.json"
    ],
    "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:find-new-or-changed-files": [
@@ -25544,6 +25557,13 @@
    "at": "/opt/node_modules/split2"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "run-sql-in-my-database",
    "paths": [
     "read-data/role-recipes.json",
@@ -27398,11 +27418,24 @@
    "at": "/opt/node_modules/split2"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "run-sql-in-my-database",
    "paths": [
     "what-this-tool-does-and-how-to-run-it.json"
    ],
    "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:label-video-frames-with-small-local-models": [],
@@ -29258,6 +29291,13 @@
    "at": "/opt/node_modules/split2"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "run-sql-in-my-database",
    "paths": [
     "read-data/role-recipes.json",
@@ -29265,6 +29305,12 @@
     "what-this-tool-does-and-how-to-run-it.json"
    ],
    "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:list-my-tidycal-booking-types": [],
@@ -37162,11 +37208,24 @@
    "at": "/opt/node_modules/split2"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "run-sql-in-my-database",
    "paths": [
     "what-this-tool-does-and-how-to-run-it.json"
    ],
    "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:notice-drives-on-this-mac": [
@@ -38427,11 +38486,24 @@
    "at": "/opt/node_modules/split2"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "run-sql-in-my-database",
    "paths": [
     "what-this-tool-does-and-how-to-run-it.json"
    ],
    "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:open-a-paid-file-for-a-buyer": [
@@ -42707,6 +42779,13 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "run-sql-in-my-database",
    "paths": [
     "read-data/role-recipes.json",
@@ -46072,11 +46151,24 @@
    "at": "/opt/node_modules/split2"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "run-sql-in-my-database",
    "paths": [
     "what-this-tool-does-and-how-to-run-it.json"
    ],
    "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:read-a-page-in-a-scriptable-browser": [
@@ -46730,6 +46822,13 @@
     "split2"
    ],
    "at": "/opt/node_modules/split2"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
   },
   {
    "package": "run-sql-in-my-database",
@@ -57772,6 +57871,19 @@
     "split2"
    ],
    "at": "/opt/node_modules/split2"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:run-the-tests-of-what-landed": [],
@@ -58282,11 +58394,24 @@
    "at": "/opt/build-and-send-a-sales-contract"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "run-sql-in-my-database",
    "paths": [
     "what-this-tool-does-and-how-to-run-it.json"
    ],
    "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:sample-shots-and-frames-from-my-format-library": [],
@@ -58567,6 +58692,13 @@
    "at": "/opt/node_modules/split2"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "run-sql-in-my-database",
    "paths": [
     "read-data/role-recipes.json",
@@ -58574,6 +58706,12 @@
     "what-this-tool-does-and-how-to-run-it.json"
    ],
    "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   }
  ],
  "tool:save-interest-in-an-email-update": [
@@ -58888,6 +59026,13 @@
     "split2"
    ],
    "at": "/opt/node_modules/split2"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
   },
   {
    "package": "keep-and-wake-ai-sessions-on-this-computer",
@@ -70437,6 +70582,13 @@
    "at": "/opt/keep-and-wake-ai-sessions-on-this-computer"
   },
   {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
    "package": "run-sql-in-my-database",
    "paths": [
     "read-data/role-recipes.json",
@@ -71442,6 +71594,13 @@
     "split2"
    ],
    "at": "/opt/node_modules/split2"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
   },
   {
    "package": "run-sql-in-my-database",

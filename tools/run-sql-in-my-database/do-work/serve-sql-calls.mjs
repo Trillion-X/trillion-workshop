@@ -11,17 +11,28 @@
 // all of it a new run's preparation, a new node process and a new connect; the statement takes about a millisecond. And kept
 // connections need a cap: about 85 idle backends from parallel callers put Elestio out of memory at 4:47-5:00 PM CST that day.
 //
-// One session runs per account and start input (the engine starts it on the run's database, credential_name, use,
-// role_credential_name and value_credential_name), so a session holds only the values its start input names, each handed
-// once on its descriptor as to a run: the connection on 3, a recipe's role connection on 4, a recipe's held value on 6.
+// One session runs per account and host fence, not per database (the row's `invoke.session.runs.share_by_hosts`; Dec 3 2026,
+// lead: one session per database kept 13 of Elestio's 32 sessions busy and refused new databases' runs): every database whose
+// login may go to the same hosts is served here. The engine reads each call's values from the vault as it would a run's and
+// hands them in the call's `_meta.held`, by the descriptor a one-run process got each on: the connection on "3", a recipe's
+// role connection on "4", a recipe's held value on "6". It never hands this process a value whose hosts differ from the
+// session's, so the process's fence is every value's own. A session is also started with its first caller's values on those
+// descriptors (the engine's first run of a fence; wf's own session of the row, trillion-x run_here.rs, whose calls hand
+// none): a call that hands no value is run on the session's own.
 //
 // Non-Negotiable Invariants:
-// - A descriptor is read once, when the first request whose input names it comes, and only then: an unmounted number may be
-//   one Node itself opened, and reading it would wait for ever. No value is ever in a reply, an error's words, argv, a file
-//   or the environment (`sayWithout` takes each value and its password out of every error's words).
-// - What a run gets for itself alone comes in the call's `_meta`: the task's `cause` and the use ticket signed for this request
-//   (`tickets["5"]`, the descriptor a one-run process got it on). A ticket is claimed once, so none is kept.
-// - At most `cap` connections are open at once: read-data/time-limits.json `most_connections`, or the login's own CONNECTION
+// - A value lives only in the pool of its connection (`connectionPools`), keyed by its BLAKE3, never by the value; a pool with
+//   no connection open and no request waiting is dropped, and its value with it. The session's own connection (descriptor 3)
+//   is read once, when the process starts: with nothing there the read fails at once (ENXIO on macOS, EINVAL on Linux;
+//   measured Dec 3 2026), and its pool opens one connection at once so the first call finds it open (Dec 3 2026, lead: a
+//   session started early still left the connect, 1.8-3.3 s, to its first call). A failed open is dropped: the first call
+//   opens its own and says why. Descriptors 4 and 6 are read only when a call that hands none names them: an unmounted number
+//   there may be one Node itself opened. A recipe's role connection and held value
+//   live only as long as their one request. No value is ever in a reply, an error's words, argv, a file or the environment
+//   (`sayWithout` takes the call's own values and their passwords out of every error's words), and no list of values is kept.
+// - What a run gets for itself alone comes in the call's `_meta`: its values, the task's `cause` and the use ticket signed for
+//   this request (`tickets["5"]`). A ticket is claimed once, so none is kept.
+// - Each connection's pool holds at most `cap` connections at once: read-data/time-limits.json `most_connections`, or the login's own CONNECTION
 //   LIMIT when that is smaller (pg_roles.rolconnlimit, read live on the first connection, never copied: other programs share
 //   it). A request past the cap waits for a connection in the order it came and never opens one more.
 // - A server that refuses a connection because the login or the server is full (SQLSTATE 53300) is waited for: nothing opens
@@ -37,23 +48,17 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { blake3 } from '../../content-identity/read-data/blake3.mjs';
 import { endStatementsBy, namesTarget, openClient, runOne, runSql, sayWithout } from './run-sql.mjs';
 
 const PROTOCOL_VERSION = '2025-06-18';
 export const CALL_NAME = 'run-sql';
-const TICKET_DESCRIPTOR = '5';
+// The descriptor a one-run process gets each value on, which names it in a call's `_meta`.
+const CONNECTION = '3';
+const ROLE_CONNECTION = '4';
+const TICKET = '5';
+const HELD_VALUE = '6';
 export const TIME_LIMITS = JSON.parse(readFileSync(new URL('../read-data/time-limits.json', import.meta.url), 'utf8'));
-
-/** The value on `descriptor`, read once; '' when nothing is there. */
-const reading = descriptor => {
-  let value;
-  return () => {
-    if (value === undefined) {
-      try { value = readFileSync(descriptor, 'utf8').trim(); } catch { value = ''; }
-    }
-    return value;
-  };
-};
 
 /** How many connections this process may hold to one database: the login's own CONNECTION LIMIT or `most_connections`, the
  * smaller; `most_connections` when the login sets none. */
@@ -70,7 +75,7 @@ const FULL = '53300';
  * `limitOf` reads the login's own limit on the first connection.
  */
 export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_close_ms, limitOf = readLimit,
-  fullWaitFirstMs = TIME_LIMITS.full_wait_first_ms, fullWaitMostMs = TIME_LIMITS.full_wait_most_ms } = {}) {
+  fullWaitFirstMs = TIME_LIMITS.full_wait_first_ms, fullWaitMostMs = TIME_LIMITS.full_wait_most_ms, onEmpty = () => {} } = {}) {
   const idle = [];
   const waiting = [];
   let opened = 0;
@@ -79,6 +84,8 @@ export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_clos
   let fullWait = fullWaitFirstMs;
   // Until the first connection says the login's limit, one connection is opened and every other request waits for it.
   const mayOpen = () => Date.now() >= pausedUntil && (cap === undefined ? opened === 0 : opened < cap);
+  // Nothing open and nothing waiting: the pool's owner may let it go (`connectionPools`).
+  const emptied = () => { if (opened === 0 && waiting.length === 0) onEmpty(); };
   const drop = client => {
     const at = idle.indexOf(client);
     if (at >= 0) idle.splice(at, 1);
@@ -92,6 +99,7 @@ export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_clos
     drop(client);
     void client.end().catch(() => {});
     serveNext();
+    emptied();
   };
   const settle = (request, client) => {
     request.settled = true;
@@ -135,6 +143,7 @@ export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_clos
         refuse(request, error);
       }
       serveNext();
+      emptied();
       return;
     }
     fullWait = fullWaitFirstMs;
@@ -176,6 +185,7 @@ export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_clos
       request.timer = setTimeout(() => {
         const at = waiting.indexOf(request);
         if (at >= 0) waiting.splice(at, 1);
+        setImmediate(emptied);
         refuse(request, new Error(`no connection to this database came free within the run's ${withinMs} ms: the login's connections here (${cap ?? 1} at most) were all in use or the server was full; nothing was run.`));
       }, withinMs);
     }
@@ -187,7 +197,37 @@ export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_clos
     for (const client of all) drop(client);
     await Promise.all(all.map(client => client.end().catch(() => {})));
   };
-  return { take, giveBack, closeAll, open: () => opened, waiting: () => waiting.length, cap: () => cap, paused: () => Date.now() < pausedUntil };
+  /** Open one connection now and keep it idle, when none is open or asked for; a failed open is dropped, never thrown. */
+  const prime = () => {
+    if (opened > 0 || waiting.length > 0) return;
+    void openFor({ resolve: client => giveBack(client, false), reject: () => {}, settled: false });
+  };
+  return { take, giveBack, closeAll, prime, open: () => opened, idle: () => idle.length, waiting: () => waiting.length, cap: () => cap,
+    paused: () => Date.now() < pausedUntil };
+}
+
+/**
+ * One pool per connection value (`keptConnections`), keyed by the value's BLAKE3: a call's connection reaches the pool of
+ * every other call that held the same value, and a pool that empties (its last connection closed, no request waiting) is
+ * dropped with its value. `open` makes a connected client for a value (a test hands its own).
+ */
+export function connectionPools(open = openClient, options = {}) {
+  const pools = new Map();
+  const of = connection => {
+    const key = Buffer.from(blake3(Buffer.from(connection, 'utf8'))).toString('hex');
+    let pool = pools.get(key);
+    if (!pool) {
+      pool = keptConnections(() => open(connection), { ...options, onEmpty: () => { if (pools.get(key) === pool) pools.delete(key); } });
+      pools.set(key, pool);
+    }
+    return pool;
+  };
+  const closeAll = async () => {
+    const all = [...pools.values()];
+    pools.clear();
+    await Promise.all(all.map(pool => pool.closeAll()));
+  };
+  return { of, closeAll, size: () => pools.size, keys: () => [...pools.keys()] };
 }
 
 /** The login's own CONNECTION LIMIT, as the server keeps it (-1 when it sets none). */
@@ -196,11 +236,45 @@ async function readLimit(client) {
   return row?.n;
 }
 
-/** One request, as a run of the tool: run on a kept connection under its own time. A database refusal keeps the connection
- * (runSql rolled its transaction back); any other failure drops it. */
-export async function answerCall(kept, held, input, meta = {}) {
+/** The value on `descriptor`, read once; '' when nothing is there. */
+const reading = descriptor => {
+  let value;
+  return () => {
+    if (value === undefined) {
+      try { value = readFileSync(descriptor, 'utf8').trim(); } catch { value = ''; }
+    }
+    return value;
+  };
+};
+
+/** The values the session was started with: its connection on descriptor 3, read when the process starts, and a recipe's role
+ * connection (4) and held value (6), each read only when a call that hands none names it. */
+export const startedValues = () => {
+  const connection = reading(Number(CONNECTION))();
+  const role = reading(Number(ROLE_CONNECTION));
+  const value = reading(Number(HELD_VALUE));
+  const names = (input, field) => typeof input?.[field] === 'string' && input[field] !== '';
+  return {
+    connection,
+    roleConnection: input => (names(input, 'role_credential_name') ? role() : ''),
+    heldValue: input => (names(input, 'value_credential_name') ? value() : ''),
+  };
+};
+
+/** The values a call runs on: each one it was handed (`_meta.held`, by descriptor), else the session's own (`started`). */
+export const handedValues = (meta, input = {}, started = { connection: '', roleConnection: () => '', heldValue: () => '' }) => {
+  const held = meta?.held ?? {};
+  const text = descriptor => (typeof held[descriptor] === 'string' ? held[descriptor] : '');
+  return { connection: text(CONNECTION) || started.connection, roleConnection: text(ROLE_CONNECTION) || started.roleConnection(input),
+    heldValue: text(HELD_VALUE) || started.heldValue(input), ticket: typeof meta?.tickets?.[TICKET] === 'string' ? meta.tickets[TICKET] : '' };
+};
+
+/** One request, as a run of the tool: run on a kept connection of its own connection's pool, under its own time. A database
+ * refusal keeps the connection (runSql rolled its transaction back); any other failure drops it. */
+export async function answerCall(pools, input, meta = {}, started = undefined) {
   let failed = false;
-  const lent = async (_connection, timeLimit) => {
+  const lent = async (connection, timeLimit) => {
+    const kept = pools.of(connection);
     const client = await kept.take(timeLimit);
     try {
       await endStatementsBy(client, timeLimit);
@@ -223,41 +297,30 @@ export async function answerCall(kept, held, input, meta = {}) {
     };
   };
   if (!namesTarget(input)) throw new Error('no credential_name (or other target) in the input: give credential_name (the name of the held connection) or database (the name of one of the databases). No connection was opened.');
-  const ticket = typeof meta.tickets?.[TICKET_DESCRIPTOR] === 'string' ? meta.tickets[TICKET_DESCRIPTOR] : '';
+  const { connection, roleConnection, heldValue, ticket } = handedValues(meta, input, started);
+  if (!connection) throw new Error('no connection came with this call or this session: the engine hands each call its database\'s connection. No connection was opened.');
   const cause = meta.cause ?? undefined;
   // The request's own time: none of it was used before it came (runSql's usedMs is a one-run process's age).
-  return runSql({ connection: held.connection(), roleConnection: held.roleConnection(input), ticket, heldValue: held.heldValue(input),
-    input, cause, usedMs: 0, connect: lent });
+  return runSql({ connection, roleConnection, ticket, heldValue, input, cause, usedMs: 0, connect: lent });
 }
 
-/** The values this session was handed, each read once when a request first names it. */
-const heldValues = () => {
-  const connection = reading(3);
-  const role = reading(4);
-  const value = reading(6);
-  const named = field => input => (typeof input?.[field] === 'string' && input[field] !== '');
-  return {
-    connection,
-    roleConnection: input => (named('role_credential_name')(input) ? role() : ''),
-    heldValue: input => (named('value_credential_name')(input) ? value() : ''),
-  };
-};
-
 const send = message => process.stdout.write(`${JSON.stringify(message)}\n`);
-const resultOf = answer => ({ content: [{ type: 'text', text: JSON.stringify(answer) }], structuredContent: answer, isError: false });
+// The answer is the call's structuredContent, which the engine reads (served_runs.rs) and wf reads (run_here.rs); its text
+// says so in a line, so one answer is not sent twice and fits the message limit (Dec 3 2026, sql-big-replies: the whole answer
+// in both made a reply 2-3 times its rows).
+const resultOf = answer => ({ content: [{ type: 'text', text: `${answer?.row_count ?? 0} rows; the answer is in structuredContent` }],
+  structuredContent: answer, isError: false });
 
 /** The session: answers each line of standard input until it closes or no call comes for `kept_idle_end_ms`. Calls are
  * answered as they finish, each under its own id. */
 async function serve() {
-  const held = heldValues();
-  const secrets = [];
-  const remember = read => () => { const value = read(); if (value && !secrets.includes(value)) secrets.push(value); return value; };
-  held.connection = remember(held.connection);
-  const kept = keptConnections(() => openClient(held.connection()));
+  const pools = connectionPools();
+  const started = startedValues();
+  if (started.connection) pools.of(started.connection).prime();
   let busy = 0;
   let idleTimer;
   const end = async () => {
-    await kept.closeAll();
+    await pools.closeAll();
     process.exit(0);
   };
   const waitIdle = () => {
@@ -288,11 +351,14 @@ async function serve() {
     busy += 1;
     clearTimeout(idleTimer);
     const input = params.arguments ?? {};
-    const roleConnection = remember(() => held.roleConnection(input));
-    const heldValue = remember(() => held.heldValue(input));
-    answerCall(kept, { connection: held.connection, roleConnection, heldValue }, input, params._meta ?? {})
+    const meta = params._meta ?? {};
+    answerCall(pools, input, meta, started)
       .then(answer => send({ jsonrpc: '2.0', id, result: resultOf(answer) }))
-      .catch(error => send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: sayWithout(error, ...secrets, params._meta?.tickets?.[TICKET_DESCRIPTOR] ?? '') }], isError: true } }))
+      .catch(error => {
+        // The call's own values are taken out of its words: this process keeps no list of them.
+        const { connection, roleConnection, heldValue, ticket } = handedValues(meta, input, started);
+        send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: sayWithout(error, connection, roleConnection, heldValue, ticket) }], isError: true } });
+      })
       .finally(() => { busy -= 1; waitIdle(); });
   });
 }

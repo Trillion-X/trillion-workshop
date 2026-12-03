@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
-import { capOf, keptConnections, TIME_LIMITS } from '../do-work/serve-sql-calls.mjs';
+import { capOf, connectionPools, keptConnections, TIME_LIMITS } from '../do-work/serve-sql-calls.mjs';
 import { openClient } from '../do-work/run-sql.mjs';
 
 const PORT = 56000 + (process.pid % 900);
@@ -40,10 +40,12 @@ before(async () => {
 });
 after(async () => { await server.stop(); });
 
-/** The process as the engine starts it: `initialize`, then one call per run; each call answers its own reply. */
-const startSession = (connection = CONNECTION) => {
-  const child = spawn(process.execPath, [SERVER], { stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
-  child.stdio[3].end(connection);
+/** The process as the engine starts it: `initialize`, then one call per run, each handed its own connection in its `_meta`
+ * (`held["3"]`, trillion-rust served_runs.rs); each call answers its own reply. */
+const startSession = (connection = CONNECTION, { started } = {}) => {
+  // `started`: the connection the session is started with on descriptor 3, as wf starts its own session of the row.
+  const child = spawn(process.execPath, [SERVER], { stdio: started === undefined ? ['pipe', 'pipe', 'pipe'] : ['pipe', 'pipe', 'pipe', 'pipe'] });
+  if (started !== undefined) child.stdio[3].end(started);
   const waiting = new Map();
   let next = 0;
   createInterface({ input: child.stdout }).on('line', line => {
@@ -56,7 +58,8 @@ const startSession = (connection = CONNECTION) => {
     waiting.set(id, answer);
     child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
   });
-  const run = (input, meta) => ask('tools/call', { name: 'run-sql', arguments: { credential_name: 'held-connection', ...input }, ...(meta ? { _meta: meta } : {}) });
+  const run = (input, meta = {}, held = connection) => ask('tools/call', { name: 'run-sql', arguments: { credential_name: 'held-connection', ...input },
+    _meta: { ...meta, held: { 3: held, ...meta.held } } });
   const ended = new Promise(done => child.on('exit', code => done(code)));
   return { child, ask, run, ended, stop: () => { child.stdin.end(); return ended; } };
 };
@@ -246,6 +249,91 @@ test('a connection the server ended is dropped and the next run opens a new one'
   assert.equal(next.result.isError, false, next.result.content?.[0]?.text);
   assert.notEqual(next.result.structuredContent.rows[0].pid, pid);
   assert.equal(session.child.exitCode, null, 'the process lives on');
+  await session.stop();
+});
+
+test('one session serves every database its calls hand it: one pool per connection, each at most 4 backends, every run answered', async () => {
+  const session = startSession();
+  const logins = [['capped_login', CAPPED], ['roomy_login', ROOMY], ['shared_login', SHARED]];
+  const most = Object.fromEntries(logins.map(([login]) => [login, 0]));
+  let watching = true;
+  const watch = (async () => {
+    while (watching) {
+      for (const [login] of logins) most[login] = Math.max(most[login], await backendsOf(login));
+      await new Promise(done => setTimeout(done, 20));
+    }
+  })();
+  const runs = Array.from({ length: 51 }, (_, n) => session.run({ sql: 'SELECT $1::int AS n, current_user AS who, pg_sleep(0.05)', params: [n] }, {}, logins[n % 3][1]));
+  const replies = await Promise.all(runs);
+  watching = false;
+  await watch;
+  replies.forEach((reply, n) => {
+    assert.equal(reply.result.isError, false, JSON.stringify(reply));
+    assert.deepEqual([reply.result.structuredContent.rows[0].n, reply.result.structuredContent.rows[0].who], [n, logins[n % 3][0]], 'each run on the login its call handed');
+  });
+  for (const [login] of logins) assert.ok(most[login] >= 1 && most[login] <= 4, `${login} held ${most[login]} backends`);
+  await session.stop();
+});
+
+test('a pool whose connections all closed is dropped with its connection', async () => {
+  const firstConnection = 'first-pool-fixture';
+  const secondConnection = 'second-pool-fixture';
+  let opened = 0;
+  const fake = () => ({ on() {}, end: async () => {} });
+  const pools = connectionPools(async () => { opened += 1; return fake(); }, { idleCloseMs: 100, limitOf: async () => 4 });
+  const first = await pools.of(firstConnection).take(1000);
+  const second = await pools.of(secondConnection).take(1000);
+  assert.equal(pools.size(), 2);
+  assert.ok(pools.keys().every(key => /^[0-9a-f]{64}$/.test(key)), 'each pool is keyed by its connection\'s BLAKE3, never the value');
+  pools.of(firstConnection).giveBack(first, false);
+  pools.of(secondConnection).giveBack(second, false);
+  await new Promise(done => setTimeout(done, 300));
+  assert.equal(pools.size(), 0, 'both pools were dropped once their idle connections closed');
+  assert.equal(opened, 2);
+  await pools.closeAll();
+});
+
+test('an error never shows the connection a call handed: not its password when the statement or the connection itself is quoted', async () => {
+  const session = startSession();
+  const quoted = await session.run({ sql: 'SELECT $1::int', params: ['made-up-roomy-pw'] }, {}, ROOMY);
+  assert.equal(quoted.result.isError, true);
+  assert.match(quoted.result.content[0].text, /invalid input syntax for type integer/);
+  assert.ok(!quoted.result.content[0].text.includes('made-up-roomy-pw'), quoted.result.content[0].text);
+  const malformed = 'postgres://roomy_login:made-up-roomy-pw@127.0.0.1:not-a-port/postgres';
+  const refused = await session.run({ sql: 'SELECT 1' }, {}, malformed);
+  assert.equal(refused.result.isError, true);
+  const words = refused.result.content[0].text;
+  assert.ok(!words.includes('made-up-roomy-pw') && !words.includes(malformed), words);
+  const none = await session.ask('tools/call', { name: 'run-sql', arguments: { credential_name: 'held-connection', sql: 'SELECT 1' } });
+  assert.match(none.result.content[0].text, /no connection came with this call/);
+  await session.stop();
+});
+
+test('a session started with its connection opens one at once, and a call that hands none runs on it without another connect', async () => {
+  const session = startSession(CAPPED, { started: CAPPED });
+  const begun = Date.now();
+  while (await backendsOf('capped_login') < 1 && Date.now() - begun < 15_000) await new Promise(done => setTimeout(done, 50));
+  assert.equal(await backendsOf('capped_login'), 1, 'one connection opened before any call');
+  const primed = await admin(async client => (await client.query("SELECT pid FROM pg_stat_activity WHERE usename = 'capped_login'")).rows[0].pid);
+  // As wf sends it (trillion-x run_here.rs): no _meta at all.
+  const reply = await session.ask('tools/call', { name: 'run-sql', arguments: { credential_name: 'held-connection', sql: 'SELECT pg_backend_pid() AS pid' } });
+  assert.equal(reply.result.isError, false, JSON.stringify(reply));
+  assert.equal(reply.result.structuredContent.rows[0].pid, primed, 'the first call took the connection opened at the start');
+  assert.match(reply.result.content[0].text, /1 rows; the answer is in structuredContent/);
+  assert.equal(await backendsOf('capped_login'), 1);
+  await session.stop();
+});
+
+test('a session started with a connection that cannot open drops it, and its first call opens its own and says why', async () => {
+  const unreachable = `postgres://capped_login:made-up-capped-pw@127.0.0.1:${PORT + 1}/postgres`;
+  const session = startSession(unreachable, { started: unreachable });
+  await new Promise(done => setTimeout(done, 300));
+  const reply = await session.ask('tools/call', { name: 'run-sql', arguments: { credential_name: 'held-connection', sql: 'SELECT 1' } });
+  assert.equal(reply.result.isError, true);
+  assert.match(reply.result.content[0].text, /ECONNREFUSED|connect/);
+  assert.ok(!reply.result.content[0].text.includes('made-up-capped-pw'), reply.result.content[0].text);
+  const handed = await session.run({ sql: 'SELECT 1 AS one' }, {}, CAPPED);
+  assert.equal(handed.result.structuredContent.rows[0].one, 1, 'a call that hands its own connection is served');
   await session.stop();
 });
 
