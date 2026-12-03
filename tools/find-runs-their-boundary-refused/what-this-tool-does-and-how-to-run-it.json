@@ -1,0 +1,54 @@
+{
+  "kind": "tool-rows",
+  "record_set": "find-runs-their-boundary-refused-tool-rows",
+  "what_this_is": "The Workshop row that reads an engine's own record of its tool runs, in the person's engine folder granted for reading, and answers each tool and path a run was refused at (Operation not permitted, EPERM) after a time, that was not refused before it.",
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:find-runs-their-boundary-refused",
+        "label": "Find the tool runs their boundary refused",
+        "job": "find each tool whose runs on this computer were refused a path (Operation not permitted) since a boundary changed, and the path each tried",
+        "status": "active",
+        "description": "Reads tool-runs.sqlite in the engine folder granted for reading (the person's own folder of this computer's engine; it is only read) and answers each tool and path a run was refused at with \"Operation not permitted\" or EPERM after since_ms, that is not in known (each {tool, path} refused before; when known is not given it is read back baseline_days, 7, days before since_ms and answered as known so the caller keeps it). A run's tool is the last part of its working folder; its path is the first absolute path the refused line names, else the line. Made for the write boundary of trillion-rust 34de12c52 (macOS) and 7061f5c41 (Linux): a run writes only beneath its own folders, so a tool that wrote elsewhere is refused, and each such tool is fixed by declaring its place as data for its program or by writing inside its run folder.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["since_ms"],
+          "properties": {
+            "since_ms": {"type": "integer", "minimum": 1, "description": "When the boundary changed on this computer, in ms since 1970."},
+            "known": {"type": "array", "description": "Each tool and path refused before since_ms, as an earlier answer's known gave it.", "items": {"type": "object", "required": ["tool", "path"], "properties": {"tool": {"type": "string"}, "path": {"type": "string"}}}},
+            "baseline_days": {"type": "integer", "minimum": 1, "maximum": 30, "description": "How many days before since_ms are read for known when it is not given. Default 7."},
+            "most": {"type": "integer", "minimum": 1, "maximum": 200, "description": "The most refusals answered, oldest first. Default 50."}
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": ["said", "since_ms", "refused", "more"],
+          "properties": {
+            "said": {"type": "string"},
+            "since_ms": {"type": "integer"},
+            "refused": {"type": "array", "items": {"type": "object", "required": ["tool", "path", "line", "runs", "first_ms", "last_ms"], "properties": {"tool": {"type": "string"}, "path": {"type": "string"}, "line": {"type": "string"}, "runs": {"type": "integer"}, "first_ms": {"type": "integer"}, "last_ms": {"type": "integer"}}}},
+            "more": {"type": "integer"},
+            "known": {"type": "array"}
+          }
+        },
+        "result_selector": "$",
+        "needs": {"expected_seconds": 5, "memory_mb": 256, "network_egress": false},
+        "maker": "maker:find-runs-their-boundary-refused",
+        "licence_class": "licence:maker-own",
+        "placements": ["placement:your-computer"],
+        "provenance": {"source": "Dec 2 2026: trillion-rust 34de12c52 and 7061f5c41 contain a run's writes beneath its own folders; this watches what that refuses for 24 hours after each computer's install. Node's own node:sqlite, read only; no package."},
+        "invoke": {
+          "kind": "computer",
+          "capabilities": ["read-a-folder"],
+          "workdir": "/opt/find-runs-their-boundary-refused",
+          "stdout": "json",
+          "run": ["node", "--no-warnings", "/opt/find-runs-their-boundary-refused/do-work/find-refused.mjs", {"fill": {"from": "task", "field": "grants.read-a-folder.folder"}}],
+          "stdin": {"fill": {"from": "input"}},
+          "files": {"package_files": {"package": "find-runs-their-boundary-refused", "paths": ["do-work/find-refused.mjs"], "at": "/opt/find-runs-their-boundary-refused"}}
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "start_here": "Say to your AI: \"Which tools on this computer were refused a write since the new run boundary went in at 10 PM?\" It runs tool:find-runs-their-boundary-refused over this computer's engine folder and tells you each tool and the path it tried, new since then.",
+  "lists": [],
+  "no_lists_because": "It keeps nothing: it reads the engine's run records and answers what it found. The workflow that runs it every 30 minutes for a day keeps one findings row per new tool and path.",
+  "workflows": [
+    "workflow:watch-runs-the-write-boundary-refused"
+  ],
+  "tools": [
+    "tool:find-runs-their-boundary-refused",
+    "tool:run-sql-in-my-database"
+  ],
+  "instructions": [
+    "1. Grant read-a-folder on the person's own folder of this computer's engine (persons/<account> under the engine's state folder).",
+    "2. Call tools:run with tool tool:find-runs-their-boundary-refused and input {since_ms}: when the boundary went in, in ms.",
+    "3. The first answer gives known: each tool and path refused before. Keep it and give it as known next time, so the days before are not read again.",
+    "4. Read refused: each new tool, the path it tried, the line that said it, how many runs and when. Fix each by declaring the place as data for that program, or by writing inside the run folder; never by widening the boundary.",
+    "5. To watch for a day and keep a findings row each, run workflow:watch-runs-the-write-boundary-refused."
+  ],
+  "worked_examples": [
+    {
+      "title": "A tool that wrote to a cache outside its folders",
+      "ask": "Which tools did the new boundary refuse since 10 PM?",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:find-runs-their-boundary-refused",
+            "input": {"since_ms": 1796270400000, "known": []},
+            "computer": {"read-a-folder": {"folder": "/opt/engine/persons/account-one"}}
+          }
+        }
+      },
+      "given": "Made up: one run of a tool named writer was refused at /opt/app/.cache/x twice after since_ms.",
+      "hands_back": "{\"said\":\"1 new tool and path refusals since 2026-12-03T04:00:00.000Z.\",\"since_ms\":1796270400000,\"refused\":[{\"tool\":\"writer\",\"path\":\"/opt/app/.cache/x\",\"line\":\"touch: /opt/app/.cache/x: Operation not permitted\",\"runs\":2,\"first_ms\":1796270500000,\"last_ms\":1796270600000}],\"more\":0}"
+    }
+  ],
+  "drafted_from": "tools/find-runs-their-boundary-refused/what-this-tool-does-and-how-to-run-it.json and its read of this Mac's run records on Dec 2 2026"
+}
