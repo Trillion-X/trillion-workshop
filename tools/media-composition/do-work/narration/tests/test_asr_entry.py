@@ -22,8 +22,8 @@ class AsrEntryTests(unittest.TestCase):
         self.assertEqual((parsed.command, parsed.operation, parsed.lang), ('asr', 'inspect', 'en'))
 
     def test_readiness_refuses_missing_model_python_or_component_and_retains_errors(self):
-        from st import lazy
-        from st.footage import transcribe
+        from hearing import lazy
+        from hearing.footage import transcribe
         with patch.object(transcribe, '_installed', return_value=True), \
              patch.object(lazy, 'pip_ready', return_value=True), patch.object(lazy, 'item_ready', return_value=True), \
              patch.object(lazy, 'ensure_item', side_effect=AssertionError('must not install')), \
@@ -42,7 +42,7 @@ class AsrEntryTests(unittest.TestCase):
         self.assertEqual(entry.model_readiness('undeclared-engine', 'any')['state'], 'unsupported')
 
     def test_inspection_groups_actual_aliases_without_loading_or_installing(self):
-        from st.footage import transcribe
+        from hearing.footage import transcribe
         from st.voice import readback
         models = {'first': ('whisper', 'one'), 'first-alias': ('whisper', 'one'), 'second': ('whisper', 'two')}
         choose = lambda alias, language: models['first' if alias == 'auto' else alias]
@@ -73,7 +73,7 @@ class AsrEntryTests(unittest.TestCase):
         return source
 
     def test_selected_lines_only_bind_unchanged_sources_and_refuse_stale_or_reused_output(self):
-        from st.footage import transcribe
+        from hearing.footage import transcribe
         calls = []
         def hear(path, **options):
             calls.append((Path(path).name, options))
@@ -115,7 +115,7 @@ class AsrEntryTests(unittest.TestCase):
                 self.assertEqual(json.loads((folder / 'stale/source-binding.json').read_text())['state'], 'recognition_failed')
 
     def test_unready_model_never_recognizes_and_failed_epoch_recovers_only_in_fresh_output(self):
-        from st.footage import transcribe
+        from hearing.footage import transcribe
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory); source = self.fixture(folder); failed = folder / 'failed'
             with patch.object(entry, 'model_readiness', return_value={'state': 'unavailable'}), \

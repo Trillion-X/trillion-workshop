@@ -17,7 +17,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-from .. import ff
+from hearing import ff
 from ..common import ShowtimeError, warn
 
 PathLike = Union[str, "os.PathLike[str]"]

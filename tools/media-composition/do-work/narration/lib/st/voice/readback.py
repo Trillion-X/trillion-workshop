@@ -61,8 +61,8 @@ def asr_ready(lang: str) -> Tuple[bool, str]:
     """(usable, why not): the local recognizer is installed and covers the language. Never downloads."""
     base = (lang or "en").split("-")[0].lower()
     try:
-        from ..footage import transcribe as T
-        from ..footage.asr_models import PARAKEET_V3_LANGS
+        T = _hearing("footage.transcribe")
+        PARAKEET_V3_LANGS = _hearing("footage.asr_models").PARAKEET_V3_LANGS
     except Exception as e:  # noqa: BLE001 - a missing optional dependency only skips the read-back
         return False, "the speech recognizer cannot load (%s)" % str(e).splitlines()[0][:80]
     if base not in PARAKEET_V3_LANGS:
@@ -80,25 +80,38 @@ def asr_ready(lang: str) -> Tuple[bool, str]:
 def fetch_hint(name: str = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8") -> str:
     """The command that installs the recognizer the read-back uses (never run on its own: ~490 MB)."""
     try:
-        from ..footage import asr_models
-        from ..footage.transcribe import PARAKEET_ITEMS
+        asr_models = _hearing("footage.asr_models")
+        PARAKEET_ITEMS = _hearing("footage.transcribe").PARAKEET_ITEMS
         item = asr_models.ITEMS[PARAKEET_ITEMS.get(name, "parakeet-v3")]["item"]
     except Exception:  # noqa: BLE001
         item = "parakeet-tdt-0.6b-v3-int8"
     return "showtime setup --fetch %s, about 490 MB" % item
 
 
+def _hearing(module: str):
+    """A module of the one hearing road, tools/audio-transcription/hearing/lib (package `hearing`): the read-back hears through
+    it, never through a copy of its own (Dec 2 2026: one transcription road for the narration and the batch)."""
+    import importlib
+    import sys
+    from pathlib import Path as _Path
+    road = str(_Path(__file__).resolve().parents[6] / "audio-transcription" / "hearing" / "lib")
+    if road not in sys.path:
+        sys.path.insert(0, road)
+    return importlib.import_module("hearing." + module)
+
+
 @contextlib.contextmanager
 def _quiet() -> Iterator[None]:
-    """Hold transcribe's progress lines back (only warnings show)."""
+    """Hold transcribe's progress lines back (only warnings show), here and in the hearing road."""
     from .. import common
-    old = common._LOG_LEVEL
+    heard = _hearing("common")
+    old, old_heard = common._LOG_LEVEL, heard._LOG_LEVEL
     if os.environ.get("SHOWTIME_DEBUG") != "1":
-        common._LOG_LEVEL = "warn"
+        common._LOG_LEVEL = heard._LOG_LEVEL = "warn"
     try:
         yield
     finally:
-        common._LOG_LEVEL = old
+        common._LOG_LEVEL, heard._LOG_LEVEL = old, old_heard
 
 
 # ------------------------------------------------------------------ phonemes
@@ -616,7 +629,7 @@ def audio_key(audio: Any, sr: int) -> str:
 def model_name(model: str, lang: str) -> str:
     """The recognizer `model` resolves to for a language ("auto" follows SHOWTIME_ASR_MODEL): its cache name."""
     try:
-        from ..footage import transcribe as T
+        T = _hearing("footage.transcribe")
         with _quiet():
             return os.path.basename(str(T.choose_model(model, lang)[1]))
     except Exception:  # noqa: BLE001
@@ -627,8 +640,8 @@ def heard_words(wav: Path, lang: str, key: Optional[str] = None, model: str = "a
     """What a local recognizer hears in a file: [{text, start, end}] (seconds from the file's start).
     Cached by `key` (else the file's content) and the recognizer, so an unchanged line is never transcribed
     twice by the same model, and a change of model (SHOWTIME_ASR_MODEL, an update) hears it again."""
-    from ..footage import transcribe as T
-    from ..footage.util import quick_hash
+    T = _hearing("footage.transcribe")
+    quick_hash = _hearing("footage.util").quick_hash
     base = (lang or "en").split("-")[0]
     k = "%s-%s-%s" % (key or quick_hash(wav), base, model_name(model, base))
     cf = _cache_dir() / (k + ".json")
@@ -663,7 +676,7 @@ def _recognizer_ready(engine: str, name: str) -> bool:
     """The model and everything its engine needs are installed (never downloads)."""
     try:
         from .. import lazy
-        from ..footage import transcribe as T
+        T = _hearing("footage.transcribe")
         if not T._installed(engine, name):
             return False
         man = lazy.manifest()
@@ -679,8 +692,8 @@ def second_recognizer(lang: str) -> Optional[Dict[str, str]]:
     Whisper small.en (English), small, turbo, else Parakeet when the first one is Whisper. None when there is none."""
     base = (lang or "en").split("-")[0].lower()
     try:
-        from ..footage import transcribe as T
-        from ..footage.asr_models import PARAKEET_V3_LANGS
+        T = _hearing("footage.transcribe")
+        PARAKEET_V3_LANGS = _hearing("footage.asr_models").PARAKEET_V3_LANGS
         first = model_name("auto", base)
     except Exception:  # noqa: BLE001
         return None
@@ -1041,7 +1054,7 @@ def for_voice(out_dir: Path, items: Sequence[Dict[str, Any]], speeches: Sequence
         apply_cleared(rep, cleared_words(project_dir), noted_words(project_dir))
     rep["summary"] = summary(rep)
     try:
-        from ..footage.util import quick_hash
+        quick_hash = _hearing("footage.util").quick_hash
         vo = out_dir / "vo.wav"
         rep["vo_hash"] = quick_hash(vo) if vo.is_file() else None
     except OSError:
@@ -1115,7 +1128,7 @@ def for_project(proj: Path, video: Optional[Path] = None, allow_asr: bool = True
     """The read-back of a project's voice-over (voice/timeline.json + vo.wav), in voice time. None when the
     project has no voice timeline (or it is newer than the video, so it is not what the video plays)."""
     from ..common import read_json
-    from ..footage.util import quick_hash
+    quick_hash = _hearing("footage.util").quick_hash
     vd = proj / "voice"
     tp = vd / "timeline.json"
     if not tp.is_file():

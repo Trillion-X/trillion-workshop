@@ -1,22 +1,30 @@
-"""Speech to text with word times on whatever this computer has: a second option for the Apple-only mlx_whisper.
+"""Speech to text with word times: the tool's one hearing road, hearing/lib/hearing, first; the Whisper engines only where it is
+not installed.
 
 Drop-in for `mlx_whisper.transcribe(path, path_or_hf_repo=..., **options)`; returns the same shape
 ({"text", "language", "segments": [{"id", "start", "end", "text", "words": [{"word", "start", "end", "probability"}]}]}).
 
 Which engine runs is what the computer has (this folder's README.md, "Whisper on whatever engine the computer has"):
-  WHISPER_BACKEND=mlx|faster|openai picks one; otherwise the first that imports, in that order:
+  WHISPER_BACKEND=hearing|mlx|faster|openai picks one; otherwise the first that imports, in that order:
+  - hearing   the hearing road (hearing/lib/hearing/footage/transcribe.py: vocal separation under music, Silero VAD, Parakeet-TDT
+              through sherpa-onnx or faster-whisper, hallucination guards, filler scan, each word's edges snapped to its sound),
+              in the tool's own environment (hearing/requirements.txt); its words also carry "type" (word or filler) and
+              "bounded". Who speaks is never named here: speaker identification is tools/know-who-is-in-this (voice and face);
   - mlx       mlx_whisper (Apple silicon only), the engine the films' numbers were measured with;
   - faster    faster-whisper (CTranslate2: cuda or cpu), same Whisper weights converted;
   - openai    openai-whisper (torch: cuda, mps or cpu).
-The model name is mapped: mlx-community/whisper-large-v3-turbo -> large-v3-turbo, and so on. Word times from another engine
-are close but not byte-identical to mlx_whisper's; a result says which engine made it in result["engine"].
+The model name is mapped: mlx-community/whisper-large-v3-turbo -> large-v3-turbo, and so on ("auto" lets the hearing road choose:
+Parakeet for its 25 languages). Word times from another engine are close but not byte-identical to mlx_whisper's; a result says
+which engine made it in result["engine"].
 """
 import importlib.util
 import os
 import re
 
-ENGINES = ("mlx", "faster", "openai")
-MODULE = {"mlx": "mlx_whisper", "faster": "faster_whisper", "openai": "whisper"}
+ENGINES = ("hearing", "mlx", "faster", "openai")
+MODULE = {"hearing": "sherpa_onnx", "mlx": "mlx_whisper", "faster": "faster_whisper", "openai": "whisper"}
+HEARING = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hearing", "lib")
+PAUSE_S = 1.0
 PASSED = ("language", "word_timestamps", "condition_on_previous_text", "initial_prompt", "temperature",
           "no_speech_threshold", "compression_ratio_threshold")
 
@@ -30,7 +38,7 @@ def engine():
     for name in ENGINES:
         if importlib.util.find_spec(MODULE[name]) is not None:
             return name
-    raise SystemExit("This computer has no speech-to-text engine: install mlx-whisper (Apple), faster-whisper or openai-whisper")
+    raise SystemExit("This computer has no speech-to-text engine: make the tool's environment from hearing/requirements.txt, or install mlx-whisper (Apple), faster-whisper or openai-whisper")
 
 
 def model_name(repo):
@@ -52,9 +60,49 @@ def _faster_model(name):
     return _LOADED[key]
 
 
+def segments_of(words):
+    """the hearing road's words (word and filler tokens; spacing dropped) as mlx_whisper-shaped segments, a new one after a pause
+    of PAUSE_S or more; each word keeps its type and is marked bounded (its edges were snapped to its sound)"""
+    out = []
+    for w in words:
+        if w.get("type", "word") not in ("word", "filler"):
+            continue
+        tok = {"word": w["text"], "start": w["start"], "end": w["end"], "probability": w.get("confidence"), "type": w.get("type", "word"),
+               "bounded": True}
+        if not out or w["start"] - out[-1]["end"] >= PAUSE_S:
+            out.append({"id": len(out), "start": w["start"], "end": w["end"], "text": "", "words": []})
+        seg = out[-1]
+        seg["words"].append(tok)
+        seg["end"] = w["end"]
+        seg["text"] = (seg["text"] + " " + w["text"]).strip()
+    return out
+
+
+def hear(audio, model="auto", language=None, work_dir=None):
+    """one recording through the hearing road, in mlx_whisper's shape plus the road's model and engine"""
+    import sys
+    import tempfile
+    if HEARING not in sys.path:
+        sys.path.insert(0, HEARING)
+    from hearing.footage import transcribe as T
+    with tempfile.TemporaryDirectory(dir=work_dir) as tmp:
+        heard, _ = T.transcribe(str(audio), model=model, language=language, edit_dir=tmp, out_path=os.path.join(tmp, "heard.json"))
+    return {"text": heard.get("text", ""), "language": heard.get("language"), "model": heard.get("model"),
+            "engine": "hearing:" + str(heard.get("engine") or heard.get("model")), "segments": segments_of(heard.get("words") or [])}
+
+
+def hearing_model(repo):
+    """the hearing road's name for a caller's model: auto and its own names as they are, a Whisper repo by its plain name"""
+    name = model_name(repo)
+    return name if name in ("auto", "turbo", "large-v3-turbo", "large-v3", "medium", "medium.en", "small", "small.en", "base", "base.en",
+                            "tiny.en", "parakeet", "parakeet-v2", "parakeet-v3") else "auto"
+
+
 def transcribe(audio, path_or_hf_repo="mlx-community/whisper-large-v3-turbo", **options):
     options.pop("verbose", None)
     kind = engine()
+    if kind == "hearing":
+        return hear(audio, hearing_model(path_or_hf_repo), options.get("language"))
     if kind == "mlx":
         import mlx_whisper
         result = mlx_whisper.transcribe(audio, path_or_hf_repo=path_or_hf_repo, **options)

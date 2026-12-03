@@ -12,6 +12,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / 'lib'))
+# hearing (model choice, readiness, recognition) is tools/audio-transcription's one hearing road, package `hearing`
+sys.path.insert(0, str(ROOT.parents[2] / 'audio-transcription' / 'hearing' / 'lib'))
 os.environ['SHOWTIME_SKILL'] = str(ROOT)
 os.environ['SHOWTIME_OFFLINE'] = '1'
 os.environ['HF_HUB_OFFLINE'] = '1'
@@ -40,8 +42,8 @@ def build_parser():
 
 def model_readiness(engine, name):
     """Compose declared model/component readers; readiness is not model-load proof."""
-    from st import lazy
-    from st.footage import transcribe
+    from hearing import lazy
+    from hearing.footage import transcribe
     if engine not in lazy.ASR_COMPONENTS:
         return {'state': 'unsupported', 'reason': 'No adopted ASR component declaration for this engine'}
     try:
@@ -60,7 +62,7 @@ def model_readiness(engine, name):
 
 
 def inspect_asr(lang):
-    from st.footage import transcribe
+    from hearing.footage import transcribe
     from st.voice import readback
     primary = transcribe.choose_model('auto', lang)
     grouped = {}
@@ -89,7 +91,7 @@ def _fingerprint(path):
 
 def recheck_lines(voice_dir, model, line_ids, output, lang='en'):
     from st.common import ShowtimeError
-    from st.footage import transcribe
+    from hearing.footage import transcribe
     if model not in transcribe.MODELS:
         raise ShowtimeError('Recheck needs an explicit model alias from the adopted ASR declaration.')
     engine, name = transcribe.choose_model(model, lang)

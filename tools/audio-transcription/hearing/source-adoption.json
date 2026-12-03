@@ -1,0 +1,184 @@
+{
+  "schema": "licensed-source-adoption/v1",
+  "owner": "tools/audio-transcription",
+  "adopted_on": "2026-12-02",
+  "upstream": "Showtime 0.4.5",
+  "copyright": "2026 Favio Vazquez",
+  "license": "MIT",
+  "license_file": "hearing/LICENSE",
+  "scope": "The footage hearing pipeline (16 kHz prep, silent-track refusal, vocal separation under music, Parakeet-TDT through sherpa-onnx by default or faster-whisper with a filler prompt and Silero VAD, hallucination guards, filler gap scan, word-edge snap) and the modules it loads at run time, as package `hearing` (upstream `st`). CrisperWhisper stays opt-in: its weights are under the Nyra Health Non-Commercial Research License.",
+  "files": [
+    {
+      "path": "LICENSE",
+      "source_blake3": "1f:3bf50667dec90ace35356713d6e1684a053420288ff18b68af6f68a0f9341c1e",
+      "adopted_blake3": "1f:3bf50667dec90ace35356713d6e1684a053420288ff18b68af6f68a0f9341c1e",
+      "changed": false
+    },
+    {
+      "path": "lib/hearing/__init__.py",
+      "migration_input": "lib/st/__init__.py",
+      "source_blake3": "1f:7ed88285385a633686a3018476c14b07de377836b50f56105074d7c984928e4d",
+      "adopted_blake3": "1f:7ed88285385a633686a3018476c14b07de377836b50f56105074d7c984928e4d",
+      "changed": false
+    },
+    {
+      "path": "lib/hearing/common.py",
+      "migration_input": "lib/st/common.py",
+      "source_blake3": "1f:799393a8553bcb99023ab4d02c1a200d01ed5832f01dd2987c97efe61b2b1a1b",
+      "adopted_blake3": "1f:799393a8553bcb99023ab4d02c1a200d01ed5832f01dd2987c97efe61b2b1a1b",
+      "changed": false
+    },
+    {
+      "path": "lib/hearing/ff.py",
+      "migration_input": "lib/st/ff.py",
+      "source_blake3": "1f:7d72d3858ab56069167caa6432a0a2ed4eda0bbe3f8bd2da9810d886e6312287",
+      "adopted_blake3": "1f:7d72d3858ab56069167caa6432a0a2ed4eda0bbe3f8bd2da9810d886e6312287",
+      "changed": false
+    },
+    {
+      "path": "lib/hearing/lazy.py",
+      "migration_input": "lib/st/lazy.py",
+      "source_blake3": "1f:c94674bd65eef80496967216852aad9bdf5a30d4077b0c66adcc2da9a312794f",
+      "adopted_blake3": "1f:c94674bd65eef80496967216852aad9bdf5a30d4077b0c66adcc2da9a312794f",
+      "changed": false
+    },
+    {
+      "path": "lib/hearing/platform.py",
+      "migration_input": "lib/st/platform.py",
+      "source_blake3": "1f:a053518b876e256b9df912f96e972177c1f387826d68a3ee1dc3698f81a563bb",
+      "adopted_blake3": "1f:629877d30ffe9408035fef91cd4ae88c4d869535716d736fa797be80f361a1cf",
+      "changed": true,
+      "adaptation": "a docstring's example Windows path names no user folder"
+    },
+    {
+      "path": "lib/hearing/launcher.py",
+      "migration_input": "lib/st/launcher.py",
+      "source_blake3": "1f:4db82816d81b6959c262c7038d5eff2ab84fdb14e4fe28d6fe4e28149cc80cf0",
+      "adopted_blake3": "1f:4db82816d81b6959c262c7038d5eff2ab84fdb14e4fe28d6fe4e28149cc80cf0",
+      "changed": false
+    },
+    {
+      "path": "lib/hearing/review_mode.py",
+      "migration_input": "lib/st/review_mode.py",
+      "source_blake3": "1f:22b24eb833175817c5eeadb07e17f6bc54e2d8969500cfe289e3ea482b67e786",
+      "adopted_blake3": "1f:22b24eb833175817c5eeadb07e17f6bc54e2d8969500cfe289e3ea482b67e786",
+      "changed": false
+    },
+    {
+      "path": "lib/hearing/job/__init__.py",
+      "migration_input": "lib/st/job/__init__.py",
+      "source_blake3": "1f:36a8ebf3baababb625fb1f40ecd32fa771f9b0d61be60079b85d8ff2abf2ecba",
+      "adopted_blake3": "1f:36a8ebf3baababb625fb1f40ecd32fa771f9b0d61be60079b85d8ff2abf2ecba",
+      "changed": false
+    },
+    {
+      "path": "lib/hearing/job/catchup.py",
+      "migration_input": "lib/st/job/catchup.py",
+      "source_blake3": "1f:df45a2a67b199a204a91803470ffe77773816bf0694ff7b32a40469ee79fd51f",
+      "adopted_blake3": "1f:df45a2a67b199a204a91803470ffe77773816bf0694ff7b32a40469ee79fd51f",
+      "changed": false
+    },
+    {
+      "path": "lib/hearing/job/findings.py",
+      "migration_input": "lib/st/job/findings.py",
+      "source_blake3": "1f:165cc6640de07611047f215662f7b9fd508c11bbdcdbc9aa4b4b5e76f4a02343",
+      "adopted_blake3": "1f:165cc6640de07611047f215662f7b9fd508c11bbdcdbc9aa4b4b5e76f4a02343",
+      "changed": false
+    },
+    {
+      "path": "lib/hearing/job/ledger.py",
+      "migration_input": "lib/st/job/ledger.py",
+      "source_blake3": "1f:9d7110ff453a6fe79e668b5e1f46b69d931f09ff167f8e02f2c1cba282c52e97",
+      "adopted_blake3": "1f:9d7110ff453a6fe79e668b5e1f46b69d931f09ff167f8e02f2c1cba282c52e97",
+      "changed": false
+    },
+    {
+      "path": "lib/hearing/job/review_state.py",
+      "migration_input": "lib/st/job/review_state.py",
+      "source_blake3": "1f:8c56b2853ac1d530a98442860fccef9327139220b3f213dd6b08d2040ed29f2c",
+      "adopted_blake3": "1f:8c56b2853ac1d530a98442860fccef9327139220b3f213dd6b08d2040ed29f2c",
+      "changed": false
+    },
+    {
+      "path": "lib/hearing/footage/__init__.py",
+      "migration_input": "lib/st/footage/__init__.py",
+      "source_blake3": "1f:4030ef29fecad47de8595901df8a35982cec64b0c7e4bb183d19991aac512465",
+      "adopted_blake3": "1f:4030ef29fecad47de8595901df8a35982cec64b0c7e4bb183d19991aac512465",
+      "changed": false
+    },
+    {
+      "path": "lib/hearing/footage/asr_models.py",
+      "migration_input": "lib/st/footage/asr_models.py",
+      "source_blake3": "1f:ad5ca1d94af167e469bdd0c2bae05bd5e74f01dbf96087c19c9c07fd56346488",
+      "adopted_blake3": "1f:ad5ca1d94af167e469bdd0c2bae05bd5e74f01dbf96087c19c9c07fd56346488",
+      "changed": false
+    },
+    {
+      "path": "lib/hearing/footage/events.py",
+      "migration_input": "lib/st/footage/events.py",
+      "source_blake3": "1f:19c95316be3fa8711ee1f485c3f896bdd35c98f1eab4e639dc8014ca6d59f592",
+      "adopted_blake3": "1f:19c95316be3fa8711ee1f485c3f896bdd35c98f1eab4e639dc8014ca6d59f592",
+      "changed": false
+    },
+    {
+      "path": "lib/hearing/footage/fillers.py",
+      "migration_input": "lib/st/footage/fillers.py",
+      "source_blake3": "1f:2fa4d0650ec73a6c55c798bd72ef490ac0dc0faeff2681028e5404e8520ea3c8",
+      "adopted_blake3": "1f:2fa4d0650ec73a6c55c798bd72ef490ac0dc0faeff2681028e5404e8520ea3c8",
+      "changed": false
+    },
+    {
+      "path": "lib/hearing/footage/refine.py",
+      "migration_input": "lib/st/footage/refine.py",
+      "source_blake3": "1f:1bc512005fb2a5f54299b4e9d97361e5d424bfb81b09986a77248cc6ac1f44e0",
+      "adopted_blake3": "1f:653018529e4bf8393b4ccbd59909f6cce51bf1e4850079d2fcc61d397df2fdbb",
+      "changed": true,
+      "adaptation": "snap_on_levels: the same snap on levels already measured, with an offset; snap_words calls it (one word-edge snapper for the tool)"
+    },
+    {
+      "path": "lib/hearing/footage/separate.py",
+      "migration_input": "lib/st/footage/separate.py",
+      "source_blake3": "1f:1f2c6e88650d6db7bbd60e1d1bf2241f70c66106809590cb67264bb19435cf15",
+      "adopted_blake3": "1f:1f2c6e88650d6db7bbd60e1d1bf2241f70c66106809590cb67264bb19435cf15",
+      "changed": false
+    },
+    {
+      "path": "lib/hearing/footage/transcribe.py",
+      "migration_input": "lib/st/footage/transcribe.py",
+      "source_blake3": "1f:50a65e97d476e81add7595eedff514e9a394d496a9f833192661c059e5c3d6b2",
+      "adopted_blake3": "1f:36e0530e1d48eaf2e558e6d69a4abd551e34a6affb22a91ba68cc53d9460eacd",
+      "changed": true,
+      "adaptation": "content keys are BLAKE3 instead of SHA-256 (new internal identities use BLAKE3)"
+    },
+    {
+      "path": "lib/hearing/footage/util.py",
+      "migration_input": "lib/st/footage/util.py",
+      "source_blake3": "1f:319b4e0a43e0430382103dc6a1d778eb14b6e66a7e9f16fb4d1d250ef13e57bd",
+      "adopted_blake3": "1f:41ac7a0cadf974cb95ef9a9baee786beac98a38610e05d343fd51c754cf466a5",
+      "changed": true,
+      "adaptation": "content keys are BLAKE3 instead of SHA-256 (new internal identities use BLAKE3)"
+    },
+    {
+      "path": "lib/hearing/footage/diarize.py",
+      "migration_input": "lib/st/footage/diarize.py",
+      "source_blake3": "1f:6611d285ded570236d5b4ede65a5abb98937e70be5d0a80bc384cf86532189b9",
+      "adopted_blake3": "1f:6611d285ded570236d5b4ede65a5abb98937e70be5d0a80bc384cf86532189b9",
+      "changed": false
+    },
+    {
+      "path": "lib/hearing/footage/crisper.py",
+      "migration_input": "lib/st/footage/crisper.py",
+      "source_blake3": "1f:1b90510a6dcfe096fa472aa7d00cecbe36d34d9268a38075dad80726f61436cb",
+      "adopted_blake3": "1f:1b90510a6dcfe096fa472aa7d00cecbe36d34d9268a38075dad80726f61436cb",
+      "changed": false
+    },
+    {
+      "path": "setup/manifest.json",
+      "migration_input": "setup/manifest.json",
+      "source_blake3": "1f:80497e20503be5b7086dd832570fc23fe11437592470101ca1519ba68216c033",
+      "adopted_blake3": "1f:3fbfe944b97d3e1342434e83fa33adc66e0896fa215537b25021e243406eb387",
+      "changed": true,
+      "adaptation": "kept only the hearing road's models (Silero VAD, Whisper small.en and large-v3-turbo, Parakeet v2 and v3, the vocal separator, speaker turns, sound events), their extras and the Whisper engine; their upstream release URLs are named in the tool card"
+    }
+  ]
+}

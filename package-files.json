@@ -4346,6 +4346,28 @@
     "do-work/audio_transcription.py",
     "do-work/process-scripts/transcribe-audio.py",
     "do-work/whisper_here.py",
+    "hearing/lib/hearing/__init__.py",
+    "hearing/lib/hearing/common.py",
+    "hearing/lib/hearing/ff.py",
+    "hearing/lib/hearing/footage/__init__.py",
+    "hearing/lib/hearing/footage/asr_models.py",
+    "hearing/lib/hearing/footage/crisper.py",
+    "hearing/lib/hearing/footage/diarize.py",
+    "hearing/lib/hearing/footage/events.py",
+    "hearing/lib/hearing/footage/fillers.py",
+    "hearing/lib/hearing/footage/refine.py",
+    "hearing/lib/hearing/footage/separate.py",
+    "hearing/lib/hearing/footage/transcribe.py",
+    "hearing/lib/hearing/footage/util.py",
+    "hearing/lib/hearing/job/__init__.py",
+    "hearing/lib/hearing/job/catchup.py",
+    "hearing/lib/hearing/job/findings.py",
+    "hearing/lib/hearing/job/ledger.py",
+    "hearing/lib/hearing/job/review_state.py",
+    "hearing/lib/hearing/launcher.py",
+    "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/platform.py",
+    "hearing/lib/hearing/review_mode.py",
     "read-data/hear-here.mjs",
     "read-data/hear-link-flow.mjs",
     "read-data/hear-with-programs.mjs",
@@ -4409,6 +4431,21 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "packages": [
+    "blake3",
+    "coloredlogs",
+    "flatbuffers",
+    "humanfriendly",
+    "mpmath",
+    "numpy",
+    "onnxruntime",
+    "packaging",
+    "protobuf",
+    "sympy"
+   ],
+   "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
   },
   {
    "packages": [
@@ -6222,6 +6259,28 @@
     "do-work/audio_transcription.py",
     "do-work/process-scripts/transcribe-audio.py",
     "do-work/whisper_here.py",
+    "hearing/lib/hearing/__init__.py",
+    "hearing/lib/hearing/common.py",
+    "hearing/lib/hearing/ff.py",
+    "hearing/lib/hearing/footage/__init__.py",
+    "hearing/lib/hearing/footage/asr_models.py",
+    "hearing/lib/hearing/footage/crisper.py",
+    "hearing/lib/hearing/footage/diarize.py",
+    "hearing/lib/hearing/footage/events.py",
+    "hearing/lib/hearing/footage/fillers.py",
+    "hearing/lib/hearing/footage/refine.py",
+    "hearing/lib/hearing/footage/separate.py",
+    "hearing/lib/hearing/footage/transcribe.py",
+    "hearing/lib/hearing/footage/util.py",
+    "hearing/lib/hearing/job/__init__.py",
+    "hearing/lib/hearing/job/catchup.py",
+    "hearing/lib/hearing/job/findings.py",
+    "hearing/lib/hearing/job/ledger.py",
+    "hearing/lib/hearing/job/review_state.py",
+    "hearing/lib/hearing/launcher.py",
+    "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/platform.py",
+    "hearing/lib/hearing/review_mode.py",
     "read-data/hear-here.mjs",
     "read-data/hear-link-flow.mjs",
     "read-data/hear-with-programs.mjs",
@@ -6285,6 +6344,21 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "packages": [
+    "blake3",
+    "coloredlogs",
+    "flatbuffers",
+    "humanfriendly",
+    "mpmath",
+    "numpy",
+    "onnxruntime",
+    "packaging",
+    "protobuf",
+    "sympy"
+   ],
+   "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
   },
   {
    "packages": [
@@ -16176,7 +16250,29 @@
   {
    "package": "audio-transcription",
    "paths": [
-    "do-work/whisper_here.py"
+    "do-work/whisper_here.py",
+    "hearing/lib/hearing/__init__.py",
+    "hearing/lib/hearing/common.py",
+    "hearing/lib/hearing/ff.py",
+    "hearing/lib/hearing/footage/__init__.py",
+    "hearing/lib/hearing/footage/asr_models.py",
+    "hearing/lib/hearing/footage/crisper.py",
+    "hearing/lib/hearing/footage/diarize.py",
+    "hearing/lib/hearing/footage/events.py",
+    "hearing/lib/hearing/footage/fillers.py",
+    "hearing/lib/hearing/footage/refine.py",
+    "hearing/lib/hearing/footage/separate.py",
+    "hearing/lib/hearing/footage/transcribe.py",
+    "hearing/lib/hearing/footage/util.py",
+    "hearing/lib/hearing/job/__init__.py",
+    "hearing/lib/hearing/job/catchup.py",
+    "hearing/lib/hearing/job/findings.py",
+    "hearing/lib/hearing/job/ledger.py",
+    "hearing/lib/hearing/job/review_state.py",
+    "hearing/lib/hearing/launcher.py",
+    "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/platform.py",
+    "hearing/lib/hearing/review_mode.py"
    ],
    "at": "/opt/audio-transcription"
   },
@@ -17755,7 +17851,29 @@
   {
    "package": "audio-transcription",
    "paths": [
-    "do-work/whisper_here.py"
+    "do-work/whisper_here.py",
+    "hearing/lib/hearing/__init__.py",
+    "hearing/lib/hearing/common.py",
+    "hearing/lib/hearing/ff.py",
+    "hearing/lib/hearing/footage/__init__.py",
+    "hearing/lib/hearing/footage/asr_models.py",
+    "hearing/lib/hearing/footage/crisper.py",
+    "hearing/lib/hearing/footage/diarize.py",
+    "hearing/lib/hearing/footage/events.py",
+    "hearing/lib/hearing/footage/fillers.py",
+    "hearing/lib/hearing/footage/refine.py",
+    "hearing/lib/hearing/footage/separate.py",
+    "hearing/lib/hearing/footage/transcribe.py",
+    "hearing/lib/hearing/footage/util.py",
+    "hearing/lib/hearing/job/__init__.py",
+    "hearing/lib/hearing/job/catchup.py",
+    "hearing/lib/hearing/job/findings.py",
+    "hearing/lib/hearing/job/ledger.py",
+    "hearing/lib/hearing/job/review_state.py",
+    "hearing/lib/hearing/launcher.py",
+    "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/platform.py",
+    "hearing/lib/hearing/review_mode.py"
    ],
    "at": "/opt/audio-transcription"
   },
@@ -21655,6 +21773,28 @@
   {
    "package": "audio-transcription",
    "paths": [
+    "hearing/lib/hearing/__init__.py",
+    "hearing/lib/hearing/common.py",
+    "hearing/lib/hearing/ff.py",
+    "hearing/lib/hearing/footage/__init__.py",
+    "hearing/lib/hearing/footage/asr_models.py",
+    "hearing/lib/hearing/footage/crisper.py",
+    "hearing/lib/hearing/footage/diarize.py",
+    "hearing/lib/hearing/footage/events.py",
+    "hearing/lib/hearing/footage/fillers.py",
+    "hearing/lib/hearing/footage/refine.py",
+    "hearing/lib/hearing/footage/separate.py",
+    "hearing/lib/hearing/footage/transcribe.py",
+    "hearing/lib/hearing/footage/util.py",
+    "hearing/lib/hearing/job/__init__.py",
+    "hearing/lib/hearing/job/catchup.py",
+    "hearing/lib/hearing/job/findings.py",
+    "hearing/lib/hearing/job/ledger.py",
+    "hearing/lib/hearing/job/review_state.py",
+    "hearing/lib/hearing/launcher.py",
+    "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/platform.py",
+    "hearing/lib/hearing/review_mode.py",
     "show/AudioTranscriptionPanel.tsx",
     "things-to-store-and-run.json"
    ],
@@ -21700,6 +21840,21 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "packages": [
+    "blake3",
+    "coloredlogs",
+    "flatbuffers",
+    "humanfriendly",
+    "mpmath",
+    "numpy",
+    "onnxruntime",
+    "packaging",
+    "protobuf",
+    "sympy"
+   ],
+   "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
   }
  ],
  "tool:hear-a-recording": [
@@ -21753,6 +21908,28 @@
   {
    "package": "audio-transcription",
    "paths": [
+    "hearing/lib/hearing/__init__.py",
+    "hearing/lib/hearing/common.py",
+    "hearing/lib/hearing/ff.py",
+    "hearing/lib/hearing/footage/__init__.py",
+    "hearing/lib/hearing/footage/asr_models.py",
+    "hearing/lib/hearing/footage/crisper.py",
+    "hearing/lib/hearing/footage/diarize.py",
+    "hearing/lib/hearing/footage/events.py",
+    "hearing/lib/hearing/footage/fillers.py",
+    "hearing/lib/hearing/footage/refine.py",
+    "hearing/lib/hearing/footage/separate.py",
+    "hearing/lib/hearing/footage/transcribe.py",
+    "hearing/lib/hearing/footage/util.py",
+    "hearing/lib/hearing/job/__init__.py",
+    "hearing/lib/hearing/job/catchup.py",
+    "hearing/lib/hearing/job/findings.py",
+    "hearing/lib/hearing/job/ledger.py",
+    "hearing/lib/hearing/job/review_state.py",
+    "hearing/lib/hearing/launcher.py",
+    "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/platform.py",
+    "hearing/lib/hearing/review_mode.py",
     "show/AudioTranscriptionPanel.tsx",
     "things-to-store-and-run.json"
    ],
@@ -21798,6 +21975,21 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "packages": [
+    "blake3",
+    "coloredlogs",
+    "flatbuffers",
+    "humanfriendly",
+    "mpmath",
+    "numpy",
+    "onnxruntime",
+    "packaging",
+    "protobuf",
+    "sympy"
+   ],
+   "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
   }
  ],
  "tool:hear-for-a-device": [
@@ -21962,6 +22154,28 @@
   {
    "package": "audio-transcription",
    "paths": [
+    "hearing/lib/hearing/__init__.py",
+    "hearing/lib/hearing/common.py",
+    "hearing/lib/hearing/ff.py",
+    "hearing/lib/hearing/footage/__init__.py",
+    "hearing/lib/hearing/footage/asr_models.py",
+    "hearing/lib/hearing/footage/crisper.py",
+    "hearing/lib/hearing/footage/diarize.py",
+    "hearing/lib/hearing/footage/events.py",
+    "hearing/lib/hearing/footage/fillers.py",
+    "hearing/lib/hearing/footage/refine.py",
+    "hearing/lib/hearing/footage/separate.py",
+    "hearing/lib/hearing/footage/transcribe.py",
+    "hearing/lib/hearing/footage/util.py",
+    "hearing/lib/hearing/job/__init__.py",
+    "hearing/lib/hearing/job/catchup.py",
+    "hearing/lib/hearing/job/findings.py",
+    "hearing/lib/hearing/job/ledger.py",
+    "hearing/lib/hearing/job/review_state.py",
+    "hearing/lib/hearing/launcher.py",
+    "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/platform.py",
+    "hearing/lib/hearing/review_mode.py",
     "show/AudioTranscriptionPanel.tsx",
     "things-to-store-and-run.json"
    ],
@@ -22011,6 +22225,21 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "packages": [
+    "blake3",
+    "coloredlogs",
+    "flatbuffers",
+    "humanfriendly",
+    "mpmath",
+    "numpy",
+    "onnxruntime",
+    "packaging",
+    "protobuf",
+    "sympy"
+   ],
+   "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
   },
   {
    "packages": [
@@ -22208,6 +22437,28 @@
   {
    "package": "audio-transcription",
    "paths": [
+    "hearing/lib/hearing/__init__.py",
+    "hearing/lib/hearing/common.py",
+    "hearing/lib/hearing/ff.py",
+    "hearing/lib/hearing/footage/__init__.py",
+    "hearing/lib/hearing/footage/asr_models.py",
+    "hearing/lib/hearing/footage/crisper.py",
+    "hearing/lib/hearing/footage/diarize.py",
+    "hearing/lib/hearing/footage/events.py",
+    "hearing/lib/hearing/footage/fillers.py",
+    "hearing/lib/hearing/footage/refine.py",
+    "hearing/lib/hearing/footage/separate.py",
+    "hearing/lib/hearing/footage/transcribe.py",
+    "hearing/lib/hearing/footage/util.py",
+    "hearing/lib/hearing/job/__init__.py",
+    "hearing/lib/hearing/job/catchup.py",
+    "hearing/lib/hearing/job/findings.py",
+    "hearing/lib/hearing/job/ledger.py",
+    "hearing/lib/hearing/job/review_state.py",
+    "hearing/lib/hearing/launcher.py",
+    "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/platform.py",
+    "hearing/lib/hearing/review_mode.py",
     "show/AudioTranscriptionPanel.tsx",
     "things-to-store-and-run.json"
    ],
@@ -22257,6 +22508,21 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "packages": [
+    "blake3",
+    "coloredlogs",
+    "flatbuffers",
+    "humanfriendly",
+    "mpmath",
+    "numpy",
+    "onnxruntime",
+    "packaging",
+    "protobuf",
+    "sympy"
+   ],
+   "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
   },
   {
    "packages": [
@@ -25449,6 +25715,28 @@
     "do-work/audio_transcription.py",
     "do-work/process-scripts/transcribe-audio.py",
     "do-work/whisper_here.py",
+    "hearing/lib/hearing/__init__.py",
+    "hearing/lib/hearing/common.py",
+    "hearing/lib/hearing/ff.py",
+    "hearing/lib/hearing/footage/__init__.py",
+    "hearing/lib/hearing/footage/asr_models.py",
+    "hearing/lib/hearing/footage/crisper.py",
+    "hearing/lib/hearing/footage/diarize.py",
+    "hearing/lib/hearing/footage/events.py",
+    "hearing/lib/hearing/footage/fillers.py",
+    "hearing/lib/hearing/footage/refine.py",
+    "hearing/lib/hearing/footage/separate.py",
+    "hearing/lib/hearing/footage/transcribe.py",
+    "hearing/lib/hearing/footage/util.py",
+    "hearing/lib/hearing/job/__init__.py",
+    "hearing/lib/hearing/job/catchup.py",
+    "hearing/lib/hearing/job/findings.py",
+    "hearing/lib/hearing/job/ledger.py",
+    "hearing/lib/hearing/job/review_state.py",
+    "hearing/lib/hearing/launcher.py",
+    "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/platform.py",
+    "hearing/lib/hearing/review_mode.py",
     "read-data/hear-here.mjs",
     "read-data/hear-link-flow.mjs",
     "read-data/hear-with-programs.mjs",
@@ -25516,6 +25804,21 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "packages": [
+    "blake3",
+    "coloredlogs",
+    "flatbuffers",
+    "humanfriendly",
+    "mpmath",
+    "numpy",
+    "onnxruntime",
+    "packaging",
+    "protobuf",
+    "sympy"
+   ],
+   "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
   },
   {
    "packages": [
@@ -30550,6 +30853,28 @@
   {
    "package": "audio-transcription",
    "paths": [
+    "hearing/lib/hearing/__init__.py",
+    "hearing/lib/hearing/common.py",
+    "hearing/lib/hearing/ff.py",
+    "hearing/lib/hearing/footage/__init__.py",
+    "hearing/lib/hearing/footage/asr_models.py",
+    "hearing/lib/hearing/footage/crisper.py",
+    "hearing/lib/hearing/footage/diarize.py",
+    "hearing/lib/hearing/footage/events.py",
+    "hearing/lib/hearing/footage/fillers.py",
+    "hearing/lib/hearing/footage/refine.py",
+    "hearing/lib/hearing/footage/separate.py",
+    "hearing/lib/hearing/footage/transcribe.py",
+    "hearing/lib/hearing/footage/util.py",
+    "hearing/lib/hearing/job/__init__.py",
+    "hearing/lib/hearing/job/catchup.py",
+    "hearing/lib/hearing/job/findings.py",
+    "hearing/lib/hearing/job/ledger.py",
+    "hearing/lib/hearing/job/review_state.py",
+    "hearing/lib/hearing/launcher.py",
+    "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/platform.py",
+    "hearing/lib/hearing/review_mode.py",
     "show/AudioTranscriptionPanel.tsx",
     "things-to-store-and-run.json"
    ],
@@ -30599,6 +30924,21 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "packages": [
+    "blake3",
+    "coloredlogs",
+    "flatbuffers",
+    "humanfriendly",
+    "mpmath",
+    "numpy",
+    "onnxruntime",
+    "packaging",
+    "protobuf",
+    "sympy"
+   ],
+   "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
   },
   {
    "packages": [
@@ -31187,6 +31527,34 @@
    "at": "/opt/audio-transcription"
   },
   {
+   "package": "audio-transcription",
+   "paths": [
+    "hearing/lib/hearing/__init__.py",
+    "hearing/lib/hearing/common.py",
+    "hearing/lib/hearing/ff.py",
+    "hearing/lib/hearing/footage/__init__.py",
+    "hearing/lib/hearing/footage/asr_models.py",
+    "hearing/lib/hearing/footage/crisper.py",
+    "hearing/lib/hearing/footage/diarize.py",
+    "hearing/lib/hearing/footage/events.py",
+    "hearing/lib/hearing/footage/fillers.py",
+    "hearing/lib/hearing/footage/refine.py",
+    "hearing/lib/hearing/footage/separate.py",
+    "hearing/lib/hearing/footage/transcribe.py",
+    "hearing/lib/hearing/footage/util.py",
+    "hearing/lib/hearing/job/__init__.py",
+    "hearing/lib/hearing/job/catchup.py",
+    "hearing/lib/hearing/job/findings.py",
+    "hearing/lib/hearing/job/ledger.py",
+    "hearing/lib/hearing/job/review_state.py",
+    "hearing/lib/hearing/launcher.py",
+    "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/platform.py",
+    "hearing/lib/hearing/review_mode.py"
+   ],
+   "at": "/opt/audio-transcription"
+  },
+  {
    "package": "check-every-claim-against-its-facts-and-sources",
    "paths": [
     "do-work/check_claims.py",
@@ -31344,6 +31712,21 @@
     "do-work/render_a_motion_graphics_overlay.py"
    ],
    "at": "/opt/render-a-motion-graphics-overlay"
+  },
+  {
+   "packages": [
+    "blake3",
+    "coloredlogs",
+    "flatbuffers",
+    "humanfriendly",
+    "mpmath",
+    "numpy",
+    "onnxruntime",
+    "packaging",
+    "protobuf",
+    "sympy"
+   ],
+   "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
   },
   {
    "packages": [
@@ -35877,6 +36260,28 @@
     "do-work/audio_transcription.py",
     "do-work/process-scripts/transcribe-audio.py",
     "do-work/whisper_here.py",
+    "hearing/lib/hearing/__init__.py",
+    "hearing/lib/hearing/common.py",
+    "hearing/lib/hearing/ff.py",
+    "hearing/lib/hearing/footage/__init__.py",
+    "hearing/lib/hearing/footage/asr_models.py",
+    "hearing/lib/hearing/footage/crisper.py",
+    "hearing/lib/hearing/footage/diarize.py",
+    "hearing/lib/hearing/footage/events.py",
+    "hearing/lib/hearing/footage/fillers.py",
+    "hearing/lib/hearing/footage/refine.py",
+    "hearing/lib/hearing/footage/separate.py",
+    "hearing/lib/hearing/footage/transcribe.py",
+    "hearing/lib/hearing/footage/util.py",
+    "hearing/lib/hearing/job/__init__.py",
+    "hearing/lib/hearing/job/catchup.py",
+    "hearing/lib/hearing/job/findings.py",
+    "hearing/lib/hearing/job/ledger.py",
+    "hearing/lib/hearing/job/review_state.py",
+    "hearing/lib/hearing/launcher.py",
+    "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/platform.py",
+    "hearing/lib/hearing/review_mode.py",
     "read-data/hear-here.mjs",
     "read-data/hear-link-flow.mjs",
     "read-data/hear-with-programs.mjs",
@@ -35940,6 +36345,21 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "packages": [
+    "blake3",
+    "coloredlogs",
+    "flatbuffers",
+    "humanfriendly",
+    "mpmath",
+    "numpy",
+    "onnxruntime",
+    "packaging",
+    "protobuf",
+    "sympy"
+   ],
+   "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
   },
   {
    "packages": [
@@ -68874,6 +69294,28 @@
   {
    "package": "audio-transcription",
    "paths": [
+    "hearing/lib/hearing/__init__.py",
+    "hearing/lib/hearing/common.py",
+    "hearing/lib/hearing/ff.py",
+    "hearing/lib/hearing/footage/__init__.py",
+    "hearing/lib/hearing/footage/asr_models.py",
+    "hearing/lib/hearing/footage/crisper.py",
+    "hearing/lib/hearing/footage/diarize.py",
+    "hearing/lib/hearing/footage/events.py",
+    "hearing/lib/hearing/footage/fillers.py",
+    "hearing/lib/hearing/footage/refine.py",
+    "hearing/lib/hearing/footage/separate.py",
+    "hearing/lib/hearing/footage/transcribe.py",
+    "hearing/lib/hearing/footage/util.py",
+    "hearing/lib/hearing/job/__init__.py",
+    "hearing/lib/hearing/job/catchup.py",
+    "hearing/lib/hearing/job/findings.py",
+    "hearing/lib/hearing/job/ledger.py",
+    "hearing/lib/hearing/job/review_state.py",
+    "hearing/lib/hearing/launcher.py",
+    "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/platform.py",
+    "hearing/lib/hearing/review_mode.py",
     "show/AudioTranscriptionPanel.tsx",
     "things-to-store-and-run.json"
    ],
@@ -68919,6 +69361,21 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "packages": [
+    "blake3",
+    "coloredlogs",
+    "flatbuffers",
+    "humanfriendly",
+    "mpmath",
+    "numpy",
+    "onnxruntime",
+    "packaging",
+    "protobuf",
+    "sympy"
+   ],
+   "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
   }
  ],
  "tool:trash-a-conversation": [
@@ -70970,6 +71427,34 @@
    "package": "audio-transcription",
    "paths": [
     "do-work/whisper_here.py"
+   ],
+   "at": "/opt/audio-transcription"
+  },
+  {
+   "package": "audio-transcription",
+   "paths": [
+    "hearing/lib/hearing/__init__.py",
+    "hearing/lib/hearing/common.py",
+    "hearing/lib/hearing/ff.py",
+    "hearing/lib/hearing/footage/__init__.py",
+    "hearing/lib/hearing/footage/asr_models.py",
+    "hearing/lib/hearing/footage/crisper.py",
+    "hearing/lib/hearing/footage/diarize.py",
+    "hearing/lib/hearing/footage/events.py",
+    "hearing/lib/hearing/footage/fillers.py",
+    "hearing/lib/hearing/footage/refine.py",
+    "hearing/lib/hearing/footage/separate.py",
+    "hearing/lib/hearing/footage/transcribe.py",
+    "hearing/lib/hearing/footage/util.py",
+    "hearing/lib/hearing/job/__init__.py",
+    "hearing/lib/hearing/job/catchup.py",
+    "hearing/lib/hearing/job/findings.py",
+    "hearing/lib/hearing/job/ledger.py",
+    "hearing/lib/hearing/job/review_state.py",
+    "hearing/lib/hearing/launcher.py",
+    "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/platform.py",
+    "hearing/lib/hearing/review_mode.py"
    ],
    "at": "/opt/audio-transcription"
   },

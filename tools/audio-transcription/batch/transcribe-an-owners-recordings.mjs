@@ -11,7 +11,7 @@
 //      of a swing read the same as from the source, 16 kHz moved one, measured Dec 2 2026) in Files as /{day}/{stem}.flac by the
 //      direct send road, and its things row in the owner's database. A compact sound not under keep_sound.smaller_than (0.5) of
 //      the bytes read is not kept: re-reading the source's exact range is cheaper (compressed sources such as AAC),
-//   3. one warm Whisper process (batch/whisper_queue.py, mlx large-v3-turbo by default) hears it with segment times,
+//   3. one warm hearing process (batch/hearing_queue.py: the tool's one hearing road, hearing/, Parakeet by default) hears it with segment and word times,
 //   4. its segments replace the recording's earlier ones in the owner's table, in the shape the job's `keep` names (DATA),
 //   5. a line goes to <state>/done.jsonl (or failed.jsonl) with the bytes read and the times, so a stopped run goes on.
 // Every Files byte goes through one counter: with read_budget_bytes, no new recording starts once the budget is reached and the
@@ -30,6 +30,7 @@
 //           unit: 's' | 'ms', fixed?: { column: value } }, replace_where?: { column: value } }
 import { execFile, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, linkSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -96,9 +97,12 @@ export function soundThingStatement(job, owner, sound, kept, { made_by, run } = 
 export const compactArgs = (wav, out, rate) => ['-v', 'error', '-y', '-i', wav, '-ac', '1', ...(rate ? ['-ar', String(rate)] : []),
   '-sample_fmt', 's16', '-c:a', 'flac', '-compression_level', '8', out];
 
+// The tool's own Python environment, made from hearing/requirements.txt (never the system Python); `python` names another.
+export const TOOL_PYTHON = join(homedir(), '.local', 'share', 'tool-environments', 'audio-transcription', 'bin', 'python');
+
 export async function transcribeRecordings(input, deps = {}) {
   const { jobs, keep, state, computer, cli, videos_at_once: atOnce = 4, read_budget_bytes: budget = Infinity, keep_sound: keepSound,
-    python = 'python3', model = 'mlx-community/whisper-large-v3-turbo' } = input;
+    python = TOOL_PYTHON, model = 'auto' } = input;
   if (!Array.isArray(jobs) || !keep || !state || !cli) throw new Error('Send cli, state (a folder for done.jsonl), jobs and keep.');
   mkdirSync(state, { recursive: true });
   const doneFile = `${state}/done.jsonl`, failedFile = `${state}/failed.jsonl`;
@@ -151,14 +155,14 @@ export async function transcribeRecordings(input, deps = {}) {
   let hear = deps.hear;
   let worker;
   if (!hear) {
-    worker = spawn(python, [`${HERE}whisper_queue.py`, model], { stdio: ['pipe', 'pipe', 'inherit'] });
+    worker = spawn(python, [`${HERE}hearing_queue.py`, model], { stdio: ['pipe', 'pipe', 'inherit'] });
     const waiting = new Map();
     createInterface({ input: worker.stdout }).on('line', line => { const r = JSON.parse(line); waiting.get(r.out)?.(r); waiting.delete(r.out); });
     let chain = Promise.resolve();
     hear = (wav, out) => (chain = chain.then(() => new Promise(resolve => { waiting.set(out, resolve); worker.stdin.write(JSON.stringify({ wav, out }) + '\n'); })))
       .then(r => { if (r.error) throw new Error(r.error); return { ...JSON.parse(readFileSync(out, 'utf8')), seconds: r.seconds }; });
   }
-  const source = `whisper ${model} over the recording's sound read through the Files stream's sound-only file (tools/audio-transcription transcribe-an-owners-recordings)`;
+  const source = `the hearing road (tools/audio-transcription hearing/, model ${model}) over the recording's sound read through the Files stream's sound-only file (transcribe-an-owners-recordings)`;
   const counts = { done: 0, failed: 0, skipped: 0, damaged: 0, read_bytes: 0, sounds_kept: 0, sounds_not_smaller: 0, sounds_not_kept: 0 };
   // A sound made here is kept once, one keep at a time: its compact file by the direct send road, then its things row in the
   // owner's database.
@@ -253,7 +257,7 @@ export async function transcribeRecordings(input, deps = {}) {
         // each segment keeps its words' own seconds (in the recording's time) when the shape names a words column
         const segments = heard.segments.map(s => ({ start: s.start, end: s.end, text: String(s.text).trim(),
           words: (s.words ?? []).filter(w => Number.isFinite(w.start) && Number.isFinite(w.end) && String(w.word ?? w.text ?? '').trim())
-            .map(w => ({ text: String(w.word ?? w.text).trim(), start: w.start, end: w.end, probability: w.probability ?? null, ...(w.bounded ? { bounded: true } : {}) })) })).filter(s => s.text);
+            .map(w => ({ text: String(w.word ?? w.text).trim(), start: w.start, end: w.end, probability: w.probability ?? null, ...(w.type === 'filler' ? { filler: true } : {}), ...(w.bounded ? { bounded: true } : {}) })) })).filter(s => s.text);
         await sql(job.owner_db, keepStatements(shape, job, segments, source));
         const soundKept = keptSound ? await keptSound : null;   // the WAV stays on disk until its keep has read it
         if (soundKept?.identity) counts.sounds_kept += 1; else if (soundKept?.not_smaller) counts.sounds_not_smaller += 1; else if (keptSound) counts.sounds_not_kept += 1;

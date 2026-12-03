@@ -5,7 +5,7 @@ numpy / soundfile are imported inside the functions that need them.
 """
 from __future__ import annotations
 
-from ..content_hash import content_hash
+from blake3 import blake3  # new content identities are BLAKE3
 import json
 import math
 import os
@@ -74,7 +74,7 @@ def quick_hash(path: PathLike, chunk: int = 1 << 20) -> str:
     middle and last MiB. Stable across renames/copies, changes on edits."""
     p = Path(path)
     size = p.stat().st_size
-    h = content_hash(b"st-qh1:%d:" % size)
+    h = blake3(b"st-qh1:%d:" % size)
     with open(p, "rb") as f:
         for off in sorted({0, max(0, size // 2 - chunk // 2), max(0, size - chunk)}):
             f.seek(off)

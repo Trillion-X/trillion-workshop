@@ -23,7 +23,7 @@ track, options), so re-running is instant unless the media changed.
 """
 from __future__ import annotations
 
-from ..content_hash import content_hash
+from blake3 import blake3  # new content identities are BLAKE3
 import json
 import math
 import os
@@ -190,7 +190,34 @@ def _ensure_whisper(name: str) -> Path:
     lazy.ensure_asr("whisper", name)          # engine + pinned model on first use (announced, resumable)
     if (d / "model.bin").is_file():
         return d
-    raise ShowtimeError('The requested local Whisper model is missing; this narration producer cannot download it.')
+    repo = HF_REPOS.get(name)
+    if not repo:
+        raise ShowtimeError("whisper model %r is not installed" % name)
+    if name in SETUP_EXTRA:
+        hint_setup = "`showtime setup --with %s`" % SETUP_EXTRA[name]
+    else:
+        hint_setup = None
+    info("downloading whisper model %s (first use only, %s) into %s" % (
+        name, {"large-v3-turbo": "~1.6 GB", "small": "~480 MB", "medium": "~1.5 GB", "base": "~150 MB",
+               "large-v3": "~3 GB"}.get(name.replace(".en", ""), "a few hundred MB"), d))
+    try:
+        from huggingface_hub import snapshot_download
+        tmp = d.with_name(d.name + ".part")
+        snapshot_download(repo, local_dir=str(tmp),
+                          allow_patterns=["config.json", "model.bin", "tokenizer.json", "vocabulary.*",
+                                          "preprocessor_config.json"])
+        if d.exists():
+            shutil.rmtree(d)
+        os.replace(str(tmp), str(d))
+    except Exception as e:  # noqa: BLE001
+        # unpinned sizes come straight from Hugging Face (no model mirror): name the mirrored default
+        blocked = re.search(r"\b(403|407)\b|Tunnel connection failed|ProxyError", str(e))
+        hint = ("Hugging Face is blocked here and this size has no mirror: use --model small.en (pinned, it falls "
+                "back to the showtime model mirror) or allow huggingface.co in the sandbox's network settings"
+                if blocked else ("run %s" % hint_setup) if hint_setup else "check your network connection")
+        raise ShowtimeError("could not download whisper model %s: %s" % (name, e), hint=hint)
+    return d
+
 
 def _whisper_model(name: str, threads: int):
     key = "w:%s:%d" % (name, threads)
@@ -688,7 +715,7 @@ def dry_stem(src: Path) -> Optional[Tuple[Path, float, str]]:
 def _cache_key(qh: str, track: int, engine: str, name: str, language: Optional[str], opts: Dict[str, Any]) -> str:
     blob = json.dumps({"qh": qh, "t": track, "e": engine, "m": os.path.basename(name), "l": language,
                        "o": opts, "rev": ENGINE_REV, "v": TRANSCRIPT_VERSION}, sort_keys=True)
-    return content_hash(blob.encode()).hexdigest()[:24]
+    return blake3(blob.encode()).hexdigest()[:24]
 
 
 def transcribe(media, *, model: str = "auto", language: Optional[str] = None, speakers: Optional[str] = None,

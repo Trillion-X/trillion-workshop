@@ -41,57 +41,8 @@ __all__ = [
 ]
 
 
-class ShowtimeError(Exception):
-    """A user-facing error: the CLI prints it without a traceback.
-
-    message = what went wrong, why = the cause (optional), hint = the exact
-    fix (a command when possible). The CLI prints:
-
-        error: <message>
-          why: <why>
-          fix: <hint>
-    """
-
-    def __init__(self, message: str, hint: Optional[str] = None, code: int = 1, why: Optional[str] = None):
-        super().__init__(message)
-        self.hint = hint
-        self.code = code
-        self.why = why
-
-    @property
-    def message(self) -> str:
-        return super().__str__()
-
-    def __str__(self) -> str:  # pragma: no cover - trivial
-        msg = super().__str__()
-        if self.why:
-            msg += "\n  why: " + self.why
-        return msg + ("\n  hint: " + self.hint if self.hint else "")
-
-    def format(self, color: bool = False) -> str:
-        """The what / why / fix block (without the leading 'error: ')."""
-        lines = [self.message]
-        if self.why:
-            lines.append("  %s %s" % (paint("why:", "dim", force=color), self.why))
-        if self.hint:
-            lines.append("  %s %s" % (paint("fix:", "green", force=color), self.hint))
-        return "\n".join(lines)
-
-
-class RunError(ShowtimeError):
-    """A subprocess failed. Carries the command, exit code and output tail."""
-
-    def __init__(self, cmd: Sequence[str], returncode: int, stderr: str = "", stdout: str = ""):
-        self.cmd = [str(c) for c in cmd]
-        self.returncode = returncode
-        self.stderr = stderr or ""
-        self.stdout = stdout or ""
-        tail = "\n".join((self.stderr or self.stdout).strip().splitlines()[-15:])
-        name = Path(self.cmd[0]).name if self.cmd else "?"
-        msg = "%s exited with code %s" % (name, returncode)
-        if tail:
-            msg += ":\n" + "\n".join("    " + line for line in tail.splitlines())
-        super().__init__(msg)
+# The user-facing errors are the hearing road's own classes, so an error ffmpeg handling raises (hearing.ff) is caught here too.
+from hearing.common import RunError, ShowtimeError  # noqa: E402
 
 
 # --------------------------------------------------------------------------

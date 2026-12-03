@@ -44,7 +44,7 @@ def read(path: PathLike, sr: int = 0) -> Tuple[np.ndarray, int]:
 
 
 def _ffmpeg_decode(p: Path, sr: int) -> np.ndarray:
-    from .. import ff
+    from hearing import ff
     argv = [ff.ffmpeg_path(), "-hide_banner", "-nostdin", "-loglevel", "error", "-i", os.fspath(p),
             "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"]
     try:

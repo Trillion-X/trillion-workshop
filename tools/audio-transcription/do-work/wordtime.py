@@ -33,6 +33,8 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import whisper_here
 import room_and_quiet
+sys.path.insert(0, str(HERE.parent / "hearing" / "lib"))
+from hearing.footage.refine import snap_on_levels  # noqa: E402
 
 DEFAULT_MODEL = "mlx-community/whisper-large-v3-turbo"
 SOUND_FLOOR_DB = -45.0
@@ -61,35 +63,17 @@ def levels_of(wav: str, window_s: float) -> tuple[list[float], float]:
 
 
 def sound_bounds(words: list[dict], levels: list[float], step: float, floor_db: float, offset: float = 0.0) -> list[dict]:
-    """each word's start and end moved to where its sound crosses floor_db (see the module's words), Whisper's kept as
-    start_heard / end_heard when they move; times are in source seconds, levels start at offset"""
-    loud = lambda t: 0 <= int((t - offset) / step) < len(levels) and levels[int((t - offset) / step)] >= floor_db  # noqa: E731
-    span = offset + len(levels) * step
-    out = []
-    for i, w in enumerate(words):
-        start, end = w["start"], w["end"]
-        before = out[-1]["end"] if out else offset
-        after = words[i + 1]["start"] if i + 1 < len(words) else span
-        e = end
-        if loud(e - step / 2):
-            while e + step <= after and loud(e + step / 2):
-                e += step
-        else:
-            while e - step > start and not loud(e - step / 2):
-                e -= step
-        s = start
-        if loud(s + step / 2):
-            while s - step >= before and loud(s - step / 2):
-                s -= step
-        else:
-            while s + step < e and not loud(s + step / 2):
-                s += step
-        moved = dict(w, start=round(s, 3), end=round(e, 3))
-        if moved["start"] != start:
-            moved["start_heard"] = start
-        if moved["end"] != end:
-            moved["end_heard"] = end
-        out.append(moved)
+    """each word's start and end moved to where its sound is (see the module's words), Whisper's kept as start_heard /
+    end_heard when they move; times are in source seconds, levels start at offset, a level at or over floor_db is the word's
+    sound. The snap itself is this tool's one word-edge snapper, hearing.footage.refine.snap_on_levels."""
+    out = [dict(w) for w in words]
+    # an edge walks while the sound lasts, bounded only by its neighbours (the cutter edges captions and joins on it)
+    snap_on_levels(out, levels, step, floor_db - 1e-9, offset=offset, grow_start=float("inf"), grow_end=float("inf"))
+    for w, before in zip(out, words):
+        if w["start"] != before["start"]:
+            w["start_heard"] = before["start"]
+        if w["end"] != before["end"]:
+            w["end_heard"] = before["end"]
     return out
 
 

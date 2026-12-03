@@ -6,7 +6,7 @@ end early on a loud tail; a reader that measures the room in the gaps between wo
   bound(words, audio, offset=0.0, floor_db=-45, window_s=0.005)
       the words ({start, end, ...} in source seconds) moved by the sound of `audio` (any file ffmpeg reads), whose time 0 is
       source second `offset`; each word inside the audio gets bounded: true; a word outside it is left as it was
-  whisper_queue.py calls it on each recording it hears, before the words are kept.
+  It snaps through the tool's one word-edge snapper (hearing/lib/hearing/footage/refine.py snap_on_levels).
 
   python3 bound_words.py rebound < request.json
       words already kept, bounded again from local audio that covers them, at no Files byte: request
@@ -23,7 +23,11 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'do-work'))
-from wordtime import LEVEL_WINDOW_S, SOUND_FLOOR_DB, sound_bounds  # noqa: E402
+from wordtime import sound_bounds  # noqa: E402
+sys.path.insert(0, os.path.join(HERE, '..', 'hearing', 'lib'))
+from hearing.footage.util import voice_threshold  # noqa: E402
+
+LEVEL_WINDOW_S = 0.01
 
 RATE = 16000
 
@@ -44,9 +48,15 @@ def levels(audio, window_s=LEVEL_WINDOW_S):
     return db.tolist(), n / RATE
 
 
-def bound(words, audio, offset=0.0, floor_db=SOUND_FLOOR_DB, window_s=LEVEL_WINDOW_S, have=None):
-    """the words bounded by the sound of audio (time 0 = source second offset); those outside it unchanged"""
+def bound(words, audio, offset=0.0, floor_db=None, window_s=LEVEL_WINDOW_S, have=None):
+    """the words bounded by the sound of audio (time 0 = source second offset); those outside it unchanged. A frame is the
+    word's sound over floor_db, else over the audio's own voice line (hearing.footage.util.voice_threshold, between its
+    room and its peak), so a loud room does not swallow the pauses (Dec 2 2026: a fixed -45 dBFS missed edges by 105-194 ms
+    once the room was that loud)."""
     lv, step = have or levels(audio, window_s)
+    if floor_db is None and len(lv):
+        import numpy as np
+        floor_db = float(voice_threshold(np.asarray(lv, dtype=np.float32))[0])
     end = offset + len(lv) * step
     inside = [i for i, w in enumerate(words) if w['start'] >= offset and w['end'] <= end]
     if not inside:
