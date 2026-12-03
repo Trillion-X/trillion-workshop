@@ -59,6 +59,7 @@ class ProgressionStage(unittest.TestCase):
             with open(m.kp_of(self.job, "references", m.key(ref)), "w") as f:
                 json.dump({"video": {"width": 1920, "height": 1080, "fps": 30}}, f)
         self.calls, self.refuse_sync, self.refuse_framing, self.caption_in, self.rendered = [], set(), set(), None, None
+        self.sync_settings = []
         self.saved = (m.run_json, m.subprocess.run, m.ensure_media)
         m.run_json = self.fake_run_json
         m.subprocess.run = self.fake_run
@@ -75,6 +76,7 @@ class ProgressionStage(unittest.TestCase):
         self.calls.append(piece)
         if piece == "phase_sync.py":
             spec = m.read(self.arg(cmd, "--spec"))
+            self.sync_settings.append(spec.get("settings", {}))
             tc = spec["target"]["contact"]
             if (spec["target"]["kp"], tc) in self.refuse_sync or spec["reference"]["kp"] in self.refuse_sync:
                 return {"error": "piece L2..L3 would play the reference at 5x"}
@@ -209,6 +211,23 @@ class ProgressionStage(unittest.TestCase):
         small = [{"sources": [{"crop": {"x": 10, "y": 10, "w": 900, "h": 800}, "fit": {"fill": "blur"}}, {}]}]
         m.hold_reference_crop(small, {"width": 1920, "height": 1080}, 1080, 1920, "v")
         self.assertNotIn("fit", small[0]["sources"][0])                      # a cell-shaped crop fills its cell
+
+    def test_landmark_mode_reaches_phase_sync_with_marked_contact_settings(self):
+        pairs = m.read(os.path.join(self.work, "pairs.json"))["pairs"]
+        marked = pair(TARGETS[0], REF_B, 2, 0.05)
+        measured(self.job, pairs, {("targets", marked["target"], 0): {"time": 10.0, "source": "mark"}})
+        options = {**self.job["progression"], "sync_method": "landmarks", "seconds": None,
+                   "reference": {"identity": REF_B["identity"], "window": 2},
+                   "targets": [{"identity": TARGETS[0]["identity"]}]}
+        took = m.progression({**self.job, "progression": options})
+        self.assertEqual(self.sync_settings, [{"landmarks": {"contact_off_s": 0.35}, "pose_map": {"use": False}}])
+        self.assertEqual(m.read(took["record"])["sync_method"], "landmarks")
+
+    def test_unknown_sync_method_fails_before_heavy_work(self):
+        options = {**self.job["progression"], "sync_method": "unknown"}
+        with self.assertRaisesRegex(ValueError, "progression.sync_method"):
+            m.progression({**self.job, "progression": options})
+        self.assertEqual(self.calls, [])
 
     def test_no_progression_does_nothing(self):
         del self.job["progression"]

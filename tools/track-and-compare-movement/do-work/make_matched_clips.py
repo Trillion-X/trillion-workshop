@@ -946,7 +946,7 @@ def kp_of(job, index, k):
     return os.path.join(job["work"], f"{index}-index", "_work", f"{k}.kp.json")
 
 
-def plan_pair(job, pair, base, media, steps):
+def plan_pair(job, pair, base, media, steps, *, sync_method=None):
     """One pair's plan, written beside `base` for author_comparison_edl.py: each side's measured contact (measure:
     a person's mark, else contact_moment.py), the phase sync of the reference to the target (phase_sync.py; refused = contact only), the
     mirror from facts both sides carry, and the two-sided spec (BASE.spec.json, reference first: top / left). `steps`
@@ -965,6 +965,8 @@ def plan_pair(job, pair, base, media, steps):
         # a person's mark is the contact; the fastest hands can come before it (measured Nov 26 2026: 0.127 s
         # on a student's phone clip), so the fastest-moment check only asks for the same swing
         sync_spec["settings"] = {"landmarks": {"contact_off_s": 0.35}}
+    if sync_method is not None:
+        sync_spec.setdefault("settings", {})["pose_map"] = {"use": sync_method == "pose"}
     with open(base + ".sync-spec.json", "w") as f:
         json.dump(sync_spec, f, indent=1)
     with files_stream.input_spec(job, base + ".sync-spec.json") as sync_input:
@@ -1129,6 +1131,7 @@ def progression(job):
       "targets": [{"key" | "identity", "window"}]   optional, in play order; else per date its pair closest to the
                                                     reference (lowest motion_dist) whose sync holds and whose cells
                                                     hold the whole movement (render's framing rule), spread over time
+      "sync_method": "pose" | "landmarks"          optional: which phase timing method to use; otherwise use the tool default
       "count": 12, "seconds": [30, 50]              how many swings to aim for, and the required length of the edit
       "slow_last": {"speed": 0.5, "smooth": true}   optional: the newest swing once more, slowed
       "label": {"format": "%b %Y", "style": <caption style id | row>, "letters": {"edge": "top", "at": 0.5},
@@ -1140,6 +1143,9 @@ def progression(job):
     p = job.get("progression")
     if not p:
         return {"skipped": "the job has no progression"}
+    sync_method = p.get("sync_method")
+    if sync_method is not None and sync_method not in ("pose", "landmarks"):
+        raise ValueError("progression.sync_method must be pose or landmarks")
     pairs = read(os.path.join(job["work"], "pairs.json"))["pairs"]
     T, R = by_key(job, "targets"), by_key(job, "references")
     by_identity = {c.get("identity"): k for side in (T, R) for k, c in side.items()}
@@ -1164,7 +1170,7 @@ def progression(job):
         base = os.path.join(folder, f"{pair['target']}-{pair['target_window']}-vs-{pair['reference']}-{pair['reference_window']}")
         steps = {}
         try:
-            spec = plan_pair(job, pair, base, media, steps)
+            spec = plan_pair(job, pair, base, media, steps, sync_method=sync_method)
         except RuntimeError as e:
             return None, str(e)
         if (steps.get("sync") or {}).get("aligned") == "contact only":
@@ -1298,6 +1304,8 @@ def progression(job):
     made = {"file": out, "edit": out[:-4] + ".edit.json", "size": [width, height], "seconds": round(seconds, 3),
             "reference": {"key": swing[0], "window": swing[1], "name": r.get("name"), "identity": r.get("identity")},
             "swings": shown, "labels": caption["result"]["lines"], "dropped": dropped, "references_tried": tried}
+    if sync_method is not None:
+        made["sync_method"] = sync_method
     with open(out[:-4] + ".json", "w") as f:
         json.dump(made, f, indent=1)
     return {"file": out, "record": out[:-4] + ".json", "swings": len(shown), "seconds": made["seconds"],
