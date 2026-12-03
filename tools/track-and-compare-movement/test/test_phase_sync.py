@@ -146,6 +146,20 @@ class ThePoseMap(unittest.TestCase):
             self.assertLessEqual(abs(M.reference_second(sync, target_at) - reference_at) * FPS, 2.0, what)
         self.assertEqual(sync["landmark_misses_frames"]["L3"], 0.0)
 
+    def test_pose_mode_reports_contact_and_largest_landmark_miss(self):
+        uneven = swing_plan(l1=5.0, top=5.2, l2=5.6, drop=6.0, contact=6.1, l4=6.4)
+        spec = self.tmp / "timing-spec.json"
+        spec.write_text(json.dumps(write_pair(self.tmp, reference_plan=uneven, reference_contact=6.1)))
+        out = self.tmp / "timing-result.json"
+        result = subprocess.run([sys.executable, str(SCRIPT), "--spec", str(spec), "--out", str(out)],
+                                check=True, capture_output=True, text=True)
+        for report in (json.loads(out.read_text()), json.loads(result.stdout)["result"]):
+            misses = report["landmark_misses_frames"]
+            self.assertEqual(report["contact_error_frames"], 0.0)
+            self.assertEqual(report["contact_error_frames"], misses["L3"])
+            self.assertGreater(max(misses.values()), 0.0)
+            self.assertEqual(report["max_phase_error_frames"], max(misses.values()))
+
     def test_every_piece_stays_within_the_speed_bounds(self):
         sync = M.phase_sync(write_pair(self.tmp))
         bounds = M.SETTINGS["min_speed"] - 1e-6, M.SETTINGS["max_speed"] + 1e-6

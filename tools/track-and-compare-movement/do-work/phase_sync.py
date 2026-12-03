@@ -45,7 +45,8 @@ OUTPUT (SYNC.json, kind phase_sync.v1):
       from/to = reference source seconds; plays_from/plays_to = output seconds from the cell's start at 1x
   "speed_ramp": [{"t": s, "speed": x}],    the same pieces as the renderer's speed envelope: t = reference seconds
                                            from the reference `in`, each speed holding until the next t
-  "landmark_misses_frames": {"L1": e, ...},  "max_phase_error_frames": the largest miss,
+  "landmark_misses_frames": {"L1": e, ...},  "max_phase_error_frames": the largest of L1..L4,
+  "contact_error_frames": the L3 miss (the refusal metric in pose mode),
   "landmark_sheet": "sheet.png" (when made),  "settings": {...}
 }
 The last line printed is {"result": ...} or {"error": ..., "refused": {...}}.
@@ -138,6 +139,7 @@ def phase_sync(spec: dict[str, Any]) -> dict[str, Any]:
     misses = landmark_misses(sync, fps)
     sync["landmark_misses_frames"] = misses
     sync["max_phase_error_frames"] = max(misses.values())
+    sync["contact_error_frames"] = misses["L3"]
     if sync["max_phase_error_frames"] > settings["refuse_above_frames"]:
         raise Refused(f"a landmark is missed by {sync['max_phase_error_frames']:.2f} output frames (refused above {settings['refuse_above_frames']})",
                       {"landmark_misses_frames": misses, "pieces": pieces})
@@ -180,8 +182,9 @@ def by_pose(spec: dict[str, Any], settings: dict[str, Any], fps: float, target: 
     }
     misses = landmark_misses(sync, fps)
     sync["landmark_misses_frames"] = misses
-    sync["max_phase_error_frames"] = misses["L3"]                # the one moment fixed by the caller
-    if misses["L3"] > settings["refuse_above_frames"]:
+    sync["max_phase_error_frames"] = max(misses.values())
+    sync["contact_error_frames"] = misses["L3"]
+    if sync["contact_error_frames"] > settings["refuse_above_frames"]:
         raise Refused(f"contact is missed by {misses['L3']:.2f} output frames", {"landmark_misses_frames": misses})
     if spec.get("sheet"):
         clips = [spec[name].get("clip") for name in ("target", "reference")]
@@ -263,6 +266,7 @@ def main() -> int:
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps({"result": {"out": args.out, "pieces": len(result["pieces"]), "max_phase_error_frames": result["max_phase_error_frames"],
+                                 "contact_error_frames": result["contact_error_frames"],
                                  "landmark_misses_frames": result["landmark_misses_frames"], "landmarks": result["landmarks"],
                                  **({"landmark_sheet": result["landmark_sheet"]} if "landmark_sheet" in result else {})}}))
     return 0

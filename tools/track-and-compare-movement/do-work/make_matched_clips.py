@@ -1266,6 +1266,7 @@ def progression(job):
                       "date": item["date"], "label": text, "motion_dist": item["pair"].get("motion_dist"),
                       "from_s": round(starts / fps, 3), "to_s": round(at_frame / fps, 3), "contact_s": round(contact, 3),
                       "max_phase_error_frames": item["steps"]["sync"].get("max_phase_error_frames"),
+                      "contact_error_frames": item["steps"]["sync"].get("contact_error_frames"),
                       "contact": item["steps"]["contact"]})
     seconds = at_frame / fps
     if p.get("seconds"):
@@ -1569,6 +1570,7 @@ def clip_facts(item, t, r):
             "sync": {"aligned": sync.get("aligned", "whole swing" if sync else None),
                      "landmark_misses_frames": sync.get("landmark_misses_frames"),
                      "max_phase_error_frames": sync.get("max_phase_error_frames"),
+                     "contact_error_frames": sync.get("contact_error_frames"),
                      **({"refused": sync["refused"]} if sync.get("refused") else {})},
             "mirrored": {"reference": flip, "target": False, "hands": hands,
                          "why": ("the reference is mirrored so both forehands travel the same way on screen "
