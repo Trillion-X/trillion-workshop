@@ -310,6 +310,52 @@ def over_moving(p, s, rules):
     return rule
 
 
+def over_region_filters(span, label):
+    """Validate masks in the composed frame and in seconds relative to this span's first displayed frame."""
+    if 'region_filters' not in span:
+        return
+    masks = span['region_filters']
+
+    def bounded(n, lo=0, hi=1):
+        return type(n) in (int, float) and lo <= n <= hi
+
+    def in_frame(x, y, w, h):
+        return bounded(x, hi=1 - w + 1e-9) and bounded(y, hi=1 - h + 1e-9)
+
+    if not isinstance(masks, list):
+        raise Refused(f'{label} region_filters must be a list')
+    for index, region in enumerate(masks):
+        name = f'{label} region_filters[{index}]'
+        if not isinstance(region, dict):
+            raise Refused(f'{name} must be an object')
+        w, h = region.get('w'), region.get('h')
+        if not (bounded(w) and w > 0 and bounded(h) and h > 0 and in_frame(region.get('x'), region.get('y'), w, h)):
+            raise Refused(f'{name} needs a positive rectangle fully inside the normalized frame')
+        effect = region.get('filter')
+        if not isinstance(effect, str) or not effect.strip() or any(c in effect for c in ';[]\r\n'):
+            raise Refused(f'{name} needs one filter chain for its rectangle')
+        if region.get('mode', 'inside') != 'inside' or 'fade' in region:
+            raise Refused(f'{name} must cover the inside rectangle for the whole span')
+        if region.get('ease') not in (None, 'linear', 'smooth', 'in', 'out'):
+            raise Refused(f'{name} has an unknown ease')
+        if 'motion' in region:
+            motion = region['motion']
+            if not (isinstance(motion, dict) and in_frame(motion.get('toX'), motion.get('toY'), w, h)
+                    and bounded(motion.get('start', 0), hi=sys.float_info.max)
+                    and bounded(motion.get('duration'), hi=sys.float_info.max) and motion['duration'] >= 0.001):
+                raise Refused(f'{name} motion needs a clip-local start, positive duration and an endpoint inside the frame')
+        if 'path' in region:
+            path = region['path']
+            previous = -1.0
+            if not isinstance(path, list) or len(path) < 2:
+                raise Refused(f'{name} path needs at least two clip-local waypoints')
+            for waypoint in path:
+                if not (isinstance(waypoint, dict) and in_frame(waypoint.get('x'), waypoint.get('y'), w, h)
+                        and bounded(waypoint.get('at'), hi=sys.float_info.max) and round(waypoint['at'], 3) > previous):
+                    raise Refused(f'{name} path needs ordered times and positions inside the frame')
+                previous = round(waypoint['at'], 3)
+
+
 def over_of(p, i, s):
     """a voiced line's over {clip, from, to?}, checked, or None when the line is over a held frame"""
     o = s.get('over')
@@ -323,6 +369,7 @@ def over_of(p, i, s):
                 or (not last and b is None):
             raise Refused(f'{p.slug}: segment {i} over needs clip, from >= 0 and (if given) to > from, and every span but the last of '
                           f'over and its then a to; it gives {json.dumps(o)}')
+        over_region_filters(x, f'{p.slug}: segment {i} over span {k}')
     return o
 
 
@@ -771,6 +818,8 @@ def pictures(p, lay, reader, work, rules):
             # (its picture is its 'over' span or a held frame), so the last edit clip with a source names it
             prev = next(c for c in reversed(clips) if c.get('source'))
             clip = next(c for c, src in srcs.items() if src == prev['source'])
+            if prev.get('region_filters'):
+                raise Refused(f'{p.slug}: segment {i} would hold a raw frame of a masked span. End the preceding beat on an unmasked shot.')
             t = prev['still']['at'] if 'still' in prev else max(prev['in'], prev['out'] - fr)
             hold = held(p, i, clip, prev['source'], t, lay['pause'][i], spans)
             hold['id'] = seg_id(i) + 'p'
@@ -787,7 +836,7 @@ def pictures(p, lay, reader, work, rules):
             for k, (o, m) in enumerate(zip(parts, counts)):
                 seg = {'id': seg_id(i) + ('' if k == 0 else chr(ord('a') + k)), 'kind': 'clip', 'source': srcs[o['clip']],
                        'in': round(o['from'], 3), 'out': round(o['from'] + m * fr, 4), 'frames': m, 'muted': True, 'reframe': FIT,
-                       'shot_match': {'group': SHOTS}}
+                       'shot_match': {'group': SHOTS}, **({'region_filters': o['region_filters']} if 'region_filters' in o else {})}
                 if p.look(o['clip']):
                     seg['grade'] = p.look(o['clip'])
                 clips.append(seg)
@@ -809,7 +858,8 @@ def pictures(p, lay, reader, work, rules):
             k2 = media.frames(o['to'] - o['from'], rules)
             k3 = n - k1 - k2
             over_seg = {'id': seg_id(i) + 'b', 'kind': 'clip', 'source': srcs[o['clip']], 'in': round(o['from'], 3), 'out': round(o['from'] + k2 * fr, 4),
-                        'frames': k2, 'muted': True, 'reframe': FIT, 'shot_match': {'group': SHOTS}}
+                        'frames': k2, 'muted': True, 'reframe': FIT, 'shot_match': {'group': SHOTS},
+                        **({'region_filters': o['region_filters']} if 'region_filters' in o else {})}
             if p.look(o['clip']):
                 over_seg['grade'] = p.look(o['clip'])
             parts = [({**seg, 'out': round(a + k1 * fr, 4), 'frames': k1}, k1), (over_seg, k2),

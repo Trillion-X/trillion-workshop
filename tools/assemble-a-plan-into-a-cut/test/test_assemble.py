@@ -424,6 +424,82 @@ class Shots(unittest.TestCase):
         self.assertEqual(media.filter_chain([{'filter': 'lut3d', 'options': {'file': '/a:b.cube'}}]), "lut3d=file='/a:b.cube'")
 
 
+class VoicedRegionFilters(unittest.TestCase):
+    @staticmethod
+    def pictures(source, over, work, tail_pause=0):
+        class TestPlan:
+            slug = 'comparison'
+            look = staticmethod(lambda _: '')
+        plan = TestPlan()
+        segment = {'kind': 'ask', 'text': 'Follow the movement', 'over': over}
+        lay = {'segs': [segment], 'piece': ['voiced_line'], 'is_clip': [False], 'srcs': {'a': str(source)},
+               'sound_only': set(), 'edge': {}, 'frames': {0: 120}, 'over': {0: cut.over_of(plan, 0, segment)}, 'pause': {}}
+        if tail_pause:
+            lay['segs'].append({'kind': 'ask', 'text': 'Keep watching', 'over': {'clip': 'a', 'from': 0}})
+            lay['over'][1] = lay['segs'][1]['over']
+            lay['piece'].append('voiced_line')
+            lay['is_clip'].append(False)
+            lay['frames'][1] = 30
+            lay['pause'][1] = tail_pause
+        rules = cut.rules_of({'rules': {'frame': {'fps': [30, 1]}}}, (96, 128))
+        clips, _, _, _ = cut.pictures(plan, lay, None, work, rules)
+        return cut.framing.with_fit(clips, rules)
+
+    def test_voiced_comparison_masks_compose_at_clip_local_times_and_leave_swing_area_unchanged(self):
+        static = {'x': 0.625, 'y': 0.0625, 'w': 0.25, 'h': 0.125, 'filter': 'negate'}
+        tracked = {'x': 0.0625, 'y': 0.0625, 'w': 0.125, 'h': 0.125, 'filter': 'negate',
+                   'path': [{'x': 0.0625, 'y': 0.0625, 'at': 0.0}, {'x': 0.375, 'y': 0.0625, 'at': 1.5}]}
+        moved = {**tracked, 'x': 0.375, 'motion': {'toX': 0.0625, 'toY': 0.0625, 'start': 0.0, 'duration': 1.5}}
+        del moved['path']
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            source = folder / 'source.mp4'
+            subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-f', 'lavfi', '-i',
+                            'color=c=0x303030:s=96x128:r=30:d=6,drawbox=x=20:y=50:w=56:h=6:color=white:t=fill',
+                            '-c:v', 'libx264', str(source)], check=True)
+            over = {'clip': 'a', 'from': 1, 'to': 3, 'region_filters': [static, tracked],
+                    'then': [{'clip': 'a', 'from': 3.5, 'region_filters': [moved]}]}
+            clips = self.pictures(source, over, folder)
+            self.assertEqual([clip['in'] for clip in clips], [1, 3.5])
+            self.assertEqual([clip['region_filters'] for clip in clips], [[static, tracked], [moved]])
+            plain = [{k: v for k, v in clip.items() if k != 'region_filters'} for clip in clips]
+            frames = {}
+            for label, segments in (('original', plain), ('masked', clips)):
+                output = folder / f'{label}.mp4'
+                media.render({'encode': {'width': 96, 'height': 128, 'fps': '30/1', 'crf': 15, 'preset': 'ultrafast'},
+                              'spine': {'segments': segments}}, output, folder / label)
+                frames[label] = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', str(output), '-pix_fmt', 'gray',
+                                                '-f', 'rawvideo', '-'], check=True, capture_output=True).stdout
+            self.assertEqual(len(frames['masked']), 120 * 96 * 128)
+            self.assertEqual(len(frames['original']), len(frames['masked']))
+            for f in range(120):
+                local = (f % 60) / 30
+                direction = min(local / 1.5, 1)
+                x = round(6 + 30 * direction) if f < 60 else round(36 - 30 * direction)
+                plain_frame, masked_frame = (frames[label][f * 96 * 128:(f + 1) * 96 * 128] for label in ('original', 'masked'))
+                self.assertGreater(masked_frame[16 * 96 + x + 6] - plain_frame[16 * 96 + x + 6], 80, f)
+                static_delta = masked_frame[16 * 96 + 72] - plain_frame[16 * 96 + 72]
+                if f < 60:
+                    self.assertGreater(static_delta, 80, (f, static_delta))
+                else:
+                    self.assertLess(abs(static_delta), 8, (f, static_delta))
+                # Allow chroma resampling and compression drift at the rectangle edges.
+                columns = [(x - 4, x + 12 + 4)]
+                if f < 60:
+                    columns.append((60 - 4, 60 + 24 + 4))
+                outside = (abs(a - b) for j, (a, b) in enumerate(zip(masked_frame, plain_frame))
+                           if not (4 <= j // 96 < 28 and any(lo <= j % 96 < hi for lo, hi in columns)))
+                self.assertLess(max(outside), 8, f)
+
+    def test_invalid_mask_and_a_hold_that_would_show_its_raw_frame_refuse(self):
+        mask = {'x': 0.625, 'y': 0.0625, 'w': 0.25, 'h': 0.125, 'filter': 'negate'}
+        over = {'clip': 'a', 'from': 1, 'region_filters': [mask]}
+        with self.assertRaisesRegex(Refused, 'fully inside the normalized frame'):
+            self.pictures('unused', {**over, 'region_filters': [{**mask, 'x': 0.9}]}, Path('.'))
+        with self.assertRaisesRegex(Refused, 'would hold a raw frame of a masked span'):
+            self.pictures('unused', over, Path('.'), tail_pause=10)
+
+
 class KeepMadeBy(unittest.TestCase):
     """The keep row is filled with the run, recipe and step that asked for the build."""
     ROW = {'argv': ['keep', {'fill': 'path'}, '--run', {'fill': 'run'}, '--recipe', {'fill': 'recipe'}, '--step', {'fill': 'step'}]}
