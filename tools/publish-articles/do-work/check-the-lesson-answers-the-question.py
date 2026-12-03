@@ -11,6 +11,10 @@ PURPOSE
     - the quoted sentence (at least 8 words) is in one of that question's own passages, word for word once case,
       spacing and punctuation are set aside.
   A pick that fails any of these exits 1, so the workflow stops before anything is written or published.
+  A pick of phrase_id "none" is the honest answer when no shortlisted question is answered by its own passages (every
+  verdict is no or covered): the run completes with no article. The program prints no_article true and the reason,
+  exits 0, and the workflow's edge to the writing steps holds on no_article, so nothing is written. A "none" that
+  names a question as a yes is refused: a yes is a chosen question.
 
 USE
   python3 -I check-the-lesson-answers-the-question.py SHORTLIST_JSON PICK_JSON
@@ -42,6 +46,18 @@ def main():
     verdicts = pick.get("verdicts") or []
     faults = []
     row = by_id.get(chosen)
+    if str(chosen).strip().lower() == "none":
+        yes = [v.get("phrase_id") for v in verdicts if isinstance(v, dict) and str(v.get("answers", "")).strip().lower() == "yes"]
+        if yes:
+            faults.append("the pick chose none but answered yes for " + ", ".join(map(str, yes)))
+        asked = [v for v in verdicts if isinstance(v, dict)]
+        covered = sum(1 for v in asked if str(v.get("answers", "")).strip().lower() == "covered")
+        reason = (f"no article: none of the {len(rows)} shortlisted questions is answered by its own lesson passages "
+                  f"({covered} already covered by a published article, {len(asked) - covered} not answered)") if rows else "no article: the shortlist is empty"
+        out = {"passed": not faults, "no_article": not faults, "reason": reason if not faults else None, "chosen": "none",
+               "quote_in": None, "verdicts": [{"phrase_id": v.get("phrase_id"), "answers": v.get("answers")} for v in asked], "faults": faults}
+        print(json.dumps(out))
+        return 0 if not faults else 1
     if row is None:
         faults.append(f"the chosen question {chosen} is not on the shortlist")
     elif not row.get("terms_found"):
@@ -73,7 +89,7 @@ def main():
             "quote_found": bool(q) and any(contains(p.get("body"), q) for p in r.get("passages") or []),
             "terms_found": r.get("terms_found") or [],
         })
-    out = {"passed": not faults, "chosen": chosen, "quote_in": quote_in, "verdicts": checked, "faults": faults}
+    out = {"passed": not faults, "no_article": False, "chosen": chosen, "quote_in": quote_in, "verdicts": checked, "faults": faults}
     print(json.dumps(out))
     return 0 if not faults else 1
 
