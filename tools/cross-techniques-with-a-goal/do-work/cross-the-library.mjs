@@ -187,7 +187,8 @@ export const askAModel = (model = {}, run) => async ({ system, examples = [], us
 export async function crossTheLibrary(input, deps = {}) {
   const { goals, vocabulary_file: vocabularyFile, cache_folder: cacheFolder } = input ?? {};
   const listOnly = input?.list_only === true;
-  const run = directSql(commandOf(input?.cli), input?.sql_reader);
+  const account = commandOf(input?.cli);
+  const run = directSql(account, input?.sql_reader);
   const read = deps.read ?? (request => readRows(request, run));
   let sources = input?.sources;
   if (!sources && input?.map?.database) {
@@ -226,7 +227,7 @@ export async function crossTheLibrary(input, deps = {}) {
       const idField = idOf(row);
       return made.row && !row[READING.stamp_field] && idField ? [{ source: { ...sources[at], pin: pinOf(sources[at]) }, id: made.id, row, idField, rawId: row[idField] }] : [];
     }));
-    const write = deps.writeRows ?? (request => writeRows(request, run));
+    const write = deps.writeRows ?? (request => writeRows(request, input?.sql_reader?.read_only ? account : run));
     const stamped = await stampRows(unstamped, { read, write });
     unstamped.forEach(item => { item.row[READING.stamp_field] = stampOf(item.row); });
     described = await describeRows({ sources: lacking, describe: input.describe }, { read, write, cacheFolder, ...(deps.describe ?? {}) });
