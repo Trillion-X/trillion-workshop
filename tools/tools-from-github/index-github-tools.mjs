@@ -58,6 +58,7 @@ export function indexRow(source, github, { classes, licence, read_on }) {
     },
     licence_class: cls.id,
     ...(source.conditions ? { licence_conditions: source.conditions } : {}),
+    capability: source.capability,
     placements: [PLACEMENT],
     provenance: {
       repository: github.html_url,

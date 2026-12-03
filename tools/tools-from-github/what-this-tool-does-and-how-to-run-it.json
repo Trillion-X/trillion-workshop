@@ -53,6 +53,16 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "transcribe speech",
+     "takes": [
+      "footage",
+      "music_track"
+     ],
+     "makes": [
+      "transcripts"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -61,7 +71,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for ggml-org/whisper.cpp",
      "read_on": "2026-12-03",
-     "stars": 55809,
+     "stars": 55812,
      "last_pushed_at": "2026-12-01T06:11:25Z",
      "default_branch": "master",
      "readme_quote": "./build/bin/whisper-cli -m models/ggml-base.en.bin -f samples/jfk.wav"
@@ -113,6 +123,16 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "transcribe speech with word times",
+     "takes": [
+      "footage",
+      "music_track"
+     ],
+     "makes": [
+      "transcripts"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -121,7 +141,7 @@
      "licence_spdx": "BSD-2-Clause",
      "licence_read_from": "GitHub's licence field for m-bain/whisperX",
      "read_on": "2026-12-03",
-     "stars": 26437,
+     "stars": 26443,
      "last_pushed_at": "2026-11-21T12:32:21Z",
      "default_branch": "main",
      "readme_quote": "whisperx path/to/audio.wav --compute_type int8 --device cpu"
@@ -172,6 +192,16 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "transcribe speech",
+     "takes": [
+      "footage",
+      "music_track"
+     ],
+     "makes": [
+      "transcripts"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -180,7 +210,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for SYSTRAN/faster-whisper",
      "read_on": "2026-12-03",
-     "stars": 27195,
+     "stars": 27196,
      "last_pushed_at": "2026-11-25T18:03:50Z",
      "default_branch": "master",
      "readme_quote": "model = WhisperModel(model_size, device=\"cpu\", compute_type=\"int8\")"
@@ -231,6 +261,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "remove a picture background",
+     "takes": [
+      "graphic"
+     ],
+     "makes": [
+      "graphic"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -239,7 +278,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for danielgatis/rembg",
      "read_on": "2026-12-03",
-     "stars": 25910,
+     "stars": 25913,
      "last_pushed_at": "2026-11-24T13:54:32Z",
      "default_branch": "main",
      "readme_quote": "rembg i path/to/input.png path/to/output.png"
@@ -291,6 +330,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "download a video or its sound from a web address",
+     "takes": [
+      "files"
+     ],
+     "makes": [
+      "footage"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -299,7 +347,7 @@
      "licence_spdx": "Unlicense",
      "licence_read_from": "GitHub's licence field for yt-dlp/yt-dlp",
      "read_on": "2026-12-03",
-     "stars": 212492,
+     "stars": 212517,
      "last_pushed_at": "2026-12-02T23:15:54Z",
      "default_branch": "master",
      "readme_quote": "yt-dlp [OPTIONS] [--] URL [URL...]"
@@ -348,6 +396,17 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:copyleft",
+    "capability": {
+     "does": "convert, trim or extract media",
+     "takes": [
+      "footage",
+      "music_track"
+     ],
+     "makes": [
+      "footage",
+      "music_track"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -356,8 +415,8 @@
      "licence_spdx": "LGPL-2.1-or-later",
      "licence_read_from": "https://raw.githubusercontent.com/FFmpeg/FFmpeg/master/LICENSE.md",
      "read_on": "2026-12-03",
-     "stars": 68757,
-     "last_pushed_at": "2026-12-02T21:49:29Z",
+     "stars": 68766,
+     "last_pushed_at": "2026-12-03T06:59:45Z",
      "default_branch": "master",
      "readme_quote": "ffmpeg is a command line toolbox to manipulate, convert and stream multimedia content."
     }
@@ -408,6 +467,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "separate vocals from music",
+     "takes": [
+      "music_track"
+     ],
+     "makes": [
+      "music_track"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -416,7 +484,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for facebookresearch/demucs",
      "read_on": "2026-12-03",
-     "stars": 10431,
+     "stars": 10432,
      "last_pushed_at": "2024-04-24T20:25:19Z",
      "default_branch": "main",
      "readme_quote": "demucs --two-stems=vocals myfile.mp3",
@@ -469,6 +537,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:copyleft",
+    "capability": {
+     "does": "speak text",
+     "takes": [
+      "instructions"
+     ],
+     "makes": [
+      "voice"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -477,7 +554,7 @@
      "licence_spdx": "GPL-3.0",
      "licence_read_from": "GitHub's licence field for OHF-Voice/piper1-gpl",
      "read_on": "2026-12-03",
-     "stars": 6500,
+     "stars": 6502,
      "last_pushed_at": "2026-12-02T21:12:09Z",
      "default_branch": "main",
      "readme_quote": "python3 -m piper -m en_US-lessac-medium -f test.wav -- 'This is a test.'"
@@ -528,6 +605,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "turn a document into text",
+     "takes": [
+      "files"
+     ],
+     "makes": [
+      "research"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -536,7 +622,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for microsoft/markitdown",
      "read_on": "2026-12-03",
-     "stars": 199545,
+     "stars": 199559,
      "last_pushed_at": "2026-12-03T04:59:30Z",
      "default_branch": "main",
      "readme_quote": "markitdown path-to-file.pdf -o document.md"
@@ -587,6 +673,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "read a document into structured text",
+     "takes": [
+      "files"
+     ],
+     "makes": [
+      "research"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -595,7 +690,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for docling-project/docling",
      "read_on": "2026-12-03",
-     "stars": 71364,
+     "stars": 71370,
      "last_pushed_at": "2026-12-02T10:52:08Z",
      "default_branch": "main",
      "readme_quote": "docling https://arxiv.org/pdf/2206.01062"
@@ -647,6 +742,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "find the cuts in a video",
+     "takes": [
+      "footage"
+     ],
+     "makes": [
+      "footage"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -655,7 +759,7 @@
      "licence_spdx": "BSD-3-Clause",
      "licence_read_from": "GitHub's licence field for Breakthrough/PySceneDetect",
      "read_on": "2026-12-03",
-     "stars": 5735,
+     "stars": 5737,
      "last_pushed_at": "2026-12-02T03:20:09Z",
      "default_branch": "main",
      "readme_quote": "scenedetect -i video.mp4 split-video"
@@ -704,6 +808,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "upscale a picture",
+     "takes": [
+      "graphic"
+     ],
+     "makes": [
+      "graphic"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -712,7 +825,7 @@
      "licence_spdx": "BSD-3-Clause",
      "licence_read_from": "GitHub's licence field for xinntao/Real-ESRGAN",
      "read_on": "2026-12-03",
-     "stars": 37861,
+     "stars": 37867,
      "last_pushed_at": "2024-08-06T13:15:18Z",
      "default_branch": "master",
      "readme_quote": "./realesrgan-ncnn-vulkan.exe -i input.jpg -o output.png -n model_name"
@@ -761,6 +874,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "read the text in a picture",
+     "takes": [
+      "graphic"
+     ],
+     "makes": [
+      "research"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -769,7 +891,7 @@
      "licence_spdx": "Apache-2.0",
      "licence_read_from": "GitHub's licence field for tesseract-ocr/tesseract",
      "read_on": "2026-12-03",
-     "stars": 77762,
+     "stars": 77767,
      "last_pushed_at": "2026-12-02T21:24:09Z",
      "default_branch": "main",
      "readme_quote": "tesseract imagename outputbase [-l lang] [--oem ocrenginemode] [--psm pagesegmode] [configfiles...]"
@@ -821,6 +943,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "make a scanned document searchable",
+     "takes": [
+      "files"
+     ],
+     "makes": [
+      "files"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -881,6 +1012,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "collect dated evidence of how a company grows",
+     "takes": [
+      "research"
+     ],
+     "makes": [
+      "research"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -889,7 +1029,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for coreyhaines31/marketingskills",
      "read_on": "2026-12-03",
-     "stars": 64060,
+     "stars": 64079,
      "last_pushed_at": "2026-12-03T01:48:50Z",
      "default_branch": "main",
      "readme_quote": "git clone https://github.com/coreyhaines31/marketingskills.git"
@@ -941,6 +1081,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "show and drive a web page in a terminal",
+     "takes": [
+      "screens"
+     ],
+     "makes": [
+      "screen_picture"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -949,7 +1098,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for zenbu-labs/terminal-browser",
      "read_on": "2026-12-03",
-     "stars": 5166,
+     "stars": 5169,
      "last_pushed_at": "2026-12-03T03:50:32Z",
      "default_branch": "main",
      "readme_quote": "terminal-browser open <url> # opens the browser at a url"
@@ -1003,6 +1152,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "find and clear what fills a disk",
+     "takes": [
+      "files"
+     ],
+     "makes": [
+      "files"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1011,7 +1169,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for govijr/fix-storage",
      "read_on": "2026-12-03",
-     "stars": 380,
+     "stars": 381,
      "last_pushed_at": "2026-12-02T01:17:22Z",
      "default_branch": "main",
      "readme_quote": "npm install && npm start"
@@ -1065,6 +1223,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "run a separate virtual Mac an AI can control",
+     "takes": [
+      "computers"
+     ],
+     "makes": [
+      "screen_picture"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1073,7 +1240,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for govijr/terminal-mac",
      "read_on": "2026-12-03",
-     "stars": 3030,
+     "stars": 3033,
      "last_pushed_at": "2026-11-27T07:40:08Z",
      "default_branch": "main",
      "readme_quote": "terminal-mac up work                  # another virtual Mac"
@@ -1128,6 +1295,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "show and drive an iPhone simulator",
+     "takes": [
+      "computers"
+     ],
+     "makes": [
+      "screen_picture"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1187,6 +1363,16 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:copyleft",
+    "capability": {
+     "does": "download images and videos of a public profile",
+     "takes": [
+      "files"
+     ],
+     "makes": [
+      "footage",
+      "graphic"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1195,7 +1381,7 @@
      "licence_spdx": "GPL-2.0",
      "licence_read_from": "GitHub's licence field for mikf/gallery-dl",
      "read_on": "2026-12-03",
-     "stars": 20735,
+     "stars": 20738,
      "last_pushed_at": "2026-12-01T19:11:10Z",
      "default_branch": "master",
      "readme_quote": "gallery-dl [OPTIONS]... URLS..."
@@ -1247,6 +1433,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "generate a short video from a prompt",
+     "takes": [
+      "instructions"
+     ],
+     "makes": [
+      "footage"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1307,6 +1502,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "generate a picture from a prompt",
+     "takes": [
+      "instructions"
+     ],
+     "makes": [
+      "graphic"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1380,6 +1584,16 @@
      "Demo films, posters and stills: CC BY 4.0 with credit 'Lemo-Opuscar by Lemomo (LemoLab)'. Excluded from every licence: six narration tracks, the character Clawd, third-party interfaces and marks, and third-party footage, music and maps.",
      "Any other commercial use of the docs (selling them, or putting them into a product or service run for commercial advantage, paid or not) needs a commercial licence from the maker."
     ],
+    "capability": {
+     "does": "make a film in code in a named style",
+     "takes": [
+      "motion_template",
+      "instructions"
+     ],
+     "makes": [
+      "render"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1388,7 +1602,7 @@
      "licence_spdx": "NOASSERTION",
      "licence_read_from": "https://raw.githubusercontent.com/lemomo-ai/lemo-opuscar/main/LICENSE",
      "read_on": "2026-12-03",
-     "stars": 24409,
+     "stars": 24473,
      "last_pushed_at": "2026-11-26T09:48:06Z",
      "default_branch": "main",
      "readme_quote": "Make a film in the Neon Tubes style about the coffee farm my family runs."
@@ -1444,6 +1658,15 @@
     "licence_conditions": [
      "MIT. Usable, including commercially; LaTeX and ffmpeg are separate installs with their own licences."
     ],
+    "capability": {
+     "does": "render an explainer animation from code",
+     "takes": [
+      "instructions"
+     ],
+     "makes": [
+      "render"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1452,7 +1675,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for ManimCommunity/manim",
      "read_on": "2026-12-03",
-     "stars": 43287,
+     "stars": 43295,
      "last_pushed_at": "2026-11-30T10:10:34Z",
      "default_branch": "main",
      "readme_quote": "manim -p -ql example.py SquareToCircle"
@@ -1504,6 +1727,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "render a pixel-art effect",
+     "takes": [
+      "motion_template"
+     ],
+     "makes": [
+      "overlay"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1512,7 +1744,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for patch-gg/pixelfx",
      "read_on": "2026-12-03",
-     "stars": 10697,
+     "stars": 10731,
      "last_pushed_at": "2026-11-13T08:43:39Z",
      "default_branch": "main",
      "readme_quote": "node tools/render.mjs fire/torch --gif --opts '{\"palette\": [\"#102\",\"#215\",\"#43a\",\"#8cf\",\"#cff\",\"#fff\"]}'"
@@ -1563,6 +1795,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "find the beats of a song",
+     "takes": [
+      "music_track"
+     ],
+     "makes": [
+      "research"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1571,7 +1812,7 @@
      "licence_spdx": "ISC",
      "licence_read_from": "GitHub's licence field for librosa/librosa",
      "read_on": "2026-12-03",
-     "stars": 9374,
+     "stars": 9386,
      "last_pushed_at": "2026-12-02T19:32:08Z",
      "default_branch": "main",
      "readme_quote": "import librosa"
@@ -1631,6 +1872,16 @@
      "Rendering uses Remotion, which has its own licence (README: \"free for individuals and small teams, companies may need a paid license\"). Check Remotion's licence before commercial rendering.",
      "Freesound audio and background music keep each file's own licence (README 'License')."
     ],
+    "capability": {
+     "does": "make a promo or explainer from named shot recipes",
+     "takes": [
+      "motion_template",
+      "instructions"
+     ],
+     "makes": [
+      "render"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1639,7 +1890,7 @@
      "licence_spdx": "Apache-2.0",
      "licence_read_from": "GitHub's licence field for Vincentwei1021/video-shotcraft",
      "read_on": "2026-12-03",
-     "stars": 24362,
+     "stars": 24403,
      "last_pushed_at": "2026-12-02T08:39:53Z",
      "default_branch": "main",
      "readme_quote": "Use video-shotcraft to make a promo for my product."
@@ -1696,6 +1947,15 @@
     "licence_conditions": [
      "GPL-3.0. Run it only as its own separate program (uvx mcp-for-blender). Never copy or link its code into Workshop or any other source; Blender's own licence is separate."
     ],
+    "capability": {
+     "does": "build and render a 3D scene",
+     "takes": [
+      "instructions"
+     ],
+     "makes": [
+      "render"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1704,7 +1964,7 @@
      "licence_spdx": "GPL-3.0",
      "licence_read_from": "GitHub's licence field for ahujasid/mcp-for-blender",
      "read_on": "2026-12-03",
-     "stars": 36877,
+     "stars": 36908,
      "last_pushed_at": "2026-12-03T03:16:40Z",
      "default_branch": "main",
      "readme_quote": "claude mcp add blender uvx mcp-for-blender"
@@ -1756,6 +2016,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "add physics to a 3D scene",
+     "takes": [
+      "instructions"
+     ],
+     "makes": [
+      "render"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1764,7 +2033,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for pmndrs/react-three-rapier",
      "read_on": "2026-12-03",
-     "stars": 1886,
+     "stars": 1895,
      "last_pushed_at": "2026-10-12T05:06:24Z",
      "default_branch": "main",
      "readme_quote": "import { Physics, RigidBody, CuboidCollider } from \"@react-three/rapier\";"
@@ -1820,6 +2089,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "search files by what is in them",
+     "takes": [
+      "files"
+     ],
+     "makes": [
+      "research"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1878,6 +2156,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "put an agent inside an app screen",
+     "takes": [
+      "screens"
+     ],
+     "makes": [
+      "screens"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1939,6 +2226,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "make a finished video from a description",
+     "takes": [
+      "instructions"
+     ],
+     "makes": [
+      "render"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1999,6 +2295,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "art-direct a design",
+     "takes": [
+      "instructions"
+     ],
+     "makes": [
+      "screens"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -2007,7 +2312,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for Leonxlnx/taste-skill",
      "read_on": "2026-12-03",
-     "stars": 124836,
+     "stars": 124892,
      "last_pushed_at": "2026-11-26T23:58:12Z",
      "default_branch": "main",
      "readme_quote": "npx skills add https://github.com/Leonxlnx/taste-skill --skill \"design-taste-frontend\""
@@ -2060,6 +2365,16 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "make beat-matched transition edits",
+     "takes": [
+      "footage",
+      "music_track"
+     ],
+     "makes": [
+      "render"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -2120,6 +2435,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "connect an agent to a front end",
+     "takes": [
+      "screens"
+     ],
+     "makes": [
+      "screens"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -2128,7 +2452,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for ag-ui-protocol/ag-ui",
      "read_on": "2026-12-03",
-     "stars": 22512,
+     "stars": 22518,
      "last_pushed_at": "2026-12-03T00:09:04Z",
      "default_branch": "main",
      "readme_quote": "npx create-ag-ui-app@latest"
@@ -2184,6 +2508,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "cut a long video into short captioned clips",
+     "takes": [
+      "footage"
+     ],
+     "makes": [
+      "footage"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -2245,6 +2578,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "map what a code change touches",
+     "takes": [
+      "files"
+     ],
+     "makes": [
+      "research"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -2253,7 +2595,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for coldteadotai/pr-lens",
      "read_on": "2026-12-03",
-     "stars": 2462,
+     "stars": 2463,
      "last_pushed_at": "2026-11-24T08:39:42Z",
      "default_branch": "main",
      "readme_quote": "npx @coldtea/pr-lens-cli analyze --base origin/main"
@@ -2305,6 +2647,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "rewrite text in simplified technical English",
+     "takes": [
+      "instructions"
+     ],
+     "makes": [
+      "instructions"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -2313,7 +2664,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for danyuchn/asd-ste100-skill",
      "read_on": "2026-12-03",
-     "stars": 7089,
+     "stars": 7092,
      "last_pushed_at": "2026-11-30T11:17:37Z",
      "default_branch": "master",
      "readme_quote": "npx skills add danyuchn/asd-ste100-skill"
@@ -2372,6 +2723,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "edit a short or long video with captions, b-roll and score",
+     "takes": [
+      "footage"
+     ],
+     "makes": [
+      "render"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -2431,6 +2791,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "show an animated ASCII art piece",
+     "takes": [
+      "motion_template"
+     ],
+     "makes": [
+      "overlay"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -2439,7 +2808,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for kailashsr38/ascii-magic-art",
      "read_on": "2026-12-03",
-     "stars": 535,
+     "stars": 536,
      "last_pushed_at": "2026-10-26T19:25:50Z",
      "default_branch": "main",
      "readme_quote": "npx ascii-magic-art prompt matrix-rain"
@@ -2490,6 +2859,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "add calm-motion interface components",
+     "takes": [
+      "screens"
+     ],
+     "makes": [
+      "screens"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -2549,6 +2927,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "compare two pictures",
+     "takes": [
+      "graphic"
+     ],
+     "makes": [
+      "research"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -2557,7 +2944,7 @@
      "licence_spdx": "ISC",
      "licence_read_from": "GitHub's licence field for mapbox/pixelmatch",
      "read_on": "2026-12-03",
-     "stars": 7042,
+     "stars": 7043,
      "last_pushed_at": "2026-11-24T16:22:10Z",
      "default_branch": "main",
      "readme_quote": "const numDiffPixels = pixelmatch(img1, img2, diff, 800, 600, {threshold: 0.1});"
@@ -2609,6 +2996,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "write down the notes of a song",
+     "takes": [
+      "music_track"
+     ],
+     "makes": [
+      "music_track"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -2617,7 +3013,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for muscriptor/muscriptor",
      "read_on": "2026-12-03",
-     "stars": 2068,
+     "stars": 2069,
      "last_pushed_at": "2026-11-29T10:57:27Z",
      "default_branch": "main",
      "readme_quote": "uvx muscriptor transcribe path/to/audio_file.wav"
@@ -2668,6 +3064,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "draw a diagram",
+     "takes": [
+      "instructions"
+     ],
+     "makes": [
+      "graphic"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -2676,7 +3081,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "https://raw.githubusercontent.com/obsidianmd/pele/main/LICENSE",
      "read_on": "2026-12-03",
-     "stars": 4962,
+     "stars": 4965,
      "last_pushed_at": "2026-10-31T00:21:43Z",
      "default_branch": "main",
      "readme_quote": "import { render } from 'pele';"
@@ -2727,6 +3132,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "read a book about Postgres",
+     "takes": [
+      "instructions"
+     ],
+     "makes": [
+      "research"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -2787,6 +3201,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "run a SQL query",
+     "takes": [
+      "instructions"
+     ],
+     "makes": [
+      "research"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -2846,6 +3269,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "give an agent read-only database insight",
+     "takes": [
+      "databases"
+     ],
+     "makes": [
+      "research"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -2904,6 +3336,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "build a small design app",
+     "takes": [
+      "instructions"
+     ],
+     "makes": [
+      "screens"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -2912,7 +3353,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for pixel-point/toolcraft",
      "read_on": "2026-12-03",
-     "stars": 1233,
+     "stars": 1234,
      "last_pushed_at": "2026-11-30T11:32:37Z",
      "default_branch": "main",
      "readme_quote": "npx @pixel-point/toolcraft create"
@@ -2966,6 +3407,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "loop an agent until a requirements list is done",
+     "takes": [
+      "tasks"
+     ],
+     "makes": [
+      "tasks"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -2974,7 +3424,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for snarktank/ralph",
      "read_on": "2026-12-03",
-     "stars": 22395,
+     "stars": 22396,
      "last_pushed_at": "2026-02-02T01:46:21Z",
      "default_branch": "main",
      "readme_quote": "cp /path/to/ralph/ralph.sh scripts/ralph/"
@@ -3025,6 +3475,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "let an AI use a computer in a sandbox",
+     "takes": [
+      "computers"
+     ],
+     "makes": [
+      "screen_picture"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -3033,8 +3492,8 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for trycua/cua",
      "read_on": "2026-12-03",
-     "stars": 33834,
-     "last_pushed_at": "2026-12-03T04:28:13Z",
+     "stars": 33875,
+     "last_pushed_at": "2026-12-03T06:30:33Z",
      "default_branch": "main",
      "readme_quote": "curl -fsSL https://cua.ai/install.sh | sh"
     }
@@ -3084,6 +3543,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "capability": {
+     "does": "draw a diagram",
+     "takes": [
+      "instructions"
+     ],
+     "makes": [
+      "graphic"
+     ]
+    },
     "placements": [
      "placement:caller-sandbox"
     ],

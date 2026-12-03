@@ -44,3 +44,11 @@ test('a copyleft licence is never in the permissive class, and a row under one i
   for (const place of ['placement:public-web-address', 'placement:hosted-sites', 'placement:this-worker']) assert.ok(!copyleft.allowed_placements.includes(place), `${place} would link copyleft code into served source`);
   for (const row of rows.filter(item => /GPL/.test(item.provenance.licence_spdx))) assert.equal(row.licence_class, 'licence:copyleft', row.id);
 });
+
+test('every row says its capability (what it does, the kinds it takes and the kinds it makes), so a step that needs one finds the tool by that fact', () => {
+  for (const row of rows) {
+    const { does, takes, makes } = row.capability ?? {};
+    assert.ok(typeof does === 'string' && does.length > 3, `${row.id} says what it does`);
+    for (const list of [takes, makes]) assert.ok(Array.isArray(list) && list.length > 0 && list.every(kind => /^[a-z_]+$/.test(kind)), `${row.id} names the kinds it takes and makes in the words where_each_kind_lives uses`);
+  }
+});
