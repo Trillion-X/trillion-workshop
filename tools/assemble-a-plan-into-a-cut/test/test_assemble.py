@@ -1308,13 +1308,54 @@ class World(unittest.TestCase):
         devices = {'credit': {'event': {'type': 'pill', 'id': {'fill': 'id'}, 'text': {'fill': 'text'}, 'at': {'fill': 'at'},
                                         'out': {'fill': 'out'}, 'fade_s': 0.25}}}
         spans = [{'clip': 'a', 'from': 0.0, 'to': 2.9, 'credit': 'Made-up clay practice'}, {'clip': 'b', 'from': 5.0}]
-        (e,) = cut.credits(devices, spans, 4.0, 0)
+        windows = list(zip(spans, (2.9, 1.1)))
+        (e,) = cut.credits(devices, windows, 0)
         self.assertEqual((e['at'], e['fade_s']), (0.0, 0.25))
         self.assertLessEqual(e['out'] + e['fade_s'], 2.9 + 1e-6, 'fully gone by 2.9 s, the line\'s tail notwithstanding')
         self.assertAlmostEqual(e['out'] + e['fade_s'], 2.9, delta=0.001)
         devices['credit']['event'].pop('fade_s')
-        (e,) = cut.credits(devices, spans, 4.0, 0)
+        (e,) = cut.credits(devices, windows, 0)
         self.assertEqual((e['fade_s'], e['out']), (0.2, 2.7), 'the renderer\'s own fade when the device names none')
+
+    def test_credit_continues_only_over_a_hold_of_its_actual_last_picture(self):
+        from types import SimpleNamespace
+
+        rules = cut.rules_of({'rules': {'frame': {'fps': [30, 1]}}}, (640, 360))
+        fr = 1 / 30
+        credit = {'clip': 'reference', 'from': 5.0, 'credit': 'Made-up clay practice'}
+        original = {'clip': 'original', 'from': 9.0}
+        devices = {'credit': {'event': {'type': 'pill', 'id': {'fill': 'id'}, 'text': {'fill': 'text'},
+                                        'at': {'fill': 'at'}, 'out': {'fill': 'out'}}}}
+        renderer = graphics.Renderer(fake_renderer_row(), rules)
+        cut_at = fr
+
+        def plan_pictures(o):
+            lay = {'segs': [{'kind': 'voiced'}, {'kind': 'said', 'clip': 'original', 'from': 3.0, 'to': 4.0}],
+                   'piece': ['voiced_line', 'clip'], 'is_clip': [False, True],
+                   'srcs': {'reference': 'source-reference', 'original': 'source-original'}, 'sound_only': (),
+                   'edge': {1: (0, 0, 0, 0)}, 'over': {0: o}, 'frames': [187, 30], 'pause': {1: 6}}
+            clips, _, _, _ = cut.pictures(SimpleNamespace(look=lambda _: ''), lay, None, Path(self.tmp.name), rules)
+            return lay, clips
+
+        def times(lay, clips):
+            windows = cut.picture_credit_windows(lay['over'], clips, fr)
+            (e,) = renderer.prefixed(cut.credits(devices, windows[0], 0, cut_at), cut_at, 'voiced')
+            return e['at'], round(e['out'] + e['fade_s'], 3)
+
+        lay, clips = plan_pictures(credit)
+        self.assertEqual([(c['id'], c['source'], c['frames']) for c in clips[0:2]],
+                         [('00', 'source-reference', 187), ('01p', 'source-reference', 6)])
+        self.assertEqual(times(lay, clips), (0.033, 6.466))
+        clips[1] = {**clips[1], 'source': 'source-original'}
+        self.assertEqual(times(lay, clips), (0.033, 6.266))
+
+        lay, clips = plan_pictures({**credit, 'to': 6.021, 'then': [original]})
+        self.assertEqual((clips[0]['frames'], clips[2]['source']), (31, 'source-original'))
+        self.assertEqual(times(lay, clips), (0.033, 1.066))
+
+        lay, clips = plan_pictures({**original, 'to': 10.021, 'then': [credit]})
+        self.assertEqual((clips[0]['frames'], clips[2]['source']), (31, 'source-reference'))
+        self.assertEqual(times(lay, clips), (1.066, 6.466))
 
     def test_8a_a_voiced_line_plays_over_several_spans_each_with_its_own_sound_and_credit(self):
         req = self.moving('then', {'clip': 'take-one', 'from': 3.0, 'to': 4.0, 'credit': 'Made-up footage, credited',

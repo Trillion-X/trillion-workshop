@@ -752,6 +752,14 @@ def seg_id(i):
     return f'{i:02d}'
 
 
+def over_clip_id(i, k):
+    return seg_id(i) + ('' if k == 0 else chr(ord('a') + k))
+
+
+def last_picture_second(clip, fr):
+    return clip['still']['at'] if 'still' in clip else max(clip['in'], clip['out'] - fr)
+
+
 def shot_of(spans, clip, t):
     """the recorded span whose shot match a held frame of clip at source second t takes: the span of that clip holding t, else
     the nearest one (None when the clip has no recorded span in the cut)"""
@@ -822,7 +830,7 @@ def pictures(p, lay, reader, work, rules):
             clip = next(c for c, src in srcs.items() if src == prev['source'])
             if prev.get('region_filters'):
                 raise Refused(f'{p.slug}: segment {i} would hold a raw frame of a masked span. End the preceding beat on an unmasked shot.')
-            t = prev['still']['at'] if 'still' in prev else max(prev['in'], prev['out'] - fr)
+            t = last_picture_second(prev, fr)
             hold = held(p, i, clip, prev['source'], t, lay['pause'][i], spans)
             hold['id'] = seg_id(i) + 'p'
             clips.append(hold)
@@ -836,7 +844,7 @@ def pictures(p, lay, reader, work, rules):
             counts = [media.frames(x['to'] - x['from'], rules) for x in parts[:-1]]
             counts.append(n - sum(counts))
             for k, (o, m) in enumerate(zip(parts, counts)):
-                seg = {'id': seg_id(i) + ('' if k == 0 else chr(ord('a') + k)), 'kind': 'clip', 'source': srcs[o['clip']],
+                seg = {'id': over_clip_id(i, k), 'kind': 'clip', 'source': srcs[o['clip']],
                        'in': round(o['from'], 3), 'out': round(o['from'] + m * fr, 4), 'frames': m, 'muted': True, 'reframe': FIT,
                        'shot_match': {'group': SHOTS}, **({'region_filters': o['region_filters']} if 'region_filters' in o else {})}
                 if p.look(o['clip']):
@@ -1057,6 +1065,7 @@ def build(req, plan_file, make=True):
                       if f == srcs[segs[i]['clip']] else (f, first)) for i, (f, first) in heard_from.items()}
     chain = {c: media.fitted(p.look(c), rules) for c in srcs}
     clips, transitions, holds, stills = pictures(p, lay, reader, work, rules)
+    credited_windows = picture_credit_windows(lay['over'], clips, fr)
     took('pictures')
     clips = framing.with_fit(clips, rules)
     ident = {srcs[c]: p.source(c) for c in srcs}
@@ -1150,7 +1159,9 @@ def build(req, plan_file, make=True):
             line_ids = g.line_ids(style)
             caps += renderer.prefixed([e for e in ev if e.get('id') in line_ids], t_start, sid)
             if o:
-                ev = ev + credits(devices, spans_of(o), dur, i)
+                credit_events = credits(devices, credited_windows[i], i, t_start)
+                ev += credit_events
+                ov = max([ov] + [e['out'] + e['fade_s'] for e in credit_events])
             specs.append((t_start, sid, ev, graphics.voiced_spec(g, sid, ov, ev, dur)))
             # a voiced line is brought to the same level as a recorded span, so the master only trims (a line at its own level, 4 LU
             # under the spans, held the master's gain down to what its peaks allowed)
@@ -1428,14 +1439,31 @@ def card_of(p, s):
     return text, c
 
 
-def credits(devices, spans, dur, i):
+def picture_credit_windows(over, clips, fr):
+    """Credit windows follow frame-rounded edit clips and any hold of the final clip's last picture."""
+    by_id = {clip['id']: clip for clip in clips}
+    windows = {}
+    for i, o in over.items():
+        parts = spans_of(o)
+        shown = [by_id[over_clip_id(i, k)] for k in range(len(parts))]
+        frames = [clip['frames'] for clip in shown]
+        last = shown[-1]
+        pause = by_id.get(seg_id(i + 1) + 'p')
+        if (pause and pause.get('source') == last['source']
+                and pause.get('still', {}).get('at') == round(last_picture_second(last, fr), 3)):
+            frames[-1] += pause['frames']
+        windows[i] = [(part, count * fr) for part, count in zip(parts, frames)]
+    return windows
+
+
+def credits(devices, windows, i, cut_at=0.0):
     """the on-screen credit of each span over which a voiced line plays that names one (credit: its words), drawn from the devices'
     credit event over that span's seconds (third-party footage shown under a grant that asks for a credit). A credit is seen only
     over its own clip: the renderer keeps an event fading for fade_s after its out, so out is the clip's end less the fade (its
     fade_s written on the event, the renderer's 0.2 when the device names none), and the voiced line's tail never carries it into
     the next clip"""
     out, at = [], 0.0
-    for k, (o, secs) in enumerate(zip(spans, span_seconds(spans, dur))):
+    for k, (o, secs) in enumerate(windows):
         if o.get('credit'):
             if 'credit' not in devices:
                 raise Refused(f"segment {i}: a span over {o['clip']} names a credit, and the devices hold no credit event to draw it")
@@ -1443,7 +1471,9 @@ def credits(devices, spans, dur, i):
                                   devices['credit']['event'].get('why'), devices['credit'].get('why'), o.get('why'))
             fade = min(float(e.get('fade_s', CREDIT_FADE_S)), secs / 2)
             e['fade_s'] = round(fade, 3)
-            e['out'] = round(max(e['at'], at + secs - fade), 3)
+            # The renderer moves each event to the cut clock at millisecond precision. Round the fade end down on that clock.
+            cut_end = math.floor((cut_at + at + secs) * 1000 + 1e-7) / 1000
+            e['out'] = round(max(e['at'], cut_end - cut_at - e['fade_s']), 6)
             out.append(e)
         at += secs
     return out
