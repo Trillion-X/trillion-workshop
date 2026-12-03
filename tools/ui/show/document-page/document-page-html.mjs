@@ -583,7 +583,7 @@ const CHEVRON = [['path', { d: 'm6 9 6 6 6-6' }]];
 function brandHtml(brand, className, markClass) {
   const wordmark = !safeHref(brand?.image) && brand?.text_style === 'wordmark' ? ' data-brand-text="wordmark"' : '';
   const mark = safeHref(brand?.image)
-    ? `<img class="${markClass}" src="${escapeHtml(brand.image)}" alt="${escapeHtml(brand?.name ?? '')}" width="${Number(brand?.width) || 120}" height="${Number(brand?.height) || 28}"/>`
+    ? `<img class="${markClass}" src="${escapeHtml(brand.image)}" alt="${escapeHtml(brand.alt ?? brand.name ?? '')}" width="${Number(brand?.width) || 120}" height="${Number(brand?.height) || 28}"/>`
     : escapeHtml(brand?.name ?? '');
   return `<a class="${className}"${wordmark} href="${escapeHtml(safeHref(brand?.href) ?? '/')}">${mark}</a>`;
 }
@@ -614,19 +614,33 @@ function navMenuHtml(entry, icons) {
 /**
  * The page's header: the brand and the site's top navigation, drawn from the nav DATA read by
  * `siteNavEntries` (the same reading the React `SiteNav` draws from), so every page shows the same
- * items. header: { brand: {name, image, href, width, height, text_style?: 'wordmark'}, nav, icons: {name: nodes}, toggle_label }
+ * items. header: { brand: {name, image, alt, href, width, height, text_style?: 'wordmark'}, nav, icons: {name: nodes}, toggle_label, button_face }
+ * Set button_face when the page loads the shared Button face stylesheet; callers without the stylesheet use plain controls.
  */
 function headerHtml(header) {
   const entries = siteNavEntries(header?.nav);
   const items = entries.items.map((entry) => (entry.menu ? navMenuHtml(entry, header.icons)
     : `<li class="site-nav__item">${navLinkHtml(entry.label, entry.href, 'site-nav__link')}</li>`)).join('');
-  const actions = entries.actions.map((action) => navLinkHtml(action.label, action.href, `site-nav__action${action.primary ? ' site-nav__action--primary' : ''}`)).join('');
+  const sharedFaces = header?.button_face === true;
+  const actions = entries.actions.map((action) => {
+    if (!sharedFaces) return navLinkHtml(action.label, action.href, `site-nav__action${action.primary ? ' site-nav__action--primary' : ''}`);
+    const href = safeHref(action.href);
+    const variant = action.primary ? 'primary' : 'secondary';
+    return href ? `<a class="${buttonClass({ variant })}" data-button-face="${variant}" href="${escapeHtml(href)}" data-nav-item="${escapeHtml(href)}">${escapeHtml(action.label)}</a>` : '';
+  }).join('');
+  const menuClass = sharedFaces ? `site-nav__toggle ${buttonClass({ variant: 'secondary' })}` : 'site-nav__toggle';
+  const menuFace = sharedFaces ? ' data-button-face="secondary"' : '';
   const panel = items || actions
-    ? `<button class="site-nav__toggle" type="button" aria-expanded="false" aria-controls="site-nav-panel">${escapeHtml(textOrNull(header?.toggle_label) ?? 'Menu')}</button>`
+    ? `<button class="${menuClass}"${menuFace} type="button" aria-expanded="false" aria-controls="site-nav-panel">${escapeHtml(textOrNull(header?.toggle_label) ?? 'Menu')}</button>`
       + `<nav class="site-nav__panel" id="site-nav-panel" aria-label="${escapeHtml(entries.label)}"><ul class="site-nav__list">${items}</ul>`
       + (actions ? `<div class="site-nav__actions">${actions}</div>` : '') + '</nav>'
     : '';
-  return `<header class="site-nav" data-site-nav><div class="site-nav__bar">${brandHtml(header?.brand, 'site-nav__brand', 'site-nav__brand-mark')}${panel}</div></header>`;
+  const brand = header?.brand;
+  const dimensions = [Number(brand?.width), Number(brand?.height)];
+  const imageClass = dimensions.every(value => Number.isFinite(value) && value > 0)
+    ? 'site-nav__brand-image'
+    : 'site-nav__brand-mark';
+  return `<header class="site-nav" data-site-nav><div class="site-nav__bar">${brandHtml(brand, 'site-nav__brand', imageClass)}${panel}</div></header>`;
 }
 
 // The footer: the shared site footer (../site-footer), read from the same DATA the React SiteFooter reads: a brand block

@@ -18,6 +18,26 @@ const articleSite = (row = published, options = {}) => site({
 });
 const pageOf = async (handler, path) => (await handler.handle(new Request(`https://example.test${path}`))).text();
 
+test('a sized nav image wears the same class and dimensions as the React site nav, while a mark without dimensions keeps its face', async () => {
+  const image = { name: 'Example', image: '/mark.png' };
+  const explicit = await pageOf(site({ header: { brand: { ...image, width: 44, height: 44 } } }), '/articles');
+  assert.match(explicit, /<img class="site-nav__brand-image" src="\/mark\.png" alt="Example" width="44" height="44"\/>/);
+  const fallback = await pageOf(site({ header: { brand: image } }), '/articles');
+  assert.match(fallback, /<img class="site-nav__brand-mark" src="\/mark\.png"/);
+});
+
+test('document nav uses shared Button faces when the document carries the face sheet', async () => {
+  const nav = { label: 'Main', items: [], actions: [{ label: 'Join', href: '/join', primary: true }, { label: 'Sign in', href: '/sign-in' }] };
+  const html = await pageOf(site({ header: { nav, button_face: true }, stylesheets: ['/button.css'] }), '/articles');
+  assert.match(html, /<button[^>]*site-nav__toggle[^>]*data-button-face="secondary"[^>]*>Menu<\/button>/);
+  assert.match(html, /<a[^>]*data-button-face="primary"[^>]*href="\/join"[^>]*>Join<\/a>/);
+  assert.match(html, /<a[^>]*data-button-face="secondary"[^>]*href="\/sign-in"[^>]*>Sign in<\/a>/);
+
+  const plain = await pageOf(site({ header: { nav } }), '/articles');
+  assert.match(plain, /<button class="site-nav__toggle" type="button"/);
+  assert.match(plain, /<a class="site-nav__action site-nav__action--primary" href="\/join"/);
+});
+
 test('an article body is markdown drawn by document-page: raw HTML in a row is shown as text, never written as a tag', async () => {
   const html = await pageOf(articleSite({ ...published, body_markdown: '# Hi <img src=x onerror=alert(1)>\n\nSome "text" & more' }), '/articles/a-guide');
   assert.ok(!html.includes('<img src=x'));
