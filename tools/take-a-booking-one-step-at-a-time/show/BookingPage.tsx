@@ -79,6 +79,8 @@ export type BookingPageProps = {
   after_href?: string | null;
   /** Where someone who already started signs in to go on (`words.welcome_link` under the welcome); none draws no link. */
   continue_href?: string | null;
+  /** Let this host's confirmation screen call book.cancel. The host provides its own words. */
+  cancel_booking?: boolean;
 };
 
 const WORDS: BookingWords = {
@@ -102,6 +104,7 @@ const WORDS: BookingWords = {
 type Next = AskedNext & { kind: 'email' | 'question' | 'slot' | 'confirm' };
 type Resumable = { attemptId: string; next: Next; slot?: Slot | null; answered?: Reviewed[] };
 type Started = { attemptId?: string; next?: Next; form?: Definition; resumable?: Resumable };
+type Booked = { kind: 'booked'; bookingId?: string; meetingLink: string | null; slot: Slot };
 type Screen =
   | { kind: 'welcome' }
   | { kind: 'email' }
@@ -110,7 +113,9 @@ type Screen =
   | { kind: 'review' }
   | { kind: 'time' }
   | { kind: 'confirm'; slot: Slot }
-  | { kind: 'booked'; meetingLink: string | null; slot: Slot };
+  | Booked
+  | { kind: 'cancel-confirm'; booking: Booked; bookingId: string }
+  | { kind: 'cancelled' };
 
 const fill = (words: string, values: Record<string, unknown>) => words.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
 const formatter = (timezone: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { timeZone: timezone, ...options });
@@ -145,9 +150,10 @@ function When({ slot, timezone, to }: { slot: Slot; timezone: string; to: string
   );
 }
 
-export function View({ page, title, timezone, duration_minutes, questions, words: given, api_base = '/target', after_href = null, continue_href = null }: BookingPageProps) {
+export function View({ page, title, timezone, duration_minutes, questions, words: given, api_base = '/target', after_href = null, continue_href = null, cancel_booking = false }: BookingPageProps) {
   const words = { ...WORDS, ...given };
   const [screen, setScreen] = useState<Screen>({ kind: 'welcome' });
+  const canCancel = cancel_booking && [words.cancel_booking, words.cancel_title, words.cancel_lead, words.keep_booking, words.cancelled_title].every(Boolean);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [value, setValue] = useState('');
   const [answer, setAnswer] = useState<Answer>(null);
@@ -306,8 +312,8 @@ export function View({ page, title, timezone, duration_minutes, questions, words
   // The booking is made, or refused: a time no longer open goes back to the times read again; any other refusal stays here.
   const book = (slot: Slot) => run(async () => {
     try {
-      const booked = await call<{ meetingLink: string | null }>(api_base, 'book.confirm', words.failed, { attemptId: attempt.current });
-      setScreen({ kind: 'booked', meetingLink: booked.meetingLink, slot });
+      const booked = await call<{ bookingId?: string; meetingLink: string | null }>(api_base, 'book.confirm', words.failed, { attemptId: attempt.current });
+      setScreen({ kind: 'booked', bookingId: booked.bookingId, meetingLink: booked.meetingLink, slot });
     } catch (caught) {
       const message = caught instanceof Error && caught.message ? caught.message : words.failed;
       const open = await openTimesAfterRefusal(readTimes, slots);
@@ -316,6 +322,11 @@ export function View({ page, title, timezone, duration_minutes, questions, words
       setScreen({ kind: 'time' });
       throw new Error(message);
     }
+  });
+  const cancel = (bookingId: string) => run(async () => {
+    const result = await call<{ status: string; bookingId: string }>(api_base, 'book.cancel', words.failed, { attemptId: attempt.current, bookingId });
+    if (result.status !== 'cancelled' || result.bookingId !== bookingId) throw new Error(words.failed);
+    setScreen({ kind: 'cancelled' });
   });
   const alert = <StepAlert error={error} />;
 
@@ -418,8 +429,22 @@ export function View({ page, title, timezone, duration_minutes, questions, words
         {alert}
       </Step>
     );
+  } else if (screen.kind === 'cancelled') {
+    body = <Step mark="booking-step" at={count} pieces={pieces} title={words.cancelled_title} />;
+  } else if (screen.kind === 'cancel-confirm') {
+    const { booking, bookingId } = screen;
+    const keep = () => { setError(''); setScreen(booking); };
+    body = (
+      <Step mark="booking-step" at={count} pieces={pieces} title={words.cancel_title} lead={words.cancel_lead}>
+        <When slot={booking.slot} timezone={timezone} to={words.to} />
+        <StepActions back={{ label: words.keep_booking, onPress: keep, disabled: sending }}>
+          <Button type="button" size="lg" loading={sending} disabled={sending} onClick={() => cancel(bookingId)}>{words.cancel_booking}</Button>
+        </StepActions>
+        {alert}
+      </Step>
+    );
   } else {
-    const { slot, meetingLink } = screen;
+    const { slot, meetingLink, bookingId } = screen;
     const email = startedWith.current || value;
     body = (
       <Step mark="booking-step" at={count} pieces={pieces} title={words.booked_title} lead={fill(words.booked_lead, { title, email })}>
@@ -427,6 +452,7 @@ export function View({ page, title, timezone, duration_minutes, questions, words
         <Container layout="vertical" gap="sm" width="full" data-booked-actions>
           {meetingLink ? <Button size="lg" fullWidth href={meetingLink}>{words.join}</Button> : null}
           <Button size="lg" variant="secondary" fullWidth href={calendarLinkOf(title, words.calendar_details, slot, timezone)}>{words.add_to_calendar}</Button>
+          {canCancel && bookingId ? <Button type="button" size="lg" variant="secondary" fullWidth onClick={() => setScreen({ kind: 'cancel-confirm', booking: screen, bookingId })}>{words.cancel_booking}</Button> : null}
         </Container>
         {after_href ? (
           <Card className="w-full" data-after-booking>
