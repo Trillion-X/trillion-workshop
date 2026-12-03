@@ -51,6 +51,19 @@ test('the check names each missing page, footer link and sitemap entry, counting
   assert.deepEqual(await missingFromPageSet({ rows: ROWS, origin: ORIGIN, read }), MISSING);
 });
 
+test('each requested place must link the listed paths even when its link count is unchanged', async () => {
+  const swapped = ['/compare/a', '/compare/b', '/compare/unlisted'];
+  const pages = {
+    '/': { ...SITE['/'], text: page(['/compare'], swapped) },
+    '/sitemap.xml': { ...SITE['/sitemap.xml'], text: swapped.map((path) => `<loc>${ORIGIN}${path}</loc>`).join('') },
+  };
+  const readSwapped = async (path) => pages[path] ?? read(path);
+  assert.deepEqual(await missingFromPageSet({ rows: [ROWS[1]], origin: ORIGIN, read: readSwapped }), [
+    'compare_detail: the footer of / is missing /compare/c, listed by /compare.',
+    'compare_detail: /sitemap.xml is missing /compare/c, listed by /compare.',
+  ]);
+});
+
 test('shared chrome checks every unique local sitemap page and live example as real HTML elements', async () => {
   const shared = '<header data-site-nav="">Site</header><footer data-site-footer><a class="site-footer__cta" href="/join">Join</a></footer>';
   const html = (text) => ({ status: 200, type: 'text/html; charset=utf-8', text });

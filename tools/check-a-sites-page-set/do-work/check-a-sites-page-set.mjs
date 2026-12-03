@@ -9,7 +9,7 @@
 //     between its header and its footer).
 // How many links a place must hold: a route_pattern with no part (written in angle brackets) needs one link. A pattern with a
 // part needs every page of the type: at least min_count, and at least as many as its count_from page (the page that lists every
-// page of the type, drawn live from its rows, such as /compare) links to, so the number comes from the rows, never from code.
+// page of the type, drawn live from its rows, such as /compare) links to. Each of those paths must also be present.
 // `*` is every link of a place, and needs min_count of them. A page is read as the server sends it, the way a crawler reads it.
 //
 // Where a site is checked is a row too: site_page_sets (in the account's store) gives each site its origin, the database of its
@@ -143,10 +143,14 @@ export function placesOf(html, sharedChrome = false) {
 }
 
 /** Distinct links of a list that a route pattern matches: site paths for a pattern, the links themselves for `*`. */
-export function countMatching(hrefs, pattern, origin) {
-  if (pattern === '*') return new Set(hrefs.map(decode)).size;
+function matchingLinks(hrefs, pattern, origin) {
+  if (pattern === '*') return new Set(hrefs.map(decode));
   const matches = routeTest(pattern);
-  return new Set(hrefs.map((href) => sitePath(href, origin)).filter(matches)).size;
+  return new Set(hrefs.map((href) => sitePath(href, origin)).filter(matches));
+}
+
+export function countMatching(hrefs, pattern, origin) {
+  return matchingLinks(hrefs, pattern, origin).size;
 }
 
 /**
@@ -181,19 +185,36 @@ export async function missingFromPageSet({ rows, origin, read, sharedChrome = fa
     listed[place] = list.links(answer.text);
   }
   for (const row of live) {
-    const counted = row.count_from ? countMatching(hrefsIn((await page(row.count_from)).text), row.route_pattern, origin) : null;
+    const baseline = row.count_from ? await page(row.count_from) : null;
+    if (baseline && baseline.status !== 200) {
+      missing.push(`${row.page_type}: the list at ${row.count_from} answers ${baseline.status || baseline.error}, not 200.`);
+    }
+    const required = baseline?.status === 200 ? matchingLinks(hrefsIn(baseline.text), row.route_pattern, origin) : null;
+    const counted = required?.size ?? null;
     const need = linksNeeded(row, counted);
     const why = counted !== null && counted > row.min_count ? ` (${row.count_from} lists ${counted})` : '';
+    const checkLinks = (hrefs, where, verb) => {
+      const actual = matchingLinks(hrefs, row.route_pattern, origin);
+      if (actual.size < need) {
+        missing.push(`${row.page_type}: ${where} ${verb} ${actual.size} of ${row.route_pattern}, needs ${need}${why}.`);
+        return;
+      }
+      if (!required) return;
+      const absent = [...required].filter((path) => !actual.has(path));
+      if (absent.length) {
+        const examples = absent.slice(0, 5).join(', ');
+        const more = absent.length > 5 ? ` and ${absent.length - 5} more` : '';
+        missing.push(`${row.page_type}: ${where} is missing ${examples}${more}, listed by ${row.count_from}.`);
+      }
+    };
     for (const place of row.linked_from) {
       if (lists[place]) {
-        const have = countMatching(listed[place], row.route_pattern, origin);
-        if (have < need) missing.push(`${row.page_type}: ${lists[place].path} lists ${have} of ${row.route_pattern}, needs ${need}${why}.`);
+        checkLinks(listed[place], lists[place].path, 'lists');
         continue;
       }
       for (const [path, places] of placed) {
         if (place === 'home' && path !== '/') continue;
-        const have = countMatching(places[place], row.route_pattern, origin);
-        if (have < need) missing.push(`${row.page_type}: the ${place} of ${path} links ${have} of ${row.route_pattern}, needs ${need}${why}.`);
+        checkLinks(places[place], `the ${place} of ${path}`, 'links');
       }
     }
   }
