@@ -253,7 +253,7 @@ export async function transcribeRecordings(input, deps = {}) {
         // each segment keeps its words' own seconds (in the recording's time) when the shape names a words column
         const segments = heard.segments.map(s => ({ start: s.start, end: s.end, text: String(s.text).trim(),
           words: (s.words ?? []).filter(w => Number.isFinite(w.start) && Number.isFinite(w.end) && String(w.word ?? w.text ?? '').trim())
-            .map(w => ({ text: String(w.word ?? w.text).trim(), start: w.start, end: w.end, probability: w.probability ?? null })) })).filter(s => s.text);
+            .map(w => ({ text: String(w.word ?? w.text).trim(), start: w.start, end: w.end, probability: w.probability ?? null, ...(w.bounded ? { bounded: true } : {}) })) })).filter(s => s.text);
         await sql(job.owner_db, keepStatements(shape, job, segments, source));
         const soundKept = keptSound ? await keptSound : null;   // the WAV stays on disk until its keep has read it
         if (soundKept?.identity) counts.sounds_kept += 1; else if (soundKept?.not_smaller) counts.sounds_not_smaller += 1; else if (keptSound) counts.sounds_not_kept += 1;
