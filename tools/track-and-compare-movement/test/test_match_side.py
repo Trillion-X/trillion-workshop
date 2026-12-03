@@ -51,14 +51,20 @@ class MatchBySide(unittest.TestCase):
 
     def test_each_choice_takes_a_different_partner_by_its_own_order(self):
         self.job["partner_choices"] = [{"name": "best"}, {"name": "footwork", "channels": ["approach", "stance_width"]}]
-        card = lambda a, s: {"channels": {"approach": {"dist": a}, "stance_width": {"dist": s}}}  # noqa: E731
+        def card(approach, stance, camera=False):
+            return {"channels": {"approach": {"dist": approach}, "stance_width": {"dist": stance},
+                                 "camera_angle": {"pass": camera}}}
         m.partners_of = lambda argvs, env, parallel: [{"no_match": False, "partner_clip": "/r1.mp4", "partner_window": 0, "target_t": [0, 2], "pairs": [
             {"partner_clip": "/r1.mp4", "partner_window": 0, "partner_t": [0, 2], "scorecard": card(0.7, 0.1)},
             {"partner_clip": "/r2.mp4", "partner_window": 0, "partner_t": [0, 2], "scorecard": card(0.1, 0.05)},
-            {"partner_clip": "/r2.mp4", "partner_window": 1, "partner_t": [3, 5], "scorecard": card(0.2, 0.2)}]} for _ in argvs]
+            {"partner_clip": "/r2.mp4", "partner_window": 1, "partner_t": [3, 5], "scorecard": card(0.2, 0.2, True)}]} for _ in argvs]
         self.strokes = {(self.kp(self.t), 1.0): "forehand", (self.kp(self.r1), 1.0): "forehand", (self.kp(self.r2), 1.0): "forehand",
                         (self.kp(self.r2), 4.0): "forehand"}
-        out = json.load(open(m.match(self.job)["file"]))["pairs"]
+        result = m.read(m.match(self.job)["file"])
+        out = result["pairs"]
+        same_angle = result["same_angle_alternatives"]
+        self.assertEqual([(p["reference"], p["reference_window"]) for p in same_angle], [(m.key(self.r2), 1)])
+        self.assertEqual(same_angle[0]["stroke_side"]["reference"]["stroke"], "forehand")
         self.assertEqual([(p["choice"], p["reference"], p["reference_window"]) for p in out],
                          [("best", m.key(self.r1), 0), ("footwork", m.key(self.r2), 0)])
         self.assertEqual((out[0]["tops"], out[1]["tops"], out[0]["admitted"]), (["best"], ["footwork"], 3))

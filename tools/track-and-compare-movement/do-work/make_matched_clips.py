@@ -779,6 +779,12 @@ def by_key(job, side):
     return {key(c): c for c in job[side]}
 
 
+def same_camera_angle(pair):
+    """Read the matcher's measured same-angle result."""
+    channels = (pair.get("scorecard") or {}).get("channels") or {}
+    return (channels.get("camera_angle") or {}).get("pass") is True
+
+
 def match(job):
     """Every window of every target against the reference index. The matcher returns every admitted partner in its
     own order; each of job.partner_choices (DATA, default one "best") picks a different one of them:
@@ -790,7 +796,7 @@ def match(job):
     t_index, r_index = (os.path.join(job["work"], f"{s}-index") for s in ("targets", "references"))
     refs_by_src = {os.path.realpath(c["path"]): c for c in job["references"]}
     env = {**os.environ, "MATCH_VENDOR_ROOT": job["models"], "MATCH_PERCEPTION_BACKEND": job.get("backend", "onnx")}
-    pairs, refused = [], []
+    pairs, refused, same_angle_alternatives = [], [], []
     labelled = []
     classes = {key(r): r["class"] for r in job["references"] if r.get("class")}
     if classes:
@@ -852,23 +858,33 @@ def match(job):
             continue
         orders = {c["name"]: prefer_without_text(job, order_options(options, c.get("channels")))
                   for c in job.get("partner_choices") or [{"name": "best"}]}
+        def pair_row(option):
+            ref, pw, g = option["ref"], option["pw"], option["got"]
+            return {"target": k, "target_window": w, "target_peak": window["peak_t"], "target_t": g["target_t"],
+                    "reference": key(ref), "reference_window": g["partner_window"], "reference_peak": pw["peak_t"],
+                    "reference_t": g["partner_t"], "parity": g.get("parity"), "dist": g.get("dist"),
+                    "heading_dist": g.get("heading_dist"), "scorecard": g.get("scorecard"),
+                    "motion_dist": g.get("motion_dist"), "class_check": g.get("class_check"),
+                    "admitted": len(options), "stroke_side": {"target": side_check, "reference": option["side"]}}
+
         taken = set()
         for name, order in orders.items():
             pick = next((o for o in order if (key(o["ref"]), o["got"]["partner_window"]) not in taken), None)
             if pick is None:
                 continue
             taken.add((key(pick["ref"]), pick["got"]["partner_window"]))
-            ref, pw, g = pick["ref"], pick["pw"], pick["got"]
-            pairs.append({"target": k, "target_window": w, "target_peak": window["peak_t"], "target_t": g["target_t"],
-                          "reference": key(ref), "reference_window": g["partner_window"], "reference_peak": pw["peak_t"],
-                          "reference_t": g["partner_t"], "parity": g.get("parity"), "dist": g.get("dist"),
-                          "heading_dist": g.get("heading_dist"), "scorecard": g.get("scorecard"),
-                          "motion_dist": g.get("motion_dist"), "class_check": g.get("class_check"),
-                          "choice": name, "tops": [n for n, o in orders.items() if o[0] is pick],
-                          "admitted": len(options), "stroke_side": {"target": side_check, "reference": pick["side"]}})
+            pairs.append({**pair_row(pick), "choice": name, "tops": [n for n, o in orders.items() if o[0] is pick]})
+        for option in options:
+            if not same_camera_angle(option["got"]):
+                continue
+            row = pair_row(option)
+            ref_window = (row["reference"], row["reference_window"])
+            if ref_window not in taken:
+                same_angle_alternatives.append(row)
+                taken.add(ref_window)
     out = os.path.join(job["work"], "pairs.json")
     with open(out, "w") as f:
-        json.dump({"pairs": pairs, "refused": refused}, f, indent=1)
+        json.dump({"pairs": pairs, "refused": refused, "same_angle_alternatives": same_angle_alternatives}, f, indent=1)
     return {"pairs": len(pairs), "refused": len(refused), "file": out}
 
 
@@ -1131,6 +1147,7 @@ def progression(job):
       "targets": [{"key" | "identity", "window"}]   optional, in play order; else per date its pair closest to the
                                                     reference (lowest motion_dist) whose sync holds and whose cells
                                                     hold the whole movement (render's framing rule), spread over time
+      "same_camera_angle": true                   optional: require the camera scorecard to pass, using saved alternatives too
       "sync_method": "pose" | "landmarks"          optional: which phase timing method to use; otherwise use the tool default
       "count": 12, "seconds": [30, 50]              how many swings to aim for, and the required length of the edit
       "slow_last": {"speed": 0.5, "smooth": true}   optional: the newest swing once more, slowed
@@ -1146,7 +1163,15 @@ def progression(job):
     sync_method = p.get("sync_method")
     if sync_method is not None and sync_method not in ("pose", "landmarks"):
         raise ValueError("progression.sync_method must be pose or landmarks")
-    pairs = read(os.path.join(job["work"], "pairs.json"))["pairs"]
+    require_same_angle = p.get("same_camera_angle", False)
+    if not isinstance(require_same_angle, bool):
+        raise ValueError("progression.same_camera_angle must be true or false")
+    match_result = read(os.path.join(job["work"], "pairs.json"))
+    pairs = match_result["pairs"]
+    if require_same_angle:
+        pairs = [pair for pair in pairs + match_result.get("same_angle_alternatives", []) if same_camera_angle(pair)]
+        if not pairs:
+            raise ValueError("pairs.json has no match with a passing same-camera-angle scorecard")
     T, R = by_key(job, "targets"), by_key(job, "references")
     by_identity = {c.get("identity"): k for side in (T, R) for k, c in side.items()}
 
@@ -1306,6 +1331,8 @@ def progression(job):
             "swings": shown, "labels": caption["result"]["lines"], "dropped": dropped, "references_tried": tried}
     if sync_method is not None:
         made["sync_method"] = sync_method
+    if require_same_angle:
+        made["same_camera_angle"] = True
     with open(out[:-4] + ".json", "w") as f:
         json.dump(made, f, indent=1)
     return {"file": out, "record": out[:-4] + ".json", "swings": len(shown), "seconds": made["seconds"],

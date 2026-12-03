@@ -229,6 +229,22 @@ class ProgressionStage(unittest.TestCase):
             m.progression({**self.job, "progression": options})
         self.assertEqual(self.calls, [])
 
+    def test_same_camera_progression_uses_only_passing_saved_pairs(self):
+        path = os.path.join(self.work, "pairs.json")
+        matches = m.read(path)
+        passing = pair(TARGETS[1], REF_A, 0, 0.7)
+        passing["scorecard"] = {"channels": {"camera_angle": {"pass": True}}}
+        options = {**self.job["progression"], "same_camera_angle": True, "seconds": None}
+        with self.assertRaisesRegex(ValueError, "passing same-camera-angle scorecard"):
+            m.progression({**self.job, "progression": options})
+        self.assertEqual(self.calls, [])
+        matches["same_angle_alternatives"] = [passing]
+        with open(path, "w") as outcome:
+            json.dump(matches, outcome)
+        got = m.progression({**self.job, "progression": options})
+        self.assertEqual(got["dates"], [DATES[1]])
+        self.assertTrue(m.read(got["record"])["same_camera_angle"])
+
     def test_no_progression_does_nothing(self):
         del self.job["progression"]
         self.assertEqual(m.progression(self.job), {"skipped": "the job has no progression"})
