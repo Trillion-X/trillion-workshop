@@ -122,6 +122,42 @@ class MeasureACut(unittest.TestCase):
         c = r['checks'][0]
         self.assertEqual((code, c['value'], c['detail']['missing'], c['passed'], c['detail']['script_from']), (0, 1, ['delta'], False, 'script'))
 
+    def test_every_failed_check_names_where_it_is(self):
+        checks = [
+            {'id': 'stretch', 'measure': 'longest_pause_s', 'at_most': 1.0},
+            {'id': 'words', 'measure': 'words_vs_script', 'at_most': 0},
+            {'id': 'overlays', 'measure': 'overlay_seconds', 'at_least': 1.0},
+            {'id': 'zone', 'measure': 'inside_zone', 'zone': {'row': 'zone.safe.rect_px'}, 'boxes': BOXES, 'at_most': 0},
+            {'id': 'peak', 'measure': 'true_peak_db', 'at_most': -60},
+            {'id': 'width', 'measure': 'probe', 'field': 'width', 'equals': 1920},
+            {'id': 'silence', 'measure': 'longest_silence_s', 'below_db': -50, 'at_most': 1},
+        ]
+        code, r = run(self.request(checks, timeline=None, script=['alpha bravo delta gonna charlie']), self.folder / 'w9')
+        got = {c['id']: c for c in r['checks']}
+        self.assertTrue(all(c['passed'] is False for c in got.values()), {k: c.get('not_run') for k, c in got.items()})
+        for c in got.values():
+            self.assertTrue(c['where'] and all(isinstance(w['start_s'], float) and w['end_s'] is not None for w in c['where']), c)
+        self.assertEqual((got['stretch']['value'], got['stretch']['where'][0]['start_s'], got['stretch']['where'][0]['end_s']), (1.7, 0.9, 2.6))
+        self.assertIn("between 'bravo' and 'going'", got['stretch']['where'][0]['what'])
+        self.assertEqual([(w['start_s'], w['end_s']) for w in got['words']['where']], [(2.6, 2.8)], 'the missing word falls before "going"')
+        self.assertEqual([(w['start_s'], w['end_s']) for w in got['overlays']['where']], [(2.6, 3.5)])
+        self.assertEqual([(w['start_s'], w['end_s']) for w in got['zone']['where']], [(0.15, 3.0)])
+        self.assertEqual([(w['what'], w['start_s'], w['end_s']) for w in got['peak']['where']], [('the whole cut', 0.0, 3.5)])
+        self.assertEqual(got['width']['where'][0]['what'], 'the whole cut')
+        self.assertAlmostEqual(got['silence']['where'][0]['start_s'], 1.0, delta=0.1)
+        report = measure_a_cut.checker_report({'cut': 'cut.mp4'}, r, {})['cut.mp4']
+        self.assertEqual((report['stretch'][0]['t'], report['stretch'][0]['t_end']), (0.9, 2.6), 'the checker report carries it too')
+
+    def test_numbers_are_the_words_they_are_said_with_on_both_sides(self):
+        said = lambda t: measure_a_cut.norm_words(t, {})  # noqa: E731
+        self.assertEqual(measure_a_cut.word_diff(said('This is part one of three'), said('This is part 1 of 3'))[0], 0)
+        self.assertEqual(said('1,000 balls, 3.5 hours, 50% on the 22nd for $20'),
+                         'one thousand balls three point five hours fifty percent on the twenty second for twenty dollars'.split())
+        self.assertEqual(said('v6 in an mp4'), ['v6', 'in', 'an', 'mp4'], 'a number inside a word is part of the word')
+        code, r = run(self.request([{'id': 'words', 'measure': 'words_vs_script', 'at_most': 0}], timeline=None,
+                                   script=['alpha bravo going to charlie'], spoken_forms={'going to': 'gonna', 'alpha': '1'}), self.folder / 'w10')
+        self.assertEqual((code, r['checks'][0]['value']), (0, 0), 'a spoken form that gives a number is said the same way')
+
     def test_only_spoken_beats_are_compared_and_a_plan_script_beside_a_timeline_is_not_used(self):
         pill = [*TIMELINE, {'seg': 2, 'kind': 'pill', 'text': 'Federer 2019 practice', 'start': 3.4, 'dur': 0.1, 'spoken': False}]
         code, r = run(self.request([{'id': 'words', 'measure': 'words_vs_script', 'at_most': 0}], timeline=pill,

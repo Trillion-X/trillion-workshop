@@ -48,9 +48,12 @@ Measures (the field each reads):
                        percentile_without_words (default 10) of every level. The levels are averaged over smooth_s (default
                        0.05 s) first, so a room's flicker does not split a pause. A below_db on a breath check is refused. by "words": the fallback, labelled so in
                        detail.by: the pause between the last word of one segment and the first of the next, from the timer's edges
-  longest_pause_s      the longest stretch without a word: the lead-in, each pause between words, and the tail
+  longest_pause_s      the longest stretch without a word: the lead-in, each pause between words, and the tail; detail.at is
+                       where the longest is
+  (every failed check carries where: [{what, start_s, end_s}], the places its measure found, else the whole cut)
   words_vs_script      word edit distance between the script and the words heard (lists missing and extra words), both rewritten
-                       by spoken_forms first (gonna = going to); per_word: true compares the distance divided by the script's word
+                       by spoken_forms first (gonna = going to), then every written number as it is said (1 = one, 1st =
+                       first, 3.5 = three point five, 50% = fifty percent); detail.at holds each difference's time; per_word: true compares the distance divided by the script's word
                        count. The words are heard by the word timer's model (default whisper large-v3-turbo, the model the
                        source recordings are timed with), named in detail.model
   overlay_seconds      the shortest time an overlay is up: an event's out - at, or for an event with times and group
@@ -338,15 +341,58 @@ class Cut:
         return [w for w in timed['words'] if w['start'] < end]
 
 
+ONES = ('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen '
+        'eighteen nineteen').split()
+TENS = 'twenty thirty forty fifty sixty seventy eighty ninety'.split()
+ORDINAL = {'one': 'first', 'two': 'second', 'three': 'third', 'five': 'fifth', 'eight': 'eighth', 'nine': 'ninth', 'twelve': 'twelfth'}
+
+
+def said_number(n):
+    """a whole number as it is said: 1 one, 21 twenty one, 305 three hundred five, 1999 one thousand nine hundred ninety nine"""
+    if n < 20:
+        return ONES[n]
+    if n < 100:
+        return TENS[n // 10 - 2] + ('' if n % 10 == 0 else ' ' + ONES[n % 10])
+    for size, name in ((10 ** 9, 'billion'), (10 ** 6, 'million'), (1000, 'thousand'), (100, 'hundred')):
+        if n >= size:
+            return said_number(n // size) + ' ' + name + ('' if n % size == 0 else ' ' + said_number(n % size))
+
+
+def said_ordinal(n):
+    words = said_number(n).split()
+    last = words[-1]
+    words[-1] = ORDINAL.get(last) or (last[:-1] + 'ieth' if last.endswith('y') else last + 'th')
+    return ' '.join(words)
+
+
+def numbers_said(t):
+    """every written number in t as the words it is said with, so "part 1" and "part one" are the same words (Dec 2 2026: the
+    script's "part one" against the timer's "1" counted as a lost word): 1,000 / 3.5 / 50% / 1st / $20"""
+    def one(m):
+        cur, whole, frac, suffix, pct = m.group(1), m.group(2).replace(',', ''), m.group(3), m.group(4), m.group(5)
+        if len(whole) > 12:
+            return m.group(0)
+        out = said_ordinal(int(whole)) if suffix else said_number(int(whole))
+        if frac:
+            out += ' point ' + ' '.join(ONES[int(d)] for d in frac)
+        if pct:
+            out += ' percent'
+        if cur:
+            out += ' dollars'
+        return ' ' + out + ' '
+    return re.sub(r"(\$)?(?<![a-z0-9.])(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(st|nd|rd|th)?(%)?(?![a-z0-9])", one, t)
+
+
 def norm_words(text, spoken):
     t = ' ' + ' '.join(text.lower().replace('’', "'").split()) + ' '
     for written, said in sorted(spoken.items(), key=lambda x: -len(x[0])):
         t = re.sub(rf'(?<![a-z0-9]){re.escape(" ".join(written.lower().split()))}(?![a-z0-9])', said.lower(), t)
-    return re.sub(r"[^a-z0-9' ]+", ' ', t.replace('-', ' ')).split()
+    return re.sub(r"[^a-z0-9' ]+", ' ', numbers_said(t).replace('-', ' ')).split()
 
 
-def word_diff(want, heard):
-    """(edit distance, words missing, words extra) by a word-level Levenshtein alignment"""
+def word_diff(want, heard, spots=None):
+    """(edit distance, words missing, words extra) by a word-level Levenshtein alignment; spots, a list, gets the heard index each
+    difference is at (a missing word: the heard word it falls before)"""
     n, m = len(want), len(heard)
     d = [[0] * (m + 1) for _ in range(n + 1)]
     for i in range(n + 1):
@@ -362,12 +408,15 @@ def word_diff(want, heard):
             if want[i - 1] != heard[j - 1]:
                 missing.append(want[i - 1])
                 extra.append(heard[j - 1])
+                spots is not None and spots.append(j - 1)
             i, j = i - 1, j - 1
         elif i and d[i][j] == d[i - 1][j] + 1:
             missing.append(want[i - 1])
+            spots is not None and spots.append(min(j, m - 1))
             i -= 1
         else:
             extra.append(heard[j - 1])
+            spots is not None and spots.append(j - 1)
             j -= 1
     return d[n][m], missing[::-1], extra[::-1]
 
@@ -378,7 +427,7 @@ def segment_words(timeline, words):
 
 
 def overlay_spans(events, types, follows=None):
-    """[(id, seconds up)] of every overlay: out - at, or per word group of an event with times; follows (True/False) keeps only the
+    """[(id, seconds up, from, to)] of every overlay: out - at, or per word group of an event with times; follows (True/False) keeps only the
     events that do (or do not) follow the spoken words"""
     shown = []
     for e in events:
@@ -389,9 +438,9 @@ def overlay_spans(events, types, follows=None):
         if e.get('times') and e.get('group') is not None and 'out' in e:
             t = e['times']
             firsts = [t[a] for a, _ in caption_groups(e) if a < len(t)]
-            shown += [(f"{e.get('id')}#{n}", round(b - a, 3)) for n, (a, b) in enumerate(zip(firsts, firsts[1:] + [e['out']]))]
+            shown += [(f"{e.get('id')}#{n}", round(b - a, 3), a, b) for n, (a, b) in enumerate(zip(firsts, firsts[1:] + [e['out']]))]
         elif 'at' in e and 'out' in e:
-            shown.append((e.get('id'), round(e['out'] - e['at'], 3)))
+            shown.append((e.get('id'), round(e['out'] - e['at'], 3), e['at'], e['out']))
     return shown
 
 
@@ -547,9 +596,13 @@ def measure(c, cut, ctx):
         return (min(g for _, g in gaps) if gaps else None), {'gaps': gaps, 'by': 'words (fallback)', 'edges': cut.bounds}
     if kind == 'longest_pause_s':
         end = cut.probe()['duration_s']
-        pauses = [round(b['start'] - a['end'], 3) for a, b in zip(words, words[1:])]
-        lead, tail = round(max(0.0, words[0]['start']), 3), round(max(0.0, end - words[-1]['end']), 3)
-        return max(pauses + [lead, tail]), {'lead_in': lead, 'tail': tail, 'edges': cut.bounds}
+        stretches = [(round(max(0.0, words[0]['start']), 3), 0.0, words[0]['start'], 'before the first word')]
+        stretches += [(round(b['start'] - a['end'], 3), a['end'], b['start'], f"between {a.get('text', '').strip()!r} and {b.get('text', '').strip()!r}")
+                      for a, b in zip(words, words[1:])]
+        stretches.append((round(max(0.0, end - words[-1]['end']), 3), words[-1]['end'], end, 'after the last word'))
+        longest = max(stretches, key=lambda x: x[0])
+        return longest[0], {'lead_in': stretches[0][0], 'tail': stretches[-1][0], 'at': [round(longest[1], 3), round(longest[2], 3)],
+                            'what': longest[3], 'edges': cut.bounds}
     if kind == 'words_vs_script':
         spoken = ctx['spoken_forms']
         script = ctx['script']
@@ -557,10 +610,17 @@ def measure(c, cut, ctx):
             raise Refused('words_vs_script needs the timeline (its spoken beats) or a script')
         want = norm_words(' '.join(script) if isinstance(script, list) else script, spoken)
         heard = norm_words(' '.join(w.get('text', w.get('word', '')) for w in words), spoken)
-        dist, missing, extra = word_diff(want, heard)
+        spots = []
+        dist, missing, extra = word_diff(want, heard, spots)
         value = round(dist / max(1, len(want)), 4) if c.get('per_word') else dist
+        # each heard token's word, by the tokens each word gives alone (a spoken form that joins words shifts it a little: then the
+        # token's share of the words)
+        owner = [k for k, w in enumerate(words) for _ in norm_words(w.get('text', w.get('word', '')), {})]
+        if len(owner) != len(heard):
+            owner = [min(len(words) - 1, j * len(words) // max(1, len(heard))) for j in range(len(heard))]
+        at = sorted({(round(words[owner[j]]['start'], 3), round(words[owner[j]]['end'], 3)) for j in spots if 0 <= j < len(owner)})
         return value, {'script_from': ctx['script_from'], 'script_words': len(want), 'heard_words': len(heard), 'distance': dist,
-                       'missing': missing[:40], 'extra': extra[:40], 'model': (cut.timer or {}).get('model'),
+                       'missing': missing[:40], 'extra': extra[:40], 'at': [list(x) for x in at[:40]], 'model': (cut.timer or {}).get('model'),
                        'spoken_forms': len(spoken)}
     if kind == 'overlay_seconds':
         follows = c.get('follows_speech')
@@ -570,9 +630,9 @@ def measure(c, cut, ctx):
         unmarked = [e.get('id') for e in ctx['events'] if not follows_speech(e)[1] and follows_speech(e)[0]]
         if not shown:
             return None, {'overlays': 0, **({'unmarked': unmarked} if unmarked else {})}
-        least = min(s for _, s in shown)
+        least = min(x[1] for x in shown)
         limit = c.get('at_least')
-        return least, {'overlays': len(shown), 'shorter': [[i, s] for i, s in shown if limit is not None and s < limit],
+        return least, {'overlays': len(shown), 'shorter': [[i, s, round(a, 3), round(b, 3)] for i, s, a, b in shown if limit is not None and s < limit],
                        **({'follows_speech': follows} if follows is not None else {}), **({'unmarked': unmarked} if unmarked else {})}
     if kind == 'caption_sync':
         events = [e for e in ctx['events'] if follows_speech(e)[0] and e.get('times') and 'out' in e]
@@ -619,7 +679,8 @@ def measure(c, cut, ctx):
             b = box_of(e, model)
             off = [s for s in ('left', 'top') if s in b and b[s] < zone[s]] + [s for s in ('right', 'bottom') if s in b and b[s] > zone[s]]
             if off:
-                outside.append({'id': e.get('id'), 'box': {k: round(v, 1) for k, v in b.items()}, 'sides': off})
+                outside.append({'id': e.get('id'), 'box': {k: round(v, 1) for k, v in b.items()}, 'sides': off,
+                                **({'at': e['at']} if 'at' in e else {}), **({'out': e['out']} if 'out' in e else {})})
         return len(outside), {'boxes': seen, 'outside': outside, 'zone': zone,
                               'not_measured': sorted({s for m in boxes.values() for s in ('left', 'top', 'right', 'bottom') if s not in m})}
     raise Refused(f"measure {kind!r} is not one this program reads (see its usage)")
@@ -700,6 +761,13 @@ def run(req, work):
             out.append({'id': c['id'], 'measure': c['measure'], 'value': value, 'relation': rel[0], 'limit': c[rel[0]],
                         'passed': ok, 'detail': detail, 'took_s': round(time.monotonic() - started, 3),
                         **({'not_judged': 'nothing of this kind in the cut'} if ok is None else {})})
+            if ok is False:
+                # a failed check says where: the measure's own places, else the whole cut
+                try:
+                    length = cut.probe()['duration_s']
+                except (Refused, KeyError, TypeError, ValueError):
+                    length = None
+                out[-1]['where'] = [{'what': w, 'start_s': a, 'end_s': b} for w, a, b in places(c['measure'], detail, length)]
         files = cut.files_bytes()
     finally:
         cut.close()
@@ -764,9 +832,25 @@ def check_pins(req):
     return pins
 
 
-def places(kind, detail):
-    """[(what, t, t_end)] where a failed check's trouble is in the cut, for the measures whose detail knows"""
+def places(kind, detail, length=None):
+    """[(what, t, t_end)] where a failed check's trouble is in the cut: the measure's own places, else (a measure of the whole cut:
+    loudness, peak, a probe field) the whole cut, from 0 to its length"""
+    found = places_of(kind, detail)
+    if not found and length:
+        return [('the whole cut', 0.0, round(length, 3))]
+    return found
+
+
+def places_of(kind, detail):
     try:
+        if kind == 'longest_pause_s' and detail.get('at'):
+            return [(f"{detail.get('what', 'a stretch')} without a word", detail['at'][0], detail['at'][1])]
+        if kind == 'words_vs_script' and detail.get('at'):
+            return [('a word differs from the script', a, b) for a, b in detail['at']]
+        if kind == 'overlay_seconds' and detail.get('shorter'):
+            return [(f'{x[0]} is up {x[1]} s', x[2], x[3]) for x in detail['shorter'] if len(x) > 3]
+        if kind == 'inside_zone' and detail.get('outside'):
+            return [(f"{x['id']} crosses the zone's {', '.join(x['sides'])}", x.get('at'), x.get('out')) for x in detail['outside']]
         if kind == 'caption_sync':
             return [(f"{p.get('group')}: {p['problem']}", p['at'], None) for p in detail.get('problems', [])]
         if kind == 'frame_gaps':
@@ -803,7 +887,7 @@ def checker_report(req, result, pins):
         elif x['passed']:
             out = [{'status': 'INFO', 'message': shown, 'data': base}]
         else:
-            where = places(x['measure'], x.get('detail') or {})
+            where = [(w['what'], w['start_s'], w['end_s']) for w in x['where']] if x.get('where') else places(x['measure'], x.get('detail') or {})
             t, t_end = (where[0][1], where[0][2]) if where else (None, None)
             out = [{'status': 'FAIL', 'message': shown + (f': {where[0][0]}' if len(where) == 1 else ''), 't': t, 't_end': t_end,
                     'data': {**base, 'detail': x.get('detail')}}]
