@@ -25,3 +25,24 @@ def marks(plan, seg, grades, src, sound_in, first):
     tail = str(src).rsplit('/', 1)[-1]
     kept = {'identity': tail} if re.fullmatch(r'(?:1f|12):[0-9a-f]{64}', tail) else {'file': str(src)}
     return {'converted_voice': True, 'original': {**kept, 'in': at, **({'recording': tail} if 'identity' not in kept and tail.startswith(('1f:', '12:')) else {})}}
+
+
+def recording(src, sound_in, first):
+    """the recording a recorded span's sound is cut from, on every placement whose picture is a kept recording: {recording: {identity, in}}, in being
+    the source second the placement's own `in` plays. A check reads the recording's kept word times with it to say whether anyone speaks there."""
+    tail = str(src).rsplit('/', 1)[-1]
+    if not re.fullmatch(r'(?:1f|12):[0-9a-f]{64}', tail):
+        return {}
+    return {'recording': {'identity': tail, 'in': round(sound_in + first, 3)}}
+
+
+def picture_over(spans, seconds, srcs):
+    """the moving pictures a voiced line plays over, for a check of voice against mouth: [{recording: {identity, in}, at, secs}], one per span
+    whose clip is a kept recording; `at` is the second of the line the span's picture starts, `in` the recording's second it starts at."""
+    out, at = [], 0.0
+    for o, secs in zip(spans, seconds):
+        tail = str(srcs.get(o['clip'], '')).rsplit('/', 1)[-1]
+        if re.fullmatch(r'(?:1f|12):[0-9a-f]{64}', tail):
+            out.append({'recording': {'identity': tail, 'in': round(float(o['from']), 3)}, 'at': round(at, 4), 'secs': round(secs, 4)})
+        at += secs
+    return out

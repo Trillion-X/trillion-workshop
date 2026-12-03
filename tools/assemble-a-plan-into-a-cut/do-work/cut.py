@@ -1044,7 +1044,8 @@ def build(req, plan_file, make=True):
             placed.append({'artifact': str(heard), 'start': round(t_start - (ah - vh), 4), 'in': round(sound_in, 3),
                            'out': round(sound_in + s['to'] - s['from'] + ah + at, 3), 'fade_in': xf.get(i - 1) or au['edge_fade_s']['head'],
                            'fade_out': xf.get(i) or au['edge_fade_s']['tail'], 'level': wordless_level(level, au) if not words else level, 'name': span_key(s),
-                           'audio_filters': limiter_of(au), **(converted_original.marks(p, s, grades, src, sound_in, first) if recreated else {})})
+                           'audio_filters': limiter_of(au), **converted_original.recording(src, sound_in, first),
+                           **(converted_original.marks(p, s, grades, src, sound_in, first) if recreated else {})})
             o = (lay.get('shown_over') or {}).get(i)
             if o:
                 # the seconds the over's picture is up: no mouth is on screen there, so the lip-sync check passes them over

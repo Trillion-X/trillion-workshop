@@ -43,6 +43,36 @@ def converted_spans(edit):
     return sorted(out, key=lambda s: s['start'])
 
 
+def measured_spans(edit):
+    """every span to look at: the converted ones (converted_voice) and every other placement that names its `recording` (own voice, said over
+    own). A span carries `converted`, its `recording` {identity, in} (the source second the placement's `in` plays), and the piece seconds
+    where no mouth is on screen (`no_mouth_on_screen`: [[from, to], ...])."""
+    out = []
+    for x in (edit.get('audio_graph') or {}).get('narration') or []:
+        if not (x.get('converted_voice') or x.get('recording')):
+            continue
+        if 'in' not in x or 'out' not in x:
+            raise L.Refusal('a placement naming a recording has no in/out: %s' % json.dumps(x)[:200])
+        out.append({'start': float(x['start']), 'end': float(x['start']) + float(x['out']) - float(x['in']), 'artifact': x['artifact'],
+                    'converted': bool(x.get('converted_voice')), 'no_mouth_on_screen': x.get('no_mouth_on_screen') or [],
+                    **({'original': x['original']} if x.get('original') else {}), **({'recording': x['recording']} if x.get('recording') else {})})
+    return sorted(out, key=lambda s: s['start'])
+
+
+def mouth_window(span, start, end):
+    """(start, end) of the longest stretch of [start, end] with no `no_mouth_on_screen` second in it, or None when under LEAST_SECONDS is left"""
+    cuts = sorted((max(start, a), min(end, b)) for a, b in span.get('no_mouth_on_screen') or [] if b > start and a < end)
+    pieces, at = [], start
+    for a, b in cuts:
+        if a > at:
+            pieces.append((at, a))
+        at = max(at, b)
+    if at < end:
+        pieces.append((at, end))
+    best = max(pieces, key=lambda x: x[1] - x[0], default=None)
+    return best if best and best[1] - best[0] >= LEAST_SECONDS else None
+
+
 def piece_seconds(edit):
     return sum(s['frames'] for s in edit['spine']['segments']) / 24000 * 1001 if edit.get('spine') else None
 
@@ -63,8 +93,8 @@ def window(span, total):
 def run(request):
     with open(request['edit']) as f:
         edit = json.load(f)
-    spans = converted_spans(edit)
-    result = {'converted_spans': len(spans), 'spans': [], 'failed': []}
+    spans = measured_spans(edit)
+    result = {'converted_spans': sum(1 for x in spans if x['converted']), 'own_voice_spans': sum(1 for x in spans if not x['converted']), 'spans': [], 'failed': []}
     if not spans:
         result['verdict'] = 'pass'
         return result
@@ -146,7 +176,7 @@ def judge_against_original(request, span, window_, stream, answer, app, model, d
 
 
 def measure_spans(request, spans, stream, edit):
-    result = {'converted_spans': len(spans), 'spans': [], 'failed': []}
+    result = {'converted_spans': sum(1 for x in spans if x['converted']), 'own_voice_spans': sum(1 for x in spans if not x['converted']), 'spans': [], 'failed': []}
     device = L.device_for()
     model, app = L.load_model(device), L.detector()
     total = piece_seconds(edit)
@@ -154,10 +184,19 @@ def measure_spans(request, spans, stream, edit):
     least_speech = request['rule'].get('min_speech_s', 0.5)
     for i, span in enumerate(spans):
         start, end, widened = window(span, total)
+        if span['no_mouth_on_screen']:
+            kept = mouth_window(span, start, end)
+            if kept is None:
+                result['spans'].append({'verdict': 'not_applicable', 'reasons': ['the picture over this sound shows no mouth for all but under %g s of it' % LEAST_SECONDS],
+                                        'start': round(span['start'], 3), 'end': round(span['end'], 3), 'converted': span['converted'], 'no_mouth_on_screen': span['no_mouth_on_screen']})
+                continue
+            if (start, end) != kept:
+                start, end, widened = kept[0], kept[1], False
         said = None
-        if span.get('original'):
-            at = float(span['original']['in']) + (start - span['start'])
-            said = spoken_seconds(words, span['original'], at, at + (end - start))
+        ref = span.get('recording') or span.get('original')
+        if ref:
+            at = float(ref['in']) + (start - span['start'])
+            said = spoken_seconds(words, ref, at, at + (end - start))
         if said is not None and said < least_speech:
             # the recording's own kept word times say no one speaks here: there is no mouth to match
             result['spans'].append({'verdict': 'not_applicable', 'reasons': ['the recording has %.2f s of spoken words in this stretch (at least %g s needed): no one is speaking, so there is no mouth to match' % (said, least_speech)],
@@ -169,7 +208,15 @@ def measure_spans(request, spans, stream, edit):
         except L.Refusal as e:      # a span that cannot be read or measured fails by name; it never ends the others' measures
             answer = {'verdict': 'cannot_measure', 'reasons': [str(e)]}
         answer.update({'start': round(span['start'], 3), 'end': round(span['end'], 3), 'measured': [start, end], 'widened': widened})
-        if no_talking_face(answer, request['rule']):
+        answer['converted'] = span['converted']
+        if not span['converted'] and answer['verdict'] == 'cannot_measure' and answer.get('faces_found_fraction') is not None and 'offset_ms' not in answer \
+                and answer['faces_found_fraction'] < request['rule'].get('min_face_fraction', 0.8):
+            answer.update({'state': 'no talking face shown', 'absolute_verdict': answer['verdict'], 'verdict': 'not_applicable'})
+        elif not span['converted'] and answer['verdict'] == 'fail' and abs(answer.get('offset_ms', 0)) <= request['rule']['max_offset_ms']:
+            # the person's own voice over their own picture: the cut may shift it, but it cannot be a conversion that does not fit. Action footage can score low
+            # with its own voice (2.04 measured), so only an offset over the limit fails it; its confidence is reported.
+            answer.update({'judged_by': 'own voice: offset only', 'absolute_verdict': answer['verdict'], 'verdict': 'pass'})
+        if no_talking_face(answer, request['rule']) and span['converted']:
             # converted voice laid where no mouth of the person is on screen (a held frame, a graphic, the person turned away): there is
             # nothing for the voice to be out of sync with. This is the person's ruling (Dec 2 2026), only for a converted span.
             answer.update({'state': 'no talking face shown', 'absolute_verdict': answer['verdict'], 'verdict': 'pass'})

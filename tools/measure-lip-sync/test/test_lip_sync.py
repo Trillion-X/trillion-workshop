@@ -255,6 +255,60 @@ class NotApplicable(unittest.TestCase):
         self.assertIn('20 px tall in the picture (at least 40 px', out['reasons'][0])
 
 
+class EverySpan(unittest.TestCase):
+    """Every placement that names its recording is looked at: converted or own voice, with the same speech and face rules."""
+    REC = NotApplicable.REC
+    RULE = {'max_offset_ms': 120, 'min_confidence': 3.0, 'min_face_fraction': 0.8}
+
+    def run_edit(self, narration, measure, words=None):
+        import json, tempfile, os
+        edit = {'spine': {'segments': [{'frames': 2400}]}, 'audio_graph': {'narration': narration}}
+        real = (L.measure, L.load_model, L.detector)
+        calls = []
+        L.measure = lambda request, **_: calls.append(request['video']) or dict(measure)
+        L.load_model, L.detector = (lambda d: None), (lambda: None)
+        with tempfile.TemporaryDirectory() as d:
+            json.dump({'source': self.REC, 'words': words or [{'text': 'talk', 'start': 0.0, 'end': 500.0}]}, open(os.path.join(d, 'a.words.json'), 'w'))
+            json.dump(edit, open(os.path.join(d, 'edit.json'), 'w'))
+            try:
+                out = P.run({'edit': os.path.join(d, 'edit.json'), 'piece': {'file': 'x'}, 'words': {'folder': d}, 'rule': self.RULE})
+            finally:
+                L.measure, L.load_model, L.detector = real
+        return out, calls
+
+    def own(self, start=10.0, **more):
+        return {'artifact': 'src', 'start': start, 'in': 0.0, 'out': 3.0, 'recording': {'identity': self.REC, 'in': 100.0}, **more}
+
+    def test_an_own_voice_span_is_measured_and_a_low_confidence_inside_the_offset_limit_passes(self):
+        out, calls = self.run_edit([self.own()], {'verdict': 'fail', 'reasons': ['low'], 'offset_ms': -70, 'confidence': 2.04})
+        self.assertEqual((out['verdict'], out['own_voice_spans'], out['converted_spans'], len(calls)), ('pass', 1, 0, 1))
+        self.assertEqual(out['spans'][0]['judged_by'], 'own voice: offset only')
+
+    def test_an_own_voice_span_off_by_more_than_the_limit_fails(self):
+        out, _ = self.run_edit([self.own()], {'verdict': 'fail', 'reasons': ['off'], 'offset_ms': 300, 'confidence': 5.0})
+        self.assertEqual((out['verdict'], out['failed']), ('fail', [0]))
+
+    def test_an_own_voice_span_with_no_face_is_not_applicable_not_a_failure(self):
+        out, _ = self.run_edit([self.own()], {'verdict': 'cannot_measure', 'reasons': ['no face'], 'faces_found_fraction': 0.1})
+        self.assertEqual((out['verdict'], out['spans'][0]['verdict']), ('pass', 'not_applicable'))
+
+    def test_a_placement_with_neither_mark_is_never_looked_at(self):
+        out, calls = self.run_edit([{'artifact': 'music', 'start': 0, 'in': 0, 'out': 5}], {'verdict': 'fail'})
+        self.assertEqual((out['verdict'], calls), ('pass', []))
+
+    def test_seconds_with_no_mouth_on_screen_are_left_out_and_a_span_with_too_little_left_is_not_applicable(self):
+        out, calls = self.run_edit([self.own(out=9.0, no_mouth_on_screen=[[12.0, 14.0]])], {'verdict': 'pass', 'reasons': [], 'offset_ms': 10, 'confidence': 5.0})
+        self.assertEqual(calls[0]['start'], 14.0, 'the longest stretch with a mouth: 14 to 19')
+        self.assertEqual(calls[0]['end'], 19.0)
+        out, calls = self.run_edit([self.own(no_mouth_on_screen=[[9.0, 12.0]])], {'verdict': 'pass'})
+        self.assertEqual((out['spans'][0]['verdict'], calls), ('not_applicable', []))
+
+    def test_mouth_window_keeps_the_longest_stretch(self):
+        self.assertEqual(P.mouth_window({'no_mouth_on_screen': [[4.0, 5.0]]}, 0.0, 10.0), (5.0, 10.0))
+        self.assertEqual(P.mouth_window({'no_mouth_on_screen': [[0.0, 9.0]]}, 0.0, 10.0), None)
+        self.assertEqual(P.mouth_window({'no_mouth_on_screen': []}, 2.0, 6.0), (2.0, 6.0))
+
+
 class Relative(unittest.TestCase):
     """A span is judged by what the conversion changed when the original sound is known."""
     RULE = {'max_offset_ms': 120, 'min_confidence': 3.0, 'max_confidence_drop': 2.0, 'max_offset_change_ms': 80}

@@ -642,6 +642,9 @@ class World(unittest.TestCase):
         self.assertEqual(len(marked), 1, 'only the span the plan says was cloned is marked; the others and the voiced line are not')
         self.assertTrue(all('converted_voice' not in x for x in sounds if x is not marked[0]))
         self.assertGreater(marked[0]['out'] - marked[0]['in'], 1.0)
+        named = [x for x in sounds if x.get('recording')]
+        self.assertGreaterEqual(len(named), 4, 'every recorded span names its recording, converted or not')
+        self.assertTrue(all(x['recording']['identity'].startswith('1f:') for x in named))
         original = marked[0]['original']
         self.assertEqual(set(original), {'identity', 'in'}, 'the recording the span was cut from, named by its Files identity')
         self.assertRegex(original['identity'], r'^1f:[0-9a-f]{64}$')
