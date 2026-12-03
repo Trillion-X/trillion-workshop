@@ -1,5 +1,9 @@
 {
   "imported_by": [
     "Trillion-X/trillion"
-  ]
+  ],
+  "exports": {
+    "failure": "failure.mjs",
+    "failure-reason": "src/failure-reason.mjs"
+  }
 }
