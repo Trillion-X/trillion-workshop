@@ -65,6 +65,7 @@ import { join } from 'node:path';
 import { resolveRenderDimensions } from './resolve-render-dimensions.mjs';
 import { encodedAs, withMatrices } from './recording-colour.mjs';
 import { pathToFileURL } from 'node:url';
+import { selectedFrames } from './selected-frames.mjs';
 
 const M = [[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]];
 const WHITE = M.map(row => row[0] + row[1] + row[2]);
@@ -421,14 +422,44 @@ export function logSignature(raws) {
  * RGB: read once, then put through any chain on this computer */
 function rawFrameAt(segment, t, size) {
   const source = segment.source;
-  const vf = [...fitted(segment, size), 'setsar=1', 'scale=320:-2', 'format=rgb48le'].join(',');
+  const vf = rawFrameFilters(segment, size).join(',');
   return new Promise((resolve, reject) => {
     execFile('ffmpeg', ['-nostdin', '-v', 'error', '-ss', t.toFixed(3), '-i', source, '-frames:v', '1', '-vf', vf, '-f', 'rawvideo', '-'],
       { maxBuffer: 1 << 28, encoding: 'buffer' }, (error, stdout, stderr) => {
         if (error) return reject(new Error(`A picture could not be read at ${t.toFixed(3)} s of ${source}: ${String(stderr || error.message).slice(-300)}`));
-        resolve({ bytes: stdout, width: 320, height: stdout.length / (320 * 6) });
+        try { resolve(rawPicture(stdout)); } catch (reason) { reject(reason); }
       });
   });
+}
+
+function rawFrameFilters(segment, size) {
+  return [...fitted(segment, size), 'setsar=1', 'scale=320:-2', 'format=rgb48le'];
+}
+
+function rawPicture(bytes) {
+  const width = 320, height = bytes.length / (width * 6);
+  if (!Number.isInteger(height) || height < 1) throw new Error('The selected picture does not have 16-bit RGB rows.');
+  return { bytes, width, height };
+}
+
+/** Read the exact sample pictures the current fit needs from the original recording. A same-chain sample already read for the
+ * fit can also measure the individual span through its fit. Different crops, matrix, or picture dimensions keep separate keys. */
+async function rawPictures(segment, times, size, atOnce, kept = null) {
+  const filters = rawFrameFilters(segment, size);
+  const key = t => JSON.stringify([segment.source, filters, t.toFixed(3)]);
+  const missing = [...new Map(times.map(t => [key(t), t]))].filter(([k]) => !kept?.has(k));
+  const read = new Map(kept);
+  if (missing.length) {
+    let pictures;
+    try {
+      pictures = (await selectedFrames(segment.source, missing.map(([, at]) => ({ at, filters, pixelFormat: 'rgb48le' })), { maxWindowsAtOnce: atOnce })).map(rawPicture);
+    } catch {
+      // A source the gathered reader cannot seek still takes the established individual-frame path.
+      pictures = await inTurns(missing.map(([, at]) => () => rawFrameAt(segment, at, size)), atOnce);
+    }
+    missing.forEach(([k], i) => read.set(k, pictures[i]));
+  }
+  return { pictures: times.map(t => read.get(key(t))), read };
 }
 
 /**
@@ -485,7 +516,7 @@ function gradeFrames(raws, chain, atOnce, batch) {
  */
 async function beforeLook(segment, times, size, target, tolerance, folder, id, atOnce = 8, reader = null, limits = null) {
   const tol = { ...defaults.tolerance, ...tolerance };
-  const raws = await inTurns(times.map(t => () => rawFrameAt(segment, t, size)), atOnce);
+  const { pictures: raws, read: fittedSamples } = await rawPictures(segment, times, size, atOnce);
   // a log recording is decoded before its look when its look does not decode it (Dec 3 2026: a 10-bit S-Log3 recording under
   // an eq punch-up made for display footage measured chroma 6, white L* 64.5 and yellow foliage, and offsets only lifted its
   // blacks). The segment's `transfer` ('s-log3' or 'display', a fact of its recording) decides; else its own code values do.
@@ -619,14 +650,14 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
     if (Math.abs(now.stats.median_L - target.median_L) <= tol.median_L / 2 && colourMisses(now.stats, target, tol).every(m => m.units <= 1)) break;
   }
   writeFileSync(file, cube(now.offsets));
-  return { offsets: now.offsets.slice(0, 3), stats: now.stats, frames: now.frames, tries, file, decode: decode ? { ...decode, stops: now.offsets[3] } : null,
+  return { offsets: now.offsets.slice(0, 3), stats: now.stats, frames: now.frames, tries, file, fittedSamples, decode: decode ? { ...decode, stops: now.offsets[3] } : null,
     decoded: decode ? { transfer: decode.transfer, gamut: decode.gamut, gamut_from: segment.gamut ? 'the recording\'s gamut fact' : 'the default (S-Gamut3.Cine)', range: decode.range, stops: round(now.offsets[3], 2), from: segment.transfer ? 'the recording\'s transfer fact' : 'its code values', signature } : null,
     signature };
 }
 
 /** a span's own sample frames through a before-look cube and its look: {stats, frames} (rgb24) */
-async function throughFile(segment, times, size, file, atOnce = 8) {
-  const raws = await inTurns(times.map(t => () => rawFrameAt(segment, t, size)), atOnce);
+async function throughFile(segment, times, size, file, atOnce = 8, fittedSamples = null) {
+  const { pictures: raws } = await rawPictures(segment, times, size, atOnce, fittedSamples);
   const frames = await gradeFrames(raws, [`lut3d=file=${quoted(file)}`, segment.grade], atOnce, batchableLook(segment.grade));
   return { stats: pictureStats(frames), frames };
 }
@@ -893,7 +924,7 @@ export async function matchShots(edl, folder, rules = {}) {
         const own = fit.kept?.spans?.[segment.shot_match?.before_key];
         if (own?.stats) { through.set(id, { stats: own.stats, frames: null, after: own.after ?? null }); continue; }
         jobs.push(async () => {
-          through.set(id, await throughFile(segment, sampleTimes(segment.in, segment.out, r), size, fit.file, readAtOnce));
+          through.set(id, await throughFile(segment, sampleTimes(segment.in, segment.out, r), size, fit.file, readAtOnce, fit.fittedSamples));
           const bk = segment.shot_match?.before_key;
           // kept with a fit found in this run (a kept fit's row is never rewritten: a span new to it is measured each time)
           if (bk && measuredBefore[key]) measuredBefore[key].spans[bk] = { stats: through.get(id).stats };
