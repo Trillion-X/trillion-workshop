@@ -449,6 +449,16 @@ function narrationLevel(placement, file, from, seconds, k) {
   if (level.like !== undefined && !(Number.isFinite(level.like?.in) && Number.isFinite(level.like?.out) && level.like.out > level.like.in))
     throw new Error(`[video.compose] narration entry ${k} level.like needs in and out seconds of the same file, out after in`);
   const [stretchFrom, stretchSeconds] = level.like ? [level.like.in, level.like.out - level.like.in] : [from, seconds];
+  // `wordless: true` is a stretch with no words in it (a swing, a room): it is not brought to a loudness, which would need tens of dB
+  // for a room and would lift a racket hit with it. Its own room (the quiet between its sounds, as measureFloor reads it) is brought to
+  // `room_floor_db`, the piece's room level, so the room is the same on both sides of a join; without one it keeps its own level.
+  // It is never refused for gain, and a hit keeps its shape (the span's limiter holds the peak). A silent stretch stays silent.
+  if (level.wordless === true) {
+    if (level.room_floor_db !== undefined && !Number.isFinite(level.room_floor_db)) throw new Error(`[video.compose] narration entry ${k} level.room_floor_db must be a number of dBFS`);
+    const own = level.room_floor_db === undefined ? null : measuredOnce('floor', file, stretchFrom, stretchSeconds, () => measureFloor(file, { from: stretchFrom, seconds: stretchSeconds, channels: 2 }));
+    const move = own !== null && Number.isFinite(own) ? Math.max(bounds[0], Math.min(bounds[1], level.room_floor_db - own)) : 0;
+    return `volume=${round3(move)}dB,`;
+  }
   const measured = measuredOnce('lufs', file, stretchFrom, stretchSeconds, () => measureLoudness(file, { from: stretchFrom, seconds: stretchSeconds, channels: 2 }).integrated_lufs);
   // A silent stretch has no loudness to bring anywhere; it takes the highest gain allowed, which is still silence.
   let gain = measured === null ? bounds[1] : Math.max(bounds[0], Math.min(bounds[1], level.lufs - measured));
@@ -2078,7 +2088,13 @@ function narrationFiles(nar) {
 }
 
 /** The narration mix as a filter graph over input 0 (the spine's sound) and one input for each placement, with those inputs' arguments. */
-function narrationGraph(nar, narFiles) {
+/** The seconds of the picture in a file (its first video stream), or null when it has none. */
+function pictureSeconds(file) {
+  const n = Number(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim());
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+function narrationGraph(nar, narFiles, spineSeconds = null) {
   const narInputs = narFiles.flatMap((f) => ['-i', f]);
   const chains = nar.map((n, k) => {
     const inS = Number.isFinite(n.in) ? n.in : 0;
@@ -2104,13 +2120,18 @@ function narrationGraph(nar, narFiles) {
   // sidechain-compressed, KEYED by everything heard that does not duck (the program so far and every other
   // placement), so music drops under the video's speech and under a voice-over, and swells back in the gaps.
   const ducked = nar.map((n, k) => (n.duck ? k : -1)).filter((k) => k >= 0);
+  // the mix is as long as its first input, so the spine's sound is made as long as the picture it is the sound of. A spine of many
+  // stream-copied segments carries each segment's encoder padding as samples its timestamps do not count (21.93 s of samples under
+  // a 20.42 s picture in 48 segments): async=1 follows the timestamps, so the sound is the picture's length (plus the 0.1 s the picture starts after it, so the last frame is kept) and the narration lands
+  // where it was placed instead of 1.5 s early with the end cut off
+  const spineChain = `[0:a]${Number.isFinite(spineSeconds) && spineSeconds > 0 ? `aresample=48000:async=1:first_pts=0,apad=whole_dur=${(spineSeconds + 0.1).toFixed(4)},atrim=0:${(spineSeconds + 0.1).toFixed(4)}` : 'anull'}[spine]`;
   let filter;
   if (ducked.length === 0) {
-    const mixLabels = ['[0:a]', ...nar.map((_, k) => `[n${k}]`)].join('');
-    filter = `${chains.join(';')};${mixLabels}amix=inputs=${nar.length + 1}:duration=first:normalize=0[a]`;
+    const mixLabels = ['[spine]', ...nar.map((_, k) => `[n${k}]`)].join('');
+    filter = `${[spineChain, ...chains].join(';')};${mixLabels}amix=inputs=${nar.length + 1}:duration=first:normalize=0[a]`;
   } else {
     const heard = [0, ...nar.map((_, k) => k + 1).filter((i) => !ducked.includes(i - 1))];
-    const label = (i) => (i === 0 ? '[0:a]' : `[n${i - 1}]`);
+    const label = (i) => (i === 0 ? '[spine]' : `[n${i - 1}]`);
     const splits = heard.map((i) => `${label(i)}asplit=2[h${i}mix][h${i}key]`);
     const key = heard.length === 1
       ? `[h${heard[0]}key]anull[speech]`
@@ -2122,7 +2143,7 @@ function narrationGraph(nar, narFiles) {
       return `[n${k}][key${j}]sidechaincompress=${sc}[d${k}]`;
     });
     const mixLabels = [...heard.map((i) => `[h${i}mix]`), ...ducked.map((k) => `[d${k}]`)].join('');
-    filter = [...chains, ...splits, key, keys, ...compressed, `${mixLabels}amix=inputs=${nar.length + 1}:duration=first:normalize=0[a]`].join(';');
+    filter = [spineChain, ...chains, ...splits, key, keys, ...compressed, `${mixLabels}amix=inputs=${nar.length + 1}:duration=first:normalize=0[a]`].join(';');
   }
   return { narInputs, filter };
 }
@@ -2292,16 +2313,19 @@ if (audio.music_bed) {
   // narration/TTS pass runs later, so those layers do not key this compressor unless pre-baked into the spine.
   // spine audio is asplit so one copy keys the compressor and one stays in the mix. `duck`
   // may be `true` (defaults) or an object overriding threshold/ratio/attack/release (L090).
+  // as long as the picture, so the bed's mix does not end where a short spine sound ends
+  const pictureLength = pictureSeconds(spine);
+  const spinePad = pictureLength ? `[0:a]aresample=48000:async=1:first_pts=0,apad=whole_dur=${(pictureLength + 0.1).toFixed(4)},atrim=0:${(pictureLength + 0.1).toFixed(4)},` : '[0:a]';
   let filter;
   if (m.duck) {
     const d = typeof m.duck === 'object' ? m.duck : {};
     const sc = `threshold=${d.threshold ?? 0.015}:ratio=${d.ratio ?? 20}:attack=${d.attack ?? 5}:release=${d.release ?? 250}`;
     filter =
-      `[0:a]asplit=2[spmix][spkey];${musicChain};` +
+      `${spinePad}asplit=2[spmix][spkey];${musicChain};` +
       `[m][spkey]sidechaincompress=${sc}[mduck];` +
       '[spmix][mduck]amix=inputs=2:duration=first:normalize=0[a]';
   } else {
-    filter = `${musicChain};[0:a][m]amix=inputs=2:duration=first:normalize=0[a]`;
+    filter = `${spinePad}anull[spa];${musicChain};[spa][m]amix=inputs=2:duration=first:normalize=0[a]`;
   }
   ff(['-i', spine, '-i', m.artifact, '-filter_complex', filter,
     '-map', '0:v', '-map', '[a]', '-c:v', 'copy', ...A, mixed], 'music bed mix');
@@ -2318,7 +2342,7 @@ if (Array.isArray(audio.narration) && audio.narration.length > 0) {
   // render time from the `tts_text` descriptor via the DATA-selected engine (tts-narrate producer).
   // This is why the UI can stay pure-DATA: it authors the text, the render makes the voice (L069).
   const narFiles = narrationFiles(nar);
-  const { narInputs, filter } = narrationGraph(nar, narFiles);
+  const { narInputs, filter } = narrationGraph(nar, narFiles, pictureSeconds(mixed));
   ff(['-i', mixed, ...narInputs, '-filter_complex', filter,
     // -shortest: the spine's stream-copied AAC segments each carry encoder padding, so its audio runs past the picture by a
     // few hundredths of a second per segment; the narrated cut ends with its picture

@@ -165,4 +165,28 @@ describe('every spoken stretch is brought to the piece level before the mix', { 
     assert.ok(lifted.integrated_lufs - held.integrated_lufs >= 3, `and its loudness ${lifted.integrated_lufs - held.integrated_lufs} dB`);
     assert.equal(JSON.parse(readFileSync(join(root, '../assemble-a-plan-into-a-cut/read-data/cut-rules.json'), 'utf8')).audio.limiter_level, false);
   });
+  test('a span with no words is never refused for gain: its room is brought to the piece\'s room, a racket hit keeps its transient under the limiter, silence stays silence', { timeout: 400000 }, () => {
+    const room = join(made, 'room.wav');
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'aevalsrc=0.0036*(random(0)-0.5):s=48000:d=3', '-ac', '1', '-c:a', 'pcm_f32le', room]);
+    const swing = join(made, 'swing.wav');
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'aevalsrc=0.0036*(random(0)-0.5)+0.9*sin(2*PI*1500*t)*exp(-(t-1.5)*400)*gte(t\\,1.5):s=48000:d=3', '-ac', '1', '-c:a', 'pcm_f32le', swing]);
+    const quiet = join(made, 'silence.wav');
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono', '-t', '3', quiet]);
+    const wordless = { lufs: TARGET, gain_db: rules.piece_gain_db, tolerance_lu: rules.tolerance_lu, wordless: true, room_floor_db: -55 };
+    const own = measureFloor(room, { channels: 2 });
+    assert.ok(measureLoudness(room, { channels: 2 }).integrated_lufs < -40, 'the room is far below the speech target');
+    // as words they are refused; as wordless they are not
+    const refused = render('room-as-speech', [{ artifact: room, start: 0.5, name: 'room as speech', level: level(), audio_filters: limiter }]);
+    assert.notEqual(refused.run.status, 0);
+    const entries = [room, swing, quiet].map((f, k) => ({ artifact: f, start: 0.5 + k * 3.2, name: `wordless ${k}`, level: wordless, audio_filters: 'alimiter=limit=0.63:level=false' }));
+    const { out, run } = render('wordless', entries, { master_loudnorm: false });
+    assert.equal(run.status, 0, run.stderr.slice(-800));
+    const floor = at => measureFloor(out, { from: at, seconds: 3, channels: 2 });
+    assert.ok(Math.abs(floor(0.5) - -55) <= 3, `the room is at ${floor(0.5)} dBFS (was ${own}), the piece's room is -55`);
+    assert.ok(Math.abs(floor(3.7) - -55) <= 3, `a swing's room is at ${floor(3.7)} dBFS`);
+    const hit = measureLoudness(out, { from: 3.7, seconds: 3 });
+    assert.ok(hit.true_peak_dbfs > -12 && hit.true_peak_dbfs <= -3, `its racket hit is kept and held by the limiter (${hit.true_peak_dbfs} dBTP)`);
+    const silent = measureLoudness(out, { from: 6.9, seconds: 3 }).integrated_lufs;
+    assert.ok(silent === null || silent <= -69, `silence stays silence (${silent})`);
+  });
 });

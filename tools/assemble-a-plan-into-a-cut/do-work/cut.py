@@ -883,8 +883,8 @@ def build(req, plan_file, make=True):
             sound_in = max(0.0, s['from'] - ah - first)
             placed.append({'artifact': str(heard), 'start': round(t_start - (ah - vh), 4), 'in': round(sound_in, 3),
                            'out': round(sound_in + s['to'] - s['from'] + ah + at, 3), 'fade_in': xf.get(i - 1) or au['edge_fade_s']['head'],
-                           'fade_out': xf.get(i) or au['edge_fade_s']['tail'], 'level': level, 'name': span_key(s), 'audio_filters': limiter_of(au),
-                           **(converted_original.marks(p, s, grades, src, sound_in, first) if recreated else {})})
+                           'fade_out': xf.get(i) or au['edge_fade_s']['tail'], 'level': wordless_level(level, au) if not words else level, 'name': span_key(s),
+                           'audio_filters': limiter_of(au), **(converted_original.marks(p, s, grades, src, sound_in, first) if recreated else {})})
             span_placed[i] = placed[-1]
             said += [{'text': w['text'], 'start': round(t_start + w['start'] - a, 3), 'end': round(t_start + w['end'] - a, 3)} for w in words]
         else:
@@ -954,8 +954,6 @@ def build(req, plan_file, make=True):
     unfinished = work / final.name
     media.render({**edit, 'segment_store': store} if store else edit, unfinished, work / 'edit')
     took('edit_render')
-    shutil.rmtree(work / 'eyes', ignore_errors=True)
-    shutil.rmtree(work / 'edit', ignore_errors=True)
     Path(f'{unfinished}.result.json').unlink(missing_ok=True)
     whole = media.end_sound_with_picture(unfinished, t_start, rules)
     result['wholeness'] = whole
@@ -974,6 +972,10 @@ def build(req, plan_file, make=True):
     # the bytes this build asked Files for and handed to its readers, read from its streams before they close
     result['files_bytes'] = streams.read_so_far()
     took.also('files_bytes', result['files_bytes'])
+    # the render's intermediates (the spine, the mixes) go only once the cut is whole and its checks passed: a cut that fails either is
+    # diagnosed from them
+    shutil.rmtree(work / 'eyes', ignore_errors=True)
+    shutil.rmtree(work / 'edit', ignore_errors=True)
     result['kept'] = keeper.finish(work, unfinished, {'files_bytes': result['files_bytes']} if result['files_bytes'] else None)
     took('keep')
     result['took_s'] = took.seconds
@@ -1126,6 +1128,16 @@ def room_beds(p, segs, piece, is_clip, sound_only, over, heard_from, span_placed
                     'level': {**level, 'like': {'in': here['in'], 'out': here['out']}},
                     'audio_filters': f"aloop=loop=-1:size={size},atrim=0:{round(dur, 4)},asetpts=PTS-STARTPTS,afade=t=in:d={head},"
                                      f"afade=t=out:st={round(max(0.0, dur - tail), 4)}:d={tail}"})
+    return out
+
+
+def wordless_level(level, au):
+    """the level of a span with no words in it (a swing, a room): not brought to the piece's loudness, which a room would need tens
+    of dB for, but its own room brought to audio.room_floor_db (the piece's room level, from the person's rows) when that is given,
+    so the room is continuous across the join; it is never refused for gain."""
+    out = {'lufs': level['lufs'], 'gain_db': level['gain_db'], 'wordless': True}
+    if au.get('room_floor_db') is not None:
+        out['room_floor_db'] = au['room_floor_db']
     return out
 
 

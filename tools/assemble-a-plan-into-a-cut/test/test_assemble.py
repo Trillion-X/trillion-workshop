@@ -689,6 +689,14 @@ class World(unittest.TestCase):
         sounds = json.loads(Path(out['result']['edit']).read_text())['audio_graph']['narration']
         self.assertFalse([x for x in sounds if x.get('name', '').startswith('room under')])
 
+    def test_2f_a_span_with_no_words_is_not_brought_to_the_speech_level(self):
+        au = {'piece_lufs': -16.0, 'piece_gain_db': [-12.0, 14.0], 'tolerance_lu': 1.0, 'floor_db': -50}
+        speech = cut.level_of(au)
+        self.assertIn('tolerance_lu', speech)
+        quiet = cut.wordless_level(speech, au)
+        self.assertEqual(quiet, {'lufs': -16.0, 'gain_db': [-12.0, 14.0], 'wordless': True}, 'no tolerance, so no refusal for gain, and no floor cap')
+        self.assertEqual(cut.wordless_level(speech, {**au, 'room_floor_db': -55})['room_floor_db'], -55)
+
     def test_2b_every_video_a_run_made_is_kept_and_the_cut_is_the_deliverable(self):
         req = self.fresh('kept')
         run_tool('voice-lines', req)
