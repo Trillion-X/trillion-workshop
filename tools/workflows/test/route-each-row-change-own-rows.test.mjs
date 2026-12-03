@@ -56,6 +56,7 @@ const route = (d, fact, stores = [HOME], own = {}) => runAsTheTool({
   run: { recipe: withWorkflowReaders(ROUTER, stores.map(postgresWorkflowReader)), input: { own, ...ROUTER.wakes[0].input } },
   woken_by: { kind: 'something-changed', event_id: `fact-${fact.place}-${fact.change}`, payload: fact, coalesced: 0 },
 }, d);
+const toldDatabases = d => d.told.filter(fact => fact.kind === 'workflow-chosen-from-rows').map(fact => [fact.payload.workflow, fact.payload.database]).sort();
 const byKind = (d, kind) => d.told.filter(fact => fact.kind === kind).map(fact => fact.payload.workflow).sort();
 
 test('a change only an installed workflow follows tells that workflow by its id and starts nothing from a row', async () => {
@@ -76,9 +77,13 @@ test('a change only the person\'s own row follows starts that row from its own d
   assert.equal(started.length, 1);
   const [{ event_id, payload }] = started;
   assert.equal(event_id, `fact-payment_events-added:workflow:greet-a-paid-buyer:${paid.label}`);
-  assert.equal(payload.definition.id, 'workflow:greet-a-paid-buyer');
-  assert.deepEqual(payload.definition.steps, steps('select 1').steps, 'the run is the row\'s own definition');
-  assert.deepEqual(payload.input, { start_at: 'do', kept_in: { database: 'postgres' } }, 'the condition\'s input, and where the row is kept');
+  assert.equal(payload.workflow, 'workflow:greet-a-paid-buyer');
+  assert.equal(payload.definition, undefined, 'the run reads the row itself where it is kept; the fact carries no body');
+  assert.equal(payload.input, undefined, 'the run reads its condition\'s input from the row itself; the fact carries none');
+  assert.equal(payload.database, 'home', 'the fact names the database the row is kept in');
+  // Every field is text of at most 1024 bytes: the fact names the row and the change, never the row's body (Dec 3 2026,
+  // 1:45 AM CST: a tell that carried the definition was refused at the door and the router's loop ended).
+  assert.ok(Object.values(payload).every(value => typeof value === 'string' && Buffer.byteLength(value) <= 1024), JSON.stringify(payload));
   assert.equal(payload.where, SHOP);
   assert.equal(payload.key, `${SHOP}:41:7`);
   assert.equal(byKind(d, 'workflow-chosen').includes('workflow:greet-a-paid-buyer'), false, 'no installed wake is told for a row nothing installs');
@@ -91,9 +96,8 @@ test('a change both follow tells the installed one by its id and starts the own 
   assert.equal(run.status, 'completed', run.error_message);
   assert.deepEqual(byKind(d, 'workflow-chosen'), [KEEP]);
   assert.deepEqual(byKind(d, 'workflow-chosen-from-rows'), ['workflow:greet-a-paid-buyer', 'workflow:pack-the-order']);
-  const reads = d.calls.filter(call => call.name === 'tool:run-sql-in-my-database' && call.input.sql.includes('jsonb_build_object(\'id\', recipe'));
-  assert.deepEqual(reads.map(call => [call.input.params[0], call.input.credential_name]).sort(), [['workflow:greet-a-paid-buyer', HOME], ['workflow:pack-the-order', SHOP]],
-    'each definition is read in the store its row is kept in');
+  assert.deepEqual(toldDatabases(d), [['workflow:greet-a-paid-buyer', 'home'], ['workflow:pack-the-order', 'shop']],
+    'each start names the database its row is kept in, where the run reads it');
 });
 
 test('a change no workflow follows tells nothing', async () => {
@@ -154,7 +158,7 @@ test('the read hands back every condition once per run, without its reasons, so 
   assert.equal(run.status, 'completed', run.error_message);
   assert.deepEqual(byKind(d, 'workflow-chosen-from-rows'), ['workflow:any-change'], 'a row with no definition of its own starts nothing from its row');
   const answers = d.calls.filter(call => call.name === 'tool:run-sql-in-my-database').length;
-  assert.equal(answers, 2, 'one conditions read and one definition read');
+  assert.equal(answers, 1, 'one conditions read: the started run reads its own row');
 });
 
 // A pursuit can provide more readers, in priority order. A fact does not choose a reader.
@@ -168,8 +172,7 @@ test('configured readers may reach more stores: a row kept only there is chosen 
   assert.equal(run.status, 'completed', run.error_message);
   assert.deepEqual(reads(d), [HOME, PURSUIT], 'configured readers run in order; the fact cannot derive a reader');
   assert.deepEqual(byKind(d, 'workflow-chosen-from-rows'), ['workflow:clean-up-after-a-person']);
-  const definitionRead = d.calls.find(call => call.name === 'tool:run-sql-in-my-database' && call.input.sql.includes('jsonb_build_object(\'id\', recipe'));
-  assert.deepEqual([definitionRead.input.params[0], definitionRead.input.credential_name], ['workflow:clean-up-after-a-person', PURSUIT]);
+  assert.deepEqual(toldDatabases(d), [['workflow:clean-up-after-a-person', 'pursuit']]);
   const without = door({ [HOME]: await store([['workflow:greet-a-paid-buyer', [paid], steps('select 1')]]), [PURSUIT]: await store([['workflow:clean-up-after-a-person', [removed], steps('select 4')]]) });
   assert.equal((await route(without, change('pursuit-sign-ins', 'person', 'removed'))).status, 'completed');
   assert.deepEqual(byKind(without, 'workflow-chosen-from-rows'), [], 'with no reader for that pursuit, its rows are never read');
@@ -182,8 +185,7 @@ test('a row id two stores hold is kept from the first store named, and the other
   const run = await route(d, change('pursuit-sign-ins', 'person', 'removed'), [HOME, PURSUIT]);
   assert.equal(run.status, 'completed', run.error_message);
   assert.deepEqual(byKind(d, 'workflow-chosen-from-rows'), [id], 'chosen once');
-  const definitionReads = d.calls.filter(call => call.name === 'tool:run-sql-in-my-database' && call.input.sql.includes('jsonb_build_object(\'id\', recipe'));
-  assert.deepEqual(definitionReads.map(call => call.input.credential_name), [HOME], 'started from the first store named');
+  assert.deepEqual(toldDatabases(d), [[id, 'home']], 'started from the first store named');
   assert.deepEqual(d.chose[0].shadowed, [{ workflow: id, kept_in: PURSUIT, kept_by: HOME }]);
   const flipped = door({ [HOME]: await store([[id, [removed], steps('select 1')]]), [PURSUIT]: await store([[id, [removed], steps('select 4')]]) });
   assert.equal((await route(flipped, change('pursuit-sign-ins', 'person', 'removed'), [PURSUIT, HOME])).status, 'completed');
@@ -213,6 +215,7 @@ test('the router selects a neutral reader from its owner setting, even when a fa
   const binding = (from, path, key) => ({ $kind: 'binding', select: { from, ...(key && { key }), path } });
   const reader = {
     id: 'local-catalog',
+    database: 'catalog',
     list: { tool: 'tool:read-a-test-catalog', input: { list: true } },
     get: { tool: 'tool:read-a-test-catalog', input: { id: binding('loop', 'chosen.workflow'), input: binding('loop', 'chosen.input') } },
   };
@@ -240,8 +243,8 @@ test('the router selects a neutral reader from its owner setting, even when a fa
   assert.deepEqual(chooseCall.input.parts.map(({ carry: _, ...part }) => part), [{
     where: SHOP, place: 'payment_events', change: 'added', before: {}, after: { id: 'pay_1' }, kinds: ['proof'],
   }]);
-  assert.equal(observed[1].id, id);
-  assert.deepEqual(byKind(d, 'workflow-chosen-from-rows'), [id]);
+  assert.equal(observed.length, 1, 'the reader is never asked for the row: the started run reads it');
+  assert.deepEqual(toldDatabases(d), [[id, 'catalog']]);
 });
 
 test('a router run without a reader setting can still tell installed workflows', async () => {

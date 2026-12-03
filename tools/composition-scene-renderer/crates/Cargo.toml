@@ -18,7 +18,7 @@ lazy_static = "1"
 regex = "1"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
-slot-protocol = { path = "../../../../trillion-rust/tools/shared-code/crates/slot-protocol" }
+slot-protocol = { path = "../../../../trillion-x/tools/shared-code/crates/slot-protocol" }
 thiserror = "1"
 uuid = { version = "1", features = ["v4"] }
 wasm-bindgen = "0.2"

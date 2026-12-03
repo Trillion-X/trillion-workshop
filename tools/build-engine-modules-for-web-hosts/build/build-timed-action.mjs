@@ -1,7 +1,7 @@
 // build/build-timed-action.mjs
 //
 // Purpose: rebuild the timed-action engine that tools/run-work-later-or-on-a-repeat ships (built-stored-bytes/) from its
-// crate in ../trillion-rust/tools/run-work-later-or-on-a-repeat/crates/timed-action, into this Workshop checkout (--into <folder> puts
+// crate in ../trillion-x/tools/run-work-later-or-on-a-repeat/crates/timed-action, into this Workshop checkout (--into <folder> puts
 // all three files in another), two ways:
 // - timed_action.js and timed_action_bg.wasm: the crate's library compiled for wasm32-unknown-unknown and bound with
 //   wasm-bindgen's `web` target, whose `initSync({ module })` loads the same way in a page, a Worker and Node; a caller

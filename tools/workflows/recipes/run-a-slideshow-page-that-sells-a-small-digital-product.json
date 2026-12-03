@@ -3,17 +3,17 @@
   "records": [
     {
       "payload": {
-        "source_kept_at": "2026-11-22T10:14:03.638Z",
+        "source_kept_at": "2026-12-02T04:44:56.386Z",
         "kind": "workflow-recipe",
         "id": "workflow:run-a-slideshow-page-that-sells-a-small-digital-product",
         "label": "Run a slideshow page that sells a small digital product",
-        "job": "Build a slideshow page around the person's own material and one small paid product: list the material they really made, read the biggest pages in the niche for their top 3 formats, fix one visual style, outline the product with every item marked as the person's own or still to make, write a batch of carousels whose first slide names who it is for and whose last slide shows the product with one action, render them as 1080x1350 images, get the person's approval of every batch, schedule only approved posts, and each week read views, saves and sales, make part 2 of the winners and turn the biggest winner into a video. Every number comes from a tool call, a package label, a cited database or the person's own analytics; where there is none, the answer is \"no data\". The AI drafts and renders; the person approves, owns every account and the checkout, and the AI never posts by itself.",
+        "job": "Build a slideshow page around the person's own material and one small paid product: list the material they really made, read the biggest pages in the niche for their top 3 formats, fix one visual style, outline the product with every item marked as the person's own or still to make, write a batch of carousels whose first slide names who it is for and whose last slide shows the product with one action, render them as 1080x1350 images, get the person's approval of every batch, schedule only approved posts, and each week read views, saves and sales, make part 2 of the winners and turn the biggest winner into a video. Every number comes from a tool call, a package label, a cited database or the person's own analytics; where there is none, the answer is \"no data\". Every carousel is approved under the approval setting before it is posted; the person owns every account and the checkout.",
         "produces": "Each Monday: which carousels won on views and saves, the part 2 of each winner, and the video of the biggest one; the before-and-after numbers are a weekly results post.",
         "source": {
           "author": "Three X posts on slideshow pages",
           "from": "X posts",
           "name": "A post of 2026-10-29 on a meal-idea slideshow page that sells a EUR 4.99 cookbook (60 recipes and a 7-day plan) from its last slide, studied from its screen recording; plus Ernesto Lopez on slideshow pages (https://x.com/ErnestoSOFTWARE/status/2112940887806296269, quoted by https://x.com/ErnestoSOFTWARE/status/2115442722660037110) and on AI cooking reels (https://x.com/ErnestoSOFTWARE/status/2115897827775988205)",
-          "note": "Their claims, not checked here: the page had 462K likes with under 8K followers (the recording shows that 462K is the profile's lifetime likes; the one post shown had 1,620 likes and 635 saves); one recipe page has 488M views; 5M views brings about $2,000 to $5,000 in revenue; some sounds average about 10 times the page average. The observed format: six slides (a cover, then breakfast, lunch, dinner and dessert, one per slide, then the product), each meal slide a top-down plate, a two-line label naming the slot and three ingredients joined with '+', and three ingredient cut-outs; the last slide is the product mock-up, an outcome headline and one 'link in bio' button; the bio holds one link to a one-screen page with a single price button. The method from the article: a first slide that names who it is for and forces the next swipe; rerun a winning hook as numbered parts; one theme or character on every post; keep a sound that works; the product on the last slide and its full name in the caption; pull the biggest page's posts with views and saves, find its top 3 formats, brief 2 months, generate about 120, a person approves, schedule, and every Monday read views, make a part 2 of the winners and turn the biggest winners into video. His paid tools are replaced with open ones: ViewTrack by yt-dlp and gallery-dl metadata reads, Higgsfield by mflux image generation, Kling and Seedance by mlx-video or ltx-2-mlx, Postiz cloud by self-hosted Postiz (AGPL-3.0), and the Slack AI employee by this workflow on the person's own AI. NOT ADOPTED, with the reason: (1) AI-generated food or product photos shown as the person's own work mislead buyers, so generated images are labelled as illustrations and the person's own photos come first; (2) nutrition or health claims beyond a cited label or database are not written, because a recipe product that promises health results makes claims nobody checked; (3) bulk scraping of rival pages breaks platform terms, so rivals are read one public page at a time as metadata only and nothing is downloaded but numbers and links.",
+          "note": "Their claims, not checked here: the page had 462K likes with under 8K followers (the recording shows that 462K is the profile's lifetime likes; the one post shown had 1,620 likes and 635 saves); one recipe page has 488M views; 5M views brings about $2,000 to $5,000 in revenue; some sounds average about 10 times the page average. The observed format: six slides (a cover, then breakfast, lunch, dinner and dessert, one per slide, then the product), each meal slide a top-down plate, a two-line label naming the slot and three ingredients joined with '+', and three ingredient cut-outs; the last slide is the product mock-up, an outcome headline and one 'link in bio' button; the bio holds one link to a one-screen page with a single price button. The method from the article: a first slide that names who it is for and forces the next swipe; rerun a winning hook as numbered parts; one theme or character on every post; keep a sound that works; the product on the last slide and its full name in the caption; pull the biggest page's posts with views and saves, find its top 3 formats, brief 2 months, generate about 120, approve them under the approval setting, schedule, and every Monday read views, make a part 2 of the winners and turn the biggest winners into video. His paid tools are replaced with open ones: ViewTrack by yt-dlp and gallery-dl metadata reads, Higgsfield by mflux image generation, Kling and Seedance by mlx-video or ltx-2-mlx, Postiz cloud by self-hosted Postiz (AGPL-3.0), and the Slack AI employee by this workflow on the person's own AI. NOT ADOPTED, with the reason: (1) AI-generated food or product photos shown as the person's own work mislead buyers, so generated images are labelled as illustrations and the person's own photos come first; (2) nutrition or health claims beyond a cited label or database are not written, because a recipe product that promises health results makes claims nobody checked; (3) bulk scraping of rival pages breaks platform terms, so rivals are read one public page at a time as metadata only and nothing is downloaded but numbers and links.",
           "url": "https://x.com/tivollem/status/2115760561489318295"
         },
         "input_schema": {
@@ -82,6 +82,20 @@
               },
               "maxItems": 5,
               "type": "array"
+            },
+            "store": {
+              "type": "object",
+              "description": "The person's own database, where this workflow's approval settings and rows are kept.",
+              "properties": {
+                "credential_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The vault name of the connection to that database."
+                }
+              },
+              "required": [
+                "credential_name"
+              ]
             }
           },
           "required": [
@@ -90,7 +104,8 @@
             "product",
             "own_material",
             "platform",
-            "batch_size"
+            "batch_size",
+            "store"
           ],
           "type": "object"
         },
@@ -827,7 +842,7 @@
             {
               "from": "render#answer",
               "kind": "always",
-              "to": "approve"
+              "to": "approve#approval"
             },
             {
               "from": "render#refused",
@@ -1139,6 +1154,26 @@
               "from": "weekly#again#checks",
               "kind": "on_result",
               "to": "weekly#answer"
+            },
+            {
+              "from": "approve#approval",
+              "to": "approve",
+              "kind": "on_result",
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.decision"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.equals",
+                    "args": {
+                      "value": "approved"
+                    }
+                  }
+                ]
+              }
             }
           ],
           "steps": [
@@ -14171,6 +14206,78 @@
               "kind": "return"
             },
             {
+              "id": "approve#approval",
+              "kind": "ask",
+              "config": {
+                "name": "anyone",
+                "input": {
+                  "do": "Show the person, in the chat, every rendered image of each carousel in order, with its caption and the source of every number on it. Ask for each carousel: \"Do you approve this carousel exactly as shown?\" Wait. If they change anything, make only that change, render again and ask again. Copy their approving answer exactly into approval_words. Answer decision approved (with their words) or refused (with what they want changed). The engine settles this step before anyone is asked: it reads the person's approval_setting for this scope (else the '*' row) through approval_covers and, when that says auto, answers it with the decision row. Only when it says ask is the person shown this.",
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "decision"
+                    ],
+                    "properties": {
+                      "decision": {
+                        "enum": [
+                          "approved",
+                          "refused"
+                        ],
+                        "description": "approved: everything shown may go ahead exactly as shown"
+                      },
+                      "words": {
+                        "type": "string",
+                        "description": "The person's own words, when the person was asked"
+                      },
+                      "decided_by": {
+                        "type": "string",
+                        "description": "The approval_decision row, when the approval setting answered"
+                      }
+                    }
+                  }
+                },
+                "context": {
+                  "step_id": "approve#approval",
+                  "title": "Approve what the next step sends, exactly as shown",
+                  "do": "Show the person, in the chat, every rendered image of each carousel in order, with its caption and the source of every number on it. Ask for each carousel: \"Do you approve this carousel exactly as shown?\" Wait. If they change anything, make only that change, render again and ask again. Copy their approving answer exactly into approval_words. Answer decision approved (with their words) or refused (with what they want changed). The engine settles this step before anyone is asked: it reads the person's approval_setting for this scope (else the '*' row) through approval_covers and, when that says auto, answers it with the decision row. Only when it says ask is the person shown this.",
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "decision"
+                    ],
+                    "properties": {
+                      "decision": {
+                        "enum": [
+                          "approved",
+                          "refused"
+                        ],
+                        "description": "approved: everything shown may go ahead exactly as shown"
+                      },
+                      "words": {
+                        "type": "string",
+                        "description": "The person's own words, when the person was asked"
+                      },
+                      "decided_by": {
+                        "type": "string",
+                        "description": "The approval_decision row, when the approval setting answered"
+                      }
+                    }
+                  },
+                  "approval": {
+                    "credential_name": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "store.credential_name"
+                      }
+                    },
+                    "scope": "*",
+                    "subject": "run-a-slideshow-page-that-sells-a-small-digital-product:approve"
+                  }
+                }
+              }
+            },
+            {
               "config": {
                 "context": {
                   "checks": [
@@ -14192,7 +14299,7 @@
                       "says": "Each approved carousel is a drafted carousel, unchanged"
                     }
                   ],
-                  "do": "Show the person, in the chat, every rendered image of each carousel in order, with its caption and the source of every number on it. Ask for each carousel: \"Do you approve this carousel exactly as shown?\" Wait. If they change anything, make only that change, render again and ask again. Copy their approving answer exactly into approval_words. Nothing is posted or scheduled in this step, and no carousel goes further without its own approval.",
+                  "do": "Each carousel is approved at approve#approval exactly as rendered; copy that gate's answer (the decision row it names, or the person's own words) into approval_words. Nothing is posted or scheduled in this step, and no carousel goes further without its own approval.",
                   "flags": [
                     "public"
                   ],
@@ -14227,13 +14334,13 @@
                     ],
                     "type": "object"
                   },
-                  "title": "The person approves every carousel exactly as rendered"
+                  "title": "Record the approval of every carousel exactly as rendered"
                 },
                 "input": {
                   "checks": [
                     "Each approved carousel is a drafted carousel, unchanged"
                   ],
-                  "do": "Show the person, in the chat, every rendered image of each carousel in order, with its caption and the source of every number on it. Ask for each carousel: \"Do you approve this carousel exactly as shown?\" Wait. If they change anything, make only that change, render again and ask again. Copy their approving answer exactly into approval_words. Nothing is posted or scheduled in this step, and no carousel goes further without its own approval.",
+                  "do": "Each carousel is approved at approve#approval exactly as rendered; copy that gate's answer (the decision row it names, or the person's own words) into approval_words. Nothing is posted or scheduled in this step, and no carousel goes further without its own approval.",
                   "submit": {
                     "properties": {
                       "approved": {
@@ -14802,7 +14909,7 @@
                     }
                   ],
                   "corrects": "approve",
-                  "do": "Show the person, in the chat, every rendered image of each carousel in order, with its caption and the source of every number on it. Ask for each carousel: \"Do you approve this carousel exactly as shown?\" Wait. If they change anything, make only that change, render again and ask again. Copy their approving answer exactly into approval_words. Nothing is posted or scheduled in this step, and no carousel goes further without its own approval.",
+                  "do": "Each carousel is approved at approve#approval exactly as rendered; copy that gate's answer (the decision row it names, or the person's own words) into approval_words. Nothing is posted or scheduled in this step, and no carousel goes further without its own approval.",
                   "flags": [
                     "public"
                   ],
@@ -14837,13 +14944,13 @@
                     ],
                     "type": "object"
                   },
-                  "title": "The person approves every carousel exactly as rendered: correct the answer the checks refused"
+                  "title": "Record the approval of every carousel exactly as rendered: correct the answer the checks refused"
                 },
                 "input": {
                   "checks": [
                     "Each approved carousel is a drafted carousel, unchanged"
                   ],
-                  "do": "Show the person, in the chat, every rendered image of each carousel in order, with its caption and the source of every number on it. Ask for each carousel: \"Do you approve this carousel exactly as shown?\" Wait. If they change anything, make only that change, render again and ask again. Copy their approving answer exactly into approval_words. Nothing is posted or scheduled in this step, and no carousel goes further without its own approval.",
+                  "do": "Each carousel is approved at approve#approval exactly as rendered; copy that gate's answer (the decision row it names, or the person's own words) into approval_words. Nothing is posted or scheduled in this step, and no carousel goes further without its own approval.",
                   "refused": {
                     "$kind": "binding",
                     "select": {

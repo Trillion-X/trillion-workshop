@@ -3,16 +3,16 @@
   "records": [
     {
       "payload": {
-        "source_kept_at": "2026-11-22T06:59:30.392Z",
+        "source_kept_at": "2026-12-02T04:44:56.412Z",
         "kind": "workflow-recipe",
         "id": "workflow:test-prices-and-change-a-page-for-each-visitor",
         "label": "Test prices and change a page for each visitor",
-        "job": "Run price tests and A/B tests on a page for as long as the person wants, and change the page per visitor: write each part of the page that changes (a price card, a headline, an offer) as a set of versions with a rule that picks one, make a tracked link for every place the page is shared so each visit says where it came from, show each visitor one version and keep showing them the same one, credit sign-ups and payments to the version each person saw, and every week read which version did best by source. A price test may hold one price; adding a price or a version is adding one row. The person approves every price, every version's words and every change to what visitors see; the AI drafts and counts.",
+        "job": "Run price tests and A/B tests on a page for as long as the person wants, and change the page per visitor: write each part of the page that changes (a price card, a headline, an offer) as a set of versions with a rule that picks one, make a tracked link for every place the page is shared so each visit says where it came from, show each visitor one version and keep showing them the same one, credit sign-ups and payments to the version each person saw, and every week read which version did best by source. A price test may hold one price; adding a price or a version is adding one row. Every price, every version's words and every change to what visitors see is approved under the approval setting before it is shown.",
         "produces": "Price and A/B tests run on the page, versions shown per visitor, and each change settled with the person's yes.",
         "source": {
           "from": "Workshop tools",
           "name": "tools/run-experiments (choose what a visitor sees, read results, credit outcomes) and tools/traffic-attribution (tracked links, visits and sales by source)",
-          "note": "Built from the tools' own rows. NOT ADOPTED, with the reason: (1) showing two visitors different prices for the same thing at the same moment without saying the price is being tested, where a place's consumer rules forbid it, so the person names the places the test runs in and the page states the price each visitor will be charged before they pay; (2) reading facts about a visitor that the person has no right to, so a rule reads only facts the person's own tracking and enrichment tools recorded, under the trust names the person lists; (3) changing a live price or a live page without the person's yes, so every change is a draft until the person approves it."
+          "note": "Built from the tools' own rows. NOT ADOPTED, with the reason: (1) showing two visitors different prices for the same thing at the same moment without saying the price is being tested, where a place's consumer rules forbid it, so the person names the places the test runs in and the page states the price each visitor will be charged before they pay; (2) reading facts about a visitor that the person has no right to, so a rule reads only facts the person's own tracking and enrichment tools recorded, under the trust names the person lists; (3) changing a live price or a live page before the approval setting covers it, so every change is a draft until it is approved under the approval setting."
         },
         "input_schema": {
           "properties": {

@@ -225,7 +225,7 @@ const wantedFromRegistry = (registry: Registry, name: string, folder: string): W
 };
 
 /** Adds the asked tool and every folder it needs to the project. See the invariants above. */
-export async function add(input: AddInput): Promise<AddOutput> {
+export async function add(input: AddInput, { reuseHeldDependencies = false } = {}): Promise<AddOutput> {
   if (typeof input.tool !== 'string' || !TOOL_NAME.test(input.tool)) return refusedOnly([{ tool: String(input.tool), why: 'bad-from', said: 'tool is not a tool name (a-z, 0-9 and -).' }]);
   if (input.as !== undefined && (typeof input.as !== 'string' || !TOOL_NAME.test(input.as))) return refusedOnly([{ tool: input.tool, why: 'bad-from', said: 'as is not a folder name (a-z, 0-9 and -).' }]);
   if (input.clones !== undefined && (!Array.isArray(input.clones) || !input.clones.every(c => typeof c === 'string' && c.length > 0))) return refusedOnly([{ tool: input.tool, why: 'bad-from', said: 'clones is a list of folder paths.' }]);
@@ -296,8 +296,13 @@ export async function add(input: AddInput): Promise<AddOutput> {
       const here = join(project, at);
       let needs: string[] = [];
       if (line && sameFrom(line.from, wanted.from)) {
-        const same = wanted.files_blake3 === null ? line.copied_at_commit === wanted.commit : line.copied_at_files_blake3 === wanted.files_blake3;
-        const clean = unedited(here, line);
+        // A sync stages missing dependencies in its private checkout before it merges the existing copy.
+        // These dependencies keep their receipts and bytes. The requested import targets are checked below.
+        const held = reuseHeldDependencies && wanted !== root && line.synced &&
+          Boolean(line.files && line.copied_at_commit && COMMIT.test(line.copied_at_commit) &&
+            identityOfDigests(line.files) === line.copied_at_files_blake3);
+        const same = held || (wanted.files_blake3 === null ? line.copied_at_commit === wanted.commit : line.copied_at_files_blake3 === wanted.files_blake3);
+        const clean = held || unedited(here, line);
         if (same && clean) {
           already.push(wanted.folder);
           members.set(wanted.folder, { folder: wanted.folder, at, from: wanted.from, source, commit: line.copied_at_commit!, files_blake3: line.copied_at_files_blake3!,
@@ -374,7 +379,10 @@ export async function add(input: AddInput): Promise<AddOutput> {
     for (const [name, item] of known) {
       const member = members.get(name);
       const files = member?.fetched ? Object.keys(member.fetched.digests) : Object.keys(record.tools[name]?.files ?? {});
-      holds.set(`${item.source.repo}\n${item.source.path}`, new Set(files));
+      const present = reuseHeldDependencies && !member?.fetched
+        ? files.filter(path => isInsidePath(path) && lstatSync(join(project, item.at, path), { throwIfNoEntry: false })?.isFile())
+        : files;
+      holds.set(`${item.source.repo}\n${item.source.path}`, new Set(present));
     }
     // A test file comes in only when everything it imports, code or data, is in the closure. Leaving one out can leave out another
     // (it imports the first), so this runs until no test changes.

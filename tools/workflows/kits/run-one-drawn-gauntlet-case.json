@@ -17,7 +17,8 @@
     "2. Draw the cases with the formula engine: the size formula (flat_map each axis to its value count, then op:core.product) and the draw formula (case k as one value per axis, index floor(k / stride) mod radix).",
     "3. Have the store tell when a case is added (workflow:tell-me-when-something-changes), with route-each-row-change's a-row-changed on.",
     "4. Turn on this workflow's wake chosen--a-drawn-gauntlet-case-is-added, then add the drawn cases.",
-    "5. Read the results: one per case, the whole answer of its call (or {error} when the door refused the call). A split is a result the gauntlet's property does not hold for; read it in the store's own language."
+    "5. Read the results: one per case, the whole answer of its call (or {error} when the door refused the call). A split is a result the gauntlet's property does not hold for; read it in the store's own language.",
+    "To verify a named call in isolation, run node --test tools/workflows/test/run-one-enrolled-gauntlet-case.test.mjs. For native verification on a signed-in computer, set GAUNTLET_TEST_WF to its existing workflow executable. The fixture enrolls the case number, method, and exact input independently of the drawn row and uses a carried definition without a wake. The automatic wake still uses the existing list recipe."
   ],
   "worked_examples": [
     {

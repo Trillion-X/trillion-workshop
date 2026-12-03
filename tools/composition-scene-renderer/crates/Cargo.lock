@@ -390,6 +390,7 @@ checksum = "3d52eff69cd5e647efe296129160853a42795992097e8af39800e1060caeea9b"
 [[package]]
 name = "content-crypto"
 version = "0.1.0"
+source = "git+https://github.com/Trillion-X/trillion-rust.git?rev=c3c5f072205ff7d04557c80c7b6c0f6e91a5612f#c3c5f072205ff7d04557c80c7b6c0f6e91a5612f"
 dependencies = [
  "blake3",
  "ed25519-dalek",

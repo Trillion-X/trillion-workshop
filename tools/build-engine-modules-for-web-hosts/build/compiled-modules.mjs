@@ -66,7 +66,7 @@ export function publishedModulesLock() {
 export const withPublishedModules = work => withFolderLock(publishedModulesLock(), work);
 /** The build owner's own files: a change to any of them makes every committed module stale, and a test's made-up Workshop copies them. */
 export const BUILD_SCRIPT_FILES = ['shared-cargo-target.mjs', 'build-crate-for-a-web-host.mjs', 'compiled-modules.mjs', 'build-compiled-modules.mjs',
-  'engine-tool-data.json', 'verify-engine-tool-data.mjs'];
+  'engine-tool-data.json', 'engine-repositories.json', 'verify-engine-tool-data.mjs'];
 
 const stable = ['dev', 'ino', 'mode', 'uid', 'gid', 'size', 'mtimeNs', 'ctimeNs', 'nlink'];
 const canonicalRelative = value => {

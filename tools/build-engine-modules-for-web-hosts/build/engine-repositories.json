@@ -1,0 +1,4 @@
+{
+  "repositories": ["trillion-x", "trillion-rust"],
+  "why": "The repositories beside the Workshop whose crates the compiled modules are built from, in the order a tool's crates are looked for. The formula, workflow, noticer and timed-action tools and shared-code moved from trillion-rust to trillion-x on Dec 2 2026 (b2be3384e); trillion-rust keeps the engine's own crates/."
+}

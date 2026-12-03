@@ -1,12 +1,11 @@
 {
  "_what": "Where tools/workflows/read-data/workflow-rows.mjs reads the workflow rows: the person's own database and table, the command that reaches it and the rows read per statement.",
  "_why": {
-  "database": "The workflows are rows of this database (CLAUDE.md: workflows are rows of workflow_recipes in the pursuit's own database); the Workshop ships no copy of them.",
   "batch": "15 rows per statement: a statement of 25 whole rows (definitions and kits) has gone past the door's answer time (Nov 28 2026).",
   "command": "The trillion command reaches the person's databases through tool:run-sql-in-my-database; no login is named.",
-  "tries": "A call whose outcome the door could not tell is asked again under the request key it names, at most this many times in all (Nov 28 2026: a kit gate run got one such answer)."
+  "tries": "A call whose outcome the door could not tell is asked again under the request key it names, at most this many times in all (Nov 28 2026: a kit gate run got one such answer).",
+  "database_from": "The database is the person's own, never named in a shared tool: the runs_database of the computer's wf settings (WF_CONFIG, else ~/.config/wf/wf.json), unless a caller hands its own setting with a database."
  },
- "database": "trillion_for_who_runs_it",
  "table": "workflow_recipes",
  "batch": 15,
  "tries": 4,

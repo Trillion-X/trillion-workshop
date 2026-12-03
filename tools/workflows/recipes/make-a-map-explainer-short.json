@@ -3,11 +3,11 @@
   "records": [
     {
       "payload": {
-        "source_kept_at": "2026-11-22 07:27:15.571198+00",
+        "source_kept_at": "2026-12-02T04:43:57.672Z",
         "kind": "workflow-recipe",
         "id": "workflow:make-a-map-explainer-short",
         "label": "Make a map-explainer short",
-        "job": "Make one map-explainer Short in the format record:content-formats:github~geo-kit-map-explainer-short with the Geo Kit: idea, a script the person approves, the narrator voice, the beat list, the render with real sound, then the measured style and camera check; nothing is delivered until the check passes.",
+        "job": "Make one map-explainer Short in the format record:content-formats:github~geo-kit-map-explainer-short with the Geo Kit: idea, a script approved under the approval setting, the narrator voice, the beat list, the render with real sound, then the measured style and camera check; nothing is delivered until the check passes.",
         "produces": "One rendered map-explainer Short (the render step's final, a file name) from a script the person approved, and the last answer, check#answer: qa_results, a list of {check (text), value (text), passed (true or false)} with every check of the format's style and camera check passed.",
         "source": {
           "from": "https://github.com/Caesarscales/Geography-Map-Style-Animations",

@@ -77,6 +77,13 @@
                             "from": "loop",
                             "path": "asked.definition"
                           }
+                        },
+                        "database": {
+                          "$kind": "binding",
+                          "select": {
+                            "from": "loop",
+                            "path": "asked.input.kept_in.database"
+                          }
                         }
                       },
                       "event_id": {

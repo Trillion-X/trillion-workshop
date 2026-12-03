@@ -3,11 +3,11 @@
   "records": [
     {
       "payload": {
-        "source_kept_at": "2026-11-22T10:13:13.026Z",
+        "source_kept_at": "2026-12-02T04:24:08.982Z",
         "kind": "workflow-recipe",
         "id": "workflow:find-and-test-the-short-video-formats-that-sell-your-app",
         "label": "Find and test the short-video formats that sell your app",
-        "job": "Map which short-video formats won in the person's category over the last 30 and 90 days, read the 8 most relevant videos in detail, score the formats and pick the top 3, write 9 scripts (3 per format, 3 hooks each, the app on screen by 0:03) that keep each format's structure and change every word, list the creators who already posted for the person's competitors, then plan a 2-week test of 3 videos per format and end every format that gets under 5 downloads per 1,000 views. Every number comes from a tool call or from the person's own analytics; where there is none, the answer is \"no data\". The AI drafts, the person approves the exact scripts, films and posts: the AI never posts by itself.",
+        "job": "Map which short-video formats won in the person's category over the last 30 and 90 days, read the 8 most relevant videos in detail, score the formats and pick the top 3, write 9 scripts (3 per format, 3 hooks each, the app on screen by 0:03) that keep each format's structure and change every word, list the creators who already posted for the person's competitors, then plan a 2-week test of 3 videos per format and end every format that gets under 5 downloads per 1,000 views. Every number comes from a tool call or from the person's own analytics; where there is none, the answer is \"no data\". Every script is approved under the approval setting; the person films it (a device in their hand) and it is posted from their own account.",
         "produces": "Each Monday: the formats winning in the niche this week, scored, with 3 new scripts for the best one; the ranked formats are a \"what is working now\" post.",
         "source": {
           "author": "Jake Castillo and a second X author on the same method",
@@ -57,6 +57,20 @@
                 "instagram",
                 "youtube-shorts"
               ]
+            },
+            "store": {
+              "type": "object",
+              "description": "The person's own database, where this workflow's approval settings and rows are kept.",
+              "properties": {
+                "credential_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The vault name of the connection to that database."
+                }
+              },
+              "required": [
+                "credential_name"
+              ]
             }
           },
           "required": [
@@ -64,7 +78,8 @@
             "best_feature",
             "category",
             "competitors",
-            "platform"
+            "platform",
+            "store"
           ],
           "type": "object"
         },
@@ -796,7 +811,7 @@
             {
               "from": "creators#answer",
               "kind": "always",
-              "to": "approve"
+              "to": "approve#approval"
             },
             {
               "from": "creators#refused",
@@ -1108,6 +1123,26 @@
               "from": "weekly-rerun#again#checks",
               "kind": "on_result",
               "to": "weekly-rerun#answer"
+            },
+            {
+              "from": "approve#approval",
+              "to": "approve",
+              "kind": "on_result",
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.decision"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.equals",
+                    "args": {
+                      "value": "approved"
+                    }
+                  }
+                ]
+              }
             }
           ],
           "steps": [
@@ -14526,6 +14561,78 @@
               "kind": "return"
             },
             {
+              "id": "approve#approval",
+              "kind": "ask",
+              "config": {
+                "name": "anyone",
+                "input": {
+                  "do": "Show the person, in the chat, each script exactly as it would be filmed: title, the 3 hooks, the beats with seconds, the shot list, the call to action and the notes. Ask for each: \"Do you approve this script exactly as written?\" Wait. Ask also which scripts they can film in the next 2 weeks; choose none for them. If they change a word, make only that change, show the whole script again and ask again. Copy their approving answer exactly into approval_words Answer decision approved (with their words) or refused (with what they want changed). The engine settles this step before anyone is asked: it reads the person's approval_setting for this scope (else the '*' row) through approval_covers and, when that says auto, answers it with the decision row. Only when it says ask is the person shown this.",
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "decision"
+                    ],
+                    "properties": {
+                      "decision": {
+                        "enum": [
+                          "approved",
+                          "refused"
+                        ],
+                        "description": "approved: everything shown may go ahead exactly as shown"
+                      },
+                      "words": {
+                        "type": "string",
+                        "description": "The person's own words, when the person was asked"
+                      },
+                      "decided_by": {
+                        "type": "string",
+                        "description": "The approval_decision row, when the approval setting answered"
+                      }
+                    }
+                  }
+                },
+                "context": {
+                  "step_id": "approve#approval",
+                  "title": "Approve what the next step sends, exactly as shown",
+                  "do": "Show the person, in the chat, each script exactly as it would be filmed: title, the 3 hooks, the beats with seconds, the shot list, the call to action and the notes. Ask for each: \"Do you approve this script exactly as written?\" Wait. Ask also which scripts they can film in the next 2 weeks; choose none for them. If they change a word, make only that change, show the whole script again and ask again. Copy their approving answer exactly into approval_words Answer decision approved (with their words) or refused (with what they want changed). The engine settles this step before anyone is asked: it reads the person's approval_setting for this scope (else the '*' row) through approval_covers and, when that says auto, answers it with the decision row. Only when it says ask is the person shown this.",
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "decision"
+                    ],
+                    "properties": {
+                      "decision": {
+                        "enum": [
+                          "approved",
+                          "refused"
+                        ],
+                        "description": "approved: everything shown may go ahead exactly as shown"
+                      },
+                      "words": {
+                        "type": "string",
+                        "description": "The person's own words, when the person was asked"
+                      },
+                      "decided_by": {
+                        "type": "string",
+                        "description": "The approval_decision row, when the approval setting answered"
+                      }
+                    }
+                  },
+                  "approval": {
+                    "credential_name": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "store.credential_name"
+                      }
+                    },
+                    "scope": "*",
+                    "subject": "find-and-test-the-short-video-formats-that-sell-your-app:approve"
+                  }
+                }
+              }
+            },
+            {
               "config": {
                 "context": {
                   "checks": [
@@ -14547,7 +14654,7 @@
                       "says": "Each approved script is a drafted script, unchanged"
                     }
                   ],
-                  "do": "Show the person, in the chat, each script exactly as it would be filmed: title, the 3 hooks, the beats with seconds, the shot list, the call to action and the notes. Ask for each: \"Do you approve this script exactly as written?\" Wait. Ask also which scripts they can film in the next 2 weeks; choose none for them. If they change a word, make only that change, show the whole script again and ask again. Copy their approving answer exactly into approval_words and copy each approved script's title unchanged. Nothing is filmed or posted in this step.",
+                  "do": "Each script is approved at approve#approval exactly as it would be filmed. Ask the person which scripts they can film in the next 2 weeks (filming is a device in their hand); choose none for them. Copy that gate's answer (the decision row it names, or the person's own words) into approval_words and copy each approved script's title unchanged. Nothing is filmed or posted in this step.",
                   "flags": [
                     "public"
                   ],
@@ -14587,13 +14694,13 @@
                     ],
                     "type": "object"
                   },
-                  "title": "The person approves the exact scripts"
+                  "title": "Record the approval of the exact scripts"
                 },
                 "input": {
                   "checks": [
                     "Each approved script is a drafted script, unchanged"
                   ],
-                  "do": "Show the person, in the chat, each script exactly as it would be filmed: title, the 3 hooks, the beats with seconds, the shot list, the call to action and the notes. Ask for each: \"Do you approve this script exactly as written?\" Wait. Ask also which scripts they can film in the next 2 weeks; choose none for them. If they change a word, make only that change, show the whole script again and ask again. Copy their approving answer exactly into approval_words and copy each approved script's title unchanged. Nothing is filmed or posted in this step.",
+                  "do": "Each script is approved at approve#approval exactly as it would be filmed. Ask the person which scripts they can film in the next 2 weeks (filming is a device in their hand); choose none for them. Copy that gate's answer (the decision row it names, or the person's own words) into approval_words and copy each approved script's title unchanged. Nothing is filmed or posted in this step.",
                   "submit": {
                     "properties": {
                       "approved": {
@@ -15167,7 +15274,7 @@
                     }
                   ],
                   "corrects": "approve",
-                  "do": "Show the person, in the chat, each script exactly as it would be filmed: title, the 3 hooks, the beats with seconds, the shot list, the call to action and the notes. Ask for each: \"Do you approve this script exactly as written?\" Wait. Ask also which scripts they can film in the next 2 weeks; choose none for them. If they change a word, make only that change, show the whole script again and ask again. Copy their approving answer exactly into approval_words and copy each approved script's title unchanged. Nothing is filmed or posted in this step.",
+                  "do": "Each script is approved at approve#approval exactly as it would be filmed. Ask the person which scripts they can film in the next 2 weeks (filming is a device in their hand); choose none for them. Copy that gate's answer (the decision row it names, or the person's own words) into approval_words and copy each approved script's title unchanged. Nothing is filmed or posted in this step.",
                   "flags": [
                     "public"
                   ],
@@ -15207,13 +15314,13 @@
                     ],
                     "type": "object"
                   },
-                  "title": "The person approves the exact scripts: correct the answer the checks refused"
+                  "title": "Record the approval of the exact scripts: correct the answer the checks refused"
                 },
                 "input": {
                   "checks": [
                     "Each approved script is a drafted script, unchanged"
                   ],
-                  "do": "Show the person, in the chat, each script exactly as it would be filmed: title, the 3 hooks, the beats with seconds, the shot list, the call to action and the notes. Ask for each: \"Do you approve this script exactly as written?\" Wait. Ask also which scripts they can film in the next 2 weeks; choose none for them. If they change a word, make only that change, show the whole script again and ask again. Copy their approving answer exactly into approval_words and copy each approved script's title unchanged. Nothing is filmed or posted in this step.",
+                  "do": "Each script is approved at approve#approval exactly as it would be filmed. Ask the person which scripts they can film in the next 2 weeks (filming is a device in their hand); choose none for them. Copy that gate's answer (the decision row it names, or the person's own words) into approval_words and copy each approved script's title unchanged. Nothing is filmed or posted in this step.",
                   "refused": {
                     "$kind": "binding",
                     "select": {

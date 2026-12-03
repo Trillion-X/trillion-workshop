@@ -75,6 +75,25 @@
             "content": {
               "description": "record: the whole new content."
             },
+            "note": {
+              "type": "object",
+              "description": "record: immutable version notes. A review note must match the run and a media identity in the version's files.",
+              "properties": {
+                "review": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["identity", "bytes", "media_type", "run", "step", "ready"],
+                  "properties": {
+                    "identity": { "type": "string", "pattern": "^1f:[a-f0-9]{64}$" },
+                    "bytes": { "type": "integer", "minimum": 1 },
+                    "media_type": { "type": "string", "pattern": "^video/[a-z0-9.+-]+$" },
+                    "run": { "type": "string", "minLength": 1 },
+                    "step": { "type": "string", "minLength": 1 },
+                    "ready": { "type": "boolean" }
+                  }
+                }
+              }
+            },
             "set": {
               "type": "object",
               "description": "record: dotted path -> value, or {kind, content} to keep a member version and put its id there."

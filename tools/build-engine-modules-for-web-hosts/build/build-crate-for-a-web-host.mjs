@@ -21,7 +21,7 @@
 //   `typescript: false` leaves out the `.d.ts` files and the glue's pointer to them.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cargoEnv, withSharedCargoTarget } from './shared-cargo-target.mjs';
@@ -29,8 +29,18 @@ import { cargoEnv, withSharedCargoTarget } from './shared-cargo-target.mjs';
 const buildTool = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 /** The Workshop's tools/ folder: every crate is named by its folder below it. */
 export const TOOLS = dirname(buildTool);
-export const ENGINE_REPOSITORY = resolve(TOOLS, '..', '..', 'trillion-rust');
+/** The repositories beside the Workshop that hold engine crates, by folder name, most specific home first (engine-repositories.json). */
+export const ENGINE_REPOSITORIES = JSON.parse(readFileSync(join(buildTool, 'build', 'engine-repositories.json'), 'utf8')).repositories
+  .map(name => ({ name, root: resolve(TOOLS, '..', '..', name) }));
 const engineToolWorkspaces = ['formula-engine', 'run-work-later-or-on-a-repeat', 'shared-code', 'workflows'];
+
+/** The engine repository that holds `folder`: the one whose root (by real path) contains it, or an error naming the folder. */
+export function engineRepositoryOf(folder) {
+  const real = realpathSync(folder);
+  const found = ENGINE_REPOSITORIES.find(({ root }) => existsSync(root) && real.startsWith(realpathSync(root) + sep));
+  if (!found) throw new Error(`${folder} is in none of the engine repositories (${ENGINE_REPOSITORIES.map(({ name }) => name).join(', ')}) declared in engine-repositories.json`);
+  return found;
+}
 const cargoJson = (args, cwd) => JSON.parse(execFileSync('cargo', args, { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }));
 
 let workspaces = null;
@@ -39,7 +49,10 @@ export function toolCrateWorkspaces() {
   const workshopWorkspaces = readdirSync(TOOLS).sort()
     .filter(tool => !engineToolWorkspaces.includes(tool))
     .map(tool => join(TOOLS, tool, 'crates'));
-  const engineWorkspaces = engineToolWorkspaces.map(tool => join(ENGINE_REPOSITORY, 'tools', tool, 'crates'));
+  // A tool's crates are read from the first declared engine repository that holds them (the tools moved from trillion-rust to
+  // trillion-x, Dec 2 2026); a tool no repository holds is simply absent, as before.
+  const engineWorkspaces = engineToolWorkspaces.flatMap(tool => ENGINE_REPOSITORIES
+    .map(({ root }) => join(root, 'tools', tool, 'crates')).filter(folder => existsSync(join(folder, 'Cargo.toml'))).slice(0, 1));
   return [...workshopWorkspaces, ...engineWorkspaces].filter(folder => existsSync(join(folder, 'Cargo.toml')));
 }
 /**

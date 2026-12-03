@@ -3,7 +3,7 @@
   "records": [
     {
       "payload": {
-        "source_kept_at": "2026-11-20T06:38:00.658Z",
+        "source_kept_at": "2026-12-02T04:24:08.870Z",
         "kind": "workflow-recipe",
         "id": "workflow:list-your-product-in-every-ai-connector-store",
         "label": "List a product in every store that takes connectors",
@@ -328,7 +328,7 @@
                     "the person's old kept store, table workflow_recipe record:workflow-recipe:list-your-product-in-every-ai-connector-store, workflow_step recipe like '%\"list-your-product-in-every-ai-connector-store\"%' (4 rows)"
                   ],
                   "checks": [],
-                  "do": "For each approved listing, submit it the way the store takes it, with the account the person holds there. When a store needs the person to press a button or sign in, tell them exactly which page. Record the date of each submission and the review state read from the store (waiting, changes asked for, approved, refused with the reason). Answer a change request by fixing the listing and submitting again. The person approves each submission and holds the accounts.",
+                  "do": "For each approved listing, submit it the way the store takes it, with the account the person holds there. When a store needs the person to press a button or sign in, tell them exactly which page. Record the date of each submission and the review state read from the store (waiting, changes asked for, approved, refused with the reason). Answer a change request by fixing the listing and submitting again. Each submission is approved under the approval setting; the person holds the accounts.",
                   "done_when": "Each submitted store has a date and a review state read from the store.",
                   "flags": [
                     "public"
@@ -394,7 +394,7 @@
                 },
                 "input": {
                   "checks": [],
-                  "do": "For each approved listing, submit it the way the store takes it, with the account the person holds there. When a store needs the person to press a button or sign in, tell them exactly which page. Record the date of each submission and the review state read from the store (waiting, changes asked for, approved, refused with the reason). Answer a change request by fixing the listing and submitting again. The person approves each submission and holds the accounts.",
+                  "do": "For each approved listing, submit it the way the store takes it, with the account the person holds there. When a store needs the person to press a button or sign in, tell them exactly which page. Record the date of each submission and the review state read from the store (waiting, changes asked for, approved, refused with the reason). Answer a change request by fixing the listing and submitting again. Each submission is approved under the approval setting; the person holds the accounts.",
                   "submit": {
                     "properties": {
                       "found": {

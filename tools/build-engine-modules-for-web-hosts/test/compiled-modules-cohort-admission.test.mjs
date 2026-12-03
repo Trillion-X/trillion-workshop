@@ -32,6 +32,10 @@ function fixture() {
   for (const name of BUILD_SCRIPT_FILES) {
     cpSync(join(source, 'build', name), join(home, BUILD, name));
   }
+  // The made-up Workshop has the one made-up engine beside it, named trillion-rust, holding every shared file.
+  const realData = JSON.parse(readFileSync(join(source, 'build', 'engine-tool-data.json'), 'utf8'));
+  writeFileSync(join(home, BUILD, 'engine-repositories.json'), '{"repositories":["trillion-rust"]}\n');
+  writeFileSync(join(home, BUILD, 'engine-tool-data.json'), JSON.stringify({ 'trillion-rust': Object.assign({}, ...Object.values(realData)) }));
   mkdirSync(join(home, 'tools/process-session/do-work'), { recursive: true });
   cpSync(cacheRule, join(home, 'tools/process-session/do-work/computer-cache-folder.mjs'));
   writeFileSync(join(home, 'package.json'), '{"type":"module"}\n');
@@ -222,7 +226,7 @@ test('revision-only engine projection refresh records every workspace and preser
     put(engine, 'tools/project-fixture/project.mjs', `import assert from 'node:assert/strict';import{readFileSync}from'node:fs';import{join}from'node:path';
 const [mode,destination,,source]=process.argv.slice(2);assert.equal(mode,'--check');assert.deepEqual(readFileSync(join(destination,'data.json')),readFileSync(join(source,'data.json')));console.log('1 Workshop files match the source projection.');\n`);
     const toolData = JSON.parse(readFileSync(join(f.home, BUILD, 'engine-tool-data.json'), 'utf8'));
-    for (const [output, input] of Object.entries(toolData)) { put(engine, input, '{}\n'); put(f.home, output, '{}\n'); }
+    for (const [output, input] of Object.entries(toolData['trillion-rust'])) { put(engine, input, '{}\n'); put(f.home, output, '{}\n'); }
     put(engine, `${projection}/data.json`, '{"revision":"A"}\n');
     put(f.home, `${projection}/data.json`, '{"revision":"A"}\n');
     git('init', '-b', 'main');

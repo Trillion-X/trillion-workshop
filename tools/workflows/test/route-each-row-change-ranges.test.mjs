@@ -165,7 +165,7 @@ test('the person\'s own rows are read once per run, before the pages, and each p
   assert.equal(d.sql.filter(call => call.credential_name === HOME && call.sql.includes('FROM workflow_recipes r WHERE')).length, 1, 'one read of the own rows');
   const started = d.told.filter(fact => fact.kind === 'workflow-chosen-from-rows');
   assert.equal(started.length, 1200);
-  assert.deepEqual(Object.keys(started[0].payload).sort(), ['after', 'at', 'change', 'condition', 'definition', 'input', 'key', 'place', 'where', 'workflow']);
+  assert.deepEqual(Object.keys(started[0].payload).sort(), ['after', 'at', 'change', 'condition', 'database', 'key', 'place', 'where', 'workflow']);
   assert.equal(started[1199].event_id, `postgres:${placeOf(1200)}:workflow:thank-a-buyer:a payment is added`);
   await db.close();
   await home.close();

@@ -3,7 +3,7 @@
   "records": [
     {
       "payload": {
-        "source_kept_at": "2026-11-24T02:58:30.302Z",
+        "source_kept_at": "2026-12-02T04:24:08.687Z",
         "kind": "workflow-recipe",
         "id": "workflow:set-up-an-ai-assistant-project-that-remembers-its-work",
         "label": "Set up an AI assistant project that remembers its work",
@@ -747,7 +747,7 @@
                   "flags": [
                     "public"
                   ],
-                  "good_answer": "'Drafts weekly emails; person approves; next: read store results automatically'. Not: 'AI is set up'.",
+                  "good_answer": "'Drafts weekly emails; approved under the approval setting; next: read store results automatically'. Not: 'AI is set up'.",
                   "handoff": "work",
                   "if_missing": "If it is not reliable yet, record what failed and the next test.",
                   "part_of": [

@@ -33,6 +33,7 @@ import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { CompiledRule, chooseRule, pathTokens, units, type Json, type Rule } from '../read-data/units.ts';
 import { mergeContent, type Conflict, type Hooks, type ToolAnswer } from '../read-data/ways.ts';
 import {
@@ -485,9 +486,27 @@ async function opRecord(ask: Ask, io: Io): Promise<Answer> {
   } else {
     throw new Error('record needs content or set.');
   }
+  const review = ask.note?.review;
+  if (review !== undefined) {
+    const files = (content as Row | null)?.files;
+    const sameFile = files && !Array.isArray(files) && typeof files === 'object' &&
+      Object.values(files).includes(review?.identity);
+    if (!review || typeof review.identity !== 'string' || !/^1f:[a-f0-9]{64}$/.test(review.identity) ||
+        !Number.isSafeInteger(review.bytes) || review.bytes <= 0 ||
+        typeof review.media_type !== 'string' || !/^video\/[a-z0-9.+-]+$/.test(review.media_type) ||
+        typeof review.run !== 'string' || !review.run.trim() || review.run !== ask.run ||
+        typeof review.step !== 'string' || !review.step.trim() || typeof review.ready !== 'boolean' || !sameFile) {
+      return { status: 'refused', thing: ask.thing, ref, refused: {
+        why: 'The review note must name a video identity in the version’s files and the exact run and edit step.',
+      } };
+    }
+  }
   const parents = state.head ? [state.head] : [];
   const version: Version = { id: versionId(ask.thing, kind, content, parents), thing: ask.thing, kind, content, parents, note: ask.note ?? {} };
   if (state.head && head && versionId(ask.thing, kind, content, head.parents) === state.head) {
+    if (review !== undefined && !isDeepStrictEqual(review, (head.note as Row | undefined)?.review)) {
+      return { status: 'refused', thing: ask.thing, ref, refused: { why: 'That saved version has a different review note.' } };
+    }
     return { status: 'same', thing: ask.thing, ref, version: state.head, sequence: state.sequence };
   }
   const rules = await readRules(io, ask.database, ask.rules_from, known.ownerRules);

@@ -3,7 +3,7 @@
   "records": [
     {
       "payload": {
-        "source_kept_at": "2026-11-22T10:14:02.641Z",
+        "source_kept_at": "2026-12-02T04:24:08.558Z",
         "kind": "workflow-recipe",
         "id": "workflow:run-a-guest-show-to-reach-target-buyers",
         "label": "Run a guest show to meet the buyers you want",
@@ -58,7 +58,7 @@
                     "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-a-guest-show-to-reach-target-buyersstep name-the-target-buyers"
                   ],
                   "checks": [],
-                  "do": "Read the person's customer, deal and ideal-buyer records and write the list of buyers the person wants in the room: for each, name, title, company and why this buyer. Never pick guests by how well known they are; pick by whether they buy what the person sells. The person approves the list.",
+                  "do": "Read the person's customer, deal and ideal-buyer records and write the list of buyers the person wants in the room: for each, name, title, company and why this buyer. Never pick guests by how well known they are; pick by whether they buy what the person sells. The approval setting covers the list.",
                   "done_when": "Each buyer has a name, a title, a company and a reason, and the person approved the list.",
                   "flags": [
                     "public"
@@ -124,7 +124,7 @@
                 },
                 "input": {
                   "checks": [],
-                  "do": "Read the person's customer, deal and ideal-buyer records and write the list of buyers the person wants in the room: for each, name, title, company and why this buyer. Never pick guests by how well known they are; pick by whether they buy what the person sells. The person approves the list.",
+                  "do": "Read the person's customer, deal and ideal-buyer records and write the list of buyers the person wants in the room: for each, name, title, company and why this buyer. Never pick guests by how well known they are; pick by whether they buy what the person sells. The approval setting covers the list.",
                   "submit": {
                     "properties": {
                       "found": {

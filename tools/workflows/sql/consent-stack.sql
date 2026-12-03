@@ -846,6 +846,11 @@ CREATE TABLE IF NOT EXISTS public.voice_verdicts (id bigint NOT NULL, at timesta
 CREATE TABLE IF NOT EXISTS public.content_engine_wakes (wake_id text NOT NULL, woke_at timestamp with time zone NOT NULL DEFAULT now(), picked jsonb NOT NULL DEFAULT '[]'::jsonb, skipped jsonb NOT NULL DEFAULT '[]'::jsonb, CONSTRAINT content_engine_wakes_pkey PRIMARY KEY (wake_id));
 CREATE TABLE IF NOT EXISTS public.content_engine_item_outcomes (item_id text NOT NULL, wake_id text NOT NULL, outcome text NOT NULL, why text NOT NULL DEFAULT ''::text, at timestamp with time zone NOT NULL DEFAULT now(), CONSTRAINT content_engine_item_outcomes_pkey PRIMARY KEY (item_id));
 CREATE TABLE IF NOT EXISTS public.wf_runs (run_id text NOT NULL, workflow text NOT NULL, lane text NOT NULL DEFAULT ''::text, request text NOT NULL DEFAULT ''::text, started_by text NOT NULL DEFAULT ''::text, started_at timestamp with time zone, computer text NOT NULL DEFAULT ''::text, status text NOT NULL, waiting jsonb NOT NULL DEFAULT '[]'::jsonb, failed jsonb NOT NULL DEFAULT '[]'::jsonb, updated_at timestamp with time zone NOT NULL DEFAULT now(), seed text NOT NULL DEFAULT ''::text, CONSTRAINT wf_runs_pkey PRIMARY KEY (run_id));
+CREATE INDEX IF NOT EXISTS wf_runs_named_lane_updated_idx ON public.wf_runs (lane, updated_at DESC) WHERE lane <> '';
+CREATE INDEX IF NOT EXISTS wf_runs_started_by_start_idx ON public.wf_runs (started_by, started_at DESC NULLS LAST);
+-- answer_rights and cancel_rights: who may answer, and who may stop, a person's wf runs (tools/workflow-host): one row per grant, deleted to revoke it.
+CREATE TABLE IF NOT EXISTS public.answer_rights (person text NOT NULL, actor text NOT NULL, because text NOT NULL, set_at timestamp with time zone NOT NULL DEFAULT now(), CONSTRAINT answer_rights_pkey PRIMARY KEY (person, actor));
+CREATE TABLE IF NOT EXISTS public.cancel_rights (person text NOT NULL, actor text NOT NULL, because text NOT NULL, set_at timestamp with time zone NOT NULL DEFAULT now(), CONSTRAINT cancel_rights_pkey PRIMARY KEY (person, actor));
 
 -- piece_reference_picks: the references a creative job was built from, keyed by the made file's identity (1f: + BLAKE3 hex).
 -- Written by workflow:pick-references-from-the-inspiration-library when a making run passes its file identity.

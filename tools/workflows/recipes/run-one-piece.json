@@ -89,7 +89,7 @@
                   "config": {
                     "name": "tool:run-sql-in-my-database",
                     "input": {
-                      "sql": "SELECT recipe AS workflow, kept_at::text AS kept_at, current_database()::text AS kept_in FROM workflow_recipes WHERE recipe = $1::text",
+                      "sql": "SELECT recipe AS workflow, kept_at::text AS kept_at, current_database()::text AS database FROM workflow_recipes WHERE recipe = $1::text",
                       "params": [
                         {
                           "$kind": "binding",
@@ -135,12 +135,12 @@
                             "path": "output.rows.0.kept_at"
                           }
                         },
-                        "kept_in": {
+                        "database": {
                           "$kind": "binding",
                           "select": {
                             "key": "read-definition",
                             "from": "steps",
-                            "path": "output.rows.0.kept_in"
+                            "path": "output.rows.0.database"
                           }
                         },
                         "workflow": {

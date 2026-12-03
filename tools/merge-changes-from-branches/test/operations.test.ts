@@ -63,6 +63,38 @@ test('(-) a move with a stale expected answers stale, with expected and found, a
   assert.equal((await plain(OWNER, 'select head from public.things where id = $1', ['row:one']))[0].head, versions);
 });
 
+test('a review version keeps its exact edit receipt and retries do not move main', async () => {
+  const thing = 'project_folder:review';
+  const ref = 'review/episode';
+  const main = await op({ op: 'record', thing, kind: 'project_folder', content: { files: {} } });
+  assert.equal((await op({ op: 'branch', thing, from: 'main', names: [ref] })).status, 'done');
+
+  const identity = `1f:${'a'.repeat(64)}`;
+  const review = { identity, bytes: 4096, media_type: 'video/mp4', run: 'producer-run', step: 'edit#answer/edit', ready: false };
+  const ask = { op: 'record', thing, ref, expected: 1, run: review.run, set: { 'files["review.mp4"]': identity }, note: { review } };
+  const before = await statementsOf(thing);
+  for (const badAsk of [
+    { ...ask, run: 'other-run' },
+    { ...ask, set: { 'files["review.mp4"]': `1f:${'b'.repeat(64)}` } },
+    { ...ask, note: { review: { ...review, step: '' } } },
+  ]) {
+    assert.equal((await op(badAsk)).status, 'refused');
+  }
+  assert.equal(await statementsOf(thing), before);
+
+  const kept = await op(ask);
+  assert.equal(kept.status, 'done', JSON.stringify(kept));
+  assert.equal(kept.read_back?.landed, true);
+  const [row] = await plain(OWNER, 'select note, made_by_run, parents from public.versions where thing = $1 and id = $2', [thing, kept.version]);
+  assert.deepEqual(row, { note: { review }, made_by_run: review.run, parents: [main.version] });
+  const again = await op(ask);
+  assert.equal(again.status, 'same');
+  assert.equal(again.version, kept.version);
+  assert.equal((await op({ ...ask, note: { review: { ...review, ready: true } } })).status, 'refused');
+  assert.equal(await statementsOf(thing), before + 1);
+  assert.equal((await plain(OWNER, 'select head from public.things where id = $1', [thing]))[0].head, main.version);
+});
+
 test('a conflict is parked on a conflict ref, main does not move, and a resolution lands it', async () => {
   await op({ op: 'record', thing: 'row:two', kind: 'kind-a', content: row });
   await op({ op: 'branch', thing: 'row:two', from: 'main', names: ['track/a', 'track/b'] });

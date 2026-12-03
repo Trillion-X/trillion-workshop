@@ -3,11 +3,11 @@
   "records": [
     {
       "payload": {
-        "source_kept_at": "2026-11-22T07:22:39.697Z",
+        "source_kept_at": "2026-12-02T04:24:08.517Z",
         "kind": "workflow-recipe",
         "id": "workflow:follow-up-with-people-who-engaged",
         "label": "Follow up with the people who engaged",
-        "job": "Once a week, list the people who commented, replied or signed up because of the person's own posts in the window, match each to the person's people records (adding none without the person), rank them by what they did, draft one short personal follow-up for each of the top people that answers what they actually said, check every draft against the person's own rules, get the person's approval of the exact words, and record each follow-up the person sent. The AI reads and drafts; the person approves and sends every message from their own account, and the AI never sends, replies or posts by itself.",
+        "job": "Once a week, list the people who commented, replied or signed up because of the person's own posts in the window, match each to the person's people records (adding none without the person), rank them by what they did, draft one short personal follow-up for each of the top people that answers what they actually said, check every draft against the person's own rules, get the exact words approved under the approval setting, and record each follow-up the person sent. Every message is approved under the approval setting and sent from the person's own account.",
         "produces": "A weekly list of the real questions and objections people raised, which can become answer-the-question posts and a 'you asked' segment.",
         "source": {
           "from": "a cited principles registry mined from video captions",
@@ -58,11 +58,26 @@
               "description": "How many days back to read; 7 when left out",
               "minimum": 1,
               "type": "integer"
+            },
+            "store": {
+              "type": "object",
+              "description": "The person's own database, where this workflow's approval settings and rows are kept.",
+              "properties": {
+                "credential_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The vault name of the connection to that database."
+                }
+              },
+              "required": [
+                "credential_name"
+              ]
             }
           },
           "required": [
             "platforms",
-            "offer"
+            "offer",
+            "store"
           ],
           "type": "object"
         },
@@ -562,7 +577,7 @@
             {
               "from": "draft#answer",
               "kind": "always",
-              "to": "approve"
+              "to": "approve#approval"
             },
             {
               "from": "draft#refused",
@@ -990,6 +1005,26 @@
               "from": "daily-niche-chat#again#checks",
               "kind": "on_result",
               "to": "daily-niche-chat#answer"
+            },
+            {
+              "from": "approve#approval",
+              "to": "approve",
+              "kind": "on_result",
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.decision"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.equals",
+                    "args": {
+                      "value": "approved"
+                    }
+                  }
+                ]
+              }
             }
           ],
           "steps": [
@@ -2341,7 +2376,7 @@
                       "says": "Every person who engaged was looked up"
                     }
                   ],
-                  "do": "Call tool:find-people with the person's people records (the kind they keep people or contacts under) and, for each engaged handle, the handle and any name it shows as the search. A match is the same handle on the same platform, or a name and a detail that both agree; anything less is 'no match'. For a person with no match, mark them new and propose the record to add (handle, platform, first seen piece); add nothing yet: the person approves new people in the approve step.",
+                  "do": "Call tool:find-people with the person's people records (the kind they keep people or contacts under) and, for each engaged handle, the handle and any name it shows as the search. A match is the same handle on the same platform, or a name and a detail that both agree; anything less is 'no match'. For a person with no match, mark them new and propose the record to add (handle, platform, first seen piece); add nothing yet: new people are approved at the approve step's approval gate (approve#approval).",
                   "flags": [
                     "public"
                   ],
@@ -2392,7 +2427,7 @@
                   "checks": [
                     "Every person who engaged was looked up"
                   ],
-                  "do": "Call tool:find-people with the person's people records (the kind they keep people or contacts under) and, for each engaged handle, the handle and any name it shows as the search. A match is the same handle on the same platform, or a name and a detail that both agree; anything less is 'no match'. For a person with no match, mark them new and propose the record to add (handle, platform, first seen piece); add nothing yet: the person approves new people in the approve step.",
+                  "do": "Call tool:find-people with the person's people records (the kind they keep people or contacts under) and, for each engaged handle, the handle and any name it shows as the search. A match is the same handle on the same platform, or a name and a detail that both agree; anything less is 'no match'. For a person with no match, mark them new and propose the record to add (handle, platform, first seen piece); add nothing yet: new people are approved at the approve step's approval gate (approve#approval).",
                   "submit": {
                     "properties": {
                       "matched": {
@@ -2971,7 +3006,7 @@
                     }
                   ],
                   "corrects": "match",
-                  "do": "Call tool:find-people with the person's people records (the kind they keep people or contacts under) and, for each engaged handle, the handle and any name it shows as the search. A match is the same handle on the same platform, or a name and a detail that both agree; anything less is 'no match'. For a person with no match, mark them new and propose the record to add (handle, platform, first seen piece); add nothing yet: the person approves new people in the approve step.",
+                  "do": "Call tool:find-people with the person's people records (the kind they keep people or contacts under) and, for each engaged handle, the handle and any name it shows as the search. A match is the same handle on the same platform, or a name and a detail that both agree; anything less is 'no match'. For a person with no match, mark them new and propose the record to add (handle, platform, first seen piece); add nothing yet: new people are approved at the approve step's approval gate (approve#approval).",
                   "flags": [
                     "public"
                   ],
@@ -3022,7 +3057,7 @@
                   "checks": [
                     "Every person who engaged was looked up"
                   ],
-                  "do": "Call tool:find-people with the person's people records (the kind they keep people or contacts under) and, for each engaged handle, the handle and any name it shows as the search. A match is the same handle on the same platform, or a name and a detail that both agree; anything less is 'no match'. For a person with no match, mark them new and propose the record to add (handle, platform, first seen piece); add nothing yet: the person approves new people in the approve step.",
+                  "do": "Call tool:find-people with the person's people records (the kind they keep people or contacts under) and, for each engaged handle, the handle and any name it shows as the search. A match is the same handle on the same platform, or a name and a detail that both agree; anything less is 'no match'. For a person with no match, mark them new and propose the record to add (handle, platform, first seen piece); add nothing yet: new people are approved at the approve step's approval gate (approve#approval).",
                   "refused": {
                     "$kind": "binding",
                     "select": {
@@ -7124,6 +7159,78 @@
               "kind": "return"
             },
             {
+              "id": "approve#approval",
+              "kind": "ask",
+              "config": {
+                "name": "anyone",
+                "input": {
+                  "do": "Show the person, in the chat, each draft exactly as it would be sent: the person's handle, their words it answers, where it goes and the text, with any uncertain line marked. Ask for each: \"Do you approve this exactly as written?\" Wait for the answer; change only what they ask and show it again. Ask the same for each proposed new person record from the match step. Never treat silence as approval. Answer decision approved (with their words) or refused (with what they want changed). The engine settles this step before anyone is asked: it reads the person's approval_setting for this scope (else the '*' row) through approval_covers and, when that says auto, answers it with the decision row. Only when it says ask is the person shown this.",
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "decision"
+                    ],
+                    "properties": {
+                      "decision": {
+                        "enum": [
+                          "approved",
+                          "refused"
+                        ],
+                        "description": "approved: everything shown may go ahead exactly as shown"
+                      },
+                      "words": {
+                        "type": "string",
+                        "description": "The person's own words, when the person was asked"
+                      },
+                      "decided_by": {
+                        "type": "string",
+                        "description": "The approval_decision row, when the approval setting answered"
+                      }
+                    }
+                  }
+                },
+                "context": {
+                  "step_id": "approve#approval",
+                  "title": "Approve what the next step sends, exactly as shown",
+                  "do": "Show the person, in the chat, each draft exactly as it would be sent: the person's handle, their words it answers, where it goes and the text, with any uncertain line marked. Ask for each: \"Do you approve this exactly as written?\" Wait for the answer; change only what they ask and show it again. Ask the same for each proposed new person record from the match step. Never treat silence as approval. Answer decision approved (with their words) or refused (with what they want changed). The engine settles this step before anyone is asked: it reads the person's approval_setting for this scope (else the '*' row) through approval_covers and, when that says auto, answers it with the decision row. Only when it says ask is the person shown this.",
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "decision"
+                    ],
+                    "properties": {
+                      "decision": {
+                        "enum": [
+                          "approved",
+                          "refused"
+                        ],
+                        "description": "approved: everything shown may go ahead exactly as shown"
+                      },
+                      "words": {
+                        "type": "string",
+                        "description": "The person's own words, when the person was asked"
+                      },
+                      "decided_by": {
+                        "type": "string",
+                        "description": "The approval_decision row, when the approval setting answered"
+                      }
+                    }
+                  },
+                  "approval": {
+                    "credential_name": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "store.credential_name"
+                      }
+                    },
+                    "scope": "*",
+                    "subject": "follow-up-with-people-who-engaged:approve"
+                  }
+                }
+              }
+            },
+            {
               "config": {
                 "context": {
                   "checks": [
@@ -7145,7 +7252,7 @@
                       "says": "Only drafted follow-ups can be approved"
                     }
                   ],
-                  "do": "Show the person, in the chat, each draft exactly as it would be sent: the person's handle, their words it answers, where it goes and the text, with any uncertain line marked. Ask for each: \"Do you approve this exactly as written?\" Wait for the answer; change only what they ask and show it again. Ask the same for each proposed new person record from the match step. Never treat silence as approval.",
+                  "do": "Record each draft and each proposed new person record from the match step as approve#approval approved it, exactly as drafted (approved: the drafts; new_people_approved: the proposed records).",
                   "flags": [
                     "public"
                   ],
@@ -7183,13 +7290,13 @@
                     ],
                     "type": "object"
                   },
-                  "title": "The person approves the exact words and the new people"
+                  "title": "Record the approval of the exact words and the new people"
                 },
                 "input": {
                   "checks": [
                     "Only drafted follow-ups can be approved"
                   ],
-                  "do": "Show the person, in the chat, each draft exactly as it would be sent: the person's handle, their words it answers, where it goes and the text, with any uncertain line marked. Ask for each: \"Do you approve this exactly as written?\" Wait for the answer; change only what they ask and show it again. Ask the same for each proposed new person record from the match step. Never treat silence as approval.",
+                  "do": "Record each draft and each proposed new person record from the match step as approve#approval approved it, exactly as drafted (approved: the drafts; new_people_approved: the proposed records).",
                   "submit": {
                     "properties": {
                       "approved": {
@@ -7761,7 +7868,7 @@
                     }
                   ],
                   "corrects": "approve",
-                  "do": "Show the person, in the chat, each draft exactly as it would be sent: the person's handle, their words it answers, where it goes and the text, with any uncertain line marked. Ask for each: \"Do you approve this exactly as written?\" Wait for the answer; change only what they ask and show it again. Ask the same for each proposed new person record from the match step. Never treat silence as approval.",
+                  "do": "Record each draft and each proposed new person record from the match step as approve#approval approved it, exactly as drafted (approved: the drafts; new_people_approved: the proposed records).",
                   "flags": [
                     "public"
                   ],
@@ -7799,13 +7906,13 @@
                     ],
                     "type": "object"
                   },
-                  "title": "The person approves the exact words and the new people: correct the answer the checks refused"
+                  "title": "Record the approval of the exact words and the new people: correct the answer the checks refused"
                 },
                 "input": {
                   "checks": [
                     "Only drafted follow-ups can be approved"
                   ],
-                  "do": "Show the person, in the chat, each draft exactly as it would be sent: the person's handle, their words it answers, where it goes and the text, with any uncertain line marked. Ask for each: \"Do you approve this exactly as written?\" Wait for the answer; change only what they ask and show it again. Ask the same for each proposed new person record from the match step. Never treat silence as approval.",
+                  "do": "Record each draft and each proposed new person record from the match step as approve#approval approved it, exactly as drafted (approved: the drafts; new_people_approved: the proposed records).",
                   "refused": {
                     "$kind": "binding",
                     "select": {

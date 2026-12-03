@@ -172,6 +172,7 @@
           "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/run-tools-in-my-signed-in-browser",
           "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screen-look",
           "trillion-workshop/screen-looks",
@@ -638,6 +639,7 @@
           "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/run-tools-in-my-signed-in-browser",
           "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screen-look",
           "trillion-workshop/screen-looks",
@@ -1025,6 +1027,7 @@
           "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/run-tools-in-my-signed-in-browser",
           "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screen-look",
           "trillion-workshop/screen-looks",
@@ -1308,6 +1311,7 @@
           "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/run-tools-in-my-signed-in-browser",
           "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screen-look",
           "trillion-workshop/screen-looks",
@@ -1526,6 +1530,7 @@
           "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/run-tools-in-my-signed-in-browser",
           "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screen-look",
           "trillion-workshop/screen-looks",
@@ -1814,6 +1819,7 @@
           "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/run-tools-in-my-signed-in-browser",
           "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screen-look",
           "trillion-workshop/screen-looks",
@@ -2012,6 +2018,7 @@
           "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/run-tools-in-my-signed-in-browser",
           "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screen-look",
           "trillion-workshop/screen-looks",
@@ -2146,6 +2153,9 @@
             "wf",
             "woken"
           ],
+          "source_tree": {
+            "env": "WF_WORKSHOP_PLACE"
+          },
           "programs": {
             "wf": {
               "fetch": {
@@ -2207,7 +2217,46 @@
             "budget": {
               "steps": 40,
               "wall_ms": 2400000
-            }
+            },
+            "input": {
+              "read_definition": {
+                "tool": "tool:run-sql-in-my-database",
+                "input": {
+                  "sql": "WITH r AS (SELECT recipe, definition, kept_at, fires_when, CASE WHEN recipe <> $1::text THEN NULL WHEN $4::text IS NOT NULL THEN CASE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(wakes) = 'array' THEN wakes ELSE '[]'::jsonb END) w WHERE w -> 'on' -> 'fact' -> 'match' ->> 'schedule_id' = $4::text OR w -> 'on' -> 'fact' ->> 'kind' = $4::text) AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(wakes) = 'array' THEN wakes ELSE '[]'::jsonb END) w WHERE (w -> 'on' -> 'fact' -> 'match' ->> 'schedule_id' = $4::text OR w -> 'on' -> 'fact' ->> 'kind' = $4::text) AND w ->> 'switched_on' = 'true') THEN 'the wake that started it is switched off: ' || $4::text END WHEN jsonb_typeof(fires_when) = 'array' AND jsonb_array_length(fires_when) > 0 AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(fires_when) c WHERE coalesce(c->>'state', 'On') <> 'Off' AND ($5::text IS NULL OR c->>'label' = $5::text)) THEN CASE WHEN $5::text IS NULL THEN 'its row is switched off: every fires_when condition is Off' ELSE 'the condition that chose it is Off or gone from the row: ' || $5::text END END AS skip FROM workflow_recipes WHERE (recipe = $1::text OR recipe = ANY(coalesce($3::text[], '{}'))) AND jsonb_typeof(definition) = 'object'), c AS (SELECT CASE WHEN $4::text LIKE 'schedule:%' AND nullif($7::text, '') IS NOT NULL THEN $1::text || '|' || $7::text END AS claim), w AS (INSERT INTO wf_runs (run_id, workflow, started_by, started_at, computer, status, claim) SELECT $2::text, recipe, 'engine:a-workflow-was-chosen', now(), $6::text, CASE WHEN skip IS NULL THEN 'started' ELSE 'skipped' END, (SELECT claim FROM c) FROM r WHERE recipe = $1::text AND $2::text IS NOT NULL ON CONFLICT DO NOTHING RETURNING run_id), held AS (SELECT c.claim, (SELECT o.computer FROM wf_runs o WHERE o.claim = c.claim) AS computer FROM c WHERE c.claim IS NOT NULL AND $2::text IS NOT NULL AND EXISTS (SELECT 1 FROM r WHERE r.recipe = $1::text) AND NOT EXISTS (SELECT 1 FROM w) AND NOT EXISTS (SELECT 1 FROM wf_runs e WHERE e.run_id = $2::text)), lost AS (SELECT claim, coalesce(computer, 'a computer whose claim committed during this one') AS holder FROM held WHERE computer IS DISTINCT FROM $6::text), again AS (INSERT INTO wf_runs (run_id, workflow, started_by, started_at, computer, status) SELECT $2::text, $1::text, 'engine:a-workflow-was-chosen', now(), $6::text, 'started' FROM held WHERE computer = $6::text ON CONFLICT DO NOTHING), gone AS (INSERT INTO wf_runs (run_id, workflow, started_by, started_at, computer, status, failed) SELECT $2::text, $1::text, 'engine:a-workflow-was-chosen', now(), $6::text, 'let-go', jsonb_build_object('why', 'let go: ' || lost.holder || ' claimed ' || lost.claim || ' first, so ' || $6::text || ' did not run it', 'at', now()) FROM lost ON CONFLICT DO NOTHING) SELECT r.recipe,\n CASE WHEN used.definitions IS NULL THEN r.definition ELSE jsonb_set(r.definition, '{uses}',\n   coalesce(r.definition->'uses', '[]'::jsonb) || used.definitions) END AS definition,\n r.kept_at, (SELECT c -> 'input' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(r.fires_when) = 'array' THEN r.fires_when ELSE '[]'::jsonb END) c WHERE c ->> 'label' = $5::text LIMIT 1) AS input, coalesce(r.skip, (SELECT 'let go: ' || lost.holder || ' claimed ' || lost.claim || ' first, so ' || $6::text || ' did not run it' FROM lost)) AS skip\n FROM r LEFT JOIN LATERAL (\n   SELECT jsonb_agg(dep.definition ORDER BY dep.recipe) AS definitions\n   FROM public.workflow_recipes dep\n   WHERE dep.recipe IN ('workflow:read-a-change-by-key','workflow:count-source-changes')\n     AND jsonb_typeof(dep.definition)='object'\n     AND jsonb_path_exists(r.definition, '$.**.definition_refs[*] ? (@ == $provider)',\n                          jsonb_build_object('provider',dep.recipe))\n     AND NOT jsonb_path_exists(r.definition, '$.**.uses[*].id ? (@ == $provider)',\n                              jsonb_build_object('provider',dep.recipe))\n ) used ON r.recipe=$1::text\n ORDER BY r.recipe=$1::text DESC,r.recipe",
+                  "params": [
+                    null,
+                    null,
+                    [],
+                    null,
+                    null,
+                    null,
+                    null
+                  ]
+                },
+                "recipe_at": "params.0",
+                "uses_ids_at": "params.2",
+                "uses_at": "rows",
+                "with": {
+                  "params.1": "run",
+                  "params.3": "input.fact.picked_by",
+                  "params.4": "input.fact.condition",
+                  "params.5": "input.this_computer",
+                  "params.6": "input.fact_id",
+                  "database": "input.fact.database"
+                },
+                "needs": [
+                  "database",
+                  "params.5"
+                ],
+                "definition_at": "rows.0.definition",
+                "input_at": "rows.0.input",
+                "version_at": "rows.0.kept_at",
+                "skip_at": "rows.0.skip"
+              }
+            },
+            "needs_input": [
+              "this_computer"
+            ]
           },
           {
             "id": "a-step-was-answered",
@@ -2511,6 +2560,7 @@
           "trillion-workshop/run-sql-in-my-database",
           "trillion-workshop/run-tools-in-my-signed-in-browser",
           "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/say-why-a-call-failed",
           "trillion-workshop/screen-arrangement",
           "trillion-workshop/screen-look",
           "trillion-workshop/screen-looks",

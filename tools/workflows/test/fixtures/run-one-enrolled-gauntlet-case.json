@@ -1,0 +1,75 @@
+{
+  "id": "workflow:fixture-run-one-enrolled-gauntlet-case",
+  "name": "Run one independently enrolled gauntlet case",
+  "steps": [
+    {
+      "id": "call",
+      "kind": "ask",
+      "config": {
+        "name": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "call.method"
+          }
+        },
+        "input": {
+          "$kind": "binding",
+          "select": {
+            "from": "input",
+            "path": "call.input"
+          }
+        },
+        "context": {
+          "step_id": "call"
+        }
+      }
+    },
+    {
+      "id": "answer",
+      "kind": "return",
+      "config": {
+        "value": {
+          "answered": {
+            "$kind": "binding",
+            "select": {
+              "from": "steps",
+              "key": "call",
+              "path": "output"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "refusal",
+      "kind": "return",
+      "config": {
+        "value": {
+          "answered": {
+            "error": {
+              "$kind": "binding",
+              "select": {
+                "from": "steps",
+                "key": "call",
+                "path": "error"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "call",
+      "to": "answer",
+      "kind": "always"
+    },
+    {
+      "from": "call",
+      "to": "refusal",
+      "kind": "on_failure"
+    }
+  ]
+}

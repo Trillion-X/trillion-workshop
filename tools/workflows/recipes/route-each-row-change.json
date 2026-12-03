@@ -1,5 +1,5 @@
 {
-  "_what": "Routes a something-changed fact from any producer to the workflows whose conditions it meets. A fact that names a range of the changes a store keeps (a row-changes waiter's: where, after, through, count, changes_in and read_with) is read by the run itself, with the changes setting of the pursuit's reader whose changes.read_with is the fact's read_with: its pages names the range's pages (about half a MiB each), and its rows reads one page, in order, each change already the part a change makes (where, place, change, before and after when each fits a fact field, kinds) with a carry the chooser hands on with each choice. A range no reader reads fails the run, so no change is dropped unseen. A burst of one database's ranges folds into its waiting run (one_live_per read_with), which reads from the first fact's after through the last one's through, once. Any other fact (a sender's, a message's) is its own one part. Each pursuit keeps workflow:read-my-workflows with the reader settings, listed once per run before the pages: each reader has a unique string id and names a tool and input for list and get, in priority order; list returns the rows for the chooser with the reader id in kept_in when a row has a runnable definition, get returns that definition and its run input. The first reader to return a workflow id supplies its conditions. A failed list contributes no rows and installed workflows can still match. With no reader settings, only installed workflows are considered. An installed workflow (unless own.over_installed names its id) starts from its own wake. A selected runnable row starts from its owning reader’s definition. Each change is told under its own key (a range's row: <database>:<txid>:<position>), with the condition, so a retried run tells nothing twice, and carries the write tag its change table kept for it. Nothing is owed: a fact the router is off for is not kept.",
+  "_what": "Routes a something-changed fact from any producer to the workflows whose conditions it meets. A fact that names a range of the changes a store keeps (a row-changes waiter's: where, after, through, count, changes_in and read_with) is read by the run itself, with the changes setting of the pursuit's reader whose changes.read_with is the fact's read_with: its pages names the range's pages (about half a MiB each), and its rows reads one page, in order, each change already the part a change makes (where, place, change, before and after when each fits a fact field, kinds) with a carry the chooser hands on with each choice. A range no reader reads fails the run, so no change is dropped unseen. A burst of one database's ranges folds into its waiting run (one_live_per read_with), which reads from the first fact's after through the last one's through, once. Any other fact (a sender's, a message's) is its own one part. Each pursuit keeps workflow:read-my-workflows with the reader settings, listed once per run before the pages: each reader has a unique string id and names a tool and input for list and get, in priority order; list returns the rows for the chooser with the reader id in kept_in when a row has a runnable definition, and database names the database its rows are kept in. The first reader to return a workflow id supplies its conditions. A failed list contributes no rows and installed workflows can still match. With no reader settings, only installed workflows are considered. An installed workflow (unless own.over_installed names its id) starts from its own wake. A selected runnable row is started by one workflow-chosen-from-rows fact naming the row, its condition, the change and its reader's database, never the row's body or input (Dec 3 2026: the door takes at most 8 text fields of at most 1024 bytes); the started run reads its definition and its condition's input from the row itself. Each change is told under its own key (a range's row: <database>:<txid>:<position>), with the condition, so a retried run tells nothing twice, and carries the write tag its change table kept for it. Nothing is owed: a fact the router is off for is not kept.",
   "records": [
     {
       "payload": {
@@ -1051,29 +1051,6 @@
                   }
                 },
                 {
-                  "id": "read-definition",
-                  "kind": "ask",
-                  "config": {
-                    "name": {
-                      "$kind": "binding",
-                      "select": {
-                        "from": "steps",
-                        "key": "pick-reader",
-                        "path": "output.reader.get.tool"
-                      }
-                    },
-                    "input": {
-                      "$kind": "binding",
-                      "select": {
-                        "from": "steps",
-                        "key": "pick-reader",
-                        "path": "output.reader.get.input"
-                      },
-                      "resolve_nested_bindings": true
-                    }
-                  }
-                },
-                {
                   "id": "tell",
                   "kind": "ask",
                   "config": {
@@ -1145,22 +1122,12 @@
                                     "path": "chosen.condition"
                                   }
                                 },
-                                "input": {
+                                "database": {
                                   "$kind": "binding",
-                                  "resolve_nested_bindings": false,
                                   "select": {
                                     "from": "steps",
-                                    "key": "read-definition",
-                                    "path": "output.rows.0.input"
-                                  }
-                                },
-                                "definition": {
-                                  "$kind": "binding",
-                                  "resolve_nested_bindings": false,
-                                  "select": {
-                                    "from": "steps",
-                                    "key": "read-definition",
-                                    "path": "output.rows.0.definition"
+                                    "key": "pick-reader",
+                                    "path": "output.reader.database"
                                   }
                                 }
                               }
@@ -1191,11 +1158,6 @@
                 },
                 {
                   "from": "pick-reader",
-                  "to": "read-definition",
-                  "kind": "always"
-                },
-                {
-                  "from": "read-definition",
                   "to": "tell",
                   "kind": "always"
                 }

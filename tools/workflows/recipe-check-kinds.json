@@ -2835,6 +2835,138 @@
           "refusal": "must name the row's own field that lists its workflows."
         }
       ]
+    },
+    {
+      "kind": "given-exactly-when-empty",
+      "meaning": "Something is given at path exactly when nothing is at of: when the values at of are none (for example no records were found), path holds a value (a declared status, such as no_audience_records); when of holds values, path holds none. Dec 2 2026: an audience step may read no records only when the person has none, and must then say so.",
+      "fields": [
+        {
+          "field": "path",
+          "shape": "path",
+          "required": true,
+          "refusal": "is required."
+        },
+        {
+          "field": "of",
+          "shape": "path",
+          "required": true,
+          "refusal": "is required."
+        }
+      ],
+      "wrong_is_text": true,
+      "holds": {
+        "$values": "of",
+        "transform": [
+          {
+            "op": "op:core.array_length"
+          },
+          {
+            "op": "op:core.eq",
+            "args": {
+              "value": 0
+            }
+          },
+          {
+            "op": "op:core.eq",
+            "args": {
+              "value": {
+                "$values": "path",
+                "transform": [
+                  {
+                    "op": "op:core.filter_where",
+                    "args": {
+                      "predicate": [
+                        {
+                          "op": "op:core.is_null"
+                        },
+                        {
+                          "op": "op:core.not"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "op": "op:core.array_length"
+                  },
+                  {
+                    "op": "op:core.gt",
+                    "args": {
+                      "value": 0
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "wrong": {
+        "$values": "of",
+        "transform": [
+          {
+            "op": "op:core.array_length"
+          },
+          {
+            "op": "op:core.eq",
+            "args": {
+              "value": 0
+            }
+          },
+          {
+            "op": "op:core.eq",
+            "args": {
+              "value": {
+                "$values": "path",
+                "transform": [
+                  {
+                    "op": "op:core.filter_where",
+                    "args": {
+                      "predicate": [
+                        {
+                          "op": "op:core.is_null"
+                        },
+                        {
+                          "op": "op:core.not"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "op": "op:core.array_length"
+                  },
+                  {
+                    "op": "op:core.gt",
+                    "args": {
+                      "value": 0
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "op": "op:core.if",
+            "args": {
+              "then": {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": []
+                }
+              },
+              "else": {
+                "$kind": "binding",
+                "select": {
+                  "from": "literal",
+                  "value": [
+                    "a value is given at path while of holds values, or none is given while of holds none"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
     }
   ]
 }

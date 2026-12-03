@@ -1,70 +1,18 @@
 {
-  "about": "workflow:put-a-households-money-in-order: moved byte for byte from recipes/workflows.json (task 1.5, Nov 28 2026); not yet rendered from its workflow_recipes row, because which of the file and the row is newer is not known. The row is owed in test/workflow-rows-awaiting-repair.json.",
+  "about": "workflow:put-a-households-money-in-order: rendered from its workflow_recipes row.",
   "records": [
     {
       "payload": {
+        "source_kept_at": "2026-12-02T04:24:08.860Z",
         "kind": "workflow-recipe",
         "id": "workflow:put-a-households-money-in-order",
         "label": "Put a household's money in order from a vague request",
         "job": "Take a vague request about money (a bill past due, a debt, a refund owed, a subscription not used, money given or owed) and put the household's money in order without further instruction: find or open the pursuit, inventory every bill, debt, subscription, refund and transfer from the person's own sources, reconcile them against money that has moved, research each item's rules with sources, decide the order in a decision case, draft every message, file every movement for the person's approval, act only on approvals with readbacks, follow each item until a readback closes it, and repeat monthly. No provider, payee or rule is written in this workflow.",
         "produces": "A pursuit with one area per kind of money, one leaf row per item with its source and status, a decision case for the order, a judged draft for every message, a Waiting-on-you row for every movement, a monthly summary, and a gap row for every step no tool does yet.",
-        "input_schema": {
-          "type": "object",
-          "required": [
-            "request",
-            "store"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "request": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "\\S",
-              "maxLength": 30000,
-              "description": "The person's words, as said. They may be vague: 'get my money in order' is enough."
-            },
-            "for_whom": {
-              "type": "string",
-              "minLength": 1,
-              "description": "Record id of the household member whose money this is, for example record:household-member:<key>. Omit for the person themself."
-            },
-            "areas": {
-              "type": "array",
-              "maxItems": 20,
-              "items": {
-                "type": "string",
-                "minLength": 1
-              },
-              "description": "Kinds of money item to cover (the ids of the record:money-kind rows). Omit for every kind."
-            },
-            "cash_available_cents": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "Cash the person says can be used now, in cents. Omit when they did not say; the decision then records it as unknown."
-            },
-            "store": {
-              "type": "object",
-              "required": [
-                "credential_name"
-              ],
-              "description": "The person's own database, where this workflow keeps its rows in its own tables.",
-              "properties": {
-                "credential_name": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "The vault name of the connection to that database (a login that may write)."
-                }
-              }
-            }
-          }
-        },
         "source": {
           "from": "Built from Trillion's own parts: the business setup meta-workflow (parent plus steps with when, do, done_when, if_missing, good_answer, why), the follow-through and file-what-needs-the-person patterns, and the decision method.",
-          "lessons": [
-            "L078 research before the plan: each item's rules and routes are researched with sources (step research-each-item)",
-            "L082 banana level: every step names its tool, its input and the readback that proves it",
-            "BUDAG: no provider, payee, bank, person or rule is written in this workflow; kinds, rules and research questions are record:money-kind rows, and the items are the person's own rows"
-          ],
+          "gaps": "Each tool the workflow needs and the catalogue lacks is a record:workflow-gap row (see the gap ids named in the steps).",
+          "note": "Synthetic-free by construction: the recipe contains no real data. Real items live only in the person's own records.",
           "reuses": [
             "tool:search-everything-in-a-small-container",
             "tool:list-every-connection",
@@ -93,33 +41,1170 @@
             "tool:what-is-waiting-on-me",
             "tool:list-new-mail"
           ],
-          "gaps": "Each tool the workflow needs and the catalogue lacks is a record:workflow-gap row (see the gap ids named in the steps).",
-          "note": "Synthetic-free by construction: the recipe contains no real data. Real items live only in the person's own records."
+          "lessons": [
+            "L078 research before the plan: each item's rules and routes are researched with sources (step research-each-item)",
+            "L082 banana level: every step names its tool, its input and the readback that proves it",
+            "BUDAG: no provider, payee, bank, person or rule is written in this workflow; kinds, rules and research questions are record:money-kind rows, and the items are the person's own rows"
+          ]
+        },
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "request",
+            "store"
+          ],
+          "properties": {
+            "areas": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "maxItems": 20,
+              "description": "Kinds of money item to cover (the ids of the record:money-kind rows). Omit for every kind."
+            },
+            "store": {
+              "type": "object",
+              "required": [
+                "credential_name"
+              ],
+              "properties": {
+                "credential_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The vault name of the connection to that database (a login that may write)."
+                }
+              },
+              "description": "The person's own database, where this workflow keeps its rows in its own tables."
+            },
+            "request": {
+              "type": "string",
+              "pattern": "\\S",
+              "maxLength": 30000,
+              "minLength": 1,
+              "description": "The person's words, as said. They may be vague: 'get my money in order' is enough."
+            },
+            "for_whom": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Record id of the household member whose money this is, for example record:household-member:<key>. Omit for the person themself."
+            },
+            "cash_available_cents": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Cash the person says can be used now, in cents. Omit when they did not say; the decision then records it as unknown."
+            }
+          },
+          "additionalProperties": false
+        },
+        "definition": {
+          "edges": [
+            {
+              "to": "connect-the-sources",
+              "from": "open-the-pursuit",
+              "kind": "always"
+            },
+            {
+              "to": "inventory-every-item",
+              "from": "connect-the-sources",
+              "kind": "always"
+            },
+            {
+              "to": "reconcile-against-cash",
+              "from": "inventory-every-item",
+              "kind": "always"
+            },
+            {
+              "to": "research-each-item",
+              "from": "reconcile-against-cash",
+              "kind": "always"
+            },
+            {
+              "to": "decide-the-order",
+              "from": "research-each-item",
+              "kind": "always"
+            },
+            {
+              "to": "draft-every-message",
+              "from": "decide-the-order",
+              "kind": "always"
+            },
+            {
+              "to": "file-every-movement-for-approval",
+              "from": "draft-every-message",
+              "kind": "always"
+            },
+            {
+              "to": "act-on-approved-rows",
+              "from": "file-every-movement-for-approval",
+              "kind": "always"
+            },
+            {
+              "to": "follow-up-until-closed",
+              "from": "act-on-approved-rows",
+              "kind": "always"
+            },
+            {
+              "to": "repeat-monthly",
+              "from": "follow-up-until-closed",
+              "kind": "always"
+            }
+          ],
+          "steps": [
+            {
+              "id": "open-the-pursuit",
+              "kind": "ask",
+              "config": {
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                },
+                "input": {
+                  "do": "1) Read input.request as raw material, in the person's words. 2) Search for an existing pursuit with tool:search-everything-in-a-small-container, question = the key words of input.request plus 'money bills debts refunds subscriptions'. If an active pursuit already holds this money, use it and keep its id. 3) Otherwise add one pursuit. Its key is a short slug of its title, and the key is its id in every table. Each statement runs through tool:run-sql-in-my-database with credential_name = input.store.credential_name, one statement per call, params in the order given. a. `CREATE TABLE IF NOT EXISTS pursuits (id text PRIMARY KEY, title text NOT NULL, after text NOT NULL, now text NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'active', parents text[] NOT NULL DEFAULT '{}', evidence jsonb NOT NULL DEFAULT '[]', kept_at timestamptz NOT NULL DEFAULT now())` b. `INSERT INTO pursuits (id, title, after, now, status, parents, evidence) VALUES ($1, $2, $3, $4, 'active', '{}', $5::jsonb) ON CONFLICT (id) DO NOTHING RETURNING id` with params [key, title (short, in the person's words), after (the result the person wants, in their words; 'not stated' when they gave none, never invent one), now (what is known now), evidence (a JSON array with one entry per thing the person said: {date, quote_or_fact, where}, quoted exactly)]. 4) Make the task list: `CREATE TABLE IF NOT EXISTS task_lists (id text PRIMARY KEY, title text NOT NULL, color text, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO task_lists (id, title, color) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING` with params [key, the pursuit's title, color or null]. 5) Make the trunk: `CREATE TABLE IF NOT EXISTS calendar_tasks (id text PRIMARY KEY, collection_id text, parent_id text, source_id text, source_url text, title text NOT NULL, description text NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'To do', priority text, labels text[] NOT NULL DEFAULT '{}', smart_list text, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO calendar_tasks (id, collection_id, source_id, title, priority, status, description) VALUES ($1, $2, $3, $4, 'high', 'In progress', $5) ON CONFLICT (id) DO NOTHING` with params [<key>-trunk, <key>, the pursuit id, the pursuit's title, 'Trunk for <pursuit id>. Branches are areas; leaves are items.']. 6) For each area (default: bills-and-due-dates, debts, owed-to-me, subscriptions, cash-and-allocation, decisions; input.areas when given) run one insert with id <key>-<area>, collection_id <key>, parent_id <key>-trunk, source_id = the pursuit id, title = the area's words, status 'To do': `INSERT INTO calendar_tasks (id, collection_id, parent_id, source_id, title, status) VALUES ($1, $2, $3, $4, $5, 'To do') ON CONFLICT (id) DO NOTHING`. 7) If input.for_whom is given, the person it names must have a consent row: `CREATE TABLE IF NOT EXISTS consents (id text PRIMARY KEY, words text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `SELECT id, words FROM consents WHERE id = $1` with params [<key>]. The row must exist and say that this money may be handled. Without that row, stop here and submit consent_found false.",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "pursuit_id",
+                      "task_list_id",
+                      "trunk_id",
+                      "branch_ids",
+                      "reused",
+                      "consent_found"
+                    ],
+                    "properties": {
+                      "reused": {
+                        "type": "boolean"
+                      },
+                      "trunk_id": {
+                        "type": "string"
+                      },
+                      "branch_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "pursuit_id": {
+                        "type": "string"
+                      },
+                      "task_list_id": {
+                        "type": "string"
+                      },
+                      "consent_found": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "context": {
+                  "do": "1) Read input.request as raw material, in the person's words. 2) Search for an existing pursuit with tool:search-everything-in-a-small-container, question = the key words of input.request plus 'money bills debts refunds subscriptions'. If an active pursuit already holds this money, use it and keep its id. 3) Otherwise add one pursuit. Its key is a short slug of its title, and the key is its id in every table. Each statement runs through tool:run-sql-in-my-database with credential_name = input.store.credential_name, one statement per call, params in the order given. a. `CREATE TABLE IF NOT EXISTS pursuits (id text PRIMARY KEY, title text NOT NULL, after text NOT NULL, now text NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'active', parents text[] NOT NULL DEFAULT '{}', evidence jsonb NOT NULL DEFAULT '[]', kept_at timestamptz NOT NULL DEFAULT now())` b. `INSERT INTO pursuits (id, title, after, now, status, parents, evidence) VALUES ($1, $2, $3, $4, 'active', '{}', $5::jsonb) ON CONFLICT (id) DO NOTHING RETURNING id` with params [key, title (short, in the person's words), after (the result the person wants, in their words; 'not stated' when they gave none, never invent one), now (what is known now), evidence (a JSON array with one entry per thing the person said: {date, quote_or_fact, where}, quoted exactly)]. 4) Make the task list: `CREATE TABLE IF NOT EXISTS task_lists (id text PRIMARY KEY, title text NOT NULL, color text, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO task_lists (id, title, color) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING` with params [key, the pursuit's title, color or null]. 5) Make the trunk: `CREATE TABLE IF NOT EXISTS calendar_tasks (id text PRIMARY KEY, collection_id text, parent_id text, source_id text, source_url text, title text NOT NULL, description text NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'To do', priority text, labels text[] NOT NULL DEFAULT '{}', smart_list text, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO calendar_tasks (id, collection_id, source_id, title, priority, status, description) VALUES ($1, $2, $3, $4, 'high', 'In progress', $5) ON CONFLICT (id) DO NOTHING` with params [<key>-trunk, <key>, the pursuit id, the pursuit's title, 'Trunk for <pursuit id>. Branches are areas; leaves are items.']. 6) For each area (default: bills-and-due-dates, debts, owed-to-me, subscriptions, cash-and-allocation, decisions; input.areas when given) run one insert with id <key>-<area>, collection_id <key>, parent_id <key>-trunk, source_id = the pursuit id, title = the area's words, status 'To do': `INSERT INTO calendar_tasks (id, collection_id, parent_id, source_id, title, status) VALUES ($1, $2, $3, $4, $5, 'To do') ON CONFLICT (id) DO NOTHING`. 7) If input.for_whom is given, the person it names must have a consent row: `CREATE TABLE IF NOT EXISTS consents (id text PRIMARY KEY, words text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `SELECT id, words FROM consents WHERE id = $1` with params [<key>]. The row must exist and say that this money may be handled. Without that row, stop here and submit consent_found false.",
+                  "why": "Every later row points at this pursuit, so the money is in one place the person can see, and every AI reads the same rows.",
+                  "when": "The person's request is about money: bills, debts, refunds, subscriptions, or money given or owed. Run first.",
+                  "flags": [
+                    "public"
+                  ],
+                  "title": "Open or find the pursuit, its task list, trunk and one branch per area",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "pursuit_id",
+                      "task_list_id",
+                      "trunk_id",
+                      "branch_ids",
+                      "reused",
+                      "consent_found"
+                    ],
+                    "properties": {
+                      "reused": {
+                        "type": "boolean"
+                      },
+                      "trunk_id": {
+                        "type": "string"
+                      },
+                      "branch_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "pursuit_id": {
+                        "type": "string"
+                      },
+                      "task_list_id": {
+                        "type": "string"
+                      },
+                      "consent_found": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "part_of": [
+                    "workflow:put-a-households-money-in-order"
+                  ],
+                  "step_id": "open-the-pursuit",
+                  "came_from": [
+                    "L078",
+                    "L082",
+                    "BUDAG"
+                  ],
+                  "done_when": "The pursuits, task_lists and calendar_tasks tables hold the pursuit, the list, the trunk and one branch per area, each equal to what was written (read each back with SELECT); consent_found is true whenever for_whom was given.",
+                  "if_missing": "Write nothing further. If a write fails, record the failure text in the trunk: `UPDATE calendar_tasks SET description = $2 WHERE id = $1` with params [<key>-trunk, failure text], if the trunk row exists, and stop; do not start step 1.",
+                  "good_answer": "Passes: one pursuit whose evidence quotes the person; no goal, amount or date the person did not give. Fails: a guessed goal or a pursuit that names a payee the person did not mention."
+                }
+              }
+            },
+            {
+              "id": "connect-the-sources",
+              "kind": "ask",
+              "config": {
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                },
+                "input": {
+                  "do": "Call tool:list-every-connection and tool:list-connected-drives. For each place the money is kept, add one row to money_sources. Its id is <key>-<n>. Each statement runs through tool:run-sql-in-my-database with credential_name = input.store.credential_name, one statement per call, params in the order given. `CREATE TABLE IF NOT EXISTS money_sources (id text PRIMARY KEY, pursuit_id text NOT NULL, kind text NOT NULL, connection_id text, address text, readable boolean NOT NULL DEFAULT false, covers_from date, covers_to date, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO money_sources (id, pursuit_id, kind, connection_id, address, readable, covers_from, covers_to) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO UPDATE SET kind = EXCLUDED.kind, connection_id = EXCLUDED.connection_id, address = EXCLUDED.address, readable = EXCLUDED.readable, covers_from = EXCLUDED.covers_from, covers_to = EXCLUDED.covers_to, kept_at = now()` with params: the id, the pursuit id, kind (mail, drive-folder, statement-file, bank-or-card, ledger or other, using the connection's own name), connection_id, address (null until found), readable (true only when a readback in this step proved it), covers_from, covers_to. For each mail connection call tool:find-my-mailbox (provider: the id in tools/read-and-write-mail/read-data/mail-providers.json that the connection is on; connection: its handle) and write its address into that row. For each folder the person names (or one they granted) call tool:list-a-drive-folder. For each kind of source a money item needs that no connection gives (bank or card transactions, statement files as text, a payment ledger), add a gap row: `CREATE TABLE IF NOT EXISTS workflow_gaps (id text PRIMARY KEY, wanted text NOT NULL, from_step text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO workflow_gaps (id, wanted, from_step) VALUES ($1, $1, 'connect-the-sources') ON CONFLICT (id) DO NOTHING` with params [the tool or action wanted]. Then continue with what exists. Never ask the person for a credential: a sign-in only they can give is filed in step file-every-movement-for-approval.",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "sources",
+                      "readable_count",
+                      "missing_kinds"
+                    ],
+                    "properties": {
+                      "sources": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "missing_kinds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "readable_count": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                },
+                "context": {
+                  "do": "Call tool:list-every-connection and tool:list-connected-drives. For each place the money is kept, add one row to money_sources. Its id is <key>-<n>. Each statement runs through tool:run-sql-in-my-database with credential_name = input.store.credential_name, one statement per call, params in the order given. `CREATE TABLE IF NOT EXISTS money_sources (id text PRIMARY KEY, pursuit_id text NOT NULL, kind text NOT NULL, connection_id text, address text, readable boolean NOT NULL DEFAULT false, covers_from date, covers_to date, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO money_sources (id, pursuit_id, kind, connection_id, address, readable, covers_from, covers_to) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO UPDATE SET kind = EXCLUDED.kind, connection_id = EXCLUDED.connection_id, address = EXCLUDED.address, readable = EXCLUDED.readable, covers_from = EXCLUDED.covers_from, covers_to = EXCLUDED.covers_to, kept_at = now()` with params: the id, the pursuit id, kind (mail, drive-folder, statement-file, bank-or-card, ledger or other, using the connection's own name), connection_id, address (null until found), readable (true only when a readback in this step proved it), covers_from, covers_to. For each mail connection call tool:find-my-mailbox (provider: the id in tools/read-and-write-mail/read-data/mail-providers.json that the connection is on; connection: its handle) and write its address into that row. For each folder the person names (or one they granted) call tool:list-a-drive-folder. For each kind of source a money item needs that no connection gives (bank or card transactions, statement files as text, a payment ledger), add a gap row: `CREATE TABLE IF NOT EXISTS workflow_gaps (id text PRIMARY KEY, wanted text NOT NULL, from_step text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO workflow_gaps (id, wanted, from_step) VALUES ($1, $1, 'connect-the-sources') ON CONFLICT (id) DO NOTHING` with params [the tool or action wanted]. Then continue with what exists. Never ask the person for a credential: a sign-in only they can give is filed in step file-every-movement-for-approval.",
+                  "why": "An inventory is only as complete as the sources it read; a missing source must be named, not assumed away.",
+                  "when": "The pursuit is open (step open-the-pursuit done).",
+                  "flags": [
+                    "public"
+                  ],
+                  "title": "List the places the money is kept and say which are readable",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "sources",
+                      "readable_count",
+                      "missing_kinds"
+                    ],
+                    "properties": {
+                      "sources": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "missing_kinds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "readable_count": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  },
+                  "part_of": [
+                    "workflow:put-a-households-money-in-order"
+                  ],
+                  "step_id": "connect-the-sources",
+                  "came_from": [
+                    "L078",
+                    "L082",
+                    "BUDAG"
+                  ],
+                  "done_when": "Every money-source row has readable set from a readback; missing_kinds lists each kind with no readable source.",
+                  "if_missing": "Submit readable_count 0 and the missing kinds, and continue to the approval step so the person can connect them.",
+                  "good_answer": "Passes: a source marked readable has a readback id. Fails: a source marked readable with no readback."
+                }
+              }
+            },
+            {
+              "id": "inventory-every-item",
+              "kind": "ask",
+              "config": {
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                },
+                "input": {
+                  "do": "First make the money_kinds table and read the kinds: `CREATE TABLE IF NOT EXISTS money_kinds (id text PRIMARY KEY, label text NOT NULL, research_questions jsonb NOT NULL DEFAULT '[]', kept_at timestamptz NOT NULL DEFAULT now())` then `SELECT id, label, research_questions FROM money_kinds ORDER BY id`. For each readable source (SELECT id, kind, connection_id, covers_from, covers_to FROM money_sources WHERE pursuit_id = <key> AND readable) read the rows that show money. Mail: tool:find-mail once per term, terms = the words the person used plus bill, statement, invoice, receipt, past due, refund, reimbursement, cancel, subscription, renewal, overdraft, collection, payment plan, with after set to covers_from. Read each hit with tool:read-mail-headers and, when the body carries the amount or the date, tool:read-a-mail. Drive or statement files: tool:read-documents-as-list-rows or tool:read-namespace-documents-as-list-rows for markdown. A PDF or image with no text is not read: add a gap row (`CREATE TABLE IF NOT EXISTS workflow_gaps (id text PRIMARY KEY, wanted text NOT NULL, from_step text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO workflow_gaps (id, wanted, from_step) VALUES ($1, $1, 'inventory-every-item') ON CONFLICT (id) DO NOTHING` with params ['read-statement-files-as-text']) and continue. For every row that shows an amount the person owes, is owed, or pays on a schedule, add one money item: `CREATE TABLE IF NOT EXISTS money_items (id text PRIMARY KEY, pursuit_id text NOT NULL, kind text, payee text, amount_cents bigint, currency text, due_on date, status text NOT NULL DEFAULT 'unknown', source_ref text, quote text, branch_id text, matched_line_id text, readback_id text, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO money_items (id, pursuit_id, kind, payee, amount_cents, currency, due_on, status, source_ref, quote, branch_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (id) DO NOTHING` with params: id <key>-<n>, the pursuit id, kind (an id of a money_kinds row), payee (exactly as the source names it), amount_cents (integer; null when the source gives none), currency (ISO code from the source; null when none), due_on (YYYY-MM-DD from the source; null when none), status (current, past-due, disputed, closed or unknown, only as the source states it), source_ref (the mail id or file row id), quote (the exact sentence that holds the amount or date), branch_id (<key>-<area> for its kind). Then add its leaf: `CREATE TABLE IF NOT EXISTS calendar_tasks (id text PRIMARY KEY, collection_id text, parent_id text, source_id text, source_url text, title text NOT NULL, description text NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'To do', priority text, labels text[] NOT NULL DEFAULT '{}', smart_list text, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO calendar_tasks (id, collection_id, parent_id, source_id, title, description, status) VALUES ($1, $2, $3, $4, $5, $6, 'To do') ON CONFLICT (id) DO NOTHING` with params: id <key>-<n>, collection_id <key>, parent_id = branch_id, source_id = the item id, title '<kind>: <payee> <amount>', description = the quote. A field the source does not state stays null. Never infer, round or fill from memory.",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "item_ids",
+                      "leaves_written",
+                      "unknown_fields"
+                    ],
+                    "properties": {
+                      "item_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "leaves_written": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "unknown_fields": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "field": {
+                              "type": "string"
+                            },
+                            "item_id": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "context": {
+                  "do": "First make the money_kinds table and read the kinds: `CREATE TABLE IF NOT EXISTS money_kinds (id text PRIMARY KEY, label text NOT NULL, research_questions jsonb NOT NULL DEFAULT '[]', kept_at timestamptz NOT NULL DEFAULT now())` then `SELECT id, label, research_questions FROM money_kinds ORDER BY id`. For each readable source (SELECT id, kind, connection_id, covers_from, covers_to FROM money_sources WHERE pursuit_id = <key> AND readable) read the rows that show money. Mail: tool:find-mail once per term, terms = the words the person used plus bill, statement, invoice, receipt, past due, refund, reimbursement, cancel, subscription, renewal, overdraft, collection, payment plan, with after set to covers_from. Read each hit with tool:read-mail-headers and, when the body carries the amount or the date, tool:read-a-mail. Drive or statement files: tool:read-documents-as-list-rows or tool:read-namespace-documents-as-list-rows for markdown. A PDF or image with no text is not read: add a gap row (`CREATE TABLE IF NOT EXISTS workflow_gaps (id text PRIMARY KEY, wanted text NOT NULL, from_step text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO workflow_gaps (id, wanted, from_step) VALUES ($1, $1, 'inventory-every-item') ON CONFLICT (id) DO NOTHING` with params ['read-statement-files-as-text']) and continue. For every row that shows an amount the person owes, is owed, or pays on a schedule, add one money item: `CREATE TABLE IF NOT EXISTS money_items (id text PRIMARY KEY, pursuit_id text NOT NULL, kind text, payee text, amount_cents bigint, currency text, due_on date, status text NOT NULL DEFAULT 'unknown', source_ref text, quote text, branch_id text, matched_line_id text, readback_id text, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO money_items (id, pursuit_id, kind, payee, amount_cents, currency, due_on, status, source_ref, quote, branch_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (id) DO NOTHING` with params: id <key>-<n>, the pursuit id, kind (an id of a money_kinds row), payee (exactly as the source names it), amount_cents (integer; null when the source gives none), currency (ISO code from the source; null when none), due_on (YYYY-MM-DD from the source; null when none), status (current, past-due, disputed, closed or unknown, only as the source states it), source_ref (the mail id or file row id), quote (the exact sentence that holds the amount or date), branch_id (<key>-<area> for its kind). Then add its leaf: `CREATE TABLE IF NOT EXISTS calendar_tasks (id text PRIMARY KEY, collection_id text, parent_id text, source_id text, source_url text, title text NOT NULL, description text NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'To do', priority text, labels text[] NOT NULL DEFAULT '{}', smart_list text, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO calendar_tasks (id, collection_id, parent_id, source_id, title, description, status) VALUES ($1, $2, $3, $4, $5, $6, 'To do') ON CONFLICT (id) DO NOTHING` with params: id <key>-<n>, collection_id <key>, parent_id = branch_id, source_id = the item id, title '<kind>: <payee> <amount>', description = the quote. A field the source does not state stays null. Never infer, round or fill from memory.",
+                  "why": "Every decision and message below uses these rows, so one wrong number here is paid, disputed or chased in the real world.",
+                  "when": "Every readable source is listed (connect-the-sources done).",
+                  "flags": [
+                    "public"
+                  ],
+                  "title": "Write one row for every bill, debt, subscription, refund or transfer the sources show",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "item_ids",
+                      "leaves_written",
+                      "unknown_fields"
+                    ],
+                    "properties": {
+                      "item_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "leaves_written": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "unknown_fields": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "field": {
+                              "type": "string"
+                            },
+                            "item_id": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "part_of": [
+                    "workflow:put-a-households-money-in-order"
+                  ],
+                  "step_id": "inventory-every-item",
+                  "came_from": [
+                    "L078",
+                    "L082",
+                    "BUDAG"
+                  ],
+                  "done_when": "Every item id has a leaf row with the same source_id; every item has a source_ref and a quote.",
+                  "if_missing": "If no readable source holds a money row, submit an empty item_ids list and say which sources were read.",
+                  "good_answer": "Passes: every item cites a source_ref and a quote from it, and each amount in cents matches its quote. Fails: an amount no source states, or an item with no quote."
+                }
+              }
+            },
+            {
+              "id": "reconcile-against-cash",
+              "kind": "ask",
+              "config": {
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                },
+                "input": {
+                  "do": "Call tool:match-rows between the open money items and the money lines of the readable bank-or-card and ledger sources, by amount, date window and payee words; one pairing per line. The open items come from `SELECT id, payee, amount_cents, currency, due_on, status FROM money_items WHERE pursuit_id = $1 AND status <> 'closed' ORDER BY due_on NULLS LAST` (params [<key>]), through tool:run-sql-in-my-database with credential_name = input.store.credential_name. For each statement with a closing balance, call tool:reconcile-lines-against-a-statement; any difference goes in words in its receipt. Set an item's status to closed only with the matching line id as readback evidence: `UPDATE money_items SET status = 'closed', matched_line_id = $2 WHERE id = $1 RETURNING id, status, matched_line_id` with params [item id, matched line id]; an unmatched item keeps its status. Transfers into or out of the household are recorded once each with tool:post-balanced-entries: lines that add to zero, entry id = the source line id, so a repeat cannot post twice. Categorise with tool:set-fields-by-rules using the person's money rules: `CREATE TABLE IF NOT EXISTS money_rules (id text PRIMARY KEY, rule jsonb NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `SELECT id, rule FROM money_rules ORDER BY id` (read them first; with none, leave kind as written). A missing tool is a gap row (`CREATE TABLE IF NOT EXISTS workflow_gaps (id text PRIMARY KEY, wanted text NOT NULL, from_step text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO workflow_gaps (id, wanted, from_step) VALUES ($1, $1, 'reconcile-against-cash') ON CONFLICT (id) DO NOTHING` with params [the tool or action wanted]), never a substitute.",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "matched",
+                      "unmatched",
+                      "differences",
+                      "entries_posted"
+                    ],
+                    "properties": {
+                      "matched": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "unmatched": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "differences": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "words": {
+                              "type": "string"
+                            },
+                            "statement_id": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "entries_posted": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "context": {
+                  "do": "Call tool:match-rows between the open money items and the money lines of the readable bank-or-card and ledger sources, by amount, date window and payee words; one pairing per line. The open items come from `SELECT id, payee, amount_cents, currency, due_on, status FROM money_items WHERE pursuit_id = $1 AND status <> 'closed' ORDER BY due_on NULLS LAST` (params [<key>]), through tool:run-sql-in-my-database with credential_name = input.store.credential_name. For each statement with a closing balance, call tool:reconcile-lines-against-a-statement; any difference goes in words in its receipt. Set an item's status to closed only with the matching line id as readback evidence: `UPDATE money_items SET status = 'closed', matched_line_id = $2 WHERE id = $1 RETURNING id, status, matched_line_id` with params [item id, matched line id]; an unmatched item keeps its status. Transfers into or out of the household are recorded once each with tool:post-balanced-entries: lines that add to zero, entry id = the source line id, so a repeat cannot post twice. Categorise with tool:set-fields-by-rules using the person's money rules: `CREATE TABLE IF NOT EXISTS money_rules (id text PRIMARY KEY, rule jsonb NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `SELECT id, rule FROM money_rules ORDER BY id` (read them first; with none, leave kind as written). A missing tool is a gap row (`CREATE TABLE IF NOT EXISTS workflow_gaps (id text PRIMARY KEY, wanted text NOT NULL, from_step text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO workflow_gaps (id, wanted, from_step) VALUES ($1, $1, 'reconcile-against-cash') ON CONFLICT (id) DO NOTHING` with params [the tool or action wanted]), never a substitute.",
+                  "why": "A paid bill must stop being chased, and an unpaid one must never be assumed paid.",
+                  "when": "Items are written (inventory-every-item done).",
+                  "flags": [
+                    "public"
+                  ],
+                  "title": "Match each item to money that has already moved, and record each transfer once",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "matched",
+                      "unmatched",
+                      "differences",
+                      "entries_posted"
+                    ],
+                    "properties": {
+                      "matched": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "unmatched": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "differences": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "words": {
+                              "type": "string"
+                            },
+                            "statement_id": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "entries_posted": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "part_of": [
+                    "workflow:put-a-households-money-in-order"
+                  ],
+                  "step_id": "reconcile-against-cash",
+                  "came_from": [
+                    "L078",
+                    "L082",
+                    "BUDAG"
+                  ],
+                  "done_when": "Every closed item names the line that closed it; every difference is written in words.",
+                  "if_missing": "Submit matched 0 and the unmatched count; leave every status as the source stated it.",
+                  "good_answer": "Passes: each closed item names a line id. Fails: an item closed with no matching line."
+                }
+              }
+            },
+            {
+              "id": "research-each-item",
+              "kind": "ask",
+              "config": {
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                },
+                "input": {
+                  "do": "For each open item (`SELECT id, kind, payee, quote, status FROM money_items WHERE pursuit_id = $1 AND status IN ('past-due', 'disputed', 'unknown')` with params [<key>]), read its kind's research questions: `SELECT research_questions FROM money_kinds WHERE id = $1` with params [its kind]. For each question, search with tool:search-the-public-web, phrased with the payee's words and the place from the item's own quote, then open the best one to three results with tool:read-public-web-page. Add one finding per result: `CREATE TABLE IF NOT EXISTS money_research (id text PRIMARY KEY, item_id text NOT NULL, question text NOT NULL, url text NOT NULL, retrieved_on date NOT NULL, quote text NOT NULL, what_it_changes text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO money_research (id, item_id, question, url, retrieved_on, quote, what_it_changes) VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (id) DO NOTHING` with params: id <item key>-<n>, item_id, question, url, retrieved_on (today's date), quote (exact words), what_it_changes (one line for decide-the-order, or 'nothing'). Look for: the rule itself, the route the payee or agency publishes for a hardship plan, a dispute, a refund or a cancellation, the time limit, and the mistake people commonly make. A source that needs a sign-in is not read: say so in a finding with what_it_changes 'needs the person', and add a gap row (`CREATE TABLE IF NOT EXISTS workflow_gaps (id text PRIMARY KEY, wanted text NOT NULL, from_step text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO workflow_gaps (id, wanted, from_step) VALUES ($1, $1, 'research-each-item') ON CONFLICT (id) DO NOTHING` with params ['read-a-sign-in-only-page']) if no tool reads it. A finding with no url or no quote is not written.",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "findings",
+                      "items_without_finding"
+                    ],
+                    "properties": {
+                      "findings": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "items_without_finding": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "context": {
+                  "do": "For each open item (`SELECT id, kind, payee, quote, status FROM money_items WHERE pursuit_id = $1 AND status IN ('past-due', 'disputed', 'unknown')` with params [<key>]), read its kind's research questions: `SELECT research_questions FROM money_kinds WHERE id = $1` with params [its kind]. For each question, search with tool:search-the-public-web, phrased with the payee's words and the place from the item's own quote, then open the best one to three results with tool:read-public-web-page. Add one finding per result: `CREATE TABLE IF NOT EXISTS money_research (id text PRIMARY KEY, item_id text NOT NULL, question text NOT NULL, url text NOT NULL, retrieved_on date NOT NULL, quote text NOT NULL, what_it_changes text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO money_research (id, item_id, question, url, retrieved_on, quote, what_it_changes) VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (id) DO NOTHING` with params: id <item key>-<n>, item_id, question, url, retrieved_on (today's date), quote (exact words), what_it_changes (one line for decide-the-order, or 'nothing'). Look for: the rule itself, the route the payee or agency publishes for a hardship plan, a dispute, a refund or a cancellation, the time limit, and the mistake people commonly make. A source that needs a sign-in is not read: say so in a finding with what_it_changes 'needs the person', and add a gap row (`CREATE TABLE IF NOT EXISTS workflow_gaps (id text PRIMARY KEY, wanted text NOT NULL, from_step text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO workflow_gaps (id, wanted, from_step) VALUES ($1, $1, 'research-each-item') ON CONFLICT (id) DO NOTHING` with params ['read-a-sign-in-only-page']) if no tool reads it. A finding with no url or no quote is not written.",
+                  "why": "A deadline or a refund right is a fact about the world, not a guess. The order decided next uses these facts (L078: find the best route and what the common route gets wrong).",
+                  "when": "Items are reconciled (reconcile-against-cash done).",
+                  "flags": [
+                    "public"
+                  ],
+                  "title": "Research the rules and routes for each open item, with sources",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "findings",
+                      "items_without_finding"
+                    ],
+                    "properties": {
+                      "findings": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "items_without_finding": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "part_of": [
+                    "workflow:put-a-households-money-in-order"
+                  ],
+                  "step_id": "research-each-item",
+                  "came_from": [
+                    "L078",
+                    "L082",
+                    "BUDAG"
+                  ],
+                  "done_when": "Every finding has a url, a retrieved_on date and a quote; every open item is either in a finding or listed in items_without_finding with the reason.",
+                  "if_missing": "Submit no findings and list every open item in items_without_finding with the reason the search failed.",
+                  "good_answer": "Passes: every finding has a url, a date and a quote. Fails: a rule stated with no source."
+                }
+              }
+            },
+            {
+              "id": "decide-the-order",
+              "kind": "ask",
+              "config": {
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                },
+                "input": {
+                  "do": "Call tool:start-a-decision once. decided: 'the order to pay, dispute, request or cancel the open items in <pursuit id>'. facts: every open money item (`SELECT id, amount_cents, currency, due_on, status, quote FROM money_items WHERE pursuit_id = $1 AND status <> 'closed'` with params [<key>]), every finding for them (`SELECT id, item_id, quote, what_it_changes FROM money_research WHERE item_id = ANY($1)` with params [the open item ids]), and the cash the person gave (input.cash_available_cents; when absent write 'unknown', never a guessed figure), and the pursuit's after line (`SELECT after FROM pursuits WHERE id = $1`). constraints: the minimum balance the person wrote in the pursuit (or 'unknown'), each due date, and each payee's stated limits from its finding. options: each reasonable order, and for each item each action (pay in full, pay part, ask for a plan, dispute, cancel, ask for a refund), one option each. Set source_id = <key>-research-priority. Write the decision case id into the trunk's description: `UPDATE calendar_tasks SET description = description || ' Decision case: ' || $2 WHERE id = $1` with params [<key>-trunk, decision case id]. The decision case records the order; its approval follows the approval setting, and nothing moves money in this step (moving money is a payment, and a payment asks the person).",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "decision_case_id",
+                      "source_id",
+                      "options",
+                      "cash_known"
+                    ],
+                    "properties": {
+                      "options": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "source_id": {
+                        "type": "string"
+                      },
+                      "cash_known": {
+                        "type": "boolean"
+                      },
+                      "decision_case_id": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "context": {
+                  "do": "Call tool:start-a-decision once. decided: 'the order to pay, dispute, request or cancel the open items in <pursuit id>'. facts: every open money item (`SELECT id, amount_cents, currency, due_on, status, quote FROM money_items WHERE pursuit_id = $1 AND status <> 'closed'` with params [<key>]), every finding for them (`SELECT id, item_id, quote, what_it_changes FROM money_research WHERE item_id = ANY($1)` with params [the open item ids]), and the cash the person gave (input.cash_available_cents; when absent write 'unknown', never a guessed figure), and the pursuit's after line (`SELECT after FROM pursuits WHERE id = $1`). constraints: the minimum balance the person wrote in the pursuit (or 'unknown'), each due date, and each payee's stated limits from its finding. options: each reasonable order, and for each item each action (pay in full, pay part, ask for a plan, dispute, cancel, ask for a refund), one option each. Set source_id = <key>-research-priority. Write the decision case id into the trunk's description: `UPDATE calendar_tasks SET description = description || ' Decision case: ' || $2 WHERE id = $1` with params [<key>-trunk, decision case id]. The decision case records the order; its approval follows the approval setting, and nothing moves money in this step (moving money is a payment, and a payment asks the person).",
+                  "why": "The order is a trade-off that depends on the person's own limits; a decision case keeps that choice visible and approvable.",
+                  "when": "Findings are written (research-each-item done).",
+                  "flags": [
+                    "public"
+                  ],
+                  "title": "Start one decision case for the order of every open item",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "decision_case_id",
+                      "source_id",
+                      "options",
+                      "cash_known"
+                    ],
+                    "properties": {
+                      "options": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "source_id": {
+                        "type": "string"
+                      },
+                      "cash_known": {
+                        "type": "boolean"
+                      },
+                      "decision_case_id": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "part_of": [
+                    "workflow:put-a-households-money-in-order"
+                  ],
+                  "step_id": "decide-the-order",
+                  "came_from": [
+                    "L078",
+                    "L082",
+                    "BUDAG"
+                  ],
+                  "done_when": "The decision case exists, holds every open item as a fact, and holds no amount the sources did not state.",
+                  "if_missing": "If the decision cannot start, submit the failure and stop; the approval step then files the decision as a gap.",
+                  "good_answer": "Passes: every fact in the case has a row id. Fails: an option that moves money with no approval step."
+                }
+              }
+            },
+            {
+              "id": "draft-every-message",
+              "kind": "ask",
+              "config": {
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                },
+                "input": {
+                  "do": "For each item whose action needs a message (a payment-plan or hardship request, a dispute, a refund request, a cancellation request, a question about a balance), write the message as a draft. Its facts come only from the item row (`SELECT id, payee, amount_cents, currency, due_on, quote FROM money_items WHERE id = $1`), its findings and the person's own contact row: `CREATE TABLE IF NOT EXISTS person_contacts (id text PRIMARY KEY, details jsonb NOT NULL DEFAULT '{}', kept_at timestamptz NOT NULL DEFAULT now())` then `SELECT id, details FROM person_contacts ORDER BY kept_at LIMIT 1`; never type a name, address or number yourself. Read the person's message rules: `CREATE TABLE IF NOT EXISTS message_rules (id text PRIMARY KEY, rule text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `SELECT id, rule FROM message_rules ORDER BY kept_at`; with none, judge with the claims alone. Judge each draft with tool:judge-against-rules and run tool:check-copy on it; rewrite until both pass. Save a mail draft with tool:save-a-mail-draft (reply to the thread when the item came from one). Then record the draft: `CREATE TABLE IF NOT EXISTS money_drafts (id text PRIMARY KEY, item_id text NOT NULL, channel text NOT NULL, draft_id text NOT NULL, judged boolean NOT NULL DEFAULT false, action text, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO money_drafts (id, item_id, channel, draft_id, judged, action) VALUES ($1, $1, $2, $3, true, $4) ON CONFLICT (id) DO UPDATE SET channel = EXCLUDED.channel, draft_id = EXCLUDED.draft_id, judged = EXCLUDED.judged, action = EXCLUDED.action, kept_at = now()` with params [item id, channel ('mail' or 'messages-on-this-mac'), draft_id, action]. Nothing is sent in this step.",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "drafts"
+                    ],
+                    "properties": {
+                      "drafts": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "action": {
+                              "type": "string"
+                            },
+                            "judged": {
+                              "type": "boolean"
+                            },
+                            "item_id": {
+                              "type": "string"
+                            },
+                            "draft_id": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "context": {
+                  "do": "For each item whose action needs a message (a payment-plan or hardship request, a dispute, a refund request, a cancellation request, a question about a balance), write the message as a draft. Its facts come only from the item row (`SELECT id, payee, amount_cents, currency, due_on, quote FROM money_items WHERE id = $1`), its findings and the person's own contact row: `CREATE TABLE IF NOT EXISTS person_contacts (id text PRIMARY KEY, details jsonb NOT NULL DEFAULT '{}', kept_at timestamptz NOT NULL DEFAULT now())` then `SELECT id, details FROM person_contacts ORDER BY kept_at LIMIT 1`; never type a name, address or number yourself. Read the person's message rules: `CREATE TABLE IF NOT EXISTS message_rules (id text PRIMARY KEY, rule text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `SELECT id, rule FROM message_rules ORDER BY kept_at`; with none, judge with the claims alone. Judge each draft with tool:judge-against-rules and run tool:check-copy on it; rewrite until both pass. Save a mail draft with tool:save-a-mail-draft (reply to the thread when the item came from one). Then record the draft: `CREATE TABLE IF NOT EXISTS money_drafts (id text PRIMARY KEY, item_id text NOT NULL, channel text NOT NULL, draft_id text NOT NULL, judged boolean NOT NULL DEFAULT false, action text, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO money_drafts (id, item_id, channel, draft_id, judged, action) VALUES ($1, $1, $2, $3, true, $4) ON CONFLICT (id) DO UPDATE SET channel = EXCLUDED.channel, draft_id = EXCLUDED.draft_id, judged = EXCLUDED.judged, action = EXCLUDED.action, kept_at = now()` with params [item id, channel ('mail' or 'messages-on-this-mac'), draft_id, action]. Nothing is sent in this step.",
+                  "why": "A message with a wrong amount, or a promise the person did not decide, costs money.",
+                  "when": "The decision case exists (decide-the-order done).",
+                  "flags": [
+                    "public"
+                  ],
+                  "title": "Draft every message, request and dispute, judged and unsent",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "drafts"
+                    ],
+                    "properties": {
+                      "drafts": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "action": {
+                              "type": "string"
+                            },
+                            "judged": {
+                              "type": "boolean"
+                            },
+                            "item_id": {
+                              "type": "string"
+                            },
+                            "draft_id": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "part_of": [
+                    "workflow:put-a-households-money-in-order"
+                  ],
+                  "step_id": "draft-every-message",
+                  "came_from": [
+                    "L078",
+                    "L082",
+                    "BUDAG"
+                  ],
+                  "done_when": "Every amount and date in every draft equals its item row; every draft has judged true.",
+                  "if_missing": "Submit an empty drafts list and name the item that needed a draft and had no contact row.",
+                  "good_answer": "Passes: every figure in a draft equals its item row. Fails: a reason, a promise or a sum with no row behind it."
+                }
+              }
+            },
+            {
+              "id": "file-every-movement-for-approval",
+              "kind": "ask",
+              "config": {
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                },
+                "input": {
+                  "do": "Every action that moves money, cancels a service or sends a message is one row on the person's Waiting-on-you list, and no such action is done in this step. Run workflow:file-what-needs-the-person with one step per action: the payee words from the item, amount_cents, due_on, the draft id or the decision case id, and the reason it needs the person. Also file each last-resort step: a sign-in only the person can give, a consent, or a call only they can make, each with what was tried. Then call tool:what-is-waiting-on-me and confirm every filed row is listed.",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "filed",
+                      "waiting_readback"
+                    ],
+                    "properties": {
+                      "filed": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "waiting_readback": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "context": {
+                  "do": "Every action that moves money, cancels a service or sends a message is one row on the person's Waiting-on-you list, and no such action is done in this step. Run workflow:file-what-needs-the-person with one step per action: the payee words from the item, amount_cents, due_on, the draft id or the decision case id, and the reason it needs the person. Also file each last-resort step: a sign-in only the person can give, a consent, or a call only they can make, each with what was tried. Then call tool:what-is-waiting-on-me and confirm every filed row is listed.",
+                  "why": "Moving money is a payment and asks the person (approval_setting payment); sends follow the approval setting. The waiting row is the only approval.",
+                  "when": "Drafts and the decision case exist (draft-every-message done).",
+                  "flags": [
+                    "public"
+                  ],
+                  "title": "Put every payment, cancellation, send and missing sign-in on the person's Waiting-on-you list",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "filed",
+                      "waiting_readback"
+                    ],
+                    "properties": {
+                      "filed": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "waiting_readback": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "part_of": [
+                    "workflow:put-a-households-money-in-order"
+                  ],
+                  "step_id": "file-every-movement-for-approval",
+                  "came_from": [
+                    "L078",
+                    "L082",
+                    "BUDAG"
+                  ],
+                  "done_when": "what-is-waiting-on-me lists every filed row with its amount and reason.",
+                  "if_missing": "Submit filed [] and waiting_readback false, and stop; nothing is acted on without a filed row.",
+                  "good_answer": "Passes: every money movement and every send has a waiting row with amount and reason. Fails: a movement with no approval row."
+                }
+              }
+            },
+            {
+              "id": "act-on-approved-rows",
+              "kind": "ask",
+              "config": {
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                },
+                "input": {
+                  "do": "For each waiting row, read it back with tool:what-is-waiting-on-me immediately before acting; act only when its approved flag is true. A message draft: tool:send-a-mail-draft with its draft id (sending consumes the draft, so it cannot repeat), or tool:send-a-message-on-this-mac for a text draft. A payment or a cancellation: tool:drive-the-screen on the payee's own page, one action per approval, saving the screen readback. An action with no tool is a gap row (`CREATE TABLE IF NOT EXISTS workflow_gaps (id text PRIMARY KEY, wanted text NOT NULL, from_step text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO workflow_gaps (id, wanted, from_step) VALUES ($1, $1, 'act-on-approved-rows') ON CONFLICT (id) DO NOTHING` with params [the action wanted]) and that row stays waiting. Write the result on the item only when the result says so: `UPDATE money_items SET status = $2, readback_id = $3 WHERE id = $1 RETURNING id, status, readback_id` with params [item id, 'sent' or 'paid', the message id, confirmation or balance readback id]. Never retry a movement before reading its result.",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "acted",
+                      "still_waiting"
+                    ],
+                    "properties": {
+                      "acted": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "action": {
+                              "type": "string"
+                            },
+                            "item_id": {
+                              "type": "string"
+                            },
+                            "readback_id": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "still_waiting": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "context": {
+                  "do": "For each waiting row, read it back with tool:what-is-waiting-on-me immediately before acting; act only when its approved flag is true. A message draft: tool:send-a-mail-draft with its draft id (sending consumes the draft, so it cannot repeat), or tool:send-a-message-on-this-mac for a text draft. A payment or a cancellation: tool:drive-the-screen on the payee's own page, one action per approval, saving the screen readback. An action with no tool is a gap row (`CREATE TABLE IF NOT EXISTS workflow_gaps (id text PRIMARY KEY, wanted text NOT NULL, from_step text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO workflow_gaps (id, wanted, from_step) VALUES ($1, $1, 'act-on-approved-rows') ON CONFLICT (id) DO NOTHING` with params [the action wanted]) and that row stays waiting. Write the result on the item only when the result says so: `UPDATE money_items SET status = $2, readback_id = $3 WHERE id = $1 RETURNING id, status, readback_id` with params [item id, 'sent' or 'paid', the message id, confirmation or balance readback id]. Never retry a movement before reading its result.",
+                  "why": "A payment that happened without a readback is a claim, not a result.",
+                  "when": "A waiting row has been approved by the person (its approved flag is true when read back).",
+                  "flags": [
+                    "public"
+                  ],
+                  "title": "Do only the actions the person has approved, and record each readback",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "acted",
+                      "still_waiting"
+                    ],
+                    "properties": {
+                      "acted": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "action": {
+                              "type": "string"
+                            },
+                            "item_id": {
+                              "type": "string"
+                            },
+                            "readback_id": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "still_waiting": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "part_of": [
+                    "workflow:put-a-households-money-in-order"
+                  ],
+                  "step_id": "act-on-approved-rows",
+                  "came_from": [
+                    "L078",
+                    "L082",
+                    "BUDAG"
+                  ],
+                  "done_when": "Every acted item has a readback_id; every row not approved is in still_waiting.",
+                  "if_missing": "Submit acted [] and every waiting row in still_waiting.",
+                  "good_answer": "Passes: every acted item has a readback id. Fails: a status changed with no readback."
+                }
+              }
+            },
+            {
+              "id": "follow-up-until-closed",
+              "kind": "ask",
+              "config": {
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                },
+                "input": {
+                  "do": "For each item not closed (`SELECT id, due_on FROM money_items WHERE pursuit_id = $1 AND status <> 'closed'` with params [<key>]), read new mail with tool:list-new-mail since its last check, and the readbacks from reconcile-against-cash for its payee's lines. A reply that asks for something is filed as a new approval row in file-every-movement-for-approval, never sent here. An item is closed only when a readback shows it: a matching line, a confirmation id, or the payee's written end of the balance. Record the check: `CREATE TABLE IF NOT EXISTS money_checks (id text PRIMARY KEY, item_id text NOT NULL, checked_on date NOT NULL, readback_id text, next_check_on date, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO money_checks (id, item_id, checked_on, readback_id, next_check_on) VALUES ($1, $2, current_date, $3, $4) ON CONFLICT (id) DO NOTHING` with params: id <item key>-<n>, item_id, readback_id or 'nothing new', next_check_on (the due_on, or 7 days after today when none). Close an item and its leaf only with a closing readback: `UPDATE money_items SET status = 'closed', readback_id = $2 WHERE id = $1 AND $2::text IS NOT NULL RETURNING id` and `UPDATE calendar_tasks SET status = 'Done' WHERE id = $1 AND $2::text IS NOT NULL RETURNING id`, both with params [item id, closing readback id].",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "closed",
+                      "open"
+                    ],
+                    "properties": {
+                      "open": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "closed": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "context": {
+                  "do": "For each item not closed (`SELECT id, due_on FROM money_items WHERE pursuit_id = $1 AND status <> 'closed'` with params [<key>]), read new mail with tool:list-new-mail since its last check, and the readbacks from reconcile-against-cash for its payee's lines. A reply that asks for something is filed as a new approval row in file-every-movement-for-approval, never sent here. An item is closed only when a readback shows it: a matching line, a confirmation id, or the payee's written end of the balance. Record the check: `CREATE TABLE IF NOT EXISTS money_checks (id text PRIMARY KEY, item_id text NOT NULL, checked_on date NOT NULL, readback_id text, next_check_on date, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO money_checks (id, item_id, checked_on, readback_id, next_check_on) VALUES ($1, $2, current_date, $3, $4) ON CONFLICT (id) DO NOTHING` with params: id <item key>-<n>, item_id, readback_id or 'nothing new', next_check_on (the due_on, or 7 days after today when none). Close an item and its leaf only with a closing readback: `UPDATE money_items SET status = 'closed', readback_id = $2 WHERE id = $1 AND $2::text IS NOT NULL RETURNING id` and `UPDATE calendar_tasks SET status = 'Done' WHERE id = $1 AND $2::text IS NOT NULL RETURNING id`, both with params [item id, closing readback id].",
+                  "why": "A bill is closed when the money has moved or the payee confirms, not when someone stops looking.",
+                  "when": "Actions have been taken or are waiting (act-on-approved-rows done).",
+                  "flags": [
+                    "public"
+                  ],
+                  "title": "Check each open item until a readback closes it",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "closed",
+                      "open"
+                    ],
+                    "properties": {
+                      "open": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "closed": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "part_of": [
+                    "workflow:put-a-households-money-in-order"
+                  ],
+                  "step_id": "follow-up-until-closed",
+                  "came_from": [
+                    "L078",
+                    "L082",
+                    "BUDAG"
+                  ],
+                  "done_when": "Every closed item has a readback id on its check row.",
+                  "if_missing": "Submit closed [] and every item in open.",
+                  "good_answer": "Passes: every closed item has a readback id. Fails: an item closed because time passed."
+                }
+              }
+            },
+            {
+              "id": "repeat-monthly",
+              "kind": "ask",
+              "config": {
+                "name": {
+                  "$kind": "binding",
+                  "select": {
+                    "from": "context",
+                    "path": "actor.user_id"
+                  }
+                },
+                "input": {
+                  "do": "Re-run the steps in order for the same pursuit, with each source read from its covers_to to today: `UPDATE money_sources SET covers_from = covers_to, covers_to = current_date WHERE pursuit_id = $1 RETURNING id, covers_from, covers_to` with params [<key>]. New items become new leaves under their area (the inventory step's inserts); closed items are kept as they are. Then write the month's summary row: `CREATE TABLE IF NOT EXISTS money_months (id text PRIMARY KEY, month text NOT NULL, open_total_cents bigint NOT NULL, past_due_total_cents bigint NOT NULL, cash_in_cents bigint, cash_out_cents bigint, decisions_waiting text[] NOT NULL DEFAULT '{}', kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO money_months (id, month, open_total_cents, past_due_total_cents, cash_in_cents, cash_out_cents, decisions_waiting) SELECT $1::text, $2::text, coalesce(sum(amount_cents) FILTER (WHERE status <> 'closed'), 0), coalesce(sum(amount_cents) FILTER (WHERE status = 'past-due'), 0), $3::bigint, $4::bigint, $5::text[] FROM money_items WHERE pursuit_id = $6 ON CONFLICT (id) DO UPDATE SET open_total_cents = EXCLUDED.open_total_cents, past_due_total_cents = EXCLUDED.past_due_total_cents, cash_in_cents = EXCLUDED.cash_in_cents, cash_out_cents = EXCLUDED.cash_out_cents, decisions_waiting = EXCLUDED.decisions_waiting, kept_at = now()` with params: id <key>-<yyyy-mm>, month (yyyy-mm), cash_in_cents and cash_out_cents (from readback lines, or null), decisions_waiting (ids), and the pursuit id. The totals are computed by that statement from the item rows, never typed. For another household member, run the same steps with for_whom set, only with that member's consent row present.",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "month",
+                      "open_total_cents",
+                      "past_due_total_cents",
+                      "decisions_waiting"
+                    ],
+                    "properties": {
+                      "month": {
+                        "type": "string",
+                        "pattern": "^[0-9]{4}-[0-9]{2}$"
+                      },
+                      "open_total_cents": {
+                        "type": "integer"
+                      },
+                      "decisions_waiting": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "past_due_total_cents": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "context": {
+                  "do": "Re-run the steps in order for the same pursuit, with each source read from its covers_to to today: `UPDATE money_sources SET covers_from = covers_to, covers_to = current_date WHERE pursuit_id = $1 RETURNING id, covers_from, covers_to` with params [<key>]. New items become new leaves under their area (the inventory step's inserts); closed items are kept as they are. Then write the month's summary row: `CREATE TABLE IF NOT EXISTS money_months (id text PRIMARY KEY, month text NOT NULL, open_total_cents bigint NOT NULL, past_due_total_cents bigint NOT NULL, cash_in_cents bigint, cash_out_cents bigint, decisions_waiting text[] NOT NULL DEFAULT '{}', kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO money_months (id, month, open_total_cents, past_due_total_cents, cash_in_cents, cash_out_cents, decisions_waiting) SELECT $1::text, $2::text, coalesce(sum(amount_cents) FILTER (WHERE status <> 'closed'), 0), coalesce(sum(amount_cents) FILTER (WHERE status = 'past-due'), 0), $3::bigint, $4::bigint, $5::text[] FROM money_items WHERE pursuit_id = $6 ON CONFLICT (id) DO UPDATE SET open_total_cents = EXCLUDED.open_total_cents, past_due_total_cents = EXCLUDED.past_due_total_cents, cash_in_cents = EXCLUDED.cash_in_cents, cash_out_cents = EXCLUDED.cash_out_cents, decisions_waiting = EXCLUDED.decisions_waiting, kept_at = now()` with params: id <key>-<yyyy-mm>, month (yyyy-mm), cash_in_cents and cash_out_cents (from readback lines, or null), decisions_waiting (ids), and the pursuit id. The totals are computed by that statement from the item rows, never typed. For another household member, run the same steps with for_whom set, only with that member's consent row present.",
+                  "why": "Money changes every month; the same tree serves the next household member without a new design.",
+                  "when": "A month has passed since the last summary for this pursuit, or the monthly wake fired.",
+                  "flags": [
+                    "public"
+                  ],
+                  "title": "Repeat the whole run each month and write one summary row",
+                  "checks": [],
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "month",
+                      "open_total_cents",
+                      "past_due_total_cents",
+                      "decisions_waiting"
+                    ],
+                    "properties": {
+                      "month": {
+                        "type": "string",
+                        "pattern": "^[0-9]{4}-[0-9]{2}$"
+                      },
+                      "open_total_cents": {
+                        "type": "integer"
+                      },
+                      "decisions_waiting": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "past_due_total_cents": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "part_of": [
+                    "workflow:put-a-households-money-in-order"
+                  ],
+                  "step_id": "repeat-monthly",
+                  "came_from": [
+                    "L078",
+                    "L082",
+                    "BUDAG"
+                  ],
+                  "done_when": "The summary's totals equal the sums of its item rows.",
+                  "if_missing": "Write the summary with the totals it can compute and list each total it could not compute in decisions_waiting.",
+                  "good_answer": "Passes: each total equals the sum of its rows. Fails: a total typed by hand."
+                }
+              }
+            }
+          ]
         },
         "wakes": [
           {
             "id": "monthly-check",
             "on": {
               "fact": {
-                "kind": "due-time",
                 "from": [
                   "run"
                 ],
+                "kind": "due-time",
                 "match": {
                   "schedule_id": "schedule:workflow:put-a-households-money-in-order:monthly-check"
                 },
                 "watch": {
                   "schedules": [
                     {
-                      "schedule_id": "schedule:workflow:put-a-households-money-in-order:monthly-check",
-                      "source_generation": 1,
-                      "schedule_revision": 1,
-                      "timezone": "UTC",
-                      "start_local_date": "2026-12-01",
-                      "local_window": {
-                        "start": "00:00",
-                        "duration_minutes": 1
-                      },
                       "dst": {
                         "gap": "next-valid",
                         "fold": "earlier"
@@ -127,18 +1212,27 @@
                       "action": {
                         "operation": "tell-the-engine",
                         "owner_ref": "workflow:put-a-households-money-in-order",
+                        "completion": {
+                          "mode": "synchronous-owner-return"
+                        },
                         "owner_dispatch": {
                           "name": "workflow:put-a-households-money-in-order",
                           "input": {}
-                        },
-                        "completion": {
-                          "mode": "synchronous-owner-return"
                         }
                       },
                       "cadence": {
                         "unit": "day",
                         "interval": 30
-                      }
+                      },
+                      "timezone": "UTC",
+                      "schedule_id": "schedule:workflow:put-a-households-money-in-order:monthly-check",
+                      "local_window": {
+                        "start": "00:00",
+                        "duration_minutes": 1
+                      },
+                      "start_local_date": "2026-12-01",
+                      "schedule_revision": 1,
+                      "source_generation": 1
                     }
                   ]
                 }
@@ -149,8 +1243,7 @@
               "wall_ms": 1800000
             },
             "input": {
-              "start_at": "open-the-pursuit",
-              "request": "Monthly check: run the money-in-order workflow again for the open money pursuit."
+              "start_at": "open-the-pursuit"
             }
           },
           {
@@ -179,7 +1272,27 @@
         "fires_when": [
           {
             "label": "someone raises a vague money matter such as a past-due bill, debt, refund or unused subscription",
+            "state": "On",
+            "made_by": "derived",
             "condition": {
+              "tree": {
+                "kind": "group",
+                "rules": [
+                  {
+                    "kind": "rule",
+                    "field": "kinds",
+                    "params": {
+                      "values": [
+                        "household-money",
+                        "invoice"
+                      ]
+                    },
+                    "operator": "has_any_of"
+                  }
+                ],
+                "negate": false,
+                "combinator": "and"
+              },
               "fields": [
                 {
                   "id": "kinds",
@@ -188,544 +1301,8 @@
                     "kinds"
                   ]
                 }
-              ],
-              "tree": {
-                "kind": "group",
-                "combinator": "and",
-                "negate": false,
-                "rules": [
-                  {
-                    "kind": "rule",
-                    "field": "kinds",
-                    "operator": "has_any_of",
-                    "params": {
-                      "values": [
-                        "household-money",
-                        "invoice"
-                      ]
-                    }
-                  }
-                ]
-              }
-            },
-            "made_by": "derived",
-            "state": "On",
-            "evidence": "Derived on 2026-11-13 from the workflow's own title, job and input names (lane every-workflow-is-a-branch); the label is the condition in words."
-          }
-        ],
-        "steps": [
-          {
-            "id": "open-the-pursuit",
-            "title": "Open or find the pursuit, its task list, trunk and one branch per area",
-            "do": "1) Read input.request as raw material, in the person's words. 2) Search for an existing pursuit with tool:search-everything-in-a-small-container, question = the key words of input.request plus 'money bills debts refunds subscriptions'. If an active pursuit already holds this money, use it and keep its id. 3) Otherwise add one pursuit. Its key is a short slug of its title, and the key is its id in every table. Each statement runs through tool:run-sql-in-my-database with credential_name = input.store.credential_name, one statement per call, params in the order given. a. `CREATE TABLE IF NOT EXISTS pursuits (id text PRIMARY KEY, title text NOT NULL, after text NOT NULL, now text NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'active', parents text[] NOT NULL DEFAULT '{}', evidence jsonb NOT NULL DEFAULT '[]', kept_at timestamptz NOT NULL DEFAULT now())` b. `INSERT INTO pursuits (id, title, after, now, status, parents, evidence) VALUES ($1, $2, $3, $4, 'active', '{}', $5::jsonb) ON CONFLICT (id) DO NOTHING RETURNING id` with params [key, title (short, in the person's words), after (the result the person wants, in their words; 'not stated' when they gave none, never invent one), now (what is known now), evidence (a JSON array with one entry per thing the person said: {date, quote_or_fact, where}, quoted exactly)]. 4) Make the task list: `CREATE TABLE IF NOT EXISTS task_lists (id text PRIMARY KEY, title text NOT NULL, color text, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO task_lists (id, title, color) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING` with params [key, the pursuit's title, color or null]. 5) Make the trunk: `CREATE TABLE IF NOT EXISTS calendar_tasks (id text PRIMARY KEY, collection_id text, parent_id text, source_id text, source_url text, title text NOT NULL, description text NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'To do', priority text, labels text[] NOT NULL DEFAULT '{}', smart_list text, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO calendar_tasks (id, collection_id, source_id, title, priority, status, description) VALUES ($1, $2, $3, $4, 'high', 'In progress', $5) ON CONFLICT (id) DO NOTHING` with params [<key>-trunk, <key>, the pursuit id, the pursuit's title, 'Trunk for <pursuit id>. Branches are areas; leaves are items.']. 6) For each area (default: bills-and-due-dates, debts, owed-to-me, subscriptions, cash-and-allocation, decisions; input.areas when given) run one insert with id <key>-<area>, collection_id <key>, parent_id <key>-trunk, source_id = the pursuit id, title = the area's words, status 'To do': `INSERT INTO calendar_tasks (id, collection_id, parent_id, source_id, title, status) VALUES ($1, $2, $3, $4, $5, 'To do') ON CONFLICT (id) DO NOTHING`. 7) If input.for_whom is given, the person it names must have a consent row: `CREATE TABLE IF NOT EXISTS consents (id text PRIMARY KEY, words text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `SELECT id, words FROM consents WHERE id = $1` with params [<key>]. The row must exist and say that this money may be handled. Without that row, stop here and submit consent_found false.",
-            "submit": {
-              "type": "object",
-              "required": [
-                "pursuit_id",
-                "task_list_id",
-                "trunk_id",
-                "branch_ids",
-                "reused",
-                "consent_found"
-              ],
-              "properties": {
-                "pursuit_id": {
-                  "type": "string"
-                },
-                "task_list_id": {
-                  "type": "string"
-                },
-                "trunk_id": {
-                  "type": "string"
-                },
-                "branch_ids": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "reused": {
-                  "type": "boolean"
-                },
-                "consent_found": {
-                  "type": "boolean"
-                }
-              }
-            },
-            "checks": [],
-            "when": "The person's request is about money: bills, debts, refunds, subscriptions, or money given or owed. Run first.",
-            "done_when": "The pursuits, task_lists and calendar_tasks tables hold the pursuit, the list, the trunk and one branch per area, each equal to what was written (read each back with SELECT); consent_found is true whenever for_whom was given.",
-            "if_missing": "Write nothing further. If a write fails, record the failure text in the trunk: `UPDATE calendar_tasks SET description = $2 WHERE id = $1` with params [<key>-trunk, failure text], if the trunk row exists, and stop; do not start step 1.",
-            "why": "Every later row points at this pursuit, so the money is in one place the person can see, and every AI reads the same rows.",
-            "good_answer": "Passes: one pursuit whose evidence quotes the person; no goal, amount or date the person did not give. Fails: a guessed goal or a pursuit that names a payee the person did not mention.",
-            "came_from": [
-              "L078",
-              "L082",
-              "BUDAG"
-            ],
-            "part_of": [
-              "workflow:put-a-households-money-in-order"
-            ]
-          },
-          {
-            "id": "connect-the-sources",
-            "title": "List the places the money is kept and say which are readable",
-            "do": "Call tool:list-every-connection and tool:list-connected-drives. For each place the money is kept, add one row to money_sources. Its id is <key>-<n>. Each statement runs through tool:run-sql-in-my-database with credential_name = input.store.credential_name, one statement per call, params in the order given. `CREATE TABLE IF NOT EXISTS money_sources (id text PRIMARY KEY, pursuit_id text NOT NULL, kind text NOT NULL, connection_id text, address text, readable boolean NOT NULL DEFAULT false, covers_from date, covers_to date, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO money_sources (id, pursuit_id, kind, connection_id, address, readable, covers_from, covers_to) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO UPDATE SET kind = EXCLUDED.kind, connection_id = EXCLUDED.connection_id, address = EXCLUDED.address, readable = EXCLUDED.readable, covers_from = EXCLUDED.covers_from, covers_to = EXCLUDED.covers_to, kept_at = now()` with params: the id, the pursuit id, kind (mail, drive-folder, statement-file, bank-or-card, ledger or other, using the connection's own name), connection_id, address (null until found), readable (true only when a readback in this step proved it), covers_from, covers_to. For each mail connection call tool:find-my-mailbox (provider: the id in tools/read-and-write-mail/read-data/mail-providers.json that the connection is on; connection: its handle) and write its address into that row. For each folder the person names (or one they granted) call tool:list-a-drive-folder. For each kind of source a money item needs that no connection gives (bank or card transactions, statement files as text, a payment ledger), add a gap row: `CREATE TABLE IF NOT EXISTS workflow_gaps (id text PRIMARY KEY, wanted text NOT NULL, from_step text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO workflow_gaps (id, wanted, from_step) VALUES ($1, $1, 'connect-the-sources') ON CONFLICT (id) DO NOTHING` with params [the tool or action wanted]. Then continue with what exists. Never ask the person for a credential: a sign-in only they can give is filed in step file-every-movement-for-approval.",
-            "submit": {
-              "type": "object",
-              "required": [
-                "sources",
-                "readable_count",
-                "missing_kinds"
-              ],
-              "properties": {
-                "sources": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "readable_count": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "missing_kinds": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              }
-            },
-            "checks": [],
-            "when": "The pursuit is open (step open-the-pursuit done).",
-            "done_when": "Every money-source row has readable set from a readback; missing_kinds lists each kind with no readable source.",
-            "if_missing": "Submit readable_count 0 and the missing kinds, and continue to the approval step so the person can connect them.",
-            "why": "An inventory is only as complete as the sources it read; a missing source must be named, not assumed away.",
-            "good_answer": "Passes: a source marked readable has a readback id. Fails: a source marked readable with no readback.",
-            "came_from": [
-              "L078",
-              "L082",
-              "BUDAG"
-            ],
-            "part_of": [
-              "workflow:put-a-households-money-in-order"
-            ]
-          },
-          {
-            "id": "inventory-every-item",
-            "title": "Write one row for every bill, debt, subscription, refund or transfer the sources show",
-            "do": "First make the money_kinds table and read the kinds: `CREATE TABLE IF NOT EXISTS money_kinds (id text PRIMARY KEY, label text NOT NULL, research_questions jsonb NOT NULL DEFAULT '[]', kept_at timestamptz NOT NULL DEFAULT now())` then `SELECT id, label, research_questions FROM money_kinds ORDER BY id`. For each readable source (SELECT id, kind, connection_id, covers_from, covers_to FROM money_sources WHERE pursuit_id = <key> AND readable) read the rows that show money. Mail: tool:find-mail once per term, terms = the words the person used plus bill, statement, invoice, receipt, past due, refund, reimbursement, cancel, subscription, renewal, overdraft, collection, payment plan, with after set to covers_from. Read each hit with tool:read-mail-headers and, when the body carries the amount or the date, tool:read-a-mail. Drive or statement files: tool:read-documents-as-list-rows or tool:read-namespace-documents-as-list-rows for markdown. A PDF or image with no text is not read: add a gap row (`CREATE TABLE IF NOT EXISTS workflow_gaps (id text PRIMARY KEY, wanted text NOT NULL, from_step text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO workflow_gaps (id, wanted, from_step) VALUES ($1, $1, 'inventory-every-item') ON CONFLICT (id) DO NOTHING` with params ['read-statement-files-as-text']) and continue. For every row that shows an amount the person owes, is owed, or pays on a schedule, add one money item: `CREATE TABLE IF NOT EXISTS money_items (id text PRIMARY KEY, pursuit_id text NOT NULL, kind text, payee text, amount_cents bigint, currency text, due_on date, status text NOT NULL DEFAULT 'unknown', source_ref text, quote text, branch_id text, matched_line_id text, readback_id text, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO money_items (id, pursuit_id, kind, payee, amount_cents, currency, due_on, status, source_ref, quote, branch_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (id) DO NOTHING` with params: id <key>-<n>, the pursuit id, kind (an id of a money_kinds row), payee (exactly as the source names it), amount_cents (integer; null when the source gives none), currency (ISO code from the source; null when none), due_on (YYYY-MM-DD from the source; null when none), status (current, past-due, disputed, closed or unknown, only as the source states it), source_ref (the mail id or file row id), quote (the exact sentence that holds the amount or date), branch_id (<key>-<area> for its kind). Then add its leaf: `CREATE TABLE IF NOT EXISTS calendar_tasks (id text PRIMARY KEY, collection_id text, parent_id text, source_id text, source_url text, title text NOT NULL, description text NOT NULL DEFAULT '', status text NOT NULL DEFAULT 'To do', priority text, labels text[] NOT NULL DEFAULT '{}', smart_list text, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO calendar_tasks (id, collection_id, parent_id, source_id, title, description, status) VALUES ($1, $2, $3, $4, $5, $6, 'To do') ON CONFLICT (id) DO NOTHING` with params: id <key>-<n>, collection_id <key>, parent_id = branch_id, source_id = the item id, title '<kind>: <payee> <amount>', description = the quote. A field the source does not state stays null. Never infer, round or fill from memory.",
-            "submit": {
-              "type": "object",
-              "required": [
-                "item_ids",
-                "leaves_written",
-                "unknown_fields"
-              ],
-              "properties": {
-                "item_ids": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "leaves_written": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "unknown_fields": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "item_id": {
-                        "type": "string"
-                      },
-                      "field": {
-                        "type": "string"
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            "checks": [],
-            "when": "Every readable source is listed (connect-the-sources done).",
-            "done_when": "Every item id has a leaf row with the same source_id; every item has a source_ref and a quote.",
-            "if_missing": "If no readable source holds a money row, submit an empty item_ids list and say which sources were read.",
-            "why": "Every decision and message below uses these rows, so one wrong number here is paid, disputed or chased in the real world.",
-            "good_answer": "Passes: every item cites a source_ref and a quote from it, and each amount in cents matches its quote. Fails: an amount no source states, or an item with no quote.",
-            "came_from": [
-              "L078",
-              "L082",
-              "BUDAG"
-            ],
-            "part_of": [
-              "workflow:put-a-households-money-in-order"
-            ]
-          },
-          {
-            "id": "reconcile-against-cash",
-            "title": "Match each item to money that has already moved, and record each transfer once",
-            "do": "Call tool:match-rows between the open money items and the money lines of the readable bank-or-card and ledger sources, by amount, date window and payee words; one pairing per line. The open items come from `SELECT id, payee, amount_cents, currency, due_on, status FROM money_items WHERE pursuit_id = $1 AND status <> 'closed' ORDER BY due_on NULLS LAST` (params [<key>]), through tool:run-sql-in-my-database with credential_name = input.store.credential_name. For each statement with a closing balance, call tool:reconcile-lines-against-a-statement; any difference goes in words in its receipt. Set an item's status to closed only with the matching line id as readback evidence: `UPDATE money_items SET status = 'closed', matched_line_id = $2 WHERE id = $1 RETURNING id, status, matched_line_id` with params [item id, matched line id]; an unmatched item keeps its status. Transfers into or out of the household are recorded once each with tool:post-balanced-entries: lines that add to zero, entry id = the source line id, so a repeat cannot post twice. Categorise with tool:set-fields-by-rules using the person's money rules: `CREATE TABLE IF NOT EXISTS money_rules (id text PRIMARY KEY, rule jsonb NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `SELECT id, rule FROM money_rules ORDER BY id` (read them first; with none, leave kind as written). A missing tool is a gap row (`CREATE TABLE IF NOT EXISTS workflow_gaps (id text PRIMARY KEY, wanted text NOT NULL, from_step text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO workflow_gaps (id, wanted, from_step) VALUES ($1, $1, 'reconcile-against-cash') ON CONFLICT (id) DO NOTHING` with params [the tool or action wanted]), never a substitute.",
-            "submit": {
-              "type": "object",
-              "required": [
-                "matched",
-                "unmatched",
-                "differences",
-                "entries_posted"
-              ],
-              "properties": {
-                "matched": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "unmatched": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "differences": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "statement_id": {
-                        "type": "string"
-                      },
-                      "words": {
-                        "type": "string"
-                      }
-                    }
-                  }
-                },
-                "entries_posted": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              }
-            },
-            "checks": [],
-            "when": "Items are written (inventory-every-item done).",
-            "done_when": "Every closed item names the line that closed it; every difference is written in words.",
-            "if_missing": "Submit matched 0 and the unmatched count; leave every status as the source stated it.",
-            "why": "A paid bill must stop being chased, and an unpaid one must never be assumed paid.",
-            "good_answer": "Passes: each closed item names a line id. Fails: an item closed with no matching line.",
-            "came_from": [
-              "L078",
-              "L082",
-              "BUDAG"
-            ],
-            "part_of": [
-              "workflow:put-a-households-money-in-order"
-            ]
-          },
-          {
-            "id": "research-each-item",
-            "title": "Research the rules and routes for each open item, with sources",
-            "do": "For each open item (`SELECT id, kind, payee, quote, status FROM money_items WHERE pursuit_id = $1 AND status IN ('past-due', 'disputed', 'unknown')` with params [<key>]), read its kind's research questions: `SELECT research_questions FROM money_kinds WHERE id = $1` with params [its kind]. For each question, search with tool:search-the-public-web, phrased with the payee's words and the place from the item's own quote, then open the best one to three results with tool:read-public-web-page. Add one finding per result: `CREATE TABLE IF NOT EXISTS money_research (id text PRIMARY KEY, item_id text NOT NULL, question text NOT NULL, url text NOT NULL, retrieved_on date NOT NULL, quote text NOT NULL, what_it_changes text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO money_research (id, item_id, question, url, retrieved_on, quote, what_it_changes) VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (id) DO NOTHING` with params: id <item key>-<n>, item_id, question, url, retrieved_on (today's date), quote (exact words), what_it_changes (one line for decide-the-order, or 'nothing'). Look for: the rule itself, the route the payee or agency publishes for a hardship plan, a dispute, a refund or a cancellation, the time limit, and the mistake people commonly make. A source that needs a sign-in is not read: say so in a finding with what_it_changes 'needs the person', and add a gap row (`CREATE TABLE IF NOT EXISTS workflow_gaps (id text PRIMARY KEY, wanted text NOT NULL, from_step text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO workflow_gaps (id, wanted, from_step) VALUES ($1, $1, 'research-each-item') ON CONFLICT (id) DO NOTHING` with params ['read-a-sign-in-only-page']) if no tool reads it. A finding with no url or no quote is not written.",
-            "submit": {
-              "type": "object",
-              "required": [
-                "findings",
-                "items_without_finding"
-              ],
-              "properties": {
-                "findings": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "items_without_finding": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              }
-            },
-            "checks": [],
-            "when": "Items are reconciled (reconcile-against-cash done).",
-            "done_when": "Every finding has a url, a retrieved_on date and a quote; every open item is either in a finding or listed in items_without_finding with the reason.",
-            "if_missing": "Submit no findings and list every open item in items_without_finding with the reason the search failed.",
-            "why": "A deadline or a refund right is a fact about the world, not a guess. The order decided next uses these facts (L078: find the best route and what the common route gets wrong).",
-            "good_answer": "Passes: every finding has a url, a date and a quote. Fails: a rule stated with no source.",
-            "came_from": [
-              "L078",
-              "L082",
-              "BUDAG"
-            ],
-            "part_of": [
-              "workflow:put-a-households-money-in-order"
-            ]
-          },
-          {
-            "id": "decide-the-order",
-            "title": "Start one decision case for the order of every open item",
-            "do": "Call tool:start-a-decision once. decided: 'the order to pay, dispute, request or cancel the open items in <pursuit id>'. facts: every open money item (`SELECT id, amount_cents, currency, due_on, status, quote FROM money_items WHERE pursuit_id = $1 AND status <> 'closed'` with params [<key>]), every finding for them (`SELECT id, item_id, quote, what_it_changes FROM money_research WHERE item_id = ANY($1)` with params [the open item ids]), and the cash the person gave (input.cash_available_cents; when absent write 'unknown', never a guessed figure), and the pursuit's after line (`SELECT after FROM pursuits WHERE id = $1`). constraints: the minimum balance the person wrote in the pursuit (or 'unknown'), each due date, and each payee's stated limits from its finding. options: each reasonable order, and for each item each action (pay in full, pay part, ask for a plan, dispute, cancel, ask for a refund), one option each. Set source_id = <key>-research-priority. Write the decision case id into the trunk's description: `UPDATE calendar_tasks SET description = description || ' Decision case: ' || $2 WHERE id = $1` with params [<key>-trunk, decision case id]. The decision case records the order; the person approves it there, and nothing moves money in this step.",
-            "submit": {
-              "type": "object",
-              "required": [
-                "decision_case_id",
-                "source_id",
-                "options",
-                "cash_known"
-              ],
-              "properties": {
-                "decision_case_id": {
-                  "type": "string"
-                },
-                "source_id": {
-                  "type": "string"
-                },
-                "options": {
-                  "type": "integer",
-                  "minimum": 1
-                },
-                "cash_known": {
-                  "type": "boolean"
-                }
-              }
-            },
-            "checks": [],
-            "when": "Findings are written (research-each-item done).",
-            "done_when": "The decision case exists, holds every open item as a fact, and holds no amount the sources did not state.",
-            "if_missing": "If the decision cannot start, submit the failure and stop; the approval step then files the decision as a gap.",
-            "why": "The order is a trade-off that depends on the person's own limits; a decision case keeps that choice visible and approvable.",
-            "good_answer": "Passes: every fact in the case has a row id. Fails: an option that moves money with no approval step.",
-            "came_from": [
-              "L078",
-              "L082",
-              "BUDAG"
-            ],
-            "part_of": [
-              "workflow:put-a-households-money-in-order"
-            ]
-          },
-          {
-            "id": "draft-every-message",
-            "title": "Draft every message, request and dispute, judged and unsent",
-            "do": "For each item whose action needs a message (a payment-plan or hardship request, a dispute, a refund request, a cancellation request, a question about a balance), write the message as a draft. Its facts come only from the item row (`SELECT id, payee, amount_cents, currency, due_on, quote FROM money_items WHERE id = $1`), its findings and the person's own contact row: `CREATE TABLE IF NOT EXISTS person_contacts (id text PRIMARY KEY, details jsonb NOT NULL DEFAULT '{}', kept_at timestamptz NOT NULL DEFAULT now())` then `SELECT id, details FROM person_contacts ORDER BY kept_at LIMIT 1`; never type a name, address or number yourself. Read the person's message rules: `CREATE TABLE IF NOT EXISTS message_rules (id text PRIMARY KEY, rule text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `SELECT id, rule FROM message_rules ORDER BY kept_at`; with none, judge with the claims alone. Judge each draft with tool:judge-against-rules and run tool:check-copy on it; rewrite until both pass. Save a mail draft with tool:save-a-mail-draft (reply to the thread when the item came from one). Then record the draft: `CREATE TABLE IF NOT EXISTS money_drafts (id text PRIMARY KEY, item_id text NOT NULL, channel text NOT NULL, draft_id text NOT NULL, judged boolean NOT NULL DEFAULT false, action text, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO money_drafts (id, item_id, channel, draft_id, judged, action) VALUES ($1, $1, $2, $3, true, $4) ON CONFLICT (id) DO UPDATE SET channel = EXCLUDED.channel, draft_id = EXCLUDED.draft_id, judged = EXCLUDED.judged, action = EXCLUDED.action, kept_at = now()` with params [item id, channel ('mail' or 'messages-on-this-mac'), draft_id, action]. Nothing is sent in this step.",
-            "submit": {
-              "type": "object",
-              "required": [
-                "drafts"
-              ],
-              "properties": {
-                "drafts": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "item_id": {
-                        "type": "string"
-                      },
-                      "draft_id": {
-                        "type": "string"
-                      },
-                      "action": {
-                        "type": "string"
-                      },
-                      "judged": {
-                        "type": "boolean"
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            "checks": [],
-            "when": "The decision case exists (decide-the-order done).",
-            "done_when": "Every amount and date in every draft equals its item row; every draft has judged true.",
-            "if_missing": "Submit an empty drafts list and name the item that needed a draft and had no contact row.",
-            "why": "A message with a wrong amount, or a promise the person did not decide, costs money.",
-            "good_answer": "Passes: every figure in a draft equals its item row. Fails: a reason, a promise or a sum with no row behind it.",
-            "came_from": [
-              "L078",
-              "L082",
-              "BUDAG"
-            ],
-            "part_of": [
-              "workflow:put-a-households-money-in-order"
-            ]
-          },
-          {
-            "id": "file-every-movement-for-approval",
-            "title": "Put every payment, cancellation, send and missing sign-in on the person's Waiting-on-you list",
-            "do": "Every action that moves money, cancels a service or sends a message is one row on the person's Waiting-on-you list, and no such action is done in this step. Run workflow:file-what-needs-the-person with one step per action: the payee words from the item, amount_cents, due_on, the draft id or the decision case id, and the reason it needs the person. Also file each last-resort step: a sign-in only the person can give, a consent, or a call only they can make, each with what was tried. Then call tool:what-is-waiting-on-me and confirm every filed row is listed.",
-            "submit": {
-              "type": "object",
-              "required": [
-                "filed",
-                "waiting_readback"
-              ],
-              "properties": {
-                "filed": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "waiting_readback": {
-                  "type": "boolean"
-                }
-              }
-            },
-            "checks": [],
-            "when": "Drafts and the decision case exist (draft-every-message done).",
-            "done_when": "what-is-waiting-on-me lists every filed row with its amount and reason.",
-            "if_missing": "Submit filed [] and waiting_readback false, and stop; nothing is acted on without a filed row.",
-            "why": "The person approves money and sends; the AI prepares them. The waiting row is the only approval.",
-            "good_answer": "Passes: every money movement and every send has a waiting row with amount and reason. Fails: a movement with no approval row.",
-            "came_from": [
-              "L078",
-              "L082",
-              "BUDAG"
-            ],
-            "part_of": [
-              "workflow:put-a-households-money-in-order"
-            ]
-          },
-          {
-            "id": "act-on-approved-rows",
-            "title": "Do only the actions the person has approved, and record each readback",
-            "do": "For each waiting row, read it back with tool:what-is-waiting-on-me immediately before acting; act only when its approved flag is true. A message draft: tool:send-a-mail-draft with its draft id (sending consumes the draft, so it cannot repeat), or tool:send-a-message-on-this-mac for a text draft. A payment or a cancellation: tool:drive-the-screen on the payee's own page, one action per approval, saving the screen readback. An action with no tool is a gap row (`CREATE TABLE IF NOT EXISTS workflow_gaps (id text PRIMARY KEY, wanted text NOT NULL, from_step text NOT NULL, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO workflow_gaps (id, wanted, from_step) VALUES ($1, $1, 'act-on-approved-rows') ON CONFLICT (id) DO NOTHING` with params [the action wanted]) and that row stays waiting. Write the result on the item only when the result says so: `UPDATE money_items SET status = $2, readback_id = $3 WHERE id = $1 RETURNING id, status, readback_id` with params [item id, 'sent' or 'paid', the message id, confirmation or balance readback id]. Never retry a movement before reading its result.",
-            "submit": {
-              "type": "object",
-              "required": [
-                "acted",
-                "still_waiting"
-              ],
-              "properties": {
-                "acted": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "item_id": {
-                        "type": "string"
-                      },
-                      "action": {
-                        "type": "string"
-                      },
-                      "readback_id": {
-                        "type": "string"
-                      }
-                    }
-                  }
-                },
-                "still_waiting": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              }
-            },
-            "checks": [],
-            "when": "A waiting row has been approved by the person (its approved flag is true when read back).",
-            "done_when": "Every acted item has a readback_id; every row not approved is in still_waiting.",
-            "if_missing": "Submit acted [] and every waiting row in still_waiting.",
-            "why": "A payment that happened without a readback is a claim, not a result.",
-            "good_answer": "Passes: every acted item has a readback id. Fails: a status changed with no readback.",
-            "came_from": [
-              "L078",
-              "L082",
-              "BUDAG"
-            ],
-            "part_of": [
-              "workflow:put-a-households-money-in-order"
-            ]
-          },
-          {
-            "id": "follow-up-until-closed",
-            "title": "Check each open item until a readback closes it",
-            "do": "For each item not closed (`SELECT id, due_on FROM money_items WHERE pursuit_id = $1 AND status <> 'closed'` with params [<key>]), read new mail with tool:list-new-mail since its last check, and the readbacks from reconcile-against-cash for its payee's lines. A reply that asks for something is filed as a new approval row in file-every-movement-for-approval, never sent here. An item is closed only when a readback shows it: a matching line, a confirmation id, or the payee's written end of the balance. Record the check: `CREATE TABLE IF NOT EXISTS money_checks (id text PRIMARY KEY, item_id text NOT NULL, checked_on date NOT NULL, readback_id text, next_check_on date, kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO money_checks (id, item_id, checked_on, readback_id, next_check_on) VALUES ($1, $2, current_date, $3, $4) ON CONFLICT (id) DO NOTHING` with params: id <item key>-<n>, item_id, readback_id or 'nothing new', next_check_on (the due_on, or 7 days after today when none). Close an item and its leaf only with a closing readback: `UPDATE money_items SET status = 'closed', readback_id = $2 WHERE id = $1 AND $2::text IS NOT NULL RETURNING id` and `UPDATE calendar_tasks SET status = 'Done' WHERE id = $1 AND $2::text IS NOT NULL RETURNING id`, both with params [item id, closing readback id].",
-            "submit": {
-              "type": "object",
-              "required": [
-                "closed",
-                "open"
-              ],
-              "properties": {
-                "closed": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "open": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              }
-            },
-            "checks": [],
-            "when": "Actions have been taken or are waiting (act-on-approved-rows done).",
-            "done_when": "Every closed item has a readback id on its check row.",
-            "if_missing": "Submit closed [] and every item in open.",
-            "why": "A bill is closed when the money has moved or the payee confirms, not when someone stops looking.",
-            "good_answer": "Passes: every closed item has a readback id. Fails: an item closed because time passed.",
-            "came_from": [
-              "L078",
-              "L082",
-              "BUDAG"
-            ],
-            "part_of": [
-              "workflow:put-a-households-money-in-order"
-            ]
-          },
-          {
-            "id": "repeat-monthly",
-            "title": "Repeat the whole run each month and write one summary row",
-            "do": "Re-run the steps in order for the same pursuit, with each source read from its covers_to to today: `UPDATE money_sources SET covers_from = covers_to, covers_to = current_date WHERE pursuit_id = $1 RETURNING id, covers_from, covers_to` with params [<key>]. New items become new leaves under their area (the inventory step's inserts); closed items are kept as they are. Then write the month's summary row: `CREATE TABLE IF NOT EXISTS money_months (id text PRIMARY KEY, month text NOT NULL, open_total_cents bigint NOT NULL, past_due_total_cents bigint NOT NULL, cash_in_cents bigint, cash_out_cents bigint, decisions_waiting text[] NOT NULL DEFAULT '{}', kept_at timestamptz NOT NULL DEFAULT now())` then `INSERT INTO money_months (id, month, open_total_cents, past_due_total_cents, cash_in_cents, cash_out_cents, decisions_waiting) SELECT $1::text, $2::text, coalesce(sum(amount_cents) FILTER (WHERE status <> 'closed'), 0), coalesce(sum(amount_cents) FILTER (WHERE status = 'past-due'), 0), $3::bigint, $4::bigint, $5::text[] FROM money_items WHERE pursuit_id = $6 ON CONFLICT (id) DO UPDATE SET open_total_cents = EXCLUDED.open_total_cents, past_due_total_cents = EXCLUDED.past_due_total_cents, cash_in_cents = EXCLUDED.cash_in_cents, cash_out_cents = EXCLUDED.cash_out_cents, decisions_waiting = EXCLUDED.decisions_waiting, kept_at = now()` with params: id <key>-<yyyy-mm>, month (yyyy-mm), cash_in_cents and cash_out_cents (from readback lines, or null), decisions_waiting (ids), and the pursuit id. The totals are computed by that statement from the item rows, never typed. For another household member, run the same steps with for_whom set, only with that member's consent row present.",
-            "submit": {
-              "type": "object",
-              "required": [
-                "month",
-                "open_total_cents",
-                "past_due_total_cents",
-                "decisions_waiting"
-              ],
-              "properties": {
-                "month": {
-                  "type": "string",
-                  "pattern": "^[0-9]{4}-[0-9]{2}$"
-                },
-                "open_total_cents": {
-                  "type": "integer"
-                },
-                "past_due_total_cents": {
-                  "type": "integer"
-                },
-                "decisions_waiting": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              }
-            },
-            "checks": [],
-            "when": "A month has passed since the last summary for this pursuit, or the monthly wake fired.",
-            "done_when": "The summary's totals equal the sums of its item rows.",
-            "if_missing": "Write the summary with the totals it can compute and list each total it could not compute in decisions_waiting.",
-            "why": "Money changes every month; the same tree serves the next household member without a new design.",
-            "good_answer": "Passes: each total equals the sum of its rows. Fails: a total typed by hand.",
-            "came_from": [
-              "L078",
-              "L082",
-              "BUDAG"
-            ],
-            "part_of": [
-              "workflow:put-a-households-money-in-order"
-            ]
+              ]
+            }
           }
         ]
       }

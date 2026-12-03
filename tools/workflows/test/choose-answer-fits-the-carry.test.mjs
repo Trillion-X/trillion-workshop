@@ -1,8 +1,9 @@
-// tool:choose-the-workflows-that-fire's answer is held in the router's run and carried in every later envelope, and
-// tool:run-a-workflow refuses a run past 32,768 bytes (workflow-component MOST_ANSWER_BYTES). From 6:29 AM CST Nov 22 2026
-// every route-each-row-change run failed at its choose step: the answer named 156 unconditioned workflows by label and
-// every part a condition could not read, and the run came to 43,056 bytes. The answer now carries what the router's next
-// steps bind (and the score wf find ranks by), and counts the lists; explain: true still names them. Made-up rows.
+// tool:choose-the-workflows-that-fire's answer is held in the router's run and carried in every later envelope; a run past
+// 32,768 bytes (workflow-component MOST_ANSWER_BYTES) carries its answers by a kept key instead. From 6:29 AM CST Nov 22
+// 2026 to Dec 1 2026 such a run was refused: every route-each-row-change run failed at its choose step, since the answer
+// named 156 unconditioned workflows by label and every part a condition could not read, and the run came to 43,056 bytes.
+// The answer carries what the router's next steps bind (and the score wf find ranks by), and counts the lists, so a
+// router's envelope stays whole; explain: true still names them. Made-up rows.
 import { PGlite } from '@electric-sql/pglite';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

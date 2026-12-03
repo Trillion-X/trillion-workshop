@@ -3,11 +3,11 @@
   "records": [
     {
       "payload": {
-        "source_kept_at": "2026-11-22T10:13:56.227Z",
+        "source_kept_at": "2026-12-02T04:24:08.880Z",
         "kind": "workflow-recipe",
         "id": "workflow:plan-a-launch-as-a-content-campaign",
         "label": "Plan a launch as a content campaign",
-        "job": "When the person records a launch, read that launch record, plan the campaign backwards from its date in four phases (build the list, tease, hype and collect, blitz), write a blitz runbook in which every channel and every supporting voice posts within the first 30 to 120 minutes after the lead post, draft every post natively for its platform from one message, check every word against the person's own rules, get the person's approval of each post exactly as it will go out, schedule only approved posts in the person's own scheduler or hand them to the person, and after the launch read the numbers back against the targets the plan set. The AI drafts and schedules approved posts only; the person approves every word and owns every account.",
+        "job": "When the person records a launch, read that launch record, plan the campaign backwards from its date in four phases (build the list, tease, hype and collect, blitz), write a blitz runbook in which every channel and every supporting voice posts within the first 30 to 120 minutes after the lead post, draft every post natively for its platform from one message, check every word against the person's own rules, get the person's approval of each post exactly as it will go out, schedule only approved posts in the person's own scheduler or hand them to the person, and after the launch read the numbers back against the targets the plan set. Only posts approved under the approval setting are scheduled; the person owns every account.",
         "produces": "A dated launch calendar with its teaser, hype and blitz posts drafted per platform, and after launch a readback of what each phase brought in.",
         "source": {
           "from": "a principles registry mined from video captions",
@@ -48,11 +48,26 @@
                 "type": "string"
               },
               "type": "array"
+            },
+            "store": {
+              "type": "object",
+              "description": "The person's own database, where this workflow's approval settings and rows are kept.",
+              "properties": {
+                "credential_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The vault name of the connection to that database."
+                }
+              },
+              "required": [
+                "credential_name"
+              ]
             }
           },
           "required": [
             "launch_record",
-            "channels"
+            "channels",
+            "store"
           ],
           "type": "object"
         },
@@ -557,7 +572,7 @@
             {
               "from": "check-words#answer",
               "kind": "always",
-              "to": "approve"
+              "to": "approve#approval"
             },
             {
               "from": "check-words#refused",
@@ -869,6 +884,26 @@
               "from": "readback#again#checks",
               "kind": "on_result",
               "to": "readback#answer"
+            },
+            {
+              "from": "approve#approval",
+              "to": "approve",
+              "kind": "on_result",
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.decision"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.equals",
+                    "args": {
+                      "value": "approved"
+                    }
+                  }
+                ]
+              }
             }
           ],
           "steps": [
@@ -9213,6 +9248,78 @@
               "kind": "return"
             },
             {
+              "id": "approve#approval",
+              "kind": "ask",
+              "config": {
+                "name": "anyone",
+                "input": {
+                  "do": "Show the person, in the chat, the phases, the blitz runbook and every checked draft exactly as it will be posted (channel, date and time in their time zone, words). Ask for each draft: \"Do you approve this post exactly as written?\" Wait for the answer. Change only what they ask, check the changed words again with tool:check-against-a-persons-rules-and-verdicts, and show them again. Answer decision approved (with their words) or refused (with what they want changed). The engine settles this step before anyone is asked: it reads the person's approval_setting for this scope (else the '*' row) through approval_covers and, when that says auto, answers it with the decision row. Only when it says ask is the person shown this.",
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "decision"
+                    ],
+                    "properties": {
+                      "decision": {
+                        "enum": [
+                          "approved",
+                          "refused"
+                        ],
+                        "description": "approved: everything shown may go ahead exactly as shown"
+                      },
+                      "words": {
+                        "type": "string",
+                        "description": "The person's own words, when the person was asked"
+                      },
+                      "decided_by": {
+                        "type": "string",
+                        "description": "The approval_decision row, when the approval setting answered"
+                      }
+                    }
+                  }
+                },
+                "context": {
+                  "step_id": "approve#approval",
+                  "title": "Approve what the next step sends, exactly as shown",
+                  "do": "Show the person, in the chat, the phases, the blitz runbook and every checked draft exactly as it will be posted (channel, date and time in their time zone, words). Ask for each draft: \"Do you approve this post exactly as written?\" Wait for the answer. Change only what they ask, check the changed words again with tool:check-against-a-persons-rules-and-verdicts, and show them again. Answer decision approved (with their words) or refused (with what they want changed). The engine settles this step before anyone is asked: it reads the person's approval_setting for this scope (else the '*' row) through approval_covers and, when that says auto, answers it with the decision row. Only when it says ask is the person shown this.",
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "decision"
+                    ],
+                    "properties": {
+                      "decision": {
+                        "enum": [
+                          "approved",
+                          "refused"
+                        ],
+                        "description": "approved: everything shown may go ahead exactly as shown"
+                      },
+                      "words": {
+                        "type": "string",
+                        "description": "The person's own words, when the person was asked"
+                      },
+                      "decided_by": {
+                        "type": "string",
+                        "description": "The approval_decision row, when the approval setting answered"
+                      }
+                    }
+                  },
+                  "approval": {
+                    "credential_name": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "store.credential_name"
+                      }
+                    },
+                    "scope": "*",
+                    "subject": "plan-a-launch-as-a-content-campaign:approve"
+                  }
+                }
+              }
+            },
+            {
               "config": {
                 "context": {
                   "checks": [
@@ -9233,7 +9340,7 @@
                       "says": "Only drafts that were written can be approved"
                     }
                   ],
-                  "do": "Show the person, in the chat, the phases, the blitz runbook and every checked draft exactly as it will be posted (channel, date and time in their time zone, words). Ask for each draft: \"Do you approve this post exactly as written?\" Wait for the answer. Change only what they ask, check the changed words again with tool:check-against-a-persons-rules-and-verdicts, and show them again. Record approved and not approved drafts by id; never treat silence as approval.",
+                  "do": "Every checked draft is approved at approve#approval exactly as it will be posted. Record approved and not approved drafts by id; never treat silence as approval.",
                   "flags": [
                     "public"
                   ],
@@ -9259,13 +9366,13 @@
                     ],
                     "type": "object"
                   },
-                  "title": "The person approves every post exactly as it will go out"
+                  "title": "Record the approval of every post exactly as it will go out"
                 },
                 "input": {
                   "checks": [
                     "Only drafts that were written can be approved"
                   ],
-                  "do": "Show the person, in the chat, the phases, the blitz runbook and every checked draft exactly as it will be posted (channel, date and time in their time zone, words). Ask for each draft: \"Do you approve this post exactly as written?\" Wait for the answer. Change only what they ask, check the changed words again with tool:check-against-a-persons-rules-and-verdicts, and show them again. Record approved and not approved drafts by id; never treat silence as approval.",
+                  "do": "Every checked draft is approved at approve#approval exactly as it will be posted. Record approved and not approved drafts by id; never treat silence as approval.",
                   "submit": {
                     "properties": {
                       "approved": {
@@ -9822,7 +9929,7 @@
                     }
                   ],
                   "corrects": "approve",
-                  "do": "Show the person, in the chat, the phases, the blitz runbook and every checked draft exactly as it will be posted (channel, date and time in their time zone, words). Ask for each draft: \"Do you approve this post exactly as written?\" Wait for the answer. Change only what they ask, check the changed words again with tool:check-against-a-persons-rules-and-verdicts, and show them again. Record approved and not approved drafts by id; never treat silence as approval.",
+                  "do": "Every checked draft is approved at approve#approval exactly as it will be posted. Record approved and not approved drafts by id; never treat silence as approval.",
                   "flags": [
                     "public"
                   ],
@@ -9848,13 +9955,13 @@
                     ],
                     "type": "object"
                   },
-                  "title": "The person approves every post exactly as it will go out: correct the answer the checks refused"
+                  "title": "Record the approval of every post exactly as it will go out: correct the answer the checks refused"
                 },
                 "input": {
                   "checks": [
                     "Only drafts that were written can be approved"
                   ],
-                  "do": "Show the person, in the chat, the phases, the blitz runbook and every checked draft exactly as it will be posted (channel, date and time in their time zone, words). Ask for each draft: \"Do you approve this post exactly as written?\" Wait for the answer. Change only what they ask, check the changed words again with tool:check-against-a-persons-rules-and-verdicts, and show them again. Record approved and not approved drafts by id; never treat silence as approval.",
+                  "do": "Every checked draft is approved at approve#approval exactly as it will be posted. Record approved and not approved drafts by id; never treat silence as approval.",
                   "refused": {
                     "$kind": "binding",
                     "select": {

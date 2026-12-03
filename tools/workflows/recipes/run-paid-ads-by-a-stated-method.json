@@ -3,11 +3,11 @@
   "records": [
     {
       "payload": {
-        "source_kept_at": "2026-11-22T10:14:20.282Z",
+        "source_kept_at": "2026-12-02T04:43:57.679Z",
         "kind": "workflow-recipe",
         "id": "workflow:run-paid-ads-by-a-stated-method",
         "label": "Run paid ads by a stated method",
-        "job": "Turns a saved method into moves, reads real account figures, proposes changes with evidence and makes only the ones the person approves. For someone managing ad accounts.",
+        "job": "Turns a saved method into moves, reads real account figures, proposes changes with evidence and makes only the ones the approval setting covers (a change that spends money is a payment, which asks the person). For someone managing ad accounts.",
         "produces": "A list of moves, proposals tied to real readings, the person's yes or no on each, and approved changes made and read back from the account.",
         "source": {
           "from": "the person's old kept store, table workflow_step recipe record:workflow-recipe:run-paid-ads-by-a-stated-methodstep ask-for-a-yes, judged and drafted 2026-11-18 from the person's own kept rows",

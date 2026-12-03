@@ -15,9 +15,13 @@ const LIST = String.raw`SELECT r.recipe AS id, jsonb_strip_nulls(jsonb_build_obj
 FROM workflow_recipes r WHERE jsonb_typeof(r.fires_when) = 'array' AND jsonb_array_length(r.fires_when) > 0 ORDER BY r.recipe`;
 const GET = String.raw`SELECT jsonb_build_object('id', recipe, 'name', coalesce(title, recipe), 'kind', 'workflow', 'is_active', true, 'version', 1) || definition AS definition, coalesce($2::jsonb, '{}'::jsonb) || jsonb_build_object('kept_in', jsonb_build_object('database', current_database())) AS input FROM workflow_recipes WHERE recipe = $1::text AND jsonb_typeof(definition) = 'object'`;
 
+// `database` is the database the reader's rows are kept in (a database is held as <name>-connection): a row it chose is
+// started by naming it, and the run reads the row there itself (route-each-row-change tells it; the fact never carries
+// the row's body or input).
 export function postgresWorkflowReader(credentialName) {
   return {
     id: credentialName,
+    database: credentialName.replace(/-connection$/, ''),
     list: {
       tool: SQL_TOOL,
       input: { credential_name: credentialName, sql: LIST,

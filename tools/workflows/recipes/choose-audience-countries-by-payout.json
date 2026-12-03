@@ -3,7 +3,7 @@
   "records": [
     {
       "payload": {
-        "source_kept_at": "2026-11-20T06:38:00.590Z",
+        "source_kept_at": "2026-12-02T04:24:08.968Z",
         "kind": "workflow-recipe",
         "id": "workflow:choose-audience-countries-by-payout",
         "label": "Choose audience countries by payout",
@@ -199,7 +199,7 @@
                     "public"
                   ],
                   "good_answer": "Passes: a pick that follows the numbers read. Fails: a country picked with no figure.",
-                  "if_missing": "If the person approves none, record that and stop.",
+                  "if_missing": "If the approval covers none, record that and stop.",
                   "part_of": [
                     "workflow:choose-audience-countries-by-payout"
                   ],

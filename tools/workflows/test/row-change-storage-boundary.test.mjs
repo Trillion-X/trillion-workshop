@@ -4,7 +4,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
-import { ENGINE_REPOSITORY } from '../../build-engine-modules-for-web-hosts/build/build-crate-for-a-web-host.mjs';
+import { ENGINE_REPOSITORIES } from '../../build-engine-modules-for-web-hosts/build/build-crate-for-a-web-host.mjs';
 
 const ROUTER = 'workflow:route-each-row-change';
 const DATABASE_CRATE = new RegExp(`(?:^|[-_])(?:${[
@@ -78,7 +78,7 @@ function routerStorageReferences(value, path = '$') {
 
 const readJson = path => JSON.parse(readFileSync(path, 'utf8'));
 const configuredManifest = process.env.ENGINE_STORAGE_BOUNDARY_MANIFEST;
-const manifest = configuredManifest ?? join(ENGINE_REPOSITORY, 'Cargo.toml');
+const manifest = configuredManifest ?? join(ENGINE_REPOSITORIES.find(({ name }) => name === 'trillion-rust').root, 'Cargo.toml');
 const liveRow = process.env.ROW_CHANGE_ROUTER_LIVE_ROW;
 
 test('the engine manifest adds no database dependency', {

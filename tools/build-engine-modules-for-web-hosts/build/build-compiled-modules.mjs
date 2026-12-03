@@ -22,7 +22,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { ENGINE_REPOSITORY, withCrateBuilds, workspaceOf } from './build-crate-for-a-web-host.mjs';
+import { ENGINE_REPOSITORIES, engineRepositoryOf, withCrateBuilds, workspaceOf } from './build-crate-for-a-web-host.mjs';
 import { BUILT_CRATES_FOLDER, COMPILED_MODULES, ENGINE_COMPONENTS, PAGE_COMPILED_MODULES, TOOLS, WORKSHOP, committedModulesCurrent, compiledFileIdentities, crateSourceFingerprint, recoverCompiledModulePublication, withPublishedModules } from './compiled-modules.mjs';
 import { verifyEngineToolData } from './verify-engine-tool-data.mjs';
 
@@ -74,23 +74,28 @@ await withCrateBuilds(async builds => {
   const crateDirs = [...crateDirSet].sort();
   const sourceFiles = [...sourceFileSet].sort();
   const git = (workspace, args) => execFileSync('git', args, { cwd: workspace, encoding: 'utf8' }).trim();
-  // The commit of each workspace outside the Workshop the crates came from (the engine's), by its path from tools/. The
+  // The commit of each workspace outside the Workshop the crates came from (an engine repository's), by its path from tools/. The
   // fingerprint reads those crates at this commit, so the commit names exactly the sources it covers, and a release can put
-  // that exact checkout beside the Workshop.
+  // that exact checkout beside the Workshop. Each workspace is read at the head of the declared engine repository that holds it.
   const externalWorkspaces = new Set(crateDirs.map(dir => dirname(dir)).filter(dir => dir.startsWith('../')));
-  // The engine's tool data is checked only for a build that reads the engine's crates: a build of the Workshop's own crates names no engine commit.
-  const engineCommit = externalWorkspaces.size ? git(ENGINE_REPOSITORY, ['rev-parse', 'HEAD']) : null;
-  if (engineCommit) verifyEngineToolData(engineCommit);
+  const engineCommits = {};
   const workspace_commits = Object.fromEntries([...externalWorkspaces].map(workspace => {
     const folder = join(TOOLS, workspace);
-    const engineRoot = realpathSync(ENGINE_REPOSITORY);
+    const repository = engineRepositoryOf(folder);
+    const engineRoot = realpathSync(repository.root);
     const workspacePath = relative(engineRoot, realpathSync(folder));
     if (realpathSync(git(folder, ['rev-parse', '--show-toplevel'])) !== engineRoot ||
         !(workspacePath === 'crates' || /^tools\/[^/]+\/crates$/.test(workspacePath))) {
-      throw new Error(`${folder} is outside the engine's declared crate layout`);
+      throw new Error(`${folder} is outside the declared crate layout of ${repository.name}`);
     }
-    return [workspace, engineCommit];
+    engineCommits[repository.name] ??= git(repository.root, ['rev-parse', 'HEAD']);
+    return [workspace, engineCommits[repository.name]];
   }));
+  // The engine's tool data is checked only for a build that reads engine crates, at the commit of each repository the build read.
+  if (externalWorkspaces.size) {
+    for (const { name, root } of ENGINE_REPOSITORIES) engineCommits[name] ??= git(root, ['rev-parse', 'HEAD']);
+    verifyEngineToolData(engineCommits);
+  }
   // Cargo compiles the primary working files. Qualify the selected dependency closure against its recorded commit,
   // including manifests/configuration; unrelated native crates beside a module dependency do not enter its build.
   const fingerprint = await crateSourceFingerprint(crateDirs, sourceFiles, workspace_commits, { verifyWorkingTree: true });

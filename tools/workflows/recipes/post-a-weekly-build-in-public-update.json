@@ -3,7 +3,7 @@
   "records": [
     {
       "payload": {
-        "source_kept_at": "2026-11-22T10:13:57.821Z",
+        "source_kept_at": "2026-12-02T04:24:08.456Z",
         "kind": "workflow-recipe",
         "id": "workflow:post-a-weekly-build-in-public-update",
         "label": "Post a weekly build-in-public update",
@@ -54,12 +54,27 @@
               },
               "minItems": 1,
               "type": "array"
+            },
+            "store": {
+              "type": "object",
+              "description": "The person's own database, where this workflow's approval settings and rows are kept.",
+              "properties": {
+                "credential_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The vault name of the connection to that database."
+                }
+              },
+              "required": [
+                "credential_name"
+              ]
             }
           },
           "required": [
             "lists",
             "platforms",
-            "rules"
+            "rules",
+            "store"
           ],
           "type": "object"
         },
@@ -499,7 +514,7 @@
             {
               "from": "check-words#answer",
               "kind": "always",
-              "to": "approve-and-post"
+              "to": "approve-and-post#approval"
             },
             {
               "from": "check-words#refused",
@@ -644,6 +659,26 @@
               "from": "approve-and-post#again#checks",
               "kind": "on_result",
               "to": "approve-and-post#answer"
+            },
+            {
+              "from": "approve-and-post#approval",
+              "to": "approve-and-post",
+              "kind": "on_result",
+              "config": {
+                "$kind": "binding",
+                "select": {
+                  "from": "input",
+                  "path": "output.decision"
+                },
+                "transform": [
+                  {
+                    "op": "op:core.equals",
+                    "args": {
+                      "value": "approved"
+                    }
+                  }
+                ]
+              }
             }
           ],
           "steps": [
@@ -7082,6 +7117,78 @@
               "kind": "return"
             },
             {
+              "id": "approve-and-post#approval",
+              "kind": "ask",
+              "config": {
+                "name": "anyone",
+                "input": {
+                  "do": "Show the person, in the chat, each platform's draft exactly as it will be posted, with the record behind every number and the checker's uncertain answers. Ask for each: \"Do you approve this update exactly as written?\" Wait; change only what they ask and show again. Answer decision approved (with their words) or refused (with what they want changed). The engine settles this step before anyone is asked: it reads the person's approval_setting for this scope (else the '*' row) through approval_covers and, when that says auto, answers it with the decision row. Only when it says ask is the person shown this.",
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "decision"
+                    ],
+                    "properties": {
+                      "decision": {
+                        "enum": [
+                          "approved",
+                          "refused"
+                        ],
+                        "description": "approved: everything shown may go ahead exactly as shown"
+                      },
+                      "words": {
+                        "type": "string",
+                        "description": "The person's own words, when the person was asked"
+                      },
+                      "decided_by": {
+                        "type": "string",
+                        "description": "The approval_decision row, when the approval setting answered"
+                      }
+                    }
+                  }
+                },
+                "context": {
+                  "step_id": "approve-and-post#approval",
+                  "title": "Approve what the next step sends, exactly as shown",
+                  "do": "Show the person, in the chat, each platform's draft exactly as it will be posted, with the record behind every number and the checker's uncertain answers. Ask for each: \"Do you approve this update exactly as written?\" Wait; change only what they ask and show again. Answer decision approved (with their words) or refused (with what they want changed). The engine settles this step before anyone is asked: it reads the person's approval_setting for this scope (else the '*' row) through approval_covers and, when that says auto, answers it with the decision row. Only when it says ask is the person shown this.",
+                  "submit": {
+                    "type": "object",
+                    "required": [
+                      "decision"
+                    ],
+                    "properties": {
+                      "decision": {
+                        "enum": [
+                          "approved",
+                          "refused"
+                        ],
+                        "description": "approved: everything shown may go ahead exactly as shown"
+                      },
+                      "words": {
+                        "type": "string",
+                        "description": "The person's own words, when the person was asked"
+                      },
+                      "decided_by": {
+                        "type": "string",
+                        "description": "The approval_decision row, when the approval setting answered"
+                      }
+                    }
+                  },
+                  "approval": {
+                    "credential_name": {
+                      "$kind": "binding",
+                      "select": {
+                        "from": "input",
+                        "path": "store.credential_name"
+                      }
+                    },
+                    "scope": "*",
+                    "subject": "post-a-weekly-build-in-public-update:approve-and-post"
+                  }
+                }
+              }
+            },
+            {
               "config": {
                 "context": {
                   "checks": [
@@ -7103,7 +7210,7 @@
                       "says": "Only drafted, approved updates are posted"
                     }
                   ],
-                  "do": "Show the person, in the chat, each platform's draft exactly as it will be posted, with the record behind every number and the checker's uncertain answers. Ask for each: \"Do you approve this update exactly as written?\" Wait; change only what they ask and show again. Then tell them to post each approved update themselves on its platform (the AI never posts) and to send the link. Open each link with tool:read-a-page-in-my-browser and confirm the approved words are live.",
+                  "do": "Each update goes out exactly as approve-and-post#approval approved it. Then tell them to post each approved update themselves on its platform (the AI never posts) and to send the link. Open each link with tool:read-a-page-in-my-browser and confirm the approved words are live.",
                   "flags": [
                     "public"
                   ],
@@ -7139,13 +7246,13 @@
                     ],
                     "type": "object"
                   },
-                  "title": "The person approves the exact words and posts them"
+                  "title": "Post the exact words approve-and-post#approval approved"
                 },
                 "input": {
                   "checks": [
                     "Only drafted, approved updates are posted"
                   ],
-                  "do": "Show the person, in the chat, each platform's draft exactly as it will be posted, with the record behind every number and the checker's uncertain answers. Ask for each: \"Do you approve this update exactly as written?\" Wait; change only what they ask and show again. Then tell them to post each approved update themselves on its platform (the AI never posts) and to send the link. Open each link with tool:read-a-page-in-my-browser and confirm the approved words are live.",
+                  "do": "Each update goes out exactly as approve-and-post#approval approved it. Then tell them to post each approved update themselves on its platform (the AI never posts) and to send the link. Open each link with tool:read-a-page-in-my-browser and confirm the approved words are live.",
                   "submit": {
                     "properties": {
                       "posted": {
@@ -7715,7 +7822,7 @@
                     }
                   ],
                   "corrects": "approve-and-post",
-                  "do": "Show the person, in the chat, each platform's draft exactly as it will be posted, with the record behind every number and the checker's uncertain answers. Ask for each: \"Do you approve this update exactly as written?\" Wait; change only what they ask and show again. Then tell them to post each approved update themselves on its platform (the AI never posts) and to send the link. Open each link with tool:read-a-page-in-my-browser and confirm the approved words are live.",
+                  "do": "Each update goes out exactly as approve-and-post#approval approved it. Then tell them to post each approved update themselves on its platform (the AI never posts) and to send the link. Open each link with tool:read-a-page-in-my-browser and confirm the approved words are live.",
                   "flags": [
                     "public"
                   ],
@@ -7751,13 +7858,13 @@
                     ],
                     "type": "object"
                   },
-                  "title": "The person approves the exact words and posts them: correct the answer the checks refused"
+                  "title": "Post the exact words approve-and-post#approval approved: correct the answer the checks refused"
                 },
                 "input": {
                   "checks": [
                     "Only drafted, approved updates are posted"
                   ],
-                  "do": "Show the person, in the chat, each platform's draft exactly as it will be posted, with the record behind every number and the checker's uncertain answers. Ask for each: \"Do you approve this update exactly as written?\" Wait; change only what they ask and show again. Then tell them to post each approved update themselves on its platform (the AI never posts) and to send the link. Open each link with tool:read-a-page-in-my-browser and confirm the approved words are live.",
+                  "do": "Each update goes out exactly as approve-and-post#approval approved it. Then tell them to post each approved update themselves on its platform (the AI never posts) and to send the link. Open each link with tool:read-a-page-in-my-browser and confirm the approved words are live.",
                   "refused": {
                     "$kind": "binding",
                     "select": {
