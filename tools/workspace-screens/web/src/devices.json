@@ -158,7 +158,8 @@
             "macos"
           ],
           "label": "Download for Mac",
-          "href": "https://app.example.com/download/Trillion.dmg"
+          "href": null,
+          "not_yet": "A public Mac installer is currently unavailable."
         },
         {
           "systems": [
