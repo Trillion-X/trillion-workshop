@@ -1,5 +1,5 @@
 {
-  "what_this_is": "The rules of doing a task, as DATA read by task-moves.mjs. A task is one record of kind `task_kind`, the same row the task lists show (calendar-tasks.json). Who may do it is the task's `assignees`: a list of record ids of anyone, a person, an AI, a workflow or anything else that has a record; an empty list or none means anyone may take it. Nothing here asks what kind of thing an id names. A task's `status` is one of `states`, and it changes only by a declared `transitions` row: { action, from, to, when, set, clear }. `when` is a condition of tools/move-records-through-declared-states (all, any, equals, at_least, at_most, absent) over the signals of the call: `is_taker` (the task's taken_by is the caller), `is_sender` (the task's sent_by is the caller), `is_assignee` (the caller is one of its assignees), `addressed_to_me` (it names no assignees, or names the caller), `is_continuation_owner`, `is_releaser`, `resume_due` and `taken_minutes` (minutes since the task was taken; absent when it is not). A row with no `when` holds for everyone: anyone may say a task they watch is stuck, or clear that, and the note keeps who said it and when. Handing a task on (human to AI to human, or any other way) is the `hand-on` move: it changes the assignees and gives the task back to waiting, nothing more. `read_as` maps a stored status word that is not a state to the declared state it means, so the rules, listings and counts read it as that state; a move to the state it is already in keeps its stored word, and any other move writes the declared state. The first row of the action from the task's status whose condition holds is the move. `set` names the fields the move writes, each from `as` (the caller's id), `now` (the time of the call), `input` (a field of the request), `job` (a field of the task as it was) or `note` ({ by, at, words }: the caller, the time and a field of the request), `required` when the move needs that field and `most_chars` its longest (else `limits.words_chars`), and `clear` the fields it removes. Every move is one write of the whole task conditioned on the value just read (`expected`), so of two callers who read the same task only the first changes it. `remove_when` says who may delete a task, with the signal `terminal` too. `take_order` sorts the waiting tasks a caller may take, first row first: a row with `rank` sorts by the place of the value in that list (first is taken first), else by `direction`; `take_tries` is how many of them one take tries when someone else wins the one it tried. `most_tasks_read` and `most_people_read` bound one call's reads, `page_size` how many records one list call asks for (each call may be one database statement run as a tool), `tasks_shown` how many tasks a listing answers, and `live_minutes_default` how long after it was last seen someone counts as live when their record names no minutes. Change a rule here, not in code: the stale-take time is the `taken_minutes` value of the take and release rows.",
+  "what_this_is": "The rules of doing a task, as DATA read by task-moves.mjs. A task is one record of kind `task_kind`, the same row the task lists show (calendar-tasks.json). Who may do it is the task's `assignees`: a list of record ids of anyone, a person, an AI, a workflow or anything else that has a record; an empty list or none means anyone may take it. Nothing here asks what kind of thing an id names. A task's `status` is one of `states`, and it changes only by a declared `transitions` row: { action, from, to, when, set, clear }. `when` is a condition of tools/move-records-through-declared-states (all, any, equals, at_least, at_most, absent) over the signals of the call: `is_taker` (the task's taken_by is the caller), `is_sender` (the task's sent_by is the caller), `is_assignee` (the caller is one of its assignees), `addressed_to_me` (it names no assignees, or names the caller, or names the actor the call's `acting_for` says the caller acts for: a computer's taker acting for the chats, programs and person on that computer; a take made so keeps that actor as `taken_for`), `is_continuation_owner`, `is_releaser`, `resume_due` and `taken_minutes` (minutes since the task was taken; absent when it is not). A row with no `when` holds for everyone: anyone may say a task they watch is stuck, or clear that, and the note keeps who said it and when. Handing a task on (human to AI to human, or any other way) is the `hand-on` move: it changes the assignees and gives the task back to waiting, nothing more. `read_as` maps a stored status word that is not a state to the declared state it means, so the rules, listings and counts read it as that state; a move to the state it is already in keeps its stored word, and any other move writes the declared state. The first row of the action from the task's status whose condition holds is the move. `set` names the fields the move writes, each from `as` (the caller's id), `now` (the time of the call), `input` (a field of the request), `job` (a field of the task as it was) or `note` ({ by, at, words }: the caller, the time and a field of the request), `required` when the move needs that field and `most_chars` its longest (else `limits.words_chars`), and `clear` the fields it removes. Every move is one write of the whole task conditioned on the value just read (`expected`), so of two callers who read the same task only the first changes it. `remove_when` says who may delete a task, with the signal `terminal` too. `take_order` sorts the waiting tasks a caller may take, first row first: a row with `rank` sorts by the place of the value in that list (first is taken first), else by `direction`; `take_tries` is how many of them one take tries when someone else wins the one it tried. `most_tasks_read` and `most_people_read` bound one call's reads, `page_size` how many records one list call asks for (each call may be one database statement run as a tool), `tasks_shown` how many tasks a listing answers, and `live_minutes_default` how long after it was last seen someone counts as live when their record names no minutes. Change a rule here, not in code: the stale-take time is the `taken_minutes` value of the take and release rows.",
   "task_kind": "calendar-task",
   "start": "To do",
   "states": [
@@ -15,26 +15,26 @@
     {
       "action": "take", "from": "To do", "to": "In progress",
       "when": {"kind":"group","combinator":"and","negate":false,"rules":[{"kind":"rule","field":"addressed_to_me","operator":"equals","params":{"value":true}},{"kind":"rule","field":"resume_due","operator":"equals","params":{"value":true}}]},
-      "set": {"taken_by": {"from": "as"}, "taken_at": {"from": "now"}},
-      "clear": ["stuck", "released"]
+      "set": {"taken_by": {"from": "as"}, "taken_at": {"from": "now"}, "taken_for": {"from": "input", "field": "acting_for"}},
+      "clear": ["stuck", "released", "taken_for"]
     },
     {
       "action": "take", "from": "In progress", "to": "In progress",
       "when": {"kind":"group","combinator":"and","negate":false,"rules":[{"kind":"rule","field":"addressed_to_me","operator":"equals","params":{"value":true}},{"kind":"rule","field":"taken_minutes","operator":"at_least","params":{"value":120}}]},
-      "set": {"taken_by": {"from": "as"}, "taken_at": {"from": "now"}},
-      "clear": ["stuck", "released"]
+      "set": {"taken_by": {"from": "as"}, "taken_at": {"from": "now"}, "taken_for": {"from": "input", "field": "acting_for"}},
+      "clear": ["stuck", "released", "taken_for"]
     },
     {
       "action": "release", "from": "In progress", "to": "To do",
       "when": {"kind":"group","combinator":"or","negate":false,"rules":[{"kind":"rule","field":"is_taker","operator":"equals","params":{"value":true}},{"kind":"rule","field":"taken_minutes","operator":"at_least","params":{"value":120}}]},
       "set": {"released": {"from": "note", "field": "because"}, "continuation": {"from": "input", "field": "continuation", "format": "continuation"}, "released_taken_at": {"from": "job", "field": "taken_at"}},
-      "clear": ["taken_by", "taken_at", "stuck"]
+      "clear": ["taken_by", "taken_at", "stuck", "taken_for"]
     },
     {
       "action": "hand-on", "from": "In progress", "to": "To do",
       "when": {"kind":"group","combinator":"and","negate":false,"rules":[{"kind":"rule","field":"is_taker","operator":"equals","params":{"value":true}}]},
       "set": {"assignees": {"from": "input", "field": "assignees", "required": true, "format": "assignees"}, "handed_on": {"from": "note", "field": "because"}, "released_taken_at": {"from": "job", "field": "taken_at"}},
-      "clear": ["taken_by", "taken_at", "stuck", "continuation"]
+      "clear": ["taken_by", "taken_at", "stuck", "continuation", "taken_for"]
     },
     {
       "action": "hand-on", "from": "To do", "to": "To do",
@@ -80,7 +80,7 @@
       "action": "resume", "from": "Waiting", "to": "To do",
       "when": {"kind":"group","combinator":"and","negate":false,"rules":[{"kind":"rule","field":"resume_due","operator":"equals","params":{"value":true}},{"kind":"group","combinator":"or","negate":false,"rules":[{"kind":"rule","field":"is_taker","operator":"equals","params":{"value":true}},{"kind":"rule","field":"is_sender","operator":"equals","params":{"value":true}},{"kind":"rule","field":"is_continuation_owner","operator":"equals","params":{"value":true}}]}]},
       "set": {"resumed": {"from": "note", "field": "because", "required": true}},
-      "clear": ["taken_by", "taken_at", "stuck"]
+      "clear": ["taken_by", "taken_at", "stuck", "taken_for"]
     },
     {
       "action": "withdraw", "from": "Waiting", "to": "Not needed",

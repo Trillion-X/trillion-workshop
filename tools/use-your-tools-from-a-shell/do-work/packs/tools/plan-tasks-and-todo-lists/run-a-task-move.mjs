@@ -107,8 +107,10 @@ export function recordsInTables(runSql, { rest, rules = RULES } = {}) {
   // record to fit it (an empty alternative fits every record, an empty list fits none). A field path is a field of the
   // record's value as the caller reads it: a column, or a field of the rest column, dotted into JSON ('told_as.source').
   // A test is exactly one of { in: [values] } (the field's text is one of them), { contains: value } (the JSON field
-  // contains that JSON: an array holding it) and { holds: true | false } (the field holds something: it is not absent, null,
-  // empty text, [] or {}). Names are checked as plain names, so no SQL text of a caller's reaches the statement.
+  // contains that JSON: an array holding it), { ends_with: text } (the field's text, or one text of the array it holds, ends
+  // with it: the assignees named on one computer, ai:<who>-on-<computer>) and { holds: true | false } (the field holds
+  // something: it is not absent, null, empty text, [] or {}). Names are checked as plain names, so no SQL text of a
+  // caller's reaches the statement.
   const NOTHING = ["'null'::jsonb", `'""'::jsonb`, "'[]'::jsonb", "'{}'::jsonb"].join(', ');
   const fieldOf = (table, path) => {
     const [head, ...more] = String(path).split('.').map(named);
@@ -121,13 +123,20 @@ export function recordsInTables(runSql, { rest, rules = RULES } = {}) {
   const testOf = (table, path, test, params) => {
     const field = fieldOf(table, path);
     const kinds = Object.keys(test ?? {});
-    if (kinds.length !== 1 || !['in', 'contains', 'holds'].includes(kinds[0])) throw new Error(`matching: ${path} needs exactly one of in, contains or holds.`);
+    if (kinds.length !== 1 || !['in', 'contains', 'ends_with', 'holds'].includes(kinds[0])) throw new Error(`matching: ${path} needs exactly one of in, contains, ends_with or holds.`);
     const jsonb = field.steps ? `${field.column} #> ${field.steps}` : field.column;
     const text = field.json ? `${field.steps ? `${field.column} #>> ${field.steps}` : `${field.column} #>> '{}'`}` : field.column;
     if (kinds[0] === 'in') {
       if (!Array.isArray(test.in)) throw new Error(`matching: ${path} in must be a list.`);
       params.push(JSON.stringify(test.in.map(String)));
       return `${text} = any (select jsonb_array_elements_text($${params.length}::jsonb))`;
+    }
+    if (kinds[0] === 'ends_with') {
+      if (typeof test.ends_with !== 'string' || !test.ends_with) throw new Error(`matching: ${path} ends_with must be text.`);
+      params.push(test.ends_with);
+      const end = `$${params.length}::text`;
+      if (!field.json) return `right(${field.column}, length(${end})) = ${end}`;
+      return `exists (select 1 from jsonb_array_elements_text(case jsonb_typeof(${jsonb}) when 'array' then ${jsonb} when 'string' then jsonb_build_array(${jsonb}) else '[]'::jsonb end) as one(text) where right(one.text, length(${end})) = ${end})`;
     }
     if (kinds[0] === 'contains') {
       if (!field.json) throw new Error(`matching: ${path} holds text, which contains nothing.`);
