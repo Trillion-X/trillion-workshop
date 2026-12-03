@@ -48,24 +48,74 @@ export function cut(text) {
   return out;
 }
 
-/** The passages of one video_transcripts row. */
+function captionCues(lines) {
+  if (!Array.isArray(lines) || !lines.length || lines.some(line => !Array.isArray(line) || line.length !== 2)) {
+    throw new Error('caption_lines needs pairs of cue time and words');
+  }
+  let length = 0;
+  let previous = -1;
+  return lines.map(([start, text]) => {
+    if (!Number.isFinite(start) || start < 0 || start < previous || typeof text !== 'string' || !text.trim()) {
+      throw new Error('caption_lines must contain ordered, nonnegative cue times and words');
+    }
+    const words = text.trim().replace(/\s+/g, ' ');
+    const at = length;
+    length += words.length + 1;
+    previous = start;
+    return { at, start, words };
+  });
+}
+
+function captionStarts(cues, pieces) {
+  const joined = cues.map(cue => cue.words).join(' ');
+  let index = 0;
+  let offset = 0;
+  const starts = pieces.map(piece => {
+    const words = piece.replace(/\s+/g, ' ');
+    if (joined.slice(offset, offset + words.length) !== words) {
+      throw new Error('caption_lines do not match the transcript text');
+    }
+    while (index + 1 < cues.length && cues[index + 1].at <= offset) index += 1;
+    const start = cues[index].start;
+    offset += words.length + 1;
+    return start;
+  });
+  if (offset !== joined.length + 1) throw new Error('caption_lines do not match the transcript text');
+  return starts;
+}
+
+/** The passages of one video_transcripts row. Untimed imports keep their existing IDs and shape. */
 export function passagesOf(row) {
-  return cut(row.text).map((words, index) => ({
-    came_from: `${row.id}#${index + 1}`, words, source_kind: `transcript-${row.kind ?? ''}`, source_url: row.source_url ?? null,
+  const cues = row.caption_lines === undefined ? null : captionCues(row.caption_lines);
+  const expected = cues?.map(cue => cue.words).join(' ');
+  const pieces = cut(row.text ?? expected);
+  const starts = cues === null ? null : captionStarts(cues, pieces);
+  const sourceKind = `transcript-${row.kind ?? ''}${row.study_only === true ? '-study-only' : ''}`;
+  return pieces.map((words, index) => ({
+    came_from: `${row.id}#${index + 1}`, words, source_kind: sourceKind, source_url: row.source_url ?? null,
     creator: row.creator ?? null, published: row.published ?? null, title: row.video ?? null,
+    ...(starts === null ? {} : { start_s: starts[index] }),
   }));
 }
 
 export async function keepPassages(client, rows) {
-  const list = rows.flatMap(passagesOf);
+  const passages = rows.map(row => ({ id: row.id, list: passagesOf(row) }));
+  const list = passages.flatMap(entry => entry.list);
   for (let i = 0; i < list.length; i += 500) {
-    await client.query(`insert into passages (id, came_from, words, source_kind, source_url, creator, published, title)
-      select md5(n.came_from), n.came_from, n.words, n.source_kind, n.source_url, n.creator, n.published, n.title
-        from jsonb_to_recordset($1::jsonb) as n(came_from text, words text, source_kind text, source_url text, creator text, published text, title text)
-      on conflict (id) do update set words = excluded.words, source_kind = excluded.source_kind, source_url = excluded.source_url,
-        creator = excluded.creator, published = excluded.published, title = excluded.title`, [JSON.stringify(list.slice(i, i + 500))]);
+    await client.query(`insert into passages (id, came_from, words, source_kind, source_url, creator, published, title, start_s)
+      select md5(n.came_from), n.came_from, n.words, n.source_kind, n.source_url, n.creator, n.published, n.title, n.start_s
+        from jsonb_to_recordset($1::jsonb) as n(came_from text, words text, source_kind text, source_url text, creator text, published text,
+          title text, start_s double precision)
+      on conflict (id) do update set words = excluded.words,
+        source_kind = case when passages.source_kind like '%-study-only' then passages.source_kind else excluded.source_kind end,
+        source_url = excluded.source_url, creator = excluded.creator, published = excluded.published, title = excluded.title,
+        start_s = case when excluded.start_s is not null then excluded.start_s
+                      when passages.words = excluded.words and passages.source_url is not distinct from excluded.source_url then passages.start_s end,
+        end_s = case when passages.words = excluded.words and passages.source_url is not distinct from excluded.source_url
+                       and (excluded.start_s is null or passages.start_s = excluded.start_s) then passages.end_s end`,
+    [JSON.stringify(list.slice(i, i + 500))]);
   }
-  const counts = rows.map(row => ({ id: row.id, last: passagesOf(row).length }));
+  const counts = passages.map(entry => ({ id: entry.id, last: entry.list.length }));
   const past = await client.query(`select count(*)::int as n from passages p join jsonb_to_recordset($1::jsonb) as c(id text, last int)
     on split_part(p.came_from, '#', 1) = c.id and split_part(p.came_from, '#', 2) ~ '^[0-9]+$'
       and split_part(p.came_from, '#', 2)::int > c.last`, [JSON.stringify(counts)]);

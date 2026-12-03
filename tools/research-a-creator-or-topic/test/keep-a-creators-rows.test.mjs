@@ -25,6 +25,22 @@ test('each passage names the transcript and its number, its kind, link, creator,
   assert.equal(second.came_from, 'record:video-transcripts:yt-a#2');
 });
 
+test('caption passages preserve source cue starts without changing existing numbering', () => {
+  const lines = Array.from({ length: 50 }, (_, n) => [n * 2, sentence(n)]);
+  const text = lines.map(([, words]) => words.trim()).join(' ');
+  const row = { id: 'vid', text, kind: 'video', source_url: 'https://y/a' };
+  const untimed = passagesOf(row);
+  const timed = passagesOf({ ...row, caption_lines: lines, study_only: true });
+  assert.deepEqual(timed.map(p => p.came_from), untimed.map(p => p.came_from));
+  assert.deepEqual(timed.map(p => p.words), untimed.map(p => p.words));
+  assert.equal(timed[0].start_s, 0);
+  assert.ok(timed[1].start_s > 0);
+  assert.ok(timed.every(p => p.source_kind === 'transcript-video-study-only' && !('end_s' in p)));
+  assert.throws(() => passagesOf({ ...row, text: 'only a prefix', caption_lines: lines }), /do not match/);
+  assert.throws(() => passagesOf({ ...row, caption_lines: [[2, 'one'], [1, 'two']] }), /ordered/);
+  assert.throws(() => passagesOf({ id: 'vid', text: 'one', caption_lines: [[0, 'one'], [2, 'two']] }), /do not match/);
+});
+
 test('transcripts go only to passages and the other tables only to their schema', () => {
   const lines = [
     JSON.stringify({ table: 'video_transcripts', row: { id: 't1', text: 'a' } }),
@@ -40,7 +56,7 @@ test('a transcript kept again with fewer passages writes its own and leaves the 
   const { PGlite } = await import('@electric-sql/pglite');
   const db = new PGlite();
   await db.exec(`create table passages (id text primary key, came_from text, words text, source_kind text, source_url text,
-    creator text, published text, title text)`);
+    creator text, published text, title text, start_s double precision, end_s double precision)`);
   // pg's client answers rowCount; PGlite answers affectedRows.
   const client = { query: async (sql, params) => { const r = await db.query(sql, params); return { rows: r.rows, rowCount: r.affectedRows }; } };
   const long = Array.from({ length: 30 }, (_, i) => `Sentence number ${i} says something about the swing. `.repeat(4)).join('');
@@ -54,5 +70,13 @@ test('a transcript kept again with fewer passages writes its own and leaves the 
   assert.equal(rows.find(r => r.came_from === 'video-1#1').words, 'Now it is short.');
   assert.ok(rows.some(r => r.came_from === `video-1#${first.passages}`), 'a passage past the new last one stays');
   assert.ok(rows.some(r => r.came_from === 'video-2#1'), 'a row the batch did not name stays');
+
+  const timing = { id: 'source', kind: 'video', source_url: 'https://y/a' };
+  await keepPassages(client, [{ ...timing, study_only: true, caption_lines: [[2, 'Same words.']] }]);
+  await keepPassages(client, [{ ...timing, text: 'Same words.' }]);
+  const current = () => db.query(`select source_kind, start_s, end_s from passages where came_from='source#1'`);
+  assert.deepEqual((await current()).rows, [{ source_kind: 'transcript-video-study-only', start_s: 2, end_s: null }]);
+  await keepPassages(client, [{ ...timing, text: 'Changed words.' }]);
+  assert.deepEqual((await current()).rows, [{ source_kind: 'transcript-video-study-only', start_s: null, end_s: null }]);
   await db.close();
 });
