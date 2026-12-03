@@ -1,0 +1,53 @@
+{
+  "drafted_from": "tool:remove-an-authored-tour's own row and sample command.",
+  "start_here": "Ask your AI to plan to remove a guided tour. Review the returned rows before keeping them in the store that owns the tour.",
+  "lists": [],
+  "no_lists_because": "The tool reads the rows given to it and plans their change. The caller keeps rows in the existing tour store.",
+  "workflows": [],
+  "tools": [
+    "tool:remove-an-authored-tour"
+  ],
+  "instructions": [
+    "Give the tour inputs and current rows from the authorized owner.",
+    "Call tool:remove-an-authored-tour with those inputs.",
+    "Read the returned rows and apply them through the owner when the change is intended."
+  ],
+  "worked_examples": [
+    {
+      "title": "Plan to remove a guided tour",
+      "ask": "Plan to remove a guided tour using the sample tour.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:remove-an-authored-tour",
+            "input": {
+              "tour_id": "own-your-first-visit",
+              "tours": [
+                {
+                  "kind": "walkthrough-definition",
+                  "id": "own-your-first-visit",
+                  "revision": 1,
+                  "entry_step": "open",
+                  "steps": [
+                    {
+                      "id": "open"
+                    }
+                  ],
+                  "audience": {
+                    "kind": "person",
+                    "email": "member@example.test"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "given": "The fixture inputs: {\"tour_id\":\"own-your-first-visit\",\"tours\":[{\"kind\":\"walkthrough-definition\",\"id\":\"own-your-first-visit\",\"revision\":1,\"entry_step\":\"open\",\"steps\":[{\"id\":\"open\"}],\"audience\":{\"kind\":\"person\",\"email\":\"member@example.test\"}}]}.",
+      "hands_back": "The answer included {\"removed\": \"own-your-first-visit\"} and one planned write."
+    }
+  ]
+}

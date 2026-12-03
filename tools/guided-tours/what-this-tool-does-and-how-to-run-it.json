@@ -956,6 +956,339 @@
      }
     ]
    }
+  },
+  {
+   "id": "package::guided-tours::tool:author-a-tour",
+   "address": "package::guided-tours::tool:author-a-tour",
+   "path": [
+    "current-item",
+    "published-record"
+   ],
+   "payload": {
+    "uses_tools": [
+     "trillion-workshop/judge-words",
+     "trillion-workshop/tours-screen"
+    ],
+    "kind": "ai-tool-descriptor",
+    "id": "tool:author-a-tour",
+    "label": "Author an audience-scoped guided tour",
+    "status": "active",
+    "job": "Plan one guided-tour row for a stated audience and start event",
+    "description": "Plan one guided-tour row for a stated audience and start event It returns rows and the expected prior revision for the authorized caller to keep, without writing or showing a tour itself.",
+    "input_schema": {
+     "type": "object",
+     "required": [
+      "audience",
+      "start",
+      "tour",
+      "rules"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "audience": {
+       "type": "object",
+       "description": "One audience: everyone, one person by sign-in email, or a named group."
+      },
+      "start": {
+       "type": "object",
+       "description": "On demand, first visit, or a named event with optional matching facts."
+      },
+      "tour": {
+       "type": "object",
+       "description": "A title and the ordered or branching steps."
+      },
+      "rules": {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "type": "object"
+       },
+       "description": "The tour owner's rules for words, read from their store."
+      },
+      "tours": {
+       "type": "array",
+       "items": {
+        "type": "object"
+       },
+       "description": "Current tour rows from the same store, oldest first."
+      }
+     }
+    },
+    "output_schema": {
+     "type": "object",
+     "required": [
+      "tour_id",
+      "revision",
+      "audience",
+      "writes"
+     ],
+     "properties": {
+      "tour_id": {
+       "type": "string"
+      },
+      "revision": {
+       "type": "integer"
+      },
+      "audience": {
+       "type": "object"
+      },
+      "writes": {
+       "type": "array",
+       "items": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    "invoke": {
+     "kind": "container",
+     "files": {
+      "package_files": [
+       {
+        "package": "guided-tours",
+        "paths": [
+         "do-work/author-a-tour.mjs",
+         "commands/author-tours.mjs",
+         "do-work/define-a-tour-for-the-moment.mjs",
+         "do-work/pointing-problem.mjs",
+         "do-work/tour-audience.mjs",
+         "do-work/tour.mjs"
+        ],
+        "at": "/opt/guided-tours"
+       },
+       {
+        "package": "judge-words",
+        "paths": [
+         "do-work/evidence-checks.mjs",
+         "do-work/judge-words.mjs"
+        ],
+        "at": "/opt/judge-words"
+       },
+       {
+        "package": "tours-screen",
+        "paths": [
+         "read-data/tours.json"
+        ],
+        "at": "/opt/tours-screen"
+       }
+      ]
+     },
+     "workdir": "/opt/guided-tours",
+     "stdout": "json",
+     "run": [
+      "node",
+      "commands/author-tours.mjs",
+      "save"
+     ],
+     "stdin": {
+      "fill": {
+       "from": "input"
+      }
+     }
+    },
+    "result_selector": "$.result",
+    "needs": {
+     "expected_seconds": 1,
+     "network_egress": false,
+     "memory_mb": 128
+    },
+    "licence_class": "licence:maker-own",
+    "placements": [
+     "placement:small-container"
+    ],
+    "maker": "maker:guided-tours",
+    "provenance": {
+     "source": "The guided-tours authoring and record-fold plans."
+    },
+    "verify": [
+     {
+      "kind": "sample-run",
+      "input": {
+       "audience": {
+        "kind": "person",
+        "email": "member@example.test"
+       },
+       "start": {
+        "on": "first-visit"
+       },
+       "tour": {
+        "title": "Your first visit",
+        "steps": [
+         {
+          "content": {
+           "content_kind": "glance",
+           "payload": {
+            "title": "Open the schedule"
+           }
+          },
+          "target_ref": {
+           "from": "selector",
+           "query": "[data-sidebar-surface-id=\"example.schedule\"]"
+          }
+         }
+        ]
+       },
+       "rules": [
+        {
+         "id": "example-concrete-words",
+         "words": [
+          "zorblax"
+         ],
+         "says": "Use concrete words."
+        }
+       ]
+      },
+      "output_selector": "$.tour_id",
+      "contains": "own-your-first-visit"
+     }
+    ]
+   }
+  },
+  {
+   "id": "package::guided-tours::tool:remove-an-authored-tour",
+   "address": "package::guided-tours::tool:remove-an-authored-tour",
+   "path": [
+    "current-item",
+    "published-record"
+   ],
+   "payload": {
+    "uses_tools": [
+     "trillion-workshop/judge-words",
+     "trillion-workshop/tours-screen"
+    ],
+    "kind": "ai-tool-descriptor",
+    "id": "tool:remove-an-authored-tour",
+    "label": "Plan to remove a guided tour",
+    "status": "active",
+    "job": "Plan one removal row for a previously authored tour",
+    "description": "Plan one removal row for a previously authored tour It returns rows and the expected prior revision for the authorized caller to keep, without writing or showing a tour itself.",
+    "input_schema": {
+     "type": "object",
+     "required": [
+      "tour_id",
+      "tours"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "tour_id": {
+       "type": "string",
+       "description": "The id from the current tour rows."
+      },
+      "tours": {
+       "type": "array",
+       "items": {
+        "type": "object"
+       },
+       "description": "Current tour rows from the same authorized store, oldest first."
+      }
+     }
+    },
+    "output_schema": {
+     "type": "object",
+     "required": [
+      "removed",
+      "writes"
+     ],
+     "properties": {
+      "removed": {
+       "type": "string"
+      },
+      "writes": {
+       "type": "array",
+       "items": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    "invoke": {
+     "kind": "container",
+     "files": {
+      "package_files": [
+       {
+        "package": "guided-tours",
+        "paths": [
+         "do-work/author-a-tour.mjs",
+         "commands/author-tours.mjs",
+         "do-work/define-a-tour-for-the-moment.mjs",
+         "do-work/pointing-problem.mjs",
+         "do-work/tour-audience.mjs",
+         "do-work/tour.mjs"
+        ],
+        "at": "/opt/guided-tours"
+       },
+       {
+        "package": "judge-words",
+        "paths": [
+         "do-work/evidence-checks.mjs",
+         "do-work/judge-words.mjs"
+        ],
+        "at": "/opt/judge-words"
+       },
+       {
+        "package": "tours-screen",
+        "paths": [
+         "read-data/tours.json"
+        ],
+        "at": "/opt/tours-screen"
+       }
+      ]
+     },
+     "workdir": "/opt/guided-tours",
+     "stdout": "json",
+     "run": [
+      "node",
+      "commands/author-tours.mjs",
+      "remove"
+     ],
+     "stdin": {
+      "fill": {
+       "from": "input"
+      }
+     }
+    },
+    "result_selector": "$.result",
+    "needs": {
+     "expected_seconds": 1,
+     "network_egress": false,
+     "memory_mb": 128
+    },
+    "licence_class": "licence:maker-own",
+    "placements": [
+     "placement:small-container"
+    ],
+    "maker": "maker:guided-tours",
+    "provenance": {
+     "source": "The guided-tours authoring and record-fold plans."
+    },
+    "verify": [
+     {
+      "kind": "sample-run",
+      "input": {
+       "tour_id": "own-your-first-visit",
+       "tours": [
+        {
+         "kind": "walkthrough-definition",
+         "id": "own-your-first-visit",
+         "revision": 1,
+         "entry_step": "open",
+         "steps": [
+          {
+           "id": "open"
+          }
+         ],
+         "audience": {
+          "kind": "person",
+          "email": "member@example.test"
+         }
+        }
+       ]
+      },
+      "output_selector": "$.removed",
+      "contains": "own-your-first-visit"
+     }
+    ]
+   }
   }
  ]
 }

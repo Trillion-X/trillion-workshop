@@ -1,3 +1,7 @@
 {
-  "public": ["do-work/tour.mjs", "do-work/tour-audience.mjs"]
+  "public": [
+    "do-work/tour.mjs",
+    "do-work/tour-audience.mjs",
+    "do-work/author-a-tour.mjs"
+  ]
 }

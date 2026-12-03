@@ -4690,6 +4690,35 @@
    "at": "/opt/train-and-evaluate-a-writing-voice-classifier"
   }
  ],
+ "tool:author-a-tour": [
+  {
+   "package": "guided-tours",
+   "paths": [
+    "do-work/author-a-tour.mjs",
+    "commands/author-tours.mjs",
+    "do-work/define-a-tour-for-the-moment.mjs",
+    "do-work/pointing-problem.mjs",
+    "do-work/tour-audience.mjs",
+    "do-work/tour.mjs"
+   ],
+   "at": "/opt/guided-tours"
+  },
+  {
+   "package": "judge-words",
+   "paths": [
+    "do-work/evidence-checks.mjs",
+    "do-work/judge-words.mjs"
+   ],
+   "at": "/opt/judge-words"
+  },
+  {
+   "package": "tours-screen",
+   "paths": [
+    "read-data/tours.json"
+   ],
+   "at": "/opt/tours-screen"
+  }
+ ],
  "tool:blur-faces-not-agreed": [
   {
    "package": "media-composition",
@@ -56208,6 +56237,35 @@
   }
  ],
  "tool:remove-a-sending-key": [],
+ "tool:remove-an-authored-tour": [
+  {
+   "package": "guided-tours",
+   "paths": [
+    "do-work/author-a-tour.mjs",
+    "commands/author-tours.mjs",
+    "do-work/define-a-tour-for-the-moment.mjs",
+    "do-work/pointing-problem.mjs",
+    "do-work/tour-audience.mjs",
+    "do-work/tour.mjs"
+   ],
+   "at": "/opt/guided-tours"
+  },
+  {
+   "package": "judge-words",
+   "paths": [
+    "do-work/evidence-checks.mjs",
+    "do-work/judge-words.mjs"
+   ],
+   "at": "/opt/judge-words"
+  },
+  {
+   "package": "tours-screen",
+   "paths": [
+    "read-data/tours.json"
+   ],
+   "at": "/opt/tours-screen"
+  }
+ ],
  "tool:remove-my-notification-device": [
   {
    "package": "workflows",

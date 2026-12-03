@@ -10,6 +10,11 @@ const text = value => (typeof value === 'string' ? value.trim() : '');
 const slug = value => text(value).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
 const toursOf = (current, settings) => (Array.isArray(current[settings.tours_label]) ? current[settings.tours_label] : []);
 
+export function tourIdOf(tour, settings) {
+  const id = text(tour.id) ? slug(tour.id) : slug(tour.title) || globalThis.crypto.randomUUID();
+  return `${settings.id_prefix}${id}`;
+}
+
 // The definition as the tour host will run it, or the reason it cannot run. `earlier` is the tour being changed, if any.
 export function defineTour(input, { earlier = null, by = null, now, settings, urgencyLevels = [], judgeWords, isRunnable }) {
   const tour = input && typeof input === 'object' ? input : {};
@@ -17,7 +22,7 @@ export function defineTour(input, { earlier = null, by = null, now, settings, ur
   if (!title) throw new Error('tour needs title: what the tour shows, in a few words.');
   const steps = Array.isArray(tour.steps) ? tour.steps : [];
   if (!steps.length || steps.length > settings.steps_max) throw new Error(`tour needs between 1 and ${settings.steps_max} steps.`);
-  const id = earlier?.id ?? `${settings.id_prefix}${text(tour.id) ? slug(tour.id) : slug(title) || globalThis.crypto.randomUUID()}`;
+  const id = earlier?.id ?? tourIdOf(tour, settings);
   // Every step dims and blurs the page when it shows centred, unless the AI chose its own look for it.
   const named = steps.map((step, at) => ({ look: settings.step_look, ...step, id: text(step?.id) || `step-${at + 1}` }));
   for (const step of named) {

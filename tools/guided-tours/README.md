@@ -11,6 +11,8 @@ A first-run tour, a feature spotlight, a replay and a quiz that routes by answer
 | `do-work/tour.mjs` | The mechanism, pure: `resolveBranch`, `startTour`, `advance`, `retreat`, `jump`, `restart`, `canAdvance` and `createAdvanceOps`, `selectTrigger`, `startEventForTour`, `foldTours`, `selectTourForEvent`. |
 | `do-work/tour-audience.mjs` | `audienceOf` normalizes a stored scope. `audienceMatches` checks that scope against the authenticated member and group facts supplied by the host before delivering the definition. |
 | `do-work/tours.mjs` | The command of all four tools: the verb (`step`, `may-advance`, `find`, `start-event`) is the first argument, one JSON request is on standard input, `{ result }` or `{ error }` is the last line. |
+| `do-work/author-a-tour.mjs` | Plans to save or remove one audience-scoped row, and to show a tour to the viewer the host has admitted. Save and removal include the expected prior revision. |
+| `commands/author-tours.mjs` | The `author-a-tour` and `remove-an-authored-tour` tools return the planned writes. The store that owns the rows applies them. |
 | `what-this-tool-does-and-how-to-run-it.json` | The four tool rows. |
 | `part.json` | The pure module other tools may import. |
 | `test/tour.test.mjs` | The package's engine and record-fold tests, over made-up bakery tours. |

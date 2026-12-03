@@ -1,0 +1,68 @@
+{
+  "drafted_from": "tool:author-a-tour's own row and sample command.",
+  "start_here": "Ask your AI to author an audience-scoped guided tour. Review the returned rows before keeping them in the store that owns the tour.",
+  "lists": [],
+  "no_lists_because": "The tool reads the rows given to it and plans their change. The caller keeps rows in the existing tour store.",
+  "workflows": [],
+  "tools": [
+    "tool:author-a-tour"
+  ],
+  "instructions": [
+    "Give the tour inputs and current rows from the authorized owner.",
+    "Call tool:author-a-tour with those inputs.",
+    "Read the returned rows and apply them through the owner when the change is intended."
+  ],
+  "worked_examples": [
+    {
+      "title": "Author an audience-scoped guided tour",
+      "ask": "Author an audience-scoped guided tour using the sample tour.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:author-a-tour",
+            "input": {
+              "audience": {
+                "kind": "person",
+                "email": "member@example.test"
+              },
+              "start": {
+                "on": "first-visit"
+              },
+              "tour": {
+                "title": "Your first visit",
+                "steps": [
+                  {
+                    "content": {
+                      "content_kind": "glance",
+                      "payload": {
+                        "title": "Open the schedule"
+                      }
+                    },
+                    "target_ref": {
+                      "from": "selector",
+                      "query": "[data-sidebar-surface-id=\"example.schedule\"]"
+                    }
+                  }
+                ]
+              },
+              "rules": [
+                {
+                  "id": "example-concrete-words",
+                  "words": [
+                    "zorblax"
+                  ],
+                  "says": "Use concrete words."
+                }
+              ]
+            }
+          }
+        }
+      },
+      "given": "The fixture inputs: {\"audience\":{\"kind\":\"person\",\"email\":\"member@example.test\"},\"start\":{\"on\":\"first-visit\"},\"tour\":{\"title\":\"Your first visit\",\"steps\":[{\"content\":{\"content_kind\":\"glance\",\"payload\":{\"title\":\"Open the schedule\"}},\"target_ref\":{\"from\":\"selector\",\"query\":\"[data-sidebar-surface-id=\\\"example.schedule\\\"]\"}}]},\"rules\":[{\"id\":\"example-concrete-words\",\"words\":[\"zorblax\"],\"says\":\"Use concrete words.\"}]}.",
+      "hands_back": "The answer included {\"tour_id\": \"own-your-first-visit\"} and one planned write."
+    }
+  ]
+}
