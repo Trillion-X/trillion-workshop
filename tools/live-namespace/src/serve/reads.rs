@@ -210,8 +210,8 @@ pub fn run(namespace: Arc<Namespace>, idle: Option<std::time::Duration>) -> Resu
             // A shared run: no starter holds it; it ends once idle that long with nothing under way, or, once the program file it
             // was started from is another (rebuilt, or the link `current` moved), as soon as nothing is under way. Why (Dec 2 2026,
             // 4:59 PM CST): a replaced run kept serving the streams that still held its address, and kept its database sessions
-            // (29 of one login's 90 when the person's database on Elestio went down; each login is now held to 24); a stream that
-            // finds it gone starts or finds the current run (files-stream.mjs `renew`).
+            // (29 of one login's 90 when the person's database on Elestio went down); a stream that finds it gone starts or finds
+            // the current run (files-stream.mjs `renew`).
             Some(idle) => {
                 let started = Instant::now();
                 let program = std::env::args_os().next().map(std::path::PathBuf::from);
