@@ -173,7 +173,7 @@ def candidates(sid, unique, state, work, t, with_dfn, plain=False):
         sources = {name: (src, True) for name, src in denoised.items()}
         sources["level" if level else "original"] = (os.path.join(d, f"{sid}.in.wav") if level else os.path.join(work, "raw", f"{sid}.wav"), False)
     room = raw["tail_samples"] >= t["room_tail_min_samples"] and raw["room_tail_db"] > t["room_tail_db_max"]
-    original = reading.cached_read(os.path.join(work, "raw", f"{sid}.wav"), t, work)
+    original = reading.cached_read(os.path.join(work, "raw", f"{sid}.wav"), t, reads_dir(work, sid))
     out = {}
     for name, (src, shape) in sources.items():
         if room and src not in (os.path.join(work, "raw", f"{sid}.wav"), os.path.join(d, f"{sid}.in.wav")):
@@ -186,13 +186,13 @@ def candidates(sid, unique, state, work, t, with_dfn, plain=False):
             sh(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-af", shape_filter(t), "-ar", "48000", "-ac", "1", "-c:a", "pcm_f32le", shaped])
             src = shaped
         level_to_target(src, wav, t)
-        heard = reading.cached_read(wav, t, work)
+        heard = reading.cached_read(wav, t, reads_dir(work, sid))
         out[name] = {"wav": wav, "measure": measure.measure(wav, words_for(unique[sid], t)),
                      "vs_original": reading.errors(original, heard, forms), "vs_transcript": reading.errors(text, heard, forms)}
     return out, reading.errors(original, text, forms)
 
 
-def remaster(sids, unique, state, work, t, dfn_python):
+def remaster(sids, unique, state, work, t, dfn_python, reads_at_once=1):
     """highpass (and a notch at the hum and its harmonics), then the best of the denoisers by whisper read; a span whose only
     fault is loudness gets its level only (grade_rules.level_only)."""
     d = os.path.join(work, "remaster")
@@ -217,27 +217,63 @@ def remaster(sids, unique, state, work, t, dfn_python):
         jobs += [os.path.join(d, f"{sid}.in.wav"), os.path.join(d, f"{sid}.dfn.wav")]
     if jobs and dfn_python:
         subprocess.run([dfn_python, os.path.join(HERE, "dfn_batch.py"), str(t["denoise_soft_limit_db"]), *jobs], check=True)
-    for sid in sids:
-        st = state[sid]
-        cands, source_vs_transcript = candidates(sid, unique, state, work, t, bool(dfn_python))
+    todo = [sid for sid in sids]
+    if len(todo) > 1 and reads_at_once > 1:
+        import multiprocessing
+        from concurrent.futures import ProcessPoolExecutor
+        with ProcessPoolExecutor(max_workers=min(reads_at_once, len(todo)), mp_context=multiprocessing.get_context("spawn")) as pool:
+            chosen = dict(zip(todo, pool.map(choose, todo, [unique] * len(todo), [state[sid] for sid in todo], [work] * len(todo),
+                                             [t] * len(todo), [bool(dfn_python)] * len(todo))))
+    else:
+        chosen = {sid: choose(sid, unique, state[sid], work, t, bool(dfn_python)) for sid in todo}
+    state.update(chosen)
+    # the spans' reads in one cache again, so the read-back (check_speech_by_reading) reuses them
+    merged = os.path.join(work, "reads.json")
+    reads = json.load(open(merged)) if os.path.exists(merged) else {}
+    for sid in todo:
+        part = os.path.join(work, "reads", sid, "reads.json")
+        if os.path.exists(part):
+            reads.update(json.load(open(part)))
+    json.dump(reads, open(merged, "w"), indent=1)
+
+
+def choose(sid, unique, st, work, t, with_dfn):
+    """The repair of one span: its candidates read and the best chosen (grade_rules.choose_repair); its state with the choice.
+    Runs in its own process (remaster), so its whisper reads go to its own cache folder (reads_dir)."""
+    state = {sid: st}
+    cands, source_vs_transcript = candidates(sid, unique, state, work, t, with_dfn)
+    best, st["regrade"], st["regrade_reasons"], why = grade_rules.choose_repair(cands, t)
+    if st["regrade_reasons"] and not grade_rules.level_only(st.get("reasons", [])):
+        cands.update(candidates(sid, unique, state, work, t, with_dfn, plain=True)[0])
         best, st["regrade"], st["regrade_reasons"], why = grade_rules.choose_repair(cands, t)
-        if st["regrade_reasons"] and not grade_rules.level_only(st.get("reasons", [])):
-            cands.update(candidates(sid, unique, state, work, t, bool(dfn_python), plain=True)[0])
-            best, st["regrade"], st["regrade_reasons"], why = grade_rules.choose_repair(cands, t)
-        c = cands[best]
-        st["remaster_choice"] = best
-        st["remaster_candidates"] = {n: {"snr_db": x["measure"]["snr_db"], "vs_original": x["vs_original"],
-                                         "vs_transcript": x["vs_transcript"]} for n, x in cands.items()}
-        st["remastered"] = c["measure"]
-        st["words_uncertain"] = source_vs_transcript >= t["words_uncertain_errors"]
-        if why:
-            st["regrade_reasons"].append(why)
-        st["grade"] = st["regrade"]
-        st["treatment"] = ("level only" if best in ("original", "level") else "remastered") if st["regrade"] == "remaster" else "needs-clone"
-        st["final_wav"] = c["wav"] if st["regrade"] == "remaster" else None
-        st["fallback_wav"] = c["wav"]
-        print(sid, "->", st["regrade"], best, st["remaster_candidates"],
-              "words_uncertain" if st["words_uncertain"] else "", flush=True)
+    c = cands[best]
+    st["remaster_choice"] = best
+    st["remaster_candidates"] = {n: {"snr_db": x["measure"]["snr_db"], "vs_original": x["vs_original"],
+                                     "vs_transcript": x["vs_transcript"]} for n, x in cands.items()}
+    st["remastered"] = c["measure"]
+    st["words_uncertain"] = source_vs_transcript >= t["words_uncertain_errors"]
+    if why:
+        st["regrade_reasons"].append(why)
+    st["grade"] = st["regrade"]
+    st["treatment"] = ("level only" if best in ("original", "level") else "remastered") if st["regrade"] == "remaster" else "needs-clone"
+    st["final_wav"] = c["wav"] if st["regrade"] == "remaster" else None
+    st["fallback_wav"] = c["wav"]
+    print(sid, "->", st["regrade"], best, st["remaster_candidates"],
+          "words_uncertain" if st["words_uncertain"] else "", flush=True)
+    return st
+
+
+def reads_dir(work, sid):
+    """where one span's whisper reads are remembered while spans are read at once (reading.cached_read's folder)"""
+    d = os.path.join(work, "reads", sid)
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def reads_at_once_of(given=None):
+    """How many spans are read by whisper at once in the remaster: --reads-at-once, else 4 (each is its own process with its own
+    model; Dec 2 2026: 10 spans one after another took 101 s of a 132 s grade)."""
+    return max(1, int(given or 4))
 
 
 @contextlib.contextmanager
@@ -275,7 +311,7 @@ def streamed(unique, stream):
             raise SystemExit(f"span {sid} names only its identity: give --stream so it is read from Files")
 
 
-def run(stage, spans_path, out, t, dfn_python, width=None, memo=None, stream=None):
+def run(stage, spans_path, out, t, dfn_python, width=None, memo=None, stream=None, reads_at_once=None):
     """Grade (and, for `all`, remaster) every span of the spans file. Returns the unique spans in file order and the state.
     With a memo (kept_grades.Memo), a span graded before under the same settings is read back, not graded again."""
     unique = spans_file.load_spans(spans_path)
@@ -307,7 +343,7 @@ def run(stage, spans_path, out, t, dfn_python, width=None, memo=None, stream=Non
             st.pop(stale, None)
         print(sid, st["grade"], flush=True)
     if stage == "all":
-        remaster([sid for sid in todo if state[sid]["grade"] != "good"], unique, state, work, t, dfn_python)
+        remaster([sid for sid in todo if state[sid]["grade"] != "good"], unique, state, work, t, dfn_python, reads_at_once_of(reads_at_once))
     if memo:
         memo.keep({sid: state[sid] for sid in todo}, todo, work, width)
     json.dump(state, open(state_path(out), "w"), indent=1)
@@ -365,6 +401,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", required=True, help="the folder to write grades.json, audio/ and work/ into")
     ap.add_argument("--deepfilternet-python", help="a python that has DeepFilterNet installed; without it the remaster tries ffmpeg afftdn only")
     ap.add_argument("--width", type=int, help="how many cuts run at once (default 8)")
+    ap.add_argument("--reads-at-once", type=int, help="how many spans the remaster reads with whisper at once, each in its own process (default 4)")
     ap.add_argument("--facts", help="the person's measured-facts store as JSON {sql, database, table} (with --files: grade each span once ever)")
     ap.add_argument("--files", help="the commands that keep a file in Files and read one back, as JSON {keep, read} (see kept_grades.py)")
     ap.add_argument("--stream", help="the Files stream job as JSON {call, stream_runner, stream_caller, read_cap_gb}: spans are cut by identity")
@@ -386,6 +423,6 @@ if __name__ == "__main__":
     with open_stream(a.stream, a.spans, a.out, kept) as stream:
         if memo:
             memo.stream = stream
-        sids, state = run(a.stage, a.spans, a.out, settings, a.deepfilternet_python, a.width, memo, stream)
+        sids, state = run(a.stage, a.spans, a.out, settings, a.deepfilternet_python, a.width, memo, stream, a.reads_at_once)
         read = int(stream.status().get("read_bytes") or 0) if stream else None
     write_result(a.out, sids, state, settings, json.load(open(a.spans)).get("groups"), read)
