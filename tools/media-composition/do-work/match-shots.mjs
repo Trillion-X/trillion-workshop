@@ -431,16 +431,49 @@ function rawFrameAt(segment, t, size) {
   });
 }
 
-/** a 16-bit frame through a filter chain, as an rgb24 frame */
-function throughChain(raw, chain) {
-  return new Promise((resolve, reject) => {
-    const child = execFile('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb48le', '-s', `${raw.width}x${raw.height}`, '-i', '-',
-      '-vf', [...chain, 'format=rgb24'].join(','), '-f', 'rawvideo', '-'], { maxBuffer: 1 << 28, encoding: 'buffer' }, (error, stdout, stderr) => {
-      if (error) return reject(new Error(`A picture could not be graded through ${chain.join(',')}: ${String(stderr || error.message).slice(-300)}`));
-      resolve({ bytes: stdout, width: raw.width, height: raw.height });
-    });
-    child.stdin.end(raw.bytes);
+/**
+ * 16-bit frames through one filter chain in ONE ffmpeg run, as rgb24 frames in their order. The frames go in as one raw stream:
+ * a frame smaller than the largest is padded on its right and bottom and cut back after, so the chain must be per pixel (a grade:
+ * eq, curves, lut3d), as every caller's is. One run a try, not one a frame and one a head: a fit before a look tried about 40
+ * times over 8 frames and 5 to 15 heads, about 600 ffmpeg starts, 3 minutes a recording on a busy computer (Dec 3 2026).
+ */
+function throughChainAll(raws, chain) {
+  if (!raws.length) return Promise.resolve([]);
+  const W = Math.max(...raws.map(r => r.width)), H = Math.max(...raws.map(r => r.height));
+  const one = W * H * 6;
+  const input = Buffer.alloc(one * raws.length);
+  raws.forEach((raw, k) => {
+    if (raw.width === W && raw.height === H) { raw.bytes.copy(input, k * one); return; }
+    for (let y = 0; y < raw.height; y += 1) raw.bytes.copy(input, k * one + y * W * 6, y * raw.width * 6, (y + 1) * raw.width * 6);
   });
+  return new Promise((resolve, reject) => {
+    const child = execFile('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb48le', '-s', `${W}x${H}`, '-i', '-',
+      '-vf', [...chain, 'format=rgb24'].join(','), '-f', 'rawvideo', '-'], { maxBuffer: Math.max(1 << 28, W * H * 3 * raws.length * 2), encoding: 'buffer' }, (error, stdout, stderr) => {
+      if (error) return reject(new Error(`Pictures could not be graded through ${chain.join(',')}: ${String(stderr || error.message).slice(-300)}`));
+      const out = W * H * 3;
+      if (stdout.length !== out * raws.length) return reject(new Error(`Grading ${raws.length} pictures through ${chain.join(',')} gave ${stdout.length / out} back`));
+      resolve(raws.map((raw, k) => {
+        if (raw.width === W && raw.height === H) return { bytes: stdout.subarray(k * out, (k + 1) * out), width: W, height: H };
+        const bytes = Buffer.alloc(raw.width * raw.height * 3);
+        for (let y = 0; y < raw.height; y += 1) stdout.copy(bytes, y * raw.width * 3, k * out + y * W * 3, k * out + y * W * 3 + raw.width * 3);
+        return { bytes, width: raw.width, height: raw.height };
+      }));
+    });
+    child.stdin.on('error', () => {});
+    child.stdin.end(input);
+  });
+}
+
+const staticNumberSetting = /^[a-z_]+=[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+function batchableLook(look) {
+  return look.split(',').every(filter => {
+    if (filter.startsWith('eq=')) return filter.slice(3).split(':').every(option => staticNumberSetting.test(option));
+    return /^(?:curves=preset=[a-z_]+|format=(?:gbrp16le|rgb48le)|lut3d=file=.+)$/.test(filter);
+  });
+}
+
+function gradeFrames(raws, chain, atOnce, batch) {
+  return batch ? throughChainAll(raws, chain) : inTurns(raws.map(raw => () => throughChainAll([raw], chain).then(([frame]) => frame)), atOnce);
 }
 
 /**
@@ -464,6 +497,9 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
   const heads = reader && Number.isFinite(target.skin_hue)
     ? (await inTurns(times.map((t, k) => () => headsAt(segment.source, t, [...encodedAs(segment), 'format=yuv420p', segment.grade], reader, folder, `${id}-head-${k}`,
       ['format=rgb48le'])), atOnce)).flat() : [];
+  const batch = batchableLook(segment.grade);
+  // With pointwise filters, the head's crop can be read once and reused in each try.
+  const headRaws = batch ? await inTurns(heads.map(head => () => headPixels(head, [], 'rgb48le')), atOnce) : [];
   const file = join(folder, `${id}.before-look.cube`);
   let tries = 0;
   // a state's offsets are [r, g, b, stops]: stops is the decode's exposure (0 when nothing is decoded)
@@ -472,8 +508,11 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
     tries += 1;
     writeFileSync(file, cube(offsets));
     const chain = [`lut3d=file=${quoted(file)}`, segment.grade];
-    const frames = await inTurns(raws.map(raw => () => throughChain(raw, chain)), atOnce);
-    const skin = heads.length ? skinOf(await inTurns(heads.map(h => () => headPixels(h, chain)), atOnce)) : null;
+    const [frames, crops] = await Promise.all([
+      gradeFrames(raws, chain, atOnce, batch),
+      batch ? throughChainAll(headRaws, chain) : inTurns(heads.map(head => () => headPixels(head, chain)), atOnce),
+    ]);
+    const skin = heads.length ? skinOf(crops) : null;
     return { offsets, frames, stats: { ...pictureStats(frames), skin } };
   };
   const clampAll = o => o.map((v, c) => (c === 3 ? Math.max(-4, Math.min(4, v)) : Math.max(-0.35, Math.min(0.35, v))));
@@ -580,7 +619,7 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
     if (Math.abs(now.stats.median_L - target.median_L) <= tol.median_L / 2 && colourMisses(now.stats, target, tol).every(m => m.units <= 1)) break;
   }
   writeFileSync(file, cube(now.offsets));
-  return { offsets: now.offsets.slice(0, 3), stats: now.stats, frames: now.frames, tries, file,
+  return { offsets: now.offsets.slice(0, 3), stats: now.stats, frames: now.frames, tries, file, decode: decode ? { ...decode, stops: now.offsets[3] } : null,
     decoded: decode ? { transfer: decode.transfer, gamut: decode.gamut, gamut_from: segment.gamut ? 'the recording\'s gamut fact' : 'the default (S-Gamut3.Cine)', range: decode.range, stops: round(now.offsets[3], 2), from: segment.transfer ? 'the recording\'s transfer fact' : 'its code values', signature } : null,
     signature };
 }
@@ -588,7 +627,7 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
 /** a span's own sample frames through a before-look cube and its look: {stats, frames} (rgb24) */
 async function throughFile(segment, times, size, file, atOnce = 8) {
   const raws = await inTurns(times.map(t => () => rawFrameAt(segment, t, size)), atOnce);
-  const frames = await inTurns(raws.map(raw => () => throughChain(raw, [`lut3d=file=${quoted(file)}`, segment.grade])), atOnce);
+  const frames = await gradeFrames(raws, [`lut3d=file=${quoted(file)}`, segment.grade], atOnce, batchableLook(segment.grade));
   return { stats: pictureStats(frames), frames };
 }
 
@@ -624,7 +663,7 @@ function quoted(path) {
  * track (a window that slides keeps the same look). A blurred fill is refused: its frame mixes two pictures this measure does not draw.
  */
 function fitted(segment, size) {
-  // how the recording was encoded comes first, as video-compose renders it (recording-colour.mjs encodedAs)
+  // How the recording was encoded comes first, as it does in the render.
   const parts = [...encodedAs(segment)];
   const r = segment.crop_rect;
   if (r && typeof r === 'object' && r.w > 0 && r.h > 0) {
@@ -698,11 +737,11 @@ export async function headsAt(source, t, chain, reader, folder, name, rawChain =
 }
 
 /** the pixels of a head box of a full-size picture (headsAt), through a chain on this computer, as an rgb24 frame */
-function headPixels({ box: [x0, y0, x1, y1], png, width, height }, chain = []) {
+function headPixels({ box: [x0, y0, x1, y1], png, width, height }, chain = [], pixels = 'rgb24') {
   const w = Math.max(2, Math.round((x1 - x0) * width)), h = Math.max(2, Math.round((y1 - y0) * height));
   const crop = `crop=${w}:${h}:${Math.round(x0 * width)}:${Math.round(y0 * height)}`;
   return new Promise((resolve, reject) => {
-    execFile('ffmpeg', ['-nostdin', '-v', 'error', '-i', png, '-vf', [crop, ...chain, 'format=rgb24'].join(','), '-f', 'rawvideo', '-'],
+    execFile('ffmpeg', ['-nostdin', '-v', 'error', '-i', png, '-vf', [crop, ...chain, `format=${pixels}`].join(','), '-f', 'rawvideo', '-'],
       { maxBuffer: 1 << 26, encoding: 'buffer' }, (error, stdout, stderr) => (error
         ? reject(new Error(`A head could not be read from ${png}: ${String(stderr || error.message).slice(-300)}`))
         : resolve({ bytes: stdout, width: w, height: h })));
@@ -795,7 +834,76 @@ export async function matchShots(edl, folder, rules = {}) {
     groups.get(s.shot_match.group).set(s.id, { stats, graded: s.shot_match.graded === true, frames: isKnown(s) ? null : frames.filter(([m]) => m === s).map(([, frame]) => frame) });
   }
   mkdirSync(folder, { recursive: true });
-  const luts = new Map(), moves = {}, fits = new Map();
+  // A log recording's correction before its look is fitted ONCE per recording and look (below, in the moves). Those fits are
+  // independent, so they are found for all recordings at once, `before_look_at_once` (default 4) at a time, before the moves,
+  // and so is each span's own measure through its recording's fit: one after another they were most of a 549 s match on a
+  // short of log recordings (Dec 3 2026). A fit is kept by its caller under r.known_before[key]: key is the fitting span's
+  // shot_match.before_key (the caller puts everything the fit depends on in it, and in the fact's settings), '@' and the times
+  // it was fitted on. A kept fit is not searched again: its offsets are written as its LUT. It also keeps each span's measure
+  // through it and after its move (spans[span's before_key]), so a kept span reads no frame. Fresh ones come back in measured_before.
+  const knownBefore = r.known_before ?? {};
+  const measuredBefore = {};
+  const fits = new Map(), through = new Map();
+  const recordingOf = x => JSON.stringify([x.source, x.grade, x.transfer, x.gamut, x.range, x.matrix, x.bits]);
+  if (r.target && r.before_look !== false) {
+    const plans = new Map(), spansOf = new Map();
+    for (const [, measured] of groups) {
+      for (const [id, { stats, graded }] of measured) {
+        const segment = segments.find(x => x.id === id);
+        if (graded || !segment.grade || moveOf(stats, r.target, { tolerance: r.tolerance, clipped_share_max: r.clipped_share_max }).identity) continue;
+        const recording = recordingOf(segment);
+        if (!plans.has(recording)) {
+          const spans = [...measured.keys()].map(k => segments.find(x => x.id === k)).filter(x => recordingOf(x) === recording);
+          const all = spans.flatMap(x => sampleTimes(x.in, x.out, r));
+          const times = all.length > 8 ? Array.from({ length: 8 }, (_, k) => all[Math.round((k * (all.length - 1)) / 7)]) : all;
+          const bk = segment.shot_match?.before_key;
+          plans.set(recording, { id, segment, times, key: bk ? `${bk}@${times.map(t => t.toFixed(3)).join(',')}` : null });
+        }
+        if (!spansOf.has(recording)) spansOf.set(recording, []);
+        spansOf.get(recording).push(id);
+      }
+    }
+    // Preserve the caller's frame-read budget while several recordings fit at once.
+    const fitAtOnce = Math.min(plans.size || 1, r.before_look_at_once ?? 4, r.at_once);
+    const readAtOnce = Math.max(1, Math.floor(r.at_once / fitAtOnce));
+    const fitFrom = Date.now();
+    let keptFits = 0;
+    await inTurns([...plans].map(([recording, plan]) => async () => {
+      const k = plan.key && knownBefore[plan.key];
+      if (k && k.v === measureVersion && Array.isArray(k.offsets)) {
+        const file = join(folder, `${plan.id}.before-look.cube`);
+        writeFileSync(file, offsetCube(k.offsets, `before look ${plan.id}`, k.decode ? 33 : 17, k.decode ?? null));
+        fits.set(recording, { by: plan.id, key: plan.key, fit: { offsets: k.offsets, tries: k.tries, decoded: k.decoded, signature: k.signature, file, kept: k } });
+        keptFits += 1;
+        return;
+      }
+      const from = Date.now();
+      const fit = await beforeLook(plan.segment, plan.times, size, r.target, r.tolerance, folder, plan.id, readAtOnce, r.person_reader, r.limits);
+      stepTook(`before_look ${plan.id}`, from);
+      fits.set(recording, { by: plan.id, key: plan.key, fit });
+      if (plan.key) measuredBefore[plan.key] = { v: measureVersion, offsets: fit.offsets, decode: fit.decode, tries: fit.tries, decoded: fit.decoded, signature: fit.signature, spans: {} };
+    }), fitAtOnce);
+    if (plans.size) stepTook(`before_look ${plans.size} recordings at once (${keptFits} kept)`, fitFrom);
+    const spanFrom = Date.now();
+    const jobs = [];
+    for (const [recording, ids] of spansOf) {
+      const { fit, key } = fits.get(recording);
+      for (const id of ids) {
+        const segment = segments.find(x => x.id === id);
+        const own = fit.kept?.spans?.[segment.shot_match?.before_key];
+        if (own?.stats) { through.set(id, { stats: own.stats, frames: null, after: own.after ?? null }); continue; }
+        jobs.push(async () => {
+          through.set(id, await throughFile(segment, sampleTimes(segment.in, segment.out, r), size, fit.file, readAtOnce));
+          const bk = segment.shot_match?.before_key;
+          // kept with a fit found in this run (a kept fit's row is never rewritten: a span new to it is measured each time)
+          if (bk && measuredBefore[key]) measuredBefore[key].spans[bk] = { stats: through.get(id).stats };
+        });
+      }
+    }
+    await inTurns(jobs, fitAtOnce);
+    if (jobs.length) stepTook(`through_fit ${jobs.length} spans at once (${through.size - jobs.length} kept)`, spanFrom);
+  }
+  const luts = new Map(), moves = {};
   for (const [group, measured] of groups) {
     const target = r.target ?? pooled([...measured.values()].map(m => m.stats));
     for (const [id, { stats, graded, frames: read }] of measured) {
@@ -810,38 +918,33 @@ export async function matchShots(edl, folder, rules = {}) {
         const off = outsideLimits(stats, r.limits);
         if (off.length) moves[id].finding = { against: 'the recording\'s maker (graded before the cut)', outside: off };
       }
-      let after = stats, frames = read, by = 'measured', pre = null;
+      let after = stats, frames = read, by = 'measured', pre = null, keptAfter = null, spanKey = null;
       if (!move.identity && r.target && segment.grade && r.before_look !== false) {
         // a clip with a look of its own (a log recording's conversion) is corrected BEFORE its look: offsets in the source's
         // code values, found by measuring through the look, so the look shapes contrast and colour from a right exposure
-        // fitted ONCE per recording and look: the light of one recording is one light, and a fit per span on its own few frames
-        // put two spans of one shot 1 s apart 23 degrees of foliage hue apart (Dec 3 2026, rotation b4a/b4b). The fit samples
-        // every span of the recording in this group; each span is then measured through it on its own frames.
-        const recording = `${segment.source}\u0000${segment.grade}\u0000${segment.transfer ?? ''}\u0000${segment.gamut ?? ''}`;
-        if (!fits.has(recording)) {
-          const spans = [...measured.keys()].map(k => segments.find(x => x.id === k))
-            .filter(x => `${x.source}\u0000${x.grade}\u0000${x.transfer ?? ''}\u0000${x.gamut ?? ''}` === recording);
-          const all = spans.flatMap(x => sampleTimes(x.in, x.out, r));
-          const lookFrom = Date.now();
-          const times = all.length > 8 ? Array.from({ length: 8 }, (_, k) => all[Math.round((k * (all.length - 1)) / 7)]) : all;
-          fits.set(recording, { by: id, fit: await beforeLook(segment, times, size, target, r.tolerance, folder, id, r.at_once, r.person_reader, r.limits) });
-          stepTook(`before_look ${id}`, lookFrom);
-        }
-        const { by: fittedBy, fit } = fits.get(recording);
+        const { by: fittedBy, fit, key: fitKey } = fits.get(recordingOf(segment));
         pre = fit.file;
-        const own = await throughFile(segment, sampleTimes(segment.in, segment.out, r), size, fit.file, r.at_once);
-        moves[id].before_look = { offsets: fit.offsets.map(v => round(v, 4)), tries: fittedBy === id ? fit.tries : 0, fitted_with: fittedBy, decoded: fit.decoded, signature: fit.signature, measured: summary(own.stats) };
+        const own = through.get(id);
+        if (!own) throw new Error(`Clip ${id}: its measure through its correction before its look was not found (match-shots)`);
+        moves[id].before_look = { offsets: fit.offsets.map(v => round(v, 4)), tries: fittedBy === id && !fit.kept ? fit.tries : 0, fitted_with: fittedBy, decoded: fit.decoded, signature: fit.signature, measured: summary(own.stats), ...(fit.kept ? { kept: true } : {}) };
         after = own.stats;
         frames = own.frames;
+        keptAfter = own.after ?? null;
+        spanKey = fitKey && segment.shot_match?.before_key ? [fitKey, segment.shot_match.before_key] : null;
         // the white balance was settled before the look against whites, skin and foliage together: not moved again here
         move = moveOf(after, { ...target, cast: undefined }, { tolerance: r.tolerance, clipped_share_max: r.clipped_share_max });
       }
       moves[id].move = Object.fromEntries(Object.entries(move).map(([k, v]) => [k, typeof v === 'number' ? round(v) : v]));
-      if (!move.identity) {
+      if (!move.identity && keptAfter) {
+        // the measure after this move, kept with the fit it was measured on (the move follows from the fit and the target alone)
+        after = keptAfter;
+        by = 'measured (kept)';
+      } else if (!move.identity) {
         // measured again after the move: on the frames already read, else predicted from the kept measure
         after = frames ? pictureStats(frames.map(f => gradedFrame(f, move, r.strength))) : predicted(after, move, r.strength);
         by = frames ? 'measured' : 'predicted from the kept measure';
       }
+      if (spanKey && measuredBefore[spanKey[0]]?.spans?.[spanKey[1]] && !move.identity) measuredBefore[spanKey[0]].spans[spanKey[1]].after = after;
       if (pre || !move.identity) {
         moves[id].after = { ...summary(after), by };
         // a grade that cannot reach the look is a finding on its span (for the edit's fix loop: regrade, or another span of the
@@ -869,6 +972,7 @@ export async function matchShots(edl, folder, rules = {}) {
   return {
     ...edl,
     measured_stats: measuredStats,
+    measured_before: measuredBefore,
     moves,
     findings: Object.entries(moves).filter(([, m]) => m.finding).map(([id, m]) => ({ id, ...m.finding })),
     spine: {
@@ -908,6 +1012,7 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
       if (!args.get('edl') || !args.get('folder')) throw new Error('usage: match-shots.mjs --edl JSON --folder DIR [--samples N --edge-s S --min-span-s S --strength X --at-once N --known FILE --target JSON --tolerance JSON --clipped-share-max N] | --stats JSON');
       const rules = {};
       if (args.get('known')) rules.known = JSON.parse(readFileSync(args.get('known'), 'utf8'));
+      if (args.get('known-before')) rules.known_before = JSON.parse(readFileSync(args.get('known-before'), 'utf8'));
       if (args.get('target')) rules.target = JSON.parse(args.get('target'));
       if (args.get('tolerance')) rules.tolerance = JSON.parse(args.get('tolerance'));
       if (args.get('person-reader')) rules.person_reader = JSON.parse(args.get('person-reader'));

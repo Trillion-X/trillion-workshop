@@ -39,6 +39,7 @@ import os
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import clip_geometry
@@ -82,6 +83,14 @@ def measure_windows(reader, source, windows, work):
 
 
 MEASURE = measure_windows
+# moving clips whose crop is chosen at once (each choice draws its candidates from the recording and measures their detail)
+CHOICES_AT_ONCE = 4
+
+
+def code_of_choice():
+    """the first 16 hex of the BLAKE3 identity of the programs a crop choice runs (this file, the framing tool's picker and the
+    detail measure): in the key of a kept choice, so changed code never reuses an old choice"""
+    return Kept.short([Path(__file__).read_text(), Path(ftm.__file__).read_text(), Path(picture_detail.__file__).read_text()])
 
 
 def model_of(reader, req):
@@ -327,6 +336,70 @@ def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_f
     made = Kept(facts_of(req), UPSCALED, up['settings'], [ident.get(s) for s in jobs]) if up else None
     limits = {k: v for k, v in {**(rule.get('detail') or {}), **(up['limits'] if up else {})}.items() if k != 'upscale'}
     wanted = []
+
+    def choose(c, size, w, shot):
+        """(chosen, sharpen, candidates, seconds, asks): the first candidate in the rule's order that is renderable and, with the
+        rule's detail, sharp enough on the person, or drawn sharp enough by the upscaler (asks: the windows it is asked for)"""
+        started = time.monotonic()
+        _, candidates = ftm.pick(shot, size, request)
+        chosen, sharpen, asks = None, 0.0, []
+        for x in candidates:
+            if not renderable(x, frame):
+                continue
+            if rule.get('detail') and 'in' in c:
+                ok, sharpen, x['detail'] = judge_detail(c, x, shot['frames'], size, frame, rules, rule['detail'])
+                if not ok:
+                    x['why'] = 'it would look softer than the floor: ' + x['detail']['tries'][-1]['why']
+                    if up and fills(x['window'], frame) and ident.get(c['source']):
+                        asked = upscale_window(c, x, size, frame, rules, ident)
+                        value = made.get(asked['identity'], asked['part'])
+                        if value is None:
+                            asks.append(asked)
+                            x['upscale'] = {'part': asked['part'], 'state': 'asked: not made yet'}
+                        else:
+                            passes, said = picture_detail.judged(value['samples'], limits) if value.get('samples') else (False, value.get('why'))
+                            x['upscale'] = {'part': asked['part'], 'state': 'made', 'identity': value['identity'], 'passes': passes, 'why': said}
+                            if passes:
+                                x['upscaled'] = value
+                                chosen, sharpen = x, 0.0
+                                break
+                            x['why'] += f'; drawn by the upscaler: {said}'
+                    continue
+            chosen = x
+            break
+        return chosen, sharpen, candidates, round(time.monotonic() - started, 2), asks
+
+    # Each moving clip's choice depends only on its own window, so the choices are made CHOICES_AT_ONCE at once before the clips
+    # are placed (one after another they took 203 s of a vertical short, Dec 3 2026), and each is kept as a fact under a key of
+    # everything it depends on: the window and the clip's look in the part; the whole framing rule, the frame, the picker's
+    # request, the movement reader and its model, the upscaler's settings, the build's rules and the code in the fingerprint.
+    # A choice that asked the upscaler or took its picture is not kept: it changes when the upscaled window is made.
+    moving = [c for c in clips if wide(c) and window_of(c) is not None]
+    choices = Kept(facts_of(req), 'framing_choice', {'rule': rule, 'frame': frame, 'request': request, 'reader': {k: reader[k] for k in READER_KEYS}, 'model': model_identity,
+                                                     'upscaler': up['settings'] if up else None, 'rules': rules, 'code': code_of_choice()},
+                   [ident.get(c['source']) for c in moving])
+    choice_of, kept_ids = {}, set()
+
+    def choice_part(c, size, w):
+        return part_of(w[0], w[1] - w[0]) + '|' + Kept.short({'grade': c.get('grade'), 'reframe': c.get('reframe'), 'in': c.get('in'), 'size': list(size)})
+    todo = []
+    for c in moving:
+        size = (sizes[c['source']]['width'], sizes[c['source']]['height'])
+        w = window_of(c)
+        got = choices.get(ident.get(c['source']), choice_part(c, size, w))
+        if got is not None:
+            choice_of[c['id']] = (got['chosen'], got['sharpen'], got['candidates'], 0.0, [])
+            kept_ids.add(c['id'])
+        else:
+            todo.append((c, size, w, {'id': c['id'], 'frames': frames.get((c['source'], part_of(w[0], w[1] - w[0]))) or []}))
+    with ThreadPoolExecutor(max_workers=CHOICES_AT_ONCE) as pool:
+        for (c, size, w, _), done in zip(todo, pool.map(lambda job: choose(*job), todo)):
+            choice_of[c['id']] = done
+            chosen, sharpen, candidates, _, asks = done
+            wanted.extend(asks)
+            if not any('upscale' in x for x in candidates):
+                choices.put(ident.get(c['source']), choice_part(c, size, w), {'chosen': chosen, 'sharpen': sharpen, 'candidates': candidates})
+    choices.keep()
     decisions, placed_of, picked_of = [], {}, {}
     # the moving clips first, so a held frame shown before its span finds that span's choice
     for c in sorted(clips, key=lambda c: window_of(c) is None if wide(c) else False):
@@ -353,39 +426,14 @@ def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_f
             decisions.append({**row, 'layout': like['layout'] if like else None, 'zoom': like.get('zoom') if like else None,
                               'why': 'the framing of the span it is matched to'})
             continue
-        chose_from = time.monotonic()
         part = part_of(w[0], w[1] - w[0])
         shot = {'id': c['id'], 'frames': frames.get((c['source'], part)) or []}
-        _, candidates = ftm.pick(shot, size, request)
-        chosen, sharpen = None, 0.0
-        for x in candidates:
-            if not renderable(x, frame):
-                continue
-            if rule.get('detail') and 'in' in c:
-                ok, sharpen, x['detail'] = judge_detail(c, x, shot['frames'], size, frame, rules, rule['detail'])
-                if not ok:
-                    x['why'] = 'it would look softer than the floor: ' + x['detail']['tries'][-1]['why']
-                    if up and fills(x['window'], frame) and ident.get(c['source']):
-                        asked = upscale_window(c, x, size, frame, rules, ident)
-                        value = made.get(asked['identity'], asked['part'])
-                        if value is None:
-                            wanted.append(asked)
-                            x['upscale'] = {'part': asked['part'], 'state': 'asked: not made yet'}
-                        else:
-                            passes, said = picture_detail.judged(value['samples'], limits) if value.get('samples') else (False, value.get('why'))
-                            x['upscale'] = {'part': asked['part'], 'state': 'made', 'identity': value['identity'], 'passes': passes, 'why': said}
-                            if passes:
-                                x['upscaled'] = value
-                                chosen, sharpen = x, 0.0
-                                break
-                            x['why'] += f'; drawn by the upscaler: {said}'
-                    continue
-            chosen = x
-            break
+        chosen, sharpen, candidates, seconds, _ = choice_of[c['id']]
         picked_of[c['id']] = chosen and {**chosen, 'sharpen': sharpen}
         row = {'id': c['id'], 'source': ident.get(c['source']) or c['source'], 'start_s': round(w[0], 3), 'end_s': round(w[1], 3),
-                'source_size': list(size), 'frames_measured': len(shot['frames']), 'seconds': round(time.monotonic() - chose_from, 2),
-                'candidates': [{k: x.get(k) for k in ('layout', 'fits', 'zoom', 'out_of_view_frames', 'window', 'why', 'pan', 'extent', 'detail', 'upscale')
+               'source_size': list(size), 'frames_measured': len(shot['frames']), 'seconds': seconds,
+               **({'kept': True} if c['id'] in kept_ids else {}),
+               'candidates': [{k: x.get(k) for k in ('layout', 'fits', 'zoom', 'out_of_view_frames', 'window', 'why', 'pan', 'extent', 'detail', 'upscale')
                                if x.get(k) is not None} for x in candidates]}
         if chosen and chosen.get('upscaled'):
             placed_of[c['id']] = placed_upscaled(c, chosen, chosen['upscaled'], frame)

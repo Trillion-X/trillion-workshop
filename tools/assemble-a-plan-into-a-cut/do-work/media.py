@@ -213,7 +213,14 @@ def render(edl, out, workdir):
     return _composition('render-an-edit.mjs', ['--edl', json.dumps(edl), '--output', str(out), '--workdir', str(workdir)])
 
 
-def match_shots(edl, folder, rules, known=None, colour=None, person_reader=None):
+def composition_code(tool):
+    """the first 16 hex of the BLAKE3 identity of a media-composition program's bytes: in the key of a fact it measured, so a
+    changed program never reuses an answer the old one gave"""
+    import kept_facts
+    return kept_facts.Kept.short((COMPOSITION / tool).read_text())
+
+
+def match_shots(edl, folder, rules, known=None, colour=None, person_reader=None, known_before=None):
     """the edit with each clip that names shot_match graded toward one look (media-composition match-shots.mjs), its LUTs
     written to folder, measured by the rules' shot_match numbers; `colour` is the format's colour target row {target,
     tolerance?, clipped_share_max?, limits?} (without it the group's pooled look; its limits refuse a clip still outside them
@@ -225,6 +232,11 @@ def match_shots(edl, folder, rules, known=None, colour=None, person_reader=None)
         Path(folder).mkdir(parents=True, exist_ok=True)
         (Path(folder) / 'known.json').write_text(json.dumps(known))
         extra = ['--known', str(Path(folder) / 'known.json')]
+    if known_before:
+        # kept corrections before a look, by the clip's shot_match.before_key: not searched again
+        Path(folder).mkdir(parents=True, exist_ok=True)
+        (Path(folder) / 'known-before.json').write_text(json.dumps(known_before))
+        extra += ['--known-before', str(Path(folder) / 'known-before.json')]
     colour = colour or {}
     if colour.get('target'):
         extra += ['--target', json.dumps(colour['target'])]

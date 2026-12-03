@@ -9,6 +9,7 @@ import glob
 import re
 import shutil
 import subprocess
+import threading
 
 import numpy as np
 from PIL import Image
@@ -26,6 +27,14 @@ class FaceReader:
             raise Refused('this plan cuts recordings, so the request needs "face_reader": {"argv": [...]}, a command that prints one '
                           'eyes/mouth/box line per picture file (README: The face reader)')
         self.argv = [str(a) for a in reader['argv']]
+        self.kept, self.ident = None, {}
+        # boxes() calls between their start and their answer, and those whose frames are read and wait for the reader
+        self._cv = threading.Condition()
+        self._active, self._waiting = 0, []
+
+    def keep_boxes(self, kept, ident):
+        """read and keep each window's face boxes as a fact (kept_facts.Kept of fact faces), the recordings named by ident"""
+        self.kept, self.ident = kept, ident or {}
 
     def lines(self, pngs):
         r = subprocess.run([*self.argv, *map(str, pngs)], capture_output=True, text=True)
@@ -38,14 +47,64 @@ class FaceReader:
         m = BOX.search('\n'.join(self.lines([png])))
         return tuple(float(v) for v in m.groups()) if m else None
 
+    def _flush_if_all_wait(self):
+        """(the lock held) when every boxes() call under way is waiting for the reader, one reader run answers all of them; a run
+        whose lines do not match its pictures one to one is run again for each call alone"""
+        if not self._waiting or len(self._waiting) < self._active:
+            return
+        batch, self._waiting = self._waiting, []
+        pictures = [png for job in batch for png in job[0]]
+        try:
+            said = self.lines(pictures) if pictures else []
+            if len(said) == len(pictures):
+                at = 0
+                for job in batch:
+                    job[1], at = said[at:at + len(job[0])], at + len(job[0])
+            else:
+                for job in batch:
+                    job[1] = self.lines(job[0]) if job[0] else []
+        except Exception as error:  # every waiting call is answered with the reader's refusal
+            for job in batch:
+                job[2] = error
+        self._cv.notify_all()
+
+    def _read_together(self, pngs):
+        """the reader's lines for pngs, from one reader run shared with every other boxes() call waiting at the same moment (each
+        run starts the reader's model again: 14 runs one after another were most of a long-form cut's 293 s of graphics, Dec 3 2026)"""
+        job = [list(pngs), None, None]
+        with self._cv:
+            self._waiting.append(job)
+            self._flush_if_all_wait()
+            while job[1] is None and job[2] is None:
+                self._cv.wait()
+        if job[2] is not None:
+            raise job[2]
+        return job[1]
+
     def boxes(self, src, chain, t0, secs, work, name, count):
-        """face boxes on up to count frames spread over source seconds t0 .. t0+secs"""
+        """face boxes on up to count frames spread over source seconds t0 .. t0+secs; with keep_boxes, read from the kept fact of
+        this window, look and count when there is one, else read and kept"""
+        from kept_facts import Kept, part_of
+        identity, part = self.ident.get(src), part_of(t0, secs) + '|' + Kept.short({'chain': chain, 'count': count})
+        got = self.kept.get(identity, part) if self.kept is not None else None
+        if got is not None:
+            return [tuple(b) for b in got]
         d = work / 'faces' / name
-        d.mkdir(parents=True, exist_ok=True)
-        media.run(['-ss', f'{t0:.3f}', '-t', f'{secs:.3f}', '-i', src, '-an', '-vf', f'{chain},fps={count / max(secs, 0.5):.4f}', '-frames:v', str(count),
-                   str(d / 'f%02d.png')])
-        found = [tuple(float(v) for v in m.groups()) for m in BOX.finditer('\n'.join(self.lines(sorted(glob.glob(str(d / 'f*.png'))))))]
+        with self._cv:
+            self._active += 1
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            media.run(['-ss', f'{t0:.3f}', '-t', f'{secs:.3f}', '-i', src, '-an', '-vf', f'{chain},fps={count / max(secs, 0.5):.4f}', '-frames:v', str(count),
+                       str(d / 'f%02d.png')])
+            said = self._read_together(sorted(glob.glob(str(d / 'f*.png'))))
+        finally:
+            with self._cv:
+                self._active -= 1
+                self._flush_if_all_wait()
+        found = [tuple(float(v) for v in m.groups()) for m in BOX.finditer('\n'.join(said))]
         shutil.rmtree(d, ignore_errors=True)
+        if self.kept is not None:
+            self.kept.put(identity, part, [list(b) for b in found])
         return found
 
 

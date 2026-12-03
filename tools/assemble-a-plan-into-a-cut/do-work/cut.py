@@ -1006,6 +1006,9 @@ def build(req, plan_file, make=True):
     took('pictures')
     clips = framing.with_fit(clips, rules)
     ident = {srcs[c]: p.source(c) for c in srcs}
+    if reader:
+        # a window's face boxes are kept by its recording's identity, its look and its count (fact faces): a rebuild reads them
+        reader.keep_boxes(Kept(facts_of(req), 'faces', {'reader': reader.argv}, list(ident.values())), ident)
     # a wide recording in a tall frame: cropped to fill wherever the whole movement stays in view (the request's framing rule)
     clips, framed, sizes = framing.frame_clips(p, clips, ident, req, rules, work)
     took('framing')
@@ -1099,6 +1102,8 @@ def build(req, plan_file, make=True):
                 placed += own_sound(lay, i, t_start, dur, media.probe_dur(take), au)
         t_start += dur
     placed += room_beds(p, segs, piece, is_clip, sound_only, lay['over'], heard_from, span_placed, at_start, rules, au, level)
+    if reader and reader.kept is not None:
+        reader.kept.keep()
     took('graphics_layout')
     (work / 'timeline.json').write_text(json.dumps(lay['timeline'], indent=1))
     # every word the cut says, in cut seconds: each word's source times bounded by its own sound, mapped through the edit; the checks
@@ -1193,26 +1198,40 @@ def matched_shots(req, clips, ident, work, rules, graded=(), tone=None, tone_why
     person's kept facts by its recording's identity (fact shot_look, kept_facts.py) and only the windows not kept are read from
     the recording. What each clip was measured at, how it moved and why are written to grade/moves.json."""
     encode, sm = encode_of(rules), rules['shot_match']
-    kept = Kept(facts_of(req), 'shot_look', {'encode': encode, 'samples': sm['samples'], 'edge_s': sm['edge_s'], 'min_span_s': sm['min_span_s'],
-                                             'measure_version': sm.get('measure_version', 2)},
-                [ident.get(c.get('source')) for c in clips])
+    facts = facts_of(req)
+    identities = [ident.get(c.get('source')) for c in clips]
+    sample = {'encode': encode, 'samples': sm['samples'], 'edge_s': sm['edge_s'], 'min_span_s': sm['min_span_s'],
+              'measure_version': sm.get('measure_version', 2),
+              'code': {tool: media.composition_code(tool) for tool in ('match-shots.mjs', 'recording-colour.mjs')}}
+    kept = Kept(facts, 'shot_look', sample, identities)
+    # The recording's look and picture facts are in the window key. These settings cover the whole cut.
+    before = Kept(facts, 'before_look', {**sample, 'strength': sm['strength'], 'colour': tone or {},
+                                       'person_reader': req.get('person_reader')}, identities)
     keyed, known = [], {}
     for c in clips:
         identity = ident.get(c.get('source'))
         if c.get('shot_match', {}).get('group') and c.get('source') in graded:
             c = {**c, 'shot_match': {**c['shot_match'], 'graded': True}}
         if c.get('shot_match', {}).get('group') and identity:
-            part = part_of(c['in'], c['out'] - c['in']) + '|' + Kept.short({'grade': c.get('grade'), 'reframe': c.get('reframe')})
+            picture = {k: c.get(k) for k in ('grade', 'reframe', 'crop_rect', 'transfer', 'gamut', 'matrix', 'range', 'bits')}
+            part = part_of(c['in'], c['out'] - c['in']) + '|' + Kept.short(picture)
             key = f'{identity}|{part}'
-            c = {**c, 'shot_match': {**c['shot_match'], 'key': key}}
+            c = {**c, 'shot_match': {**c['shot_match'], 'key': key, 'before_key': key}}
             if kept.get(identity, part) is not None:
                 known[key] = kept.get(identity, part)
         keyed.append(c)
-    out = media.match_shots({'encode': encode, 'spine': {'segments': keyed}}, work / 'grade', rules, known, tone, req.get('person_reader'))
+    # a fit is one recording's, keyed by its fitting span's before_key and the times it was fitted on (match-shots), so every kept
+    # fit of these recordings is handed over and match-shots finds its own
+    known_before = {f'{identity}|{part}': fit for (identity, part), fit in before.have.items()}
+    out = media.match_shots({'encode': encode, 'spine': {'segments': keyed}}, work / 'grade', rules, known, tone, req.get('person_reader'), known_before)
     for key, stats in (out.get('measured_stats') or {}).items():
         identity, part = key.split('|', 1)
         kept.put(identity, part, stats)
     kept.keep()
+    for key, fit in (out.get('measured_before') or {}).items():
+        identity, part = key.split('|', 1)
+        before.put(identity, part, fit)
+    before.keep()
     (work / 'grade' / 'moves.json').write_text(json.dumps(out.get('moves') or {}, indent=1))
     (work / 'grade' / 'colour.json').write_text(json.dumps({'target': tone, 'from': tone_why or {}}, indent=1))
     # a span the grade could not bring to the look is a finding on that span, kept for the edit's fix loop; the build goes on and
