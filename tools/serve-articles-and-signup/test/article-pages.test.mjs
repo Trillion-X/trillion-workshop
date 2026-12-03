@@ -78,7 +78,9 @@ test('related articles are the row\'s own list in its order, else the nearest fo
   assert.deepEqual(relatedArticles(ALL, article('x', { related: [] })), []);
   const parts = page(article('x', { related: ['b'] }));
   const block = parts.blocks.find((one) => one.heading === WORDS.related_heading);
-  assert.deepEqual(block.links, [{ title: 'Title b', href: '/articles/b', detail: 'About b.' }]);
+  assert.deepEqual(block.cards, [{ title: 'Title b', href: '/articles/b', detail: 'About b.', meta: 'November 20, 2026 · Decisions', image: null }]);
+  const pictured = page(article('x', { related: ['a'] })).blocks[0].cards[0];
+  assert.deepEqual(pictured.image, { src: '/a.png', alt: 'A', width: 1200, height: 630 }, 'a related card shows its article\'s own picture');
   assert.equal(page(article('x', { related: [] })).blocks.some((one) => one.heading === WORDS.related_heading), false);
 });
 
@@ -158,5 +160,5 @@ test('a source\'s preview data rides on its item under its own anchor, for an in
 
 test('related articles are drawn from each related article\'s own row, so a stored copy of its title or words is never shown', () => {
   const { blocks } = page(article('x', { related: ['b'] }), { articles: ALL.map((a) => (a.slug === 'b' ? { ...a, title: 'New title of b', description: 'New words.' } : a)) });
-  assert.deepEqual(blocks[0].links, [{ title: 'New title of b', href: '/articles/b', detail: 'New words.' }]);
+  assert.deepEqual(blocks[0].cards.map((card) => [card.title, card.detail]), [['New title of b', 'New words.']]);
 });

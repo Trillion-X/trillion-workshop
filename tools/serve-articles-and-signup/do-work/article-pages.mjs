@@ -18,6 +18,8 @@
 //     `source-<n>`, for the inline cite marker that a body's `[n](#source-n)` link opens;
 //     course: { title, href, cta }.
 //
+// The articles read next are picture cards, the same card the index draws, each from that article's own row.
+//
 // The words a reader sees are the site's own, handed in as `words` (none are written here); a word left out leaves its piece
 // out: index_title, index_lead, all_label, shelves_label, byline_prefix, reading_time ('{minutes} ...'), related_heading,
 // questions_heading, short_version_heading, sources_heading, course_heading, contents_label. `signup` is the sign-up form's
@@ -133,6 +135,16 @@ export function signupBlock(signup, source, { email = '', bare = false } = {}) {
 
 const articleHref = (basePath, slug) => `${basePath}/${encodeURIComponent(slug)}`;
 
+/** An article as a picture card, drawn from its own row: its picture, its date and shelf (`shelf: false` leaves the shelf
+ *  out), its title and its description. The index and the articles read next draw the same card. */
+export function articleCard(a, { basePath = '/articles', locale, shelf = true } = {}) {
+  return {
+    title: a.title, href: articleHref(basePath, a.slug), detail: a.description,
+    meta: [dateLabel(a.published_at, locale), shelf ? a.shelf : null].filter(Boolean).join(' · '),
+    image: a.picture ?? null,
+  };
+}
+
 /**
  * The index: its heading and lead as the page's article, then one block with the shelves as filters (when any article sits on
  * one) and every article as a picture card, then the sign-up offer. `shelf` is the asked shelf's key; an unknown key shows all.
@@ -148,11 +160,7 @@ export function articleIndexParts({ articles, shelf: asked = null, words, signup
         { label: words.all_label, href: basePath, current: !shelf, count: articles.length },
         ...shelves.map((item) => ({ label: item.label, href: `${basePath}?shelf=${item.key}`, current: item.key === shelf?.key, count: item.count })),
       ] } : null,
-      cards: shown.map((a) => ({
-        title: a.title, href: articleHref(basePath, a.slug), detail: a.description,
-        meta: [dateLabel(a.published_at, locale), shelf ? null : a.shelf].filter(Boolean).join(' · '),
-        image: a.picture ?? null,
-      })),
+      cards: shown.map((a) => articleCard(a, { basePath, locale, shelf: !shelf })),
     },
     signup ? signupBlock(signup, basePath) : null,
   ].filter(Boolean);
@@ -184,7 +192,7 @@ export function articlePageParts({ article, articles, url, words, signup = null,
     } : null,
     questions: questions.length ? { heading: words.questions_heading, markdown: questions.map((f) => `### ${f.question}\n\n${f.answer}`).join('\n\n') } : null,
     signup: signup ? signupBlock(signup, articleHref(basePath, article.slug)) : null,
-    related: related.length ? { heading: words.related_heading, links: related.map((r) => ({ title: r.title, href: articleHref(basePath, r.slug), detail: r.description })) } : null,
+    related: related.length ? { heading: words.related_heading, cards: related.map((r) => articleCard(r, { basePath, locale })) } : null,
     course: course?.title && course?.href ? { heading: words.course_heading, markdown: course.cta, links: [{ title: course.title, href: course.href }] } : null,
     ...blocks,
   };

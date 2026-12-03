@@ -259,7 +259,7 @@ test('a kept article draws its sections, byline, short version, sources, related
   assert.match(html, /<a class="doc-link" href="\/articles\/a-guide">read this<\/a> and gone\./, 'a link to an article that is not live reads as its words');
   assert.match(html, /<section class="doc-block doc-block--callout"><h2 class="doc-h2" id="the-short-version">The short version<\/h2><ul class="doc-list"><li>Toss low\.<\/li><li>Swing loose\.<\/li><\/ul><\/section>/);
   assert.match(html, /<section class="doc-block doc-block--quiet"><h2 class="doc-h2" id="sources">Sources<\/h2><ul class="doc-links"><li class="doc-links-item" id="source-1"><a class="doc-links-title" href="https:\/\/example\.test\/study">A study<\/a><span class="doc-links-detail">Journal, 2024\. “It held\.”<\/span><\/li><\/ul><\/section>/);
-  assert.match(html, /<h2 class="doc-h2" id="keep-reading">Keep reading<\/h2><ul class="doc-links"><li class="doc-links-item"><a class="doc-links-title" href="\/articles\/a-guide">A Guide<\/a>/);
+  assert.match(html, /<h2 class="doc-h2" id="keep-reading">Keep reading<\/h2><ul class="doc-cards"><li class="doc-card"><a class="doc-card-link" href="\/articles\/a-guide"><img class="doc-card-img" src="\/img\/guide\.png" alt=""[^>]*\/>[\s\S]*?<span class="doc-card-title">A Guide<\/span>/);
   assert.equal(html.includes('An old stored title'), false);
   assert.match(html, /<h2 class="doc-h2" id="go-further">Go further<\/h2><p class="doc-p">Learn the serve step by step\.<\/p><ul class="doc-links"><li class="doc-links-item"><a class="doc-links-title" href="\/courses\/serve-course">The serve course<\/a>/);
   assert.match(html, /<h2 class="doc-h2" id="get-the-guide-checklist">Get the guide checklist<\/h2>/);
