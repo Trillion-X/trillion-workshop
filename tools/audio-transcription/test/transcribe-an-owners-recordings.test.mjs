@@ -30,6 +30,27 @@ test('the rows shape keeps seconds, the media and the fixed columns, and replace
   assert.throws(() => keepStatements({ segment: { ...ROWS.segment, table: 'lines; drop' } }, { identity: ID(2), name: 'B' }, [], 'src'), /plain lower-case name/);
 });
 
+test('a shape that names a words column keeps each segment\'s words with their own seconds; one that does not keeps none', async () => {
+  const WORDS = { ...ENTRY, segment: { ...ENTRY.segment, words: 'words' } };
+  const words = [{ text: 'hello', start: 1.25, end: 1.6, probability: 0.9 }, { text: 'there', start: 1.7, end: 2.5, probability: 0.8 }];
+  const s = keepStatements(WORDS, { identity: ID(1), name: '/2026-01-01/A.MP4' }, [{ start: 1.25, end: 2.5, text: 'hello there', words }], 'src');
+  assert.match(s[2].sql, /insert into talk_line \(id, text, start_ms, end_ms, talk_ref, words\)/);
+  assert.deepEqual(JSON.parse(s[2].params[5][0]), words);
+  assert.doesNotMatch(keepStatements(ENTRY, { identity: ID(1), name: 'A' }, [{ start: 1, end: 2, text: 'x', words }], 'src')[2].sql, /words/);
+  const state = mkdtempSync(join(tmpdir(), 'transcribe-'));
+  try {
+    const written = [];
+    const read = async () => ({ total: 0, bytes: Buffer.alloc(0) });
+    read.call = async () => ({ results: [{ value: null }] });
+    const sql = async (db, statements) => (/recording_sound/.test(statements[0].sql) ? { rows: [{ rows: [] }] } : (written.push(statements), { rows: [] }));
+    await transcribeRecordings({ cli: 'x', state, keep: { a_db: WORDS }, jobs: [{ identity: ID(7), name: '/d/C1.MP4', owner_db: 'a_db' }] },
+      { skipEmbed: true, read, sql, makeSound: async () => ({ read_bytes: 1 }),
+        hear: async () => ({ seconds: 0.1, segments: [{ start: 1, end: 2, text: ' hi you ', words: [{ word: ' hi', start: 1, end: 1.4, probability: 0.7 }, { word: ' ', start: 1.4, end: 1.5 }, { word: ' you', start: 1.5, end: 2 }] }] }) });
+    const insert = written[0].at(-1);
+    assert.deepEqual(JSON.parse(insert.params[5][0]), [{ text: 'hi', start: 1, end: 1.4, probability: 0.7 }, { text: 'you', start: 1.5, end: 2, probability: null }]);
+  } finally { rmSync(state, { recursive: true, force: true }); }
+});
+
 test('kept sound is read, no sound is skipped, done is not redone', async () => {
   const state = mkdtempSync(join(tmpdir(), 'transcribe-'));
   try {

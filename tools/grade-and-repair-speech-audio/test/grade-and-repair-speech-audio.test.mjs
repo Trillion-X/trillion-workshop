@@ -75,9 +75,9 @@ test('every model the rows need is named in needs, so nothing is fetched unseen'
 
 test('nothing in the tool names a film, a person, a brand or a home folder', () => {
   const files = ['grade_and_repair_speech.py', 'kept_grades.py', 'clone_speech.py', 'check_speech_by_reading.py', 'choose_clone_reference.py', 'speaker_check.py', 'reading.py', 'dfn_batch.py', 'probe_speech.py', 'show_probe.py',
-    'spans_from_plans.py', 'check_voice_take.py', 'clean_voice_take_pauses.py', 'listen_voice_take_words.py', 'tighten_word_starts.py', 'score_voice_takes.py']
+    'spans_from_plans.py', 'check_voice_take.py', 'clean_voice_take_pauses.py', 'listen_voice_take_words.py', 'tighten_word_starts.py', 'score_voice_takes.py', 'words_for_spans.py']
     .map(name => join(doWork, name))
-    .concat(['spans.py', 'measure.py', 'grade_rules.py', 'gap_duck.py', 'phrases.py', 'sound_ranges.py', 'identities.py', 'settings.py', 'settings-keys.json'].map(name => join(folder, 'read-data', name)));
+    .concat(['spans.py', 'measure.py', 'grade_rules.py', 'gap_duck.py', 'phrases.py', 'sound_ranges.py', 'identities.py', 'kept_words.py', 'settings.py', 'settings-keys.json'].map(name => join(folder, 'read-data', name)));
   for (const file of files) {
     const text = readFileSync(file, 'utf8');
     assert.doesNotMatch(text, /\/Users\/|\/Volumes\/|~\//, `${file} names no machine path`);
@@ -118,6 +118,11 @@ test('a span cut from its read sound bytes is the cut from the whole file, readi
 
 test('a span\'s recording comes from its owners\' footage rows, and an unknown or ambiguous clip stops the run', () => {
   const checked = python(join(here, 'test_identities.py'));
+  assert.equal(checked.status, 0, checked.stderr);
+});
+
+test('a span\'s words are read from its recording\'s kept transcript rows, and only recordings with none kept are heard, once each', () => {
+  const checked = python(join(here, 'test_kept_words.py'));
   assert.equal(checked.status, 0, checked.stderr);
 });
 

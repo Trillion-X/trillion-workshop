@@ -26,7 +26,7 @@
 //            read_budget_bytes?, caller? (each lane reads as <caller>-<n>), largest_sound_bytes? (the stream's per-lane hard cap is the
 //            budget plus this), keep_sound?: { made_by, run?, sample_rate?, smaller_than? } (the send road's program and vault
 //            reader come from FILES_PROGRAM and FILES_VAULT_READER), python?, model? }
-//   KEEP: { entry?: { table, id, label, media, extra }, segment: { table, id, text, start, end, ref?, media?, title?, source?,
+//   KEEP: { entry?: { table, id, label, media, extra }, segment: { table, id, text, start, end, ref?, media?, title?, source?, words?,
 //           unit: 's' | 'ms', fixed?: { column: value } }, replace_where?: { column: value } }
 import { execFile, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
@@ -57,11 +57,11 @@ export function keepStatements(keep, job, segments, source) {
     const extra = Object.entries(keep.replace_where ?? {}).map(([column], i) => ` and ${name(column, 'replace_where')} = $${i + 2}`).join('');
     statements.push({ sql: `delete from ${name(seg.table, 'segment.table')} where ${name(seg.media, 'segment.media')} = $1${extra}`, params: [job.identity, ...Object.values(keep.replace_where ?? {})] });
   }
-  const columns = [['id', 'text'], ['text', 'text'], ['start', unit === 1 ? 'float8' : 'text'], ['end', unit === 1 ? 'float8' : 'text'], ['ref', 'text'], ['media', 'text'], ['title', 'text'], ['source', 'text']]
+  const columns = [['id', 'text'], ['text', 'text'], ['start', unit === 1 ? 'float8' : 'text'], ['end', unit === 1 ? 'float8' : 'text'], ['ref', 'text'], ['media', 'text'], ['title', 'text'], ['source', 'text'], ['words', 'text']]
     .filter(([field]) => seg[field] && (field !== 'ref' || ref));
   const valueOf = (field, s, i) => ({ id: `${seg.id_prefix ?? ''}${ref ?? key}~${String(i).padStart(4, '0')}`, text: s.text,
     start: unit === 1 ? s.start : String(Math.round(s.start * unit)), end: unit === 1 ? s.end : String(Math.round(s.end * unit)),
-    ref, media: job.identity, title: job.name.split('/').at(-1), source })[field];
+    ref, media: job.identity, title: job.name.split('/').at(-1), source, words: JSON.stringify(s.words ?? []) })[field];
   const fixed = Object.entries(seg.fixed ?? {});
   const names = [...columns.map(([field]) => name(seg[field], `segment.${field}`)), ...fixed.map(([column]) => name(column, 'segment.fixed'))];
   const selects = [...columns.map((_, i) => `x.c${i}`), ...fixed.map((_, i) => `$${columns.length + 1 + i}`)];
@@ -250,7 +250,10 @@ export async function transcribeRecordings(input, deps = {}) {
           }
         }
         const heard = await hear(wav, out);
-        const segments = heard.segments.map(s => ({ start: s.start, end: s.end, text: String(s.text).trim() })).filter(s => s.text);
+        // each segment keeps its words' own seconds (in the recording's time) when the shape names a words column
+        const segments = heard.segments.map(s => ({ start: s.start, end: s.end, text: String(s.text).trim(),
+          words: (s.words ?? []).filter(w => Number.isFinite(w.start) && Number.isFinite(w.end) && String(w.word ?? w.text ?? '').trim())
+            .map(w => ({ text: String(w.word ?? w.text).trim(), start: w.start, end: w.end, probability: w.probability ?? null })) })).filter(s => s.text);
         await sql(job.owner_db, keepStatements(shape, job, segments, source));
         const soundKept = keptSound ? await keptSound : null;   // the WAV stays on disk until its keep has read it
         if (soundKept?.identity) counts.sounds_kept += 1; else if (soundKept?.not_smaller) counts.sounds_not_smaller += 1; else if (keptSound) counts.sounds_not_kept += 1;
