@@ -6,7 +6,8 @@
 // `current` at it in one rename. A tree can not be switched or edited; trees that are neither the new one, nor the one kept
 // before, nor the one `current` named before are removed, and an answer that names no place before removes none. A commit the
 // engine does not name and an unsealed keeping are refused and leave `current` where it was; a tree with changes, a `current`
-// that is a folder and a repository with a checkout of its own are refused.
+// that is a folder and a repository with a checkout of its own are refused. A tree's packages are installed once per lockfile
+// identity and linked beside its lock; a tree whose check file does not import is refused before the engine is asked.
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,7 +40,8 @@ console.log(JSON.stringify(answer, null, 2));
 ' "$input" "$ENGINE_STATE" "$HOME" "\${ENGINE_MODE:-}"
 `;
 
-const TREES = '.places/workshop-commits', CURRENT = '.places/workshop';
+const TREES = '.places/workshop-commits', CURRENT = '.places/workshop', MODULES = '.places/workshop-modules';
+const CHECK = 'tools/say/do-work/say.mjs';
 
 function computer() {
   const base = realpathSync(tempFolder(join(tmpdir(), 'move-place-')));
@@ -52,20 +54,35 @@ function computer() {
   git(source, 'init', '-q');
   git(source, 'config', 'user.email', 'test@example.test');
   git(source, 'config', 'user.name', 'test');
+  // One package the tree's lock names, from a file of its own (no network): the tree imports it through its node_modules link.
+  const greet = join(base, 'greet');
+  mkdirSync(greet, { recursive: true });
+  writeFileSync(join(greet, 'package.json'), JSON.stringify({ name: 'greet', version: '1.0.0', type: 'module', main: 'index.js' }));
+  writeFileSync(join(greet, 'index.js'), 'export const hello = () => "hello";\n');
+  const packed = join(base, execFileSync('npm', ['pack', '--silent', '--pack-destination', base], { cwd: greet, encoding: 'utf8' }).trim());
+  writeFileSync(join(source, 'package.json'), JSON.stringify({ name: 'made-up-workshop', private: true, type: 'module', dependencies: { greet: `file:${packed}` } }));
+  execFileSync('npm', ['install', '--package-lock-only', '--offline', '--no-audit', '--no-fund', '--silent'], { cwd: source });
+  writeFileSync(join(source, '.gitignore'), 'node_modules\n');
+  mkdirSync(join(source, 'tools/say/do-work'), { recursive: true });
+  writeFileSync(join(source, CHECK), "import { hello } from 'greet';\nexport const said = hello();\n");
   const commits = ['one', 'two', 'three'].map(says => {
-    mkdirSync(join(source, 'tools/say'), { recursive: true });
     writeFileSync(join(source, 'tools/say/says.txt'), `${says}\n`);
     git(source, 'add', '-A');
     git(source, 'commit', '-q', '-m', says);
     return git(source, 'rev-parse', 'HEAD');
   });
+  // A commit whose check file imports a package no lock names.
+  writeFileSync(join(source, CHECK), "import 'not-installed-anywhere';\n");
+  git(source, 'commit', '-q', '-am', 'broken');
+  const broken = git(source, 'rev-parse', 'HEAD');
   mkdirSync(join(home, '.places'), { recursive: true });
   execFileSync('git', ['clone', '-q', '--bare', source, repo]);
   const env = { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, ENGINE_STATE: join(base, 'engine.json') };
   const run = (commit, { mode, repository = repo } = {}) => {
     try {
       return { summary: JSON.parse(execFileSync('node', [PROGRAM, '--command', 'engine-cli', '--pin', 'test-pin', '--commit', commit,
-        '--repo', repository, '--trees', TREES, '--current', CURRENT, '--move-variable', 'PLACE_PIN_MOVE'],
+        '--repo', repository, '--trees', TREES, '--current', CURRENT, '--modules', MODULES, '--check-import', CHECK,
+        '--move-variable', 'PLACE_PIN_MOVE'],
       { encoding: 'utf8', env: { ...env, ENGINE_MODE: mode ?? '' }, stdio: ['ignore', 'pipe', 'pipe'] })) };
     } catch (error) {
       return { status: error.status, stderr: String(error.stderr) };
@@ -77,7 +94,7 @@ function computer() {
   const calls = () => readFileSync(`${env.ENGINE_STATE}.calls`, 'utf8').trim().split('\n').map(line => JSON.parse(line));
   // Read-only trees are made writable again before the temp folder is removed.
   const done = () => execFileSync('chmod', ['-R', 'u+w', base]);
-  return { home, source, repo, git, commits, run, tree, current, says, calls, done };
+  return { home, source, repo, git, commits, broken, run, tree, current, says, calls, done };
 }
 
 test('each move keeps a read-only tree, then points current at it; only the trees still read stay', () => {
@@ -90,6 +107,10 @@ test('each move keeps a read-only tree, then points current at it; only the tree
     assert.equal(first.kept.approvals_kept, undefined, 'the summary leaves the held names out');
     assert.equal(current(), `workshop-commits/${one}`, 'current is a relative link to the tree');
     assert.equal(says(), 'one\n');
+    // Its packages are installed once for its locks and linked beside the lock; the check file imports through the link.
+    assert.equal(first.modules.made, true);
+    assert.equal(readlinkSync(join(tree(one), 'node_modules')), join(first.modules.home, 'node_modules'));
+    assert.match(first.modules.home, /workshop-modules\/[0-9a-f]{64}$/);
     // A placed tree can not be edited or switched.
     assert.throws(() => writeFileSync(join(tree(one), 'tools/say/says.txt'), 'edited\n'), { code: 'EACCES' });
     assert.throws(() => execFileSync('git', ['-C', tree(one), 'checkout', '-q', '--detach', two], { stdio: 'pipe' }), 'a checkout fails as a whole');
@@ -97,6 +118,7 @@ test('each move keeps a read-only tree, then points current at it; only the tree
     assert.equal(git(tree(one), 'rev-parse', 'HEAD'), one, 'HEAD stays');
     assert.equal(readFileSync(join(tree(one), 'tools/say/says.txt'), 'utf8'), 'one\n');
     const second = run(two).summary;
+    assert.deepEqual(second.modules, { ...first.modules, made: false }, 'the same locks share one install');
     assert.deepEqual(second.kept.before.place, first.place);
     assert.deepEqual(second.removed, []);
     assert.deepEqual(second.current, { link: second.current.link, was: tree(one), now: tree(two) });
@@ -145,6 +167,20 @@ test('a keeping that names another commit or is unsealed leaves current where it
   }
 });
 
+test('a tree whose check file does not import is refused before the engine is asked, and current stays', () => {
+  const { commits, broken, run, current, calls, done } = computer();
+  try {
+    assert.equal(run(commits[0]).summary.kept.commit, commits[0]);
+    const failed = run(broken);
+    assert.equal(failed.status, 1);
+    assert.match(failed.stderr, /does not import from .*, so nothing moved/);
+    assert.equal(current(), `workshop-commits/${commits[0]}`);
+    assert.equal(calls().length, 1, 'the engine was asked only for the first move');
+  } finally {
+    done();
+  }
+});
+
 test('a current that is a folder and a repository with a checkout of its own are refused before anything moves', () => {
   const { home, source, commits, run, calls, done } = computer();
   try {
@@ -163,15 +199,16 @@ test('a current that is a folder and a repository with a checkout of its own are
 });
 
 test('the arguments are one way to make the tree and a commit id', () => {
-  const local = ['--repo', '/r', '--trees', 't', '--current', 'c'];
+  const local = ['--repo', '/r', '--trees', 't', '--current', 'c', '--modules', 'm', '--check-import', 'f.mjs'];
   for (const [argv, words] of [
     [['--pin', 'p', '--commit', 'a'.repeat(40), '--at', '/x'], /--command names the engine command/],
     [['--command', 'c', '--pin', 'p', '--commit', 'abc', '--at', '/x'], /one 40-hex commit id/],
     [['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40)], /give --at COMMIT_FOLDER, or --repo/],
     [['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40), '--at', '/x', ...local, '--move-variable', 'M'], /give --at COMMIT_FOLDER, or --repo/],
     [['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40), '--at', 'relative'], /one absolute folder/],
-    [['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40), '--repo', '/r', '--trees', '../out', '--current', 'c', '--move-variable', 'M'], /relative to the home folder/],
-    [['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40), '--repo', '/r', '--trees', 't', '--move-variable', 'M'], /relative to the home folder/],
+    [['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40), '--repo', '/r', '--trees', '../out', '--current', 'c', '--modules', 'm', '--check-import', 'f', '--move-variable', 'M'], /relative to the home folder/],
+    [['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40), '--repo', '/r', '--trees', 't', '--current', 'c', '--check-import', 'f', '--move-variable', 'M'], /relative to the home folder/],
+    [['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40), '--repo', '/r', '--trees', 't', '--current', 'c', '--modules', 'm', '--move-variable', 'M'], /--check-import names one file/],
     [['--command', 'c', '--commit', 'a'.repeat(40), '--at', '/x'], /--pin names the computer/],
     [['--command', 'c', '--pin', 'p', '--commit', 'a'.repeat(40), ...local], /--move-variable names the variable/],
     [['--pin', 'p', '--pin', 'q'], /unknown or repeated argument --pin/],

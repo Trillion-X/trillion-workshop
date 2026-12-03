@@ -4,7 +4,7 @@
 // with no live place any other program can switch.
 //
 //   node move-a-workshop-place.mjs --command CLI --pin PIN --commit SHA --repo REPO --trees FOLDER --current LINK
-//                                  --move-variable NAME [--label workshop] [--packages tools]
+//                                  --modules FOLDER --check-import FILE --move-variable NAME [--label workshop] [--packages tools]
 //   node move-a-workshop-place.mjs --command CLI --pin PIN --commit SHA --at COMMIT_FOLDER [--label workshop] [--packages tools]
 //
 // CLI is the person's engine command (it runs `CLI run-an-engine-operation tools:place JSON --address @tools --pin PIN`), and
@@ -32,6 +32,15 @@
 //    it is moved aside once, by hand, in a window its owner picks. Trees under FOLDER that are neither the new one, nor the place
 //    the engine kept before (its answer's `before`), nor the one `current` named before are removed (write bits given back,
 //    then `git worktree remove`, which refuses one with changes). An answer that names no place before removes none.
+//    A tree holds no installed packages of its own (git lays out only what it tracks), and a program run from the place
+//    imports them (Dec 2 2026, 7:38 PM CST: the first read-only tree had none, and every Node run from the place failed with
+//    ERR_MODULE_NOT_FOUND). So the packages are installed once per lockfile identity, the BLAKE3 of every package-lock.json
+//    the tree tracks (each path and its bytes), into `~/MODULES/<identity>/<the lock's folder>/node_modules` with `npm ci`
+//    from the tree's own package.json and lock; trees with the same locks share one install, and trees with different locks
+//    each have their own. Each tree has a link `node_modules` beside each of its locks to that install, made before the tree
+//    is made read-only (git ignores node_modules, and these links are the only untracked entries a tree may hold). Before the
+//    engine keeps the tree, and so before `current` moves, one Node import from the tree (`--check-import`, a file of the
+//    tree) must succeed; if it fails, nothing moves. Installs no tree links to any more are removed after the trees are.
 //  - `--at COMMIT_FOLDER` (a server): the computer's row unit lays the commit out (a Workshop place unit lays it at
 //    <its state folder>/commits/<commit>, read-only to the engine), and this keeps it. The unit moves the server's `current`
 //    link itself: it runs again when the engine's kept entry changes (a path unit on that file) and points the link at the
@@ -40,12 +49,15 @@
 // was, and the summary says why. A branch or HEAD move in a Workshop place needs the ref guard's pin-move variable set to 1
 // (places.txt): this program is the pin owner's move and sets it (--move-variable) for its own git commands only.
 //
-// Prints one JSON summary: { commit, place, kept: <the engine's answer without approvals_kept>, current?, removed: [folders] }.
-import { execFileSync } from 'node:child_process';
-import { existsSync, lstatSync, readlinkSync, realpathSync, renameSync, symlinkSync, unlinkSync } from 'node:fs';
+// Prints one JSON summary: { commit, place, kept: <the engine's answer without approvals_kept>, current?, modules?: {identity, home,
+// made}, removed: [folders] }.
+import { execFileSync, spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync,
+  symlinkSync, unlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { blake3 } from '@noble/hashes/blake3.js';
 
 const COMMIT = /^[0-9a-f]{40}$/;
 const ORDINARY = text => typeof text === 'string' && text !== '' && !isAbsolute(text) &&
@@ -54,7 +66,8 @@ const refused = message => Object.assign(new Error(message), { refused: true });
 
 /** The command line as named fields; a field given twice, or one this program does not take, is refused. */
 export function readArguments(argv) {
-  const known = new Set(['command', 'pin', 'commit', 'repo', 'trees', 'current', 'at', 'label', 'packages', 'move-variable']);
+  const known = new Set(['command', 'pin', 'commit', 'repo', 'trees', 'current', 'modules', 'check-import', 'at', 'label', 'packages',
+    'move-variable']);
   const fields = {};
   for (let index = 0; index < argv.length; index += 2) {
     const name = argv[index]?.replace(/^--/, '');
@@ -63,18 +76,20 @@ export function readArguments(argv) {
     }
     fields[name] = argv[index + 1];
   }
-  const { command, pin, commit, repo, trees, current, at, label = 'workshop', packages = 'tools', 'move-variable': moveVariable } = fields;
+  const { command, pin, commit, repo, trees, current, modules, at, label = 'workshop', packages = 'tools' } = fields;
+  const { 'move-variable': moveVariable, 'check-import': checkImport } = fields;
   if (!command) throw refused('--command names the engine command that keeps the place');
   if (!pin) throw refused('--pin names the computer whose engine keeps the place');
   if (!COMMIT.test(commit ?? '')) throw refused('--commit is one 40-hex commit id');
-  const local = [repo, trees, current, moveVariable].some(field => field !== undefined);
+  const local = [repo, trees, current, modules, checkImport, moveVariable].some(field => field !== undefined);
   if ((at === undefined) === !local) throw refused('give --at COMMIT_FOLDER, or --repo REPO with --trees FOLDER and --current LINK');
   if (at !== undefined && !isAbsolute(at)) throw refused('--at is one absolute folder');
-  if (at === undefined && (!repo || !ORDINARY(trees) || !ORDINARY(current))) {
-    throw refused('--repo names a repository, and --trees and --current a folder and a link relative to the home folder');
+  if (at === undefined && (!repo || !ORDINARY(trees) || !ORDINARY(current) || !ORDINARY(modules))) {
+    throw refused('--repo names a repository, and --trees, --current and --modules two folders and a link relative to the home folder');
   }
+  if (at === undefined && !ORDINARY(checkImport)) throw refused('--check-import names one file of the tree that must import');
   if (at === undefined && !/^[A-Z_][A-Z0-9_]*$/.test(moveVariable ?? '')) throw refused('--move-variable names the variable the ref guard admits a pin move by');
-  return { command, pin, commit, repo, trees, current, at, label, packages, moveVariable };
+  return { command, pin, commit, repo, trees, current, modules, checkImport, at, label, packages, moveVariable };
 }
 
 /** git in `repo`; `move` names the ref guard's pin-move variable, set to 1 for this command only. */
@@ -94,16 +109,90 @@ const writable = (folder, yes) => {
   for (const part of partsOf(folder)) execFileSync('chmod', ['-R', yes ? 'u+w' : 'a-w', part], { stdio: ['ignore', 'pipe', 'pipe'] });
 };
 
-/** A tree is whole and untouched: at the commit, with no change and no file git does not track. */
+/** The folders (relative to the tree, '' for its top) holding a package-lock.json the tree tracks, sorted. */
+function lockFolders(folder) {
+  return git(folder, ['ls-files', '-z']).split('\0').filter(path => path === 'package-lock.json' || path.endsWith('/package-lock.json'))
+    .map(path => dirname(path) === '.' ? '' : dirname(path)).sort();
+}
+
+/** The tree's own `node_modules` links, one beside each lock: the only untracked entries a tree holds. */
+const moduleLinks = folder => lockFolders(folder).map(lock => (lock ? `${lock}/node_modules` : 'node_modules'));
+
+/** A tree is whole and untouched: at the commit, with no change and no untracked entry but its `node_modules` links. */
 function whole(folder, commit) {
   const head = git(folder, ['rev-parse', 'HEAD']);
   if (head !== commit) throw refused(`${folder} is at ${head}, not ${commit}`);
-  const changes = git(folder, ['status', '--porcelain', '--ignored']);
-  if (changes) throw refused(`${folder} has changes and is not one commit's tree: ${changes.split('\n')[0]}`);
+  const links = new Set(moduleLinks(folder).flatMap(link => [`!! ${link}`, `!! ${link}/`]));
+  const changes = git(folder, ['status', '--porcelain', '--ignored']).split('\n').filter(line => line && !links.has(line));
+  if (changes.length) throw refused(`${folder} has changes and is not one commit's tree: ${changes[0]}`);
 }
 
-/** Lay the commit out as a read-only linked checkout of `repo` at `folder`, unless it is there whole already. */
-function layOut(repo, folder, commit, move) {
+/** The lockfile identity of a tree: the BLAKE3 (hex) of each tracked package-lock.json's path and bytes, in path order. */
+function lockIdentity(folder) {
+  const hash = blake3.create();
+  for (const lock of lockFolders(folder)) {
+    const path = lock ? `${lock}/package-lock.json` : 'package-lock.json';
+    const bytes = readFileSync(join(folder, path));
+    hash.update(new TextEncoder().encode(`${path}\0${bytes.length}\0`));
+    hash.update(bytes);
+  }
+  return Buffer.from(hash.digest()).toString('hex');
+}
+
+/**
+ * The packages for `folder`'s locks, installed once per lockfile identity under `modules`: each lock's folder gets the tree's
+ * package.json and lock, then `npm ci`, all in a folder of its own that is renamed to the identity whole. Answers the install.
+ */
+function installed(folder, modules) {
+  const identity = lockIdentity(folder);
+  const home = join(modules, identity);
+  if (existsSync(home)) return { identity, home, made: false };
+  mkdirSync(modules, { recursive: true });
+  const making = mkdtempSync(join(modules, `.making-${identity.slice(0, 12)}-`));
+  for (const lock of lockFolders(folder)) {
+    const into = join(making, lock);
+    mkdirSync(into, { recursive: true });
+    for (const name of ['package.json', 'package-lock.json']) {
+      if (!existsSync(join(folder, lock, name))) throw refused(`${join(lock, name)} is missing, so its packages can not be installed`);
+      copyFileSync(join(folder, lock, name), join(into, name));
+    }
+    execFileSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: into, stdio: ['ignore', 'pipe', 'pipe'] });
+  }
+  renameSync(making, home);
+  return { identity, home, made: true };
+}
+
+/** Link each lock's `node_modules` in the tree to the install; a link there already must name it. */
+function linkModules(folder, home) {
+  for (const link of moduleLinks(folder)) {
+    const at = join(folder, link), target = join(home, link);
+    let named = null;
+    try { named = readlinkSync(at); } catch { /* none yet */ }
+    if (named === target) continue;
+    if (named !== null || existsSync(at)) throw refused(`${at} is not the link to ${target}`);
+    symlinkSync(target, at);
+  }
+}
+
+/** The install a tree's `link` names (the link's target without the link's own path), or null. */
+function installOf(tree, link) {
+  let target;
+  try { target = readlinkSync(join(tree, link)); } catch { return null; }
+  return target.endsWith(`/${link}`) ? target.slice(0, -(link.length + 1)) : null;
+}
+
+/** One Node import from the tree must succeed before anything moves. */
+function importCheck(folder, file) {
+  const ran = spawnSync(process.execPath, ['--input-type=module', '-e', 'await import(process.argv[1])', pathToFileURL(join(folder, file)).href],
+    { cwd: folder, encoding: 'utf8', timeout: 120_000 });
+  if (ran.status !== 0) throw refused(`${file} does not import from ${folder}, so nothing moved: ${(ran.stderr || '').trim().split('\n').slice(0, 3).join(' ')}`);
+}
+
+/**
+ * Lay the commit out as a read-only linked checkout of `repo` at `folder` (unless it is there whole already), with its
+ * packages installed and linked. Answers the install.
+ */
+function layOut(repo, folder, commit, move, modules) {
   if (git(repo, ['rev-parse', '--is-bare-repository']) !== 'true') {
     throw refused(`${repo} has a checkout of its own, which any program could switch; the trees come from a bare repository`);
   }
@@ -116,7 +205,15 @@ function layOut(repo, folder, commit, move) {
     git(repo, ['worktree', 'add', '-q', '--detach', folder, commit], { move });
   }
   whole(folder, commit);
-  writable(folder, false);
+  const install = installed(folder, modules);
+  writable(folder, true);
+  try {
+    linkModules(folder, install.home);
+  } finally {
+    writable(folder, false);
+  }
+  whole(folder, commit);
+  return install;
 }
 
 /** Keep the place with the engine at `pin`, and check the answer names the commit and is sealed. */
@@ -165,7 +262,7 @@ function linkedCheckouts(repo, parent) {
 }
 
 export function move(options) {
-  const { commit, repo, trees, current, at, moveVariable: move } = options;
+  const { commit, repo, trees, current, modules, checkImport, at, moveVariable: move } = options;
   if (at !== undefined) {
     const place = { at };
     return { commit, place, kept: keep(options, place), removed: [] };
@@ -174,7 +271,8 @@ export function move(options) {
   const folder = join(parent, commit);
   const link = join(homedir(), current);
   const before = linkTarget(link);
-  layOut(repo, folder, commit, move);
+  const install = layOut(repo, folder, commit, move, join(homedir(), modules));
+  importCheck(folder, checkImport);
   const place = { home: `${trees}/${commit}` };
   const kept = keep(options, place);
   pointAt(link, folder);
@@ -182,7 +280,7 @@ export function move(options) {
   // until now; an engine that names no place before (one older than `before`, or a keeping of the same place) leaves this move
   // nothing it can tell is unread, so none goes.
   const removed = [];
-  const summary = { commit, place, kept, current: { link, was: before, now: folder }, removed };
+  const summary = { commit, place, kept, current: { link, was: before, now: folder }, modules: install, removed };
   if (!kept.before) return summary;
   const real = path => (existsSync(path) ? realpathSync(path) : path);
   const stay = new Set([folder, folderOf(kept.before.place), before].filter(Boolean).map(real));
@@ -191,6 +289,14 @@ export function move(options) {
     writable(old, true);
     git(repo, ['worktree', 'remove', old], { move });
     removed.push(old);
+  }
+  // Installs that no tree links to any more go too.
+  const linked = new Set(linkedCheckouts(repo, parent).flatMap(tree => moduleLinks(tree).map(link => installOf(tree, link))).filter(Boolean));
+  for (const name of readdirSync(join(homedir(), modules))) {
+    const home = join(homedir(), modules, name);
+    if (name.startsWith('.') || linked.has(home)) continue;
+    rmSync(home, { recursive: true, force: true });
+    removed.push(home);
   }
   return summary;
 }
