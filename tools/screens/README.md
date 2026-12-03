@@ -66,3 +66,5 @@ Keep a stable page address when rebuilding an entry. Change the owning tool’s 
 
 A browser entry exports `mount(element, { answer, action })`. The host supplies
 the initial answer and the function that handles requests from this screen.
+Keep those requests in the host-provided function so the same entry works
+in both a Mac window and a standalone web app.
