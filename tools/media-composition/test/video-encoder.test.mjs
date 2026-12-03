@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const RENDER = fileURLToPath(new URL('../do-work/render-an-edit.mjs', import.meta.url));
@@ -59,4 +59,93 @@ test('a blur fill may be darkened (reframe fill_dim): the bars of a dimmed fill 
   const plain = mean(undefined, 'plain');
   const dimmed = mean(0.45, 'dim');
   assert.ok(dimmed < plain * 0.7, `dimmed bars ${dimmed} against plain ${plain}`);
+});
+
+const hasMain10 = (() => {
+  if (process.platform !== 'darwin') return false;
+  try {
+    return /\bp010le\b/.test(execFileSync('ffmpeg', ['-hide_banner', '-h', 'encoder=hevc_videotoolbox'], {
+      encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+    }));
+  } catch { return false; }
+})();
+
+test('output bit depth defaults to 8 and refuses incompatible requests', () => {
+  const folder = resolve(tempFolder('video-depth-default-'));
+  const out = join(folder, 'out.mp4');
+  const edl = edit(folder, {});
+  const run = (encode) => spawnSync(process.execPath, [
+    RENDER, '--edl', JSON.stringify({ ...edl, encode: { ...edl.encode, ...encode } }),
+    '--output', out, '--workdir', folder,
+  ], { encoding: 'utf8' });
+  const ordinary = run({});
+  assert.equal(ordinary.status, 0, ordinary.stderr);
+  assert.equal(pictureStream(out).pix_fmt, 'yuv420p');
+  for (const [encode, error] of [
+    [{ bit_depth: 12 }, /encode.bit_depth must be 8 or 10/],
+    [{ bit_depth: 10, video_encoder: 'libx264' }, /encode.bit_depth 10 requires encode.video_encoder hevc_videotoolbox/],
+    [{ bit_depth: 10, video_encoder: 'hevc_videotoolbox', deterministic: true }, /encode.deterministic off/],
+  ]) {
+    const bad = run(encode);
+    assert.notEqual(bad.status, 0);
+    assert.match(bad.stderr, error);
+  }
+});
+
+function pictureStream(file) {
+  return JSON.parse(execFileSync('ffprobe', [
+    '-v', 'error', '-select_streams', 'v:0',
+    '-show_entries', 'stream=codec_name,codec_tag_string,profile,pix_fmt,width,height,color_range,color_space,color_primaries,color_transfer',
+    '-of', 'json', file,
+  ], { encoding: 'utf8' })).streams[0];
+}
+
+test('HEVC Main 10 preserves a graded ramp through a dissolve and video overlay', {
+  skip: hasMain10 ? false : 'ffmpeg has no VideoToolbox Main 10 encoder here',
+}, () => {
+  const folder = resolve(tempFolder('video-depth-main10-'));
+  const src = join(folder, 'ramp.mov');
+  const overlay = join(folder, 'overlay.mov');
+  const out = join(folder, 'out.mp4');
+  const runFfmpeg = (...args) => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', ...args]);
+  runFfmpeg('-f', 'lavfi', '-i',
+    "nullsrc=size=1024x64:rate=24:duration=0.65,format=yuv420p10le,geq=lum='64+876*X/W':cb=512:cr=512",
+    '-c:v', 'ffv1', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', src);
+  runFfmpeg('-f', 'lavfi', '-i', 'color=c=red:s=32x24:r=24:d=0.8', '-c:v', 'qtrle', overlay);
+  const edl = {
+    encode: { width: 1024, height: 64, fps: '24', video_encoder: 'hevc_videotoolbox', bit_depth: 10, quality: 95 },
+    spine: {
+      segments: ['a', 'b'].map(id => ({
+        id, kind: 'clip', source: src, in: 0, out: 0.625, frames: 15, muted: true,
+        grade: 'format=gbrp16le', bits: 10,
+      })),
+      transitions: [{ renderer: 'xfade', type: 'fade', duration: 0.25 }],
+    },
+    video_overlays: [{ source_path: overlay, x: 0, y: 0, start: 0, end: 1 }],
+  };
+  const built = spawnSync(process.execPath, [
+    RENDER, '--edl', JSON.stringify(edl), '--output', out, '--workdir', folder,
+  ], { encoding: 'utf8' });
+  assert.equal(built.status, 0, built.stderr);
+  const info = pictureStream(out);
+  assert.equal(info.codec_name, 'hevc');
+  assert.equal(info.codec_tag_string, 'hvc1');
+  assert.equal(info.profile, 'Main 10');
+  assert.equal(info.pix_fmt, 'yuv420p10le');
+  assert.equal(info.color_range, 'tv');
+  assert.equal(info.color_space, 'bt709');
+  assert.equal(info.color_primaries, 'bt709');
+  assert.equal(info.color_transfer, 'bt709');
+  const stages = readFileSync(join(folder, 'stages.jsonl'), 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line).stage);
+  assert.ok(stages.includes('xfade fade'), `dissolve stage absent: ${stages.join(', ')}`);
+  assert.ok(stages.includes('video overlays'), `overlay stage absent: ${stages.join(', ')}`);
+  // Sample within the dissolve, below the opaque overlay. A Main 10
+  // stream fed 8-bit samples would normally have at most 256 luma codes.
+  const middle = runFfmpeg('-ss', '0.5', '-i', out, '-frames:v', '1',
+    '-vf', 'crop=1024:2:0:56', '-pix_fmt', 'yuv420p10le', '-f', 'rawvideo', '-');
+  const y = new Set(Array.from({ length: 1024 }, (_, i) => middle.readUInt16LE(i * 2)));
+  assert.ok(y.size > 320, `the decoded Main 10 ramp has ${y.size} luma codes`);
+  const patch = runFfmpeg('-ss', '0.5', '-i', out, '-frames:v', '1',
+    '-vf', 'crop=2:2:4:4', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-');
+  assert.ok(patch[0] > 180 && patch[1] < 60 && patch[2] < 60, 'the overlay actually contributes red pixels');
 });

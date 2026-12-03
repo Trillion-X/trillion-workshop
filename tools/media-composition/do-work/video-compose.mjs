@@ -178,17 +178,30 @@ const DETERMINISTIC = enc.deterministic === true;
 // preset; a deterministic render always uses libx264.
 const ENCODER = DETERMINISTIC ? 'libx264' : (enc.video_encoder ?? 'libx264');
 if (!['libx264', 'h264_videotoolbox', 'hevc_videotoolbox'].includes(ENCODER)) throw new Error(`[video.compose] encode.video_encoder ${ENCODER} is not libx264, h264_videotoolbox or hevc_videotoolbox`);
+const BIT_DEPTH = enc.bit_depth === undefined ? 8 : enc.bit_depth;
+if (BIT_DEPTH !== 8 && BIT_DEPTH !== 10)
+  throw new Error('[video.compose] encode.bit_depth must be 8 or 10');
+const MAIN10 = BIT_DEPTH === 10;
+if (MAIN10 && ENCODER !== 'hevc_videotoolbox')
+  throw new Error('[video.compose] encode.bit_depth 10 requires encode.video_encoder hevc_videotoolbox and encode.deterministic off');
+if (MAIN10 && process.platform !== 'darwin')
+  throw new Error('[video.compose] encode.bit_depth 10 requires macOS VideoToolbox HEVC Main 10 support');
+const PICTURE_FMT = MAIN10 ? 'yuv420p10le' : 'yuv420p';
+const OVERLAY_FMT = MAIN10 ? ':format=yuv420p10' : '';
+const MASK_FMT = MAIN10 ? 'gbrp10le' : 'gbrp';
 const V = ENCODER === 'libx264'
   ? ['-c:v', 'libx264', '-crf', String(CRF), '-preset', enc.preset ?? 'medium', '-pix_fmt', 'yuv420p', ...(DETERMINISTIC ? ['-threads', '1'] : [])]
-  : ['-c:v', ENCODER, '-q:v', String(enc.quality ?? 65), '-pix_fmt', 'yuv420p', ...(ENCODER === 'hevc_videotoolbox' ? ['-tag:v', 'hvc1'] : [])];
+  : ['-c:v', ENCODER, '-q:v', String(enc.quality ?? 65), '-pix_fmt', MAIN10 ? 'p010le' : 'yuv420p',
+    ...(MAIN10 ? ['-profile:v', 'main10'] : []), ...(ENCODER === 'hevc_videotoolbox' ? ['-tag:v', 'hvc1'] : [])];
 const A = ['-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', enc.audio_bitrate ?? '256k'];
 // The scaler every picture is resized to the frame with (DATA `encode.scaler`, default ffmpeg's bicubic): lanczos keeps more of a
 // source's fine detail when a crop is enlarged. One of a fixed list, so no other text reaches the filter graph.
 const SCALERS = ['bicubic', 'bilinear', 'lanczos', 'spline', 'area', 'neighbor'];
 if (enc.scaler !== undefined && !SCALERS.includes(enc.scaler)) throw new Error(`[video.compose] encode.scaler ${JSON.stringify(enc.scaler)} is not one of ${SCALERS.join(', ')}`);
 const SCALE_FLAGS = enc.scaler ? `:flags=${enc.scaler}` : '';
-const VF_NORM = `scale=${W}:${H}${SCALE_FLAGS},setsar=1,fps=${FPS},format=yuv420p`;
-const SEGMENT_COLOUR = 'scale=out_range=tv:out_color_matrix=bt709,format=yuv420p,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709';
+const normOf = format => `scale=${W}:${H}${SCALE_FLAGS},setsar=1,fps=${FPS},format=${format}`;
+const VF_NORM = normOf(PICTURE_FMT);
+const SEGMENT_COLOUR = `scale=out_range=tv:out_color_matrix=bt709,format=${PICTURE_FMT},setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709`;
 
 // `-filter_threads 1` (a global option, valid right after -y) forces single-threaded
 // filtergraph evaluation so geq/eq/blend slice threads cannot introduce per-run pixel
@@ -934,7 +947,7 @@ function buildClip(segment) {
       // split the source: one copy COVERS the canvas + heavy blur (the fill background), the other
       // CONTAINS (fits inside, sharp) and overlays centered. A single self-contained filtergraph;
       // the following comma-chained filters (VF_NORM etc.) continue from the overlay output.
-      geomEffects.push({ template: `split=2[bgsrc][fgsrc];[bgsrc]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},gblur=sigma=${round3(sigma)}${dimOf(r.fill_dim)}[bg];[fgsrc]scale=${W}:${H}:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2` });
+      geomEffects.push({ template: `split=2[bgsrc][fgsrc];[bgsrc]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},gblur=sigma=${round3(sigma)}${dimOf(r.fill_dim)}[bg];[fgsrc]scale=${W}:${H}:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2${OVERLAY_FMT}` });
     } else if (fillMode && fillMode !== 'crop') {
       geomEffects.push({ template: `scale=${W}:${H}:force_original_aspect_ratio=decrease${SCALE_FLAGS},pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=${fillMode}` });
     } else {
@@ -1038,7 +1051,7 @@ function buildClip(segment) {
   // CPU against 29.4 s; on a 10-bit ramp under a log decode and look, the largest step between neighbouring pixels was 5.7
   // codes through 8 bits and 2.6 in 16): only a recording of more than 8 bits, or of unknown depth, is carried so.
   const precise16 = typeof segment.grade === 'string' && /^format=gbrp16le(,|$)/.test(segment.grade.trim()) && !(Number(segment.bits) <= 8);
-  vParts.push(precise16 ? VF_NORM.replace(/format=yuv420p$/, 'format=gbrp16le') : VF_NORM, 'setpts=PTS-STARTPTS');
+  vParts.push(precise16 ? normOf('gbrp16le') : VF_NORM, 'setpts=PTS-STARTPTS');
 
   // ---- generic color-grade / look seam (L090: self-describing DATA, blind handler) ----
   // `grade` is an opaque ffmpeg video-filter string supplied by DATA (a STYLE row).
@@ -1868,7 +1881,7 @@ function buildClip(segment) {
     if (!silent) aParts.push(`apad=whole_dur=${exactLen}`, `atrim=end=${exactLen}`);
   }
 
-  // Every clip leaves in one colour form (limited range, bt709, yuv420p), whatever its source: clips are joined by
+  // Every clip leaves in one colour form (limited range, bt709 and the declared bit depth), whatever its source: clips are joined by
   // stream copy, so a full-range phone clip next to a limited-range one changes the joined stream's properties
   // mid-way, every later filtering pass rebuilds its graph there and drops frames (5 at one join of a 41.5 s cut), and
   // a player reads the whole cut with the first clip's range. Full-range pixels are converted, not only relabelled.
@@ -1947,7 +1960,7 @@ function buildBaseSpan(segment) {
     const windowLength = +(relEnd - relStart).toFixed(2);
     inputs.push('-i', overlay.source);
     fc += `;[${idx}:v]${VF_NORM},trim=0:${windowLength},setpts=PTS-STARTPTS+${relStart}/TB[s${idx}]`;
-    fc += `;[${cur}][s${idx}]overlay=0:0:enable='between(t,${relStart},${relEnd})'[o${idx}]`;
+    fc += `;[${cur}][s${idx}]overlay=0:0${OVERLAY_FMT}:enable='between(t,${relStart},${relEnd})'[o${idx}]`;
     cur = `o${idx}`;
   });
   // Audio: the base's own track when present; a silent track otherwise
@@ -1999,7 +2012,7 @@ function buildChapterInsert(segment) {
     const cardDuration = sub.black_card.duration ?? 3;
     ff(['-f', 'lavfi', '-t', String(cardDuration), '-i', `color=black:s=${W}x${H}:r=${FPS}`,
       '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', String(cardDuration),
-      '-vf', 'format=yuv420p', '-shortest', ...V, ...A, part('card')], `chapter ${sub.id} card`);
+      '-vf', `format=${PICTURE_FMT}`, '-shortest', ...V, ...A, part('card')], `chapter ${sub.id} card`);
     parts.push(part('card'));
   }
 
@@ -2028,7 +2041,7 @@ Dialogue: 0,0:00:00.00,0:00:${String(t.show_s ?? 11).padStart(2, '0')}.00,T,,,,,
       const titled = part('inter');
       const scrim = t.scrim_opacity ?? 0.12;
       ff(['-i', interlude, '-filter_complex',
-        `color=black@${scrim}:s=${W}x${H}:r=${FPS}:d=${t.show_s ?? 11}[scr];[0:v][scr]overlay=shortest=1[bg];[bg]ass=${assFile}${t.fontsdir ? `:fontsdir=${t.fontsdir}` : ''}[v]`,
+        `color=black@${scrim}:s=${W}x${H}:r=${FPS}:d=${t.show_s ?? 11}[scr];[0:v][scr]overlay=shortest=1${OVERLAY_FMT}[bg];[bg]ass=${assFile}${t.fontsdir ? `:fontsdir=${t.fontsdir}` : ''}[v]`,
         '-map', '[v]', '-map', '0:a', ...V, '-c:a', 'copy', titled], `chapter ${sub.id} title`);
       interlude = titled;
     }
@@ -2131,6 +2144,7 @@ function buildSplit(segment) {
     fps: FPS,
     speed,
     sources: transforms,
+    pixelFormat: PICTURE_FMT,
   });
 
   // Per-source trim: in/out seek per source (objects), else the segment-wide duration.
@@ -2618,7 +2632,7 @@ if (imageOverlays.length > 0) {
     const start = Number.isFinite(o.start) ? Math.max(0, o.start) : 0;
     const end = Number.isFinite(o.end) ? o.end : 1e9;
     const out = i === imageOverlays.length - 1 ? '[ov]' : `[b${i}]`;
-    chains.push(`[${cur}][img${i}]overlay=x=${x}:y=${y}:enable='between(t\\,${round3(start)}\\,${round3(end)})'${out}`);
+    chains.push(`[${cur}][img${i}]overlay=x=${x}:y=${y}${OVERLAY_FMT}:enable='between(t\\,${round3(start)}\\,${round3(end)})'${out}`);
     cur = `b${i}`;
   });
   ff([...inputs, '-filter_complex', chains.join(';'), '-map', '[ov]', '-map', '0:a?', ...V, '-c:a', 'copy', imaged], 'image overlays');
@@ -2697,7 +2711,7 @@ if (videoOverlays.length > 0) {
     // overlay positions a smaller layer. `all_opacity` mixes the blended result back over the base.
     chains.push(blendMode
       ? `[${cur}][${vidLabel}]blend=all_mode=${blendMode}:all_opacity=${opacity}:${gate}${out}`
-      : `[${cur}][${vidLabel}]overlay=x=${x}:y=${y}:${gate}${out}`);
+      : `[${cur}][${vidLabel}]overlay=x=${x}:y=${y}${OVERLAY_FMT}:${gate}${out}`);
     cur = `vb${i}`;
   });
   return { inputs, chains };
@@ -2764,7 +2778,7 @@ if (audioVizOverlays.length > 0) {
     // generate from the program audio, key black to transparent, apply opacity, overlay at x,y.
     chains.push(`[0:a]${viz},format=rgba,colorkey=0x000000:0.30:0.10,colorchannelmixer=aa=${opacity}[viz${i}]`);
     const out = i === audioVizOverlays.length - 1 ? '[avz]' : `[avb${i}]`;
-    chains.push(`[${cur}][viz${i}]overlay=${x}:${y}${out}`);
+    chains.push(`[${cur}][viz${i}]overlay=${x}:${y}${OVERLAY_FMT}${out}`);
     cur = `avb${i}`;
   });
   const vized = join(T, 'audioviz.mp4');
@@ -2801,7 +2815,7 @@ if (regionOverlays.length > 0) {
     const out = i === regionOverlays.length - 1 ? '[rov]' : `[rb${i}]`;
     chains.push(`[${cur}]split=2[base${i}][src${i}]`);
     chains.push(`[src${i}]crop=${rw}:${rh}:${rx}:${ry},${censor}[reg${i}]`);
-    chains.push(`[base${i}][reg${i}]overlay=x=${rx}:y=${ry}:enable='between(t\\,${round3(start)}\\,${round3(end)})'${out}`);
+    chains.push(`[base${i}][reg${i}]overlay=x=${rx}:y=${ry}${OVERLAY_FMT}:enable='between(t\\,${round3(start)}\\,${round3(end)})'${out}`);
     cur = `rb${i}`;
   });
   ff(['-i', mixed, '-filter_complex', chains.join(';'), '-map', '[rov]', '-map', '0:a?', ...V, '-c:a', 'copy', regioned], 'region overlays');
@@ -2837,9 +2851,9 @@ if (adjustmentLayers.length > 0) {
     if (o.mask_source) {
       const inputIndex=maskInputs.length/2+1;maskInputs.push('-i',o.mask_source);
       const maskStart=Number.isFinite(o.mask_start)?Math.max(0,o.mask_start):start;
-      chains.push(`[${inputIndex}:v]scale=${W}:${H},format=gbrp,setpts=PTS-STARTPTS,tpad=start_duration=${round3(maskStart)}:color=black[amask${i}]`);
-      chains.push(`[abase${i}]format=gbrp[ambase${i}]`);
-      chains.push(`[afx${i}]format=gbrp[amfx${i}]`);
+      chains.push(`[${inputIndex}:v]scale=${W}:${H},format=${MASK_FMT},setpts=PTS-STARTPTS,tpad=start_duration=${round3(maskStart)}:color=black[amask${i}]`);
+      chains.push(`[abase${i}]format=${MASK_FMT}[ambase${i}]`);
+      chains.push(`[afx${i}]format=${MASK_FMT}[amfx${i}]`);
       chains.push(`[ambase${i}][amfx${i}][amask${i}]maskedmerge=enable='gte(t\\,${round3(start)})*lt(t\\,${round3(end)})'${out}`);
     } else if (!region && Array.isArray(o.strength_keyframes) && o.strength_keyframes.length > 0) {
       const env = piecewiseExpr(o.strength_keyframes, { time: 'T', esc: false });
@@ -2848,7 +2862,7 @@ if (adjustmentLayers.length > 0) {
       const mix = `A*(1-${e})+B*${e}`;
       chains.push(`[abase${i}][afx${i}]blend=all_expr='${mix}'${out}`);
     } else {
-      chains.push(`[abase${i}][afx${i}]overlay=x=${rx}:y=${ry}:enable='gte(t\\,${round3(start)})*lt(t\\,${round3(end)})'${out}`);
+      chains.push(`[abase${i}][afx${i}]overlay=x=${rx}:y=${ry}${OVERLAY_FMT}:enable='gte(t\\,${round3(start)})*lt(t\\,${round3(end)})'${out}`);
     }
     cur = `aj${i}`;
   });
@@ -3080,13 +3094,13 @@ writeFileSync(args.get('result') ?? `${OUT}.result.json`, JSON.stringify(result)
 
 /**
  * Build the video filter graph for a split.
- * @param {{count:number, layout?:string, weights?:number[], width:number, height:number, fps:string|number, speed?:number, sources?:SourceTransform[]}} spec
+ * @param {{count:number, layout?:string, weights?:number[], width:number, height:number, fps:string|number, speed?:number, sources?:SourceTransform[], pixelFormat?:string}} spec
  * @typedef {{crop?:{w:number,h:number,x:number,y:number}, flip?:'h'|'v'|'hv', hold?:string, ramp?:string, smooth?:string, frames?:number, fit?:FitSpec, label?:LabelSpec}} SourceTransform
  * @typedef {{fill:'blur', cell:[number,number], inner:{w:number,h:number,x:number,y:number}, sigma?:number, dim?:number}} FitSpec
  * @typedef {{textfile:string, x?:number, y?:number, corner?:'tl'|'tr'|'bl'|'br', size?:number, color?:string, box?:boolean, box_color?:string, pad?:number}} LabelSpec
  * @returns {{ filter:string, videoLabel:string, cells:{w:number,h:number}[], cols?:number, rows?:number }}
  */
-export function buildSplitLayout({ count, layout = 'h', weights, width, height, fps, speed, sources }) {
+export function buildSplitLayout({ count, layout = 'h', weights, width, height, fps, speed, sources, pixelFormat = 'yuv420p' }) {
   if (!Number.isInteger(count) || count < 1) {
     throw new Error(`[split] needs at least one source (got ${count})`);
   }
@@ -3094,7 +3108,8 @@ export function buildSplitLayout({ count, layout = 'h', weights, width, height, 
     throw new Error(`[split] sources transform array must have one entry per source (${count})`);
   }
   const retime = typeof speed === 'number' && speed > 0 && speed !== 1;
-  const norm = `setsar=1,fps=${fps},format=yuv420p`;
+  const norm = `setsar=1,fps=${fps},format=${pixelFormat}`;
+  const overlayFormat = pixelFormat === 'yuv420p10le' ? ':format=yuv420p10' : '';
   const scaleLabel = (i) => `v${i}`;
   // Per-source chain for cell i scaled to (cw, ch). Order: crop (source px) → flip
   // (mirror, source px) → setpts (segment-uniform speed) → scale+norm → drawtext
@@ -3127,7 +3142,7 @@ export function buildSplitLayout({ count, layout = 'h', weights, width, height, 
     return [`[${i}:v]${parts.join(',')},split[f${i}a][f${i}b]`,
       `[f${i}a]scale=${cw}:${ch}:force_original_aspect_ratio=increase,crop=${cw}:${ch},gblur=sigma=${sigma},colorchannelmixer=rr=${dim}:gg=${dim}:bb=${dim}[f${i}fill]`,
       `[f${i}b]scale=${inner.w}:${inner.h}[f${i}whole]`,
-      `[f${i}fill][f${i}whole]overlay=${inner.x}:${inner.y},${after.join(',')}[${scaleLabel(i)}]`].join(';');
+      `[f${i}fill][f${i}whole]overlay=${inner.x}:${inner.y}${overlayFormat},${after.join(',')}[${scaleLabel(i)}]`].join(';');
   };
 
   // A single-source "split" is a full-frame cell — no stack filter at all
