@@ -424,6 +424,15 @@ class Shots(unittest.TestCase):
         self.assertEqual(media.filter_chain([{'filter': 'lut3d', 'options': {'file': '/a:b.cube'}}]), "lut3d=file='/a:b.cube'")
 
 
+class Encode(unittest.TestCase):
+    def test_assembler_keeps_a_video_bitrate_from_the_encode_rules(self):
+        req = {'rules': {'encode': {'target_bitrate': '45M', 'video_encoder': 'hevc_videotoolbox', 'bit_depth': 10}}}
+        encoded = cut.encode_of(cut.rules_of(req, (3840, 2160)))
+        self.assertEqual((encoded['target_bitrate'], encoded['video_encoder'], encoded['bit_depth']),
+                         ('45M', 'hevc_videotoolbox', 10))
+        self.assertNotIn('target_bitrate', cut.encode_of(cut.rules_of({}, (1920, 1080))))
+
+
 class VoicedRegionFilters(unittest.TestCase):
     @staticmethod
     def pictures(source, over, work, tail_pause=0):

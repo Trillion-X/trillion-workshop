@@ -174,8 +174,8 @@ const CRF = enc.crf ?? 18;
 // otherwise flakes frame/pixel checks. Boolean = zero injection surface.
 const DETERMINISTIC = enc.deterministic === true;
 // The video encoder (DATA `encode.video_encoder`, default libx264). A hardware encoder (h264_videotoolbox or hevc_videotoolbox on
-// a Mac) encodes each pass several times faster and takes its quality as `encode.quality` (1-100, default 65) instead of crf and
-// preset; a deterministic render always uses libx264.
+// a Mac) selects a bitrate target when requested or uses `encode.quality` (1-100, default 65) instead of crf and preset.
+// A deterministic render always uses libx264.
 const ENCODER = DETERMINISTIC ? 'libx264' : (enc.video_encoder ?? 'libx264');
 if (!['libx264', 'h264_videotoolbox', 'hevc_videotoolbox'].includes(ENCODER)) throw new Error(`[video.compose] encode.video_encoder ${ENCODER} is not libx264, h264_videotoolbox or hevc_videotoolbox`);
 const BIT_DEPTH = enc.bit_depth === undefined ? 8 : enc.bit_depth;
@@ -189,9 +189,17 @@ if (MAIN10 && process.platform !== 'darwin')
 const PICTURE_FMT = MAIN10 ? 'yuv420p10le' : 'yuv420p';
 const OVERLAY_FMT = MAIN10 ? ':format=yuv420p10' : '';
 const MASK_FMT = MAIN10 ? 'gbrp10le' : 'gbrp';
+const TARGET_BITRATE = enc.target_bitrate;
+if (TARGET_BITRATE !== undefined) {
+  if (ENCODER === 'libx264')
+    throw new Error('[video.compose] encode.target_bitrate requires a VideoToolbox encoder and encode.deterministic off');
+  if (!/^[1-9]\d*(?:k|M|G)?$/.test(String(TARGET_BITRATE)) || !['number', 'string'].includes(typeof TARGET_BITRATE))
+    throw new Error('[video.compose] encode.target_bitrate must be a positive bitrate in bits/s, optionally with k, M or G');
+}
+const TOOLBOX_RATE = TARGET_BITRATE === undefined ? ['-q:v', String(enc.quality ?? 65)] : ['-b:v', String(TARGET_BITRATE)];
 const V = ENCODER === 'libx264'
   ? ['-c:v', 'libx264', '-crf', String(CRF), '-preset', enc.preset ?? 'medium', '-pix_fmt', 'yuv420p', ...(DETERMINISTIC ? ['-threads', '1'] : [])]
-  : ['-c:v', ENCODER, '-q:v', String(enc.quality ?? 65), '-pix_fmt', MAIN10 ? 'p010le' : 'yuv420p',
+  : ['-c:v', ENCODER, ...TOOLBOX_RATE, '-pix_fmt', MAIN10 ? 'p010le' : 'yuv420p',
     ...(MAIN10 ? ['-profile:v', 'main10'] : []), ...(ENCODER === 'hevc_videotoolbox' ? ['-tag:v', 'hvc1'] : [])];
 const A = ['-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', enc.audio_bitrate ?? '256k'];
 // The scaler every picture is resized to the frame with (DATA `encode.scaler`, default ffmpeg's bicubic): lanczos keeps more of a

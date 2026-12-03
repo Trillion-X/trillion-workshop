@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const RENDER = fileURLToPath(new URL('../do-work/render-an-edit.mjs', import.meta.url));
@@ -85,6 +85,8 @@ test('output bit depth defaults to 8 and refuses incompatible requests', () => {
     [{ bit_depth: 12 }, /encode.bit_depth must be 8 or 10/],
     [{ bit_depth: 10, video_encoder: 'libx264' }, /encode.bit_depth 10 requires encode.video_encoder hevc_videotoolbox/],
     [{ bit_depth: 10, video_encoder: 'hevc_videotoolbox', deterministic: true }, /encode.deterministic off/],
+    [{ target_bitrate: '45M' }, /encode.target_bitrate requires a VideoToolbox encoder/],
+    [{ video_encoder: 'hevc_videotoolbox', target_bitrate: 'bad' }, /encode.target_bitrate must be a positive bitrate/],
   ]) {
     const bad = run(encode);
     assert.notEqual(bad.status, 0);
@@ -99,6 +101,51 @@ function pictureStream(file) {
     '-of', 'json', file,
   ], { encoding: 'utf8' })).streams[0];
 }
+
+test('VideoToolbox passes an explicit Main 10 bitrate to FFmpeg and preserves quality mode', {
+  skip: hasMain10 ? false : 'ffmpeg has no VideoToolbox Main 10 encoder here',
+}, () => {
+  const folder = resolve(tempFolder('video-main10-bitrate-'));
+  const ffmpeg = execFileSync('which', ['ffmpeg'], { encoding: 'utf8' }).trim();
+  const bin = join(folder, 'bin');
+  const argumentsLog = join(folder, 'ffmpeg-arguments.jsonl');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'ffmpeg'), `#!${process.execPath}
+import { appendFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+const args = process.argv.slice(2);
+appendFileSync(${JSON.stringify(argumentsLog)}, JSON.stringify(args) + String.fromCharCode(10));
+const run = spawnSync(${JSON.stringify(ffmpeg)}, args, { stdio: 'inherit' });
+process.exit(run.status ?? 1);
+`, { mode: 0o755 });
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+  const base = edit(folder, { video_encoder: 'hevc_videotoolbox', bit_depth: 10, quality: 81 });
+  for (const [name, extra, want, value, absent] of [
+    ['target', { target_bitrate: '45M' }, '-b:v', '45M', '-q:v'],
+    ['quality', {}, '-q:v', '81', '-b:v'],
+  ]) {
+    const out = join(folder, `${name}.mp4`);
+    const work = join(folder, name);
+    mkdirSync(work);
+    writeFileSync(argumentsLog, '');
+    const built = spawnSync(process.execPath, [
+      RENDER, '--edl', JSON.stringify({ ...base, encode: { ...base.encode, ...extra } }),
+      '--output', out, '--workdir', work,
+    ], { encoding: 'utf8', env });
+    assert.equal(built.status, 0, built.stderr);
+    const calls = readFileSync(argumentsLog, 'utf8').trim().split('\n').map(JSON.parse)
+      .filter(args => args.includes('hevc_videotoolbox'));
+    assert.ok(calls.length >= 1, 'the real hardware encoder was called');
+    for (const args of calls) {
+      assert.ok(args.includes(want), JSON.stringify(args));
+      assert.equal(args[args.indexOf(want) + 1], value);
+      assert.ok(!args.includes(absent), JSON.stringify(args));
+    }
+    const info = pictureStream(out);
+    assert.deepEqual([info.codec_name, info.codec_tag_string, info.profile, info.pix_fmt, info.color_space],
+      ['hevc', 'hvc1', 'Main 10', 'yuv420p10le', 'bt709']);
+  }
+});
 
 test('HEVC Main 10 preserves a graded ramp through a dissolve and video overlay', {
   skip: hasMain10 ? false : 'ffmpeg has no VideoToolbox Main 10 encoder here',
