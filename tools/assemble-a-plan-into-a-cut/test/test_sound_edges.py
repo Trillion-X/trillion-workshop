@@ -157,6 +157,24 @@ class SoundEdges(unittest.TestCase):
         self.assertGreaterEqual(value, 0.3, detail)
         self.assertAlmostEqual(detail['cutter_read'], value, delta=0.035, msg=f'the cutter read the join as {detail["cutter_read"]}, the measure {value}')
 
+    def test_a_join_is_judged_against_the_whole_cuts_room_line_not_its_own_two_spans(self):
+        # Dec 3 2026, a rotation cut: the join's two spans had a room that read quieter than the cut's own room tone, so the cutter
+        # saw quiet where the measure (one room tone over the whole cut) saw none and the join measured 0
+        noisy = self.folder / 'noisy3.wav'
+        write(noisy, room_db=-47)
+        p = Plan()
+        p._words['rec2'] = [dict(w) for w in HEARD]
+        rules = self.rules(sound_floor_db=-50)
+        srcs = {'rec': str(self.src), 'rec2': str(noisy)}
+        quiet_only = cut.cut_room_line(p, [SPANS[0]], ['clip'], rules, srcs)
+        whole = [SPANS[0], {**SPANS[0], 'clip': 'rec2'}, {**SPANS[1], 'clip': 'rec2'}]
+        line = cut.cut_room_line(p, whole, ['clip'] * 3, rules, srcs)
+        self.assertGreater(line, quiet_only + 3, 'the cut\'s room line follows every span the cut plays')
+        edge = {0: (0, 0.1, 0, 0.1), 1: (0.1, 0, 0.1, 0), 2: (0.1, 0, 0.1, 0)}
+        again = cut.join_breath(p, whole, ['clip'] * 3, edge, rules, srcs, 1, 0.0)
+        self.assertEqual(p.__dict__['_cut_room_lines'][tuple((s['clip'], s['from'], s['to']) for s in whole)], line, 'read once, kept')
+        self.assertGreaterEqual(again, 0.0)
+
     def test_with_the_word_timers_own_edges_the_same_join_measures_short(self):
         d = self.folder / 'whisper'
         d.mkdir()

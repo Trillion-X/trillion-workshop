@@ -510,16 +510,34 @@ def breath_pauses(p, segs, piece, edge, rules, srcs=None):
     return out
 
 
+def cut_room_line(p, segs, piece, rules, srcs):
+    """the level the measure step's breath check reads quiet under for this cut: room_and_quiet.room_line over the sound of every
+    recorded span the cut plays (each at the piece level, 10 ms levels), outside the words heard in them. Read once per layout."""
+    kept = [(i, sg) for i, (sg, pc) in enumerate(zip(segs, piece)) if pc == 'clip']
+    key = tuple((sg['clip'], sg['from'], sg['to']) for _, sg in kept)
+    memo = p.__dict__.setdefault('_cut_room_lines', {})
+    if key not in memo:
+        st, levels, heard, at0 = 0.01, [], [], 0.0
+        for _, sg in kept:
+            snd = p.span_sound(sg, rules, srcs[sg['clip']])
+            lv = [db + snd['gain'] for db in snd['l10']]
+            words = [w for w in p.heard_words(sg, rules, srcs[sg['clip']], 'captions') if snd['a'] <= w['start'] and w['end'] <= snd['a'] + len(lv) * st]
+            heard.extend((at0 + w['start'] - snd['a'], at0 + w['end'] - snd['a']) for w in words)
+            levels.extend(lv)
+            at0 += len(lv) * st
+        memo[key] = room_and_quiet.room_line(levels, st, heard)[0]
+    return memo[key]
+
+
 def join_breath(p, segs, piece, edge, rules, srcs, i, pause_s):
     """the breath the measure step will read at the join before segment i with pause_s of silence before it: the cut's sound
     around the join (the earlier span's to its sound tail, the pause, the next span from its sound head; a voiced line's room_after_s
     as silence after sound, a voiced line ahead as sound), each span at the piece level, read by room_and_quiet as the measure
-    reads it: the room line from the spans' levels outside their words, the quiet runs on 50 ms smoothed levels, the run holding
+    reads it: the room line of the whole cut's recorded spans outside their words (cut_room_line), the quiet runs on 50 ms smoothed levels, the run holding
     the join (else the longest within 0.25 s)"""
     st, j = 0.01, 0.0  # the measure's frame; the join (segment i's start) at 0
     reach = 1.6
     grid = [0.0] * int(round(2 * reach / st))  # power, from -reach
-    room_levels, room_heard, at0 = [], [], 0.0
 
     def lay(levels, step, src0, cut_of, lo, hi):
         for n, db in enumerate(levels):
@@ -529,19 +547,10 @@ def join_breath(p, segs, piece, edge, rules, srcs, i, pause_s):
                 if 0 <= k < len(grid):
                     grid[k] += 10 ** (db / 10)
 
-    def own_room(snd, sg):
-        nonlocal at0
-        lv = [db + snd['gain'] for db in snd['l10']]
-        words = [w for w in p.heard_words(sg, rules, srcs[sg['clip']], 'captions') if snd['a'] <= w['start'] and w['end'] <= snd['a'] + len(lv) * st]
-        room_heard.extend((at0 + w['start'] - snd['a'], at0 + w['end'] - snd['a']) for w in words)
-        room_levels.extend(lv)
-        at0 += len(lv) * st
-
     a, b = segs[i - 1], segs[i]
     if piece[i - 1] == 'clip':
         ah, at, vh, vt = edge[i - 1]
         snd = p.span_sound(a, rules, srcs[a['clip']])
-        own_room(snd, a)
         lay([db + snd['gain'] for db in snd['l10']], st, snd['a'], lambda x: x - (a['to'] + vt) - pause_s, a['to'] - reach, a['to'] + at)
     else:
         room_after = rules['voiced_line']['room_after_s']
@@ -554,14 +563,16 @@ def join_breath(p, segs, piece, edge, rules, srcs, i, pause_s):
     if piece[i] == 'clip':
         ah, at, vh, vt = edge[i]
         snd = p.span_sound(b, rules, srcs[b['clip']])
-        own_room(snd, b)
         lay([db + snd['gain'] for db in snd['l10']], st, snd['a'], lambda x: x - (b['from'] - vh), b['from'] - ah, b['from'] + reach)
     else:
         for k in range(len(grid)):
             if -reach + k * st >= 0:
                 grid[k] += 1.0
     levels = [10 * math.log10(v) if v > 1e-12 else -120.0 for v in grid]
-    line, _ = room_and_quiet.room_line(room_levels, st, room_heard)
+    # the room line is the cut's: the measure reads one room tone over the whole cut's sound outside its words, so a join is judged
+    # against that line, not the line of its two spans alone (Dec 3 2026, a rotation cut: two spans from one recording had a room
+    # near -55 dB in the cut, the cut's own tone read -61.6 dB, and a join the cutter judged at 0.33 s measured 0)
+    line = cut_room_line(p, segs, piece, rules, srcs)
     runs = room_and_quiet.quiet_runs(levels, st, line, 0.01, 0.05, -reach)
     return room_and_quiet.join_quiet(runs, j, 0.25)[0]
 
@@ -1001,10 +1012,6 @@ def build(req, plan_file, make=True):
     seg_chain = framing.segment_chains(clips, sizes, rules, lay, p.look, seg_id)
     # the colour target and the recordings graded before they came here, from the owner's rows (colour.py), never a hand list
     tone, graded, tone_why = colour.of_cut(req, p.plan, {c: p.source(c) for c in srcs})
-    # how each recording's picture is encoded (its things row's colour fact): a log recording is decoded by its own gamut
-    encodings, tone_why['encodings'] = colour.encodings_of(req, {c: p.source(c) for c in srcs})
-    by_source = {srcs[k]: e for k, e in encodings.items()}
-    clips = [{**c, **by_source[c['source']]} if c.get('shot_match') and c.get('source') in by_source else c for c in clips]
     clips = matched_shots(req, clips, ident, work, rules, {srcs[c] for c in graded}, tone, tone_why)
     took('match_shots')
     read_stills(clips, stills, work, rules, store)
