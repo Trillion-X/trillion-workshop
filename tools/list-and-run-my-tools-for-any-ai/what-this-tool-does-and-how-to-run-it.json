@@ -227,11 +227,27 @@
         "output_schema": {
           "type": "object",
           "required": [
-            "result"
+            "id",
+            "fingerprint",
+            "bytes",
+            "table",
+            "saved"
           ],
           "properties": {
-            "result": {
-              "type": "object"
+            "id": {
+              "type": "string"
+            },
+            "fingerprint": {
+              "type": "string"
+            },
+            "bytes": {
+              "type": "integer"
+            },
+            "table": {
+              "type": "string"
+            },
+            "saved": {
+              "const": true
             }
           }
         },
@@ -819,11 +835,23 @@
         },
         "output_schema": {
           "type": "object",
-          "required": [
-            "result"
+          "anyOf": [
+            {
+              "required": [
+                "listing"
+              ]
+            },
+            {
+              "required": [
+                "outcome"
+              ]
+            }
           ],
           "properties": {
-            "result": {
+            "listing": {
+              "type": "object"
+            },
+            "outcome": {
               "type": "object"
             }
           }
@@ -1371,10 +1399,10 @@
         "output_schema": {
           "type": "object",
           "required": [
-            "result"
+            "evidence"
           ],
           "properties": {
-            "result": {
+            "evidence": {
               "type": "object"
             }
           }
