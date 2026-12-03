@@ -1,3 +1,3 @@
 {
-  "public": ["do-work/tour.mjs"]
+  "public": ["do-work/tour.mjs", "do-work/tour-audience.mjs"]
 }

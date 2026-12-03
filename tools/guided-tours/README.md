@@ -9,6 +9,7 @@ A first-run tour, a feature spotlight, a replay and a quiz that routes by answer
 | File | Purpose |
 |------|---------|
 | `do-work/tour.mjs` | The mechanism, pure: `resolveBranch`, `startTour`, `advance`, `retreat`, `jump`, `restart`, `canAdvance` and `createAdvanceOps`, `selectTrigger`, `startEventForTour`, `foldTours`, `selectTourForEvent`. |
+| `do-work/tour-audience.mjs` | `audienceOf` normalizes a stored scope. `audienceMatches` checks that scope against the authenticated member and group facts supplied by the host before delivering the definition. |
 | `do-work/tours.mjs` | The command of all four tools: the verb (`step`, `may-advance`, `find`, `start-event`) is the first argument, one JSON request is on standard input, `{ result }` or `{ error }` is the last line. |
 | `what-this-tool-does-and-how-to-run-it.json` | The four tool rows. |
 | `part.json` | The pure module other tools may import. |
@@ -29,6 +30,7 @@ A first-run tour, a feature spotlight, a replay and a quiz that routes by answer
 - Nothing is remembered between calls. The caller keeps the cursor and the used-up suppression keys, in its own records.
 - No tour, step, reason or op is named here: tours are the person's own records.
 - An unknown advance op holds the step; it never pushes a person on.
+- A tour names one audience through `{ kind: 'everyone' }`, `{ kind: 'person', email }`, or `{ kind: 'group', group }`. The exact legacy `{ everyone: true }` row also means everyone. Any invalid or conflicting scope holds nobody.
 
 ## Not here
 
