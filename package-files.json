@@ -51938,7 +51938,15 @@
    "at": "/opt/run-sql-in-my-database"
   }
  ],
- "tool:read-this-computers-load": [],
+ "tool:read-this-computers-load": [
+  {
+   "package": "read-this-computers-load",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/read-this-computers-load"
+  }
+ ],
  "tool:read-time-blocks": [
   {
    "package": "calendar",

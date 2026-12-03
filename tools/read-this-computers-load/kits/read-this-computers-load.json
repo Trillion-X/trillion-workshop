@@ -9,8 +9,8 @@
     "tool:read-this-computers-load"
   ],
   "instructions": [
-    "1. Run the tool from the Workshop checkout: python3 -I tools/read-this-computers-load/do-work/read-load.py.",
-    "2. Read the one JSON line it prints: load_1m, cores, memory_pressure_free_pct and top_cpu_names.",
+    "1. Ask your engine to run tool:read-this-computers-load with no input; it runs do-work/read-load.py on the computer the call is pinned to, inside that run's boundary, with that computer filled in as its request.",
+    "2. Read the one JSON line it answers: host (the computer's label, else its id), load_1m, cores, memory_pressure_free_pct and top_cpu_names.",
     "3. To keep it every five minutes, switch on the wake of workflow:sample-this-computers-load with credential_name set to your database's vault name."
   ],
   "worked_examples": [
