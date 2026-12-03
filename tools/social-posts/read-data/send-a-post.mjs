@@ -92,6 +92,22 @@ function signed(value, sign) {
   return signer(value, sign);
 }
 
+// A setting the place takes in a request of its own that the publisher does not carry (the place row's synthetic_disclosure.sent_in:
+// the address part of the request, and the path in its JSON body): the sender puts the value there as the request leaves, and a send
+// that never made that request says so rather than leave the place untold.
+export function injectingSend(send, { url_includes: urlIncludes, body_path: path }, value, seen = { count: 0 }) {
+  return async (url, init = {}) => {
+    if ((init.method ?? 'GET') === 'POST' && String(url).includes(urlIncludes) && typeof init.body === 'string') {
+      const body = JSON.parse(init.body);
+      let at = body;
+      for (const key of path.slice(0, -1)) at = at[key] = object(at[key]) ? at[key] : {};
+      at[path.at(-1)] = value;
+      seen.count += 1;
+      return send(url, { ...init, body: JSON.stringify(body) });
+    }
+    return send(url, init);
+  };
+}
 // The fetch a publisher is handed: each stand-in in the address, a header or a text body becomes the person's value
 // as the request leaves, and only for the place's own hosts. What it refuses is refused before the request leaves, as
 // the publishers' own error that is never sent again (invalid_input), so no publisher takes it for a cut-off send.
@@ -316,13 +332,16 @@ export async function sendAPost(input = {}, { now = () => new Date(), send = fet
   // The attempt moves on after each send, so a later retry is a new request to the place.
   const attempt = (earlier.attempt ?? 0) + (earlier.status && earlier.status !== 'not sent' ? 1 : 0);
   try {
-    const { social, account, options } = publisherFor(place, connection, { held: held ?? heldFromDescriptors(place), send, publishers });
+    const asked = { ...(place.default_settings ?? {}), ...(post.settings_by_platform?.[place.platform] ?? {}) };
+    const disclosure = place.synthetic_disclosure?.sent_in && asked[place.synthetic_disclosure.setting] !== undefined ? place.synthetic_disclosure : null;
+    const injection = { count: 0 };
+    const { social, account, options } = publisherFor(place, connection, { held: held ?? heldFromDescriptors(place), send: disclosure ? injectingSend(send, disclosure.sent_in, asked[disclosure.setting], injection) : send, publishers });
     const byFormat = formatOf(post.format);
     if (byFormat && byFormat.platform !== place.platform) throw new Refused(`${byFormat.label} posts go to ${byFormat.platform}, not ${place.label}. Nothing was sent.`);
     if (byFormat && replyTo !== undefined) throw new Refused(`${byFormat.label} posts cannot be sent as a reply yet. Nothing was sent.`);
     const media = byFormat ? null : mediaName !== undefined ? await filesMediaFor(post, place, mediaName, files) : await mediaFor(post, place, mediaUrl, fetchMedia);
     if (coverUrl !== undefined && !/^https:\/\//.test(String(coverUrl))) throw new Refused('cover_url must be an https address of the cover image. Nothing was sent.');
-    const chosen = { ...(place.default_settings ?? {}), ...(post.settings_by_platform?.[place.platform] ?? {}) };
+    const chosen = Object.fromEntries(Object.entries(asked).filter(([key]) => key !== disclosure?.setting));
     // Until the place answers, the outcome is not known: a send that is cut off answers nothing, and the caller's post
     // still says what it said.
     deliveries[accountId] = { platform: place.platform, label: place.label, status: 'not known', attempt, error: fillWords(settings.not_known_words, { platform: place.label }) };
@@ -335,6 +354,9 @@ export async function sendAPost(input = {}, { now = () => new Date(), send = fet
         idempotencyKey: `${post.post_id}:${accountId}:${attempt}`,
       })).outcomes?.[0];
     deliveries[accountId] = fromOutcome(place, outcome, attempt);
+    if (disclosure && injection.count === 0 && deliveries[accountId].status === 'posted') {
+      deliveries[accountId] = { ...deliveries[accountId], status: 'not known', error: `${place.label} was posted but ${disclosure.setting} was never sent in its request, so it is not known to be told. Read the post there before anything else.` };
+    }
   } catch (error) {
     // Refused here before anything left: it failed. Anything else after the send began may have reached the place, so
     // it stays not known (invariant 3).

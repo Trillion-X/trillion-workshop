@@ -7,10 +7,11 @@ Two modes, one request shape (`mode`):
 laws   Every published line (each spoken or on-screen beat, each hook, each title and the words on a cover, after the rewrites a
        word check made) is held to every pattern row of the person's word rules that applies to the channel. A match fails the
        piece by name. A beat written new for this piece must say what the viewer gets from it (viewer_gets); a line whose only
-       purpose is to qualify or disclaim the footage is refused. When the person's judge row (rubric and calibrated examples) is
-       handed in, the answer carries judge_input: the same lines, for the one model call that judges them.
-       request = {mode: "laws", rules: [{id, pattern, says, only_channels?, skip_channels?, flags?}], channel?, beats?, hooks?,
-                  titles?, rewrites?, judge?: {rubric, examples}}
+       purpose is to qualify or disclaim the footage is refused. The person's judge row (rubric and calibrated examples) is
+       handed in and the answer carries judge_input: the same lines, for the one model call that judges them; without the row
+       nothing passes, unless without_judge is true (the laws alone).
+       request = {mode: "laws", rules: [{id, pattern, says, only_channels?, skip_channels?, flags?}], judge: {rubric, examples},
+                  channel?, beats?, hooks?, titles?, rewrites?, without_judge?}
 judge  Reads the model's verdicts for the lines the laws mode checked. Every line needs a verdict; a line judged maker_note, or a
        line with no verdict, fails the piece by name.
        request = {mode: "judge", model: (the model step's answer), lines: (the laws answer's lines)}
@@ -78,6 +79,8 @@ def laws(given):
     if not lines:
         failures.append({'where': 'the piece', 'rule': 'words-to-check', 'says': 'no published words were handed in, so nothing passes', 'match': '', 'text': ''})
     judge = given.get('judge') if isinstance(given.get('judge'), dict) else None
+    if judge is None and given.get('without_judge') is not True:
+        failures.append({'where': 'the judge row', 'rule': 'judge-row', 'says': "the person's judge row (rubric and calibrated examples) was not handed in, so no line can be judged and nothing passes; give without_judge true to check the laws alone", 'match': '', 'text': ''})
     judge_input = ({'rubric': judge.get('rubric'), 'examples': judge.get('examples'),
                     'lines': [{'id': l['id'], 'kind': l['kind'], 'text': l['text']} for l in lines]} if judge else None)
     return {'passed': not failures, 'failures': failures, 'checked': len(lines), 'rules': rule_ids, 'lines': lines,

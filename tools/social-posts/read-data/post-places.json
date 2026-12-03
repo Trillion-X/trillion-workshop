@@ -103,11 +103,18 @@
       "synthetic_disclosure": {
         "setting": "containsSyntheticMedia",
         "value": true,
-        "the_sender_sets_it": false,
+        "the_sender_sets_it": true,
         "source": {
           "kind": "hand-typed",
-          "from": "YouTube Data API v3 videos resource, status.containsSyntheticMedia; @opencoredev/social-sdk youtube.js publishTarget sends privacyStatus and selfDeclaredMadeForKids only (only cancelScheduled keeps containsSyntheticMedia)",
+          "from": "YouTube Data API v3 videos.insert status.containsSyntheticMedia; the sender puts it in the upload request body (the pinned social-sdk youtube publishTarget does not carry it)",
           "read_on": "2026-12-03"
+        },
+        "sent_in": {
+          "url_includes": "/upload/youtube/v3/videos",
+          "body_path": [
+            "status",
+            "containsSyntheticMedia"
+          ]
         }
       },
       "end_screen": {

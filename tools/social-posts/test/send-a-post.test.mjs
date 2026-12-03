@@ -509,3 +509,26 @@ test('a Files read the run was not handed the right for is refused in the no-rig
     assert.doesNotMatch(error, /Send it again shortly/);
   });
 });
+
+test('a youtube post whose settings say the cut has a generated voice carries containsSyntheticMedia in its upload request, and a post without it does not', async () => {
+  const youtubePlace = { ...places.places.find(item => item.platform === 'youtube'), synthetic_disclosure: { setting: 'containsSyntheticMedia', value: true, sent_in: { url_includes: '/upload/youtube/v3/videos', body_path: ['status', 'containsSyntheticMedia'] } } };
+  const { injectingSend } = await import('../read-data/send-a-post.mjs');
+  const seen = [];
+  const send = async (url, init) => { seen.push({ url: String(url), body: init.body }); return new Response('{}', { status: 200 }); };
+  const count = { count: 0 };
+  const wrapped = injectingSend(send, youtubePlace.synthetic_disclosure.sent_in, true, count);
+  const metadata = { snippet: { title: 't' }, status: { privacyStatus: 'public', selfDeclaredMadeForKids: false } };
+  await wrapped('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable', { method: 'POST', body: JSON.stringify(metadata) });
+  assert.deepEqual(JSON.parse(seen[0].body).status, { privacyStatus: 'public', selfDeclaredMadeForKids: false, containsSyntheticMedia: true });
+  assert.equal(count.count, 1);
+  // another request is left as it is
+  await wrapped('https://www.googleapis.com/youtube/v3/videos', { method: 'GET' });
+  await wrapped('https://upload.example/session', { method: 'PUT', body: 'bytes' });
+  assert.equal(seen[1].body, undefined);
+  assert.equal(seen[2].body, 'bytes');
+  assert.equal(count.count, 1);
+  // the place row's rule is the data: the youtube row in post-places.json names the same request and path
+  const row = places.places.find(item => item.platform === 'youtube').synthetic_disclosure;
+  assert.deepEqual(row.sent_in, youtubePlace.synthetic_disclosure.sent_in);
+  assert.equal(row.the_sender_sets_it, true);
+});

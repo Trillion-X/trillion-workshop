@@ -7,7 +7,7 @@ the viewer or is a note from the maker. One program, `do-work/check_published_wo
 
 | Mode | Request | Answer |
 |------|---------|--------|
-| `laws` | `rules` (rows `{id, pattern, says, only_channels?, skip_channels?, flags?}`), `channel?` (default `video`), `beats`, `hooks`, `titles`, `rewrites`, `judge?` (`{rubric, examples}`) | `passed`, `failures` (line, rule, what it says, the match), `problems`, `checked`, `rules`, `lines`, `judge_input` |
+| `laws` | `rules` (rows `{id, pattern, says, only_channels?, skip_channels?, flags?}`), `channel?` (default `video`), `beats`, `hooks`, `titles`, `rewrites`, `judge` (`{rubric, examples}`, required unless `without_judge` is true), `without_judge?` | `passed`, `failures` (line, rule, what it says, the match), `problems`, `checked`, `rules`, `lines`, `judge_input` |
 | `judge` | `model` (the model step's answer: `choices[0].message.content` holds `{"verdicts":[{id, verdict: teaches or maker_note, why}]}`), `lines` (the laws answer's lines) | `passed`, `failures`, `judged`, `problems` |
 
 A published line is each spoken or on-screen beat, each hook, each title and the words on a cover; a rewrite (`{id, after}`)

@@ -9,7 +9,7 @@
         "id": "tool:check-published-words",
         "label": "Check every word my piece will publish against my word rules, and the judge's verdicts on maker's notes (runs on your computer)",
         "job": "Before anything is shot or posted, make sure no published word breaks my word rules or reads as a note from the maker",
-        "description": "Two modes. mode laws holds each published line (every spoken or on-screen beat, hook, title and the words on a cover, after the rewrites a word check made) to every rule row that applies to the channel (rules: id, pattern, says, only_channels, skip_channels) and fails the piece by name on a match; a beat new in the piece must say what the viewer gets from it (viewer_gets). With judge (rubric and examples) it also answers judge_input: the very lines it checked, for one model call. mode judge reads that model's verdicts (model, the model step's answer, and lines, the laws answer's lines): every line needs a verdict, a line judged maker_note or with none fails. The rows are handed in; nothing is read from a database here. Nothing passes on silence: no rules, no lines, an unreadable pattern or unreadable verdicts each fail. Answers passed, failures, problems (one plain sentence each), and in laws mode checked, rules, lines and judge_input.",
+        "description": "Two modes. mode laws holds each published line (every spoken or on-screen beat, hook, title and the words on a cover, after the rewrites a word check made) to every rule row that applies to the channel (rules: id, pattern, says, only_channels, skip_channels) and fails the piece by name on a match; a beat new in the piece must say what the viewer gets from it (viewer_gets). With judge (rubric and examples, required) it also answers judge_input: the very lines it checked, for one model call; no judge row and no without_judge true means nothing passes. mode judge reads that model's verdicts (model, the model step's answer, and lines, the laws answer's lines): every line needs a verdict, a line judged maker_note or with none fails. The rows are handed in; nothing is read from a database here. Nothing passes on silence: no rules, no lines, an unreadable pattern or unreadable verdicts each fail. Answers passed, failures, problems (one plain sentence each), and in laws mode checked, rules, lines and judge_input.",
         "status": "active",
         "input_schema": {
           "type": "object",
@@ -57,7 +57,7 @@
             },
             "judge": {
               "type": "object",
-              "description": "laws: {rubric, examples} of the person's judge row; makes judge_input."
+              "description": "laws: {rubric, examples} of the person's judge row; makes judge_input. Required: without it nothing passes, unless without_judge is true."
             },
             "model": {
               "description": "judge: the model step's answer (its choices[0].message.content holds {\"verdicts\":[{id, verdict: teaches|maker_note, why}]})."
@@ -65,6 +65,10 @@
             "lines": {
               "type": "array",
               "description": "judge: the laws answer's lines {id, text, kind}."
+            },
+            "without_judge": {
+              "type": "boolean",
+              "description": "laws: true to check the laws alone, with no judge row."
             }
           }
         },
