@@ -1020,7 +1020,7 @@ def build(req, plan_file, make=True):
             left, top = True, devices['tag']['y']
             if s['clip'] in sound_only:
                 left = faces.away_left(reader, stills[i], rules)
-            elif s.get('label') or recreated:
+            elif s.get('label') or g.tagged(recreated):
                 left, top = g.place_recorded(src, seg_chain.get(i, chain[s['clip']]), a, dur, s.get('label'), recreated, work, f'{i:02d}')
             ev, ov = g.recorded_events(s.get('label'), recreated, dur, left, top)
             gev, gov = g.plan_graphics(s, a, src, seg_chain.get(i, chain[s['clip']]), s['clip'] in sound_only, work, f'{i:02d}')

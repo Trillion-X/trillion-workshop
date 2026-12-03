@@ -1105,6 +1105,22 @@ class World(unittest.TestCase):
         ev, _ = g.spoken_captions('timed', [dict(w, start=w['start'] + 0.5, end=w['end'] + 0.5) for w in lead_in], 2.0)
         self.assertEqual(ev[0]['at'], 0.1, 'a first word after the style\'s at leaves its at as it is')
 
+    def test_6b1_a_re_voiced_span_is_tagged_only_when_the_devices_hold_a_recreated_device(self):
+        rules = cut.rules_of({}, (640, 360))
+        req = request(self.world)
+        with_device = graphics.Graphics(req['devices'], graphics.Renderer(req['overlay_renderer'], rules), graphics.faces.FaceReader(req['face_reader']), rules)
+        ev, _ = with_device.recorded_events(None, True, 4.0, True, 10)
+        self.assertEqual([e.get('id') for e in ev], [req['devices']['recreated']['tag_id']], 'the row holds the device: the tag is drawn')
+        self.assertGreater(with_device.recorded_size(None, True)[0], 0)
+        devices = {k: v for k, v in req['devices'].items() if k != 'recreated'}
+        without = graphics.Graphics(devices, graphics.Renderer(req['overlay_renderer'], rules), graphics.faces.FaceReader(req['face_reader']), rules)
+        ev, end = without.recorded_events(None, True, 4.0, True, 10)
+        self.assertEqual(ev, [], 'the row holds no recreated device: no tag, and no error')
+        self.assertEqual(without.recorded_size(None, True), (0, 0))
+        self.assertFalse(without.tagged(True))
+        ev, _ = without.recorded_events('1', True, 4.0, True, 10)
+        self.assertEqual(ev[0]['y'] if 'y' in ev[0] else ev[0]['pos'][1], 10, 'a label sits where the tag would have been')
+
     def test_6c_a_recorded_span_is_captioned_with_its_own_words_in_a_voiced_line_style_without_the_tag(self):
         rules = cut.rules_of({}, (640, 360))
         req = request(self.world)

@@ -8,7 +8,7 @@ Device rows (DATA, README: Devices):
   tag            a one-line disclosure tag: measure {font, size, pad_em}, y, height_em, inset {left, right}, event
   label          a short label over a recorded span: text, measure, height_em, inset, gap_below_tag, at, hold_s, min_hold_s,
                  end_room_s, exit_s, events
-  recreated      the tag of a span whose voice was recreated: words, at, leaves_before_end_s
+  recreated      the tag of a span whose voice was recreated: words, at, leaves_before_end_s; absent, no re-voiced span is tagged
   recorded       the graphics over a recorded span: heights (below the tag's own), probe_room_s, tail_s, spec,
                  spec_with_plan_graphics
   voiced_line    the graphics over a voiced line: tag_at, out_before_end_s, tag_leaves_s, text_bottom_share, spec, styles {name: style}
@@ -204,8 +204,15 @@ class Graphics:
     def label_text(self, label):
         return fill(self.d['label']['text'], {'label': label})
 
+    def tagged(self, recreated):
+        """whether a span whose voice was recreated is tagged on screen: only when the devices hold a recreated device. The row is the
+        one switch: a devices row without it draws no tag on any re-voiced span (Dec 3 2026: the clone tag is a maker's note, ruled
+        off screen; disclosure is the publish step's platform flag)"""
+        return bool(recreated and self.d.get('recreated'))
+
     def recorded_size(self, label, recreated):
         """(width, height) of the side block: the recreated-voice tag and the label, stacked"""
+        recreated = self.tagged(recreated)
         widths, height = [0], 0
         if recreated:
             widths.append(measure(self.d['tag']['measure'], self.d['recreated']['words']))
@@ -218,6 +225,7 @@ class Graphics:
 
     def recorded_events(self, label, recreated, dur, left, top):
         """the label and the recreated-voice tag of one span, at the place found clear of the face"""
+        recreated = self.tagged(recreated)
         ev, end = [], 0.0
         if recreated:
             rc = self.d['recreated']
@@ -235,6 +243,7 @@ class Graphics:
 
     def place_recorded(self, src, chain, a, dur, label, recreated, work, name):
         """(left, top) of the side block of a recorded span"""
+        recreated = self.tagged(recreated)
         rec, lb = self.d['recorded'], self.d.get('label', {})
         hold = lb.get('hold_s', 0) + rec['probe_room_s']
         size = self.recorded_size(label, recreated)
