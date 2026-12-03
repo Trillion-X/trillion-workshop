@@ -5,6 +5,8 @@
 //   listTheLessonsIHold       the open courses and their lessons (id, title, video link, whether there is a transcript)
 //   readALessonIHold          one open lesson: its title, video link, passages and timed transcript (capped by most_words)
 //   searchWhatMyCoachTeaches  text search over the open lessons' titles, passages and timed transcripts, plus the published articles
+//   markALessonIHoldDone      marks one open lesson done for the learner (the one write: one row of the school's done table)
+// listTheLessonsIHold also says which lessons the learner has marked done, from the same table (settings names.done).
 // Every lesson in an answer carries `link`, its own page on the school's site, and every article its page, when the settings name
 // them (`links`, lessonLinkOf and articleLinkOf); else null.
 //
@@ -264,10 +266,23 @@ const snippetOf = (text, needle) => {
   return `${from > 0 ? '...' : ''}${flat.slice(from, to)}${to < flat.length ? '...' : ''}`;
 };
 
-/** The lessons the learner holds, each course with its video link and whether a transcript exists. */
+/**
+ * The ids of the lessons this learner has marked done, from the school's done table in the access database (settings
+ * names.done: table, email, lesson_id): keyed by the admitted verified email, never by anything the caller sends. An empty set
+ * when the school names no done table.
+ */
+async function doneLessonsOf(runs, settings, email) {
+  if (!settings.names.done) return new Set();
+  const S = schema(settings);
+  const rows = await runs.query(`SELECT ${S.C('done', 'lesson_id')} AS lesson_id FROM ${S.T('done')} WHERE lower(${S.C('done', 'email')}) = $1`, [email]);
+  return new Set(rows.map(row => row.lesson_id));
+}
+
+/** The lessons the learner holds, each course with its video link, whether a transcript exists and whether they marked it done. */
 export async function listTheLessonsIHold(input, dbs, settings) {
-  const { held } = await admit(input, dbs, settings);
+  const { email, held } = await admit(input, dbs, settings);
   const courses = await openCourses(dbs.content, held, settings);
+  const done = await doneLessonsOf(dbs.runs, settings, email);
   const lessons = courses.flatMap(course => course.lessons);
   const withSegments = await refsWithSegments(dbs.runs, settings, lessons.map(lesson => transcriptRefOf(lesson.video_url, settings)).filter(Boolean));
   return {
@@ -280,6 +295,7 @@ export async function listTheLessonsIHold(input, dbs, settings) {
         link: lesson.link,
         video_link: lesson.video_url,
         has_transcript: hasTranscript(lesson, withSegments, settings),
+        done: done.has(lesson.id),
       })),
     })),
   };
@@ -364,16 +380,37 @@ export async function searchWhatMyCoachTeaches(input, dbs, settings) {
   return { query: input.query.trim(), matches: matches.slice(0, most), truncated: matches.length > most };
 }
 
-const OPERATIONS = { listTheLessonsIHold, readALessonIHold, searchWhatMyCoachTeaches };
+/**
+ * Marks one lesson of the learner's open courses done: one row (email, lesson id) in the school's done table, for the admitted
+ * verified email only. A lesson outside the open courses is refused, and marking twice adds no second row (saved says whether one
+ * was added).
+ */
+export async function markALessonIHoldDone(input, dbs, settings) {
+  const { email, held } = await admit(input, dbs, settings);
+  if (!settings.names.done) refuse('This school does not keep which lessons are done.');
+  if (typeof input.lesson_id !== 'string' || input.lesson_id === '') refuse('Say which lesson is done.');
+  const courses = await openCourses(dbs.content, held, settings);
+  const course = courses.find(item => item.lessons.some(lesson => lesson.id === input.lesson_id));
+  if (!course) refuse('That lesson is not in your courses.');
+  const S = schema(settings);
+  const added = await dbs.runs.query(`INSERT INTO ${S.T('done')} (${S.C('done', 'email')}, ${S.C('done', 'lesson_id')}) SELECT $1, $2
+    WHERE NOT EXISTS (SELECT 1 FROM ${S.T('done')} WHERE lower(${S.C('done', 'email')}) = $1 AND ${S.C('done', 'lesson_id')} = $2)
+    ON CONFLICT DO NOTHING RETURNING 1`, [email, input.lesson_id]);
+  return { lesson_id: input.lesson_id, course_id: course.id, done: true, saved: added.length === 1 };
+}
+
+const OPERATIONS = { listTheLessonsIHold, readALessonIHold, searchWhatMyCoachTeaches, markALessonIHoldDone };
+// The one operation that writes, and the one connection it writes on; every other read is a read-only transaction.
+const WRITES = { markALessonIHoldDone: 'runs' };
 
 /**
  * Answers one operation. `dbs` maps each held connection's name (sign_ins, runs, content) to { query(text, params) → rows };
- * every read of the operation runs inside a read-only transaction on each of them.
+ * every read of the operation runs inside a read-only transaction on each of them, but the one connection a writing operation writes on (WRITES).
  */
 export async function answer(operation, input, dbs, settings) {
   if (!Object.hasOwn(OPERATIONS, operation)) throw new Error(`there is no operation ${operation}`);
   const names = Object.keys(dbs);
-  for (const name of names) await dbs[name].query('BEGIN READ ONLY');
+  for (const name of names) await dbs[name].query(WRITES[operation] === name ? 'BEGIN' : 'BEGIN READ ONLY');
   try {
     const result = await OPERATIONS[operation](input ?? {}, dbs, settings);
     for (const name of names) await dbs[name].query('COMMIT');

@@ -31,6 +31,7 @@ const names = {
   words: { table: 'lesson_words', video_id: 'video_id', n: 'n', word: 'word', start_s: 'start_s' },
   passages: { table: 'passages', id: 'id', body: 'body', collection: 'collection' },
   articles: { table: 'articles', path: 'path', title: 'title', body: 'body', published: 'published' },
+  done: { table: 'lesson_done', email: 'email', lesson_id: 'lesson_id' },
 };
 const SETTINGS = {
   issuer_url: 'https://school.example.test',
@@ -147,6 +148,8 @@ before(async () => {
   dbs.runs = await open(RUNS, ["insert into coach_settings (id, settings) values ('coach', $1)", [JSON.stringify(SETTINGS)]]);
   dbs.content = await open(CONTENT);
   live = await settingsOf(dbs.runs, 'coach_settings');
+  await dbs.runs.query(`create table ${T('done')} (${C('done', 'email')} text not null, ${C('done', 'lesson_id')} text not null,
+    done_at timestamptz not null default now(), primary key (${C('done', 'email')}, ${C('done', 'lesson_id')}))`);
 });
 
 const caller = sub => `${issuerTag(SETTINGS.issuer_url)}_${sub}`;
@@ -267,19 +270,19 @@ test('the most_words cap cuts the transcript at a whole line, and says so', asyn
   assert.equal(none.truncated, true);
 });
 
-test('an operation that is not one of the three is refused', async () => {
+test('an operation that is not one of the four is refused', async () => {
   await assert.rejects(answer('dropEverything', { grant_person: caller('learner-a') }, dbs, live), /there is no operation dropEverything/);
 });
 
-test('each row mounts the three held connections under the names the code fixes, and runs one of the three operations', () => {
+test('each row mounts the three held connections under the names the code fixes, and runs one of the four operations', () => {
   const expected = Object.fromEntries(Object.values(HELD_CONNECTIONS).map(({ fd, held_name }) => [fd, held_name]));
   assert.deepEqual(expected, { 3: 'coach-sign-ins-connection', 4: 'coach-access-connection', 5: 'coach-lessons-connection' });
   const tools = rows.records.map(record => record.payload);
-  assert.equal(tools.length, 3);
+  assert.equal(tools.length, 4);
   for (const tool of tools) {
     const mounts = Object.fromEntries(tool.invoke.key.map(mount => [mount.fd, mount.secret_name]));
     assert.deepEqual(mounts, expected, `${tool.id} mounts the connections the code names`);
-    assert.ok(tool.invoke.run.at(-1).match(/^(listTheLessonsIHold|readALessonIHold|searchWhatMyCoachTeaches)$/), `${tool.id} names its operation`);
+    assert.ok(tool.invoke.run.at(-1).match(/^(listTheLessonsIHold|readALessonIHold|searchWhatMyCoachTeaches|markALessonIHoldDone)$/), `${tool.id} names its operation`);
     assert.ok(!tool.invoke.run.some(part => part.endsWith('.json')), `${tool.id} reads no settings file: the settings are the school's row`);
     assert.ok(Object.hasOwn(tool.invoke.packages ?? {}, 'pg'), `${tool.id} ships pg with its pinned tarball`);
   }
@@ -312,4 +315,41 @@ test('with the school links named, every lesson answer carries its own address b
   assert.ok(listed.courses[0].lessons.every(lesson => lesson.link.startsWith('https://school.example.test/members/courses/course-alpha-page/')));
   const plain = await ask('searchWhatMyCoachTeaches', { grant_person: caller('learner-a'), query: 'grip' });
   assert.ok(plain.matches.every(match => match.link === null), 'a school that names no links gives none');
+});
+
+const doneRows = async () => (await dbs.runs.query('SELECT email, lesson_id FROM lesson_done ORDER BY email, lesson_id')).map(row => `${row.email} ${row.lesson_id}`);
+
+test('a learner marks a lesson they hold done, once, and the list says so; the row is theirs whatever the input names', async () => {
+  const before = await ask('listTheLessonsIHold', { grant_person: caller('learner-a') });
+  assert.ok(before.courses[0].lessons.every(lesson => lesson.done === false));
+  // An AI that names another person, or another email, still marks only for the admitted caller.
+  const first = await ask('markALessonIHoldDone', { grant_person: caller('learner-a'), lesson_id: 'l-1', person: 'learner-b', email: 'learner-b@example.test' });
+  assert.deepEqual(first, { lesson_id: 'l-1', course_id: 'course-alpha', done: true, saved: true });
+  const again = await ask('markALessonIHoldDone', { grant_person: caller('learner-a'), lesson_id: 'l-1' });
+  assert.equal(again.saved, false, 'marking twice adds no second row');
+  assert.deepEqual(await doneRows(), ['learner-a@example.test l-1']);
+  const after = await ask('listTheLessonsIHold', { grant_person: caller('learner-a') });
+  assert.deepEqual(after.courses[0].lessons.filter(lesson => lesson.done).map(lesson => lesson.lesson_id), ['l-1']);
+});
+
+test('one member can neither read nor write another member\'s done lessons', async () => {
+  // B sees none of A's marks: B's list holds only B's course, and no lesson of it is done.
+  const b = await ask('listTheLessonsIHold', { grant_person: caller('learner-b') });
+  assert.deepEqual(b.courses.map(course => course.course_id), ['course-beta']);
+  assert.ok(b.courses.flatMap(course => course.lessons).every(lesson => lesson.done === false));
+  // B cannot mark A's lesson, a lapsed or unpaid learner cannot mark at all, and a foreign issuer cannot either.
+  await refusal(ask('markALessonIHoldDone', { grant_person: caller('learner-b'), lesson_id: 'l-2' }), /not in your courses/);
+  await refusal(ask('markALessonIHoldDone', { grant_person: caller('learner-e'), lesson_id: 'l-2' }), /not given you the AI coach/);
+  await refusal(ask('markALessonIHoldDone', { grant_person: caller('learner-d'), lesson_id: 'l-2' }), /not given you the AI coach/);
+  await refusal(ask('markALessonIHoldDone', { grant_person: `${issuerTag('https://other.example.test')}_learner-a`, lesson_id: 'l-2' }), /not from this school/);
+  await refusal(ask('markALessonIHoldDone', { grant_person: caller('learner-a') }), /Say which lesson is done/);
+  assert.ok((await doneRows()).every(row => row.startsWith('learner-a@example.test ')), 'no refused mark left a row');
+});
+
+test('a school that names no done table keeps no marks and says so', async () => {
+  const { done, ...rest } = live.names;
+  const none = { ...live, names: rest };
+  await refusal(ask('markALessonIHoldDone', { grant_person: caller('learner-a'), lesson_id: 'l-2' }, none), /does not keep which lessons are done/);
+  const listed = await ask('listTheLessonsIHold', { grant_person: caller('learner-a') }, none);
+  assert.ok(listed.courses[0].lessons.every(lesson => lesson.done === false));
 });

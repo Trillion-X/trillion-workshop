@@ -1,0 +1,28 @@
+{
+  "start_here": "Say to your AI: \"Mark lesson-1 done in my courses.\" It marks that lesson done for you alone, once, and your list of lessons then shows it done.",
+  "no_lists_because": "The done mark is one row of the school's own done table, written through the engine for the learner who holds the course; the person keeps no list of their own for this job.",
+  "lists": [],
+  "workflows": [],
+  "tools": ["tool:mark-a-lesson-i-hold-done", "tool:list-the-lessons-i-hold"],
+  "instructions": [
+    "1. Give your AI the engine connection it already uses for your account; the school's coach must be set up for the school first.",
+    "2. Say \"List the lessons I hold in my courses.\" to find a lesson's id (tool:list-the-lessons-i-hold).",
+    "3. Say \"Mark lesson-1 done in my courses.\" The answer says done, and saved is false when it was already marked."
+  ],
+  "worked_examples": [
+    {
+      "title": "A learner marks a lesson they hold done",
+      "ask": "Mark lesson-1 done in my courses.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "address": "@tools",
+          "method": "tools:run",
+          "input": { "tool": "tool:mark-a-lesson-i-hold-done", "input": { "lesson_id": "lesson-1" } }
+        }
+      },
+      "hands_back": "lesson-1 of course-alpha is done; saved true. Asked again: saved false, no second mark."
+    }
+  ]
+}
