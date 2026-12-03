@@ -213,3 +213,29 @@ test('a picture of this same site and a fenced block keep their form in the body
   assert.match(markdown, /```\n\{ "a": \[1\] \}\n```/);
   assert.throws(() => sectionsToMarkdown([{ kind: 'image', src: '//evil.example/x.png', alt: '' }]));
 });
+
+test('publishes a semantic Markdown table with proof links and escaped content', () => {
+  const input = inputFor({ name: 'Cedar Field Lab', origin: 'https://cedar.invalid' });
+  const doc = input.source.documents[0];
+  delete doc.sections;
+  doc.bodyMarkdown = [
+    '## What I checked',
+    '',
+    '| Provider | Proof |',
+    '| --- | ---: |',
+    '| Cedar | [Course](https://sources.invalid/course) |',
+    '| Unlisted | [Unsafe](javascript:alert(1)) |',
+    '| Held | <script>example()</script> |',
+    '| Image | ![Evidence](https://sources.invalid/image.jpg) |',
+    '',
+    'Methodology follows.',
+  ].join('\n');
+  const { html, bodyMarkdown } = prepareContentForDiscovery(input).outputs.documents[0];
+  assert.match(html, /<table\b[^>]*><thead><tr><th>Provider<\/th><th data-align="right">Proof<\/th>/);
+  assert.match(html, /<tbody><tr><td>Cedar<\/td><td data-align="right"><a[^>]*href="https:\/\/sources.invalid\/course">Course<\/a>/);
+  assert.match(html, /<\/table>[\s\S]*<p>Methodology follows\.<\/p>/);
+  assert.doesNotMatch(html, /href="javascript:|<script>example|<img[^>]*sources\.invalid/);
+  assert.match(bodyMarkdown, /\| Cedar \| \[Course\]\(https:\/\/sources.invalid\/course\) \|/);
+  doc.bodyMarkdown = doc.bodyMarkdown.replace('https://sources.invalid/course', '/Users/example/private.csv');
+  assert.throws(() => prepareContentForDiscovery(input), /table Markdown cannot contain a private local path/);
+});

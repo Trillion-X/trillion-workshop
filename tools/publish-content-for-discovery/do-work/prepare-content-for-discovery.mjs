@@ -1,6 +1,7 @@
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { renderRecordPublicationProjection } from '../../export-documents-to-files/do-work/public-page-projection.mjs';
 import { completeServedHtml } from '../../ai-readiness/do-work/complete-served-html.mjs';
+import { markdownBlocks, markdownHtml } from '../../ui/show/document-page/document-page-html.mjs';
 
 const PLACEHOLDER_VERSIONS = new Set(['pending', 'unknown', 'unversioned', 'unversioned-source', 'placeholder', 'fake', 'todo', 'process-session:pending']);
 const LT = String.fromCharCode(60);
@@ -102,7 +103,7 @@ function plainMarkdownInline(markdown) {
     .replace(/\s+/g, ' ').trim();
 }
 
-/** Parses Markdown source into safe text-only blocks; raw HTML is stripped and links become visible text + URL. */
+/** Parses Markdown source into safe blocks. Tables keep their links for the shared Markdown renderer. */
 export function sectionsFromMarkdown(markdown) {
   if (typeof markdown !== 'string') throw new TypeError('Markdown body must be a string.');
   const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
@@ -114,7 +115,8 @@ export function sectionsFromMarkdown(markdown) {
   const flushParagraph = () => { if (paragraph.length) { const text = plainMarkdownInline(paragraph.join(' ')); if (text) result.push({ kind: 'paragraph', text }); paragraph = []; } };
   const flushQuote = () => { if (quote.length) { const text = plainMarkdownInline(quote.join(' ')); if (text) result.push({ kind: 'quote', text }); quote = []; } };
   const flushList = () => { if (list.length) { const items = list.map(plainMarkdownInline).filter(Boolean); if (items.length) result.push({ kind: 'list', items }); list = []; } };
-  for (const line of lines) {
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
     // A fenced block keeps its lines as written; it is code, never paragraph prose.
     if (/^\s*(```|~~~)/.test(line)) {
       flushParagraph(); flushQuote(); flushList();
@@ -127,6 +129,17 @@ export function sectionsFromMarkdown(markdown) {
     // stays its alt text, so the projection never points a reader at another site's file.
     const picture = line.match(/^\s*!\[([^\]]*)\]\((\/(?!\/)[A-Za-z0-9._~\/-]+)\)\s*$/);
     if (picture) { flushParagraph(); flushQuote(); flushList(); result.push({ kind: 'image', src: picture[2], alt: plainMarkdownInline(picture[1]) }); continue; }
+    if (line.includes('|') && lines[index + 1]?.includes('|')) {
+      const [table] = markdownBlocks(lines.slice(index, index + 2).join('\n'));
+      if (table?.kind === 'table') {
+        flushParagraph(); flushQuote(); flushList();
+        let end = index + 2;
+        while (lines[end]?.includes('|')) end += 1;
+        result.push({ kind: 'table', markdown: lines.slice(index, end).join('\n') });
+        index = end - 1;
+        continue;
+      }
+    }
     const heading = line.match(/^\s*(#{1,6})\s+(.+?)\s*#*\s*$/);
     const quoteLine = line.match(/^\s*>\s?(.*)$/);
     const listLine = line.match(/^\s*(?:[-+*]|\d+[.)])\s+(.+)$/);
@@ -168,6 +181,7 @@ export function sectionsToMarkdown(sections) {
       return section.items.map(item => `- ${markdownEscape(requiredText(item, 'list item'))}`).join('\n');
     }
     if (section.kind === 'image') return `![${markdownEscape(section.alt ?? '')}](${sitePicturePath(section.src)})`;
+    if (section.kind === 'table') return tableMarkdown(section.markdown);
     if (section.kind === 'code') return `\`\`\`\n${String(requiredText(section.text, 'code text')).replaceAll('```', '\'\'\'')}\n\`\`\``;
     throw new TypeError(`Unsupported section kind: ${section.kind}`);
   }).join('\n\n');
@@ -228,6 +242,15 @@ function normalizeSnapshot(input) {
   return { origin, trailingSlash, site: { name: publicText(input.site.name, 'site.name'), language: requiredText(input.site.language, 'site.language') }, sourceRef, sourceVersion, observedAt, requestedCursor, complete: source.complete, nextCursor: source.nextCursor ?? null, docs, routeByRef };
 }
 
+function tableMarkdown(value) {
+  const markdown = publicText(value, 'table Markdown').replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1');
+  const blocks = markdownBlocks(markdown);
+  if (blocks.length !== 1 || blocks[0].kind !== 'table') {
+    throw new TypeError('A table section must contain one Markdown table.');
+  }
+  return markdown;
+}
+
 function safeSections(sections) {
   const semantic = sections.map(section => {
     if (!isObject(section)) throw new TypeError('Document sections must be objects.');
@@ -244,12 +267,15 @@ function safeSections(sections) {
     }
     if (section.kind === 'image') return { kind: 'image', src: sitePicturePath(section.src), alt: typeof section.alt === 'string' ? section.alt : '' };
     if (section.kind === 'code') return { kind: 'code', text: requiredText(section.text, 'code text') };
+    if (section.kind === 'table') return { kind: 'table', markdown: tableMarkdown(section.markdown) };
     throw new TypeError(`Unsupported section kind: ${section.kind}`);
   });
   const materializedValues = { sections: semantic.map(section => section.kind === 'list' ? section.items : []) };
-  const operations = semantic.map((section, index) => section.kind === 'list'
-    ? { operation: 'list', items: { from: 'materialized_values', path: `sections.${index}` } }
-    : { operation: section.kind === 'heading' ? 'heading' : section.kind === 'quote' ? 'quote' : 'paragraph', text: section.kind === 'image' ? section.alt || 'Picture' : section.text });
+  const operations = semantic.map((section, index) => {
+    if (section.kind === 'list') return { operation: 'list', items: { from: 'materialized_values', path: `sections.${index}` } };
+    if (section.kind === 'table') return { operation: 'prose', html: markdownHtml(section.markdown) };
+    return { operation: section.kind === 'heading' ? 'heading' : section.kind === 'quote' ? 'quote' : 'paragraph', text: section.kind === 'image' ? section.alt || 'Picture' : section.text };
+  });
   return { semantic, operations, materializedValues };
 }
 

@@ -264,6 +264,25 @@
             { "package": "content-identity", "paths": ["read-data"], "at": "/opt/content-identity" },
             { "package": "export-documents-to-files", "paths": ["do-work/public-page-projection.mjs", "do-work/render-public-page.mjs"], "at": "/opt/export-documents-to-files" },
             { "package": "ai-readiness", "paths": ["do-work", "read-data"], "at": "/opt/ai-readiness" },
+            { "package": "ui", "paths": [
+              "show/button/button-variants.mjs",
+              "show/document-page",
+              "show/layer-diagram/graph-contract.json",
+              "show/layer-diagram/graph-contract.mjs",
+              "show/layer-diagram/layer-diagram.mjs",
+              "show/safe-error-card/sanitize-error-text.ts",
+              "show/server-rendered-page/escape-html.mjs",
+              "show/server-rendered-page/safe-href.mjs",
+              "show/share-row/share-row-html.mjs",
+              "show/share-row/share-row.json",
+              "show/site-footer/site-footer-look.mjs",
+              "show/site-nav/site-nav-look.mjs",
+              "show/source-citation/cited-passage-card.mjs"
+            ], "at": "/opt/ui" },
+            { "package": "live-namespace", "paths": ["do-work/blake3.mjs"], "at": "/opt/live-namespace" },
+            { "packages": ["node_modules/class-variance-authority"], "paths": ["package.json", "dist/index.mjs"], "at": "/opt/node_modules/class-variance-authority" },
+            { "packages": ["node_modules/clsx"], "paths": ["package.json", "dist/clsx.mjs"], "at": "/opt/node_modules/clsx" },
+            { "packages": ["node_modules/tailwind-merge"], "paths": ["package.json", "dist/bundle-mjs.mjs"], "at": "/opt/node_modules/tailwind-merge" },
             { "packages": ["node_modules/@noble/hashes"], "paths": ["package.json", "blake3.js", "blake2.js", "_blake.js", "_md.js", "_u64.js", "utils.js"], "at": "/opt/node_modules/@noble/hashes" }
           ] }
         },
