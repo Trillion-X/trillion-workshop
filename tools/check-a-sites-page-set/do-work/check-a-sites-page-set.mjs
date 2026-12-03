@@ -78,7 +78,7 @@ const sitemapLinks = (text) => [...text.matchAll(LOC)].map((match) => match[1]);
 // Match start tags while consuming comments and raw-text elements whole. Quoted attribute values can contain >.
 const TAG = /<!--[\s\S]*?-->|<(script|style|textarea|title)\b(?:[^"'<>]|"[^"]*"|'[^']*')*>[\s\S]*?<\/\1\s*>|<([a-z][\w:-]*)\b((?:[^"'<>]|"[^"]*"|'[^']*')*)>/gi;
 const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
-const BUTTON_CLASS = /(?:^|[-_])(btn|button|cta)(?:$|[-_])/i;
+const BUTTON_CLASS = /(?:^|[-_])(btn|button)(?:$|[-_])/i;
 const isHtml = (answer) => /^\s*(?:text\/html|application\/xhtml\+xml)\b/i.test(answer.type ?? '');
 const attributesOf = (attributes) => new Map([...attributes.matchAll(ATTRIBUTE)].map(([, key, double, single, plain]) => [key.toLowerCase(), double ?? single ?? plain ?? '']));
 

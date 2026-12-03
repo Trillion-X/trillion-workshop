@@ -52,7 +52,7 @@ test('the check names each missing page, footer link and sitemap entry, counting
 });
 
 test('shared chrome checks every unique local sitemap page and live example as real HTML elements', async () => {
-  const shared = '<header data-site-nav="">Site</header><footer data-site-footer>Site</footer>';
+  const shared = '<header data-site-nav="">Site</header><footer data-site-footer><a class="site-footer__cta" href="/join">Join</a></footer>';
   const html = (text) => ({ status: 200, type: 'text/html; charset=utf-8', text });
   const pages = new Map([
     ['/', html(`${shared}<a class="cta" data-button-face="primary" href="/join">Join</a>`)],
