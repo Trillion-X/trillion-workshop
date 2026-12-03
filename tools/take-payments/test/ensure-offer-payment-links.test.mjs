@@ -482,7 +482,8 @@ test('prices only: one price per option on the offer\'s own product, a dry run w
   assert.deepEqual(dry.prices.map(price => [price.price_option_id, price.held]), [['price:school:monthly', false], ['price:school:lifetime', false]]);
   assert.equal(state.prices.length + state.products.length, 0, 'a dry run makes nothing');
   const made = await ensureOfferPrices({ offers: school, owner: 'school-a', send, apply: true });
-  assert.equal(state.products.length, 2, 'with no product named, each new price brings its own product');
+  assert.equal(state.products.length, 1, 'with no product named, the offer gets one product and every option of it sells on it');
+  assert.equal(new Set(state.prices.map(price => price.product)).size, 1);
   const monthly = state.prices.find(price => price.lookup_key === 'price:school:monthly');
   assert.equal(monthly.unit_amount, 24900);
   assert.equal(monthly.recurring.interval, 'month', "a 'recurring' option is a repeating price");
@@ -495,7 +496,7 @@ test('prices only: one price per option on the offer\'s own product, a dry run w
   const named = [{ ...school[0], price_options: [...school[0].price_options.map(option => ({ ...option, provider_product_ref: 'prod_kept' })), { id: 'price:school:yearly', amount_cents: 249900, currency: 'usd', payment_timing: 'recurring', interval: 'year' }] }];
   await ensureOfferPrices({ offers: named, owner: 'school-a', send, apply: true });
   assert.equal(state.prices.find(price => price.lookup_key === 'price:school:yearly').product, 'prod_kept');
-  assert.equal(state.products.length, 2, 'no new product for an offer that already names one');
+  assert.equal(state.products.length, 1, 'no new product for an offer that already names one');
   const split = [{ ...school[0], price_options: [{ ...school[0].price_options[0], provider_product_ref: 'prod_a' }, { ...school[0].price_options[1], provider_product_ref: 'prod_b' }] }];
   await assert.rejects(ensureOfferPrices({ offers: split, owner: 'school-a', send: async () => ({ data: [] }), apply: true }), /more than one provider product/);
 });

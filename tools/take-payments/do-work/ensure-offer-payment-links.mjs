@@ -82,7 +82,7 @@ export function pricedOptions(offers) {
   return options;
 }
 
-async function ensurePrice(send, owner, { offer, option, recurring }) {
+async function ensurePrice(send, owner, { offer, option, recurring }, productRef = productRefOf(offer)) {
   const found = (await call(send, 'operation:find-prices', { lookup_keys: [option.id], active: true, limit: 1, expand: ['data.product'] })).data?.[0];
   if (found && found.unit_amount === option.amount_cents && found.currency === option.currency.toLowerCase()
     && (found.recurring?.interval ?? null) === (recurring ? option.interval : null)) {
@@ -95,7 +95,7 @@ async function ensurePrice(send, owner, { offer, option, recurring }) {
   }
   // A changed amount gets a new price that takes the lookup key over; buyers already paying keep their old price. The
   // price goes on the product the offer already has (a sibling option's `provider_product_ref`), else on a new one.
-  const product = productRefOf(offer) ?? (await call(send, 'operation:create-product', { name: offer.label, description: offer.summary || undefined, metadata: { owner, offer_id: offer.id } })).id;
+  const product = productRef ?? (await call(send, 'operation:create-product', { name: offer.label, description: offer.summary || undefined, metadata: { owner, offer_id: offer.id } })).id;
   return call(send, 'operation:create-price', {
     product,
     unit_amount: option.amount_cents,
@@ -124,6 +124,8 @@ export async function ensureOfferPrices({ offers, owner, send, apply = false }) 
   if (typeof owner !== 'string' || !owner) throw new Error('owner names whose Stripe objects these are.');
   if (typeof send !== 'function') throw new Error('send delivers one built request and returns its decoded reply.');
   const prices = [];
+  // The product each offer's prices go on: the one its options name, else the one this run made for its first price.
+  const productOf = new Map();
   for (const priced of pricedOptions(offers)) {
     const { offer, option, recurring } = priced;
     const found = (await call(send, 'operation:find-prices', { lookup_keys: [option.id], active: true, limit: 1 })).data?.[0];
@@ -133,8 +135,9 @@ export async function ensureOfferPrices({ offers, owner, send, apply = false }) 
       prices.push({ offer_id: offer.id, price_option_id: option.id, amount_cents: option.amount_cents, interval: recurring ? option.interval : null, held: Boolean(same), ...(same ? { provider_price_ref: found.id, provider_product_ref: found.product } : {}) });
       continue;
     }
-    const price = same ? found : await ensurePrice(send, owner, priced);
+    const price = same ? found : await ensurePrice(send, owner, priced, productRefOf(offer) ?? productOf.get(offer.id) ?? null);
     const product = typeof price.product === 'string' ? price.product : price.product?.id;
+    if (product && !productOf.has(offer.id)) productOf.set(offer.id, product);
     if (price.unit_amount !== option.amount_cents) throw new Error(`Stripe holds ${price.id} at ${price.unit_amount}, not the row's ${option.amount_cents}.`);
     prices.push({ offer_id: offer.id, price_option_id: option.id, amount_cents: option.amount_cents, interval: recurring ? option.interval : null, held: true, provider_price_ref: price.id, provider_product_ref: product });
   }
