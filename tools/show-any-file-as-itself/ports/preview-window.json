@@ -1,0 +1,74 @@
+{
+ "schema": "reference-adaptation-contract/reference-grounded-adaptation",
+ "id": "REF-SHOW-ANY-FILE-PREVIEW-WINDOW",
+ "status": "ADAPTED",
+ "directive": {
+  "thread_id": "lesson-cite lane, Dec 3 2026: the cited lesson's preview gate on the server",
+  "message_multihash": "1f:d0e073b275ea990f7ccfb177e8b9d950739ba4b8ee6a370824bae5706be8cabf",
+  "quote": "The gate must be enforced on the SERVER. Past 15 s, the media URL a visitor without access can get must not serve more than the preview window. A client blur alone is not acceptable."
+ },
+ "mode": "NO_PRIOR_OWNER",
+ "job": "serve only the byte ranges of a recording that play a preview window of its seconds, and refuse every other range on the server",
+ "sources": [],
+ "targets": [
+  { "path": "tools/show-any-file-as-itself/read-data/preview-window.mjs" },
+  { "path": "tools/show-any-file-as-itself/do-work/serve-a-preview-window.mjs" }
+ ],
+ "preserve": [],
+ "allowed_deltas": [],
+ "banned_substitutions": [
+  "a pre-cut copy of the preview",
+  "a limit the player keeps while the address still answers every byte"
+ ],
+ "baseline": {},
+ "distinct_from": [
+  {
+   "repository": "trillion-workshop",
+   "path": "tools/live-namespace/do-work/audio-only.mjs",
+   "why": "reads a recording's sound chunks to make a sound-only file for word timing; it maps no time to bytes and gates nothing"
+  },
+  {
+   "repository": "trillion-workshop",
+   "path": "tools/live-namespace/do-work/files-stream.mjs",
+   "why": "a local stream server that reads a Files identity by range for the owner's own tools; every byte is open to its caller"
+  },
+  {
+   "repository": "trillion-workshop",
+   "path": "tools/paid-access/",
+   "why": "decides whether a buyer may open a whole paid file and seals it; it has no partial window of a recording's time"
+  },
+  {
+   "repository": "trillion-workshop",
+   "path": "tools/media-playback/show/MediaPlaybackSurface.tsx",
+   "why": "the player's previewLimitSeconds stops playback in the page; the address it plays still answers every byte, which is the gap this closes"
+  },
+  {
+   "repository": "trillion-workshop",
+   "path": "tools/ui/show/source-citation/CitedVideo.tsx",
+   "why": "the card that plays a cited preview; it plays the address this module gates and draws the lock"
+  }
+ ],
+ "proof": {
+  "search": {
+   "phrasings": [
+    "serve only the byte ranges of a recording that play a preview window of its seconds, and refuse every other range on the server",
+    "preview window of a recording",
+    "gate a recording's byte ranges to a preview"
+   ],
+   "capability_rows": [],
+   "code_patterns": [
+    "previewWindowOf",
+    "windowedRange",
+    "recordingRangeAnswer",
+    "recordingIndexOf"
+   ],
+   "repositories": [
+    { "repository": "trillion-workshop", "commit": "d0c9914b1a4ff3341e3030cd248bd0768b61f4b9" },
+    { "repository": "bitfield-packages", "commit": "d926b7adb8ca24159ee64f47e7d9cae254f5b641" }
+   ]
+  },
+  "test_refs": [
+   "tools/show-any-file-as-itself/test/preview-window.test.mjs"
+  ]
+ }
+}

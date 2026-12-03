@@ -11159,6 +11159,7 @@
    "package": "show-any-file-as-itself",
    "paths": [
     "do-work",
+    "read-data/preview-window.mjs",
     "show/classify-file-content.ts"
    ],
    "at": "/opt/show-any-file-as-itself"
