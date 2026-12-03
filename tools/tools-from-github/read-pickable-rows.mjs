@@ -8,6 +8,10 @@
 //
 //     node tools/tools-from-github/read-pickable-rows.mjs            prints the rows as JSON (read from GitHub now)
 //     node tools/tools-from-github/read-pickable-rows.mjs --count    prints how many rows each repository gives
+//     node tools/tools-from-github/read-pickable-rows.mjs --sql --database NAME   prints the input of tool:run-sql-in-my-database that keeps the rows in content_devices:
+//                                                                    one insert per row, only where its id is not there yet (a rerun adds 0); the last
+//                                                                    statement counts the rows by repository so a dry run (drop `then`) can be read first;
+//                                                                    the tool takes at most 200 statements, so send the inserts in two batches
 //
 // Non-negotiable invariants
 //   1. A row is made only from a file the repository publishes at the commit named in the row; no name is typed here.
@@ -89,9 +93,50 @@ export async function pickableRows(only) {
   return rows;
 }
 
+const GROUP_OF = { 'tool:github:lemomo-ai-lemo-opuscar': 'lemo-opuscar', 'tool:github:vincentwei1021-video-shotcraft': 'video-shotcraft' };
+
+/** The content_devices columns one reference row fills. Nothing of the repository's guide text is kept. */
+export const deviceOf = row => {
+  const f = row.facts;
+  const repo = GROUP_OF[f.rendered_by];
+  const lemo = repo === 'lemo-opuscar';
+  const commit = f.source_commit;
+  return {
+    id: `record:content-devices:${repo}:${f.pick_by}${lemo ? '' : `:${f.group}`}`,
+    device_id: `${repo}:${lemo ? '' : `${f.group}/`}${f.pick_by}`,
+    device: row.name,
+    group: `${repo}/${f.group}`,
+    also: lemo ? [f.name_cn, f.pick_by].filter(Boolean).join('; ') : null,
+    what_it_does: f.looks_like ?? null,
+    how_built: f.rendered_by,
+    source: `${f.source_repository.slice('https://github.com/'.length)}@${commit} ${f.source_path}`,
+    fits: Array.isArray(f.suits) ? f.suits.join(', ') : (f.suits ?? null),
+    verification: 'Reference only: read from the repository\'s own file at the commit named in source',
+    extra: JSON.stringify({ reference_only: true, licence_condition: f.licence_condition, demo: lemo ? { film: f.demo_film, seconds: f.demo_seconds, path: `${f.source_path}demo/` } : { duration: f.duration, energy: f.energy, tag: f.tag } }),
+  };
+};
+const COLUMNS = ['id', 'device_id', 'device', 'group', 'also', 'what_it_does', 'how_built', 'source', 'fits', 'verification', 'extra'];
+
+export const sqlInput = (rows, database) => {
+  if (!database) throw new Error('--sql needs --database NAME: the owner\'s own database that keeps content_devices');
+  const devices = rows.map(deviceOf);
+  const ids = new Set(devices.map(d => d.id));
+  if (ids.size !== devices.length) throw new Error('two rows make the same id');
+  const cols = COLUMNS.map(c => `"${c}"`).join(', ');
+  return {
+    database,
+    then: 'commit',
+    statements: [
+      ...devices.map(d => ({ sql: `insert into content_devices (${cols}) select ${COLUMNS.map((_, i) => `$${i + 1}`).join(', ')} where not exists (select 1 from content_devices where id = $1)`, params: COLUMNS.map(c => d[c]) })),
+      { sql: 'select count(*) filter (where "group" like $1) lemo, count(*) filter (where "group" like $2) shotcraft, count(*) total from content_devices', params: ['lemo-opuscar/%', 'video-shotcraft/%'] },
+    ],
+  };
+};
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const rows = await pickableRows();
-  if (process.argv.includes('--count')) {
+  if (process.argv.includes('--sql')) process.stdout.write(`${JSON.stringify(sqlInput(rows, process.argv[process.argv.indexOf('--database') + 1]))}\n`);
+  else if (process.argv.includes('--count')) {
     const by = {};
     for (const r of rows) by[r.facts.rendered_by] = (by[r.facts.rendered_by] ?? 0) + 1;
     process.stdout.write(`${JSON.stringify(by)}\n`);
