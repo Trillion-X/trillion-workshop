@@ -98,6 +98,19 @@ test('a caller may pass its own check rows and skip a check by id', async () => 
   assert.equal(skipped.results[0].status, 'not_applicable');
 });
 
+test('a picture holds a testimonial only by what its alt text says, never by its address', async () => {
+  const flagged = async img => {
+    const audit = await auditServedHtml({ html: GOOD.replace('<img src="/loaf.jpg" alt="A round loaf cut open">', img), now: NOW });
+    return audit.missing.some(check => check.id === 'context-not-only-in-images');
+  };
+  assert.equal(await flagged('<img src="/lesson-previews/forehand.jpg" alt="A forehand at contact">'), false);
+  assert.equal(await flagged('<img src="/img/testimonial-1.png" alt="A player on court">'), false);
+  assert.equal(await flagged('<img src="/a.png" alt="Lesson previews of the serve">'), false);
+  assert.equal(await flagged('<img src="/a.png" alt="A customer review of the course">'), true);
+  assert.equal(await flagged('<img src="/a.png" alt="Testimonial from a student">'), true);
+  assert.equal(await flagged('<img src="/a.png" alt="Our pricing">'), true);
+});
+
 test('Accept: text/markdown is honoured only when explicit, and the page answers as Markdown with its size saving', async () => {
   assert.equal(prefersMarkdown('text/markdown'), true);
   assert.equal(prefersMarkdown('*/*'), false);

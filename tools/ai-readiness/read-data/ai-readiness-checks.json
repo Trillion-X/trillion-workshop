@@ -110,7 +110,7 @@
             "img"
           ],
           "attr_matches": {
-            "alt|src": "testimonial|review|quote|pricing|price-table"
+            "alt": "\\b(testimonials?|reviews?|quotes?|pricing|price[ -]tables?)\\b"
           }
         },
         "count": {
