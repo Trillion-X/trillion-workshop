@@ -1,15 +1,16 @@
-import { realpathSync } from 'node:fs';
 // tools/run-sql-in-my-database/do-work/run-sql.mjs
 //
-// The container tool `tool:run-sql-in-my-database` (what-this-tool-does-and-how-to-run-it.json): one SQL statement, as written, in the person's own
-// Postgres-wire database, answered as { columns, rows, row_count } or the database's own error text: the caller's `sql`
-// (with `params`). It makes no table of its own: a list is a table the person's AI makes in the database's own language.
+// What `tool:run-sql-in-my-database` (what-this-tool-does-and-how-to-run-it.json) does with one request: one SQL statement, as
+// written, in the person's own Postgres-wire database, answered as { columns, rows, row_count } or the database's own error
+// text: the caller's `sql` (with `params`). It makes no table of its own: a list is a table the person's AI makes in the
+// database's own language. The tool's process is serve-sql-calls.mjs, which keeps its connections open and runs each request
+// through `runSql` here; the site and step tools that import this file run their own statements with it.
 //
-// The connection string is a held value the engine hands this one process on a private pipe, descriptor 3 (the row's
+// The connection string is a held value the engine hands the process on a private pipe, descriptor 3 (the row's
 // invoke.key); it is never in the request, argv, a file or the environment, and no answer or error holds it.
 // This file reads no vault and names no vendor or host: any server that speaks the Postgres wire protocol answers it.
-// One statement per call is the protocol's rule, not ours: every statement goes through the extended query protocol (a named
-// prepared statement), which the server refuses when the text holds more than one command. What a login may do is that
+// One statement per call is the protocol's rule, not ours: every statement goes through the extended query protocol (the
+// unnamed statement), which the server refuses when the text holds more than one command. What a login may do is that
 // login's rule in the database (a SELECT-only role cannot write); nothing here checks it, wraps it or adds a flag.
 //
 // A third shape runs several statements in one transaction that ends in a rollback unless it says commit ({ statements:
@@ -37,7 +38,8 @@ import { realpathSync } from 'node:fs';
 // as %10$L, so a value no caller holds (a database's use key) reaches the database without passing through the request.
 //
 // A statement under a declared use ({ sql, use: { purpose, surface } }, database given) is run by the database's reader
-// login with the ticket the engine signed for that use on descriptor 5 (the engine's use_ticket.rs): the
+// login with the ticket the engine signed for that use and that one request (the engine's use_ticket.rs, handed in the call's
+// _meta.tickets under descriptor 5, the descriptor a one-run process got it on; served_runs.rs): the
 // statement's own transaction first claims the ticket (use_binding.claim_use, role recipe may-read-under-row-rules), which
 // binds the use to that transaction once, so the row rules read it and nothing the statement does can change it. A use with
 // no ticket is refused here: only the engine binds a use.
@@ -47,13 +49,8 @@ import { realpathSync } from 'node:fs';
 // it had sent runs on in the database unless the database itself is told when to stop.
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { throughProxy } from './through-the-run-proxy.mjs';
 
-const CONNECTION_DESCRIPTOR = 3;
-const ROLE_CONNECTION_DESCRIPTOR = 4;
-const TICKET_DESCRIPTOR = 5;
-const HELD_VALUE_DESCRIPTOR = 6;
 // 32 random bytes written as base64url are 43 characters; a standing login's password shorter than that is refused.
 const MIN_PASSWORD_LENGTH = 43;
 // A SCRAM-SHA-256 verifier as Postgres keeps one (RFC 5803): iterations, salt, StoredKey and ServerKey. The server takes it as the
@@ -71,10 +68,6 @@ const perWriteRecipes = Object.keys(RECIPES).filter(name => RECIPES[name].per_wr
 const FUNCTION_NAME = /^[^.\s]+\.[^.\s(]+\([^()]*\)$/;
 // A named table is schema.table: two identifiers, each without a dot or a space.
 const TABLE_NAME = /^[^.\s]+\.[^.\s]+$/;
-
-const held = descriptor => {
-  try { return readFileSync(descriptor, 'utf8').trim(); } catch { return ''; }
-};
 
 // One statement through the extended protocol, as the unnamed statement: the server refuses text holding more than one command,
 // and keeps nothing of it after the statement, so a connection kept open for many calls (serve-sql-calls.mjs) never gathers
@@ -456,8 +449,9 @@ const connectionOf = connection => {
 };
 
 // Runs the request as the connection's login. `connect` makes a connected client (a test hands its own); the client is
-// always closed. A server error is the server's own text; the connection string is removed from any text first. `ticket` is
-// the engine's use ticket (descriptor 5) and `heldValue` a recipe's held value (descriptor 6).
+// always given back (`end`: a one-run client is closed, a kept one returned to its pool). A server error is the server's own
+// text; the connection string is removed from any text first. `ticket` is the engine's use ticket for this request and
+// `heldValue` a recipe's held value (descriptor 6).
 export async function runSql({ connection, roleConnection = '', ticket = '', heldValue = '', input, cause, usedMs, connect = connectTo }) {
   connectionOf(connection);
   const shape = shapeOf(input);
@@ -609,23 +603,3 @@ export function refusalLine(error, ...connections) {
   return Number.isInteger(status) && status >= 400 && status <= 499 ? JSON.stringify({ error: words, status }) : words;
 }
 
-if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])) {
-  let connection = '', roleConnection = '', ticket = '', heldValue = '';
-  try {
-    const request = JSON.parse(readFileSync(0, 'utf8'));
-    const { input, cause } = process.argv[2] === '--task-input' ? request : { input: request };
-    // A request that names no connection is refused before any descriptor is read: the engine mounts descriptor 3 only for a
-    // named one, and an unmounted descriptor may never answer, so the run would wait out its deadline.
-    if (!namesTarget(input)) throw new Error('no credential_name (or other target) in the input: give credential_name (the name of the held connection) or database (the name of one of the databases). No connection was opened.');
-    connection = held(CONNECTION_DESCRIPTOR);
-    roleConnection = held(ROLE_CONNECTION_DESCRIPTOR);
-    // Descriptors 5 and 6 are read only when the input is one the row mounts them for: an unmounted number may be one the
-    // runtime itself opened (Node's own event queue), and reading that would wait for ever.
-    if (input?.use !== undefined && input.use !== null && typeof input.database === 'string') ticket = held(TICKET_DESCRIPTOR);
-    if (typeof input?.value_credential_name === 'string' && input.value_credential_name !== '') heldValue = held(HELD_VALUE_DESCRIPTOR);
-    console.log(JSON.stringify(await runSql({ connection, roleConnection, ticket, heldValue, input, cause })));
-  } catch (error) {
-    console.error(sayWithout(error, connection, roleConnection, ticket, heldValue));
-    process.exitCode = 1;
-  }
-}

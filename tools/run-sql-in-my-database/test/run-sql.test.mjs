@@ -125,8 +125,9 @@ test('an engine cause follows a single statement and batch but cannot come from 
   await runSql({ connection: ownerConnection, cause, input: { sql: 'VACUUM public.tasks' } });
   assert.equal((await runSql({ connection: ownerConnection, input: request })).rows[0].cause, null);
   await assert.rejects(runSql({ connection: ownerConnection, cause: "not-a-tag", input: request }), /opaque write tag/);
-  assert.deepEqual(row.invoke.stdin.cause, { fill: { from: 'task', field: 'cause.write_tag' } });
-  assert.deepEqual(row.invoke.stdin.input, { fill: { from: 'input' } });
+  // The engine hands each run its task's write tag in the call's _meta (trillion-rust served_runs.rs), never from the input.
+  assert.deepEqual(row.invoke.session.runs.meta.cause, { fill: { from: 'task', field: 'cause.write_tag' } });
+  assert.equal(row.invoke.session.runs.call, 'run-sql');
 });
 
 test('a statement with no params is still sent as one prepared statement, and the server refuses two commands', async () => {
@@ -195,15 +196,33 @@ const TIME_PAST_DEFAULT_MS = 125_000;
 // its own process and keeps the default.
 const runSql = options => runSqlWithClock({ usedMs: 0, ...options });
 
-const runWithoutConnection = input => new Promise((resolve) => {
-  const child = spawn(process.execPath, [fileURLToPath(new URL('../do-work/run-sql.mjs', import.meta.url))], { stdio: ['pipe', 'pipe', 'pipe', 'pipe', 'pipe'], env: {} });
-  let out = ''; let err = '';
-  child.stdout.on('data', chunk => { out += chunk; });
-  child.stderr.on('data', chunk => { err += chunk; });
-  const waited = setTimeout(() => { child.kill(); resolve({ code: 'hung', out, err }); }, 10000);
-  child.on('exit', code => { clearTimeout(waited); resolve({ code, out, err }); });
-  child.stdin.end(JSON.stringify(input));
+// The tool's process as the engine runs it (do-work/serve-sql-calls.mjs, the row's kept session): the connection on descriptor 3
+// (and a recipe's standing role connection on descriptor 4), one run as one MCP tools/call whose arguments are the run's input,
+// its answer the call's result. Read here as a one-run process was: code 0 and the answer on `out`, or code 1 and the words on
+// `err`. Nothing is written to a descriptor the run's input does not name.
+const runCommand = (connection, input, roleConnection = '', { write = true } = {}) => new Promise((resolve) => {
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../do-work/serve-sql-calls.mjs', import.meta.url))], { stdio: ['pipe', 'pipe', 'pipe', 'pipe', 'pipe'], env: {} });
+  let reply = ''; let stderr = '';
+  child.stderr.on('data', chunk => { stderr += chunk; });
+  if (write) {
+    child.stdio[3].end(connection);
+    child.stdio[4].end(roleConnection);
+  }
+  const waited = setTimeout(() => { child.kill(); resolve({ code: 'hung', out: '', err: stderr }); }, 10000);
+  child.stdout.on('data', chunk => {
+    reply += chunk;
+    const line = reply.split('\n').find(text => text.includes('"id":1'));
+    if (!line) return;
+    clearTimeout(waited);
+    child.stdin.end();
+    const { result } = JSON.parse(line);
+    resolve(result.isError ? { code: 1, out: '', err: result.content.map(part => part.text).join('\n') } : { code: 0, out: JSON.stringify(result.structuredContent), err: '' });
+  });
+  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'initialize', params: {} })}\n`);
+  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'run-sql', arguments: input } })}\n`);
 });
+
+const runWithoutConnection = input => runCommand('', input, '', { write: false });
 
 test('a request that names no connection is refused at once, before any descriptor is read', async () => {
   for (const input of [{ sql: 'SELECT 1' }, { sql: 'SELECT 1', credential_name: null }, { sql: 'SELECT 1', database: '' }]) {
@@ -227,19 +246,6 @@ test('a refused login says so without the connection string or its password', as
   const wrong = connectionFor(OWNER, 'wrong-password-canary');
   await assert.rejects(runSql({ connection: wrong, input: { sql: 'SELECT 1' } }), error => /password authentication failed/.test(error.message) && !sayWithout(error, wrong).includes('wrong-password-canary'));
   assert.equal(sayWithout(new Error(`cannot use ${wrong} or wrong-password-canary`), wrong), 'cannot use [held] or [held]');
-});
-
-// The command as the engine runs it: the request on stdin, the connection on descriptor 3 (and a recipe's standing role
-// connection on descriptor 4), an answer on stdout.
-const runCommand = (connection, input, roleConnection = '') => new Promise((resolve) => {
-  const child = spawn(process.execPath, [fileURLToPath(new URL('../do-work/run-sql.mjs', import.meta.url))], { stdio: ['pipe', 'pipe', 'pipe', 'pipe', 'pipe'], env: {} });
-  let out = ''; let err = '';
-  child.stdout.on('data', chunk => { out += chunk; });
-  child.stderr.on('data', chunk => { err += chunk; });
-  child.stdio[3].end(connection);
-  child.stdio[4].end(roleConnection);
-  child.stdin.end(JSON.stringify(input));
-  child.on('close', code => resolve({ code, out, err }));
 });
 
 // The verifier maker as its keeper runs it: the kept connection string on stdin, the verifier alone on stdout.

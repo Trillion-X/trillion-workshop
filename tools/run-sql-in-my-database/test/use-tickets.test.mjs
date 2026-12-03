@@ -116,20 +116,25 @@ test('a ticket is claimed once, only when this database\'s key signed it, and on
   await assert.rejects(under(publish, `SELECT * FROM use_binding.claim_use('${ticketOf(coach)}')`), /this transaction holds a use/, 'a second claim inside the run');
 });
 
-// The command as the engine runs it under a use: the request on stdin, the reader login on descriptor 3 and the ticket on 5.
+// The tool's process as the engine runs it under a use (do-work/serve-sql-calls.mjs): the reader login on descriptor 3, the run
+// as one tools/call with its input as arguments, and the ticket the engine signed for that run in its _meta under descriptor 5
+// (trillion-rust served_runs.rs): a ticket is claimed once, so it comes with each run, never at the session's start.
 const runCommand = (input, given) => new Promise((resolve) => {
-  const child = spawn(process.execPath, [fileURLToPath(new URL('../do-work/run-sql.mjs', import.meta.url))], { stdio: ['pipe', 'pipe', 'pipe', 'pipe', 'pipe', 'pipe'], env: {} });
-  let out = ''; let err = '';
-  child.stdout.on('data', chunk => { out += chunk; });
-  child.stderr.on('data', chunk => { err += chunk; });
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../do-work/serve-sql-calls.mjs', import.meta.url))], { stdio: ['pipe', 'pipe', 'pipe', 'pipe'], env: {} });
+  let reply = '';
   child.stdio[3].end(reader);
-  child.stdio[4].end('');
-  child.stdio[5].end(given);
-  child.stdin.end(JSON.stringify(input));
-  child.on('close', code => resolve({ code, out, err }));
+  child.stdout.on('data', chunk => {
+    reply += chunk;
+    const line = reply.split('\n').find(text => text.includes('"id":1'));
+    if (!line) return;
+    child.stdin.end();
+    const { result } = JSON.parse(line);
+    resolve(result.isError ? { code: 1, out: '', err: result.content.map(part => part.text).join('\n') } : { code: 0, out: JSON.stringify(result.structuredContent), err: '' });
+  });
+  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'run-sql', arguments: input, _meta: { tickets: { 5: given } } } })}\n`);
 });
 
-test('the command reads the ticket from descriptor 5 when its input declares a use, and its error holds neither secret', async () => {
+test('the process takes each run\'s ticket from its _meta when its input declares a use, and its error holds neither secret', async () => {
   const ok = await runCommand({ database: DATABASE, sql: 'SELECT id FROM clip ORDER BY id', use: coach }, ticketOf(coach));
   assert.equal(ok.code, 0, ok.err);
   assert.deepEqual(JSON.parse(ok.out).rows.map(row => row.id), ['owner-alone', 'paid-private']);

@@ -1,107 +1,163 @@
 // tools/run-sql-in-my-database/do-work/serve-sql-calls.mjs
 //
-// The kept process of `tool:run-sql-in-my-database-kept` (what-this-tool-does-and-how-to-run-it.json): the same statements as
-// tool:run-sql-in-my-database (run-sql.mjs `runSql`, one statement, or several in one transaction), answered on connections this
-// process keeps open, so a call costs the statement and not a process start, a vault read and a TLS and SCRAM handshake.
+// The process of `tool:run-sql-in-my-database` (what-this-tool-does-and-how-to-run-it.json). The engine keeps it open as the
+// row's session and sends it every run of the row as one MCP `tools/call` named `run-sql` (trillion-rust
+// src/tool_runs/tools/served_runs.rs: the row's `invoke.session.runs`), so a run costs its statements, not a process start, a
+// vault read and a TLS and SCRAM handshake. Each request is run-sql.mjs's own `runSql` (sql with params, statements with then,
+// or a role recipe, and statement_timeout_ms), answered as the call's result: structuredContent {columns, rows, row_count}, or
+// isError with the database's own words.
 //
-// Why (Dec 2 2026, sql-call-cost): one call of tool:run-sql-in-my-database through the Elestio engine took 1.3-3.1 s and through
-// the Mac's 4-8.5 s, of which a new node process, its connect and the engine's preparation of a new run were nearly all; the
-// statement itself takes about a millisecond. A workflow step that runs two statements paid it twice.
+// Why (Dec 2 2026, sql-call-cost lane): one run took 1.3-3.1 s through the Elestio engine and 4-8.5 s through the Mac's, nearly
+// all of it a new run's preparation, a new node process and a new connect; the statement takes about a millisecond. And kept
+// connections need a cap: about 85 idle backends from parallel callers put Elestio out of memory at 4:47-5:00 PM CST that day.
 //
-// How it is reached: the engine runs this file as a session that takes calls (the engine's src/tool_runs/tools/sessions.rs). One
-// session runs per account and start input, so a session started on {database: D} holds D's login alone and one started on
-// {credential_name: C} holds C's alone: the connection string is handed once, on descriptor 3, exactly as to a run, and the
-// session's own proxy reaches only the hosts that value may go to. Each MCP `tools/call` named `run-sql` on standard input is one
-// request of run-sql.mjs's shapes (sql with params, or statements with then, and statement_timeout_ms), answered on standard
-// output as the call's result: structuredContent {columns, rows, row_count}, or isError with the database's own words.
+// One session runs per account and start input (the engine starts it on the run's database, credential_name, use,
+// role_credential_name and value_credential_name), so a session holds only the values its start input names, each handed
+// once on its descriptor as to a run: the connection on 3, a recipe's role connection on 4, a recipe's held value on 6.
 //
 // Non-Negotiable Invariants:
-// - The connection string is read once from descriptor 3 and is never in a reply, an error's words, argv, a file or the
-//   environment (`sayWithout` takes it and its password out of every error's words).
-// - A call names no connection: database, credential_name, use, recipe, role_credential_name and value_credential_name are
-//   refused, since the session's connection is the one its start input named and a call cannot pick another. A use (its
-//   ticket is one run's, claimed once) and a role recipe (its role login or held value is one run's) run as
-//   tool:run-sql-in-my-database, whose process is handed them for that run alone.
-// - A connection serves one call at a time: a call takes a connection no other call holds, or opens one, and gives it back when
-//   it answered. A transaction is never shared by two calls, and calls do not wait for each other.
-// - Each call sets its own time on the connection it takes (run-sql.mjs `endStatementsBy`, lowered from the login's own value),
-//   so a statement past the call's time is ended by the server itself and nothing a call sent outlives it.
-// - A connection the server closed (its idle_session_timeout, a restart) or that failed under a call is dropped, never given
-//   to the next call; a call that finds none open opens one.
+// - A descriptor is read once, when the first request whose input names it comes, and only then: an unmounted number may be
+//   one Node itself opened, and reading it would wait for ever. No value is ever in a reply, an error's words, argv, a file
+//   or the environment (`sayWithout` takes each value and its password out of every error's words).
+// - What a run gets for itself alone comes in the call's `_meta`: the task's `cause` and the use ticket signed for this request
+//   (`tickets["5"]`, the descriptor a one-run process got it on). A ticket is claimed once, so none is kept.
+// - At most `cap` connections are open at once: the login's own CONNECTION LIMIT (pg_roles.rolconnlimit, read on the first
+//   connection), or read-data/time-limits.json `connections_when_the_login_sets_no_limit` when it sets none. A request past the
+//   cap waits for a connection in the order it came and never opens one more.
+// - A connection serves one request at a time, so a transaction is never shared. One the server closed, or one a request saw
+//   fail outside the database's own refusal, is dropped and never given to the next.
+// - Each request sets its own time on the connection it takes (run-sql.mjs `endStatementsBy`, from the login's own value).
+// - A connection idle for `kept_idle_close_ms` is closed, so a quiet session holds no backend. The process ends itself (exit 0,
+//   a clean end, which ends the session) when no call came for `kept_idle_end_ms`; the next run starts it again. It ends at
+//   once when its standard input closes.
 // - Prepared statements never gather on a kept connection: every statement is the unnamed one (run-sql.mjs `runOne`).
-// - The process ends itself, exit 0 (a clean end, which ends the session), when no call came for read-data/time-limits.json
-//   `kept_idle_end_ms`; the next call starts the session again. It ends at once when its standard input closes.
 import { readFileSync, realpathSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { endStatementsBy, openClient, runSql, sayWithout } from './run-sql.mjs';
+import { endStatementsBy, namesTarget, openClient, runOne, runSql, sayWithout } from './run-sql.mjs';
 
-const CONNECTION_DESCRIPTOR = 3;
 const PROTOCOL_VERSION = '2025-06-18';
 export const CALL_NAME = 'run-sql';
-const TIME_LIMITS = JSON.parse(readFileSync(new URL('../read-data/time-limits.json', import.meta.url), 'utf8'));
-// The input fields that name a connection or a value handed to one run: never a call's to give.
-const NOT_A_CALLS = ['database', 'credential_name', 'use', 'fence', 'recipe', 'role_credential_name', 'value_credential_name'];
-// What a call may give, as tools/list says it.
-const CALL_SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    sql: { type: 'string', minLength: 1, description: 'One statement, as written.' },
-    params: { type: 'array', description: 'The values of $1, $2 and so on.' },
-    statements: { type: 'array', minItems: 1, description: 'Several statements, each { sql, params }, in one transaction.' },
-    then: { type: 'string', enum: ['rollback', 'commit'], description: 'How the statements end: rollback (a trial, the default) or commit.' },
-    statement_timeout_ms: { type: 'integer', minimum: 1, description: 'How long the call\'s statements may run, in milliseconds.' },
-  },
+const TICKET_DESCRIPTOR = '5';
+export const TIME_LIMITS = JSON.parse(readFileSync(new URL('../read-data/time-limits.json', import.meta.url), 'utf8'));
+
+/** The value on `descriptor`, read once; '' when nothing is there. */
+const reading = descriptor => {
+  let value;
+  return () => {
+    if (value === undefined) {
+      try { value = readFileSync(descriptor, 'utf8').trim(); } catch { value = ''; }
+    }
+    return value;
+  };
 };
 
-/** A call's request: its arguments when they name no connection or per-run value, else the refusal in plain words. */
-export function requestOf(argumentsGiven) {
-  const asked = argumentsGiven !== null && typeof argumentsGiven === 'object' && !Array.isArray(argumentsGiven) ? argumentsGiven : {};
-  const named = NOT_A_CALLS.filter(field => asked[field] !== undefined && asked[field] !== null);
-  if (named.length) {
-    throw new Error(`A call of this session gives no ${named.join(', ')}: the session's connection is the one its start input named. A use, a fence or a role recipe runs as tool:run-sql-in-my-database.`);
-  }
-  return asked;
-}
+/** How many connections a login may hold here: its own CONNECTION LIMIT, or the DATA's number when it sets none. */
+export const capOf = (connectionLimit, limits = TIME_LIMITS) =>
+  (Number.isInteger(connectionLimit) && connectionLimit > 0 ? connectionLimit : limits.connections_when_the_login_sets_no_limit);
 
-/** The connections one session keeps: each serves one call at a time, and one the server closed is dropped. `open` makes a
- * connected client (a test hands its own). */
-export function keptConnections(connection, open = () => openClient(connection)) {
+/**
+ * The connections one session keeps for its one login: at most `cap` open, a request past it waiting in order, each idle one
+ * closed after `idleCloseMs`. `open` makes a connected client (a test hands its own); `limitOf` reads the login's own limit
+ * on the first connection.
+ */
+export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_close_ms, limitOf = readLimit } = {}) {
   const idle = [];
+  const waiting = [];
+  let opened = 0;
+  let cap;
   const drop = client => {
     const at = idle.indexOf(client);
     if (at >= 0) idle.splice(at, 1);
-    client.broken = true;
+    if (!client.broken) {
+      client.broken = true;
+      opened -= 1;
+      clearTimeout(client.idleTimer);
+    }
   };
-  const take = async () => {
-    const kept = idle.pop();
-    if (kept) return kept;
-    const client = await open();
-    // An idle connection the server closes emits its error here, not under a call: it is dropped, never thrown.
-    client.on('error', () => drop(client));
-    client.on('end', () => drop(client));
+  const end = client => {
+    drop(client);
+    void client.end().catch(() => {});
+    serveNext();
+  };
+  const openOne = async () => {
+    opened += 1;
+    let client;
+    try {
+      client = await open();
+    } catch (error) {
+      opened -= 1;
+      serveNext();
+      throw error;
+    }
+    // An idle connection the server closes emits its error here, not under a request: it is dropped, never thrown.
+    client.on('error', () => { drop(client); serveNext(); });
+    client.on('end', () => { drop(client); serveNext(); });
+    if (cap === undefined) {
+      try {
+        cap = capOf(await limitOf(client));
+      } catch (error) {
+        end(client);
+        throw error;
+      }
+      // The requests that waited for the limit may now open up to it.
+      serveNext();
+    }
     return client;
+  };
+  // A connection is free or may be opened: the first request waiting takes it.
+  function serveNext() {
+    while (waiting.length && (idle.length || (cap !== undefined && opened < cap))) {
+      const next = waiting.shift();
+      const kept = idle.pop();
+      if (kept) {
+        clearTimeout(kept.idleTimer);
+        next.resolve(kept);
+      } else {
+        openOne().then(next.resolve, next.reject);
+      }
+    }
+  }
+  const take = () => {
+    const kept = idle.pop();
+    if (kept) {
+      clearTimeout(kept.idleTimer);
+      return Promise.resolve(kept);
+    }
+    // Until the first connection says the login's limit, one connection is opened and every other request waits for it.
+    if ((cap === undefined && opened === 0) || (cap !== undefined && opened < cap)) return openOne();
+    return new Promise((resolve, reject) => waiting.push({ resolve, reject }));
   };
   const giveBack = (client, failed) => {
     if (failed || client.broken) {
-      drop(client);
-      void client.end().catch(() => {});
+      end(client);
+      return;
+    }
+    const next = waiting.shift();
+    if (next) {
+      next.resolve(client);
       return;
     }
     idle.push(client);
+    client.idleTimer = setTimeout(() => end(client), idleCloseMs);
   };
   const closeAll = async () => {
     const all = idle.splice(0);
+    for (const client of all) drop(client);
     await Promise.all(all.map(client => client.end().catch(() => {})));
   };
-  return { take, giveBack, closeAll, idleCount: () => idle.length };
+  return { take, giveBack, closeAll, open: () => opened, waiting: () => waiting.length, cap: () => cap };
 }
 
-/** One call: the request run on a kept connection under the call's own time. A database refusal keeps the connection (the
- * statement's transaction was rolled back by runSql); any other failure drops it. */
-export async function answerCall(kept, connection, argumentsGiven) {
-  const input = requestOf(argumentsGiven);
+/** The login's own CONNECTION LIMIT, as the server keeps it (-1 when it sets none). */
+async function readLimit(client) {
+  const { rows: [row] } = await runOne(client, 'SELECT rolconnlimit AS n FROM pg_catalog.pg_roles WHERE rolname = current_user');
+  return row?.n;
+}
+
+/** One request, as a run of the tool: run on a kept connection under its own time. A database refusal keeps the connection
+ * (runSql rolled its transaction back); any other failure drops it. */
+export async function answerCall(kept, held, input, meta = {}) {
   let failed = false;
   const lent = async (_connection, timeLimit) => {
     const client = await kept.take();
@@ -117,7 +173,7 @@ export async function answerCall(kept, connection, argumentsGiven) {
           return await client.query(...asked);
         } catch (error) {
           // A refusal the database answered carries its SQLSTATE; anything else (a closed socket, a protocol fault) leaves the
-          // connection in a state no next call may trust.
+          // connection in a state no next request may trust.
           if (typeof error?.code !== 'string' || error.code.length !== 5) failed = true;
           throw error;
         }
@@ -125,20 +181,38 @@ export async function answerCall(kept, connection, argumentsGiven) {
       end: async () => kept.giveBack(client, failed),
     };
   };
-  // The call's own time: none of it was used before it came (runSql's usedMs is the process's age for a one-run process).
-  return runSql({ connection, input, usedMs: 0, connect: lent });
+  if (!namesTarget(input)) throw new Error('no credential_name (or other target) in the input: give credential_name (the name of the held connection) or database (the name of one of the databases). No connection was opened.');
+  const ticket = typeof meta.tickets?.[TICKET_DESCRIPTOR] === 'string' ? meta.tickets[TICKET_DESCRIPTOR] : '';
+  const cause = meta.cause ?? undefined;
+  // The request's own time: none of it was used before it came (runSql's usedMs is a one-run process's age).
+  return runSql({ connection: held.connection(), roleConnection: held.roleConnection(input), ticket, heldValue: held.heldValue(input),
+    input, cause, usedMs: 0, connect: lent });
 }
 
-const send = message => process.stdout.write(`${JSON.stringify(message)}\n`);
+/** The values this session was handed, each read once when a request first names it. */
+const heldValues = () => {
+  const connection = reading(3);
+  const role = reading(4);
+  const value = reading(6);
+  const named = field => input => (typeof input?.[field] === 'string' && input[field] !== '');
+  return {
+    connection,
+    roleConnection: input => (named('role_credential_name')(input) ? role() : ''),
+    heldValue: input => (named('value_credential_name')(input) ? value() : ''),
+  };
+};
 
+const send = message => process.stdout.write(`${JSON.stringify(message)}\n`);
 const resultOf = answer => ({ content: [{ type: 'text', text: JSON.stringify(answer) }], structuredContent: answer, isError: false });
 
-/** The session: reads descriptor 3 once, then answers each line of standard input until it closes or no call comes for
- * `kept_idle_end_ms`. Calls are answered as they finish, each under its own id. */
+/** The session: answers each line of standard input until it closes or no call comes for `kept_idle_end_ms`. Calls are
+ * answered as they finish, each under its own id. */
 async function serve() {
-  let connection = '';
-  try { connection = readFileSync(CONNECTION_DESCRIPTOR, 'utf8').trim(); } catch { connection = ''; }
-  const kept = keptConnections(connection);
+  const held = heldValues();
+  const secrets = [];
+  const remember = read => () => { const value = read(); if (value && !secrets.includes(value)) secrets.push(value); return value; };
+  held.connection = remember(held.connection);
+  const kept = keptConnections(() => openClient(held.connection()));
   let busy = 0;
   let idleTimer;
   const end = async () => {
@@ -159,11 +233,11 @@ async function serve() {
     if (message?.id === undefined) return;
     const { id, method, params } = message;
     if (method === 'initialize') {
-      send({ jsonrpc: '2.0', id, result: { protocolVersion: PROTOCOL_VERSION, capabilities: { tools: {} }, serverInfo: { name: 'run-sql-in-my-database-kept', version: '1' } } });
+      send({ jsonrpc: '2.0', id, result: { protocolVersion: PROTOCOL_VERSION, capabilities: { tools: {} }, serverInfo: { name: 'run-sql-in-my-database', version: '1' } } });
       return;
     }
     if (method === 'tools/list') {
-      send({ jsonrpc: '2.0', id, result: { tools: [{ name: CALL_NAME, description: 'Run one SQL statement, or several in one transaction, on the session\'s own database connection.', inputSchema: CALL_SCHEMA }] } });
+      send({ jsonrpc: '2.0', id, result: { tools: [{ name: CALL_NAME, description: 'One request of tool:run-sql-in-my-database, on the session\'s own connections.', inputSchema: { type: 'object' } }] } });
       return;
     }
     if (method !== 'tools/call' || params?.name !== CALL_NAME) {
@@ -172,9 +246,12 @@ async function serve() {
     }
     busy += 1;
     clearTimeout(idleTimer);
-    answerCall(kept, connection, params.arguments)
+    const input = params.arguments ?? {};
+    const roleConnection = remember(() => held.roleConnection(input));
+    const heldValue = remember(() => held.heldValue(input));
+    answerCall(kept, { connection: held.connection, roleConnection, heldValue }, input, params._meta ?? {})
       .then(answer => send({ jsonrpc: '2.0', id, result: resultOf(answer) }))
-      .catch(error => send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: sayWithout(error, connection) }], isError: true } }))
+      .catch(error => send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: sayWithout(error, ...secrets, params._meta?.tickets?.[TICKET_DESCRIPTOR] ?? '') }], isError: true } }))
       .finally(() => { busy -= 1; waitIdle(); });
   });
 }
