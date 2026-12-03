@@ -158,6 +158,18 @@ test('a source\'s preview data rides on its item under its own anchor, for an in
   assert.equal('preview' in blocks[0].links[1], false);
 });
 
+test('a source naming a cited passage carries it, and the document page draws its title and each body link to it as the passage marker', async () => {
+  const { documentPageHtml } = await import('../../ui/show/document-page/document-page-html.mjs');
+  const passage = 'record:lesson-passage:transcript:grip-03@254';
+  const parts = page(article('x', { related: [], markdown: 'The racket [points at zero degrees](#source-1).', sources: [{ n: 1, title: 'Over-Rotation Error', label: 'Video lessons', excerpt: '', href: '/courses/diag', passage }, { n: 2, title: 'Book', label: 'Press', excerpt: '', href: '' }] }));
+  assert.equal(parts.blocks[0].links[0].passage, passage);
+  assert.equal('passage' in parts.blocks[0].links[1], false);
+  const html = documentPageHtml({ article: parts.article, blocks: parts.blocks });
+  assert.ok(html.includes(`<a class="doc-link source-citation__trigger" data-passage="${passage}" href="#source-1">points at zero degrees</a>`));
+  assert.ok(html.includes(`<a class="doc-links-title source-citation__trigger" data-passage="${passage}" href="/courses/diag">Over-Rotation Error</a>`));
+  assert.match(html, /<script data-cited-path="\/target\/cited-video">/);
+});
+
 test('related articles are drawn from each related article\'s own row, so a stored copy of its title or words is never shown', () => {
   const { blocks } = page(article('x', { related: ['b'] }), { articles: ALL.map((a) => (a.slug === 'b' ? { ...a, title: 'New title of b', description: 'New words.' } : a)) });
   assert.deepEqual(blocks[0].cards.map((card) => [card.title, card.detail]), [['New title of b', 'New words.']]);

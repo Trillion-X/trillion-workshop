@@ -37,6 +37,7 @@ import { SITE_NAV_CSS, SITE_NAV_SCRIPT, siteNavEntries } from '../site-nav/site-
 import { SITE_FOOTER_CSS, siteFooterEntries } from '../site-footer/site-footer-look.mjs';
 import { LAYER_DIAGRAM_CSS, layerDiagramHtml } from '../layer-diagram/layer-diagram.mjs';
 import { graphDocumentHtml } from '../layer-diagram/graph-contract.mjs';
+import { CITED_PASSAGE_CSS, CITED_PASSAGE_SCRIPT } from '../source-citation/cited-passage-card.mjs';
 import WORD_MARKS from './word-marks.json' with { type: 'json' };
 
 export { escapeHtml };
@@ -57,13 +58,35 @@ function plainWord(value) {
 export { safeHref };
 
 // A link that leaves the page (`newTab`) opens in a new tab and hands the page it opens nothing of this one.
-// `mark` names the word mark (word-marks.json) a bare address was drawn as.
-function linkHtml(label, href, className, newTab = false, mark = null) {
+// `mark` names the word mark (word-marks.json) a bare address was drawn as. `passage` makes the link a cited passage's
+// marker (class source-citation__trigger, data-passage), which ../source-citation/cited-passage-card.mjs opens as its card.
+function linkHtml(label, href, className, newTab = false, mark = null, passage = null) {
   const safe = safeHref(href);
   const words = escapeHtml(label);
   const away = newTab && !safe?.startsWith('#') ? ' target="_blank" rel="noopener noreferrer"' : '';
   const marked = mark ? ` data-mark="${escapeHtml(mark)}"` : '';
-  return safe ? `<a class="${className}"${marked} href="${escapeHtml(safe)}"${away}>${words}</a>` : words;
+  const cited = passageId(passage);
+  const classes = cited ? `${className} source-citation__trigger` : className;
+  const passageAttribute = cited ? ` data-passage="${escapeHtml(cited)}"` : '';
+  return safe ? `<a class="${classes}"${marked}${passageAttribute} href="${escapeHtml(safe)}"${away}>${words}</a>` : words;
+}
+
+// A cited passage's id as a marker may carry it: words, at most 300 characters; anything else names no passage.
+function passageId(value) {
+  const id = textOrNull(value);
+  return id && id.length <= 300 ? id : null;
+}
+
+/** The cited passages a page's blocks name, by the anchor of the link that names each (a source's `id`, `source-N`): an
+ *  in-page link to that anchor in the article's words is drawn as the passage's marker. */
+export function citedPassages(blocks) {
+  const cites = new Map();
+  for (const block of list(blocks)) for (const link of list(block?.links)) {
+    const anchor = anchorFor(textOrNull(link?.id) ?? '');
+    const passage = passageId(link?.passage);
+    if (anchor && passage) cites.set(anchor, passage);
+  }
+  return cites;
 }
 
 // --------------------------------------------------------------------------------------------
@@ -122,7 +145,7 @@ function inlineHtml(text, linkClass, newTab = false, links = true, words = {}) {
     else if (match[3] !== undefined) out += `<em>${inlineHtml(match[3], linkClass, newTab, links, words)}</em>`;
     else if (match[4] !== undefined) out += `<code>${escapeHtml(match[4])}</code>`;
     else if (match[6] !== undefined) out += pictureHtml(match[5], match[6], links);
-    else if (match[7] !== undefined) out += links ? linkHtml(match[7], match[8], linkClass, newTab) : escapeHtml(match[7]);
+    else if (match[7] !== undefined) out += links ? linkHtml(match[7], match[8], linkClass, newTab, null, match[8].startsWith('#') ? words.cites?.get(match[8].slice(1)) : null) : escapeHtml(match[7]);
     else out += `<del>${inlineHtml(match[9], linkClass, newTab, links, words)}</del>`;
     last = match.index + match[0].length;
   }
@@ -244,9 +267,10 @@ function blockMarkdown(block) {
 
 /** Markdown as HTML. `newTab` opens every link that leaves the page in a new tab (a file shown inside another app).
  *  `breaks` draws each line break inside a paragraph as one (words written for a post or a message, not wrapped
- *  prose); `marks` draws tags, handles and bare addresses in plain words as marks (word-marks.json). */
-export function markdownHtml(markdown, { linkClass = 'doc-link', newTab = false, links = true, breaks = false, marks = false } = {}) {
-  const words = { breaks, marks };
+ *  prose); `marks` draws tags, handles and bare addresses in plain words as marks (word-marks.json); `cites` (anchor to
+ *  passage id, citedPassages) draws an in-page link to a cited source's anchor as that passage's marker. */
+export function markdownHtml(markdown, { linkClass = 'doc-link', newTab = false, links = true, breaks = false, marks = false, cites = null } = {}) {
+  const words = { breaks, marks, cites };
   const line = text => inlineHtml(text, linkClass, newTab, links, words);
   const blocks = markdownBlocks(markdown, { breaks });
   const anchors = headingAnchors(blocks);
@@ -261,7 +285,7 @@ export function markdownHtml(markdown, { linkClass = 'doc-link', newTab = false,
     }
     // A one-line quote stays the page's pull quote; a quote holding several parts draws each of them.
     if (block.kind === 'quote') return block.blocks?.length > 1 || (block.blocks?.length === 1 && block.blocks[0].kind !== 'paragraph')
-      ? `<blockquote class="doc-quote doc-quote--held">${markdownHtml(block.blocks.map(blockMarkdown).join('\n\n'), { linkClass, newTab, links, breaks, marks })}</blockquote>`
+      ? `<blockquote class="doc-quote doc-quote--held">${markdownHtml(block.blocks.map(blockMarkdown).join('\n\n'), { linkClass, newTab, links, breaks, marks, cites })}</blockquote>`
       : `<blockquote class="doc-quote">${line(block.text)}</blockquote>`;
     if (block.kind === 'table') {
       const cell = (tag, words, column) => `<${tag}${block.align[column] ? ` data-align="${block.align[column]}"` : ''}>${line(words)}</${tag}>`;
@@ -352,7 +376,7 @@ function linksHtml(links) {
     if (!title) return '';
     const detail = textOrNull(link?.detail);
     const anchor = anchorFor(textOrNull(link?.id) ?? '');
-    return `<li class="doc-links-item"${anchor ? ` id="${escapeHtml(anchor)}"` : ''}>${linkHtml(title, link?.href, 'doc-links-title')}`
+    return `<li class="doc-links-item"${anchor ? ` id="${escapeHtml(anchor)}"` : ''}>${linkHtml(title, link?.href, 'doc-links-title', false, null, link?.passage)}`
       + (detail ? `<span class="doc-links-detail">${escapeHtml(detail)}</span>` : '') + '</li>';
   }).join('');
   return items ? `<ul class="doc-links">${items}</ul>` : '';
@@ -633,7 +657,12 @@ function footerHtml(footer) {
  * The whole document.
  * page: { lang, theme_attributes: {name: value}, title, description, canonical_url, share_image_url,
  *         share_kind, site_name, published_at, noindex, alternates[], stylesheets[], icons[],
- *         json_ld[], header: {brand, nav, icons}, article: { title, lead, byline, markdown, toc: bool, contents_label, share }, blocks[], footer }
+ *         json_ld[], header: {brand, nav, icons}, article: { title, lead, byline, markdown, toc: bool, contents_label, share }, blocks[], footer,
+ *         cited_path }
+ *         (a block's link may name a cited `passage`: its title, and every link in the article's words to its `id` anchor
+ *         (`[words](#source-N)`), is drawn as that passage's marker, and only then the page carries the card's look and
+ *         script, ../source-citation/cited-passage-card.mjs, which asks `cited_path` (a path on the site, else
+ *         /target/cited-video) for the passage's answer)
  *         (`article.toc` draws the article's minimap: every section of the article and of the page's blocks, see minimapHtml)
  *         (`article.share` and a block's `share`, { url, text, compact? }, draw the shared share row, ../share-row)
  */
@@ -653,8 +682,16 @@ export function documentPageHtml(page) {
     + (/data-minimap/.test(body) ? `<script>${MINIMAP_SCRIPT}</script>` : '')
     + (/data-share-row/.test(body) ? `<script>${SHARE_ROW_SCRIPT}</script>` : '')
     + (/data-timeline/.test(body) ? `<script>${TIMELINE_SCRIPT}</script>` : '')
+    + (/ data-passage="/.test(body) ? `<script data-cited-path="${escapeHtml(citedPathOf(page))}">${CITED_PASSAGE_SCRIPT}</script>` : '')
     + (list(page?.placements).length ? '<script type="module" src="/capabilities/runtime.js"></script>' : '')
     + '</body></html>';
+}
+
+// Where a cited passage's card asks for its answer (`page.cited_path`, a path on this site), else the default.
+function citedPathOf(page) {
+  const path = safeHref(page?.cited_path);
+  if (path && path.startsWith('/') && !path.includes('\\') && !path.includes('?') && !path.includes('#')) return path;
+  return '/target/cited-video';
 }
 
 // Public Sites resolves the declared placement ids and owns their controls and
@@ -697,7 +734,7 @@ export function documentBodyHtml(page) {
     + (textOrNull(article.byline) ? `<p class="doc-byline">${escapeHtml(article.byline)}</p>` : '')
     + (list(article.dates).map(dateHtml).join('') ? `<div class="doc-dates">${list(article.dates).map(dateHtml).join('')}</div>` : '')
     + minimapHtml(sections, textOrNull(article.contents_label) ?? 'On this page')
-    + `<div class="doc-body">${markdownHtml(article.markdown)}</div>`
+    + `<div class="doc-body">${markdownHtml(article.markdown, { cites: citedPassages(page?.blocks) })}</div>`
     + shareRowHtml(article.share)
     + '</article>' : '';
   const body = `${headerHtml(page?.header)}<main class="doc-main">${articleHtml}${blocksHtml(page?.blocks)}${capabilityMountsHtml(page?.placements)}</main>${footerHtml(page?.footer)}`;
@@ -851,6 +888,7 @@ const QUIET_CSS = `
 const PART_LOOKS = [
   ['class="layer-diagram"', LAYER_DIAGRAM_CSS],
   ['doc-block--quiet', QUIET_CSS],
+  [' data-passage="', CITED_PASSAGE_CSS],
 ];
 
 // The rail's thread follows the reader: it fills to the middle of the screen and each entry's dot lights

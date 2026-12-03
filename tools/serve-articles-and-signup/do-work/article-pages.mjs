@@ -13,9 +13,10 @@
 //   - picture: { src, alt, width, height } or null; the index draws it on the article's card.
 //   - related: the slugs of the articles to read next, in order (a row's own list). With no list, `meaning` (an embedding)
 //     ranks the other articles by likeness and the nearest four are read next.
-//   - questions: [{ question, answer }]; short_version: [words]; sources: [{ n, title, label, excerpt, href, preview? }], where
+//   - questions: [{ question, answer }]; short_version: [words]; sources: [{ n, title, label, excerpt, href, preview?, passage? }], where
 //     `preview` (a cite's preview data: a picture, a short clip, links) rides on the source's item, under its anchor
-//     `source-<n>`, for the inline cite marker that a body's `[n](#source-n)` link opens;
+//     `source-<n>`, for the inline cite marker that a body's `[n](#source-n)` link opens; `passage` (a cited lesson passage's
+//     id) makes the source's title and every body link to `#source-<n>` that passage's card (document-page draws the marker);
 //     course: { title, href, cta }.
 //
 // The articles read next are picture cards, the same card the index draws, each from that article's own row.
@@ -189,6 +190,7 @@ export function articlePageParts({ article, articles, url, words, signup = null,
         id: `source-${source.n}`, title: source.title, href: source.href,
         detail: [source.label, source.excerpt ? `“${source.excerpt}”` : null].filter(Boolean).join('. '),
         ...(source.preview ? { preview: source.preview } : {}),
+        ...(source.passage ? { passage: source.passage } : {}),
       })),
     } : null,
     questions: questions.length ? { heading: words.questions_heading, markdown: questions.map((f) => `### ${f.question}\n\n${f.answer}`).join('\n\n') } : null,
