@@ -14,16 +14,18 @@
 //   3. one warm hearing process (batch/hearing_queue.py: the tool's one hearing road, hearing/, Parakeet by default) hears it with segment and word times,
 //   4. its segments replace the recording's earlier ones in the owner's table, in the shape the job's `keep` names (DATA),
 //   5. a line goes to <state>/done.jsonl (or failed.jsonl) with the bytes read and the times, so a stopped run goes on.
-// Every Files byte goes through one counter: with read_budget_bytes, no new recording starts once the budget is reached and the
-// recordings already reading finish, so no byte is ever read twice (the overshoot is at most the in-flight recordings' sound).
+// With read_budget_bytes, no new recording starts once the budget is reached and the recordings already reading finish.
+// Set hard_read_budget to reuse only an existing shared reader and to reserve every span attempt, including retries, before
+// it reaches Files. Every lane and every recording in the batch draws from the same limit.
 // A file named pause in the state folder does the same at once: no new recording starts, the ones reading finish and keep.
 // The Files reader and the send road are this Workshop's own tools/live-namespace (FILES_CALLER labels the run's bytes).
 // Nothing here names an owner, a table or a column: they are the input's DATA.
 //
 //   node transcribe-an-owners-recordings.mjs < input.json      (prints one JSON line: counts and seconds)
 // It lives in batch/, not do-work/, so the rows that pack do-work/ do not carry its reach into Files and the search tool.
-//   input: { cli, computer, state, jobs: [{ identity, name, owner_db, owner? }], keep: { <owner_db>: KEEP }, videos_at_once?,
-//            read_budget_bytes?, caller? (each lane reads as <caller>-<n>), largest_sound_bytes? (the stream's per-lane hard cap is the
+//   input: { cli, computer, sql_reader?: { argv: [program, ...arguments] }, state,
+//            jobs: [{ identity, name, owner_db, owner? }], keep: { <owner_db>: KEEP }, videos_at_once?,
+//            read_budget_bytes?, hard_read_budget?, caller? (each lane reads as <caller>-<n>), largest_sound_bytes? (the stream's per-lane hard cap is the
 //            budget plus this), keep_sound?: { made_by, run?, sample_rate?, smaller_than? } (the send road's program and vault
 //            reader come from FILES_PROGRAM and FILES_VAULT_READER), python?, model? }
 //   KEEP: { entry?: { table, id, label, media, extra }, segment: { table, id, text, start, end, ref?, media?, title?, source?, words?,
@@ -38,6 +40,7 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 const HERE = fileURLToPath(new URL('.', import.meta.url));
+const SQL_TOOL = 'tool:run-sql-in-my-database';
 const IDENT = /^[a-z_][a-z0-9_]*$/;
 const name = (value, what) => { if (!IDENT.test(String(value))) throw new Error(`${what} must be a plain lower-case name, not ${JSON.stringify(value)}.`); return value; };
 
@@ -110,24 +113,49 @@ export async function transcribeRecordings(input, deps = {}) {
   const todo = jobs.filter(j => !done.has(j.identity));
   // Nothing left to do opens no Files reader, no Whisper and no address.
   if (!todo.length) return { jobs: jobs.length, before: done.size, done: 0, failed: 0, skipped: 0, read_bytes: 0, embedded: [], seconds: 0 };
+  const hardBudget = input.hard_read_budget === true;
+  if (hardBudget && (!Number.isSafeInteger(budget) || budget <= 0)) throw new Error('A hard Files budget requires positive read_budget_bytes.');
+  const spent = { bytes: 0, reserved: 0, refusals: new Set() };
+  const capError = () => Object.assign(new Error('read_cap_reached: aggregate Files limit reached'), { code: 'read_cap_reached', permanent: true });
+  const reserveSpan = (length, { identity } = {}) => {
+    if (typeof identity !== 'string' || !Number.isSafeInteger(length) || length <= 0) {
+      throw Object.assign(new Error('Invalid Files range reservation'), { permanent: true });
+    }
+    if (length > budget - spent.reserved) {
+      spent.refusals.add(identity);
+      throw capError();
+    }
+    spent.reserved += length;
+  };
+  const budgetReached = () => hardBudget ? spent.refusals.size > 0 || spent.reserved >= budget : spent.bytes >= budget;
   // This computer's Files reader (its stream version is the rule for which copy may read; FILES_CALLER labels this run's bytes).
-  const reader = deps.read ?? await (await import('../../live-namespace/do-work/files-stream.mjs')).directReader();
-  // One counter for every Files byte this run reads; once it reaches the budget no new recording starts.
-  const spent = { bytes: 0 };
+  const files = deps.files ?? (deps.read && !hardBudget ? null : await import('../../live-namespace/do-work/files-stream.mjs'));
+  if (hardBudget && typeof files?.boundedSharedReader !== 'function') throw new Error('The current Files tool cannot enforce a shared byte limit.');
+  const reader = hardBudget ? await files.boundedSharedReader(reserveSpan) : deps.read ?? await files.directReader();
   const read = Object.assign(async (identity, offset, length) => {
-    spent.bytes += length;
-    return reader(identity, offset, length);
+    if (!hardBudget) spent.bytes += length;
+    const span = await reader(identity, offset, length);
+    if (hardBudget) spent.bytes += span.bytes.length;
+    return span;
   }, { call: (...args) => reader.call(...args), counted: (...args) => reader.counted?.(...args) });
+  const directSql = input.sql_reader && (await import('../../cross-techniques-with-a-goal/do-work/direct-sql.mjs')).directSql;
+  const requestSql = directSql && directSql(null, input.sql_reader);
+  const doorSql = async input => {
+    const child = run(cli, ['run-a-tool', SQL_TOOL, '-', ...(computer ? ['--pin', computer] : [])], { maxBuffer: 1 << 26 });
+    child.child.stdin.on('error', () => {});
+    child.child.stdin.end(JSON.stringify(input));
+    const { stdout } = await child;
+    return JSON.parse(stdout.slice(stdout.indexOf('{')));
+  };
   const sql = deps.sql ?? (async (database, statements, then = 'commit') => {
+    const fields = { database, then, statements };
     for (let attempt = 0; ; attempt += 1) {
       try {
-        const child = run(cli, ['run-a-tool', 'tool:run-sql-in-my-database', '-', ...(computer ? ['--pin', computer] : [])], { maxBuffer: 1 << 26 });
-        child.child.stdin.on('error', () => {});
-        child.child.stdin.end(JSON.stringify({ database, then, statements }));
-        const { stdout } = await child;
-        const d = JSON.parse(stdout.slice(stdout.indexOf('{')));
-        const bad = (d.result?.rows ?? []).filter(r => r?.error);
-        if (!d.error && !bad.length) return d.result;
+        const d = requestSql ? await requestSql(undefined, { tool: SQL_TOOL, input: fields }) : await doorSql(fields);
+        const result = d.result;
+        const rows = result?.statements ?? result?.rows ?? [];
+        const bad = rows.filter(row => row?.error);
+        if (result && !d.error && !bad.length) return { ...result, rows };
         throw new Error(JSON.stringify(d.error ?? bad).slice(0, 300));
       } catch (error) { if (attempt >= 5) throw error; await new Promise(r => setTimeout(r, 3000 * (attempt + 1))); }
     }
@@ -141,7 +169,7 @@ export async function transcribeRecordings(input, deps = {}) {
   let stream = null;
   if (!deps.makeSound) {
     const { streamServer } = await import('../../live-namespace/do-work/files-stream.mjs');
-    const backstop = Number.isFinite(budget) ? budget + (input.largest_sound_bytes ?? 250_000_000) : null;
+    const backstop = !hardBudget && Number.isFinite(budget) ? budget + (input.largest_sound_bytes ?? 250_000_000) : null;
     stream = streamServer({ identities: todo.map(job => job.identity), read, caller: callerOf(0),
       read_caps: backstop ? Object.fromEntries(Array.from({ length: lanesAt }, (_, at) => [callerOf(at), backstop])) : {} });
     await new Promise(r => stream.server.listen(0, '127.0.0.1', r));
@@ -209,7 +237,7 @@ export async function transcribeRecordings(input, deps = {}) {
   const t0 = Date.now();
   async function lane(_, at) {
     // A file named pause in the state folder starts no new recording (the ones reading finish and keep); the next run goes on.
-    for (let i = next++; i < todo.length && spent.bytes < budget && !existsSync(`${state}/pause`); i = next++) {
+    for (let i = next++; i < todo.length && !budgetReached() && !existsSync(`${state}/pause`); i = next++) {
       const job = todo[i];
       const began = Date.now();
       const wav = `${state}/${job.identity.slice(3, 19)}.wav`, out = `${state}/${job.identity.slice(3, 19)}.json`;
@@ -242,6 +270,8 @@ export async function transcribeRecordings(input, deps = {}) {
         } else {
           try {
             const sound = await makeSound(job.identity, wav, at);
+            // A decoder can return a WAV and exit zero after a source connection broke. Never keep a transcript of that prefix.
+            if (spent.refusals.has(job.identity)) throw capError();
             readBytes = sound.read_bytes ?? 0;
             if (keepSound) keptSound = keepOnce(wav, job, sound);
           }
@@ -274,11 +304,24 @@ export async function transcribeRecordings(input, deps = {}) {
   if (stream) { stream.server.closeAllConnections(); stream.server.close(); }
   // The new segments get their meaning vectors where the owner's descriptor keeps them (only rows without one are embedded).
   const embedded = [];
+  const vectorHost = requestSql && !deps.skipEmbed ? {
+    run: async (tool, fields, options) => {
+      if (tool !== SQL_TOOL) {
+        const { hostOnThisComputer } = await import('../../search-everything-with-one-question/meaning/read-data/host-on-this-computer.mjs');
+        return hostOnThisComputer({ cli }).run(tool, fields, options);
+      }
+      const answer = await requestSql(undefined, { tool, input: fields });
+      if (answer.error !== undefined) throw new Error(String(answer.error));
+      return answer.result ?? answer;
+    },
+  } : undefined;
   if (!deps.skipEmbed) for (const database of new Set(jobs.map(j => j.owner_db))) {
     const { keepVectorsOfRows } = await import('../../search-everything-with-one-question/meaning/do-work/keep-vectors-of-rows.mjs');
-    embedded.push(await keepVectorsOfRows({ cli, database, computer }).catch(error => ({ database, error: error.message })));
+    embedded.push(await keepVectorsOfRows({ cli, database, computer }, vectorHost).catch(error => ({ database, error: error.message })));
   }
-  return { jobs: jobs.length, before: done.size, ...counts, files_bytes_read: spent.bytes, budget_reached: spent.bytes >= budget, paused: existsSync(`${state}/pause`), embedded, seconds: (Date.now() - t0) / 1000 };
+  return { jobs: jobs.length, before: done.size, ...counts, files_bytes_read: spent.bytes,
+    ...(hardBudget ? { files_bytes_reserved: spent.reserved } : {}), budget_reached: budgetReached(),
+    paused: existsSync(`${state}/pause`), embedded, seconds: (Date.now() - t0) / 1000 };
 }
 
 // Run as a program whatever path names it: the place is a link to a tree, and a path through a link is not the module's own

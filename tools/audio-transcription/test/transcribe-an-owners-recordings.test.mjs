@@ -128,6 +128,88 @@ test('the read budget starts no recording once it is reached and lets the ones r
   } finally { rmSync(state, { recursive: true, force: true }); }
 });
 
+test('hard budget uses one bounded reader, reserves retries before sending them, and covers concurrent files', async () => {
+  const state = mkdtempSync(join(tmpdir(), 'transcribe-'));
+  try {
+    const sent = [];
+    const files = { boundedSharedReader: reserve => {
+      const read = async (identity, offset, length) => {
+        reserve(length, { identity });
+        sent.push(identity);
+        await new Promise(resolve => setImmediate(resolve));
+        // The first request never finished. Its retry must fit the same reservation, even while the other lane is reading.
+        if (sent[0] === identity) { reserve(length - 10, { identity }); sent.push(identity); }
+        return { total: length, bytes: Buffer.alloc(length) };
+      };
+      read.call = async op => op === 'read_file_results' ? { results: [] } : { byte_length: 30 };
+      return read;
+    } };
+    const sql = async (db, statements) => /recording_sound/.test(statements[0].sql)
+      ? { rows: [{ rows: [{ identity: statements[0].params[0], facts: {} }] }] } : { rows: [] };
+    const input = { cli: 'x', state, videos_at_once: 2, read_budget_bytes: 65, hard_read_budget: true, keep: { a_db: ROWS },
+      jobs: [ID(1), ID(2), ID(3)].map(identity => ({ identity, name: '/d/a.MP4', owner_db: 'a_db' })) };
+    const answer = await transcribeRecordings(input,
+      { files, skipEmbed: true, sql, makeSound: async () => { throw new Error('must use kept sound'); }, hear: async () => ({ segments: [], seconds: 0 }) });
+    assert.deepEqual(sent, [ID(1), ID(2)]);
+    assert.deepEqual({ done: answer.done, failed: answer.failed, bytes: answer.files_bytes_read,
+      reserved: answer.files_bytes_reserved, reached: answer.budget_reached },
+    { done: 1, failed: 1, bytes: 30, reserved: 60, reached: true });
+    await assert.rejects(transcribeRecordings(input, { files: {} }), /cannot enforce a shared byte limit/);
+  } finally { rmSync(state, { recursive: true, force: true }); }
+});
+
+test('a sound decoder that returns a partial capture after the hard cap keeps no transcript', async () => {
+  const state = mkdtempSync(join(tmpdir(), 'transcribe-'));
+  try {
+    let reserveSpan;
+    const files = { boundedSharedReader: reserve => {
+      reserveSpan = reserve;
+      const read = async () => { throw new Error('the decoder opens the recording'); };
+      read.call = async () => ({ results: [] });
+      return read;
+    } };
+    const sql = async (db, statements) => {
+      assert.match(statements[0].sql, /recording_sound/);
+      return { rows: [{ rows: [] }] };
+    };
+    let heard = false;
+    const answer = await transcribeRecordings({ cli: 'x', state, read_budget_bytes: 30, hard_read_budget: true,
+      keep: { a_db: ROWS }, jobs: [{ identity: ID(1), name: '/d/a.MP4', owner_db: 'a_db' }] },
+    { files, sql, skipEmbed: true, makeSound: async identity => {
+      reserveSpan(25, { identity });
+      assert.throws(() => reserveSpan(10, { identity }), /read_cap_reached/);
+      return { read_bytes: 25 };
+    }, hear: async () => { heard = true; } });
+    assert.deepEqual([heard, answer.done, answer.failed, answer.files_bytes_reserved], [false, 0, 1, 25]);
+  } finally { rmSync(state, { recursive: true, force: true }); }
+});
+
+test('a configured native SQL reader takes both lookup and keep without calling the door', async () => {
+  const state = mkdtempSync(join(tmpdir(), 'transcribe-'));
+  try {
+    const calls = join(state, 'sql.jsonl');
+    const command = `const fs = require('node:fs'); const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+      fs.appendFileSync(process.argv[1], JSON.stringify(input) + '\\n');
+      const statements = input.then === 'rollback'
+        ? [{rows: [{identity: ${JSON.stringify(ID(2))}, facts: {}}]}, {rows: []}]
+        : [{rows: []}, {rows: []}];
+      console.log(JSON.stringify({ result: { statements } }));`;
+    const read = async (identity, offset, length) => {
+      assert.equal(identity, ID(2));
+      assert.equal(offset, 0);
+      return { total: length, bytes: Buffer.alloc(length) };
+    };
+    read.call = async op => op === 'find_file' ? { byte_length: 20 } : { results: [] };
+    const answer = await transcribeRecordings({ cli: '/missing-door', state, keep: { a_db: ROWS },
+      jobs: [{ identity: ID(1), name: '/d/a.MP4', owner_db: 'a_db' }], sql_reader: { argv: [process.execPath, '-e', command, calls] } },
+    { read, skipEmbed: true, makeSound: async () => { throw new Error('kept sound was ignored'); }, hear: async () => ({ segments: [], seconds: 0 }) });
+    const [lookup, keep] = readFileSync(calls, 'utf8').trim().split('\n').map(JSON.parse);
+    assert.equal(answer.done, 1);
+    assert.deepEqual([lookup.database, lookup.then, keep.database, keep.then], ['a_db', 'rollback', 'a_db', 'commit']);
+    assert.match(keep.statements[0].sql, /^delete from lines/);
+  } finally { rmSync(state, { recursive: true, force: true }); }
+});
+
 test('a sound kept before the compact form is read once and kept again compact under the same thing, naming the old file', async () => {
   const state = mkdtempSync(join(tmpdir(), 'transcribe-'));
   try {
