@@ -132,6 +132,12 @@ class SoundEdges(unittest.TestCase):
     def rules(self, **edges):
         return cut.rules_of({'rules': {'edges': {'breath_s': 0.3, **edges}}}, (640, 360))
 
+    def word_timer_edges(self):
+        """the road a cut was laid out by before the word timer's floor became the default (Dec 3 2026): no sound floor, the timer's edges"""
+        rules = self.rules()
+        rules['edges']['sound_floor_db'] = None
+        return rules
+
     def test_a_join_the_cutter_holds_for_breath_measures_the_breath_by_the_measures_code(self):
         rules = self.rules(sound_floor_db=-50)
         d = self.folder / 'sound'
@@ -154,7 +160,7 @@ class SoundEdges(unittest.TestCase):
     def test_with_the_word_timers_own_edges_the_same_join_measures_short(self):
         d = self.folder / 'whisper'
         d.mkdir()
-        value, _ = joined_breath(self.src, self.rules(), {'rec': str(self.src)}, d)
+        value, _ = joined_breath(self.src, self.word_timer_edges(), {'rec': str(self.src)}, d)
         self.assertLess(value, 0.3, 'the word timer ended "two." 0.22 s before its sound: the cutter thought the join had room')
 
     def test_a_line_ending_on_a_quiet_s_is_cut_after_the_s(self):
@@ -164,7 +170,7 @@ class SoundEdges(unittest.TestCase):
         rules = self.rules(sound_floor_db=-50)
         tail = cut.free_room(Hips(), span, rules, {'rec': str(src)})[1]
         self.assertGreaterEqual(span['to'] + tail, HISS[1] - cut.media.frame_s(rules), f'the cut ends at {span["to"] + tail}, before the "s" ends')
-        whisper = cut.free_room(Hips(), span, self.rules(), {'rec': str(src)})[1]
+        whisper = cut.free_room(Hips(), span, self.word_timer_edges(), {'rec': str(src)})[1]
         self.assertLess(span['to'] + whisper, HISS[1], 'with the word timer\'s edges alone the "s" is cut off (the case this guards)')
 
     def test_a_captions_words_start_within_a_frame_of_their_sound(self):
@@ -207,7 +213,10 @@ class EveryTakeKind(unittest.TestCase):
         self.assertAlmostEqual(one['start'], 0.30, delta=0.011)
         self.assertAlmostEqual(one['end'], 0.80, delta=0.011)
         self.assertEqual(one['start_heard'], 0.45)
-        self.assertEqual(cut.take_by_sound(take, words, cut.rules_of({}, (640, 360))), words, 'no sound floor, the timer\'s own times')
+        timer_only = cut.rules_of({}, (640, 360))
+        timer_only['edges']['sound_floor_db'] = None
+        self.assertEqual(cut.take_by_sound(take, words, timer_only), words, 'no sound floor, the timer\'s own times')
+        self.assertEqual(cut.rules_of({}, (640, 360))['edges']['sound_floor_db'], cut.wordtime.SOUND_FLOOR_DB, 'a request that names none gets the timer\'s floor')
 
     def test_a_line_said_over_a_clip_whose_sound_plays_has_no_quiet_room_at_its_join(self):
         src = self.folder / 'rec.wav'

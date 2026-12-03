@@ -942,6 +942,8 @@ class World(unittest.TestCase):
     def test_5b_a_join_with_too_little_breath_gets_a_silent_hold_of_the_span_before(self):
         req = self.fresh('breath')
         run_tool('voice-lines', req)
+        # the fixture's recordings are one constant tone with no room tone to read quiet against: the word timer's own edges (null)
+        req['rules'] = {**req.get('rules', {}), 'edges': {**req.get('rules', {}).get('edges', {}), 'sound_floor_db': None}}
         code, plain = run_tool('timeline', req, 'chain-fixture')
         self.assertEqual(code, 0, plain)
         req['rules'] = {**req.get('rules', {}), 'edges': {**req.get('rules', {}).get('edges', {}), 'breath_s': 1.5}}
@@ -1460,12 +1462,13 @@ class CutterAndMeasure(unittest.TestCase):
         where = got['breath']['where'][0]
         self.assertTrue(any(where['start_s'] - 0.05 <= j <= where['end_s'] + 0.05 for j in joins), (where, joins))
 
-    def test_whisper_edges_instead_of_sound_edges_fail_the_measure_on_breath_at_the_join(self):
-        made, got, timeline = self.built_and_measured('pair-whisper', {'breath_s': 0.3})
-        self.assertIs(got['breath']['passed'], False, got['breath'])
-        joins = [s['start'] for s in timeline[1:]]
-        where = got['breath']['where'][0]
-        self.assertTrue(any(where['start_s'] - 0.05 <= j <= where['end_s'] + 0.05 for j in joins), (where, joins))
+    def test_a_request_that_names_no_sound_floor_is_judged_by_sound_like_one_that_does(self):
+        # Dec 3 2026, Austin part 2: a request with edges.breath_s and no sound_floor_db was laid out by the word timer's edges
+        # and its joins measured 0 against the row's 0.3; the word timer's floor is the default, so no request is laid out one way
+        # and measured the other
+        for room_db in (-62, -47):
+            made, got, _ = self.built_and_measured(f'pair-default{-room_db}', {'breath_s': 0.3}, room_db)
+            self.assertIs(got['breath']['passed'], True, f'room {room_db} dB: {got["breath"]}')
 
 
 if __name__ == '__main__':
