@@ -35,7 +35,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "track-and-compare-movement", "do-work"))
 import measured_facts  # noqa: E402
 
-VERSION = 2  # 2: Dec 2 2026, one-gain finish and a repair that keeps every word (grade_rules.choose_repair)
+# 2: Dec 2 2026, one-gain finish and a repair that keeps every word (grade_rules.choose_repair)
+VERSION = 3  # 3: Dec 2 2026, the noise floor, speech level, room tail and ducked pauses read from the sound alone, never word times
 FACT, CLONE = "speech-grade", "speech-clone"
 PATHS = ("final_wav", "fallback_wav", "cloned_wav")
 CLONE_FIELDS = ("cloned_wav", "clone", "clone_measure", "clone_refused", "speaker_similarity")

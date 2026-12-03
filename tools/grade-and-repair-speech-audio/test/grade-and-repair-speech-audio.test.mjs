@@ -121,6 +121,11 @@ test('a span\'s recording comes from its owners\' footage rows, and an unknown o
   assert.equal(checked.status, 0, checked.stderr);
 });
 
+test('the measure does not depend on word times, in five hard cases', () => {
+  const checked = python(join(here, 'test_noise_floor.py'));
+  assert.equal(checked.status, 0, checked.stderr);
+});
+
 test('a span\'s words are read from its recording\'s kept transcript rows, and only recordings with none kept are heard, once each', () => {
   const checked = python(join(here, 'test_kept_words.py'));
   assert.equal(checked.status, 0, checked.stderr);
@@ -156,7 +161,7 @@ test('the probe measures every unique span with no settings, and show_probe prin
   const probe = JSON.parse(readFileSync(join(out, 'probe.json'), 'utf8'));
   assert.deepEqual(Object.keys(probe), ['clean_0.40_5.00', 'noisy_0.40_5.00', 'clipped_0.40_5.00'], 'the repeated cut is measured once');
   assert.ok(Math.abs(probe['clean_0.40_5.00'].duration - 4.6) < 0.02, 'the cut is exactly from..to, no handle');
-  assert.equal(probe['clean_0.40_5.00'].noise_method, 'word-gaps');
+  assert.equal(probe['clean_0.40_5.00'].noise_method, 'quietest-10%');
   assert.ok(probe['clean_0.40_5.00'].n_words > 0);
   assert.ok(probe['noisy_0.40_5.00'].snr_db < probe['clean_0.40_5.00'].snr_db - 20, 'the noisy take reads noisier');
   assert.ok(probe['clipped_0.40_5.00'].clip_fraction > probe['clean_0.40_5.00'].clip_fraction);

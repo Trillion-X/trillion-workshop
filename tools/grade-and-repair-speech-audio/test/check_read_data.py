@@ -37,8 +37,8 @@ clean = measured("clean")
 noisy = measured("noisy", noise_db=-38.0, hum_db=-30.0)
 clipped = measured("clipped", clip=True)
 
-# the noise floor is read from the pauses: a clean take measures far better than a noisy one
-assert clean["noise_method"] == "word-gaps", clean
+# the noise floor is the quietest tenth of the frames, whatever the word times: a clean take measures far better than a noisy one
+assert clean["noise_method"] == "quietest-10%", clean
 assert clean["snr_db"] > noisy["snr_db"] + 20, (clean["snr_db"], noisy["snr_db"])
 assert clean["noise_floor_dbfs"] < -70 and noisy["noise_floor_dbfs"] > -45, (clean, noisy)
 # a hum under the noise is found on the mains grid and a clean take shows none
@@ -57,8 +57,8 @@ assert grade_rules.grade_after_remaster(clipped, T)[0] == "clone", "clipping is 
 assert grade_rules.grade_after_remaster({**noisy, "snr_db": 20.0, "clip_fraction": 0}, T)[0] == "clone"
 assert grade_rules.grade_after_remaster({**noisy, "snr_db": 30.0, "hum_prominence_db": 0, "clip_fraction": 0, "true_peak_db": -3}, T)[0] == "remaster"
 
-# when the words leave under 0.3 s of pause the quietest tenth of the frames stands in for the pauses
-assert measure.measure(str(work / "clean.wav"), [{"text": "all", "start": 0.0, "end": 5.6}])["noise_method"] == "quietest-10%"
+# word times do not move the measure: one word over the whole take measures the same as the take's own words
+assert measure.measure(str(work / "clean.wav"), [{"text": "all", "start": 0.0, "end": 5.6}]) == clean
 
 # the duck pulls the pauses down by DUCK_DB and leaves the words alone
 x, words = synth.speech(noise_db=-40.0)

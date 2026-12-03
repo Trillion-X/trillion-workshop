@@ -178,7 +178,9 @@ def candidates(sid, unique, state, work, t, with_dfn, plain=False):
     for name, (src, shape) in sources.items():
         if room and src not in (os.path.join(work, "raw", f"{sid}.wav"), os.path.join(d, f"{sid}.in.wav")):
             ducked = os.path.join(d, f"{sid}.{name}.ducked.wav")
-            gap_duck.duck_file(src, ducked, words_for(unique[sid], t), t["duck_db"], t["duck_min_gap_seconds"])
+            # the pauses are found in the span's own sound (measure.speech_runs), never from word times: where a recogniser put a
+            # pause's edges moved the result by 14 dB (Dec 2 2026)
+            gap_duck.duck_file(src, ducked, measure.speech_runs(os.path.join(work, "raw", f"{sid}.wav")), t["duck_db"], t["duck_min_gap_seconds"])
             src = ducked
         wav = os.path.join(d, f"{sid}.{name}.final.wav")
         if shape:

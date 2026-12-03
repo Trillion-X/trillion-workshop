@@ -1,7 +1,10 @@
 """Measure one audio span: loudness, noise floor and SNR, clipping, hum, wind rumble, room tail.
 
-Word times (when given) split the span into speech frames and gap frames; the noise floor is read from the gaps, so
-a loud talker is not mistaken for a noisy room. With no usable gaps the quietest 10% of frames stand in.
+The noise floor is the mean power of the quietest 10% of the span's 20 ms frames, and the speech level the mean of its
+loudest 40%: neither depends on word times. The room's tail is read after each place the sound falls from speech (20 dB under
+the speech level) for at least 0.3 s, found from the frames' levels. Word times are taken and ignored here (Dec 2 2026: the floor read
+from the gaps between words moved 5 to 6 dB with where a recogniser put a pause's edges, so the same span was graded clone
+on one pass's word times and good on another's).
 """
 import json
 import re
@@ -62,24 +65,61 @@ def hum_prominence(x, sr):
     return best
 
 
+QUIET_PCT = 10        # the floor: the quietest tenth of the frames
+SPEECH_PCT = 60       # the speech level: the frames over this percentile
+VOICED_DB = 20        # a frame within this much of the speech level is speech; under it is a tail, room or pause
+PAUSE_S = 0.3         # a fall to the floor this long ends a phrase
+
+
+def phrase_ends(fp_db, ft, speech_db):
+    """the times the sound falls from speech (within VOICED_DB of the speech level) and stays under it PAUSE_S or more,
+    from the frames' levels alone"""
+    voiced = fp_db >= speech_db - VOICED_DB
+    need = int(round(PAUSE_S / HOP))
+    ends = []
+    for i in range(len(voiced) - 1):
+        if voiced[i] and not voiced[i + 1] and i + 1 + need <= len(voiced) and not voiced[i + 1:i + 1 + need].any():
+            ends.append(float(ft[i] + FRAME / 2))
+    return ends
+
+
+def speech_runs(path, min_gap_s=0.0):
+    """[{start, end}] of the stretches of a file's sound within VOICED_DB of its speech level, in its own seconds, from the
+    frames' levels alone: the pauses between them are where the room can be ducked (gap_duck), wherever a recogniser put
+    its word edges; gaps shorter than min_gap_s are joined"""
+    x, sr, _ = read_mono(path)
+    fp, ft = frame_power(x, sr)
+    if not len(fp):
+        return []
+    speech_db = float(db(fp[fp >= np.percentile(fp, SPEECH_PCT)].mean()))
+    voiced = db(fp) >= speech_db - VOICED_DB
+    runs, start = [], None
+    for i, v in enumerate(voiced):
+        if v and start is None:
+            start = float(ft[i] - FRAME / 2)
+        if not v and start is not None:
+            runs.append({"text": "", "start": max(0.0, start), "end": float(ft[i - 1] + FRAME / 2)})
+            start = None
+    if start is not None:
+        runs.append({"text": "", "start": max(0.0, start), "end": float(ft[-1] + FRAME / 2)})
+    joined = []
+    for r in runs:
+        if joined and r["start"] - joined[-1]["end"] < min_gap_s:
+            joined[-1]["end"] = r["end"]
+        else:
+            joined.append(dict(r))
+    return [{**r, "start": round(r["start"], 3), "end": round(r["end"], 3)} for r in joined]
+
+
 def measure(path, words=()):
+    """the measures of one span's audio; `words` is accepted for callers that pass it and not used (see the module's words)"""
     x, sr, ch = read_mono(path)
     dur = len(x) / sr
     fp, ft = frame_power(x, sr)
-    speech = np.zeros(len(ft), bool)
-    for w in words:
-        speech |= (ft >= w["start"] - 0.03) & (ft <= w["end"] + 0.03)
-    gap = ~speech
-    if gap.sum() * HOP >= 0.3:
-        # word times smear over pauses, so take the quietest fifth of the gap frames, not their mean
-        noise_method = "word-gaps"
-        quiet = gap & (fp <= np.percentile(fp[gap], 20))
-    else:
-        noise_method = "quietest-10%"
-        quiet = fp <= np.percentile(fp, 10)
+    noise_method = "quietest-10%"
+    quiet = fp <= np.percentile(fp, QUIET_PCT)
     noise_p = float(fp[quiet].mean())
-    sp = speech if speech.sum() * HOP >= 0.5 else fp >= np.percentile(fp, 60)
-    speech_p = float(fp[sp].mean())
+    speech_p = float(fp[fp >= np.percentile(fp, SPEECH_PCT)].mean())
     noise_db = float(db(noise_p))
     snr = float(db(speech_p) - noise_db)
 
@@ -96,15 +136,13 @@ def measure(path, words=()):
     total_db = band_db(xq, sr, 20, sr / 2 - 1)
     lf_share = float(10 ** ((lf_db - total_db) / 10))
 
-    # room tail: level 80-250 ms after a word that ends before a pause, against that word's last 100 ms
+    # room tail: level 80-250 ms after the sound falls to the floor for a pause, against the 100 ms before the fall
     tails = []
-    ws = list(words)
-    for i, w in enumerate(ws):
-        nxt = ws[i + 1]["start"] if i + 1 < len(ws) else dur
-        if nxt - w["end"] < 0.3 or w["end"] < 0.1 or w["end"] + 0.25 > dur:
+    for end in phrase_ends(db(fp), ft, float(db(speech_p))):
+        if end < 0.1 or end + 0.25 > dur:
             continue
-        a = x[int((w["end"] - 0.1) * sr) : int(w["end"] * sr)]
-        b = x[int((w["end"] + 0.08) * sr) : int((w["end"] + 0.25) * sr)]
+        a = x[int((end - 0.1) * sr) : int(end * sr)]
+        b = x[int((end + 0.08) * sr) : int((end + 0.25) * sr)]
         if len(a) and len(b):
             sig = max(float((a ** 2).mean()) - noise_p, 1e-12)
             tail = max(float((b ** 2).mean()) - noise_p, sig * 1e-4)
