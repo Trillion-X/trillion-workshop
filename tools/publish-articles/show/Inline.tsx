@@ -30,7 +30,7 @@ export function Inline({ text, cited, cited_path = '/target/cited-video' }: { te
         const mark = note ? /^[\d¹²³⁴⁵⁶⁷⁸⁹⁰]+$/.test(label) : false;
         if (cite) return <CitedVideo key={index} passage={cite.passage} answer_path={cited_path} label={mark ? note![1] : label} footnote={mark} title={cite.title} excerpt={cite.excerpt} href={href} />;
         if (note && mark) return <Text as="sup" key={index}><Button href={href} variant="plain" size="xs">{note[1]}</Button></Text>;
-        return <Button key={index} href={href} variant="plain" size="xs" wrap>{label}</Button>;
+        return <Button key={index} href={href} variant="link">{label}</Button>;
       })}
     </>
   );

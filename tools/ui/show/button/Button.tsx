@@ -72,7 +72,7 @@ const ACTIVE_CLASS = 'bg-[var(--glass-bg-active)] text-[var(--text-primary)] sha
 // The coss kit (../coss/ui/button.tsx, now this Button) named its faces and sizes its own way. Each of its names is a row
 // here pointing at this Button's own face or size, so a part written against either set of words draws the one face.
 const NAMES_FROM_OTHER_KITS = {
-  variant: { default: 'primary', outline: 'secondary', destructive: 'danger', 'destructive-outline': 'danger', link: 'plain' },
+  variant: { default: 'primary', outline: 'secondary', destructive: 'danger', 'destructive-outline': 'danger' },
   size: { default: 'md', xl: 'lg', 'icon-sm': 'icon', 'icon-lg': 'icon', 'icon-xl': 'icon' },
 } as const;
 

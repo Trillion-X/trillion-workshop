@@ -42,6 +42,10 @@ export const buttonVariants = cva(
         secondary: 'border-transparent border-[length:var(--button-secondary-border-width,0px)] font-[number:var(--button-font-weight,600)] bg-[var(--button-secondary-bg,var(--bg-surface))] text-[var(--button-secondary-text,var(--text-primary))] bg-[image:var(--button-sheen)] hover:bg-[image:linear-gradient(var(--glass-bg-hover),var(--glass-bg-hover)),var(--button-sheen)] shadow-[var(--button-highlight),var(--button-shadow)] active:shadow-[var(--button-pressed-highlight)]',
         ghost: 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]',
         plain: 'border-transparent bg-transparent text-[var(--text-secondary)] hover:bg-transparent hover:text-[var(--text-primary)]',
+        /** A link in running words: the look's accent with a 1px underline set .18em under the letters, darkening toward the
+         *  look's words on hover; the focus ring is the base's (--focus-ring-color). It is drawn as words, not as a pill:
+         *  the compound row below drops every size's height, padding and type so it takes the sentence's own. */
+        link: 'border-transparent bg-transparent text-[var(--accent-primary)] underline decoration-1 underline-offset-[.18em] hover:bg-transparent hover:text-[color-mix(in_srgb,var(--accent-primary)_78%,var(--text-primary))]',
         chevron: 'border-transparent bg-[var(--glass-bg-subtle)] text-[var(--text-secondary)] hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]',
         /** Destructive: the look's danger colour in the words and edge on a neutral face, never a fill, so it can never
          *  be mistaken for the strong action, which wears the look's accent (one-look-rules `destructive-is-never-a-fill`). */
@@ -105,6 +109,9 @@ export const buttonVariants = cva(
         cta: 'font-[number:var(--cta-font-weight,var(--button-font-weight,600))]',
       },
     },
+    compoundVariants: [
+      { variant: 'link', class: 'inline h-auto min-h-0 max-w-full p-0 gap-0 align-baseline whitespace-normal font-[number:inherit] text-[length:inherit] leading-[inherit] rounded-[var(--radius-chip)] active:scale-100' },
+    ],
     defaultVariants: {
       variant: 'secondary',
       size: 'md',
