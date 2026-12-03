@@ -373,7 +373,7 @@ export function View({ page, title, timezone, duration_minutes, questions, words
       <Step mark="booking-step" at={questionStep(next.position)} pieces={pieces} progress={fill(words.question_of, { number, count: questions.length })} title={next.prompt ?? ''} lead={lead}>
         <Form onSubmit={(event: React.FormEvent) => { event.preventDefault(); sendAnswer(answer); }} className="flex flex-col gap-5">
           <Labelled label={next.prompt ?? words.answer_label} labelHidden error={error || undefined}>
-            <AnswerControl id={`book-answer-${next.position}`} label={next.prompt ?? ''} asked={asked} required={required} value={answer} onChange={setAnswer} />
+            <AnswerControl id={`book-answer-${next.position}`} label={next.prompt ?? ''} asked={asked} required={required} value={answer} onChange={setAnswer} about={next.about} />
           </Labelled>
           <StepActions back={{ label: words.back, onPress: back, disabled: sending }} skip={required ? undefined : { label: words.skip, onPress: () => sendAnswer(''), disabled: sending }}>
             <Button type="submit" size="lg" loading={sending} disabled={sending || (required && !answered(answer))}>{words.next}</Button>

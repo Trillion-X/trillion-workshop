@@ -4,7 +4,8 @@
 //   The one place a question type says how a page that asks one question at a time draws it. Each row of
 //   data/question-types.json declares `control` beside its `coerce` (how the server reads the answer), so the server's check and
 //   the page's control come from the same row: a number type draws a number box, a rating a number box of whole steps bounded
-//   by its question's min and max, a link a link box, a pick type its answers. show/FormSteps.tsx asks controlFor the step's
+//   by its question's min and max, a link a link box, a pick type its answers, a phone a number box with its country's calling code,
+//   a country and a region a searchable list (show/PlaceControls.tsx). show/FormSteps.tsx asks controlFor the step's
 //   type and draws that control and nothing else. The page reads the same file the server reads, bundled with the page, so a
 //   page never waits on the step tools' version to know how to draw a type.
 //
@@ -20,7 +21,7 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import questionTypes from '../data/question-types.json' with { type: 'json' };
 
-export const STEP_DRAWS = ['line', 'long', 'number', 'link', 'picks', 'one'] as const;
+export const STEP_DRAWS = ['line', 'long', 'number', 'link', 'picks', 'one', 'phone', 'country', 'region'] as const;
 export type StepDraw = (typeof STEP_DRAWS)[number];
 export type StepControl = { draw: StepDraw; step?: number | 'any' };
 export type TypeRow = { questionTypeId: string; control?: unknown; no_control_because?: unknown };

@@ -31,6 +31,12 @@
       "upstream": "21st.dev component 11596 (coss.com Breadcrumb)",
       "adapted_multihash": "1f:49eb195311f056b945095838f4b95e2b80c2639df091f14ba388dc65ff3df613",
       "adaptation": "BreadcrumbLink is a button (an in-app place opens without a page load); the demo-only BreadcrumbEllipsis is left out; the utility import is relative."
+    },
+    {
+      "file": "ui/combobox.tsx",
+      "upstream_multihash": "1f:0434191c989d1265dbdd791f91258d3c809d64c9060ee5a1ff49c3a262a71bbc",
+      "adapted_multihash": "1f:c009f87e84f3909f827ef7c3698806e41a2194f80af771718381368192288eac",
+      "adaptation": "Replace the registry aliases with the relative Coss utility, Input and ScrollArea imports; the popup's positioner takes the shared menu layer (LAYER_ORDER.menu) in place of z-50 so it opens above the floating windows it opens from; component behavior is unchanged. Fetched from https://coss.com/ui/r/combobox.json on 2026-11-29 (the registry serves its current main, not the pinned commit)."
     }
   ],
   "files": [

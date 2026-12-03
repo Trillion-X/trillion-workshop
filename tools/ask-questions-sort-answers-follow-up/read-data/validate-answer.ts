@@ -19,6 +19,7 @@
 //    option's own words when it is picked. `min`/`max` count the picks.
 
 import { isEvidenceReference, type EvidenceReference } from './evidence-reference.ts';
+import { countryOf, regionsOf, splitInternationalPhone } from './places.ts';
 
 export type CoerceKind = 'string' | 'number' | 'boolean' | 'evidence-reference' | 'picks';
 
@@ -33,6 +34,7 @@ export interface ChoiceShape {
   options?: readonly { value: string; label?: string }[] | null;
   multiple?: boolean | null;
   other?: { value: string; label?: string } | null;
+  about?: Readonly<Record<string, string>> | null;
 }
 
 /** DATA carried on each `question-type-capability` row (payload.validate.rules)
@@ -45,6 +47,8 @@ export interface AnswerValidationRules {
   max?: number | null;
   /** string only — regex source tested against the coerced string */
   pattern?: string | null;
+  /** string only — value from the named place catalogue or standardized phone format */
+  place?: 'phone' | 'country' | 'region';
   /** custom message shown for ANY failure on this question */
   message?: string | null;
 }
@@ -130,7 +134,11 @@ export function validateAnswer(
 
   // 3. Bounds — coerce-aware.
   if (coerce === 'string') {
-    const len = (coerced.value as string).length;
+    const text = coerced.value as string;
+    if (r.place === 'phone' && (!/^\+[1-9][0-9]{6,14}$/.test(text) || !splitInternationalPhone(text))) return fail('Enter a phone number with its country code');
+    if (r.place === 'country' && !countryOf(text)) return fail('Choose a country from the list');
+    if (r.place === 'region' && !regionsOf(choice?.about?.country ?? '').some(region => region.id === text)) return fail('Choose a state or region from the list');
+    const len = text.length;
     if (r.min != null && len < r.min) return fail(`Must be at least ${r.min} characters`);
     if (r.max != null && len > r.max) return fail(`Must be at most ${r.max} characters`);
     if (r.pattern) {

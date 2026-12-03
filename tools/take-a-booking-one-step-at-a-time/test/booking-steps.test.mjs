@@ -172,3 +172,18 @@ test('the steps around are refused when they are not lists of names, repeat a na
   assert.throws(() => stepsOf({ ...PAGE, around: { after: ['Result Page'] } }), /lowercase/);
   assert.throws(() => stepsOf({ ...PAGE, around: { after: [''] } }), /lowercase/);
 });
+
+test('a saved region is checked again after an earlier country changes', () => {
+  const page = { questions: [
+    { position: 0, prompt: 'Country', question: { questionId: 'country', questionTypeId: 'country' } },
+    { position: 1, prompt: 'State or region', required: false, question: { questionId: 'region', questionTypeId: 'region', about: { name: 'country', fromQuestionId: 'country' } } },
+  ], around: { before: [], after: ['result'] } };
+  assert.equal(nextStepOf(page, { answers: { 0: 'US', 1: 'US-TX' } }).kind, 'result');
+  const progress = { answers: { 0: 'CA', 1: 'US-TX' } };
+  const pending = nextStepOf(page, progress);
+  assert.equal(pending.question.questionId, 'region');
+  const displayed = askedStep(page, pending, progress);
+  assert.equal(checkAnswer(displayed, 'US-TX').ok, false);
+  assert.equal(checkAnswer(displayed, 'CA-ON').ok, true);
+  assert.equal(checkAnswer(displayed, '').ok, true);
+});

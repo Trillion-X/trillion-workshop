@@ -82,7 +82,7 @@ test('a type with no control, a malformed control, or a row of a type the file d
   assert.throws(() => controlOf(rows[3]), /names its step/);
   assert.deepEqual(controlProblems(rows, [{ where: 'form q1', questionTypeId: 'ok' }, { where: 'form q2', questionTypeId: 'reasoned' }, { where: 'form q3', questionTypeId: 'gone' }]), [
     'Question type silent declares no control and no no_control_because.',
-    'Question type odd: control.draw must be one of line, long, number, link, picks, one.',
+    'Question type odd: control.draw must be one of line, long, number, link, picks, one, phone, country, region.',
     'Question type stepless: a number control names its step, a positive number or "any".',
     'Question type both declares a control and no_control_because; say one.',
     `form q2: ${noControlWords('reasoned')}`,

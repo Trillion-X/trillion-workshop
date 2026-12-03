@@ -1,0 +1,11 @@
+{
+  "_about": "The words the country, region and phone controls say (show/PlaceControls.tsx). A page may give its own through the `words` prop of the control; these are what is said when it gives none.",
+  "country_placeholder": "Choose your country",
+  "region_placeholder": "Choose your state or region",
+  "region_need_country": "Choose your country first, then come back to this one.",
+  "region_none": "There is nothing to choose for this country. Skip this one.",
+  "search_placeholder": "Search",
+  "search_none": "Nothing matches that.",
+  "phone_placeholder": "Phone number",
+  "code_label": "Country code"
+}

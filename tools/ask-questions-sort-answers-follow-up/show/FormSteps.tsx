@@ -40,6 +40,8 @@ import { Button } from '../../ui/show/coss/ui/button.tsx';
 import { Tooltip } from '../../ui/show/tooltip/Tooltip.tsx';
 import { controlFor, noControlWords } from '../read-data/step-controls.ts';
 import { piecesOf, runsOf, type Piece } from './step-pieces.ts';
+import { CountryControl, PhoneControl, RegionControl } from './PlaceControls.tsx';
+import { countryOf, regionName } from '../read-data/places.ts';
 import { Timeline, type TimelineItemView } from '../../ui/show/timeline/Timeline.tsx';
 import { FormAlert } from '../../ui/show/form-alert/FormAlert.tsx';
 import { Card, CardPanel } from '../../ui/show/coss/ui/card.tsx';
@@ -47,7 +49,7 @@ import { Card, CardPanel } from '../../ui/show/coss/ui/card.tsx';
 export type Option = { value: string; label: string };
 // What the program says a question needs drawn: its type, its options and other option, its words and bounds.
 export type Asked = { questionId: string; questionTypeId: string; options?: Option[]; multiple?: boolean; other?: Option; placeholder?: string; help?: string; min?: number; max?: number };
-export type Next = { key: string; kind: string; position?: number; prompt?: string; required?: boolean; question?: Asked };
+export type Next = { key: string; kind: string; position?: number; prompt?: string; required?: boolean; question?: Asked; about?: Record<string, string> | null };
 export type Answer = string | ChoiceRowsValue | null;
 
 // One labelled field: the label above, the control, then its refusal or its help line.
@@ -70,6 +72,7 @@ export type AnswerControlProps = {
   onChange: (value: Answer) => void;
   /** The placeholder of a text answer when the question gives none. */
   textPlaceholder?: string;
+  about?: Record<string, string> | null;
 };
 
 // A scale's range as its placeholder ("1–10"), when the question bounds it at both ends.
@@ -77,7 +80,7 @@ const rangeOf = (asked: Asked) => (typeof asked.min === 'number' && typeof asked
 
 // The control the question's type declares: answers to pick (one or several, Other opening a box), one answer, a link, a number, a
 // line or a longer answer, or the words that there is none. Every control is a shared part with the page's field colour.
-export function AnswerControl({ id, label, asked, required, value, onChange, textPlaceholder = '' }: AnswerControlProps) {
+export function AnswerControl({ id, label, asked, required, value, onChange, textPlaceholder = '', about }: AnswerControlProps) {
   const field = 'bg-[var(--bg-primary)]';
   const text = typeof value === 'string' ? value : '';
   const placeholder = asked.placeholder ?? textPlaceholder;
@@ -88,6 +91,9 @@ export function AnswerControl({ id, label, asked, required, value, onChange, tex
     return <ChoiceRows label={label} options={asked.options ?? []} multiple={asked.multiple} other={asked.other} otherPlaceholder={asked.placeholder} value={value && typeof value === 'object' ? value : null} onChange={onChange} />;
   }
   if (control.draw === 'one') return <ChoiceRows label={label} options={asked.options ?? []} value={text ? { picked: [text] } : null} onChange={picked => onChange(picked?.picked[0] ?? '')} />;
+  if (control.draw === 'phone') return <PhoneControl id={id} label={label} required={required} placeholder={asked.placeholder} value={text} onChange={onChange} />;
+  if (control.draw === 'country') return <CountryControl id={id} label={label} placeholder={asked.placeholder} value={text} onChange={onChange} />;
+  if (control.draw === 'region') return <RegionControl id={id} label={label} placeholder={asked.placeholder} value={text} countryId={about?.country} onChange={onChange} />;
   if (control.draw === 'link') return <Input id={id} type="url" inputMode="url" autoComplete="url" placeholder={asked.placeholder ?? 'https://'} required={required} size="lg" className={field} value={text} onChange={event => onChange(event.target.value)} />;
   if (control.draw === 'number') return <Input id={id} type="number" inputMode={control.step === 'any' ? 'decimal' : 'numeric'} step={control.step} min={asked.min} max={asked.max} placeholder={asked.placeholder ?? rangeOf(asked)} required={required} size="lg" className={field} value={text} onChange={event => onChange(event.target.value)} />;
   if (control.draw === 'line') return <Input id={id} placeholder={placeholder} required={required} size="lg" className={field} value={text} onChange={event => onChange(event.target.value)} />;
@@ -209,6 +215,9 @@ export function answerWords(asked: Asked | undefined, value: unknown, empty: str
   }
   if (typeof value === 'number') return String(value);
   if (typeof value !== 'string' || value.trim() === '') return empty;
+  const draw = asked ? controlFor(asked.questionTypeId)?.draw : undefined;
+  if (draw === 'country') return countryOf(value)?.name ?? value;
+  if (draw === 'region') return regionName(value);
   return labelOf(value) ?? value;
 }
 

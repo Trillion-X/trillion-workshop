@@ -22,7 +22,7 @@ import {
   type QuestionSuggestion,
 } from './question-suggestions.ts';
 import type { QuestionOption } from './question-input-contract.ts';
-import { FALLBACK_INPUT_COMPONENT_KEY, isAsked, type QuestionRuleTree } from './question-descriptor.ts';
+import { FALLBACK_INPUT_COMPONENT_KEY, isAsked, resolveAbout, type QuestionRuleTree } from './question-descriptor.ts';
 
 export interface FillRow {
   descriptor: QuestionDescriptor;
@@ -113,7 +113,8 @@ export function buildFillScreenModel(
       : descriptor.options;
 
     const value = answers[descriptor.questionId];
-    const result = validateAnswer(value, coerce, rules, { options: resolvedOptions, multiple: descriptor.multiple, other: descriptor.other });
+    const about = rules.place === 'region' ? resolveAbout(descriptor, questions, answers).about : null;
+    const result = validateAnswer(value, coerce, rules, { options: resolvedOptions, multiple: descriptor.multiple, other: descriptor.other, about });
     if (!result.ok && firstInvalidId === null) firstInvalidId = descriptor.questionId;
 
     const show = reveal || isEntered(value);

@@ -123,13 +123,13 @@ export function createRun({ definition, send, onRefused, tries = 5, wait = ms =>
   const start = () => { running ??= pump(); };
 
   /** An answer checked by the rules the page holds; the value is the one the step tool keeps. */
-  function check(position: number, value: unknown): Verdict {
+  function check(position: number, value: unknown, about?: Next['about']): Verdict {
     const question = questions[position];
     if (!question) return { ok: false, message: '' };
     const { coerce, rules, options, multiple, other } = question.check;
     if (coerce === 'string' && typeof value !== 'string') return { ok: false, message: 'An answer is written as text.' };
     const given = typeof value === 'string' ? value.trim() : value;
-    const verdict = validateAnswer(given, coerce, rules, { options, multiple, other });
+    const verdict = validateAnswer(given, coerce, rules, { options, multiple, other, about });
     if (!verdict.ok) return { ok: false, message: `${verdict.message}.` };
     const coerced = coerceAnswer(given, coerce).value;
     return { ok: true, value: coerced === undefined ? '' : coerced };
@@ -158,8 +158,8 @@ export function createRun({ definition, send, onRefused, tries = 5, wait = ms =>
       return new Promise((resolve, reject) => { waiting.push({ resolve, reject }); });
     },
     /** A visitor's answer to the question at `position`. */
-    answer(position: number, value: unknown): Answered {
-      const verdict = check(position, value);
+    answer(position: number, value: unknown, about?: Next['about']): Answered {
+      const verdict = check(position, value, about);
       if (!verdict.ok) return { kind: 'invalid', message: verdict.message };
       const questionId = questions[position]!.next.question!.questionId;
       held.set(questionId, value);

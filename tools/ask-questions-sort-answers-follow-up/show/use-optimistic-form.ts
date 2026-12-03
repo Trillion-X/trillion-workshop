@@ -55,14 +55,20 @@ export function useOptimisticForm({ api_base, answerStep, failed, attempt, ui }:
   live.current = ui;
 
   const show = (next: Next) => {
-    if (next.question) shown.current.set(next.question.questionId, next);
     const id = next.question?.questionId;
+    const previous = id ? shown.current.get(id) : undefined;
+    const changedAbout = Boolean(previous && JSON.stringify(previous.about ?? null) !== JSON.stringify(next.about ?? null));
+    if (id) {
+      shown.current.set(id, next);
+      if (changedAbout) given.current.delete(id);
+    }
     if (editing.current && id !== editing.current && id && given.current.has(id) && live.current.review) {
       editing.current = null;
       live.current.review();
       return;
     }
-    live.current.show(next, (id ? (given.current.get(id) ?? (optimistic.current?.held(id) as Answer | undefined)) : null) ?? null);
+    const held = id && !changedAbout ? (given.current.get(id) ?? (optimistic.current?.held(id) as Answer | undefined)) : null;
+    live.current.show(next, held ?? null);
   };
   // The questions drawn so far, in the order the form asks them.
   const inOrder = () => [...shown.current.values()].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
@@ -119,14 +125,15 @@ export function useOptimisticForm({ api_base, answerStep, failed, attempt, ui }:
       void callStep<Sent>(api_base, answerStep, failed, { attemptId: attempt.current, questionId: current.questionId, value: value ?? '' })
         .then(sent => {
           given.current.set(current.questionId, value);
-          const following = before ? answeredAfter(position) : null;
+          const changedAbout = sent.next?.question && JSON.stringify(shown.current.get(sent.next.question.questionId)?.about ?? null) !== JSON.stringify(sent.next.about ?? null);
+          const following = before && !changedAbout ? answeredAfter(position) : null;
           return following ? show(following) : goTo(sent.next);
         })
         .catch(caught => live.current.setError(caught instanceof Error && caught.message ? caught.message : failed))
         .finally(() => live.current.setSending(false));
       return;
     }
-    const answered = asked.answer(asked.placeOf(current.questionId), value ?? '');
+    const answered = asked.answer(asked.placeOf(current.questionId), value ?? '', shown.current.get(current.questionId)?.about);
     if (answered.kind === 'invalid') { live.current.setError(answered.message); return; }
     given.current.set(current.questionId, value);
     if (answered.kind === 'advance') show(answered.next);

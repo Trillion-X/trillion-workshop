@@ -144,7 +144,7 @@ async function answeredAgain(store: Store, sitting: Sitting, page: Page, progres
   const asked = stepsOf(page).find((step: any) => step.kind === 'question' && step.question.questionId === questionId);
   const kept = asked ? progress.answers[asked.position] : undefined;
   if (!asked || kept === undefined) throw refusal(refusals.out_of_order ?? 'That answer came out of order.', REFUSAL_STATUS.out_of_order);
-  const checked = checkAgainst(asked.question, checkSpecOf(asked), value);
+  const checked = checkAgainst(asked.question, checkSpecOf(askedStep(page, asked, progress)), value);
   if (!checked.ok) throw refusal(checked.reason, 400);
   if (JSON.stringify(kept) !== JSON.stringify(checked.value)) await store.apply([{ kind: 'upsert', id: answerFactId(sitting.formId, sitting.respondentId, questionId, sitting.submissionId), type: ANSWER_FACT_KIND, value: answerFact(page, asked, progress, sitting, checked, now) }]);
   const later = { ...progress, answers: { ...progress.answers, [asked.position]: checked.value } };
@@ -175,7 +175,7 @@ export async function answerQuestion(
   if (named && (step?.kind !== 'question' || step.question.questionId !== named)) return answeredAgain(store, sitting, page, progress, named, value, refusals, now);
   if (step?.kind !== 'question') throw refused(refusals, 'not_answering');
   // A question step's check is checkAgainst (what checkAnswer does for kind 'question'), whose answer always names `text`.
-  const checked = checkAgainst(step.question, checkSpecOf(step), value);
+  const checked = checkAgainst(step.question, checkSpecOf(askedStep(page, step, progress)), value);
   if (!checked.ok) throw refusal(checked.reason, 400);
   const { questionId } = step.question;
   await store.apply([

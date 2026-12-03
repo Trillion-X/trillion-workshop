@@ -1,0 +1,2731 @@
+{
+ "_what": "All assigned ISO 3166-1 alpha-2 country and territory IDs. Calling codes (digits or null) and lead countries for shared dialing codes and national prefix rules from libphonenumber-js 1.13.17 (MIT). The form localizes country names through Intl.DisplayNames.",
+ "countries": [
+  {
+   "id": "AD",
+   "dial": "376",
+   "main": true
+  },
+  {
+   "id": "AE",
+   "dial": "971",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12
+    ],
+    "pattern": "(?:[4-7]\\d|9[0-689])\\d{7}|800\\d{2,9}|[2-4679]\\d{7}"
+   }
+  },
+  {
+   "id": "AF",
+   "dial": "93",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "[2-7]\\d{8}"
+   }
+  },
+  {
+   "id": "AG",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "([457]\\d{6})$|1",
+    "replace": "268$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "(?:268|[58]\\d\\d|900)\\d{7}"
+   }
+  },
+  {
+   "id": "AI",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "([2457]\\d{6})$|1",
+    "replace": "264$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "(?:264|[58]\\d\\d|900)\\d{7}"
+   }
+  },
+  {
+   "id": "AL",
+   "dial": "355",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     6,
+     7,
+     8,
+     9
+    ],
+    "pattern": "(?:700\\d\\d|900)\\d{3}|8\\d{5,7}|(?:[2-5]|6\\d)\\d{7}"
+   }
+  },
+  {
+   "id": "AM",
+   "dial": "374",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8
+    ],
+    "pattern": "(?:[1-489]\\d|55|60|77)\\d{6}"
+   }
+  },
+  {
+   "id": "AO",
+   "dial": "244",
+   "main": true
+  },
+  {
+   "id": "AQ",
+   "dial": null,
+   "main": false
+  },
+  {
+   "id": "AR",
+   "dial": "54",
+   "main": true,
+   "prefix": {
+    "match": "0?(?:(11|2(?:2(?:02?|[13]|2[13-79]|4[1-6]|5[2457]|6[124-8]|7[1-4]|8[13-6]|9[1267])|3(?:02?|1[467]|2[03-6]|3[13-8]|[49][2-6]|5[2-8]|[67])|4(?:7[3-578]|9)|6(?:[0136]|2[24-6]|4[6-8]?|5[15-8])|80|9(?:0[1-3]|[19]|2\\d|3[1-6]|4[02568]?|5[2-4]|6[2-46]|72?|8[23]?))|3(?:3(?:2[79]|6|8[2578])|4(?:0[0-24-9]|[12]|3[5-8]?|4[24-7]|5[4-68]?|6[02-9]|7[126]|8[2379]?|9[1-36-8])|5(?:1|2[1245]|3[237]?|4[1-46-9]|6[2-4]|7[1-6]|8[2-5]?)|6[24]|7(?:[069]|1[1568]|2[15]|3[145]|4[13]|5[14-8]|7[2-57]|8[126])|8(?:[01]|2[15-7]|3[2578]?|4[13-6]|5[4-8]?|6[1-357-9]|7[36-8]?|8[5-8]?|9[124])))15)?",
+    "replace": "9$1",
+    "lengths": [
+     10,
+     11
+    ],
+    "pattern": "(?:11|[89]\\d\\d)\\d{8}|[2368]\\d{9}"
+   }
+  },
+  {
+   "id": "AS",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "([267]\\d{6})$|1",
+    "replace": "684$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "(?:[58]\\d\\d|684|900)\\d{7}"
+   }
+  },
+  {
+   "id": "AT",
+   "dial": "43",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13
+    ],
+    "pattern": "1\\d{3,12}|2\\d{6,12}|43(?:(?:0\\d|5[02-9])\\d{3,9}|2\\d{4,5}|[3467]\\d{4}|8\\d{4,6}|9\\d{4,7})|5\\d{4,12}|8\\d{7,12}|9\\d{8,12}|(?:[367]\\d|4[0-24-9])\\d{4,11}"
+   }
+  },
+  {
+   "id": "AU",
+   "dial": "61",
+   "main": true,
+   "prefix": {
+    "match": "(183[12])|0",
+    "replace": "",
+    "lengths": [
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     12
+    ],
+    "pattern": "1(?:[0-79]\\d{7}(?:\\d(?:\\d{2})?)?|8[0-24-9]\\d{7})|[2-478]\\d{8}|1\\d{4,7}"
+   }
+  },
+  {
+   "id": "AW",
+   "dial": "297",
+   "main": true
+  },
+  {
+   "id": "AX",
+   "dial": "358",
+   "main": false,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12
+    ],
+    "pattern": "2\\d{4,9}|35\\d{4,5}|(?:60\\d\\d|800)\\d{4,6}|7\\d{5,11}|(?:[14]\\d|3[0-46-9]|50)\\d{4,8}"
+   }
+  },
+  {
+   "id": "AZ",
+   "dial": "994",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "365\\d{6}|(?:[124579]\\d|60|88)\\d{7}"
+   }
+  },
+  {
+   "id": "BA",
+   "dial": "387",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9
+    ],
+    "pattern": "6\\d{8}|(?:[35689]\\d|49|70)\\d{6}"
+   }
+  },
+  {
+   "id": "BB",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "([2-9]\\d{6})$|1",
+    "replace": "246$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "(?:246|[58]\\d\\d|900)\\d{7}"
+   }
+  },
+  {
+   "id": "BD",
+   "dial": "880",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "pattern": "[1-469]\\d{9}|8[0-79]\\d{7,8}|[2-79]\\d{8}|[2-9]\\d{7}|[3-9]\\d{6}|[57-9]\\d{5}"
+   }
+  },
+  {
+   "id": "BE",
+   "dial": "32",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9
+    ],
+    "pattern": "4\\d{8}|[1-9]\\d{7}"
+   }
+  },
+  {
+   "id": "BF",
+   "dial": "226",
+   "main": true
+  },
+  {
+   "id": "BG",
+   "dial": "359",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     6,
+     7,
+     8,
+     9,
+     12
+    ],
+    "pattern": "00800\\d{7}|[2-7]\\d{6,7}|[89]\\d{6,8}|2\\d{5}"
+   }
+  },
+  {
+   "id": "BH",
+   "dial": "973",
+   "main": true
+  },
+  {
+   "id": "BI",
+   "dial": "257",
+   "main": true
+  },
+  {
+   "id": "BJ",
+   "dial": "229",
+   "main": true
+  },
+  {
+   "id": "BL",
+   "dial": "590",
+   "main": false,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "7090\\d{5}|(?:[56]9|[89]\\d)\\d{7}"
+   }
+  },
+  {
+   "id": "BM",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "([2-9]\\d{6})$|1",
+    "replace": "441$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "(?:441|[58]\\d\\d|900)\\d{7}"
+   }
+  },
+  {
+   "id": "BN",
+   "dial": "673",
+   "main": true
+  },
+  {
+   "id": "BO",
+   "dial": "591",
+   "main": true,
+   "prefix": {
+    "match": "0(1\\d)?",
+    "replace": "",
+    "lengths": [
+     8,
+     9
+    ],
+    "pattern": "(?:[2-7]\\d\\d|8001)\\d{5}"
+   }
+  },
+  {
+   "id": "BQ",
+   "dial": "599",
+   "main": false
+  },
+  {
+   "id": "BR",
+   "dial": "55",
+   "main": true,
+   "prefix": {
+    "match": "(?:0|90)(?:(1[245]|2[1-35]|31|4[13]|[56]5|99)(\\d{10,11}))?",
+    "replace": "$2",
+    "lengths": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "pattern": "[1-467]\\d{9,10}|55[0-46-9]\\d{8}|[34]\\d{7}|55\\d{7,8}|(?:5[0-46-9]|[89]\\d)\\d{7,9}"
+   }
+  },
+  {
+   "id": "BS",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "([3-8]\\d{6})$|1",
+    "replace": "242$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "(?:242|[58]\\d\\d|900)\\d{7}"
+   }
+  },
+  {
+   "id": "BT",
+   "dial": "975",
+   "main": true
+  },
+  {
+   "id": "BV",
+   "dial": null,
+   "main": false
+  },
+  {
+   "id": "BW",
+   "dial": "267",
+   "main": true
+  },
+  {
+   "id": "BY",
+   "dial": "375",
+   "main": true,
+   "prefix": {
+    "match": "0|80?",
+    "replace": "",
+    "lengths": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     11
+    ],
+    "pattern": "(?:[12]\\d|33|44|902)\\d{7}|8(?:0[0-79]\\d{5,7}|[1-7]\\d{9})|8(?:1[0-489]|[5-79]\\d)\\d{7}|8[1-79]\\d{6,7}|8[0-79]\\d{5}|8\\d{5}"
+   }
+  },
+  {
+   "id": "BZ",
+   "dial": "501",
+   "main": true
+  },
+  {
+   "id": "CA",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "1",
+    "replace": "",
+    "lengths": [
+     7,
+     10
+    ],
+    "pattern": "[2-9]\\d{9}|3\\d{6}"
+   }
+  },
+  {
+   "id": "CC",
+   "dial": "61",
+   "main": false,
+   "prefix": {
+    "match": "([59]\\d{7})$|0",
+    "replace": "8$1",
+    "lengths": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     12
+    ],
+    "pattern": "1(?:[0-79]\\d{8}(?:\\d{2})?|8[0-24-9]\\d{7})|[148]\\d{8}|1\\d{5,7}"
+   }
+  },
+  {
+   "id": "CD",
+   "dial": "243",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     7,
+     8,
+     9,
+     10
+    ],
+    "pattern": "(?:(?:[189]|5\\d)\\d|2)\\d{7}|[1-68]\\d{6}"
+   }
+  },
+  {
+   "id": "CF",
+   "dial": "236",
+   "main": true
+  },
+  {
+   "id": "CG",
+   "dial": "242",
+   "main": true
+  },
+  {
+   "id": "CH",
+   "dial": "41",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9,
+     12
+    ],
+    "pattern": "8\\d{11}|[2-9]\\d{8}"
+   }
+  },
+  {
+   "id": "CI",
+   "dial": "225",
+   "main": true
+  },
+  {
+   "id": "CK",
+   "dial": "682",
+   "main": true
+  },
+  {
+   "id": "CL",
+   "dial": "56",
+   "main": true
+  },
+  {
+   "id": "CM",
+   "dial": "237",
+   "main": true
+  },
+  {
+   "id": "CN",
+   "dial": "86",
+   "main": true,
+   "prefix": {
+    "match": "(1(?:[12]\\d|79)\\d\\d)|0",
+    "replace": "",
+    "lengths": [
+     7,
+     8,
+     9,
+     10,
+     11,
+     12
+    ],
+    "pattern": "(?:(?:1[03-689]|2\\d)\\d\\d|6)\\d{8}|1\\d{10}|[126]\\d{6}(?:\\d(?:\\d{2})?)?|86\\d{5,6}|(?:[3-579]\\d|8[0-57-9])\\d{5,9}"
+   }
+  },
+  {
+   "id": "CO",
+   "dial": "57",
+   "main": true,
+   "prefix": {
+    "match": "0([3579]|4(?:[14]4|56))?",
+    "replace": "",
+    "lengths": [
+     8,
+     10,
+     11
+    ],
+    "pattern": "(?:46|60\\d\\d)\\d{6}|(?:1\\d|[39])\\d{9}"
+   }
+  },
+  {
+   "id": "CR",
+   "dial": "506",
+   "main": true,
+   "prefix": {
+    "match": "(19(?:0[0-2468]|1[09]|20|66|77|99))",
+    "replace": "",
+    "lengths": [
+     8,
+     10
+    ],
+    "pattern": "(?:8\\d|90)\\d{8}|(?:[24-8]\\d{3}|3005)\\d{4}"
+   }
+  },
+  {
+   "id": "CU",
+   "dial": "53",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     6,
+     7,
+     8,
+     10
+    ],
+    "pattern": "(?:[2-7]|8\\d\\d)\\d{7}|[2-47]\\d{6}|[34]\\d{5}"
+   }
+  },
+  {
+   "id": "CV",
+   "dial": "238",
+   "main": true
+  },
+  {
+   "id": "CW",
+   "dial": "599",
+   "main": true
+  },
+  {
+   "id": "CX",
+   "dial": "61",
+   "main": false,
+   "prefix": {
+    "match": "([59]\\d{7})$|0",
+    "replace": "8$1",
+    "lengths": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     12
+    ],
+    "pattern": "1(?:[0-79]\\d{8}(?:\\d{2})?|8[0-24-9]\\d{7})|[148]\\d{8}|1\\d{5,7}"
+   }
+  },
+  {
+   "id": "CY",
+   "dial": "357",
+   "main": true
+  },
+  {
+   "id": "CZ",
+   "dial": "420",
+   "main": true
+  },
+  {
+   "id": "DE",
+   "dial": "49",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15
+    ],
+    "pattern": "[2579]\\d{5,14}|49(?:[34]0|69|8\\d)\\d\\d?|49(?:37|49|60|7[089]|9\\d)\\d{1,3}|49(?:2[024-9]|3[2-689]|7[1-7])\\d{1,8}|(?:1|[368]\\d|4[0-8])\\d{3,13}|49(?:[015]\\d|2[13]|31|[46][1-8])\\d{1,9}"
+   }
+  },
+  {
+   "id": "DJ",
+   "dial": "253",
+   "main": true
+  },
+  {
+   "id": "DK",
+   "dial": "45",
+   "main": true
+  },
+  {
+   "id": "DM",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "([2-7]\\d{6})$|1",
+    "replace": "767$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "(?:[58]\\d\\d|767|900)\\d{7}"
+   }
+  },
+  {
+   "id": "DO",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "1",
+    "replace": "",
+    "lengths": [
+     10
+    ],
+    "pattern": "(?:[58]\\d\\d|900)\\d{7}"
+   }
+  },
+  {
+   "id": "DZ",
+   "dial": "213",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9
+    ],
+    "pattern": "(?:[1-4]|[5-79]\\d|80)\\d{7}"
+   }
+  },
+  {
+   "id": "EC",
+   "dial": "593",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "pattern": "1\\d{9,10}|(?:[2-7]|9\\d)\\d{7}"
+   }
+  },
+  {
+   "id": "EE",
+   "dial": "372",
+   "main": true
+  },
+  {
+   "id": "EG",
+   "dial": "20",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9,
+     10
+    ],
+    "pattern": "[189]\\d{8,9}|[24-6]\\d{8}|[135]\\d{7}"
+   }
+  },
+  {
+   "id": "EH",
+   "dial": "212",
+   "main": false,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "[5-8]\\d{8}"
+   }
+  },
+  {
+   "id": "ER",
+   "dial": "291",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     7
+    ],
+    "pattern": "[178]\\d{6}"
+   }
+  },
+  {
+   "id": "ES",
+   "dial": "34",
+   "main": true
+  },
+  {
+   "id": "ET",
+   "dial": "251",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "(?:11|[2-57-9]\\d)\\d{7}"
+   }
+  },
+  {
+   "id": "FI",
+   "dial": "358",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12
+    ],
+    "pattern": "[1-35689]\\d{4}|7\\d{10,11}|(?:[124-7]\\d|3[0-46-9])\\d{8}|[1-9]\\d{5,8}"
+   }
+  },
+  {
+   "id": "FJ",
+   "dial": "679",
+   "main": true
+  },
+  {
+   "id": "FK",
+   "dial": "500",
+   "main": true
+  },
+  {
+   "id": "FM",
+   "dial": "691",
+   "main": true
+  },
+  {
+   "id": "FO",
+   "dial": "298",
+   "main": true,
+   "prefix": {
+    "match": "(10(?:01|[12]0|88))",
+    "replace": "",
+    "lengths": [
+     6
+    ],
+    "pattern": "[2-9]\\d{5}"
+   }
+  },
+  {
+   "id": "FR",
+   "dial": "33",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "[1-9]\\d{8}"
+   }
+  },
+  {
+   "id": "GA",
+   "dial": "241",
+   "main": true,
+   "prefix": {
+    "match": "0(11\\d{6}|60\\d{6}|61\\d{6}|6[256]\\d{6}|7[467]\\d{6})",
+    "replace": "$1",
+    "lengths": [
+     7,
+     8
+    ],
+    "pattern": "(?:[067]\\d|11)\\d{6}|[2-7]\\d{6}"
+   }
+  },
+  {
+   "id": "GB",
+   "dial": "44",
+   "main": true,
+   "prefix": {
+    "match": "0|180020",
+    "replace": "",
+    "lengths": [
+     7,
+     9,
+     10
+    ],
+    "pattern": "[1-357-9]\\d{9}|[18]\\d{8}|8\\d{6}"
+   }
+  },
+  {
+   "id": "GD",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "([2-9]\\d{6})$|1",
+    "replace": "473$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "(?:473|[58]\\d\\d|900)\\d{7}"
+   }
+  },
+  {
+   "id": "GE",
+   "dial": "995",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "(?:[3-57]\\d\\d|800)\\d{6}"
+   }
+  },
+  {
+   "id": "GF",
+   "dial": "594",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "(?:694\\d|7093)\\d{5}|(?:59|[89]\\d)\\d{7}"
+   }
+  },
+  {
+   "id": "GG",
+   "dial": "44",
+   "main": false,
+   "prefix": {
+    "match": "([25-9]\\d{5})$|0|180020",
+    "replace": "1481$1",
+    "lengths": [
+     7,
+     9,
+     10
+    ],
+    "pattern": "(?:1481|[357-9]\\d{3})\\d{6}|8\\d{6}(?:\\d{2})?"
+   }
+  },
+  {
+   "id": "GH",
+   "dial": "233",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9
+    ],
+    "pattern": "[235]\\d{8}|800\\d{5,6}"
+   }
+  },
+  {
+   "id": "GI",
+   "dial": "350",
+   "main": true
+  },
+  {
+   "id": "GL",
+   "dial": "299",
+   "main": true
+  },
+  {
+   "id": "GM",
+   "dial": "220",
+   "main": true
+  },
+  {
+   "id": "GN",
+   "dial": "224",
+   "main": true
+  },
+  {
+   "id": "GP",
+   "dial": "590",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "7090\\d{5}|(?:[56]9|[89]\\d)\\d{7}"
+   }
+  },
+  {
+   "id": "GQ",
+   "dial": "240",
+   "main": true
+  },
+  {
+   "id": "GR",
+   "dial": "30",
+   "main": true
+  },
+  {
+   "id": "GS",
+   "dial": null,
+   "main": false
+  },
+  {
+   "id": "GT",
+   "dial": "502",
+   "main": true
+  },
+  {
+   "id": "GU",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "([2-9]\\d{6})$|1",
+    "replace": "671$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "(?:[58]\\d\\d|671|900)\\d{7}"
+   }
+  },
+  {
+   "id": "GW",
+   "dial": "245",
+   "main": true
+  },
+  {
+   "id": "GY",
+   "dial": "592",
+   "main": true
+  },
+  {
+   "id": "HK",
+   "dial": "852",
+   "main": true
+  },
+  {
+   "id": "HM",
+   "dial": null,
+   "main": false
+  },
+  {
+   "id": "HN",
+   "dial": "504",
+   "main": true
+  },
+  {
+   "id": "HR",
+   "dial": "385",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     7,
+     8,
+     9
+    ],
+    "pattern": "[2-69]\\d{8}|80\\d{5,7}|[1-79]\\d{7}|6\\d{6}"
+   }
+  },
+  {
+   "id": "HT",
+   "dial": "509",
+   "main": true
+  },
+  {
+   "id": "HU",
+   "dial": "36",
+   "main": true,
+   "prefix": {
+    "match": "06",
+    "replace": "",
+    "lengths": [
+     8,
+     9
+    ],
+    "pattern": "[235-7]\\d{8}|[1-9]\\d{7}"
+   }
+  },
+  {
+   "id": "ID",
+   "dial": "62",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17
+    ],
+    "pattern": "00[1-9]\\d{9,14}|(?:[1-36]|8\\d{5})\\d{6}|00\\d{9}|[1-9]\\d{8,10}|[2-9]\\d{7}"
+   }
+  },
+  {
+   "id": "IE",
+   "dial": "353",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     7,
+     8,
+     9,
+     10
+    ],
+    "pattern": "(?:1\\d|[2569])\\d{6,8}|4\\d{6,9}|7\\d{8}|8\\d{8,9}"
+   }
+  },
+  {
+   "id": "IL",
+   "dial": "972",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     7,
+     8,
+     9,
+     10,
+     11,
+     12
+    ],
+    "pattern": "1\\d{6}(?:\\d{3,5})?|[57]\\d{8}|[1-489]\\d{7}"
+   }
+  },
+  {
+   "id": "IM",
+   "dial": "44",
+   "main": false,
+   "prefix": {
+    "match": "([25-8]\\d{5})$|0|180020",
+    "replace": "1624$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "1624\\d{6}|(?:[3578]\\d|90)\\d{8}"
+   }
+  },
+  {
+   "id": "IN",
+   "dial": "91",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9,
+     10,
+     11,
+     12,
+     13
+    ],
+    "pattern": "(?:000800|[2-9]\\d\\d)\\d{7}|1\\d{7,12}"
+   }
+  },
+  {
+   "id": "IO",
+   "dial": "246",
+   "main": true
+  },
+  {
+   "id": "IQ",
+   "dial": "964",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9,
+     10
+    ],
+    "pattern": "(?:1|7\\d\\d)\\d{7}|[2-6]\\d{7,8}"
+   }
+  },
+  {
+   "id": "IR",
+   "dial": "98",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     4,
+     5,
+     6,
+     7,
+     10
+    ],
+    "pattern": "[1-9]\\d{9}|(?:[1-8]\\d\\d|9)\\d{3,4}"
+   }
+  },
+  {
+   "id": "IS",
+   "dial": "354",
+   "main": true
+  },
+  {
+   "id": "IT",
+   "dial": "39",
+   "main": true
+  },
+  {
+   "id": "JE",
+   "dial": "44",
+   "main": false,
+   "prefix": {
+    "match": "([0-24-8]\\d{5})$|0|180020",
+    "replace": "1534$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "1534\\d{6}|(?:[3578]\\d|90)\\d{8}"
+   }
+  },
+  {
+   "id": "JM",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "1",
+    "replace": "",
+    "lengths": [
+     10
+    ],
+    "pattern": "(?:[58]\\d\\d|658|900)\\d{7}"
+   }
+  },
+  {
+   "id": "JO",
+   "dial": "962",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9
+    ],
+    "pattern": "(?:(?:[2689]|7\\d)\\d|32|427|53)\\d{6}"
+   }
+  },
+  {
+   "id": "JP",
+   "dial": "81",
+   "main": true,
+   "prefix": {
+    "match": "(000[2569]\\d{4,6})$|(?:(?:003768)0?)|0",
+    "replace": "$1",
+    "lengths": [
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17
+    ],
+    "pattern": "00[1-9]\\d{6,14}|[25-9]\\d{9}|(?:00|[1-9]\\d\\d)\\d{6}"
+   }
+  },
+  {
+   "id": "KE",
+   "dial": "254",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     7,
+     8,
+     9,
+     10
+    ],
+    "pattern": "(?:[17]\\d\\d|900)\\d{6}|(?:2|80)0\\d{6,7}|[4-6]\\d{6,8}"
+   }
+  },
+  {
+   "id": "KG",
+   "dial": "996",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9,
+     10
+    ],
+    "pattern": "8\\d{9}|[235-9]\\d{8}"
+   }
+  },
+  {
+   "id": "KH",
+   "dial": "855",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9,
+     10
+    ],
+    "pattern": "1\\d{9}|[1-9]\\d{7,8}"
+   }
+  },
+  {
+   "id": "KI",
+   "dial": "686",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     5,
+     8
+    ],
+    "pattern": "(?:[37]\\d|6[0-79])\\d{6}|(?:[2-48]\\d|50)\\d{3}"
+   }
+  },
+  {
+   "id": "KM",
+   "dial": "269",
+   "main": true
+  },
+  {
+   "id": "KN",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "([2-7]\\d{6})$|1",
+    "replace": "869$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "(?:[58]\\d\\d|900)\\d{7}"
+   }
+  },
+  {
+   "id": "KP",
+   "dial": "850",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     10
+    ],
+    "pattern": "85\\d{6}|(?:19\\d|[2-7])\\d{7}"
+   }
+  },
+  {
+   "id": "KR",
+   "dial": "82",
+   "main": true,
+   "prefix": {
+    "match": "0(8(?:[1-46-8]|5\\d\\d))?",
+    "replace": "",
+    "lengths": [
+     5,
+     6,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14
+    ],
+    "pattern": "00[1-9]\\d{8,11}|(?:[12]|5\\d{3})\\d{7}|[13-6]\\d{9}|(?:[1-6]\\d|80)\\d{7}|[3-6]\\d{4,5}|(?:00|7)0\\d{8}"
+   }
+  },
+  {
+   "id": "KW",
+   "dial": "965",
+   "main": true
+  },
+  {
+   "id": "KY",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "([2-9]\\d{6})$|1",
+    "replace": "345$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "(?:345|[58]\\d\\d|900)\\d{7}"
+   }
+  },
+  {
+   "id": "KZ",
+   "dial": "7",
+   "main": false,
+   "prefix": {
+    "match": "8",
+    "replace": "",
+    "lengths": [
+     10,
+     14
+    ],
+    "pattern": "8\\d{13}|[78]\\d{9}"
+   }
+  },
+  {
+   "id": "LA",
+   "dial": "856",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9,
+     10
+    ],
+    "pattern": "(?:2\\d|3)\\d{8}|(?:[235-8]\\d|41)\\d{6}"
+   }
+  },
+  {
+   "id": "LB",
+   "dial": "961",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     7,
+     8
+    ],
+    "pattern": "[27-9]\\d{7}|[13-9]\\d{6}"
+   }
+  },
+  {
+   "id": "LC",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "([2-8]\\d{6})$|1",
+    "replace": "758$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "(?:[58]\\d\\d|758|900)\\d{7}"
+   }
+  },
+  {
+   "id": "LI",
+   "dial": "423",
+   "main": true,
+   "prefix": {
+    "match": "(1001)|0",
+    "replace": "",
+    "lengths": [
+     7,
+     9
+    ],
+    "pattern": "[68]\\d{8}|(?:[2378]\\d|90)\\d{5}"
+   }
+  },
+  {
+   "id": "LK",
+   "dial": "94",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "[1-9]\\d{8}"
+   }
+  },
+  {
+   "id": "LR",
+   "dial": "231",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     7,
+     8,
+     9
+    ],
+    "pattern": "(?:[2457]\\d|33|88)\\d{7}|(?:2\\d|[4-6])\\d{6}"
+   }
+  },
+  {
+   "id": "LS",
+   "dial": "266",
+   "main": true
+  },
+  {
+   "id": "LT",
+   "dial": "370",
+   "main": true,
+   "prefix": {
+    "match": "[08]",
+    "replace": "",
+    "lengths": [
+     8
+    ],
+    "pattern": "(?:[3469]\\d|52|[78]0)\\d{6}"
+   }
+  },
+  {
+   "id": "LU",
+   "dial": "352",
+   "main": true,
+   "prefix": {
+    "match": "(15(?:0[06]|1[12]|[35]5|4[04]|6[26]|77|88|99)\\d)",
+    "replace": "",
+    "lengths": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11
+    ],
+    "pattern": "35[013-9]\\d{4,8}|6\\d{8}|35\\d{2,4}|(?:[2457-9]\\d|3[0-46-9])\\d{2,9}"
+   }
+  },
+  {
+   "id": "LV",
+   "dial": "371",
+   "main": true
+  },
+  {
+   "id": "LY",
+   "dial": "218",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "[2-9]\\d{8}"
+   }
+  },
+  {
+   "id": "MA",
+   "dial": "212",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "[5-8]\\d{8}"
+   }
+  },
+  {
+   "id": "MC",
+   "dial": "377",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9
+    ],
+    "pattern": "(?:[3489]|[67]\\d)\\d{7}"
+   }
+  },
+  {
+   "id": "MD",
+   "dial": "373",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8
+    ],
+    "pattern": "(?:[235-7]\\d|[89]0)\\d{6}"
+   }
+  },
+  {
+   "id": "ME",
+   "dial": "382",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9
+    ],
+    "pattern": "(?:20|[3-79]\\d)\\d{6}|80\\d{6,7}"
+   }
+  },
+  {
+   "id": "MF",
+   "dial": "590",
+   "main": false,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "7090\\d{5}|(?:[56]9|[89]\\d)\\d{7}"
+   }
+  },
+  {
+   "id": "MG",
+   "dial": "261",
+   "main": true,
+   "prefix": {
+    "match": "([24-9]\\d{6})$|0",
+    "replace": "20$1",
+    "lengths": [
+     9
+    ],
+    "pattern": "[23]\\d{8}"
+   }
+  },
+  {
+   "id": "MH",
+   "dial": "692",
+   "main": true,
+   "prefix": {
+    "match": "1",
+    "replace": "",
+    "lengths": [
+     7
+    ],
+    "pattern": "329\\d{4}|(?:[256]\\d|45)\\d{5}"
+   }
+  },
+  {
+   "id": "MK",
+   "dial": "389",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8
+    ],
+    "pattern": "[2-578]\\d{7}"
+   }
+  },
+  {
+   "id": "ML",
+   "dial": "223",
+   "main": true
+  },
+  {
+   "id": "MM",
+   "dial": "95",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "pattern": "1\\d{5,7}|95\\d{6}|(?:[4-7]|9[0-46-9])\\d{6,8}|(?:2|8\\d)\\d{5,8}"
+   }
+  },
+  {
+   "id": "MN",
+   "dial": "976",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9,
+     10
+    ],
+    "pattern": "[12]\\d{7,9}|[5-9]\\d{7}"
+   }
+  },
+  {
+   "id": "MO",
+   "dial": "853",
+   "main": true
+  },
+  {
+   "id": "MP",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "([2-9]\\d{6})$|1",
+    "replace": "670$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "[58]\\d{9}|(?:67|90)0\\d{7}"
+   }
+  },
+  {
+   "id": "MQ",
+   "dial": "596",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "7091\\d{5}|(?:[56]9|[89]\\d)\\d{7}"
+   }
+  },
+  {
+   "id": "MR",
+   "dial": "222",
+   "main": true
+  },
+  {
+   "id": "MS",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "([34]\\d{6})$|1",
+    "replace": "664$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "(?:[58]\\d\\d|664|900)\\d{7}"
+   }
+  },
+  {
+   "id": "MT",
+   "dial": "356",
+   "main": true
+  },
+  {
+   "id": "MU",
+   "dial": "230",
+   "main": true
+  },
+  {
+   "id": "MV",
+   "dial": "960",
+   "main": true
+  },
+  {
+   "id": "MW",
+   "dial": "265",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     7,
+     9
+    ],
+    "pattern": "(?:[1289]\\d|31|77)\\d{7}|1\\d{6}"
+   }
+  },
+  {
+   "id": "MX",
+   "dial": "52",
+   "main": true
+  },
+  {
+   "id": "MY",
+   "dial": "60",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9,
+     10
+    ],
+    "pattern": "1\\d{8,9}|(?:3\\d|[4-9])\\d{7}"
+   }
+  },
+  {
+   "id": "MZ",
+   "dial": "258",
+   "main": true
+  },
+  {
+   "id": "NA",
+   "dial": "264",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9
+    ],
+    "pattern": "[68]\\d{7,8}"
+   }
+  },
+  {
+   "id": "NC",
+   "dial": "687",
+   "main": true
+  },
+  {
+   "id": "NE",
+   "dial": "227",
+   "main": true
+  },
+  {
+   "id": "NF",
+   "dial": "672",
+   "main": true,
+   "prefix": {
+    "match": "([0-258]\\d{4})$",
+    "replace": "3$1",
+    "lengths": [
+     6
+    ],
+    "pattern": "[13]\\d{5}"
+   }
+  },
+  {
+   "id": "NG",
+   "dial": "234",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     10,
+     11,
+     12,
+     13,
+     14
+    ],
+    "pattern": "(?:20|9\\d)\\d{8}|[78]\\d{9,13}"
+   }
+  },
+  {
+   "id": "NI",
+   "dial": "505",
+   "main": true
+  },
+  {
+   "id": "NL",
+   "dial": "31",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11
+    ],
+    "pattern": "(?:[124-7]\\d\\d|3(?:[02-9]\\d|1[0-8]))\\d{6}|8\\d{6,9}|9\\d{6,10}|1\\d{4,5}"
+   }
+  },
+  {
+   "id": "NO",
+   "dial": "47",
+   "main": true
+  },
+  {
+   "id": "NP",
+   "dial": "977",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     10,
+     11
+    ],
+    "pattern": "(?:1\\d|9)\\d{9}|[1-9]\\d{7}"
+   }
+  },
+  {
+   "id": "NR",
+   "dial": "674",
+   "main": true
+  },
+  {
+   "id": "NU",
+   "dial": "683",
+   "main": true
+  },
+  {
+   "id": "NZ",
+   "dial": "64",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14
+    ],
+    "pattern": "11\\d{8,12}|[29]\\d{7,9}|(?:[34]\\d|6[0-35-9])\\d{6}|50\\d{5}(?:\\d{2,3})?|7\\d{7,8}|8\\d{4,9}"
+   }
+  },
+  {
+   "id": "OM",
+   "dial": "968",
+   "main": true
+  },
+  {
+   "id": "PA",
+   "dial": "507",
+   "main": true
+  },
+  {
+   "id": "PE",
+   "dial": "51",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9
+    ],
+    "pattern": "(?:[14-8]|9\\d)\\d{7}"
+   }
+  },
+  {
+   "id": "PF",
+   "dial": "689",
+   "main": true
+  },
+  {
+   "id": "PG",
+   "dial": "675",
+   "main": true
+  },
+  {
+   "id": "PH",
+   "dial": "63",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     6,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13
+    ],
+    "pattern": "(?:[2-7]|9\\d)\\d{8}|2\\d{5}|(?:1800|8)\\d{7,9}"
+   }
+  },
+  {
+   "id": "PK",
+   "dial": "92",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9,
+     10,
+     11,
+     12
+    ],
+    "pattern": "122\\d{6}|[24-8]\\d{10,11}|9(?:[013-9]\\d{8,10}|2(?:[01]\\d\\d|2(?:[06-8]\\d|1[01]))\\d{7})|(?:[2-8]\\d{3}|92(?:[0-7]\\d|8[1-9]))\\d{6}|[24-9]\\d{8}|[89]\\d{7}"
+   }
+  },
+  {
+   "id": "PL",
+   "dial": "48",
+   "main": true
+  },
+  {
+   "id": "PM",
+   "dial": "508",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     6,
+     9
+    ],
+    "pattern": "[78]\\d{8}|[2-9]\\d{5}"
+   }
+  },
+  {
+   "id": "PN",
+   "dial": null,
+   "main": false
+  },
+  {
+   "id": "PR",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "1",
+    "replace": "",
+    "lengths": [
+     10
+    ],
+    "pattern": "(?:[589]\\d\\d|787)\\d{7}"
+   }
+  },
+  {
+   "id": "PS",
+   "dial": "970",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9,
+     10
+    ],
+    "pattern": "[2489]2\\d{6}|(?:1\\d|5)\\d{8}"
+   }
+  },
+  {
+   "id": "PT",
+   "dial": "351",
+   "main": true
+  },
+  {
+   "id": "PW",
+   "dial": "680",
+   "main": true
+  },
+  {
+   "id": "PY",
+   "dial": "595",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     11
+    ],
+    "pattern": "[36-8]\\d{5,8}|4\\d{6,8}|59\\d{6}|9\\d{5,10}|(?:2\\d|5[0-8])\\d{6,7}"
+   }
+  },
+  {
+   "id": "QA",
+   "dial": "974",
+   "main": true
+  },
+  {
+   "id": "RE",
+   "dial": "262",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "709\\d{6}|(?:26|[689]\\d)\\d{7}"
+   }
+  },
+  {
+   "id": "RO",
+   "dial": "40",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     6,
+     9
+    ],
+    "pattern": "(?:[2378]\\d|90)\\d{7}|[23]\\d{5}"
+   }
+  },
+  {
+   "id": "RS",
+   "dial": "381",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12
+    ],
+    "pattern": "38[02-9]\\d{6,9}|6\\d{7,9}|90\\d{4,8}|38\\d{5,6}|(?:7\\d\\d|800)\\d{3,9}|(?:[12]\\d|3[0-79])\\d{5,10}"
+   }
+  },
+  {
+   "id": "RU",
+   "dial": "7",
+   "main": true,
+   "prefix": {
+    "match": "8",
+    "replace": "",
+    "lengths": [
+     10,
+     14
+    ],
+    "pattern": "8\\d{13}|[347-9]\\d{9}"
+   }
+  },
+  {
+   "id": "RW",
+   "dial": "250",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9
+    ],
+    "pattern": "(?:06|[27]\\d\\d|[89]00)\\d{6}"
+   }
+  },
+  {
+   "id": "SA",
+   "dial": "966",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9,
+     10
+    ],
+    "pattern": "(?:[15]\\d|800|92)\\d{7}"
+   }
+  },
+  {
+   "id": "SB",
+   "dial": "677",
+   "main": true
+  },
+  {
+   "id": "SC",
+   "dial": "248",
+   "main": true
+  },
+  {
+   "id": "SD",
+   "dial": "249",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "[19]\\d{8}"
+   }
+  },
+  {
+   "id": "SE",
+   "dial": "46",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     6,
+     7,
+     8,
+     9,
+     10,
+     12
+    ],
+    "pattern": "(?:[26]\\d\\d|9)\\d{9}|[1-9]\\d{8}|[1-689]\\d{7}|[1-4689]\\d{6}|2\\d{5}"
+   }
+  },
+  {
+   "id": "SG",
+   "dial": "65",
+   "main": true
+  },
+  {
+   "id": "SH",
+   "dial": "290",
+   "main": true
+  },
+  {
+   "id": "SI",
+   "dial": "386",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     5,
+     6,
+     7,
+     8
+    ],
+    "pattern": "[1-7]\\d{7}|8\\d{4,7}|90\\d{4,6}"
+   }
+  },
+  {
+   "id": "SJ",
+   "dial": "47",
+   "main": false
+  },
+  {
+   "id": "SK",
+   "dial": "421",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     6,
+     7,
+     9
+    ],
+    "pattern": "[2-689]\\d{8}|[2-59]\\d{6}|[2-5]\\d{5}"
+   }
+  },
+  {
+   "id": "SL",
+   "dial": "232",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8
+    ],
+    "pattern": "(?:[237-9]\\d|66)\\d{6}"
+   }
+  },
+  {
+   "id": "SM",
+   "dial": "378",
+   "main": true,
+   "prefix": {
+    "match": "([89]\\d{5})$",
+    "replace": "0549$1",
+    "lengths": [
+     8,
+     10
+    ],
+    "pattern": "(?:0549|[5-7]\\d)\\d{6}"
+   }
+  },
+  {
+   "id": "SN",
+   "dial": "221",
+   "main": true
+  },
+  {
+   "id": "SO",
+   "dial": "252",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     6,
+     7,
+     8,
+     9
+    ],
+    "pattern": "[346-9]\\d{8}|[12679]\\d{7}|[1-5]\\d{6}|[1348]\\d{5}"
+   }
+  },
+  {
+   "id": "SR",
+   "dial": "597",
+   "main": true
+  },
+  {
+   "id": "SS",
+   "dial": "211",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "[19]\\d{8}"
+   }
+  },
+  {
+   "id": "ST",
+   "dial": "239",
+   "main": true
+  },
+  {
+   "id": "SV",
+   "dial": "503",
+   "main": true
+  },
+  {
+   "id": "SX",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "(5\\d{6})$|1",
+    "replace": "721$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "7215\\d{6}|(?:[58]\\d\\d|900)\\d{7}"
+   }
+  },
+  {
+   "id": "SY",
+   "dial": "963",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9
+    ],
+    "pattern": "[1-359]\\d{8}|[1-5]\\d{7}"
+   }
+  },
+  {
+   "id": "SZ",
+   "dial": "268",
+   "main": true
+  },
+  {
+   "id": "TC",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "([2-479]\\d{6})$|1",
+    "replace": "649$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "(?:[58]\\d\\d|649|900)\\d{7}"
+   }
+  },
+  {
+   "id": "TD",
+   "dial": "235",
+   "main": true
+  },
+  {
+   "id": "TF",
+   "dial": null,
+   "main": false
+  },
+  {
+   "id": "TG",
+   "dial": "228",
+   "main": true
+  },
+  {
+   "id": "TH",
+   "dial": "66",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     8,
+     9,
+     10,
+     13
+    ],
+    "pattern": "(?:001800|[2-57]|[689]\\d)\\d{7}|1\\d{7,9}"
+   }
+  },
+  {
+   "id": "TJ",
+   "dial": "992",
+   "main": true
+  },
+  {
+   "id": "TK",
+   "dial": "690",
+   "main": true
+  },
+  {
+   "id": "TL",
+   "dial": "670",
+   "main": true
+  },
+  {
+   "id": "TM",
+   "dial": "993",
+   "main": true,
+   "prefix": {
+    "match": "8",
+    "replace": "",
+    "lengths": [
+     8
+    ],
+    "pattern": "[1-7]\\d{7}"
+   }
+  },
+  {
+   "id": "TN",
+   "dial": "216",
+   "main": true
+  },
+  {
+   "id": "TO",
+   "dial": "676",
+   "main": true
+  },
+  {
+   "id": "TR",
+   "dial": "90",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     7,
+     10,
+     12,
+     13
+    ],
+    "pattern": "4\\d{6}|8\\d{11,12}|(?:[2-58]\\d\\d|900)\\d{7}"
+   }
+  },
+  {
+   "id": "TT",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "([2-46-8]\\d{6})$|1",
+    "replace": "868$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "(?:[58]\\d\\d|900)\\d{7}"
+   }
+  },
+  {
+   "id": "TV",
+   "dial": "688",
+   "main": true
+  },
+  {
+   "id": "TW",
+   "dial": "886",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     7,
+     8,
+     9,
+     10,
+     11
+    ],
+    "pattern": "[2-689]\\d{8}|7\\d{9,10}|[2-8]\\d{7}|2\\d{6}"
+   }
+  },
+  {
+   "id": "TZ",
+   "dial": "255",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "(?:[25-8]\\d|41|90)\\d{7}"
+   }
+  },
+  {
+   "id": "UA",
+   "dial": "380",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9,
+     10
+    ],
+    "pattern": "[89]\\d{9}|[3-9]\\d{8}"
+   }
+  },
+  {
+   "id": "UG",
+   "dial": "256",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "800\\d{6}|(?:[29]0|[347]\\d)\\d{7}"
+   }
+  },
+  {
+   "id": "UM",
+   "dial": null,
+   "main": false
+  },
+  {
+   "id": "US",
+   "dial": "1",
+   "main": true,
+   "prefix": {
+    "match": "1",
+    "replace": "",
+    "lengths": [
+     10
+    ],
+    "pattern": "[2-9]\\d{9}|3\\d{6}"
+   }
+  },
+  {
+   "id": "UY",
+   "dial": "598",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13
+    ],
+    "pattern": "0004\\d{2,9}|[1249]\\d{7}|2\\d{3,4}|(?:[49]\\d|80)\\d{5}"
+   }
+  },
+  {
+   "id": "UZ",
+   "dial": "998",
+   "main": true
+  },
+  {
+   "id": "VA",
+   "dial": "39",
+   "main": false
+  },
+  {
+   "id": "VC",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "([2-7]\\d{6})$|1",
+    "replace": "784$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "(?:[58]\\d\\d|784|900)\\d{7}"
+   }
+  },
+  {
+   "id": "VE",
+   "dial": "58",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     10
+    ],
+    "pattern": "[68]00\\d{7}|(?:[24]\\d|[59]0)\\d{8}"
+   }
+  },
+  {
+   "id": "VG",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "([2-578]\\d{6})$|1",
+    "replace": "284$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "(?:284|[58]\\d\\d|900)\\d{7}"
+   }
+  },
+  {
+   "id": "VI",
+   "dial": "1",
+   "main": false,
+   "prefix": {
+    "match": "([2-9]\\d{6})$|1",
+    "replace": "340$1",
+    "lengths": [
+     10
+    ],
+    "pattern": "[58]\\d{9}|(?:34|90)0\\d{7}"
+   }
+  },
+  {
+   "id": "VN",
+   "dial": "84",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     7,
+     8,
+     9,
+     10
+    ],
+    "pattern": "[12]\\d{9}|[135-9]\\d{8}|[16]\\d{6,7}|7\\d{6}"
+   }
+  },
+  {
+   "id": "VU",
+   "dial": "678",
+   "main": true
+  },
+  {
+   "id": "WF",
+   "dial": "681",
+   "main": true
+  },
+  {
+   "id": "WS",
+   "dial": "685",
+   "main": true
+  },
+  {
+   "id": "YE",
+   "dial": "967",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     7,
+     8,
+     9
+    ],
+    "pattern": "(?:1|7\\d)\\d{7}|[1-7]\\d{6}"
+   }
+  },
+  {
+   "id": "YT",
+   "dial": "262",
+   "main": false,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "(?:639\\d|7093)\\d{5}|(?:26|80|9\\d)\\d{7}"
+   }
+  },
+  {
+   "id": "ZA",
+   "dial": "27",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "pattern": "[1-79]\\d{8}|8\\d{4,9}"
+   }
+  },
+  {
+   "id": "ZM",
+   "dial": "260",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     9
+    ],
+    "pattern": "800\\d{6}|(?:21|[579]\\d|63)\\d{7}"
+   }
+  },
+  {
+   "id": "ZW",
+   "dial": "263",
+   "main": true,
+   "prefix": {
+    "match": "0",
+    "replace": "",
+    "lengths": [
+     7,
+     9,
+     10
+    ],
+    "pattern": "8\\d{6}(?:\\d{3})?|[235-8]\\d{8}"
+   }
+  }
+ ]
+}

@@ -130,7 +130,7 @@ function Body({ screen, info, answer = null, email = '', error = '', sending = f
       <Step mark="form-step" at={place} pieces={pieces} progress={fill(words.question_of, { number: place, count: info.questions })} title={next.prompt ?? ''} lead={lead}>
         <Form onSubmit={submit} className="flex flex-col gap-5">
           <Labelled label={next.prompt ?? words.answer_label ?? ''} labelHidden error={error || undefined}>
-            <AnswerControl id={`form-answer-${next.position}`} label={next.prompt ?? ''} asked={asked} required={required} value={answer} onChange={value => onChange?.(value)} textPlaceholder={words.answer_placeholder} />
+            <AnswerControl id={`form-answer-${next.position}`} label={next.prompt ?? ''} asked={asked} required={required} value={answer} onChange={value => onChange?.(value)} textPlaceholder={words.answer_placeholder} about={next.about} />
           </Labelled>
           <StepActions back={{ label: words.back ?? '', onPress: () => onBack?.(), disabled: sending }} skip={required ? undefined : { label: words.skip ?? '', onPress: () => onSend?.(''), disabled: sending }}>
             <Button type="submit" size="lg" loading={sending} disabled={sending || (required && !answered(answer))}>{words.next}</Button>

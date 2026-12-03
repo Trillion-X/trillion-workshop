@@ -145,6 +145,60 @@
     }
    },
    "coerce": "string"
+  },
+  {
+   "kind": "question-type-capability",
+   "id": "ask-questions-sort-answers-follow-up.question-type.phone",
+   "questionTypeId": "phone",
+   "control": {"draw": "phone"},
+   "label": "Phone number",
+   "inputComponentKey": "phone",
+   "validate": {
+    "rules": {
+     "required": false,
+     "min": null,
+     "max": null,
+     "place": "phone",
+     "message": "Enter a phone number with its country code."
+    }
+   },
+   "coerce": "string"
+  },
+  {
+   "kind": "question-type-capability",
+   "id": "ask-questions-sort-answers-follow-up.question-type.country",
+   "questionTypeId": "country",
+   "control": {"draw": "country"},
+   "label": "Country",
+   "inputComponentKey": "country",
+   "validate": {
+    "rules": {
+     "required": false,
+     "min": null,
+     "max": null,
+     "place": "country",
+     "message": "Choose a country from the list."
+    }
+   },
+   "coerce": "string"
+  },
+  {
+   "kind": "question-type-capability",
+   "id": "ask-questions-sort-answers-follow-up.question-type.region",
+   "questionTypeId": "region",
+   "control": {"draw": "region"},
+   "label": "State or region",
+   "inputComponentKey": "region",
+   "validate": {
+    "rules": {
+     "required": false,
+     "min": null,
+     "max": null,
+     "place": "region",
+     "message": "Choose a state or region from the list."
+    }
+   },
+   "coerce": "string"
   }
  ]
 }

@@ -76,7 +76,8 @@ export function stepsOf(page) {
 
 function answered(step, answer) {
   if (answer === undefined) return false;
-  return !step.required || checkAnswer(step, answer).ok;
+  const place = registry.get(step.question.questionTypeId)?.validate?.rules?.place;
+  return (!step.required && place !== 'region') || checkAnswer(step, answer).ok;
 }
 
 // The answers so far keyed by question id, as the form owner's rules read them.
@@ -96,10 +97,12 @@ export function nextStepOf(page, progress) {
   const steps = stepsOf(page);
   const answers = progress?.answers ?? {};
   const byId = answersById(steps, answers);
+  const questions = steps.filter(step => step.kind === 'question').map(step => step.question);
   for (const step of steps) {
     if (step.kind === 'question') {
       if (!isAsked(step.question, byId, holds)) continue;
-      if (!answered(step, answers[step.position])) return step;
+      const current = step.question.about ? { ...step, about: resolveAbout(step.question, questions, byId).about } : step;
+      if (!answered(current, answers[step.position])) return step;
       continue;
     }
     if (!heldOf(progress, step)) return step;
@@ -170,6 +173,7 @@ export function checkSpecOf(step) {
     options: step.question.options,
     multiple: step.question.multiple,
     other: step.question.other,
+    about: step.about,
   };
 }
 
@@ -177,7 +181,7 @@ export function checkSpecOf(step) {
 export function checkAgainst(question, spec, value) {
   if (spec.coerce === 'string' && typeof value !== 'string') return { ok: false, reason: 'An answer is written as text.' };
   const given = typeof value === 'string' ? value.trim() : value;
-  const verdict = validateAnswer(given, spec.coerce, spec.rules, { options: spec.options, multiple: spec.multiple, other: spec.other });
+  const verdict = validateAnswer(given, spec.coerce, spec.rules, { options: spec.options, multiple: spec.multiple, other: spec.other, about: spec.about });
   if (!verdict.ok) return { ok: false, reason: `${verdict.message}.` };
   const coerced = coerceAnswer(given, spec.coerce).value;
   const kept = coerced === undefined ? '' : coerced;
