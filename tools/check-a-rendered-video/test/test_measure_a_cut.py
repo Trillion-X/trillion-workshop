@@ -234,3 +234,54 @@ class MeasureACut(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class SpanPicture(unittest.TestCase):
+    """span_picture on a made-up cut: 2.5 s of a mid-grey 16:9 picture fitted into 1080x1920 with black bars, a white pill
+    drawn over the top bar and a white caption box over the picture; then 1 s of a near-white picture filling the frame."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        folder = Path(cls.tmp.name)
+        cls.cut = folder / 'picture.mp4'
+        grey = ('color=c=0x939393:s=1080x608:r=30:d=2.5,pad=1080:1920:0:656:black,'
+                'drawbox=x=65:y=261:w=400:h=78:color=white:t=fill,drawbox=x=200:y=1128:w=600:h=104:color=white:t=fill,format=yuv420p')
+        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', grey, '-f', 'lavfi', '-i', 'color=c=0xe8e8e8:s=1080x1920:r=30:d=1,format=yuv420p',
+                        '-filter_complex', '[0][1]concat=n=2:v=1:a=0', '-c:v', 'libx264', '-preset', 'ultrafast', str(cls.cut)], check=True)
+        cls.folder = folder
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def measured(self, check):
+        req = self.folder / 'picture-request.json'
+        req.write_text(json.dumps({'cut': str(self.cut), 'timeline': TIMELINE, 'spec': SPEC, 'checks': [check],
+                                   'rows': {'colour': {'limits': {'median_L': [48, 72], 'clipped_share_max': 0.03, 'cast_max': 5}}}}))
+        work = self.folder / 'picture-work'
+        work.mkdir(exist_ok=True)
+        return run(req, work)
+
+    def test_a_span_outside_the_limits_is_named_with_its_times(self):
+        code, result = self.measured({'id': 'picture', 'measure': 'span_picture', 'at_most': 0, 'limits': {'row': 'colour.limits'}, 'boxes': BOXES})
+        self.assertEqual(code, 0)
+        c = result['checks'][0]
+        self.assertEqual(c['value'], 1, c)
+        self.assertFalse(c['passed'])
+        first, second = c['detail']['spans']
+        self.assertEqual(first['outside'], [], f'the grey picture is inside the limits with its bars and graphics left out: {first}')
+        self.assertTrue(55 <= first['median_L'] <= 66, first)
+        self.assertLess(first['clipped_share'], 0.01, 'the white graphics are masked, not counted as clipped picture')
+        self.assertTrue(second['outside'] and second['outside'][0].startswith('median L*'), second)
+        self.assertEqual(c['where'][0]['start_s'], 2.5)
+        self.assertEqual(c['where'][0]['end_s'], 3.5)
+
+    def test_without_boxes_the_graphics_count_as_picture(self):
+        _, result = self.measured({'id': 'picture', 'measure': 'span_picture', 'at_most': 0, 'limits': {'row': 'colour.limits'}})
+        first = result['checks'][0]['detail']['spans'][0]
+        self.assertGreater(first['clipped_share'], 0.03, first)
+
+    def test_limits_missing_a_number_is_not_run(self):
+        _, result = self.measured({'id': 'picture', 'measure': 'span_picture', 'at_most': 0, 'limits': {'median_L': [48, 72]}})
+        self.assertIn('limits needs clipped_share_max', result['checks'][0]['not_run'])

@@ -26,7 +26,7 @@
   "over_moving": {"own_sound": {"mode": "under", "gain_db": -18}, "when_longer": "refuse"},
   "why": "a voiced line over a moving clip keeps the clip's own sound 18 dB under the voice while the line is heard (a common voice-over duck) and back to full after it; a line longer than its span is refused unless the plan says extend"
  },
- "shot_match": {"samples": 5, "strength": 1.0, "edge_s": 0.25, "min_span_s": 0.5, "why": "each video span is measured on samples frames (edge_s in from its ends; one middle frame when shorter than min_span_s) and moved to the cut's pooled L*a*b* statistics by strength"},
+ "shot_match": {"samples": 5, "strength": 1.0, "edge_s": 0.25, "min_span_s": 0.5, "measure_version": 2, "why": "each video span is measured on samples frames (edge_s in from its ends; one middle frame when shorter than min_span_s) inside its bars (measure_version 2; version 1 counted the bars), and moved by strength toward the request's colour target row (else the cut's pooled look) only where it lies outside the row's tolerance"},
  "hold": {
   "eyes_open": 0.32,
   "mouth_max": 0.35,

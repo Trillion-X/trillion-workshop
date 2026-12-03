@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { measureLoudness } from '../do-work/measure-loudness.mjs';
-import { cubeText, lab, matchShots, rgbOf } from '../do-work/match-shots.mjs';
+import { activeArea, cubeText, lab, matchShots, midtoneCurve, moved, moveOf, pictureStats, rgbOf } from '../do-work/match-shots.mjs';
 
 const root = resolve(fileURLToPath(new URL('../', import.meta.url)));
 const made = tempFolder(join(tmpdir(), 'edit-grammar-'));
@@ -126,8 +126,10 @@ describe('the edit grammar of a frame-exact cut', { concurrency: true }, () => {
     for (const rgb of [[0, 0, 0], [1, 1, 1], [0.2, 0.5, 0.9], [0.8, 0.1, 0.3]]) {
       rgbOf(lab(rgb)).forEach((v, c) => assert.ok(Math.abs(v - rgb[c]) < 1e-4, `${rgb} round-trips`));
     }
-    const same = { mean: [50, 0, 0], std: [20, 5, 5] };
-    const rows = cubeText(same, same, 1, 'identity', 3).trim().split('\n').slice(2).map(line => line.split(' ').map(Number));
+    const stats = { median_L: 50, std: [20, 5, 5], clipped_share: 0, cast: [0, 0] };
+    const still = moveOf(stats, { median_L: 50, std_L: 20, cast: [0, 0] });
+    assert.equal(still.identity, true, 'a clip at the target is not moved');
+    const rows = cubeText(still, 1, 'identity', 3).trim().split('\n').slice(2).map(line => line.split(' ').map(Number));
     assert.equal(rows.length, 27);
     assert.deepEqual(rows[1].map(v => Math.round(v * 1000) / 1000), [0.5, 0, 0], 'red changes fastest and is unmoved');
   });
@@ -151,13 +153,16 @@ describe('the edit grammar of a frame-exact cut', { concurrency: true }, () => {
     assert.ok(!('shot_match' in one), 'the rendered edit carries no shot_match');
     assert.match(readFileSync(join(folder, 'one.cube'), 'utf8'), /^TITLE "shot match cut one"\nLUT_3D_SIZE 33\n/);
 
-    const gap = (a, b) => Math.hypot(...a.map((v, c) => v - b[c]));
+    // The pooled target carries both shots' lightness to one median; each keeps its own hue (a flat blue and a flat beige
+    // have no neutral pixels, so no cast is read and none is moved).
+    const lightness = px => lab(meanOf(px).map(v => v / 255))[0];
     const { shot_match: _a, ...first } = edl.spine.segments[0];
     const { shot_match: _b, ...second } = edl.spine.segments[1];
     const unmatched = frames(await render('unmatched', { encode: ENCODE, spine: { segments: [first, second] } }));
-    const before = gap(meanOf(unmatched[0]), meanOf(unmatched[60]));
+    const before = Math.abs(lightness(unmatched[0]) - lightness(unmatched[60]));
     const after = frames(await render('matched', matched));
-    assert.ok(gap(meanOf(after[0]), meanOf(after[60])) < before / 2, 'the two shots end closer than half their first distance');
+    assert.ok(Math.abs(lightness(after[0]) - lightness(after[60])) < before / 4, `the two shots end near one lightness (${before} before)`);
+    assert.equal(matched.moves.one.target_from, 'pooled');
 
     // A keyed window is measured once: its stats come back, and given back as known it is not read again (its source here
     // does not exist, so a read would fail).
@@ -171,5 +176,60 @@ describe('the edit grammar of a frame-exact cut', { concurrency: true }, () => {
 
     await assert.rejects(() => matchShots({ ...edl, spine: { segments: [{ ...edl.spine.segments[2], shot_match: { like: 'nowhere' } }] } }, folder), /takes the shot match of nowhere/);
     await assert.rejects(() => matchShots({ ...edl, spine: { segments: [{ ...edl.spine.segments[0], reframe: { aspect_w: 9, aspect_h: 16 } }] } }, folder), /crop or blur fill/);
+  });
+
+  test('the bars around a picture are not the picture: black, lifted by a look, or under a graphic', () => {
+    const frame = (w, h, fill) => { const b = Buffer.alloc(w * h * 3); for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) b.set(fill(x, y), (y * w + x) * 3); return b; };
+    const scene = (x, y) => [(x * 37 + y * 11) % 200 + 40, (x * 13) % 180 + 50, (y * 29) % 160 + 60];
+    const black = frame(20, 40, (x, y) => (y < 12 || y >= 28 ? [0, 0, 0] : scene(x, y)));
+    assert.deepEqual(activeArea(black, 20, 40), { left: 0, top: 12, right: 20, bottom: 28 });
+    const lifted = frame(20, 40, (x, y) => (y < 12 || y >= 28 ? [26, 18, 16] : scene(x, y)));
+    assert.deepEqual(activeArea(lifted, 20, 40), { left: 0, top: 12, right: 20, bottom: 28 }, 'a bar a look lifted off black is still a bar');
+    const pill = frame(20, 40, (x, y) => (y >= 4 && y < 7 && x < 10 ? [255, 255, 255] : y < 12 || y >= 28 ? [0, 0, 0] : scene(x, y)));
+    assert.equal(activeArea(pill, 20, 40).top, 4, 'a graphic on a bar stops the bar where it is not masked');
+    assert.equal(activeArea(pill, 20, 40, [[0, 4, 10, 7]]).top, 12, 'and is a bar under its mask');
+    const bare = pictureStats([{ bytes: frame(20, 16, scene), width: 20, height: 16 }]);
+    const fitted = pictureStats([{ bytes: black, width: 20, height: 40 }]);
+    assert.ok(Math.abs(bare.median_L - fitted.median_L) <= 1, `a picture fitted with bars measures as the picture alone (${bare.median_L} vs ${fitted.median_L})`);
+  });
+
+  test('a blown clip is pulled down to the target, a clip at the target is left alone, black and white stay put', () => {
+    const target = { median_L: 60, std_L: 19, cast: [0, 0], white_L: 94 };
+    const tolerance = { median_L: 6, std_L: 4, cast: 3 };
+    // the v18 measures (Dec 2 2026): the recording after its look, and the comparison graded before it came
+    const blown = { median_L: 79, std: [17.8, 5, 6], clipped_share: 0.0055, cast: [-7.47, -1.76] };
+    const graded = { median_L: 61, std: [19.05, 14, 21], clipped_share: 0.0113, cast: [-1.32, 1.33] };
+    assert.equal(moveOf(graded, target, { tolerance }).identity, true, 'an already-graded clip near the target is not moved');
+    const down = moveOf(blown, target, { tolerance });
+    assert.equal(down.identity, false);
+    assert.equal(down.shift_L, -19);
+    assert.ok(Math.abs(down.da - 7.47) < 1e-9 && down.db === 0, 'the green cast is moved, the b* inside tolerance is not');
+    assert.ok(Math.abs(moved([79, 0, 0], down)[0] - 60) < 1e-9, 'the median lands on the target');
+    assert.deepEqual(moved([0, 0, 0], down), [0, 0, 0], 'black stays black, with no cast added');
+    assert.equal(moved([100, 0, 0], down)[0], 100, 'white stays white when nothing is clipped over the limit');
+    const clipped = moveOf({ ...blown, clipped_share: 0.08 }, target, { tolerance });
+    assert.ok(clipped.white_L === 94 && moved([100, 0, 0], clipped)[0] <= 94.0001, 'a clipped clip has its whites rolled off under white_L');
+    for (let L = 0; L < 100; L += 1) assert.ok(midtoneCurve(L + 1, 79, 60) >= midtoneCurve(L, 79, 60), 'the curve never turns back');
+    assert.equal(moveOf({ ...blown, cast: null }, target, { tolerance }).da, 0, 'no neutral pixels, no cast read, none moved');
+  });
+
+  test('with a target, a clip at the look gets no LUT, a bright one is graded down, and a graded source is never moved', { timeout: 400000 }, async () => {
+    const grey = lavfi('grey.mp4', ['color=0x939393:size=64x36:rate=24:duration=2'], ['-pix_fmt', 'yuv420p']);
+    const bright = lavfi('bright-grey.mp4', ['color=0xd8d8d8:size=64x36:rate=24:duration=2'], ['-pix_fmt', 'yuv420p']);
+    const edl = { encode: { ...ENCODE, width: 36, height: 64 }, spine: { segments: [
+      { id: 'at', kind: 'clip', source: grey, in: 0, out: 2, reframe: { fill_mode: 'black' }, shot_match: { group: 'cut' } },
+      { id: 'hot', kind: 'clip', source: bright, in: 0, out: 2, reframe: { fill_mode: 'black' }, shot_match: { group: 'cut' } },
+      { id: 'kept', kind: 'clip', source: bright, in: 0, out: 2, reframe: { fill_mode: 'black' }, shot_match: { group: 'cut', graded: true } },
+    ] } };
+    const folder = join(made, 'target-luts');
+    const out = await matchShots(edl, folder, { samples: 2, target: { median_L: 61, cast: [0, 0] }, tolerance: { median_L: 6, cast: 3 } });
+    const [at, hot, kept] = out.spine.segments;
+    assert.ok(Math.abs(out.moves.at.measured.median_L - 61) <= 3, `the grey 16:9 clip in a 9:16 frame is measured without its bars (${out.moves.at.measured.median_L})`);
+    assert.equal(at.grade, undefined, 'a clip at the target look gets no LUT');
+    assert.match(hot.grade, /^lut3d=file=/, 'a bright clip is graded');
+    assert.ok(out.moves.hot.move.shift_L < -20, `and pulled down (${out.moves.hot.move.shift_L})`);
+    assert.equal(kept.grade, undefined, 'a clip graded at its source is never moved');
+    assert.equal(out.moves.kept.target_from, 'target');
+    assert.ok(!existsSync(join(folder, 'at.cube')) && !existsSync(join(folder, 'kept.cube')) && existsSync(join(folder, 'hot.cube')));
   });
 });

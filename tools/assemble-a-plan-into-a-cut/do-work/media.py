@@ -213,16 +213,24 @@ def render(edl, out, workdir):
     return _composition('render-an-edit.mjs', ['--edl', json.dumps(edl), '--output', str(out), '--workdir', str(workdir)])
 
 
-def match_shots(edl, folder, rules, known=None):
-    """the edit with each clip that names shot_match graded toward its group's one look (media-composition match-shots.mjs),
-    its LUTs written to folder, measured by the rules' shot_match numbers; `known` ({key: stats}) are windows measured before,
-    not read again, and the answer's measured_stats holds every keyed window's stats"""
+def match_shots(edl, folder, rules, known=None, colour=None):
+    """the edit with each clip that names shot_match graded toward one look (media-composition match-shots.mjs), its LUTs
+    written to folder, measured by the rules' shot_match numbers; `colour` is the format's colour target row {target,
+    tolerance?, clipped_share_max?} (without it the group's pooled look); `known` ({key: stats}) are windows measured before,
+    not read again; the answer's measured_stats holds every keyed window's stats and moves what each clip was moved by and why"""
     sm = rules['shot_match']
     extra = []
     if known:
         Path(folder).mkdir(parents=True, exist_ok=True)
         (Path(folder) / 'known.json').write_text(json.dumps(known))
         extra = ['--known', str(Path(folder) / 'known.json')]
+    colour = colour or {}
+    if colour.get('target'):
+        extra += ['--target', json.dumps(colour['target'])]
+    if colour.get('tolerance'):
+        extra += ['--tolerance', json.dumps(colour['tolerance'])]
+    if colour.get('clipped_share_max') is not None:
+        extra += ['--clipped-share-max', str(colour['clipped_share_max'])]
     return _composition('match-shots.mjs', ['--edl', json.dumps(edl), '--folder', str(folder), '--samples', str(sm['samples']),
                                              '--edge-s', str(sm['edge_s']), '--min-span-s', str(sm['min_span_s']), '--strength', str(sm['strength']), *extra])
 

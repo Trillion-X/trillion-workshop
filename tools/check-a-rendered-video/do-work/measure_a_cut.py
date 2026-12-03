@@ -74,6 +74,15 @@ Measures (the field each reads):
   frame_gaps           how many times the picture skips: each step between its presentation times longer than 1.5 frames, with
                        its time (detail.gaps), and the frame count against the seconds it holds; read from the packets' times
   probe                a field of the cut: width, height, fps (the stream's frame rate), average_fps (frames over seconds), duration_s, video_codec, audio_codec, audio_rate, bitrate_kbps
+  span_picture         each timeline segment's picture against limits {median_L: [low, high], clipped_share_max, cast_max} (a row:
+                       the format's colour target row): samples frames (default 3) inside the segment (edge_s, default 0.2 s, in
+                       from its ends), each measured inside the picture's bars and outside every overlay box up at that moment
+                       (boxes: box expressions by event type, as inside_zone takes them; a box with no left or right spans the
+                       frame's width) by the Workshop tool media-composition's match-shots.mjs --stats, the same measure the cutter
+                       grades with: median L*, the share of clipped pixels, the neutral cast [a*, b*]. value is the count of
+                       segments outside a limit; detail.spans lists every segment with its numbers, start_s, end_s and what is
+                       outside. Why (Dec 2 2026, a short-form cut, v18): a blown span stayed far too bright and an
+                       already-graded span was graded again into dark and green, and no measure looked at the picture
 
 Each check is measured on its own: a check that cannot be measured (a field it lacks, a row the rows do not hold, words never
 heard) comes back with passed null and not_run naming why, and every other check is still measured (Dec 2 2026: one breath
@@ -102,6 +111,7 @@ HERE = Path(__file__).resolve().parent
 TOOLS = HERE.parents[1]
 STREAM = TOOLS / 'live-namespace' / 'do-work' / 'files-stream.mjs'
 WORDTIME = TOOLS / 'audio-transcription' / 'do-work' / 'wordtime.py'
+PICTURES = TOOLS / 'media-composition' / 'do-work' / 'match-shots.mjs'
 IDENTITY = re.compile(r'^1f:[0-9a-f]{64}$')
 DEFAULT_MODEL = 'mlx-community/whisper-large-v3-turbo'
 RELATIONS = ('at_least', 'at_most', 'equals', 'one_of', 'within')
@@ -118,6 +128,7 @@ FIELDS = {
     'caption_sync': ((), ('tolerance_s',)),
     'inside_zone': (('zone', 'boxes'), ()),
     'probe': (('field',), ()),
+    'span_picture': (('limits',), ('boxes', 'samples', 'edge_s')),
 }
 EVERY_CHECK = ('id', 'measure', 'why', 'note', 'then') + RELATIONS  # then: what the step after does with it, not read here
 
@@ -532,6 +543,62 @@ def box_of(e, model):
     return out
 
 
+def overlay_masks(events, boxes, t, width, height):
+    """[[x0, y0, x1, y1]] as fractions of the frame: the box of every overlay event up at t whose type boxes names"""
+    masks = []
+    for e in events:
+        model = boxes.get(e.get('type'))
+        start = e.get('at', (e.get('times') or [None])[0])
+        if not model or start is None or e.get('out') is None or not start <= t < e['out']:
+            continue
+        b = box_of(e, model)
+        if 'top' not in b or 'bottom' not in b:
+            continue
+        masks.append([max(0.0, b.get('left', 0) / width), max(0.0, b['top'] / height), min(1.0, b.get('right', width) / width), min(1.0, b['bottom'] / height)])
+    return masks
+
+
+def picture_stats(url, frames):
+    """the measure of frames of the cut by media-composition match-shots.mjs --stats: {stats, frames: [{at, stats}]}"""
+    if not PICTURES.is_file():
+        raise Refused(f'span_picture measures through {PICTURES} (the Workshop tool media-composition, beside this tool)')
+    r = subprocess.run([shutil.which('node') or 'node', str(PICTURES), '--stats', json.dumps({'source': url, 'frames': frames})],
+                       capture_output=True, text=True)
+    if r.returncode:
+        raise Refused(f'match-shots.mjs --stats could not measure the picture: {r.stderr.strip()[-300:]}')
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+def span_picture(c, cut, ctx):
+    """(count of timeline segments whose picture is outside the limits, detail with every segment's numbers)"""
+    if not ctx['timeline']:
+        raise Refused('span_picture needs the timeline: each segment is measured on its own')
+    lim, boxes = c['limits'], c.get('boxes') or {}
+    for key in ('median_L', 'clipped_share_max', 'cast_max'):
+        if key not in lim:
+            raise Refused(f'limits needs {key} (limits holds {sorted(lim)})')
+    samples, edge = int(c.get('samples', 3)), float(c.get('edge_s', 0.2))
+    width, height = cut.probe()['width'], cut.probe()['height']
+    spans = []
+    for s in ctx['timeline']:
+        a, b = float(s['start']), float(s['start']) + float(s['dur'])
+        inner = (a + edge, b - edge) if b - a > 2 * edge else ((a + b) / 2, (a + b) / 2)
+        times = [inner[0] + (inner[1] - inner[0]) * k / max(1, samples - 1) for k in range(samples)] if samples > 1 else [(a + b) / 2]
+        st = picture_stats(cut.url, [{'at': round(t, 3), 'mask': overlay_masks(ctx['events'], boxes, t, width, height)} for t in times])['stats']
+        low, high = lim['median_L']
+        outside = []
+        if not low <= st['median_L'] <= high:
+            outside.append(f"median L* {st['median_L']} outside [{low}, {high}]")
+        if st['clipped_share'] > lim['clipped_share_max']:
+            outside.append(f"{round(st['clipped_share'] * 100, 2)}% clipped, over {round(lim['clipped_share_max'] * 100, 2)}%")
+        if st['cast'] and max(abs(x) for x in st['cast']) > lim['cast_max']:
+            outside.append(f"neutral cast a* {round(st['cast'][0], 2)} b* {round(st['cast'][1], 2)}, over {lim['cast_max']}")
+        spans.append({'seg': s.get('seg'), 'kind': s.get('kind'), 'start_s': round(a, 3), 'end_s': round(b, 3), 'median_L': st['median_L'],
+                      'std_L': round(st['std'][0], 2), 'clipped_share': round(st['clipped_share'], 4),
+                      'cast': [round(x, 2) for x in st['cast']] if st['cast'] else None, 'outside': outside})
+    return sum(1 for x in spans if x['outside']), {'spans': spans, 'limits': lim, 'samples': samples, 'by': 'media-composition match-shots.mjs --stats'}
+
+
 def measure(c, cut, ctx):
     """(value, detail) of one check's measure"""
     kind = c['measure']
@@ -666,6 +733,8 @@ def measure(c, cut, ctx):
                 if first <= h['start'] < out and not any(w0 - tol <= h['start'] < w1 + tol for w0, w1 in windows):
                     problems.append({'group': e.get('id'), 'at': round(h['start'], 3), 'problem': f"no caption shows while {h.get('text', '')!r} is said"})
         return len(problems), {'captions': len(events), 'groups': groups_seen, 'tolerance_s': tol, 'problems': problems[:40]}
+    if kind == 'span_picture':
+        return span_picture(c, cut, ctx)
     if kind == 'inside_zone':
         zone, boxes = c['zone'], c['boxes']
         if isinstance(zone, dict) and 'x0' in zone:  # a rect {x0, x1, y0, y1}, as a platform safe-zone row keeps it
@@ -828,7 +897,8 @@ def check_pins(req):
             except Refused as err:
                 context['unreadable'] = str(err)
         definition = {'as_given': raw, 'read': {'not_run': str(read)} if isinstance(read, Refused) else read, 'context': context}
-        pins[raw['id']] = blake3_hex(b'measure-a-cut check pin 1', canonical(definition), code, timer_code if raw.get('measure') in NEEDS_WORDS else b'')
+        measured_by = timer_code if raw.get('measure') in NEEDS_WORDS else (PICTURES.read_bytes() if raw.get('measure') == 'span_picture' and PICTURES.is_file() else b'')
+        pins[raw['id']] = blake3_hex(b'measure-a-cut check pin 1', canonical(definition), code, measured_by)
     return pins
 
 
@@ -851,6 +921,8 @@ def places_of(kind, detail):
             return [(f'{x[0]} is up {x[1]} s', x[2], x[3]) for x in detail['shorter'] if len(x) > 3]
         if kind == 'inside_zone' and detail.get('outside'):
             return [(f"{x['id']} crosses the zone's {', '.join(x['sides'])}", x.get('at'), x.get('out')) for x in detail['outside']]
+        if kind == 'span_picture':
+            return [(f"segment {x['seg']}: {'; '.join(x['outside'])}", x['start_s'], x['end_s']) for x in detail.get('spans', []) if x['outside']]
         if kind == 'caption_sync':
             return [(f"{p.get('group')}: {p['problem']}", p['at'], None) for p in detail.get('problems', [])]
         if kind == 'frame_gaps':

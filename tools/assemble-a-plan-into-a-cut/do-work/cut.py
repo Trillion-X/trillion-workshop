@@ -819,7 +819,7 @@ def build(req, plan_file, make=True):
     clips, transitions, holds, stills = pictures(p, lay, reader, work, rules)
     took('pictures')
     ident = {srcs[c]: p.source(c) for c in srcs}
-    clips = matched_shots(req, clips, ident, work, rules)
+    clips = matched_shots(req, clips, ident, work, rules, {srcs[c] for c in (req.get('looks') or {}).get('graded', []) if c in srcs})
     took('match_shots')
     read_stills(clips, stills, work, rules, store)
     took('stills')
@@ -973,15 +973,22 @@ def build(req, plan_file, make=True):
     return result
 
 
-def matched_shots(req, clips, ident, work, rules):
-    """the clips matched to their groups' looks; each window's measure is read from the person's kept facts by its
-    recording's identity (fact shot_look, kept_facts.py) and only the windows not kept are read from the recording"""
+def matched_shots(req, clips, ident, work, rules, graded=()):
+    """the clips graded toward the request's colour target (req.colour, the format's colour target row: {target, tolerance,
+    clipped_share_max}; without one, toward their group's pooled look) by media-composition match-shots.mjs: each window is
+    measured inside its bars, a window already at the target gets no LUT, and a clip whose source is in `graded` (the request's
+    looks.graded: recordings graded before they came here) is measured and never moved. Each window's measure is read from the
+    person's kept facts by its recording's identity (fact shot_look, kept_facts.py) and only the windows not kept are read from
+    the recording. What each clip was measured at, how it moved and why are written to grade/moves.json."""
     encode, sm = encode_of(rules), rules['shot_match']
-    kept = Kept(facts_of(req), 'shot_look', {'encode': encode, 'samples': sm['samples'], 'edge_s': sm['edge_s'], 'min_span_s': sm['min_span_s']},
+    kept = Kept(facts_of(req), 'shot_look', {'encode': encode, 'samples': sm['samples'], 'edge_s': sm['edge_s'], 'min_span_s': sm['min_span_s'],
+                                             'measure_version': sm.get('measure_version', 2)},
                 [ident.get(c.get('source')) for c in clips])
     keyed, known = [], {}
     for c in clips:
         identity = ident.get(c.get('source'))
+        if c.get('shot_match', {}).get('group') and c.get('source') in graded:
+            c = {**c, 'shot_match': {**c['shot_match'], 'graded': True}}
         if c.get('shot_match', {}).get('group') and identity:
             part = part_of(c['in'], c['out'] - c['in']) + '|' + Kept.short({'grade': c.get('grade'), 'reframe': c.get('reframe')})
             key = f'{identity}|{part}'
@@ -989,11 +996,12 @@ def matched_shots(req, clips, ident, work, rules):
             if kept.get(identity, part) is not None:
                 known[key] = kept.get(identity, part)
         keyed.append(c)
-    out = media.match_shots({'encode': encode, 'spine': {'segments': keyed}}, work / 'grade', rules, known)
+    out = media.match_shots({'encode': encode, 'spine': {'segments': keyed}}, work / 'grade', rules, known, req.get('colour'))
     for key, stats in (out.get('measured_stats') or {}).items():
         identity, part = key.split('|', 1)
         kept.put(identity, part, stats)
     kept.keep()
+    (work / 'grade' / 'moves.json').write_text(json.dumps(out.get('moves') or {}, indent=1))
     return out['spine']['segments']
 
 
