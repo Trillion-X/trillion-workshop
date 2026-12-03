@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const definition = JSON.parse(readFileSync(new URL('./fixtures/run-one-enrolled-gauntlet-case.json', import.meta.url)));
+const recipe = JSON.parse(readFileSync(new URL('../recipes/run-one-drawn-gauntlet-case.json', import.meta.url))).records[0].payload;
 const nativeWorkflow = process.env.GAUNTLET_TEST_WF;
+const nativeDatabase = process.env.GAUNTLET_TEST_DATABASE;
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 // The verifier owns this enrollment. The drawn row never supplies it.
@@ -47,16 +49,24 @@ test('row claims and malformed or changed calls cannot supply enrollment', () =>
   assert.throws(() => enrolledRun({ ...named, call: { ...named.call, address: 'https://example.com' } }), /differs/);
 });
 
-function walk(row) {
-  const result = execFileSync(nativeWorkflow, ['woken'], {
-    input: JSON.stringify(enrolledRun(row)),
+function walkDefinition(request) {
+  const run = spawnSync(nativeWorkflow, ['woken'], {
+    input: JSON.stringify(request),
     encoding: 'utf8',
     timeout: 90000,
   });
-  const parsed = JSON.parse(result);
-  assert.equal(parsed.result.status, 'completed');
-  assert.deepEqual(parsed.result.waiting, []);
-  return parsed.result.steps;
+  if (run.error) throw run.error;
+  const { result, error } = JSON.parse(run.stdout);
+  assert.ok(result, error ?? 'The native workflow did not return a result');
+  assert.equal(run.status, result.status === 'failed' ? 1 : 0);
+  return result;
+}
+
+function walk(row) {
+  const result = walkDefinition(enrolledRun(row));
+  assert.equal(result.status, 'completed');
+  assert.deepEqual(result.waiting, []);
+  return result.steps;
 }
 
 test('native workflow returns real answers for a legacy list and a different named read', { skip: !nativeWorkflow }, () => {
@@ -74,4 +84,54 @@ test('native workflow preserves the actual named read refusal as an answer', { s
   assert.equal(run.call.status, 'failed');
   assert.equal(run.answer.status, 'skipped');
   assert.match(run.refusal.output.answered.error, /ask:tools:read.*No session of this account has this request key/s);
+});
+
+test('the standing condition admits legacy cases, while the named branch depends on enrollment input', () => {
+  const condition = recipe.fires_when[0];
+  assert.deepEqual(condition.condition.fields.find(field => field.id === 'named_method')?.path, ['after', 'call', 'method']);
+  assert.ok(condition.condition.tree.rules.some(rule => rule.field === 'named_method' && rule.operator === 'is_empty'));
+  const operation = recipe.definition.steps.find(step => step.id === 'call-enrolled-case');
+  assert.equal(operation.config.name.select.path, 'enrollment.case.call.method');
+  assert.equal(operation.config.input.select.path, 'enrollment.case.call.input');
+});
+
+function walkEnrolled(row, { wrongCase = false, wrongSource = false } = {}) {
+  const source = { where: nativeDatabase, place: 'gauntlet_fixture_cases', change: 'added' };
+  const fact = { ...source, place: wrongSource ? 'other_cases' : source.place, key: 'fixture-key' };
+  const expected = { k: row.k, call: row.call };
+  const readCase = wrongCase ? { ...expected, call: { method: 'tools:list', input: {} } } : expected;
+  // These statements only echo fixture values. The real workflow supplies its owner's read and keep statements.
+  const quoted = JSON.stringify(readCase).replaceAll("'", "''");
+  const enrollment = {
+    source,
+    case: expected,
+    credential_name: nativeDatabase,
+    read_case_sql: `SELECT '${quoted}'::jsonb AS case WHERE $1::text = 'fixture-key'`,
+    keep_result_sql: 'SELECT $1::text AS key, $2::integer AS k, $3::jsonb AS answer',
+  };
+  return walkDefinition({ input: { definition: recipe.definition, input: { enrollment, fact } } });
+}
+
+test('the production definition runs the exact enrolled read and routes its answer or refusal to the keeper', { skip: !nativeWorkflow || !nativeDatabase }, () => {
+  const good = walkEnrolled(named);
+  assert.equal(good.status, 'completed');
+  const kept = good.steps['keep-enrolled-answer'].output.rows[0];
+  assert.equal(kept.k, named.k);
+  assert.ok(Array.isArray(kept.answer.sessions));
+  assert.equal(good.steps.list.status, 'skipped');
+
+  const denied = walkEnrolled(refused);
+  assert.equal(denied.status, 'completed');
+  assert.equal(denied.steps['call-enrolled-case'].status, 'failed');
+  assert.match(denied.steps['keep-enrolled-refusal'].output.rows[0].answer.error, /No session of this account has this request key/s);
+});
+
+test('the production definition refuses changed case data and the wrong source before dispatch', { skip: !nativeWorkflow || !nativeDatabase }, () => {
+  for (const scenario of [{ wrongCase: true }, { wrongSource: true }]) {
+    const result = walkEnrolled(named, scenario);
+    assert.equal(result.status, 'failed');
+    assert.equal(result.steps['refuse-unmatched-case'].status, 'failed');
+    assert.equal(result.steps['call-enrolled-case'].status, 'skipped');
+    assert.equal(result.steps['read-enrolled-case'].status, scenario.wrongSource ? 'skipped' : 'completed');
+  }
 });
