@@ -95,7 +95,8 @@ const PROXY = `https://${HOST}/api/v3/tools/execute/proxy`;
 
 /** `proxy({endpoint, method, body, parameters}, accountId)`: one request to the connected app's own API, sent by Composio with the
  *  account's held sign-in, for a field Composio's named tools do not carry (for example a post's trial settings). The endpoint is
- *  the app's own path or address; Composio adds the account's credentials. Resolves to the app's answer. */
+ *  the app's own path or address; Composio adds the account's credentials. binary_body {url, content_type} has Composio fetch a
+ *  file's share and send its bytes as the body. Resolves to the app's answer: its status, data and headers. */
 export function makeComposioProxy({ read = descriptor => readFileSync(descriptor, 'utf8'), send = fetch } = {}) {
   const headersOf = makeKeyHeaders(send);
   let key = null;
@@ -105,22 +106,24 @@ export function makeComposioProxy({ read = descriptor => readFileSync(descriptor
     return key;
   };
   return async function proxy(request, accountId, userId = undefined, projectId = undefined) {
-    const { endpoint, method = 'GET', body, parameters } = request ?? {};
+    const { endpoint, method = 'GET', body, binary_body: binaryBody, parameters } = request ?? {};
     if (typeof endpoint !== 'string' || !endpoint) throw new Refused('Give the app endpoint the request goes to (its path or address).');
     if (!/^(GET|POST|PUT|PATCH|DELETE)$/.test(method)) throw new Refused(`A request's method is GET, POST, PUT, PATCH or DELETE, not ${JSON.stringify(method)}.`);
     if (typeof accountId !== 'string' || !accountId) throw new Refused('Give the Composio account id of the connection (its connection_id).');
     if (parameters !== undefined && !Array.isArray(parameters)) throw new Refused('parameters is a list of {name, value, in: "query" or "header"}.');
+    if (binaryBody !== undefined && (body !== undefined || !binaryBody || typeof binaryBody.url !== 'string' || !binaryBody.url.startsWith('https://'))) throw new Refused('binary_body is {url: an https share of the file, content_type}, and a request has it or body, not both.');
     const reply = await send(new URL(PROXY), {
       method: 'POST',
       redirect: 'manual',
       headers: { ...await headersOf(held(), projectId), Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ endpoint, method, connected_account_id: accountId, ...(userId ? { user_id: userId } : {}), ...(body !== undefined ? { body } : {}), ...(parameters ? { parameters } : {}) }),
+      body: JSON.stringify({ endpoint, method, connected_account_id: accountId, ...(userId ? { user_id: userId } : {}), ...(body !== undefined ? { body } : {}), ...(binaryBody !== undefined ? { binary_body: binaryBody } : {}), ...(parameters ? { parameters } : {}) }),
     });
     const text = await reply.text();
     if (!reply.ok) throw new Refused(`Composio refused the ${method} to ${endpoint} (${reply.status}): ${text.replace(/\s+/g, ' ').trim().slice(0, SAID)}`);
     let parsed;
     try { parsed = JSON.parse(text); } catch { throw new Refused(`Composio answered the ${method} to ${endpoint} with no JSON.`); }
     if (parsed?.successful === false || parsed?.error) throw new Refused(`The ${method} to ${endpoint} did not go through: ${JSON.stringify(parsed.error ?? parsed.data ?? 'unsuccessful').slice(0, SAID)}`);
-    return { status: parsed?.status ?? null, data: parsed?.data ?? null };
+    // headers stay with the caller in this run: an app can answer a credential in one (an upload's Location), so no tool answers them.
+    return { status: parsed?.status ?? null, data: parsed?.data ?? null, headers: parsed?.headers ?? null };
   };
 }

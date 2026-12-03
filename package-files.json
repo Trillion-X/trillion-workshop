@@ -61712,6 +61712,23 @@
    "at": "/opt/workflows"
   }
  ],
+ "tool:send-a-file-through-a-composio-upload": [
+  {
+   "package": "composio-connection",
+   "paths": [
+    "do-work",
+    "read-data"
+   ],
+   "at": "/opt/composio-connection"
+  },
+  {
+   "package": "keep-secrets-out-of-answers",
+   "paths": [
+    "read-data/strip-secrets.mjs"
+   ],
+   "at": "/opt/keep-secrets-out-of-answers"
+  }
+ ],
  "tool:send-a-mail-draft": [
   {
    "package": "read-and-write-mail",

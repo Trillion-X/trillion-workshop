@@ -468,6 +468,154 @@
         ],
         "verify": "[{\"kind\": \"unit-test\", \"file\": \"tools/composio-connection/test/wait-for-a-composio-container.test.mjs\", \"shape_read_at\": \"2026-11-21\", \"note\": \"stubbed app: FINISHED after 3 tries; ERROR/EXPIRED refused; cap refused; non-200 refused; bad input refused before any request\"}]"
       }
+    },
+    {
+      "id": "tool:send-a-file-through-a-composio-upload",
+      "address": "tool:send-a-file-through-a-composio-upload",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:send-a-file-through-a-composio-upload",
+        "label": "Send a file through an upload an app opens",
+        "job": "Upload a large file (a video, for example) to a connected account by opening the upload and then sending the file from its share",
+        "description": "Two requests through the connected account and the vault's Composio key: the first opens an upload with the file's facts and the app answers its upload address; the second hands Composio the file's share (binary_body) for that address, and Composio fetches the bytes and sends them on. The upload address is kept only in the run's memory and never answered; one on another host than the opening request is refused before any bytes leave. It answers the app's answer to the bytes request. It publishes whatever the opening request says (a private upload stays private).",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "account_id",
+            "user_id",
+            "open",
+            "file"
+          ],
+          "properties": {
+            "account_id": {
+              "type": "string",
+              "description": "The Composio connection id of the account (its ca_ id)"
+            },
+            "user_id": {
+              "type": "string",
+              "description": "The Composio user id that owns the connection"
+            },
+            "project_id": {
+              "type": "string",
+              "description": "The Composio project id, only when the connection lives outside the key's own project"
+            },
+            "open": {
+              "type": "object",
+              "required": [
+                "endpoint"
+              ],
+              "description": "The request that opens the upload: endpoint (a whole https address), method (POST or PUT, default POST), body (JSON) and parameters ({name, value, in: query or header})",
+              "properties": {
+                "endpoint": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string",
+                  "enum": [
+                    "POST",
+                    "PUT"
+                  ]
+                },
+                "body": {},
+                "parameters": {
+                  "type": "array"
+                }
+              }
+            },
+            "file": {
+              "type": "object",
+              "required": [
+                "share_url",
+                "media_type",
+                "byte_length"
+              ],
+              "description": "The file: its share (an https address Composio can fetch), media type and size in bytes",
+              "properties": {
+                "share_url": {
+                  "type": "string"
+                },
+                "media_type": {
+                  "type": "string"
+                },
+                "byte_length": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "account_id",
+            "status",
+            "data"
+          ],
+          "properties": {
+            "account_id": {
+              "type": "string"
+            },
+            "status": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "data": {}
+          }
+        },
+        "invoke": {
+          "kind": "container",
+          "may_reach": [],
+          "workdir": "/opt/composio-connection",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/composio-connection/do-work/send-a-file-through-a-composio-upload.mjs"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "key": [
+            {
+              "secret_name": "composio-api-key",
+              "fd": 4
+            }
+          ],
+          "files": {
+            "package_files": [
+              {
+                "package": "composio-connection",
+                "paths": [
+                  "do-work",
+                  "read-data"
+                ],
+                "at": "/opt/composio-connection"
+              }
+            ]
+          },
+          "connection": null
+        },
+        "needs": {
+          "expected_seconds": 600,
+          "network_egress": true
+        },
+        "maker": "maker:composio-connection",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "verify": "[{\"kind\": \"unit-test\", \"file\": \"tools/composio-connection/test/send-a-file-through-a-composio-upload.test.mjs\", \"shape_read_at\": \"2026-12-03\", \"note\": \"stubbed proxy: open then binary_body PUT; upload address never answered; other-host address refused; no address or refused open sends no bytes; bad input refused before any request\"}]"
+      }
     }
   ]
 }

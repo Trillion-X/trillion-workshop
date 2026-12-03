@@ -1,0 +1,48 @@
+{
+  "drafted_from": "tool:send-a-file-through-a-composio-upload's row and the stub test tools/composio-connection/test/send-a-file-through-a-composio-upload.test.mjs; the first request was proved live on Dec 3 2026 at 6:10 AM CST: a resumable video upload opened through the account proxy answered 200 with a Location header (no bytes were sent, nothing was published); binary_body is read from Composio's proxy reference (request: binary_body {url, content_type}; answer: data, status, headers)",
+  "start_here": "Say to your AI: \"Upload this video file to my connected video account\", with the connection id, the owning user id, the request that opens the upload and the file's share address, type and size.",
+  "lists": [],
+  "no_lists_because": "It names no list of yours: the caller names the account, the opening request and the file's share.",
+  "workflows": [],
+  "tools": [
+    "tool:send-a-file-through-a-composio-upload",
+    "tool:run-a-composio-action"
+  ],
+  "instructions": [
+    "1. Make a share of the file in Files (an https address that expires) and read its media type and byte length.",
+    "2. Call tool:send-a-file-through-a-composio-upload with {account_id, user_id, open: {endpoint (a whole https address), method, body, parameters}, file: {share_url, media_type, byte_length}}. The opening request carries the file's facts (for a video: its title, description and status settings, such as a synthetic-content declaration).",
+    "3. Read status and data: the app's answer to the bytes request (for a video, its id). The upload address is never answered. An upload address on another host, no upload address, or a refusal at either request sends no bytes and is refused with the app's words."
+  ],
+  "worked_examples": [
+    {
+      "title": "Upload a video through a connected account",
+      "ask": "Upload this video to my connected channel as private",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:send-a-file-through-a-composio-upload",
+            "input": {
+              "account_id": "ca_sample",
+              "user_id": "sample-owner",
+              "open": {
+                "endpoint": "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+                "method": "POST",
+                "body": { "snippet": { "title": "A sample video" }, "status": { "privacyStatus": "private", "selfDeclaredMadeForKids": false, "containsSyntheticMedia": true } },
+                "parameters": [
+                  { "name": "X-Upload-Content-Type", "value": "video/mp4", "in": "header" },
+                  { "name": "X-Upload-Content-Length", "value": "1000", "in": "header" }
+                ]
+              },
+              "file": { "share_url": "https://files.example.test/share/sample", "media_type": "video/mp4", "byte_length": 1000 }
+            }
+          }
+        }
+      },
+      "given": "A connected video account and a share of a video file.",
+      "hands_back": "{account_id: ca_sample, status: 200, data: {id: <the video id>, status: {uploadStatus: uploaded}}}"
+    }
+  ]
+}
