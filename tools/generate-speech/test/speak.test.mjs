@@ -81,6 +81,18 @@ test('a voice that cannot be made is passed over with why, and the next one says
   assert.deepEqual(asked[0].say.loudness, settings.loudness);
 });
 
+test('a clone voice is said with the clone model the caller gives, each of two models; a speaker voice keeps its own', async () => {
+  for (const model of ['mlx-community/chatterbox-turbo-8bit', 'mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit']) {
+    const asked = [];
+    await sayHere({ text: 'Hello there.', out: path.join(folder, 'clone-model.wav'), clone_model: model }, { settings, person: personWithOwn(), ask: modelFor([], asked) });
+    assert.equal(asked[0].say.model, model);
+  }
+  const asked = [];
+  await sayHere({ text: 'Hello there.', out: path.join(folder, 'speaker-model.wav'), clone_model: 'mlx-community/chatterbox-turbo-8bit' }, { settings, person: personFromRows({}, settings), ask: modelFor([], asked) });
+  assert.equal(asked[0].say.takes, 'speaker');
+  assert.equal(asked[0].say.model, settings.engines.find(engine => engine.takes === 'speaker').model);
+});
+
 test('a voice whose reference is not a file on this computer is passed over with why', async () => {
   const person = personFromRows({ voices: [{ id: 'own-2', values: { ...ownRow.values, reference: path.join(folder, 'missing.wav') } }] }, settings);
   const made = await sayHere({ text: 'Hello.', out: path.join(folder, 'missing-reference.wav') }, { settings, person, ask: modelFor() });

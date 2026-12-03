@@ -158,7 +158,7 @@ function fileOnThisComputer(name, what) {
  * { out, seconds, sample_rate, took_seconds, voice: { id, label }, engine, produced_by, passed_over, speed }, `speed`
  * being the place's speed from the person's rows for the player to apply (invariant 5).
  */
-export async function sayHere({ text, voice = null, place = null, out }, { settings = speakSettings(), ask = askSpeaker, person = personFromRows({}, settings, { place }), allowFallback = true } = {}) {
+export async function sayHere({ text, voice = null, place = null, out, clone_model = null }, { settings = speakSettings(), ask = askSpeaker, person = personFromRows({}, settings, { place }), allowFallback = true } = {}) {
   const words = String(text ?? '').trim();
   if (!words) throw said(settings.words.needs_text, {}, 400);
   if (words.length > settings.longest_text) throw said(settings.words.too_long, { most: settings.longest_text }, 400);
@@ -169,7 +169,7 @@ export async function sayHere({ text, voice = null, place = null, out }, { setti
       if (!engine) throw new Error(`no engine ${row.engine}`);
       const reference = engine.takes === 'reference' ? fileOnThisComputer(row.reference, 'reference recording') : null;
       const answer = await ask({ say: {
-        text: words, model: engine.model, takes: engine.takes, speaker: row.speaker ?? null, lang_code: engine.lang_code ?? row.lang_code ?? 'a',
+        text: words, model: engine.takes === 'reference' && clone_model ? clone_model : engine.model, takes: engine.takes, speaker: row.speaker ?? null, lang_code: engine.lang_code ?? row.lang_code ?? 'a',
         reference, reference_text: row.reference_text ?? null, out, loudness: settings.loudness,
         most_chars: engine.most_chars ?? null, pause_seconds: engine.pause_seconds ?? 0,
       } }, { settings });
@@ -289,6 +289,7 @@ export function warmSpeaker({ settings = speakSettings(), python = null, models 
 /**
  * Says many lines in one run: { lines: [{ line, text }], voice?, place?, voices?, places?, out_folder, lanes?,
  * speech_python?, models? } -> { said: [{ ...the line's other fields, line, text, out, file, seconds, took_seconds, voice, engine, produced_by, speed }] }.
+ * `clone_model` (when given) is the model a voice that takes a reference recording is cloned with, in place of the engine's own.
  * `lanes` warm programs (settings.warm.lanes when not given) share the lines, each loading the model once; a line's sound
  * is written to out_folder/<line>.wav and answered with its BLAKE3 identity, byte length, the day made and its Files name. Any line that cannot be said fails the
  * whole call with its words (the caller keeps the lines and asks again).
@@ -314,7 +315,7 @@ export async function sayLines(input, { settings = speakSettings(), spawnProgram
         // said line to what it asked for without a second lookup.
         const { line, text, ...asked } = lines[at];
         const out = path.join(outFolder, `${line}.wav`);
-        const made = await sayHere({ text, voice: input?.voice ?? null, place: input?.place ?? null, out }, { settings, ask: speaker.ask, person, allowFallback: input?.allow_fallback === true });
+        const made = await sayHere({ text, voice: input?.voice ?? null, place: input?.place ?? null, out, clone_model: input?.clone_model ?? null }, { settings, ask: speaker.ask, person, allowFallback: input?.allow_fallback === true });
         const hash = makeHashCodeHasher();
         let bytes = 0;
         for await (const piece of createReadStream(out)) { hash.update(piece); bytes += piece.length; }

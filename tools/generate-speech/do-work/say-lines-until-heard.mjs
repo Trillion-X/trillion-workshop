@@ -8,6 +8,10 @@
 //   never kept. The request is JSON on standard input:
 //     { lines: [{ line, text, context? }], voice?, place?, voices?, places?, out_folder, lanes?, takes_max? }
 //   context names a sound file whose last seconds come just before the line (the cut so far); without it two hearings run.
+//   The clone model is the person's: clone_model in the settings row grade-and-repair-speech-audio (the row clone_speech.py
+//   loads its model from), given as `settings` (that row's settings object) or `settings_file` (a JSON file of it). A request
+//   with neither, or without a clone_model string in it, is refused by name; no model of this tool's own stands in, so a bridge
+//   line and a re-voiced line of one piece are said by one model.
 //   The last line printed is { result: { said: [...], refused: [...] } } (each said line as sayLines gives it, plus
 //   take, takes and heard), exit 1 when any line is refused, or { error }. Kept takes are out_folder/<line>.wav; every take
 //   tried stays as out_folder/take-<n>/<line>.wav.
@@ -22,7 +26,7 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sayLines } from '../read-data/speak.mjs';
@@ -37,14 +41,26 @@ export function hearTake({ text, take, context }, { settings, run = execFileSync
   return JSON.parse(String(out).trim().split('\n').pop());
 }
 
+/** The clone model the person's settings row names, or an error naming what is missing; never a default. */
+export function cloneModelOf(input) {
+  const given = input?.settings ?? (input?.settings_file ? (existsSync(input.settings_file) ? JSON.parse(readFileSync(input.settings_file, 'utf8')) : null) : null);
+  if (input?.settings_file && given === null) throw new Error(`settings_file ${input.settings_file} is not a file; the clone model is read from the person's settings row grade-and-repair-speech-audio (clone_model)`);
+  const model = given?.clone_model;
+  if (typeof model !== 'string' || !model.trim()) {
+    throw new Error("the request gives no clone_model: give `settings` (or `settings_file`) holding the person's settings row grade-and-repair-speech-audio, the row clone_speech reads its clone_model from; this tool has no model of its own to fall back to");
+  }
+  return model.trim();
+}
+
 export async function sayUntilHeard(input, { say = sayLines, hear = hearTake } = {}) {
+  const clone_model = cloneModelOf(input);
   const settings = JSON.parse(readFileSync(settingsFile, 'utf8'));
   const most = Math.max(1, Number(input?.takes_max ?? settings.takes_max) || 1);
   let waiting = (input?.lines ?? []).map(l => ({ ...l, tries: [] }));
   const kept = [];
   for (let n = 1; n <= most && waiting.length; n++) {
     const folder = path.join(input.out_folder, `take-${n}`);
-    const { said } = await say({ ...input, lines: waiting.map(({ tries, context, ...l }) => l), out_folder: folder });
+    const { said } = await say({ ...input, clone_model, lines: waiting.map(({ tries, context, ...l }) => l), out_folder: folder });
     const still = [];
     for (const [i, line] of waiting.entries()) {
       const made = said[i];
