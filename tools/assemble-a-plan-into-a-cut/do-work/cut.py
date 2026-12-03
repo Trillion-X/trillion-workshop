@@ -261,7 +261,7 @@ class Plan:
         return bool((grades or {}).get(span_key(s), {}).get(key) or s.get(key))
 
 
-OWN_SOUND = ('under', 'duck', 'replace')
+OWN_SOUND = ('under', 'duck', 'replace', 'keep')
 WHEN_LONGER = ('refuse', 'extend')
 
 
@@ -294,6 +294,23 @@ def over_of(p, i, s):
     return o
 
 
+def picture_over(p, i, s):
+    """a recorded span's over {clip, from, to, at?, own_sound?}, checked: the over clip's from-to is shown in place of the span's
+    picture from its own source second at (default the span's from), and the span's own sound plays on (own_sound keep, the only
+    mode a recorded span takes: its words are the beat). One span, with a to; its talk_alone_because and the rest of the plan's
+    fields pass through untouched."""
+    o = over_of(p, i, s)
+    if o.get('then') or o.get('to') is None:
+        raise Refused(f"{p.slug}: segment {i} is a recorded span; its over is one span with a to (it gives {json.dumps(o)})")
+    mode = o.get('own_sound', 'keep')
+    if mode != 'keep':
+        raise Refused(f"{p.slug}: segment {i} is a recorded span; its over takes own_sound keep (its own words play on), not {mode!r}")
+    at = o.get('at', s['from'])
+    if not isinstance(at, (int, float)):
+        raise Refused(f"{p.slug}: segment {i} over at must be a source second of the span; it gives {at!r}")
+    return {**o, 'at': at, 'own_sound': 'keep'}
+
+
 def spans_of(o):
     """the moving spans a voiced line plays over, in order: over itself, then each of its then [{clip, from, to?, own_sound?, credit?}]
     (a line that changes picture mid-way, such as third-party footage held under a time limit and then the person's own)"""
@@ -321,7 +338,9 @@ def lay_out(p, rules):
     is_clip = [x == 'clip' for x in piece]
     over = {i: o for i, x in enumerate(segs) if piece[i] == 'voiced_line' and (o := over_of(p, i, x))}
     moving = {i: over_moving(p, segs[i], rules) for i in over}
-    over_clips = {x['clip'] for o in over.values() for x in spans_of(o)}
+    # the same over on a recorded span (a teach beat with a demonstration shown over the talk): it swaps only the picture
+    shown_over = {i: picture_over(p, i, x) for i, x in enumerate(segs) if piece[i] == 'clip' and over_of(p, i, x)}
+    over_clips = {x['clip'] for o in over.values() for x in spans_of(o)} | {o['clip'] for o in shown_over.values()}
     srcs = p.media({x['clip'] for i, x in enumerate(segs) if is_clip[i]} | over_clips)
     # each probe over the stream mostly waits for its first bytes, so the sources are probed at once
     with ThreadPoolExecutor(max_workers=8) as pool:
@@ -364,11 +383,21 @@ def lay_out(p, rules):
         else:
             raise Refused(f"{p.slug}: segment kind {s['kind']} names piece {piece[i]}, which a film cut cannot hold")
         frames[i] = n
+        shown = {}
+        if i in shown_over:
+            o = shown_over[i]
+            start = o['at'] - (s['from'] - edge[i][2])  # seconds into the segment's picture
+            if start < 0 or start + o['to'] - o['from'] > n * fr + fr / 2:
+                raise Refused(f"{p.slug}: segment {i}'s over at {o['at']} for {o['to'] - o['from']:.2f} s does not fit inside its span "
+                              f"{s['from']}-{s['to']} (its picture runs {s['from'] - edge[i][2]:.2f}-{s['from'] - edge[i][2] + n * fr:.2f})")
+            k1 = media.frames(start, rules)
+            shown = {'over': o['clip'], 'over_at': [round(t + k1 * fr, 4), round(t + (k1 + media.frames(o['to'] - o['from'], rules)) * fr, 4)]}
         timeline.append({'seg': i, 'kind': s['kind'], 'text': s['text'], 'start': round(t, 4), 'dur': round(n * fr, 4),
-                         **({'over': over[i]['clip']} if i in over else {})})
+                         **({'over': over[i]['clip']} if i in over else {}), **shown})
         t += n * fr
     return {'segs': segs, 'piece': piece, 'is_clip': is_clip, 'srcs': srcs, 'sound_only': sound_only, 'xf': xf, 'edge': edge,
             'takes': takes, 'frames': frames, 'timeline': timeline, 'seconds': t, 'over': over, 'moving': moving, 'audible': audible,
+            'shown_over': shown_over,
             'pause': pause}
 
 
@@ -716,7 +745,22 @@ def pictures(p, lay, reader, work, rules):
                    'muted': True, 'reframe': FIT, 'shot_match': {'group': SHOTS}}
             if p.look(s['clip']):
                 seg['grade'] = p.look(s['clip'])
-            clips.append(seg)
+            o = (lay.get('shown_over') or {}).get(i)
+            if not o:
+                clips.append(seg)
+                continue
+            # the over's picture in place of the span's for exactly its from-to, the span's picture before and after it; the clips
+            # are all muted, the span's own sound is placed as for any span
+            k1 = media.frames(o['at'] - a, rules)
+            k2 = media.frames(o['to'] - o['from'], rules)
+            k3 = n - k1 - k2
+            over_seg = {'id': seg_id(i) + 'b', 'kind': 'clip', 'source': srcs[o['clip']], 'in': round(o['from'], 3), 'out': round(o['from'] + k2 * fr, 4),
+                        'frames': k2, 'muted': True, 'reframe': FIT, 'shot_match': {'group': SHOTS}}
+            if p.look(o['clip']):
+                over_seg['grade'] = p.look(o['clip'])
+            parts = [({**seg, 'out': round(a + k1 * fr, 4), 'frames': k1}, k1), (over_seg, k2),
+                     ({**seg, 'id': seg_id(i) + 'c', 'in': round(a + (k1 + k2) * fr, 4), 'frames': k3}, k3)]
+            clips += [c for c, k in parts if k > 0]
             continue
         if piece[i] == 'clip':
             clip, t = stand[i]
@@ -962,6 +1006,11 @@ def build(req, plan_file, make=True):
                            'out': round(sound_in + s['to'] - s['from'] + ah + at, 3), 'fade_in': xf.get(i - 1) or au['edge_fade_s']['head'],
                            'fade_out': xf.get(i) or au['edge_fade_s']['tail'], 'level': wordless_level(level, au) if not words else level, 'name': span_key(s),
                            'audio_filters': limiter_of(au), **(converted_original.marks(p, s, grades, src, sound_in, first) if recreated else {})})
+            o = (lay.get('shown_over') or {}).get(i)
+            if o:
+                # the seconds the over's picture is up: no mouth is on screen there, so the lip-sync check passes them over
+                ts = next(x for x in lay['timeline'] if x['seg'] == i)
+                placed[-1]['no_mouth_on_screen'] = [ts['over_at']]
             span_placed[i] = placed[-1]
             said += [{'text': w['text'], 'start': round(t_start + w['start'] - a, 3), 'end': round(t_start + w['end'] - a, 3)} for w in words]
         else:

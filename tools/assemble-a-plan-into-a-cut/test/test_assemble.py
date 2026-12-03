@@ -770,6 +770,55 @@ class World(unittest.TestCase):
         self.assertIn('the store refused', out['error'])
         self.assertFalse((Path(req['folders']['seen']) / 'chain-fixture.mp4').exists())
 
+    def test_2f_a_recorded_span_with_an_over_keeps_its_own_sound_and_shows_the_over_for_exactly_its_seconds(self):
+        def build(name, over):
+            req = self.fresh(name)
+            plan = json.loads((self.world['plans'] / 'chain-fixture.json').read_text())
+            if over:
+                plan['segments'][0]['over'] = over
+                plan['segments'][0]['talk_alone_because'] = 'a made-up reason the plan keeps'
+            folder = Path(self.tmp.name) / name / 'plans'
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / 'chain-fixture.json').write_text(json.dumps(plan))
+            req['plans'] = {'folder': str(folder)}
+            run_tool('voice-lines', req)
+            code, out = run_tool('build', req, 'chain-fixture')
+            self.assertEqual(code, 0, out)
+            made = out['result']
+            return made, json.loads(Path(made['edit']).read_text()), json.loads(Path(made['timeline']).read_text())
+
+        over = {'clip': 'take-two', 'from': 5.0, 'to': 6.0, 'at': 1.5, 'own_sound': 'keep'}
+        plain, plain_edit, plain_tl = build('no-over', None)
+        made, edit, timeline = build('over', over)
+        fr = 1001 / 24000
+        parts = [c for c in edit['spine']['segments'] if c['id'].startswith('00')]
+        self.assertEqual([c['id'] for c in parts], ['00', '00b', '00c'])
+        shown = parts[1]
+        self.assertEqual((shown['in'], shown['muted']), (5.0, True))
+        self.assertTrue(shown['source'].endswith(next(c['source'] for c in edit['spine']['segments'] if c['id'] == '02')[-20:]), 'the over clip')
+        self.assertAlmostEqual(shown['frames'] * fr, 1.0, delta=fr, msg='the over is up for exactly its from-to')
+        self.assertEqual(sum(c['frames'] for c in parts), next(c for c in plain_edit['spine']['segments'] if c['id'] == '00')['frames'],
+                         'the span keeps its length')
+        a, b = timeline[0]['over_at']
+        self.assertAlmostEqual(b - a, shown['frames'] * fr, delta=0.001)
+        self.assertAlmostEqual(a, parts[0]['frames'] * fr, delta=0.001, msg='the over starts where the span reaches its at')
+        # its own sound: the same placement, sample for sample, with the over's seconds marked as no mouth on screen
+        mine = next(x for x in edit['audio_graph']['narration'] if x.get('name') == 'take-one_1.00_2.90')
+        before = next(x for x in plain_edit['audio_graph']['narration'] if x.get('name') == 'take-one_1.00_2.90')
+        self.assertEqual(mine.pop('no_mouth_on_screen'), [[a, b]])
+        self.assertEqual({k: v for k, v in mine.items() if k != 'artifact'}, {k: v for k, v in before.items() if k != 'artifact'})
+
+        def pcm(cut, seconds):
+            r = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', cut, '-t', str(seconds), '-vn', '-ac', '1', '-ar', '16000', '-f', 's16le', '-'],
+                               capture_output=True, check=True)
+            return r.stdout
+        seconds = timeline[0]['dur'] - 0.1
+        self.assertEqual(pcm(made['cut'], seconds), pcm(plain['cut'], seconds), "the span's sound is unchanged by its over")
+        self.assertEqual(timeline[0]['over'], 'take-two')
+        bad = {**over, 'own_sound': 'replace'}
+        with self.assertRaises(AssertionError):
+            build('over-bad', bad)
+
     def test_3_a_failed_check_keeps_the_cut_out_of_the_seen_folder(self):
         failing = [{'id': 'strict-check', 'argv': [PY, str(FIX / 'fake_checker.py'), '1', 'FAIL made-up fault', {'fill': 'cut'}], 'fail_line_contains': 'FAIL'}]
         req = self.fresh('gate', checks=failing)
