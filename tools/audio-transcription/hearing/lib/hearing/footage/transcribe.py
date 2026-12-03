@@ -39,7 +39,7 @@ from . import TRANSCRIPT_VERSION
 from . import util as U
 from .asr_models import PARAKEET_V3_LANGS
 
-ENGINE_REV = 6   # bump when the output of the pipeline changes (invalidates caches)
+ENGINE_REV = 7   # bump when the output of the pipeline changes (invalidates caches)
 
 MODELS: Dict[str, Tuple[str, str]] = {
     "turbo": ("whisper", "large-v3-turbo"),
@@ -910,10 +910,11 @@ def transcribe(media, *, model: str = "auto", language: Optional[str] = None, sp
         for d in report["dropped"]:
             if "start" in d:
                 d["start"] = round(float(d["start"]) + off, 3)
+    U.type_fillers(words, det_lang)   # last, so every guard and snapper above still sees type "word"
     words = U.add_spacing(words)
     U.ensure_ids(words)
-    word_list = [w for w in words if w.get("type") == "word"]
-    fillers = sum(1 for w in word_list if U.is_filler(w["text"], det_lang))
+    word_list = [w for w in words if w.get("type") in ("word", "filler")]
+    fillers = sum(1 for w in word_list if w.get("type") == "filler")
     if not word_list:
         report["warnings"].append("no speech was recognised")
     doc: Dict[str, Any] = {

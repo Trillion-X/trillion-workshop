@@ -103,6 +103,8 @@ def transcribe(audio, path_or_hf_repo="mlx-community/whisper-large-v3-turbo", **
     kind = engine()
     if kind == "hearing":
         return hear(audio, hearing_model(path_or_hf_repo), options.get("language"))
+    if path_or_hf_repo in ("auto", "parakeet", "parakeet-v2", "parakeet-v3"):   # the road's own names mean the Whisper turbo model on a Whisper engine
+        path_or_hf_repo = "mlx-community/whisper-large-v3-turbo" if kind == "mlx" else "large-v3-turbo"
     if kind == "mlx":
         import mlx_whisper
         result = mlx_whisper.transcribe(audio, path_or_hf_repo=path_or_hf_repo, **options)

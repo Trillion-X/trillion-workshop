@@ -14,11 +14,12 @@ The request:
   timeline     the cutter's timeline.json (a path or the list): [{seg, kind, text, start, dur}], seconds in the cut
   spec         the overlay spec the cutter wrote (a path or the object): {events: [{type, id, at, out, pos, height, bottom, times, group}]}
   word_timer   {model?, sound_floor_db?, python?}: the cut is always word-timed here, by the Workshop tool audio-transcription's
-               wordtime.py (model default whisper large-v3-turbo), each word's start and end set from the cut's own sound at
+               wordtime.py (model default auto: the hearing road chooses), each word's start and end set from the cut's own sound at
                sound_floor_db (a number or {"row": ...}, the row's silence threshold; default the timer's -45 dBFS); words that
                start past the cut's own end less 0.05 s are dropped (Whisper writes words into trailing silence). python names
-               the interpreter that runs it (default this one): one with mlx-whisper times a 42 s cut in about 4 s on Apple
-               silicon, one without falls to a CPU engine; the result's word_timer says which engine ran and how long. A word file
+               the interpreter that runs it (default the audio-transcription tool's own environment, the hearing road, about 3 s
+               warm for a cut; this computer's running interpreter only when that environment is not made here); the result's
+               word_timer says which engine ran and how long. A word file
                handed in is refused: one held invented words (a phrase repeated four times) and judged the cut by them
   script       the words the cut must say, a list of lines or one text, used only when no timeline is given: with a timeline
                the words are its spoken beats' texts in order (a segment with "spoken": false is left out), never a plan's
@@ -56,7 +57,7 @@ Measures (the field each reads):
                        times; no model hears the cut. Without cut_words: word edit distance between the script and the words heard (lists missing and extra words), both rewritten
                        by spoken_forms first (gonna = going to), then every number as digits on both sides (one = 1, first
                        = 1st = 1, twenty twenty six = two thousand twenty six = 2026, three point five = 3.5); detail.at holds each difference's time; per_word: true compares the distance divided by the script's word
-                       count. The words are heard by the word timer's model (default whisper large-v3-turbo, the model the
+                       count. The words are heard by the word timer's model (default auto, the model the
                        source recordings are timed with), named in detail.model
   overlay_seconds      the shortest time an overlay is up: an event's out - at, or for an event with times and group
                        {max_words, break_after} each group's first word to the next group's first word (the last to out);
@@ -135,9 +136,10 @@ WORDTIME = TOOLS / 'audio-transcription' / 'do-work' / 'wordtime.py'
 PICTURES = TOOLS / 'media-composition' / 'do-work' / 'match-shots.mjs'
 QUIET = TOOLS / 'audio-transcription' / 'do-work' / 'room_and_quiet.py'
 sys.path.insert(0, str(QUIET.parent))
+from tool_python import tool_python  # noqa: E402  (the hearing road's own Python)
 import room_and_quiet  # noqa: E402  (what counts as quiet: one definition, the cutter's joins call it too)
 IDENTITY = re.compile(r'^1f:[0-9a-f]{64}$')
-DEFAULT_MODEL = 'mlx-community/whisper-large-v3-turbo'
+DEFAULT_MODEL = 'auto'
 RELATIONS = ('at_least', 'at_most', 'equals', 'one_of', 'within')
 LEVEL_FRAME_S = 0.01
 # the fields each measure reads, by their one name, (required, optional): a check naming any other field (a renamed key, a row's own
@@ -359,7 +361,7 @@ class Cut:
         unknown = sorted(set(timer) - {'model', 'sound_floor_db', 'python'})
         if unknown:
             raise Refused(f'word_timer takes model, sound_floor_db and python, not {", ".join(unknown)}: the cut is always word-timed by wordtime.py')
-        python = timer.get('python') or sys.executable
+        python = timer.get('python') or tool_python()
         if not shutil.which(python):
             raise Refused(f'word_timer.python {python!r} is not a program on this computer')
         out = self.work / 'cut-words.json'
@@ -370,8 +372,8 @@ class Cut:
         if r.returncode or not out.is_file():
             raise Refused(f'the word timer failed on the cut: {(r.stderr or r.stdout).strip()[-400:]}')
         timed = json.loads(out.read_text())
-        # which engine timed the words and how long it took: mlx_whisper on Apple silicon times a 42 s cut in about 7 s; a python
-        # without it falls to a CPU engine many times slower
+        # which engine timed the words and how long it took: the tool's own environment runs the hearing road; a python without
+        # it falls to whichever Whisper engine imports
         self.timer = {'engine': timed.get('engine'), 'model': timed.get('model') or body['model'], 'seconds': round(time.monotonic() - started, 3),
                       'python': python}
         self.bounds = timed.get('bounds') or {'by': 'words (fallback): the word timer gave Whisper\'s times'}

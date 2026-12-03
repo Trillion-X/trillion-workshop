@@ -1,0 +1,18 @@
+{
+  "about": "The rows that decide which heard words are typed \"filler\" (a hesitation sound, not a word). One row per language; a word is a filler when its letters, lower case and with no punctuation, are in `words`, or (for a repeated-letter spelling) match one of `spellings` for every language. `backchannels` are listener replies (mm-hmm): always words. `hesitations` are the sounds the gap scan may add. Contractions of real words (gonna, wanna) are words and are in no row. `discourse` rows are real words used as fillers and are cut only when a request asks for them.",
+  "languages": {
+    "en": ["um", "umm", "ummm", "uh", "uhh", "uhm", "uhmm", "erm", "er", "err", "ah", "ahh", "hmm", "hm", "hmmm", "mm", "mmm", "eh"],
+    "es": ["eh", "ehh", "em", "emm", "mmm", "mm", "ah", "eeh", "ehm"],
+    "fr": ["euh", "euhh", "heu", "bah", "hum", "mmm", "ben"],
+    "de": ["äh", "ähm", "öhm", "hm", "hmm", "mhm", "ähh"],
+    "pt": ["é", "hã", "hum", "ahn", "eh", "éh", "tipo"],
+    "it": ["ehm", "eh", "mmm", "uhm", "cioè"]
+  },
+  "spellings": "(u+m+|u+h+m*|e+r+m*|a+h+|h+m+|m{2,}|e+h+m*)",
+  "hesitations": "(u+m+|u+h+m*|e+r+m*|e+h+m*|e+m+|e+h+)",
+  "backchannels": ["mhm", "mmhm", "mmhmm", "mhmm", "mmmhmm", "uhhuh", "uhuh", "mmkay"],
+  "discourse": {
+    "en-discourse": ["you know", "i mean", "like"],
+    "es-discourse": ["este", "o sea", "pues", "bueno"]
+  }
+}

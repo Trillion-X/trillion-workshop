@@ -33,7 +33,7 @@ PREFIX = 'INSERT-'  # a new_order row id starting with this places an insert; --
 
 def words(transcripts, clip):
     data = json.load(open(os.path.join(transcripts, f'{clip}.json')))
-    return [w for w in data['words'] if w['type'] == 'word']
+    return [w for w in data['words'] if w['type'] in ('word', 'filler')]
 
 
 def subtract(span, holes):

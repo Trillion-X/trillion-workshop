@@ -2,12 +2,20 @@
 import glob
 import hashlib
 import importlib.util
+import json
 import os
+import subprocess
+import sys
 import tempfile
+from pathlib import Path
 
 import numpy as np
 
 from . import jsonio, media
+
+AUDIO_TRANSCRIPTION = Path(__file__).resolve().parents[3] / 'audio-transcription' / 'do-work'
+sys.path.insert(0, str(AUDIO_TRANSCRIPTION))
+from tool_python import ENVIRONMENT, road_model, tool_python  # noqa: E402  (the hearing road's own Python)
 
 
 def dotted(d, path):
@@ -226,8 +234,8 @@ class Context:
         return os.path.join(self.cache_dir, f'{os.path.splitext(os.path.basename(self.preview))[0]}-{key}.words.json')
 
     def can_get_words(self):
-        """True when word timings are given, cached, or mlx-whisper is installed to make them."""
-        return bool(self.words_path) or os.path.exists(self._words_cache_path()) or importlib.util.find_spec('mlx_whisper') is not None
+        """True when word timings are given, cached, or the audio-transcription tool's environment (or mlx-whisper) is here to make them."""
+        return bool(self.words_path) or os.path.exists(self._words_cache_path()) or os.path.isfile(os.path.join(ENVIRONMENT, 'bin', 'python')) or importlib.util.find_spec('mlx_whisper') is not None
 
     def words_if_present(self):
         """The preview's word timings when they are already given or cached; None otherwise (never starts a transcription)."""
@@ -246,10 +254,15 @@ class Context:
             if os.path.exists(path):
                 data = jsonio.read(path)
             else:
-                import mlx_whisper
-                r = mlx_whisper.transcribe(self.preview, path_or_hf_repo=self.cfg['word_clip']['whisper_model'],
-                                           word_timestamps=True, condition_on_previous_text=False)
-                data = [{'w': w['word'].strip(), 's': w['start'], 'e': w['end']} for s in r['segments'] for w in s['words']]
+                # the audio-transcription tool's word timer (the hearing road, run by its own Python), words snapped to their sound
+                out = path + '.timing.json'
+                r = subprocess.run([tool_python(), '-I', str(AUDIO_TRANSCRIPTION / 'wordtime.py')], capture_output=True, text=True,
+                                   input=json.dumps({'source': self.preview, 'out': out, 'model': road_model(self.cfg['word_clip']['whisper_model'])}))
+                if r.returncode or not os.path.isfile(out):
+                    raise RuntimeError(f'the word timer failed on the preview: {(r.stderr or r.stdout).strip()[-400:]}')
+                data = [{'w': w['text'], 's': w['start'], 'e': w['end'], **({'type': 'filler'} if w.get('type') == 'filler' else {})}
+                        for w in json.load(open(out))['words']]
+                os.unlink(out)
                 jsonio.write(path, data)
         data = [{**w, 'w': self._spelled(w['w'])} for w in data]
         self._cache['words'] = data

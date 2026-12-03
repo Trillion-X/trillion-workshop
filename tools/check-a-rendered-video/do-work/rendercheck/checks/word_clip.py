@@ -12,7 +12,7 @@ def needs(ctx):
     if not ctx.info['has_audio']:
         return 'video has no audio'
     if not ctx.can_get_words():
-        return 'no word timings: pass --words FILE or install mlx-whisper'
+        return 'no word timings: pass --words FILE or make the audio-transcription tool environment'
     return None
 
 

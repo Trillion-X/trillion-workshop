@@ -28,8 +28,9 @@
     "no_words": "{url} was read and heard whole on this computer, but nobody speaks in it, so it has no words.",
     "captions_by": "captions on the page, read on this computer",
     "needs_file": "Give `file`: the recording's name or identity in the person's files.",
-    "needs_model": "Give model_path: the ggml Whisper model file on this computer.",
+    "needs_model": "Give model_path (the ggml Whisper model file on this computer), or make the tool's own Python environment (hearing/requirements.txt) so its hearing road hears.",
     "too_large": "{file} is {size} bytes, more than one run reads.",
-    "heard_by": "whisper-cli on this computer"
+    "heard_by": "whisper-cli on this computer",
+    "heard_by_road": "the hearing road on this computer"
   }
 }

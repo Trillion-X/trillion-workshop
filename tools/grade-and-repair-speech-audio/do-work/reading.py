@@ -1,11 +1,21 @@
-"""Whisper reads and word-error counting, shared by the remaster selection, the clone and the read-back check.
+"""Reads by the hearing road and word-error counting, shared by the remaster selection, the clone and the read-back check.
 
 The language and the spoken forms a read and a text may spell differently are the person's settings (settings.py).
 """
+import atexit
 import json
 import os
 import re
 import subprocess
+import sys
+from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parents[2]
+HEARING_QUEUE = TOOLS / "audio-transcription" / "batch" / "hearing_queue.py"
+sys.path.insert(0, str(TOOLS / "audio-transcription" / "do-work"))
+from tool_python import road_model, tool_python  # noqa: E402  (the audio-transcription tool's own Python: the hearing road's environment)
+
+_QUEUES = {}  # the road's model -> its warm queue process, one per model per process, so the model loads once
 
 
 def norm(text, spoken_forms):
@@ -28,15 +38,36 @@ def errors(expected, heard, spoken_forms):
     return edit_distance(norm(expected, spoken_forms), norm(heard, spoken_forms))
 
 
-def read(wav, settings, tmp):
-    """Whisper-read the part of `wav` between its handles, through the scratch file `tmp`."""
-    import mlx_whisper
+def _queue(model):
+    queue = _QUEUES.get(model)
+    if queue is None or queue.poll() is not None:
+        queue = _QUEUES[model] = subprocess.Popen([tool_python(), "-I", str(HEARING_QUEUE), model], stdin=subprocess.PIPE,
+                                                  stdout=subprocess.PIPE, text=True)
+        atexit.register(lambda: (queue.stdin.close(), queue.wait(timeout=30)) if queue.poll() is None else None)
+    return queue
 
+
+def hear(wav16, model, language):
+    """The words said in a 16 kHz mono wav, heard by the tool's one hearing road (audio-transcription/hearing, run by its own
+    Python), as text without the fillers: the reads are held against a script, which has no "uh"."""
+    queue, out = _queue(model), wav16 + ".heard.json"
+    queue.stdin.write(json.dumps({"wav": wav16, "out": out, "language": language}) + "\n")
+    queue.stdin.flush()
+    answer = json.loads(queue.stdout.readline() or '{"error": "the hearing queue ended"}')
+    if answer.get("error"):
+        raise RuntimeError(f"the hearing road could not read {wav16}: {answer['error']}")
+    heard = json.load(open(out))
+    os.unlink(out)
+    words = [w["word"] for s in heard["segments"] for w in s["words"] if w.get("type") != "filler"]
+    return " ".join(words).strip() if words else (heard.get("text") or "").strip()
+
+
+def read(wav, settings, tmp):
+    """Read the part of `wav` between its handles, through the scratch file `tmp`."""
     h = settings["handle_seconds"]
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-ss", str(h), "-af",
                     f"areverse,atrim=start={h},areverse", "-ar", "16000", "-ac", "1", tmp], check=True)
-    return mlx_whisper.transcribe(tmp, path_or_hf_repo=settings["read_model"], language=settings["language"], condition_on_previous_text=False,
-                                  temperature=0.0)["text"].strip()
+    return hear(tmp, road_model(settings["read_model"]), settings["language"])
 
 
 def cached_read(wav, settings, work):

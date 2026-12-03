@@ -8,8 +8,8 @@ Methods (auto picks the first that applies):
   tts      Any language Kokoro speaks. The script is synthesized with Kokoro
            (exact word times), then that reference is warped onto the audio
            with dynamic time warping over MFCC features. No extra download.
-  whisper  faster-whisper word timestamps (small.en for English, large-v3-turbo
-           otherwise), mapped back onto the script's words by sequence
+  whisper  the words and times the tool's hearing road hears (audio-transcription/hearing:
+           Parakeet), mapped back onto the script's words by sequence
            alignment, so spelling and punctuation stay the script's.
   even     Last resort: words spread over the voiced regions by length.
 
@@ -419,7 +419,7 @@ def align_tts(x: np.ndarray, sr: int, text: str, lang: str, voice: Optional[str]
 
 
 # --------------------------------------------------------------------------
-# Whisper (faster-whisper) mapped onto the script
+# The hearing road's words mapped onto the script
 # --------------------------------------------------------------------------
 
 def _norm_word(s: str) -> str:
@@ -430,28 +430,27 @@ def _norm_word(s: str) -> str:
 
 def align_whisper(path: PathLike, x: np.ndarray, sr: int, tokens: List[Token], lang: str
                   ) -> Optional[List[Dict[str, Any]]]:
+    """The script mapped onto what the tool's one hearing road (tools/audio-transcription/hearing) hears in the audio; the heard
+    words come cached by the audio's content (readback.heard_words). The method keeps its old name, `whisper`."""
+    import tempfile
+    from . import readback
     bl = base_lang(lang)
-    names = (["small.en", "large-v3-turbo", "small", "base.en", "tiny.en"] if bl == "en"
-             else ["large-v3-turbo", "small", "base", "medium"])
-    mdir = next((models.whisper_dir(n) for n in names if models.whisper_dir(n)), None)
-    if mdir is None:
-        return None
-    try:
-        from faster_whisper import WhisperModel
-    except Exception as e:  # noqa: BLE001
-        debug("faster-whisper unavailable: %s" % e)
-        return None
-    info("aligning with Whisper (%s)" % mdir.name)
-    thr = os.environ.get("SHOWTIME_THREADS")
-    model = WhisperModel(str(mdir), device="cpu", compute_type="int8", cpu_threads=int(thr) if thr and thr.isdigit() else 0)
     x16 = aio.resample(x, sr, 16000) if sr != 16000 else x
-    prompt = " ".join(t.core for t in tokens)[:600]
-    segs, _ = model.transcribe(x16, language=bl if len(bl) == 2 else None,
-                               word_timestamps=True, beam_size=5, condition_on_previous_text=False,
-                               initial_prompt=prompt, vad_filter=False)
-    hyp = [w for s in segs for w in (s.words or [])]
-    if not hyp:
+    info("aligning with the hearing road")
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            wav = aio.write(os.path.join(tmp, "align.wav"), x16, 16000)
+            heard = readback.heard_words(wav, bl, key=readback.audio_key(x16, 16000))
+    except Exception as e:  # noqa: BLE001  (the road is not made on this computer, or heard nothing)
+        debug("the hearing road is unavailable: %s" % e)
         return None
+    if not heard:
+        return None
+
+    class _Heard:
+        def __init__(self, w: Dict[str, Any]):
+            self.word, self.start, self.end = w["text"], w["start"], w["end"]
+    hyp = [_Heard(w) for w in heard]
     a = [_norm_word(t.spoken or t.core) for t in tokens]
     b = [_norm_word(w.word) for w in hyp]
     words: List[Dict[str, Any]] = [{"text": t.text, "start": None, "end": None} for t in tokens]
@@ -524,9 +523,6 @@ def align_audio(x: np.ndarray, sr: int, text: str, lang: str = "en", method: str
                 if words is not None and len(words) != len(tokens):
                     words = None
             elif m == "whisper":
-                if method == "whisper" and allow_download:   # asked for by name: fetch it on first use
-                    from .. import lazy
-                    lazy.ensure_asr("whisper", "small.en" if base_lang(lang) == "en" else "*", "Whisper alignment")
                 words = align_whisper(path or "", x, sr, tokens, lang)
             else:
                 words = align_even(x, sr, tokens)

@@ -312,36 +312,46 @@ def audio_levels(x, sr: int) -> Dict[str, float]:
 # Words / transcripts
 # --------------------------------------------------------------------------
 
-FILLERS = {
-    "en": {"um", "umm", "ummm", "uh", "uhh", "uhm", "uhmm", "erm", "er", "err", "ah", "ahh", "hmm", "hm", "hmmm",
-           "mm", "mmm", "eh"},
-    # "este" / "o sea" are also real words ("este libro"): opt-in only, see DISCOURSE_FILLERS
-    "es": {"eh", "ehh", "em", "emm", "mmm", "mm", "ah", "eeh", "ehm"},
-    "fr": {"euh", "euhh", "heu", "bah", "hum", "mmm", "ben"},
-    "de": {"äh", "ähm", "öhm", "hm", "hmm", "mhm", "ähh"},
-    "pt": {"é", "hã", "hum", "ahn", "eh", "éh", "tipo"},
-    "it": {"ehm", "eh", "mmm", "uhm", "cioè"},
-}
-# Discourse markers used as fillers, removed only when asked (`edit cut --filler-set es-discourse`):
-# they are real words too, so cutting them by default would cut speech.
-DISCOURSE_FILLERS = {
-    "en-discourse": ["you know", "i mean", "like"],
-    "es-discourse": ["este", "o sea", "pues", "bueno"],
-}
-_FILLER_RE = re.compile(r"(?i)^(u+m+|u+h+m*|e+r+m*|a+h+|h+m+|m{2,}|e+h+m*)$")
-# Backchannels mean "yes, go on" (a listener's mm-hmm): words, never cut as fillers.
-BACKCHANNELS = {"mhm", "mmhm", "mmhmm", "mhmm", "mmmhmm", "uhhuh", "uhuh", "mmkay"}
-# Hesitation sounds proper: the only kinds the gap scan adds (hmm/mm there are too often a reply).
-_HESITATION_RE = re.compile(r"(?i)^(u+m+|u+h+m*|e+r+m*|e+h+m*|e+m+|e+h+)$")
-
-
-def is_hesitation(text: str) -> bool:
-    return bool(_HESITATION_RE.match(bare(text).replace("-", "")))
-
-
 def bare(text: str) -> str:
     """Lower-case token with surrounding punctuation removed ("Um," -> "um")."""
     return re.sub(r"^[\W_]+|[\W_]+$", "", str(text).strip().lower())
+
+
+def _filler_rows() -> Dict[str, Any]:
+    """setup/fillers.json: the row list that decides which words are fillers (read once)"""
+    global _FILLER_ROWS
+    if _FILLER_ROWS is None:
+        from ..common import skill_dir
+        _FILLER_ROWS = json.loads((skill_dir() / "setup" / "fillers.json").read_text(encoding="utf-8"))
+    return _FILLER_ROWS
+
+
+_FILLER_ROWS: Optional[Dict[str, Any]] = None
+_ROW_RE: Dict[str, "re.Pattern[str]"] = {}
+
+
+def _row_re(key: str) -> "re.Pattern[str]":
+    if key not in _ROW_RE:
+        _ROW_RE[key] = re.compile(r"(?i)^" + _filler_rows()[key] + "$")
+    return _ROW_RE[key]
+
+
+def fillers(lang: str = "en") -> set:
+    return set(_filler_rows()["languages"].get(lang, ()))
+
+
+def discourse_fillers() -> Dict[str, List[str]]:
+    """Discourse markers used as fillers, removed only when asked (`edit cut --filler-set es-discourse`): real words too."""
+    return dict(_filler_rows()["discourse"])
+
+
+def is_hesitation(text: str) -> bool:
+    """Hesitation sounds proper: the only kinds the gap scan adds (hmm/mm there are too often a reply)."""
+    return bool(_row_re("hesitations").match(text))
+
+
+def is_backchannel(b: str) -> bool:
+    return b.replace("-", "") in _filler_rows()["backchannels"]
 
 
 def is_filler(text: str, lang: Optional[str] = None, extra: Iterable[str] = ()) -> bool:
@@ -350,16 +360,27 @@ def is_filler(text: str, lang: Optional[str] = None, extra: Iterable[str] = ()) 
         return False
     if b in extra:
         return True
-    if b.replace("-", "") in BACKCHANNELS:
+    if is_backchannel(b):
         return False
     lang = (lang or "en").split("-")[0].lower()
-    if b in FILLERS.get(lang, set()) or (lang != "en" and b in FILLERS["en"] and b not in ("er",)):
+    if b in fillers(lang) or (lang != "en" and b in fillers("en") and b not in ("er",)):
         return True
-    return bool(_FILLER_RE.match(b))
+    return bool(_row_re("spellings").match(b))
+
+
+def type_fillers(words: List[Dict[str, Any]], lang: Optional[str] = None) -> int:
+    """Type each heard word that is a filler "filler" (the row list, setup/fillers.json), so the no-verbal-tics check and the
+    cutter find it by its type. Returns how many. Words stay words: gonna, wanna, like."""
+    n = 0
+    for w in words:
+        if w.get("type", "word") == "word" and (w.get("filler") or is_filler(w["text"], lang)):
+            w["type"] = "filler"
+            n += 1
+    return n
 
 
 def words_of(transcript: Dict[str, Any], include_events: bool = False) -> List[Dict[str, Any]]:
-    kinds = ("word", "audio_event") if include_events else ("word",)
+    kinds = ("word", "filler", "audio_event") if include_events else ("word", "filler")
     return [w for w in transcript.get("words", []) if w.get("type", "word") in kinds]
 
 

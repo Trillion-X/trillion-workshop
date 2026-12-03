@@ -235,7 +235,7 @@
           "get_it": [
             "git clone https://github.com/Trillion-X/trillion-workshop.git",
             "brew install ffmpeg",
-            "python3 -m pip install -U numpy scipy soundfile mlx-whisper",
+            "python3 -m pip install -U numpy scipy soundfile",
             "python3 -m venv deepfilternet-venv && deepfilternet-venv/bin/python -m pip install deepfilternet soundfile"
           ],
           "run": "python3 trillion-workshop/tools/grade-and-repair-speech-audio/do-work/grade_and_repair_speech.py all --spans {input} --settings {settings} --out {output} --deepfilternet-python deepfilternet-venv/bin/python",
@@ -243,7 +243,7 @@
             "python",
             "ffmpeg",
             "apple-silicon",
-            "model: the speech-to-text model named in the settings' read_model (loaded through mlx-whisper, downloaded on first run)",
+            "model: the speech-to-text model named in the settings' read_model (heard through the audio-transcription tool hearing road, run by its own Python environment; weights download on first run)",
             "model: DeepFilterNet3 (MIT or Apache-2.0, comes with the deepfilternet package; optional, without it only ffmpeg afftdn is tried)"
           ],
           "say": "This runs on the person's own computer, never on Trillion. If you can run commands where they are: check whether it is already installed, install it with get_it if not, write the spans file for the recordings they name, run `run` with it in place of {input} and a new folder for {output} (use `grade` instead of `all` to only measure and remaster nothing), then read grades.json in {output} and tell the person how many spans were good, remastered or need a clone and, for each that was not good, the reasons. Spans marked clone stay as their best remaster until tool:clone-speech-that-repair-could-not-fix runs. The source recordings are never changed. If you cannot run commands, give them these steps. The settings file is the person's own data: take it from their records or the path they give, and ask for what is missing; never fill a value in yourself."
@@ -254,7 +254,7 @@
           "placement:your-computer"
         ],
         "provenance": {
-          "source": "ffmpeg, DeepFilterNet3 (https://github.com/Rikorose/DeepFilterNet) and mlx-whisper (https://github.com/ml-explore/mlx-examples) driven by the person's settings"
+          "source": "ffmpeg, DeepFilterNet3 (https://github.com/Rikorose/DeepFilterNet) and the audio-transcription tool hearing road driven by the person's settings"
         }
       }
     },
@@ -713,7 +713,7 @@
           "get_it": [
             "git clone https://github.com/Trillion-X/trillion-workshop.git",
             "brew install ffmpeg",
-            "python3 -m pip install -U numpy scipy soundfile librosa torch pyannote.audio mlx mlx-audio mlx-whisper"
+            "python3 -m pip install -U numpy scipy soundfile librosa torch pyannote.audio mlx mlx-audio"
           ],
           "run": "python3 trillion-workshop/tools/grade-and-repair-speech-audio/do-work/clone_speech.py < {request}",
           "needs": [
@@ -722,7 +722,7 @@
             "apple-silicon",
             "model: the voice-cloning model named in the settings' clone_model (loaded through mlx-audio, downloaded on first run)",
             "model: pyannote/wespeaker-voxceleb-resnet34-LM (speaker embeddings, CC-BY-4.0, downloaded on first run, may need a Hugging Face login)",
-            "model: the speech-to-text model named in the settings' read_model (loaded through mlx-whisper, downloaded on first run)"
+            "model: the speech-to-text model named in the settings' read_model (heard through the audio-transcription tool hearing road, run by its own Python environment; weights download on first run)"
           ],
           "say": "This runs on the person's own computer, never on Trillion. Only clone a voice whose owner has agreed: ask the person that the reference is a recording of the speaker in the spans, and say that a span whose speaker does not match is refused. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run`, then read grades.json in {output} and tell the person which spans were cloned (and the stretch each phrase needed) and which were refused and why. A cloned span must be shown as cloned wherever it is used. If you cannot run commands, give them these steps. The settings file is the person's own data: take it from their records or the path they give, and ask for what is missing; never fill a value in yourself."
         },
@@ -732,7 +732,7 @@
           "placement:your-computer"
         ],
         "provenance": {
-          "source": "A voice-cloning text-to-speech model through mlx-audio, pyannote wespeaker embeddings and mlx-whisper"
+          "source": "A voice-cloning text-to-speech model through mlx-audio, pyannote wespeaker embeddings and"
         }
       }
     },
@@ -948,14 +948,14 @@
           "get_it": [
             "git clone https://github.com/Trillion-X/trillion-workshop.git",
             "brew install ffmpeg",
-            "python3 -m pip install -U numpy scipy soundfile mlx-whisper"
+            "python3 -m pip install -U numpy scipy soundfile"
           ],
           "run": "python3 trillion-workshop/tools/grade-and-repair-speech-audio/do-work/check_speech_by_reading.py --settings {settings} --out {output}",
           "needs": [
             "python",
             "ffmpeg",
             "apple-silicon",
-            "model: the speech-to-text model named in the settings' read_model (loaded through mlx-whisper, downloaded on first run)"
+            "model: the speech-to-text model named in the settings' read_model (heard through the audio-transcription tool hearing road, run by its own Python environment; weights download on first run)"
           ],
           "say": "This runs on the person's own computer, never on Trillion. If you can run commands where they are: run `run` on the folder tool:grade-and-repair-speech-audio (and, if used, tool:clone-speech-that-repair-could-not-fix) wrote, then tell the person how many spans passed and, for each that did not, what was heard against what should be said. English speech only. If you cannot run commands, give them these steps. The settings file is the person's own data: take it from their records or the path they give, and ask for what is missing; never fill a value in yourself."
         },
@@ -965,7 +965,7 @@
           "placement:your-computer"
         ],
         "provenance": {
-          "source": "mlx-whisper (https://github.com/ml-explore/mlx-examples) with the model named in the settings"
+          "source": "the audio-transcription tool hearing road with the model named in the settings"
         }
       }
     },

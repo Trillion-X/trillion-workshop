@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { hearAndKeepARecording, hearARecording, hearFile, placedIdentity } from '../read-data/hear-here.mjs';
+import { hearAndKeepARecording, hearARecording, hearFile, hearingOf, placedIdentity } from '../read-data/hear-here.mjs';
 
 const hostWith = (answer, calls = []) => ({
   calls,
@@ -44,6 +44,7 @@ test('a file the engine placed in the run folder is heard where it is, and nothi
 });
 
 test('without a file or a model nothing is read', async () => {
+  process.env.AUDIO_TRANSCRIPTION_PYTHON = join(tmpdir(), 'no-such-environment', 'python');
   const host = hostWith({ title: 'x', size: 1, bytes: Buffer.from('x') });
   await assert.rejects(hearARecording({}, host), /Give `file`/);
   await assert.rejects(hearARecording({ file: 'f' }, host), /Give model_path/);

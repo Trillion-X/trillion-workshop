@@ -1,6 +1,6 @@
 # tools/audio-transcription/batch/hearing_queue.py
 #
-# One warm hearing process that takes a queue: each stdin line {"wav": path, "out": path} is heard by this tool's one hearing
+# One warm hearing process that takes a queue: each stdin line {"wav": path, "out": path, "language"?: code} is heard by this tool's one hearing
 # road through do-work/whisper_here.py's hear (hearing/lib/hearing/footage/transcribe.py: 16 kHz prep, silent-track refusal,
 # vocal separation under music, Parakeet-TDT through sherpa-onnx by default or faster-whisper with a filler prompt and Silero
 # VAD, hallucination guards, filler gap scan, and each word's edges snapped to its sound by refine.snap_words, the tool's one
@@ -27,7 +27,7 @@ def main():
         job = json.loads(line)
         began = time.time()
         try:
-            heard = whisper_here.hear(job['wav'], MODEL, work_dir=os.path.dirname(os.path.abspath(job['out'])))
+            heard = whisper_here.hear(job['wav'], MODEL, job.get('language'), work_dir=os.path.dirname(os.path.abspath(job['out'])))
             with open(job['out'], 'w') as out:
                 json.dump({k: heard.get(k) for k in ('text', 'language', 'model', 'engine', 'segments')}, out)
             print(json.dumps({'out': job['out'], 'seconds': round(time.time() - began, 1)}), flush=True)

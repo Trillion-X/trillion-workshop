@@ -38,7 +38,7 @@
     "clone_phrase_stretch_max": { "type": "number", "meaning": "Most a cloned phrase may be sped up or slowed to fit the time the original phrase took, as a fraction (0.2 is 20 %)." },
     "reference_lufs_min": { "type": "number", "meaning": "Quietest window accepted as a clone reference (LUFS)." },
     "reference_lufs_max": { "type": "number", "meaning": "Loudest window accepted as a clone reference (LUFS)." },
-    "read_model": { "type": "string", "meaning": "The speech-to-text model whisper-style reads are made with through mlx-whisper (a model name or path). Used by the remaster choice, the clone check and the read-back." },
+    "read_model": { "type": "string", "meaning": "The speech-to-text model reads are made with through the audio-transcription tool's hearing road (auto, or a Whisper model name such as large-v3-turbo). Used by the remaster choice, the clone check and the read-back." },
     "clone_model": { "type": "string", "meaning": "The voice-cloning text-to-speech model the clone stage loads through mlx-audio (a model name or path that takes a reference recording). Used only by clone_speech.py." },
     "clone_generate": { "type": "object", "optional": true, "meaning": "Extra arguments for the clone model's generate call, as {\"name\": value}; a text value may hold {reference_text}, which is replaced with the exact words of the reference recording. A model that clones in context from a reference and its transcript (Qwen3-TTS) takes {\"ref_text\": \"{reference_text}\"}; one that needs only the recording (chatterbox-turbo) takes none. The recording is always passed as ref_audio. Used only by clone_speech.py." },
     "language": { "type": "string", "meaning": "Language of the speech, as whisper names it (for example en)." },

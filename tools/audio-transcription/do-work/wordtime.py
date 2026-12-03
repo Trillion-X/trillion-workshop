@@ -36,7 +36,7 @@ import room_and_quiet
 sys.path.insert(0, str(HERE.parent / "hearing" / "lib"))
 from hearing.footage.refine import snap_on_levels  # noqa: E402
 
-DEFAULT_MODEL = "mlx-community/whisper-large-v3-turbo"
+DEFAULT_MODEL = "auto"  # the hearing road chooses (Parakeet for its 25 languages)
 SOUND_FLOOR_DB = -45.0
 LEVEL_WINDOW_S = 0.005
 
@@ -94,7 +94,7 @@ def parse_cli(argv: list[str]) -> dict[str, str]:
     parser.add_argument("out", help="word-time JSON output path")
     parser.add_argument("from_time", nargs="?", help="window start in source seconds")
     parser.add_argument("to_time", nargs="?", help="window end in source seconds")
-    parser.add_argument("--model", default=DEFAULT_MODEL, help="public Whisper model id")
+    parser.add_argument("--model", default=DEFAULT_MODEL, help="the hearing road's model: auto, parakeet, or a Whisper name")
     args = parser.parse_args(argv)
     request = {"source": args.source, "out": args.out, "model": args.model}
     if args.from_time is not None:
@@ -124,7 +124,9 @@ def run(request: dict[str, object], print_count: bool = False) -> dict[str, obje
                         '-vn', '-ac', '1', '-ar', '16000', wav], check=True)
         result = whisper_here.transcribe(wav, path_or_hf_repo=model, language='en', word_timestamps=True,
                                          condition_on_previous_text=condition)
-        words = [{'text': w['word'].strip(), 'start': round(w['start'] + start, 2), 'end': round(w['end'] + start, 2)}
+        # a filler the hearing road typed ("uh", "um") keeps its type, so the no-verbal-tics check and the cutter find it
+        words = [{'text': w['word'].strip(), 'start': round(w['start'] + start, 2), 'end': round(w['end'] + start, 2),
+                  **({'type': 'filler'} if w.get('type') == 'filler' else {})}
                  for s in result['segments'] for w in s.get('words', [])]
         bounds = request.get('sound_bounds', True)
         floor = float(request.get('sound_floor_db', SOUND_FLOOR_DB))

@@ -33,6 +33,8 @@ import { fileURLToPath } from 'node:url';
 export { captionWords, refusedThisCopy };
 
 const run = promisify(execFile);
+/** The tool's own Python environment, made from hearing/requirements.txt (never the system Python): the hearing road runs in it. */
+export const toolPython = () => process.env.AUDIO_TRANSCRIPTION_PYTHON || path.join(os.homedir(), '.local', 'share', 'tool-environments', 'audio-transcription', 'bin', 'python');
 const HERE = path.dirname(fileURLToPath(new URL(import.meta.url)));
 export const linkSettings = () => JSON.parse(readFileSync(path.join(HERE, 'hear-a-link.json'), 'utf8'));
 const fill = (template, values) => String(template ?? '').replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
@@ -68,8 +70,12 @@ export async function hearFile(file, given, words = linkSettings().words) {
   const { modelPath, whisperCli = null, ffmpeg = null, language = '', python = 'python3', script = path.join(HERE, '..', 'do-work', 'audio_transcription.py') } = given.program ? optionsOfRow(given.program, given) : given;
   const out = `${file}.heard.json`;
   const programs = [...(whisperCli ? ['--whisper-cli', whisperCli] : []), ...(ffmpeg ? ['--ffmpeg', ffmpeg] : [])];
+  // No model file given: the tool's one hearing road, run by the tool's own Python (transcribe_mlx.py hears through whisper_here).
+  const road = !String(modelPath ?? '').trim();
   try {
-    await run(python, [script, 'transcribe', '--audio', file, '--out', out, '--model-path', modelPath, ...programs], { maxBuffer: 64 * 1024 * 1024 });
+    await (road
+      ? run(given.python ?? toolPython(), [given.script ?? path.join(HERE, '..', 'do-work', 'transcribe_mlx.py'), 'transcribe', '--audio', file, '--out', out, '--model-path', 'auto'], { maxBuffer: 64 * 1024 * 1024 })
+      : run(python, [script, 'transcribe', '--audio', file, '--out', out, '--model-path', modelPath, ...programs], { maxBuffer: 64 * 1024 * 1024 }));
   } catch (error) {
     throw new Error(String(error.stderr ?? '').trim().split('\n').pop() || error.message);
   }
@@ -77,12 +83,15 @@ export async function hearFile(file, given, words = linkSettings().words) {
   rmSync(out, { force: true });
   const segments = (heard.segments ?? []).map(({ start, end, text }) => ({ start, end, text: String(text ?? '').trim() }));
   return { text: String(heard.full_text ?? segments.map(segment => segment.text).join(' ')).trim(), segments, language: heard.language || language || null,
-    duration: Number.isFinite(heard.duration) ? heard.duration : null, produced_by: words.heard_by };
+    duration: Number.isFinite(heard.duration) ? heard.duration : null, produced_by: road ? words.heard_by_road : words.heard_by };
 }
 
 /** The hearing settings of one request; refuses without a model unless a test gives its own hearing. */
-const hearingOf = (input, words) => {
-  if (!String(input?.model_path ?? '').trim()) throw said(words.needs_model, {}, 400);
+export const hearingOf = (input, words) => {
+  if (!String(input?.model_path ?? '').trim()) {
+    if (!existsSync(toolPython())) throw said(words.needs_model, {}, 400);
+    return { modelPath: '', language: input?.language ?? '' };   // the hearing road, in the tool's own environment
+  }
   return { modelPath: input.model_path, whisperCli: input.whisper_cli ?? null, ffmpeg: input.ffmpeg ?? null, language: input.language ?? '' };
 };
 
