@@ -1,0 +1,56 @@
+// tools/publish-articles/do-work/check-an-article-for-answer-engines.mjs
+//
+// PURPOSE
+//   Before an article is published, read it the way a search or answer engine reads the served page: draw the article's
+//   own fields as plain HTML (its search title from the owner's template, its description, one H1, each section's heading
+//   and paragraphs, the short version as a list, the sources as links) and run the owner's chosen check rows over it with
+//   the ai-readiness audit (tools/ai-readiness, the same engine tool:check-a-page-for-search-and-answer-engines runs on
+//   the live page). Every chosen check must pass; one that fails exits 1, so the workflow stops before publish.
+//
+// USE
+//   node check-an-article-for-answer-engines.mjs ARTICLE_JSON CHECKS_ROW_JSON BRAND_NAME ORIGIN
+//   ARTICLE_JSON: the write step's article ({slug, title, description, sections[{heading, paragraphs[{text}]}],
+//   short_version[{text}], sources[{title, href}], course_slug}). CHECKS_ROW_JSON: the owner's row of checks:
+//   { check_ids: [ids of the shipped ai-readiness check rows], extra_checks: [check rows in the same shape],
+//     title_template: "{title} | {brand}", title_max_characters, description_min_characters, description_max_characters }.
+//   BRAND_NAME: the site's brand name (its look row). ORIGIN: the site's address.
+//   Prints {"passed", "failed": [{id, says, fix}], "ran": [ids], "search_title", "words"}.
+//
+// NON-NEGOTIABLE INVARIANTS
+//   1. No check, threshold or word list lives here: the check rows are the ai-readiness DATA and the owner's row.
+//   2. The HTML holds only the article's own words, so what passes here is what the live page serves.
+//   3. A check the audit could not run (it needs robots.txt or links resolved) is reported in not_checked, never a pass.
+import shipped from '../../ai-readiness/read-data/ai-readiness-checks.json' with { type: 'json' };
+import { auditServedHtml } from '../../ai-readiness/do-work/audit-served-html.mjs';
+
+const [, , articleText, rowText, brand, origin] = process.argv;
+const article = JSON.parse(articleText);
+const row = JSON.parse(rowText);
+const escape = text => String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const searchTitle = String(row.title_template ?? '{title}').replace('{title}', article.title ?? '').replace('{brand}', brand ?? '');
+const faults = [];
+if (row.title_max_characters && searchTitle.length > row.title_max_characters) faults.push({ id: 'search-title-length', says: `The search title "${searchTitle}" is ${searchTitle.length} characters, over ${row.title_max_characters}`, fix: 'Shorten the article title.' });
+const description = String(article.description ?? '');
+if (row.description_min_characters && description.length < row.description_min_characters) faults.push({ id: 'meta-description-length', says: `The description is ${description.length} characters, under ${row.description_min_characters}`, fix: 'Lengthen the description.' });
+if (row.description_max_characters && description.length > row.description_max_characters) faults.push({ id: 'meta-description-length', says: `The description is ${description.length} characters, over ${row.description_max_characters}`, fix: 'Shorten the description.' });
+
+const sections = (article.sections ?? []).map(s => `<h2>${escape(s.heading)}</h2>${(s.paragraphs ?? []).map(p => `<p>${escape(p.text ?? p)}</p>`).join('')}`).join('');
+const short = (article.short_version ?? []).length ? `<h2>The short version</h2><ul>${article.short_version.map(l => `<li>${escape(l.text ?? l)}</li>`).join('')}</ul>` : '';
+const sources = (article.sources ?? []).length ? `<h2>Sources</h2><ul>${article.sources.map(s => `<li><a href="${escape(s.href)}">${escape(s.title)}</a></li>`).join('')}</ul>` : '';
+const course = article.course_slug ? `<p><a href="${escape(origin)}/courses/${escape(article.course_slug)}">${escape(article.course_title ?? article.course_slug)}</a></p>` : '';
+const html = `<!doctype html><html lang="en"><head><title>${escape(searchTitle)}</title><meta name="description" content="${escape(description)}">`
+  + `<link rel="canonical" href="${escape(origin)}/articles/${escape(article.slug)}"></head><body><main><h1>${escape(article.title)}</h1>`
+  + `${sections}${short}${sources}${course}</main></body></html>`;
+
+const wanted = new Set(row.check_ids ?? []);
+const checks = [...shipped.checks.filter(c => wanted.has(c.id)), ...(row.extra_checks ?? [])];
+const missingIds = [...wanted].filter(id => !shipped.checks.some(c => c.id === id));
+for (const id of missingIds) faults.push({ id, says: 'The owner names a check the ai-readiness rows do not have', fix: 'Fix the check row.' });
+const audit = await auditServedHtml({ html, pageUrl: `${origin}/articles/${article.slug}`, checks });
+const results = audit.results ?? [];
+for (const r of results) if (r.status === 'fail') faults.push({ id: r.id, says: r.says, fix: r.fix });
+const words = String(html.replace(/<[^>]+>/g, ' ')).split(/\s+/).filter(Boolean).length;
+const out = { passed: faults.length === 0, failed: faults, ran: checks.map(c => c.id), not_checked: audit.not_checked ?? [], search_title: searchTitle, words };
+console.log(JSON.stringify(out));
+process.exitCode = out.passed ? 0 : 1;
