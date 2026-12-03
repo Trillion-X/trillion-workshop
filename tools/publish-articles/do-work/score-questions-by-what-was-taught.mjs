@@ -10,11 +10,14 @@
 //   two of its three best passages cited), since its article would repeat that one.
 //
 // USE
-//   node score-questions-by-what-was-taught.mjs SHORTLIST_JSON MAP_IN COMPUTER LESSONS_INDEX CLI [FLOOR] [KEEP]
+//   node score-questions-by-what-was-taught.mjs SHORTLIST_JSON MAP_IN COMPUTER LESSONS_INDEX CLI [FLOOR] [KEEP] [LESSONS_DATABASE]
 //   SHORTLIST_JSON: the rank step's rows, [{id, words, theme, score, lesson_patterns, cited_passages, ...}]. MAP_IN: the database whose
 //   map names the lesson passages index. COMPUTER: where that database is reached. LESSONS_INDEX: the id of the owner's
 //   semantic-index-descriptor row over their lesson passages (only its hits count). CLI: the command the person
-//   installed, the one that runs run-a-tool (the search reaches the owner's database through it). FLOOR defaults to 0.45 (a nonsense
+//   installed, the one that runs run-a-tool (the search reaches the owner's database through it). LESSONS_DATABASE: the
+//   database that keeps the lesson passages' vectors; given, every question is embedded in one batch first and each
+//   search asks only that database for only that index (one SQL call per search instead of the map read plus every
+//   owner database). FLOOR defaults to 0.45 (a nonsense
 //   question's best lesson passage was 0.144 on Dec 2 2026); KEEP defaults to 5.
 //   Prints {"rows": [...best first, each with said and its six best passages], "dropped": [...], "floor", "seconds"}.
 //
@@ -25,9 +28,11 @@
 //   3. The meaning score is the place score (model similarity), never the fused rank score.
 //   4. Nothing is written anywhere; the printed JSON is the whole answer.
 import { searchEverythingHere } from '../../search-everything-with-one-question/do-work/search-everything-here.mjs';
+import searchSettings from '../../search-everything-with-one-question/read-data/settings.json' with { type: 'json' };
+import { embedTexts } from '../../search-everything-with-one-question/meaning/read-data/kept-vectors.mjs';
 
 const LIMIT_MS = 90_000;
-const [, , shortlistText, mapIn, computer, lessonsIndex, cli, floorText, keepText] = process.argv;
+const [, , shortlistText, mapIn, computer, lessonsIndex, cli, floorText, keepText, lessonsDatabase] = process.argv;
 const floor = Number(floorText ?? 0.45);
 const keep = Number(keepText ?? 5);
 const started = Date.now();
@@ -42,16 +47,29 @@ const withLimit = promise => {
   return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
 };
 
-async function ask(question) {
+// One batch embedding of every question for each text model the search uses, handed in as query_vectors.
+async function vectorsOf(questions) {
+  const out = questions.map(() => []);
+  for (const encoder of searchSettings.text_encoders ?? []) {
+    const vectors = await embedTexts(encoder, questions);
+    vectors.forEach((vector, i) => out[i].push({ model_id: encoder.model_id, vector_base64: Buffer.from(JSON.stringify({ vector })).toString('base64') }));
+  }
+  return out;
+}
+
+async function ask(question, queryVectors) {
   try {
-    return await withLimit(searchEverythingHere({ cli, question, map_in: mapIn, computer }));
+    const narrowed = lessonsDatabase ? { kept_vectors_in: [{ database: lessonsDatabase, computer }], index_ids: [lessonsIndex], query_vectors: queryVectors } : { map_in: mapIn, computer };
+    return await withLimit(searchEverythingHere({ cli, question, ...narrowed }));
   } catch (error) {
     return { error: String(error?.message ?? error).slice(0, 200) };
   }
 }
 
 const shortlist = JSON.parse(shortlistText);
-const answers = await Promise.all(shortlist.map(row => ask(String(row.words ?? '').slice(0, 600))));
+const questions = shortlist.map(row => String(row.words ?? '').slice(0, 600));
+const queryVectors = lessonsDatabase && questions.length ? await vectorsOf(questions) : questions.map(() => undefined);
+const answers = await Promise.all(questions.map((question, i) => ask(question, queryVectors[i])));
 const rows = [];
 const dropped = [];
 shortlist.forEach((row, i) => {
