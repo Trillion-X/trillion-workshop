@@ -579,6 +579,120 @@ class ReportAndSweep(GateCase):
         self.assertEqual((code, out['all_passed']), (0, True), out)
 
 
+class FoldedRules(GateCase):
+    """Several checks of the checker answer one rule: they fold into the rule's one row, so the last check recorded never stands for the others."""
+    PINS = {'crust': 'p-crust-1', 'crumb': 'p-crumb-1', 'shine': 'p-shine-1', 'rise': 'p-rise-1', 'crack': 'p-crack-1', 'tap': 'p-tap-1', 'ring': 'p-ring-1',
+            'smell': 'p-smell-1', 'yeast': 'p-yeast-1'}
+
+    def setUp(self):
+        super().setUp()
+        source = self.lib / 'checklist-source.md'
+        source.write_text(source.read_text().replace('**Agent rule:**', '\n'.join((
+            '| B1.Q5 | [ ] Loaf looks right | bread | Run the taste check on looks | measure | yes | looks-right |',
+            '| B1.Q6 | [ ] Loaf sounds hollow | bread | Run the taste check on sound | measure | yes | sounds-hollow |',
+            '| B1.P1 | [ ] The batch smells the same | bread | Run the taste check on smell | measure | yes | batch-smell |',
+            '**Agent rule:**')), 1))
+        schema = json.loads(self.schema.read_text())
+        schema['checkers']['report_checks'].update({'shine': ['looks-right'], 'rise': ['looks-right'], 'crack': ['looks-right'],
+                                                    'tap': ['sounds-hollow'], 'ring': ['sounds-hollow'], 'smell': ['batch-smell'], 'yeast': ['batch-smell']})
+        schema['checklist_source']['row_kinds'].append({'pattern': '^\\| (B\\d+\\.P\\d+) \\| \\[ \\] (.+?) \\| (.+?) \\| (.+?) \\| (.+?) \\| (yes|no) \\| ([a-z0-9-]+) \\|$',
+                                                        'fields': ['id', 'check', 'routes', 'verify', 'kind', 'must', 'rule_id'],
+                                                        'adds': [['rule_id', {'field': 'rule_id'}], ['checker_only', True], ['rule', {'field': 'check'}]]})
+        bakery.write(self.schema, json.dumps(schema))
+        bakery.write(self.lib / 'tools' / 'checker_pins.py', f'import json\n\nprint(json.dumps({self.PINS!r}))\n')
+        self.set_pins(**self.PINS)
+        self.assertEqual(self.cli('checklist', '--write')[0], 0)
+
+    def findings(self, fails: dict[str, str] | None = None) -> dict:
+        """Every check of the checker on one file: a PASS for each, or a FAIL with the given message."""
+        return {name: [{'status': 'FAIL', 'message': fails[name]} if name in (fails or {}) else {'status': 'PASS', 'message': f'{name} ok'}] for name in self.PINS}
+
+    def folded_report(self, items: dict, name='checker-1.json'):
+        return self.report(items, name, meta={'check_pins': dict(self.PINS), 'config_overridden': False})
+
+    def record(self, items: dict):
+        code, out, err = self.cli('answers-from-report', self.piece, '--json', self.folded_report(items))
+        self.assertEqual(code, 0, err)
+        return out
+
+    def rows_of(self, check):
+        return [r for r in self.rows() if r['check_id'] == check]
+
+    def test_two_failing_checks_of_one_rule_fail_it_and_each_is_named(self):
+        self.record({self.real('m2.txt'): self.findings({'shine': 'dull on the left', 'rise': 'flat in the middle'})})
+        [row] = self.rows_of('B1.Q5')
+        self.assertEqual((row['answer'], row['option_id']), ('fail', 'm2'))
+        self.assertIn('shine on m2.txt: dull on the left', row['evidence'])
+        self.assertIn('rise on m2.txt: flat in the middle', row['evidence'])
+        _, g, _ = self.gate('m2')
+        self.assertIn(('B1.Q5', 'm2'), self.ids(g, 'failed_must'))
+        self.assertNotIn(('B1.Q5', 'm2'), self.ids(g))
+
+    def test_one_failing_check_fails_its_rule_though_a_later_check_passed(self):
+        self.record({self.real('m2.txt'): self.findings({'tap': 'dull thud'})})
+        [row] = self.rows_of('B1.Q6')
+        self.assertEqual(row['answer'], 'fail')
+        self.assertIn('tap on m2.txt: dull thud', row['evidence'])
+        _, g, _ = self.gate('m2')
+        self.assertIn(('B1.Q6', 'm2'), self.ids(g, 'failed_must'))
+        self.assertNotIn(('B1.Q5', 'm2'), self.ids(g, 'failed_must') + self.ids(g))
+
+    def test_every_check_clean_passes_each_rule_under_the_combined_pin(self):
+        self.record({self.real('m2.txt'): self.findings()})
+        _, g, _ = self.gate('m2')
+        for check in ('B1.Q5', 'B1.Q6', 'B1.P1'):
+            self.assertEqual([r['answer'] for r in self.rows_of(check)], ['pass'], check)
+            self.assertNotIn(check, {i['id'] for i in g['unanswered_must'] + g['failed_must']})
+        sys.path.insert(0, str(HERE.parent / 'read-data'))
+        from gate_library import blake3_of
+        expected = blake3_of(b'[["crack","p-crack-1"],["rise","p-rise-1"],["shine","p-shine-1"]]')
+        self.assertEqual(self.rows_of('B1.Q5')[0]['check_pin'], expected)
+        self.assertEqual(self.rows_of('B1.Q1')[0]['check_pin'], 'p-crust-1', 'a rule one check answers keeps that check\'s own pin')
+
+    def test_one_check_not_reviewed_leaves_its_rule_unanswered(self):
+        self.record({self.real('m2.txt'): self.findings()})
+        self.set_pins(**{**self.PINS, 'crack': 'p-crack-0'})
+        _, g, _ = self.gate('m2')
+        self.assertIn(('B1.Q5', 'm2'), self.ids(g), 'a row under the earlier pins of its checks no longer counts')
+        self.assertNotIn(('B1.Q6', 'm2'), self.ids(g))
+        before = len(self.rows_of('B1.Q5'))
+        out = self.record({self.real('m2.txt'): self.findings()})
+        self.assertEqual(len(self.rows_of('B1.Q5')), before)
+        self.assertIn('crack', out['checks_not_recorded'])
+        [why] = [n['why'] for n in out['rules_not_answered'] if n['check_id'] == 'B1.Q5']
+        self.assertIn('is not the reviewed version', why[0])
+
+    def test_a_check_missing_from_the_report_leaves_its_rule_unanswered_unless_another_failed(self):
+        clean = self.findings()
+        del clean['crack']
+        self.record({self.real('m2.txt'): clean})
+        self.assertEqual(self.rows_of('B1.Q5'), [])
+        failing = self.findings({'shine': 'dull'})
+        del failing['crack']
+        self.record({self.real('m2.txt'): failing})
+        self.assertEqual([r['answer'] for r in self.rows_of('B1.Q5')], ['fail'])
+
+    def test_a_once_per_piece_rule_is_recorded_with_no_item_and_folds_every_file(self):
+        out = self.record({self.real('m1-r2.txt'): self.findings({'yeast': 'sour'}), self.real('m2.txt'): self.findings()})
+        [row] = self.rows_of('B1.P1')
+        self.assertEqual((row['answer'], row['option_id']), ('fail', None))
+        self.assertIn('yeast on m1-r2.txt: sour', row['evidence'])
+        self.assertEqual({r['option_id'] for r in self.rows_of('B1.Q5')}, {'m1-r2', 'm2'})
+        self.assertIn(('B1.P1', None), {(r['check_id'], r['option_id']) for r in out['rows']})
+        self.record({self.real('m1-r2.txt'): self.findings(), self.real('m2.txt'): self.findings()})
+        self.assertEqual(self.rows_of('B1.P1')[-1]['answer'], 'pass')
+        _, g, _ = self.gate('m2')
+        self.assertNotIn('B1.P1', {i['id'] for i in g['unanswered_must'] + g['failed_must']})
+
+    def test_a_rule_the_sweep_and_the_report_checks_both_answer_is_refused_by_name(self):
+        schema = json.loads(self.schema.read_text())
+        schema['checkers']['sweep']['rule'] = 'looks-right'
+        both = bakery.write(self.lib / 'two-answers-one-rule.json', json.dumps(schema))
+        code, _, err = self.cli('gate', self.piece, '--stage', 'B1', '--option', 'm2', schema=both)
+        self.assertEqual(code, 2)
+        self.assertIn('looks-right answered by both the sweep (checkers.sweep.rule) and the report checks', err)
+
+
 class SchemaReading(GateCase):
     def test_a_missing_section_and_a_missing_reference_name_themselves(self):
         schema = json.loads(self.schema.read_text())

@@ -28,21 +28,49 @@ def machine_names(lib: Library) -> set[str]:
 
 
 def machine_checks(lib: Library) -> set[str]:
-    """Check ids a checker answers (the rules named in the checker's report mapping and unmapped rules, the sweep rule and the gates). Only that checker's rows count for them."""
-    checkers = lib.section('checkers')
-    rules = {e if isinstance(e, str) else e['rule'] for entries in checkers['report_checks'].values() for e in entries}
-    rules |= set(checkers.get('report_unmapped_rule', {}).values())
-    rules.add(checkers['sweep']['rule'])
-    rules |= set(lib.section('gates'))
+    """Check ids a checker answers (the rules of rule_answerers). Only that checker's rows count for them."""
+    rules = rule_answerers(lib)
     return {c['id'] for c in lib.checks().values() if c.get('rule_id') in rules}
 
 
-def rule_to_report_check(lib: Library) -> dict[str, str]:
-    """{rule id: the checker's check that answers it}."""
+ANSWERER_WORDS = {'sweep': 'the sweep (checkers.sweep.rule)', 'gate': 'a gate (gates)', 'report': 'the report checks (checkers.report_checks, report_unmapped_rule)'}
+
+
+def rule_answerers(lib: Library) -> dict[str, str]:
+    """{rule id: what answers it}: 'sweep', 'gate' or 'report'. A rule has one answerer: the newest row per check and item stands, so a rule two of them
+    answered would let the later row stand for the other and ask for one pin of the two. A schema that gives a rule two answerers is refused by name."""
     checkers = lib.section('checkers')
-    out = {(e if isinstance(e, str) else e['rule']): name for name, entries in checkers['report_checks'].items() for e in entries}
-    out.update({rule: name for name, rule in checkers.get('report_unmapped_rule', {}).items()})
+    claims = [(checkers['sweep']['rule'], 'sweep'), *((g, 'gate') for g in lib.section('gates')), *((r, 'report') for r in report_rule_checks(lib))]
+    out: dict[str, str] = {}
+    for rule, who in claims:
+        if rule in out:
+            raise ValueError(f'the schema has {rule} answered by both {ANSWERER_WORDS[out[rule]]} and {ANSWERER_WORDS[who]}; a rule has one answerer, '
+                             'because the newest row stands for it: give each its own rule')
+        out[rule] = who
     return out
+
+
+def report_rule_checks(lib: Library) -> dict[str, list[str]]:
+    """{rule id: every checker check that answers it, sorted}: each report check mapped to the rule and each check whose unmapped findings it catches.
+    All of them fold into the rule's one answer row."""
+    checkers = lib.section('checkers')
+    out: dict[str, set[str]] = {}
+    for name, entries in checkers['report_checks'].items():
+        for e in entries:
+            out.setdefault(e if isinstance(e, str) else e['rule'], set()).add(name)
+    for name, rule in checkers.get('report_unmapped_rule', {}).items():
+        out.setdefault(rule, set()).add(name)
+    return {rule: sorted(names) for rule, names in out.items()}
+
+
+def report_rule_pin(pins: dict[str, str], names: list[str]) -> str | None:
+    """The pin of a rule answered by these checker checks, from each check's pin: one check's own pin, or for several the BLAKE3 of their sorted
+    [check, pin] pairs as compact JSON. None while any of them has no pin."""
+    if not names or any(pins.get(n) is None for n in names):
+        return None
+    if len(names) == 1:
+        return pins[names[0]]
+    return blake3_of(json.dumps([[n, pins[n]] for n in sorted(names)], separators=(',', ':')).encode('utf-8'))
 
 
 def gate_pin(lib: Library, piece: Path, key: str) -> str:
@@ -56,14 +84,16 @@ def gate_pin(lib: Library, piece: Path, key: str) -> str:
 
 
 def required_pin(lib: Library, piece: Path, check_id: str) -> str | None:
-    """The reviewed pin a machine answer to this check must carry: its checker check's own pin, the sweep's, or its gate's."""
+    """The reviewed pin a machine answer to this check must carry, by its rule's one answerer: the sweep's pin, its gate's, or report_rule_pin of the
+    reviewed pins of every checker check that answers the rule (None, so nothing counts, while any of them has no reviewed pin)."""
     checkers = lib.section('checkers')
     rule = lib.checks()[check_id].get('rule_id')
-    if rule == checkers['sweep']['rule']:
+    who = rule_answerers(lib).get(rule)
+    if who == 'sweep':
         return checkers['sweep']['pin']
-    if rule in lib.section('gates'):
+    if who == 'gate':
         return gate_pin(lib, piece, rule)
-    return checkers['report_pins'].get(rule_to_report_check(lib).get(rule))
+    return report_rule_pin(checkers['report_pins'], report_rule_checks(lib).get(rule, []))
 
 
 # --------------------------------------------------------------------------- the answers file
@@ -280,8 +310,10 @@ def gate(lib: Library, piece: Path, stages: list[str], options: list[str], at: s
                 if why_stale:
                     item['stale'] = why_stale
                     row = None
-                if row is not None and c['id'] in machine and row.get('check_pin') != required_pin(lib, piece, c['id']):
-                    row = None
+                if row is not None and c['id'] in machine:
+                    need = required_pin(lib, piece, c['id'])
+                    if need is None or row.get('check_pin') != need:
+                        row = None
                 if row is None:
                     (unanswered if c['must'] else unanswered_optional).append(item)
                 elif row['answer'] == 'advisory':

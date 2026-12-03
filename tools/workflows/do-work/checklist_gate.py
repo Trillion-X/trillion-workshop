@@ -4,7 +4,7 @@
   gate PIECE --stage S1[,S2] [--option ID] [--at STAGE]   exit 1 listing every routed required check that is unanswered, stale or failed
   answer PIECE --check ID [--option ID] --answer pass|fail|n/a --evidence TEXT --by NAME
                                                          append one row (a gate's or checker's own name is refused here)
-  answers-from-report PIECE --json REPORT [--option ID]   record the rows a checker's --json report settles, check by check
+  answers-from-report PIECE --json REPORT [--option ID]   record the rows a checker's --json report settles, one per rule and item
   sweep PIECE --previews DIR [--previews DIR] [--only ID[,ID]]   run the checker over every item of the folders, record, list faults by rule
   run-gates PIECE --lane-dir DIR [--option ID[,ID]] [--at STAGE]  run the schema's gates over a folder's items and record their rows
   run-files PIECE --file PATH [--file PATH] [--at STAGE]          the same for single offered files

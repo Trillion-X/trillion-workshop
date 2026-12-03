@@ -1,9 +1,9 @@
 """A checker's report as answers, and the sweep that runs the checker over a whole folder of items.
 
 A checker report is JSON: `{ <schema report_meta_key>: { check_pins, config_overridden }, <file path>: { <check name>: [finding] } }` where a finding is
-`{ status, message, t?, t_end?, data? }` and status `FAIL` is a fault. The schema maps each of the checker's checks to the checklist rules it answers.
-A report counts check by check, and only when the check's own pin in the report equals the pin the checker computes now and the reviewed pin the
-schema holds: a checker that changed since it was reviewed answers nothing, so the gate lists its rows as unanswered.
+`{ status, message, t?, t_end?, data? }` and status `FAIL` is a fault. The schema maps each of the checker's checks to the checklist rules it answers;
+several checks may answer one rule, and they fold into that rule's one row. A check counts only when its own pin in the report equals the pin the checker
+computes now and the reviewed pin the schema holds: a checker that changed since it was reviewed answers nothing, so the gate lists its rules as unanswered.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
-from gate_answers import gate, machine_checks, record_answer
+from gate_answers import gate, machine_checks, record_answer, report_rule_checks, report_rule_pin
 from gate_library import Library, locked, now, read_json, write_json
 from gate_pieces import item_globs, item_id, lane_of, lane_spec, offered_paths
 
@@ -48,17 +48,55 @@ def usable_check_pins(lib: Library, meta: dict | None, report: Path) -> tuple[di
     return usable, refused
 
 
+def check_outcome(lib: Library, name: str, findings: list | None, pattern: str | None, usable: dict[str, str], refused: dict[str, str]) -> tuple[str, str]:
+    """What one checker check says about one rule on one file: ('fail', its FAIL messages the rule names), ('missing', why it says nothing) or ('pass', what it
+    found). A check absent from the report, not the reviewed version, or that could not measure something long enough to hold content says nothing; a FAIL
+    it found still counts."""
+    if findings is None:
+        return 'missing', 'not in the report'
+    if name not in usable:
+        return 'missing', refused.get(name, 'not a check the checker reports now')
+    fails = [f for f in findings if f.get('status') == 'FAIL' and (not pattern or re.search(pattern, f['message']))]
+    if fails:
+        return 'fail', '; '.join(f['message'] for f in fails[:3])
+    blip = lib.section('checkers')['not_measured_blip_s']
+    if any((f.get('data') or {}).get('not_measured') and (f.get('t') is None or f.get('t_end') is None or f['t_end'] - f['t'] >= blip) for f in findings):
+        return 'missing', 'could not be measured'
+    if any((f.get('data') or {}).get('empty_set') for f in findings):
+        return 'pass', f'{findings[0]["message"]} (empty set)'
+    return 'pass', f'{len(findings)} notes'
+
+
+def unmapped_outcome(lib: Library, name: str, findings: list | None, usable: dict[str, str], refused: dict[str, str]) -> tuple[str, str]:
+    """What a check says about the rule that catches its findings no mapped rule names: fail on such a finding, pass when it found no FAIL (with the count
+    the schema's report_unmapped_count reads), and nothing when every FAIL is named by a mapped rule."""
+    checkers = lib.section('checkers')
+    outcome, words = check_outcome(lib, name, findings, None, usable, refused)
+    if outcome == 'missing':
+        return outcome, words
+    patterns = [e['finding_match'] for e in checkers['report_checks'].get(name, []) if isinstance(e, dict) and e.get('finding_match')]
+    stray = [f for f in findings if f.get('status') == 'FAIL' and patterns and not any(re.search(x, f['message']) for x in patterns)]
+    if stray:
+        return 'fail', 'matches no mapped rule (unmapped finding): ' + '; '.join(f['message'] for f in stray[:3])
+    if outcome == 'fail':
+        return 'missing', 'every FAIL is answered by its mapped rule'
+    counted = checkers.get('report_unmapped_count')      # { pattern: regex with one group on a finding's message, what: the noun counted }
+    linted = next((m.group(1) for f in findings for m in [re.match(counted['pattern'], f.get('message', ''))] if m), '0') if counted else None
+    return 'pass', (f'{linted} {counted["what"]} linted, ' if counted else '') + 'no finding left unmapped'
+
+
 def answers_from_report(lib: Library, piece: Path, report: Path, option: str | None, by: str) -> dict:
-    """A checker's `--json` output -> one answer per mapped rule. A FAIL finding gives fail; a check that ran without one gives pass."""
+    """A checker's `--json` output -> one answer row per (rule, item). The newest row per check and item stands, so every check that answers a rule folds into
+    that rule's one row: fail when any of them found a fault the rule names (the evidence names each), no row (the gate lists the rule unanswered) when any
+    of them says nothing (check_outcome), and pass only when every one of them ran clean. A per-item rule gets one row per file (on `option` when given); a
+    once-per-piece rule folds every file of the report into one row with no item. The row carries report_rule_pin of the rule's checks' reviewed pins,
+    the pin required_pin asks for."""
     checkers = lib.section('checkers')
     label = checkers['label']
-    mapping = checkers['report_checks']
     results_by_item = read_json(report)
     meta = results_by_item.pop(checkers['report_meta_key'], None)
     usable, refused = usable_check_pins(lib, meta, report)
     by_rule = {c['rule_id']: c for c in lib.checks().values() if c.get('rule_id')}
-    unmapped_rule = checkers.get('report_unmapped_rule', {})
-    recorded = []
     offered = offered_paths(lib, piece)
     for preview in results_by_item:
         if offered is not None and os.path.realpath(preview) not in offered:
@@ -66,42 +104,30 @@ def answers_from_report(lib: Library, piece: Path, report: Path, option: str | N
                              f'{label} must measure the file the person will see, not a work or pending copy')
         if os.path.isfile(preview) and os.stat(preview).st_mtime > report.stat().st_mtime + 1:
             raise ValueError(f'{preview} was changed after {report} was written; re-run {label} on the current file before recording its answers')
+    folded: dict[tuple[str, str | None], dict[str, list[str]]] = {}
     for preview, results in results_by_item.items():
-        opt = option or item_id(lib, piece, Path(preview))
-        for name, findings in results.items():
-            if name not in usable:
-                continue        # this check is not the reviewed version: no row, so the gate lists it as unanswered
-            blip = checkers['not_measured_blip_s']
-            unmeasured = [f for f in findings if (f.get('data') or {}).get('not_measured')
-                          and (f.get('t') is None or f.get('t_end') is None or f['t_end'] - f['t'] >= blip)]
-            if unmeasured and not any(f.get('status') == 'FAIL' for f in findings):
-                continue        # the checker could not measure something that could hold content: no row, so the gate lists it as unanswered (a FAIL is still recorded)
-            for entry in mapping.get(name, []):
-                rule, pattern = (entry, None) if isinstance(entry, str) else (entry['rule'], entry.get('finding_match'))
-                fails = [f for f in findings if f.get('status') == 'FAIL' and (not pattern or re.search(pattern, f['message']))]
-                if fails:
-                    ev = f'{label} {name} FAIL on {Path(preview).name}: ' + '; '.join(f['message'] for f in fails[:3])
-                elif any((f.get('data') or {}).get('empty_set') for f in findings):
-                    ev = f'{label} {name} on {Path(preview).name}: {findings[0]["message"]} (empty set)'
-                else:
-                    ev = f'{label} {name} PASS on {Path(preview).name} ({len(findings)} notes, report {report})'
-                recorded.append(record_answer(lib, piece, by_rule[rule]['id'], 'fail' if fails else 'pass', ev, by, opt, machine=True, check_pin=usable[name]))
-        for name, findings in results.items():
-            if name not in usable:
-                continue
-            if name in unmapped_rule and not any(f.get('status') == 'FAIL' for f in findings):
-                counted = checkers.get('report_unmapped_count')      # { pattern: regex with one group on a finding's message, what: the noun counted }
-                linted = next((m.group(1) for f in findings for m in [re.match(counted['pattern'], f.get('message', ''))] if m), '0') if counted else None
-                what = f'{linted} {counted["what"]} linted, ' if counted else ''
-                recorded.append(record_answer(lib, piece, by_rule[unmapped_rule[name]]['id'], 'pass',
-                                              f'{label} {name} lint on {Path(preview).name}: {what}no finding left unmapped',
-                                              by, opt, machine=True, check_pin=usable[name]))
-            patterns = [e['finding_match'] for e in mapping.get(name, []) if isinstance(e, dict) and e.get('finding_match')]
-            stray = [f for f in findings if f.get('status') == 'FAIL' and patterns and not any(re.search(x, f['message']) for x in patterns)]
-            if stray and name in unmapped_rule:
-                ev = f'{label} {name} FAIL matches no mapped rule (unmapped finding): ' + '; '.join(f['message'] for f in stray[:3])
-                recorded.append(record_answer(lib, piece, by_rule[unmapped_rule[name]]['id'], 'fail', ev, by, option or item_id(lib, piece, Path(preview)), machine=True, check_pin=usable[name]))
-    return {'recorded': len(recorded), 'checks_not_recorded': refused, 'rows': [{k: r[k] for k in ('check_id', 'option_id', 'answer')} for r in recorded]}
+        said = [(rule, name, check_outcome(lib, name, results.get(name), pattern, usable, refused))
+                for name, entries in checkers['report_checks'].items()
+                for rule, pattern in ((e, None) if isinstance(e, str) else (e['rule'], e.get('finding_match')) for e in entries)]
+        said += [(rule, name, unmapped_outcome(lib, name, results.get(name), usable, refused)) for name, rule in checkers.get('report_unmapped_rule', {}).items()]
+        for rule, name, (outcome, words) in said:
+            opt = (option or item_id(lib, piece, Path(preview))) if by_rule[rule].get('per_option') else None
+            folded.setdefault((rule, opt), {'fail': [], 'missing': [], 'pass': []})[outcome].append(f'{name} on {Path(preview).name}: {words}')
+    rule_checks = report_rule_checks(lib)
+    recorded, not_answered = [], []
+    for (rule, opt), said in folded.items():
+        pin = report_rule_pin(checkers['report_pins'], rule_checks[rule])
+        if pin is None:
+            not_answered.append({'check_id': by_rule[rule]['id'], 'option_id': opt, 'why': [f'a check of {rule} has no reviewed pin in {checkers["reviewed_pins_where"]}']})
+        elif said['fail']:
+            recorded.append(record_answer(lib, piece, by_rule[rule]['id'], 'fail', f'{label} {rule} FAIL: ' + ' | '.join(said['fail']), by, opt, machine=True, check_pin=pin))
+        elif said['missing']:
+            not_answered.append({'check_id': by_rule[rule]['id'], 'option_id': opt, 'why': said['missing']})
+        else:
+            recorded.append(record_answer(lib, piece, by_rule[rule]['id'], 'pass', f'{label} {rule} PASS, every check of it ran clean: ' + ' | '.join(said['pass']) + f' (report {report})',
+                                          by, opt, machine=True, check_pin=pin))
+    return {'recorded': len(recorded), 'checks_not_recorded': refused, 'rules_not_answered': not_answered,
+            'rows': [{k: r[k] for k in ('check_id', 'option_id', 'answer')} for r in recorded]}
 
 
 def sweep(lib: Library, piece: Path, preview_dirs: list[str], only: list[str] | None = None) -> dict:
