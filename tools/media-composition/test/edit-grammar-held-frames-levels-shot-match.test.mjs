@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { measureLoudness } from '../do-work/measure-loudness.mjs';
-import { activeArea, cubeText, lab, matchShots, midtoneCurve, moved, moveOf, pictureStats, rgbOf } from '../do-work/match-shots.mjs';
+import { activeArea, colourMisses, cubeText, lab, matchShots, midtoneCurve, moved, moveOf, outsideLimits, pictureStats, precise, refuseOffTarget, rgbOf, skinOf } from '../do-work/match-shots.mjs';
 
 const root = resolve(fileURLToPath(new URL('../', import.meta.url)));
 const made = tempFolder(join(tmpdir(), 'edit-grammar-'));
@@ -146,7 +146,7 @@ describe('the edit grammar of a frame-exact cut', { concurrency: true }, () => {
     const folder = join(made, 'luts');
     const matched = await matchShots(edl, folder, { samples: 3 });
     const [one, two, hold, plain] = matched.spine.segments;
-    assert.match(one.grade, /^eq=saturation=1\.1,lut3d=file=/, 'the LUT runs after the clip\'s own grade');
+    assert.match(one.grade, /^format=gbrp16le,eq=saturation=1\.1,lut3d=file=/, 'the LUT runs after the clip\'s own grade, in 16 bits');
     assert.ok(existsSync(join(folder, 'one.cube')) && existsSync(join(folder, 'two.cube')));
     assert.equal(hold.grade, two.grade, 'a held frame takes the LUT of the shot it names');
     assert.deepEqual(plain, edl.spine.segments[3], 'a clip with no shot_match is untouched');
@@ -230,10 +230,79 @@ describe('the edit grammar of a frame-exact cut', { concurrency: true }, () => {
     const [at, hot, kept] = out.spine.segments;
     assert.ok(Math.abs(out.moves.at.measured.median_L - 61) <= 3, `the grey 16:9 clip in a 9:16 frame is measured without its bars (${out.moves.at.measured.median_L})`);
     assert.equal(at.grade, undefined, 'a clip at the target look gets no LUT');
-    assert.match(hot.grade, /^lut3d=file=/, 'a bright clip is graded');
+    assert.match(hot.grade, /^format=gbrp16le,lut3d=file=/, 'a bright clip is graded');
     assert.ok(out.moves.hot.move.shift_L < -20, `and pulled down (${out.moves.hot.move.shift_L})`);
     assert.equal(kept.grade, undefined, 'a clip graded at its source is never moved');
     assert.equal(out.moves.kept.target_from, 'target');
     assert.ok(!existsSync(join(folder, 'at.cube')) && !existsSync(join(folder, 'kept.cube')) && existsSync(join(folder, 'hot.cube')));
+    assert.equal(out.moves.hot.after.by, 'measured', 'a moved clip is measured again after its move');
+    assert.ok(Math.abs(out.moves.hot.after.median_L - 61) <= 2, `and lands on the target (${out.moves.hot.after.median_L})`);
+    assert.equal(out.moves.at.after, undefined, 'a clip not moved has no after');
+
+    // a move whose measure after it is still off the look is refused by name, inside tolerance it is not
+    const target = { median_L: 60, cast: [0, 0] };
+    assert.throws(() => refuseOffTarget('tint', { median_L: 61, cast: [4.5, 0] }, target, { median_L: 6, cast: 3 }), /Clip tint is still off the target look after its grade: a\* cast 4.5/);
+    assert.throws(() => refuseOffTarget('dark', { median_L: 40, cast: null }, target, { median_L: 6, cast: 3 }), /Clip dark .* median L\* 40/);
+    refuseOffTarget('fine', { median_L: 63, cast: [-1.2, -2.3] }, target, { median_L: 6, cast: 3 });
+  });
+
+  test('a bright clip with a look of its own is corrected before its look, measured through it, and lands on the target', { timeout: 400000 }, async () => {
+    const flat = lavfi('flat-bright.mp4', ['testsrc2=size=64x36:rate=24:duration=2,eq=brightness=0.25:contrast=0.5'], ['-pix_fmt', 'yuv420p']);
+    const edl = { encode: ENCODE, spine: { segments: [{ id: 'log', kind: 'clip', source: flat, in: 0, out: 2, grade: 'eq=contrast=1.6', shot_match: { group: 'cut' } }] } };
+    const folder = join(made, 'before-look');
+    const out = await matchShots(edl, folder, { samples: 2, target: { median_L: 50 }, tolerance: { median_L: 6 } });
+    const m = out.moves.log;
+    assert.ok(m.measured.median_L > 60, `the clip through its look starts bright (${m.measured.median_L})`);
+    assert.ok(m.before_look && m.before_look.offsets.every(v => v < 0), `its exposure is brought down before the look (${JSON.stringify(m.before_look)})`);
+    assert.ok(Math.abs(m.after.median_L - 50) <= 6, `and through the look it lands on the target (${m.after.median_L})`);
+    assert.match(out.spine.segments[0].grade, /^format=gbrp16le,lut3d=file=.*log\.before-look\.cube,eq=contrast=1\.6/, 'the offset runs before the look');
+  });
+
+  test('skin, foliage and the white point: one judge for the grade step and the piece measure', () => {
+    // the v18 measures (Dec 2 2026): the graded export, the v18 grade, the first fix, the second fix and the third
+    const lim = { median_L: [48, 72], clipped_share_max: 0.03, cast_max: 5, black_L_max: 30, std_L_min: 14, chroma_min: 10, white_L_min: 83.5, skin_hue: [45.7, 65.7], foliage_hue: [119.8, 131.8] };
+    const st = (o) => ({ median_L: 60, clipped_share: 0, cast: [0, 0], black_L: 15, std: [20, 5, 5], chroma: 15, white_L: 86, skin: { hue: 55 }, foliage: { hue: 126 }, ...o });
+    assert.deepEqual(outsideLimits(st({ median_L: 61, black_L: 22.5, chroma: 26.4, white_L: 85.5, skin: { hue: 55.7 }, foliage: { hue: 125.8 } }), lim), [], 'the graded export passes');
+    assert.ok(outsideLimits(st({ skin: { hue: 31.3 }, foliage: { hue: 135.1 } }), lim).length === 2, 'v18 skin and foliage fail');
+    assert.match(outsideLimits(st({ skin: { hue: 9.6 } }), lim)[0], /skin hue 9.6 outside/, 'the first fix turned skin magenta');
+    assert.match(outsideLimits(st({ foliage: { hue: 116.4 } }), lim)[0], /foliage hue 116.4 outside/, 'the second fix leaned yellow-green');
+    assert.match(outsideLimits(st({ white_L: 80 }), lim)[0], /white point L\* 80 under 83.5/);
+    assert.deepEqual(outsideLimits(st({ skin: null, foliage: null }), lim), [], 'a picture with no face or foliage is not judged on them');
+    const m = colourMisses(st({ cast: [-4.35, -1.89], skin: { hue: 56 }, foliage: { hue: 126.2 } }), { cast: [0, 0], skin_hue: 55.7, foliage_hue: 125.8 }, { cast: 3, skin_hue: 8, foliage_hue: 6 });
+    assert.deepEqual(m.map(x => x.what), ['a* cast', 'b* cast', 'skin hue', 'foliage hue']);
+    assert.ok(m[0].signed < 0 && Math.abs(m[2].signed) < 0.1, 'signed misses in tolerance units');
+    const face = { bytes: Buffer.from(Array.from({ length: 400 }, (_, k) => (k % 2 ? [200, 150, 120] : [20, 20, 20])).flat()), width: 20, height: 20 };
+    const skin = skinOf([face]);
+    assert.ok(skin && skin.pixels === 200 && skin.hue > 45 && skin.hue < 75, `skin pixels are read and hair is not (${JSON.stringify(skin)})`);
+  });
+
+  test('a colour chart comes through the whole cut chain within dE 2: bt709 tags, a graded clip, an overlay layer', { timeout: 400000 }, async () => {
+    // 24 patches (a ColorChecker's sRGB values); a green-blue cast like the one seen on four side-by-side spans of a long-form
+    // cut (a* -6.5, b* -3.7, Dec 2 2026) would move them by more than 6
+    const hexes = ['735244', 'c29682', '627a9d', '576c43', '8580b1', '67bdaa', 'd67e2c', '505ba6', 'c15a63', '5e3c6c', '9dbc40', 'e0a32e',
+      '383d96', '469449', 'af363c', 'e7c71f', 'bb5695', '0885a1', 'f3f3f2', 'c8c8c8', 'a0a0a0', '7a7a79', '555555', '343434'];
+    const boxes = hexes.map((h, i) => `drawbox=x=${(i % 6) * 160}:y=${Math.floor(i / 6) * 135}:w=160:h=135:color=0x${h}:t=fill`).join(',');
+    const chart = lavfi('chart.mp4', [`color=c=black:s=960x540:r=30:d=2,format=rgb24,${boxes},scale=out_color_matrix=bt709:out_range=tv,format=yuv420p`],
+      ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-c:v', 'libx264', '-crf', '4']);
+    const identity = join(made, 'identity.cube');
+    writeFileSync(identity, ['LUT_3D_SIZE 17', ...Array.from({ length: 17 ** 3 }, (_, k) => [k % 17, Math.floor(k / 17) % 17, Math.floor(k / 289)].map(v => (v / 16).toFixed(6)).join(' '))].join('\n') + '\n');
+    const overlay = join(made, 'overlay.mov');
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=black@0.0:s=960x540:r=30:d=2,format=rgba,drawbox=x=900:y=500:w=50:h=30:color=white:t=fill',
+      '-c:v', 'prores_ks', '-profile:v', '4444', '-pix_fmt', 'yuva444p10le', overlay]);
+    const encode = { width: 960, height: 540, fps: '30/1', crf: 4, preset: 'ultrafast' };
+    const out = await render('chart-trip', { encode, video_overlays: [{ source_path: overlay, start: 0 }], spine: { segments: [
+      { id: 'plain', kind: 'clip', source: chart, in: 0, out: 1, frames: 30, reframe: { fill_mode: 'black' } },
+      { id: 'graded', kind: 'clip', source: chart, in: 0, out: 1, frames: 30, reframe: { fill_mode: 'black' }, grade: `${precise},lut3d=file=${identity}` },
+    ] } });
+    const all = frames(out, 960, 540);
+    for (const [name, f] of [['plain', all[15]], ['graded', all[45]]]) {
+      const dE = hexes.map((h, i) => {
+        const x0 = (i % 6) * 160 + 50, y0 = Math.floor(i / 6) * 135 + 40, sum = [0, 0, 0];
+        for (let y = y0; y < y0 + 50; y += 1) for (let x = x0; x < x0 + 60; x += 1) for (let c = 0; c < 3; c += 1) sum[c] += f[(y * 960 + x) * 3 + c];
+        const got = lab(sum.map(v => v / 3000 / 255)), want = lab([0, 2, 4].map(k => parseInt(h.slice(k, k + 2), 16) / 255));
+        return Math.hypot(got[0] - want[0], got[1] - want[1], got[2] - want[2]);
+      });
+      assert.ok(Math.max(...dE) <= 2, `${name}: every patch within dE 2 (largest ${Math.max(...dE).toFixed(2)} at patch ${dE.indexOf(Math.max(...dE))})`);
+    }
   });
 });

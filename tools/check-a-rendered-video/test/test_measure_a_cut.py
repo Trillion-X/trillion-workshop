@@ -352,3 +352,20 @@ class SpanPicture(unittest.TestCase):
     def test_limits_missing_a_number_is_not_run(self):
         _, result = self.measured({'id': 'picture', 'measure': 'span_picture', 'at_most': 0, 'limits': {'median_L': [48, 72]}})
         self.assertIn('limits needs clipped_share_max', result['checks'][0]['not_run'])
+
+
+class SpanPictureFlat(SpanPicture):
+    """the same cut held to the flat-picture limits: a flat grey has no spread and no colour, so both are named"""
+
+    def test_a_flat_grey_picture_fails_spread_and_chroma(self):
+        req = self.folder / 'flat-request.json'
+        req.write_text(json.dumps({'cut': str(self.cut), 'timeline': TIMELINE, 'spec': SPEC, 'checks': [
+            {'id': 'picture', 'measure': 'span_picture', 'at_most': 0, 'boxes': BOXES,
+             'limits': {'median_L': [48, 72], 'clipped_share_max': 0.03, 'cast_max': 5, 'black_L_max': 30, 'std_L_min': 14, 'chroma_min': 10}}]}))
+        work = self.folder / 'flat-work'
+        work.mkdir(exist_ok=True)
+        _, result = run(req, work)
+        first = result['checks'][0]['detail']['spans'][0]
+        self.assertTrue(any('flat' in x for x in first['outside']), first)
+        self.assertTrue(any('washed out' in x for x in first['outside']), first)
+        self.assertTrue(any('lifted blacks' in x for x in first['outside']), first)

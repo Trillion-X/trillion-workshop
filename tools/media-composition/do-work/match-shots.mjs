@@ -9,12 +9,19 @@
  * (edge_s in from each end; one middle frame when the window is shorter than min_span_s), THROUGH its grade at the edit's
  * picture size, so what is measured is what is rendered. The bars around the picture (a clip fitted with black bars, or a
  * source with bars of its own) are not the picture and are left out (`activeArea`). Each window's measure (`pictureStats`,
- * version `measureVersion`) is: L*a*b* mean and spread, the median L*, the share of clipped pixels (any channel at or above
- * `clippedCode`), and the colour cast (the mean a* and b* of the near-neutral pixels, so a green court is not read as a green
- * cast).
+ * version `measureVersion`) is: L*a*b* mean and spread, the median L*, the black and white points, the mean chroma, the share of
+ * clipped pixels (any channel at or above `clippedCode`), and the colour cast (the mean a* and b* of the white pixels: bright
+ * and nearly colourless, like court lines and shoes; a mid-tone "neutral" read a pale green court as a green cast and its
+ * correction greyed the court, Dec 2 2026).
+ *
+ * A CLIP WITH A LOOK OF ITS OWN (a log recording's conversion LUT) is corrected BEFORE its look (`beforeLook`): offsets in the
+ * source's code values (exposure, then white balance), found by measuring through the look, so the look builds contrast and
+ * colour from a right exposure. Pulling a converted picture down after its look left it flat and grey (Dec 2 2026: median
+ * L* 61 but chroma 7.5; before the look: 58, spread 20.7, black point 12, chroma 13.7). What is left is moved after the look.
  *
  * THEN GRADE TOWARD A TARGET. The target is `rules.target` (the format's colour target, read from its row by the caller:
- * {median_L, std_L?, cast: [a, b], white_L?}, with `rules.tolerance` {median_L, std_L, cast} and `rules.clipped_share_max`);
+ * {median_L, std_L?, cast: [a, b], white_L?, chroma?}, with `rules.tolerance` {median_L, std_L, cast, chroma} and
+ * `rules.clipped_share_max`; `rules.before_look: false` turns the before-look correction off);
  * without one it is the group's pooled measure. A clip inside the tolerance is not moved (`moveOf`): a clip already at the
  * look (a source graded before, Dec 2 2026) gets no LUT at all, and one named `shot_match.graded: true` is measured but never
  * moved. A measure outside its tolerance is moved all the way to the target. Exposure carries the median L* to the target on a curve that keeps black at 0 and white at 100
@@ -22,7 +29,8 @@
  * std_L (at most 0.8x..1.2x); a clip whose clipped share is over the limit also has its highlights rolled off under white_L;
  * the cast moves a* and b* by the neutral pixels' distance from the target cast, fading to none at black and white, so
  * scene colours keep their own hue and bars stay black. Every clip's measure, move and why
- * come back in `moves`.
+ * come back in `moves`, with the clip measured again after its move (`after`: on the frames already read, or predicted from a
+ * kept measure); a moved clip still outside the target's tolerance after its move is refused by name.
  *
  * Why (Dec 2 2026, a short-form cut, v18): the old match moved every clip to the pooled MEAN of all clips, measured with
  * their bars. A 16:9 recording fitted into a 9:16 frame is two thirds black bars, so its clips read dark: the bright, blown
@@ -55,15 +63,19 @@ const WHITE = M.map(row => row[0] + row[1] + row[2]);
 const INV = invert3(M);
 
 /** the version of pictureStats: stats kept under an older version (measured with the bars) are measured again */
-export const measureVersion = 2;
+export const measureVersion = 3;
+/** the picture format a graded clip is carried in through its LUTs (see withLut) */
+export const precise = 'format=gbrp16le';
 /** an 8-bit code at or above which a channel is clipped */
 export const clippedCode = 250;
 /** the brightest an edge row or column of a frame may be, and how far its pixels may differ, and still be a bar */
 const barCode = 64;
 const barSpread = 12;
+/** how many pixels a mask grows by at the measure's size */
+const maskEdge = 2;
 /** a near-neutral pixel: chroma under this, L* between these; the cast is the mean a*, b* of these pixels */
-const neutral = { chroma: 12, L: [15, 95], least_share: 0.01 };
-const defaults = { tolerance: { median_L: 4, std_L: 3, cast: 2 }, clipped_share_max: 0.02, white_L: 94 };
+const neutral = { chroma: 8, L: [75, 99], least_share: 0.002 };
+const defaults = { tolerance: { median_L: 4, std_L: 3, cast: 2, chroma: 5 }, clipped_share_max: 0.02, white_L: 94 };
 
 function invert3(m) {
   const [[a, b, c], [d, e, f], [g, h, i]] = m;
@@ -129,13 +141,16 @@ export function activeArea(bytes, width, height, masks = []) {
 /**
  * The measure of one or more rgb24 frames [{bytes, width, height, mask?}] (mask: [[x0, y0, x1, y1]] as fractions of the
  * frame, left out, e.g. graphics laid over the picture): over the picture inside each frame's bars, {v, mean, std (L*a*b*),
- * median_L, clipped_share, cast: [a, b] | null, neutral_share, pixels}.
+ * median_L, black_L and white_L (the 2nd and 98th percentile L*: black point and white point), chroma (mean C*ab),
+ * clipped_share, cast: [a, b] | null, neutral_share, pixels}.
  */
 export function pictureStats(frames) {
   const sum = [0, 0, 0], sq = [0, 0, 0], hist = new Uint32Array(201), castSum = [0, 0];
-  let n = 0, clipped = 0, neutrals = 0;
+  let n = 0, clipped = 0, neutrals = 0, chroma = 0;
+  const regions = { foliage: newRegion() };
   for (const { bytes, width, height, mask = [] } of frames) {
-    const masks = mask.map(([x0, y0, x1, y1]) => [x0 * width, y0 * height, x1 * width, y1 * height]);
+    // each mask grows by maskEdge pixels: a graphic's edge is blurred by scaling into the pixels beside it
+    const masks = mask.map(([x0, y0, x1, y1]) => [x0 * width - maskEdge, y0 * height - maskEdge, x1 * width + maskEdge, y1 * height + maskEdge]);
     const area = activeArea(bytes, width, height, masks);
     for (let y = area.top; y < area.bottom; y += 1) {
       for (let x = area.left; x < area.right; x += 1) {
@@ -144,7 +159,11 @@ export function pictureStats(frames) {
         const v = lab([bytes[p] / 255, bytes[p + 1] / 255, bytes[p + 2] / 255]);
         for (let c = 0; c < 3; c += 1) { sum[c] += v[c]; sq[c] += v[c] * v[c]; }
         hist[Math.max(0, Math.min(200, Math.round(v[0] * 2)))] += 1;
+        chroma += Math.hypot(v[1], v[2]);
         if (Math.max(bytes[p], bytes[p + 1], bytes[p + 2]) >= clippedCode) clipped += 1;
+        const hue = (Math.atan2(v[2], v[1]) * 180) / Math.PI;
+        const c = Math.hypot(v[1], v[2]);
+        if (v[0] > foliageGate.L[0] && v[0] < foliageGate.L[1] && c > foliageGate.chroma && hue > foliageGate.hue[0] && hue < foliageGate.hue[1]) addTo(regions.foliage, v, hue, c);
         if (Math.hypot(v[1], v[2]) < neutral.chroma && v[0] > neutral.L[0] && v[0] < neutral.L[1]) {
           castSum[0] += v[1]; castSum[1] += v[2]; neutrals += 1;
         }
@@ -154,20 +173,43 @@ export function pictureStats(frames) {
   }
   if (!n) throw new Error('A picture measure found no picture: every pixel was a bar or under a mask.');
   const mean = sum.map(s => s / n);
-  let seen = 0, median = 0;
-  for (let k = 0; k < hist.length; k += 1) { seen += hist[k]; if (seen * 2 >= n) { median = k / 2; break; } }
+  const percentile = q => { let seen = 0; for (let k = 0; k < hist.length; k += 1) { seen += hist[k]; if (seen >= q * n) return k / 2; } return 100; };
+  const median = percentile(0.5);
   const castKnown = neutrals / n >= neutral.least_share;
   return {
     v: measureVersion,
     mean,
     std: sq.map((s, c) => Math.sqrt(Math.max(0, s / n - mean[c] * mean[c]))),
     median_L: median,
+    black_L: percentile(0.02),
+    white_L: percentile(0.98),
+    chroma: chroma / n,
     clipped_share: clipped / n,
     cast: castKnown ? [castSum[0] / neutrals, castSum[1] / neutrals] : null,
     neutral_share: neutrals / n,
+    foliage: regionOf(regions.foliage, n),
     pixels: n,
   };
 }
+
+/** skin: the pixels inside a person's head box (the people reader's) that can be skin: not hair or shadow, not the green behind */
+const skinGate = { L: [20, 92], chroma: [6, 60], hue: [-10, 100] };
+/** foliage and grass: yellow-green to green pixels with colour anywhere in the picture */
+const foliageGate = { L: [12, 90], chroma: 8, hue: [95, 170] };
+const newRegion = () => ({ n: 0, L: 0, chroma: 0, x: 0, y: 0, hist: new Array(12).fill(0) });
+function addTo(r, v, hue, c) {
+  r.n += 1; r.L += v[0]; r.chroma += c; r.x += v[1]; r.y += v[2];
+  r.hist[Math.floor((((hue % 360) + 360) % 360) / 30)] += 1;
+}
+/** a region's measure: its share of the picture, mean L*, mean chroma, mean hue (degrees, of its mean a*, b*) and 12-bin hue
+ * histogram (30 degrees a bin, shares); null when under 0.2% of the picture */
+function regionOf(r, n) {
+  if (r.n < Math.max(20, n * 0.002)) return null;
+  return { share: r.n / n, L: r.L / r.n, chroma: r.chroma / r.n, hue: (Math.atan2(r.y / r.n, r.x / r.n) * 180) / Math.PI, hist: r.hist.map(k => k / r.n) };
+}
+
+/** the shortest way round between two hues, in degrees */
+export const hueGap = (a, b) => ((((a - b) % 360) + 540) % 360) - 180;
 
 /** x when it lies outside a tolerance either side of 0, else 0: a measure near its target is left alone, one off it is moved
  * all the way (moving only the part beyond it would leave a blown clip at the tolerance's edge) */
@@ -192,9 +234,14 @@ export function moveOf(stats, target, { tolerance = defaults.tolerance, clipped_
   if (blown) why.push(`${round(stats.clipped_share * 100, 1)}% of the picture is clipped (limit ${round(clipped_share_max * 100, 1)}%): highlights rolled off under L* ${white}`);
   const cast = stats.cast && Array.isArray(target.cast) ? [0, 1].map(c => beyond(target.cast[c] - stats.cast[c], tol.cast)) : [0, 0];
   if (cast[0] || cast[1]) why.push(`neutral cast a* ${round(stats.cast[0], 1)} b* ${round(stats.cast[1], 1)} against ${target.cast.join(', ')} (tolerance ${tol.cast})`);
-  const identity = !shiftL && ratio === 1 && !blown && !cast[0] && !cast[1];
+  let saturation = 1;
+  if (Number.isFinite(target.chroma) && Number.isFinite(stats.chroma) && beyond(target.chroma - stats.chroma, tol.chroma)) {
+    saturation = Math.min(1.6, Math.max(0.7, target.chroma / Math.max(stats.chroma, 1e-6)));
+    why.push(`chroma ${round(stats.chroma, 1)} against ${target.chroma} (tolerance ${tol.chroma}): a* and b* scaled ${round(saturation, 3)}`);
+  }
+  const identity = !shiftL && ratio === 1 && !blown && !cast[0] && !cast[1] && saturation === 1;
   return {
-    shift_L: shiftL, ratio_L: ratio, pivot_L: stats.median_L, white_L: white, da: cast[0], db: cast[1], identity,
+    shift_L: shiftL, ratio_L: ratio, pivot_L: stats.median_L, white_L: white, da: cast[0], db: cast[1], saturation, identity,
     why: identity ? ['within the target look: not moved'] : why,
   };
 }
@@ -228,9 +275,225 @@ export function moved([L, a, b], move, strength = 1) {
     if (top > move.white_L && L1 > knee) L1 = knee + ((L1 - knee) * (move.white_L - knee)) / (top - knee);
   }
   L1 = Math.min(100, Math.max(0, L1));
-  const w = castWeight(L1);
-  const out = [L1, a + move.da * w, b + move.db * w];
+  const w = castWeight(L1), k = 1 + ((move.saturation ?? 1) - 1) * w;
+  const out = [L1, (a + move.da * w) * k, (b + move.db * w) * k];
   return out.map((v, c) => [L, a, b][c] + strength * (v - [L, a, b][c]));
+}
+
+/** an rgb24 frame {bytes, width, height, mask?} as it is after a move (moveOf): each colour moved once and remembered */
+export function gradedFrame(frame, move, strength = 1) {
+  const seen = new Map(), out = Buffer.alloc(frame.bytes.length);
+  for (let p = 0; p < frame.bytes.length; p += 3) {
+    const key = (frame.bytes[p] << 16) | (frame.bytes[p + 1] << 8) | frame.bytes[p + 2];
+    let rgb = seen.get(key);
+    if (!rgb) {
+      rgb = rgbOf(moved(lab([frame.bytes[p] / 255, frame.bytes[p + 1] / 255, frame.bytes[p + 2] / 255]), move, strength)).map(v => Math.round(v * 255));
+      seen.set(key, rgb);
+    }
+    out[p] = rgb[0]; out[p + 1] = rgb[1]; out[p + 2] = rgb[2];
+  }
+  return { ...frame, bytes: out };
+}
+
+/** the measure a move leads to, from the measure alone (a window kept from an earlier build has no frames here): its median
+ * through the move, its cast moved by the share a colour of the target lightness takes */
+function predicted(stats, move, strength = 1) {
+  const L = moved([stats.median_L, 0, 0], move, strength)[0];
+  const w = Math.max(0, Math.min(1, L / 25, (100 - L) / 10)) * strength;
+  return { ...stats, median_L: L, cast: stats.cast ? [stats.cast[0] + move.da * w, stats.cast[1] + move.db * w] : null };
+}
+
+/** a moved clip whose measure after the move is still outside the target's tolerance is refused by name: a grade that does
+ * not reach the look never goes into a cut */
+export function refuseOffTarget(id, after, target, tolerance, limits = null) {
+  const tol = { ...defaults.tolerance, ...tolerance };
+  // with the format's limits (the same ones the piece measure holds each span of the cut to), they decide; else the tolerance
+  if (limits) {
+    const out = outsideLimits(after, limits);
+    if (out.length) throw new Error(`Clip ${id} is outside the format's colour limits after its grade: ${out.join('; ')}.`);
+    return;
+  }
+  const off = [];
+  if (Math.abs(after.median_L - target.median_L) > tol.median_L) off.push(`median L* ${round(after.median_L, 1)} against ${target.median_L} +-${tol.median_L}`);
+  for (const m of colourMisses(after, target, tol)) if (m.units > 1) off.push(`${m.what} ${round(m.value, 1)} is ${round(m.units, 2)} tolerances off the target`);
+  if (Number.isFinite(target.white_point_min) && Number.isFinite(after.white_L) && after.white_L < target.white_point_min) off.push(`white point L* ${after.white_L} under ${target.white_point_min}`);
+  if (off.length) throw new Error(`Clip ${id} is still off the target look after its grade: ${off.join('; ')}.`);
+}
+
+/**
+ * What of a measure lies outside the format's colour limits (the row's limits; each is optional): median_L [low, high],
+ * clipped_share_max, cast_max (the whites' a* and b*), black_L_max (lifted blacks), std_L_min (flat), chroma_min (washed out),
+ * white_L_min (dull or greyed highlights), skin_hue [low, high] and foliage_hue [low, high] (degrees; a part the picture lacks
+ * is not judged). One list of words per measure, the same for the grade step and the piece measure.
+ */
+export function outsideLimits(st, lim) {
+  const out = [];
+  const r2 = v => Math.round(v * 100) / 100;
+  if (lim.median_L && !(st.median_L >= lim.median_L[0] && st.median_L <= lim.median_L[1])) out.push(`median L* ${st.median_L} outside [${lim.median_L.join(', ')}]`);
+  if (Number.isFinite(lim.clipped_share_max) && st.clipped_share > lim.clipped_share_max) out.push(`${r2(st.clipped_share * 100)}% clipped, over ${r2(lim.clipped_share_max * 100)}%`);
+  if (Number.isFinite(lim.cast_max) && st.cast && Math.max(...st.cast.map(Math.abs)) > lim.cast_max) out.push(`white cast a* ${r2(st.cast[0])} b* ${r2(st.cast[1])}, over ${lim.cast_max}`);
+  if (Number.isFinite(lim.black_L_max) && st.black_L > lim.black_L_max) out.push(`black point L* ${st.black_L} over ${lim.black_L_max} (lifted blacks)`);
+  if (Number.isFinite(lim.std_L_min) && st.std[0] < lim.std_L_min) out.push(`L* spread ${r2(st.std[0])} under ${lim.std_L_min} (flat)`);
+  if (Number.isFinite(lim.chroma_min) && st.chroma < lim.chroma_min) out.push(`chroma ${r2(st.chroma)} under ${lim.chroma_min} (washed out)`);
+  if (Number.isFinite(lim.white_L_min) && st.white_L < lim.white_L_min) out.push(`white point L* ${st.white_L} under ${lim.white_L_min}`);
+  if (lim.skin_hue && st.skin && Math.abs(hueGap(st.skin.hue, (lim.skin_hue[0] + lim.skin_hue[1]) / 2)) > (lim.skin_hue[1] - lim.skin_hue[0]) / 2) out.push(`skin hue ${r2(st.skin.hue)} outside [${lim.skin_hue.join(', ')}]`);
+  if (lim.foliage_hue && st.foliage && Math.abs(hueGap(st.foliage.hue, (lim.foliage_hue[0] + lim.foliage_hue[1]) / 2)) > (lim.foliage_hue[1] - lim.foliage_hue[0]) / 2) out.push(`foliage hue ${r2(st.foliage.hue)} outside [${lim.foliage_hue.join(', ')}]`);
+  return out;
+}
+
+/** the .cube text of offsets [r, g, b] added to each channel (0..1) and clipped: an exposure and white balance in the
+ * source's own code values, applied before a clip's look (a log recording's offset) */
+export function offsetCube(offsets, title, n = 17) {
+  const lines = [`TITLE "${title}"`, `LUT_3D_SIZE ${n}`];
+  for (let bi = 0; bi < n; bi += 1) for (let gi = 0; gi < n; gi += 1) for (let ri = 0; ri < n; ri += 1) {
+    lines.push([ri, gi, bi].map((v, c) => Math.min(1, Math.max(0, v / (n - 1) + offsets[c])).toFixed(6)).join(' '));
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+/** the frame at `t` of a clip's source, fitted (crop or bars) as it is rendered and before its grade, 320 px wide, in 16-bit
+ * RGB: read once, then put through any chain on this computer */
+function rawFrameAt(segment, t, size) {
+  const source = segment.source;
+  const vf = [...fitted(segment, size), 'setsar=1', 'scale=320:-2', 'format=rgb48le'].join(',');
+  return new Promise((resolve, reject) => {
+    execFile('ffmpeg', ['-nostdin', '-v', 'error', '-ss', t.toFixed(3), '-i', source, '-frames:v', '1', '-vf', vf, '-f', 'rawvideo', '-'],
+      { maxBuffer: 1 << 28, encoding: 'buffer' }, (error, stdout, stderr) => {
+        if (error) return reject(new Error(`A picture could not be read at ${t.toFixed(3)} s of ${source}: ${String(stderr || error.message).slice(-300)}`));
+        resolve({ bytes: stdout, width: 320, height: stdout.length / (320 * 6) });
+      });
+  });
+}
+
+/** a 16-bit frame through a filter chain, as an rgb24 frame */
+function throughChain(raw, chain) {
+  return new Promise((resolve, reject) => {
+    const child = execFile('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb48le', '-s', `${raw.width}x${raw.height}`, '-i', '-',
+      '-vf', [...chain, 'format=rgb24'].join(','), '-f', 'rawvideo', '-'], { maxBuffer: 1 << 28, encoding: 'buffer' }, (error, stdout, stderr) => {
+      if (error) return reject(new Error(`A picture could not be graded through ${chain.join(',')}: ${String(stderr || error.message).slice(-300)}`));
+      resolve({ bytes: stdout, width: raw.width, height: raw.height });
+    });
+    child.stdin.end(raw.bytes);
+  });
+}
+
+/**
+ * The offsets [r, g, b] before a clip's own look that bring its picture, measured THROUGH the look, to the target's median L*
+ * and cast. Each is found on its own by secant steps (at most 0.08 a step), in rounds: a common offset for the median (the
+ * exposure), then green against red and blue for a*, then blue for b* (the white balance), until all are inside half their
+ * tolerance or 4 rounds pass. The sample frames are read once. {offsets, stats, frames (rgb24 after offsets and look), tries,
+ * file (the offset .cube)}.
+ */
+async function beforeLook(segment, times, size, target, tolerance, folder, id, atOnce = 8, reader = null) {
+  const tol = { ...defaults.tolerance, ...tolerance };
+  const raws = await inTurns(times.map(t => () => rawFrameAt(segment, t, size)), atOnce);
+  // the heads, found once on the recording's own full-size picture through its look (fitted into a tall frame a person in a wide
+  // recording is too small for the reader); their skin is read from the picture before the look, through each try
+  const heads = reader && Number.isFinite(target.skin_hue)
+    ? (await inTurns(times.map((t, k) => () => headsAt(segment.source, t, ['format=yuv420p', segment.grade], reader, folder, `${id}-head-${k}`,
+      ['format=rgb48le'])), atOnce)).flat() : [];
+  const file = join(folder, `${id}.before-look.cube`);
+  let tries = 0;
+  const through = async offsets => {
+    tries += 1;
+    writeFileSync(file, offsetCube(offsets, `before look ${id}`));
+    const chain = [`lut3d=file=${quoted(file)}`, segment.grade];
+    const frames = await inTurns(raws.map(raw => () => throughChain(raw, chain)), atOnce);
+    const skin = heads.length ? skinOf(await inTurns(heads.map(h => () => headPixels(h, chain)), atOnce)) : null;
+    return { offsets, frames, stats: { ...pictureStats(frames), skin } };
+  };
+  const clampAll = o => o.map(v => Math.max(-0.35, Math.min(0.35, v)));
+  const gap = (st, read, want) => { const y = read(st); return y === null ? Infinity : Math.abs(y - want); };
+  // one measure toward its target by moving the offsets along `dir` from the state `now`, secant steps; the closest state wins
+  const along = async (now, dir, read, want, within) => {
+    let y0 = read(now.stats);
+    if (y0 === null || Math.abs(y0 - want) <= within) return now;
+    let best = now, x0 = 0, x1 = 0.02;
+    let at = await through(clampAll(now.offsets.map((v, c) => v + dir[c] * x1)));
+    let y1 = read(at.stats);
+    if (y1 !== null && Math.abs(y1 - want) > Math.abs(y0 - want) && Math.sign(y1 - y0) === Math.sign(y0 - want)) {
+      x1 = -0.02;
+      at = await through(clampAll(now.offsets.map((v, c) => v + dir[c] * x1)));
+      y1 = read(at.stats);
+    }
+    for (let k = 0; k < 5; k += 1) {
+      if (gap(at.stats, read, want) < gap(best.stats, read, want)) best = at;
+      if (y1 === null || Math.abs(y1 - want) <= within || y1 === y0) break;
+      const x2 = x1 + Math.max(-0.08, Math.min(0.08, ((want - y1) * (x1 - x0)) / (y1 - y0)));
+      [x0, y0, x1] = [x1, y1, x2];
+      at = await through(clampAll(now.offsets.map((v, c) => v + dir[c] * x1)));
+      y1 = read(at.stats);
+    }
+    return gap(at.stats, read, want) < gap(best.stats, read, want) ? at : best;
+  };
+  const castOf = c => st => (st.cast ? st.cast[c] : null);
+  const hasCast = Array.isArray(target.cast);
+  let now = await through([0, 0, 0]);
+  // the white balance answers to everything the target names at once, each in units of its own tolerance: the whites' cast,
+  // the skin's hue and the foliage's hue (a whites-only balance left the foliage yellow-green, Dec 2 2026)
+  // a part the picture held at the start and loses under a try (its whites, skin or foliage no longer read as such) counts as
+  // far off: a search that may drop a term escapes by tinting the picture until nothing is measured
+  let present = null;
+  const miss = st => {
+    const found = Object.fromEntries(colourMisses(st, target, tol).map(m => [m.what, m.units]));
+    return [...present].reduce((a, what) => a + (what in found ? found[what] ** 2 : 25), 0);
+  };
+  // damped Gauss-Newton on the two white-balance axes: each measure's miss in tolerance units, its slope read by one small step
+  // along each axis, the least-squares step (at most 0.04) kept only when it lowers the total miss; at most 5 steps
+  const balance = async start => {
+    present ??= new Set(colourMisses(start.stats, target, tol).map(m => m.what));
+    const order = [...present];
+    const residual = st => {
+      const found = Object.fromEntries(colourMisses(st, target, tol).map(m => [m.what, m.signed]));
+      return order.map(what => found[what] ?? null);
+    };
+    const axes = [[0.5, -1, 0.5], [0, 0, -1]], h = 0.01;
+    let best = start;
+    for (let k = 0; k < 5 && order.length && miss(best.stats) > 0.25; k += 1) {
+      const r0 = residual(best.stats);
+      const cols = [];
+      for (const dir of axes) {
+        const at = await through(clampAll(best.offsets.map((v, c) => v + dir[c] * h)));
+        const r1 = residual(at.stats);
+        cols.push(r0.map((v, i) => (v === null || r1[i] === null ? 0 : (r1[i] - v) / h)));
+      }
+      const rows = r0.map((v, i) => [cols[0][i], cols[1][i], v ?? 0]);
+      const a11 = rows.reduce((t, [x]) => t + x * x, 1e-3), a22 = rows.reduce((t, [, y]) => t + y * y, 1e-3), a12 = rows.reduce((t, [x, y]) => t + x * y, 0);
+      const b1 = -rows.reduce((t, [x, , r]) => t + x * r, 0), b2 = -rows.reduce((t, [, y, r]) => t + y * r, 0);
+      const det = a11 * a22 - a12 * a12;
+      let step = [(b1 * a22 - b2 * a12) / det, (a11 * b2 - a12 * b1) / det].map(v => Math.max(-0.04, Math.min(0.04, v)));
+      let improved = false;
+      for (let half = 0; half < 2 && !improved; half += 1, step = step.map(v => v / 2)) {
+        const at = await through(clampAll(best.offsets.map((v, c) => v + axes[0][c] * step[0] + axes[1][c] * step[1])));
+        if (miss(at.stats) < miss(best.stats)) { best = at; improved = true; }
+      }
+      if (!improved) break;
+    }
+    return best;
+  };
+  for (let round = 0; round < 3; round += 1) {
+    now = await along(now, [1, 1, 1], st => st.median_L, target.median_L, tol.median_L / 2);
+    // the whites first (cheap secant steps), then the balance of whites, skin and foliage searched from there
+    if (hasCast && round === 0) {
+      now = await along(now, [0.5, -1, 0.5], castOf(0), target.cast[0], tol.cast / 2);
+      now = await along(now, [0, 0, -1], castOf(1), target.cast[1], tol.cast / 2);
+    }
+    if (hasCast || Number.isFinite(target.skin_hue) || Number.isFinite(target.foliage_hue)) now = await balance(now);
+    if (Math.abs(now.stats.median_L - target.median_L) <= tol.median_L / 2 && colourMisses(now.stats, target, tol).every(m => m.units <= 1)) break;
+  }
+  writeFileSync(file, offsetCube(now.offsets, `before look ${id}`));
+  return { offsets: now.offsets, stats: now.stats, frames: now.frames, tries, file };
+}
+
+/** how far a measure's colour lies from the target, each in units of its tolerance: the whites' cast (a*, b*), the skin's hue
+ * (skin_hue, tolerance skin_hue), the foliage's hue (foliage_hue, tolerance foliage_hue); a part the picture lacks is left out */
+export function colourMisses(st, target, tol) {
+  const out = [];
+  const push = (what, value, signed) => out.push({ what, value, signed, units: Math.abs(signed) });
+  if (st.cast && Array.isArray(target.cast)) [0, 1].forEach(c => push(c ? 'b* cast' : 'a* cast', st.cast[c], (st.cast[c] - target.cast[c]) / tol.cast));
+  if (st.skin && Number.isFinite(target.skin_hue)) push('skin hue', st.skin.hue, hueGap(st.skin.hue, target.skin_hue) / (tol.skin_hue ?? 8));
+  if (st.foliage && Number.isFinite(target.foliage_hue)) push('foliage hue', st.foliage.hue, hueGap(st.foliage.hue, target.foliage_hue) / (tol.foliage_hue ?? 6));
+  return out;
 }
 
 /** the .cube text of a move (moveOf), blended by strength */
@@ -293,6 +556,63 @@ function measuredFrame(segment, t, size) {
   return frameAt(segment.source, t, [...fitted(segment, size), 'setsar=1', 'format=yuv420p', ...(segment.grade ? [segment.grade] : [])]);
 }
 
+/** the head boxes [[x0, y0, x1, y1]] (fractions of the picture, grown by a fifth each way) the person reader (DATA {argv}: a
+ * command given picture files that prints " head x y w h" in pixels, origin top-left, per person) finds on the full-size frame
+ * at t of a source through a chain; the picture is written into folder as <name>.png */
+export async function headsAt(source, t, chain, reader, folder, name, rawChain = null) {
+  mkdirSync(folder, { recursive: true });
+  const png = join(folder, `${name}.png`), band = join(folder, `${name}.band.png`);
+  // a second picture before the look (16-bit) when the skin is read through tries of a correction before it
+  const raw = rawChain ? join(folder, `${name}.raw.png`) : null;
+  // a picture under 1920 px wide is read at twice its size: in a wide recording fitted into a tall cut a head is about 15 px
+  // wide, too small for the reader, which finds it at 26 px in the recording itself (Dec 2 2026)
+  const big = "scale='if(lt(iw,1920),iw*2,iw)':-2";
+  const ff = (args, what) => new Promise((resolve, reject) => execFile('ffmpeg', ['-nostdin', '-v', 'error', '-y', ...args], { maxBuffer: 1 << 26, encoding: 'buffer' },
+    (error, stdout) => (error ? reject(new Error(`${what}: ${error.message.slice(-300)}`)) : resolve(stdout))));
+  if (raw) await ff(['-ss', t.toFixed(3), '-i', source, '-frames:v', '1', '-vf', [...rawChain, big].join(','), raw], `A picture before the look could not be made at ${t.toFixed(3)} s of ${source}`);
+  await ff(['-ss', t.toFixed(3), '-i', source, '-frames:v', '1', '-vf', [...chain, big, 'format=rgb24'].join(','), png], `A picture for the person reader could not be made at ${t.toFixed(3)} s of ${source}`);
+  const head = readFileSync(png).subarray(16, 24);
+  const width = head.readUInt32BE(0), height = head.readUInt32BE(4);
+  // the reader is given the picture inside its bars: on a tall frame that is mostly black bars it finds no one (Dec 2 2026)
+  const small = await ff(['-i', png, '-vf', 'scale=320:-2,format=rgb24', '-f', 'rawvideo', '-'], `The picture ${png} could not be read back`);
+  const sh = small.length / (320 * 3), area = activeArea(small, 320, sh);
+  const cut = { x: Math.floor((area.left / 320) * width), y: Math.floor((area.top / sh) * height) };
+  cut.w = Math.ceil((area.right / 320) * width) - cut.x;
+  cut.h = Math.ceil((area.bottom / sh) * height) - cut.y;
+  await ff(['-i', png, '-vf', `crop=${cut.w}:${cut.h}:${cut.x}:${cut.y}`, band], `The picture ${png} could not be cut to its bars`);
+  const stdout = await new Promise((resolve, reject) => execFile(reader.argv[0], [...reader.argv.slice(1), band], { maxBuffer: 1 << 22 },
+    (err, out) => (err ? reject(new Error(`The person reader failed on ${band}: ${err.message.slice(-300)}`)) : resolve(String(out)))));
+  const boxes = [...stdout.matchAll(/head (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)/g)].map(m => m.slice(1).map(Number)).map(([x, y, w, h]) => [x + cut.x, y + cut.y, w, h]);
+  return boxes.map(([x, y, w, h]) => [(x - w / 5) / width, (y - h / 5) / height, (x + w * 1.2) / width, (y + h * 1.2) / height])
+    .map(([x0, y0, x1, y1]) => [Math.max(0, x0), Math.max(0, y0), Math.min(1, x1), Math.min(1, y1)]).map(box => ({ box, png: raw ?? png, width, height }));
+}
+
+/** the pixels of a head box of a full-size picture (headsAt), through a chain on this computer, as an rgb24 frame */
+function headPixels({ box: [x0, y0, x1, y1], png, width, height }, chain = []) {
+  const w = Math.max(2, Math.round((x1 - x0) * width)), h = Math.max(2, Math.round((y1 - y0) * height));
+  const crop = `crop=${w}:${h}:${Math.round(x0 * width)}:${Math.round(y0 * height)}`;
+  return new Promise((resolve, reject) => {
+    execFile('ffmpeg', ['-nostdin', '-v', 'error', '-i', png, '-vf', [crop, ...chain, 'format=rgb24'].join(','), '-f', 'rawvideo', '-'],
+      { maxBuffer: 1 << 26, encoding: 'buffer' }, (error, stdout, stderr) => (error
+        ? reject(new Error(`A head could not be read from ${png}: ${String(stderr || error.message).slice(-300)}`))
+        : resolve({ bytes: stdout, width: w, height: h })));
+  });
+}
+
+/** skin of head crops: the pixels that can be skin (skinGate), {pixels, L, chroma, hue, hist} or null when under 20 pixels */
+export function skinOf(crops) {
+  const r = newRegion();
+  for (const { bytes } of crops) {
+    for (let p = 0; p < bytes.length; p += 3) {
+      const v = lab([bytes[p] / 255, bytes[p + 1] / 255, bytes[p + 2] / 255]);
+      const hue = (Math.atan2(v[2], v[1]) * 180) / Math.PI, c = Math.hypot(v[1], v[2]);
+      if (v[0] > skinGate.L[0] && v[0] < skinGate.L[1] && c > skinGate.chroma[0] && c < skinGate.chroma[1] && hue > skinGate.hue[0] && hue < skinGate.hue[1]) addTo(r, v, hue, c);
+    }
+  }
+  if (r.n < 20) return null;
+  return { pixels: r.n, L: r.L / r.n, chroma: r.chroma / r.n, hue: (Math.atan2(r.y / r.n, r.x / r.n) * 180) / Math.PI, hist: r.hist.map(k => k / r.n) };
+}
+
 /** every job run, `atOnce` at a time; the answers in the jobs' order */
 async function inTurns(jobs, atOnce) {
   const out = new Array(jobs.length);
@@ -317,7 +637,8 @@ function pooled(all) {
   return { median_L: avg(all.map(m => m.median_L)), std_L: avg(all.map(m => m.std[0])), cast: casts.length ? [0, 1].map(c => avg(casts.map(x => x[c]))) : undefined };
 }
 
-const summary = s => ({ median_L: round(s.median_L, 2), std_L: round(s.std[0], 2), clipped_share: round(s.clipped_share, 4), cast: s.cast ? s.cast.map(v => round(v, 2)) : null });
+const summary = s => ({ median_L: round(s.median_L, 2), std_L: round(s.std[0], 2), black_L: s.black_L ?? null, white_L: s.white_L ?? null, chroma: s.chroma === undefined ? null : round(s.chroma, 2), clipped_share: round(s.clipped_share, 4), cast: s.cast ? s.cast.map(v => round(v, 2)) : null,
+  skin_hue: s.skin ? round(s.skin.hue, 1) : null, foliage_hue: s.foliage ? round(s.foliage.hue, 1) : null, foliage_chroma: s.foliage ? round(s.foliage.chroma, 1) : null });
 
 /** the edit with each clip that is outside the target look graded toward it by `lut3d` of its LUT (written into folder). Its
  * sample frames are read `at_once` at a time (default 8): each read over a stream mostly waits for its first byte. */
@@ -345,24 +666,57 @@ export async function matchShots(edl, folder, rules = {}) {
     const stats = isKnown(s) ? known[key] : pictureStats(frames.filter(([m]) => m === s).map(([, frame]) => frame));
     if (key) measuredStats[key] = stats;
     if (!groups.has(s.shot_match.group)) groups.set(s.shot_match.group, new Map());
-    groups.get(s.shot_match.group).set(s.id, { stats, graded: s.shot_match.graded === true });
+    groups.get(s.shot_match.group).set(s.id, { stats, graded: s.shot_match.graded === true, frames: isKnown(s) ? null : frames.filter(([m]) => m === s).map(([, frame]) => frame) });
   }
   mkdirSync(folder, { recursive: true });
   const luts = new Map(), moves = {};
   for (const [group, measured] of groups) {
     const target = r.target ?? pooled([...measured.values()].map(m => m.stats));
-    for (const [id, { stats, graded }] of measured) {
-      const move = graded
+    for (const [id, { stats, graded, frames: read }] of measured) {
+      const segment = segments.find(x => x.id === id);
+      let move = graded
         ? { identity: true, why: ['graded at its source (shot_match.graded): measured, not moved'] }
         : moveOf(stats, target, { tolerance: r.tolerance, clipped_share_max: r.clipped_share_max });
-      moves[id] = { group, target_from: r.target ? 'target' : 'pooled', measured: summary(stats), move: Object.fromEntries(Object.entries(move).map(([k, v]) => [k, typeof v === 'number' ? round(v) : v])) };
-      if (move.identity) continue;
-      const file = join(folder, `${id}.cube`);
-      writeFileSync(file, cubeText(move, r.strength, `shot match ${group} ${id}`));
-      luts.set(id, file);
+      moves[id] = { group, target_from: r.target ? 'target' : 'pooled', measured: summary(stats) };
+      // left alone is still measured: a recording graded before it came that is off the format's look is a finding against its
+      // maker (the cut's piece measure then refuses its span), never passed in silence
+      if (graded && r.limits) {
+        const off = outsideLimits(stats, r.limits);
+        if (off.length) moves[id].finding = { against: 'the recording\'s maker (graded before the cut)', outside: off };
+      }
+      let after = stats, frames = read, by = 'measured', pre = null;
+      if (!move.identity && r.target && segment.grade && r.before_look !== false) {
+        // a clip with a look of its own (a log recording's conversion) is corrected BEFORE its look: offsets in the source's
+        // code values, found by measuring through the look, so the look shapes contrast and colour from a right exposure
+        const fit = await beforeLook(segment, sampleTimes(segment.in, segment.out, r), size, target, r.tolerance, folder, id, r.at_once, r.person_reader);
+        pre = fit.file;
+        moves[id].before_look = { offsets: fit.offsets.map(v => round(v, 4)), tries: fit.tries, measured: summary(fit.stats) };
+        after = fit.stats;
+        frames = fit.frames;
+        // the white balance was settled before the look against whites, skin and foliage together: not moved again here
+        move = moveOf(after, { ...target, cast: undefined }, { tolerance: r.tolerance, clipped_share_max: r.clipped_share_max });
+      }
+      moves[id].move = Object.fromEntries(Object.entries(move).map(([k, v]) => [k, typeof v === 'number' ? round(v) : v]));
+      if (!move.identity) {
+        // measured again after the move: on the frames already read, else predicted from the kept measure
+        after = frames ? pictureStats(frames.map(f => gradedFrame(f, move, r.strength))) : predicted(after, move, r.strength);
+        by = frames ? 'measured' : 'predicted from the kept measure';
+      }
+      if (pre || !move.identity) {
+        moves[id].after = { ...summary(after), by };
+        if (r.target && r.strength >= 1) refuseOffTarget(id, after, target, r.tolerance, r.limits);
+      }
+      let file = null;
+      if (!move.identity) {
+        file = join(folder, `${id}.cube`);
+        writeFileSync(file, cubeText(move, r.strength, `shot match ${group} ${id}`));
+      }
+      if (pre || file) luts.set(id, { pre, file });
     }
   }
-  const withLut = (s, file) => (file ? { ...s, grade: [s.grade, `lut3d=file=${quoted(file)}`].filter(Boolean).join(',') } : s);
+  // a graded clip is carried in 16-bit planar RGB through its LUTs: at 8 bits the yuv-rgb-yuv round trip around a LUT moved a
+  // colour chart's deep blue by dE 2.1; in 16 bits the whole cut chain keeps every patch within dE 1.6 (Dec 2 2026)
+  const withLut = (s, lut) => (lut ? { ...s, grade: [precise, lut.pre && `lut3d=file=${quoted(lut.pre)}`, s.grade, lut.file && `lut3d=file=${quoted(lut.file)}`].filter(Boolean).join(',') } : s);
   return {
     ...edl,
     measured_stats: measuredStats,
@@ -380,11 +734,18 @@ export async function matchShots(edl, folder, rules = {}) {
   };
 }
 
-/** the measure of frames of one source (see Usage --stats): each frame's own and all of them together */
-export async function measurePictures({ source, grade, frames, at_once = 8 }) {
+/** the measure of frames of one source (see Usage --stats): each frame's own and all of them together. With person_reader
+ * {argv} and a work folder, each frame's skin is read inside the head boxes the reader finds on it (a full-size picture). */
+export async function measurePictures({ source, grade, frames, at_once = 8, person_reader, work, limits }) {
   if (!source || !Array.isArray(frames) || !frames.length) throw new Error('--stats needs {source, frames: [{at, mask?}]}');
-  const read = await inTurns(frames.map(f => () => frameAt(source, f.at, ['format=yuv420p', ...(grade ? [grade] : [])]).then(x => ({ ...x, mask: f.mask ?? [] }))), at_once);
-  return { stats: pictureStats(read), frames: read.map((x, k) => ({ at: frames[k].at, stats: pictureStats([x]) })) };
+  const chain = ['format=yuv420p', ...(grade ? [grade] : [])];
+  const faces = person_reader && work
+    ? await inTurns(frames.map((f, k) => () => headsAt(source, f.at, chain, person_reader, work, `stats-${k}`)), at_once) : frames.map(() => []);
+  const read = await inTurns(frames.map(f => () => frameAt(source, f.at, chain).then(x => ({ ...x, mask: f.mask ?? [] }))), at_once);
+  const heads = faces.flat();
+  const skin = heads.length ? skinOf(await inTurns(heads.map(h => () => headPixels(h)), at_once)) : null;
+  const stats = { ...pictureStats(read), skin };
+  return { stats, heads: heads.length, ...(limits ? { outside: outsideLimits(stats, limits) } : {}), frames: read.map((x, k) => ({ at: frames[k].at, stats: pictureStats([x]) })) };
 }
 
 if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.argv[1])).href : '')) {
@@ -399,6 +760,8 @@ if (import.meta.url === (process.argv[1] ? pathToFileURL(realpathSync(process.ar
       if (args.get('known')) rules.known = JSON.parse(readFileSync(args.get('known'), 'utf8'));
       if (args.get('target')) rules.target = JSON.parse(args.get('target'));
       if (args.get('tolerance')) rules.tolerance = JSON.parse(args.get('tolerance'));
+      if (args.get('person-reader')) rules.person_reader = JSON.parse(args.get('person-reader'));
+      if (args.get('limits')) rules.limits = JSON.parse(args.get('limits'));
       for (const [flag, key] of [['samples', 'samples'], ['edge-s', 'edge_s'], ['min-span-s', 'min_span_s'], ['strength', 'strength'], ['at-once', 'at_once'], ['clipped-share-max', 'clipped_share_max']]) if (args.has(flag)) rules[key] = Number(args.get(flag));
       process.stdout.write(`${JSON.stringify(await matchShots(JSON.parse(args.get('edl')), args.get('folder'), rules))}\n`);
     }

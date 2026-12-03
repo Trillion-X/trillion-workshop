@@ -86,12 +86,15 @@ Measures (the field each reads):
                        median per clip against floor; blockiness_max when given). detail.clips names each clip with start_s/end_s
                        in the cut and its numbers; a clip that is part of a segment is listed as not measured
   probe                a field of the cut: width, height, fps (the stream's frame rate), average_fps (frames over seconds), duration_s, video_codec, audio_codec, audio_rate, bitrate_kbps
-  span_picture         each timeline segment's picture against limits {median_L: [low, high], clipped_share_max, cast_max} (a row:
+  span_picture         each timeline segment's picture against limits {median_L: [low, high], clipped_share_max, cast_max,
+                       black_L_max?, std_L_min?, chroma_min?, white_L_min?, skin_hue?: [low, high], foliage_hue?: [low, high]}
+                       (skin needs person_reader {argv}: the faces it finds are where the skin is read; a row:
                        the format's colour target row): samples frames (default 3) inside the segment (edge_s, default 0.2 s, in
                        from its ends), each measured inside the picture's bars and outside every overlay box up at that moment
                        (boxes: box expressions by event type, as inside_zone takes them; a box with no left or right spans the
                        frame's width) by the Workshop tool media-composition's match-shots.mjs --stats, the same measure the cutter
-                       grades with: median L*, the share of clipped pixels, the neutral cast [a*, b*]. value is the count of
+                       grades with: median L*, the share of clipped pixels, the cast of the white pixels [a*, b*], the black
+                       point (2nd percentile L*), the L* spread and the mean chroma (a flat, grey grade fails these three). value is the count of
                        segments outside a limit; detail.spans lists every segment with its numbers, start_s, end_s and what is
                        outside. Why (Dec 2 2026, a short-form cut, v18): a blown span stayed far too bright and an
                        already-graded span was graded again into dark and green, and no measure looked at the picture
@@ -145,7 +148,7 @@ FIELDS = {
     'probe': (('field',), ()),
     'bars_where_fill_fits': ((), ('max_scale',)),
     'picture_detail': (('floor',), ('band_from', 'blockiness_max')),
-    'span_picture': (('limits',), ('boxes', 'samples', 'edge_s')),
+    'span_picture': (('limits',), ('boxes', 'samples', 'edge_s', 'person_reader')),
 }
 EVERY_CHECK = ('id', 'measure', 'why', 'note', 'then') + RELATIONS  # then: what the step after does with it, not read here
 
@@ -604,12 +607,15 @@ def overlay_masks(events, boxes, t, width, height):
     return masks
 
 
-def picture_stats(url, frames):
-    """the measure of frames of the cut by media-composition match-shots.mjs --stats: {stats, frames: [{at, stats}]}"""
+def picture_stats(url, frames, limits=None, person_reader=None, work=None):
+    """the measure of frames of the cut by media-composition match-shots.mjs --stats: {stats, frames, outside?}. The limits are
+    judged there (outsideLimits), the same judge the grade step refuses a clip by; with a person reader the skin is read inside
+    the head boxes it finds"""
     if not PICTURES.is_file():
         raise Refused(f'span_picture measures through {PICTURES} (the Workshop tool media-composition, beside this tool)')
-    r = subprocess.run([shutil.which('node') or 'node', str(PICTURES), '--stats', json.dumps({'source': url, 'frames': frames})],
-                       capture_output=True, text=True)
+    ask = {'source': url, 'frames': frames, **({'limits': limits} if limits else {}),
+           **({'person_reader': person_reader, 'work': str(work)} if person_reader and work else {})}
+    r = subprocess.run([shutil.which('node') or 'node', str(PICTURES), '--stats', json.dumps(ask)], capture_output=True, text=True)
     if r.returncode:
         raise Refused(f'match-shots.mjs --stats could not measure the picture: {r.stderr.strip()[-300:]}')
     return json.loads(r.stdout.strip().splitlines()[-1])
@@ -623,6 +629,9 @@ def span_picture(c, cut, ctx):
     for key in ('median_L', 'clipped_share_max', 'cast_max'):
         if key not in lim:
             raise Refused(f'limits needs {key} (limits holds {sorted(lim)})')
+    reader = c.get('person_reader')
+    if (lim.get('skin_hue') is not None) and not reader:
+        raise Refused('limits name skin_hue: the check needs person_reader {argv} to find the faces the skin is read on')
     samples, edge = int(c.get('samples', 3)), float(c.get('edge_s', 0.2))
     width, height = cut.probe()['width'], cut.probe()['height']
     spans = []
@@ -630,18 +639,17 @@ def span_picture(c, cut, ctx):
         a, b = float(s['start']), float(s['start']) + float(s['dur'])
         inner = (a + edge, b - edge) if b - a > 2 * edge else ((a + b) / 2, (a + b) / 2)
         times = [inner[0] + (inner[1] - inner[0]) * k / max(1, samples - 1) for k in range(samples)] if samples > 1 else [(a + b) / 2]
-        st = picture_stats(cut.url, [{'at': round(t, 3), 'mask': overlay_masks(ctx['events'], boxes, t, width, height)} for t in times])['stats']
-        low, high = lim['median_L']
-        outside = []
-        if not low <= st['median_L'] <= high:
-            outside.append(f"median L* {st['median_L']} outside [{low}, {high}]")
-        if st['clipped_share'] > lim['clipped_share_max']:
-            outside.append(f"{round(st['clipped_share'] * 100, 2)}% clipped, over {round(lim['clipped_share_max'] * 100, 2)}%")
-        if st['cast'] and max(abs(x) for x in st['cast']) > lim['cast_max']:
-            outside.append(f"neutral cast a* {round(st['cast'][0], 2)} b* {round(st['cast'][1], 2)}, over {lim['cast_max']}")
+        got = picture_stats(cut.url, [{'at': round(t, 3), 'mask': overlay_masks(ctx['events'], boxes, t, width, height)} for t in times],
+                            lim, reader, Path(cut.work) / f"heads-{s.get('seg')}")
+        st = got['stats']
+        skin, foliage = st.get('skin') or {}, st.get('foliage') or {}
         spans.append({'seg': s.get('seg'), 'kind': s.get('kind'), 'start_s': round(a, 3), 'end_s': round(b, 3), 'median_L': st['median_L'],
+                      'black_L': st.get('black_L'), 'white_L': st.get('white_L'), 'chroma': round(st['chroma'], 2) if st.get('chroma') is not None else None,
                       'std_L': round(st['std'][0], 2), 'clipped_share': round(st['clipped_share'], 4),
-                      'cast': [round(x, 2) for x in st['cast']] if st['cast'] else None, 'outside': outside})
+                      'cast': [round(x, 2) for x in st['cast']] if st['cast'] else None,
+                      'skin_hue': round(skin['hue'], 1) if skin else None, 'heads': got.get('heads', 0),
+                      'foliage_hue': round(foliage['hue'], 1) if foliage else None, 'foliage_chroma': round(foliage['chroma'], 1) if foliage else None,
+                      'outside': got.get('outside', [])})
     return sum(1 for x in spans if x['outside']), {'spans': spans, 'limits': lim, 'samples': samples, 'by': 'media-composition match-shots.mjs --stats'}
 
 

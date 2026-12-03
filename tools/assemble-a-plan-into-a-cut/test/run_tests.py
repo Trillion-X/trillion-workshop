@@ -17,6 +17,7 @@ suite = unittest.TestSuite([
     loader.loadTestsFromName('test_keeper'),
     loader.loadTestsFromName('test_layout_dry_check'),
     loader.loadTestsFromName('test_sound_edges'),
+    loader.loadTestsFromName('test_colour'),
     loader.loadTestsFromName('test_framing'),
 ])
 stream = io.StringIO()

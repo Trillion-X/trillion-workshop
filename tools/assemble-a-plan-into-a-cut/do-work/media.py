@@ -213,10 +213,11 @@ def render(edl, out, workdir):
     return _composition('render-an-edit.mjs', ['--edl', json.dumps(edl), '--output', str(out), '--workdir', str(workdir)])
 
 
-def match_shots(edl, folder, rules, known=None, colour=None):
+def match_shots(edl, folder, rules, known=None, colour=None, person_reader=None):
     """the edit with each clip that names shot_match graded toward one look (media-composition match-shots.mjs), its LUTs
     written to folder, measured by the rules' shot_match numbers; `colour` is the format's colour target row {target,
-    tolerance?, clipped_share_max?} (without it the group's pooled look); `known` ({key: stats}) are windows measured before,
+    tolerance?, clipped_share_max?, limits?} (without it the group's pooled look; its limits refuse a clip still outside them
+    after its grade); `person_reader` ({argv}) finds the faces whose skin the white balance answers to; `known` ({key: stats}) are windows measured before,
     not read again; the answer's measured_stats holds every keyed window's stats and moves what each clip was moved by and why"""
     sm = rules['shot_match']
     extra = []
@@ -231,6 +232,10 @@ def match_shots(edl, folder, rules, known=None, colour=None):
         extra += ['--tolerance', json.dumps(colour['tolerance'])]
     if colour.get('clipped_share_max') is not None:
         extra += ['--clipped-share-max', str(colour['clipped_share_max'])]
+    if colour.get('limits'):
+        extra += ['--limits', json.dumps(colour['limits'])]
+    if person_reader and person_reader.get('argv'):
+        extra += ['--person-reader', json.dumps({'argv': person_reader['argv']})]
     return _composition('match-shots.mjs', ['--edl', json.dumps(edl), '--folder', str(folder), '--samples', str(sm['samples']),
                                              '--edge-s', str(sm['edge_s']), '--min-span-s', str(sm['min_span_s']), '--strength', str(sm['strength']), *extra])
 
