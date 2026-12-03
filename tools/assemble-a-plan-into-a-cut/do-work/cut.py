@@ -1315,11 +1315,18 @@ def people_of_all(req, lay, chain, devices, fr, work, ident=None, seg_chain=None
         elif i in lay['over']:
             o = lay['over'][i]
             jobs[i] = (lay['srcs'][o['clip']], seg_chain.get(i, chain[o['clip']]), o['from'], dur)
-    # Each window's people are read from the person's kept facts by its recording's identity (fact people, kept_facts.py); only
-    # the windows not kept are read from the recording and looked at. (The older fact heads holds no legs, so it is not read.)
+    # An installed reader can change at the same command path. Reuse only observations from the same executable bytes,
+    # including valid empty observations, and leave measurements from earlier readers in the facts store.
     pr = req['person_reader']
+    argv = pr.get('argv') or []
+    executable = shutil.which(str(argv[0])) if argv else None
+    try:
+        reader_bytes = blake3().update_mmap(executable).hexdigest() if executable else None
+    except OSError:
+        reader_bytes = None
     ident = ident or {}
-    kept = Kept(facts_of(req), 'people', {'samples': pr.get('samples', 5), 'reader': pr.get('argv')}, [ident.get(j[0]) for j in jobs.values()])
+    settings = {'samples': pr.get('samples', 5), 'reader': argv, 'reader_bytes': reader_bytes}
+    kept = Kept(facts_of(req) if reader_bytes else None, 'people', settings, [ident.get(j[0]) for j in jobs.values()])
     part = {i: part_of(j[2], j[3]) + '|' + Kept.short({'chain': j[1]}) for i, j in jobs.items()}
     todo = {i: j for i, j in jobs.items() if kept.get(ident.get(j[0]), part[i]) is None}
     with ThreadPoolExecutor(max_workers=6) as pool:

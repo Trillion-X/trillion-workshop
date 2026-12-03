@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / 'do-work'), str(HERE.parent / 'read-data')]
@@ -12,6 +13,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent / 'do-work'), str(HERE.parent / 'read
 import cut  # noqa: E402
 import fixture_world  # noqa: E402
 import graphics  # noqa: E402
+import kept_facts  # noqa: E402
 import layout_dry_check as ldc  # noqa: E402
 from fill import Devices, Refused  # noqa: E402
 
@@ -128,6 +130,38 @@ class LayoutCheck(unittest.TestCase):
                          'no torso room: the head-clear line over the fewest rows of legs (30 rows of the hips, not 50 of the shins)')
         self.assertEqual(cut.faces.clear_bottom([(250, 40, 80, 170)], band, height, clear, 0, leg_boxes=[(220, 230, 140, 60)]), 340,
                          'below the feet when the torso has no room')
+
+    def test_a_replaced_person_reader_remeasures_windows_even_at_the_same_path(self):
+        reader = self.work / 'read-people'
+        req = {'person_reader': {'argv': [str(reader)], 'samples': 1}, 'facts': {'database': 'fixture'}}
+        lay = {**lay_of([60]), 'srcs': {'c': 'source'}, 'sound_only': [], 'over': {}}
+        devices = {'recorded': {'captions': {'style': 'lit'}}}
+        identity = '1f:fixture'
+        part = cut.part_of(9.5, 2.0) + '|' + cut.Kept.short({'chain': 'fit'})
+        legacy = cut.Kept(None, 'people', {'samples': 1, 'reader': [str(reader)]}, [])
+        rows = [{'identity': identity, 'part': part, 'fact': 'people', 'fingerprint': legacy.fp,
+                 'value': {'heads': [(1.0, 1.0, 1.0, 1.0)], 'legs': []}}]
+
+        def examine():
+            return cut.people_of_all(req, lay, {'c': 'fit'}, devices, 1 / 30, self.work, {'source': identity})[0]
+
+        reader.write_text("#!/bin/sh\nprintf 'frame\\n'\n")
+        reader.chmod(0o755)
+        with (
+            patch.object(kept_facts.measured_facts, 'read_rows', return_value=rows),
+            patch.object(kept_facts.measured_facts, 'write_rows', side_effect=lambda _facts, added: rows.extend(added)),
+            patch.object(cut.faces, 'frames_of', return_value=[self.work / 'frame.png']) as frames,
+        ):
+            self.assertEqual(examine(), {'heads': [], 'legs': []})
+            self.assertEqual(examine(), {'heads': [], 'legs': []})
+            self.assertEqual(frames.call_count, 1, 'a valid empty result is reused for the same reader')
+
+            reader.write_text("#!/bin/sh\nprintf 'frame legs 200 250 120 100\\n'\n")
+            expected = {'heads': [], 'legs': [(200.0, 250.0, 120.0, 100.0)]}
+            self.assertEqual(examine(), expected)
+            self.assertEqual(examine(), expected)
+            self.assertEqual(frames.call_count, 2, 'new executable bytes refresh the window once')
+        self.assertEqual(len(rows), 3, 'both prior answers are still kept')
 
     def test_frames_that_do_not_add_up_and_events_outside_the_cut_are_refused(self):
         lay = lay_of([60, 30], pauses={1: 3})
