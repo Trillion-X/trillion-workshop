@@ -852,6 +852,8 @@ def pictures(p, lay, reader, work, rules):
 
 
 FRAME_SEARCHES_AT_ONCE = 6
+# the graphics stage's own slow calls (a face read over a span's frames, a plan graphic measured by the overlay renderer) at once
+GRAPHICS_CALLS_AT_ONCE = 6
 
 
 def open_frames(p, reader, srcs, work, rules, jobs):
@@ -1008,9 +1010,13 @@ def build(req, plan_file, make=True):
     ident = {srcs[c]: p.source(c) for c in srcs}
     if reader:
         # a window's face boxes are kept by its recording's identity, its look and its count (fact faces): a rebuild reads them
-        reader.keep_boxes(Kept(facts_of(req), 'faces', {'reader': reader.argv}, list(ident.values())), ident)
+        reader.keep_boxes(Kept(facts_of(req), 'faces', {'reader': req['face_reader'],
+                                                        'code': Kept.short(Path(faces.__file__).read_text())},
+                               list(ident.values())), ident)
     # a wide recording in a tall frame: cropped to fill wherever the whole movement stays in view (the request's framing rule)
     clips, framed, sizes = framing.frame_clips(p, clips, ident, req, rules, work)
+    took.also('framing_calls', sorted(({'clip': d['id'], 'seconds': d['seconds'], 'layout': d.get('layout')} for d in framed or [] if 'seconds' in d),
+                                      key=lambda d: -d['seconds']))
     took('framing')
     seg_chain = framing.segment_chains(clips, sizes, rules, lay, p.look, seg_id)
     # the colour target and the recordings graded before they came here, from the owner's rows (colour.py), never a hand list
@@ -1024,6 +1030,7 @@ def build(req, plan_file, make=True):
     level = level_of(au)
     placed, specs, said, asked, caps = [], [], [], [], []
     at_start, span_placed = {}, {}
+    side, own = graphics_calls(p, g, reader, lay, segs, piece, srcs, sound_only, edge, seg_chain, chain, stills, grades, fr, rules, work, took)
     t_start = 0.0
     for i, s in enumerate(segs):
         t_start += lay['pause'].get(i, 0) * fr
@@ -1039,11 +1046,11 @@ def build(req, plan_file, make=True):
             recreated = p.recreated(s, grades)
             left, top = True, devices['tag']['y']
             if s['clip'] in sound_only:
-                left = faces.away_left(reader, stills[i], rules)
-            elif s.get('label') or g.tagged(recreated):
-                left, top = g.place_recorded(src, seg_chain.get(i, chain[s['clip']]), a, dur, s.get('label'), recreated, work, f'{i:02d}')
+                left = side[i]
+            elif i in side:
+                left, top = side[i]
             ev, ov = g.recorded_events(s.get('label'), recreated, dur, left, top)
-            gev, gov = g.plan_graphics(s, a, src, seg_chain.get(i, chain[s['clip']]), s['clip'] in sound_only, work, f'{i:02d}')
+            gev, gov = own[i]
             ev, ov = ev + gev, max(ov, gov)
             # which words are the span's is read from the word timer's own times; their edges from the sound
             words = [w for w in edged_words(p, s, rules, srcs, 'captions')
@@ -1421,17 +1428,134 @@ def own_sound(lay, i, start, dur, line_s, au):
     return out
 
 
+def graphics_calls(p, g, reader, lay, segs, piece, srcs, sound_only, edge, seg_chain, chain, stills, grades, fr, rules, work, took):
+    """({span: its side block's place}, {span: its plan graphics' (events, end)}) for every recorded span. Each call reads only its own
+    span (a face read over its frames, a plan graphic measured by the renderer), so they run GRAPHICS_CALLS_AT_ONCE at once instead of
+    one after another (a 90 s cut of 24 spans spent 132 s here, 14 face reads in a row); each call's seconds go to took.json as
+    graphics_layout_calls, so the slow one is measured, not guessed. A refusal of any call is raised as it was."""
+    calls = []
+
+    def timed(kind, i, f, *args):
+        started = time.monotonic()
+        try:
+            return f(*args)
+        finally:
+            calls.append({'call': kind, 'span': i, 'seconds': round(time.monotonic() - started, 2)})
+    side, own = {}, {}
+    with ThreadPoolExecutor(max_workers=GRAPHICS_CALLS_AT_ONCE) as pool:
+        for i, s in enumerate(segs):
+            if piece[i] != 'clip':
+                continue
+            a, dur = max(0.0, s['from'] - edge[i][2]), lay['frames'][i] * fr
+            src, look = srcs[s['clip']], seg_chain.get(i, chain[s['clip']])
+            recreated = p.recreated(s, grades)
+            if s['clip'] in sound_only:
+                side[i] = pool.submit(timed, 'away_left', i, faces.away_left, reader, stills[i], rules)
+            elif s.get('label') or g.tagged(recreated):
+                side[i] = pool.submit(timed, 'place_recorded', i, g.place_recorded, src, look, a, dur, s.get('label'), recreated, work, f'{i:02d}')
+            own[i] = pool.submit(timed, 'plan_graphics', i, g.plan_graphics, s, a, src, look, s['clip'] in sound_only, work, f'{i:02d}')
+        try:
+            side, own = {i: f.result() for i, f in side.items()}, {i: f.result() for i, f in own.items()}
+        finally:
+            took.also('graphics_layout_calls', sorted(calls, key=lambda c: -c['seconds']))
+    return side, own
+
+
+# Every program a build runs (ffmpeg, ffprobe, the face reader, the overlay renderer, the shot matcher, a keep) is timed where all of
+# them start, subprocess.run, while a Took is measuring; a render-an-edit run adds the steps it timed itself (its workdir's
+# stages.jsonl, written by video-compose). Took gives each stage its calls.
+_run = subprocess.run
+_calls = []
+_measuring = [0]
+
+
+def _program(argv):
+    """the name a call is counted under: the script an interpreter runs, else the program"""
+    words = [str(a) for a in argv] if isinstance(argv, (list, tuple)) else [str(argv)]
+    script = next((w for w in words[1:3] if w.endswith(('.py', '.mjs', '.js', '.sh'))), None)
+    return Path(script or words[0]).name
+
+
+def _what(argv):
+    """the last argument naming a file or address, cut to its last two parts"""
+    words = [str(a) for a in argv] if isinstance(argv, (list, tuple)) else []
+    named = next((w for w in reversed(words) if '/' in w and len(w) < 400 and '://' not in w and '?' not in w), '')
+    return '/'.join(named.rstrip('/').split('/')[-2:])
+
+
+def _timed_run(*args, **kw):
+    if not _measuring[0]:
+        return _run(*args, **kw)
+    argv = args[0] if args else kw.get('args')
+    started = time.time()
+    try:
+        return _run(*args, **kw)
+    finally:
+        ended = time.time()
+        _calls.append({'program': _program(argv), 'what': _what(argv), 'start': started, 'end': ended})
+        words = [str(a) for a in argv] if isinstance(argv, (list, tuple)) else []
+        # a program that times its own steps (video-compose, match-shots) writes them to stages.jsonl in the folder it is given
+        for steps in {Path(w) / 'stages.jsonl' for w in words[1:] if w.startswith('/') and len(w) < 400 and '\n' not in w}:
+            try:
+                if not steps.is_file():
+                    continue
+                for line in steps.read_text().splitlines():
+                    step = json.loads(line)
+                    if step.get('start', 0) >= started - 1:
+                        _calls.append({'program': 'inside:' + _program(argv), 'what': str(step.get('stage', '')),
+                                       'start': float(step['start']), 'end': float(step['start']) + float(step['seconds'])})
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+
+
+subprocess.run = _timed_run
+
+
+def calls_of(calls, start, end):
+    """where a stage's seconds went: its programs' calls (by program: count and seconds; the 8 slowest), the seconds no program
+    ran (outside_calls_s: Python's own work or a wait), and the edit render's own steps by kind (inside)"""
+    own = [c for c in calls if start <= c['start'] < end and not c['program'].startswith('inside:')]
+    inside = [c for c in calls if start <= c['start'] < end and c['program'].startswith('inside:')]
+    covered, reach = 0.0, start
+    for c in sorted(own, key=lambda c: c['start']):
+        a, b = max(c['start'], reach), min(c['end'], end)
+        if b > a:
+            covered += b - a
+            reach = b
+    by = {}
+    for c in own:
+        k = by.setdefault(c['program'], {'count': 0, 'seconds': 0.0})
+        k['count'] += 1
+        k['seconds'] = round(k['seconds'] + c['end'] - c['start'], 2)
+    kinds = {}
+    for c in inside:
+        k = kinds.setdefault(re.sub(r'\s+\S*\d\S*$', '', c['what']) or c['what'], {'count': 0, 'seconds': 0.0})
+        k['count'] += 1
+        k['seconds'] = round(k['seconds'] + c['end'] - c['start'], 2)
+    slow = sorted(own + inside, key=lambda c: c['start'] - c['end'])[:8]
+    return {'count': len(own), 'outside_calls_s': round(max(0.0, end - start - covered), 2), 'by_program': by,
+            **({'inside': kinds} if kinds else {}),
+            'slowest': [{'program': c['program'], 'what': c['what'], 'at_s': round(c['start'] - start, 2), 'seconds': round(c['end'] - c['start'], 2)}
+                        for c in slow]}
+
+
 class Took:
     """seconds each stage of a build took, in order (result took_s, and work/took.json as each stage ends, so a refused build still
-    says where its time went), so the slow stage is measured, not guessed"""
+    says where its time went), so the slow stage is measured, not guessed; with calls, where each stage's seconds went (calls_of),
+    and every call in work/calls.jsonl"""
 
     def __init__(self):
         self.seconds, self.t, self.file, self.more = {}, time.monotonic(), None, {}
+        self.wall, self.calls = time.time(), {}
+        self.started_wall = self.wall
+        _measuring[0] = 1
+        self.first = len(_calls)
 
     def __call__(self, stage):
-        now = time.monotonic()
+        now, wall = time.monotonic(), time.time()
         self.seconds[stage] = round(now - self.t, 2)
-        self.t = now
+        self.calls[stage] = calls_of(_calls[self.first:], self.wall, wall)
+        self.t, self.wall = now, wall
         self.write()
 
     def also(self, key, value):
@@ -1441,7 +1565,10 @@ class Took:
 
     def write(self):
         if self.file:
-            self.file.write_text(json.dumps({**self.seconds, **self.more}))
+            self.file.write_text(json.dumps({**self.seconds, **self.more, 'calls': self.calls}))
+            with open(self.file.with_name('calls.jsonl'), 'w') as f:
+                for c in _calls[self.first:]:
+                    f.write(json.dumps({**c, 'start': round(c['start'] - self.started_wall, 3), 'end': round(c['end'] - self.started_wall, 3)}) + '\n')
 
 
 def cut_spec(req, p, final, dur, specs, said, asked, work, renderer, oid, aspects):
