@@ -3,15 +3,14 @@
 # maps each such option to the variable its project.yml reads the file's path from.
 #
 #   fastlane mac release app:<app repo> scheme:<scheme> <carried option>:<path>... \
-#     notary:<notarytool keychain profile> sparkle_account:<sign_update Keychain account>
+#     (run inside the Mac vault signing owner)
 #
-# Signing: the Developer ID identity in the person's Keychain, with the export options the app's data names (else Xcode's
-# automatic signing); the export signs every program the app carries, and the disk image is signed by the same identity.
-# Notarization: the named notarytool keychain profile. Build number: the UTC minute, so each release is newer than the
-# last. Update stamp: Sparkle's sign_update, which reads its key from the named Keychain account. `publish` (below) puts the
-# release into the app's Sparkle feed.
+# The vault path scopes Xcode and codesign to a temporary Keychain. Apple notarization uses a separate vault pipe.
+# The build number is the UTC minute. The separate publish lane signs the Sparkle feed.
 require "json"
 require "fileutils"
+require "shellwords"
+require "tempfile"
 require "tmpdir"
 
 # npm ci removes its old dependency tree first. Move that generated tree out of
@@ -39,6 +38,34 @@ def with_fresh_node_dependencies(app)
   end
 end
 
+def use_mac_distribution_signing(project, options, fingerprint)
+  release_settings = lambda do |owner|
+    settings = owner["settings"] ||= {}
+    unless settings.key?("base") || settings.key?("configs")
+      settings = owner["settings"] = { "base" => settings }
+    end
+    configs = settings["configs"] ||= {}
+    configs["Release"] ||= {}
+  end
+  distribution = {
+    "CODE_SIGN_STYLE" => "Manual",
+    "CODE_SIGN_IDENTITY" => fingerprint,
+    "DEVELOPMENT_TEAM" => options.fetch("teamID")
+  }
+  release_settings.call(project).merge!(distribution)
+  targets = project.fetch("targets").values
+  targets.each { |target| release_settings.call(target).merge!(distribution) }
+  options.fetch("provisioningProfiles").each do |bundle, profile|
+    matching = targets.select do |target|
+      settings = target.fetch("settings")
+      settings.fetch("base", {}).merge(release_settings.call(target))["PRODUCT_BUNDLE_IDENTIFIER"] == bundle
+    end
+    UI.user_error!("The release profile for #{bundle} must match exactly one target.") unless matching.length == 1
+    release_settings.call(matching.first)["PROVISIONING_PROFILE_SPECIFIER"] = profile
+  end
+  project
+end
+
 default_platform(:mac)
 
 platform :mac do
@@ -49,6 +76,13 @@ platform :mac do
 
     # The app's own data names the variable its project reads each carried file's path from.
     release = JSON.parse(File.read(File.join(macos, "native-release.json")))
+    signing = release["signing"]
+    keychain = nil
+    if signing
+      keychain = ENV["MAC_RELEASE_SIGNING_KEYCHAIN"]
+      identity = ENV["MAC_RELEASE_SIGNING_IDENTITY"]
+      UI.user_error!("Run this release through the Mac vault signing owner.") unless keychain&.match?(%r{/mac-held-release-[^/]+/signing[.]keychain-db\z}) && File.file?(keychain) && identity&.match?(/\A[A-F0-9]{40}\z/)
+    end
     release.fetch("carry_environment").each do |option, variable|
       path = File.expand_path(o.fetch(option.to_sym))
       UI.user_error!("#{option}: #{path} is not a file; nothing was built.") unless File.file?(path)
@@ -58,19 +92,43 @@ platform :mac do
     number = Time.now.utc.strftime("%Y%m%d%H%M")
 
     with_fresh_node_dependencies(app) { sh("npm", "ci", "--no-audit", "--no-fund") }
-    sh("xcodegen", "generate", "--spec", File.join(macos, "project.yml"), "--project", macos)
-    project = Dir[File.join(macos, "*.xcodeproj")].first
-
-    # Export options the app declares (its certificate and profiles) are Xcode's own; without them Xcode signs automatically.
+    spec = File.join(macos, "project.yml")
     export = release["export_options"] ? { export_options: release["export_options"] }
                                        : { export_xcargs: "-allowProvisioningUpdates" }
+    flags = "-allowProvisioningUpdates"
+    if keychain
+      options = release.fetch("export_options").merge("signingCertificate" => identity)
+      data = JSON.parse(sh("xcodegen", "dump", "--spec", spec, "--type", "json", log: false))
+      Tempfile.create([".distribution-signing-", ".json"], macos) do |configured|
+        configured.write(JSON.generate(use_mac_distribution_signing(data, options, identity)))
+        configured.flush
+        sh("xcodegen", "generate", "--spec", configured.path, "--project", macos)
+      end
+      export = { export_options: options }
+      flags = Shellwords.escape("OTHER_CODE_SIGN_FLAGS=--keychain #{keychain.shellescape}")
+    else
+      sh("xcodegen", "generate", "--spec", spec, "--project", macos)
+    end
+    project = Dir[File.join(macos, "*.xcodeproj")].first
     path = build_mac_app(project: project, scheme: o.fetch(:scheme), configuration: "Release",
                          export_method: "developer-id", output_directory: out, clean: true,
-                         xcargs: "-allowProvisioningUpdates CURRENT_PROJECT_VERSION=#{number}#{archs}", **export)
+                         xcargs: "CURRENT_PROJECT_VERSION=#{number}#{archs} #{flags}", **export)
+
+    notarize = lambda do |artifact|
+      if signing
+        require "open3"
+        submit = File.expand_path("../../build/notarize-mac-artifact.mjs", File.dirname(__FILE__))
+        read = ["/bin/sh", File.join(app, "scripts/read-a-held-value.sh"), "read", signing.fetch("notary_key_held")]
+        statuses = Open3.pipeline(read, ["node", submit, artifact])
+        UI.user_error!("The Mac notarization did not complete through the vault.") unless statuses.all?(&:success?)
+      else
+        sh("xcrun", "notarytool", "submit", artifact, "--keychain-profile", o.fetch(:notary), "--wait")
+      end
+    end
 
     zip = File.join(out, "notarize.zip")
     sh("ditto", "-c", "-k", "--keepParent", path, zip)
-    sh("xcrun", "notarytool", "submit", zip, "--keychain-profile", o.fetch(:notary), "--wait")
+    notarize.call(zip)
     sh("xcrun", "stapler", "staple", path)
 
     # The disk image is signed by the identity the export signed the app with, so Gatekeeper accepts the image itself.
@@ -78,12 +136,13 @@ platform :mac do
     UI.user_error!("The exported app is not signed with a Developer ID Application identity.") unless signer
     dmg = File.join(out, "#{File.basename(path, '.app')}.dmg")
     sh("hdiutil", "create", "-volname", File.basename(path, ".app"), "-srcfolder", path, "-ov", "-format", "UDZO", dmg)
-    sh("codesign", "--sign", signer, "--timestamp", dmg)
-    sh("xcrun", "notarytool", "submit", dmg, "--keychain-profile", o.fetch(:notary), "--wait")
+    sign = keychain ? ["--sign", identity, "--keychain", keychain] : ["--sign", signer]
+    sh("codesign", *sign, "--timestamp", dmg)
+    notarize.call(dmg)
     sh("xcrun", "stapler", "staple", dmg)
 
-    sh(o[:sign_update] || "sign_update", "--account", o.fetch(:sparkle_account), dmg)
-    UI.success("Notarized, stapled and Sparkle-signed: #{dmg}")
+    sh(o[:sign_update] || "sign_update", "--account", o.fetch(:sparkle_account), dmg) unless keychain
+    UI.success("Developer ID signed, notarized and stapled: #{dmg}")
   end
 
   # Publish the disk image `release` made. Sparkle's generate_appcast adds it to the published appcast, with deltas from the

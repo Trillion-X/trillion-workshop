@@ -32,7 +32,7 @@ export function signingKey(secret, date, region = REGION, service = SERVICE) {
 
 // The headers that sign one request: { 'x-amz-date', 'x-amz-content-sha256', authorization }. A caller that streams a body
 // it cannot hold gives its SHA-256 as `payloadHash`; a store that names its own region (Backblaze B2's us-east-005) gives `region`.
-export function signRequest({ method, url, body = '', payloadHash = sha256Hex(body), region = REGION, keyId, secret, now = new Date() }) {
+export function signRequest({ method, url, body = '', payloadHash = sha256Hex(body), region = REGION, keyId, secret, sessionToken, now = new Date() }) {
   const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
   const date = amzDate.slice(0, 8);
   const target = new URL(url);
@@ -41,6 +41,7 @@ export function signRequest({ method, url, body = '', payloadHash = sha256Hex(bo
     .map(([name, value]) => `${encodeRfc3986(name)}=${encodeRfc3986(value)}`)
     .join('&');
   const headers = { host: target.host, 'x-amz-content-sha256': payloadHash, 'x-amz-date': amzDate };
+  if (sessionToken) headers['x-amz-security-token'] = sessionToken;
   const names = Object.keys(headers).sort();
   const signedHeaders = names.join(';');
   const canonicalHeaders = names.map(name => `${name}:${headers[name]}\n`).join('');
@@ -51,6 +52,7 @@ export function signRequest({ method, url, body = '', payloadHash = sha256Hex(bo
   return {
     'x-amz-date': amzDate,
     'x-amz-content-sha256': payloadHash,
+    ...(sessionToken ? { 'x-amz-security-token': sessionToken } : {}),
     authorization: `AWS4-HMAC-SHA256 Credential=${keyId}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`,
   };
 }
