@@ -1,0 +1,40 @@
+{
+  "drafted_from": "tool:ask-the-design-judges-about-a-page row in tools/page-critic/what-this-tool-does-and-how-to-run-it.json, on-this-computer/ask-the-design-judges.mjs and test/ask-the-design-judges.test.mjs (two planted pages: one with each measured defect, one that keeps every rule)",
+  "start_here": "Say to your AI: \"Ask my design judges about https://bakery.example/menu at phone and desktop width, and tell me what to change.\" It reads your grade rules and runs tool:ask-the-design-judges-about-a-page on your computer.",
+  "lists": [],
+  "no_lists_because": "It writes no list: your grade rules are given to it as rubrics (read from your grade_rule rows), and it only reads the public page you name.",
+  "workflows": [],
+  "tools": [
+    "tool:ask-the-design-judges-about-a-page",
+    "tool:ask-a-small-model-for-a-verdict"
+  ],
+  "instructions": [
+    "1. Keep each design rule you want judged as a grade_rule row: reads (which part of the page to measure: boxes, link-colours, accent-words, nav-links, controls, focus-ring or hover-card), state (the reading in words), says (what to change), its known cases, and either fails_when (a comparison of the measured numbers) or a question for a small model when the rule is about taste.",
+    "2. Your AI reads those rows and runs tool:ask-the-design-judges-about-a-page on your computer with url, rubrics, widths and, for model rules, providers (where your small model answers).",
+    "3. Each rule first answers its own known cases; one that gets any wrong is listed under refused and judges nothing. Then the page is read at each width and every reading is judged.",
+    "4. Read findings: each says what to change and where. A rule under refused, or a reading under not_read, is unknown, never a pass."
+  ],
+  "worked_examples": [
+    {
+      "title": "A body column narrower than the picture above it",
+      "ask": "Ask my design judges about https://bakery.example/menu at desktop width.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:ask-the-design-judges-about-a-page",
+            "input": {
+              "url": "https://bakery.example/menu",
+              "widths": [{"id": "desktop", "width": 1280, "height": 900}],
+              "rubrics": [{"id": "body-narrower-than-its-hero", "reads": {"kind": "boxes", "boxes": {"hero": [".hero"], "body": [".body"]}}, "state": "Top picture {hero_width} px wide; body column {body_width} px wide.", "says": "The body column ({body_width} px) is narrower than the picture above it ({hero_width} px).", "fails_when": [{"value": "body_width", "op": "lt", "than_value": "hero_width"}], "calibration": [{"values": {"hero_width": 960, "body_width": 632}, "expect": true}, {"values": {"hero_width": 632, "body_width": 632}, "expect": false}]}]
+            }
+          }
+        }
+      },
+      "given": "Read from test/ask-the-design-judges.test.mjs: a planted page whose .hero is 960 px wide above a .body column 600 px wide.",
+      "hands_back": "result {said: \"1 design finding(s) on https://bakery.example/menu; 0 judge(s) refused, 0 reading(s) not made.\", findings: [{rubric: \"body-narrower-than-its-hero\", width: \"desktop\", decided_by: \"measured\", says: \"The body column (600 px) is narrower than the picture above it (960 px).\"}], calibration: [{rubric: \"body-narrower-than-its-hero\", decided_by: \"measured\", passed: true, correct: 2, of: 2}], not_read: [], refused: []}"
+    }
+  ]
+}

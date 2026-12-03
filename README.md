@@ -253,7 +253,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `open-a-meeting-link` | `tool:open-meeting-link`, `tool:read-meeting-link` |
 | `open-a-prompt-in-a-local-ai-app` | `tool:open-in-ai` |
 | `opponent-game-plan` | `tool:prepare-a-match-plan`, `tool:scout-an-opponent` |
-| `page-critic` | `tool:critique-a-public-page` |
+| `page-critic` | `tool:ask-the-design-judges-about-a-page`, `tool:critique-a-public-page` |
 | `paid-access` | `tool:check-a-buyer-may-open`, `tool:give-a-buyer-a-paid-file-link`, `tool:open-a-paid-file-for-a-buyer`, `tool:seal-a-paid-file`, `tool:see-who-holds-paid-access` |
 | `pair-unknown-senders` | `tool:approve-a-pairing-code`, `tool:list-paired-senders`, `tool:pair-an-unknown-sender`, `tool:unpair-a-sender` |
 | `person-list` | `tool:find-people`, `tool:rank-people-by-activity` |
