@@ -38,6 +38,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import clip_geometry
@@ -307,16 +308,20 @@ def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_f
             jobs.setdefault(c['source'], {})[part_of(window_of(c)[0], window_of(c)[1] - window_of(c)[0])] = window_of(c)
     kept = Kept(facts_of(req), 'movement_boxes', {**{k: reader[k] for k in READER_KEYS}, **({'model': model_identity} if model_identity else {})},
                 [ident.get(s) for s in jobs])
-    frames = {}
+    frames, measured = {}, []
     for source, windows in jobs.items():
         for part in windows:
             frames[(source, part)] = kept.get(ident.get(source), part)
         todo = {part: w for part, w in windows.items() if frames[(source, part)] is None}
         if todo:
             folder = work / 'framing' / f'm{len(frames):02d}'
+            started = time.monotonic()
             for part, found in MEASURE(reader, source, todo, folder).items():
                 frames[(source, part)] = found
                 kept.put(ident.get(source), part, found)
+            measured.append({'source': ident.get(source) or source, 'windows': len(todo), 'seconds': round(time.monotonic() - started, 2)})
+        if len(windows) > len(todo):
+            measured.append({'source': ident.get(source) or source, 'kept_windows': len(windows) - len(todo)})
     kept.keep()
     up = upscaler_of(rule, req, rules)
     made = Kept(facts_of(req), UPSCALED, up['settings'], [ident.get(s) for s in jobs]) if up else None
@@ -348,6 +353,7 @@ def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_f
             decisions.append({**row, 'layout': like['layout'] if like else None, 'zoom': like.get('zoom') if like else None,
                               'why': 'the framing of the span it is matched to'})
             continue
+        chose_from = time.monotonic()
         part = part_of(w[0], w[1] - w[0])
         shot = {'id': c['id'], 'frames': frames.get((c['source'], part)) or []}
         _, candidates = ftm.pick(shot, size, request)
@@ -378,8 +384,8 @@ def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_f
             break
         picked_of[c['id']] = chosen and {**chosen, 'sharpen': sharpen}
         row = {'id': c['id'], 'source': ident.get(c['source']) or c['source'], 'start_s': round(w[0], 3), 'end_s': round(w[1], 3),
-               'source_size': list(size), 'frames_measured': len(shot['frames']),
-               'candidates': [{k: x.get(k) for k in ('layout', 'fits', 'zoom', 'out_of_view_frames', 'window', 'why', 'pan', 'extent', 'detail', 'upscale')
+                'source_size': list(size), 'frames_measured': len(shot['frames']), 'seconds': round(time.monotonic() - chose_from, 2),
+                'candidates': [{k: x.get(k) for k in ('layout', 'fits', 'zoom', 'out_of_view_frames', 'window', 'why', 'pan', 'extent', 'detail', 'upscale')
                                if x.get(k) is not None} for x in candidates]}
         if chosen and chosen.get('upscaled'):
             placed_of[c['id']] = placed_upscaled(c, chosen, chosen['upscaled'], frame)
@@ -412,7 +418,8 @@ def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_f
         asked = {'windows': len(wanted), 'request': str(path), 'started': pid}
     order = {c['id']: k for k, c in enumerate(clips)}
     decisions.sort(key=lambda d: order[d['id']])
-    (work / 'framing.json').write_text(json.dumps({'rule': rule, 'frame': frame, 'clips': decisions, 'upscale_asked': asked}, indent=1))
+    # where framing's seconds went: each source's movement measure (or how many windows were kept) and each clip's choice
+    (work / 'framing.json').write_text(json.dumps({'rule': rule, 'frame': frame, 'clips': decisions, 'measured': measured, 'upscale_asked': asked}, indent=1))
     return out, decisions, {s: (v['width'], v['height']) for s, v in sizes.items()}
 
 

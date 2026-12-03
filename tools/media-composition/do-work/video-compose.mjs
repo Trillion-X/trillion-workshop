@@ -24,7 +24,7 @@
  * things-to-store-and-run.json (a NEW contract this plan authors — Round-6 finding 6).
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,7 +33,7 @@ import { chooseByThreshold } from './choose-by-threshold.mjs';
 import { curveOf, shareExpr, staysAtStart } from './keyframe-curve.mjs';
 import { resolveRenderDimensions } from './resolve-render-dimensions.mjs';
 import { channelStats, computeColorTransfer, colorMatchFilter } from './color-match.mjs';
-import { measureFloor, measureLoudness } from './measure-loudness.mjs';
+import { floorArgs, floorOfLevels, loudnessArgs, measureFloor, measureLoudness, readLoudnessSummary } from './measure-loudness.mjs';
 import { createStageHashSession, markStage, reusable, stageIdentity, stageInputChunks } from './stage-reuse.mjs';
 import { makeHashCodeHexFromChunks } from '../../content-identity/read-data/identity.mjs';
 import { encodedAs } from './recording-colour.mjs';
@@ -69,6 +69,13 @@ const edlText = /^https?:\/\//.test(EDL_PATH)
     : readFileSync(EDL_PATH, 'utf8');
 const edl = JSON.parse(edlText);
 const T = (args.get('workdir') ?? mkdtempSync(join(tmpdir(), 'video-compose-'))).replace(/\/+$/, '');
+// Each step's seconds, one JSON line {stage, start (epoch seconds), seconds} in the workdir's stages.jsonl, so a caller can say where
+// a render's time went (the cutter puts them under its edit render in took.json).
+function stepTook(stage, startedMs) {
+  try {
+    appendFileSync(join(T, 'stages.jsonl'), JSON.stringify({ stage, start: startedMs / 1000, seconds: Math.round(Date.now() - startedMs) / 1000 }) + '\n');
+  } catch { /* a step log that cannot be written never stops the render */ }
+}
 // #resume Interrupted-render continuation: with an explicit --workdir (the stable
 // output root) and --resume, any render stage whose output file ALREADY exists and
 // decodes is reused instead of re-rendered. The render graph is deterministic for a
@@ -237,13 +244,89 @@ function ff(ffArgs0, stage) {
   // Invalidate the sidecar first, so a run that fails midway cannot leave a sidecar vouching for a clobbered output.
   if (sidecarOk) markStage(out, null);
   const identity = stageIdentity(fullArgs, STAGE_HASHES);
+  const startedMs = Date.now();
   try {
     execFileSync('ffmpeg', fullArgs, { encoding: 'utf8' });
   } catch (error) {
     throw new Error(`[video.compose] ffmpeg failed at ${stage}: ${error.stderr?.toString().slice(-400) ?? error.message}`);
+  } finally {
+    stepTook(stage, startedMs);
   }
   if (sidecarOk) markStage(out, identity);
   if (kept) toSegmentStore(out, fullArgs);
+}
+
+// A clip piece's render is held while the spine is laid out and the held renders are run `edl.segments_at_once` (DATA, default 4)
+// at a time after it, each through the same kept-piece, resume and keep steps as ff: one after another, a 90 s cut of 24 pieces
+// read from Files spent about 200 s rendering them (Dec 2 2026), each waiting on its own stream reads. A piece whose file is read
+// again before the spine is laid out (a loop) is rendered at once as before.
+const SEGMENTS_AT_ONCE = edl.segments_at_once ?? 4;
+if (!Number.isInteger(SEGMENTS_AT_ONCE) || SEGMENTS_AT_ONCE < 1 || SEGMENTS_AT_ONCE > 32)
+  throw new Error(`[video.compose] invalid segments_at_once ${SEGMENTS_AT_ONCE}: expected a whole number in 1..32`);
+let heldRenders = null;
+function ffLater(ffArgs, stage) {
+  if (heldRenders) heldRenders.push({ ffArgs, stage });
+  else ff(ffArgs, stage);
+}
+function spawned(command, args, input = null, whole = false) {
+  return new Promise((resolve) => {
+    const child = spawn(command, args, { stdio: [input === null ? 'ignore' : 'pipe', whole ? 'pipe' : 'ignore', 'pipe'] });
+    let said = '';
+    let out = '';
+    child.stderr.on('data', (d) => { said = whole ? said + d : (said + d).slice(-4000); });
+    if (whole) child.stdout.on('data', (d) => { out += d; });
+    child.on('error', (error) => resolve({ code: -1, said: String(error?.message ?? error), out }));
+    child.on('close', (code) => resolve({ code, said, out }));
+    if (input !== null) child.stdin.end(input);
+  });
+}
+/** ff, run without holding the process: the kept piece asked for first, a resumed stage reused, else ffmpeg, then marked and kept. */
+async function ffAsync(ffArgs0, stage) {
+  const ffArgs = withReconnect(ffArgs0);
+  const out = ffArgs[ffArgs.length - 1];
+  const fullArgs = ['-hide_banner', '-loglevel', 'error', '-y', ...DET_FILTER_ARGS, ...ffArgs];
+  const sidecarOk = typeof out === 'string';
+  const kept = storable(out, fullArgs);
+  if (kept) {
+    const got = await spawned(SEGMENT_STORE[0], [...SEGMENT_STORE.slice(1), 'get', out], JSON.stringify({ args: fullArgs, work: T }));
+    if (got.code === 0 && existsSync(out)) {
+      console.error(`[video.compose] kept piece reused: ${out}`);
+      return;
+    }
+  }
+  if (RESUME && sidecarOk && out.startsWith(T + '/')) {
+    let canReuse = false;
+    try {
+      canReuse = reusable(out, fullArgs, STAGE_HASHES) && probeDuration(out) > 0;
+    } catch { /* missing or non-decoding output → re-render */ }
+    if (canReuse) {
+      console.log(`[video.compose] resume: reuse existing ${stage} → ${out}`);
+      return;
+    }
+  }
+  if (sidecarOk) markStage(out, null);
+  const identity = stageIdentity(fullArgs, STAGE_HASHES);
+  const startedMs = Date.now();
+  const made = await spawned('ffmpeg', fullArgs);
+  stepTook(stage, startedMs);
+  if (made.code !== 0) throw new Error(`[video.compose] ffmpeg failed at ${stage}: ${made.said.slice(-400)}`);
+  if (sidecarOk) markStage(out, identity);
+  if (kept) toSegmentStore(out, fullArgs);
+}
+/** The held renders, SEGMENTS_AT_ONCE at a time; every one is run, then the first failure (in spine order) is thrown. */
+async function runHeldRenders() {
+  const held = heldRenders ?? [];
+  heldRenders = null;
+  const failed = new Array(held.length).fill(null);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(SEGMENTS_AT_ONCE, held.length) }, async () => {
+    while (next < held.length) {
+      const k = next++;
+      try { await ffAsync(held[k].ffArgs, held[k].stage); } catch (error) { failed[k] = error; }
+    }
+  }));
+  const first = failed.find((e) => e);
+  if (first) throw first;
 }
 
 let segIndex = 0;
@@ -432,8 +515,56 @@ const round3 = (n) => Math.round(n * 1000) / 1000;
 const measures = new Map();
 function measuredOnce(what, file, from, seconds, measure) {
   const key = JSON.stringify([what, file, from, seconds]);
-  if (!measures.has(key)) measures.set(key, measure());
+  if (!measures.has(key)) {
+    const startedMs = Date.now();
+    measures.set(key, measure());
+    stepTook(`measure ${what} one`, startedMs);
+  }
   return measures.get(key);
+}
+
+/**
+ * The loudness (and, where its level asks, the floor) of every placed stretch whose seconds the placement gives, measured
+ * `edl.measures_at_once` (DATA, default 6) at a time into measuredOnce's store before the mix asks for them one by one: one after
+ * another, a 90 s cut's 15 stretches spent about 65 s here (Dec 3 2026), each a few seconds of waiting on its own file. The keys
+ * and values are the ones narrationLevel asks for, so the mix reads the same numbers either way.
+ */
+async function measureStretchesAtOnce(nar, files) {
+  const atOnce = edl.measures_at_once ?? 6;
+  if (!Number.isInteger(atOnce) || atOnce < 1 || atOnce > 32) throw new Error(`[video.compose] invalid measures_at_once ${atOnce}: expected a whole number in 1..32`);
+  const wanted = new Map();
+  nar.forEach((n, k) => {
+    const level = n.level;
+    if (!level || typeof level !== 'object') return;
+    const inS = Number.isFinite(n.in) ? n.in : 0;
+    const outS = Number.isFinite(n.out) && n.out > inS ? n.out : undefined;
+    const like = Number.isFinite(level.like?.in) && Number.isFinite(level.like?.out) && level.like.out > level.like.in ? level.like : null;
+    if (!like && outS === undefined) return;
+    const [from, seconds] = like ? [like.in, like.out - like.in] : [inS, outS - inS];
+    const ask = (what) => wanted.set(JSON.stringify([what, files[k], from, seconds]), { what, file: files[k], from, seconds });
+    if (level.wordless === true) {
+      if (level.room_floor_db !== undefined) ask('floor');
+      return;
+    }
+    ask('lufs');
+    if (level.floor_db !== undefined) ask('floor');
+  });
+  const jobs = [...wanted].filter(([key]) => !measures.has(key));
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(atOnce, jobs.length) }, async () => {
+    while (next < jobs.length) {
+      const [key, { what, file, from, seconds }] = jobs[next++];
+      const startedMs = Date.now();
+      const heard = await spawned('ffmpeg', (what === 'lufs' ? loudnessArgs : floorArgs)(file, { from, seconds, channels: 2 }), null, true);
+      stepTook(`measure ${what} at once`, startedMs);
+      if (heard.code !== 0) continue; // left for the one-at-a-time road, which says why
+      if (what === 'lufs') measures.set(key, readLoudnessSummary(heard.said).integrated_lufs);
+      else {
+        const levels = [...heard.out.matchAll(/lavfi\.astats\.Overall\.RMS_level=(-?[0-9.]+|-inf)/g)].map((m) => (m[1] === '-inf' ? -Infinity : Number(m[1])));
+        measures.set(key, floorOfLevels(levels));
+      }
+    }
+  }));
 }
 
 function narrationLevel(placement, file, from, seconds, k) {
@@ -1759,9 +1890,9 @@ function buildClip(segment) {
     ffArgs.push('-vf', vParts.join(','));
     if (aParts.length > 0) ffArgs.push('-af', aParts.join(','));
   }
-  ff([...ffArgs, ...(frameCount ? ['-frames:v', String(frameCount)] : []), ...V, ...A, out], `clip ${segment.id}`);
   // #89 Loop / boomerang: repeat the built clip N times (odd copies reversed when boomerang).
   const loopCount = Number.isInteger(segment.loop_count) && segment.loop_count > 1 ? segment.loop_count : 1;
+  (loopCount > 1 ? ff : ffLater)([...ffArgs, ...(frameCount ? ['-frames:v', String(frameCount)] : []), ...V, ...A, out], `clip ${segment.id}`);
   push(loopCount > 1 ? buildClipLoop(out, loopCount, segment.loop_boomerang === true) : out);
 }
 
@@ -2168,6 +2299,7 @@ if (edl.master_loudnorm_linear === true && typeof edl.master_loudnorm === 'numbe
   const started = Date.now();
   const nar = audio.narration;
   const files = narrationFiles(nar);
+  await measureStretchesAtOnce(nar, files);
   const seconds = nar.reduce((m, n, k) => Math.max(m, (Number(n.start) || 0) + ((Number.isFinite(n.out) && n.out > (n.in ?? 0)) ? n.out - (n.in ?? 0) : probeDuration(files[k]) - (n.in ?? 0))), 0) + 1;
   const base = join(T, 'preflight-base.wav');
   ff(['-f', 'lavfi', '-t', String(round3(seconds)), '-i', 'anullsrc=r=48000:cl=stereo', base], 'sound preflight silence');
@@ -2178,6 +2310,7 @@ if (edl.master_loudnorm_linear === true && typeof edl.master_loudnorm === 'numbe
   const done = masterLinear(sound, { lufs: edl.master_loudnorm, truePeak, video: false, tag: '-preflight' });
   preflight = { sound, seed: done.seed, said: { integrated_lufs: done.masterPeak.integrated_lufs, true_peak_db: done.masterPeak.measured_db, gain_db: done.seed.gain, ceiling_db: done.seed.ceiling, passes: done.masterPeak.corrections.length + 1, took_s: round3((Date.now() - started) / 1000) } };
 }
+heldRenders = SEGMENTS_AT_ONCE > 1 ? [] : null;
 for (const segment of edl.spine.segments) {
   const track = segment.track_id != null ? trackById.get(segment.track_id) : undefined;
   if (segment.hidden === true || track?.hidden === true) continue;
@@ -2188,6 +2321,7 @@ for (const segment of edl.spine.segments) {
   builder(seg);
   for (let k = before; k < segments.length; k += 1) renderedSegs.push(seg);
 }
+await runHeldRenders();
 
 const spineList = join(T, 'list.txt');
 const spine = join(T, 'spine.mp4');
@@ -2361,6 +2495,7 @@ if (!preflight?.sound && Array.isArray(audio.narration) && audio.narration.lengt
   const nar = audio.narration;
   const narrated = join(T, 'narrated.mp4');
   const narFiles = narrationFiles(nar);
+  await measureStretchesAtOnce(nar, narFiles);
   const { narInputs, filter } = narrationGraph(nar, narFiles, pictureSeconds(mixed));
   ff(['-i', mixed, ...narInputs, '-filter_complex', filter,
     // -shortest: the spine's stream-copied AAC segments each carry encoder padding, so its audio runs past the picture by a
@@ -2715,11 +2850,13 @@ if (adjustmentLayers.length > 0) {
 
 // The integrated loudness (LUFS) and true peak (dBTP) of a file's sound as ebur128 measures them on the decoded, encoded audio.
 function loudnessOf(file) {
+  const startedMs = Date.now();
   const run = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-vn', '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 26 });
   const said = run.stderr ?? '';
   const summary = said.slice(said.lastIndexOf('Summary:'));
   const value = label => { const m = summary.match(new RegExp(`${label}:\\s+(-?[\\d.]+|-inf)`)); return m ? (m[1] === '-inf' ? -Infinity : Number(m[1])) : NaN; };
   const found = { lufs: value('I'), true_peak_db: value('Peak') };
+  stepTook('measure master', startedMs);
   if (run.status !== 0 || !Number.isFinite(found.lufs) && found.lufs !== -Infinity) throw new Error(`[video.compose] ffmpeg could not measure the loudness of ${file}: ${said.slice(-400)}`);
   return found;
 }

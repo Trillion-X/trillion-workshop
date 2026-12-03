@@ -60,7 +60,7 @@
  * Output (stdout, JSON, last line): the edit with each moved clip's grade extended, measured_stats and moves.
  */
 import { execFile } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync, realpathSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolveRenderDimensions } from './resolve-render-dimensions.mjs';
 import { encodedAs } from './recording-colour.mjs';
@@ -756,6 +756,14 @@ const summary = s => ({ median_L: round(s.median_L, 2), std_L: round(s.std[0], 2
  * sample frames are read `at_once` at a time (default 8): each read over a stream mostly waits for its first byte. */
 export async function matchShots(edl, folder, rules = {}) {
   const r = { samples: 5, edge_s: 0.25, min_span_s: 0.5, strength: 1, at_once: 8, ...rules };
+  // each step's seconds, one JSON line {stage, start (epoch seconds), seconds} in the folder's stages.jsonl, so a caller can say
+  // where the match's time went (the cutter puts them under its match_shots stage in took.json)
+  const stepTook = (stage, startedMs) => {
+    try {
+      mkdirSync(folder, { recursive: true });
+      appendFileSync(join(folder, 'stages.jsonl'), JSON.stringify({ stage, start: startedMs / 1000, seconds: Math.round(Date.now() - startedMs) / 1000 }) + '\n');
+    } catch { /* a step log that cannot be written never stops the match */ }
+  };
   const size = resolveRenderDimensions(edl.encode ?? {});
   const segments = edl.spine?.segments ?? [];
   const groups = new Map();
@@ -771,7 +779,9 @@ export async function matchShots(edl, folder, rules = {}) {
   const isKnown = s => s.shot_match.key && known[s.shot_match.key]?.v === measureVersion;
   const fresh = measuring.filter(s => !isKnown(s));
   const jobs = fresh.flatMap(s => sampleTimes(s.in, s.out, r).map(t => () => measuredFrame(s, t, size).then(frame => [s, frame])));
+  const readFrom = Date.now();
   const frames = await inTurns(jobs, r.at_once);
+  stepTook(`measure ${fresh.length} of ${measuring.length} windows (${jobs.length} frames; the rest kept)`, readFrom);
   const measuredStats = {};
   for (const s of measuring) {
     const key = s.shot_match.key;
@@ -808,8 +818,10 @@ export async function matchShots(edl, folder, rules = {}) {
           const spans = [...measured.keys()].map(k => segments.find(x => x.id === k))
             .filter(x => `${x.source}\u0000${x.grade}\u0000${x.transfer ?? ''}\u0000${x.gamut ?? ''}` === recording);
           const all = spans.flatMap(x => sampleTimes(x.in, x.out, r));
+          const lookFrom = Date.now();
           const times = all.length > 8 ? Array.from({ length: 8 }, (_, k) => all[Math.round((k * (all.length - 1)) / 7)]) : all;
           fits.set(recording, { by: id, fit: await beforeLook(segment, times, size, target, r.tolerance, folder, id, r.at_once, r.person_reader, r.limits) });
+          stepTook(`before_look ${id}`, lookFrom);
         }
         const { by: fittedBy, fit } = fits.get(recording);
         pre = fit.file;
