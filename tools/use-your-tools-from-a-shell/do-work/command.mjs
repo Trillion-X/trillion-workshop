@@ -2362,6 +2362,53 @@ async function taskCommand(client, context, { command, call, flags, requestKey, 
   return print(command, moved);
 }
 
+/** The commands a line of answer-engine-operations-one-per-line may run. */
+const LINE_CALLS = ['run-an-engine-operation', 'run-a-tool'];
+
+/** answer-engine-operations-one-per-line: one node answers many calls. Each line of standard input is one call
+ *  {id, argv, stdin}: argv as the command would be given it (run-an-engine-operation or run-a-tool, with their own flags,
+ *  --request-key and same-key retry among them), and stdin the JSON its `-` reads. Each call runs at once, beside the others,
+ *  and its answer is one line on standard output as it ends: {id, status, stdout, stderr}, the exit status and the two
+ *  outputs the same call run alone would have made. The calls share one kept connection and one read of the sign-in.
+ *  Why: Dec 3 2026, a wf process started one node per engine call (2.4-7.0 s of start and sign-in reads each at load 52-66);
+ *  wf now starts this once per process (tools/workflow-host). */
+export async function answerLines(seams = {}) {
+  const input = seams.stdin ?? process.stdin, output = seams.stdout ?? process.stdout;
+  const shared = { ...seams, fetchImpl: seams.fetchImpl ?? keptConnection(), store: seams.store ?? keyStore(), grants: seams.grants ?? grantStore() };
+  const write = answer => output.write(`${JSON.stringify(answer)}\n`);
+  const running = new Set();
+  const answer = async line => {
+    let asked = null;
+    try { asked = JSON.parse(line); } catch { /* refused below */ }
+    const { id = null, argv, stdin = null } = asked !== null && typeof asked === 'object' ? asked : {};
+    if (!Array.isArray(argv) || !LINE_CALLS.includes(argv[0])) {
+      return write({ id, status: 2, stdout: '', stderr: `A line is one JSON object {id, argv, stdin} whose argv runs ${LINE_CALLS.join(' or ')}.\n` });
+    }
+    // The JSON the call reads from standard input (`-`) is the line's own stdin, given in its place.
+    const words = argv.map(word => (word === '-' && typeof stdin === 'string' ? stdin : String(word)));
+    const said = [];
+    try {
+      const text = await main(words, { ...shared, say: text => said.push(text) });
+      write({ id, status: 0, stdout: text ? `${text}\n` : '', stderr: said.map(text => `${text}\n`).join('') });
+    } catch (error) {
+      // Said as the program's own entry says a refusal: its words, or {code, message} with --json.
+      const known = error instanceof CommandError;
+      const message = known ? error.message : `${cliName()}: ${error.stack ?? error}`;
+      const technical = known && error.detail && words.includes('--verbose') ? error.detail : null;
+      const last = words.includes('--json') ? JSON.stringify({ code: error.code ?? null, message, ...(technical ? { detail: technical } : {}) }) : [message, technical].filter(Boolean).join('\n');
+      write({ id, status: known ? error.status : 1, stdout: '', stderr: [...said, last].map(text => `${text}\n`).join('') });
+    }
+  };
+  for await (const line of createInterface({ input, crlfDelay: Infinity })) {
+    if (!line.trim()) continue;
+    const call = answer(line);
+    running.add(call);
+    call.finally(() => running.delete(call));
+  }
+  await Promise.all(running);
+  return '';
+}
+
 export async function main(argv, seams = {}) {
   if (seams.site) speakFor(seams.site);
   const parsed = parseArgs(argv);
@@ -2376,6 +2423,7 @@ export async function main(argv, seams = {}) {
   // Help reads nothing of this computer, so it is answered before anything is asked of it.
   if (command === 'help' || flags.help) return fill(helpText(), settings.site ? { ...settings.site, CLI: settings.site.cli.toUpperCase().replace(/-/g, '_') } : {});
   if (!COMMAND_WORDS.has(command)) throw new CommandError(`Unknown command ${command}. Run ${cliName()} help.`, { status: 2 });
+  if (command === 'answer-engine-operations-one-per-line') return answerLines(seams);
   const store = seams.store ?? keyStore(), grants = seams.grants ?? grantStore();
   // What a command reads of this computer is asked at once, together and without blocking (`readAhead`): the computer's name, the
   // sign-in kept, and the key only when no sign-in is (credentialFor's order).
