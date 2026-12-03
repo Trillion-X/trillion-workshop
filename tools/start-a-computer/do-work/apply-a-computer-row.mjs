@@ -340,7 +340,7 @@ export function checkRequest(request) {
 }
 
 /**
- * One whole run. `deps` is everything outside the program's own logic: `store` (read(name) answers { computer, siteSetting },
+ * One whole run. `deps` is everything outside the program's own logic: `store` (read(name) answers { computer, siteSetting, rowVersion },
  * write(name, computer) answers { read_back_equal }), `targets` (read-data/apply-a-computer-row.json), `heldValues(names)`,
  * `archive(commit, folder)`, `runFolder(name)`, `startProbe({ tree, urls, log })` (answers `stop()`), `runApply({ tree, requestFile, held, out, err })`
  * (answers the exit code), `addressesOf(host)` (a fresh lookup of a name's addresses), `isAncestor(older, newer)` (true, false, or
@@ -359,7 +359,7 @@ export async function applyARow(rawRequest, { dryRun = false, plan = false }, de
 
 /** The run of one request, with the row held (`hold`, null for a dry run, which writes nothing). */
 async function applyHeld(request, { dryRun, plan }, deps, hold) {
-  const { computer, siteSetting } = await deps.store.read(request.computer);
+  const { computer, siteSetting, rowVersion } = await deps.store.read(request.computer);
   const { row, changes } = applyEdits(computer, request.edits);
   refuseDerivedActs(row);
   const scope = request.scope ? engineScopeForEdit(computer, row, request.scope) : undefined;
@@ -422,12 +422,10 @@ async function applyHeld(request, { dryRun, plan }, deps, hold) {
   const problems = [];
   try {
     await hold?.check();
-    // A hold taken back after a loss (hold-a-computer-row.mjs) proves no one holds the row now, not that no one changed it in the
-    // gap: the row is read again and must be what this apply read, whether or not this apply changes it. The row write below
-    // also only succeeds on the row as it was read, but an apply that changes nothing writes nothing.
+    // A retaken hold can hide a write during the gap, even when the same values were written back.
     if (hold?.retaken?.length) {
-      const { computer: now } = await deps.store.read(row.name);
-      if (!isDeepStrictEqual(now, computer)) {
+      const { computer: currentComputer, rowVersion: currentVersion } = await deps.store.read(row.name);
+      if (currentVersion !== rowVersion || !isDeepStrictEqual(currentComputer, computer)) {
         const gaps = hold.retaken.map(({ lost_at, cause, retaken_at }) => `lost at ${lost_at} (${cause}), taken back at ${retaken_at}`).join('; ');
         throw refused(`the ${row.name} row changed while the hold was lost (${gaps}); nothing was written or applied. Read it again and redo the edit.`);
       }
@@ -557,22 +555,24 @@ export function sqlRowStore(sql) {
   const valuesOf = ({ address, os, arch, libc, what_this_is, runs }) => [address, os, arch, libc, what_this_is, runs];
   return {
     async read(name) {
-      const [row] = objectsOf(await sql("select name, address, os, arch, libc, what_this_is, runs::text as runs, (select value::text from setting where name = 'site') as site from computer where name = $1", [name]));
+      // The tuple's inserting transaction identifies its version for the lifetime of this apply.
+      const [row] = objectsOf(await sql(`select name, address, os, arch, libc, what_this_is, runs::text as runs, xmin::text as version,
+        (select value::text from setting where name = 'site') as site from computer where name = $1`, [name]));
       if (!row) throw refused(`no computer row named ${name}`);
-      readAs.set(name, valuesOf(row));
+      readAs.set(name, [...valuesOf(row), row.version]);
       const computer = { _what: row.what_this_is, name: row.name, address: row.address, os: row.os, arch: row.arch, ...(row.libc ? { libc: row.libc } : {}), runs: JSON.parse(row.runs) };
-      return { computer, siteSetting: row.site ?? null };
+      return { computer, siteSetting: row.site ?? null, rowVersion: row.version };
     },
     async write(name, computer) {
       const was = readAs.get(name);
       const next = [computer.address, computer.os, computer.arch, computer.libc ?? null, computer._what, JSON.stringify(computer.runs)];
       const [now] = objectsOf(await sql(`update computer set address = $2, os = $3, arch = $4, libc = $5, what_this_is = $6, runs = $7
         where name = $1 and address is not distinct from $8 and os is not distinct from $9 and arch is not distinct from $10
-        and libc is not distinct from $11 and what_this_is is not distinct from $12 and runs::text = $13
-        returning address, os, arch, libc, what_this_is, runs::text as runs`, [name, ...next, ...was]));
+        and libc is not distinct from $11 and what_this_is is not distinct from $12 and runs::text = $13 and xmin::text = $14
+        returning address, os, arch, libc, what_this_is, runs::text as runs, xmin::text as version`, [name, ...next, ...was]));
       if (!now) throw new Error(`the ${name} row changed since it was read; read it again and redo the edit`);
       const read_back_equal = isDeepStrictEqual(valuesOf(now), next);
-      if (read_back_equal) readAs.set(name, next);
+      if (read_back_equal) readAs.set(name, [...next, now.version]);
       return { read_back_equal };
     },
   };

@@ -634,20 +634,28 @@ test('a link target may name {home}, this computer\'s home, as the folder may', 
 
 test('the row store writes only a row still as it was read, and answers what the database holds', async () => {
   const stored = row(), calls = [];
+  let version = 41;
+  const fields = ['address', 'os', 'arch', 'libc', 'what_this_is', 'runs', 'version'];
+  const current = () => [stored.address, stored.os, stored.arch, null, stored._what, JSON.stringify(stored.runs), String(version)];
   const sql = async (statement, params) => {
     calls.push(statement.split(' ')[0]);
-    if (statement.startsWith('select')) return { columns: ['name', 'address', 'os', 'arch', 'libc', 'what_this_is', 'runs', 'site'], rows: [['example-box', stored.address, 'linux', 'x86_64', null, stored._what, JSON.stringify(stored.runs), null]] };
-    const fields = ['address', 'os', 'arch', 'libc', 'what_this_is', 'runs'];
-    const current = [stored.address, stored.os, stored.arch, null, stored._what, JSON.stringify(stored.runs)];
-    return JSON.stringify(params.slice(7)) === JSON.stringify(current) ? { columns: fields, rows: [params.slice(1, 7)] } : { columns: fields, rows: [] };
+    if (statement.startsWith('select')) return { columns: ['name', ...fields, 'site'], rows: [['example-box', ...current(), null]] };
+    assert.match(statement, /xmin::text = \$14/);
+    if (!params.slice(7).every((value, i) => value === current()[i])) return { columns: fields, rows: [] };
+    return { columns: fields, rows: [[...params.slice(1, 7), String(++version)]] };
   };
   const store = sqlRowStore(sql);
-  const { computer } = await store.read('example-box');
+  const { computer, rowVersion } = await store.read('example-box');
   assert.deepEqual(computer, stored);
+  assert.equal(rowVersion, '41');
   assert.deepEqual(await store.write('example-box', computer), { read_back_equal: true });
+  assert.deepEqual(await store.write('example-box', computer), { read_back_equal: true });
+  version++;
+  await assert.rejects(store.write('example-box', computer), /changed since it was read/);
+  await store.read('example-box');
   stored.address = '192.0.2.8';
   await assert.rejects(store.write('example-box', computer), /changed since it was read/);
-  assert.deepEqual(calls, ['select', 'update', 'update']);
+  assert.deepEqual(calls, ['select', 'update', 'update', 'update', 'select', 'update']);
 });
 
 test('a run folder is named by its real path, so a program unpacked in it sees its argv equal to its own module path', () => {

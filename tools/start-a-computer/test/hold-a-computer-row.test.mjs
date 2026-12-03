@@ -373,16 +373,17 @@ async function applyLosingItsHold(t, during) {
   const db = database();
   const { deps } = applyWorld(db);
   let stored = { _what: 'x', name: 'box-gap', address: '192.0.2.7', os: 'linux', arch: 'x86_64', runs: { units: [] } };
+  let rowVersion = '41';
   const writes = [], applies = [];
   deps.store = {
-    read: async () => ({ computer: structuredClone(stored), siteSetting: null }),
+    read: async () => ({ computer: structuredClone(stored), siteSetting: null, rowVersion }),
     write: async (name, computer) => { writes.push(computer); stored = structuredClone(computer); return { read_back_equal: true }; },
   };
   deps.holdRow = name => holdComputerRow(name, { connect: db.connect, holder: holder(`apply of ${name}`), timers: handTimers(), now: db.now });
   const startProbe = deps.startProbe;
   deps.startProbe = async options => {
     db.pass(7 * 60_000, QUIET);
-    stored = during(stored);
+    ({ computer: stored, rowVersion } = during(stored, rowVersion));
     return startProbe(options);
   };
   deps.runApply = async () => { applies.push(1); return { exit: 0, receipt: { row_apply_protocol: 1, written: [], restarted: [] } }; };
@@ -391,7 +392,10 @@ async function applyLosingItsHold(t, during) {
 }
 
 test('a hold taken back after a loss refuses when the row changed in the gap, and writes and applies nothing', async t => {
-  const { run, writes, applies, db } = await applyLosingItsHold(t, row => ({ ...row, address: '192.0.2.8' }));
+  const { run, writes, applies, db } = await applyLosingItsHold(t, row => ({
+    computer: { ...row, address: '192.0.2.8' },
+    rowVersion: '42',
+  }));
   await assert.rejects(run, error => {
     assert.match(error.message, /^the box-gap row changed while the hold was lost \(lost at 2026-12-03T08:23:00\.000Z \(read ECONNRESET\), taken back at 2026-12-03T08:23:00\.000Z\); nothing was written or applied\. Read it again and redo the edit\.$/);
     return true;
@@ -401,9 +405,16 @@ test('a hold taken back after a loss refuses when the row changed in the gap, an
 });
 
 test('a hold taken back after a loss goes on when the row is as it was read, and says it was taken back', async t => {
-  const { run, writes, applies } = await applyLosingItsHold(t, row => row);
+  const { run, writes, applies } = await applyLosingItsHold(t, (computer, rowVersion) => ({ computer, rowVersion }));
   const { code, summary } = await run;
   assert.equal(code, 0);
   assert.deepEqual([writes.length, applies.length], [1, 1]);
   assert.deepEqual(summary.row_hold_retaken.map(({ cause }) => cause), ['read ECONNRESET']);
+});
+
+test('a hold taken back after a loss refuses a new version with the original row values', async t => {
+  const { run, writes, applies, db } = await applyLosingItsHold(t, computer => ({ computer, rowVersion: '43' }));
+  await assert.rejects(run, /the box-gap row changed while the hold was lost/);
+  assert.deepEqual([writes.length, applies.length], [0, 0]);
+  assert.equal(db.locks.size, 0, 'the hold was given back');
 });
