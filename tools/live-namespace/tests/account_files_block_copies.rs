@@ -29,7 +29,7 @@ impl Objects for Counting {
 }
 
 fn settings(most_bytes: u64) -> Settings {
-    Settings { folder: "c".into(), most_bytes, free_bytes_floor: 0, block_bytes: 4096, free_check_seconds: 5, hold_seconds: 3600 }
+    Settings { folder: "c".into(), most_bytes, engine_reports: Vec::new(), free_bytes_floor: 0, block_bytes: 4096, free_check_seconds: 5, hold_seconds: 3600 }
 }
 
 /// Account files holding one file of `length` bytes, its reads counted, the copies in `folder`.

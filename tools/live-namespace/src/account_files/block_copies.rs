@@ -18,8 +18,12 @@
 //   the old. A file whose length is not its header's runs, or whose bytes do not hash to its header (checked the first time this
 //   process reads it), is removed and read from the store.
 // - Bounded by DATA (`settings.json` `block_copies`): `most_bytes` is a hard bound on the bytes of every block file in the folder
-//   (each counted by the 4 KiB units the disk gives it, a file being written included); `free_bytes_floor` is the free space of the
-//   disk the copies never take: before a copy is written the copies give back the least recently used blocks until the disk keeps
+//   (each counted by the 4 KiB units the disk gives it, a file being written included); the floor is the free space of the disk
+//   the copies never take, this computer's own reserve read from its engine's report (`engine_reports`, its
+//   `report.keep_free_bytes`, read again at most every `free_check_seconds`) plus `most_bytes`, so the copies can never take the
+//   free space the engine keeps for its own work, with room for a whole set of copies besides: one number, the engine's, read and
+//   never copied (Dec 2 2026: the copies' own floor of 20 GiB sat under the engine's 40 GiB reserve, the copies grew into it, and
+//   every copying Files read on the Mac was refused). Before a copy is written the copies give back the least recently used blocks until the disk keeps
 //   the floor after the write (or the copy is not written), and a read gives them back when the disk falls under the floor because
 //   something else filled it (checked at most every `free_check_seconds`). `most_bytes` 0 keeps no copies.
 // - One fetch per missing block. A read claims every block it will fetch before it asks the store; a second read that needs a block
@@ -68,11 +72,15 @@ pub struct Settings {
     pub folder: String,
     /// The most bytes all block files may hold together (0: no copies are kept).
     pub most_bytes: u64,
-    /// The free bytes of the disk the copies never take.
+    /// The files this computer's engines report themselves in (each under the home folder, a `*` part for any folder there): the
+    /// floor is the largest `report.keep_free_bytes` plus `most_bytes`, and `most_bytes` alone where none reads (no engine).
+    pub engine_reports: Vec<String>,
+    /// The floor where no `engine_reports` are named (a test's own): never in DATA.
+    #[serde(skip)]
     pub free_bytes_floor: u64,
     /// The size of one block: block `k` of an identity holds bytes of `[k * block_bytes, (k + 1) * block_bytes)`.
     pub block_bytes: u64,
-    /// The longest a read goes without checking the disk's free bytes against `free_bytes_floor`.
+    /// The longest a read goes without checking the disk's free bytes against the floor (and reading the engine's report again).
     pub free_check_seconds: u64,
     /// The longest a hold lasts after its holder last read through it, when it is never released (a reader that stopped).
     pub hold_seconds: u64,
@@ -127,11 +135,40 @@ struct Hold {
     touched: Instant,
 }
 
+/// This computer's own reserve, as its engines report it: the largest `report.keep_free_bytes` of the files `reports` name (under
+/// the home folder; a part that is `*` stands for every folder there, so no product is named), None when none reads.
+pub fn engine_reserve(reports: &[String]) -> Option<u64> {
+    let home = PathBuf::from(std::env::var_os("HOME")?);
+    let mut most: Option<u64> = None;
+    for report in reports {
+        let mut places = vec![home.clone()];
+        for part in Path::new(report).components() {
+            let part = part.as_os_str();
+            places = if part == "*" {
+                places.iter().flat_map(|place| std::fs::read_dir(place).into_iter().flatten().flatten().map(|item| item.path())).collect()
+            } else {
+                places.into_iter().map(|place| place.join(part)).collect()
+            };
+        }
+        for place in places {
+            let Ok(text) = std::fs::read(&place) else { continue };
+            let reserve = serde_json::from_slice::<serde_json::Value>(&text).ok()
+                .and_then(|report| report.pointer("/report/keep_free_bytes").and_then(serde_json::Value::as_u64));
+            if let Some(reserve) = reserve {
+                most = Some(most.map_or(reserve, |most| most.max(reserve)));
+            }
+        }
+    }
+    most
+}
+
 /// The block copies of one folder.
 pub struct BlockCopies {
     folder: PathBuf,
     settings: Settings,
     free: FreeBytes,
+    /// The floor and when it was last read (`floor`).
+    floor_read: Mutex<Option<(Instant, u64)>>,
     state: Mutex<State>,
     /// Told whenever claims end and whenever a block is written.
     released: Condvar,
@@ -323,6 +360,7 @@ impl BlockCopies {
             folder: folder.to_owned(),
             settings,
             free,
+            floor_read: Mutex::new(None),
             state: Mutex::new(state),
             released: Condvar::new(),
             answered: registry.cell("namespace.copies.bytes.answered"),
@@ -350,6 +388,7 @@ impl BlockCopies {
     /// what is held: by holder, the bytes its hold keeps of each recording (`holders`), and by recording, the bytes any hold keeps
     /// (`held_identities`). A block named but not yet kept counts nothing.
     pub fn held(&self) -> serde_json::Value {
+        let floor = self.floor();
         let state = self.lock();
         let charged = |key: &Key| state.held.get(key).map_or(0, |entry| entry.charged);
         let held_bytes: u64 = state.holders_of.keys().map(charged).sum();
@@ -366,7 +405,7 @@ impl BlockCopies {
             (holder.clone(), serde_json::json!(by_identity))
         }).collect();
         serde_json::json!({ "bytes": state.bytes, "blocks": state.held.len(), "most_bytes": self.settings.most_bytes,
-            "free_bytes_floor": self.settings.free_bytes_floor, "holds": state.holds.len(), "held_blocks": state.holders_of.len(),
+            "free_bytes_floor": floor, "holds": state.holds.len(), "held_blocks": state.holders_of.len(),
             "held_bytes": held_bytes, "held_identities": held_identities, "holders": holders })
     }
 
@@ -384,6 +423,23 @@ impl BlockCopies {
 
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// The free bytes of the disk the copies never take: the engine's reserve plus `most_bytes` (`engine_reports`), read again at most
+    /// every `free_check_seconds`; a test's own `free_bytes_floor` where no report is named.
+    fn floor(&self) -> u64 {
+        if self.settings.engine_reports.is_empty() {
+            return self.settings.free_bytes_floor;
+        }
+        let mut read = self.floor_read.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((at, floor)) = *read {
+            if at.elapsed() < Duration::from_secs(self.settings.free_check_seconds) {
+                return floor;
+            }
+        }
+        let floor = engine_reserve(&self.settings.engine_reports).unwrap_or(0).saturating_add(self.settings.most_bytes);
+        *read = Some((Instant::now(), floor));
+        floor
     }
 
     /// Remove the least recently used block file no hold names (or, with `held_too`, any); the bytes it gave back, or None when
@@ -421,7 +477,8 @@ impl BlockCopies {
         let Some(free) = (self.free)(&self.folder) else { return };
         let mut given = 0u64;
         // The floor is absolute: blocks no hold names go first, then held ones.
-        while free.saturating_add(given) < self.settings.free_bytes_floor {
+        let floor = self.floor();
+        while free.saturating_add(given) < floor {
             let Some(bytes) = self.let_go_oldest(state, false).or_else(|| self.let_go_oldest(state, true)) else { break };
             given += bytes;
         }
@@ -512,7 +569,8 @@ impl BlockCopies {
         let mut given = 0u64;
         // Only blocks no hold names make room: with the rest held, the new bytes are read and not kept (a held block is never
         // given back for another's copy).
-        while state.bytes + bytes > self.settings.most_bytes || free.saturating_add(given) < self.settings.free_bytes_floor.saturating_add(bytes) {
+        let floor = self.floor();
+        while state.bytes + bytes > self.settings.most_bytes || free.saturating_add(given) < floor.saturating_add(bytes) {
             let Some(back) = self.let_go_oldest(state, false) else { return false };
             given += back;
         }
@@ -825,7 +883,8 @@ mod tests {
     const BLOCK: u64 = 1024;
 
     fn settings(most_bytes: u64) -> Settings {
-        Settings { folder: "block-copies".into(), most_bytes, free_bytes_floor: 0, block_bytes: BLOCK, free_check_seconds: 0, hold_seconds: 3600 }
+        Settings { folder: "block-copies".into(), most_bytes, engine_reports: Vec::new(), free_bytes_floor: 0, block_bytes: BLOCK, free_check_seconds: 0,
+            hold_seconds: 3600 }
     }
     fn identity(n: u8) -> String {
         format!("1f:{}", blake3::hash(&[n]).to_hex())
@@ -925,6 +984,47 @@ mod tests {
         low.store(0, Ordering::SeqCst);
         read(&copies, &identity(2), &object(2, 100), 0, 100);
         assert_eq!(copies.held()["blocks"], 0, "under the floor every block goes, held or not");
+    }
+
+    /// The floor is the engine's own reserve (its report's `report.keep_free_bytes`) plus `most_bytes`, read from the report, not
+    /// copied: blocks are kept while the disk keeps that free, all are given back once it does not, and a reserve the engine raises
+    /// is the copies' floor at the next check.
+    #[test]
+    fn the_copies_never_take_the_free_space_the_engine_keeps() {
+        let dir = tempfile::tempdir().unwrap();
+        let report = dir.path().join("computer.json");
+        let reserve = 1u64 << 30;
+        std::fs::write(&report, serde_json::json!({ "report": { "keep_free_bytes": reserve } }).to_string()).unwrap();
+        let most = 10 * ALLOCATION_BYTES;
+        let free = Arc::new(AtomicU64::new(reserve + most + 64 * ALLOCATION_BYTES));
+        let seen = free.clone();
+        // An absolute report path is read as it is (joined to the home folder, it stays itself).
+        let copies = BlockCopies::open_measuring(&dir.path().join("c"),
+            Settings { engine_reports: vec![report.to_string_lossy().into_owned()], free_bytes_floor: 0, ..settings(most) },
+            Arc::new(move |_: &Path| Some(seen.load(Ordering::SeqCst)))).unwrap();
+        assert_eq!(copies.held()["free_bytes_floor"], reserve + most);
+        let mine = object(1, 4 * BLOCK as usize);
+        read(&copies, &identity(1), &mine, 0, mine.len() as u64);
+        assert_eq!(copies.held()["blocks"], 4, "kept while the disk keeps the engine's reserve and most_bytes free");
+        // The disk falls to the engine's reserve, most_bytes under the floor: every block is given back, and nothing new is kept.
+        free.store(reserve, Ordering::SeqCst);
+        read(&copies, &identity(2), &object(2, 100), 0, 100);
+        assert_eq!(copies.held()["blocks"], 0);
+        // The engine raises its reserve: the copies' floor follows it.
+        free.store(reserve + most + 64 * ALLOCATION_BYTES, Ordering::SeqCst);
+        std::fs::write(&report, serde_json::json!({ "report": { "keep_free_bytes": 2 * reserve } }).to_string()).unwrap();
+        assert_eq!(copies.held()["free_bytes_floor"], 2 * reserve + most);
+        read(&copies, &identity(1), &mine, 0, mine.len() as u64);
+        assert_eq!(copies.held()["blocks"], 0, "under the raised reserve nothing is kept");
+        // A `*` part reads every folder there, and the largest reserve is the one kept.
+        let engines = dir.path().join("engines");
+        for (name, reserve) in [("one", 5u64), ("two", 9)] {
+            std::fs::create_dir_all(engines.join(name)).unwrap();
+            std::fs::write(engines.join(name).join("computer.json"), serde_json::json!({ "report": { "keep_free_bytes": reserve } }).to_string())
+                .unwrap();
+        }
+        assert_eq!(engine_reserve(&[engines.join("*").join("computer.json").to_string_lossy().into_owned()]), Some(9));
+        assert_eq!(engine_reserve(&[engines.join("none").join("computer.json").to_string_lossy().into_owned()]), None);
     }
 
     /// A first read asks for what it asks; a repeat asks for nothing; an overlap asks only for its missing part; a read that does

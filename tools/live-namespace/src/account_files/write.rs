@@ -2237,12 +2237,12 @@ mod growing_tests {
         }
     }
 
-    /// The shipped block copies (`settings.json` `block_copies`; the disk floor at 0, so the test does not depend on this computer's
+    /// The shipped block copies (`settings.json` `block_copies`; no engine report and the disk floor at 0, so the test does not depend on this computer's
     /// free space), in a folder of their own.
     fn shipped_block_copies(folder: &std::path::Path) -> Option<Arc<crate::account_files::block_copies::BlockCopies>> {
         let shipped = crate::account_files::settings::settings().block_copies.clone();
         crate::account_files::block_copies::BlockCopies::open(&folder.join(&shipped.folder),
-            crate::account_files::block_copies::Settings { free_bytes_floor: 0, ..shipped })
+            crate::account_files::block_copies::Settings { engine_reports: Vec::new(), free_bytes_floor: 0, ..shipped })
     }
 
     /// A chunked file of 6 chunks of 32 MiB (192 MiB), read through the shipped block copies with a byte store that counts bytes,
