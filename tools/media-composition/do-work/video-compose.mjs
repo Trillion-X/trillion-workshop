@@ -422,6 +422,14 @@ const round3 = (n) => Math.round(n * 1000) / 1000;
  * name (the placement's `name`, else its entry number and file) and the render stops: a span that needs more than the room allows
  * is the editor's to regrade or drop, never one that goes into the mix at the wrong level.
  */
+// a stretch is measured once in a render: the sound preflight and the mix both ask for it
+const measures = new Map();
+function measuredOnce(what, file, from, seconds, measure) {
+  const key = JSON.stringify([what, file, from, seconds]);
+  if (!measures.has(key)) measures.set(key, measure());
+  return measures.get(key);
+}
+
 function narrationLevel(placement, file, from, seconds, k) {
   const level = placement.level;
   if (level === undefined) return '';
@@ -431,14 +439,19 @@ function narrationLevel(placement, file, from, seconds, k) {
   const tolerance = level.tolerance_lu;
   if (tolerance !== undefined && !(Number.isFinite(tolerance) && tolerance >= 0)) throw new Error(`[video.compose] narration entry ${k} level.tolerance_lu must be a number of LU, 0 or more`);
   if (level.floor_db !== undefined && !Number.isFinite(level.floor_db)) throw new Error(`[video.compose] narration entry ${k} level.floor_db must be a number of dBFS`);
-  const measured = measureLoudness(file, { from, seconds, channels: 2 }).integrated_lufs;
+  // `like: {in, out}` takes the gain of that stretch of the same file instead of this one's: a room bed cut from a span's own
+  // quiet is brought up or down by exactly what the span is, so its room sounds the same on both sides of a join.
+  if (level.like !== undefined && !(Number.isFinite(level.like?.in) && Number.isFinite(level.like?.out) && level.like.out > level.like.in))
+    throw new Error(`[video.compose] narration entry ${k} level.like needs in and out seconds of the same file, out after in`);
+  const [stretchFrom, stretchSeconds] = level.like ? [level.like.in, level.like.out - level.like.in] : [from, seconds];
+  const measured = measuredOnce('lufs', file, stretchFrom, stretchSeconds, () => measureLoudness(file, { from: stretchFrom, seconds: stretchSeconds, channels: 2 }).integrated_lufs);
   // A silent stretch has no loudness to bring anywhere; it takes the highest gain allowed, which is still silence.
   let gain = measured === null ? bounds[1] : Math.max(bounds[0], Math.min(bounds[1], level.lufs - measured));
   if (!Number.isFinite(gain)) throw new Error(`[video.compose] narration entry ${k} is silent and its level names no highest gain`);
   const called = `narration entry ${k}${placement.name ? ` (${placement.name})` : ` (${file})`}`;
   let floor = null;
   if (measured !== null && gain > 0 && level.floor_db !== undefined) {
-    floor = measureFloor(file, { from, seconds, channels: 2 });
+    floor = measuredOnce('floor', file, stretchFrom, stretchSeconds, () => measureFloor(file, { from: stretchFrom, seconds: stretchSeconds, channels: 2 }));
     if (floor !== null) gain = Math.min(gain, Math.max(0, level.floor_db - floor));
   }
   if (measured !== null && tolerance !== undefined) {
@@ -2042,9 +2055,98 @@ console.log(`[video.compose] base=${edl.base?.kind ?? 'video'} segments=${edl.sp
 // is skipped generically; a muted track silences its segments. The compositor
 // never knows what a track "means" (Physics); the flags are Society DATA.
 const trackById = new Map((edl.tracks ?? []).map((t) => [t.id, t]));
+/** The audio file each narration entry plays: its artifact, else a voice made now from its tts_text. */
+function narrationFiles(nar) {
+  const ttsBin = fileURLToPath(new URL('./tts-narrate.mjs', import.meta.url));
+  const narFiles = nar.map((n, k) => {
+    if (n.artifact) return n.artifact;
+    if (typeof n.tts_text === 'string' && n.tts_text.trim()) {
+      const out = join(T, `narr-${k}.wav`);
+      const a = [ttsBin, n.tts_text, out, n.tts_producer || ''];
+      if (n.tts_voice) a.push(n.tts_voice);
+      execFileSync('node', a, { stdio: ['ignore', 'ignore', 'inherit'] });
+      return out;
+    }
+    throw new Error(`narration entry ${k} has neither artifact nor tts_text`);
+  });
+  return narFiles;
+}
+
+/** The narration mix as a filter graph over input 0 (the spine's sound) and one input for each placement, with those inputs' arguments. */
+function narrationGraph(nar, narFiles) {
+  const narInputs = narFiles.flatMap((f) => ['-i', f]);
+  const chains = nar.map((n, k) => {
+    const inS = Number.isFinite(n.in) ? n.in : 0;
+    const outS = Number.isFinite(n.out) && n.out > inS ? n.out : undefined;
+    const trim = outS !== undefined ? `atrim=${round3(inS)}:${round3(outS)},` : '';
+    const delayMs = Math.max(0, Math.round((Number(n.start) || 0) * 1000));
+    const vol = Number.isFinite(n.volume) ? n.volume : 1;
+    // Edge fades (DATA `fade_in` / `fade_out` seconds) on the placed stretch, before it is delayed into place; the
+    // fade-out needs the stretch's length, read from the file when `out` is not given.
+    const length = (outS ?? probeDuration(narFiles[k])) - inS;
+    const fadeIn = Number.isFinite(n.fade_in) && n.fade_in > 0 ? `afade=t=in:st=0:d=${round3(Math.min(n.fade_in, length))}:curve=qsin,` : '';
+    const fadeOut = Number.isFinite(n.fade_out) && n.fade_out > 0 && length > 0
+      ? `afade=t=out:st=${round3(Math.max(0, length - n.fade_out))}:d=${round3(Math.min(n.fade_out, length))}:curve=qsin,` : '';
+    // `level: {lufs, gain_db: [lowest, highest]}` brings the placed stretch to `lufs` integrated loudness, measured on
+    // that stretch as heard (stereo), the gain held between the two dB bounds. `audio_filters` is an opaque ffmpeg
+    // audio chain (a limiter, an EQ) run after the level and before the fades.
+    const level = narrationLevel(n, narFiles[k], inS, length, k);
+    const filters = typeof n.audio_filters === 'string' && n.audio_filters.trim() ? `${n.audio_filters.trim()},` : '';
+    // input 0 is `mixed`, so narration input k is at ffmpeg index k+1
+    return `[${k + 1}:a]${trim}asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,${level}${filters}${fadeIn}${fadeOut}adelay=${delayMs}|${delayMs},volume=${round3(vol)}[n${k}]`;
+  });
+  // Ducking (DATA `duck` on a placement, `true` or {threshold, ratio, attack, release}): a ducked placement is
+  // sidechain-compressed, KEYED by everything heard that does not duck (the program so far and every other
+  // placement), so music drops under the video's speech and under a voice-over, and swells back in the gaps.
+  const ducked = nar.map((n, k) => (n.duck ? k : -1)).filter((k) => k >= 0);
+  let filter;
+  if (ducked.length === 0) {
+    const mixLabels = ['[0:a]', ...nar.map((_, k) => `[n${k}]`)].join('');
+    filter = `${chains.join(';')};${mixLabels}amix=inputs=${nar.length + 1}:duration=first:normalize=0[a]`;
+  } else {
+    const heard = [0, ...nar.map((_, k) => k + 1).filter((i) => !ducked.includes(i - 1))];
+    const label = (i) => (i === 0 ? '[0:a]' : `[n${i - 1}]`);
+    const splits = heard.map((i) => `${label(i)}asplit=2[h${i}mix][h${i}key]`);
+    const key = heard.length === 1
+      ? `[h${heard[0]}key]anull[speech]`
+      : `${heard.map((i) => `[h${i}key]`).join('')}amix=inputs=${heard.length}:duration=first:normalize=0[speech]`;
+    const keys = ducked.length === 1 ? '[speech]anull[key0]' : `[speech]asplit=${ducked.length}${ducked.map((_, j) => `[key${j}]`).join('')}`;
+    const compressed = ducked.map((k, j) => {
+      const d = typeof nar[k].duck === 'object' ? nar[k].duck : {};
+      const sc = `threshold=${d.threshold ?? 0.015}:ratio=${d.ratio ?? 20}:attack=${d.attack ?? 5}:release=${d.release ?? 250}`;
+      return `[n${k}][key${j}]sidechaincompress=${sc}[d${k}]`;
+    });
+    const mixLabels = [...heard.map((i) => `[h${i}mix]`), ...ducked.map((k) => `[d${k}]`)].join('');
+    filter = [...chains, ...splits, key, keys, ...compressed, `${mixLabels}amix=inputs=${nar.length + 1}:duration=first:normalize=0[a]`].join(';');
+  }
+  return { narInputs, filter };
+}
+
+const audio = edl.audio_graph ?? {};
 // #114 The DATA segment behind each rendered spine file (aligned 1:1 with `segments`), so a
 // detached-audio (split-edit) clip can be placed on the timeline after the spine is assembled.
 const renderedSegs = [];
+// The sound does not depend on the picture. When the cut's own sound is silent (every spine segment is a muted clip or a held still)
+// and the whole sound is the narration, the narration is mixed and mastered to its loudness and true peak here, before any picture
+// is rendered, so a level or loudness refusal comes in about a minute instead of after the picture; the final master starts from
+// the gain and ceiling found here. Its file is only measured, never delivered.
+let preflight = null;
+if (edl.master_loudnorm_linear === true && typeof edl.master_loudnorm === 'number' && Array.isArray(audio.narration) && audio.narration.length > 0
+  && !audio.music_bed && !audio.replace_audio && audio.narration.every((n) => n.artifact)
+  && edl.spine.segments.every((sg) => sg.kind === 'clip' && (sg.muted === true || sg.still) && splitEditOffset(sg) === null)) {
+  const started = Date.now();
+  const nar = audio.narration;
+  const files = narrationFiles(nar);
+  const seconds = nar.reduce((m, n, k) => Math.max(m, (Number(n.start) || 0) + ((Number.isFinite(n.out) && n.out > (n.in ?? 0)) ? n.out - (n.in ?? 0) : probeDuration(files[k]) - (n.in ?? 0))), 0) + 1;
+  const base = join(T, 'preflight-base.wav');
+  ff(['-f', 'lavfi', '-t', String(round3(seconds)), '-i', 'anullsrc=r=48000:cl=stereo', base], 'sound preflight silence');
+  const { narInputs, filter } = narrationGraph(nar, files);
+  const sound = join(T, 'preflight-mix.m4a');
+  ff(['-i', base, ...narInputs, '-filter_complex', filter, '-map', '[a]', '-c:a', 'alac', '-ar', '48000', '-ac', '2', sound], 'sound preflight mix');
+  const truePeak = typeof edl.master_true_peak_dbfs === 'number' ? edl.master_true_peak_dbfs : -1.5;
+  const done = masterLinear(sound, { lufs: edl.master_loudnorm, truePeak, video: false, tag: '-preflight' });
+  preflight = { seed: done.seed, said: { integrated_lufs: done.masterPeak.integrated_lufs, true_peak_db: done.masterPeak.measured_db, gain_db: done.seed.gain, ceiling_db: done.seed.ceiling, passes: done.masterPeak.corrections.length + 1, took_s: round3((Date.now() - started) / 1000) } };
+}
 for (const segment of edl.spine.segments) {
   const track = segment.track_id != null ? trackById.get(segment.track_id) : undefined;
   if (segment.hidden === true || track?.hidden === true) continue;
@@ -2127,7 +2229,6 @@ if (Array.isArray(transitions) && transitions.length > 0 && segments.length > 1)
 }
 
 // ---- audio graph: optional music bed over the spine + optional replace_audio ----
-const audio = edl.audio_graph ?? {};
 let mixed = spine;
 // #114 Split-edit (J-cut / L-cut): detach a clip's RENDERED audio and shift it on the timeline. The
 // clip's own audio is gated to silence over its natural spine window, then re-added as a narration-
@@ -2211,67 +2312,15 @@ if (Array.isArray(audio.narration) && audio.narration.length > 0) {
   // Resolve each entry to a real audio file: use its `artifact` if present, else GENERATE it at
   // render time from the `tts_text` descriptor via the DATA-selected engine (tts-narrate producer).
   // This is why the UI can stay pure-DATA: it authors the text, the render makes the voice (L069).
-  const ttsBin = fileURLToPath(new URL('./tts-narrate.mjs', import.meta.url));
-  const narFiles = nar.map((n, k) => {
-    if (n.artifact) return n.artifact;
-    if (typeof n.tts_text === 'string' && n.tts_text.trim()) {
-      const out = join(T, `narr-${k}.wav`);
-      const a = [ttsBin, n.tts_text, out, n.tts_producer || ''];
-      if (n.tts_voice) a.push(n.tts_voice);
-      execFileSync('node', a, { stdio: ['ignore', 'ignore', 'inherit'] });
-      return out;
-    }
-    throw new Error(`narration entry ${k} has neither artifact nor tts_text`);
-  });
-  const narInputs = narFiles.flatMap((f) => ['-i', f]);
-  const chains = nar.map((n, k) => {
-    const inS = Number.isFinite(n.in) ? n.in : 0;
-    const outS = Number.isFinite(n.out) && n.out > inS ? n.out : undefined;
-    const trim = outS !== undefined ? `atrim=${round3(inS)}:${round3(outS)},` : '';
-    const delayMs = Math.max(0, Math.round((Number(n.start) || 0) * 1000));
-    const vol = Number.isFinite(n.volume) ? n.volume : 1;
-    // Edge fades (DATA `fade_in` / `fade_out` seconds) on the placed stretch, before it is delayed into place; the
-    // fade-out needs the stretch's length, read from the file when `out` is not given.
-    const length = (outS ?? probeDuration(narFiles[k])) - inS;
-    const fadeIn = Number.isFinite(n.fade_in) && n.fade_in > 0 ? `afade=t=in:st=0:d=${round3(Math.min(n.fade_in, length))}:curve=qsin,` : '';
-    const fadeOut = Number.isFinite(n.fade_out) && n.fade_out > 0 && length > 0
-      ? `afade=t=out:st=${round3(Math.max(0, length - n.fade_out))}:d=${round3(Math.min(n.fade_out, length))}:curve=qsin,` : '';
-    // `level: {lufs, gain_db: [lowest, highest]}` brings the placed stretch to `lufs` integrated loudness, measured on
-    // that stretch as heard (stereo), the gain held between the two dB bounds. `audio_filters` is an opaque ffmpeg
-    // audio chain (a limiter, an EQ) run after the level and before the fades.
-    const level = narrationLevel(n, narFiles[k], inS, length, k);
-    const filters = typeof n.audio_filters === 'string' && n.audio_filters.trim() ? `${n.audio_filters.trim()},` : '';
-    // input 0 is `mixed`, so narration input k is at ffmpeg index k+1
-    return `[${k + 1}:a]${trim}asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,${level}${filters}${fadeIn}${fadeOut}adelay=${delayMs}|${delayMs},volume=${round3(vol)}[n${k}]`;
-  });
-  // Ducking (DATA `duck` on a placement, `true` or {threshold, ratio, attack, release}): a ducked placement is
-  // sidechain-compressed, KEYED by everything heard that does not duck (the program so far and every other
-  // placement), so music drops under the video's speech and under a voice-over, and swells back in the gaps.
-  const ducked = nar.map((n, k) => (n.duck ? k : -1)).filter((k) => k >= 0);
-  let filter;
-  if (ducked.length === 0) {
-    const mixLabels = ['[0:a]', ...nar.map((_, k) => `[n${k}]`)].join('');
-    filter = `${chains.join(';')};${mixLabels}amix=inputs=${nar.length + 1}:duration=first:normalize=0[a]`;
-  } else {
-    const heard = [0, ...nar.map((_, k) => k + 1).filter((i) => !ducked.includes(i - 1))];
-    const label = (i) => (i === 0 ? '[0:a]' : `[n${i - 1}]`);
-    const splits = heard.map((i) => `${label(i)}asplit=2[h${i}mix][h${i}key]`);
-    const key = heard.length === 1
-      ? `[h${heard[0]}key]anull[speech]`
-      : `${heard.map((i) => `[h${i}key]`).join('')}amix=inputs=${heard.length}:duration=first:normalize=0[speech]`;
-    const keys = ducked.length === 1 ? '[speech]anull[key0]' : `[speech]asplit=${ducked.length}${ducked.map((_, j) => `[key${j}]`).join('')}`;
-    const compressed = ducked.map((k, j) => {
-      const d = typeof nar[k].duck === 'object' ? nar[k].duck : {};
-      const sc = `threshold=${d.threshold ?? 0.015}:ratio=${d.ratio ?? 20}:attack=${d.attack ?? 5}:release=${d.release ?? 250}`;
-      return `[n${k}][key${j}]sidechaincompress=${sc}[d${k}]`;
-    });
-    const mixLabels = [...heard.map((i) => `[h${i}mix]`), ...ducked.map((k) => `[d${k}]`)].join('');
-    filter = [...chains, ...splits, key, keys, ...compressed, `${mixLabels}amix=inputs=${nar.length + 1}:duration=first:normalize=0[a]`].join(';');
-  }
+  const narFiles = narrationFiles(nar);
+  const { narInputs, filter } = narrationGraph(nar, narFiles);
   ff(['-i', mixed, ...narInputs, '-filter_complex', filter,
     // -shortest: the spine's stream-copied AAC segments each carry encoder padding, so its audio runs past the picture by a
     // few hundredths of a second per segment; the narrated cut ends with its picture
-    '-map', '0:v', '-map', '[a]', '-c:v', 'copy', ...A, '-shortest', narrated], 'narration mix');
+    // With a master loudness to follow, the mix is kept lossless (ALAC): the master's gain and limiter then work on the mix itself,
+    // and the true peak is measured on the one lossy encode that ships, not on a second one under it (an intermediate AAC lifted
+    // limited racket-hit transients 2.2 dB over their ceiling).
+    '-map', '0:v', '-map', '[a]', '-c:v', 'copy', ...(edl.master_loudnorm !== undefined && edl.master_loudnorm !== false ? ['-c:a', 'alac', '-ar', '48000', '-ac', '2'] : A), '-shortest', narrated], 'narration mix');
   mixed = narrated;
 }
 if (audio.replace_audio) {
@@ -2591,6 +2640,49 @@ function loudnessOf(file) {
   return found;
 }
 
+/** The mix brought to `lufs` by one gain and held under `truePeak` by a limiter, converged on the file as it is encoded (see below); `seed` is a gain and ceiling to start from. */
+function masterLinear(input, { lufs, truePeak, video, seed = null, tag = '' }) {
+  // One measured gain and one true-peak limiter, converged on what ships: the mix is measured once (integrated loudness),
+  // the gain that brings it to the target is applied, a true-peak limiter (4 times oversampled, so it sees the peaks between
+  // samples) holds the ceiling, and the file is encoded and measured as delivered. Each pass sets its gain and its ceiling
+  // from the last measured file alone (the gain by what the loudness missed, the ceiling by what the true peak missed), never
+  // on top of an earlier correction, so the passes converge on the target instead of stacking: the first rebuild of a cut whose
+  // transients the encode lifted 2 dB went to -0.5 dBTP, then 2.6 dB under its ceiling with the loudness at -17.5.
+  const marginDb = edl.master_true_peak_margin_db ?? 0.05;
+  if (!Number.isFinite(marginDb) || marginDb < 0 || marginDb > 3) throw new Error(`[video.compose] invalid master_true_peak_margin_db ${marginDb}: expected dB in 0..3`);
+  const toleranceLu = edl.master_loudness_tolerance_lu ?? 1;
+  if (!Number.isFinite(toleranceLu) || toleranceLu <= 0 || toleranceLu > 6) throw new Error(`[video.compose] invalid master_loudness_tolerance_lu ${toleranceLu}: expected LU in (0,6]`);
+  const before = loudnessOf(input);
+  // the limiter's look-ahead delay is taken off the front, and the lossless mix runs a little short of the picture, so the sound is
+  // padded past the picture's length by 0.15 s (the file's own sound length when there is no picture); the final step ends the sound with the picture
+  const length = Number(execFileSync('ffprobe', ['-v', 'error', '-select_streams', video ? 'v:0' : 'a:0', '-show_entries', 'stream=duration', '-of', 'csv=p=0', input], { encoding: 'utf8' }).trim());
+  const padded = Number.isFinite(length) && length > 0 ? `,apad=whole_dur=${(length + 0.15).toFixed(4)}` : '';
+  let gain = seed?.gain ?? lufs - before.lufs;
+  let ceiling = seed?.ceiling ?? truePeak;
+  const attempts = [];
+  let best = null;
+  for (let pass = 0; pass < 8; pass++) {
+    const limit = Math.max(0.0625, Math.min(1, 10 ** (ceiling / 20)));
+    const limiter = `aresample=192000,alimiter=limit=${limit.toFixed(6)}:level=false:attack=1:release=50:latency=true,aresample=48000`;
+    const made = join(T, `mastered${tag}-${pass}.${video ? 'mp4' : 'm4a'}`);
+    ff(['-i', input, '-af', `volume=${round3(gain)}dB,${limiter}${padded}`, ...(video ? ['-c:v', 'copy', '-t', String(length)] : ['-vn']), ...A, made], 'master gain and true peak');
+    const heard = loudnessOf(made);
+    attempts.push({ gain_db: round3(gain), ceiling_db: round3(ceiling), measured_db: heard.true_peak_db, integrated_lufs: heard.lufs });
+    const passes = heard.true_peak_db <= truePeak && Math.abs(heard.lufs - lufs) <= toleranceLu;
+    const nearer = !best || Math.abs(heard.lufs - lufs) < Math.abs(best.heard.lufs - lufs);
+    if (passes && (!best || !best.passes || nearer)) best = { made, heard, passes, gain, ceiling };
+    else if (!best) best = { made, heard, passes, gain, ceiling };
+    // settled: inside the loudness tolerance's half and at or under the true-peak limit, not more than a quarter dB below it
+    if (passes && Math.abs(heard.lufs - lufs) <= toleranceLu / 2 && heard.true_peak_db >= truePeak - 0.25 - marginDb) break;
+    gain += lufs - heard.lufs;
+    ceiling += truePeak - marginDb - heard.true_peak_db;
+  }
+  const masterPeak = { limit_db: truePeak, target_lufs: lufs, measured_db: best.heard.true_peak_db, integrated_lufs: best.heard.lufs, corrections: attempts.slice(1), mix_before: before, gain_db: attempts.find((x) => x.measured_db === best.heard.true_peak_db && x.integrated_lufs === best.heard.lufs)?.gain_db };
+  if (best.heard.true_peak_db > truePeak) throw new Error(`[video.compose] the encoded master's true peak is ${best.heard.true_peak_db} dBTP after ${attempts.length} pass(es) (${JSON.stringify(attempts)}), over master_true_peak_dbfs ${truePeak}`);
+  if (Math.abs(best.heard.lufs - lufs) > toleranceLu) throw new Error(`[video.compose] the encoded master is ${best.heard.lufs} LUFS, not ${lufs} within ${toleranceLu} LU (master_loudness_tolerance_lu), after ${attempts.length} pass(es) at true peak ${truePeak} (${JSON.stringify(attempts)})`);
+  return { made: best.made, masterPeak, seed: { gain: best.gain, ceiling: best.ceiling } };
+}
+
 let masterPeak = null;
 
 // #93 Master-bus loudness normalization: normalize the WHOLE mixed program to a target integrated
@@ -2608,12 +2700,10 @@ if (edl.master_loudnorm !== undefined && edl.master_loudnorm !== false) {
   // `master_loudnorm_linear: true` measures the whole program first and then applies one gain to all of it (two-pass
   // linear loudnorm), so the mix keeps its own dynamics instead of riding loudnorm's moving gain.
   if (edl.master_loudnorm_linear === true) {
-    const run = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', mixed, '-vn', '-af', `${target}:print_format=json`, '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 26 });
-    const said = run.stderr ?? '';
-    if (run.status !== 0 || !said.includes('"input_i"')) throw new Error(`[video.compose] ffmpeg failed at master loudness measure: ${said.slice(-400)}`);
-    const m = JSON.parse(said.slice(said.lastIndexOf('{'), said.lastIndexOf('}') + 1));
-    target += `:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true`;
-  }
+    const done = masterLinear(mixed, { lufs, truePeak, video: true, seed: preflight?.seed ?? null });
+    masterPeak = { ...done.masterPeak, ...(preflight ? { preflight: preflight.said } : {}) };
+    mixed = done.made;
+  } else {
   // The re-encoded AAC carries its own padding, so the mastered sound can run past the picture (a short-form cut: 41.794 s of
   // sound on a 41.70 s picture after the narration mix had ended with it); the final step ends it with the picture. Not
   // -shortest here: the picture starts a little after the sound (0.02 s), so -shortest ends the file at the sound's length
@@ -2660,6 +2750,7 @@ if (edl.master_loudnorm !== undefined && edl.master_loudnorm !== false) {
     throw new Error(`[video.compose] the encoded master is ${heard.lufs} LUFS, not ${lufs} within ${tolerance} LU (master_loudness_tolerance_lu)`);
   }
   mixed = made;
+  }
 }
 
 // #230 Program-level subtitle / karaoke burn: burn a ready ASS subtitle STRING over the WHOLE finished

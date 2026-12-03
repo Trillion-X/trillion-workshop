@@ -5,10 +5,12 @@
   "piece_lufs": -16.0,
   "piece_gain_db": [-12.0, 14.0],
   "tolerance_lu": 1.0,
+  "room_bed": {"min_gap_s": 0.25, "clear_s": 0.05},
   "limit": 0.89,
+  "limiter_level": false,
   "loudnorm": {"I": -16, "TP": -1.5, "LRA": 11},
   "edge_fade_s": {"head": 0.04, "tail": 0.06},
-  "why": "-16 LUFS and -1.5 dBTP are the common online-video loudness; each spoken span and each voiced line is brought to piece_lufs (gain held to piece_gain_db, measured on it as heard; a span the held gain leaves more than tolerance_lu from piece_lufs is refused by name; floor_db, when a request gives it, also holds the gain so its quiet between the words stays under that floor) and limited at limit, the whole mix gets one two-pass linear loudnorm, and an edge with no crossfade fades over edge_fade_s so it does not click"
+  "why": "-16 LUFS and -1.5 dBTP are the common online-video loudness; each spoken span and each voiced line is brought to piece_lufs (gain held to piece_gain_db, measured on it as heard; a span the held gain leaves more than tolerance_lu from piece_lufs is refused by name; floor_db, when a request gives it, also holds the gain so its quiet between the words stays under that floor) and limited at limit (a ceiling: the limiter's auto-level, which lifts the output back up by 1/limit, is off unless limiter_level is true); a voiced line beside a recorded span gets that span's own room (its longest pause between words, room_bed) looped under it at the span's level, since a made voice is silent between its words and the room would drop out at the join, the whole mix gets one two-pass linear loudnorm, and an edge with no crossfade fades over edge_fade_s so it does not click"
  },
  "edges": {
   "handle_s": 0.15,

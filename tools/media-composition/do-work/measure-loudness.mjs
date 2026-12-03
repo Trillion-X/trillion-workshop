@@ -46,13 +46,14 @@ export function measureLoudness(file, stretch = {}) {
 }
 
 /**
- * PURE: the noise floor of a run of 50 ms RMS levels (dBFS, one per window): their 10th percentile, windows of digital silence
- * (-inf) left out. Speech fills most of its windows, so the quietest tenth is the room between the words. null when no
- * window has any sound.
+ * PURE: the noise floor of a run of 50 ms RMS levels (dBFS, one per window): their 10th percentile. Speech fills most of its
+ * windows, so the quietest tenth is the room between the words; a made voice with digital silence between its words has a floor
+ * of -Infinity (no noise to raise). null when no window has any sound.
  */
 export function floorOfLevels(levels) {
-  const heard = levels.filter(Number.isFinite).sort((a, b) => a - b);
-  return heard.length ? heard[Math.floor((heard.length - 1) * 0.1)] : null;
+  if (!levels.some(Number.isFinite)) return null;
+  const sorted = [...levels].sort((a, b) => a - b);
+  return sorted[Math.floor((sorted.length - 1) * 0.1)];
 }
 
 /** The ffmpeg arguments that print the RMS level (dBFS) of every 50 ms window of one stretch of a file, as heard at `channels`. */

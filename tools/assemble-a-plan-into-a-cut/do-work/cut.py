@@ -827,10 +827,12 @@ def build(req, plan_file, make=True):
     took('people')
     level = level_of(au)
     placed, specs, said, asked, caps = [], [], [], [], []
+    at_start, span_placed = {}, {}
     t_start = 0.0
     for i, s in enumerate(segs):
         t_start += lay['pause'].get(i, 0) * fr
         dur = lay['frames'][i] * fr
+        at_start[i] = (t_start, dur)
         sid = renderer.ident(f'{"q" if piece[i] == "voiced_line" else "s"}{i:02d}', style)
         if piece[i] == 'clip':
             ah, at, vh, vt = edge[i]
@@ -866,8 +868,9 @@ def build(req, plan_file, make=True):
             sound_in = max(0.0, s['from'] - ah - first)
             placed.append({'artifact': str(heard), 'start': round(t_start - (ah - vh), 4), 'in': round(sound_in, 3),
                            'out': round(sound_in + s['to'] - s['from'] + ah + at, 3), 'fade_in': xf.get(i - 1) or au['edge_fade_s']['head'],
-                           'fade_out': xf.get(i) or au['edge_fade_s']['tail'], 'level': level, 'name': span_key(s), 'audio_filters': f"alimiter=limit={au['limit']}",
+                           'fade_out': xf.get(i) or au['edge_fade_s']['tail'], 'level': level, 'name': span_key(s), 'audio_filters': limiter_of(au),
                            **(converted_original.marks(p, s, grades, src, sound_in, first) if recreated else {})})
+            span_placed[i] = placed[-1]
             said += [{'text': w['text'], 'start': round(t_start + w['start'] - a, 3), 'end': round(t_start + w['end'] - a, 3)} for w in words]
         else:
             take = lay['takes'][s['text']]
@@ -888,10 +891,11 @@ def build(req, plan_file, make=True):
             # a voiced line is brought to the same level as a recorded span, so the master only trims (a line at its own level, 4 LU
             # under the spans, held the master's gain down to what its peaks allowed)
             placed.append({'artifact': str(take), 'start': round(t_start, 4), 'level': level, 'name': f'voiced line {i}: {s["text"][:40]}',
-                           'audio_filters': f"alimiter=limit={au['limit']}"})
+                           'audio_filters': limiter_of(au)})
             if i in lay['over']:
                 placed += own_sound(lay, i, t_start, dur, media.probe_dur(take), au)
         t_start += dur
+    placed += room_beds(p, segs, piece, is_clip, sound_only, lay['over'], heard_from, span_placed, at_start, rules, au, level)
     took('graphics_layout')
     (work / 'timeline.json').write_text(json.dumps(lay['timeline'], indent=1))
     oid = renderer.ident('cut', style)
@@ -1052,6 +1056,56 @@ def credits(devices, spans, dur, i):
                                          devices['credit']['event'].get('why'), devices['credit'].get('why'), o.get('why')))
         at += secs
     return out
+
+
+def room_beds(p, segs, piece, is_clip, sound_only, over, heard_from, span_placed, at_start, rules, au, level):
+    """a bed of recorded room under each voiced line that has a recorded span beside it: a made voice is near silence between its
+    words, so the room drops out where it joins recorded speech. The bed is the neighbouring span's own quiet (the longest pause
+    between its words, at least room_bed.min_gap_s, kept clear of the words by room_bed.clear_s), looped under the whole line and
+    brought to the level its span is brought to (level.like), so its room is the span's room, gain only. The span before the line is
+    the neighbour, else the one after. A line over a moving clip has that clip's own sound under it and takes none. A neighbour with
+    no such pause is refused by name."""
+    rule = rules['audio'].get('room_bed')
+    if not rule:
+        return []
+    out = []
+    for i, s in enumerate(segs):
+        if piece[i] != 'voiced_line' or i in over:
+            continue
+        j = next((k for k in (i - 1, i + 1) if 0 <= k < len(segs) and is_clip[k] and segs[k]['clip'] not in sound_only and k in span_placed), None)
+        if j is None:
+            continue
+        n = segs[j]
+        heard, first = heard_from[j]
+        here = span_placed[j]
+        words = sorted(p.clip_words(n['clip']), key=lambda w: w['start'])
+        lo, hi = n['from'] - 0.15, n['to'] + 0.15
+        best = None
+        for a, b in zip(words, words[1:]):
+            gap_from, gap_to = max(a['end'], lo) + rule['clear_s'], min(b['start'], hi) - rule['clear_s']
+            if gap_to - gap_from >= rule['min_gap_s'] and (best is None or gap_to - gap_from > best[1] - best[0]):
+                best = (gap_from, gap_to)
+        if best is None:
+            raise Refused(f"segment {i}: the voiced line has no room to sit on: span {span_key(n)} beside it has no pause of {rule['min_gap_s']} s "
+                          f"between its words (kept {rule['clear_s']} s clear of them) to take its room from; give room_bed.min_gap_s a smaller number or "
+                          f"leave the line without a bed with room_bed: null")
+        start, dur = at_start[i]
+        a, b = round(best[0] - first, 3), round(best[1] - first, 3)
+        size = int((b - a) * 48000)
+        head, tail = au['edge_fade_s']['head'], au['edge_fade_s']['tail']
+        # the fades are in the filters: the placement's own fades are timed on its stretch, which is the pause, not the line
+        out.append({'artifact': here['artifact'], 'start': round(start, 4), 'in': a, 'out': b, 'name': f'room under voiced line {i}, from {span_key(n)}',
+                    'level': {**level, 'like': {'in': here['in'], 'out': here['out']}},
+                    'audio_filters': f"aloop=loop=-1:size={size},atrim=0:{round(dur, 4)},asetpts=PTS-STARTPTS,afade=t=in:d={head},"
+                                     f"afade=t=out:st={round(max(0.0, dur - tail), 4)}:d={tail}"})
+    return out
+
+
+def limiter_of(au):
+    """the limiter every heard line and span goes through after its level. alimiter's own auto-level (its default) lifts the output
+    back up by 1/limit after limiting (limit 0.79 raised a span 2.04 dB, measured Dec 2 2026, and let its peaks back to 0 dBFS), so a
+    limit is a ceiling only with level=false; audio.limiter_level true brings the auto-level back."""
+    return f"alimiter=limit={au['limit']}:level={'true' if au.get('limiter_level') else 'false'}"
 
 
 def level_of(au):
