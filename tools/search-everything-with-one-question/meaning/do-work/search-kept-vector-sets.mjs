@@ -1,7 +1,7 @@
 // Local compatibility entry for sets made by make_vector_set_from_kept_vectors.py.
 // Store parsing and ranking stay in their shared owners; this maps their answers
 // into the earlier CLI's seen/said envelope. All source locations are input DATA.
-import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, realpathSync } from 'node:fs';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findSimilarAcross, findWordsSaid } from '../read-data/meaning-search.mjs';
@@ -70,6 +70,7 @@ export async function searchKeptVectorSets(input) {
   return { model: `${model_id} ${model_version}`, indexes: input.indexes, results };
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+// Run as a program: compared by real path, so a run through a linked folder (the Workshop place is a link) is this file too.
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
   process.stdout.write(`${JSON.stringify(await searchKeptVectorSets(JSON.parse(readFileSync(0, 'utf8'))))}\n`);
 }
