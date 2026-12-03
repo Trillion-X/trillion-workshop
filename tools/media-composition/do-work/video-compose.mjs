@@ -795,10 +795,12 @@ function buildClip(segment) {
     const fillMode = typeof r.fill_mode === 'string' ? r.fill_mode.trim() : '';
     if (fillMode === 'blur') {
       const sigma = Number.isFinite(r.fill_blur) && r.fill_blur > 0 ? r.fill_blur : 20;
+      // fill_dim (0..1, optional): the blurred copy darkened by this factor, as the split layout's blur fill does (fitOf: dim)
+      const dimOf = (d) => (Number.isFinite(d) && d >= 0 && d < 1 ? `,colorchannelmixer=rr=${round3(d)}:gg=${round3(d)}:bb=${round3(d)}` : '');
       // split the source: one copy COVERS the canvas + heavy blur (the fill background), the other
       // CONTAINS (fits inside, sharp) and overlays centered. A single self-contained filtergraph;
       // the following comma-chained filters (VF_NORM etc.) continue from the overlay output.
-      geomEffects.push({ template: `split=2[bgsrc][fgsrc];[bgsrc]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},gblur=sigma=${round3(sigma)}[bg];[fgsrc]scale=${W}:${H}:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2` });
+      geomEffects.push({ template: `split=2[bgsrc][fgsrc];[bgsrc]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},gblur=sigma=${round3(sigma)}${dimOf(r.fill_dim)}[bg];[fgsrc]scale=${W}:${H}:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2` });
     } else if (fillMode && fillMode !== 'crop') {
       geomEffects.push({ template: `scale=${W}:${H}:force_original_aspect_ratio=decrease${SCALE_FLAGS},pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=${fillMode}` });
     } else {

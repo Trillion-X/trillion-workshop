@@ -299,6 +299,23 @@ class PictureDetail(unittest.TestCase):
         self.assertTrue(measure_a_cut.places_of('picture_detail', detail)[0][0].startswith('01 (fill) looks soft'))
 
 
+class BarFill(unittest.TestCase):
+    def test_bars_that_are_not_the_fill_are_named_with_their_time(self):
+        import numpy as np
+        rng = np.random.default_rng(2)
+        geometry = {'frame': {'width': 1080, 'height': 1920}, 'clips': [
+            {'id': '00', 'output': {'x': 0.0, 'y': 656.0, 'w': 1080.0, 'h': 608.0}},
+            {'id': '01', 'output': {'x': 0.0, 'y': 0.0, 'w': 1080.0, 'h': 1920.0}}]}
+        brown = np.zeros((1920, 1080, 3)) + [32, 23, 17]
+        blurred = rng.normal(110, 30, (1920, 1080, 3)).clip(0, 255)
+        value, detail = measure_a_cut.bar_fill({'fill': {'fill_mode': 'blur', 'fill_blur': 40}}, None, geometry, TIMELINE, read=lambda t: brown)
+        self.assertEqual((value, detail['clips'][0]['id'], detail['clips'][0]['start_s']), (1, '00', 0.0))
+        self.assertIn("00's bars are not the fill", measure_a_cut.places_of('bar_fill', detail)[0][0])
+        self.assertEqual(measure_a_cut.bar_fill({'fill': {'fill_mode': 'blur'}}, None, geometry, TIMELINE, read=lambda t: blurred)[0], 0)
+        self.assertEqual(measure_a_cut.bar_fill({'fill': 'black'}, None, geometry, TIMELINE, read=lambda t: brown)[0], 1, 'brown is not black')
+        self.assertEqual(measure_a_cut.bar_fill({'fill': '#20170f'}, None, geometry, TIMELINE, read=lambda t: brown)[0], 0)
+
+
 if __name__ == '__main__':
     unittest.main()
 

@@ -43,3 +43,20 @@ test('an edit may choose its scaler (encode.scaler): lanczos renders a cropped, 
   assert.notEqual(bad.status, 0);
   assert.match(bad.stderr + bad.stdout, /encode.scaler/);
 });
+
+test('a blur fill may be darkened (reframe fill_dim): the bars of a dimmed fill are darker than the plain blur fill', () => {
+  const folder = resolve(tempFolder('blur-dim-'));
+  const mean = (dim, w) => {
+    mkdirSync(join(folder, w), { recursive: true });
+    const base = edit(folder, { width: 180, height: 320 });
+    base.spine.segments[0] = { ...base.spine.segments[0], reframe: { fill_mode: 'blur', fill_blur: 20, ...(dim === undefined ? {} : { fill_dim: dim }) } };
+    const out = join(folder, `${w}.mp4`);
+    const ok = spawnSync('node', [RENDER, '--edl', JSON.stringify(base), '--output', out, '--workdir', join(folder, w)], { encoding: 'utf8' });
+    assert.equal(ok.status, 0, ok.stderr.slice(-800));
+    const top = execFileSync('ffmpeg', ['-v', 'error', '-i', out, '-frames:v', '1', '-vf', 'crop=180:60:0:0,format=gray', '-f', 'rawvideo', '-']);
+    return top.reduce((a, b) => a + b, 0) / top.length;
+  };
+  const plain = mean(undefined, 'plain');
+  const dimmed = mean(0.45, 'dim');
+  assert.ok(dimmed < plain * 0.7, `dimmed bars ${dimmed} against plain ${plain}`);
+});

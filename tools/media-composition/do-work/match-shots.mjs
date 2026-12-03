@@ -525,9 +525,11 @@ function fitted(segment, size) {
   }
   const fill = typeof segment.reframe?.fill_mode === 'string' ? segment.reframe.fill_mode.trim() : '';
   if (!segment.reframe) return [...parts, `scale=${size.width}:${size.height}`];
-  if (fill && fill !== 'crop' && fill !== 'blur')
-    return [...parts, `scale=${size.width}:${size.height}:force_original_aspect_ratio=decrease`, `pad=${size.width}:${size.height}:(ow-iw)/2:(oh-ih)/2:color=${fill}`];
-  if (fill === 'blur') throw new Error(`Clip ${segment.id} is reframed with a blur fill; a shot match measures clips that are cropped, stretched or fitted with bars.`);
+  // a picture fitted inside the frame (bars of a colour, or a blurred copy of itself behind it): only the picture is measured,
+  // at the size it is shown, so the bars' fill never moves the look (a blur fill was refused here, which pushed the cutter to
+  // black bars that the grade then turned brown, Dec 2 2026)
+  if (fill && fill !== 'crop')
+    return [...parts, `scale=${size.width}:${size.height}:force_original_aspect_ratio=decrease`];
   const aw = Number.isFinite(segment.reframe.aspect_w) ? segment.reframe.aspect_w : 9;
   const ah = Number.isFinite(segment.reframe.aspect_h) ? segment.reframe.aspect_h : 16;
   const track = Array.isArray(segment.reframe.track) ? segment.reframe.track : [];

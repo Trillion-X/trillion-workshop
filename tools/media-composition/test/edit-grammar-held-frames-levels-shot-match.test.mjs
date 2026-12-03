@@ -175,7 +175,10 @@ describe('the edit grammar of a frame-exact cut', { concurrency: true }, () => {
     assert.deepEqual(again.measured_stats, measuredOnce.measured_stats, 'known windows are not measured again');
 
     await assert.rejects(() => matchShots({ ...edl, spine: { segments: [{ ...edl.spine.segments[2], shot_match: { like: 'nowhere' } }] } }, folder), /takes the shot match of nowhere/);
-    await assert.rejects(() => matchShots({ ...edl, spine: { segments: [{ ...edl.spine.segments[0], reframe: { aspect_w: 9, aspect_h: 16, fill_mode: 'blur' } }] } }, folder), /blur fill/);
+    // a clip fitted over a blurred copy of itself is measured on its picture alone, like one fitted with bars of a colour
+    const blurred = await matchShots({ ...edl, spine: { segments: [0, 1].map((k) => ({ ...edl.spine.segments[k], reframe: { fill_mode: 'blur', fill_blur: 40, fill_dim: 0.45 } })) } }, folder, { samples: 2 });
+    const barred = await matchShots({ ...edl, spine: { segments: [0, 1].map((k) => ({ ...edl.spine.segments[k], reframe: { fill_mode: 'black' } })) } }, folder, { samples: 2 });
+    assert.equal(blurred.spine.segments[0].grade, barred.spine.segments[0].grade, 'the fill does not change the measured look');
     // a clip cropped to fill (crop_rect and a cover reframe at the frame's shape, its window sliding) is measured on the picture it shows
     const cropped = await matchShots({ ...edl, spine: { segments: [0, 1].map((k) => ({ ...edl.spine.segments[k], crop_rect: { x: 0.25, y: 0, w: 0.5, h: 1 },
       reframe: { aspect_w: 9, aspect_h: 16, track: [{ t: 0, cx: 0.4 }, { t: 1, cx: 0.6 }] } })) } }, folder, { samples: 2 });

@@ -10,6 +10,9 @@ Three numbers over the grey of a region (output pixels), each the same for any p
                  scene's contrast, so it is not what is judged)
   blockiness     the mean step across 8-pixel block edges over the mean step inside blocks (1.0: no blocks; a compressed
                  picture enlarged shows its blocks as steps)
+  brisque        (perceptual, on the region in colour) the no-reference BRISQUE score of piq (Apache-2.0; lower looks more
+                 natural): it reads the picture's local statistics, not its fine-detail energy, so sharpening that lifts
+                 hf_share without adding detail does not pass on it alone. A rule passes a picture only on both.
 Used by the cutter (a candidate crop is drawn and judged before it is chosen) and by measure_a_cut.py (the made cut is judged
 the same way), so both hold the same floor from the same row.
 """
@@ -58,29 +61,54 @@ def blockiness(region):
     return float(edge / inner) if inner > 0 else 1.0
 
 
-def measure(gray, box, band_from):
-    """{hf_share, laplacian_var, blockiness} of the region box of a grey picture (float, 0-255)"""
-    r = region_of(np.asarray(gray, dtype=np.float64), box)
-    return {'hf_share': round(hf_share(r, band_from), 5), 'laplacian_var': round(laplacian_var(r), 2),
-            'blockiness': round(blockiness(r), 4)}
+def brisque(rgb, box):
+    """BRISQUE of the region box (grown as region_of grows it) of a colour picture (float, 0-255)"""
+    try:
+        import torch
+        import piq
+    except ImportError as e:
+        raise ValueError(f'the perceptual score needs torch and piq (Apache-2.0: pip install --no-deps piq): {e}')
+    H, W = rgb.shape[:2]
+    x0, y0, x1, y1 = (float(v) for v in box)
+    w, h = max(x1 - x0, 96), max(y1 - y0, 96)
+    a, b = int(max(0, min(W - w, (x0 + x1) / 2 - w / 2))), int(max(0, min(H - h, (y0 + y1) / 2 - h / 2)))
+    crop = np.nan_to_num(rgb[b:b + int(min(h, H)), a:a + int(min(w, W))] / 255.0)
+    return round(float(piq.brisque(torch.tensor(crop.transpose(2, 0, 1)[None], dtype=torch.float32), data_range=1.0)), 2)
+
+
+def measure(picture, box, band_from, perceptual=False):
+    """{hf_share, laplacian_var, blockiness[, brisque]} of the region box of a picture (float, 0-255: grey, or colour height x
+    width x 3; brisque, when perceptual, needs colour)"""
+    picture = np.nan_to_num(np.asarray(picture, dtype=np.float64))
+    gray = picture[..., 0] * 0.299 + picture[..., 1] * 0.587 + picture[..., 2] * 0.114 if picture.ndim == 3 else picture
+    r = region_of(gray, box)
+    out = {'hf_share': round(hf_share(r, band_from), 5), 'laplacian_var': round(laplacian_var(r), 2), 'blockiness': round(blockiness(r), 4)}
+    if perceptual:
+        out['brisque'] = brisque(picture if picture.ndim == 3 else np.repeat(picture[:, :, None], 3, axis=2), box)
+    return out
+
+
+def frames(source, times, chain, width, height, colour=False):
+    """pictures (float; height x width, or height x width x 3 when colour) of source at each second of times, drawn through the
+    ffmpeg chain, which must end at width x height"""
+    out, n = [], width * height * (3 if colour else 1)
+    for t in times:
+        raw = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-ss', f'{t:.3f}', '-i', str(source), '-frames:v', '1', '-an', '-vf',
+                              f"{chain},format={'rgb24' if colour else 'gray'}", '-f', 'rawvideo', '-'], capture_output=True, check=True).stdout
+        if len(raw) < n:
+            raise RuntimeError(f'no picture of {source} at {t:.3f} s')
+        out.append(np.frombuffer(raw[:n], np.uint8).reshape((height, width, 3) if colour else (height, width)).astype(np.float64))
+    return out
 
 
 def gray_frames(source, times, chain, width, height):
-    """grey pictures (float, height x width) of source at each second of times, drawn through the ffmpeg chain, which must end at
-    width x height"""
-    out = []
-    for t in times:
-        raw = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-ss', f'{t:.3f}', '-i', str(source), '-frames:v', '1', '-an', '-vf',
-                              f'{chain},format=gray', '-f', 'rawvideo', '-'], capture_output=True, check=True).stdout
-        if len(raw) < width * height:
-            raise RuntimeError(f'no picture of {source} at {t:.3f} s')
-        out.append(np.frombuffer(raw[:width * height], np.uint8).reshape(height, width).astype(np.float64))
-    return out
+    return frames(source, times, chain, width, height)
 
 
 def judged(values, rule):
     """(passes, why) of measured values ({hf_share, blockiness, ...}, one per sampled frame) against the rule: the median hf_share
-    at least rule.floor, the largest blockiness at most rule.blockiness_max (when given)"""
+    at least rule.floor, the largest blockiness at most rule.blockiness_max and the median brisque at most rule.brisque_max (each
+    when given)"""
     hf = float(np.median([v['hf_share'] for v in values]))
     why = []
     if hf < float(rule['floor']):
@@ -89,4 +117,10 @@ def judged(values, rule):
         bl = max(v['blockiness'] for v in values)
         if bl > float(rule['blockiness_max']):
             why.append(f"blockiness {bl:.3f} over {float(rule['blockiness_max']):.3f}")
-    return not why, '; '.join(why) or f"detail {hf:.4f} at or over the floor {float(rule['floor']):.4f}"
+    said = f"detail {hf:.4f} at or over the floor {float(rule['floor']):.4f}"
+    if rule.get('brisque_max') is not None:
+        bq = float(np.median([v['brisque'] for v in values]))
+        if bq > float(rule['brisque_max']):
+            why.append(f"BRISQUE {bq:.1f} over {float(rule['brisque_max']):.1f}")
+        said += f", BRISQUE {bq:.1f} at or under {float(rule['brisque_max']):.1f}"
+    return not why, '; '.join(why) or said

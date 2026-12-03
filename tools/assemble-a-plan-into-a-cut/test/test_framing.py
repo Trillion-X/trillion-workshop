@@ -17,6 +17,7 @@ import framing  # noqa: E402
 from fill import Refused  # noqa: E402
 
 FRAME = {'width': 1080, 'height': 1920}
+BLUR = {'fill_mode': 'blur', 'fill_blur': 40, 'fill_dim': 0.45}
 RULE = {'layouts': [{'name': 'fill-the-frame', 'aspect': 9 / 16, 'sizing': 'full-height', 'pan_max_per_s': 0.2},
                     {'name': 'largest-the-cap-allows', 'sizing': 'at-max-zoom'}],
         'max_zoom': 1.25, 'margin': 0.0, 'edge_margin': 0.04}
@@ -30,7 +31,7 @@ class Plan:
 
 
 def clip(cid, source, a=10.0, b=12.0):
-    return {'id': cid, 'kind': 'clip', 'source': source, 'in': a, 'out': b, 'frames': 60, 'reframe': dict(framing.FIT)}
+    return {'id': cid, 'kind': 'clip', 'source': source, 'in': a, 'out': b, 'frames': 60, 'reframe': dict(BLUR)}
 
 
 class Framing(unittest.TestCase):
@@ -89,7 +90,7 @@ class Framing(unittest.TestCase):
         self.boxes['hd'] = [[1, 3, 1155, 1078]] * 9
         out, decided, _ = self.run_it([clip('00', 'hd')])
         self.assertIsNone(decided[0]['layout'])
-        self.assertEqual(out[0]['reframe'], framing.FIT)
+        self.assertEqual(out[0]['reframe'], BLUR)
         self.assertNotIn('crop_rect', out[0])
         self.assertIn('fitted with bars: fill-the-frame: zoom above 1.25; largest-the-cap-allows: 9 frames out of view', decided[0]['why'])
         saved = json.loads((self.work / 'framing.json').read_text())
@@ -105,7 +106,7 @@ class Framing(unittest.TestCase):
 
     def test_a_held_frame_takes_the_window_of_the_span_it_is_matched_to(self):
         self.boxes['hd'] = [[800, 360, 1200, 770]] * 12
-        held = {'id': '04', 'kind': 'clip', 'source': 'hd', 'still': {'at': 10.0}, 'frames': 30, 'reframe': dict(framing.FIT),
+        held = {'id': '04', 'kind': 'clip', 'source': 'hd', 'still': {'at': 10.0}, 'frames': 30, 'reframe': dict(BLUR),
                 'shot_match': {'like': '05'}}
         out, decided, _ = self.run_it([held, clip('05', 'hd')])
         self.assertEqual(out[0]['crop_rect'], out[1]['crop_rect'])
@@ -114,7 +115,7 @@ class Framing(unittest.TestCase):
 
     def test_a_source_of_the_frames_own_shape_is_left_alone(self):
         out, decided, _ = self.run_it([clip('06', 'tall')])
-        self.assertEqual((out[0]['reframe'], decided, self.asked), (framing.FIT, [], []))
+        self.assertEqual((out[0]['reframe'], decided, self.asked), (BLUR, [], []))
 
     def test_the_rule_needs_the_detector_settings(self):
         with self.assertRaises(Refused):
@@ -128,12 +129,15 @@ class Framing(unittest.TestCase):
         self.assertEqual(rules['framing']['max_zoom'], 1.25)
         self.assertEqual(rules['framing']['layouts'], RULE['layouts'])
 
-    def detail(self, source, chain, times, boxes, frame, band):
-        """made-up detail: a hd window of width w drawn at zoom 1080/w holds 0.006/zoom^2, plus 0.003 when sharpened"""
+    def detail(self, source, chain, times, boxes, frame, band, perceptual=False):
+        """made-up detail: a hd window of width w drawn at zoom 1080/w holds 0.006/zoom^2, plus 0.003 when sharpened; its BRISQUE
+        rises with the zoom and more when sharpened (halos read as unnatural)"""
         self.drawn.append(chain)
+        self.perceptual = perceptual
         w = int(re.search(r'crop=(\d+):', chain).group(1))
-        hf = 0.006 / (1080 / w) ** 2 + (0.003 if 'unsharp' in chain else 0)
-        return [{'hf_share': hf, 'blockiness': 1.0, 'laplacian_var': 1.0} for _ in times]
+        zoom = 1080 / w
+        hf = 0.006 / zoom ** 2 + (0.003 if 'unsharp' in chain else 0)
+        return [{'hf_share': hf, 'blockiness': 1.0, 'laplacian_var': 1.0, 'brisque': 20 * zoom + (25 if 'unsharp' in chain else 0)} for _ in times]
 
     def with_detail(self, floor, sharpen=None):
         self.drawn = []
@@ -158,15 +162,41 @@ class Framing(unittest.TestCase):
         self.assertEqual(decided[0]['layout'], 'fill-the-frame')
         self.assertEqual(out[0]['sharpen'], 0.3)
 
+    def test_a_sharpened_crop_that_passes_on_detail_still_fails_on_the_perceptual_score(self):
+        self.boxes['hd'] = [[800, 360, 1200, 770]] * 12
+        rule = self.with_detail(0.0045, sharpen=0.3)
+        rule['detail']['brisque_max'] = 34.2
+        out, decided, _ = self.run_it([clip('02', 'hd')], rule)
+        self.assertTrue(self.perceptual)
+        self.assertEqual(decided[0]['layout'], 'native', 'sharpening lifts the detail but not the perceptual score')
+        fill = decided[0]['candidates'][0]['detail']['tries']
+        self.assertEqual([t['passes'] for t in fill], [False, False])
+        self.assertIn('BRISQUE', fill[1]['why'])
+        self.assertNotIn('sharpen', out[0])
+
     def test_nothing_sharp_enough_keeps_the_bars_and_says_so(self):
         self.boxes['hd'] = [[800, 360, 1200, 770]] * 12
         out, decided, _ = self.run_it([clip('02', 'hd')], self.with_detail(0.05))
         self.assertIsNone(decided[0]['layout'])
-        self.assertEqual(out[0]['reframe'], framing.FIT)
+        self.assertEqual(out[0]['reframe'], BLUR)
         self.assertIn('native: it would look softer than the floor: detail 0.0060 under the floor 0.0500', decided[0]['why'])
 
+    def test_bars_take_the_format_rows_fill_and_never_a_colour_chosen_in_code(self):
+        laid = [{'id': '01', 'reframe': dict(framing.FIT)}, {'id': '02', 'reframe': {'aspect_w': 9, 'aspect_h': 16}}]
+        row = {'fill_mode': 'blur', 'fill_blur': 30, 'why': 'the format row'}
+        self.assertEqual([c['reframe'] for c in framing.with_fit(laid, {'framing': {'fill': row}, 'fit': BLUR})],
+                         [{'fill_mode': 'blur', 'fill_blur': 30}, {'aspect_w': 9, 'aspect_h': 16}])
+        self.assertEqual(framing.with_fit(laid, {'fit': BLUR})[0]['reframe'], BLUR)
+        with self.assertRaises(Refused):
+            framing.with_fit(laid, {})
+
+    def test_a_crop_with_bars_keeps_the_clips_fit(self):
+        self.boxes['hd'] = [[800, 360, 1200, 770]] * 12
+        out, decided, _ = self.run_it([clip('02', 'hd')])
+        self.assertEqual((decided[0]['layout'], out[0]['reframe']), ('largest-the-cap-allows', BLUR))
+
     def test_the_analysis_chain_draws_the_crop_before_fitting(self):
-        c = {'crop_rect': {'x': 0.25, 'y': 0.0, 'w': 0.45, 'h': 1.0}, 'reframe': dict(framing.FIT)}
+        c = {'crop_rect': {'x': 0.25, 'y': 0.0, 'w': 0.45, 'h': 1.0}, 'reframe': dict(BLUR)}
         chain = framing.analysis_chain(c, (1920, 1080), {'frame': FRAME}, 'eq=contrast=1.1')
         self.assertTrue(chain.startswith('crop=864:1080:480:0,scale=1080:1920'))
         self.assertTrue(chain.endswith('eq=contrast=1.1'))

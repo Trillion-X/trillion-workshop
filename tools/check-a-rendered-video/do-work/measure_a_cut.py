@@ -85,6 +85,10 @@ Measures (the field each reads):
                        person's region (the share of detail energy above band_from, default 0.6, of what the pixels can hold; its
                        median per clip against floor; blockiness_max when given). detail.clips names each clip with start_s/end_s
                        in the cut and its numbers; a clip that is part of a segment is listed as not measured
+  bar_fill             how many clips shown with bars have bars that are not the format's fill (fill: {fill_mode: blur, ...} or
+                       a colour): read from the made cut at samples (default 2) places per clip, outside the picture's box in the
+                       cutter's geometry; a blur fill's bars vary (grey spread at least min_texture, default 4), a colour's sit
+                       within tolerance (default 12) of it; each clip named with start_s/end_s and the numbers read
   probe                a field of the cut: width, height, fps (the stream's frame rate), average_fps (frames over seconds), duration_s, video_codec, audio_codec, audio_rate, bitrate_kbps
   span_picture         each timeline segment's picture against limits {median_L: [low, high], clipped_share_max, cast_max,
                        black_L_max?, std_L_min?, chroma_min?, white_L_min?, skin_hue?: [low, high], foliage_hue?: [low, high]}
@@ -147,7 +151,8 @@ FIELDS = {
     'inside_zone': (('zone', 'boxes'), ()),
     'probe': (('field',), ()),
     'bars_where_fill_fits': ((), ('max_scale',)),
-    'picture_detail': (('floor',), ('band_from', 'blockiness_max')),
+    'picture_detail': (('floor',), ('band_from', 'blockiness_max', 'brisque_max')),
+    'bar_fill': (('fill',), ('min_texture', 'tolerance', 'samples')),
     'span_picture': (('limits',), ('boxes', 'samples', 'edge_s', 'person_reader')),
 }
 EVERY_CHECK = ('id', 'measure', 'why', 'note', 'then') + RELATIONS  # then: what the step after does with it, not read here
@@ -656,9 +661,10 @@ def span_picture(c, cut, ctx):
 def cut_picture_detail(c, url, framing, timeline, size, read=None):
     """(count of cropped clips softer than the floor, detail) from the cut's own pictures at the cutter's sample places"""
     import picture_detail
-    read = read or (lambda t, w, h: picture_detail.gray_frames(url, [t], f'scale={w}:{h}', w, h)[0])
+    perceptual = c.get('brisque_max') is not None
+    read = read or (lambda t, w, h: picture_detail.frames(url, [t], f'scale={w}:{h}', w, h, colour=perceptual)[0])
     start = {int(s['seg']): float(s['start']) for s in timeline}
-    rule = {'floor': c['floor'], **({'blockiness_max': c['blockiness_max']} if c.get('blockiness_max') is not None else {})}
+    rule = {'floor': c['floor'], **{k: c[k] for k in ('blockiness_max', 'brisque_max') if c.get(k) is not None}}
     band = float(c.get('band_from', 0.6))
     clips, unmeasured = [], []
     for row in framing['clips']:
@@ -668,17 +674,66 @@ def cut_picture_detail(c, url, framing, timeline, size, read=None):
             unmeasured.append(row['id'])
             continue
         t0 = start[int(row['id'])]
-        values = [picture_detail.measure(read(t0 + s['at_in_clip'], *size), s['box'], band) for s in row['samples']]
+        values = [picture_detail.measure(read(t0 + s['at_in_clip'], *size), s['box'], band, perceptual) for s in row['samples']]
         ok, why = picture_detail.judged(values, rule)
         times = [round(t0 + s['at_in_clip'], 3) for s in row['samples']]
         clips.append({'id': row['id'], 'layout': row.get('layout'), 'start_s': min(times), 'end_s': max(times), 'passes': ok, 'why': why,
-                      'hf_share': [v['hf_share'] for v in values], 'blockiness': [v['blockiness'] for v in values]})
+                      'hf_share': [v['hf_share'] for v in values], 'blockiness': [v['blockiness'] for v in values],
+                      **({'brisque': [v['brisque'] for v in values]} if perceptual else {})})
     return sum(1 for x in clips if not x['passes']), {'clips': clips, 'not_measured': unmeasured, 'floor': c['floor'], 'band_from': band}
+
+
+COLOURS = {'black': (0, 0, 0), 'white': (255, 255, 255)}
+
+
+def bar_fill(c, url, geometry, timeline, read=None):
+    """(count of clips whose bars are not the format's fill, detail): each clip shown with bars (its picture's box in geometry.json
+    smaller than the frame) read at samples places in the cut; its bars (the frame outside the picture's box, 4 px clear of it) must
+    be a blurred copy of the picture (fill blur: their grey varies by at least min_texture, default 4, and they are not one flat
+    colour) or the fill's colour (fill a colour: their mean within tolerance, default 12, of it on every channel)"""
+    import picture_detail
+    import numpy as np
+    W, H = geometry['frame']['width'], geometry['frame']['height']
+    read = read or (lambda t: picture_detail.frames(url, [t], f'scale={W}:{H}', W, H, colour=True)[0])
+    fill = c['fill'] if isinstance(c['fill'], dict) else {'fill_mode': c['fill']}
+    mode = str(fill.get('fill_mode') or fill.get('mode'))
+    want = None if mode == 'blur' else (COLOURS.get(mode) or tuple(int(mode.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4)))
+    start = {int(s['seg']): (float(s['start']), float(s['start']) + float(s.get('dur', 0))) for s in timeline}
+    n, texture, tol = int(c.get('samples', 2)), float(c.get('min_texture', 4)), float(c.get('tolerance', 12))
+    clips, unmeasured = [], []
+    for g in geometry['clips']:
+        o = g['output']
+        if o['w'] >= W - 1 and o['h'] >= H - 1:
+            continue
+        if not (len(g['id']) == 2 and g['id'].isdigit()) or int(g['id']) not in start:
+            unmeasured.append(g['id'])
+            continue
+        a, b = start[int(g['id'])]
+        times = [round(a + (b - a) * (k + 1) / (n + 1), 3) for k in range(n)]
+        found = []
+        for t in times:
+            pic = read(t)
+            mask = np.ones((H, W), bool)
+            mask[max(0, int(o['y']) - 4):int(o['y'] + o['h']) + 4, max(0, int(o['x']) - 4):int(o['x'] + o['w']) + 4] = False
+            bars = pic[mask]
+            if not len(bars):
+                continue
+            mean = bars.mean(axis=0)
+            spread = float((bars[:, 0] * 0.299 + bars[:, 1] * 0.587 + bars[:, 2] * 0.114).std())
+            ok = spread >= texture if want is None else all(abs(m - w) <= tol for m, w in zip(mean, want))
+            found.append({'at': t, 'mean_rgb': [round(float(v), 1) for v in mean], 'grey_spread': round(spread, 2), 'matches': ok})
+        clips.append({'id': g['id'], 'start_s': round(a, 3), 'end_s': round(b, 3), 'matches': all(f['matches'] for f in found), 'samples': found})
+    return sum(1 for x in clips if not x['matches']), {'fill': fill, 'clips': clips, 'not_measured': unmeasured,
+                                                        'why': 'the bars, when there are bars, are the format row\'s fill and nothing else (no colour chosen in code, none tinted by the grade)'}
 
 
 def measure(c, cut, ctx):
     """(value, detail) of one check's measure"""
     kind = c['measure']
+    if kind == 'bar_fill':
+        if not ctx.get('geometry'):
+            raise Refused('bar_fill reads the cutter\'s geometry beside the cut (where each clip\'s picture sits); the request gives none')
+        return bar_fill(c, cut.url, loaded(ctx['geometry'], 'geometry'), ctx['timeline'])
     if kind == 'picture_detail':
         if not ctx.get('framing'):
             raise Refused('picture_detail reads the cutter\'s framing beside the cut (where it sampled each cropped clip); the request gives none')
@@ -1007,6 +1062,9 @@ def places_of(kind, detail):
             return [(f"segment {x['seg']}: {'; '.join(x['outside'])}", x['start_s'], x['end_s']) for x in detail.get('spans', []) if x['outside']]
         if kind == 'caption_sync':
             return [(f"{p.get('group')}: {p['problem']}", p['at'], None) for p in detail.get('problems', [])]
+        if kind == 'bar_fill':
+            return [(f"{x['id']}'s bars are not the fill: " + ', '.join(f"{s['mean_rgb']} spread {s['grey_spread']}" for s in x['samples'] if not s['matches']),
+                     x['start_s'], x['end_s']) for x in detail.get('clips', []) if not x['matches']]
         if kind == 'picture_detail':
             return [(f"{x['id']} ({x['layout']}) looks soft: {x['why']}", x['start_s'], x['end_s']) for x in detail.get('clips', []) if not x['passes']]
         if kind == 'bars_where_fill_fits':

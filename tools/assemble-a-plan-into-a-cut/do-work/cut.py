@@ -948,6 +948,7 @@ def build(req, plan_file, make=True):
     chain = {c: media.fitted(p.look(c), rules) for c in srcs}
     clips, transitions, holds, stills = pictures(p, lay, reader, work, rules)
     took('pictures')
+    clips = framing.with_fit(clips, rules)
     ident = {srcs[c]: p.source(c) for c in srcs}
     # a wide recording in a tall frame: cropped to fill wherever the whole movement stays in view (the request's framing rule)
     clips, framed, sizes = framing.frame_clips(p, clips, ident, req, rules, work)

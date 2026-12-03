@@ -607,7 +607,7 @@ class World(unittest.TestCase):
                          [r['dur'] for r in timeline if r['kind'] != 'ask'])
         opening, ask, first, second, memo = clips
         self.assertTrue(all('shot_match' not in c for c in clips))
-        self.assertTrue(all(c['reframe'] == {'fill_mode': 'black'} for c in clips))
+        self.assertTrue(all(c['reframe'] == {'fill_mode': 'blur', 'fill_blur': 40, 'fill_dim': 0.45} for c in clips), 'fitted over a blurred copy (cut-rules fit), never a colour chosen in code')
         self.assertRegex(opening['grade'], r'^lut3d=file=.*/grade/00\.cube$')
         self.assertRegex(first['grade'], r'^eq=saturation=1\.1,lut3d=file=.*/grade/02\.cube$')
         self.assertEqual((ask['still']['at'] >= 0, ask['grade']), (True, first['grade']), 'the held frame is of the next span, in its look')

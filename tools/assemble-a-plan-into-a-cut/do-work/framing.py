@@ -26,7 +26,8 @@ takes the framing of the span its shot is matched to (its shot_match like), else
 What a picked layout becomes in the edit (media-composition video-compose):
   a window of the frame's own shape   crop_rect to the window, reframe cover at the frame's aspect (no bars); a sliding window is
                                       reframe cover with its track (the window's centre over the clip's seconds)
-  any other window                    crop_rect to the window, fitted with bars (reframe fill_mode black); it cannot slide
+  any other window                    crop_rect to the window, fitted inside the frame with the clip's fit (fit_of: the row's
+                                      framing.fill, e.g. a blurred copy of itself); it cannot slide
 Each framed clip carries framing {layout, zoom, why} and work/framing.json keeps every clip's choice and every candidate.
 """
 import json
@@ -44,7 +45,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'check-a-rendered-v
 import frame_the_movement as ftm  # noqa: E402
 import picture_detail  # noqa: E402
 
-FIT = {'fill_mode': 'black'}
+# The fit every clip is laid out with before the rules are read: with_fit replaces it with the rules' fit (rules.framing.fill from the
+# format's row, else cut-rules.json fit), so no colour of bars is chosen in code.
+FIT = {'fill_mode': 'fit'}
+
+
+def fit_of(rules):
+    """the reframe a picture is fitted inside the frame with when it does not fill it: the format row's framing.fill, else the
+    cutter's default fit (cut-rules.json), its why left out"""
+    fit = (rules.get('framing') or {}).get('fill') or rules.get('fit')
+    if not fit or not fit.get('fill_mode'):
+        raise Refused('no fit for bars: give rules.framing.fill (the format row) or keep cut-rules.json fit')
+    return {k: v for k, v in fit.items() if not k.startswith('why')}
+
+
+def with_fit(clips, rules):
+    """the clips with the placeholder fit replaced by the rules' fit"""
+    fit = fit_of(rules)
+    return [{**c, 'reframe': dict(fit)} if c.get('reframe') == FIT else c for c in clips]
 READER_KEYS = ('model', 'subject_class', 'implement_class', 'imgsz', 'conf', 'near_px', 'sample_fps')
 SAME_SHAPE = 0.01   # a window whose width over height is within 1 % of the frame's fills it
 
@@ -59,14 +77,15 @@ def measure_windows(reader, source, windows, work):
 MEASURE = measure_windows
 
 
-def draw_detail(source, chain, times, boxes, frame, band_from):
-    """[picture_detail.measure] of source drawn through chain at each second of times, over each output box"""
+def draw_detail(source, chain, times, boxes, frame, band_from, perceptual=False):
+    """[picture_detail.measure] of source drawn through chain at each second of times, over each output box (with brisque when
+    perceptual)"""
     try:
-        grays = picture_detail.gray_frames(source, times, chain, frame['width'], frame['height'])
-    except (RuntimeError, subprocess.CalledProcessError) as e:
+        grays = picture_detail.frames(source, times, chain, frame['width'], frame['height'], colour=perceptual)
+    except (RuntimeError, ValueError, subprocess.CalledProcessError) as e:
         raise Refused(f'a candidate crop of {str(source)[-80:]} could not be drawn at {times} s to measure its detail: '
                       f'{(getattr(e, "stderr", b"") or b"").decode(errors="replace")[-300:] or e}')
-    return [picture_detail.measure(g, b, band_from) for g, b in zip(grays, boxes)]
+    return [picture_detail.measure(g, b, band_from, perceptual) for g, b in zip(grays, boxes)]
 
 
 DETAIL = draw_detail
@@ -102,11 +121,12 @@ def judge_detail(c, candidate, shot_frames, size, frame, rules, detail):
             if sharpen:
                 chain += f',unsharp=5:5:{round(min(1.0, sharpen) * 2, 3)}'
             box = shown_box(f['box'], window, frame)
-            values += DETAIL(c['source'], chain, [float(c['in']) + f['t']], [box], frame, band)
+            values += DETAIL(c['source'], chain, [float(c['in']) + f['t']], [box], frame, band, detail.get('brisque_max') is not None)
             record['samples'].append({'at_in_clip': round(f['t'], 3), 'box': box})
         ok, why = picture_detail.judged(values, detail)
         record['tries'].append({'sharpen': sharpen, 'passes': ok, 'why': why,
-                                'hf_share': [v['hf_share'] for v in values], 'blockiness': [v['blockiness'] for v in values]})
+                                'hf_share': [v['hf_share'] for v in values], 'blockiness': [v['blockiness'] for v in values],
+                                **({'brisque': [v['brisque'] for v in values]} if all('brisque' in v for v in values) else {})})
         if ok:
             return True, sharpen, record
     return False, 0.0, record
@@ -138,7 +158,7 @@ def placed(clip, candidate, size, frame):
         out['reframe'] = dict(aspect)
     else:
         out['crop_rect'] = {'x': r4(x / sw), 'y': r4(y / sh), 'w': r4(w / sw), 'h': r4(h / sh)}
-        out['reframe'] = dict(FIT)
+        out['reframe'] = dict(clip.get('reframe') or FIT)
     out['framing'] = {'layout': candidate['layout'], 'zoom': candidate.get('zoom')}
     return out
 

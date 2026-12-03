@@ -184,7 +184,7 @@ def filter_chain(steps):
 
 def fitted(look, rules):
     """the chain a frame is read through for analysis (face reading, calm sides): fitted inside the cut's frame with black bars,
-    as the edit's clips are (reframe fill_mode black), then the clip's look"""
+    for analysis only (the edit draws its bars with the rules' fit, framing.fit_of), then the clip's look"""
     w, h = rules['frame']['width'], rules['frame']['height']
     chain = [f'scale={w}:{h}:force_original_aspect_ratio=decrease', f'pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black', 'setsar=1', 'format=yuv420p']
     return ','.join(chain + ([look] if look else []))
