@@ -283,6 +283,7 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
     wake,
     durableState,
     durableParityCapture: parity?.durable ? parity.capture : null,
+    parityCaptureOnly: parity?.durable === true && parity.side === "old" && parity.capture_only === true,
     // Any per-change comparison this run was given, durable or not: a mechanism that tells ranges refuses it at start
     // (mechanisms/row-changes.mjs), since a range carries no one change's key to compare.
     parityCapture: parity ? parity.capture : null,

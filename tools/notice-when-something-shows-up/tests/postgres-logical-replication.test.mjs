@@ -10,6 +10,9 @@ import { setTimeout as sleep } from "node:timers/promises";
 import test from "node:test";
 import { describeMechanism, watchForTransitions } from "../do-work/mechanisms/postgres-logical-replication.mjs";
 
+import { watchForTransitions as compareRows } from "../do-work/mechanisms/postgres-row-comparison.mjs";
+import { watchForTransitions as watchRanges } from "../do-work/mechanisms/row-changes.mjs";
+
 const own = { slot: "fixture_slot", publication: "fixture_publication", look_again_seconds: 1 };
 const system = { systemid: "123456789", timeline: 1, dbname: "fixture", xlogpos: "0/32" };
 const healthy = {
@@ -320,6 +323,18 @@ async function waitFor(check) {
   throw new Error("Timed out waiting for PostgreSQL replication feedback.");
 }
 
+test("row comparison refuses a routable or replay configuration before connecting", async () => {
+  const handlers = {
+    connect: assert.fail, kind: "something-changed", parityCaptureOnly: true,
+    durableParityCapture: "fixture", keepState: assert.fail,
+  };
+  for (const bad of [{ parityCaptureOnly: false }, { kind: "another-kind" }, { durableParityCapture: null }]) {
+    await assert.rejects(compareRows({}, { ...handlers, ...bad }), /durable, capture-only old side/);
+  }
+  await assert.rejects(compareRows({ from_the_start: true }, handlers), /forward-only checkpoint/);
+  await assert.rejects(compareRows({}, { ...handlers, state: { after: null, parity_capture: "other" } }), /belongs to another/);
+});
+
 test("pgoutput matches real legacy add/change/delete facts and replays a refused transaction", {
   skip: process.env.TEST_POSTGRES_LOGICAL !== "1",
   timeout: 60_000,
@@ -349,10 +364,14 @@ test("pgoutput matches real legacy add/change/delete facts and replays a refused
   await sql.query(`
     CREATE PUBLICATION fixture_publication;
     CREATE TABLE notes (id integer PRIMARY KEY, words text);
+    CREATE TABLE calendar_tasks (status text, details jsonb);
     CREATE TABLE row_changes (
       position bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
       txid xid8 DEFAULT pg_current_xact_id(), at timestamptz DEFAULT clock_timestamp(),
-      place text, change text, before jsonb, after jsonb, changed_by text DEFAULT current_user
+      place text, change text, before jsonb, after jsonb, changed_by text DEFAULT current_user,
+      table_name text GENERATED ALWAYS AS (place) STORED,
+      op text GENERATED ALWAYS AS (CASE change WHEN 'added' THEN 'INSERT' WHEN 'changed' THEN 'UPDATE' ELSE 'DELETE' END) STORED,
+      write_tag text DEFAULT 'fixture-tag'
     );
     CREATE FUNCTION legacy_capture() RETURNS trigger LANGUAGE plpgsql AS $f$
     BEGIN
@@ -362,6 +381,7 @@ test("pgoutput matches real legacy add/change/delete facts and replays a refused
       RETURN NULL;
     END $f$;
     CREATE TRIGGER legacy_capture AFTER INSERT OR UPDATE OR DELETE ON notes FOR EACH ROW EXECUTE FUNCTION legacy_capture();
+    CREATE TRIGGER legacy_capture AFTER INSERT ON calendar_tasks FOR EACH ROW EXECUTE FUNCTION legacy_capture();
     CREATE FUNCTION mirror_capture() RETURNS trigger LANGUAGE plpgsql AS $f$
     BEGIN
       PERFORM pg_logical_emit_message(true, 'row-change.v1', (
@@ -387,6 +407,29 @@ test("pgoutput matches real legacy add/change/delete facts and replays a refused
   await sql.query(grantSlot);
   await sql.query("COMMIT");
   await sql.query("INSERT INTO notes VALUES (1, 'before the watcher started')");
+  const { rows: [baseline] } = await sql.query("SELECT txid::text, position::text FROM row_changes");
+  const connect = async () => {
+    const client = cluster.getPgClient(system.dbname, "127.0.0.1");
+    await client.connect();
+    return client;
+  };
+  const capture = "fixture-compare-only";
+  let kept;
+  const oldHandlers = {
+    connect, connection: "fixture", kind: "something-changed", parityCaptureOnly: true,
+    durableParityCapture: capture, keepState: assert.fail,
+  };
+
+
+  const initialized = new AbortController();
+  await compareRows({}, {
+    ...oldHandlers, signal: initialized.signal, onTransition: assert.fail,
+    keepState(state) {
+      kept = state;
+      initialized.abort();
+    },
+  });
+  assert.deepEqual(kept, { after: baseline, parity_capture: capture });
   const connection = `postgres://fixture_stream:fixture@127.0.0.1:${port}/fixture`;
   const slotPlace = async () => (await sql.query(
     "SELECT confirmed_flush_lsn::text AS lsn FROM pg_replication_slots WHERE slot_name = 'fixture_slot'",
@@ -412,12 +455,17 @@ test("pgoutput matches real legacy add/change/delete facts and replays a refused
     UPDATE notes SET words='changed' WHERE id=3;
     SET LOCAL ROLE fixture_deleter;
     DELETE FROM notes WHERE id=3;
+    RESET ROLE;
+    INSERT INTO calendar_tasks VALUES ('To do', '{"told_as":null}');
     COMMIT;
   `);
-  const { rows: [{ lsn: end }] } = await sql.query("SELECT pg_current_wal_flush_lsn()::text AS lsn");
   await stopped;
   assert.equal(first.length, 2);
-  assert.notEqual(await slotPlace(), end);
+  const refusedCommit = first[1].state.logical_replication.pending.commit_lsn;
+  const { rows: [{ acknowledged: advancedBeforeRetry }] } = await sql.query(
+    "SELECT $1::pg_lsn >= $2::pg_lsn AS acknowledged", [await slotPlace(), refusedCommit],
+  );
+  assert.equal(advancedBeforeRetry, false);
   const abort = new AbortController();
   const second = [];
   const startAt = state.logical_replication.started_at;
@@ -428,7 +476,7 @@ test("pgoutput matches real legacy add/change/delete facts and replays a refused
   });
   try {
     await waitFor(async () => {
-      const { rows: [{ acknowledged }] } = await sql.query("SELECT $1::pg_lsn >= $2::pg_lsn AS acknowledged", [await slotPlace(), end]);
+      const { rows: [{ acknowledged }] } = await sql.query("SELECT $1::pg_lsn >= $2::pg_lsn AS acknowledged", [await slotPlace(), refusedCommit]);
       return acknowledged;
     });
   } finally {
@@ -438,12 +486,57 @@ test("pgoutput matches real legacy add/change/delete facts and replays a refused
   const { rows } = await sql.query(`SELECT txid::text, position::text, place, change, at, before, after, changed_by
     FROM row_changes WHERE position > 1 ORDER BY position`);
   assert.deepEqual(second[0], first[1], "the refused change is retried with the same event key");
-  assert.equal(second.length, 2, "the first completed delivery is not sent again");
-  assert.deepEqual(second.map(({ detail }) => detail.by), ["fixture_writer", "fixture_deleter"]);
+  assert.equal(second.length, 3, "the first completed delivery is not sent again");
+  assert.deepEqual(second.map(({ detail }) => detail.by), ["fixture_writer", "fixture_deleter", "fixture"]);
   const accepted = [first[0], ...second];
   assert.deepEqual(accepted.map(({ detail }) => detail), rows.map((row) => ({
     where: system.dbname, place: row.place, change: row.change, at: row.at.toISOString(),
     key: `${system.dbname}:${row.txid}:${row.position}`,
     before: row.before && JSON.stringify(row.before), after: row.after && JSON.stringify(row.after), by: row.changed_by,
   })));
+
+  const oldSeen = [];
+  const stopOld = new AbortController();
+  await compareRows({}, {
+    ...oldHandlers, state: kept, signal: stopOld.signal,
+    onTransition(event) {
+      oldSeen.push(event);
+      if (oldSeen.length === 2) {
+        stopOld.abort();
+        return false;
+      }
+      kept = event.state;
+    },
+  });
+  assert.deepEqual(kept.after, { txid: rows[0].txid, position: rows[0].position });
+  const restart = new AbortController();
+  await compareRows({}, {
+    ...oldHandlers, state: kept, signal: restart.signal,
+    onTransition(event) {
+      oldSeen.push(event);
+      if (oldSeen.length === 5) restart.abort();
+    },
+  });
+  assert.deepEqual(oldSeen[1], oldSeen[2], "a refused legacy change is retried with the same event key and checkpoint");
+  const content = ({ state, ...event }) => event;
+  assert.deepEqual([oldSeen[0], ...oldSeen.slice(2)].map(content), accepted.map(content));
+  assert.equal(oldSeen.at(-1).filter_delivery, true, "an unfinished reply is kept as a filtered receipt");
+  assert.ok(oldSeen.every(event => event.write_tag === "fixture-tag"));
+
+  const live = new AbortController();
+  const liveRanges = [];
+  await watchRanges({}, {
+    connect, connection: "fixture", credentialName: "fixture-connection", state: { after: baseline },
+    signal: live.signal,
+    onTransition(range) {
+      liveRanges.push(range);
+      live.abort();
+    },
+  });
+  assert.equal(liveRanges.length, 1);
+  assert.deepEqual(liveRanges[0].detail, {
+    where: system.dbname, after: `${baseline.txid}:${baseline.position}`,
+    through: `${rows.at(-1).txid}:${rows.at(-1).position}`, count: "4",
+    changes_in: "row_changes", read_with: "fixture-connection",
+  });
 });
