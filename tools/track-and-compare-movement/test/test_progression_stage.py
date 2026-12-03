@@ -175,6 +175,22 @@ class ProgressionStage(unittest.TestCase):
         self.assertEqual(got["swings"], 2)                            # 3 swings and the slowed newest last 12.5 s; 2 last 10 s
         self.assertEqual(got["dates"], ["2023-11-04", "2026-09-10"])
 
+    def test_too_few_qualifying_dates_to_meet_the_minimum_never_render(self):
+        p = {**self.job["progression"], "seconds": [30, 50]}
+        with self.assertRaisesRegex(ValueError, "outside 30–50 s"):
+            m.progression({**self.job, "progression": p})
+        self.assertIsNone(self.caption_in)
+        self.assertIsNone(self.rendered)
+
+    def test_named_swings_still_obey_the_maximum(self):
+        p = {**self.job["progression"], "seconds": [1, 4],
+             "reference": {"identity": REF_B["identity"], "window": 2},
+             "targets": [{"identity": TARGETS[2]["identity"]}, {"identity": TARGETS[0]["identity"]}]}
+        with self.assertRaisesRegex(ValueError, "outside 1–4 s"):
+            m.progression({**self.job, "progression": p})
+        self.assertIsNone(self.caption_in)
+        self.assertIsNone(self.rendered)
+
     def test_a_named_reference_and_targets_play_in_the_order_given(self):
         p = {**self.job["progression"], "reference": {"identity": REF_B["identity"], "window": 2},
              "targets": [{"identity": TARGETS[2]["identity"]}, {"identity": TARGETS[0]["identity"]}]}

@@ -1129,8 +1129,7 @@ def progression(job):
       "targets": [{"key" | "identity", "window"}]   optional, in play order; else per date its pair closest to the
                                                     reference (lowest motion_dist) whose sync holds and whose cells
                                                     hold the whole movement (render's framing rule), spread over time
-      "count": 12, "seconds": [30, 50]              how many swings, and the length the video must fit: fewer or more
-                                                    swings until it does
+      "count": 12, "seconds": [30, 50]              how many swings to aim for, and the required length of the edit
       "slow_last": {"speed": 0.5, "smooth": true}   optional: the newest swing once more, slowed
       "label": {"format": "%b %Y", "style": <caption style id | row>, "letters": {"edge": "top", "at": 0.5},
                 "fontsdir": "/a/folder"}            the date text, its caption style and where its letters sit
@@ -1268,6 +1267,12 @@ def progression(job):
                       "from_s": round(starts / fps, 3), "to_s": round(at_frame / fps, 3), "contact_s": round(contact, 3),
                       "max_phase_error_frames": item["steps"]["sync"].get("max_phase_error_frames"),
                       "contact": item["steps"]["contact"]})
+    seconds = at_frame / fps
+    if p.get("seconds"):
+        least, most = map(float, p["seconds"])
+        if not least <= seconds <= most:
+            raise ValueError(f"progression runs {seconds:.3f} s with {len(shown)} selected swings, outside {least:g}–{most:g} s")
+
     hold_reference_crop(segments, read(kp_of(job, "references", swing[0]))["video"], width, height, layout)
     out = os.path.join(job["work"], "progression", name + ".mp4")
     fonts = {"fontsdir": label["fontsdir"]} if label.get("fontsdir") else {}
@@ -1289,7 +1294,7 @@ def progression(job):
             os.remove(out)
         raise
     r = R[swing[0]]
-    made = {"file": out, "edit": out[:-4] + ".edit.json", "size": [width, height], "seconds": round(at_frame / fps, 3),
+    made = {"file": out, "edit": out[:-4] + ".edit.json", "size": [width, height], "seconds": round(seconds, 3),
             "reference": {"key": swing[0], "window": swing[1], "name": r.get("name"), "identity": r.get("identity")},
             "swings": shown, "labels": caption["result"]["lines"], "dropped": dropped, "references_tried": tried}
     with open(out[:-4] + ".json", "w") as f:
