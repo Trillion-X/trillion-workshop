@@ -19,8 +19,7 @@
 // - When the call carried no code, the screens to try come in the order the page's own words give (`order`): each a
 //   request the words name, run as the person. The first that answers code is run. When none does, the answer's own
 //   text is shown as text.
-// - A screen whose maker is not one the words call the person's own (`mine`) gets a `run` that first shows the call
-//   and waits for a press. It is a different function, not a flag the code could change.
+// - A shared screen runs in the opaque screen surface. Only this page holds the account bridge and the consent control.
 // - A screen the call carried is kept, once per distinct code (its BLAKE3), through the words' `keep` request; so is one a
 //   request marked `keep_what_it_wrote` answered.
 // - A request of the page's own that is refused (keeping a screen, reading a kept one) says so above the screen, in the
@@ -34,12 +33,15 @@
 
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
+import { connectModuleSurface, moduleSurfaceDocument, MOST_PENDING_REQUESTS } from '../isolated-module-surface/module-surface-document.mjs';
 
 /** Starts the page. `app` is the AI app's bridge (ai-app-bridge.mjs connectToAiApp), `words` the page's own words. */
 export function runScreens(win, { connect, words = {} }) {
   const doc = win.document;
   const host = doc.getElementById(words.host ?? 'screen');
   let code = null, ran = null, wanted = null, call = null, answer = null, text = '', madeBy = null, tried = false;
+  let shared = null;
+  const css = Array.from(doc.head.querySelectorAll('style'), style => style.textContent).join('\n');
   const hearers = new Set();
   const app = connect({ onToolInput, onToolResult, content: host });
   // The screen scrolls inside the frame the app gives it, which may be shorter than it asked for (ChatGPT keeps an inline
@@ -63,7 +65,11 @@ export function runScreens(win, { connect, words = {} }) {
   // The app's theme, as it says it (`theme` in its host context): the page and the code drawn in it follow it, so default
   // text is never dark on a dark app. Until it says, the device's own preference.
   doc.documentElement.style.colorScheme = 'light dark';
-  app.onPlacement?.(context => { if (context?.theme === 'light' || context?.theme === 'dark') doc.documentElement.style.colorScheme = context.theme; });
+  app.onPlacement?.(context => {
+    if (context?.theme !== 'light' && context?.theme !== 'dark') return;
+    doc.documentElement.style.colorScheme = context.theme;
+    updateShared({ scheme: context.theme });
+  });
   const requestKey = () => bytesToHex(win.crypto.getRandomValues(new Uint8Array(16)));
   // The door's one tool, by the name the owner's words give (`run_tool`).
   const send = (method, input) => app.callTool(words.run_tool ?? 'do_one_thing_in_my_account', { method, request_key: requestKey(), input: input ?? {} });
@@ -73,22 +79,19 @@ export function runScreens(win, { connect, words = {} }) {
   const at = (value, pointer = '') => pointer.split('/').slice(1).reduce((here, step) => here?.[step], value);
   const forOperation = () => call ? [call.method ?? call.operation, call.input?.tool ?? ''].join(' ').trim() : '';
 
-  function apiFor(maker) {
-    const own = (words.mine ?? []).includes(maker);
-    const allowed = own ? send : (method, input) => ask(method).then(() => send(method, input));
+  function refused(error) {
+    say(`${words.refused ?? 'This did not work:'} ${error?.message ?? error}`);
+    throw error;
+  }
+
+  function ownApi() {
     // What the door refuses is said where the person looks, and still rejects for the code to handle.
-    const run = (method, input) => allowed(method, input).catch(error => {
-      say(`${words.refused ?? 'This did not work:'} ${error?.message ?? error}`);
-      throw error;
-    });
+    const run = (method, input) => send(method, input).catch(refused);
     return {
       get answer() { return answer; },
       onAnswer(hear) { hearers.add(hear); if (answer !== null) hear(answer); return () => hearers.delete(hear); },
       run,
-      // Says words in the conversation as the person, so the AI hears what was picked and goes on from it. A screen not
-      // the person's own shows the words and waits for a press first.
-      tell: text => (own ? Promise.resolve() : ask(`${words.tells ?? 'say in the chat:'} "${text}"`)).then(() => app.sendMessage(String(text)))
-        .catch(error => { say(`${words.refused ?? 'This did not work:'} ${error?.message ?? error}`); throw error; }),
+      tell: text => Promise.resolve().then(() => app.sendMessage(String(text))).catch(refused),
       size: () => app.reportSize(),
     };
   }
@@ -108,17 +111,102 @@ export function runScreens(win, { connect, words = {} }) {
     return line;
   }
 
-  // A call a screen not the person's own wants to make, and the press that lets it.
-  const ask = what => new Promise(resolve => say(`${words.asks ?? 'This screen wants to run'} ${what}.`, words.allow ?? 'Allow', resolve));
+  const screenInput = () => ({ html: code, whole: call?.whole === true });
+
+  function updateShared(surfaceInput) {
+    if (shared?.connected) shared.port.postMessage({ type: 'update', id: 'screen', surfaceInput });
+  }
+
+  function closeShared() {
+    if (!shared) return;
+    const surface = shared;
+    shared = null;
+    for (const line of surface.approvals.values()) line.remove();
+    surface.problem?.remove();
+    surface.port.close();
+    surface.transfer?.close();
+    surface.frame.remove();
+  }
+
+  function sharedRequest(surface, request) {
+    const { id, type, name, input, text } = request;
+    const { approvals, port } = surface;
+    if (typeof id !== 'string' || approvals.has(id) || approvals.size >= MOST_PENDING_REQUESTS) return;
+    const respond = result => {
+      if (shared === surface) port.postMessage({ type: 'response', id, ...result });
+    };
+    let describe, perform;
+    try {
+      if (type === 'call' && typeof name === 'string' && name.trim()) {
+        const serialized = JSON.stringify(input ?? {});
+        const approvedInput = JSON.parse(serialized);
+        describe = `${name} ${serialized}`;
+        perform = () => send(name, approvedInput);
+      } else if (type === 'tell' && typeof text === 'string') {
+        describe = `${words.tells ?? 'say in the chat:'} ${JSON.stringify(text)}`;
+        perform = () => app.sendMessage(text);
+      } else throw new Error('This screen sent a request that could not be read.');
+    } catch (error) {
+      return respond({ ok: false, message: error.message });
+    }
+    const line = say(`${words.asks ?? 'This screen wants to run'} ${describe}.`, words.allow ?? 'Allow', async () => {
+      if (shared !== surface || !approvals.delete(id)) return;
+      try { respond({ ok: true, value: await perform() }); }
+      catch (error) {
+        if (shared !== surface) return;
+        const message = error?.message ?? String(error);
+        say(`${words.refused ?? 'This did not work:'} ${message}`);
+        respond({ ok: false, message });
+      }
+    });
+    approvals.set(id, line);
+  }
+
+  function mountShared() {
+    const frame = doc.createElement('iframe');
+    frame.title = words.title ?? 'Screen';
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.referrerPolicy = 'no-referrer';
+    Object.assign(frame.style, { display: 'block', width: '100%', height: `${Math.max(1, win.innerHeight)}px`, border: '0' });
+    frame.srcdoc = moduleSurfaceDocument({
+      nonce: requestKey(),
+      inline: { apiName: words.api_name ?? 'door', css },
+    });
+    const { port1, port2 } = new win.MessageChannel();
+    const surface = { frame, port: port1, transfer: port2, connected: false, whole: false, approvals: new Map(), problem: null };
+    shared = surface;
+    port1.onmessage = ({ data }) => {
+      if (shared !== surface || !data) return;
+      if (data.type === 'call' || data.type === 'tell') sharedRequest(surface, data);
+      else if (data.type === 'size' && Number.isSafeInteger(data.height) && data.height > 0) frame.style.height = `${data.height}px`;
+      else if (data.type === 'failure' && !surface.problem) {
+        surface.problem = screenError(typeof data.message === 'string' && data.message || 'This screen could not open.');
+      }
+    };
+    frame.addEventListener('load', () => {
+      if (shared !== surface) return;
+      const surfaceInput = { ...screenInput(), answer, scheme: doc.documentElement.style.colorScheme };
+      connectModuleSurface(frame, surfaceInput, port2);
+      surface.transfer = null;
+      surface.connected = true;
+    }, { once: true });
+    host.replaceChildren(frame);
+  }
 
   function paint() {
     wanted = null;
     if (code === null) return;
     if (ran === code) return;
+    if (!(words.mine ?? []).includes(madeBy)) {
+      if (!shared) mountShared();
+      else updateShared(screenInput());
+      if (call?.whole) { ran = code; shared.whole = true; }
+      return;
+    }
     host.innerHTML = code;
     if (call?.whole) {
       ran = code;
-      win[words.api_name ?? 'door'] = apiFor(madeBy);
+      win[words.api_name ?? 'door'] = ownApi();
       for (const old of host.querySelectorAll('script')) {
         const fresh = doc.createElement('script');
         for (const { name, value } of old.attributes) fresh.setAttribute(name, value);
@@ -131,6 +219,10 @@ export function runScreens(win, { connect, words = {} }) {
   const soon = () => { if (wanted === null) wanted = win.requestAnimationFrame(paint); };
 
   function show(newCode, maker) {
+    if (maker !== madeBy || (shared?.whole && newCode !== code)) {
+      closeShared();
+      if (maker !== madeBy) ran = null;
+    }
     code = newCode;
     madeBy = maker;
     soon();
@@ -147,6 +239,7 @@ export function runScreens(win, { connect, words = {} }) {
   function setAnswer(next) {
     answer = next ?? null;
     for (const hear of hearers) hear(answer);
+    updateShared({ answer });
   }
 
   async function onToolResult(result) {
@@ -195,9 +288,16 @@ export function runScreens(win, { connect, words = {} }) {
     }
   }
 
-  win.addEventListener('error', event => say(event.message, words.fix ?? 'Fix', () => {
-    const broken = code; code = null; ran = null; tryInOrder(`${event.message}\n\n${broken}`);
-  }));
+  function screenError(message) {
+    return say(message, words.fix ?? 'Fix', () => {
+      const broken = code;
+      closeShared();
+      code = null;
+      ran = null;
+      tryInOrder(`${message}\n\n${broken}`);
+    });
+  }
+  win.addEventListener('error', event => screenError(event.message));
 
   // Opened as a page (an answer's link, outside any app), the answer comes in the address's fragment, under the name the
   // words give (`fragment_answer`), as base64url JSON. With no app there is nothing to ask, so the answer is shown as text.

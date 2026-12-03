@@ -8,6 +8,13 @@ const attr = value => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;
 // The most calls and media leases one saved screen may have waiting at once.
 export const MOST_PENDING_REQUESTS = 32;
 
+const surfaceInit = 'trillion-module-surface:init';
+
+/** Transfer the request port from a host to the document's existing relay. */
+export function connectModuleSurface(frame, surfaceInput, port) {
+  frame.contentWindow.postMessage({ type: surfaceInit, surfaceInput }, '*', [port]);
+}
+
 /** Keep only the page's named look attributes and bounded, plain custom properties. */
 export function checkedLook(look) {
   if (!look || typeof look !== 'object' || Array.isArray(look)) return null;
@@ -27,19 +34,64 @@ export function checkedLook(look) {
   return { attributes, variables };
 }
 
-export function moduleSurfaceDocument({ moduleUrl, importMap, nonce, serviceOrigin, stylesheetUrl = null }) {
+function mountInlineScreen(element, { surfaceInput, host }, { apiName, css }) {
+  const doc = element.ownerDocument;
+  const win = doc.defaultView;
+  const style = doc.createElement('style');
+  style.textContent = css;
+  doc.head.append(style);
+  let answer = null;
+  let whole = false;
+  const hearers = new Set();
+  const receive = input => {
+    if (input.scheme) doc.documentElement.style.colorScheme = input.scheme;
+    if (Object.hasOwn(input, 'answer')) {
+      answer = input.answer ?? null;
+      for (const hear of hearers) hear(answer);
+    }
+    if (!whole && typeof input.html === 'string') draw(input.html, input.whole);
+  };
+  win[apiName] = {
+    get answer() { return answer; },
+    onAnswer(hear) { hearers.add(hear); if (answer !== null) hear(answer); return () => hearers.delete(hear); },
+    run: host.call,
+    tell: text => host.tell(String(text)),
+    size: host.size,
+  };
+  win.addEventListener('error', event => host.failure(event.message));
+
+  function draw(html, complete) {
+    const page = new win.DOMParser().parseFromString(html, 'text/html');
+    element.replaceChildren(...page.head.querySelectorAll('style, script'), ...page.body.childNodes);
+    if (!complete) return;
+    whole = true;
+    for (const old of element.querySelectorAll('script:not([src])')) {
+      const script = doc.createElement('script');
+      for (const { name, value } of old.attributes) script.setAttribute(name, value);
+      script.textContent = old.textContent;
+      old.replaceWith(script);
+    }
+  }
+
+  receive(surfaceInput);
+  return { update: ({ surfaceInput: input }) => receive(input) };
+}
+
+export function moduleSurfaceDocument({ moduleUrl, importMap, nonce, serviceOrigin, stylesheetUrl = null, inline = null }) {
   if (typeof nonce !== 'string' || !/^[A-Za-z0-9_-]{16,128}$/.test(nonce)) throw new Error('A screen could not open.');
-  const module = new URL(moduleUrl);
-  const origin = new URL(serviceOrigin).origin;
-  if (module.origin !== origin || !(module.pathname.startsWith('/workshop/modules/') || module.pathname.startsWith('/workspace/'))) throw new Error('A screen could not open.');
+  const module = inline ? null : new URL(moduleUrl);
+  const origin = inline ? null : new URL(serviceOrigin).origin;
+  if (module && (module.origin !== origin || !(module.pathname.startsWith('/workshop/modules/') || module.pathname.startsWith('/workspace/')))) throw new Error('A screen could not open.');
   const stylesheet = stylesheetUrl ? new URL(stylesheetUrl, origin) : null;
   if (stylesheet && (stylesheet.origin !== origin || !stylesheet.pathname.startsWith('/workspace/') || !stylesheet.pathname.endsWith('.css') || stylesheet.search || stylesheet.hash)) throw new Error('A screen could not open.');
-  const policy = [
+  // Inline screen scripts are part of the supplied document. No script URL or inline event handler is admitted.
+  const inlinePolicy = "default-src 'none'; script-src 'unsafe-inline'; script-src-attr 'none'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'";
+  const policy = inline ? inlinePolicy : [
     "default-src 'none'", `script-src 'nonce-${nonce}' ${origin}/workspace/ ${origin}/workshop/modules/`,
     `style-src 'unsafe-inline' ${origin}/workspace/`, `img-src data: blob: ${origin}/namespace/bytes/`, "connect-src 'none'", `font-src ${origin}/workspace/`,
     `media-src ${origin}/namespace/bytes/`, "frame-src 'none'", "form-action 'none'", "base-uri 'none'", "object-src 'none'",
   ].join('; ');
-  const imports = json(moduleSurfaceImportMap({ import_map: importMap }, origin));
+  const imports = json(inline ? { imports: {} } : moduleSurfaceImportMap({ import_map: importMap }, origin));
   const bootstrap = `(()=>{
     const host=document.getElementById('host');
     let port=null,dispose=null,update=null,surfaceInput={},callId=0,closed=false,inputVersion=0,observer=null;
@@ -47,6 +99,13 @@ export function moduleSurfaceDocument({ moduleUrl, importMap, nonce, serviceOrig
     const mountedReady=new Promise(resolve=>{resolveMounted=resolve;});
     const pending=new Map();
     const say=m=>port&&port.postMessage(m);
+    const inline=${json(inline)};
+    const mountInline=${inline ? `(${mountInlineScreen.toString()})` : 'null'};
+    let lastHeight=0;
+    const measure=()=>{
+      const height=Math.ceil(Math.max(host.getBoundingClientRect().bottom,host.scrollHeight));
+      if(height!==lastHeight){lastHeight=height;say({type:'size',height});}
+    };
     const checkedLook=(${checkedLook.toString()});
     const applyLook=given=>{
       const look=checkedLook(given);if(!look)return;
@@ -59,7 +118,7 @@ export function moduleSurfaceDocument({ moduleUrl, importMap, nonce, serviceOrig
       if(!sizes){sizes=document.createElement('style');sizes.id='look-type-sizes';document.head.append(sizes);}
       sizes.textContent=Object.keys(look.variables).filter(name=>/^--font-size-[a-z0-9-]+$/.test(name)).sort().map(name=>'[class~="text-[length:var('+name+')]"]{font-size:var('+name+')}').join(' ');
     };
-    const fail=()=>say({type:'failure'});
+    const fail=message=>say(message?{type:'failure',message}:{type:'failure'});
     const enqueueUpdate=(input,id)=>{
       updateQueue=updateQueue.catch(()=>{}).then(async()=>{
         await mountedReady;
@@ -71,7 +130,7 @@ export function moduleSurfaceDocument({ moduleUrl, importMap, nonce, serviceOrig
       return updateQueue;
     };
     window.addEventListener('message',async function start(e){
-      if(e.source!==parent||e.data?.type!=='trillion-module-surface:init'||e.ports.length!==1)return;
+      if(e.source!==parent||e.data?.type!==${json(surfaceInit)}||e.ports.length!==1)return;
       window.removeEventListener('message',start);
       port=e.ports[0];
       surfaceInput=e.data.surfaceInput&&typeof e.data.surfaceInput==='object'?e.data.surfaceInput:{};
@@ -96,7 +155,7 @@ export function moduleSurfaceDocument({ moduleUrl, importMap, nonce, serviceOrig
             error.task=Object.freeze({task_id:value.task_id,request_key:value.request_key,state:value.state,...(effects.has(value.effect_state)?{effect_state:value.effect_state}:{})});
             p.reject(error);return;
           }
-          p.reject(new Error('This request could not be completed.'));
+          p.reject(new Error(inline && m.message || 'This request could not be completed.'));
         }else if(m.type==='look'){
           applyLook(m.look);
         }else if(m.type==='update'){
@@ -111,26 +170,20 @@ export function moduleSurfaceDocument({ moduleUrl, importMap, nonce, serviceOrig
       };
       port.start?.();
       try{
-        const mod=await import(${json(module.href)});
-        if(typeof mod.mount!=='function')throw new Error();
-        const api={call:(name,input={})=>new Promise((resolve,reject)=>{
+        const request=(type,fields)=>new Promise((resolve,reject)=>{
           if(pending.size>=${MOST_PENDING_REQUESTS})return reject(new Error('This screen has too many requests waiting.'));
-          const id=String(++callId);pending.set(id,{resolve,reject});say({type:'call',id,name,input});
-        }),mediaUrl:identity=>new Promise((resolve,reject)=>{
-          if(pending.size>=${MOST_PENDING_REQUESTS})return reject(new Error('This screen has too many requests waiting.'));
-          const id=String(++callId);pending.set(id,{resolve,reject});say({type:'media',id,identity});
-        })};
-        const mounted=await mod.mount(host,{surfaceInput,host:api});
+          const id=String(++callId);pending.set(id,{resolve,reject});
+          try{say({type,id,...fields});}catch(error){pending.delete(id);reject(error);}
+        });
+        const api={call:(name,input={})=>request('call',{name,input}),mediaUrl:identity=>request('media',{identity})};
+        const mounted=inline
+          ? mountInline(host,{surfaceInput,host:{call:api.call,tell:text=>request('tell',{text}),size:measure,failure:fail}},inline)
+          : await (await import(${json(module?.href ?? '')})).mount(host,{surfaceInput,host:api});
         dispose=typeof mounted==='function'?mounted:mounted?.unmount||null;
         update=typeof mounted==='function'?mounted.update:mounted?.update;
         resolveMounted();
         if(closed){await dispose?.();return;}
         if(initialUpdateId)say({type:'update-accepted',id:initialUpdateId});
-        let lastHeight=0;
-        const measure=()=>{
-          const height=Math.ceil(Math.max(host.getBoundingClientRect().bottom,host.scrollHeight));
-          if(height!==lastHeight){lastHeight=height;say({type:'size',height});}
-        };
         observer=new ResizeObserver(measure);observer.observe(host);measure();say({type:'ready'});
       }catch{resolveMounted();fail();}
     },{once:false});
@@ -139,7 +192,8 @@ export function moduleSurfaceDocument({ moduleUrl, importMap, nonce, serviceOrig
   // A script-only sandbox still permits its own navigation. This trusted outer frame restricts its child to
   // about: documents, so a generated screen cannot put a granted private value in an outbound navigation URL.
   // Separate opaque origins also keep the screen from editing this policy or touching its parent document.
-  const outerPolicy = `default-src 'none'; frame-src about:; script-src 'nonce-${nonce}' ${origin}/workspace/ ${origin}/workshop/modules/; style-src 'unsafe-inline' ${origin}/workspace/; img-src data: blob: ${origin}/namespace/bytes/; media-src ${origin}/namespace/bytes/; font-src ${origin}/workspace/; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'`;
-  const relay = `window.addEventListener('message',function init(e){if(e.source!==parent||e.data?.type!=='trillion-module-surface:init'||e.ports.length!==1)return;window.removeEventListener('message',init);document.getElementById('screen').contentWindow.postMessage(e.data,'*',e.ports);});`;
+  const outerPolicy = inline ? inlinePolicy.replace("frame-src 'none'", 'frame-src about:')
+    : `default-src 'none'; frame-src about:; script-src 'nonce-${nonce}' ${origin}/workspace/ ${origin}/workshop/modules/; style-src 'unsafe-inline' ${origin}/workspace/; img-src data: blob: ${origin}/namespace/bytes/; media-src ${origin}/namespace/bytes/; font-src ${origin}/workspace/; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'`;
+  const relay = `window.addEventListener('message',function init(e){if(e.source!==parent||e.data?.type!==${json(surfaceInit)}||e.ports.length!==1)return;window.removeEventListener('message',init);document.getElementById('screen').contentWindow.postMessage(e.data,'*',e.ports);});`;
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${attr(outerPolicy)}"><title>Tool screen</title></head><body style="margin:0"><iframe id="screen" title="Tool screen" sandbox="allow-scripts" srcdoc="${attr(inner)}" style="display:block;width:100%;height:100vh;border:0"></iframe><script nonce="${nonce}">${relay}</script></body></html>`;
 }

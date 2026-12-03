@@ -125,22 +125,78 @@ test('a call with no code opens the kept screen; with none kept, the answer is t
   } finally { await browser.close(); }
 });
 
-test('a screen someone else made asks before it acts, and a thrown script says so with a fix', async () => {
+const sharedScreen = '<button id="read">Read dinner</button><p id="result"></p><script>document.getElementById("read").onclick = async () => { const reply = await door.run("records:read", { id: "dinner:1", fields: ["name"] }); document.getElementById("result").textContent = reply.name; };</script>';
+const reads = async app => (await app.calls()).filter(call => call.arguments.method === 'records:read');
+
+test('shared HTML paints inert prefixes and runs its inline head and body scripts once when whole', async () => {
   const browser = await chromium.launch();
   try {
-    const shared = await app(browser, words, params => params.arguments.input.sql
-      ? { structuredContent: { rows: [{ code: '<button id="b">Go</button><script>document.getElementById("b").onclick = () => door.run("x:delete", {});</script>', made_by: 'shared:someone' }] }, content: [] }
-      : { structuredContent: { done: true }, content: [] });
-    await shared.say('ui/notifications/tool-input', { arguments: callArgs });
-    await shared.say('ui/notifications/tool-result', { structuredContent: {}, content: [] });
-    await shared.tab.waitForTimeout(200);
-    await shared.frame().click('#b');
-    await shared.tab.waitForTimeout(100);
-    assert.equal((await shared.calls()).filter(call => call.arguments.method === 'x:delete').length, 0, 'nothing ran before the press');
-    assert.match(await shared.frame().textContent('body'), /wants to run x:delete/);
-    await shared.frame().click('text=Allow');
-    await shared.tab.waitForTimeout(100);
-    assert.equal((await shared.calls()).filter(call => call.arguments.method === 'x:delete').length, 1);
+    const shared = await app(browser, { ...words, chat_maker: 'shared:chat' });
+    const prefix = '<!doctype html><html><head><script>window.dinnerLabel = "Rice";</script></head><body><p id="preview">First part</p>';
+    const child = shared.frame().frameLocator('#screen iframe').frameLocator('iframe#screen');
+    await shared.say('ui/notifications/tool-input-partial', { arguments: { ...callArgs, screen: prefix } });
+    await child.getByText('First part', { exact: true }).waitFor();
+    assert.equal(await child.locator('#preview').evaluate(node => node.ownerDocument.defaultView.dinnerLabel), undefined);
+    await shared.say('ui/notifications/tool-input-partial', { arguments: { ...callArgs, screen: prefix + '<p id="second">Still typing</p>' } });
+    await child.getByText('Still typing', { exact: true }).waitFor();
+    const full = prefix + '<p id="result"></p><script>document.getElementById("result").textContent += window.dinnerLabel;</script></body></html>';
+    await shared.say('ui/notifications/tool-input', { arguments: { ...callArgs, screen: full } });
+    await child.getByText('Rice', { exact: true }).waitFor();
+    await shared.say('ui/notifications/tool-input', { arguments: { ...callArgs, screen: full } });
+    assert.equal(await child.locator('#result').textContent(), 'Rice');
+    assert.deepEqual(shared.errors, []);
+  } finally { await browser.close(); }
+});
+
+async function openShared(browser, ownerWords = words) {
+  const shared = await app(browser, ownerWords, params => params.arguments.input.sql
+    ? { structuredContent: { rows: [{ code: sharedScreen, made_by: 'shared:someone' }] }, content: [] }
+    : { structuredContent: { name: 'Rice' }, content: [] });
+  await shared.say('ui/notifications/tool-input', { arguments: callArgs });
+  await shared.say('ui/notifications/tool-result', { structuredContent: {}, content: [] });
+  const runner = shared.frame();
+  const child = runner.frameLocator('#screen iframe').frameLocator('iframe#screen');
+  await child.getByRole('button', { name: 'Read dinner' }).click();
+  const approval = runner.getByRole('button', { name: 'Allow', exact: true });
+  await approval.waitFor();
+  return { shared, runner, child, approval };
+}
+
+test('shared content needs consent from its host for the exact read and receives the result', async () => {
+  const browser = await chromium.launch();
+  try {
+    const { shared, runner, child, approval } = await openShared(browser, { ...words, css: ':root{--bg-primary:rgb(1, 2, 3)}' });
+    assert.deepEqual(await reads(shared), []);
+    assert.equal(await child.getByRole('button', { name: 'Allow', exact: true }).count(), 0);
+    assert.equal(await child.locator('body').evaluate(body => getComputedStyle(body).backgroundColor), 'rgb(1, 2, 3)');
+    assert.ok((await runner.textContent('body')).includes('This screen wants to run records:read {"id":"dinner:1","fields":["name"]}.'));
+    await approval.click();
+    await child.getByText('Rice', { exact: true }).waitFor();
+    const [call, extra] = await reads(shared);
+    assert.equal(extra, undefined);
+    assert.equal(call.name, RUN);
+    assert.deepEqual(call.arguments.input, { id: 'dinner:1', fields: ['name'] });
+    assert.match(call.arguments.request_key, /^[0-9a-f]{32}$/);
+    assert.equal(await approval.count(), 0);
+    assert.deepEqual(shared.errors, []);
+  } finally { await browser.close(); }
+});
+
+test('replacing a shared screen cancels its pending read and an owned screen still paints directly', async () => {
+  const browser = await chromium.launch();
+  try {
+    const { shared, runner, approval } = await openShared(browser);
+    await shared.say('ui/notifications/tool-input', { arguments: { ...callArgs, screen: '<p id="replacement">New screen</p>' } });
+    await runner.locator('#replacement').waitFor();
+    await approval.waitFor({ state: 'detached' });
+    assert.equal(await runner.locator('#screen iframe').count(), 0);
+    assert.deepEqual(await reads(shared), []);
+  } finally { await browser.close(); }
+});
+
+test('a thrown script says so with a fix', async () => {
+  const browser = await chromium.launch();
+  try {
     const broken = await app(browser, words);
     await broken.say('ui/notifications/tool-input', { arguments: { ...callArgs, screen: '<script>nothere()</script>' } });
     await broken.tab.waitForTimeout(150);
