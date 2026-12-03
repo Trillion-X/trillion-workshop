@@ -105,6 +105,91 @@ def draw_detail(source, chain, times, boxes, frame, band_from, perceptual=False)
 
 DETAIL = draw_detail
 
+# A fill that is softer than the floor when lanczos enlarges it may be drawn by an upscaling model instead (the rule's
+# detail.upscale: the model's row and its settings). That runs off the cut's path (media-composition upscale-a-window.py): the cut
+# uses a made clip only when its fact upscaled_window is kept and its measures pass, else it takes the next layout and lists the
+# window in work/upscale-wanted.json, so no cut waits on the model.
+UPSCALED = 'upscaled_window'
+UPSCALER = Path(__file__).resolve().parents[2] / 'media-composition' / 'do-work' / 'upscale-a-window.py'
+
+
+def stream_urls(req, identities):
+    import streams
+    return streams.urls_for(req, identities)
+
+
+URLS = stream_urls
+
+
+def upscaler_of(rule, req, rules):
+    """{settings, limits, start, device} of the rule's detail.upscale, its model named by the identity its row holds now; None
+    without it, or (said, never refused: the cut does not need it) when the row cannot be read"""
+    up = (rule.get('detail') or {}).get('upscale')
+    if not up:
+        return None
+    ref = files_road.as_reference(up.get('model'))
+    try:
+        if isinstance(ref, dict) and 'row' in ref:
+            identity = files_road.row_file((req.get('files_stream') or {}).get('shell'), ref['row'], ref.get('owner'))['identity']
+        elif isinstance(ref, dict) and str(ref.get('identity', '')).startswith('1f:'):
+            identity = ref['identity']
+        else:
+            raise ValueError('detail.upscale.model must be a kept row {"row", "owner"} or {"identity", "name"}')
+        if not isinstance(up.get('encode'), list) or '-c:v' not in up['encode']:
+            raise ValueError('detail.upscale.encode must be a list of ffmpeg output words naming -c:v')
+    except (ValueError, RuntimeError) as e:
+        print(f'framing: no upscaled fills this build ({e})', file=sys.stderr)
+        return None
+    frame = rules['frame']
+    settings = {'model': ref, 'model_identity': identity, 'scale': int(up.get('scale', 2)), 'dtype': up.get('dtype', 'float16'),
+                'scaler': up.get('scaler') or (rules.get('encode') or {}).get('scaler') or 'lanczos', 'encode': up['encode'],
+                'frame': [frame['width'], frame['height']]}
+    return {'settings': settings, 'limits': {k: up[k] for k in ('invented_share_max', 'invented_tile_max_px') if k in up},
+            'start': up.get('start'), 'device': up.get('device')}
+
+
+def upscale_window(c, candidate, size, frame, rules, ident):
+    """what upscale-a-window.py is asked for this clip drawn by this candidate: the window's crops at the recording's size (even
+    sides), the rate the cut shows it at, the samples the candidate was judged on, and the part its fact is kept under"""
+    parts, (w, h) = _window(placed(c, candidate, size, frame), size)
+    w2, h2 = w // 2 * 2, h // 2 * 2
+    if (w2, h2) != (w, h):
+        parts.append(f'crop={w2}:{h2}:0:0')
+    a, b = float(c['in']), float(c['out'])
+    rate = rules['frame'].get('fps') or [30, 1]
+    n, d = rate if isinstance(rate, (list, tuple)) else (float(rate), 1)
+    fps = round(float(c['frames']) / (b - a), 4) if c.get('frames') and b > a else round(float(n) / float(d), 4)
+    crop = ','.join(parts)
+    samples = [{'t': s['at_in_clip'], 'box': s['box']} for s in (candidate.get('detail') or {}).get('samples') or []]
+    return {'identity': ident.get(c['source']), 'part': f"{part_of(a, b - a)}/{Kept.short({'crop': crop, 'fps': fps})}", 'in': a, 'out': b,
+            'fps': fps, 'crop': crop, 'size': [w2, h2], 'samples': samples, 'look': c.get('grade') or ''}
+
+
+def placed_upscaled(c, candidate, value, frame):
+    """the clip read from its made upscaled clip (the window at the frame's size from second 0): no crop, a cover at the frame"""
+    out = {k: v for k, v in c.items() if k not in ('crop_rect', 'reframe')}
+    out.update({'source': f"upscaled:{value['identity']}", 'in': 0.0, 'out': round(float(value['seconds']), 4),
+                'reframe': {'aspect_w': frame['width'], 'aspect_h': frame['height']}})
+    out['framing'] = {'layout': candidate['layout'], 'zoom': candidate.get('zoom'),
+                      'upscaled': {'identity': value['identity'], 'name': value.get('name'), 'from': [c.get('in'), c.get('out')]}}
+    return out
+
+
+def ask_upscales(wanted, up, rule, req, work):
+    """write work/upscale-wanted.json (the request upscale-a-window.py reads) and start it apart from this build when the rule's
+    upscale.start is 'background'; (path, process id or None)"""
+    ask = {'windows': wanted, 'frame': dict(zip(('width', 'height'), up['settings']['frame'])), 'settings': up['settings'],
+           'device': up.get('device'), 'detail': {k: v for k, v in {**rule['detail'], **up['limits']}.items() if k != 'upscale'},
+           'facts': facts_of(req), 'files_stream': req.get('files_stream'), 'work': str(work / 'upscaled')}
+    path = work / 'upscale-wanted.json'
+    path.write_text(json.dumps(ask, indent=1))
+    if up.get('start') != 'background':
+        return path, None
+    log = open(work / 'upscale.log', 'ab')
+    with open(path, 'rb') as stdin:
+        started = subprocess.Popen([sys.executable, str(UPSCALER)], stdin=stdin, stdout=log, stderr=log, start_new_session=True)
+    return path, started.pid
+
 
 def shown_box(box, window, frame):
     """a source box [x0, y0, x1, y1] where the frame shows it when window [x, y, w, h] is fitted inside the frame"""
@@ -233,6 +318,10 @@ def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_f
                 frames[(source, part)] = found
                 kept.put(ident.get(source), part, found)
     kept.keep()
+    up = upscaler_of(rule, req, rules)
+    made = Kept(facts_of(req), UPSCALED, up['settings'], [ident.get(s) for s in jobs]) if up else None
+    limits = {k: v for k, v in {**(rule.get('detail') or {}), **(up['limits'] if up else {})}.items() if k != 'upscale'}
+    wanted = []
     decisions, placed_of, picked_of = [], {}, {}
     # the moving clips first, so a held frame shown before its span finds that span's choice
     for c in sorted(clips, key=lambda c: window_of(c) is None if wide(c) else False):
@@ -248,7 +337,12 @@ def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_f
                 t = float(c['still']['at']) - float(by_id[c['shot_match']['like']]['in'])
                 x = min(like['pan'], key=lambda tx: abs(tx[0] - t))[1]
                 like = {**like, 'window': [x, *like['window'][1:]], 'pan': None}
-            placed_of[c['id']] = placed(c, like, size, frame) if like else c
+            if like and like.get('upscaled'):
+                held = placed_upscaled(c, like, like['upscaled'], frame)
+                held['still'] = {**c['still'], 'at': round(float(c['still']['at']) - float(by_id[c['shot_match']['like']]['in']), 4)}
+                placed_of[c['id']] = {k: v for k, v in held.items() if k not in ('in', 'out')}
+            else:
+                placed_of[c['id']] = placed(c, like, size, frame) if like else c
             if like and like.get('sharpen'):
                 placed_of[c['id']]['sharpen'] = like['sharpen']
             decisions.append({**row, 'layout': like['layout'] if like else None, 'zoom': like.get('zoom') if like else None,
@@ -265,15 +359,34 @@ def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_f
                 ok, sharpen, x['detail'] = judge_detail(c, x, shot['frames'], size, frame, rules, rule['detail'])
                 if not ok:
                     x['why'] = 'it would look softer than the floor: ' + x['detail']['tries'][-1]['why']
+                    if up and fills(x['window'], frame) and ident.get(c['source']):
+                        asked = upscale_window(c, x, size, frame, rules, ident)
+                        value = made.get(asked['identity'], asked['part'])
+                        if value is None:
+                            wanted.append(asked)
+                            x['upscale'] = {'part': asked['part'], 'state': 'asked: not made yet'}
+                        else:
+                            passes, said = picture_detail.judged(value['samples'], limits) if value.get('samples') else (False, value.get('why'))
+                            x['upscale'] = {'part': asked['part'], 'state': 'made', 'identity': value['identity'], 'passes': passes, 'why': said}
+                            if passes:
+                                x['upscaled'] = value
+                                chosen, sharpen = x, 0.0
+                                break
+                            x['why'] += f'; drawn by the upscaler: {said}'
                     continue
             chosen = x
             break
         picked_of[c['id']] = chosen and {**chosen, 'sharpen': sharpen}
         row = {'id': c['id'], 'source': ident.get(c['source']) or c['source'], 'start_s': round(w[0], 3), 'end_s': round(w[1], 3),
                'source_size': list(size), 'frames_measured': len(shot['frames']),
-               'candidates': [{k: x.get(k) for k in ('layout', 'fits', 'zoom', 'out_of_view_frames', 'window', 'why', 'pan', 'extent', 'detail')
+               'candidates': [{k: x.get(k) for k in ('layout', 'fits', 'zoom', 'out_of_view_frames', 'window', 'why', 'pan', 'extent', 'detail', 'upscale')
                                if x.get(k) is not None} for x in candidates]}
-        if chosen:
+        if chosen and chosen.get('upscaled'):
+            placed_of[c['id']] = placed_upscaled(c, chosen, chosen['upscaled'], frame)
+            decisions.append({**row, 'layout': chosen['layout'], 'zoom': chosen.get('zoom'), 'upscaled': chosen['upscale'],
+                              'why': f"the first layout in the rule's order with every measured frame in view at zoom {chosen.get('zoom')}, "
+                                     f"drawn by the upscaler: {chosen['upscale']['why']}"})
+        elif chosen:
             placed_of[c['id']] = placed(c, chosen, size, frame)
             if sharpen:
                 placed_of[c['id']]['sharpen'] = sharpen
@@ -286,9 +399,20 @@ def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_f
             placed_of[c['id']] = {**c, 'framing': {'layout': None, 'why': reason}}
             decisions.append({**row, 'layout': None, 'zoom': None, 'why': f'fitted with bars: {reason}'})
     out = [placed_of.get(c['id'], c) for c in clips]
+    made_ids = sorted({c['source'].split(':', 1)[1] for c in out if str(c.get('source', '')).startswith('upscaled:')})
+    if made_ids:
+        urls = URLS(req, made_ids)
+        for identity in made_ids:
+            ident[urls[identity]] = identity
+            sizes[urls[identity]] = {'width': frame['width'], 'height': frame['height']}
+        out = [{**c, 'source': urls[c['source'].split(':', 1)[1]]} if str(c.get('source', '')).startswith('upscaled:') else c for c in out]
+    asked = None
+    if wanted:
+        path, pid = ask_upscales(wanted, up, rule, req, work)
+        asked = {'windows': len(wanted), 'request': str(path), 'started': pid}
     order = {c['id']: k for k, c in enumerate(clips)}
     decisions.sort(key=lambda d: order[d['id']])
-    (work / 'framing.json').write_text(json.dumps({'rule': rule, 'frame': frame, 'clips': decisions}, indent=1))
+    (work / 'framing.json').write_text(json.dumps({'rule': rule, 'frame': frame, 'clips': decisions, 'upscale_asked': asked}, indent=1))
     return out, decisions, {s: (v['width'], v['height']) for s, v in sizes.items()}
 
 
@@ -309,8 +433,23 @@ def segment_chains(clips, sizes, rules, lay, look, seg_id):
 def analysis_chain(clip, size, rules, look, scaler=None):
     """the chain a frame of this clip is read through for analysis (faces, heads, calm sides), drawn as the edit draws it: its
     crop_rect and cover window first, then fitted inside the frame, then its look"""
-    sw, sh = size
     W, H = rules['frame']['width'], rules['frame']['height']
+    parts = window_parts(clip, size)
+    flags = f':flags={scaler}' if scaler else ''
+    parts += [f'scale={W}:{H}:force_original_aspect_ratio=decrease{flags}', f'pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=black', 'setsar=1',
+              'format=yuv420p']
+    return ','.join(parts + ([look] if look else []))
+
+
+def window_parts(clip, size):
+    """the ffmpeg crops that cut the clip's window out of its recording at the recording's own size: its crop_rect, then its cover
+    window (a sliding one follows its track in the clip's own seconds)"""
+    return _window(clip, size)[0]
+
+
+def _window(clip, size):
+    """(window_parts, the window's size in the recording's pixels)"""
+    sw, sh = size
     parts = []
     r = clip.get('crop_rect')
     x, y, w, h = 0.0, 0.0, float(sw), float(sh)
@@ -325,10 +464,8 @@ def analysis_chain(clip, size, rules, look, scaler=None):
         # a sliding window: the crop's left edge follows the track, piecewise linear in the clip's own seconds
         xe = _piecewise([(k['t'], k['cx'] * w - cw / 2) for k in track])
         parts.append(f"crop={int(cw)}:{int(ch)}:'clip({xe},0,{int(w - cw)})':{int((h - ch) / 2)}")
-    flags = f':flags={scaler}' if scaler else ''
-    parts += [f'scale={W}:{H}:force_original_aspect_ratio=decrease{flags}', f'pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=black', 'setsar=1',
-              'format=yuv420p']
-    return ','.join(parts + ([look] if look else []))
+        w, h = cw, ch
+    return parts, (int(w), int(h))
 
 
 def _piecewise(knots):

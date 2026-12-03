@@ -13,6 +13,11 @@ Three numbers over the grey of a region (output pixels), each the same for any p
   brisque        (perceptual, on the region in colour) the no-reference BRISQUE score of piq (Apache-2.0; lower looks more
                  natural): it reads the picture's local statistics, not its fine-detail energy, so sharpening that lifts
                  hf_share without adding detail does not pass on it alone. A rule passes a picture only on both.
+  invented       (of an upscaler's picture against the same window drawn by lanczos, which only spreads the recorded pixels) the
+                 share of the upscaler's strong edges (Sobel over `strong`) with no lanczos edge (over `weak`) within `near`
+                 pixels, and the most such pixels in any 64-pixel tile: a model that makes up text, a limb or a pattern draws
+                 edges the recording never held (Dec 3 2026, 18 v18 fill frames: clean share at most 0.0012 and tile 64 px;
+                 the same frames with text and a made-up limb drawn on: share at least 0.0101 and tile 161 px).
 Used by the cutter (a candidate crop is drawn and judged before it is chosen) and by measure_a_cut.py (the made cut is judged
 the same way), so both hold the same floor from the same row.
 """
@@ -88,6 +93,38 @@ def measure(picture, box, band_from, perceptual=False):
     return out
 
 
+def _gray(picture):
+    picture = np.nan_to_num(np.asarray(picture, dtype=np.float64))
+    return picture[..., 0] * 0.299 + picture[..., 1] * 0.587 + picture[..., 2] * 0.114 if picture.ndim == 3 else picture
+
+
+def sobel(gray):
+    p = np.pad(gray, 1, mode='edge')
+    gx = (p[:-2, 2:] + 2 * p[1:-1, 2:] + p[2:, 2:]) - (p[:-2, :-2] + 2 * p[1:-1, :-2] + p[2:, :-2])
+    gy = (p[2:, :-2] + 2 * p[2:, 1:-1] + p[2:, 2:]) - (p[:-2, :-2] + 2 * p[:-2, 1:-1] + p[:-2, 2:])
+    return np.hypot(gx, gy) / 8.0
+
+
+def _grown(mask, r):
+    out = mask.copy()
+    for _ in range(r):
+        p = np.pad(out, 1)
+        out = p[1:-1, 1:-1] | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
+    return out
+
+
+def invented(upscaled, reference, strong=24.0, weak=8.0, near=3, tile=64):
+    """{invented_share, invented_tile_px} of an upscaler's picture against the same window drawn by lanczos (same size, 0-255)"""
+    up, ref = _gray(upscaled), _gray(reference)
+    if up.shape != ref.shape:
+        raise ValueError(f'the upscaled picture {up.shape} and its lanczos reference {ref.shape} differ in size')
+    edges = sobel(up) > strong
+    lost = edges & ~_grown(sobel(ref) > weak, near)
+    H, W = lost.shape
+    tiles = lost[:H // tile * tile, :W // tile * tile].reshape(H // tile, tile, W // tile, tile).sum(axis=(1, 3))
+    return {'invented_share': round(float(lost.sum() / max(int(edges.sum()), 1)), 5), 'invented_tile_px': int(tiles.max()) if tiles.size else 0}
+
+
 def frames(source, times, chain, width, height, colour=False):
     """pictures (float; height x width, or height x width x 3 when colour) of source at each second of times, drawn through the
     ffmpeg chain, which must end at width x height"""
@@ -107,8 +144,9 @@ def gray_frames(source, times, chain, width, height):
 
 def judged(values, rule):
     """(passes, why) of measured values ({hf_share, blockiness, ...}, one per sampled frame) against the rule: the median hf_share
-    at least rule.floor, the largest blockiness at most rule.blockiness_max and the median brisque at most rule.brisque_max (each
-    when given)"""
+    at least rule.floor, the largest blockiness at most rule.blockiness_max, the median brisque at most rule.brisque_max, and (for
+    an upscaler's pictures) the largest invented share and tile at most invented_share_max and invented_tile_max_px (each when
+    given)"""
     hf = float(np.median([v['hf_share'] for v in values]))
     why = []
     if hf < float(rule['floor']):
@@ -123,4 +161,11 @@ def judged(values, rule):
         if bq > float(rule['brisque_max']):
             why.append(f"BRISQUE {bq:.1f} over {float(rule['brisque_max']):.1f}")
         said += f", BRISQUE {bq:.1f} at or under {float(rule['brisque_max']):.1f}"
+    if rule.get('invented_share_max') is not None and all('invented_share' in v for v in values):
+        share, px = max(v['invented_share'] for v in values), max(v['invented_tile_px'] for v in values)
+        if share > float(rule['invented_share_max']):
+            why.append(f"invented edges {share:.4f} over {float(rule['invented_share_max']):.4f}")
+        if rule.get('invented_tile_max_px') is not None and px > float(rule['invented_tile_max_px']):
+            why.append(f"invented edges {px} px in one tile over {int(rule['invented_tile_max_px'])}")
+        said += f", invented edges {share:.4f} and {px} px in a tile"
     return not why, '; '.join(why) or said

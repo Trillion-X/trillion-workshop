@@ -207,6 +207,83 @@ class Framing(unittest.TestCase):
         self.assertEqual(out[0]['reframe'], BLUR)
         self.assertIn('native: it would look softer than the floor: detail 0.0060 under the floor 0.0500', decided[0]['why'])
 
+    UPSCALE = {'model': {'identity': '1f:model', 'name': 'x2.pth'}, 'scale': 2, 'dtype': 'float16', 'invented_share_max': 0.004,
+               'invented_tile_max_px': 110, 'encode': ['-c:v', 'libx264', '-crf', '12']}
+
+    def upscaled(self, made):
+        """the framing with the rule's upscale and made-up kept upscaled clips (made: a value, or None for none kept)"""
+        self.boxes['hd'] = [[800, 360, 1200, 770]] * 12
+        rule = self.with_detail(0.0055)
+        rule['detail']['upscale'] = dict(self.UPSCALE)
+
+        class FakeKept(framing.Kept):
+            def __init__(kept, facts, fact, settings, identities):
+                kept.fact, kept.settings, kept.new = fact, settings, []
+
+            def get(kept, identity, part):
+                self.parts.append((kept.fact, identity, part))
+                return made if kept.fact == framing.UPSCALED else None
+
+            def put(kept, *a):
+                pass
+
+            def keep(kept):
+                return 0
+        self.parts = []
+        saved = (framing.Kept, framing.URLS)
+        framing.Kept, framing.URLS = FakeKept, lambda req, ids: {i: f'http://stream/{i}' for i in ids}
+        self.addCleanup(lambda: (setattr(framing, 'Kept', saved[0]), setattr(framing, 'URLS', saved[1])))
+        ident = {'hd': '1f:hd'}
+        out = framing.frame_clips(Plan(), [clip('02', 'hd')], ident, {'movement_reader': READER},
+                                  {'framing': rule, 'frame': {**FRAME, 'fps': [30, 1]}, 'encode': {'scaler': 'lanczos'}}, self.work,
+                                  probe=lambda s: SIZES[s])
+        return out, ident
+
+    def made(self, invented=0.0005):
+        return {'identity': '1f:made', 'name': '/2026-12-03/upscaled.mp4', 'seconds': 2.0, 'passes': True,
+                'samples': [{'hf_share': 0.008, 'blockiness': 1.0, 'brisque': 20.0, 'invented_share': invented, 'invented_tile_px': 20}] * 3}
+
+    def test_a_fill_with_no_upscaled_clip_yet_takes_the_next_layout_and_asks_for_one(self):
+        (out, decided, _), _ = self.upscaled(None)
+        self.assertEqual(decided[0]['layout'], 'native')
+        asked = json.loads((self.work / 'upscale-wanted.json').read_text())
+        w = asked['windows'][0]
+        self.assertEqual((w['identity'], w['in'], w['out'], w['fps'], len(w['samples'])), ('1f:hd', 10.0, 12.0, 30.0, 3))
+        self.assertTrue(w['crop'].startswith('crop=') and w['size'][0] % 2 == 0 and w['size'][1] % 2 == 0)
+        self.assertEqual(asked['settings']['model_identity'], '1f:model')
+        self.assertEqual(asked['detail']['invented_share_max'], 0.004)
+        self.assertNotIn('upscale', asked['detail'])
+        self.assertEqual(decided[0]['candidates'][0]['upscale']['state'], 'asked: not made yet')
+        self.assertIsNone(json.loads((self.work / 'framing.json').read_text())['upscale_asked']['started'], 'started only when the row says so')
+
+    def test_a_kept_upscaled_clip_that_passes_fills_the_frame_from_its_own_bytes(self):
+        (out, decided, sizes), ident = self.upscaled(self.made())
+        c = out[0]
+        self.assertEqual(decided[0]['layout'], 'fill-the-frame')
+        self.assertEqual((c['source'], c['in'], c['out']), ('http://stream/1f:made', 0.0, 2.0))
+        self.assertNotIn('crop_rect', c)
+        self.assertEqual(c['reframe'], {'aspect_w': 1080, 'aspect_h': 1920})
+        self.assertEqual(c['framing']['upscaled']['identity'], '1f:made')
+        self.assertEqual((ident['http://stream/1f:made'], sizes['http://stream/1f:made']), ('1f:made', (1080, 1920)))
+        self.assertFalse((self.work / 'upscale-wanted.json').exists())
+        self.assertTrue(any(f == framing.UPSCALED and i == '1f:hd' and '/' in part for f, i, part in self.parts))
+
+    def test_a_kept_upscaled_clip_that_invents_edges_is_not_used(self):
+        (out, decided, _), _ = self.upscaled(self.made(invented=0.02))
+        self.assertEqual(decided[0]['layout'], 'native')
+        self.assertIn('invented edges 0.0200 over 0.0040', decided[0]['candidates'][0]['why'])
+        self.assertFalse(str(out[0]['source']).startswith('http://stream/'))
+
+    def test_the_upscalers_model_is_named_by_the_identity_its_row_holds(self):
+        saved = framing.files_road.row_file
+        self.addCleanup(lambda: setattr(framing.files_road, 'row_file', saved))
+        framing.files_road.row_file = lambda shell, row, owner: {'identity': '1f:' + row.split(':')[1], 'name': 'x2.pth'}
+        rule = {'detail': {'upscale': {**self.UPSCALE, 'model': {'row': 'model_weight:x2', 'owner': 'a_pursuit'}}}}
+        got = framing.upscaler_of(rule, {'files_stream': {'shell': 'the-installed-command'}}, {'frame': FRAME, 'encode': {'scaler': 'lanczos'}})
+        self.assertEqual((got['settings']['model_identity'], got['settings']['scaler'], got['limits']['invented_tile_max_px']), ('1f:x2', 'lanczos', 110))
+        rule['detail']['upscale']['encode'] = ['-crf', '12']
+        self.assertIsNone(framing.upscaler_of(rule, {}, {'frame': FRAME}), 'a rule the step cannot run is said, never a refused cut')
+
     def test_bars_take_the_format_rows_fill_and_never_a_colour_chosen_in_code(self):
         laid = [{'id': '01', 'reframe': dict(framing.FIT)}, {'id': '02', 'reframe': {'aspect_w': 9, 'aspect_h': 16}}]
         row = {'fill_mode': 'blur', 'fill_blur': 30, 'why': 'the format row'}
