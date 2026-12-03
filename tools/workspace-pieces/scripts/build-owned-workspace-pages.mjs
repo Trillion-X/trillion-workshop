@@ -22,6 +22,8 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
   const { build } = require('esbuild');
   const tools = join(workshop, 'tools');
   const dependencyRoot = join(workshop, 'node_modules');
+  // A pinned Workshop tree links node_modules to its lockfile's shared install.
+  const installedDependencies = await realpath(dependencyRoot);
   const shell = join(tools, 'workspace-screens/web');
   const resolvers = [
     workshopShellImportsPlugin(shell, { workshop, modules: dependencyRoot }),
@@ -116,7 +118,7 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
         const found = await lookup();
         if (found.errors.length) return undefined;
         const requested = await realpath(found.path);
-        if (pathsInside(dependencyRoot, requested)) {
+        if (pathsInside(installedDependencies, requested)) {
           importsFromNpm.add(request.path);
           return '/pages/tool:ui/built/dependencies/' + packageFile(request.path);
         }
