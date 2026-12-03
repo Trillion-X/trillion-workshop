@@ -262,7 +262,10 @@
   z-index: 1;
 }
 
-.libraryItem {
+/* Two classes (.libraryList .libraryItem): the shared button's own utility classes (fixed height, inline-flex, no wrap) are one class
+   each and, loaded after this sheet, would win a one-class rule and squeeze every row to the button's fixed height, so the rows'
+   words drew over each other. */
+.libraryList .libraryItem {
   /* A title that wraps makes its row taller: the shared button's fixed height and shrinking must not squeeze rows into each other. */
   flex: 0 0 auto;
   height: auto;
@@ -286,35 +289,35 @@
   transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
 
-.libraryItem:hover {
+.libraryList .libraryItem:hover {
   background: var(--glass-bg-hover);
 }
 
-.libraryItem:focus-visible {
+.libraryList .libraryItem:focus-visible {
   outline: 2px solid var(--focus-ring-color);
   outline-offset: 2px;
 }
 
-.libraryItem[data-active='true'],
-.libraryItem[data-active='true']:hover {
+.libraryList .libraryItem[data-active='true'],
+.libraryList .libraryItem[data-active='true']:hover {
   background: var(--button-primary-bg);
 }
 
-.libraryItem[data-active='true'] .itemCopy strong {
+.libraryList .libraryItem[data-active='true'] .itemCopy strong {
   color: var(--button-primary-text);
 }
 
-.libraryItem[data-active='true'] .itemCopy span {
+.libraryList .libraryItem[data-active='true'] .itemCopy span {
   color: color-mix(in srgb, var(--button-primary-text) 72%, transparent);
 }
 
-.libraryItem[data-obscured='true'] {
+.libraryList .libraryItem[data-obscured='true'] {
   cursor: default;
   opacity: 0.68;
 }
 
-.libraryItem[data-obscured='true'] .itemThumb,
-.libraryItem[data-obscured='true'] .itemCopy {
+.libraryList .libraryItem[data-obscured='true'] .itemThumb,
+.libraryList .libraryItem[data-obscured='true'] .itemCopy {
   filter: blur(6px);
   user-select: none;
 }
@@ -322,7 +325,7 @@
 /* A row's picture is a small rounded 16:9 window the still fills (cover), centred against the row's words, with no edge. A still
    is often a 4:3 frame holding a 16:9 picture between baked-in black bands (480x360 with 45px bands): 16:9 crops exactly those.
    Its height comes from its width and ratio, never from the row: the row selector outranks the media frame's fill height (h-full). */
-.libraryItem .itemThumb {
+.libraryList .libraryItem .itemThumb {
   align-self: center;
   aspect-ratio: 16 / 9;
   border-radius: 7px;
@@ -336,9 +339,16 @@
 .itemCopy strong,
 .itemCopy span {
   display: block;
-  overflow: visible;
   overflow-wrap: anywhere;
   white-space: normal;
+}
+
+/* An entry's title is at most two lines, then an ellipsis, so every row stays a small readable height. */
+.itemCopy strong {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  display: -webkit-box;
+  overflow: hidden;
 }
 
 .itemCopy strong {
