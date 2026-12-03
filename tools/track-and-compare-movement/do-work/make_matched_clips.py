@@ -614,6 +614,24 @@ def measure(job):
             for failure in clips_pool.map(lambda clip: measure_clip(side, index, refused, clip), job[side]):
                 pass
 
+    if job.get("text_in_picture") and job.get("picture_index"):
+        # how much readable text each reference's pictures show, from the kept picture vectors (no Files bytes):
+        # a mirrored partner turns it backwards, so match ranks it below an equally good partner without text
+        import text_in_picture
+        tfp = text_in_picture.fingerprint(job["text_in_picture"])
+        refs = [c for c in job["references"] if key(c) in out["references"]]
+        known = {c["identity"]: have[(c["identity"], "text_in_picture", "", tfp)] for c in refs
+                 if (c["identity"], "text_in_picture", "", tfp) in have}
+        missing = [c["identity"] for c in refs if c["identity"] not in known]
+        if missing:
+            for identity, value in text_in_picture.scores(text_in_picture.vectors(job["picture_index"], missing),
+                                                          job["text_in_picture"]).items():
+                new.append(row(identity, "text_in_picture", "", tfp, value))
+                known[identity] = value
+        for c in refs:
+            if c["identity"] in known:
+                out["references"][key(c)]["text_in_picture"] = known[c["identity"]]
+
     def kept_outputs(item):
         """The pose track and descriptor kept in Files under date names; their identities, or why not."""
         clip, desc_path, kp_path = item
@@ -753,7 +771,8 @@ def match(job):
                 refused.append({"target": k, "window": w, "reason": "no admitted partner's swing reads as the movement",
                                 "stroke_side": side_check})
                 continue
-            orders = {c["name"]: order_options(options, c.get("channels")) for c in job.get("partner_choices") or [{"name": "best"}]}
+            orders = {c["name"]: prefer_without_text(job, order_options(options, c.get("channels")))
+                      for c in job.get("partner_choices") or [{"name": "best"}]}
             taken = set()
             for name, order in orders.items():
                 pick = next((o for o in order if (key(o["ref"]), o["got"]["partner_window"]) not in taken), None)
@@ -788,6 +807,29 @@ def order_options(options, channels):
         for place, o in enumerate(sorted(options, key=lambda o: dist(o, name))):
             rank[id(o)] += place
     return sorted(options, key=lambda o: rank[id(o)])        # sorted is stable: ties stay in the matcher's order
+
+
+def prefer_without_text(job, order):
+    """job.text_in_picture {"above": score, "equal_within": share}: when the first partner's pictures show readable
+    text (its text_in_picture score above `above`) and a later partner without it is an equally good match (its
+    matcher distance within `equal_within` of the first's), that partner goes first; the rest keep their order. A
+    partner with no score is never taken as text-free."""
+    rule = job.get("text_in_picture")
+    if not rule or not order:
+        return order
+    path = os.path.join(job["work"], "measured.json")
+    if path not in _MEASURED and os.path.exists(path):
+        _MEASURED[path] = read(path)
+    refs = (_MEASURED.get(path) or {}).get("references") or {}
+    text = lambda o: ((refs.get(key(o["ref"])) or {}).get("text_in_picture") or {}).get("score")  # noqa: E731
+    dist = lambda o: o["got"].get("dist")  # noqa: E731
+    first, above = order[0], float(rule.get("above", 0.0))
+    if text(first) is None or text(first) <= above or not isinstance(dist(first), (int, float)):
+        return order
+    bound = dist(first) * (1 + float(rule.get("equal_within", 0.05)))
+    clean = next((o for o in order[1:] if text(o) is not None and text(o) <= above
+                  and isinstance(dist(o), (int, float)) and dist(o) <= bound), None)
+    return order if clean is None else [clean] + [o for o in order if o is not clean]
 
 
 def readable(clip):
@@ -1528,7 +1570,7 @@ JOB_KEYS = JOB_REQUIRED | {
     "target_people", "reference_people", "target_hand", "reference_hand", "target_forehand_side",
     "reference_forehand_side", "facts", "movement", "view", "layout", "padding_s", "size", "keep_folder", "salience",
     "stroke_side_rules", "stroke_side_margin", "class_admit", "class_margin", "reference_classes",
-    "contact_audio_lag_s", "contact_tolerance_s", "contact_parallel", "measure_parallel", "contact_only_allowed", "code_commit", "run", "stream_media",
+    "contact_audio_lag_s", "contact_tolerance_s", "contact_parallel", "measure_parallel", "contact_only_allowed", "text_in_picture", "code_commit", "run", "stream_media",
     "partner_choices", "partner_pool", "perceive_parallel", "perceive_bytes_in_flight_gb", "place_in", "progression",
     "reference_max_seconds", "thing_owner", "files_direct", "stream_runner", "stream_caller", "stream_read_cap_bytes",
     "read_cap_gb", "picture_index", "stream_retry_s", "fetch_parallel", "backend", "target_names"}
