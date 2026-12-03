@@ -263,6 +263,7 @@ def landmark_sheet(rows: list[dict[str, Any]], out: str, settings: dict[str, Any
         raise RuntimeError("ffmpeg is needed for the landmark sheet")
     cell_w, cell_h = int(s["sheet_cell"][0]), int(s["sheet_cell"][1])
     args = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
+    inputs: dict[tuple[str, float], list[tuple[int, int]]] = {}
     chains, labels = [], []
     index = 0
     columns = 4
@@ -271,18 +272,24 @@ def landmark_sheet(rows: list[dict[str, Any]], out: str, settings: dict[str, Any
         columns = len(moments)
         for title, second in moments:
             second = float(second)
-            number = video_frame(row["frames"], second, float(row["fps"]))
-            # The frame is picked by its number, not by a seek: which frame ffmpeg's -ss lands on differs between files
-            # (the first at or after the second in one clip, the one on screen in another). Reading stops just after it.
-            args += ["-t", f"{(number + 3) / float(row['fps']):.4f}", "-i", str(row["clip"])]
+            fps = float(row["fps"])
+            number = video_frame(row["frames"], second, fps)
+            inputs.setdefault((str(row["clip"]), fps), []).append((index, number))
             w, h, x, y = player_box(row["frames"], second, int(row["width"]), int(row["height"]), cell_w / cell_h, float(s["min_confidence"]))
             text = f"{row['name']}  {title}  {second:.3f} s".replace(":", "\\:")
-            chains.append(f"[{index}:v]select=eq(n\\,{number}),setpts=PTS-STARTPTS,crop={w}:{h}:{x}:{y},scale={cell_w}:{cell_h},setsar=1,"
+            chains.append(f"[f{index}]select=eq(n\\,{number}),setpts=PTS-STARTPTS,crop={w}:{h}:{x}:{y},scale={cell_w}:{cell_h},setsar=1,"
                           f"drawtext=text='{text}':x=8:y=8:fontsize={max(cell_h // 24, 12)}:fontcolor=white:box=1:boxcolor=black@0.6[c{index}]")
             labels.append(f"[c{index}]")
             index += 1
+    source_chains = []
+    for source_index, ((clip, fps), cells) in enumerate(inputs.items()):
+        # Each cell keeps its exact frame number. Decode a source once and stop just beyond its last requested frame.
+        last = max(number for _, number in cells)
+        args += ["-t", f"{(last + 3) / fps:.4f}", "-i", clip]
+        copies = f"split={len(cells)}" if len(cells) > 1 else "null"
+        source_chains.append(f"[{source_index}:v]{copies}" + "".join(f"[f{cell}]" for cell, _ in cells))
     layout = "|".join(f"{(k % columns) * cell_w}_{(k // columns) * cell_h}" for k in range(index))
-    graph = ";".join(chains) + f";{''.join(labels)}xstack=inputs={index}:layout={layout}[sheet]"
+    graph = ";".join([*source_chains, *chains, f"{''.join(labels)}xstack=inputs={index}:layout={layout}[sheet]"])
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     done = subprocess.run(args + ["-filter_complex", graph, "-map", "[sheet]", "-frames:v", "1", "-update", "1", str(out)],
                           capture_output=True, text=True)

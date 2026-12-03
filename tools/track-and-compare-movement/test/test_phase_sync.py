@@ -301,6 +301,26 @@ def grey_levels(path):
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed for the landmark sheet")
 class TheSheetAndTheCommand(unittest.TestCase):
+    def test_landmark_sheet_reads_each_source_once_even_with_repeated_frames(self):
+        from unittest.mock import patch
+
+        frames = [{"t": 0.0, "i": 0, "kp": []}, {"t": 0.5, "i": 15, "kp": []},
+                  {"t": 1.0, "i": 30, "kp": []}]
+        source = {"frames": frames, "width": 400, "height": 400, "fps": 30}
+        rows = [
+            {**source, "name": "First", "clip": "shared.mp4", "moments": [("later", 1), ("earlier", 0)]},
+            {**source, "name": "Again", "clip": "shared.mp4", "moments": [("middle", 0.5), ("same", 1)]},
+            {**source, "name": "Other", "clip": "other.mp4", "moments": [("earlier", 0), ("middle", 0.5)]},
+        ]
+        with tempfile.TemporaryDirectory() as folder, patch.object(L.subprocess, "run") as ffmpeg:
+            out = Path(folder) / "sheet.png"
+            out.touch()
+            ffmpeg.return_value = subprocess.CompletedProcess([], 0, "", "")
+            L.landmark_sheet(rows, str(out))
+        args = ffmpeg.call_args.args[0]
+        sources = [(args[i+1], args[i-1]) for i, word in enumerate(args) if word == "-i"]
+        self.assertEqual(sources, [("shared.mp4", "1.1000"), ("other.mp4", "0.6000")])
+
     def test_the_sheet_shows_each_persons_frame_at_each_landmark_and_the_command_writes_both(self):
         with tempfile.TemporaryDirectory() as folder:
             tmp = Path(folder)
