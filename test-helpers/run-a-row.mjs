@@ -12,7 +12,7 @@
 // A row the runner cannot run here answers `{ cannot: <why> }` and is not started: one with a fill this runner does
 // not read (a fetch), or one whose program is not on this computer.
 import { spawn, spawnSync } from 'node:child_process';
-import { closeSync, constants, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, constants, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { root, tools } from './tool-rows.mjs';
@@ -94,6 +94,9 @@ function fill(template, sources) {
 // Lay every packed file at its path under `there` (which stands for `/`): a package's paths from tools/<package>, a
 // module's from this checkout's node_modules. An entry naming `packages` (pinned libraries the engine fetches by pin, such
 // as Python wheels) has nothing in this checkout to lay: a sample that needs them runs with the ones this computer has.
+let packageFiles = null;
+const laidByTheEngine = () => (packageFiles ??= existsSync(join(root, 'package-files.json')) ? JSON.parse(readFileSync(join(root, 'package-files.json'), 'utf8')) : {});
+
 function lay(specs, there) {
   for (const spec of specs) {
     if (spec.packages !== undefined) {
@@ -219,7 +222,10 @@ export async function runRow(row, sampleInput, sample = {}) {
   const why = cannotRun(row);
   if (why) return { cannot: why };
   const { invoke } = row;
-  const specs = [invoke.files?.package_files ?? []].flat();
+  // The engine lays a row out with its items in package-files.json (test-helpers/write-package-files.mjs): the card's own
+  // items, then every file its programs reach through relative imports in other tools (the one main guard,
+  // tools/shared-code/src/started-as-this-program.mjs, among them). A row that file does not name is laid by its card.
+  const specs = laidByTheEngine()[row.id] ?? [invoke.files?.package_files ?? []].flat();
   // The real path of the temp folder: on macOS it is reached through the /var link, and a program that runs only when
   // it is the started script (argv[1] equal to its own module path) would otherwise do nothing and print nothing.
   const there = mkdtempSync(join(realpathSync(tmpdir()), 'workshop-row-'));
