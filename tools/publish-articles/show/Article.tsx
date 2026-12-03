@@ -8,6 +8,9 @@
 // are the list's link cards (ArticleList.tsx ArticleCards) and the course is one link card with its title as a heading. A
 // source's address and every link in the words (Inline.tsx) are the Button's plain face given `wrap`, so a sentence or an
 // address wraps instead of making the page wider than the screen (an address, which has no spaces, may break anywhere).
+// A source that cites a passage of a video (its `passage`) is a cited video (ui/show/source-citation CitedVideo): its title in
+// the sources, and every link to #source-N in the words, opens the video's card from the cited second; what plays there is
+// the host's answer at `cited_path`.
 import React from 'react';
 import { SectionShell, StatementText, Text } from '../../ui/show/marketing-page/MarketingPagePrimitives.tsx';
 import { Button } from '../../ui/show/button/Button.tsx';
@@ -17,11 +20,15 @@ import { ArticleCards, dateWords } from './ArticleList.tsx';
 import { ARTICLE_LOOK_CSS, ARTICLE_TITLE_STYLE } from './article-look.ts';
 import { Card } from '../../ui/show/card/Card.tsx';
 import { Text as Words } from '../../ui/show/text/Text.tsx';
+import { CitedVideo, SOURCE_CITATION_CSS } from '../../ui/show/source-citation/CitedVideo.tsx';
 
-export type ArticleProps = ArticleAnswer & { base_path?: string; course_path?: string; not_found?: string };
+export type ArticleProps = ArticleAnswer & { base_path?: string; course_path?: string; not_found?: string; cited_path?: string };
 
-export function View({ article, base_path = '/articles', course_path = '/courses', not_found = '' }: ArticleProps) {
+export function View({ article, base_path = '/articles', course_path = '/courses', not_found = '', cited_path = '/target/cited-video' }: ArticleProps) {
   if (!article) return <SectionShell paddingY="hero" size="narrow"><Text color="muted">{not_found}</Text></SectionShell>;
+  const cites = new Map(article.sources.filter(source => source.passage).map(source => [source.n, { passage: source.passage!, title: source.title, excerpt: source.excerpt }]));
+  const cited = (n: number) => cites.get(n) ?? null;
+  const words = (text: string) => <Inline text={text} cited={cited} cited_path={cited_path} />;
   const at = article.title.lastIndexOf(' ') + 1;
   const date = dateWords(article.published_at);
   const facts = [
@@ -32,6 +39,7 @@ export function View({ article, base_path = '/articles', course_path = '/courses
   return (
     <Text as="div" className="article-reading-page">
       <style>{ARTICLE_LOOK_CSS}</style>
+      {cites.size ? <style>{SOURCE_CITATION_CSS}</style> : null}
       <Text as="article" className="article-reading">
         <Text as="header" className="article-reading__head">
           <Text as="h1" className="article-reading__title">
@@ -51,10 +59,10 @@ export function View({ article, base_path = '/articles', course_path = '/courses
               {section.heading ? <Text as="h2">{section.heading}</Text> : null}
               {section.paragraphs.map((paragraph, index) => (
                 'items' in paragraph
-                  ? <Text as="ul" key={index}>{paragraph.items.map(item => <Text as="li" key={item}><Inline text={item} /></Text>)}</Text>
+                  ? <Text as="ul" key={index}>{paragraph.items.map(item => <Text as="li" key={item}>{words(item)}</Text>)}</Text>
                   : 'quote' in paragraph
-                    ? <Text as="blockquote" key={index}><Text><Inline text={paragraph.quote} /></Text></Text>
-                    : <Text key={index}><Inline text={paragraph.text} /></Text>
+                    ? <Text as="blockquote" key={index}><Text>{words(paragraph.quote)}</Text></Text>
+                    : <Text key={index}>{words(paragraph.text)}</Text>
               ))}
             </Text>
           ))}
@@ -70,8 +78,10 @@ export function View({ article, base_path = '/articles', course_path = '/courses
               <Text as="ol">
                 {article.sources.map(source => (
                   <Text as="li" id={`source-${source.n}`} key={source.n}>
-                    <Text as="strong">{source.title}</Text>, {source.label}. {source.excerpt ? `“${source.excerpt}” ` : null}
-                    {/^https?:\/\/|^\//i.test(source.href) ? <Button href={source.href} variant="plain" size="xs" wrap className="[overflow-wrap:anywhere]">{source.href}</Button> : null}
+                    {source.passage
+                      ? <Text as="strong"><CitedVideo passage={source.passage} answer_path={cited_path} label={source.title} title={source.title} excerpt={source.excerpt} href={`#source-${source.n}`} /></Text>
+                      : <Text as="strong">{source.title}</Text>}, {source.label}. {source.excerpt ? `“${source.excerpt}” ` : null}
+                    {!source.passage && /^https?:\/\/|^\//i.test(source.href) ? <Button href={source.href} variant="plain" size="xs" wrap className="[overflow-wrap:anywhere]">{source.href}</Button> : null}
                   </Text>
                 ))}
               </Text>

@@ -23,7 +23,9 @@ export const TABLES = {
 
 export type Paragraph = { text: string } | { items: string[] } | { quote: string };
 export type Section = { heading: string | null; paragraphs: Paragraph[] };
-export type Source = { n: number; title: string; label: string; excerpt: string; href: string };
+// A source that quotes a passage of a video names it (`passage`, the passage row's id), so a page can open that video from the
+// cited second (show/Article.tsx).
+export type Source = { n: number; title: string; label: string; excerpt: string; href: string; passage?: string };
 export type Card = { slug: string; title: string; description: string; category: string; published_at: string | null };
 export type Article = {
   slug: string; title: string; description: string; category: string; image: string | null; canonical: string | null;
