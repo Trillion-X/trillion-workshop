@@ -179,6 +179,21 @@
       "adopted_blake3": "1f:3fbfe944b97d3e1342434e83fa33adc66e0896fa215537b25021e243406eb387",
       "changed": true,
       "adaptation": "kept only the hearing road's models (Silero VAD, Whisper small.en and large-v3-turbo, Parakeet v2 and v3, the vocal separator, speaker turns, sound events), their extras and the Whisper engine; their upstream release URLs are named in the tool card"
+    },
+    {
+      "path": "setup/setup.py",
+      "migration_input": "setup/setup.py",
+      "source_blake3": "1f:fccef8737733c2b1f4dac3c90da7b4e650250bf3c5d2b27d14328408011c7cc1",
+      "adopted_blake3": "1f:d14df5d1625bfab4b892a154b79f82d39cde35d85a541c65fa968f6de8bb59ab",
+      "changed": true,
+      "adaptation": "imports are the package's own: `from hearing import __version__, platform, mirror` (upstream `st`)"
+    },
+    {
+      "path": "lib/hearing/mirror.py",
+      "migration_input": "lib/st/mirror.py",
+      "source_blake3": "1f:492fe3040c1d0f9bbd451872a95b05eb4f007d570eb91ad21c31c4cf3c98c5d0",
+      "adopted_blake3": "1f:492fe3040c1d0f9bbd451872a95b05eb4f007d570eb91ad21c31c4cf3c98c5d0",
+      "changed": false
     }
   ]
 }

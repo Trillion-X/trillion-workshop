@@ -474,6 +474,22 @@ def part_path(path: PathLike) -> Path:
     return tmp
 
 
+def _lock_owner_gone(lock: Path) -> bool:
+    """True when the lock names a process that no longer runs on this computer (a killed or restarted one left it): waiting out
+    its stale time would hold every later fetch for hours."""
+    try:
+        pid = int(lock.read_text(encoding="ascii").split()[0])
+    except (OSError, ValueError, IndexError):
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
 @contextlib.contextmanager
 def cache_lock(path: PathLike, timeout: float = 600.0, stale: float = 3600.0) -> Iterator[bool]:
     """Hold `<path>.lock` while one process fills a shared cache entry (a composed bed, a synth hit).
@@ -496,7 +512,7 @@ def cache_lock(path: PathLike, timeout: float = 600.0, stale: float = 3600.0) ->
             break
         except FileExistsError:
             try:
-                if time.time() - lock.stat().st_mtime > stale:
+                if time.time() - lock.stat().st_mtime > stale or _lock_owner_gone(lock):
                     lock.unlink()
                     continue
             except OSError:
