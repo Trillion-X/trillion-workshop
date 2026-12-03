@@ -1,10 +1,11 @@
 // tools/start-a-computer/do-work/move-a-workshop-place.mjs
 //
-// The one place step: moves a computer's Workshop place to another commit with no moment the engine refuses a keyed run, and
-// with no live place any other program can switch.
+// The one place step: moves a computer's Workshop place to another commit with no moment the engine refuses a keyed run, with
+// no live place any other program can switch, and with the place path always a real folder.
 //
-//   node move-a-workshop-place.mjs --command CLI --pin PIN --commit SHA --repo REPO --trees FOLDER --current LINK
-//                                  --modules FOLDER --check-import FILE --move-variable NAME [--label workshop] [--packages tools]
+//   node move-a-workshop-place.mjs --command CLI --pin PIN --commit SHA --repo REPO --trees FOLDER --place FOLDER
+//                                  --modules FOLDER --check-import FILE [--check-run FILE --check-says TEXT]
+//                                  --move-variable NAME [--label workshop] [--packages tools]
 //   node move-a-workshop-place.mjs --command CLI --pin PIN --commit SHA --at COMMIT_FOLDER [--label workshop] [--packages tools]
 //
 // CLI is the person's engine command (it runs `CLI run-an-engine-operation tools:place JSON --address @tools --pin PIN`), and
@@ -16,46 +17,51 @@
 // (`git checkout` in the folder the engine reads, or a link switched under it) serves new code before anyone keeps it: on a
 // server the tree switched at 2:45:44 PM CST and was kept at 2:47:26, and every keyed run between was refused, which stopped a
 // video lane; on a Mac the same gap lasted seconds, and the place was a checkout any program could switch (two did, 3:23 PM).
-// So every placed tree is its commit's own folder, read-only and never changed once made; the engine keeps that folder
-// (`tools:place` seals its code before the engine's entry names it, and carries the digests of the place before, `before`, so a
-// run resolving the old entry between the engine's two writes is still given its value); and `current`, the one name every
-// other reader follows, is a link only this step moves, in one rename, after the engine keeps the tree. A proof that needs
-// another commit lays out a tree of its own (this step with another --current, or none of its own) and never moves `current`.
+// And the place path is never a link: Node gives a program its own address (import.meta.url) with every link resolved and its
+// command line (argv[1]) as typed, so the Workshop's programs that run only when the two are the same did nothing at all when
+// run through a link (7:28-7:45 PM CST, the Files stream was down).
 //
-// The two ways a tree is made:
-//  - `--repo REPO --trees FOLDER --current LINK` (a person's computer, run by its owner): REPO is a git repository with no
-//    checkout of its own (bare), so nothing can be switched in it. The commit is laid out as its linked checkout
-//    (`git worktree add --detach`, objects shared, nothing copied) at `~/FOLDER/<commit>` and made read-only (no write bit on
-//    any file or folder, nor on its HEAD and index in REPO, so a checkout, reset or edit in it fails); the engine keeps `{"home": "FOLDER/<commit>"}`; then
-//    `~/LINK` is replaced by a link to the tree in one rename. FOLDER and LINK are relative to the home folder, so one place
-//    serves the same layout on any of the person's computers. A LINK that is a folder (a checkout from before) is refused:
-//    it is moved aside once, by hand, in a window its owner picks. Trees under FOLDER that are neither the new one, nor the place
-//    the engine kept before (its answer's `before`), nor the one `current` named before are removed (write bits given back,
-//    then `git worktree remove`, which refuses one with changes). An answer that names no place before removes none.
-//    A tree holds no installed packages of its own (git lays out only what it tracks), and a program run from the place
-//    imports them (Dec 2 2026, 7:38 PM CST: the first read-only tree had none, and every Node run from the place failed with
-//    ERR_MODULE_NOT_FOUND). So the packages are installed once per lockfile identity, the BLAKE3 of every package-lock.json
-//    the tree tracks (each path and its bytes), into `~/MODULES/<identity>/<the lock's folder>/node_modules` with `npm ci`
-//    from the tree's own package.json and lock; trees with the same locks share one install, and trees with different locks
-//    each have their own. Each tree has a link `node_modules` beside each of its locks to that install, made before the tree
-//    is made read-only (git ignores node_modules, and these links are the only untracked entries a tree may hold). Before the
-//    engine keeps the tree, and so before `current` moves, one Node import from the tree (`--check-import`, a file of the
-//    tree) must succeed; if it fails, nothing moves. Installs no tree links to any more are removed after the trees are.
+// The two ways a commit is laid out:
+//  - `--repo REPO --trees FOLDER --place FOLDER` (a person's computer, run by its owner). REPO is a git repository with no
+//    checkout of its own (bare), so nothing can be switched in it. Every commit folder is its linked checkout
+//    (`git worktree add --detach`, objects shared, nothing copied), with its packages linked in (below), whole (at the commit,
+//    with no change), and read-only: no write bit on any file or folder, nor on its HEAD and index in REPO (read-only files alone
+//    do not hold a checkout still: git then leaves the files and still moves HEAD, exiting 0). A move:
+//    1. lays the commit out at `~/TREES/<commit>`, checks one import from it, and has the engine keep it (`{"home":
+//       "TREES/<commit>"}`). That folder never moves, so the engine's place never changes under it; the keeping seals the new
+//       code before the engine's entry names it and carries the digests of the place before (`before`), so a run resolving the
+//       old entry between the engine's two writes is still given its value.
+//    2. lays the same commit out again at `~/PLACE.next-<commit>`, the folder every other reader will read by the place path,
+//       and checks one import (`--check-import`) and, when given, that one program run from it (`--check-run FILE`, given `{}`
+//       on its input) says `--check-says` within 20 s. If either check fails, nothing has moved but the engine.
+//    3. trades the names of that folder and `~/PLACE` in one step (swap-two-names.py: renamex_np RENAME_SWAP on macOS,
+//       renameat2 RENAME_EXCHANGE on Linux), so the place path is never missing and never a link. The folder that was the
+//       place gets the name `~/PLACE.was-<its commit>` (or `-<time>` when it is no checkout), and git is told where both
+//       checkouts are now (`git worktree repair`). The checks run again through the place path.
+//    The first move, with no folder at `~/PLACE`, renames the new folder into place. A PLACE that is a link is refused.
+//    Packages: a checkout holds none of its own (git lays out only what it tracks), and a program run from it imports them
+//    (Dec 2 2026, 7:38 PM CST: the first read-only tree had none, and every Node run from the place failed with
+//    ERR_MODULE_NOT_FOUND). So they are installed once per lockfile identity, the BLAKE3 of every package-lock.json the checkout
+//    tracks (each path and its bytes), into `~/MODULES/<identity>/<the lock's folder>/node_modules` with `npm ci` from the
+//    checkout's own package.json and lock, and each checkout links `node_modules` beside each of its locks to that install
+//    before it is made read-only (these links are the only untracked entries a whole checkout may hold).
+//    What goes after a move: commit folders under TREES that are neither the new one nor the place the engine kept before (its
+//    answer's `before`; an answer that names none removes none); `PLACE.was-*` checkouts of REPO but the newest; and installs
+//    no checkout links to. A folder that is no checkout of REPO is never removed. TREES, PLACE and MODULES are relative to the
+//    home folder, so one layout serves the same place on any of the person's computers.
 //  - `--at COMMIT_FOLDER` (a server): the computer's row unit lays the commit out (a Workshop place unit lays it at
-//    <its state folder>/commits/<commit>, read-only to the engine), and this keeps it. The unit moves the server's `current`
-//    link itself: it runs again when the engine's kept entry changes (a path unit on that file) and points the link at the
-//    folder the engine keeps.
-// Either way the engine's answer must name the commit and be sealed, or the move is refused (exit 1), `current` stays where it
+//    <its state folder>/commits/<commit>, read-only to the engine), and this keeps it.
+// Either way the engine's answer must name the commit and be sealed, or the move is refused (exit 1), the place stays as it
 // was, and the summary says why. A branch or HEAD move in a Workshop place needs the ref guard's pin-move variable set to 1
 // (places.txt): this program is the pin owner's move and sets it (--move-variable) for its own git commands only.
 //
-// Prints one JSON summary: { commit, place, kept: <the engine's answer without approvals_kept>, current?, modules?: {identity, home,
-// made}, removed: [folders] }.
+// Prints one JSON summary: { commit, place, kept: <the engine's answer without approvals_kept>, modules?: {identity, home,
+// made}, placed?: {folder, was}, removed: [folders] }.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync,
   symlinkSync, unlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { blake3 } from '@noble/hashes/blake3.js';
 
@@ -66,8 +72,8 @@ const refused = message => Object.assign(new Error(message), { refused: true });
 
 /** The command line as named fields; a field given twice, or one this program does not take, is refused. */
 export function readArguments(argv) {
-  const known = new Set(['command', 'pin', 'commit', 'repo', 'trees', 'current', 'modules', 'check-import', 'at', 'label', 'packages',
-    'move-variable']);
+  const known = new Set(['command', 'pin', 'commit', 'repo', 'trees', 'place', 'modules', 'check-import', 'check-run', 'check-says', 'at',
+    'label', 'packages', 'move-variable']);
   const fields = {};
   for (let index = 0; index < argv.length; index += 2) {
     const name = argv[index]?.replace(/^--/, '');
@@ -76,25 +82,28 @@ export function readArguments(argv) {
     }
     fields[name] = argv[index + 1];
   }
-  const { command, pin, commit, repo, trees, current, modules, at, label = 'workshop', packages = 'tools' } = fields;
-  const { 'move-variable': moveVariable, 'check-import': checkImport } = fields;
+  const { command, pin, commit, repo, trees, place, modules, at, label = 'workshop', packages = 'tools' } = fields;
+  const { 'move-variable': moveVariable, 'check-import': checkImport, 'check-run': checkRun, 'check-says': checkSays } = fields;
   if (!command) throw refused('--command names the engine command that keeps the place');
   if (!pin) throw refused('--pin names the computer whose engine keeps the place');
   if (!COMMIT.test(commit ?? '')) throw refused('--commit is one 40-hex commit id');
-  const local = [repo, trees, current, modules, checkImport, moveVariable].some(field => field !== undefined);
-  if ((at === undefined) === !local) throw refused('give --at COMMIT_FOLDER, or --repo REPO with --trees FOLDER and --current LINK');
+  const local = [repo, trees, place, modules, checkImport, checkRun, checkSays, moveVariable].some(field => field !== undefined);
+  if ((at === undefined) === !local) throw refused('give --at COMMIT_FOLDER, or --repo REPO with --trees, --place and --modules');
   if (at !== undefined && !isAbsolute(at)) throw refused('--at is one absolute folder');
-  if (at === undefined && (!repo || !ORDINARY(trees) || !ORDINARY(current) || !ORDINARY(modules))) {
-    throw refused('--repo names a repository, and --trees, --current and --modules two folders and a link relative to the home folder');
+  if (at === undefined && (!repo || !ORDINARY(trees) || !ORDINARY(place) || !ORDINARY(modules))) {
+    throw refused('--repo names a repository, and --trees, --place and --modules three folders relative to the home folder');
   }
   if (at === undefined && !ORDINARY(checkImport)) throw refused('--check-import names one file of the tree that must import');
+  if ((checkRun === undefined) !== (checkSays === undefined) || (checkRun !== undefined && !ORDINARY(checkRun))) {
+    throw refused('--check-run names one program of the tree, and --check-says what it must say');
+  }
   if (at === undefined && !/^[A-Z_][A-Z0-9_]*$/.test(moveVariable ?? '')) throw refused('--move-variable names the variable the ref guard admits a pin move by');
-  return { command, pin, commit, repo, trees, current, modules, checkImport, at, label, packages, moveVariable };
+  return { command, pin, commit, repo, trees, place, modules, checkImport, checkRun, checkSays, at, label, packages, moveVariable };
 }
 
 /** git in `repo`; `move` names the ref guard's pin-move variable, set to 1 for this command only. */
 const git = (repo, args, { move } = {}) => execFileSync('git', ['-C', repo, ...args], {
-  encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: move ? { ...process.env, [move]: '1' } : process.env,
+  encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: move ? { ...process.env, [move]: '1' } : process.env, maxBuffer: 256 * 1024 * 1024,
 }).trim();
 
 /** The folders a tree is made of: its files, and its own folder in the repository (its HEAD and index). */
@@ -111,7 +120,7 @@ const writable = (folder, yes) => {
 
 /** The folders (relative to the tree, '' for its top) holding a package-lock.json the tree tracks, sorted. */
 function lockFolders(folder) {
-  return git(folder, ['ls-files', '-z']).split('\0').filter(path => path === 'package-lock.json' || path.endsWith('/package-lock.json'))
+  return git(folder, ['ls-files', '-z', '--', 'package-lock.json', '*/package-lock.json']).split('\0').filter(path => path === 'package-lock.json' || path.endsWith('/package-lock.json'))
     .map(path => dirname(path) === '.' ? '' : dirname(path)).sort();
 }
 
@@ -122,7 +131,8 @@ const moduleLinks = folder => lockFolders(folder).map(lock => (lock ? `${lock}/n
 function whole(folder, commit) {
   const head = git(folder, ['rev-parse', 'HEAD']);
   if (head !== commit) throw refused(`${folder} is at ${head}, not ${commit}`);
-  const links = new Set(moduleLinks(folder).flatMap(link => [`!! ${link}`, `!! ${link}/`]));
+  // A link is untracked (`??`), or ignored (`!!`) when an ignore rule names it as a file too: `node_modules/` names only folders.
+  const links = new Set(moduleLinks(folder).flatMap(link => [`!! ${link}`, `!! ${link}/`, `?? ${link}`]));
   const changes = git(folder, ['status', '--porcelain', '--ignored']).split('\n').filter(line => line && !links.has(line));
   if (changes.length) throw refused(`${folder} has changes and is not one commit's tree: ${changes[0]}`);
 }
@@ -233,24 +243,44 @@ function keep({ command, pin, label, packages, commit }, place) {
 /** The folder a kept place names: `home` under the home folder, `at` as it is. */
 const folderOf = place => (place?.home !== undefined ? join(homedir(), place.home) : place?.at);
 
-/** The folder `link` names now (null when there is no link), refusing a `link` that is a folder or a file. */
-function linkTarget(link) {
-  let facts;
-  try {
-    facts = lstatSync(link);
-  } catch {
-    return null;
-  }
-  if (!facts.isSymbolicLink()) throw refused(`${link} is not a link (a checkout from before): move it aside once, in a window its owner picks`);
-  return resolve(dirname(link), readlinkSync(link));
+/** One program of the checkout, given `{}` on its input, must say `says` within 20 s (it may still be running then). */
+function runCheck(folder, file, says) {
+  const ran = spawnSync(process.execPath, [join(folder, file)], { input: '{}', cwd: '/', encoding: 'utf8', timeout: 20_000, killSignal: 'SIGKILL' });
+  const said = `${ran.stdout || ''}${ran.stderr || ''}`;
+  if (!said.includes(says)) throw refused(`${file} run from ${folder} did not say "${says}": ${said.trim().split('\n').slice(0, 3).join(' ')}`);
 }
 
-/** Point `link` at `folder` in one rename of a new link over the old one. */
-function pointAt(link, folder) {
-  const next = join(dirname(link), `.${link.split(sep).pop()}.next-${process.pid}`);
-  try { unlinkSync(next); } catch { /* none left */ }
-  symlinkSync(relative(dirname(link), folder), next);
-  renameSync(next, link);
+/** `first` and `second` trade names in one step of the file system. */
+function swap(first, second) {
+  const helper = fileURLToPath(new URL('./swap-two-names.py', import.meta.url));
+  const ran = spawnSync('python3', ['-I', helper, first, second], { encoding: 'utf8' });
+  if (ran.status !== 0) throw refused(`the place path did not trade names: ${(ran.stderr || ran.stdout || '').trim()}`);
+}
+
+/**
+ * Tell git where renamed checkouts of `repo` are now, in one `git worktree repair` of them all (it says what it fixed on its
+ * error output, and can exit non-zero when one checkout's record named the other's folder), then check that git lists each
+ * where it is. Their write bits are given back for the repair and taken again after.
+ */
+function repaired(repo, folders) {
+  for (const folder of folders) writable(folder, true);
+  try {
+    spawnSync('git', ['-C', repo, 'worktree', 'repair', ...folders], { encoding: 'utf8' });
+    const listed = new Set(git(repo, ['worktree', 'list', '--porcelain']).split('\n').filter(line => line.startsWith('worktree '))
+      .map(line => line.slice('worktree '.length)));
+    for (const folder of folders) if (!listed.has(realpathSync(folder))) throw refused(`git does not list ${folder} after the repair`);
+  } finally {
+    for (const folder of folders) writable(folder, false);
+  }
+}
+
+/** Whether `folder` is a linked checkout of `repo` (its git folder is one of REPO's). */
+function checkoutOf(repo, folder) {
+  try {
+    return dirname(dirname(git(folder, ['rev-parse', '--absolute-git-dir']))) === realpathSync(repo);
+  } catch {
+    return false;
+  }
 }
 
 /** The linked checkouts of `repo` inside `parent`, by their folder. */
@@ -262,41 +292,68 @@ function linkedCheckouts(repo, parent) {
 }
 
 export function move(options) {
-  const { commit, repo, trees, current, modules, checkImport, at, moveVariable: move } = options;
+  const { commit, repo, trees, place, modules, checkImport, checkRun, checkSays, at, moveVariable: move } = options;
   if (at !== undefined) {
-    const place = { at };
-    return { commit, place, kept: keep(options, place), removed: [] };
+    const kept = { at };
+    return { commit, place: kept, kept: keep(options, kept), removed: [] };
   }
-  const parent = join(homedir(), trees);
-  const folder = join(parent, commit);
-  const link = join(homedir(), current);
-  const before = linkTarget(link);
-  const install = layOut(repo, folder, commit, move, join(homedir(), modules));
-  importCheck(folder, checkImport);
-  const place = { home: `${trees}/${commit}` };
-  const kept = keep(options, place);
-  pointAt(link, folder);
-  // Runs that resolved the place kept before may still be copying from it, so it stays, and so does the tree `current` named
-  // until now; an engine that names no place before (one older than `before`, or a keeping of the same place) leaves this move
-  // nothing it can tell is unread, so none goes.
-  const removed = [];
-  const summary = { commit, place, kept, current: { link, was: before, now: folder }, modules: install, removed };
-  if (!kept.before) return summary;
+  const parent = join(homedir(), trees), tree = join(parent, commit), placed = join(homedir(), place), installs = join(homedir(), modules);
+  let facts = null;
+  try { facts = lstatSync(placed); } catch { /* no place yet: the first move */ }
+  if (facts && !facts.isDirectory()) throw refused(`${placed} is not a folder (a link or a file): the place path is a real folder`);
+  const checks = folder => {
+    importCheck(folder, checkImport);
+    if (checkRun !== undefined) runCheck(folder, checkRun, checkSays);
+  };
+  // 1. The engine's folder: laid out, checked, kept.
+  const install = layOut(repo, tree, commit, move, installs);
+  importCheck(tree, checkImport);
+  const kept = keep(options, { home: `${trees}/${commit}` });
+  // 2. The place's folder: the same commit again, checked before anything is renamed.
+  const next = `${placed}.next-${commit}`;
+  layOut(repo, next, commit, move, installs);
+  checks(next);
+  // 3. One step of the file system trades the names; the folder that was the place keeps a name of its own.
+  let was = null;
+  if (facts) {
+    const named = checkoutOf(repo, placed) ? git(placed, ['rev-parse', 'HEAD']).slice(0, 12) : String(Date.now());
+    was = `${placed}.was-${named}`;
+    if (existsSync(was)) was = `${was}-${Date.now()}`;
+    swap(next, placed);
+    renameSync(next, was);
+    repaired(repo, [placed, was].filter(folder => checkoutOf(repo, folder)));
+  } else {
+    renameSync(next, placed);
+    repaired(repo, [placed]);
+  }
+  whole(placed, commit);
+  checks(placed);
+  const summary = { commit, place: { home: `${trees}/${commit}` }, kept, modules: install, placed: { folder: placed, was }, removed: [] };
+  // What no one reads any more goes. Runs that resolved the place the engine kept before may still be copying from it, so it
+  // stays; an engine that names no place before leaves nothing this move can tell is unread among the commit folders.
   const real = path => (existsSync(path) ? realpathSync(path) : path);
-  const stay = new Set([folder, folderOf(kept.before.place), before].filter(Boolean).map(real));
-  for (const old of linkedCheckouts(repo, parent)) {
-    if (stay.has(old)) continue;
+  const removeCheckout = old => {
     writable(old, true);
+    // Its node_modules links are its only untracked entries, and git removes no checkout that holds untracked entries.
+    for (const link of moduleLinks(old)) if (lstatSync(join(old, link), { throwIfNoEntry: false })?.isSymbolicLink()) unlinkSync(join(old, link));
     git(repo, ['worktree', 'remove', old], { move });
-    removed.push(old);
+    summary.removed.push(old);
+  };
+  if (kept.before) {
+    const stay = new Set([tree, folderOf(kept.before.place)].filter(Boolean).map(real));
+    for (const old of linkedCheckouts(repo, parent)) if (!stay.has(old)) removeCheckout(old);
   }
-  // Installs that no tree links to any more go too.
-  const linked = new Set(linkedCheckouts(repo, parent).flatMap(tree => moduleLinks(tree).map(link => installOf(tree, link))).filter(Boolean));
-  for (const name of readdirSync(join(homedir(), modules))) {
-    const home = join(homedir(), modules, name);
+  const prefix = `${placed.split(sep).pop()}.was-`;
+  const olds = linkedCheckouts(repo, dirname(placed)).filter(folder => folder.split(sep).pop().startsWith(prefix) && folder !== real(was ?? ''));
+  for (const old of olds) removeCheckout(old);
+  const linked = new Set(git(repo, ['worktree', 'list', '--porcelain']).split('\n').filter(line => line.startsWith('worktree '))
+    .map(line => line.slice('worktree '.length)).filter(folder => existsSync(folder))
+    .flatMap(folder => moduleLinks(folder).map(link => installOf(folder, link))).filter(Boolean));
+  for (const name of readdirSync(installs)) {
+    const home = join(installs, name);
     if (name.startsWith('.') || linked.has(home)) continue;
     rmSync(home, { recursive: true, force: true });
-    removed.push(home);
+    summary.removed.push(home);
   }
   return summary;
 }
@@ -305,7 +362,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   try {
     process.stdout.write(`${JSON.stringify(move(readArguments(process.argv.slice(2))), null, 1)}\n`);
   } catch (error) {
-    process.stderr.write(`move-a-workshop-place: ${error.refused ? error.message : (error.stderr || error.message)}\n`);
+    process.stderr.write(`move-a-workshop-place: ${error.refused ? error.message : `${error.message.split('\n')[0]} ${error.stderr || ''}`}\n`);
     process.exit(1);
   }
 }
