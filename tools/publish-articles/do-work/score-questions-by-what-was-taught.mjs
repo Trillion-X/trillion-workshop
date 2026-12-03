@@ -34,7 +34,13 @@ const started = Date.now();
 
 const likeToRegExp = pattern => new RegExp(`^${String(pattern).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.')}$`, 's');
 
-const withLimit = promise => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), LIMIT_MS))]);
+// The limit's timer is cleared when the search answers: a timer left running kept the process alive LIMIT_MS after
+// every search had answered (the step took 90 s for 21-34 s of searching, Dec 2 2026).
+const withLimit = promise => {
+  let timer;
+  const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timed out')), LIMIT_MS); });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+};
 
 async function ask(question) {
   try {
