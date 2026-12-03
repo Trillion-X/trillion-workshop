@@ -211,6 +211,16 @@ class MeasureACut(unittest.TestCase):
             self.assertEqual((r['not_run'], r['passed']), (['x'], False), 'a check not run never lets the cut pass')
             self.assertIsInstance(got['peak']['value'], float)
 
+    def test_saved_word_times_measure_breath_from_the_render_without_rerunning_the_timer(self):
+        check = {'id': 'breath', 'measure': 'breath_s', 'at_least': 0.3}
+        short_join = [dict(TIMELINE[0], dur=0.45), dict(TIMELINE[1], start=0.45)]
+        for timeline, expected in ((TIMELINE, True), (short_join, False)):
+            with self.subTest(passed=expected):
+                req = self.request([check], cut_words=WORDS, timeline=timeline)
+                code, result = run(req, self.folder / f'breath-saved-{expected}')
+                self.assertEqual((code, result['checks'][0]['passed']), (0, expected))
+                self.assertNotIn('word_timer', result, 'the saved words are used without re-hearing')
+
     def test_a_caption_out_of_step_with_the_speech_is_found_with_its_time(self):
         late = {'events': [dict(SPEC['events'][1], times=[0.4, 0.6, 2.6, 2.8, 3.0])]}
         code, r = run(self.request([{'id': 'captions', 'measure': 'caption_sync', 'at_most': 0}], spec=late), self.folder / 'w9')

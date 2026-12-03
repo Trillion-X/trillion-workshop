@@ -523,15 +523,15 @@ def overlay_spans(events, types, follows=None):
     return shown
 
 
-def room_tone(cut, c):
-    """(threshold dBFS, detail): the cut's own room tone, a percentile of its 10 ms levels outside the words heard, plus a margin
-    (room_and_quiet.room_line, the line the cutter's joins are held by too)"""
+def room_tone(cut, c, words=None):
+    """Read the cut's actual room tone outside speech using the edit's saved timings when given."""
     rt = c.get('room_tone') or {}
     levels = cut.levels()
-    try:
-        words = cut.words()
-    except Refused:
-        words = []
+    if words is None:
+        try:
+            words = cut.words()
+        except Refused:
+            words = []
     return room_and_quiet.room_line([db for _, db in levels], LEVEL_FRAME_S, [(w['start'], w['end']) for w in words], levels[0][0],
                                     rt.get('percentile', 50), rt.get('margin_db', 6), 0.03, rt.get('percentile_without_words', 10))
 
@@ -784,7 +784,7 @@ def measure(c, cut, ctx):
         if not tl:
             raise Refused('room_join needs the timeline')
         reach, need = c.get('reach_s', 0.5), c.get('min_quiet_s', 0.05)
-        below, tone = room_tone(cut, c)
+        below, tone = room_tone(cut, c, ctx['cut_words'])
         lv = cut.levels()
         middle = lambda xs: sorted(xs)[len(xs) // 2]
         joins = []
@@ -808,7 +808,7 @@ def measure(c, cut, ctx):
             raise Refused('breath_s by sound reads its threshold from the cut\'s own room tone (room_tone {percentile, margin_db}), '
                           'not below_db: a fixed silence line counts a room as sound')
         reach = c.get('reach_s', 0.25)
-        below, tone = room_tone(cut, c)
+        below, tone = room_tone(cut, c, ctx['cut_words'])
         tone['smooth_s'] = c.get('smooth_s', 0.05)
         lv = cut.levels()
         # the average blurs each edge of a pause by half its window: quiet_runs gives that back to every run found
