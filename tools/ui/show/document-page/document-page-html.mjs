@@ -30,6 +30,7 @@
 // the only inline script is JSON-LD, built from values, never from caller markup.
 
 import { escapeHtml } from '../server-rendered-page/escape-html.mjs';
+import { buttonClass } from '../button/button-variants.mjs';
 import { SHARE_ROW_CSS, SHARE_ROW_SCRIPT, shareRowHtml } from '../share-row/share-row-html.mjs';
 import { SITE_NAV_CSS, SITE_NAV_SCRIPT, siteNavEntries } from '../site-nav/site-nav-look.mjs';
 import { LAYER_DIAGRAM_CSS, layerDiagramHtml } from '../layer-diagram/layer-diagram.mjs';
@@ -343,7 +344,7 @@ function formHtml(form) {
   const submit = textOrNull(form?.submit_label) ?? 'Send';
   const note = textOrNull(form?.note);
   return `<form class="doc-form" method="post" action="${escapeHtml(action)}">`
-    + `<div class="doc-form-row">${fields}<button class="doc-button" type="submit">${escapeHtml(submit)}</button></div>`
+    + `<div class="doc-form-row">${fields}<button class="${DOC_BUTTON_CLASS}" data-button-face="primary" type="submit">${escapeHtml(submit)}</button></div>`
     + (note ? `<p class="doc-form-note">${escapeHtml(note)}</p>` : '')
     + '</form>';
 }
@@ -454,12 +455,17 @@ function figureHtml(image) {
     + (caption ? `<figcaption class="doc-figure-caption">${escapeHtml(caption)}</figcaption>` : '') + '</figure>';
 }
 
+// The page's button is the one shared Button's call-to-action face (../button/Button.tsx): its class list is read from the
+// Button's own owner (merged as the Button merges it), so a page's button and the Button never differ. The page that wears it adds the compiled face sheet
+// to `page.stylesheets` (buttonFaceCss in ../button/button-face-css.mjs).
+const DOC_BUTTON_CLASS = buttonClass({ variant: 'primary', size: 'cta', radius: 'cta', emphasis: 'cta' });
+
 // A block's one main action, a link drawn as the page's button (a sign-up, a booking).
 function actionHtml(action) {
   const href = safeHref(action?.href);
   const label = textOrNull(action?.label);
   if (!href || !label) return '';
-  return `<p class="doc-action"><a class="doc-button" href="${escapeHtml(href)}">${escapeHtml(label)}</a></p>`;
+  return `<p class="doc-action"><a class="${DOC_BUTTON_CLASS}" data-button-face="primary" href="${escapeHtml(href)}">${escapeHtml(label)}</a></p>`;
 }
 
 function blockHtml(block) {
@@ -792,11 +798,9 @@ const DOCUMENT_CSS = `
 .doc-field-input{box-sizing:border-box;width:100%;min-width:0;height:52px;font:inherit;font-size:17px;padding:0 14px;border:1px solid var(--grey-soft);border-radius:12px;background:var(--ground-card, var(--paper-tint));color:var(--words-primary, var(--ink))}
 .doc-field-input:focus{outline:2px solid var(--focus-ring);outline-offset:1px}
 .doc-field--trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
-.doc-button{box-sizing:border-box;font:inherit;font-size:17px;font-weight:600;padding:12px 20px;border:1px solid transparent;border-radius:var(--radius-control);background:var(--button-bg);color:var(--button-text);cursor:pointer}
 /* A form's button stands exactly as tall as the field beside it. */
-.doc-form-row .doc-button{height:52px;padding-block:0}
-.doc-action{margin:20px 0 0}.doc-action .doc-button{display:inline-block;text-decoration:none}
-.doc-button:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.doc-form-row [data-button-face]{height:52px;padding-block:0}
+.doc-action{margin:20px 0 0}
 .doc-form-note,.doc-note{margin:12px 0 0;font-size:14px;color:var(--words-secondary, var(--grey-strong));line-height:1.5}
 .doc-table-wrap{margin:8px 0 22px;overflow-x:auto;border:1px solid var(--grey-soft);border-radius:14px}
 .doc-table-wrap:focus-visible{outline:2px solid var(--words-primary, var(--ink));outline-offset:2px}

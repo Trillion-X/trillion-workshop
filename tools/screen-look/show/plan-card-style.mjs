@@ -11,9 +11,6 @@ export const PLAN_CARD_CSS = `
 .trillion-plan-card__head{display:grid;gap:.45rem}.trillion-plan-card__name{margin:0;font:650 1.45rem/1.2 var(--font-display)}
 .trillion-plan-card__price{margin:0;font:650 clamp(1.25rem,2.2vw,2rem)/1.2 var(--font-primary);overflow-wrap:anywhere}
 .trillion-plan-card__summary{margin:0;color:var(--text-secondary);font:400 .92rem/1.5 var(--font-primary)}
-.trillion-plan-card__action{display:flex;align-items:center;justify-content:space-between;gap:.6rem;min-height:2.8rem;box-sizing:border-box;padding:.65rem .9rem;border:1px solid var(--border-secondary);border-radius:var(--radius-control);background:var(--button-primary-bg);background-image:var(--button-sheen);color:var(--button-primary-text);font:600 .9rem/1.2 var(--font-primary);text-decoration:none;box-shadow:var(--button-highlight),var(--button-shadow)}
-.trillion-plan-card__action:hover{background-color:var(--button-primary-bg-hover)}
-.trillion-plan-card__action:focus-visible{outline:2px solid var(--border-focus);outline-offset:3px}
 .trillion-plan-card__features{display:grid;align-content:start;gap:.7rem;margin:0;padding:0;list-style:none;flex:1}
 .trillion-plan-card__features li{display:grid;grid-template-columns:1.15rem minmax(0,1fr);gap:.55rem;align-items:start;font:400 .88rem/1.45 var(--font-primary)}
 .trillion-plan-card__features li[data-included="false"]{color:var(--text-secondary)}
@@ -23,5 +20,4 @@ export const PLAN_CARD_CSS = `
 .trillion-plan-cards[data-compact="true"]{grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.6rem;margin:0}
 .trillion-plan-cards[data-compact="true"] .trillion-plan-card{padding:.85rem;gap:.55rem}.trillion-plan-cards[data-compact="true"] .trillion-plan-card__name{font-size:1rem}.trillion-plan-cards[data-compact="true"] .trillion-plan-card__price{font-size:1.2rem}.trillion-plan-cards[data-compact="true"] .trillion-plan-card__features li{font-size:.75rem;gap:.3rem}
 @media(max-width:40rem){.trillion-plan-cards{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){.trillion-plan-card__action:hover{transform:none}}
 `;
