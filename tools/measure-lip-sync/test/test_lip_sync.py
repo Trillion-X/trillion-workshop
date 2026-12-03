@@ -303,10 +303,36 @@ class EverySpan(unittest.TestCase):
         out, calls = self.run_edit([self.own(no_mouth_on_screen=[[9.0, 12.0]])], {'verdict': 'pass'})
         self.assertEqual((out['spans'][0]['verdict'], calls), ('not_applicable', []))
 
+    def test_a_voiced_line_over_a_silent_picture_is_not_applicable_and_over_speech_is_measured(self):
+        line = {'artifact': 'take.wav', 'start': 100.0, 'picture_over': [
+            {'recording': {'identity': self.REC, 'in': 1000.0}, 'at': 0.0, 'secs': 4.0},
+            {'recording': {'identity': self.REC, 'in': 10.0}, 'at': 4.0, 'secs': 3.0}]}
+        words = [{'text': 'hello', 'start': 10.0, 'end': 13.0}]
+        out, calls = self.run_edit([line], {'verdict': 'pass', 'reasons': [], 'offset_ms': 20, 'confidence': 5.0}, words=words)
+        self.assertEqual([x['verdict'] for x in out['spans']], ['not_applicable', 'pass'])
+        self.assertEqual((out['converted_spans'], len(calls)), (2, 1))
+        self.assertEqual((calls[0]['start'], calls[0]['end']), (104.0, 107.0))
+
     def test_mouth_window_keeps_the_longest_stretch(self):
         self.assertEqual(P.mouth_window({'no_mouth_on_screen': [[4.0, 5.0]]}, 0.0, 10.0), (5.0, 10.0))
         self.assertEqual(P.mouth_window({'no_mouth_on_screen': [[0.0, 9.0]]}, 0.0, 10.0), None)
         self.assertEqual(P.mouth_window({'no_mouth_on_screen': []}, 2.0, 6.0), (2.0, 6.0))
+
+
+class SmallFace(unittest.TestCase):
+    RULE = {'max_offset_ms': 120, 'min_confidence': 3.0}
+
+    def test_a_small_face_with_low_confidence_is_judged_by_its_offset_alone(self):
+        m = {'offset_ms': 60, 'confidence': 1.7}
+        self.assertEqual(L.judge(m, {**self.RULE, 'min_face_px_for_confidence': 55}, 1.0, 5.0, 46.0)[0], 'pass')
+        self.assertEqual(L.judge(m, {**self.RULE, 'min_face_px_for_confidence': 55}, 1.0, 5.0, 60.0)[0], 'fail')
+        self.assertEqual(L.judge(m, self.RULE, 1.0, 5.0, 46.0)[0], 'fail', 'without the rule number nothing changes')
+
+    def test_a_small_face_whose_sound_is_shifted_still_fails(self):
+        m = {'offset_ms': 260, 'confidence': 1.8}
+        verdict, reasons = L.judge(m, {**self.RULE, 'min_face_px_for_confidence': 55}, 1.0, 5.0, 46.0)
+        self.assertEqual(verdict, 'fail')
+        self.assertIn('+260 ms', reasons[0])
 
 
 class Relative(unittest.TestCase):

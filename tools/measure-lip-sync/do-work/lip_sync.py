@@ -7,8 +7,9 @@ A request names a stretch of a picture and the sound to measure against it:
     "audio": optional { "identity": "1f:...", "start": s } | { "file": "/path/take.wav", "start": s }  (its sound from `start`, for the
               video's `end - start`; without it, the video's own sound, which is the sound of a rendered piece)
     "audio_shift_ms": optional, the sound is read this much LATER (+) or earlier (-) than the picture, from the real sound around the stretch
-    "rule": { "max_offset_ms": 80, "min_confidence": 3.0, "min_face_fraction": 0.8, "min_face_px": optional }   read by the caller from its rows;
-              a face shorter than min_face_px (median over the stretch, in the picture's pixels) is too small to judge a mouth: verdict not_applicable
+    "rule": { "max_offset_ms": 80, "min_confidence": 3.0, "min_face_fraction": 0.8, "min_face_px": optional, "min_face_px_for_confidence": optional }   read by the caller from its rows;
+              a face shorter than min_face_px (median over the stretch, in the picture's pixels) is too small to judge a mouth: verdict not_applicable;
+              under min_face_px_for_confidence the confidence floor is not applied (a small face scores low with its own voice) and the offset alone judges
     "stream": { "base": "http://127.0.0.1:PORT/ROUTE/" }   the Files stream (live-namespace files-stream.mjs) an identity is read through }
 Answer: { "verdict": "pass" | "fail" | "cannot_measure", "reasons": [...], "offset_ms", "confidence", "distance",
           "per_second": [{ "second", "confidence" }], "faces_found_fraction", "seconds", "took_seconds", "stream_bytes_read" }
@@ -242,7 +243,7 @@ def per_second(frame_conf):
     return out
 
 
-def judge(m, rule, faces_fraction, seconds):
+def judge(m, rule, faces_fraction, seconds, height=None):
     reasons = []
     if faces_fraction < rule.get('min_face_fraction', 0.8):
         return 'cannot_measure', ['a face was found in %.0f%% of the pictures (needs %.0f%%)' % (
@@ -251,7 +252,8 @@ def judge(m, rule, faces_fraction, seconds):
         return 'cannot_measure', ['the stretch is too short to measure (%.1f s)' % seconds]
     if abs(m['offset_ms']) > rule['max_offset_ms']:
         reasons.append('the sound that fits the mouth is %+d ms from the picture (at most %d ms)' % (m['offset_ms'], rule['max_offset_ms']))
-    if m['confidence'] < rule['min_confidence']:
+    small = height is not None and height < rule.get('min_face_px_for_confidence', 0)
+    if m['confidence'] < rule['min_confidence'] and not small:   # a small face scores low with its own voice (calibration, Dec 3 2026): its offset judges it
         reasons.append('confidence %.2f is under %.2f: the sound does not fit this mouth' % (m['confidence'], rule['min_confidence']))
     return ('fail' if reasons else 'pass'), reasons
 
@@ -348,7 +350,9 @@ def measure(request, app=None, model=None, device=None):
     if track is not None and fraction >= rule.get('min_face_fraction', 0.8):
         crops = crop_all(pictures, track)
         measured = score(embed_video(model, crops, device), embed_sound(model, samples, device))
-    verdict, reasons = judge(measured, rule, fraction, n / FPS)
+    verdict, reasons = judge(measured, rule, fraction, n / FPS, height)
+    if verdict == 'pass' and measured and height is not None and height < rule.get('min_face_px_for_confidence', 0) and measured['confidence'] < rule['min_confidence']:
+        result['judged_by'] = 'offset only: the face is %.0f px tall, and confidence is judged from %g px' % (height, rule['min_face_px_for_confidence'])
     result.update({'verdict': verdict, 'reasons': reasons})
     if measured:
         result.update({'offset_ms': measured['offset_ms'], 'confidence': round(measured['confidence'], 3),

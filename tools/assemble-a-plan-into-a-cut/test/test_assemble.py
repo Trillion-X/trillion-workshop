@@ -1228,6 +1228,10 @@ class World(unittest.TestCase):
         self.assertNotIn('transitions', edit['spine'], 'no transition between one line\'s own spans')
         own = [x for x in edit['audio_graph']['narration'] if x.get('in') in (3.0, 8.0)]
         self.assertEqual([(x['in'], x['out']) for x in own], [(3.0, 4.0)], 'the second span says replace: only the first one\'s sound is under')
+        line = [x for x in edit['audio_graph']['narration'] if x.get('picture_over')]
+        self.assertEqual(len(line), 1, 'the voiced line names the pictures it plays over')
+        self.assertEqual([(x['recording']['in'], x['at']) for x in line[0]['picture_over']], [(3.0, 0.0), (8.0, 1.0)])
+        self.assertTrue(all(x['recording']['identity'].startswith('1f:') for x in line[0]['picture_over']))
         spec = json.loads(Path(made['spec']).read_text())
         credit = [e for e in spec['events'] if str(e.get('id', '')).endswith('credit0')]
         self.assertEqual(len(credit), 1, spec['events'])

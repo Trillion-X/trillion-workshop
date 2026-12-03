@@ -45,10 +45,14 @@ def converted_spans(edit):
 
 def measured_spans(edit):
     """every span to look at: the converted ones (converted_voice) and every other placement that names its `recording` (own voice, said over
-    own). A span carries `converted`, its `recording` {identity, in} (the source second the placement's `in` plays), and the piece seconds
+    own). A voiced line's `picture_over` gives one converted span per picture it plays over. A span carries `converted`, its `recording` {identity, in} (the source second the placement's `in` plays), and the piece seconds
     where no mouth is on screen (`no_mouth_on_screen`: [[from, to], ...])."""
     out = []
     for x in (edit.get('audio_graph') or {}).get('narration') or []:
+        # a voiced line over the person's own moving picture (the cutter's picture_over): a new voice over a recorded mouth, one span per picture
+        for q in x.get('picture_over') or []:
+            out.append({'start': float(x['start']) + q['at'], 'end': float(x['start']) + q['at'] + q['secs'], 'artifact': x['artifact'], 'converted': True,
+                        'no_mouth_on_screen': [], 'recording': q['recording'], 'original': {'identity': q['recording']['identity'], 'in': q['recording']['in']}})
         if not (x.get('converted_voice') or x.get('recording')):
             continue
         if 'in' not in x or 'out' not in x:
@@ -200,7 +204,8 @@ def measure_spans(request, spans, stream, edit):
         if said is not None and said < least_speech:
             # the recording's own kept word times say no one speaks here: there is no mouth to match
             result['spans'].append({'verdict': 'not_applicable', 'reasons': ['the recording has %.2f s of spoken words in this stretch (at least %g s needed): no one is speaking, so there is no mouth to match' % (said, least_speech)],
-                                    'spoken_seconds': round(said, 3), 'start': round(span['start'], 3), 'end': round(span['end'], 3), 'measured': [start, end], 'widened': widened})
+                                    'spoken_seconds': round(said, 3), 'start': round(span['start'], 3), 'end': round(span['end'], 3), 'measured': [start, end], 'widened': widened,
+                                    'converted': span['converted']})
             continue
         try:
             answer = L.measure({'video': {**request['piece'], 'start': start, 'end': end}, 'rule': request['rule'],

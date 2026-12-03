@@ -1075,7 +1075,9 @@ def build(req, plan_file, make=True):
             # a voiced line is brought to the same level as a recorded span, so the master only trims (a line at its own level, 4 LU
             # under the spans, held the master's gain down to what its peaks allowed)
             placed.append({'artifact': str(take), 'start': round(t_start, 4), 'level': level, 'name': f'voiced line {i}: {s["text"][:40]}',
-                           'audio_filters': limiter_of(au)})
+                           'audio_filters': limiter_of(au),
+                           **({'picture_over': converted_original.picture_over(spans_of(lay['over'][i]), span_seconds(spans_of(lay['over'][i]), dur), lay['srcs'])}
+                              if i in lay['over'] else {})})
             if i in lay['over']:
                 placed += own_sound(lay, i, t_start, dur, media.probe_dur(take), au)
         t_start += dur

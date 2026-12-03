@@ -57,3 +57,13 @@ The measure applies only where the source recording's own kept word times say so
 matched by identity; at least `min_speech_s`, 0.5 s, of words inside the stretch) and the face is at least `min_face_px` tall. Elsewhere a span
 answers `not_applicable` with the reason (`spoken_seconds`, `face_height_px`), which does not fail the piece. A span whose recording's words are
 not known is measured as before.
+
+### Every span, and what judges it (Dec 3 2026)
+
+Every placement that names its `recording` is looked at (own voice and converted), and a voiced line's `picture_over` gives one span per moving
+picture it plays over (a new voice over a recorded mouth). The seconds a placement lists in `no_mouth_on_screen` are left out. An own-voice
+span is judged by its offset only; its confidence is reported. Measured on Austin part 2's render (1f:23d2bdd8, 11 talking own-voice spans, faces
+32 to 54 px tall in a 1080p wide shot), the same sound read 200 ms later moved the offset by 200 ms every time (+230 to +280 ms against +30 to +80 ms
+unshifted), at every face height, while the confidence did not move (1.6 to 5.3 both ways and, for the good voice, below 3.0 on four spans).
+So `max_offset_ms` separates good from shifted and the confidence floor does not for small faces: `min_face_px_for_confidence` leaves the floor
+off under that height, and `min_face_px` is the least face that was measured to give an offset.
