@@ -3022,6 +3022,255 @@
           "source": "grade-and-repair-speech-audio/read-data/speech-enhance.mjs, wired from from-an-older-version/computer/speech-enhance.mjs (old trillion computer/speech-enhance.mjs, F-0478)"
         }
       }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:measure-scripted-take-coverage",
+        "label": "Measure where filmed takes cover the spoken script",
+        "status": "active",
+        "job": "Compare my scripted lines with the timed words in the linked recordings and show which takes need review or re-recording.",
+        "description": "Aligns each script line to consecutive spoken words and returns source spans and lexical or timing issues. A real take requires separately measured sound, face, eye-line and speaker evidence and a delivery review. An absent transcript keeps uncertain lines pending. The same BLAKE3 basis is returned once for unchanged script, recordings and evidence. No database, network, media read, publication or voice generation.",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "lines",
+            "recordings"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "lines": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 160,
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "text"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            "recordings": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 120,
+              "items": {
+                "type": "object",
+                "required": [
+                  "identity",
+                  "words"
+                ],
+                "properties": {
+                  "identity": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "transcript": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "words": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "text",
+                        "start_ms",
+                        "end_ms"
+                      ],
+                      "properties": {
+                        "text": {
+                          "type": "string"
+                        },
+                        "start_ms": {
+                          "type": "number"
+                        },
+                        "end_ms": {
+                          "type": "number"
+                        },
+                        "filler": {
+                          "type": "boolean"
+                        },
+                        "type": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "previous_basis": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^1f:[a-f0-9]{64}$"
+            },
+            "rules": {
+              "type": "object"
+            },
+            "measurements": {
+              "type": "object"
+            },
+            "judgments": {
+              "type": "object"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "state",
+            "basis"
+          ],
+          "properties": {
+            "state": {
+              "type": "string"
+            },
+            "basis": {
+              "type": "string",
+              "pattern": "^1f:[a-f0-9]{64}$"
+            },
+            "untranscribed": {
+              "type": "array"
+            },
+            "verdicts": {
+              "type": "array"
+            },
+            "rerecord_card": {
+              "type": "array"
+            }
+          }
+        },
+        "invoke": {
+          "kind": "container",
+          "run": [
+            "node",
+            "/opt/workflows/do-work/run-a-function.mjs",
+            "/opt/grade-and-repair-speech-audio/read-data/scripted-take-coverage.mjs",
+            "measureScriptedTakeCoverage"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "workflows",
+                "paths": [
+                  "do-work/run-a-function.mjs",
+                  "read-data/host-actions.mjs",
+                  "read-data/large-file.json",
+                  "read-data/whole-file.mjs"
+                ],
+                "at": "/opt/workflows"
+              },
+              {
+                "package": "grade-and-repair-speech-audio",
+                "paths": [
+                  "read-data/scripted-take-coverage.mjs"
+                ],
+                "at": "/opt/grade-and-repair-speech-audio"
+              },
+              {
+                "package": "records-door",
+                "paths": [
+                  "read-data/large-file.json",
+                  "read-data/raw-pieces.mjs"
+                ],
+                "at": "/opt/records-door"
+              },
+              {
+                "package": "browse-and-upload-my-files",
+                "paths": [
+                  "do-work/send-a-file-to-a-namespace.mjs",
+                  "do-work/send-retry.mjs",
+                  "do-work/send-window.mjs",
+                  "send-settings.json"
+                ],
+                "at": "/opt/browse-and-upload-my-files"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data/identity.mjs",
+                  "read-data/blake3.mjs"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              }
+            ]
+          }
+        },
+        "result_selector": "$.result",
+        "needs": {
+          "expected_seconds": 8,
+          "network_egress": false,
+          "memory_mb": 128
+        },
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:small-container"
+        ],
+        "maker": "maker:grade-and-repair-speech-audio",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "lines": [
+                {
+                  "id": "line-1",
+                  "text": "Watch it start by the hips."
+                }
+              ],
+              "recordings": [
+                {
+                  "identity": "synthetic-sample",
+                  "transcript": null,
+                  "words": []
+                }
+              ]
+            }
+          }
+        ]
+      }
     }
   ]
 }

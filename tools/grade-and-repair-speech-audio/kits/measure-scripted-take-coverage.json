@@ -1,0 +1,35 @@
+{
+  "start_here": "Say to your AI: assess whether my linked takes cover the line Watch where the movement starts, and list the spans that still need camera or sound review.",
+  "lists": [],
+  "no_lists_because": "It takes script lines and timed recordings as input and returns a result to the caller.",
+  "workflows": [],
+  "tools": ["tool:measure-scripted-take-coverage"],
+  "instructions": [
+    "1. Pass the ordered lines of the script with a unique id for each line.",
+    "2. Include every linked recording and its timed words. Name the transcript for a recording that has timed words.",
+    "3. Run the coverage tool. Read the exact candidate span and supply separate sound, framing and delivery evidence for it.",
+    "4. Keep the returned basis. On replay pass it as previous_basis so an unchanged input returns the same version and no new card."
+  ],
+  "worked_examples": [
+    {
+      "title": "The transcript is still missing",
+      "ask": "Check this line against the first recording. Its transcript hasn't arrived.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:measure-scripted-take-coverage",
+            "input": {
+              "lines": [{"id": "line-1", "text": "Watch it start by the hips."}],
+              "recordings": [{"identity": "synthetic-sample", "transcript": null, "words": []}]
+            }
+          }
+        }
+      },
+      "given": "One spoken line and one linked recording, with the transcript still absent.",
+      "hands_back": "State \"transcripts_pending\", no best take for line-1, and an empty re-record card."
+    }
+  ]
+}
