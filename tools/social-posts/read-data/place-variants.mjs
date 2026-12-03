@@ -33,13 +33,26 @@ export const slugOf = place => place.id.replace(/^post-place:/, '');
 
 const connectionOf = place => ({ vendor: place.connection_vendor, from_input: ACCOUNT_INPUT });
 
-/** One variant per place: its connection kind, its held fields as mounts and how its access token is renewed. */
-export function sendVariants(places = placeRows.places) {
-  return Object.fromEntries(places.map(place => [slugOf(place), {
+/** A relay's name: its row id without `relay:`. A place reached through a relay is sent with `<place slug>@<relay name>`. */
+export const relayNameOf = relay => relay.id.replace(/^relay:/, '');
+export const relayedSlug = (place, relay) => `${slugOf(place)}@${relayNameOf(relay)}`;
+
+/** One variant per place: its connection kind, its held fields as mounts and how its access token is renewed. A place a relay
+ *  reaches has one more variant per relay: it mounts only the relay's own key (no held field of the account, no renewal), since the
+ *  relay holds the account's sign-in. */
+export function sendVariants(places = placeRows.places, relays = placeRows.relays ?? []) {
+  const direct = places.map(place => [slugOf(place), {
     connection: connectionOf(place),
     key: heldFields(place.options).map((field, at) => ({ field_id: field, fd: FIRST_HELD_DESCRIPTOR + at })),
     ...(place.refresh ? { refresh: place.refresh } : {}),
+  }]);
+  const relayed = relays.flatMap(relay => places.filter(place => relay.reaches.includes(slugOf(place))).map(place => [relayedSlug(place, relay), {
+    connection: null,
+    key: [{ secret_name: relay.key.secret_name, fd: FIRST_HELD_DESCRIPTOR }],
+    may_reach: [relay.host, ...(relay.upload_sessions?.[slugOf(place)] ? place.hosts.filter(host => typeof host === 'string') : [])],
+    refresh: null,
   }]));
+  return Object.fromEntries([...direct, ...relayed]);
 }
 
 /** One variant per place that declares a check: the request, its one injection and the connection kind. */

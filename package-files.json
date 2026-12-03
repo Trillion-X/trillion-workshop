@@ -62330,7 +62330,8 @@
   {
    "package": "social-posts",
    "paths": [
-    "read-data"
+    "read-data",
+    "send-through-a-connection.mjs"
    ],
    "at": "/opt/social-posts"
   },
@@ -62419,6 +62420,13 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
   }
  ],
  "tool:send-a-reply-on-instagram": [

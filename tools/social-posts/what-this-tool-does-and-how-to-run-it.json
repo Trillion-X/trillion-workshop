@@ -5367,7 +5367,8 @@
               {
                 "package": "social-posts",
                 "paths": [
-                  "read-data"
+                  "read-data",
+                  "send-through-a-connection.mjs"
                 ],
                 "at": "/opt/social-posts"
               },
@@ -5425,6 +5426,13 @@
                   "send-settings.json"
                 ],
                 "at": "/opt/browse-and-upload-my-files"
+              },
+              {
+                "package": "composio-connection",
+                "paths": [
+                  "read-data/composio-call.mjs"
+                ],
+                "at": "/opt/composio-connection"
               }
             ]
           },
@@ -5435,7 +5443,7 @@
           "run": [
             "node",
             "/opt/workflows/do-work/run-a-function.mjs",
-            "/opt/social-posts/read-data/send-a-post.mjs",
+            "/opt/social-posts/send-through-a-connection.mjs",
             "sendAPost"
           ],
           "stdin": {
@@ -5695,6 +5703,34 @@
                     "fd": 4
                   }
                 ]
+              },
+              "youtube@composio": {
+                "connection": null,
+                "key": [
+                  {
+                    "secret_name": "composio-api-key",
+                    "fd": 4
+                  }
+                ],
+                "may_reach": [
+                  "backend.composio.dev",
+                  "www.googleapis.com",
+                  "youtube.googleapis.com"
+                ],
+                "refresh": null
+              },
+              "instagram@composio": {
+                "connection": null,
+                "key": [
+                  {
+                    "secret_name": "composio-api-key",
+                    "fd": 4
+                  }
+                ],
+                "may_reach": [
+                  "backend.composio.dev"
+                ],
+                "refresh": null
               }
             }
           }

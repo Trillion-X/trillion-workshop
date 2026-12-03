@@ -281,7 +281,24 @@
           "name": "access_token"
         },
         "timeout_seconds": 20
-      }
+      },
+      "added_settings": [
+        {
+          "setting": "collaborators",
+          "what": "Up to 3 usernames invited as collaborators: the post shows on each account that accepts the invite",
+          "sent_in": {
+            "path_ends_with": "/media",
+            "body_path": [
+              "collaborators"
+            ]
+          },
+          "source": {
+            "kind": "hand-typed",
+            "from": "Instagram Graph API reference ig-user/media: collaborators, a list of up to 3 instagram usernames, for Feed image, Reels and Carousels only, not Stories",
+            "read_on": "2026-12-03"
+          }
+        }
+      ]
     },
     {
       "id": "post-place:facebook",
@@ -940,6 +957,45 @@
           "kind": "hand-typed",
           "from": "Ghost's Admin API (POST /ghost/api/admin/posts/?source=html with posts [{title, html, status published, custom_excerpt}], then GET /ghost/api/admin/posts/<post id>/?formats=html, each with a 5-minute HS256 token made from the Admin API key, audience /admin/), the request shapes of the posting owner's Ghost sender",
           "read_on": "2026-10-31"
+        }
+      }
+    }
+  ],
+  "relays": [
+    {
+      "id": "relay:composio",
+      "label": "Composio",
+      "what": "A service that holds the account's sign-in and sends each request to the place for it: the sender hands it the request and never holds the account's token. A connection record reached this way says relay (this row's id), relay_account_id and relay_user_id in its readable fields, and is sent with place <slug>@<relay name>.",
+      "key": {
+        "secret_name": "composio-api-key"
+      },
+      "host": "backend.composio.dev",
+      "request": {
+        "url": "https://backend.composio.dev/api/v3/tools/execute/proxy",
+        "account": {
+          "plain": "relay_account_id"
+        },
+        "owner": {
+          "plain": "relay_user_id"
+        }
+      },
+      "reaches": [
+        "youtube",
+        "instagram"
+      ],
+      "source": {
+        "kind": "hand-typed",
+        "from": "Composio API reference tools/execute/proxy (request: endpoint, method, body, binary_body, parameters, connected_account_id, user_id; answer: data, status, headers); a YouTube upload opened through it answered 200 with Location on Dec 3 2026 6:10 AM CST; an Instagram me read through it answered on graph.instagram.com",
+        "read_on": "2026-12-03"
+      },
+      "upload_sessions": {
+        "youtube": {
+          "start_path": "/upload/youtube/v3/videos",
+          "query": {
+            "name": "uploadType",
+            "value": "resumable"
+          },
+          "method": "PUT"
         }
       }
     }

@@ -40,7 +40,7 @@ import { facebookPage } from './publisher-facebook-page.mjs';
 import { requests } from './publisher-requests.mjs';
 import { substack } from './publisher-substack.mjs';
 import { reachesSomeone, shaped } from './post-shape.mjs';
-import { slugOf } from './place-variants.mjs';
+import { relayNameOf, slugOf } from './place-variants.mjs';
 import { keepRows, recordsIn, valueAt, withKept } from './records-in.mjs';
 import { formatOf, publishByFormat } from './publish-by-format.mjs';
 
@@ -50,6 +50,7 @@ export const PUBLISHERS = { 'facebook-page': facebookPage, instagram, linkedin, 
 const FIRST_HELD_DESCRIPTOR = 4;
 const TYPE = settings.record_type;
 const PLACES = placeRows.places;
+const RELAYS = placeRows.relays ?? [];
 const object = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const fillWords = (words, values) => words.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? '');
 
@@ -95,9 +96,10 @@ function signed(value, sign) {
 // A setting the place takes in a request of its own that the publisher does not carry (the place row's synthetic_disclosure.sent_in:
 // the address part of the request, and the path in its JSON body): the sender puts the value there as the request leaves, and a send
 // that never made that request says so rather than leave the place untold.
-export function injectingSend(send, { url_includes: urlIncludes, body_path: path }, value, seen = { count: 0 }) {
+export function injectingSend(send, { url_includes: urlIncludes, path_ends_with: pathEnds, body_path: path }, value, seen = { count: 0 }) {
+  const matches = url => (urlIncludes !== undefined ? String(url).includes(urlIncludes) : URL.canParse(String(url)) && new URL(String(url)).pathname.endsWith(pathEnds));
   return async (url, init = {}) => {
-    if ((init.method ?? 'GET') === 'POST' && String(url).includes(urlIncludes) && typeof init.body === 'string') {
+    if ((init.method ?? 'GET') === 'POST' && matches(url) && typeof init.body === 'string') {
       const body = JSON.parse(init.body);
       let at = body;
       for (const key of path.slice(0, -1)) at = at[key] = object(at[key]) ? at[key] : {};
@@ -108,6 +110,70 @@ export function injectingSend(send, { url_includes: urlIncludes, body_path: path
     return send(url, init);
   };
 }
+// An account a relay holds the sign-in of (a place row's relay, read-data/post-places.json `relays`): the account's own token is
+// never handed to this run, so the publisher's held values are this one word, and the relay sends each request for it. The word
+// is taken out of every request before the relay is asked; it never reaches the place or the relay.
+export const RELAYED = 'relayed-account-sign-in';
+// Headers the relay sets itself, or that only describe the body the relay rewrites.
+const RELAY_OWNS = new Set(['authorization', 'content-length', 'host', 'connection', 'transfer-encoding', 'content-encoding']);
+
+/** The send a publisher's requests go through when a relay holds the account's sign-in. A request to one of the place's hosts goes
+ *  to the relay with its JSON body; a request to an upload address the relay's own answer named (an app's Location for a large
+ *  file) goes there directly with no sign-in, since that address is the upload's own credential, kept only in this run's memory.
+ *  Any other host, a body that is not JSON for the relay, or bytes for an address no answer named, is refused before it leaves. */
+export function relaySend({ relay, connection, hosts, upload, proxy, send = fetch }) {
+  const plain = object(connection?.plain) ? connection.plain : {};
+  const accountId = plain[relay.request.account.plain];
+  const userId = plain[relay.request.owner.plain];
+  if (typeof accountId !== 'string' || !accountId) throw new Refused(`This connection does not say its ${relay.label} account (${relay.request.account.plain}), so nothing can be sent through ${relay.label}. Connect it again.`);
+  const uploads = new Set();
+  return async (input, init = {}) => {
+    const source = input instanceof Request ? input : null;
+    const url = new URL(String(source ? source.url : input));
+    const method = init.method ?? source?.method ?? 'GET';
+    const headers = new Headers(init.headers ?? source?.headers ?? undefined);
+    const body = init.body !== undefined ? init.body : source?.body ?? undefined;
+    if (url.protocol !== 'https:' || url.username || url.password || url.port || !hosts.includes(url.hostname)) {
+      throw refusedBeforeSending(`${relay.label} sends only to the HTTPS place hosts, so nothing was sent to ${url.hostname}.`);
+    }
+    if (uploads.has(url.toString())) {
+      if (method !== upload.method) throw refusedBeforeSending('The upload session does not take this request method.');
+      for (const [name, value] of [...headers]) {
+        if (RELAY_OWNS.has(name) || value.includes(RELAYED)) headers.delete(name);
+      }
+      return send(url.toString(), { method, headers, ...(body === undefined || body === null ? {} : { body }), ...(body instanceof ReadableStream ? { duplex: 'half' } : {}), redirect: 'manual', ...(init.signal ?? source?.signal ? { signal: init.signal ?? source.signal } : {}) });
+    }
+    for (const [name, value] of [...url.searchParams]) if (value === RELAYED) url.searchParams.delete(name);
+    let json;
+    if (body !== undefined && body !== null) {
+      const text = body instanceof URLSearchParams ? null : typeof body === 'string' ? body : null;
+      if (text === null) throw refusedBeforeSending(`${relay.label} takes a request's body as JSON; this request carried bytes or a form, so nothing was sent.`);
+      if (text.includes(RELAYED)) throw refusedBeforeSending('A request body asked for the account\'s own token, which the relay holds, so nothing was sent.');
+      try { json = JSON.parse(text); } catch { throw refusedBeforeSending(`${relay.label} takes a request's body as JSON; this one was not, so nothing was sent.`); }
+    }
+    const parameters = [...headers].filter(([name, value]) => !RELAY_OWNS.has(name.toLowerCase()) && !value.includes(RELAYED)).map(([name, value]) => ({ name, value, in: 'header' }));
+    const answer = await proxy({ endpoint: url.toString(), method, ...(json !== undefined ? { body: json } : {}), ...(parameters.length ? { parameters } : {}) }, accountId, userId || undefined);
+    const replyHeaders = new Headers();
+    for (const [name, value] of Object.entries(object(answer.headers) ? answer.headers : {})) {
+      if (!RELAY_OWNS.has(name.toLowerCase())) replyHeaders.set(name, Array.isArray(value) ? value.join(', ') : String(value));
+    }
+    const location = replyHeaders.get('location');
+    const status = answer.status;
+    if (!Number.isInteger(status) || status < 200 || status >= 600) throw new Error(`${relay.label} did not return the place's response status.`);
+    if (location) {
+      const isUploadStart = upload && method === 'POST' && url.pathname === upload.start_path
+        && url.searchParams.get(upload.query.name) === upload.query.value && status >= 200 && status < 300;
+      const destination = URL.canParse(location) ? new URL(location) : null;
+      if (isUploadStart && destination?.protocol === 'https:' && !destination.username && !destination.password
+          && !destination.port && hosts.includes(destination.hostname)) uploads.add(destination.toString());
+      else replyHeaders.delete('location');
+    }
+    const text = [204, 205, 304].includes(status) || answer.data === null || answer.data === undefined ? null : typeof answer.data === 'string' ? answer.data : JSON.stringify(answer.data);
+    if (text !== null && !replyHeaders.has('content-type')) replyHeaders.set('content-type', 'application/json');
+    return new Response(text, { status, headers: replyHeaders });
+  };
+}
+
 // The fetch a publisher is handed: each stand-in in the address, a header or a text body becomes the person's value
 // as the request leaves, and only for the place's own hosts. What it refuses is refused before the request leaves, as
 // the publishers' own error that is never sent again (invalid_input), so no publisher takes it for a cut-off send.
@@ -291,7 +357,7 @@ function formatMedia(spec, post, mediaUrl, items) {
  *  The post and the destination's connection are handed in as `records`; the run stores nothing and answers the post as it
  *  ends under `keep`. Given armed_at (the timed run of workflow:send-each-post-at-its-time gives it), it sends nothing once the
  *  post no longer carries it. */
-export async function sendAPost(input = {}, { now = () => new Date(), send = fetch, fetchMedia = fetch, files = null, held = null, publishers = PUBLISHERS } = {}) {
+export async function sendAPost(input = {}, { now = () => new Date(), send = fetch, fetchMedia = fetch, files = null, held = null, publishers = PUBLISHERS, relayProxy = null } = {}) {
   const { post_id: postId, place: placeSlug, account_id: accountId, resend = false, armed_at: armedAt, media_url: mediaUrl, media_urls: mediaUrls, cover_url: coverUrl, reply_to: replyTo, media_name: mediaName } = input;
   if (typeof postId !== 'string' || !postId.trim() || typeof accountId !== 'string' || !accountId.trim()) throw new Error('Give post_id and account_id (one of the post\'s destinations).');
   if (typeof placeSlug !== 'string' || !placeSlug.trim()) throw new Error('Give place (the slug of the place account_id belongs to).');
@@ -315,7 +381,14 @@ export async function sendAPost(input = {}, { now = () => new Date(), send = fet
   if (!connection) throw new Error(`${accountId} has no connection record among the records handed in, so nothing was sent.`);
   const place = PLACES.find(item => item.connection_vendor === connection.vendor) ?? null;
   if (!place) throw new Error(`${accountId} is a ${connection.vendor} connection, and no place takes that, so nothing was sent.`);
-  if (slugOf(place) !== placeSlug.trim()) throw new Error(`${accountId} belongs to ${slugOf(place)}, not ${placeSlug.trim()}. Nothing was sent.`);
+  // A connection whose sign-in a relay holds is sent with `<place>@<relay name>` (its run is handed only the relay's key); any other with the place's slug.
+  const [askedSlug, relayName, extra] = placeSlug.trim().split('@');
+  if (extra !== undefined) throw new Error('Give the place and at most one account relay. Nothing was sent.');
+  const relay = relayName === undefined ? null : RELAYS.find(item => relayNameOf(item) === relayName && item.reaches.includes(askedSlug)) ?? null;
+  if (relayName !== undefined && !relay) throw new Error(`No relay ${relayName} reaches ${askedSlug}. Nothing was sent.`);
+  const relayOfConnection = connection.plain?.relay ?? null;
+  if ((relay?.id ?? null) !== relayOfConnection) throw new Error(relayOfConnection ? `${accountId}'s sign-in is held by ${relayOfConnection}: send it with place ${slugOf(place)}@${relayOfConnection.replace(/^relay:/, '')}. Nothing was sent.` : `${accountId}'s sign-in is not held by a relay: send it with place ${slugOf(place)}. Nothing was sent.`);
+  if (slugOf(place) !== askedSlug) throw new Error(`${accountId} belongs to ${slugOf(place)}, not ${askedSlug}. Nothing was sent.`);
   // A time still ahead: a place that takes the time itself gets the post now, with it (its own run publishes it then); any other place waits for its time.
   const ahead = Boolean(post.scheduled_for) && Date.parse(post.scheduled_for) > now().getTime();
   if (ahead && !place.platform_time) return { post_id: post.post_id, status: post.status, post: shaped(post), said: `Its time has not come: it goes out at ${post.scheduled_for}. Nothing was sent.` };
@@ -335,13 +408,19 @@ export async function sendAPost(input = {}, { now = () => new Date(), send = fet
     const asked = { ...(place.default_settings ?? {}), ...(post.settings_by_platform?.[place.platform] ?? {}) };
     const disclosure = place.synthetic_disclosure?.sent_in && asked[place.synthetic_disclosure.setting] !== undefined ? place.synthetic_disclosure : null;
     const injection = { count: 0 };
-    const { social, account, options } = publisherFor(place, connection, { held: held ?? heldFromDescriptors(place), send: disclosure ? injectingSend(send, disclosure.sent_in, asked[disclosure.setting], injection) : send, publishers });
+    // Settings the place takes in a request of its own (added_settings): each the post asks for is put in that request as it leaves.
+    const added = (place.added_settings ?? []).filter(item => asked[item.setting] !== undefined).map(item => ({ ...item, seen: { count: 0 } }));
+    // Through a relay the run holds the relay's key (descriptor 4) and no value of the account's own.
+    if (relay && typeof relayProxy !== 'function') throw new Refused(`${relay.label} is not available to this send, so nothing was sent.`);
+    const relayed = relay ? relaySend({ relay, connection, hosts: place.hosts.filter(item => typeof item === 'string'), upload: relay.upload_sessions?.[askedSlug], proxy: relayProxy, send }) : send;
+    const viaAdded = added.reduce((inner, item) => injectingSend(inner, item.sent_in, asked[item.setting], item.seen), relayed);
+    const { social, account, options } = publisherFor(place, connection, { held: relay ? () => RELAYED : held ?? heldFromDescriptors(place), send: disclosure ? injectingSend(viaAdded, disclosure.sent_in, asked[disclosure.setting], injection) : viaAdded, publishers });
     const byFormat = formatOf(post.format);
     if (byFormat && byFormat.platform !== place.platform) throw new Refused(`${byFormat.label} posts go to ${byFormat.platform}, not ${place.label}. Nothing was sent.`);
     if (byFormat && replyTo !== undefined) throw new Refused(`${byFormat.label} posts cannot be sent as a reply yet. Nothing was sent.`);
     const media = byFormat ? null : mediaName !== undefined ? await filesMediaFor(post, place, mediaName, files) : await mediaFor(post, place, mediaUrl, fetchMedia);
     if (coverUrl !== undefined && !/^https:\/\//.test(String(coverUrl))) throw new Refused('cover_url must be an https address of the cover image. Nothing was sent.');
-    const chosen = Object.fromEntries(Object.entries(asked).filter(([key]) => key !== disclosure?.setting));
+    const chosen = Object.fromEntries(Object.entries(asked).filter(([key]) => key !== disclosure?.setting && !added.some(item => item.setting === key)));
     // Until the place answers, the outcome is not known: a send that is cut off answers nothing, and the caller's post
     // still says what it said.
     deliveries[accountId] = { platform: place.platform, label: place.label, status: 'not known', attempt, error: fillWords(settings.not_known_words, { platform: place.label }) };
@@ -356,6 +435,9 @@ export async function sendAPost(input = {}, { now = () => new Date(), send = fet
     deliveries[accountId] = fromOutcome(place, outcome, attempt);
     if (disclosure && injection.count === 0 && deliveries[accountId].status === 'posted') {
       deliveries[accountId] = { ...deliveries[accountId], status: 'not known', error: `${place.label} was posted but ${disclosure.setting} was never sent in its request, so it is not known to be told. Read the post there before anything else.` };
+    }
+    for (const item of added) if (item.seen.count === 0 && deliveries[accountId].status === 'posted') {
+      deliveries[accountId] = { ...deliveries[accountId], status: 'not known', error: `${place.label} was posted but ${item.setting} was never sent in its request. Read the post there before anything else.` };
     }
   } catch (error) {
     // Refused here before anything left: it failed. Anything else after the send began may have reached the place, so

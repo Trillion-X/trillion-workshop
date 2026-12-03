@@ -8,14 +8,14 @@ import assert from 'node:assert/strict';
 import rows from '../what-this-tool-does-and-how-to-run-it.json' with { type: 'json' };
 import places from '../read-data/post-places.json' with { type: 'json' };
 import { createHmac } from 'node:crypto';
-import { heldFetch, publisherFor, sendAPost as sendAPostRun } from '../read-data/send-a-post.mjs';
+import { heldFetch, injectingSend, publisherFor, RELAYED, relaySend, sendAPost as sendAPostRun } from '../read-data/send-a-post.mjs';
 import { publishAPostNow as publishAPostNowRun } from '../read-data/posts.mjs';
 import { approvalValues } from '../read-data/post-shape.mjs';
 import { rowOf, rightsOf } from '../../../test-helpers/run-a-row.mjs';
 import settings from '../read-data/posts.json' with { type: 'json' };
 import { heldFields } from '../read-data/posts.mjs';
 import { resolvedInvoke } from './by-input.mjs';
-import { slugOf } from '../read-data/place-variants.mjs';
+import { relayedSlug, slugOf } from '../read-data/place-variants.mjs';
 
 const VALUE = 'made-up-held-value-0123456789';
 const ACCOUNT = 'service_connection:x:second';
@@ -246,7 +246,13 @@ test('a held value never goes to a host the place does not list, and a redirect 
 
 test('each place\'s run is handed the connection kind, the renewal and the held fields its place row declares, in the order the sender reads them, and no tool id names a vendor', () => {
   const send = rowOf(rows, 'tool:send-a-post');
-  assert.deepEqual(Object.keys(send.invoke.by_input.variants).sort(), places.places.map(slugOf).sort(), 'every place has its variant, and only places');
+  const relayedSlugs = (places.relays ?? []).flatMap(relay => places.places.filter(placed => relay.reaches.includes(slugOf(placed))).map(placed => relayedSlug(placed, relay)));
+  assert.deepEqual(Object.keys(send.invoke.by_input.variants).sort(), [...places.places.map(slugOf), ...relayedSlugs].sort(), 'every place has its variant, each place a relay reaches one more, and nothing else');
+  for (const relay of places.relays ?? []) for (const slug of relayedSlugs.filter(item => item.endsWith(`@${relay.id.replace(/^relay:/, '')}`))) {
+    const invoke = resolvedInvoke(send, { place: slug });
+    assert.deepEqual(invoke.key, [{ secret_name: relay.key.secret_name, fd: 4 }], `${slug} mounts only the relay's key`);
+    assert.ok(!invoke.connection && !invoke.refresh, `${slug} mounts no account sign-in and renews nothing`);
+  }
   assert.ok(Array.isArray(send.invoke.may_reach));
   for (const placed of places.places) {
     const invoke = resolvedInvoke(send, { place: slugOf(placed) });
@@ -531,4 +537,95 @@ test('a youtube post whose settings say the cut has a generated voice carries co
   const row = places.places.find(item => item.platform === 'youtube').synthetic_disclosure;
   assert.deepEqual(row.sent_in, youtubePlace.synthetic_disclosure.sent_in);
   assert.equal(row.the_sender_sets_it, true);
+});
+
+test('the Instagram relay puts collaborators only in the media container request and sends no account token', async () => {
+  const relay = places.relays.find(item => item.reaches.includes('instagram'));
+  const place = places.places.find(item => item.id === 'post-place:instagram');
+  const calls = [];
+  const proxied = relaySend({
+    relay, hosts: place.hosts, connection: { plain: { relay_account_id: 'account-test', relay_user_id: 'owner-test' } },
+    proxy: async (...args) => { calls.push(args); return { status: 200, data: { id: 'fake' } }; },
+    send: () => assert.fail('the Instagram requests must use the account relay'),
+  });
+  const seen = { count: 0 };
+  const request = injectingSend(proxied, place.added_settings[0].sent_in, ['partner'], seen);
+  const host = 'https://graph.instagram.com/v25.0/fake';
+  const init = { method: 'POST', headers: { authorization: `Bearer ${RELAYED}` } };
+  await request(`${host}/media?access_token=${RELAYED}`, { ...init, body: '{"media_type":"REELS"}' });
+  await request(`${host}/media_publish`, { ...init, body: '{"creation_id":"fake"}' });
+  assert.equal(seen.count, 1);
+  assert.deepEqual(calls.map(([call]) => call.body), [{ media_type: 'REELS', collaborators: ['partner'] }, { creation_id: 'fake' }]);
+  assert.deepEqual(calls[0].slice(1), ['account-test', 'owner-test']);
+  assert.ok(!JSON.stringify(calls).includes(RELAYED));
+});
+
+test('a relayed upload follows only an allowed session the successful opener returned and carries no account sign-in there', async () => {
+  const relay = places.relays.find(item => item.reaches.includes('youtube'));
+  const place = places.places.find(item => item.id === 'post-place:youtube');
+  const writes = [];
+  const calls = [];
+  const base = 'https://www.googleapis.com/upload/youtube/v3/videos';
+  const session = `${base}?upload_id=fake-session`;
+  const proxy = async (...args) => {
+    calls.push(args);
+    return { status: args[0].method === 'GET' ? 302 : 200, headers: { Location: session }, data: {} };
+  };
+  const send = async (url, init) => { writes.push({ url, init }); return Response.json({ id: 'fake-vid' }); };
+  const request = relaySend({ relay, hosts: place.hosts, upload: relay.upload_sessions.youtube,
+    connection: { plain: { relay_account_id: 'account-test' } }, proxy, send });
+  assert.equal((await request(base)).headers.get('location'), null);
+  await assert.rejects(request(session, { method: 'PUT', body: Uint8Array.of(1) }), /JSON/);
+  await assert.rejects(request(base.replace('https:', 'http:')), /HTTPS/);
+  await assert.rejects(request(base.replace('googleapis.com', 'example.test')), /HTTPS/);
+  const opened = await request(`${base}?uploadType=resumable`, { method: 'POST', body: '{"status":{"containsSyntheticMedia":true}}' });
+  assert.equal(opened.headers.get('location'), session);
+  await assert.rejects(request(session, { method: 'POST', body: Uint8Array.of(1) }), /request method/);
+  await request(session, { method: 'PUT', headers: { authorization: `Bearer ${RELAYED}`, 'content-range': 'bytes 0-0/1' }, body: Uint8Array.of(1) });
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1][0].body, { status: { containsSyntheticMedia: true } });
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].url, session);
+  assert.equal(writes[0].init.headers.get('authorization'), null);
+  assert.equal(writes[0].init.headers.get('content-range'), 'bytes 0-0/1');
+  assert.equal(writes[0].init.redirect, 'manual');
+});
+
+test('the sender uses the selected account relay, decodes the result, and keeps the native post id', async () => {
+  const instagram = 'service_connection:instagram:through-relay';
+  const record = {
+    id: `connection:${encodeURIComponent(instagram)}`,
+    type: 'connection',
+    value: { connection_id: instagram, vendor: 'instagram', plain: {
+      ig_user_id: '1000000002', relay: 'relay:composio', relay_account_id: 'account-test',
+    } },
+  };
+  const calls = [];
+  const proxy = async (request, account) => {
+    calls.push(request);
+    assert.equal(account, 'account-test');
+    return { status: 200, data: { id: '17890000000000001', status_code: 'FINISHED' } };
+  };
+  const finished = post({
+    destinations: [instagram], media: { identity: 'made-up-file', media_type: 'image/jpeg' },
+    settings_by_platform: { instagram: { collaborators: ['partner'] } },
+  });
+  await withDoor([finished, record], async () => {
+    const input = { post_id: finished.id, place: 'instagram@composio', account_id: instagram, media_url: SHARE_URL };
+    const options = {
+      relayProxy: proxy,
+      send: () => assert.fail('the account relay owns these requests'),
+      fetchMedia: () => assert.fail('the connected place reads the share'),
+      held: () => assert.fail('an account token must not be read'),
+    };
+    await assert.rejects(sendAPost({ ...input, place: 'instagram' }, options), /instagram@composio/);
+    assert.equal(calls.length, 0);
+    const result = await sendAPost(input, options);
+    assert.equal(result.status, 'posted', result.said);
+    const created = calls.filter(call => new URL(call.endpoint).pathname.endsWith('/media'));
+    assert.equal(created.length, 1);
+    assert.deepEqual(created[0].body.collaborators, ['partner']);
+    assert.notEqual(calls.find(call => new URL(call.endpoint).pathname.endsWith('/media_publish')), undefined);
+    assert.ok(!JSON.stringify(result).includes(RELAYED));
+  });
 });
