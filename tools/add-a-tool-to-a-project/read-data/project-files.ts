@@ -57,7 +57,7 @@ type CrossRequest = { request: { specifier: string; start: number; end: number; 
 export const isTestFile = (file: string): boolean => /(^|\/)(tests?|__tests__)\//u.test(file) || /\.test\.[cm]?[jt]sx?$/u.test(file);
 
 /** A source path that is a loose file of the tools folder: its name has an extension, a tool folder's name never has. */
-export const isLooseFile = (folder: string): boolean => posix.basename(folder).includes('.');
+export const isLooseFile = (folder: string): boolean => folder !== '.' && posix.basename(folder).includes('.');
 
 /** The name a copy of a source folder is recorded by: the folder's name; for a loose file, its name without the extension. */
 export const needName = (folder: string): string => {
@@ -67,6 +67,13 @@ export const needName = (folder: string): string => {
 
 /** The files a copy of `folder` holds as paths inside it: a loose file's one file is named as the file. */
 const insideOf = (folder: string): string => (isLooseFile(folder) ? posix.basename(folder) : '');
+
+/** A path inside the source, including a copy of the repository root. */
+function withinSource(source: string, target: string): string | null {
+  if (target === source) return '';
+  if (source === '.') return target === '..' || target.startsWith('../') ? null : target;
+  return target.startsWith(`${source}/`) ? target.slice(source.length + 1) : null;
+}
 
 function requestsOf(file: string, bytes: Buffer, source: string): { text: string; requests: Array<CrossRequest & { kind: 'own' | 'tool' | 'outside'; target: string }> } | null {
   if (!isCode(file) || !bytes.includes('./') || bytes.includes(0)) return null;
@@ -86,8 +93,8 @@ function requestsOf(file: string, bytes: Buffer, source: string): { text: string
     if (!isRelative(request.specifier)) continue;
     const [path] = request.specifier.split(/[?#]/u, 1);
     const target = posix.normalize(posix.join(sourceDir, path));
-    if (target === source || target.startsWith(`${source}/`)) { requests.push({ request, path, folder: source, rest: target.slice(source.length), kind: 'own', target }); continue; }
-    if (!target.startsWith(top) || target.length === top.length) { requests.push({ request, path, folder: '', rest: '', kind: 'outside', target }); continue; }
+    if (withinSource(source, target) !== null) { requests.push({ request, path, folder: source, rest: '', kind: 'own', target }); continue; }
+    if (source === '.' || !target.startsWith(top) || target.length === top.length) { requests.push({ request, path, folder: '', rest: '', kind: 'outside', target }); continue; }
     const folder = top + target.slice(top.length).split('/')[0];
     requests.push({ request, path, folder, rest: target.slice(folder.length), kind: 'tool', target });
   }
@@ -221,7 +228,10 @@ export function testReach(file: string, bytes: Buffer, source: string, own: Read
     const from = posix.join(source, file);
     if (kind === 'outside') return request.specifier;
     if (kind === 'own') {
-      const inside = (set: ReadonlySet<string>) => (candidate: string) => candidate.startsWith(`${source}/`) && set.has(candidate.slice(source.length + 1));
+      const inside = (set: ReadonlySet<string>) => (candidate: string) => {
+        const relative = withinSource(source, candidate);
+        return relative !== null && set.has(relative);
+      };
       const there = request.how === 'url' ? inside(ownAll)(target) : resolveRequest(from, path, inside(ownAll)) !== null;
       const kept = request.how === 'url' ? inside(own)(target) : resolveRequest(from, path, inside(own)) !== null;
       if (there && !kept) return request.specifier;

@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { add } from '../do-work/add.ts';
-import { emptyProject, makeRepo, rootAt, standInTool } from './fixtures.ts';
+import { FetchedCommit } from '../read-data/fetch-folder.ts';
+import { foldersReached, projectCopy, testReach } from '../read-data/project-files.ts';
+import { emptyProject, makeRepo, rootAt, scratch, standInTool } from './fixtures.ts';
 
 /** A relative request as a file's text spells it: built here, so no relative request is spelled out beside from, import() or require() in this test. */
 const q = (specifier: string): string => `'${specifier}'`;
@@ -107,4 +109,33 @@ test('a test that imports a loose file or data of a tool already in the closure 
   assert.deepEqual(output.tests_left_out, []);
   assert.deepEqual(output.added.map(one => one.tool).sort(), ['greet', 'helper', 'other']);
   assert.match(readFileSync(join(project, 'greet', 'test', 'loose.test.mjs'), 'utf8'), new RegExp(`from '${rootAt('')}helper/helper\\.mjs'`, 'u'));
+});
+
+test('a repository root keeps its directory layout and relative imports inside the app', () => {
+  const appCode = `import value from ${q('./hooks.js')};\nexport const data = new URL(${q('../data/config.json')}, import.meta.url);\nexport default value;\n`;
+  const files = {
+    'web/app.tsx': appCode,
+    'web/hooks.ts': 'export default 1;\n',
+    'data/config.json': '{"kind":"app"}\n',
+    'server/config.json': '{"kind":"server"}\n',
+  };
+  const { repo, commit } = makeRepo(files);
+  const at = new FetchedCommit(scratch('root-source'), repo, commit, 0, [repo]);
+  const fetched = at.folder('.');
+  assert.deepEqual(Object.fromEntries(fetched.files.map(([file, bytes]) => [file, bytes.toString()])), files);
+  assert.deepEqual(at.folder('.', ['data/config.json']).files.map(([file]) => file), ['data/config.json']);
+
+  assert.deepEqual(foldersReached(fetched.files, '.'), []);
+  const projected = projectCopy(fetched, { source: '.', at: 'copies/app', root: rootAt('copies') }, []);
+  assert.deepEqual(projected, { files: fetched.files, projected: {}, unplaced: [], reached: [] });
+  const original = new Set(Object.keys(files));
+  const kept = new Set(['web/app.tsx', 'web/hooks.ts']);
+  const appBytes = Buffer.from(appCode);
+  const noCopies = () => null;
+  assert.equal(testReach('web/app.tsx', appBytes, '.', original, original, noCopies), null);
+  assert.equal(testReach('web/app.tsx', appBytes, '.', kept, original, noCopies), '../data/config.json');
+
+  const outside = Buffer.from(`import ${q('../outside.mjs')};\n`);
+  assert.equal(testReach('check.mjs', outside, '.', original, original, noCopies), '../outside.mjs');
+  assert.deepEqual(foldersReached([['check.mjs', outside, false]], '.'), []);
 });

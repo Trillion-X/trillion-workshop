@@ -29,6 +29,7 @@ import { basename, join } from 'node:path';
 import { tarFiles, fileDigest, identityOfDigests } from '../../content-identity/read-data/manifest.mjs';
 import { isInsidePath, type Hex64 } from './registry.ts';
 import { gitEnv, runGit } from './git-access.ts';
+import { isLooseFile } from './project-files.ts';
 
 export type FileMap = Record<string, Hex64>;
 export type Fetched = { files: Array<[string, Buffer, boolean]>; digests: FileMap; files_blake3: Hex64 };
@@ -105,12 +106,13 @@ export class FetchedCommit {
   private read(path: string, paths?: string[]): Fetched {
     // A loose file of the tools folder (`tools/json-expansion.mjs`: a name with an extension, which a tool folder never has) is the
     // one file at the path, named as the file inside its copy's folder.
-    const loose = basename(path).includes('.');
-    const listed = run(this.dir, ['ls-tree', '-r', '-z', this.commit, '--', loose ? path : `${path}/`]).toString('utf8').split('\0').filter(Boolean)
+    const root = path === '.';
+    const loose = isLooseFile(path);
+    const listed = run(this.dir, ['ls-tree', '-r', '-z', this.commit, '--', root || loose ? path : `${path}/`]).toString('utf8').split('\0').filter(Boolean)
       .map(line => { const [meta, name] = line.split('\t'); const [mode, type] = meta.split(' '); return { mode, type, name }; });
     const regular = listed.filter(entry => entry.type === 'blob' && (entry.mode === '100644' || entry.mode === '100755'));
     if (regular.length === 0) throw new NotAtCommit(`${path} holds no files at ${this.commit}.`);
-    const inside = (name: string) => (loose ? basename(name) : name.slice(path.length + 1));
+    const inside = (name: string) => root ? name : loose ? basename(name) : name.slice(path.length + 1);
     const wanted = paths ? new Set(paths) : null;
     const chosen = wanted ? regular.filter(entry => wanted.has(inside(entry.name))) : regular;
     if (wanted && chosen.length !== wanted.size) {
