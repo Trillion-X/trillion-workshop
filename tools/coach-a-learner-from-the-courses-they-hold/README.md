@@ -2,8 +2,6 @@
 
 Three Workshop tools that let a learner's own AI (Claude, ChatGPT or another) read the lessons the learner holds in a school's courses, through the school's engine: the list of lessons, one lesson, and a search of what the coach teaches. The answers come only from the courses the learner's held access opens.
 
-Status: a draft, not landed. Not committed, not pushed, not applied to any server.
-
 ## Files
 
 | File | Purpose |
@@ -12,7 +10,7 @@ Status: a draft, not landed. Not committed, not pushed, not applied to any serve
 | `do-work/run.mjs` | The container process the rows run: `node run.mjs <operation>`, the request on stdin. Opens the three held connections on their fixed descriptors, reads the school's settings, applies its statement time limit, prints the answer as JSON on stdout. A refusal or failure goes to stderr as plain words, exit 1. Connection strings and passwords are taken out of every message. |
 | `kits/*.json` | One kit per tool, as the Workshop's kit check requires. |
 | `what-this-tool-does-and-how-to-run-it.json` | The three Workshop rows: `tool:list-the-lessons-i-hold`, `tool:read-a-lesson-i-hold`, `tool:search-what-my-coach-teaches`. Each `invoke.kind` is `container`, with the pinned `pg` tarballs and their blake3 fetches, `stdin.fill.from: input`, `stdout: json` and `may_reach`. |
-| `test/coach.test.mjs` | 15 tests on PGlite with made-up rows, shaped like real tables. |
+| `test/coach.test.mjs` | 17 tests on PGlite with made-up rows, shaped like real tables: each boundary (another issuer, an unknown or unverified person, no coach ref, a coach ref whose window ended, a lesson outside the held courses, another learner's course by read and by search, unpublished and future articles) and the lesson and article links. |
 | `part.json` | Nothing here is imported by other code. |
 
 ## Connections and logins
@@ -69,7 +67,8 @@ Shape (placeholder names):
 | `most_words` | The most words one read answers (passages and transcript together). |
 | `most_matches` | `default` and `cap` for the search's `most`. |
 | `transcript_ref` | `from_video_url`: the regex that takes the video id out of a video link. `template`: the transcript ref in the transcript-segments table, with `{id}` for that id. |
-| `names` | Per logical table: the table name, and each column name the code reads. Identifiers must be plain names. |
+| `names` | Per logical table: the table name, and each column name the code reads. Identifiers must be plain names. `courses.slug` (optional) is the column that holds a course's slug in its lesson address. |
+| `links` | Optional. `lesson`: a lesson's own address, with `{course}` for its course's slug and `{lesson}` for its key; `lesson_key_hex`: when given, the key is the first that many hex characters of BLAKE3 of the lesson id (a school whose lesson ids may name something private), else the id itself; `article`: an article's address, with `{path}`. Each answer's lesson and article then carries `link`; without them `link` is null. |
 
 ## Who is asking
 
@@ -87,7 +86,8 @@ Each step is refused in plain words when it fails:
 
 - `listTheLessonsIHold`: open courses with id and title; lessons with id, title, video link and `has_transcript`.
 - `readALessonIHold` (`lesson_id`): title, course, video link, passages and a timed transcript as lines of `{ start_s, text }`. Passages are the video's transcript when it has one, else the passages of the lesson's collection. The timed transcript comes from the lesson's timed words, or from its transcript segments when it has no words. Cut to `most_words`, passages first; `truncated` says so.
-- `searchWhatMyCoachTeaches` (`query`, `most?`): matches in held lesson titles, passages, timed transcript lines and transcript segments (segments only for lessons with no timed words), and published articles. Each match has its kind, its lesson id (none for an article), a snippet and `start_s` where it is spoken.
+- `searchWhatMyCoachTeaches` (`query`, `most?`): matches in held lesson titles, passages, timed transcript lines and transcript segments (segments only for lessons with no timed words), and published articles. Each match has its kind, its lesson id (none for an article), its `link`, a snippet and `start_s` where it is spoken.
+- Every lesson in the three answers, and every article match, carries `link` (settings `links`), or null.
 
 ## Design
 

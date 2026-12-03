@@ -5,6 +5,8 @@
 //   listTheLessonsIHold       the open courses and their lessons (id, title, video link, whether there is a transcript)
 //   readALessonIHold          one open lesson: its title, video link, passages and timed transcript (capped by most_words)
 //   searchWhatMyCoachTeaches  text search over the open lessons' titles, passages and timed transcripts, plus the published articles
+// Every lesson in an answer carries `link`, its own page on the school's site, and every article its page, when the settings name
+// them (`links`, lessonLinkOf and articleLinkOf); else null.
 //
 // Generic: every table and column name, the issuer, the access ref a learner must hold, the transcript-id rule and the caps come
 // from the school's own settings row (read at the start of each run by settingsOf). This file names no school.
@@ -124,10 +126,28 @@ export async function heldAccessOf(email, runs, settings) {
   return new Set(heldAccessOfRequest({ subject: email, email_verified: true, offers, payment_events: paymentEvents, grants: accessGrants }, { nowMs: Date.now() }).held_access_refs);
 }
 
+/**
+ * A lesson's own address on the school's site, from settings.links.lesson (a template with {course}, the course's slug, and
+ * {lesson}, the lesson's key: its id, or with settings.links.lesson_key_hex the first that many hex characters of BLAKE3 of its
+ * id, the key a school uses when a lesson's own id may name something private). Null when the settings name no lesson link or
+ * the course has no slug: the learner then opens it by its id with tool:read-a-lesson-i-hold.
+ */
+export function lessonLinkOf(settings, courseSlug, lessonId) {
+  const template = settings.links?.lesson;
+  if (typeof template !== 'string' || !courseSlug) return null;
+  const hex = settings.links.lesson_key_hex;
+  const key = Number.isInteger(hex) ? bytesToHex(blake3(utf8ToBytes(lessonId))).slice(0, hex) : lessonId;
+  return template.replace('{course}', encodeURIComponent(courseSlug)).replace('{lesson}', encodeURIComponent(key));
+}
+
+/** A published article's address on the school's site, from settings.links.article (a template with {path}); null when none is named. */
+export const articleLinkOf = (settings, path) => (typeof settings.links?.article === 'string' && path ? settings.links.article.replace('{path}', path) : null);
+
 /** The courses the held access opens, in the school's order, each with its lessons in lesson order. */
 export async function openCourses(content, held, settings) {
   const S = schema(settings);
-  const courses = (await content.query(`SELECT ${S.C('courses', 'id')} AS id, ${S.C('courses', 'title')} AS title, ${S.C('courses', 'access_refs')} AS access_refs
+  const slug = 'slug' in settings.names.courses ? `${S.C('courses', 'slug')} AS slug` : 'NULL AS slug';
+  const courses = (await content.query(`SELECT ${S.C('courses', 'id')} AS id, ${S.C('courses', 'title')} AS title, ${slug}, ${S.C('courses', 'access_refs')} AS access_refs
     FROM ${S.T('courses')} ORDER BY ${S.C('courses', 'sort_order')}`)).filter(course => (course.access_refs ?? []).some(ref => held.has(ref)));
   if (!courses.length) return [];
   const rows = await content.query(`SELECT l.${S.C('lessons', 'course_id')} AS course_id, l.${S.C('lessons', 'lesson_id')} AS lesson_id, l.${S.C('lessons', 'title')} AS title,
@@ -143,6 +163,7 @@ export async function openCourses(content, held, settings) {
       lessons: rows.filter(row => row.course_id === course.id).map(row => ({
         id: row.lesson_id, title: row.title, collection: row.collection ?? null, video_id: row.video_id ?? null,
         video_url: row.video_url ?? null, transcript: row.transcript ?? null, has_words: Boolean(row.has_words),
+        link: lessonLinkOf(settings, course.slug, row.lesson_id),
       })),
     }))
     .filter(course => course.lessons.length);
@@ -256,6 +277,7 @@ export async function listTheLessonsIHold(input, dbs, settings) {
       lessons: course.lessons.map(lesson => ({
         lesson_id: lesson.id,
         title: lesson.title,
+        link: lesson.link,
         video_link: lesson.video_url,
         has_transcript: hasTranscript(lesson, withSegments, settings),
       })),
@@ -278,6 +300,7 @@ export async function readALessonIHold(input, dbs, settings) {
     course_id: course.id,
     course: course.title,
     title: lesson.title,
+    link: lesson.link,
     video_link: lesson.video_url,
     passages: passageCut.kept,
     transcript: lineCut.kept,
@@ -294,7 +317,7 @@ async function passageMatches(content, lessons, settings, needle, cap) {
   const rows = await content.query(`SELECT ${collection} AS collection, ${body} AS body FROM ${S.T('passages')}
     WHERE ${collection} = ANY($1) AND strpos(lower(${body}), $2) > 0 ORDER BY ${S.C('passages', 'id')} LIMIT $3`, [collections, needle, cap]);
   return rows.flatMap(row => lessons.filter(lesson => lesson.collection === row.collection)
-    .map(lesson => ({ kind: 'passage', lesson_id: lesson.id, snippet: snippetOf(row.body, needle) })));
+    .map(lesson => ({ kind: 'passage', lesson_id: lesson.id, link: lesson.link, snippet: snippetOf(row.body, needle) })));
 }
 
 /** Timed lines of the held lessons that contain the search text: from their words, and from their segments where they have no words. */
@@ -302,11 +325,11 @@ async function lineMatches(dbs, lessons, settings, needle, cap) {
   const withWords = lessons.filter(lesson => lesson.has_words);
   const lines = await timedLines(dbs.content, settings, [...new Set(withWords.map(lesson => lesson.video_id))], { needle, limit: cap });
   const fromWords = lines.flatMap(line => withWords.filter(lesson => lesson.video_id === line.video_id)
-    .map(lesson => ({ kind: 'transcript', lesson_id: lesson.id, start_s: line.start_s, snippet: snippetOf(line.text, needle) })));
+    .map(lesson => ({ kind: 'transcript', lesson_id: lesson.id, link: lesson.link, start_s: line.start_s, snippet: snippetOf(line.text, needle) })));
   const silent = lessons.filter(lesson => !lesson.has_words && transcriptRefOf(lesson.video_url, settings));
   const segments = await segmentLines(dbs.runs, settings, silent.map(lesson => transcriptRefOf(lesson.video_url, settings)), { needle, limit: cap });
   const fromSegments = segments.flatMap(segment => silent.filter(lesson => transcriptRefOf(lesson.video_url, settings) === segment.ref)
-    .map(lesson => ({ kind: 'transcript', lesson_id: lesson.id, start_s: segment.start_s, snippet: snippetOf(segment.text, needle) })));
+    .map(lesson => ({ kind: 'transcript', lesson_id: lesson.id, link: lesson.link, start_s: segment.start_s, snippet: snippetOf(segment.text, needle) })));
   return [...fromWords, ...fromSegments];
 }
 
@@ -318,7 +341,7 @@ async function articleMatches(content, settings, needle, cap) {
     WHERE ${a('published')} IS NOT NULL AND ${a('published')} <= now()
       AND strpos(lower(coalesce(${a('title')}, '') || ' ' || coalesce(${a('body')}, '')), $1) > 0
     ORDER BY ${a('published')} DESC LIMIT $2`, [needle, cap]);
-  return rows.map(row => ({ kind: 'article', path: row.path, title: row.title, snippet: snippetOf(`${row.title ?? ''}. ${row.body ?? ''}`, needle) }));
+  return rows.map(row => ({ kind: 'article', path: row.path, title: row.title, link: articleLinkOf(settings, row.path), snippet: snippetOf(`${row.title ?? ''}. ${row.body ?? ''}`, needle) }));
 }
 
 /** Text search over the held lessons (titles, passages, timed transcripts) and the published articles. */
@@ -333,7 +356,7 @@ export async function searchWhatMyCoachTeaches(input, dbs, settings) {
   const courses = await openCourses(dbs.content, held, settings);
   const lessons = courses.flatMap(course => course.lessons.map(lesson => ({ ...lesson, course_id: course.id })));
   const matches = [
-    ...lessons.filter(lesson => (lesson.title ?? '').toLowerCase().includes(needle)).map(lesson => ({ kind: 'lesson-title', lesson_id: lesson.id, snippet: lesson.title })),
+    ...lessons.filter(lesson => (lesson.title ?? '').toLowerCase().includes(needle)).map(lesson => ({ kind: 'lesson-title', lesson_id: lesson.id, link: lesson.link, snippet: lesson.title })),
     ...await passageMatches(dbs.content, lessons, settings, needle, cap),
     ...await lineMatches(dbs, lessons, settings, needle, cap),
     ...await articleMatches(dbs.content, settings, needle, cap),

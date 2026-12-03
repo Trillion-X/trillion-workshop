@@ -10,6 +10,8 @@ import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
+import { blake3 } from '@noble/hashes/blake3.js';
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { answer, CoachRefusal, HELD_CONNECTIONS, issuerTag, settingsOf } from '../do-work/coach.mjs';
 
 const folder = new URL('../', import.meta.url);
@@ -52,7 +54,9 @@ insert into ${T('user')} (${C('user', 'id')}, name, ${C('user', 'email')}, ${C('
   ('learner-b', 'Student B', 'learner-b@example.test', true),
   ('learner-u', 'Student U', 'learner-u@example.test', false),
   ('learner-d', 'Student D', 'learner-d@example.test', true),
-  ('learner-c', 'Student C', 'learner-c@example.test', true);`;
+  ('learner-c', 'Student C', 'learner-c@example.test', true),
+  ('learner-e', 'Student E', 'learner-e@example.test', true),
+  ('learner-f', 'Student F', 'learner-f@example.test', true);`;
 
 const RUNS = `
 create table ${T('offers')} (id text primary key, label text, access_refs jsonb, price_options jsonb, for_sale boolean);
@@ -79,12 +83,17 @@ insert into ${T('payment_events')} (id, event_id, ${C('payment_events', 'occurre
     '{"provider_event_id":"evt_u","customer_email":"learner-u@example.test","offer_id":"offer:alpha","payment_intent_ref":"pi_u","payment_status":"paid"}'),
   ('pe-d', 'evt_d', '2026-01-07T00:00:00Z', 'payment.confirmed', 'offer:alpha-only', 'learner-d@example.test', 'paid',
     '{"provider_event_id":"evt_d","customer_email":"learner-d@example.test","offer_id":"offer:alpha-only","payment_intent_ref":"pi_d","payment_status":"paid"}');
+insert into ${T('access_grants')} (${C('access_grants', 'id')}, ${C('access_grants', 'email')}, offer_id, ${C('access_grants', 'access_ref')}, ${C('access_grants', 'starts_at')}, ${C('access_grants', 'ends_at')}, made_at, ${C('access_grants', 'person_id')}) values
+  ('grant-e-coach', 'learner-e@example.test', null, '${COACH}', '2025-01-01T00:00:00Z', '2026-01-01T00:00:00Z', '2025-01-01T00:00:00Z', null),
+  ('grant-e-alpha', 'learner-e@example.test', null, 'access:alpha', '2025-01-01T00:00:00Z', null, '2025-01-01T00:00:00Z', null),
+  ('grant-f-coach', 'learner-f@example.test', null, '${COACH}', '2025-01-01T00:00:00Z', '2999-01-01T00:00:00Z', '2025-01-01T00:00:00Z', null),
+  ('grant-f-alpha', 'learner-f@example.test', null, 'access:alpha', '2025-01-01T00:00:00Z', null, '2025-01-01T00:00:00Z', null);
 insert into ${T('transcript_segments')} (id, ${C('transcript_segments', 'ref')}, ${C('transcript_segments', 'start_ms')}, end_ms, ${C('transcript_segments', 'text')}, speaker) values
   ('seg-1', 'record:transcript-entry:youtube-CCCCCCCCCCC', '4200', '4900', 'Keep the racket grip relaxed.', 'Coach'),
   ('seg-2', 'record:transcript-entry:youtube-BBBBBBBBBBB', '500', '900', 'A beta course note.', 'Coach');`;
 
 const CONTENT = `
-create table ${T('courses')} (${C('courses', 'id')} text primary key, ${C('courses', 'sort_order')} integer, ${C('courses', 'title')} text, ${C('courses', 'access_refs')} jsonb);
+create table ${T('courses')} (${C('courses', 'id')} text primary key, ${C('courses', 'sort_order')} integer, ${C('courses', 'title')} text, ${C('courses', 'access_refs')} jsonb, slug text);
 create table ${T('videos')} (${C('videos', 'id')} text primary key, ${C('videos', 'video_url')} text, ${C('videos', 'transcript')} text);
 create table ${T('lessons')} (${C('lessons', 'course_id')} text not null references ${T('courses')}(${C('courses', 'id')}),
   ${C('lessons', 'lesson_id')} text not null, ${C('lessons', 'position')} integer not null, ${C('lessons', 'title')} text,
@@ -98,6 +107,7 @@ create table ${T('articles')} (${C('articles', 'path')} text primary key, title 
 insert into ${T('courses')} (${C('courses', 'id')}, ${C('courses', 'sort_order')}, ${C('courses', 'title')}, ${C('courses', 'access_refs')}) values
   ('course-alpha', 1, 'Alpha course', '["access:alpha"]'),
   ('course-beta', 2, 'Beta course', '["access:beta"]');
+update ${T('courses')} set slug = ${C('courses', 'id')} || '-page';
 insert into ${T('videos')} (${C('videos', 'id')}, ${C('videos', 'video_url')}, ${C('videos', 'transcript')}) values
   ('v-1', 'https://youtu.be/AAAAAAAAAAA', null),
   ('v-2', 'https://youtu.be/BBBBBBBBBBB', null),
@@ -274,4 +284,32 @@ test('each row mounts the three held connections under the names the code fixes,
     assert.ok(Object.hasOwn(tool.invoke.packages ?? {}, 'pg'), `${tool.id} ships pg with its pinned tarball`);
   }
   assert.deepEqual(readdirSync(new URL('do-work/', folder)).sort(), ['coach.mjs', 'run.mjs']);
+});
+
+test('a coach ref held for a window admits inside it and refuses after it ends, whatever else the learner still holds', async () => {
+  // A lifetime member's coach comes for a set time: the hand grant ends, the course stays, the coach is refused.
+  await refusal(ask('listTheLessonsIHold', { grant_person: caller('learner-e') }), /Your school has not given you the AI coach/);
+  await refusal(ask('searchWhatMyCoachTeaches', { grant_person: caller('learner-e'), query: 'grip' }), /Your school has not given you the AI coach/);
+  const inside = await ask('listTheLessonsIHold', { grant_person: caller('learner-f') });
+  assert.deepEqual(inside.courses.map(course => course.course_id), ['course-alpha']);
+});
+
+test('with the school links named, every lesson answer carries its own address by the lesson key, and an article its page', async () => {
+  const linked = {
+    ...live,
+    names: { ...live.names, courses: { ...live.names.courses, slug: 'slug' } },
+    links: { lesson: 'https://school.example.test/members/courses/{course}/{lesson}', lesson_key_hex: 16, article: 'https://school.example.test{path}' },
+  };
+  const key = id => bytesToHex(blake3(utf8ToBytes(id))).slice(0, 16);
+  const found = await ask('searchWhatMyCoachTeaches', { grant_person: caller('learner-a'), query: 'grip' }, linked);
+  const spoken = found.matches.find(match => match.kind === 'transcript' && match.lesson_id === 'l-1');
+  assert.equal(spoken.link, `https://school.example.test/members/courses/course-alpha-page/${key('l-1')}`);
+  assert.ok(!spoken.link.includes('l-1'), 'the address carries the key, never the lesson id');
+  assert.equal(found.matches.find(match => match.kind === 'article').link, 'https://school.example.test/articles/grip');
+  const read = await ask('readALessonIHold', { grant_person: caller('learner-a'), lesson_id: 'l-3' }, linked);
+  assert.equal(read.link, `https://school.example.test/members/courses/course-alpha-page/${key('l-3')}`);
+  const listed = await ask('listTheLessonsIHold', { grant_person: caller('learner-a') }, linked);
+  assert.ok(listed.courses[0].lessons.every(lesson => lesson.link.startsWith('https://school.example.test/members/courses/course-alpha-page/')));
+  const plain = await ask('searchWhatMyCoachTeaches', { grant_person: caller('learner-a'), query: 'grip' });
+  assert.ok(plain.matches.every(match => match.link === null), 'a school that names no links gives none');
 });

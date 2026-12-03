@@ -42,6 +42,7 @@
                       "properties": {
                         "lesson_id": { "type": "string" },
                         "title": { "type": "string" },
+                        "link": { "type": ["string", "null"], "description": "The lesson's own address on the school's site (settings links.lesson), or null when the school names none." },
                         "video_link": { "type": ["string", "null"] },
                         "has_transcript": { "type": "boolean" }
                       }
@@ -238,6 +239,7 @@
             "course_id": { "type": "string" },
             "course": { "type": "string" },
             "title": { "type": "string" },
+            "link": { "type": ["string", "null"], "description": "The lesson's own address on the school's site (settings links.lesson), or null when the school names none." },
             "video_link": { "type": ["string", "null"] },
             "passages": {
               "type": "array",
@@ -450,6 +452,7 @@
                   "start_s": { "type": "number" },
                   "path": { "type": "string" },
                   "title": { "type": "string" },
+                  "link": { "type": ["string", "null"], "description": "The match's own address: its lesson's page (settings links.lesson) or the article's page (settings links.article); null when the school names none." },
                   "snippet": { "type": "string" }
                 }
               }
