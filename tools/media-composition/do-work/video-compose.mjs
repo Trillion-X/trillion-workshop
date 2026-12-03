@@ -174,7 +174,12 @@ const V = ENCODER === 'libx264'
   ? ['-c:v', 'libx264', '-crf', String(CRF), '-preset', enc.preset ?? 'medium', '-pix_fmt', 'yuv420p', ...(DETERMINISTIC ? ['-threads', '1'] : [])]
   : ['-c:v', ENCODER, '-q:v', String(enc.quality ?? 65), '-pix_fmt', 'yuv420p', ...(ENCODER === 'hevc_videotoolbox' ? ['-tag:v', 'hvc1'] : [])];
 const A = ['-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', enc.audio_bitrate ?? '256k'];
-const VF_NORM = `scale=${W}:${H},setsar=1,fps=${FPS},format=yuv420p`;
+// The scaler every picture is resized to the frame with (DATA `encode.scaler`, default ffmpeg's bicubic): lanczos keeps more of a
+// source's fine detail when a crop is enlarged. One of a fixed list, so no other text reaches the filter graph.
+const SCALERS = ['bicubic', 'bilinear', 'lanczos', 'spline', 'area', 'neighbor'];
+if (enc.scaler !== undefined && !SCALERS.includes(enc.scaler)) throw new Error(`[video.compose] encode.scaler ${JSON.stringify(enc.scaler)} is not one of ${SCALERS.join(', ')}`);
+const SCALE_FLAGS = enc.scaler ? `:flags=${enc.scaler}` : '';
+const VF_NORM = `scale=${W}:${H}${SCALE_FLAGS},setsar=1,fps=${FPS},format=yuv420p`;
 const SEGMENT_COLOUR = 'scale=out_range=tv:out_color_matrix=bt709,format=yuv420p,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709';
 
 // `-filter_threads 1` (a global option, valid right after -y) forces single-threaded
@@ -785,7 +790,7 @@ function buildClip(segment) {
       // the following comma-chained filters (VF_NORM etc.) continue from the overlay output.
       geomEffects.push({ template: `split=2[bgsrc][fgsrc];[bgsrc]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},gblur=sigma=${round3(sigma)}[bg];[fgsrc]scale=${W}:${H}:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2` });
     } else if (fillMode && fillMode !== 'crop') {
-      geomEffects.push({ template: `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=${fillMode}` });
+      geomEffects.push({ template: `scale=${W}:${H}:force_original_aspect_ratio=decrease${SCALE_FLAGS},pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=${fillMode}` });
     } else {
       const cxE = centerExpr('cx', 0.5);
       const cyE = centerExpr('cy', 0.5);

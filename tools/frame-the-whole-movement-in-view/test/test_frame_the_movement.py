@@ -232,6 +232,17 @@ class TestAtMaxZoom(unittest.TestCase):
         self.assertFalse(hd(CAPPED, [[500, 300, 1360, 900]] * 3, edge=0.04)['fits'])
 
 
+class TestAtZoom(unittest.TestCase):
+    def test_a_window_at_zoom_1_shows_the_source_pixel_for_pixel(self):
+        c = hd({'name': 'native', 'sizing': 'at-zoom', 'zoom': 1.0}, [[800, 300, 1000, 900]] * 6)
+        self.assertTrue(c['fits'])
+        self.assertEqual([round(v) for v in c['window'][2:]], [1080, 1080])
+        self.assertEqual(c['zoom'], 1.0)
+
+    def test_a_zoom_over_the_upper_bound_is_refused(self):
+        self.assertEqual(hd({'name': 'z', 'sizing': 'at-zoom', 'zoom': 1.5}, [[800, 300, 1000, 900]] * 6)['why'], 'zoom above 1.25')
+
+
 class TestPan(unittest.TestCase):
     def moving(self):
         # a player who walks 900 px right over 3 s (one box a sixth of a second): no one place of an 864 px window holds him

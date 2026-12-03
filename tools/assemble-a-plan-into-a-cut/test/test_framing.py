@@ -10,6 +10,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'do-work'))
 sys.path.insert(0, str(HERE.parent / 'read-data'))
 
+import re  # noqa: E402
+
 import clip_geometry  # noqa: E402
 import framing  # noqa: E402
 from fill import Refused  # noqa: E402
@@ -47,7 +49,7 @@ class Framing(unittest.TestCase):
         return {part: [{'t': k / 6, 'box': box, 'subject': box} for k, box in enumerate(self.boxes[source])] for part in windows}
 
     def run_it(self, clips, rule=RULE):
-        return framing.frame_clips(Plan(), clips, {}, {'movement_reader': READER}, {'framing': rule, 'frame': FRAME}, self.work,
+        return framing.frame_clips(Plan(), clips, {}, {'movement_reader': READER}, {'framing': rule, 'frame': FRAME, 'encode': {'scaler': 'lanczos'}}, self.work,
                                    probe=lambda s: SIZES[s])
 
     def shown(self, c, source):
@@ -125,6 +127,43 @@ class Framing(unittest.TestCase):
         rules = cut.rules_of({'rules': {'framing': {'row': 'format_references.f.reference.framing'}}, 'rows': rows})
         self.assertEqual(rules['framing']['max_zoom'], 1.25)
         self.assertEqual(rules['framing']['layouts'], RULE['layouts'])
+
+    def detail(self, source, chain, times, boxes, frame, band):
+        """made-up detail: a hd window of width w drawn at zoom 1080/w holds 0.006/zoom^2, plus 0.003 when sharpened"""
+        self.drawn.append(chain)
+        w = int(re.search(r'crop=(\d+):', chain).group(1))
+        hf = 0.006 / (1080 / w) ** 2 + (0.003 if 'unsharp' in chain else 0)
+        return [{'hf_share': hf, 'blockiness': 1.0, 'laplacian_var': 1.0} for _ in times]
+
+    def with_detail(self, floor, sharpen=None):
+        self.drawn = []
+        saved = framing.DETAIL
+        framing.DETAIL = self.detail
+        self.addCleanup(lambda: setattr(framing, 'DETAIL', saved))
+        layouts = [RULE['layouts'][0], {'name': 'zoom-1.25', 'sizing': 'at-zoom', 'zoom': 1.25}, {'name': 'native', 'sizing': 'at-zoom', 'zoom': 1.0}]
+        return {**RULE, 'layouts': layouts, 'max_zoom': 2.0, 'detail': {'floor': floor, 'band_from': 0.6, 'samples': 3, **({'sharpen': sharpen} if sharpen else {})}}
+
+    def test_with_a_detail_floor_the_first_layout_that_also_looks_sharp_is_taken(self):
+        self.boxes['hd'] = [[800, 360, 1200, 770]] * 12
+        out, decided, _ = self.run_it([clip('02', 'hd')], self.with_detail(0.0055))
+        self.assertEqual(decided[0]['layout'], 'native', 'the 1.78x fill and the 1.25x crop are softer than the floor')
+        self.assertIn('softer than the floor', decided[0]['candidates'][0]['why'])
+        self.assertEqual(len(decided[0]['samples']), 3)
+        self.assertEqual(self.shown(out[0], 'hd')['effective_scale'], 1.0)
+        self.assertTrue(all(':flags=lanczos' in c for c in self.drawn), 'drawn with the edit\'s scaler')
+
+    def test_the_rules_sharpen_is_tried_and_kept_on_the_clip_when_it_lifts_a_fill_over_the_floor(self):
+        self.boxes['hd'] = [[800, 360, 1200, 770]] * 12
+        out, decided, _ = self.run_it([clip('02', 'hd')], self.with_detail(0.0045, sharpen=0.3))
+        self.assertEqual(decided[0]['layout'], 'fill-the-frame')
+        self.assertEqual(out[0]['sharpen'], 0.3)
+
+    def test_nothing_sharp_enough_keeps_the_bars_and_says_so(self):
+        self.boxes['hd'] = [[800, 360, 1200, 770]] * 12
+        out, decided, _ = self.run_it([clip('02', 'hd')], self.with_detail(0.05))
+        self.assertIsNone(decided[0]['layout'])
+        self.assertEqual(out[0]['reframe'], framing.FIT)
+        self.assertIn('native: it would look softer than the floor: detail 0.0060 under the floor 0.0500', decided[0]['why'])
 
     def test_the_analysis_chain_draws_the_crop_before_fitting(self):
         c = {'crop_rect': {'x': 0.25, 'y': 0.0, 'w': 0.45, 'h': 1.0}, 'reframe': dict(framing.FIT)}

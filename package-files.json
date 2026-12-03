@@ -33845,7 +33845,8 @@
   {
    "package": "check-a-rendered-video",
    "paths": [
-    "do-work/measure_a_cut.py"
+    "do-work/measure_a_cut.py",
+    "do-work/picture_detail.py"
    ],
    "at": "/opt/check-a-rendered-video"
   },

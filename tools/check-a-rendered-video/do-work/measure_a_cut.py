@@ -73,12 +73,18 @@ Measures (the field each reads):
   timer read that; ffprobe reads only the container's header)
   frame_gaps           how many times the picture skips: each step between its presentation times longer than 1.5 frames, with
                        its time (detail.gaps), and the frame count against the seconds it holds; read from the packets' times
-  bars_where_fill_fits how many clips are shown with bars (their picture's box in the cutter's geometry.json is smaller than the
-                       frame) where a window of the frame's own shape would have held the whole measured movement (the person and
-                       what they hold, every measured frame, in the cutter's framing.json candidates) at no more than max_scale
-                       (optional; the scale check's own number, from its row; without it any enlargement counts). Reads the request's
+  bars_where_fill_fits how many clips are shown with the full bars (their picture's box in the cutter's geometry.json is no
+                       bigger than the plain fit) where a crop would have held the whole measured movement (the person and what
+                       they hold, every measured frame, in the cutter's framing.json candidates) at no more than max_scale
+                       (optional; without it any enlargement counts) and, when the cutter measured its detail, passed the floor. Reads the request's
                        geometry and framing (paths or the JSON, beside the cut); detail.clips names each with start_s/end_s in the cut
                        (from the timeline) and in its source
+  picture_detail       how many cropped clips look softer than the floor (a row's number, set from footage the person shows
+                       native): at each place the cutter's framing.json samples a cropped clip (its seconds in the clip and the
+                       person's box in the frame), the made cut's picture is read there and picture_detail.py measures the
+                       person's region (the share of detail energy above band_from, default 0.6, of what the pixels can hold; its
+                       median per clip against floor; blockiness_max when given). detail.clips names each clip with start_s/end_s
+                       in the cut and its numbers; a clip that is part of a segment is listed as not measured
   probe                a field of the cut: width, height, fps (the stream's frame rate), average_fps (frames over seconds), duration_s, video_codec, audio_codec, audio_rate, bitrate_kbps
   span_picture         each timeline segment's picture against limits {median_L: [low, high], clipped_share_max, cast_max} (a row:
                        the format's colour target row): samples frames (default 3) inside the segment (edge_s, default 0.2 s, in
@@ -135,6 +141,7 @@ FIELDS = {
     'inside_zone': (('zone', 'boxes'), ()),
     'probe': (('field',), ()),
     'bars_where_fill_fits': ((), ('max_scale',)),
+    'picture_detail': (('floor',), ('band_from', 'blockiness_max')),
     'span_picture': (('limits',), ('boxes', 'samples', 'edge_s')),
 }
 EVERY_CHECK = ('id', 'measure', 'why', 'note', 'then') + RELATIONS  # then: what the step after does with it, not read here
@@ -561,11 +568,15 @@ def bars_where_fill_fits(geometry, framing, timeline, max_scale=None):
     found = []
     for row in framing['clips']:
         g = shown.get(row['id'])
-        if not g or (g['output']['w'] >= W - 1 and g['output']['h'] >= H - 1):
+        cropped = g and g.get('source_width') and (g.get('crop') or {}).get('w', g['source_width']) < g['source_width'] - 1
+        if not g or (g['output']['w'] >= W - 1 and g['output']['h'] >= H - 1) or cropped:
             continue
-        fill = [c for c in row.get('candidates', []) if c.get('window') and c.get('out_of_view_frames') == 0
-                and abs((c['window'][2] / c['window'][3]) / (W / H) - 1) <= 0.01
-                and (max_scale is None or (c.get('zoom') or 0) <= max_scale + 1e-9)]
+        # a crop that held the whole movement, within max_scale, and (when the cutter measured it) looked sharp enough; a
+        # frame-shaped one first, since it shows no bars at all
+        fits = [c for c in row.get('candidates', []) if c.get('window') and c.get('out_of_view_frames') == 0
+                and (max_scale is None or (c.get('zoom') or 0) <= max_scale + 1e-9)
+                and (not c.get('detail') or any(t.get('passes') for t in c['detail'].get('tries', [])))]
+        fill = sorted(fits, key=lambda c: abs((c['window'][2] / c['window'][3]) / (W / H) - 1) > 0.01)
         if not fill or not row.get('frames_measured'):
             continue
         seg = int(row['id'][:2]) if row['id'][:2].isdigit() else None
@@ -632,9 +643,36 @@ def span_picture(c, cut, ctx):
     return sum(1 for x in spans if x['outside']), {'spans': spans, 'limits': lim, 'samples': samples, 'by': 'media-composition match-shots.mjs --stats'}
 
 
+def cut_picture_detail(c, url, framing, timeline, size, read=None):
+    """(count of cropped clips softer than the floor, detail) from the cut's own pictures at the cutter's sample places"""
+    import picture_detail
+    read = read or (lambda t, w, h: picture_detail.gray_frames(url, [t], f'scale={w}:{h}', w, h)[0])
+    start = {int(s['seg']): float(s['start']) for s in timeline}
+    rule = {'floor': c['floor'], **({'blockiness_max': c['blockiness_max']} if c.get('blockiness_max') is not None else {})}
+    band = float(c.get('band_from', 0.6))
+    clips, unmeasured = [], []
+    for row in framing['clips']:
+        if not row.get('samples'):
+            continue
+        if not (len(row['id']) == 2 and row['id'].isdigit()) or int(row['id']) not in start:
+            unmeasured.append(row['id'])
+            continue
+        t0 = start[int(row['id'])]
+        values = [picture_detail.measure(read(t0 + s['at_in_clip'], *size), s['box'], band) for s in row['samples']]
+        ok, why = picture_detail.judged(values, rule)
+        times = [round(t0 + s['at_in_clip'], 3) for s in row['samples']]
+        clips.append({'id': row['id'], 'layout': row.get('layout'), 'start_s': min(times), 'end_s': max(times), 'passes': ok, 'why': why,
+                      'hf_share': [v['hf_share'] for v in values], 'blockiness': [v['blockiness'] for v in values]})
+    return sum(1 for x in clips if not x['passes']), {'clips': clips, 'not_measured': unmeasured, 'floor': c['floor'], 'band_from': band}
+
+
 def measure(c, cut, ctx):
     """(value, detail) of one check's measure"""
     kind = c['measure']
+    if kind == 'picture_detail':
+        if not ctx.get('framing'):
+            raise Refused('picture_detail reads the cutter\'s framing beside the cut (where it sampled each cropped clip); the request gives none')
+        return cut_picture_detail(c, cut.url, loaded(ctx['framing'], 'framing'), ctx['timeline'], (cut.probe()['width'], cut.probe()['height']))
     if kind == 'bars_where_fill_fits':
         if not ctx.get('geometry') or not ctx.get('framing'):
             raise Refused('bars_where_fill_fits reads the cutter\'s geometry and framing beside the cut; the request gives '
@@ -964,6 +1002,8 @@ def places_of(kind, detail):
             return [(f"segment {x['seg']}: {'; '.join(x['outside'])}", x['start_s'], x['end_s']) for x in detail.get('spans', []) if x['outside']]
         if kind == 'caption_sync':
             return [(f"{p.get('group')}: {p['problem']}", p['at'], None) for p in detail.get('problems', [])]
+        if kind == 'picture_detail':
+            return [(f"{x['id']} ({x['layout']}) looks soft: {x['why']}", x['start_s'], x['end_s']) for x in detail.get('clips', []) if not x['passes']]
         if kind == 'bars_where_fill_fits':
             return [(f"{x['id']} is shown with bars; {x['fill_layout']} holds the whole movement at {x['fill_zoom']}x", x['start_s'], x['end_s'])
                     for x in detail.get('clips', [])]

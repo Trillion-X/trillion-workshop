@@ -257,10 +257,40 @@ class BarsWhereFillFits(unittest.TestCase):
         self.assertEqual(measure_a_cut.bars_where_fill_fits(*framing_of(0, 1.778), TIMELINE, max_scale=1.25)[0], 0)
         self.assertEqual(measure_a_cut.bars_where_fill_fits(*framing_of(0, 0.889), TIMELINE, max_scale=1.25)[0], 1)
 
+    def test_a_crop_softer_than_the_detail_floor_does_not_count_against_the_bars(self):
+        geometry, framing = framing_of(0, 1.778)
+        for row in framing['clips']:
+            row['candidates'] = [{**row['candidates'][0], 'detail': {'tries': [{'sharpen': 0, 'passes': False}]}}]
+        self.assertEqual(measure_a_cut.bars_where_fill_fits(geometry, framing, TIMELINE)[0], 0)
+        framing['clips'][0]['candidates'].append({'layout': 'crop-at-1.25x', 'window': [500, 0, 864, 1080], 'zoom': 1.25, 'out_of_view_frames': 0,
+                                                  'detail': {'tries': [{'sharpen': 0.3, 'passes': True}]}})
+        value, detail = measure_a_cut.bars_where_fill_fits(geometry, framing, TIMELINE)
+        self.assertEqual((value, detail['clips'][0]['fill_layout']), (1, 'crop-at-1.25x'))
+
     def test_without_the_cutters_files_the_check_is_not_run_and_says_why(self):
         with self.assertRaises(measure_a_cut.Refused) as err:
             measure_a_cut.measure({'measure': 'bars_where_fill_fits'}, None, {'geometry': None, 'framing': None, 'timeline': []})
         self.assertIn('geometry and framing', str(err.exception))
+
+
+class PictureDetail(unittest.TestCase):
+    def test_a_cropped_clip_softer_than_the_floor_is_named_with_its_time_in_the_cut(self):
+        import numpy as np
+        rng = np.random.default_rng(1)
+        sharp = rng.normal(128, 40, (1920, 1080))
+        soft = np.kron(rng.normal(128, 40, (960, 540)), np.ones((2, 2)))   # every pixel made twice, then smoothed: a 2x enlargement
+        for axis in (0, 1):
+            soft = (np.roll(soft, 1, axis) + 2 * soft + np.roll(soft, -1, axis)) / 4
+        framing = {'clips': [{'id': '00', 'layout': 'native', 'samples': [{'at_in_clip': 0.5, 'box': [300, 600, 700, 1200]}]},
+                             {'id': '01', 'layout': 'fill', 'samples': [{'at_in_clip': 0.25, 'box': [300, 600, 700, 1200]}]},
+                             {'id': '01b', 'layout': 'fill', 'samples': [{'at_in_clip': 0.1, 'box': [0, 0, 100, 100]}]}]}
+        read = lambda t, w, h: sharp if t < 2.5 else soft
+        value, detail = measure_a_cut.cut_picture_detail({'floor': 0.1}, None, framing, TIMELINE, (1080, 1920), read)
+        self.assertEqual(value, 1)
+        failed = next(x for x in detail['clips'] if not x['passes'])
+        self.assertEqual((failed['id'], failed['start_s']), ('01', 2.75))
+        self.assertEqual(detail['not_measured'], ['01b'])
+        self.assertTrue(measure_a_cut.places_of('picture_detail', detail)[0][0].startswith('01 (fill) looks soft'))
 
 
 if __name__ == '__main__':

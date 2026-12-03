@@ -13,9 +13,9 @@ implement's box crosses the picture edge is 0. The layouts are the request's row
                      out_of_view_frames is the gate's count (0 passes; a shot with no passing layout is named and fails).
 
 A layout is {name, aspect, sizing}: sizing 'full-height' is the whole source height at that aspect (its zoom is
-out_h / window_h and must not exceed max_zoom); sizing 'at-max-zoom' is the part of the source the output shows at max_zoom
-(output width and height over max_zoom, each cut to the source), fitted inside the output: it fills the output when the
-source is big enough, else leaves the least bars max_zoom allows; sizing 'around-movement' is the smallest window at that aspect that holds
+out_h / window_h and must not exceed max_zoom); sizing 'at-zoom' is the part of the source the output shows at the layout's
+zoom (output width and height over zoom, each cut to the source), fitted inside the output: it fills the output when the
+source is big enough, else leaves the least bars that zoom allows ('at-max-zoom' is at-zoom at max_zoom); sizing 'around-movement' is the smallest window at that aspect that holds
 the shot's whole extent plus margin, capped at the source; sizing 'follow' is a window at that aspect per frame, holding
 the boxes of the frames within follow_window_frames of it, so it moves and widens with the movement.
 A static layout may give pan_max_per_s (a share of the source width per second): when its window, placed once, does not hold
@@ -142,8 +142,9 @@ def _clamp_origin(centre, size, limit):
 
 def _static_window(layout, extent, src_w, src_h, margin, out=None, max_zoom=None):
     aspect = layout.get('aspect')
-    if layout['sizing'] == 'at-max-zoom':
-        win_w, win_h = min(float(src_w), out[0] / max_zoom), min(float(src_h), out[1] / max_zoom)
+    if layout['sizing'] in ('at-zoom', 'at-max-zoom'):
+        z = float(layout.get('zoom') or max_zoom) if layout['sizing'] == 'at-zoom' else max_zoom
+        win_w, win_h = min(float(src_w), out[0] / z), min(float(src_h), out[1] / z)
     elif layout['sizing'] == 'full-height':
         win_h = float(src_h)
         win_w = win_h * aspect
@@ -274,7 +275,7 @@ def _candidate(layout, shot, src_w, src_h, out_w, out_h, margin, reach, max_zoom
         windows = [window] * len(boxes)
         if window and layout['sizing'] == 'full-height':
             zoom = [out_h / window[3]]
-        elif window and layout['sizing'] == 'at-max-zoom':
+        elif window and layout['sizing'] in ('at-zoom', 'at-max-zoom'):
             zoom = [min(out_w / window[2], out_h / window[3])]
         else:
             zoom = [out_w / window[2]] if window else []

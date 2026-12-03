@@ -710,7 +710,7 @@ def open_frames(p, reader, srcs, work, rules, jobs):
 
 def encode_of(rules, **over):
     e = rules['encode']
-    hw = {k: e[k] for k in ('video_encoder', 'quality') if k in e}
+    hw = {k: e[k] for k in ('video_encoder', 'quality', 'scaler') if k in e}
     return {'width': rules['frame']['width'], 'height': rules['frame']['height'], 'fps': media.fps_text(rules), 'crf': e['crf'],
             'preset': e['preset'], 'audio_bitrate': e['audio_bitrate'], **hw, **over}
 

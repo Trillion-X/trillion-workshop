@@ -9,6 +9,13 @@ The rule is DATA (the request's rules.framing, given from the format's row: {"ro
   max_zoom         the most a source pixel may be enlarged (give it from the scale check's row, so the cut and its check hold one
                    number)
   margin, edge_margin, follow_window_frames   the framing tool's own numbers
+  detail           optional {floor, band_from, blockiness_max, samples, sharpen}: a layout that keeps the movement in view is
+                   taken only when it also LOOKS sharp: samples pictures of the candidate are drawn as the edit draws them (its
+                   crop, the edit's scaler rules.encode.scaler, the clip's look) and the person's region is measured by
+                   check-a-rendered-video's picture_detail (the share of detail energy above band_from of what the pixels can
+                   hold, and blockiness); a candidate under the floor is tried again with the edit's sharpen (unsharp) when
+                   sharpen is given, else the next layout is tried. The floor is set from footage the person already shows
+                   native, so the made cut is never softer than that. max_zoom is then only an upper bound.
 Without rules.framing every clip is fitted with bars, as before.
 
 The movement is measured by the framing tool's measure (its detector, the request's movement_reader: {model, subject_class,
@@ -24,6 +31,7 @@ Each framed clip carries framing {layout, zoom, why} and work/framing.json keeps
 """
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -32,7 +40,9 @@ from fill import Refused
 from kept_facts import Kept, facts_of, part_of
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'frame-the-whole-movement-in-view' / 'do-work'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'check-a-rendered-video' / 'do-work'))
 import frame_the_movement as ftm  # noqa: E402
+import picture_detail  # noqa: E402
 
 FIT = {'fill_mode': 'black'}
 READER_KEYS = ('model', 'subject_class', 'implement_class', 'imgsz', 'conf', 'near_px', 'sample_fps')
@@ -47,6 +57,59 @@ def measure_windows(reader, source, windows, work):
 
 
 MEASURE = measure_windows
+
+
+def draw_detail(source, chain, times, boxes, frame, band_from):
+    """[picture_detail.measure] of source drawn through chain at each second of times, over each output box"""
+    try:
+        grays = picture_detail.gray_frames(source, times, chain, frame['width'], frame['height'])
+    except (RuntimeError, subprocess.CalledProcessError) as e:
+        raise Refused(f'a candidate crop of {str(source)[-80:]} could not be drawn at {times} s to measure its detail: '
+                      f'{(getattr(e, "stderr", b"") or b"").decode(errors="replace")[-300:] or e}')
+    return [picture_detail.measure(g, b, band_from) for g, b in zip(grays, boxes)]
+
+
+DETAIL = draw_detail
+
+
+def shown_box(box, window, frame):
+    """a source box [x0, y0, x1, y1] where the frame shows it when window [x, y, w, h] is fitted inside the frame"""
+    x, y, w, h = window
+    s = min(frame['width'] / w, frame['height'] / h)
+    ox, oy = (frame['width'] - w * s) / 2, (frame['height'] - h * s) / 2
+    return [round((box[0] - x) * s + ox, 1), round((box[1] - y) * s + oy, 1), round((box[2] - x) * s + ox, 1), round((box[3] - y) * s + oy, 1)]
+
+
+def judge_detail(c, candidate, shot_frames, size, frame, rules, detail):
+    """(passes, sharpen, record) of one candidate drawn as the edit would draw it: samples frames with a box, the window at each
+    (a sliding one where it is then), measured on the person's region; tried again with detail.sharpen when it is under the floor"""
+    known = [f for f in shot_frames if f.get('box')]
+    n = int(detail.get('samples', 3))
+    picks = [known[round(k * (len(known) - 1) / max(1, n - 1))] for k in range(min(n, len(known)))]
+    scaler = (rules.get('encode') or {}).get('scaler')
+    band = float(detail.get('band_from', 0.6))
+    tries = [0.0] + ([float(detail['sharpen'])] if detail.get('sharpen') else [])
+    record = {'samples': [], 'tries': []}
+    for sharpen in tries:
+        values = []
+        record['samples'] = []
+        for f in picks:
+            window = list(candidate['window'])
+            if candidate.get('pan'):
+                window[0] = min(candidate['pan'], key=lambda tx: abs(tx[0] - f['t']))[1]
+            still = placed({**c, 'still': {'at': 0}}, {**candidate, 'window': window, 'pan': None}, size, frame)
+            chain = analysis_chain(still, size, rules, c.get('grade'), scaler)
+            if sharpen:
+                chain += f',unsharp=5:5:{round(min(1.0, sharpen) * 2, 3)}'
+            box = shown_box(f['box'], window, frame)
+            values += DETAIL(c['source'], chain, [float(c['in']) + f['t']], [box], frame, band)
+            record['samples'].append({'at_in_clip': round(f['t'], 3), 'box': box})
+        ok, why = picture_detail.judged(values, detail)
+        record['tries'].append({'sharpen': sharpen, 'passes': ok, 'why': why,
+                                'hf_share': [v['hf_share'] for v in values], 'blockiness': [v['blockiness'] for v in values]})
+        if ok:
+            return True, sharpen, record
+    return False, 0.0, record
 
 
 def fills(window, frame):
@@ -148,24 +211,40 @@ def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_f
                 x = min(like['pan'], key=lambda tx: abs(tx[0] - t))[1]
                 like = {**like, 'window': [x, *like['window'][1:]], 'pan': None}
             placed_of[c['id']] = placed(c, like, size, frame) if like else c
+            if like and like.get('sharpen'):
+                placed_of[c['id']]['sharpen'] = like['sharpen']
             decisions.append({**row, 'layout': like['layout'] if like else None, 'zoom': like.get('zoom') if like else None,
                               'why': 'the framing of the span it is matched to'})
             continue
         part = part_of(w[0], w[1] - w[0])
         shot = {'id': c['id'], 'frames': frames.get((c['source'], part)) or []}
         _, candidates = ftm.pick(shot, size, request)
-        chosen = next((x for x in candidates if renderable(x, frame)), None)
-        picked_of[c['id']] = chosen
+        chosen, sharpen = None, 0.0
+        for x in candidates:
+            if not renderable(x, frame):
+                continue
+            if rule.get('detail') and 'in' in c:
+                ok, sharpen, x['detail'] = judge_detail(c, x, shot['frames'], size, frame, rules, rule['detail'])
+                if not ok:
+                    x['why'] = 'it would look softer than the floor: ' + x['detail']['tries'][-1]['why']
+                    continue
+            chosen = x
+            break
+        picked_of[c['id']] = chosen and {**chosen, 'sharpen': sharpen}
         row = {'id': c['id'], 'source': ident.get(c['source']) or c['source'], 'start_s': round(w[0], 3), 'end_s': round(w[1], 3),
                'source_size': list(size), 'frames_measured': len(shot['frames']),
-               'candidates': [{k: x.get(k) for k in ('layout', 'fits', 'zoom', 'out_of_view_frames', 'window', 'why', 'pan')
+               'candidates': [{k: x.get(k) for k in ('layout', 'fits', 'zoom', 'out_of_view_frames', 'window', 'why', 'pan', 'extent', 'detail')
                                if x.get(k) is not None} for x in candidates]}
         if chosen:
             placed_of[c['id']] = placed(c, chosen, size, frame)
+            if sharpen:
+                placed_of[c['id']]['sharpen'] = sharpen
+            if chosen.get('detail'):
+                row['samples'] = chosen['detail']['samples']
             decisions.append({**row, 'layout': chosen['layout'], 'zoom': chosen.get('zoom'),
                               'why': f"the first layout in the rule's order with every measured frame in view at zoom {chosen.get('zoom')}"})
         else:
-            reason = 'no movement measured' if not shot['frames'] else why_not(candidates)
+            reason = 'no movement measured' if not shot['frames'] else why_not([x for x in candidates])
             placed_of[c['id']] = {**c, 'framing': {'layout': None, 'why': reason}}
             decisions.append({**row, 'layout': None, 'zoom': None, 'why': f'fitted with bars: {reason}'})
     out = [placed_of.get(c['id'], c) for c in clips]
@@ -189,7 +268,7 @@ def segment_chains(clips, sizes, rules, lay, look, seg_id):
     return out
 
 
-def analysis_chain(clip, size, rules, look):
+def analysis_chain(clip, size, rules, look, scaler=None):
     """the chain a frame of this clip is read through for analysis (faces, heads, calm sides), drawn as the edit draws it: its
     crop_rect and cover window first, then fitted inside the frame, then its look"""
     sw, sh = size
@@ -208,7 +287,8 @@ def analysis_chain(clip, size, rules, look):
         # a sliding window: the crop's left edge follows the track, piecewise linear in the clip's own seconds
         xe = _piecewise([(k['t'], k['cx'] * w - cw / 2) for k in track])
         parts.append(f"crop={int(cw)}:{int(ch)}:'clip({xe},0,{int(w - cw)})':{int((h - ch) / 2)}")
-    parts += [f'scale={W}:{H}:force_original_aspect_ratio=decrease', f'pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=black', 'setsar=1',
+    flags = f':flags={scaler}' if scaler else ''
+    parts += [f'scale={W}:{H}:force_original_aspect_ratio=decrease{flags}', f'pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=black', 'setsar=1',
               'format=yuv420p']
     return ','.join(parts + ([look] if look else []))
 

@@ -30,3 +30,16 @@ test('a hardware video encoder renders the edit; an unknown one is refused by na
   assert.notEqual(bad.status, 0);
   assert.match(bad.stderr + bad.stdout, /video_encoder made-up-encoder/);
 });
+
+test('an edit may choose its scaler (encode.scaler): lanczos renders a cropped, enlarged clip; an unknown scaler is refused by name', () => {
+  const folder = resolve(tempFolder('video-scaler-'));
+  for (const w of ['w', 'w2']) mkdirSync(join(folder, w), { recursive: true });
+  const base = edit(folder, { scaler: 'lanczos', width: 180, height: 320 });
+  base.spine.segments[0] = { ...base.spine.segments[0], crop_rect: { x: 0.3, y: 0, w: 0.3, h: 1 }, reframe: { fill_mode: 'black' } };
+  const out = join(folder, 'out.mp4');
+  const ok = spawnSync('node', [RENDER, '--edl', JSON.stringify(base), '--output', out, '--workdir', join(folder, 'w')], { encoding: 'utf8' });
+  assert.equal(ok.status, 0, ok.stderr.slice(-800));
+  const bad = spawnSync('node', [RENDER, '--edl', JSON.stringify(edit(folder, { scaler: 'lanczos;rm' })), '--output', join(folder, 'bad.mp4'), '--workdir', join(folder, 'w2')], { encoding: 'utf8' });
+  assert.notEqual(bad.status, 0);
+  assert.match(bad.stderr + bad.stdout, /encode.scaler/);
+});
