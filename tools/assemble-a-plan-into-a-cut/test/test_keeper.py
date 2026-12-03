@@ -162,7 +162,9 @@ class SoundOnly(unittest.TestCase):
         self.assertEqual(streams.exact_sound(base + lacks, 1.0, 2.0), base + lacks)
         streams._open[('x',)] = (None, base)
         self.addCleanup(streams._open.clear)
-        self.assertEqual(streams.read_so_far(), {'read': 1234, 'served': 5678, 'caller': 'lane'})
+        self.assertEqual(streams._fell_back[base + lacks], 'the stream answered 422 for the sound-only file')
+        self.assertRegex(streams._fell_back[base + has], r'^\w+Error: ', 'a span read through the whole sound-only file says why')
+        self.assertEqual(streams.read_so_far(), {'read': 1234, 'served': 5678, 'caller': 'lane', 'sound_fell_back': dict(streams._fell_back)})
 
 
     def test_a_span_sound_is_read_as_its_own_exact_bytes_and_decodes_like_the_file(self):

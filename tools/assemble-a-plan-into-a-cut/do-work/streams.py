@@ -71,18 +71,39 @@ def sound_only(url):
     if not isinstance(url, str) or not url.startswith('http://127.0.0.1:') or not IDENTITY.match(url.rsplit('/', 1)[-1]):
         return url
     if url not in _sound:
+        import time
         import urllib.error
         import urllib.request
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url + '/audio', headers={'Range': 'bytes=0-0'}), timeout=60) as r:
-                _sound[url] = url + '/audio' if r.status in (200, 206) else url
-        except (urllib.error.URLError, OSError, ValueError):
-            _sound[url] = url
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url + '/audio', headers={'Range': 'bytes=0-0'}), timeout=60) as r:
+                    _sound[url] = url + '/audio' if r.status in (200, 206) else url
+                break
+            except urllib.error.HTTPError as answer:
+                if answer.code >= 500 and attempt < 2:
+                    time.sleep(2 * (attempt + 1))
+                    continue
+                # the stream answered: it holds no sound-only file of this recording (or could not make one), and says so each time
+                _sound[url] = url
+                _fell_back[url] = f'the stream answered {answer.code} for the sound-only file'
+                break
+            except (urllib.error.URLError, OSError, ValueError) as error:
+                # no answer (a stream busy under load, a timeout) says nothing of the file: not remembered, so the next span asks again
+                if attempt < 2:
+                    time.sleep(2 * (attempt + 1))
+                    continue
+                _fell_back[url] = f'no answer for the sound-only file: {type(error).__name__}'
+                return url
+        if _sound[url].endswith('/audio'):
+            _fell_back.pop(url, None)
     return _sound[url]
 
 
 _held = []
 _held_names = {}
+# {recording address: why} for each recording whose spans were read through the recording itself (or its whole sound-only file) and
+# not as exact bytes, so a build's read cost is explained by what it names (read_so_far carries it as `sound_fell_back`)
+_fell_back = {}
 
 
 def exact_sound(url, start_s, end_s):
@@ -105,10 +126,17 @@ def exact_sound(url, start_s, end_s):
             return reply.read(), int(reply.headers['Content-Range'].split('/')[1])
     key = (whole, round(start_s, 3), round(end_s, 3))
     if key not in _held_names:
-        try:
-            size, parts = sound_ranges.parts_of(whole, max(0.0, start_s), end_s, read)
-        except (sound_ranges.NotIndexed, OSError, ValueError, KeyError, TypeError, AttributeError, IndexError):
-            return whole
+        for attempt in range(2):
+            try:
+                size, parts = sound_ranges.parts_of(whole, max(0.0, start_s), end_s, read)
+                break
+            except (sound_ranges.NotIndexed, OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as error:
+                # a read that did not finish (a timeout, a reset) is asked once more; the file's own shape (no index at its front,
+                # no sound track) is final. Either way the reason is kept, never swallowed.
+                if isinstance(error, OSError) and attempt == 0:
+                    continue
+                _fell_back[whole[:-len('/audio')]] = f'{type(error).__name__}: {error}'[:200]
+                return whole
         if not _held:
             _held.append(sound_ranges.Held())
         identity = whole[:-len('/audio')].rsplit('/', 1)[-1]
@@ -135,7 +163,7 @@ def read_so_far():
         callers += [c for c in by if c not in callers]
     if not answered:
         return None
-    return {'read': read, 'served': served, 'caller': ','.join(callers) or None}
+    return {'read': read, 'served': served, 'caller': ','.join(callers) or None, **({'sound_fell_back': dict(_fell_back)} if _fell_back else {})}
 
 
 def close_all():
