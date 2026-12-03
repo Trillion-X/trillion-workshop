@@ -104,9 +104,6 @@ class KeepAnySize(unittest.TestCase):
         self.assertEqual((start["asked"], start["once"], got[1]), ("/2026-12-02/descriptor.json", True, "/2026-12-02/descriptor.json"))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class FetchSurvivesABrokenTransfer(unittest.TestCase):
     """A transfer that breaks is tried again; bytes that never match are refused by name."""
@@ -139,3 +136,73 @@ class FetchSurvivesABrokenTransfer(unittest.TestCase):
         files_road.blake3_identity = lambda p: "1f:other"
         with self.assertRaisesRegex(RuntimeError, "could not fetch 1f:good in 4 tries"):
             files_road.fetch(["engine"], "1f:good", self.dest)
+
+
+@unittest.skipIf(shutil.which("b3sum") is None, "b3sum is not installed")
+class ALocalCopyByIdentity(unittest.TestCase):
+    """A model named by its kept row is read from the owner's map and things row, fetched once into the cache by its identity,
+    and read from there while those bytes are there; a path is used as given (Dec 3 2026: the readers took model files from
+    a folder on one computer)."""
+
+    def setUp(self):
+        import measured_facts
+        self.mf = measured_facts
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root)
+        self.bytes = b"weights" * 100
+        src = os.path.join(self.root, "src.bin")
+        open(src, "wb").write(self.bytes)
+        self.identity = files_road.blake3_identity(src)
+        self.asked, self.fetched = [], []
+        saved = (measured_facts.run_sql, files_road.fetch)
+        self.addCleanup(lambda: (setattr(measured_facts, "run_sql", saved[0]), setattr(files_road, "fetch", saved[1])))
+
+        def run_sql(facts, sql, params):
+            self.asked.append((facts["database"], params))
+            if "where_each_kind_lives" in sql:
+                return [{"database": "{owner}_for_who_runs_it", "schema": "public", "tbl": "things"}]
+            return [{"identity": self.identity, "name": "yolo11n.pt"}] if params[0] == "model_weight:yolo11n" else []
+
+        def fetch(call, identity, dest, **kw):
+            self.fetched.append((call, identity))
+            open(dest, "wb").write(self.bytes)
+            return dest
+        measured_facts.run_sql, files_road.fetch = run_sql, fetch
+
+    def test_a_path_is_used_as_given(self):
+        self.assertEqual(files_road.local_copy("/models/m.pt"), ("/models/m.pt", None))
+        self.assertEqual((self.asked, self.fetched), ([], []))
+
+    def test_a_row_is_fetched_once_and_then_read_from_the_cache(self):
+        ref = {"row": "model_weight:yolo11n", "owner": "a_pursuit"}
+        path, identity = files_road.local_copy(ref, shell="the-installed-command", root=self.root)
+        self.assertEqual((identity, path), (self.identity, os.path.join(self.root, self.identity[3:], "yolo11n.pt")))
+        self.assertEqual(self.fetched, [(["the-installed-command", "run-an-engine-operation"], self.identity)])
+        self.assertEqual(self.asked[0], ("a_pursuit_for_who_runs_it", ["model_weight"]))
+        self.assertEqual(self.asked[1], ("a_pursuit_for_who_runs_it", ["model_weight:yolo11n", "model_weight"]))
+        again = files_road.local_copy(json.dumps(ref), shell="the-installed-command", root=self.root)    # the JSON text of a row works too
+        self.assertEqual((again[0], len(self.fetched)), (path, 1))
+        self.assertFalse(os.path.exists(path + ".part"))
+
+    def test_a_copy_with_other_bytes_is_fetched_again(self):
+        ref = {"identity": self.identity, "name": "m.pt"}
+        path, _ = files_road.local_copy(ref, shell="the-installed-command", root=self.root)
+        open(path, "wb").write(b"changed")
+        files_road.local_copy(ref, shell="the-installed-command", root=self.root)
+        self.assertEqual(len(self.fetched), 2)
+        self.assertEqual(open(path, "rb").read(), self.bytes)
+
+    def test_a_row_that_is_not_kept_or_named_wrong_is_refused_by_name(self):
+        with self.assertRaisesRegex(ValueError, "no kept row"):
+            files_road.local_copy({"row": "model_weight:missing", "owner": "a_pursuit"}, shell="the-installed-command", root=self.root)
+        with self.assertRaisesRegex(ValueError, "with its owner"):
+            files_road.local_copy({"row": "model_weight:yolo11n", "owner": "x; drop"}, shell="the-installed-command", root=self.root)
+        with self.assertRaisesRegex(ValueError, "installed command"):
+            files_road.local_copy({"row": "model_weight:yolo11n", "owner": "a_pursuit"}, root=self.root)
+        with self.assertRaisesRegex(ValueError, "1f: identity"):
+            files_road.local_copy({"identity": "abc", "name": "m.pt"}, shell="the-installed-command", root=self.root)
+        self.assertEqual(self.fetched, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

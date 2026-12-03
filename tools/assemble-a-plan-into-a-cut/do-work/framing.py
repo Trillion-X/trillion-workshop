@@ -18,8 +18,12 @@ The rule is DATA (the request's rules.framing, given from the format's row: {"ro
                    native, so the made cut is never softer than that. max_zoom is then only an upper bound.
 Without rules.framing every clip is fitted with bars, as before.
 
-The movement is measured by the framing tool's measure (its detector, the request's movement_reader: {model, subject_class,
-implement_class, imgsz, conf, near_px, sample_fps}) over each moving clip's window, read through the Files stream as byte ranges,
+The movement is measured by the framing tool's measure (its detector: the rule's detector, e.g. the format row's framing.detector,
+with the request's movement_reader over it: {model, subject_class, implement_class, imgsz, conf, near_px, sample_fps}) over each
+moving clip's window. A model given as its kept row ({"row": "model_weight:<slug>", "owner": "<pursuit>"}) or {"identity", "name"}
+is read from a local copy kept once by identity (track-and-compare-movement files_road.local_copy, fetched from Files through the
+request's files_stream.shell only when no copy with those bytes is here), and the kept facts are keyed by that identity; a path
+is used as given, read through the Files stream as byte ranges,
 and kept as the fact movement_boxes by the recording's identity (kept_facts.py), so a window is measured once ever. A held frame
 takes the framing of the span its shot is matched to (its shot_match like), else its own frame is measured.
 
@@ -42,6 +46,8 @@ from kept_facts import Kept, facts_of, part_of
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'frame-the-whole-movement-in-view' / 'do-work'))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'check-a-rendered-video' / 'do-work'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'track-and-compare-movement' / 'do-work'))
+import files_road  # noqa: E402
 import frame_the_movement as ftm  # noqa: E402
 import picture_detail  # noqa: E402
 
@@ -75,6 +81,15 @@ def measure_windows(reader, source, windows, work):
 
 
 MEASURE = measure_windows
+
+
+def model_of(reader, req):
+    """(the reader with its model as a local path, the model's identity or None for a path given as is)"""
+    try:
+        path, identity = files_road.local_copy(reader['model'], shell=(req.get('files_stream') or {}).get('shell'))
+    except (ValueError, RuntimeError) as e:
+        raise Refused(f'the detector model could not be read: {e}')
+    return {**reader, 'model': path}, identity
 
 
 def draw_detail(source, chain, times, boxes, frame, band_from, perceptual=False):
@@ -173,11 +188,13 @@ def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_f
     rule = rules.get('framing')
     if not rule:
         return clips, None, {}
-    reader = req.get('movement_reader') or {}
+    reader = {k: v for k, v in {**(rule.get('detector') or {}), **(req.get('movement_reader') or {})}.items()
+              if not k.startswith('why')}
     missing = [k for k in READER_KEYS if k not in reader]
     if missing:
-        raise Refused(f'{p.slug}: the framing rule needs the request\'s movement_reader with {", ".join(missing)} (the framing '
-                      'tool\'s detector settings and model file)')
+        raise Refused(f'{p.slug}: the framing rule needs the detector (the rule\'s detector or the request\'s movement_reader) with '
+                      f'{", ".join(missing)} (the framing tool\'s detector settings and model)')
+    reader, model_identity = model_of(reader, req)
     for k in ('layouts', 'max_zoom'):
         if k not in rule:
             raise Refused(f'{p.slug}: the framing rule names no {k}')
@@ -203,7 +220,8 @@ def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_f
     for c in clips:
         if wide(c) and window_of(c):
             jobs.setdefault(c['source'], {})[part_of(window_of(c)[0], window_of(c)[1] - window_of(c)[0])] = window_of(c)
-    kept = Kept(facts_of(req), 'movement_boxes', {k: reader[k] for k in READER_KEYS}, [ident.get(s) for s in jobs])
+    kept = Kept(facts_of(req), 'movement_boxes', {**{k: reader[k] for k in READER_KEYS}, **({'model': model_identity} if model_identity else {})},
+                [ident.get(s) for s in jobs])
     frames = {}
     for source, windows in jobs.items():
         for part in windows:

@@ -1,12 +1,15 @@
 """Read one person's joints from a video, fast: ffmpeg decodes small frames, the pose model reads 16 at a time.
 
-USAGE: fast_pose.py --video IN.mp4 --out TRACK.json --checkpoint POSE_WEIGHTS.pt [--height 720] [--device mps|cpu|cuda]
+USAGE: fast_pose.py --video IN.mp4 --out TRACK.json --checkpoint POSE_WEIGHTS.pt|'{"row": "model_weight:...", "owner": "..."}'
+                    [--shell INSTALLED_COMMAND] [--height 720] [--device mps|cpu|cuda]
 
 Writes the same pose.keypoints.v1 track estimate_pose.py writes (keypoints in source pixels), with one person:
 the largest body in the first frame with one, then in each frame the body whose box centre is nearest the last one.
 About 4x the frame rate of estimate_pose.py on this Mac (26 against 6-8 frames a second, Nov 20 2026), because the
 decode is small and the model reads a batch; the tracker runs on the kept points, not inside the model.
-The checkpoint is the caller's: this script names no model and downloads none.
+The checkpoint is the caller's: this script names no model. A checkpoint given as its kept row (or {"identity", "name"}) is a local
+copy kept once by identity (files_road.local_copy: fetched from Files through the caller's --shell only when no copy with those
+bytes is here); a path is used as given.
 Last line: {"result": {...}} or {"error": "..."}.
 """
 import argparse, json, subprocess, sys, time
@@ -29,9 +32,16 @@ def main():
     ap.add_argument("--video", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--checkpoint", required=True)
+    ap.add_argument("--shell", default=None)
     ap.add_argument("--height", type=int, default=720)
     ap.add_argument("--device", default="mps")
     a = ap.parse_args()
+    import files_road
+    try:
+        a.checkpoint, checkpoint_identity = files_road.local_copy(a.checkpoint, shell=a.shell)
+    except (ValueError, RuntimeError) as e:
+        print(json.dumps({"error": f"the pose checkpoint could not be read: {e}"}))
+        return 2
     try:
         import numpy as np
         from ultralytics import YOLO
@@ -76,7 +86,8 @@ def main():
     if batch:
         read_batch(batch, n - len(batch))
     track = {"schema": "pose.keypoints.v1",
-             "engine": {"name": "ultralytics-pose-batched", "checkpoint": a.checkpoint, "decode_height": h},
+             "engine": {"name": "ultralytics-pose-batched", "checkpoint": a.checkpoint,
+                        "checkpoint_identity": checkpoint_identity, "decode_height": h},
              "video": {"path": a.video, "fps": fps, "width": sw, "height": sh, "frames": n},
              "keypoint_names": NAMES, "persons": [{"id": 1, "frames": frames}]}
     with open(a.out, "w") as f:

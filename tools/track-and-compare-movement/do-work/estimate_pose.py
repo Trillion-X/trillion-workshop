@@ -10,10 +10,13 @@ INVARIANTS
     track_id that stays the same across frames) per frame (`t` seconds, `i` frame number).
   - A track already written for the same video bytes and the same checkpoint is reused, never recomputed: pose
     is expensive. The video's identity is a digest of every byte.
-  - The checkpoint is the caller's: this script names no model and downloads none.
+  - The checkpoint is the caller's: this script names no model. Given as its kept row ({"row": "model_weight:...", "owner": ...})
+    or {"identity", "name"}, it is a local copy kept once by identity (files_road.local_copy, through the caller's --shell);
+    a path is used as given.
   - One job only: no angles, no rendering.
 
 USAGE: estimate_pose.py --video IN.mp4 --out TRACK.json --checkpoint POSE_WEIGHTS.pt [--device cpu|mps|cuda]
+                        [--shell INSTALLED_COMMAND]
                         [--conf 0.3] [--max-frames N] [--no-cache]
 The last line printed is {"result": {...}} or {"error": "what to change"}.
 """
@@ -61,6 +64,7 @@ def main():
     parser.add_argument("--video", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--checkpoint", required=True)
+    parser.add_argument("--shell", default=None)
     parser.add_argument("--device", default=None)
     parser.add_argument("--conf", type=float, default=0.3)
     parser.add_argument("--max-frames", type=int, default=0)
@@ -69,6 +73,11 @@ def main():
 
     if not Path(args.video).is_file():
         return refuse(f"the video is not a file on this computer: {args.video}")
+    import files_road
+    try:
+        args.checkpoint, checkpoint_identity = files_road.local_copy(args.checkpoint, shell=args.shell)
+    except (ValueError, RuntimeError) as e:
+        return refuse(f"the pose checkpoint could not be read: {e}")
     if not Path(args.checkpoint).is_file():
         return refuse(f"the pose checkpoint is not a file on this computer: {args.checkpoint}; give the path of a downloaded pose model")
     digest = content_digest(args.video)
@@ -90,7 +99,7 @@ def main():
         from ultralytics import YOLO
     except ImportError as error:
         return refuse(f"a package is missing: {error}; install opencv-python and ultralytics")
-    engine = {"name": "ultralytics-pose", "checkpoint": args.checkpoint, "version": f"ultralytics-{ultralytics.__version__}"}
+    engine = {"name": "ultralytics-pose", "checkpoint": args.checkpoint, "checkpoint_identity": checkpoint_identity, "version": f"ultralytics-{ultralytics.__version__}"}
 
     capture = cv2.VideoCapture(args.video)
     fps = capture.get(cv2.CAP_PROP_FPS) or 30.0

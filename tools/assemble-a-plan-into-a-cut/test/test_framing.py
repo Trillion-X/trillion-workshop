@@ -121,6 +121,32 @@ class Framing(unittest.TestCase):
         with self.assertRaises(Refused):
             framing.frame_clips(Plan(), [clip('01', 'hd')], {}, {}, {'framing': RULE, 'frame': FRAME}, self.work, probe=lambda s: SIZES[s])
 
+    def test_the_rules_detector_names_the_model_by_its_kept_row(self):
+        """the format row's framing.detector gives the settings and the model's row; the model is read from its local copy by
+        identity, never a path typed into a request"""
+        got, seen = [], []
+        saved = framing.files_road.local_copy
+        self.addCleanup(lambda: setattr(framing.files_road, 'local_copy', saved))
+        framing.files_road.local_copy = lambda ref, shell=None: (got.append((ref, shell)), ('/cache/ab/yolo11n.pt', '1f:ab'))[1]
+        framing.MEASURE = lambda reader, source, windows, work: (seen.append(reader['model']), self.measure(reader, source, windows, work))[1]
+        self.boxes = {'uhd': [[1700, 700, 2100, 1900]] * 12}
+        row = {'row': 'model_weight:yolo11n', 'owner': 'a_pursuit'}
+        detector = {**{k: v for k, v in READER.items() if k != 'model'}, 'model': row, 'why': 'kept once in Files'}
+        framing.frame_clips(Plan(), [clip('01', 'uhd')], {}, {'files_stream': {'shell': 'the-installed-command'}},
+                            {'framing': {**RULE, 'detector': detector}, 'frame': FRAME, 'encode': {'scaler': 'lanczos'}}, self.work,
+                            probe=lambda s: SIZES[s])
+        self.assertEqual((got, seen), ([(row, 'the-installed-command')], ['/cache/ab/yolo11n.pt']))
+
+    def test_a_model_that_cannot_be_read_is_refused_by_name(self):
+        saved = framing.files_road.local_copy
+        self.addCleanup(lambda: setattr(framing.files_road, 'local_copy', saved))
+
+        def refuse(ref, shell=None):
+            raise ValueError('model_weight:gone: no kept row')
+        framing.files_road.local_copy = refuse
+        with self.assertRaisesRegex(Refused, 'detector model could not be read: model_weight:gone'):
+            self.run_it([clip('01', 'hd')])
+
     def test_the_format_rows_framing_reads_the_scale_checks_cap_from_its_row(self):
         import cut
         rows = {'format_references': {'f': {'reference': {'framing': {**RULE, 'max_zoom': {'row': 'piece_required_checks.scale.threshold.max_value'}}}}},

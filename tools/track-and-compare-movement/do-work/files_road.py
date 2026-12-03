@@ -4,10 +4,13 @@ Both go through tool:your-files (the run's own Files right), never around it:
 - fetch: share_file for a few minutes, read it whole with curl, stop_share at once (any size, ranged).
 - keep: write_file_start, one raw piece per 32 MiB at its offset (the engine command's --upload), write_file_finish; the answer's
   identity is compared with the local file's BLAKE3 before it is trusted.
+- local_copy: a kept file named by its row ({"row": "<kind>:<slug>", "owner": "<pursuit>"}) or by {"identity", "name"}, as a
+  local copy kept once by identity (fetched only when no copy with those bytes is here), so a model a reader needs is in Files
+  once and on no computer by hand.
 `call` is the caller's command that runs one engine operation up to its method, given in the job (for example the
 engine's command line with the computer that holds the Files right); this file names no command of its own.
 """
-import json, os, secrets, subprocess, tempfile, time
+import json, os, re, secrets, subprocess, tempfile, time
 
 MAX_PIECE = 33554432
 
@@ -155,3 +158,77 @@ def send_direct(direct, items, timeout=3600):
         if not out and items:
             raise RuntimeError(f"send-files kept none: {(ran.stderr or ran.stdout)[-300:]}")
     return out
+
+
+def cache_root():
+    """Where local copies kept by identity live: FILES_BY_IDENTITY_CACHE, else the user's cache folder (XDG_CACHE_HOME or ~/.cache)
+    under files-by-identity. A copy is <root>/<identity hex>/<file name>, so a name is never trusted without its bytes."""
+    root = os.environ.get("FILES_BY_IDENTITY_CACHE")
+    if root:
+        return root
+    return os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"), "files-by-identity")
+
+
+def as_reference(value):
+    """A model given as a path, as {"row"...} / {"identity"...}, or as the JSON text of one: the dict, or the path as given."""
+    if isinstance(value, str) and value.lstrip().startswith("{"):
+        return json.loads(value)
+    return value
+
+
+WORD = re.compile(r"^[a-z][a-z0-9_]*$")
+
+
+def row_file(shell, row, owner):
+    """{"identity", "name"} of a kept thing's row: the owner's map (where_each_kind_lives in <owner>_for_who_runs_it) names the
+    database and table that hold the row's kind; the row's identity and its facts' file name are read there, through the
+    person's installed command (`shell`) with tool:run-sql-in-my-database."""
+    import measured_facts
+    kind = str(row).split(":", 1)[0]
+    if not WORD.match(str(owner or "")) or ":" not in str(row):
+        raise ValueError(f"a kept row is named <kind>:<slug> with its owner; got row={row!r} owner={owner!r}")
+    if not shell:
+        raise ValueError(f"{row}: reading a kept row needs the person's installed command (files_stream.shell or --shell)")
+    ask = {"sql": [shell, "run-a-tool", "tool:run-sql-in-my-database", "-"], "database": f"{owner}_for_who_runs_it"}
+    where = measured_facts.run_sql(ask, "select s->>'database' as database, coalesce(s->>'schema', 'public') as schema, "
+                                        "s->>'table' as tbl from public.where_each_kind_lives, jsonb_array_elements(sources) s "
+                                        "where kind = $1 and s->>'table' is not null limit 1", [kind])
+    if not where:
+        raise ValueError(f"{row}: the map of {owner} names no table for the kind {kind}")
+    database = (where[0]["database"] or ask["database"]).replace("{owner}", owner)
+    schema, table = where[0]["schema"], where[0]["tbl"]
+    if not all(WORD.match(x) for x in (database, schema, table)):
+        raise ValueError(f"{row}: the map of {owner} names an unreadable place {database}.{schema}.{table}")
+    found = measured_facts.run_sql({**ask, "database": database},
+                                   f"select identity, coalesce(facts->>'file_name', facts->>'name') as name from {schema}.{table} "
+                                   "where id = $1 and kind = $2", [row, kind])
+    if not found or not found[0].get("identity"):
+        raise ValueError(f"{row}: no kept row of {owner} with an identity ({database}.{schema}.{table})")
+    return {"identity": found[0]["identity"], "name": found[0]["name"] or kind}
+
+
+def local_copy(ref, shell=None, call=None, root=None):
+    """(local path, identity or None) of a file a reader needs: a path is used as given (identity None); {"identity", "name"} or
+    {"row", "owner"} is a copy under the cache root kept by identity, fetched through tool:your-files (share, read, BLAKE3 checked)
+    only when no copy with those bytes is here. `call` defaults to the installed command's engine operation."""
+    ref = as_reference(ref)
+    if not isinstance(ref, dict):
+        return str(ref), None
+    if "row" in ref:
+        ref = {**row_file(shell, ref["row"], ref.get("owner")), **{k: v for k, v in ref.items() if k == "name"}}
+    identity, name = ref.get("identity"), os.path.basename(str(ref.get("name") or "file"))
+    if not str(identity or "").startswith("1f:") or name in ("", ".", ".."):
+        raise ValueError(f"a kept file needs a 1f: identity and a name; got {ref!r}")
+    folder = os.path.join(root or cache_root(), identity.split(":", 1)[1])
+    path = os.path.join(folder, name)
+    if os.path.exists(path) and blake3_identity(path) == identity:
+        return path, identity
+    if call is None:
+        if not shell:
+            raise ValueError(f"{identity}: fetching a kept file needs the person's installed command (files_stream.shell or --shell)")
+        call = [shell, "run-an-engine-operation"]
+    os.makedirs(folder, exist_ok=True)
+    part = path + ".part"
+    fetch(call, identity, part)
+    os.replace(part, path)
+    return path, identity
