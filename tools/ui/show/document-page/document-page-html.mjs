@@ -667,6 +667,16 @@ function footerHtml(footer) {
   return `<footer class="site-footer" data-site-footer>${brandBlock || columnsBlock ? `<div class="site-footer__inner">${brandBlock}${columnsBlock}</div>` : ''}${bar}</footer>`;
 }
 
+/** The shared site frame pieces for a full HTML document whose main content is served by another tool. */
+export function documentChromeHtml({ header, footer }) {
+  return {
+    before: headerHtml(header),
+    after: footerHtml(footer),
+    styles: `${SITE_NAV_CSS}${SITE_FOOTER_CSS}`,
+    script: SITE_NAV_SCRIPT,
+  };
+}
+
 /**
  * The whole document.
  * page: { lang, theme_attributes: {name: value}, title, description, canonical_url, share_image_url,
