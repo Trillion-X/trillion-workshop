@@ -72,26 +72,26 @@ export function siteFooterEntries(footer) {
   };
 }
 
-// Each rule is scoped under .site-footer so it outranks the single-class text utilities the shared Text part carries.
+// Both drawers use the same type scale. Document palettes can supply their role names and Screen Look supplies the fallbacks.
 export const SITE_FOOTER_CSS = `
-footer.site-footer{box-sizing:border-box;width:100%;margin-top:var(--site-footer-gap,64px);border-top:1px solid var(--grey-soft);background:var(--ground-surface, var(--surface-base));color:var(--words-secondary, var(--grey-strong));font-family:inherit;font-size:14px;line-height:1.5}
+footer.site-footer{--site-footer-ink:var(--words-primary, var(--ink, var(--text-primary)));--site-footer-muted:var(--words-secondary, var(--grey-strong, var(--text-secondary)));--site-footer-line:var(--grey-soft, var(--border-primary));--site-footer-accent:var(--words-accent, var(--thread, var(--accent-primary)));box-sizing:border-box;width:100%;margin-top:var(--site-footer-gap,64px);border-top:1px solid var(--site-footer-line);background:var(--ground-surface, var(--surface-base));color:var(--site-footer-muted);font-family:inherit;font-size:14px;line-height:1.5}
 .site-footer *{box-sizing:border-box}
 .site-footer .site-footer__inner{max-width:var(--site-nav-width,1200px);margin:0 auto;padding:48px 24px 40px;display:grid;grid-template-columns:minmax(0,1fr);gap:40px}
 .site-footer .site-footer__brand{display:grid;gap:12px;align-content:start;min-width:0}
-.site-footer .site-footer__brand-link{display:inline-flex;align-items:center;justify-self:start;color:var(--words-primary, var(--ink));text-decoration:none;font-weight:600;font-size:18px}
+.site-footer .site-footer__brand-link{display:inline-flex;align-items:center;justify-self:start;color:var(--site-footer-ink);text-decoration:none;font-weight:600;font-size:18px}
 .site-footer .site-footer__mark{display:block;max-width:100%;height:auto}
 .site-footer .site-footer__line{margin:0;max-width:34ch;text-wrap:pretty}
 .site-footer .site-footer__signup{margin:4px 0 0;display:grid;gap:6px;justify-items:start}
-.site-footer .site-footer__signup-line{color:var(--words-secondary, var(--grey-strong))}
-.site-footer .site-footer__cta{color:var(--words-primary, var(--ink));font-weight:600;text-decoration:underline;text-underline-offset:.2em}
+.site-footer .site-footer__signup-line{color:var(--site-footer-muted)}
+.site-footer .site-footer__cta{color:var(--site-footer-ink);font-weight:600;text-decoration:underline;text-underline-offset:.2em}
 .site-footer .site-footer__columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 24px;min-width:0}
-.site-footer .site-footer__heading{margin:0 0 12px;color:var(--words-primary, var(--ink));font-size:14px;font-weight:600}
+.site-footer .site-footer__heading{margin:0 0 12px;color:var(--site-footer-ink);font-size:14px;font-weight:600}
 .site-footer .site-footer__list,.site-footer .site-footer__legal-links{list-style:none;margin:0;padding:0}
 .site-footer .site-footer__list{display:grid;gap:10px}
-.site-footer .site-footer__link{color:var(--words-secondary, var(--grey-strong));text-decoration:none;overflow-wrap:anywhere}
-.site-footer .site-footer__link:hover,.site-footer .site-footer__cta:hover,.site-footer .site-footer__brand-link:hover{color:var(--words-accent, var(--thread))}
+.site-footer .site-footer__link{color:var(--site-footer-muted);text-decoration:none;overflow-wrap:anywhere}
+.site-footer .site-footer__link:hover,.site-footer .site-footer__cta:hover,.site-footer .site-footer__brand-link:hover{color:var(--site-footer-accent)}
 .site-footer .site-footer__link:focus-visible,.site-footer .site-footer__cta:focus-visible,.site-footer .site-footer__brand-link:focus-visible{outline:var(--focus-ring-width,2px) solid var(--focus-ring-color,currentColor);outline-offset:var(--focus-ring-offset,2px);border-radius:4px}
-.site-footer .site-footer__bar{border-top:1px solid var(--grey-soft)}
+.site-footer .site-footer__bar{border-top:1px solid var(--site-footer-line)}
 .site-footer .site-footer__bar-inner{max-width:var(--site-nav-width,1200px);margin:0 auto;padding:20px 24px 28px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;font-size:13px}
 .site-footer .site-footer__legal-text{margin:0}
 .site-footer .site-footer__legal-links{display:flex;flex-wrap:wrap;gap:8px 20px}

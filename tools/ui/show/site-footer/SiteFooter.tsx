@@ -17,11 +17,11 @@ export interface SiteFooterProps {
 type Link = ReturnType<typeof siteFooterEntries>['columns'][number]['links'][number];
 
 function FooterLink({ link }: { link: Link }) {
-  return link.href ? <Text as="a" className="site-footer__link" href={link.href}>{link.label}</Text> : <>{link.label}</>;
+  return link.href ? <Text as="a" variant={null} className="site-footer__link" href={link.href}>{link.label}</Text> : <>{link.label}</>;
 }
 
 function Links({ links, className }: { links: readonly Link[]; className: string }) {
-  return <Text as="ul" className={className}>{links.map((link, index) => <Text as="li" key={index}><FooterLink link={link} /></Text>)}</Text>;
+  return <Text as="ul" variant={null} className={className}>{links.map((link, index) => <Text as="li" variant={null} key={index}><FooterLink link={link} /></Text>)}</Text>;
 }
 
 export function SiteFooter({ footer }: SiteFooterProps) {
@@ -30,31 +30,31 @@ export function SiteFooter({ footer }: SiteFooterProps) {
   const hasBrandBlock = brand !== null || lines.length > 0 || signup !== null;
   return (
     <>
-      <Text as="style">{SITE_FOOTER_CSS}</Text>
-      <Text as="footer" className="site-footer" data-site-footer="">
+      <Text as="style" variant={null}>{SITE_FOOTER_CSS}</Text>
+      <Text as="footer" variant={null} className="site-footer" data-site-footer="">
         {hasBrandBlock || columns.length ? (
-          <Text as="div" className="site-footer__inner">
+          <Text as="div" variant={null} className="site-footer__inner">
             {hasBrandBlock ? (
-              <Text as="div" className="site-footer__brand">
+              <Text as="div" variant={null} className="site-footer__brand">
                 {brand ? (
-                  <Text as="a" className="site-footer__brand-link" href={brand.href}>
-                    {brand.image ? <Text as="img" className="site-footer__mark" src={brand.image} alt={brand.name} width={brand.width} height={brand.height} /> : brand.name}
+                  <Text as="a" variant={null} className="site-footer__brand-link" href={brand.href}>
+                    {brand.image ? <Text as="img" variant={null} className="site-footer__mark" src={brand.image} alt={brand.name} width={brand.width} height={brand.height} /> : brand.name}
                   </Text>
                 ) : null}
-                {lines.map((line, index) => <Text as="p" className="site-footer__line" key={index}>{line}</Text>)}
+                {lines.map((line, index) => <Text as="p" variant={null} className="site-footer__line" key={index}>{line}</Text>)}
                 {signup ? (
-                  <Text as="p" className="site-footer__signup">
-                    {signup.line ? <Text as="span" className="site-footer__signup-line">{signup.line}</Text> : null}
-                    <Text as="a" className="site-footer__cta" href={signup.href}>{signup.label}</Text>
+                  <Text as="p" variant={null} className="site-footer__signup">
+                    {signup.line ? <Text as="span" variant={null} className="site-footer__signup-line">{signup.line}</Text> : null}
+                    <Text as="a" variant={null} className="site-footer__cta" href={signup.href}>{signup.label}</Text>
                   </Text>
                 ) : null}
               </Text>
             ) : null}
             {columns.length ? (
-              <Text as="nav" className="site-footer__columns" aria-label={label}>
+              <Text as="nav" variant={null} className="site-footer__columns" aria-label={label}>
                 {columns.map((column, index) => (
-                  <Text as="div" className="site-footer__column" key={index}>
-                    {column.heading ? <Text as="p" className="site-footer__heading">{column.heading}</Text> : null}
+                  <Text as="div" variant={null} className="site-footer__column" key={index}>
+                    {column.heading ? <Text as="p" variant={null} className="site-footer__heading">{column.heading}</Text> : null}
                     <Links links={column.links} className="site-footer__list" />
                   </Text>
                 ))}
@@ -63,9 +63,9 @@ export function SiteFooter({ footer }: SiteFooterProps) {
           </Text>
         ) : null}
         {legal ? (
-          <Text as="div" className="site-footer__bar">
-            <Text as="div" className="site-footer__bar-inner">
-              {legal.text ? <Text as="p" className="site-footer__legal-text">{legal.text}</Text> : null}
+          <Text as="div" variant={null} className="site-footer__bar">
+            <Text as="div" variant={null} className="site-footer__bar-inner">
+              {legal.text ? <Text as="p" variant={null} className="site-footer__legal-text">{legal.text}</Text> : null}
               {legal.links.length ? <Links links={legal.links} className="site-footer__legal-links" /> : null}
             </Text>
           </Text>

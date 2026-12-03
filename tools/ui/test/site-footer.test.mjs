@@ -60,6 +60,34 @@ test('a footer with no words draws nothing in either drawer', async () => {
   assert.doesNotMatch(documentBodyHtml({ footer: {} }), /site-footer/);
 });
 
+test('both footer drawers resolve the same typography and borders with their host page styles', async () => {
+  const react = footerOnly(await renderAView(entry, { footer }));
+  const sent = footerOnly(documentBodyHtml({ footer }));
+  const common = `body{margin:0;font-family:sans-serif;--font-size-body:16px;--text-primary:#000;--text-secondary:#444;--border-primary:#bbb}`;
+  const textUtilities = `[class~="text-[length:var(--font-size-body)]"]{font-size:var(--font-size-body)}[class~="text-[var(--text-primary)]"]{color:var(--text-primary)}`;
+  const documentRoles = `body{--ink:var(--text-primary);--grey-strong:var(--text-secondary);--grey-soft:var(--border-primary)}`;
+  const browser = await launchChromium();
+  try {
+    for (const width of [390, 1440]) {
+      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      const measurements = [];
+      for (const [markup, hostCss] of [[react, textUtilities], [sent, documentRoles]]) {
+        await page.setContent(`<style>${common}${hostCss}${SITE_FOOTER_CSS}</style>${markup}`);
+        measurements.push(await page.locator('.site-footer').evaluate(root => {
+          const link = getComputedStyle(root.querySelector('.site-footer__link'));
+          const legal = getComputedStyle(root.querySelector('.site-footer__legal-text'));
+          const bar = getComputedStyle(root.querySelector('.site-footer__bar'));
+          return [link.fontSize, link.color, legal.fontSize, legal.color, bar.borderTopWidth, bar.borderTopColor];
+        }));
+      }
+      assert.deepEqual(measurements, Array.from({ length: 2 }, () => [
+        '14px', 'rgb(68, 68, 68)', '13px', 'rgb(68, 68, 68)', '1px', 'rgb(187, 187, 187)',
+      ]), `${width}px`);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});
+
 async function measure(width) {
   const browser = await launchChromium();
   try {
