@@ -368,6 +368,15 @@ def write_result(out, sids, state, t, groups=None, read_bytes=None):
             shutil.copyfile(wav, os.path.join(out, spans_file.graded_audio_name(sid)))
             entry["audio"] = spans_file.graded_audio_name(sid)
         entry["cloned"] = bool(cloned)
+        if st["grade"] == "clone":
+            # the span's own sound is kept beside its clone (original_audio, and original_audio_from: the recording second its first sample is,
+            # the same as audio_from), so a check can measure the clone against the original with no read of the recording
+            raw = os.path.join(work_dir(out), "raw", f"{sid}.wav")
+            if os.path.exists(raw):
+                os.makedirs(os.path.join(out, "audio", "original"), exist_ok=True)
+                shutil.copyfile(raw, os.path.join(out, spans_file.original_audio_name(sid)))
+                entry["original_audio"] = spans_file.original_audio_name(sid)
+                entry["original_audio_from"] = st["audio_from"]
         if refused:
             entry["not_cloned"] = st.get("clone_refused", "no clone take passed") + "; the audio file is the best remaster"
         if st.get("kept_grade"):

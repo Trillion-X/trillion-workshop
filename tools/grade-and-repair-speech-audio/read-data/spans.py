@@ -34,6 +34,12 @@ def graded_audio_name(sid):
     return f"audio/{sid}.wav"
 
 
+def original_audio_name(sid):
+    """The kept original of a span that will be cloned (its raw cut, handles included), relative to the output folder: the sound a check
+    measures the cloned voice against, so it never reads the recording again."""
+    return f"audio/original/{sid}.wav"
+
+
 def load_spans(path):
     """The spans of one spans file, a repeated cut once, in file order. Refuses a span that lacks a field or ends before it starts."""
     kept = {}
