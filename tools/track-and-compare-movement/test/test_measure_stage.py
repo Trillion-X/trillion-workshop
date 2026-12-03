@@ -157,8 +157,8 @@ class MeasureStage(unittest.TestCase):
         m.run_json = capped
         with self.assertRaises(files_stream.ReadCapReached):
             m.measure(self.job)
-        self.assertEqual([r["identity"] for r in self.written if r["fact"] == "recording"], [T["identity"]])
-        self.assertEqual(list(self.measured()["targets"]), [m.key(T)])
+        self.assertEqual([r["identity"] for r in self.written if r["fact"] == "recording"], [R["identity"]])  # references first
+        self.assertEqual(list(self.measured()["references"]), [m.key(R)])
 
     def test_a_contact_whose_read_failed_is_no_contact(self):
         def failed_read(cmd, env=None, input_text=None):

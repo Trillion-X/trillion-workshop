@@ -370,7 +370,8 @@ def contact_fingerprint(job, side, clip, pfp):
     return measured_facts.fingerprint({
         "perception": pfp,
         "contact": {"tolerance_s": (job.get("contact_tolerance_s") or {}).get(name, 0.25),
-                    "audio_lag_s": (job.get("contact_audio_lag_s") or {}).get(name, 0.0)},
+                    "audio_lag_s": (job.get("contact_audio_lag_s") or {}).get(name, 0.0),
+                    **({"ties": job["ties"]} if job.get("ties") else {})},
         "marks": (job.get("contact_marks") or {}).get(clip.get("identity"), [])})
 
 
@@ -393,6 +394,13 @@ def contact_of(job, side, clip, window, sound=None):
             "--media-composition", media_of(job), "--tolerance", str(tolerance), "--audio-lag", str(lag)]
     if sound:
         argv += ["--sound", sound] + (["--duration", str(clip["seconds"])] if clip.get("seconds") else [])
+        # job.ties {"sound_margin_least", "picture_copy"}: a tie the loudest sound leads clearly is decided by it, and a
+        # close one reads its pictures from the recording's small copy kept for ties (the stream's ?for=ties)
+        ties = job.get("ties") or {}
+        if ties.get("sound_margin_least") is not None:
+            argv += ["--sound-margin-least", str(ties["sound_margin_least"])]
+        if ties.get("picture_copy") and job.get("_streams"):
+            argv += ["--picture-clip", ensure_media(job, clip) + "?for=" + str(ties["picture_copy"])]
     got = run_json(argv)
     check_stream(job, clip)
     if "error" in got:
@@ -617,7 +625,9 @@ def measure(job):
 
     # several recordings at once (job.measure_parallel, default 4): a recording's time is mostly waiting on its sound
     # and its picture windows, so the width is set by what the computer and the Files road sustain, not by the CPU
-    for side in ("targets", "references"):
+    # references first: they are few and short, every target is matched against them, and a run stopped at its read
+    # cap inside the targets otherwise never reaches them (Dec 2-3 2026: three runs in a row)
+    for side in ("references", "targets"):
         index = os.path.join(job["work"], f"{side}-index")
         refusals = os.path.join(job["work"], f"{side}-refused.json")
         refused = {f["identity"]: f["why"] for f in (read(refusals) if os.path.exists(refusals) else [])}
@@ -1601,7 +1611,7 @@ JOB_KEYS = JOB_REQUIRED | {
     "target_people", "reference_people", "target_hand", "reference_hand", "target_forehand_side",
     "reference_forehand_side", "facts", "movement", "view", "layout", "padding_s", "size", "keep_folder", "salience",
     "stroke_side_rules", "stroke_side_margin", "class_admit", "class_margin", "reference_classes",
-    "contact_audio_lag_s", "contact_tolerance_s", "contact_parallel", "measure_parallel", "contact_only_allowed", "text_in_picture", "code_commit", "run", "stream_media",
+    "contact_audio_lag_s", "contact_tolerance_s", "contact_parallel", "measure_parallel", "contact_only_allowed", "text_in_picture", "ties", "code_commit", "run", "stream_media",
     "partner_choices", "partner_pool", "perceive_parallel", "perceive_bytes_in_flight_gb", "place_in", "progression",
     "reference_max_seconds", "thing_owner", "files_direct", "stream_runner", "stream_caller", "stream_read_cap_bytes",
     "read_cap_gb", "picture_index", "stream_retry_s", "fetch_parallel", "backend", "target_names"}

@@ -62,9 +62,21 @@ def motion_matters(moments, t0, t1, wrist_peak, tolerance_s):
     return sum(1 for m in near if m["sound"] >= MOTION_FLOOR * loudest) > 1
 
 
-def contact(clip_path, t0, t1, wrist_peak, media_composition_dir, tolerance_s=0.25, audio_lag_s=0.0, sound=None, duration=None):
+def sound_margin(moments, t0, t1, wrist_peak, tolerance_s):
+    """How far the loudest candidate near the wrist peak is ahead of the next: (loudest - next) / loudest; 1 with one."""
+    near = sorted((m["sound"] for m in moments if m.get("sound", 0) > 0 and t0 <= m["time"] <= t1
+                   and abs(m["time"] - wrist_peak) <= tolerance_s), reverse=True)
+    return 1.0 if len(near) < 2 else (near[0] - near[1]) / near[0]
+
+
+def contact(clip_path, t0, t1, wrist_peak, media_composition_dir, tolerance_s=0.25, audio_lag_s=0.0, sound=None, duration=None,
+            sound_margin_least=None, picture_clip=None):
     """sound: the video's sound kept apart and aligned to its timeline; the pictures are then read only for a window
-    where motion could change the answer (motion_matters), and the answer is the one reading the video gives."""
+    where motion could change the answer (motion_matters), and the answer is the one reading the video gives.
+    sound_margin_least: a tie whose loudest sound leads the next by at least this share is decided by the sound alone
+    (measured Dec 3 2026 on 385 ties the pictures decided: every pick the loudest sound got wrong led by 0.052 or less,
+    and above 0.08 the loudest sound agreed on 263 of 263); only a closer tie reads pictures. picture_clip: where those
+    pictures are read (a small copy kept for ties), else the clip itself."""
     if not (t1 > t0):
         raise ValueError(f"the window must end after it starts; it was {t0} to {t1}")
     fallback = min(max(float(wrist_peak), float(t0)), float(t1))
@@ -76,8 +88,10 @@ def contact(clip_path, t0, t1, wrist_peak, media_composition_dir, tolerance_s=0.
     try:
         if sound:
             moments = moments_between(clip_path, t0, t1, finder, sound=sound, motion=False, count=EVERY, duration=duration)
-            if motion_matters(moments, t0, t1, wrist_peak, tolerance_s):
-                moments = moments_between(clip_path, t0, t1, finder, sound=sound, duration=duration)
+            if motion_matters(moments, t0, t1, wrist_peak, tolerance_s) and not (
+                    sound_margin_least is not None
+                    and sound_margin(moments, t0, t1, wrist_peak, tolerance_s) >= float(sound_margin_least)):
+                moments = moments_between(picture_clip or clip_path, t0, t1, finder, sound=sound, duration=duration)
             else:   # every candidate is in the top COUNT and the loudest near one wins: rank by sound, as motion would
                 moments = sorted(moments, key=lambda m: -m["sound"])
         else:
@@ -110,9 +124,12 @@ def main():
     ap.add_argument("--audio-lag", type=float, default=0.0, help="seconds the hit sound arrives after contact in this recording")
     ap.add_argument("--sound", help="the video's sound kept apart, aligned to its timeline (pictures are read only where motion matters)")
     ap.add_argument("--duration", type=float, help="the video's length in seconds, so the video is not probed")
+    ap.add_argument("--sound-margin-least", type=float, help="a tie whose loudest sound leads by this share reads no pictures")
+    ap.add_argument("--picture-clip", help="where a close tie's pictures are read (a small copy kept for ties)")
     a = ap.parse_args()
     try:
-        out = contact(a.clip, a.t0, a.t1, a.wrist_peak, a.media_composition, a.tolerance, a.audio_lag, a.sound, a.duration)
+        out = contact(a.clip, a.t0, a.t1, a.wrist_peak, a.media_composition, a.tolerance, a.audio_lag, a.sound, a.duration,
+                      a.sound_margin_least, a.picture_clip)
     except (ValueError, FileNotFoundError) as err:
         print(json.dumps({"error": str(err)}))
         return 1

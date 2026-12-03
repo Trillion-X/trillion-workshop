@@ -104,5 +104,47 @@ class MotionMatters(unittest.TestCase):
         many = [self.m(1.0 + i * 0.01, 0.1) for i in range(cm.COUNT + 1)]
         self.assertTrue(cm.motion_matters(many, 1.0, 2.0, 1.35, 0.25))
 
+class SoundMargin(unittest.TestCase):
+    """A tie the loudest sound leads clearly is decided by it; only a close tie reads pictures, from the copy for ties."""
+
+    def m(self, t, sound):
+        return {"time": t, "sound": sound, "strength": 0.75 * sound, "motion": None}
+
+    def run_contact(self, moments_sound, margin_least, picture_clip=None):
+        reads = []
+
+        def between(clip, t0, t1, finder, *, sound=None, motion=True, count=cm.COUNT, duration=None):
+            reads.append((clip, motion))
+            if motion:
+                return [dict(x, motion=1.0 if x["time"] == 1.42 else 0.0,
+                             strength=x["sound"] * (0.75 + 0.25 * (1.0 if x["time"] == 1.42 else 0.0))) for x in moments_sound]
+            return moments_sound
+        saved = (cm.moments_between, cm.finder_path)
+        cm.moments_between, cm.finder_path = between, (lambda d: "finder.mjs")
+        try:
+            got = cm.contact("v.mp4", 1.0, 2.0, 1.35, "media", 0.25, 0.0, sound="s.flac", duration=3.0,
+                             sound_margin_least=margin_least, picture_clip=picture_clip)
+        finally:
+            cm.moments_between, cm.finder_path = saved
+        return got, reads
+
+    def test_the_margin_is_the_loudest_lead_over_the_next(self):
+        self.assertAlmostEqual(cm.sound_margin([self.m(1.30, 1.0), self.m(1.42, 0.8)], 1.0, 2.0, 1.35, 0.25), 0.2)
+        self.assertEqual(cm.sound_margin([self.m(1.30, 1.0)], 1.0, 2.0, 1.35, 0.25), 1.0)
+
+    def test_a_clear_tie_takes_the_loudest_and_reads_no_pictures(self):
+        got, reads = self.run_contact([self.m(1.30, 1.0), self.m(1.42, 0.8)], 0.08)
+        self.assertEqual((got["hit"]["time"], [r[1] for r in reads]), (1.30, [False]))
+
+    def test_a_close_tie_reads_pictures_from_the_copy(self):
+        got, reads = self.run_contact([self.m(1.30, 1.0), self.m(1.42, 0.97)], 0.08, picture_clip="v.mp4?for=ties")
+        self.assertEqual(reads, [("v.mp4", False), ("v.mp4?for=ties", True)])
+        self.assertEqual(got["hit"]["time"], 1.42)                     # the pictures moved it
+
+    def test_no_margin_set_reads_pictures_for_every_tie_as_before(self):
+        got, reads = self.run_contact([self.m(1.30, 1.0), self.m(1.42, 0.8)], None)
+        self.assertEqual([r for r in reads if r[1]], [("v.mp4", True)])
+
+
 if __name__ == "__main__":
     unittest.main()
