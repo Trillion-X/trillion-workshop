@@ -40,6 +40,18 @@ def model_name(repo):
     return re.sub(r"-(mlx|4bit|8bit|q4|fp16)$", "", base)
 
 
+_LOADED = {}
+
+
+def _faster_model(name):
+    """one faster-whisper model per name per process, so a warm queue loads it once (mlx_whisper keeps its own)"""
+    from faster_whisper import WhisperModel
+    key = (WhisperModel, name, os.environ.get("WHISPER_DEVICE", "auto"))
+    if key not in _LOADED:
+        _LOADED[key] = WhisperModel(name, device=key[2], compute_type="default")
+    return _LOADED[key]
+
+
 def transcribe(audio, path_or_hf_repo="mlx-community/whisper-large-v3-turbo", **options):
     options.pop("verbose", None)
     kind = engine()
@@ -54,8 +66,7 @@ def transcribe(audio, path_or_hf_repo="mlx-community/whisper-large-v3-turbo", **
         result = whisper.load_model(model_name(path_or_hf_repo)).transcribe(str(audio), **opts)
         result["engine"] = "openai-whisper"
         return result
-    from faster_whisper import WhisperModel
-    model = WhisperModel(model_name(path_or_hf_repo), device=os.environ.get("WHISPER_DEVICE", "auto"), compute_type="default")
+    model = _faster_model(model_name(path_or_hf_repo))
     if isinstance(opts.get("temperature"), tuple):
         opts["temperature"] = list(opts["temperature"])
     segs, info = model.transcribe(str(audio), **opts)

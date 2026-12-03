@@ -37,6 +37,7 @@
   "reference_lufs_max": -10,
   "read_model": "a-reading-model-for-tests",
   "clone_model": "a-model-name-for-tests",
+  "clone_generate": {},
   "language": "en",
   "spoken_forms": { "wanna": "want to" }
 }
