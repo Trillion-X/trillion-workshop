@@ -1069,13 +1069,14 @@ def build(req, plan_file, make=True):
                                       key=lambda d: -d['seconds']))
     took('framing')
     seg_chain = framing.segment_chains(clips, sizes, rules, lay, p.look, seg_id)
+    shown_windows = shown_picture_windows(clips, sizes, rules, lay.get('shown_over', {}))
     # the colour target and the recordings graded before they came here, from the owner's rows (colour.py), never a hand list
     tone, graded, tone_why = colour.of_cut(req, p.plan, {c: p.source(c) for c in srcs})
     clips = matched_shots(req, clips, ident, work, rules, {srcs[c] for c in graded}, tone, tone_why)
     took('match_shots')
     read_stills(clips, stills, work, rules, store)
     took('stills')
-    people = people_of_all(req, lay, chain, devices, fr, work, ident, seg_chain)
+    people = people_of_all(req, lay, chain, devices, fr, work, ident, seg_chain, shown_windows)
     took('people')
     level = level_of(au)
     placed, specs, said, asked, caps = [], [], [], [], []
@@ -1299,11 +1300,31 @@ def matched_shots(req, clips, ident, work, rules, graded=(), tone=None, tone_why
     return out['spine']['segments']
 
 
-def people_of_all(req, lay, chain, devices, fr, work, ident=None, seg_chain=None):
+def shown_picture_windows(clips, sizes, rules, shown_over):
+    """The actual moving parts of a recorded beat with replacement picture, in frame-rounded edit time."""
+    by_id = {clip['id']: clip for clip in clips}
+    fr = media.frame_s(rules)
+    windows = {}
+    for i in shown_over:
+        prefix = seg_id(i)
+        windows[i] = {}
+        for clip_id in (prefix, prefix + 'b', prefix + 'c'):
+            clip = by_id.get(clip_id)
+            if not clip or 'in' not in clip or clip['frames'] <= 0:
+                continue
+            source, look = clip['source'], clip.get('grade')
+            fitted = (framing.analysis_chain(clip, sizes[source], rules, look)
+                      if source in sizes else media.fitted(look, rules))
+            windows[i][clip_id] = (source, fitted, clip['in'], clip['frames'] * fr)
+    return windows
+
+
+def people_of_all(req, lay, chain, devices, fr, work, ident=None, seg_chain=None, shown_windows=None):
     """{segment: {heads, legs}} for every moving segment whose captions are placed clear of heads and of legs and feet (a recorded
     span captioned in a style, a voiced line over a moving clip), read at once: each read over the stream mostly waits for its first
-    bytes. A segment framed by a crop is read through its own chain (seg_chain), so its people are where the cut shows them"""
+    bytes. A replaced recorded beat pools detections from the framed clips it actually shows; the placement lasts for the beat."""
     seg_chain = seg_chain or {}
+    shown_windows = shown_windows or {}
     if not req.get('person_reader'):
         return {}
     captioned = ((devices.get('recorded') or {}).get('captions') or {}).get('style')
@@ -1311,10 +1332,14 @@ def people_of_all(req, lay, chain, devices, fr, work, ident=None, seg_chain=None
     for i, s in enumerate(lay['segs']):
         dur = lay['frames'][i] * fr
         if lay['piece'][i] == 'clip' and captioned and s['clip'] not in lay['sound_only']:
-            jobs[i] = (lay['srcs'][s['clip']], seg_chain.get(i, chain[s['clip']]), max(0.0, s['from'] - lay['edge'][i][2]), dur)
+            if i in shown_windows:
+                jobs.update({(i, clip_id): job for clip_id, job in shown_windows[i].items()})
+            else:
+                jobs[(i, seg_id(i))] = (lay['srcs'][s['clip']], seg_chain.get(i, chain[s['clip']]),
+                                        max(0.0, s['from'] - lay['edge'][i][2]), dur)
         elif i in lay['over']:
             o = lay['over'][i]
-            jobs[i] = (lay['srcs'][o['clip']], seg_chain.get(i, chain[o['clip']]), o['from'], dur)
+            jobs[(i, seg_id(i))] = (lay['srcs'][o['clip']], seg_chain.get(i, chain[o['clip']]), o['from'], dur)
     # An installed reader can change at the same command path. Reuse only observations from the same executable bytes,
     # including valid empty observations, and leave measurements from earlier readers in the facts store.
     pr = req['person_reader']
@@ -1327,24 +1352,52 @@ def people_of_all(req, lay, chain, devices, fr, work, ident=None, seg_chain=None
     ident = ident or {}
     settings = {'samples': pr.get('samples', 5), 'reader': argv, 'reader_bytes': reader_bytes}
     kept = Kept(facts_of(req) if reader_bytes else None, 'people', settings, [ident.get(j[0]) for j in jobs.values()])
-    part = {i: part_of(j[2], j[3]) + '|' + Kept.short({'chain': j[1]}) for i, j in jobs.items()}
-    todo = {i: j for i, j in jobs.items() if kept.get(ident.get(j[0]), part[i]) is None}
+    def short_window(key, job):
+        return key[0] in shown_windows and job[3] < 0.5
+
+    part = {}
+    for key, job in jobs.items():
+        _, filt, start, secs = job
+        sampling = {'chain': filt}
+        if short_window(key, job):
+            sampling['short_window'] = True
+        part[key] = part_of(start, secs) + '|' + Kept.short(sampling)
+    todo = {key: job for key, job in jobs.items() if kept.get(ident.get(job[0]), part[key]) is None}
+
+    def measure(item):
+        key, job = item
+        return people_over(req, *job, work, key[1], short_window=short_window(key, job))
+
     with ThreadPoolExecutor(max_workers=6) as pool:
-        found = dict(zip(todo, pool.map(lambda job: people_over(req, *job[1], work, f'{job[0]:02d}'), todo.items())))
-    for i in todo:
-        kept.put(ident.get(jobs[i][0]), part[i], found[i])
+        found = dict(zip(todo, pool.map(measure, todo.items())))
+    for key, job in todo.items():
+        kept.put(ident.get(job[0]), part[key], found[key])
     kept.keep()
-    return {i: (found[i] if i in found else kept.get(ident.get(jobs[i][0]), part[i])) for i in jobs}
+    people = {}
+    for key, job in jobs.items():
+        measured = found[key] if key in found else kept.get(ident.get(job[0]), part[key])
+        boxes = people.setdefault(key[0], {'heads': [], 'legs': []})
+        for name in boxes:
+            boxes[name].extend(measured.get(name, []))
+    return people
 
 
-def people_over(req, src, chain, t0, secs, work, name):
+def people_over(req, src, chain, t0, secs, work, name, *, short_window=False):
     """every head and every person's legs the request's person reader finds on its samples (default 5) pictures of a moving span;
     none without a reader"""
     pr = req.get('person_reader')
     if not pr:
         return {'heads': [], 'legs': []}
     folder = work / 'people' / name
-    found = faces.people(pr, faces.frames_of(src, chain, t0, secs, folder, pr.get('samples', 5)))
+    if short_window:
+        # A sub-half-second edit clip can be a single frame. A sparse fps filter can skip it altogether.
+        folder.mkdir(parents=True, exist_ok=True)
+        png = folder / 'p01.png'
+        media.run(['-ss', f'{t0:.3f}', '-i', src, '-an', '-vf', chain, '-frames:v', '1', str(png)])
+        pictures = [png]
+    else:
+        pictures = faces.frames_of(src, chain, t0, secs, folder, pr.get('samples', 5))
+    found = faces.people(pr, pictures)
     shutil.rmtree(folder, ignore_errors=True)
     return found
 

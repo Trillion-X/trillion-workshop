@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
@@ -162,6 +163,37 @@ class LayoutCheck(unittest.TestCase):
             self.assertEqual(examine(), expected)
             self.assertEqual(frames.call_count, 2, 'new executable bytes refresh the window once')
         self.assertEqual(len(rows), 3, 'both prior answers are still kept')
+
+    def test_captions_measure_only_the_picture_the_edit_shows(self):
+        lay = {**lay_of([180, 120]), 'srcs': {'c': 'original', 'demo': 'insert'}, 'is_clip': [True, True],
+               'sound_only': [], 'over': {},
+               'shown_over': {0: {'clip': 'demo', 'from': 30.0, 'to': 32.0, 'at': 11.5},
+                              1: {'clip': 'demo', 'from': 40.0, 'to': 44.0, 'at': 9.5}}}
+        clips, _, _, _ = cut.pictures(SimpleNamespace(look=lambda _: ''), lay, None, self.work, self.rules)
+        insert = next(c for c in clips if c['id'] == '00b')
+        insert['crop_rect'] = {'x': 0.25, 'y': 0, 'w': 0.5, 'h': 1}
+        windows = cut.shown_picture_windows(clips, {'insert': (1280, 360)}, self.rules, lay['shown_over'])
+        fit = cut.media.fitted(None, self.rules)
+        crop = windows[0]['00b'][1]
+        self.assertTrue(crop.startswith('crop=640:360:320:0,'))
+        self.assertEqual(windows, {
+            0: {'00': ('original', fit, 9.5, 2.0), '00b': ('insert', crop, 30.0, 2.0),
+                '00c': ('original', fit, 13.5, 2.0)},
+            1: {'01b': ('insert', fit, 40.0, 4.0)},
+        })
+
+        def measure(_req, _source, _chain, start, _secs, _work, _name, **_):
+            top = {9.5: 250, 13.5: 250, 30.0: 220, 40.0: 280}[start]
+            return {'heads': [(200, 40, 80, 40)], 'legs': [(220, top, 140, 80)]}
+
+        devices = {'recorded': {'captions': {'style': 'lit'}}}
+        with patch.object(cut, 'people_over', side_effect=measure) as read_people:
+            people = cut.people_of_all(self.req, lay, {'c': fit}, devices, 1 / 30, self.work, shown_windows=windows)
+        self.assertEqual(read_people.call_count, 4)
+        self.assertEqual([box[1] for box in people[0]['legs']], [250, 220, 250])
+        self.assertEqual([box[1] for box in people[1]['legs']], [280])
+        for i, bottom in ((0, 210), (1, 270)):
+            self.assertEqual(cut.faces.clear_bottom(people[i]['heads'], (20, 340), 50, 10, 0, leg_boxes=people[i]['legs']), bottom)
 
     def test_frames_that_do_not_add_up_and_events_outside_the_cut_are_refused(self):
         lay = lay_of([60, 30], pauses={1: 3})
