@@ -12,8 +12,8 @@ import { throughProxy } from '../../run-sql-in-my-database/do-work/through-the-r
 const CONNECTION_DESCRIPTOR = 3;
 
 /** Run one action in the named database: the request on stdin, the connection on descriptor 3, one JSON answer on stdout. */
-export async function runInDatabase(action) {
-  const { default: pg } = await import('pg');
+export async function runInDatabase(action, loadPostgres = () => import('pg')) {
+  const { default: pg } = await loadPostgres();
   const request = JSON.parse(readFileSync(0, 'utf8') || '{}');
   const connection = readFileSync(CONNECTION_DESCRIPTOR, 'utf8').trim();
   const proxy = process.env.HTTPS_PROXY;

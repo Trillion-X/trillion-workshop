@@ -56,8 +56,9 @@ export function tarGz(entries) {
 }
 
 /** The files in a gzipped tar: { name, size, text } where text is the file's UTF-8 text, or null for other bytes; with
- *  `withBytes` each also carries its exact `bytes`, for a caller that writes the files out. */
-export function untarGz(bytes, { withBytes = false, maxBytes } = {}) {
+ *  `withBytes` each also carries its exact `bytes`, and with `withMode` it carries the tar entry's permission bits.
+ *  `regularFilesOnly` refuses entries that cannot be written as files or directories. */
+export function untarGz(bytes, { withBytes = false, withMode = false, regularFilesOnly = false, maxBytes } = {}) {
   if (maxBytes !== undefined && (!Number.isSafeInteger(maxBytes) || maxBytes < 1)) throw new TypeError('Archive maxBytes must be a positive integer.');
   const tar = gunzipSync(Buffer.from(bytes), maxBytes === undefined ? {} : { maxOutputLength: maxBytes });
   const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -79,9 +80,11 @@ export function untarGz(bytes, { withBytes = false, maxBytes } = {}) {
     } else if (type === '0' || type === '') {
       let text = null;
       try { text = decoder.decode(body); } catch {}
-      files.push({ name: paxPath ?? (prefix ? `${prefix}/${name}` : name), size, text, ...(withBytes ? { bytes: new Uint8Array(body) } : {}) });
+      const mode = withMode ? { mode: parseInt(cut(at + 100, 8).trim(), 8) } : {};
+      files.push({ name: paxPath ?? (prefix ? `${prefix}/${name}` : name), size, text, ...mode, ...(withBytes ? { bytes: new Uint8Array(body) } : {}) });
       paxPath = null;
     } else if (type !== 'g') {
+      if (regularFilesOnly && type !== '5') throw new Error('The archive contains an entry that is neither a regular file nor a directory.');
       paxPath = null;
     }
     at += BLOCK + Math.ceil(size / BLOCK) * BLOCK;

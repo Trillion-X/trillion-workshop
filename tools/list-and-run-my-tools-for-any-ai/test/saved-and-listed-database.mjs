@@ -5,7 +5,7 @@
 // know. Shared by delete-tool.test.mjs and publish-screen-rows.test.mjs.
 export function savedAndListedDatabase({ saved = [], listings = [] } = {}) {
   const state = { saved: saved.map(row => ({ status: null, deleted_at: null, ...row })), listings: [...listings], log: [] };
-  const liveOnly = text => /status IS DISTINCT FROM 'deleted'/.test(text);
+  const liveOnly = text => /IS DISTINCT FROM 'deleted'/.test(text);
   state.client = {
     query: async (text, values = []) => {
       const head = text.trim();
