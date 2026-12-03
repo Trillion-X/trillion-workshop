@@ -38,7 +38,10 @@ async function runTool(connection: ComposioCalendarConnection, slug: string, arg
   if (!res.ok) throw new Error(`composio-${slug}-${res.status}`);
   let parsed: any;
   try { parsed = JSON.parse(text); } catch { throw new Error(`composio-${slug}-no-json`); }
-  if (parsed?.successful === false || parsed?.error) throw new Error(`composio-${slug}-unsuccessful: ${String(parsed.error ?? parsed.data?.message ?? '').replace(/\s+/g, ' ').slice(0, 200)}`);
+  if (parsed?.successful === false || parsed?.error) {
+    const message = String(parsed.error ?? parsed.data?.message ?? '').replace(/\s+/g, ' ').slice(0, 200);
+    throw Object.assign(new Error(`composio-${slug}-unsuccessful: ${message}`), { providerStatus: parsed.data?.status_code });
+  }
   return parsed?.data?.response_data ?? parsed?.data ?? null;
 }
 
@@ -87,6 +90,8 @@ export async function composioCancel(connection: ComposioCalendarConnection, eve
     await runTool(connection, 'GOOGLECALENDAR_DELETE_EVENT', { event_id: eventId, calendar_id: CALENDAR, send_updates: true }, doFetch);
     return { status: 'changed' };
   } catch (error) {
+    // A transport refusal does not establish that the calendar event is gone.
+    if (error instanceof Error && 'providerStatus' in error && (error.providerStatus === 404 || error.providerStatus === 410)) return { status: 'changed' };
     return { status: 'error', error: (error as Error).message };
   }
 }

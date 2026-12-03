@@ -91,6 +91,19 @@ test('cancel: the event id goes to DELETE_EVENT; changed on success, an error wi
   assert.deepEqual(answer, { status: 'error', error: 'composio-GOOGLECALENDAR_DELETE_EVENT-500' });
 });
 
+test('cancel: only a typed calendar-provider missing result counts as already cancelled', async () => {
+  const refusal = (statusCode, init = {}) => composio(null, {
+    text: JSON.stringify({ successful: false, error: 'Event not found', data: { status_code: statusCode } }),
+    ...init,
+  });
+  for (const code of [404, 410]) {
+    assert.deepEqual(await cancelExternalCalendarEvent(conn, 'evt_1', refusal(code).fn), { status: 'changed' });
+  }
+  for (const reply of [refusal(404, { ok: false, status: 404 }), refusal('404'), refusal(403), refusal(undefined)]) {
+    assert.equal((await cancelExternalCalendarEvent(conn, 'evt_1', reply.fn)).status, 'error');
+  }
+});
+
 test('a Composio account with no key is refused before any call', async () => {
   const transport = composio({});
   const answer = await cancelExternalCalendarEvent({ ...conn, api_key: undefined }, 'evt_1', transport.fn);
