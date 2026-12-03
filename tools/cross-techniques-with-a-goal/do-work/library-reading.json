@@ -5,6 +5,8 @@
   "words_fields": ["description", "how_it_works", "what_it_does", "viewer_gets", "words", "pattern", "opener_line", "definition", "statement", "reference", "rule", "says"],
   "crossing_fields": ["mechanism", "operates_on", "needs", "produces", "from_medium"],
   "required": ["mechanism", "operates_on"],
+  "describer_version": "1",
+  "stamp_field": "crossing_stamp",
   "page_rows": 400,
   "statements_per_call": 200,
   "read_lanes": 3,

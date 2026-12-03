@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { crossTheLibrary, crossingRow, READING, sourceRows, writeRows } from '../do-work/cross-the-library.mjs';
+import { stampOf } from '../do-work/describe-the-library.mjs';
 
 const folder = mkdtempSync(path.join(os.tmpdir(), 'cross-the-library-'));
 test.after(() => rmSync(folder, { recursive: true, force: true }));
@@ -101,16 +102,57 @@ test('describe gives fields only to the rows that lack them, writes them onto th
   const settle = async items => ({ rows: items.map(item => ({ id: item.id, mechanism: ['outcome preview'], operates_on: ['attention'], needs: [], produces: [], from_medium: 'video' })), waiting: [], admitted: [] });
   const result = await crossTheLibrary({ sources: [{ database: 'owner_db', table: 'techniques' }], list_only: true, describe: {}, cache_folder: path.join(folder, 'c4') },
     { read: ownRead, write, writeRows: async request => { writesDone.push(request); return {}; }, describe: { propose, settle } });
-  assert.equal(writesDone.length, 1);
-  assert.match(writesDone[0].statements.at(-1).sql, /crossing_operates_on = \$2::jsonb/, "a table's own column of another type is never overwritten");
-  assert.match(writesDone[0].statements.at(-1).sql, /mechanism = \$1::jsonb/);
-  assert.ok(writesDone[0].statements.some(statement => /ADD COLUMN IF NOT EXISTS needs jsonb/.test(statement.sql)), 'a missing column is added as jsonb');
+  assert.equal(writesDone.length, 2, 'the row that holds fields and no stamp is stamped (no model), then the row without fields is described');
+  assert.deepEqual(writesDone[0].statements.at(-1).params.length, 2, 'a stamp-only write sets the stamp alone');
+  assert.match(writesDone[0].statements.at(-1).sql, /SET crossing_stamp = \$1::jsonb WHERE id::text = \$2/);
+  const describeWrite = writesDone[1];
+  assert.match(describeWrite.statements.at(-1).sql, /crossing_operates_on = \$2::jsonb/, "a table's own column of another type is never overwritten");
+  assert.match(describeWrite.statements.at(-1).sql, /mechanism = \$1::jsonb/);
+  assert.match(describeWrite.statements.at(-1).sql, /crossing_stamp = \$6::jsonb/);
+  assert.ok(describeWrite.statements.some(statement => /ADD COLUMN IF NOT EXISTS needs jsonb/.test(statement.sql)), 'a missing column is added as jsonb');
   assert.deepEqual(asked, ['owner_db.techniques:b'], 'only the row without fields is asked about');
   assert.equal(result.described.described.length, 1);
   assert.deepEqual(result.described.written, { 'owner_db.public.techniques': 1 });
   assert.equal(result.crossed_rows.length, 2, 'the described row is crossed in the same run');
 });
 
+test('a description is made once per change: a row whose stamp matches its words is not asked about, one whose words or describer changed is', async () => {
+  const fieldsOf = { mechanism: ['outcome preview'], operates_on: ['trust'] };
+  const made = row => ({ ...row, ...fieldsOf });
+  const current = made({ id: 'c1', name: 'same', description: 'same words' });
+  const changed = made({ id: 'c2', name: 'edited', description: 'old words' });
+  const aged = made({ id: 'c3', name: 'aged', description: 'same words' });
+  const rows = [
+    { ...current, crossing_stamp: stampOf(current) },
+    { ...changed, crossing_stamp: stampOf(changed), description: 'new words after the description was made' },
+    { ...aged, crossing_stamp: { ...stampOf(aged), describer: 'older' } },
+  ];
+  assert.equal(crossingRow(rows[0], { database: 'owner_db', table: 'techniques' }).row?.id, 'owner_db.techniques:c1');
+  assert.equal(crossingRow(rows[1], { database: 'owner_db', table: 'techniques' }).stale, true);
+  assert.equal(crossingRow(rows[2], { database: 'owner_db', table: 'techniques' }).stale, true);
+  const writesDone = [], asked = [];
+  const ownRead = async ({ sql }) => {
+    if (sql.startsWith('SELECT count(*)')) return [{ n: 3, d: 'stamps' }];
+    if (sql.includes('information_schema')) return [{ c: 'id', t: 'text' }, { c: 'mechanism', t: 'jsonb' }, { c: 'operates_on', t: 'jsonb' }, { c: 'needs', t: 'jsonb' }, { c: 'produces', t: 'jsonb' }, { c: 'from_medium', t: 'jsonb' }, { c: 'crossing_stamp', t: 'jsonb' }];
+    const [, limit, offset] = sql.match(/LIMIT (\d+) OFFSET (\d+)/).map(Number);
+    return rows.slice(offset, offset + limit).map(row => ({ row }));
+  };
+  const propose = async items => { asked.push(...items.map(item => item.id)); return { proposed: items.map(row => ({ row, proposed: { mechanism: ['outcome preview'] } })), unread: [] }; };
+  const settle = async items => ({ rows: items.map(item => ({ id: item.id, mechanism: ['outcome preview'], operates_on: ['attention'] })), waiting: [], admitted: [] });
+  const result = await crossTheLibrary({ sources: [{ database: 'owner_db', table: 'techniques' }], list_only: true, describe: {}, cache_folder: path.join(folder, 'c5') },
+    { read: ownRead, write, writeRows: async request => { writesDone.push(request); return {}; }, describe: { propose, settle } });
+  assert.deepEqual(asked.sort(), ['owner_db.techniques:c2', 'owner_db.techniques:c3']);
+  assert.equal(writesDone.length, 1, 'every row holds a stamp, so none is only stamped');
+  assert.equal(result.crossed_rows.length, 3);
+  // The next run, the rows read back with the stamps just written, asks about nobody and writes nothing.
+  asked.length = 0; writesDone.length = 0;
+  for (const at of [1, 2]) rows[at] = { ...rows[at], ...fieldsOf, crossing_stamp: stampOf(rows[at]) };
+  const again = await crossTheLibrary({ sources: [{ database: 'owner_db', table: 'techniques' }], list_only: true, describe: {}, cache_folder: path.join(folder, 'c6') },
+    { read: ownRead, write, writeRows: async request => { writesDone.push(request); return {}; }, describe: { propose, settle } });
+  assert.deepEqual(asked, []);
+  assert.equal(writesDone.length, 0);
+  assert.equal(again.described.described.length, 0);
+});
 
 // A library of 1,296 rows with long fields (the shape of a content_devices table) read through a door that refuses an
 // answer over its size (reply_too_large) and a write of over 200 statements.

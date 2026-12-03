@@ -39,7 +39,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { crossTechniquesWithAGoal } from './cross.mjs';
-import { describeRows } from './describe-the-library.mjs';
+import { describeRows, isStale, stampOf, stampRows } from './describe-the-library.mjs';
 import { readVocabulary } from './vocabulary-rows.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -111,6 +111,8 @@ export function crossingRow(row, source, reading = READING) {
   const fields = Object.fromEntries(reading.crossing_fields.map(field => [field, list(row[`crossing_${field}`] ?? row[field])]));
   const missing = reading.required.filter(field => !Array.isArray(fields[field]) || !fields[field].length);
   if (missing.length) return { id, why: `no ${missing.join(' or ')}` };
+  // A description kept with a stamp (describe-the-library invariant 5) holds only while the row's words and the describer are those it was made from.
+  if (isStale(row, reading)) return { id, why: 'its words or the describer changed since it was described', stale: true };
   return { id, row: {
     id, name: String(first(row, reading.name_fields) ?? raw).slice(0, reading.name_max_chars),
     description: String(first(row, reading.words_fields) ?? '').slice(0, reading.words_max_chars),
@@ -140,7 +142,7 @@ export async function sourceRows(source, { read, reading = READING, cacheFolder 
 
 /** The row's own fields the reading needs (its id, name, words and crossing fields), never the rest of the row. */
 const wantedFields = reading => {
-  const fields = [...new Set([...reading.id_fields, ...reading.name_fields, ...reading.words_fields, ...reading.crossing_fields, ...reading.crossing_fields.map(field => `crossing_${field}`)])];
+  const fields = [...new Set([reading.stamp_field, ...reading.id_fields, ...reading.name_fields, ...reading.words_fields, ...reading.crossing_fields, ...reading.crossing_fields.map(field => `crossing_${field}`)])];
   for (const field of fields) if (!IDENT.test(field)) throw new Error(`${field} is not a plain field name`);
   return fields;
 };
@@ -220,16 +222,27 @@ export async function crossTheLibrary(input, deps = {}) {
   let described = null;
   if (input.describe) {
     // Only rows that cannot be crossed (no required crossing fields) are described (invariant 1 of describe-the-library).
+    // A row that holds the fields but no stamp is stamped with its words as they are now, no model asked (a row read before stamps existed).
+    const idOf = row => READING.id_fields.find(field => row[field] !== undefined && row[field] !== null);
     const lacking = perSource.map((rows, at) => ({ source: { ...sources[at], pin: pinOf(sources[at]) }, rows: rows.flatMap(row => {
       const made = crossingRow(row, sources[at]);
-      const idField = READING.id_fields.find(field => row[field] !== undefined && row[field] !== null);
+      const idField = idOf(row);
       return !made.row && made.id && idField ? [{ id: made.id, row, idField, rawId: row[idField] }] : [];
     }) })).filter(item => item.rows.length);
-    described = await describeRows({ sources: lacking, describe: input.describe }, { read, write: deps.writeRows ?? (request => writeRows(request, run)), cacheFolder, ...(deps.describe ?? {}) });
+    const unstamped = perSource.flatMap((rows, at) => rows.flatMap(row => {
+      const made = crossingRow(row, sources[at]);
+      const idField = idOf(row);
+      return made.row && !row[READING.stamp_field] && idField ? [{ source: { ...sources[at], pin: pinOf(sources[at]) }, id: made.id, row, idField, rawId: row[idField] }] : [];
+    }));
+    const write = deps.writeRows ?? (request => writeRows(request, run));
+    const stamped = await stampRows(unstamped, { read, write });
+    unstamped.forEach(item => { item.row[READING.stamp_field] = stampOf(item.row); });
+    described = await describeRows({ sources: lacking, describe: input.describe }, { read, write, cacheFolder, ...(deps.describe ?? {}) });
+    described.stamped = stamped;
     const fieldsOf = new Map(described.described.map(item => [item.id, item.fields]));
     perSource.forEach((rows, at) => rows.forEach(row => {
       const made = crossingRow(row, sources[at]);
-      if (!made.row && fieldsOf.has(made.id)) Object.assign(row, fieldsOf.get(made.id));
+      if (!made.row && fieldsOf.has(made.id)) Object.assign(row, fieldsOf.get(made.id), { [READING.stamp_field]: stampOf(row) });
     }));
   }
   perSource.forEach((rows, at) => {

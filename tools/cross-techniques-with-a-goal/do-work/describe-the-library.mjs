@@ -21,9 +21,15 @@
 //   3. The vocabulary is the person's (its terms carry their meaning vectors): rows in their database (vocabulary-rows.mjs,
 //      new terms added insert-only after the settle), or a file saved after the settle.
 //   4. No source, table, person or model is named here: they are the caller's.
+//   5. A description is a kept fact keyed by the row's id, the BLAKE3 of the words it was made from (wordsKey) and the describer's
+//      version (library-reading.json describer_version), kept on the row as crossing_stamp { words, describer, at }. A row whose
+//      stamp matches its words now is never described again; one whose words or describer changed is described once more; one
+//      that holds the fields but no stamp is stamped without asking a model (stampRows). So a run asks a model only about
+//      what changed, and a run with nothing changed asks none.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { embedder, writer } from './meaning.mjs';
 import { askingJudge, forRows, makeProposer, makeSettler } from './say-why.mjs';
 import { withoutProvisional } from './vocabulary.mjs';
@@ -33,6 +39,59 @@ const FIELDS = ['mechanism', 'operates_on', 'needs', 'produces', 'from_medium'];
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const json = file => JSON.parse(readFileSync(file, 'utf8'));
 const conventionsFile = new URL('./technique-conventions.json', import.meta.url);
+const READING = json(new URL('./library-reading.json', import.meta.url));
+const STAMP = READING.stamp_field;
+
+/** The words a row's description was made from: its name and words fields exactly as the row holds them (never its crossing fields). */
+export const wordsKey = (row, reading = READING) => makeHashCodeHexFromBytes(new TextEncoder().encode(JSON.stringify(
+  [...reading.name_fields, ...reading.words_fields].map(field => [field, row[field] ?? null]))));
+/** The stamp a description made now carries. */
+export const stampOf = (row, reading = READING, at = new Date().toISOString()) => ({ words: wordsKey(row, reading), describer: reading.describer_version, at });
+/** Whether a row's stamp says its description was made from other words or by another describer. A row with no stamp is not stale. */
+export const isStale = (row, reading = READING) => {
+  const stamp = typeof row[STAMP] === 'string' ? (() => { try { return JSON.parse(row[STAMP]); } catch { return null; } })() : row[STAMP];
+  return Boolean(stamp && typeof stamp === 'object' && (stamp.words !== wordsKey(row, reading) || stamp.describer !== reading.describer_version));
+};
+
+/** Written back source by source: the column types are read once per table; one statement per row, 200 to a call (writeRows).
+ *  items: [{ id, idField, rawId, fields | null, stamp }]; an item with no fields only gets its stamp. -> { <source>: n } */
+async function writeBack(groups, { read, write }) {
+  const written = {};
+  for (const [key, { source, items }] of groups) {
+    const schema = source.schema ?? 'public';
+    for (const part of [schema, source.table, ...items.map(item => item.idField)]) if (!IDENT.test(part)) throw new Error(`${part} is not a plain name`);
+    const columns = Object.fromEntries((await read({ database: source.database, pin: source.pin ?? null,
+      sql: `SELECT column_name AS c, data_type AS t FROM information_schema.columns WHERE table_schema = '${schema}' AND table_name = '${source.table}'` })).map(row => [row.c, row.t]));
+    if (columns[STAMP] && columns[STAMP] !== 'jsonb') throw new Error(`${source.table}.${STAMP} is not jsonb`);
+    const columnOf = field => (!columns[field] || columns[field] === 'jsonb' ? field : `crossing_${field}`);
+    const statements = [...FIELDS.map(columnOf), STAMP].filter(column => !columns[column]).map(column => ({ sql: `ALTER TABLE "${schema}"."${source.table}" ADD COLUMN IF NOT EXISTS ${column} jsonb` }));
+    for (const item of items) {
+      const names = [...(item.fields ? FIELDS.map(columnOf) : []), STAMP];
+      const values = [...(item.fields ? FIELDS.map(field => JSON.stringify(item.fields[field])) : []), JSON.stringify(item.stamp)];
+      statements.push({ sql: `UPDATE "${schema}"."${source.table}" SET ${names.map((name, at) => `${name} = $${at + 1}::jsonb`).join(', ')} WHERE ${item.idField}::text = $${names.length + 1}`,
+        params: [...values, String(item.rawId)] });
+    }
+    await write({ database: source.database, pin: source.pin ?? null, statements });
+    written[key] = items.length;
+  }
+  return written;
+}
+const groupBySource = items => {
+  const groups = new Map();
+  for (const item of items) {
+    const key = `${item.source.database}.${item.source.schema ?? 'public'}.${item.source.table}`;
+    if (!groups.has(key)) groups.set(key, { source: item.source, items: [] });
+    groups.get(key).items.push(item);
+  }
+  return groups;
+};
+
+/** Rows that hold the crossing fields and no stamp are stamped with the words they hold now, no model asked.
+ *  rows: [{ source, id, row, idField, rawId }] -> { <source>: n } */
+export async function stampRows(rows, { read, write }) {
+  if (!rows.length) return {};
+  return writeBack(groupBySource(rows.map(item => ({ ...item, fields: null, stamp: stampOf(item.row) }))), { read, write });
+}
 
 export async function describeRows({ sources, describe }, { read, write, propose = null, settle = null, cacheFolder = null }) {
   const todo = sources.flatMap(({ source, rows }) => rows.map(item => ({ source, ...item })));
@@ -67,29 +126,9 @@ export async function describeRows({ sources, describe }, { read, write, propose
     } else described.push({ id: row.id, fields });
   }
   for (const id of settled.waiting ?? []) notDescribed.push({ id, why: 'a term is still waiting to be judged' });
-  // Written back source by source: the column types are read once per table; one statement per row, one call per source.
-  const written = {};
-  const groups = new Map();
-  for (const item of described) {
-    const { source, idField, rawId } = byId.get(item.id);
-    const key = `${source.database}.${source.schema ?? 'public'}.${source.table}`;
-    if (!groups.has(key)) groups.set(key, { source, idField, items: [] });
-    groups.get(key).items.push({ ...item, rawId, idField });
-  }
-  for (const [key, { source, items }] of groups) {
-    const schema = source.schema ?? 'public';
-    for (const part of [schema, source.table, ...items.map(item => item.idField)]) if (!IDENT.test(part)) throw new Error(`${part} is not a plain name`);
-    const columns = Object.fromEntries((await read({ database: source.database, pin: source.pin ?? null,
-      sql: `SELECT column_name AS c, data_type AS t FROM information_schema.columns WHERE table_schema = '${schema}' AND table_name = '${source.table}'` })).map(row => [row.c, row.t]));
-    const columnOf = field => (!columns[field] || columns[field] === 'jsonb' ? field : `crossing_${field}`);
-    const statements = FIELDS.map(columnOf).filter(column => !columns[column]).map(column => ({ sql: `ALTER TABLE "${schema}"."${source.table}" ADD COLUMN IF NOT EXISTS ${column} jsonb` }));
-    for (const item of items) {
-      const sets = FIELDS.map((field, at) => `${columnOf(field)} = $${at + 1}::jsonb`).join(', ');
-      statements.push({ sql: `UPDATE "${schema}"."${source.table}" SET ${sets} WHERE ${item.idField}::text = $6`,
-        params: [...FIELDS.map(field => JSON.stringify(item.fields[field])), String(item.rawId)] });
-    }
-    await write({ database: source.database, pin: source.pin ?? null, statements });
-    written[key] = items.length;
-  }
+  const written = await writeBack(groupBySource(described.map(item => {
+    const { source, idField, rawId, row } = byId.get(item.id);
+    return { ...item, source, idField, rawId, stamp: stampOf(row) };
+  })), { read, write });
   return { described, not_described: notDescribed, written, admitted: settled.admitted ?? [], terms_added: termsAdded };
 }
