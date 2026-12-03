@@ -156,6 +156,7 @@ export function articleIndexParts({ articles, shelf: asked = null, words, signup
   const shown = shelf ? articles.filter((a) => a.shelf && shelfKey(a.shelf) === shelf.key) : articles;
   const blocks = [
     {
+      tone: 'index',
       filters: shelves.length ? { label: words.shelves_label, items: [
         { label: words.all_label, href: basePath, current: !shelf, count: articles.length },
         ...shelves.map((item) => ({ label: item.label, href: `${basePath}?shelf=${item.key}`, current: item.key === shelf?.key, count: item.count })),

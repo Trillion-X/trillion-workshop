@@ -792,6 +792,12 @@ const DOCUMENT_CSS = `
 .doc-card-link:hover .doc-card-title{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
 .doc-card-detail{font-size:15px;line-height:1.5;color:var(--words-secondary, var(--grey-strong))}
 @media (min-width:960px){.doc-block:has(>.doc-cards){width:min(1160px,calc(100vw - 48px));margin-left:calc(50% - min(580px,50vw - 24px))}}
+/* The articles index (tone index): the first card is the featured one, its picture beside its words, across the grid. */
+@media (min-width:960px){.doc-block--index .doc-cards>.doc-card:first-child{grid-column:1/-1}
+.doc-block--index .doc-cards>.doc-card:first-child .doc-card-link{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);column-gap:36px;align-content:center;align-items:center}
+.doc-block--index .doc-cards>.doc-card:first-child .doc-card-img{grid-row:1/span 3;margin:0}
+.doc-block--index .doc-cards>.doc-card:first-child .doc-card-title{font-size:34px}
+.doc-block--index .doc-cards>.doc-card:first-child .doc-card-detail{font-size:17px}}
 @media (prefers-reduced-motion:reduce){.doc-card-img,.doc-filter{transition:none}.doc-card-link:hover .doc-card-img{transform:none}}
 .doc-form{margin:16px 0 0}.doc-form-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
 .doc-field{display:grid;gap:6px;flex:1 1 240px;min-width:0}.doc-field-label{font-size:14px;color:var(--words-secondary, var(--grey-strong))}
