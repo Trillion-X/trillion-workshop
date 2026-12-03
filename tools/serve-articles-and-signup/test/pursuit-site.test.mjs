@@ -283,16 +283,6 @@ test('a site orders the blocks after an article with `order`', async () => {
   assert.equal(html.includes('id="the-short-version"'), false);
 });
 
-test('the reading column is drawn only for a site that asks for it, with its look sent only then', async () => {
-  const plain = await pageOf(keptSite(), '/articles/serve');
-  assert.match(plain, /<main class="doc-main">/);
-  assert.equal(plain.includes('.doc-main--reading'), false);
-  const reading = await pageOf(keptSite(kept, { readingColumn: true }), '/articles/serve');
-  assert.match(reading, /<main class="doc-main doc-main--reading">/);
-  assert.match(reading, /\.doc-main--reading\{max-width:680px;/);
-  assert.match(reading, /\.doc-main--reading \.doc-quote\{[^}]*background:var\(--ground-card, var\(--paper-tint\)\)/);
-});
-
 test('the header, nav and footer are the site\'s own', async () => {
   const header = { brand: { name: 'Example School', href: '/' }, nav: { label: 'Main', items: [{ label: 'Courses', href: '/courses' }] } };
   const footer = { links: [{ label: 'Privacy', href: '/privacy' }], lines: ['Example School, since 2020.'] };
@@ -301,6 +291,8 @@ test('the header, nav and footer are the site\'s own', async () => {
   assert.match(html, /href="\/courses" data-nav-item="\/courses">Courses<\/a>/);
   assert.match(html, /<a class="doc-footer-link" href="\/privacy">Privacy<\/a>/);
   assert.match(html, /<p class="doc-footer-line">Example School, since 2020\.<\/p>/);
+  const iconed = await pageOf(keptSite(kept, { icons: [{ rel: 'icon', type: 'image/png', href: '/icon.png' }] }), '/articles/serve');
+  assert.match(iconed, /<link rel="icon" type="image\/png" href="\/icon\.png"\/>/);
   const fallback = await pageOf(keptSite(), '/articles/serve');
   assert.match(fallback, /<a class="site-nav__brand" href="\/">Example<\/a>/, 'with no header the brand is the site\'s name');
 });

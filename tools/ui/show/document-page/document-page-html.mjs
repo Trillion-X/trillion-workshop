@@ -621,9 +621,7 @@ function footerHtml(footer) {
  * The whole document.
  * page: { lang, theme_attributes: {name: value}, title, description, canonical_url, share_image_url,
  *         share_kind, site_name, published_at, noindex, alternates[], stylesheets[], icons[],
- *         json_ld[], header: {brand, nav, icons}, article: { title, lead, byline, markdown, toc: bool, contents_label, share }, blocks[], footer,
- *         reading_column: bool }
- *         (`reading_column` sets the main column to the reading column, READING_CSS: about 70 characters, quote cards)
+ *         json_ld[], header: {brand, nav, icons}, article: { title, lead, byline, markdown, toc: bool, contents_label, share }, blocks[], footer }
  *         (`article.toc` draws the article's minimap: every section of the article and of the page's blocks, see minimapHtml)
  *         (`article.share` and a block's `share`, { url, text, compact? }, draw the shared share row, ../share-row)
  */
@@ -690,7 +688,7 @@ export function documentBodyHtml(page) {
     + `<div class="doc-body">${markdownHtml(article.markdown)}</div>`
     + shareRowHtml(article.share)
     + '</article>' : '';
-  const body = `${headerHtml(page?.header)}<main class="doc-main${page?.reading_column === true ? ' doc-main--reading' : ''}">${articleHtml}${blocksHtml(page?.blocks)}${capabilityMountsHtml(page?.placements)}</main>${footerHtml(page?.footer)}`;
+  const body = `${headerHtml(page?.header)}<main class="doc-main">${articleHtml}${blocksHtml(page?.blocks)}${capabilityMountsHtml(page?.placements)}</main>${footerHtml(page?.footer)}`;
   return page?.hidden_when_scripted
     ? `<script>document.documentElement.setAttribute('data-scripted','')</script><style>[data-scripted] .doc-unscripted{display:none}${DOCUMENT_CSS}${SITE_NAV_CSS}${usedPartsCss(body)}</style><div class="doc-unscripted doc-page">${body}</div>`
     : body;
@@ -836,36 +834,6 @@ const DOCUMENT_CSS = `
 @media (max-width:560px){.doc-main{padding-top:28px}.doc-body,.doc-block{font-size:17px}.doc-lead{font-size:19px}}
 ${SHARE_ROW_CSS}`;
 
-// The reading column (`page.reading_column`): one column of about 70 characters (680 px) for a long article, ported from
-// tools/publish-articles/show/article-look.ts: the lead and a line of facts between two rules under the title, headings sized
-// above the words with room before them, room between paragraphs, a quote set apart on a tinted card in larger words, and the
-// short version (a callout) as a smaller card. Every colour is a role token; sizes keep the look's type tokens.
-const READING_CSS = `
-.doc-main--reading{max-width:680px;padding:40px 16px 72px;overflow-wrap:anywhere}
-.doc-main--reading .doc-h1{font-size:clamp(2.125rem,4.6vw,3.25rem);line-height:1.04;margin:0 0 14px}
-.doc-main--reading .doc-lead{margin:0;font-size:1.125rem;line-height:1.5}
-.doc-main--reading .doc-byline{margin:24px 0 0;padding:12px 0;border-top:1px solid var(--grey-soft);border-bottom:1px solid var(--grey-soft);font-size:.875rem;color:var(--grey)}
-.doc-main--reading .doc-minimap{margin:32px 0 0}
-.doc-main--reading .doc-body,.doc-main--reading .doc-block{font-size:1.0625rem;line-height:1.7}
-.doc-main--reading .doc-body{margin-top:32px}
-.doc-main--reading .doc-p{margin:0 0 1.25em}
-.doc-main--reading .doc-h2{margin:2em 0 .6em;font-family:inherit;font-weight:700;font-size:var(--type-title-2-size,1.5rem);line-height:var(--type-title-2-leading,1.25);letter-spacing:var(--type-title-2-tracking,-0.017em)}
-.doc-main--reading .doc-h3{margin:1.6em 0 .5em;font-weight:650;font-size:var(--type-title-3-size,1.125rem);line-height:var(--type-title-3-leading,1.35)}
-.doc-main--reading .doc-list{margin:0 0 1.25em;padding-left:1.4em}.doc-main--reading .doc-list li{margin:0 0 .5em;padding-left:.2em}
-.doc-main--reading .doc-list li::marker{color:var(--grey)}
-.doc-main--reading .doc-quote{margin:1.6em 0;padding:20px 24px;border-radius:var(--radius-card,16px);background:var(--ground-card, var(--paper-tint));font-family:inherit;font-size:1.125rem;line-height:1.55}
-.doc-main--reading .doc-quote .doc-p{margin:0}
-.doc-main--reading .doc-block--callout{margin-top:2.25em;padding:20px 24px 4px;border-radius:var(--radius-card,16px)}
-.doc-main--reading .doc-block--callout .doc-h2{margin:0 0 .6em;font-size:var(--type-title-3-size,1.125rem)}
-@media (min-width:768px){
-.doc-main--reading{padding:64px 24px 96px}
-.doc-main--reading .doc-lead{font-size:1.25rem}
-.doc-main--reading .doc-body{margin-top:48px;font-size:1.1875rem}
-.doc-main--reading .doc-h2{font-size:var(--type-title-1-size,1.875rem);letter-spacing:var(--type-title-1-tracking,-0.02em)}
-.doc-main--reading .doc-h3{font-size:var(--type-title-2-size,1.5rem)}
-.doc-main--reading .doc-quote{padding:24px 28px;font-size:1.25rem}
-}`;
-
 // A quiet block (tone `quiet`): small type for what a reader checks rather than reads, such as an article's sources, each
 // item one link with its detail under it.
 const QUIET_CSS = `
@@ -875,7 +843,6 @@ const QUIET_CSS = `
 
 const PART_LOOKS = [
   ['class="layer-diagram"', LAYER_DIAGRAM_CSS],
-  ['doc-main--reading', READING_CSS],
   ['doc-block--quiet', QUIET_CSS],
 ];
 
