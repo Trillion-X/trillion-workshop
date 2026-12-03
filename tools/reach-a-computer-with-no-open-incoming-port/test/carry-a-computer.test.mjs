@@ -271,7 +271,11 @@ test('a renewal the meeting point gives no answer to keeps the link, and an unan
       setTimeout(() => { child.stdout.end(given ? JSON.stringify(given) : ''); child.emit('exit', exit); }, 2);
       return child;
     }
-    child.kill = () => { killed += 1; setTimeout(() => { child.emit('exit', 143); controller.abort(); }, 1); };
+    child.kill = () => {
+      killed += 1;
+      // This fake exits on the next microtask, independently of the renewal interval's timer.
+      queueMicrotask(() => { child.emit('exit', 143); controller.abort(); });
+    };
     setTimeout(() => child.stderr.write('debug1: remote forward success for: listen 127.0.0.1:31337, connect 127.0.0.1:9000\n'), 5);
     return child;
   };
