@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { articleIndexParts, articlePageParts, articleShelves, bylineOf, DEFAULT_ORDER, readingMinutes, relatedArticles, signupBlock, withoutDeadLinks } from '../do-work/article-pages.mjs';
+import { courseBlock, articleIndexParts, articlePageParts, articleShelves, bylineOf, DEFAULT_ORDER, readingMinutes, relatedArticles, signupBlock, withoutDeadLinks } from '../do-work/article-pages.mjs';
 import { SIGNUP, WORDS } from './site-words.mjs';
 
 const article = (slug, more = {}) => ({ slug, title: `Title ${slug}`, description: `About ${slug}.`, markdown: `Words of ${slug}.`, published_at: '2026-11-20T10:00:00Z', ...more });
@@ -173,4 +173,14 @@ test('a source naming a cited passage carries it, and the document page draws it
 test('related articles are drawn from each related article\'s own row, so a stored copy of its title or words is never shown', () => {
   const { blocks } = page(article('x', { related: ['b'] }), { articles: ALL.map((a) => (a.slug === 'b' ? { ...a, title: 'New title of b', description: 'New words.' } : a)) });
   assert.deepEqual(blocks[0].cards.map((card) => [card.title, card.detail]), [['New title of b', 'New words.']]);
+});
+
+test('the course an article points to is a link, or a picture card with a price line and a button when the site gives them', () => {
+  const link = courseBlock({ title: 'Serve', href: '/courses/serve', cta: 'Build a serve' }, 'Go further');
+  assert.deepEqual(link.links, [{ title: 'Serve', href: '/courses/serve' }]);
+  assert.equal(link.cards, undefined);
+  const card = courseBlock({ title: 'Serve', href: '/courses/serve', cta: 'Build a serve', image: '/still.jpg', detail: 'Six lessons', meta: 'From $19 a month', button: 'See the course' }, 'Go further');
+  assert.deepEqual(card.cards, [{ title: 'Serve', href: '/courses/serve', detail: 'Six lessons', meta: 'From $19 a month', image: { src: '/still.jpg' } }]);
+  assert.deepEqual(card.action, { href: '/courses/serve', label: 'See the course' });
+  assert.equal(card.links, undefined);
 });

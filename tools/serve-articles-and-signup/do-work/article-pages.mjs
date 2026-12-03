@@ -134,6 +134,24 @@ export function signupBlock(signup, source, { email = '', bare = false } = {}) {
   };
 }
 
+/**
+ * The course an article points to, as one block: its heading and the article's own words for it, then the course as a link, or
+ * as a picture card when the site gives the course a picture, a detail line or a price line (`image`, `detail`, `meta`), and a
+ * button (`button`, the call to action's label) to the course.
+ */
+export function courseBlock(course, heading) {
+  const text = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  const picture = text(course.image);
+  const rich = picture || text(course.detail) || text(course.meta);
+  return {
+    heading, markdown: course.cta,
+    ...(rich
+      ? { cards: [{ title: course.title, href: course.href, detail: course.detail, meta: course.meta, image: picture ? { src: picture } : null }] }
+      : { links: [{ title: course.title, href: course.href }] }),
+    ...(text(course.button) ? { action: { href: course.href, label: course.button } } : {}),
+  };
+}
+
 const articleHref = (basePath, slug) => `${basePath}/${encodeURIComponent(slug)}`;
 
 /** An article as a picture card, drawn from its own row: its picture, its date and shelf (`shelf: false` leaves the shelf
@@ -196,7 +214,7 @@ export function articlePageParts({ article, articles, url, words, signup = null,
     questions: questions.length ? { heading: words.questions_heading, markdown: questions.map((f) => `### ${f.question}\n\n${f.answer}`).join('\n\n') } : null,
     signup: signup ? signupBlock(signup, articleHref(basePath, article.slug)) : null,
     related: related.length ? { heading: words.related_heading, cards: related.map((r) => articleCard(r, { basePath, locale })) } : null,
-    course: course?.title && course?.href ? { heading: words.course_heading, markdown: course.cta, links: [{ title: course.title, href: course.href }] } : null,
+    course: course?.title && course?.href ? courseBlock(course, words.course_heading) : null,
     ...blocks,
   };
   return {

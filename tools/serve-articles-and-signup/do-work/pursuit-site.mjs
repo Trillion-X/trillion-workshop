@@ -96,7 +96,7 @@ export function bodyHtml(markdown) {
   }).join('\n');
 }
 
-export function createSite({ db, mail, origin, brand, secret, signupText, words, header = null, footer = null, icons = [], order = DEFAULT_ORDER, coursePath = '/courses', locale = 'en-US', signupTags = [], sourceTags = {}, layout = null, stylesheets = [], themeAttributes = {}, tokens = {}, author = null, now = nowIso, draw = null, linkPreview = null }) {
+export function createSite({ db, mail, origin, brand, secret, signupText, words, header = null, footer = null, icons = [], order = DEFAULT_ORDER, coursePath = '/courses', locale = 'en-US', signupTags = [], sourceTags = {}, layout = null, stylesheets = [], themeAttributes = {}, tokens = {}, author = null, now = nowIso, draw = null, linkPreview = null, courseOf: siteCourseOf = null }) {
   if (!secret || secret.length < 32) throw new Error('createSite needs a secret of at least 32 characters (the caller holds it).');
   const missing = PAGE_WORDS.filter((name) => !textOf(words?.[name]));
   if (missing.length) throw new TypeError(`createSite needs the site's own words for: ${missing.join(', ')}.`);
@@ -179,6 +179,7 @@ export function createSite({ db, mail, origin, brand, secret, signupText, words,
   async function courseOf(row) {
     const slug = textOf(row.course_slug);
     if (!slug) return null;
+    if (siteCourseOf) return siteCourseOf(row, slug);
     const [course] = await db('SELECT slug, title FROM courses WHERE slug = $1', [slug]);
     return course ? { title: course.title, href: `${coursePath}/${encodeURIComponent(course.slug)}`, cta: textOf(row.course_cta) } : null;
   }
