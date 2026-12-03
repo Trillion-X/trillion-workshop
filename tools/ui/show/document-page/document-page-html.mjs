@@ -30,9 +30,11 @@
 // the only inline script is JSON-LD, built from values, never from caller markup.
 
 import { escapeHtml } from '../server-rendered-page/escape-html.mjs';
+import { safeHref } from '../server-rendered-page/safe-href.mjs';
 import { buttonClass } from '../button/button-variants.mjs';
 import { SHARE_ROW_CSS, SHARE_ROW_SCRIPT, shareRowHtml } from '../share-row/share-row-html.mjs';
 import { SITE_NAV_CSS, SITE_NAV_SCRIPT, siteNavEntries } from '../site-nav/site-nav-look.mjs';
+import { SITE_FOOTER_CSS, siteFooterEntries } from '../site-footer/site-footer-look.mjs';
 import { LAYER_DIAGRAM_CSS, layerDiagramHtml } from '../layer-diagram/layer-diagram.mjs';
 import { graphDocumentHtml } from '../layer-diagram/graph-contract.mjs';
 import WORD_MARKS from './word-marks.json' with { type: 'json' };
@@ -52,12 +54,7 @@ function plainWord(value) {
   return word && /^[a-z][a-z0-9_-]*$/.test(word) ? word : null;
 }
 
-export function safeHref(value) {
-  const href = textOrNull(value);
-  if (!href) return null;
-  if ((href.startsWith('/') && !href.startsWith('//')) || href.startsWith('#')) return href;
-  return /^https?:\/\/[^\s]+$/i.test(href) ? href : null;
-}
+export { safeHref };
 
 // A link that leaves the page (`newTab`) opens in a new tab and hands the page it opens nothing of this one.
 // `mark` names the word mark (word-marks.json) a bare address was drawn as.
@@ -608,19 +605,28 @@ function headerHtml(header) {
   return `<header class="site-nav" data-site-nav><div class="site-nav__bar">${brandHtml(header?.brand, 'site-nav__brand', 'site-nav__brand-mark')}${panel}</div></header>`;
 }
 
-// The footer: the site's links, then columns of links under their own headings (every comparison, grouped by what the
-// tools do, the way edge.so's footer lists each "Eden vs" page), then its lines.
+// The footer: the shared site footer (../site-footer), read from the same DATA the React SiteFooter reads: a brand block
+// (the mark or name, its lines, one sign-up link) beside link columns, then a bottom bar of the copyright words and the
+// legal links. footer: { label, brand, lines, signup, links, columns: [{ heading, links }], legal: { text, links } }
 function footerHtml(footer) {
-  const lines = list(footer?.lines).map((line) => `<p class="doc-footer-line">${escapeHtml(line)}</p>`).join('');
-  const links = list(footer?.links).map((link) => linkHtml(link?.label ?? '', link?.href, 'doc-footer-link')).join('');
-  const columns = list(footer?.columns).map((column) => {
-    const items = list(column?.links).map((link) => (textOrNull(link?.label) ? `<li>${linkHtml(link.label, link?.href, 'doc-footer-link')}</li>` : '')).join('');
-    const heading = textOrNull(column?.heading);
-    return items ? `<div class="doc-footer-column">${heading ? `<p class="doc-footer-heading">${escapeHtml(heading)}</p>` : ''}<ul class="doc-footer-list">${items}</ul></div>` : '';
-  }).join('');
-  return `<footer class="doc-footer">${links ? `<nav class="doc-footer-nav">${links}</nav>` : ''}`
-    + (columns ? `<nav class="doc-footer-columns" aria-label="${escapeHtml(textOrNull(footer?.columns_label) ?? 'More')}">${columns}</nav>` : '')
-    + `${lines}</footer>`;
+  const { label, brand, lines, signup, columns, legal } = siteFooterEntries(footer);
+  if (!brand && !lines.length && !signup && !columns.length && !legal) return '';
+  const link = (entry) => (entry.href ? `<a class="site-footer__link" href="${escapeHtml(entry.href)}">${escapeHtml(entry.label)}</a>` : escapeHtml(entry.label));
+  const items = (entries, className) => `<ul class="${className}">${entries.map((entry) => `<li>${link(entry)}</li>`).join('')}</ul>`;
+  const mark = brand ? `<a class="site-footer__brand-link" href="${escapeHtml(brand.href)}">${brand.image
+    ? `<img class="site-footer__mark" src="${escapeHtml(brand.image)}" alt="${escapeHtml(brand.name)}" width="${brand.width}" height="${brand.height}"/>`
+    : escapeHtml(brand.name)}</a>` : '';
+  const signupHtml = signup ? `<p class="site-footer__signup">${signup.line ? `<span class="site-footer__signup-line">${escapeHtml(signup.line)}</span>` : ''}`
+    + `<a class="site-footer__cta" href="${escapeHtml(signup.href)}">${escapeHtml(signup.label)}</a></p>` : '';
+  const brandBlock = mark || lines.length || signup
+    ? `<div class="site-footer__brand">${mark}${lines.map((line) => `<p class="site-footer__line">${escapeHtml(line)}</p>`).join('')}${signupHtml}</div>` : '';
+  const columnsBlock = columns.length
+    ? `<nav class="site-footer__columns" aria-label="${escapeHtml(label)}">${columns.map((column) => '<div class="site-footer__column">'
+      + (column.heading ? `<p class="site-footer__heading">${escapeHtml(column.heading)}</p>` : '') + `${items(column.links, 'site-footer__list')}</div>`).join('')}</nav>` : '';
+  const bar = legal
+    ? `<div class="site-footer__bar"><div class="site-footer__bar-inner">${legal.text ? `<p class="site-footer__legal-text">${escapeHtml(legal.text)}</p>` : ''}`
+      + `${legal.links.length ? items(legal.links, 'site-footer__legal-links') : ''}</div></div>` : '';
+  return `<footer class="site-footer" data-site-footer>${brandBlock || columnsBlock ? `<div class="site-footer__inner">${brandBlock}${columnsBlock}</div>` : ''}${bar}</footer>`;
 }
 
 /**
@@ -642,7 +648,7 @@ export function documentPageHtml(page) {
   return `<!doctype html><html lang="${escapeHtml(page?.lang ?? 'en')}"${attributes}><head>`
     + '<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>'
     + documentHeadHtml(page) + icons + stylesheets
-    + `<style>${DOCUMENT_CSS}${SITE_NAV_CSS}${usedPartsCss(body)}</style>`
+    + `<style>${DOCUMENT_CSS}${SITE_NAV_CSS}${SITE_FOOTER_CSS}${usedPartsCss(body)}</style>`
     + `</head><body class="doc-page">${body}<script>${SITE_NAV_SCRIPT}</script>`
     + (/data-minimap/.test(body) ? `<script>${MINIMAP_SCRIPT}</script>` : '')
     + (/data-share-row/.test(body) ? `<script>${SHARE_ROW_SCRIPT}</script>` : '')
@@ -696,7 +702,7 @@ export function documentBodyHtml(page) {
     + '</article>' : '';
   const body = `${headerHtml(page?.header)}<main class="doc-main">${articleHtml}${blocksHtml(page?.blocks)}${capabilityMountsHtml(page?.placements)}</main>${footerHtml(page?.footer)}`;
   return page?.hidden_when_scripted
-    ? `<script>document.documentElement.setAttribute('data-scripted','')</script><style>[data-scripted] .doc-unscripted{display:none}${DOCUMENT_CSS}${SITE_NAV_CSS}${usedPartsCss(body)}</style><div class="doc-unscripted doc-page">${body}</div>`
+    ? `<script>document.documentElement.setAttribute('data-scripted','')</script><style>[data-scripted] .doc-unscripted{display:none}${DOCUMENT_CSS}${SITE_NAV_CSS}${SITE_FOOTER_CSS}${usedPartsCss(body)}</style><div class="doc-unscripted doc-page">${body}</div>`
     : body;
 }
 
@@ -727,8 +733,6 @@ const usedPartsCss = (body) => PART_LOOKS.filter(([marker]) => body.includes(mar
 const DOCUMENT_CSS = `
 .doc-page{margin:0;background:var(--ground-surface, var(--surface-base));color:var(--words-primary, var(--ink));font-family:var(--font-primary,var(--font-primary));-webkit-font-smoothing:antialiased}
 .doc-page{--share-ink:var(--ink);--share-muted:var(--grey-strong);--share-line:var(--grey-soft);--share-fill:var(--paper-tint);--share-strong:var(--button-bg);--share-on-strong:var(--button-text);--share-focus:var(--focus-ring)}
-.doc-footer-link{color:var(--words-secondary, var(--grey-strong));text-decoration:none;font-size:15px}
-.doc-footer-link:hover{color:var(--words-primary, var(--ink))}
 .doc-main{max-width:720px;margin:0 auto;padding:40px 24px 24px;overflow-wrap:break-word}
 .doc-h1{margin:0 0 20px;font-family:var(--font-display);font-weight:400;font-size:clamp(36px,6vw,52px);line-height:1.1;letter-spacing:-.01em}
 .doc-lead{margin:0 0 20px;font-size:21px;line-height:1.5;color:var(--words-secondary, var(--grey-strong))}
@@ -833,14 +837,7 @@ const DOCUMENT_CSS = `
 @media (min-width:960px){.doc-block:has(>.doc-panels),.doc-block--split{width:min(1160px,calc(100vw - 48px));margin-left:calc(50% - min(580px,50vw - 24px))}
 .doc-block--split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:56px;align-items:center}
 .doc-block--split>.doc-figure{margin:0}.doc-block--split .doc-h2{margin-top:0}}
-.doc-footer-columns{display:grid;gap:28px 24px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));margin:20px 0 24px}
-.doc-footer-heading{margin:0 0 8px;color:var(--words-primary, var(--ink));font-size:14px}
-.doc-footer-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}.doc-footer-list .doc-footer-link{font-size:14px}
-@media (min-width:960px){.doc-footer:has(.doc-footer-columns){max-width:1160px}}
 @media (prefers-reduced-motion:reduce){.doc-question-summary::after{transition:none}}
-.doc-footer{max-width:672px;margin:0 auto;padding:40px 0 56px;border-top:1px solid var(--grey-soft);font-size:14px;color:var(--words-secondary, var(--grey-strong))}
-@media (max-width:720px){.doc-footer{margin:0 24px}}
-.doc-footer-nav{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:12px}.doc-footer-line{margin:4px 0}
 @media (max-width:560px){.doc-main{padding-top:28px}.doc-body,.doc-block{font-size:17px}.doc-lead{font-size:19px}}
 ${SHARE_ROW_CSS}`;
 

@@ -291,8 +291,8 @@ test('the header, nav and footer are the site\'s own', async () => {
   const html = await pageOf(keptSite(kept, { header, footer }), '/articles/serve');
   assert.match(html, /<a class="site-nav__brand" href="\/">Example School<\/a>/);
   assert.match(html, /href="\/courses" data-nav-item="\/courses">Courses<\/a>/);
-  assert.match(html, /<a class="doc-footer-link" href="\/privacy">Privacy<\/a>/);
-  assert.match(html, /<p class="doc-footer-line">Example School, since 2020\.<\/p>/);
+  assert.match(html, /<a class="site-footer__link" href="\/privacy">Privacy<\/a>/);
+  assert.match(html, /<p class="site-footer__line">Example School, since 2020\.<\/p>/);
   const iconed = await pageOf(keptSite(kept, { icons: [{ rel: 'icon', type: 'image/png', href: '/icon.png' }] }), '/articles/serve');
   assert.match(iconed, /<link rel="icon" type="image\/png" href="\/icon\.png"\/>/);
   const fallback = await pageOf(keptSite(), '/articles/serve');

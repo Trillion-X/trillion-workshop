@@ -31,7 +31,7 @@ The header's textual brand may opt into `text_style: "wordmark"`. It draws the s
 
 ## Dependencies
 
-**Depends on:** `../server-rendered-page/escape-html.mjs` (`escapeHtml`), `../share-row/share-row-html.mjs` (the share row), `../site-nav/site-nav-look.mjs` (the nav reading, look and open-and-close script), `../layer-diagram/layer-diagram.mjs` (a block's diagram and its look).
+**Depends on:** `../server-rendered-page/escape-html.mjs` (`escapeHtml`), `../share-row/share-row-html.mjs` (the share row), `../site-footer/site-footer-look.mjs` (the footer reading and look), `../server-rendered-page/safe-href.mjs` (`safeHref`), `../site-nav/site-nav-look.mjs` (the nav reading, look and open-and-close script), `../layer-diagram/layer-diagram.mjs` (a block's diagram and its look).
 
 **Depended on by:** `ui/show/markdown-block` `MarkdownWords` (every reading surface in the app: file previews, emails, opened records, posts), `dev/trillion-site/worker` (example.com articles, the changelog, the story page, email list pages, emails, share images and carousel slides). Tested by `test/document-page.test.mjs`.
 
