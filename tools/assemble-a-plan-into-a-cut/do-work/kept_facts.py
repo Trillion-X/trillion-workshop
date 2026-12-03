@@ -63,6 +63,28 @@ def facts_of(req, plan=None):
     return FOUND[owner]
 
 
+def run_answer(folder, step):
+    """`step`'s kept answer in the wf run folder `folder`, read as wf keeps answers (trillion-x tools/workflow-host/src/answers.rs):
+    one record per line of answers.jsonl, the last record of a step its state; a run wf has not opened since keeps answers.json"""
+    try:
+        handle = open(os.path.join(folder, 'answers.jsonl'))
+    except FileNotFoundError:
+        with open(os.path.join(folder, 'answers.json')) as before:
+            return json.load(before).get(step)
+    answer = None
+    with handle:
+        for line in handle:
+            if f'"step":{json.dumps(step)}' not in line:
+                continue
+            try:
+                record = json.loads(line)
+            except ValueError:
+                continue
+            if record.get('step') == step:
+                answer = None if record.get('removed') else record.get('answer')
+    return answer
+
+
 def chosen_format(req):
     """the format row the asking make-one-piece run chose (its format answer's chosen_format, the part after the last ':' of a
     '<database>.<table>:' prefix kept whole), or None: the run's folder is found as scratch.run_database finds it"""
@@ -73,8 +95,7 @@ def chosen_format(req):
     runs = os.environ.get('WF_RUNS_DIR') or os.path.join(os.path.expanduser('~'), '.local', 'state', 'wf', 'runs')
     for folder in sorted(glob.glob(os.path.join(runs, f'{run}*'))):
         try:
-            with open(os.path.join(folder, 'answers.json')) as f:
-                answer = (json.load(f).get('format') or {}).get('chosen_format')
+            answer = (run_answer(folder, 'format') or {}).get('chosen_format')
         except (OSError, ValueError):
             continue
         if isinstance(answer, str) and answer:

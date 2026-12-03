@@ -70,8 +70,10 @@ class KeptFacts(unittest.TestCase):
         runs = tempfile.TemporaryDirectory()
         folder = os.path.join(runs.name, '17-1-workflow_make-a-piece')
         os.makedirs(folder)
-        with open(os.path.join(folder, 'answers.json'), 'w') as f:
-            json.dump({'format': {'chosen_format': 'owner_b_for_who_runs_it.format_references:format:chosen'}}, f)
+        # As wf keeps a run's answers: one record per line, the last record of a step its state.
+        with open(os.path.join(folder, 'answers.jsonl'), 'w') as f:
+            f.write(json.dumps({'answer': {'chosen_format': 'owner_b_for_who_runs_it.format_references:format:older'}, 'step': 'format'}, separators=(',', ':')) + '\n')
+            f.write(json.dumps({'answer': {'chosen_format': 'owner_b_for_who_runs_it.format_references:format:chosen'}, 'step': 'format'}, separators=(',', ':')) + '\n')
         os.environ['WF_RUNS_DIR'] = runs.name
         req = {'owner': 'owner_b', 'files_stream': {'shell': 'their-command'}, 'made_by_run': {'run': '17-1'},
                'overlay_renderer': {'argv': ['r'], 'specs': {'cut': {'id': 1}}}}
