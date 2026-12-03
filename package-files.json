@@ -20657,32 +20657,54 @@
   }
  ],
  "tool:get-the-judges-ready": [],
+ "tool:github:ag-ui-protocol-ag-ui": [],
  "tool:github:ahujasid-mcp-for-blender": [],
+ "tool:github:arahim3-digup": [],
+ "tool:github:artbyjazi-autoclip": [],
  "tool:github:blaizzy-mlx-video": [],
  "tool:github:breakthrough-pyscenedetect": [],
+ "tool:github:coldteadotai-pr-lens": [],
+ "tool:github:copilotkit-copilotkit": [],
  "tool:github:coreyhaines31-marketingskills": [],
  "tool:github:danielgatis-rembg": [],
+ "tool:github:danyuchn-asd-ste100-skill": [],
  "tool:github:docling-project-docling": [],
  "tool:github:facebookresearch-demucs": [],
+ "tool:github:faviovazquez-showtime": [],
  "tool:github:ffmpeg-ffmpeg": [],
  "tool:github:ggml-org-whisper.cpp": [],
  "tool:github:govijr-fix-storage": [],
  "tool:github:govijr-terminal-mac": [],
  "tool:github:govijr-terminal-phone": [],
+ "tool:github:imtamiliniyan-claude-video-skills": [],
+ "tool:github:kailashsr38-ascii-magic-art": [],
+ "tool:github:kuratlielia-arc-library": [],
  "tool:github:lemomo-ai-lemo-opuscar": [],
+ "tool:github:leonxlnx-taste-skill": [],
  "tool:github:librosa-librosa": [],
  "tool:github:m-bain-whisperx": [],
  "tool:github:manimcommunity-manim": [],
+ "tool:github:mapbox-pixelmatch": [],
  "tool:github:mflux-community-mflux": [],
  "tool:github:microsoft-markitdown": [],
  "tool:github:mikf-gallery-dl": [],
+ "tool:github:muscriptor-muscriptor": [],
+ "tool:github:obsidianmd-pele": [],
  "tool:github:ocrmypdf-ocrmypdf": [],
  "tool:github:ohf-voice-piper1-gpl": [],
  "tool:github:patch-gg-pixelfx": [],
+ "tool:github:pgrundev-pgbook": [],
+ "tool:github:pgrundev-pgbot": [],
+ "tool:github:pgrundev-pggo": [],
+ "tool:github:pixel-point-toolcraft": [],
  "tool:github:pmndrs-react-three-rapier": [],
+ "tool:github:sac-y-match-cut": [],
+ "tool:github:snarktank-ralph": [],
  "tool:github:systran-faster-whisper": [],
  "tool:github:tesseract-ocr-tesseract": [],
+ "tool:github:trycua-cua": [],
  "tool:github:vincentwei1021-video-shotcraft": [],
+ "tool:github:wevm-ondine": [],
  "tool:github:xinntao-real-esrgan": [],
  "tool:github:yt-dlp-yt-dlp": [],
  "tool:github:zenbu-labs-terminal-browser": [],
@@ -33854,8 +33876,7 @@
   {
    "package": "check-a-rendered-video",
    "paths": [
-    "do-work/measure_a_cut.py",
-    "do-work/picture_detail.py"
+    "do-work/measure_a_cut.py"
    ],
    "at": "/opt/check-a-rendered-video"
   },
@@ -33893,6 +33914,13 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "check-a-rendered-video",
+   "paths": [
+    "do-work/picture_detail.py"
+   ],
+   "at": "/opt/check-a-rendered-video"
+  },
+  {
    "package": "content-media-evidence",
    "paths": [
     "do-work/content-media-work-loop.ts"
@@ -33914,7 +33942,8 @@
   },
   {
    "packages": [
-    "blake3"
+    "blake3",
+    "numpy"
    ],
    "at": "/opt/check-a-rendered-video/do-work"
   }
@@ -36542,6 +36571,49 @@
     "computer/connections/imessage.mjs"
    ],
    "at": "/opt/bring-in-new-items-from-this-computer"
+  },
+  {
+   "package": "notice-when-something-shows-up",
+   "paths": [
+    "do-work/door-call.json",
+    "do-work/kept-places.mjs",
+    "do-work/mechanisms/given-credential.mjs",
+    "do-work/mechanisms/postgres-connection.mjs",
+    "do-work/waiter-health.json",
+    "do-work/waiter-health.mjs"
+   ],
+   "at": "/opt/notice-when-something-shows-up"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
+ "tool:notice-phones-on-this-mac": [
+  {
+   "package": "notice-when-something-shows-up",
+   "paths": [
+    "do-work/tell-the-engine.mjs",
+    "do-work/emit-arrival-fact.mjs",
+    "do-work/mechanisms/usb-device-attachment.mjs"
+   ],
+   "at": "/opt/notice-when-something-shows-up"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
   },
   {
    "package": "notice-when-something-shows-up",
