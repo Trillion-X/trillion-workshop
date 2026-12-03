@@ -183,11 +183,24 @@ export function chatReplyOf(reply, model) {
   return { model: reply?.model ?? model, choices: [{ message: { role: 'assistant', content: text }, finish_reason: reply?.status === 'completed' ? 'stop' : 'length' }], ...(usage ? { usage } : {}) };
 }
 
+// A chat row whose door wants a key names the descriptor the run hands it on (DATA `key_descriptor`; the run row's `key`
+// names the held secret and that descriptor). The key is read from the descriptor only when such a row is asked, and
+// goes only in the Authorization header: never in the body, the address, an error or the answer. A row whose descriptor
+// holds nothing is passed over in words and not rested, as a model that refused the ask.
+function keyHeaders(row) {
+  if (row.key_descriptor === undefined) return {};
+  let key = '';
+  try { key = readFileSync(`/dev/fd/${row.key_descriptor}`, 'utf8').trim(); } catch { /* no such descriptor: said below */ }
+  if (!key) throw Object.assign(new Error(`${row.id} has no key on its descriptor`), { said: 'has no key to ask with' });
+  return { authorization: `Bearer ${key}` };
+}
+
 /** One chat request to a row, in the row's own wire shape; the answer is always returned in the chat shape. */
 async function askChatShape(row, body, seconds, streamed) {
   const shape = row.api_shape ?? 'chat';
   if (!shapes.has(shape)) throw Object.assign(new Error(`${row.id} has no known api_shape`), { said: `has no known wire shape (${shape})` });
-  if (shape === 'chat') return (streamed ? postStreaming : post)(row.url, body, seconds);
+  const headers = keyHeaders(row);
+  if (shape === 'chat') return (streamed ? postStreaming : post)(row.url, body, seconds, headers);
   if (streamed) throw Object.assign(new Error(`${row.id} streams no parts`), { said: 'streams no parts in this shape' });
   if (Array.isArray(body.tools)) throw Object.assign(new Error(`${row.id} takes no tool calls`), { said: 'takes no tool calls in this shape' });
   const system = body.messages.filter(message => message.role === 'system').map(message => message.content).join('\n\n');
@@ -196,7 +209,7 @@ async function askChatShape(row, body, seconds, streamed) {
     ...(system ? { instructions: system } : {}),
     input: body.messages.filter(message => message.role !== 'system').map(message => ({ role: message.role, content: message.content })),
     ...(body.max_tokens ? { max_output_tokens: body.max_tokens } : {}),
-  }, seconds);
+  }, seconds, headers);
   return chatReplyOf(reply, body.model);
 }
 

@@ -268,6 +268,10 @@
           "local_doors": [
             "codex-lb",
             {
+              "name": "claude-proxy",
+              "required": false
+            },
+            {
               "name": "local-classifier-server",
               "required": false
             },
@@ -315,7 +319,13 @@
               }
             ]
           },
-          "max_run_ms": 1800000
+          "max_run_ms": 1800000,
+          "key": [
+            {
+              "secret_name": "claude-proxy-client-key",
+              "fd": 4
+            }
+          ]
         },
         "result_selector": "$.result",
         "verify": [
@@ -581,6 +591,10 @@
             },
             {
               "name": "codex-lb",
+              "required": false
+            },
+            {
+              "name": "claude-proxy",
               "required": false
             }
           ],
@@ -873,6 +887,10 @@
             },
             {
               "name": "codex-lb",
+              "required": false
+            },
+            {
+              "name": "claude-proxy",
               "required": false
             }
           ],

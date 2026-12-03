@@ -7,8 +7,8 @@ import test from 'node:test';
 
 const settings = JSON.parse(readFileSync(new URL('../read-data/models-on-this-computer.json', import.meta.url), 'utf8'));
 const allowed = settings.allowed_local_models;
-// A row served on this computer is one whose door is a local door; codex-lb is the non-local route the answerers take.
-const local = row => row.door !== 'codex-lb';
+// A row served on this computer is one whose door is a local door; codex-lb and the Claude proxy are the non-local routes the jobs take.
+const local = row => !['codex-lb', 'claude-proxy'].includes(row.door);
 const known = new Set([...allowed.classify, ...allowed.chat, ...allowed.undecided]);
 
 test('the allowed list says why, in the person\'s own words', () => {

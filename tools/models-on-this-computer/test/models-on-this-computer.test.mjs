@@ -401,7 +401,7 @@ test('a server is named by its door: the port is the one the computer reports, a
       assert.deepEqual(row.payload.invoke.stdin, { input: { fill: { from: 'input' } }, local_ports: { fill: { from: 'computer', field: 'local_ports' } } });
     for (const row of rows.records.filter(row => row.payload.invoke?.local_doors)) {
       const doors = row.payload.invoke.local_doors;
-      assert.deepEqual(doors.filter(door => typeof door === 'string'), ['local-model-server'], 'only the model server is required');
+      assert.deepEqual(doors.filter(door => typeof door === 'string'), [row.payload.id === 'tool:ask-a-model' ? 'codex-lb' : 'local-model-server'], 'only the door the tool cannot answer without is required');
       const named = new Set(shipped.chat.concat(shipped.classify, shipped.embed).map(item => item.door).concat(shipped.server.door));
       for (const door of named) assert.ok(doors.some(entry => entry === door || entry?.name === door), `${door} is listed`);
     }
@@ -473,7 +473,7 @@ test('the codex-lb row is DATA: responses shape on its own door, and the ask-a-m
   assert.deepEqual({ door: row.door, path: row.path, api_shape: row.api_shape }, { door: 'codex-lb', path: '/v1/responses', api_shape: 'responses' });
   assert.ok(data.chat.filter(item => item.id !== row.id).every(item => item.api_shape === 'chat'));
   const ask = rows.records.find(row => row.payload.id === 'tool:ask-a-model');
-  assert.ok(ask.payload.invoke.local_doors.some(door => door.name === 'codex-lb'));
+  assert.ok(ask.payload.invoke.local_doors.includes('codex-lb'));
 });
 
 test('a job with its own system words and frame is asked with fill: its last thread lines, braces kept, other channels refused', async () => {
