@@ -33,7 +33,7 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
   const compiled = new Map();
   const written = new Map();
   // A catalog can be declared by a separate project at runtime.
-  const importsFromNpm = new Set(['zod']);
+  const importsFromNpm = new Map([['zod', null]]);
   const fixedShared = new Set(['records-source.ts', 'records.ts', 'api.ts', 'open-screen.ts', 'screen-runner.ts', 'host-channel.ts', 'store-changes.ts'].map(name =>
     join(shell, 'src/workspace', name)));
   const sources = [
@@ -108,6 +108,10 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
     const [sourcePackage, entry] = sourceOwner(source);
     if (sourcePackage !== owner) throw new Error(`${address} cannot compile files owned by ${sourcePackage}.`);
     const scope = ownFolder(sourcePackage);
+    const ownerDependencies = await realpath(join(scope, 'node_modules')).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    });
     const filePath = join(output, owner, 'show', file);
     const assets = dirname(filePath);
     const name = file.split('/').at(-1).replace(/\.(mjs|css)$/, '').replaceAll('.', '-');
@@ -118,8 +122,16 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
         const found = await lookup();
         if (found.errors.length) return undefined;
         const requested = await realpath(found.path);
-        if (pathsInside(installedDependencies, requested)) {
-          importsFromNpm.add(request.path);
+        const inSharedInstall = pathsInside(installedDependencies, requested);
+        const inOwnerInstall = ownerDependencies && pathsInside(ownerDependencies, requested);
+        if (inSharedInstall || inOwnerInstall) {
+          const prior = importsFromNpm.get(request.path);
+          if (prior && prior !== requested) {
+            // The lockfile cache can install the same package at the root and under its owner.
+            const [first, next] = await Promise.all([readFile(prior), readFile(requested)]);
+            if (!first.equals(next)) throw new Error('Browser dependency resolves to two different files: ' + request.path);
+          }
+          importsFromNpm.set(request.path, prior ?? requested);
           return '/pages/tool:ui/built/dependencies/' + packageFile(request.path);
         }
         if (noScreenImport.has(requested) && requested !== source) throw new Error('Open the other screen by address: ' + requested);
@@ -136,8 +148,9 @@ export async function buildOwnedWorkspacePages(workshop, output, buildOwnedPage)
   }
   // React packages ship CommonJS entry points. Give the shared UI owner one browser module for each public dependency.
   const vendorsAt = join(output, 'ui/show/dependencies');
-  const entryPoints = Object.fromEntries([...importsFromNpm].sort().map(name => [packageFile(name).slice(0, -4), name]));
   const react = new Set(['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime']);
+  const entryPoints = Object.fromEntries([...importsFromNpm].sort().map(([name, path]) =>
+    [packageFile(name).slice(0, -4), react.has(name) ? name : path ?? name]));
   const vendors = await build({ absWorkingDir: workshop, entryPoints, outdir: vendorsAt, bundle: true, splitting: true,
     format: 'esm', platform: 'browser', minify: true, write: false, outExtension: { '.js': '.mjs' },
     define: { 'process.env.NODE_ENV': '"production"' }, plugins: [{ name: 'react-browser-exports', setup(builder) {
