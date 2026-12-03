@@ -248,7 +248,7 @@
   "instructions": [
     "1. Keep one site_page_sets row for the site in your account's store: its origin, the database of its site_page_types rows and the database its pages read.",
     "2. Keep one site_page_types row per page type: its route pattern, an example path, the places that must link it (nav, footer, home, sitemap, llms), min_count and, for a type with many pages, count_from (the page that lists them all).",
-    "3. Run it: with the code on your computer, node do-work/check-a-sites-page-set.mjs --site NAME --store DATABASE --read-rows-with READER; from an AI without the code, through your account with {origin, rows}.",
+    "3. Run it with node do-work/check-a-sites-page-set.mjs --site NAME --store DATABASE --read-rows-with READER, or call it through your account with {origin, rows}. Use --shared-chrome (shared_chrome in a tool call) to check each public sitemap page and named example for the shared navigation, footer and button marks.",
     "4. Read missing: each line names the page type and the page or place that lacks it. Fix the site or its rows, then run it again until it passes."
   ],
   "worked_examples": [

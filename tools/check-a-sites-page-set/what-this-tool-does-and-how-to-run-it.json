@@ -90,6 +90,10 @@
           ],
           "additionalProperties": false,
           "properties": {
+            "shared_chrome": {
+              "type": "boolean",
+              "description": "Also check shared navigation, footer and button marks in the site's public sitemap pages and named examples."
+            },
             "origin": {
               "type": "string",
               "pattern": "^https://[^/]+/?$"

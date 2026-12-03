@@ -22,6 +22,8 @@ test('a route pattern matches one path part per part, and * every link', () => {
   assert.equal(linksNeeded(row({ route_pattern: '/compare/<a>', min_count: 130 }), 133), 133);
   assert.equal(linksNeeded(row({ route_pattern: '*', min_count: 13 }), null), 13);
   assert.deepEqual(placesOf(page(['/n'], ['/f'], ['/b'])), { nav: ['/n'], footer: ['/f'], home: ['/b'] });
+  const marked = '<header><a href="/other">Other</a></header><header data-site-nav><a href="/nav">Nav</a></header><footer data-site-footer><a href="/foot">Footer</a></footer><footer><a href="/caption">Caption</a></footer>';
+  assert.deepEqual(placesOf(marked, true), { nav: ['/nav'], footer: ['/foot'], home: ['/other', '/caption'] });
 });
 
 const comparisons = ['/compare/a', '/compare/b', '/compare/c'];
@@ -47,6 +49,45 @@ const read = async (path) => SITE[path] ?? { status: 404, type: 'text/html', tex
 
 test('the check names each missing page, footer link and sitemap entry, counting from the rows\' own list page', async () => {
   assert.deepEqual(await missingFromPageSet({ rows: ROWS, origin: ORIGIN, read }), MISSING);
+});
+
+test('shared chrome checks every unique local sitemap page and live example as real HTML elements', async () => {
+  const shared = '<header data-site-nav="">Site</header><footer data-site-footer>Site</footer>';
+  const html = (text) => ({ status: 200, type: 'text/html; charset=utf-8', text });
+  const pages = new Map([
+    ['/', html(`${shared}<a class="cta" data-button-face="primary" href="/join">Join</a>`)],
+    ['/confirm', html(`${shared}<button type="button" aria-controls="detail">Show</button>`)],
+    ['/articles/one', html(`<!-- ${shared} --><script>const frame = '${shared}';</script><header>Story</header><footer>Legacy</footer><a href='/join' class='doc-button'>Join</a><button type='submit' aria-label='Send > now'>Send</button>`)],
+    ['/articles/two', html(`<header data-site-nav>Site</header>${shared}`)],
+    ['/moved', { status: 308, type: '', text: '' }],
+    ['/plain.txt', { status: 200, type: 'text/plain', text: '' }],
+  ]);
+  const sitemap = ['/articles/one', '/articles/one?x=1', '/articles/two', '/moved', '/plain.txt'].map((path) => `<loc>${ORIGIN}${path}</loc>`).join('');
+  pages.set('/sitemap.xml', { status: 200, type: 'application/xml', text: `${sitemap}<loc>https://elsewhere.example/article</loc>` });
+  const reads = [];
+  const read = async (path) => {
+    reads.push(path);
+    return pages.get(path);
+  };
+  const rows = [row({ page_type: 'confirm', route_pattern: '/confirm', example_path: '/confirm' })];
+  assert.deepEqual(await missingFromPageSet({ rows, origin: ORIGIN, read, sharedChrome: true }), [
+    '/articles/one: expected one shared site navigation; found 0.',
+    '/articles/one: expected one shared site footer; found 0.',
+    '/articles/one: a "/join" has no shared button face.',
+    '/articles/one: button "Send > now" has no shared button face.',
+    '/articles/two: expected one shared site navigation; found 2.',
+    '/moved: sitemap page answers 308, not 200.',
+  ]);
+  assert.deepEqual(reads, ['/confirm', '/', '/sitemap.xml', '/articles/one', '/articles/two', '/moved', '/plain.txt']);
+});
+
+test('a site that requests shared chrome coverage cannot pass with an unavailable sitemap', async () => {
+  const read = async (path) => path === '/'
+    ? { status: 200, type: 'text/html', text: '<header data-site-nav></header><footer data-site-footer></footer>' }
+    : { status: 503, type: 'text/plain', text: '' };
+  assert.deepEqual(await missingFromPageSet({ rows: [], origin: ORIGIN, read, sharedChrome: true }), [
+    '/sitemap.xml: shared chrome coverage could not read the public page list (503).',
+  ]);
 });
 
 test('a site is checked from its rows alone: its site_page_sets row names the origin and the database of its page types', async () => {
