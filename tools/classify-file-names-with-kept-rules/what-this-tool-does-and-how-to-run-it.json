@@ -86,7 +86,6 @@
                   "version": "3.12.16",
                   "blake3": "3e1c73bcd22f93f0ba3b0f54d176cc1a44998e82800576df0fc6b01da99d674d",
                   "executable": "bin/python3.12",
-                  "executable_blake3": "0a1dc6266d9ed1178a7a4729cf28f2c2fd854c5b8937781c0933fa74729f7afa",
                   "checked_against": "https://api.github.com/repos/astral-sh/python-build-standalone/releases/tags/20261110"
                 }
               }
