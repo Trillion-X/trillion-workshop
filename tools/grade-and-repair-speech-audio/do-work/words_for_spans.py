@@ -11,11 +11,13 @@ WORDS.json (DATA):
            read_budget_bytes?, caller?, keep_sound?, videos_at_once?}: the one owner that hears an owner's recordings through
            the Files stream's sound-only file and keeps their segments with their words
   pad      seconds of words kept either side of a span (default 0.5)
+  names_from  the databases whose things rows name the recordings (facts.files_name), in order (default: the databases of keep);
+           a piece's recordings can belong to more than one owner while their transcripts are kept in one
 
 A span that already has words keeps them. The recordings with no kept words are heard by the batch in one run (each recording
 once, through its sound only), then read again from the rows; a recording that still has no words stops the run by name.
-The Files name the batch is given is the recording's own name from the owner's things rows (facts.files_name); a recording
-with no such row stops the run by name. Prints one JSON line: spans, filled from rows, recordings heard, Files bytes read.
+The Files name the batch is given is the recording's own name from the things rows of names_from (facts.files_name); a
+recording with no such row stops the run by name. Prints one JSON line: spans, filled from rows, recordings heard, Files bytes read.
 Why (Dec 2 2026): word times for a long piece's 16 kept ranges were heard range by range from byte-range cuts and took 24 min,
 while every recording had been heard before and only the words had not been kept.
 """
@@ -33,10 +35,10 @@ import kept_words  # noqa: E402
 import measured_facts  # noqa: E402  (put on the path by kept_words)
 
 
-def files_names(identities, keep, sql):
-    """{identity: its Files name} from each owner database's things rows (facts.files_name), first owner that has one"""
+def files_names(identities, databases, sql):
+    """{identity: its Files name} from each database's things rows (facts.files_name), the first that has one"""
     out = {}
-    for database in keep:
+    for database in databases:
         want = sorted(set(identities) - set(out))
         if not want:
             break
@@ -62,7 +64,7 @@ def owner_of(identities, keep, sql):
 
 def hear(identities, words, keep):
     """one run of the transcription batch for these recordings; its answer (counts, files_bytes_read, seconds)"""
-    names = files_names(identities, keep, words["sql"])
+    names = files_names(identities, words.get("names_from") or list(keep), words["sql"])
     unnamed = [i for i in identities if i not in names]
     if unnamed:
         raise SystemExit("these recordings have no Files name in their owner's things rows, so they cannot be heard:\n  " + "\n  ".join(unnamed))
