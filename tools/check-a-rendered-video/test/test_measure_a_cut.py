@@ -440,3 +440,51 @@ class SpanPictureFlat(SpanPicture):
         self.assertTrue(any('flat' in x for x in first['outside']), first)
         self.assertTrue(any('washed out' in x for x in first['outside']), first)
         self.assertTrue(any('lifted blacks' in x for x in first['outside']), first)
+
+
+class RoomJoin(unittest.TestCase):
+    """room_join on a made-up cut: 1.75 s of quiet room noise, then 1.75 s of noise four times as loud (12 dB), the join at 1.75 s"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.folder = Path(cls.tmp.name)
+        cls.cut = cls.folder / 'cut.mp4'
+        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=gray:s=1080x1920:r=30:d=3.5',
+                        '-f', 'lavfi', '-i', 'anoisesrc=a=0.002:d=1.75:c=white:seed=1[a];anoisesrc=a=0.008:d=1.75:c=white:seed=2[b];[a][b]concat=n=2:v=0:a=1',
+                        '-shortest', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-b:a', '256k', str(cls.cut)], check=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def request(self, check, timeline):
+        req = self.folder / 'request.json'
+        req.write_text(json.dumps({'cut': str(self.cut), 'timeline': timeline, 'rows': ROWS, 'checks': [check]}))
+        return req
+
+    def test_a_room_that_steps_12_db_at_the_join_reads_12_db_and_names_the_join(self):
+        timeline = [{'seg': 0, 'kind': 'a', 'text': 'alpha', 'start': 0.0, 'dur': 1.75}, {'seg': 1, 'kind': 'b', 'text': 'bravo', 'start': 1.75, 'dur': 1.75}]
+        check = {'id': 'room-join', 'measure': 'room_join', 'at_most': 3, 'reach_s': 0.5, 'room_tone': {'margin_db': 30}}
+        code, r = run(self.request(check, timeline), self.folder / 'w1')
+        c = r['checks'][0]
+        self.assertEqual(code, 0)
+        self.assertAlmostEqual(c['value'], 12.0, delta=1.5)
+        self.assertFalse(c['passed'])
+        self.assertEqual(c['detail']['joins'][0][0], 1)
+        self.assertIn('across the join of segment 1', c['where'][0]['what'])
+
+    def test_a_steady_room_passes_and_a_join_with_no_quiet_to_read_is_listed_not_measured(self):
+        steady = [{'seg': 0, 'kind': 'a', 'text': 'alpha', 'start': 0.0, 'dur': 0.9}, {'seg': 1, 'kind': 'b', 'text': 'bravo', 'start': 0.9, 'dur': 0.8}]
+        check = {'id': 'room-join', 'measure': 'room_join', 'at_most': 3, 'reach_s': 0.5, 'room_tone': {'margin_db': 30}}
+        code, r = run(self.request(check, steady), self.folder / 'w2')
+        self.assertTrue(r['checks'][0]['passed'], r['checks'][0])
+        self.assertLess(r['checks'][0]['value'], 1.0)
+        none = run(self.request(dict(check, min_quiet_s=9), steady), self.folder / 'w3')[1]['checks'][0]
+        self.assertIsNone(none['value'])
+        self.assertIn('not enough quiet', json.dumps(none['detail']['joins']))
+
+    def test_room_join_needs_the_timeline(self):
+        check = {'id': 'room-join', 'measure': 'room_join', 'at_most': 3}
+        code, r = run(self.request(check, None), self.folder / 'w4')
+        self.assertIn('timeline', json.dumps(r['checks'][0]))

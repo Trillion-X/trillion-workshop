@@ -49,6 +49,10 @@ Measures (the field each reads):
                        percentile_without_words (default 10) of every level. The levels are averaged over smooth_s (default
                        0.05 s) first, so a room's flicker does not split a pause. A below_db on a breath check is refused. by "words": the fallback, labelled so in
                        detail.by: the pause between the last word of one segment and the first of the next, from the timer's edges
+  room_join            the biggest drop or rise in the room's own level across a join of timeline segments: at each join, the middle
+                       (median) level of the cut's quiet frames (under its room tone plus margin, as breath_s reads it) in the reach_s
+                       (default 0.5 s) before the join against the same after it; value is the largest difference in dB over the joins
+                       measured (a join with fewer than min_quiet_s, default 0.05, of quiet on a side is listed, not measured)
   longest_pause_s      the longest stretch without a word: the lead-in, each pause between words, and the tail; detail.at is
                        where the longest is
   (every failed check carries where: [{what, start_s, end_s}], the places its measure found, else the whole cut)
@@ -149,6 +153,7 @@ FIELDS = {
     'loudness_lufs': ((), ()), 'true_peak_db': ((), ()), 'loudness_range_lu': ((), ()), 'frame_gaps': ((), ()), 'longest_pause_s': ((), ()),
     'longest_silence_s': (('below_db',), ('min_s',)),
     'breath_s': ((), ('by', 'room_tone', 'smooth_s', 'min_s', 'reach_s')),
+    'room_join': ((), ('reach_s', 'room_tone', 'min_quiet_s')),
     'words_vs_script': ((), ('per_word', 'tics')),
     'overlay_seconds': ((), ('types', 'follows_speech')),
     'caption_sync': ((), ('tolerance_s',)),
@@ -774,6 +779,27 @@ def measure(c, cut, ctx):
         gaps = [[round(a, 3), round(b - a, 4)] for a, b in zip(times, times[1:]) if b - a > 1.5 / fps]
         return len(gaps), {'gaps': gaps[:40], 'frames': len(times), 'frames_held': round(cut.probe()['duration_s'] * fps),
                            'why': 'a step between picture times longer than 1.5 frames is a dropped frame, wherever it is in the cut'}
+    if kind == 'room_join':
+        tl = ctx['timeline']
+        if not tl:
+            raise Refused('room_join needs the timeline')
+        reach, need = c.get('reach_s', 0.5), c.get('min_quiet_s', 0.05)
+        below, tone = room_tone(cut, c)
+        lv = cut.levels()
+        middle = lambda xs: sorted(xs)[len(xs) // 2]
+        joins = []
+        for i, s in enumerate(tl[1:], 1):
+            at = s['start']
+            before = [db for t, db in lv if at - reach <= t < at and db <= below]
+            after = [db for t, db in lv if at <= t < at + reach and db <= below]
+            if len(before) * LEVEL_FRAME_S < need or len(after) * LEVEL_FRAME_S < need:
+                joins.append([s.get('seg', i), None, None, 'not enough quiet to read the room on ' + ('either side' if not before and not after else 'the earlier side' if len(before) * LEVEL_FRAME_S < need else 'the later side')])
+                continue
+            joins.append([s.get('seg', i), round(abs(middle(before) - middle(after)), 2), [round(max(0.0, at - reach), 3), round(at + reach, 3)], round(middle(before), 2), round(middle(after), 2)])
+        measured = [j[1] for j in joins if j[1] is not None]
+        return (max(measured) if measured else None), {
+            'joins': joins, 'below_db': below, 'room_tone': tone, 'reach_s': reach,
+            'how': 'at each join, the middle level of the quiet frames in reach_s before it against the same after it'}
     if kind == 'breath_s' and c.get('by', 'sound') == 'sound':
         tl = ctx['timeline']
         if not tl:
@@ -1151,6 +1177,11 @@ def places_of(kind, detail):
         if kind == 'longest_silence_s' and detail.get('runs'):
             a, d = max(detail['runs'], key=lambda r: r[1])
             return [(f'a silence of {d} s', a, round(a + d, 3))]
+        if kind == 'room_join':
+            spans = [j for j in detail.get('joins', []) if j[1] is not None]
+            if spans:
+                j = max(spans, key=lambda j: j[1])
+                return [(f'the room level steps {j[1]} dB across the join of segment {j[0]}', j[2][0], j[2][1])]
         if kind == 'breath_s':
             spans = [g for g in detail.get('gaps', []) if len(g) > 2 and g[2]]
             if spans:
