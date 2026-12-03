@@ -25,6 +25,12 @@ Choose the Screen Look in the host and load its module once as a shared part. A 
 
 Open a saved screen by its own address when checking its look. The boot module supplied by `partsFor` must link the shared look even when the screen opens on its own. In the browser, check that the displayed text computes to `SF Pro Text` with the default Screen Look and that the shared module is fetched once when two screens are on one page.
 
+In a Node host, `acceptCustomScreen` receives the tool ID, path, maker and
+SHA-256 digest. Return true only for the file the project owner approved.
+The approved page opens directly and its script can handle local input.
+The response gives it a separate browser origin, so it cannot use the
+host application's browser storage or read its cookies with JavaScript.
+
 A direct tool address can be the first page a visitor opens. Open that address when no arrangement is present.
 
 The native host links the optional `screens` feature. It uses the same card
@@ -32,7 +38,7 @@ declaration and serves addresses on the local listener. For a saved spec in
 that host, add `boot` to its `invoke.pages.screens` entry and name a browser
 module relative to that tool’s declared page folder.
 
-Edit this source copy in `trillion-rust`. The Workshop publication workflow uses the projection named in `tools/published-tools.json` to write and check the Workshop copy. Project copies update through their registry receipts.
+Edit this source copy in `trillion-rust`. The Workshop publication workflow uses the projection named in `tools/published-tools.json` to write and check the Workshop copy. Project copies update through their registry receipts. Keep the approval next to the host that uses it so a project copy can set its own policy.
 
 The screen tool’s card serves `show/load-screen.mjs` at `/pages/tool:screens/load-screen.mjs`. The file is the shared browser loader. An app can link it at that address from any tool’s boot module.
 
@@ -50,9 +56,13 @@ allows that one loopback CSS address, with the same script and account rules.
 Composing another maker’s code alongside signed-in screens requires a separate
 admission path for its actions.
 
+When changing reviewed HTML, approve the new file digest before testing its page address. The prior digest only approves the previous bytes.
+
 The host can pass shared CSS as `sharedStyles: [{ tool, address }]` to `loadScreen`.
 Use the stylesheet owner's `/pages/tool:<name>/...` address. The loader waits for
 the sheet before mounting and reuses a global sheet already applied by the window.
+
+Keep a stable page address when rebuilding an entry. Change the owning tool’s card if the entry moves.
 
 A browser entry exports `mount(element, { answer, action })`. The host supplies
 the initial answer and the function that handles requests from this screen.
