@@ -11,7 +11,7 @@
 //
 //   echo '{"url": "...", "rubrics": [...], "providers": [...], "remember_file": "..."}' | node on-this-computer/ask-the-design-judges.mjs
 //   prints one JSON line: { said, url, findings: [{ rubric, width, says, state, decided_by, answer?, confidence? }],
-//   verdicts: [...every asked state...], calibration: [{ rubric, decided_by, correct, of }], not_read: [{ rubric, width, why }], refused: [{ rubric, why }] }
+//   verdicts: [...every asked state...], calibration: [{ rubric, decided_by, correct, of }], not_applicable: [{ rubric, width, why }], not_read: [{ rubric, width, why }], refused: [{ rubric, why }] }
 //
 // Non-negotiable invariants
 //   1. Every question, state wording, selector, width, comparison and passing answer is the rubric's DATA; this file
@@ -21,7 +21,8 @@
 //      a question is asked of a small model only for what cannot be measured (motion feel, whether an accent is meant).
 //   2. A rubric whose judge (or whose comparison) did not get every one of its known cases right gives no verdict: it is listed under refused with the
 //      reason, never as a pass.
-//   3. A reading that cannot be made (no element the selectors name is shown) is listed under not_read, never as a pass.
+//   3. An optional rule applies only when all of the component selectors in its applies_when_present list are shown.
+//      If the rule applies, a reading that cannot be made is listed under not_read, never as a pass.
 //   4. The page is only read. The hover reader moves a pointer over the page; nothing is clicked, typed or sent.
 //   5. However the run ends, the browser ends with it (tools/headless-browser/devtools.mjs).
 //
@@ -45,10 +46,21 @@ const IN_PAGE = String.raw`
   const shown = element => { const box = element.getBoundingClientRect(); const style = getComputedStyle(element); return box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && style.display !== 'none' && Number(style.opacity) > 0; };
   const box = element => { const b = element.getBoundingClientRect(); return { left: Math.round(b.left), right: Math.round(b.right), width: Math.round(b.width), top: Math.round(b.top + scrollY), height: Math.round(b.height), middle_x: Math.round(b.left + b.width / 2), middle_y: Math.round(b.top + b.height / 2) }; };
   const firstShown = selectors => { for (const selector of selectors) for (const element of document.querySelectorAll(selector)) if (shown(element)) return element; return null; };
-  const allShown = selectors => selectors.flatMap(selector => [...document.querySelectorAll(selector)]).filter(shown);
+  const allShown = selectors => [...new Set(selectors.flatMap(selector => [...document.querySelectorAll(selector)]))].filter(shown);
   const words = element => (element.innerText || element.textContent || '').trim().replace(/\s+/g, ' ');
 `;
 const inPage = (body, args) => `(() => { ${IN_PAGE} const args = ${JSON.stringify(args)}; ${body} })()`;
+
+// A rule may use the presence of its component containers to apply to optional sections across page types.
+// Keep those conditions independent of the actual reading selectors: a missing heading in a present section is unknown.
+async function missingContext(page, rule) {
+  const selectors = rule.applies_when_present;
+  if (selectors === undefined) return [];
+  if (!Array.isArray(selectors) || !selectors.length || selectors.some(selector => typeof selector !== 'string' || !selector.trim())) {
+    throw new Error('applies_when_present must be a non-empty list of CSS selectors');
+  }
+  return evaluate(page, inPage('return args.filter(selector => !firstShown([selector]));', selectors));
+}
 
 // Each reader answers a list of readings ({ values } fills the rubric's state template) or [] with why nothing was read.
 const READERS = {
@@ -166,9 +178,11 @@ const READERS = {
     await page.send('CSS.enable');
     const { root } = await page.send('DOM.getDocument', { depth: -1 });
     const readings = [];
+    const seen = new Set();
     for (const selector of reads.controls) {
       const { nodeIds } = await page.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector });
-      for (const nodeId of nodeIds.slice(0, reads.most)) {
+      for (const nodeId of nodeIds.filter(id => !seen.has(id)).slice(0, reads.most)) {
+        seen.add(nodeId);
         const look = async () => {
           const { object } = await page.send('DOM.resolveNode', { nodeId });
           const { result } = await page.send('Runtime.callFunctionOn', { objectId: object.objectId, returnByValue: true, functionDeclaration: `function () { const b = this.getBoundingClientRect(); if (!b.width || !b.height) return null; const s = getComputedStyle(this); const seen = colour => !/^(transparent|rgba\\(.*,\\s*0\\))$/.test(colour); return { text: (this.innerText || this.getAttribute('aria-label') || '').trim().replace(/\\s+/g, ' ').slice(0, 40), outline: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0 && seen(s.outlineColor) ? s.outlineStyle + ' ' + s.outlineWidth + ' ' + s.outlineColor : 'none', shadow: s.boxShadow }; }` });
@@ -221,7 +235,7 @@ export async function askTheDesignJudges({ url, rubrics, providers, widths, reme
   if (!Array.isArray(rubrics) || !rubrics.length) throw new Error('rubrics is required: the grade_rule rows (their facts) to ask');
   if (!Array.isArray(widths) || !widths.length) throw new Error('widths is required: [{ id, width, height }], the window sizes to read the page at');
   const remember = rememberedIn(rememberFile);
-  const report = { url, findings: [], verdicts: [], calibration: [], not_read: [], refused: [] };
+  const report = { url, findings: [], verdicts: [], calibration: [], not_applicable: [], not_read: [], refused: [] };
   const refused = new Set();
   const calibrated = new Set();
   for (const width of widths) {
@@ -244,7 +258,17 @@ export async function askTheDesignJudges({ url, rubrics, providers, widths, reme
           calibrated.add(rubric.id);
         }
         let read;
-        try { read = await reader(page, rubric.reads, width); } catch (error) { report.not_read.push({ rubric: rubric.id, width: width.id, why: String(error?.message ?? error).slice(0, 200) }); continue; }
+        try {
+          const missing = await missingContext(page, rubric);
+          if (missing.length) {
+            report.not_applicable.push({ rubric: rubric.id, width: width.id, why: `no shown component for ${missing.join(', ')}` });
+            continue;
+          }
+          read = await reader(page, rubric.reads, width);
+        } catch (error) {
+          report.not_read.push({ rubric: rubric.id, width: width.id, why: String(error?.message ?? error).slice(0, 200) });
+          continue;
+        }
         if (!read.readings.length) { report.not_read.push({ rubric: rubric.id, width: width.id, why: read.why }); continue; }
         // A judge answers one short concept; a reading the rubric does not ask about (reads.ask_only_when names
         // the values it must have, like { count: 1 }) is never sent to it.

@@ -629,7 +629,7 @@
        "items": {
         "type": "object"
        },
-       "description": "The facts of the person's grade_rule rows: id, reads {kind, ...}, state, says, widths?, calibration, and fails_when (measured) or question, answer_shape and accept_when_answer_in (model)"
+       "description": "The facts of the person's grade_rule rows: id, reads {kind, ...}, state, says, widths?, applies_when_present? (all given component selectors must be shown), calibration, and fails_when (measured) or question, answer_shape and accept_when_answer_in (model)"
       },
       "providers": {
        "type": "array",
@@ -668,6 +668,10 @@
       },
       "calibration": {
        "type": "array"
+      },
+      "not_applicable": {
+       "type": "array",
+       "description": "Optional component context absent at a width. No judgment was made."
       },
       "not_read": {
        "type": "array"

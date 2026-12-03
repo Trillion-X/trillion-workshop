@@ -39,10 +39,10 @@ const RULES = [
     state: '{count}: {links}', says: 'lone centred {links}',
     fails_when: [{ value: 'count', op: 'eq', than: 1 }, { value: 'first_share', op: 'gt', than: 34 }, { value: 'first_share', op: 'lt', than: 66 }],
     calibration: [{ values: { count: 1, first_share: 50 }, expect: true }, { values: { count: 1, first_share: 10 }, expect: false }] },
-  { id: 'size', reads: { kind: 'controls', controls: ['main a', 'main button'] }, state: '{text} {width}x{height}', says: '{text} too small',
+  { id: 'size', reads: { kind: 'controls', controls: ['main a', 'main button', '.body a'] }, state: '{text} {width}x{height}', says: '{text} too small',
     fails_when: [{ value: 'smaller', op: 'lt', than: 24 }],
     calibration: [{ values: { smaller: 8 }, expect: true }, { values: { smaller: 44 }, expect: false }] },
-  { id: 'ring', reads: { kind: 'focus-ring', controls: ['main button'], most: 5 }, state: '{text} {ring}', says: '{text} has no ring',
+  { id: 'ring', reads: { kind: 'focus-ring', controls: ['main button', 'button'], most: 5 }, state: '{text} {ring}', says: '{text} has no ring',
     fails_when: [{ value: 'ring', op: 'eq', than: 'none' }],
     calibration: [{ values: { ring: 'none' }, expect: true }, { values: { ring: 'shown' }, expect: false }] },
 ];
@@ -62,8 +62,9 @@ test('each measured defect on the broken page is a finding, and the kept page ha
   const broken = await judged('/broken', RULES);
   assert.deepEqual([...new Set(broken.findings.map(finding => finding.rule ?? finding.rubric))].sort(), ['body', 'colour', 'nav', 'ring', 'size']);
   const small = broken.findings.filter(finding => finding.rubric === 'size').map(finding => finding.state);
-  assert.ok(small.some(state => state.startsWith('Show one')), 'the 8 px control is a finding');
+  assert.equal(small.filter(state => state.startsWith('Show one')).length, 1, 'the 8 px control is one finding despite overlapping selectors');
   assert.ok(!small.some(state => state.startsWith('serve lesson')), 'the link inside a sentence is exempt');
+  assert.equal(broken.findings.filter(finding => finding.rubric === 'ring').length, 1, 'the focus defect is one finding despite overlapping selectors');
   assert.ok(broken.calibration.every(score => score.passed && score.correct === score.of));
   const kept = await judged('/kept', RULES);
   assert.deepEqual(kept.findings, []);
@@ -76,6 +77,21 @@ test('a comparison that gets a known case wrong is refused, never a pass', { tim
   assert.deepEqual(report.findings, []);
   assert.equal(report.refused[0].rubric, 'body');
   assert.match(report.refused[0].why, /2 of 2 known cases wrong/);
+});
+
+test('optional components establish when a rule applies without passing a missing reading', { timeout: 120000 }, async () => {
+  const rule = RULES[0];
+  const report = await judged('/broken', [
+    { ...rule, id: 'optional-and-present', applies_when_present: ['.hero', '.body'] },
+    { ...rule, id: 'optional-and-absent', applies_when_present: ['.hero', '.optional-panel'] },
+    { ...rule, id: 'present-without-a-reading', applies_when_present: ['.hero', '.body'],
+      reads: { ...rule.reads, boxes: { ...rule.reads.boxes, body: ['.missing-heading'] } } },
+    { ...rule, id: 'invalid-applicability', applies_when_present: '[' },
+  ]);
+  assert.deepEqual(report.findings.map(entry => entry.rubric), ['optional-and-present']);
+  assert.deepEqual(report.verdicts.map(entry => entry.rubric), ['optional-and-present']);
+  assert.deepEqual(report.not_applicable.map(entry => entry.rubric), ['optional-and-absent']);
+  assert.deepEqual(report.not_read.map(entry => entry.rubric), ['present-without-a-reading', 'invalid-applicability']);
 });
 
 test('a model rule with no model on offer is refused, never a pass', { timeout: 120000 }, async () => {
