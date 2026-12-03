@@ -11,7 +11,9 @@
 //   node read-new-comments.mjs SOURCES_JSON CLI COMPUTER [SINCE_ISO]
 //   SOURCES_JSON: [{ id, platform: "Reddit" | "YouTube", endpoint, query, max_cost_usd? }]. A YouTube source names a
 //   video (query.url) or a channel's newest videos (endpoint of a channel-videos list, with comments_per_video): for a
-//   channel the program reads its newest videos, then each video's newest comments. CLI: the command the person
+//   channel the program reads its newest videos, then each video's newest comments. A source with `composio`
+//   ({account_id, user_id, channel_id, pages?}) reads a channel's public comment threads through tool:run-a-composio-action
+//   (do-work/composio-youtube-comments.mjs), for a channel the treg catalog does not list. CLI: the command the person
 //   installed (it runs run-a-tool). COMPUTER: the computer whose vault holds the endpoint's key. SINCE_ISO: drop
 //   anything older (default: 30 days ago).
 //   Prints {"items": [...], "read": [{source, count, error?}], "seconds"}.
@@ -22,15 +24,20 @@
 //   3. Words are kept exactly as given; a comment written by the channel itself (author_is_creator) is marked, not kept
 //      out, so the caller decides.
 import { execFile } from 'node:child_process';
+import { readComposioChannelComments } from './composio-youtube-comments.mjs';
+import { limiter } from './run-with-a-limit.mjs';
 
-const LIMIT_MS = 120_000;
+// One ask gets 45 s and at most 8 are in flight, so one slow source or a busy door never holds the rest: a source that
+// runs out its time box is reported in `read` with that reason and every other source is still answered.
+const LIMIT_MS = 45_000;
+const inFlight = limiter(8);
 const [, , sourcesText, cli, computer, sinceText] = process.argv;
 const since = Date.parse(sinceText || '') || Date.now() - 30 * 86400_000;
 const started = Date.now();
 
 function call(endpoint, query, maxCost = 0.05) {
   const input = JSON.stringify({ endpoint, method: 'GET', query, max_cost_usd: maxCost });
-  return new Promise(resolve => {
+  return inFlight(() => new Promise(resolve => {
     execFile(cli, ['run-a-tool', 'tool:call-a-treg-endpoint', input, '--pin', computer], { timeout: LIMIT_MS, maxBuffer: 64 << 20 }, (error, stdout) => {
       const at = String(stdout || '').indexOf('{');
       let answer = null;
@@ -39,7 +46,7 @@ function call(endpoint, query, maxCost = 0.05) {
       if (answer.error) return resolve({ error: String(answer.error).slice(0, 300) });
       resolve({ result: answer.result ?? {} });
     });
-  });
+  }), LIMIT_MS + 5_000, endpoint);
 }
 
 const iso = value => {
@@ -61,7 +68,24 @@ const fromYouTube = (source, result, videoUrl) => (result.comments ?? []).map(c 
   author_is_creator: Boolean(c.author?.isCreator), adult: false, place: videoUrl,
 }));
 
+function askComposio(input) {
+  return inFlight(() => new Promise((resolve, reject) => {
+    execFile(cli, ['run-a-tool', 'tool:run-a-composio-action', JSON.stringify(input), '--pin', computer], { timeout: LIMIT_MS, maxBuffer: 64 << 20 }, (error, stdout) => {
+      const at = String(stdout || '').indexOf('{');
+      let answer = null;
+      try { answer = JSON.parse(String(stdout).slice(at)); } catch { /* no JSON */ }
+      if (!answer) return reject(new Error(error ? String(error.message).slice(0, 200) : 'no JSON answer'));
+      if (answer.error) return reject(new Error(String(answer.error).slice(0, 300)));
+      resolve(answer.result ?? {});
+    });
+  }), LIMIT_MS + 5_000, 'the Composio read').then(answer => {
+    if (answer && answer.error && Object.keys(answer).length === 1) throw new Error(answer.error);
+    return answer;
+  });
+}
+
 async function readSource(source) {
+  if (source.composio) return readComposioChannelComments(source, askComposio);
   if (source.platform === 'Reddit') {
     const answer = await call(source.endpoint, source.query, source.max_cost_usd);
     return answer.error ? { error: answer.error } : { items: fromReddit(source, answer.result) };
