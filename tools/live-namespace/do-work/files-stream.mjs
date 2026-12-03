@@ -485,6 +485,10 @@ export function needOf(words, list = proxies) {
   return null;
 }
 
+/** Whether a kept copy was made with `kind`'s settings now (make-proxies.mjs makes one with other settings again). */
+export const sameSettings = (value, kind) => value.height === kind.height && value.group_seconds === kind.group_seconds && value.crf === kind.crf
+  && value.preset === kind.preset;
+
 /** The smallest copy that meets a need, or null (the original): a reader of colour is always served the original. */
 export function kindFor(need, list = proxies) {
   if (!need || need.colour) return null;
@@ -578,7 +582,9 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       record.proxies.set(kind.name, read.call('read_file_results', { identity: record.identity, kind: 'proxy-' + kind.name }).then(answer => {
         const found = answer?.results ?? answer;
         const value = Array.isArray(found) ? found[0]?.value : found?.value;
-        if (!value?.identity) {
+        // No copy yet, or one made with other settings than its kind's now (a reader would judge from what proxies.json no longer
+        // says): the original, and the copy made (again) by the backfill. A recording no taller than the copy is its own copy.
+        if (!value?.identity || (!value.no_taller_than_the_copy && !sameSettings(value, kind))) {
           mkdirSync(proxiesAt, { recursive: true });
           appendFileSync(join(proxiesAt, 'wanted.jsonl'), JSON.stringify({ identity: record.identity, kind: kind.name, caller: who,
             at: new Date().toISOString() }) + '\n');

@@ -24,8 +24,9 @@ test('each reader is served the smallest copy that meets its need, and colour an
   assert.equal(kindFor(needOf(words('min_height=300')))?.name, '540p');
   assert.equal(kindFor(needOf(words('min_height=300&colour=1'))), null);
   assert.equal(needOf(words('caller=x')), null, 'a reader that states no need reads the original');
-  assert.equal(groupFrames(120, proxies.kinds[0]), 24, 'the group is seconds of the original frame rate');
-  assert.equal(groupFrames(59.94, proxies.kinds[0]), 12);
+  assert.equal(groupFrames(119.88, proxies.kinds[0]), 4, 'the group is seconds of the original frame rate');
+  assert.equal(groupFrames(59.94, proxies.kinds[0]), 2);
+  assert.equal(groupFrames(29.97, proxies.kinds[0]), 1);
 });
 
 function files(byIdentity, results) {
@@ -46,7 +47,9 @@ function files(byIdentity, results) {
 test('a kept copy is served under the original address to a reader it meets; faces get the original; a miss is noted', async () => {
   const original = Buffer.alloc(300000, 7), copy = Buffer.alloc(20000, 9), other = Buffer.alloc(50000, 3);
   const [o, c, x] = [original, copy, other].map(identityOf);
-  const results = new Map([[o + ' proxy-540p', { identity: c, height: 540 }]]);
+  const kind = proxies.kinds[0];
+  const now = { height: kind.height, group_seconds: kind.group_seconds, crf: kind.crf, preset: kind.preset };
+  const results = new Map([[o + ' proxy-540p', { identity: c, ...now }]]);
   const folder = mkdtempSync(join(tmpdir(), 'proxies-'));
   const asked = [];
   const { server, route } = streamServer({ identities: [o, x], read: files(new Map([[o, original], [c, copy], [x, other]]), results),
@@ -69,6 +72,20 @@ test('a kept copy is served under the original address to a reader it meets; fac
     assert.equal((await miss.arrayBuffer()).byteLength, other.length);
     assert.deepEqual(wantedOf(folder), [{ identity: x, kind: '540p' }]);
     assert.deepEqual(asked, [folder]);
+    // A copy made with other settings than its kind's now is not served: the original, and the copy noted to be made again.
+    results.set(x + ' proxy-540p', { identity: c, ...now, group_seconds: 0.2 });
+    const { server: second, route: again } = streamServer({ identities: [x], read: files(new Map([[x, other], [c, copy]]), results),
+      waitSeconds: 5, proxy_folder: folder, backfill: at => asked.push(at) });
+    await new Promise(resolve => second.listen(0, '127.0.0.1', resolve));
+    try {
+      const stale = await fetch('http://127.0.0.1:' + second.address().port + again + x + '?for=ties');
+      assert.equal(stale.headers.get('x-files-served'), 'original');
+      await stale.arrayBuffer();
+      assert.equal(asked.length, 2);
+    } finally {
+      second.closeAllConnections();
+      second.close();
+    }
   } finally {
     server.closeAllConnections();
     server.close();
@@ -111,14 +128,19 @@ test('a copy keeps the original frame rate, a key frame every group_seconds of i
     assert.ok(answer.read_bytes >= source.length && answer.read_bytes <= source.length + 64 * 1024, `read ${answer.read_bytes} of ${source.length}`);
     const value = results.get(identity + ' proxy-540p');
     assert.equal(value.identity, identityOf(kept));
-    assert.deepEqual([value.height, value.fps, value.group_frames], [540, 60, 12]);
+    assert.deepEqual([value.height, value.fps, value.group_frames, value.crf], [540, 60, 2, proxies.kinds[0].crf]);
     const probe = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=height,avg_frame_rate:packet=flags',
       '-of', 'json', join(folder, 'kept.mp4')]);
     const facts = JSON.parse(probe.stdout);
     assert.equal(facts.streams[0].height, 540);
     assert.equal(facts.streams[0].avg_frame_rate, '60/1');
     const keys = facts.packets.map((packet, at) => packet.flags.startsWith('K') ? at : -1).filter(at => at >= 0);
-    assert.deepEqual(keys.slice(0, 4), [0, 12, 24, 36], 'a key frame every 0.2 s of 60 fps');
+    assert.deepEqual(keys.slice(0, 4), [0, 2, 4, 6], 'a key frame every 0.034 s of 60 fps');
     // Made once: asked again, nothing is read.
     assert.equal((await makeProxy({ identity, read: files(new Map([[identity, source]]), results), folder })).read_bytes, 0);
+    // A copy kept with other settings (the kind changed since) is made again.
+    results.set(identity + ' proxy-540p', { ...value, group_seconds: 0.2 });
+    const again = await makeProxy({ identity, read: files(new Map([[identity, source]]), results), folder,
+      keepFile: async path => { const bytes = readFileSync(path); return { identity: identityOf(bytes), name: '/2026-12-01/IMG_0001.540p.mp4', bytes: bytes.length }; } });
+    assert.ok(again.read_bytes >= source.length && results.get(identity + ' proxy-540p').group_seconds === proxies.kinds[0].group_seconds);
   });

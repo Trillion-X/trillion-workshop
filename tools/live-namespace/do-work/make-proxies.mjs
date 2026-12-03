@@ -28,7 +28,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rena
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { proxies, proxyFolder, streamServer } from './files-stream.mjs';
+import { proxies, proxyFolder, sameSettings, streamServer } from './files-stream.mjs';
 
 const run = promisify(execFile);
 
@@ -38,6 +38,7 @@ export const dayOf = name => /^\/(\d{4}-\d{2}-\d{2})\//.exec(name ?? '')?.[1] ??
 export const stemOf = name => (String(name ?? '').split('/').at(-1) || 'recording').replace(/\.[^.]*$/, '');
 /** Frames of one group: the original's frame rate times the kind's seconds, at least 1. */
 export const groupFrames = (fps, kind) => Math.max(1, Math.round(fps * kind.group_seconds));
+export { sameSettings };
 const rateOf = text => { const [a, b] = String(text ?? '0/1').split('/').map(Number); return b ? a / b : a || 0; };
 const valueOf = answer => { const found = answer?.results ?? answer; return Array.isArray(found) ? found[0]?.value ?? null : found?.value ?? null; };
 
@@ -74,7 +75,8 @@ export async function makeProxy({ identity, kind = proxies.kinds[0], read, folde
   ffmpeg = 'ffmpeg', ffprobe = 'ffprobe' }) {
   const resultKind = 'proxy-' + kind.name;
   const kept = valueOf(await read.call('read_file_results', { identity, kind: resultKind }).catch(() => null));
-  if (kept?.identity) return { value: kept, read_bytes: 0, already: true };
+  // A copy made with the kind's settings now is kept; one made with others (proxies.json changed since) is made again.
+  if (kept?.identity && (kept.no_taller_than_the_copy || sameSettings(kept, kind))) return { value: kept, read_bytes: 0, already: true };
   let readBytes = 0;
   const counted = Object.assign(async (...args) => { readBytes += args[2] ?? 0; return read(...args); }, read);
   const { server, route } = streamServer({ identities: [identity], read: counted, caller: 'make-proxies', backfill: () => {} });
@@ -101,7 +103,8 @@ export async function makeProxy({ identity, kind = proxies.kinds[0], read, folde
       const shape = JSON.parse((await run(ffprobe, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
         '-of', 'json', out])).stdout).streams?.[0] ?? {};
       value = { identity: keptFile.identity, name: keptFile.name, bytes: keptFile.bytes, height: shape.height, width: shape.width, fps,
-        group_seconds: kind.group_seconds, group_frames: groupFrames(fps, kind), made_by: 'tool:live-namespace make-proxies.mjs' };
+        group_seconds: kind.group_seconds, group_frames: groupFrames(fps, kind), crf: kind.crf, preset: kind.preset,
+        made_by: 'tool:live-namespace make-proxies.mjs' };
       try { unlinkSync(out); } catch {}
     }
     await read.call('record_file_results', { results: [{ identity, kind: resultKind, value, produced_by: 'tool:live-namespace make-proxies' }] });
