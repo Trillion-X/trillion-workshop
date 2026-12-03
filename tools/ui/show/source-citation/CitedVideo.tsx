@@ -3,26 +3,24 @@
 // PURPOSE
 //   A cited stretch of a video, wherever words cite one (an article's sources and its sentences, a chat answer): a link
 //   that, when the pointer rests on it, it is focused or it is tapped, opens a card beside it with the video's picture and
-//   a play button. What plays is decided by the host's answer, never here: anyone may watch a short preview from the
-//   cited second; when the preview ends the picture blurs, stops, and the card offers what the host says comes next (sign
-//   in or make an account; for a signed-in person without access, the plans that include the video). A person the host
-//   says may watch gets the whole video, playing in the card. This is the live form of SourceCitation (its SSR form, the
+//   a play button. What plays is decided by the host's answer, never here: a person the host says may watch gets the whole
+//   video, playing in the card; anyone else sees the picture locked (blurred, no play button) with what the host says comes
+//   next (sign in or make an account; for a signed-in person without access, the plans that include the video). This is the live form of SourceCitation (its SSR form, the
 //   15-second clip card of Sep 24 2026, is SourceCitation.tsx); both draw the same .source-citation classes.
 //
 // NON-NEGOTIABLE INVARIANTS
 //   1. Access is the host's: the card asks `answer_path?passage=<id>` (same origin, the person's cookie) and draws only what
-//      the answer holds. A full video address is only ever in an answer for a person the host has let watch it; this part
-//      never builds or guesses one.
-//   2. The preview length is the answer's `preview_seconds` (the host reads it from its own settings row), never a number
-//      written here. The lock is drawn when the player's time passes start + preview_seconds, when the player says it
-//      ended, or, failing both, that many seconds (plus the answer's slack) after it started playing.
+//      the answer holds. A video address is only ever in an answer for a person the host has let watch it; this part never
+//      builds or guesses one.
+//   2. An embed plays only for access 'full'. A 'preview' answer is drawn locked from the start and never puts an embed in
+//      a frame: a video host's id opens the whole video on its own site, whatever the embed's end says (Dec 3 2026).
 //   3. Every word the card shows comes from the answer's `words` or the caller's props; nothing about a site, a person or a
 //      product is written here.
 //   4. Nothing is fetched until the card is first opened; the answer is fetched once per link.
 //   5. Pure presentation otherwise: Button and Text from ui, classes from SOURCE_CITATION_CSS; no inline style.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useId, useRef, useState } from 'react';
 import { Button } from '../button/Button.tsx';
 import { Text } from '../text/Text.tsx';
 
@@ -38,8 +36,8 @@ export type CitedVideoWords = {
 /** The host's answer for one cited passage. */
 export type CitedVideoAnswer = {
   title: string; course?: string; excerpt?: string; start_s: number; still?: string | null;
-  access: 'full' | 'preview'; preview_seconds: number; slack_seconds?: number;
-  /** A player address (an embed) that plays from start_s. */
+  access: 'full' | 'preview'; preview_seconds: number;
+  /** A player address (an embed) that plays from start_s; given only with access 'full'. */
   embed?: string | null;
   sign_in?: string | null; sign_up?: string | null; plans?: CitedVideoPlan[]; words: CitedVideoWords;
 };
@@ -62,70 +60,30 @@ export type CitedVideoProps = {
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
-// The embedded player reports its state and time by postMessage once it is asked to listen (the iframe API's own messages).
-function usePlayerTime(frame: React.RefObject<HTMLIFrameElement | null>, onTime: (seconds: number) => void, onState: (state: number) => void) {
-  useEffect(() => {
-    const listen = () => frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*');
-    const take = (event: MessageEvent) => {
-      if (!frame.current || event.source !== frame.current.contentWindow || typeof event.data !== 'string') return;
-      let data: { info?: { currentTime?: number; playerState?: number } } | null = null;
-      try { data = JSON.parse(event.data); } catch { return; }
-      if (typeof data?.info?.currentTime === 'number') onTime(data.info.currentTime);
-      if (typeof data?.info?.playerState === 'number') onState(data.info.playerState);
-    };
-    window.addEventListener('message', take);
-    const node = frame.current;
-    node?.addEventListener('load', listen);
-    const again = window.setInterval(listen, 1000);
-    return () => { window.removeEventListener('message', take); node?.removeEventListener('load', listen); window.clearInterval(again); };
-  }, [frame, onTime, onState]);
-}
-
-function Player({ answer, onLocked }: { answer: CitedVideoAnswer; onLocked: () => void }) {
-  const frame = useRef<HTMLIFrameElement | null>(null);
-  const [locked, setLocked] = useState(false);
-  const timer = useRef<number | null>(null);
-  const preview = answer.access === 'preview';
-  const lock = useCallback(() => {
-    if (!preview) return;
-    frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), '*');
-    setLocked(true);
-    onLocked();
-  }, [preview, onLocked]);
-  const onTime = useCallback((seconds: number) => { if (preview && seconds >= answer.start_s + answer.preview_seconds) lock(); }, [preview, answer.start_s, answer.preview_seconds, lock]);
-  const onState = useCallback((state: number) => {
-    if (!preview) return;
-    if (state === 0) lock();
-    if (state === 1 && timer.current === null) timer.current = window.setTimeout(lock, (answer.preview_seconds + (answer.slack_seconds ?? 3)) * 1000);
-  }, [lock, preview, answer.preview_seconds, answer.slack_seconds]);
-  usePlayerTime(frame, onTime, onState);
-  useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, []);
-  const origin = typeof window === 'undefined' ? '' : window.location.origin;
+// The whole video, for a person the host lets watch it: the answer's embed, playing in the card from start_s.
+function Player({ answer }: { answer: CitedVideoAnswer & { embed: string } }) {
   return (
-    <Text as="span" className={`source-citation__player${locked ? ' source-citation__player--locked' : ''}`} data-locked={locked ? 'true' : undefined}>
-      {answer.embed ? (
-        <iframe ref={frame} className="source-citation__frame" title={answer.title}
-          src={`${answer.embed}${answer.embed.includes('?') ? '&' : '?'}autoplay=1&enablejsapi=1&playsinline=1&origin=${encodeURIComponent(origin)}`}
-          allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen={!preview} />
-      ) : null}
+    <Text as="span" className="source-citation__player">
+      <iframe className="source-citation__frame" title={answer.title}
+        src={`${answer.embed}${answer.embed.includes('?') ? '&' : '?'}autoplay=1&playsinline=1`}
+        allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
     </Text>
   );
 }
 
-/** The card's inside once the answer is here: the picture and play, the player, and after a preview what comes next. */
+/** The card's inside once the answer is here: the picture and play (or the picture locked), the player, and what comes next. */
 function Panel({ answer }: { answer: CitedVideoAnswer }) {
   const [playing, setPlaying] = useState(false);
-  const [locked, setLocked] = useState(false);
-  const onLocked = useCallback(() => setLocked(true), []);
   const { words } = answer;
-  const playable = Boolean(answer.embed);
+  const embed = answer.access === 'full' && answer.embed ? answer.embed : null;
+  const locked = answer.access !== 'full';
   return (
     <>
-      {playing && playable ? <Player answer={answer} onLocked={onLocked} /> : (
-        <Text as="span" className="source-citation__still">
+      {playing && embed ? <Player answer={{ ...answer, embed }} /> : (
+        <Text as="span" className={`source-citation__still${locked ? ' source-citation__still--locked' : ''}`} data-locked={locked ? 'true' : undefined}>
           {answer.still ? <Text as="img" className="source-citation__thumbnail" src={answer.still} alt="" loading="lazy" /> : null}
           <Text as="span" className="source-citation__time">{clock(answer.start_s)}</Text>
-          {playable ? (
+          {embed ? (
             <Button className="source-citation__play" variant="primary" size="md" radius="full" onClick={() => setPlaying(true)} aria-label={`${words.play}: ${answer.title}`}>
               {words.play}
             </Button>
@@ -153,7 +111,7 @@ function Panel({ answer }: { answer: CitedVideoAnswer }) {
           ) : null}
         </Text>
       ) : (
-        <Text as="span" className="source-citation__preview-note">{answer.access === 'full' ? words.full_note : words.preview_note}</Text>
+        <Text as="span" className="source-citation__preview-note">{words.full_note}</Text>
       )}
       {answer.course ? <Text as="span" className="source-citation__label">{answer.course}</Text> : null}
       <Text as="strong" className="source-citation__title">{answer.title}</Text>
@@ -219,9 +177,9 @@ export const SOURCE_CITATION_CSS = `
 .source-citation__thumbnail { display: block; width: 100%; height: 100%; object-fit: cover; }
 .source-citation__time { position: absolute; right: 8px; bottom: 8px; padding: 1px 6px; border-radius: 6px; background: rgba(0,0,0,.78); color: #fff; font-size: .72rem; font-variant-numeric: tabular-nums; }
 .source-citation__play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.source-citation__still--locked .source-citation__thumbnail { filter: blur(14px) brightness(.7); }
 .source-citation__player { position: relative; display: block; width: 100%; aspect-ratio: 16/9; overflow: hidden; border-radius: 10px; background: #111; }
-.source-citation__frame, .source-citation__preview { display: block; width: 100%; height: 100%; border: 0; transition: filter .4s ease; }
-.source-citation__player--locked .source-citation__frame, .source-citation__player--locked .source-citation__preview { filter: blur(14px) brightness(.7); pointer-events: none; }
+.source-citation__frame { display: block; width: 100%; height: 100%; border: 0; }
 .source-citation__locked { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 10px; background: color-mix(in srgb, var(--accent-primary) 8%, white); }
 .source-citation__locked-title { font-size: .98rem; }
 .source-citation__actions, .source-citation__plans { display: flex; flex-wrap: wrap; gap: 8px; }
