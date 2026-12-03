@@ -614,7 +614,7 @@ def measure(job):
             for failure in clips_pool.map(lambda clip: measure_clip(side, index, refused, clip), job[side]):
                 pass
 
-    if job.get("text_in_picture") and job.get("picture_index"):
+    if job.get("text_in_picture") and (job.get("picture_index") or (job["text_in_picture"].get("reader") == "words")):
         # how much readable text each reference's pictures show, from the kept picture vectors (no Files bytes):
         # a mirrored partner turns it backwards, so match ranks it below an equally good partner without text
         import text_in_picture
@@ -623,9 +623,22 @@ def measure(job):
         known = {c["identity"]: have[(c["identity"], "text_in_picture", "", tfp)] for c in refs
                  if (c["identity"], "text_in_picture", "", tfp) in have}
         missing = [c["identity"] for c in refs if c["identity"] not in known]
-        if missing:
-            for identity, value in text_in_picture.scores(text_in_picture.vectors(job["picture_index"], missing),
-                                                          job["text_in_picture"]).items():
+        missing_scores = {}
+        # never at the cost of the measured rows: a reference whose text was not read stays unknown, and why is said
+        try:
+            if missing and text_in_picture.reads_words(job["text_in_picture"]):
+                by_id = {c["identity"]: c for c in refs}
+                missing_scores, unread = text_in_picture.words_of(
+                    job["text_in_picture"], job["work"],
+                    [(i, ensure_media(job, by_id[i]), by_id[i].get("seconds")) for i in missing])
+                counts["text_unread"] = len(unread)
+            elif missing:
+                missing_scores = text_in_picture.scores(text_in_picture.vectors(job["picture_index"], missing),
+                                                        job["text_in_picture"])
+        except Exception as error:   # noqa: BLE001 -- an optional fact never costs the rows measured above
+            counts["text_not_read"] = f"{type(error).__name__}: {str(error)[:300]}"
+        if missing_scores:
+            for identity, value in missing_scores.items():
                 new.append(row(identity, "text_in_picture", "", tfp, value))
                 known[identity] = value
         for c in refs:

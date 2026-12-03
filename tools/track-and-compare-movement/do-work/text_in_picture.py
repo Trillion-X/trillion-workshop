@@ -36,9 +36,78 @@ def prompts_of(rule):
 def fingerprint(rule=None):
     sys.path.insert(0, HERE)
     import measured_facts
+    if reads_words(rule):
+        return measured_facts.fingerprint({"reader": "vision-accurate", "reader_code": code_hash(),
+                                           "frame": (rule or {}).get("frame", "middle"),
+                                           "least_letters": least_letters(rule), "least_confidence": least_confidence(rule)})
     text, no_text = prompts_of(rule)
     return measured_facts.fingerprint({"model": MODEL, "pretrained": PRETRAINED, "text": text, "no_text": no_text,
                                        "vectors": "picture-meaning"})
+
+
+# ---- reading the words (job.text_in_picture.reader "words"): the computer's own text recognition on one frame ----
+# The picture vectors rank the plain cases only (Dec 2 2026: 10 of 10 top scores showed sponsor boards, and so did most
+# of the middle band they ranked below 0.0); reading the words finds the text itself and how big its letters are.
+
+def reads_words(rule):
+    return (rule or {}).get("reader") == "words"
+
+
+def least_letters(rule):
+    return int((rule or {}).get("least_letters", 3))
+
+
+def least_confidence(rule):
+    return float((rule or {}).get("least_confidence", 0.5))
+
+
+def code_hash():
+    import hashlib
+    with open(os.path.join(HERE, "read_text.swift"), "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()[:16]
+
+
+def reader(work):
+    """The compiled reader in the work folder, built once from read_text.swift."""
+    out = os.path.join(work, f"read-text-{code_hash()}")
+    if not os.path.exists(out):
+        built = subprocess.run(["swiftc", "-O", os.path.join(HERE, "read_text.swift"), "-o", out + ".part"],
+                               capture_output=True, text=True)
+        if built.returncode:
+            raise RuntimeError(f"read_text.swift: {built.stderr.strip()[-300:]}")
+        os.replace(out + ".part", out)
+    return out
+
+
+def words_of(rule, work, recordings):
+    """{identity: value} for [(identity, source, seconds)]: one frame (the middle) of each recording read for words.
+    value: {"score": the tallest kept word's letter height as a share of the frame height (0 when none), "words": the
+    kept words (at least least_letters letters, at least least_confidence sure), "frame_s"}. A recording whose frame
+    cannot be read gets no value (unknown, never text-free) and is named in the second answer with why."""
+    run = reader(work)
+    frames = os.path.join(work, "text-frames")
+    os.makedirs(frames, exist_ok=True)
+    out, unread = {}, []
+    for identity, source, seconds in recordings:
+        at = round(float(seconds or 0) / 2, 3)
+        frame = os.path.join(frames, identity[3:19] + ".png")
+        got = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-ss", str(at), "-i", source, "-frames:v", "1",
+                              "-y", frame], capture_output=True, text=True)
+        if got.returncode or not os.path.exists(frame):
+            unread.append({"identity": identity, "why": f"no frame at {at} s: {got.stderr.strip()[-200:]}"})
+            continue
+        read = subprocess.run([run, frame], capture_output=True, text=True)
+        answer = json.loads(read.stdout.strip().splitlines()[-1]) if read.stdout.strip() else {"error": read.stderr}
+        if "error" in answer:
+            unread.append({"identity": identity, "why": str(answer["error"])[-200:]})
+            os.remove(frame)
+            continue
+        kept = [{"text": w["text"], "confidence": round(float(w["confidence"]), 2), "height": round(float(w["height"]), 4)}
+                for w in answer.get("words", [])
+                if sum(ch.isalpha() for ch in w["text"]) >= least_letters(rule) and float(w["confidence"]) >= least_confidence(rule)]
+        out[identity] = {"score": max((w["height"] for w in kept), default=0.0), "words": kept, "frame_s": at}
+        os.remove(frame)
+    return out, unread
 
 
 def vectors(index, identities):
@@ -86,16 +155,23 @@ def main():
     ap.add_argument("--job", required=True)
     ap.add_argument("--identities", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--stream-base", help="words reader: the Files stream's base address (BASE + identity is the recording)")
     a = ap.parse_args()
     job = json.load(open(a.job))
     identities = json.load(open(a.identities))
     rule = job.get("text_in_picture")
     fp = fingerprint(rule)
-    rows = [{"identity": i, "fact": "text_in_picture", "part": "", "fingerprint": fp, "value": v}
-            for i, v in scores(vectors(job["picture_index"], identities), rule).items()]
+    unread = []
+    if reads_words(rule):
+        seconds = {c["identity"]: c.get("seconds") for side in ("targets", "references") for c in job.get(side, [])}
+        found, unread = words_of(rule, job["work"], [(i, a.stream_base + i, seconds.get(i)) for i in identities])
+    else:
+        found = scores(vectors(job["picture_index"], identities), rule)
+    rows = [{"identity": i, "fact": "text_in_picture", "part": "", "fingerprint": fp, "value": v} for i, v in found.items()]
     with open(a.out, "w") as f:
         json.dump(rows, f, indent=1)
-    print(json.dumps({"result": {"rows": len(rows), "without_vectors": len(identities) - len(rows), "fingerprint": fp}}))
+    print(json.dumps({"result": {"rows": len(rows), "unknown": len(identities) - len(rows), "unread": unread,
+                                 "fingerprint": fp}}))
 
 
 if __name__ == "__main__":

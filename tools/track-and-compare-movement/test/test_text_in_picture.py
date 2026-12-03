@@ -61,6 +61,7 @@ class MeasureKeepsTextRows(unittest.TestCase):
             case.job["picture_index"] = {"sql": ["x"], "credential_name": "c"}
             fake = types.ModuleType("text_in_picture")
             fake.fingerprint = lambda rule=None: "1f:tfp"
+            fake.reads_words = lambda rule: False
             fake.vectors = lambda index, ids: {i: [[1.0]] for i in ids}
             fake.scores = lambda by, rule=None: {i: {"score": 0.01, "vectors": 1} for i in by}
             saved = sys.modules.get("text_in_picture")
@@ -80,5 +81,63 @@ class MeasureKeepsTextRows(unittest.TestCase):
             case.tearDown()
 
 
+class WordsAreRead(unittest.TestCase):
+    def setUp(self):
+        sys.path.insert(0, HERE)
+        import test_measure_stage as t
+        self.t = t
+        self.case = t.MeasureStage("test_each_window_is_measured_once_with_its_camera_reading_and_contact")
+        self.case.setUp()
+        self.case.job["text_in_picture"] = {"reader": "words", "above": 0.03}
+        self.saved = sys.modules.get("text_in_picture")
+
+    def tearDown(self):
+        if self.saved is not None:
+            sys.modules["text_in_picture"] = self.saved
+        else:
+            sys.modules.pop("text_in_picture", None)
+        self.case.tearDown()
+
+    def fake(self, words_of):
+        fake = types.ModuleType("text_in_picture")
+        fake.fingerprint = lambda rule=None: "1f:words"
+        fake.reads_words = lambda rule: True
+        fake.words_of = words_of
+        sys.modules["text_in_picture"] = fake
+
+    def test_a_reference_read_for_words_gets_its_row(self):
+        self.fake(lambda rule, work, recs: ({i: {"score": 0.06, "words": [{"text": "LACOSTE"}]} for i, _, _ in recs}, []))
+        got = m.measure(self.case.job)
+        rows = [r for r in self.case.written if r["fact"] == "text_in_picture"]
+        self.assertEqual([(r["identity"], r["value"]["score"]) for r in rows], [(self.t.R["identity"], 0.06)])
+        self.assertEqual(got.get("text_unread"), 0)
+
+    def test_a_failure_reading_words_never_costs_the_measured_rows(self):
+        def broken(rule, work, recs):
+            raise RuntimeError("the reader would not build")
+        self.fake(broken)
+        got = m.measure(self.case.job)
+        self.assertIn("would not build", got["text_not_read"])
+        self.assertEqual(sorted(r["fact"] for r in self.case.written), ["recording", "recording", "swing", "swing"])
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(__import__("shutil").which("swiftc") and __import__("shutil").which("ffmpeg"), "needs swiftc and ffmpeg")
+class TheRealReader(unittest.TestCase):
+    def test_a_board_is_read_and_a_plain_picture_has_no_words(self):
+        import subprocess
+        import text_in_picture as tp
+        work = tempfile.mkdtemp()
+        board, plain = os.path.join(work, "board.mp4"), os.path.join(work, "plain.mp4")
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=green:s=640x360:d=2", "-vf",
+                        "drawtext=text='SPONSOR BOARD':fontsize=60:fontcolor=white:x=60:y=140", "-y", board], check=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=green:s=640x360:d=2", "-y", plain], check=True)
+        found, unread = tp.words_of({"reader": "words"}, work, [("1f:" + "a" * 64, board, 2), ("1f:" + "b" * 64, plain, 2),
+                                                                 ("1f:" + "c" * 64, os.path.join(work, "gone.mp4"), 2)])
+        self.assertIn("SPONSOR", " ".join(w["text"] for w in found["1f:" + "a" * 64]["words"]).upper())
+        self.assertGreater(found["1f:" + "a" * 64]["score"], 0.1)
+        self.assertEqual(found["1f:" + "b" * 64]["score"], 0.0)
+        self.assertEqual([u["identity"] for u in unread], ["1f:" + "c" * 64])   # unknown, never text-free
