@@ -38,9 +38,11 @@
     "third_party_github_release_downloads": [
       {
         "repository": "yt-dlp/yt-dlp",
-        "reason": "The yt-dlp project publishes the macOS build (yt-dlp_macos.zip) and its release checksums at this upstream; the comment readers pin that build.",
+        "reason": "The yt-dlp project publishes the macOS universal and Linux builds and their release checksums at this upstream. The channel and captions reader pins those builds.",
         "urls": [
           "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS",
+          "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux.zip",
+          "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux_aarch64.zip",
           "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_macos.zip"
         ]
       }
