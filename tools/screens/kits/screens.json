@@ -7,7 +7,7 @@
   "instructions": [
     "1. Save index.html in the invoices tool’s show folder.",
     "2. Set invoke.pages.package to invoices and invoke.pages.folder to show on the invoices tool’s card.",
-    "3. Open /pages/tool:invoices/index.html on the app’s listener. Link shared modules by their owning tools’ addresses."
+    "3. Open /pages/tool:invoices/index.html directly on the app’s listener. Check that it opens before arranging it with other screens. Link shared modules by their owning tools’ addresses."
   ],
   "worked_examples": [
     {

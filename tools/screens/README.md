@@ -38,7 +38,7 @@ declaration and serves addresses on the local listener. For a saved spec in
 that host, add `boot` to its `invoke.pages.screens` entry and name a browser
 module relative to that tool’s declared page folder.
 
-Edit this source copy in `trillion-rust`. The Workshop publication workflow uses the projection named in `tools/published-tools.json` to write and check the Workshop copy. Project copies update through their registry receipts. Keep the approval next to the host that uses it so a project copy can set its own policy.
+Edit the source copy. The publication workflow uses the source repository's `tools/published-tools.json` to project changes and queue only the changed files. The receiving repository's landing receipt tells when the copy reaches main. The optional Rust library that serves those files on the Mac stays with its native host in `tools/screens/crates/local`. Project copies update through their registry receipts. Keep the approval next to the host that uses it so a project copy can set its own policy.
 
 The screen tool’s card serves `show/load-screen.mjs` at `/pages/tool:screens/load-screen.mjs`. The file is the shared browser loader. An app can link it at that address from any tool’s boot module.
 
@@ -62,7 +62,7 @@ The host can pass shared CSS as `sharedStyles: [{ tool, address }]` to `loadScre
 Use the stylesheet owner's `/pages/tool:<name>/...` address. The loader waits for
 the sheet before mounting and reuses a global sheet already applied by the window.
 
-Keep a stable page address when rebuilding an entry. Change the owning tool’s card if the entry moves.
+Keep a stable page address when rebuilding an entry. Open the owner’s page URL directly and verify the response before opening it in an arrangement. Change the owning tool’s card if the entry moves.
 
 A browser entry exports `mount(element, { answer, action })`. The host supplies
 the initial answer and the function that handles requests from this screen.
