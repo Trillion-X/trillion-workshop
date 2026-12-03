@@ -1,0 +1,34 @@
+{
+  "drafted_from": "tool:github:vincentwei1021-video-shotcraft's row in tools/tools-from-github/what-this-tool-does-and-how-to-run-it.json (job, run, get_it, needs) and its sources row in sources.json; the command is the row's own run line with synthetic input filled in. What it prints or writes is read from the repository's own README; the folder test test/index-github-tools.test.mjs only checks the row, never runs video-shotcraft.",
+  "start_here": "Say to your AI: \"Use video-shotcraft on my computer: make a product promo or animated explainer as an editable Remotion project, with 124 shot recipes, cuts synced to the music beat and sound design, with a small note-taking app.\" It reads the row, installs video-shotcraft if it is missing, runs it and shows you what it made.",
+  "lists": [],
+  "no_lists_because": "It keeps no list: video-shotcraft is a program that runs on the person's own computer and works on what it is handed there.",
+  "workflows": [],
+  "tools": [
+    "tool:github:vincentwei1021-video-shotcraft"
+  ],
+  "instructions": [
+    "1. Say to your AI: \"Use video-shotcraft on my computer: make a product promo or animated explainer as an editable Remotion project, with 124 shot recipes, cuts synced to the music beat and sound design, with a small note-taking app.\" It reads the row with do_one_thing_in_my_account at @tools, method tools:list, input {tool: \"tool:github:vincentwei1021-video-shotcraft\"}.",
+    "2. It checks that git, Claude Code, Node.js and npm, uv for beat analysis are on your computer, and if video-shotcraft is missing it runs the get_it steps: git clone https://github.com/Vincentwei1021/video-shotcraft.git ; cd video-shotcraft ; ln -s \"$(pwd)\" ~/.claude/skills/video-shotcraft.",
+    "3. It runs the row's command: claude -p \"Use video-shotcraft to make a promo for a small note-taking app\"",
+    "4. Read what it shows you and open the result. The site you asked through runs none of this; it all happens on your own computer."
+  ],
+  "worked_examples": [
+    {
+      "title": "video-shotcraft: a small note-taking app",
+      "ask": "Use video-shotcraft on my computer: make a product promo or animated explainer as an editable Remotion project, with 124 shot recipes, cuts synced to the music beat and sound design, with a small note-taking app.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:github:vincentwei1021-video-shotcraft"
+          }
+        }
+      },
+      "given": "Read from tools/tools-from-github/what-this-tool-does-and-how-to-run-it.json: tool:github:vincentwei1021-video-shotcraft runs on your computer, so after tools:list the AI runs, in the folder it got video-shotcraft in, the command line: claude -p \"Use video-shotcraft to make a promo for a small note-taking app\"",
+      "hands_back": "Claude Code builds a Remotion project, renders it to MP4 and shows the path. Remotion has its own licence: free for individuals and small teams, a paid licence for larger companies."
+    }
+  ]
+}

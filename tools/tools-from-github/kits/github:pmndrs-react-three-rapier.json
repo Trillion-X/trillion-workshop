@@ -1,0 +1,34 @@
+{
+  "drafted_from": "tool:github:pmndrs-react-three-rapier's row in tools/tools-from-github/what-this-tool-does-and-how-to-run-it.json (job, run, get_it, needs) and its sources row in sources.json; the command is the row's own run line with synthetic input filled in. What it prints or writes is read from the repository's own README; the folder test test/index-github-tools.test.mjs only checks the row, never runs react-three-rapier.",
+  "start_here": "Say to your AI: \"Use react-three-rapier on my computer: add physics (falling, colliding, bouncing bodies) to a 3D scene made with React and three.js, with a scene with a falling torus.\" It reads the row, installs react-three-rapier if it is missing, runs it and shows you what it made.",
+  "lists": [],
+  "no_lists_because": "It keeps no list: react-three-rapier is a program that runs on the person's own computer and works on what it is handed there.",
+  "workflows": [],
+  "tools": [
+    "tool:github:pmndrs-react-three-rapier"
+  ],
+  "instructions": [
+    "1. Say to your AI: \"Use react-three-rapier on my computer: add physics (falling, colliding, bouncing bodies) to a 3D scene made with React and three.js, with a scene with a falling torus.\" It reads the row with do_one_thing_in_my_account at @tools, method tools:list, input {tool: \"tool:github:pmndrs-react-three-rapier\"}.",
+    "2. It checks that node, a React Three Fiber project are on your computer, and if react-three-rapier is missing it runs the get_it steps: git clone https://github.com/pmndrs/react-three-rapier.git ; npm install @react-three/rapier.",
+    "3. It runs the row's command: npm install @react-three/rapier",
+    "4. Read what it shows you and open the result. The site you asked through runs none of this; it all happens on your own computer."
+  ],
+  "worked_examples": [
+    {
+      "title": "react-three-rapier: a scene with a falling torus",
+      "ask": "Use react-three-rapier on my computer: add physics (falling, colliding, bouncing bodies) to a 3D scene made with React and three.js, with a scene with a falling torus.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:github:pmndrs-react-three-rapier"
+          }
+        }
+      },
+      "given": "Read from tools/tools-from-github/what-this-tool-does-and-how-to-run-it.json: tool:github:pmndrs-react-three-rapier runs on your computer, so after tools:list the AI runs, in the folder it got react-three-rapier in, the command line: npm install @react-three/rapier",
+      "hands_back": "npm adds @react-three/rapier to the project's package.json. The project's own components then use Physics, RigidBody and CuboidCollider from it, and the 3D scene's bodies fall and collide."
+    }
+  ]
+}

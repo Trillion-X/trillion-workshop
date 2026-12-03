@@ -60,9 +60,9 @@
      "repository": "https://github.com/ggml-org/whisper.cpp",
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for ggml-org/whisper.cpp",
-     "read_on": "2026-11-19",
-     "stars": 55301,
-     "last_pushed_at": "2026-11-18T15:00:01Z",
+     "read_on": "2026-12-03",
+     "stars": 55807,
+     "last_pushed_at": "2026-12-01T06:11:25Z",
      "default_branch": "master",
      "readme_quote": "./build/bin/whisper-cli -m models/ggml-base.en.bin -f samples/jfk.wav"
     }
@@ -120,9 +120,9 @@
      "repository": "https://github.com/m-bain/whisperX",
      "licence_spdx": "BSD-2-Clause",
      "licence_read_from": "GitHub's licence field for m-bain/whisperX",
-     "read_on": "2026-11-19",
-     "stars": 25466,
-     "last_pushed_at": "2026-11-12T17:34:05Z",
+     "read_on": "2026-12-03",
+     "stars": 26432,
+     "last_pushed_at": "2026-11-21T12:32:21Z",
      "default_branch": "main",
      "readme_quote": "whisperx path/to/audio.wav --compute_type int8 --device cpu"
     }
@@ -179,9 +179,9 @@
      "repository": "https://github.com/SYSTRAN/faster-whisper",
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for SYSTRAN/faster-whisper",
-     "read_on": "2026-11-19",
-     "stars": 26855,
-     "last_pushed_at": "2026-11-12T09:05:56Z",
+     "read_on": "2026-12-03",
+     "stars": 27190,
+     "last_pushed_at": "2026-11-25T18:03:50Z",
      "default_branch": "master",
      "readme_quote": "model = WhisperModel(model_size, device=\"cpu\", compute_type=\"int8\")"
     }
@@ -238,9 +238,9 @@
      "repository": "https://github.com/danielgatis/rembg",
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for danielgatis/rembg",
-     "read_on": "2026-11-19",
-     "stars": 25567,
-     "last_pushed_at": "2026-11-06T01:18:29Z",
+     "read_on": "2026-12-03",
+     "stars": 25902,
+     "last_pushed_at": "2026-11-24T13:54:32Z",
      "default_branch": "main",
      "readme_quote": "rembg i path/to/input.png path/to/output.png"
     }
@@ -298,9 +298,9 @@
      "repository": "https://github.com/yt-dlp/yt-dlp",
      "licence_spdx": "Unlicense",
      "licence_read_from": "GitHub's licence field for yt-dlp/yt-dlp",
-     "read_on": "2026-11-19",
-     "stars": 208955,
-     "last_pushed_at": "2026-11-17T16:08:48Z",
+     "read_on": "2026-12-03",
+     "stars": 212454,
+     "last_pushed_at": "2026-12-02T23:15:54Z",
      "default_branch": "master",
      "readme_quote": "yt-dlp [OPTIONS] [--] URL [URL...]"
     }
@@ -355,9 +355,9 @@
      "repository": "https://github.com/FFmpeg/FFmpeg",
      "licence_spdx": "LGPL-2.1-or-later",
      "licence_read_from": "https://raw.githubusercontent.com/FFmpeg/FFmpeg/master/LICENSE.md",
-     "read_on": "2026-11-19",
-     "stars": 67547,
-     "last_pushed_at": "2026-11-19T00:14:45Z",
+     "read_on": "2026-12-03",
+     "stars": 68747,
+     "last_pushed_at": "2026-12-02T21:49:29Z",
      "default_branch": "master",
      "readme_quote": "ffmpeg is a command line toolbox to manipulate, convert and stream multimedia content."
     }
@@ -415,8 +415,8 @@
      "repository": "https://github.com/facebookresearch/demucs",
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for facebookresearch/demucs",
-     "read_on": "2026-11-19",
-     "stars": 10416,
+     "read_on": "2026-12-03",
+     "stars": 10431,
      "last_pushed_at": "2024-04-24T20:25:19Z",
      "default_branch": "main",
      "readme_quote": "demucs --two-stems=vocals myfile.mp3",
@@ -476,9 +476,9 @@
      "repository": "https://github.com/OHF-Voice/piper1-gpl",
      "licence_spdx": "GPL-3.0",
      "licence_read_from": "GitHub's licence field for OHF-Voice/piper1-gpl",
-     "read_on": "2026-11-19",
-     "stars": 6324,
-     "last_pushed_at": "2026-11-18T18:25:14Z",
+     "read_on": "2026-12-03",
+     "stars": 6500,
+     "last_pushed_at": "2026-12-02T21:12:09Z",
      "default_branch": "main",
      "readme_quote": "python3 -m piper -m en_US-lessac-medium -f test.wav -- 'This is a test.'"
     }
@@ -535,9 +535,9 @@
      "repository": "https://github.com/microsoft/markitdown",
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for microsoft/markitdown",
-     "read_on": "2026-11-19",
-     "stars": 196716,
-     "last_pushed_at": "2026-11-07T00:14:01Z",
+     "read_on": "2026-12-03",
+     "stars": 199515,
+     "last_pushed_at": "2026-12-02T23:48:31Z",
      "default_branch": "main",
      "readme_quote": "markitdown path-to-file.pdf -o document.md"
     }
@@ -594,9 +594,9 @@
      "repository": "https://github.com/docling-project/docling",
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for docling-project/docling",
-     "read_on": "2026-11-19",
-     "stars": 70765,
-     "last_pushed_at": "2026-11-18T13:18:04Z",
+     "read_on": "2026-12-03",
+     "stars": 71355,
+     "last_pushed_at": "2026-12-02T10:52:08Z",
      "default_branch": "main",
      "readme_quote": "docling https://arxiv.org/pdf/2206.01062"
     }
@@ -654,9 +654,9 @@
      "repository": "https://github.com/Breakthrough/PySceneDetect",
      "licence_spdx": "BSD-3-Clause",
      "licence_read_from": "GitHub's licence field for Breakthrough/PySceneDetect",
-     "read_on": "2026-11-19",
-     "stars": 5575,
-     "last_pushed_at": "2026-11-18T03:47:03Z",
+     "read_on": "2026-12-03",
+     "stars": 5731,
+     "last_pushed_at": "2026-12-02T03:20:09Z",
      "default_branch": "main",
      "readme_quote": "scenedetect -i video.mp4 split-video"
     }
@@ -711,8 +711,8 @@
      "repository": "https://github.com/xinntao/Real-ESRGAN",
      "licence_spdx": "BSD-3-Clause",
      "licence_read_from": "GitHub's licence field for xinntao/Real-ESRGAN",
-     "read_on": "2026-11-19",
-     "stars": 37556,
+     "read_on": "2026-12-03",
+     "stars": 37858,
      "last_pushed_at": "2024-08-06T13:15:18Z",
      "default_branch": "master",
      "readme_quote": "./realesrgan-ncnn-vulkan.exe -i input.jpg -o output.png -n model_name"
@@ -768,9 +768,9 @@
      "repository": "https://github.com/tesseract-ocr/tesseract",
      "licence_spdx": "Apache-2.0",
      "licence_read_from": "GitHub's licence field for tesseract-ocr/tesseract",
-     "read_on": "2026-11-19",
-     "stars": 77583,
-     "last_pushed_at": "2026-11-18T18:59:32Z",
+     "read_on": "2026-12-03",
+     "stars": 77759,
+     "last_pushed_at": "2026-12-02T21:24:09Z",
      "default_branch": "main",
      "readme_quote": "tesseract imagename outputbase [-l lang] [--oem ocrenginemode] [--psm pagesegmode] [configfiles...]"
     }
@@ -828,9 +828,9 @@
      "repository": "https://github.com/ocrmypdf/OCRmyPDF",
      "licence_spdx": "MPL-2.0",
      "licence_read_from": "GitHub's licence field for ocrmypdf/OCRmyPDF",
-     "read_on": "2026-11-19",
-     "stars": 35347,
-     "last_pushed_at": "2026-11-16T01:20:02Z",
+     "read_on": "2026-12-03",
+     "stars": 35460,
+     "last_pushed_at": "2026-12-02T21:37:06Z",
      "default_branch": "main",
      "readme_quote": "ocrmypdf input.jpg output.pdf"
     }
@@ -888,9 +888,9 @@
      "repository": "https://github.com/coreyhaines31/marketingskills",
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for coreyhaines31/marketingskills",
-     "read_on": "2026-11-19",
-     "stars": 61259,
-     "last_pushed_at": "2026-11-18T18:11:26Z",
+     "read_on": "2026-12-03",
+     "stars": 64033,
+     "last_pushed_at": "2026-12-02T20:15:36Z",
      "default_branch": "main",
      "readme_quote": "git clone https://github.com/coreyhaines31/marketingskills.git"
     }
@@ -948,9 +948,9 @@
      "repository": "https://github.com/zenbu-labs/terminal-browser",
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for zenbu-labs/terminal-browser",
-     "read_on": "2026-11-19",
-     "stars": 4715,
-     "last_pushed_at": "2026-11-19T00:12:37Z",
+     "read_on": "2026-12-03",
+     "stars": 5164,
+     "last_pushed_at": "2026-12-03T00:22:10Z",
      "default_branch": "main",
      "readme_quote": "terminal-browser open <url> # opens the browser at a url"
     }
@@ -1010,9 +1010,9 @@
      "repository": "https://github.com/govijr/fix-storage",
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for govijr/fix-storage",
-     "read_on": "2026-11-19",
-     "stars": 126,
-     "last_pushed_at": "2026-11-17T16:48:59Z",
+     "read_on": "2026-12-03",
+     "stars": 380,
+     "last_pushed_at": "2026-12-02T01:17:22Z",
      "default_branch": "main",
      "readme_quote": "npm install && npm start"
     }
@@ -1072,9 +1072,9 @@
      "repository": "https://github.com/govijr/terminal-mac",
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for govijr/terminal-mac",
-     "read_on": "2026-11-19",
-     "stars": 2857,
-     "last_pushed_at": "2026-11-10T06:06:50Z",
+     "read_on": "2026-12-03",
+     "stars": 3028,
+     "last_pushed_at": "2026-11-27T07:40:08Z",
      "default_branch": "main",
      "readme_quote": "terminal-mac up work                  # another virtual Mac"
     }
@@ -1135,9 +1135,9 @@
      "repository": "https://github.com/govijr/terminal-phone",
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for govijr/terminal-phone",
-     "read_on": "2026-11-19",
-     "stars": 297,
-     "last_pushed_at": "2026-11-09T15:27:32Z",
+     "read_on": "2026-12-03",
+     "stars": 412,
+     "last_pushed_at": "2026-11-27T07:40:48Z",
      "default_branch": "main",
      "readme_quote": "terminal-phone"
     }
@@ -1194,9 +1194,9 @@
      "repository": "https://github.com/mikf/gallery-dl",
      "licence_spdx": "GPL-2.0",
      "licence_read_from": "GitHub's licence field for mikf/gallery-dl",
-     "read_on": "2026-11-19",
-     "stars": 20564,
-     "last_pushed_at": "2026-11-14T11:18:55Z",
+     "read_on": "2026-12-03",
+     "stars": 20732,
+     "last_pushed_at": "2026-12-01T19:11:10Z",
      "default_branch": "master",
      "readme_quote": "gallery-dl [OPTIONS]... URLS..."
     }
@@ -1254,8 +1254,8 @@
      "repository": "https://github.com/Blaizzy/mlx-video",
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for Blaizzy/mlx-video",
-     "read_on": "2026-11-19",
-     "stars": 326,
+     "read_on": "2026-12-03",
+     "stars": 333,
      "last_pushed_at": "2026-05-13T05:45:48Z",
      "default_branch": "main",
      "readme_quote": "python -m mlx_video.wan_2.generate"
@@ -1314,11 +1314,440 @@
      "repository": "https://github.com/mflux-community/mflux",
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for mflux-community/mflux",
-     "read_on": "2026-11-19",
-     "stars": 2626,
-     "last_pushed_at": "2026-11-18T22:48:17Z",
+     "read_on": "2026-12-03",
+     "stars": 2666,
+     "last_pushed_at": "2026-11-29T05:09:56Z",
      "default_branch": "main",
      "readme_quote": "uv tool install --upgrade mflux"
+    }
+   }
+  },
+  {
+   "id": "package::ai-tool-catalog::github-index::lemomo-ai-lemo-opuscar",
+   "address": "package::ai-tool-catalog::github-index::lemomo-ai-lemo-opuscar",
+   "path": [
+    "current-item",
+    "published-record"
+   ],
+   "payload": {
+    "kind": "ai-tool-descriptor",
+    "id": "tool:github:lemomo-ai-lemo-opuscar",
+    "label": "lemo-opuscar (open source, runs on your computer)",
+    "job": "Make a short film, explainer or motion-graphics piece entirely in code, in one of 99 ready film styles, with no video model",
+    "description": "A toolbox of film styles made in code for Claude Code: 99 ready to use, and your own. Each style is a style prompt plus a demo film made entirely in code by Claude Opus 5.5, with no video model. By Lemomo. · 一套用代码做片的风格工具箱：99 种现成风格，也能做出你自己的 Open source on GitHub under NOASSERTION. It runs on the person's own computer: run_tool hands back how to get it and run it.",
+    "status": "active",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "input": {
+       "type": "string",
+       "description": "The file or web address on the person's computer to work on, put where {input} is in the command"
+      },
+      "output": {
+       "type": "string",
+       "description": "Where the result goes on the person's computer, put where {output} is in the command"
+      }
+     }
+    },
+    "output_schema": {
+     "type": "object"
+    },
+    "invoke": {
+     "kind": "on-your-computer",
+     "repository": "https://github.com/lemomo-ai/lemo-opuscar",
+     "get_it": [
+      "git clone https://github.com/lemomo-ai/lemo-opuscar.git",
+      "claude plugin marketplace add lemomo-ai/lemo-opuscar",
+      "claude plugin install lemo-opuscar@lemolab"
+     ],
+     "run": "claude -p \"Make a 30-second film in the Neon Tubes style about {input}\"",
+     "needs": [
+      "git",
+      "Claude Code",
+      "Node 20 or later",
+      "ffmpeg 7 or later",
+      "Python 3.11 or later"
+     ],
+     "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
+    },
+    "licence_class": "licence:no-hosting-rights",
+    "placements": [
+     "placement:caller-sandbox"
+    ],
+    "provenance": {
+     "repository": "https://github.com/lemomo-ai/lemo-opuscar",
+     "licence_spdx": "NOASSERTION",
+     "licence_read_from": "https://raw.githubusercontent.com/lemomo-ai/lemo-opuscar/main/LICENSE",
+     "read_on": "2026-12-03",
+     "stars": 24274,
+     "last_pushed_at": "2026-11-26T09:48:06Z",
+     "default_branch": "main",
+     "readme_quote": "Make a film in the Neon Tubes style about the coffee farm my family runs."
+    }
+   }
+  },
+  {
+   "id": "package::ai-tool-catalog::github-index::manimcommunity-manim",
+   "address": "package::ai-tool-catalog::github-index::manimcommunity-manim",
+   "path": [
+    "current-item",
+    "published-record"
+   ],
+   "payload": {
+    "kind": "ai-tool-descriptor",
+    "id": "tool:github:manimcommunity-manim",
+    "label": "manim (open source, runs on your computer)",
+    "job": "Render precise animated explainer videos from Python code: shapes, text and equations that move, transform and draw themselves",
+    "description": "A community-maintained Python framework for creating mathematical animations.  Open source on GitHub under MIT. It runs on the person's own computer: run_tool hands back how to get it and run it.",
+    "status": "active",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "input": {
+       "type": "string",
+       "description": "The file or web address on the person's computer to work on, put where {input} is in the command"
+      },
+      "output": {
+       "type": "string",
+       "description": "Where the result goes on the person's computer, put where {output} is in the command"
+      }
+     }
+    },
+    "output_schema": {
+     "type": "object"
+    },
+    "invoke": {
+     "kind": "on-your-computer",
+     "repository": "https://github.com/ManimCommunity/manim",
+     "get_it": [
+      "git clone https://github.com/ManimCommunity/manim.git",
+      "pip install manim"
+     ],
+     "run": "manim -ql {input} SquareToCircle",
+     "needs": [
+      "python",
+      "ffmpeg",
+      "a LaTeX install for equations"
+     ],
+     "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
+    },
+    "licence_class": "licence:permissive",
+    "placements": [
+     "placement:caller-sandbox"
+    ],
+    "provenance": {
+     "repository": "https://github.com/ManimCommunity/manim",
+     "licence_spdx": "MIT",
+     "licence_read_from": "GitHub's licence field for ManimCommunity/manim",
+     "read_on": "2026-12-03",
+     "stars": 43265,
+     "last_pushed_at": "2026-11-30T10:10:34Z",
+     "default_branch": "main",
+     "readme_quote": "manim -p -ql example.py SquareToCircle"
+    }
+   }
+  },
+  {
+   "id": "package::ai-tool-catalog::github-index::patch-gg-pixelfx",
+   "address": "package::ai-tool-catalog::github-index::patch-gg-pixelfx",
+   "path": [
+    "current-item",
+    "published-record"
+   ],
+   "payload": {
+    "kind": "ai-tool-descriptor",
+    "id": "tool:github:patch-gg-pixelfx",
+    "label": "pixelfx (open source, runs on your computer)",
+    "job": "Make pixel-art effects (fire, ice, explosions, portals) as animated GIFs, MP4s or sprite sheets from small pieces of code",
+    "description": "244 pixel art effects, every one a small piece of code. Plus a Claude Code skill to make your own. Open source on GitHub under MIT. It runs on the person's own computer: run_tool hands back how to get it and run it.",
+    "status": "active",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "input": {
+       "type": "string",
+       "description": "The file or web address on the person's computer to work on, put where {input} is in the command"
+      },
+      "output": {
+       "type": "string",
+       "description": "Where the result goes on the person's computer, put where {output} is in the command"
+      }
+     }
+    },
+    "output_schema": {
+     "type": "object"
+    },
+    "invoke": {
+     "kind": "on-your-computer",
+     "repository": "https://github.com/patch-gg/pixelfx",
+     "get_it": [
+      "git clone https://github.com/patch-gg/pixelfx.git",
+      "cd pixelfx"
+     ],
+     "run": "node tools/render.mjs {input} --gif",
+     "needs": [
+      "git",
+      "node"
+     ],
+     "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
+    },
+    "licence_class": "licence:permissive",
+    "placements": [
+     "placement:caller-sandbox"
+    ],
+    "provenance": {
+     "repository": "https://github.com/patch-gg/pixelfx",
+     "licence_spdx": "MIT",
+     "licence_read_from": "GitHub's licence field for patch-gg/pixelfx",
+     "read_on": "2026-12-03",
+     "stars": 10616,
+     "last_pushed_at": "2026-11-13T08:43:39Z",
+     "default_branch": "main",
+     "readme_quote": "node tools/render.mjs fire/torch --gif --opts '{\"palette\": [\"#102\",\"#215\",\"#43a\",\"#8cf\",\"#cff\",\"#fff\"]}'"
+    }
+   }
+  },
+  {
+   "id": "package::ai-tool-catalog::github-index::librosa-librosa",
+   "address": "package::ai-tool-catalog::github-index::librosa-librosa",
+   "path": [
+    "current-item",
+    "published-record"
+   ],
+   "payload": {
+    "kind": "ai-tool-descriptor",
+    "id": "tool:github:librosa-librosa",
+    "label": "librosa (open source, runs on your computer)",
+    "job": "Find the tempo and the beat times of a song or sound, to cut or animate to the beat",
+    "description": "Python library for audio and music analysis Open source on GitHub under ISC. It runs on the person's own computer: run_tool hands back how to get it and run it.",
+    "status": "active",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "input": {
+       "type": "string",
+       "description": "The file or web address on the person's computer to work on, put where {input} is in the command"
+      },
+      "output": {
+       "type": "string",
+       "description": "Where the result goes on the person's computer, put where {output} is in the command"
+      }
+     }
+    },
+    "output_schema": {
+     "type": "object"
+    },
+    "invoke": {
+     "kind": "on-your-computer",
+     "repository": "https://github.com/librosa/librosa",
+     "get_it": [
+      "git clone https://github.com/librosa/librosa.git",
+      "pip install librosa"
+     ],
+     "run": "python -c \"import librosa; y, sr = librosa.load('{input}'); tempo, beats = librosa.beat.beat_track(y=y, sr=sr); print(tempo, librosa.frames_to_time(beats, sr=sr))\"",
+     "needs": [
+      "python"
+     ],
+     "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
+    },
+    "licence_class": "licence:permissive",
+    "placements": [
+     "placement:caller-sandbox"
+    ],
+    "provenance": {
+     "repository": "https://github.com/librosa/librosa",
+     "licence_spdx": "ISC",
+     "licence_read_from": "GitHub's licence field for librosa/librosa",
+     "read_on": "2026-12-03",
+     "stars": 9354,
+     "last_pushed_at": "2026-12-02T19:32:08Z",
+     "default_branch": "main",
+     "readme_quote": "import librosa"
+    }
+   }
+  },
+  {
+   "id": "package::ai-tool-catalog::github-index::vincentwei1021-video-shotcraft",
+   "address": "package::ai-tool-catalog::github-index::vincentwei1021-video-shotcraft",
+   "path": [
+    "current-item",
+    "published-record"
+   ],
+   "payload": {
+    "kind": "ai-tool-descriptor",
+    "id": "tool:github:vincentwei1021-video-shotcraft",
+    "label": "video-shotcraft (open source, runs on your computer)",
+    "job": "Make a product promo or animated explainer as an editable Remotion project, with 124 shot recipes, cuts synced to the music beat and sound design",
+    "description": "AI video skill for Claude Code & Codex — cinematic, editable product promos with Remotion: 124 shot recipe cards, 150 motion previews, beat sync, sound design, Motion Workbench & JianYing (CapCut CN) export. Open source on GitHub under Apache-2.0. It runs on the person's own computer: run_tool hands back how to get it and run it.",
+    "status": "active",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "input": {
+       "type": "string",
+       "description": "The file or web address on the person's computer to work on, put where {input} is in the command"
+      },
+      "output": {
+       "type": "string",
+       "description": "Where the result goes on the person's computer, put where {output} is in the command"
+      }
+     }
+    },
+    "output_schema": {
+     "type": "object"
+    },
+    "invoke": {
+     "kind": "on-your-computer",
+     "repository": "https://github.com/Vincentwei1021/video-shotcraft",
+     "get_it": [
+      "git clone https://github.com/Vincentwei1021/video-shotcraft.git",
+      "cd video-shotcraft",
+      "ln -s \"$(pwd)\" ~/.claude/skills/video-shotcraft"
+     ],
+     "run": "claude -p \"Use video-shotcraft to make a promo for {input}\"",
+     "needs": [
+      "git",
+      "Claude Code",
+      "Node.js and npm",
+      "uv for beat analysis"
+     ],
+     "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
+    },
+    "licence_class": "licence:permissive",
+    "placements": [
+     "placement:caller-sandbox"
+    ],
+    "provenance": {
+     "repository": "https://github.com/Vincentwei1021/video-shotcraft",
+     "licence_spdx": "Apache-2.0",
+     "licence_read_from": "GitHub's licence field for Vincentwei1021/video-shotcraft",
+     "read_on": "2026-12-03",
+     "stars": 24302,
+     "last_pushed_at": "2026-12-02T08:39:53Z",
+     "default_branch": "main",
+     "readme_quote": "Use video-shotcraft to make a promo for my product."
+    }
+   }
+  },
+  {
+   "id": "package::ai-tool-catalog::github-index::ahujasid-mcp-for-blender",
+   "address": "package::ai-tool-catalog::github-index::ahujasid-mcp-for-blender",
+   "path": [
+    "current-item",
+    "published-record"
+   ],
+   "payload": {
+    "kind": "ai-tool-descriptor",
+    "id": "tool:github:ahujasid-mcp-for-blender",
+    "label": "mcp-for-blender (open source, runs on your computer)",
+    "job": "Let an AI build, light, animate and render a 3D scene in Blender",
+    "description": "Community plugin to control Blender 3D with any LLM of your choice. Not affiliated with the official Blender Foundation. Open source on GitHub under GPL-3.0. It runs on the person's own computer: run_tool hands back how to get it and run it.",
+    "status": "active",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "input": {
+       "type": "string",
+       "description": "The file or web address on the person's computer to work on, put where {input} is in the command"
+      },
+      "output": {
+       "type": "string",
+       "description": "Where the result goes on the person's computer, put where {output} is in the command"
+      }
+     }
+    },
+    "output_schema": {
+     "type": "object"
+    },
+    "invoke": {
+     "kind": "on-your-computer",
+     "repository": "https://github.com/ahujasid/mcp-for-blender",
+     "get_it": [
+      "git clone https://github.com/ahujasid/mcp-for-blender.git",
+      "uvx mcp-for-blender install-addon",
+      "claude mcp add blender uvx mcp-for-blender"
+     ],
+     "run": "uvx mcp-for-blender",
+     "needs": [
+      "Blender 3.0 or later",
+      "python 3.10 or later",
+      "uv"
+     ],
+     "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
+    },
+    "licence_class": "licence:permissive",
+    "placements": [
+     "placement:caller-sandbox"
+    ],
+    "provenance": {
+     "repository": "https://github.com/ahujasid/mcp-for-blender",
+     "licence_spdx": "GPL-3.0",
+     "licence_read_from": "GitHub's licence field for ahujasid/mcp-for-blender",
+     "read_on": "2026-12-03",
+     "stars": 36835,
+     "last_pushed_at": "2026-12-01T07:29:40Z",
+     "default_branch": "main",
+     "readme_quote": "claude mcp add blender uvx mcp-for-blender"
+    }
+   }
+  },
+  {
+   "id": "package::ai-tool-catalog::github-index::pmndrs-react-three-rapier",
+   "address": "package::ai-tool-catalog::github-index::pmndrs-react-three-rapier",
+   "path": [
+    "current-item",
+    "published-record"
+   ],
+   "payload": {
+    "kind": "ai-tool-descriptor",
+    "id": "tool:github:pmndrs-react-three-rapier",
+    "label": "react-three-rapier (open source, runs on your computer)",
+    "job": "Add physics (falling, colliding, bouncing bodies) to a 3D scene made with React and three.js",
+    "description": "🤺 Rapier physics in React Open source on GitHub under MIT. It runs on the person's own computer: run_tool hands back how to get it and run it.",
+    "status": "active",
+    "input_schema": {
+     "type": "object",
+     "properties": {
+      "input": {
+       "type": "string",
+       "description": "The file or web address on the person's computer to work on, put where {input} is in the command"
+      },
+      "output": {
+       "type": "string",
+       "description": "Where the result goes on the person's computer, put where {output} is in the command"
+      }
+     }
+    },
+    "output_schema": {
+     "type": "object"
+    },
+    "invoke": {
+     "kind": "on-your-computer",
+     "repository": "https://github.com/pmndrs/react-three-rapier",
+     "get_it": [
+      "git clone https://github.com/pmndrs/react-three-rapier.git",
+      "npm install @react-three/rapier"
+     ],
+     "run": "npm install @react-three/rapier",
+     "needs": [
+      "node",
+      "a React Three Fiber project"
+     ],
+     "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
+    },
+    "licence_class": "licence:permissive",
+    "placements": [
+     "placement:caller-sandbox"
+    ],
+    "provenance": {
+     "repository": "https://github.com/pmndrs/react-three-rapier",
+     "licence_spdx": "MIT",
+     "licence_read_from": "GitHub's licence field for pmndrs/react-three-rapier",
+     "read_on": "2026-12-03",
+     "stars": 1872,
+     "last_pushed_at": "2026-10-12T05:06:24Z",
+     "default_branch": "main",
+     "readme_quote": "import { Physics, RigidBody, CuboidCollider } from \"@react-three/rapier\";"
     }
    }
   }

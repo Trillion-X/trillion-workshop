@@ -286,6 +286,109 @@
     "Apple silicon Mac"
    ],
    "readme_quote": "uv tool install --upgrade mflux"
+  },
+  {
+   "repo": "lemomo-ai/lemo-opuscar",
+   "job": "Make a short film, explainer or motion-graphics piece entirely in code, in one of 99 ready film styles, with no video model",
+   "install": [
+    "claude plugin marketplace add lemomo-ai/lemo-opuscar",
+    "claude plugin install lemo-opuscar@lemolab"
+   ],
+   "run": "claude -p \"Make a 30-second film in the Neon Tubes style about {input}\"",
+   "needs": [
+    "git",
+    "Claude Code",
+    "Node 20 or later",
+    "ffmpeg 7 or later",
+    "Python 3.11 or later"
+   ],
+   "readme_quote": "Make a film in the Neon Tubes style about the coffee farm my family runs.",
+   "licence_file": "LICENSE",
+   "licence_file_spdx": "NOASSERTION",
+   "licence_file_says": "4. Code: MIT License"
+  },
+  {
+   "repo": "ManimCommunity/manim",
+   "job": "Render precise animated explainer videos from Python code: shapes, text and equations that move, transform and draw themselves",
+   "install": [
+    "pip install manim"
+   ],
+   "run": "manim -ql {input} SquareToCircle",
+   "needs": [
+    "python",
+    "ffmpeg",
+    "a LaTeX install for equations"
+   ],
+   "readme_quote": "manim -p -ql example.py SquareToCircle"
+  },
+  {
+   "repo": "patch-gg/pixelfx",
+   "job": "Make pixel-art effects (fire, ice, explosions, portals) as animated GIFs, MP4s or sprite sheets from small pieces of code",
+   "install": [
+    "cd pixelfx"
+   ],
+   "run": "node tools/render.mjs {input} --gif",
+   "needs": [
+    "git",
+    "node"
+   ],
+   "readme_quote": "node tools/render.mjs fire/torch --gif --opts '{\"palette\": [\"#102\",\"#215\",\"#43a\",\"#8cf\",\"#cff\",\"#fff\"]}'"
+  },
+  {
+   "repo": "librosa/librosa",
+   "job": "Find the tempo and the beat times of a song or sound, to cut or animate to the beat",
+   "install": [
+    "pip install librosa"
+   ],
+   "run": "python -c \"import librosa; y, sr = librosa.load('{input}'); tempo, beats = librosa.beat.beat_track(y=y, sr=sr); print(tempo, librosa.frames_to_time(beats, sr=sr))\"",
+   "needs": [
+    "python"
+   ],
+   "readme_quote": "import librosa"
+  },
+  {
+   "repo": "Vincentwei1021/video-shotcraft",
+   "job": "Make a product promo or animated explainer as an editable Remotion project, with 124 shot recipes, cuts synced to the music beat and sound design",
+   "install": [
+    "cd video-shotcraft",
+    "ln -s \"$(pwd)\" ~/.claude/skills/video-shotcraft"
+   ],
+   "run": "claude -p \"Use video-shotcraft to make a promo for {input}\"",
+   "needs": [
+    "git",
+    "Claude Code",
+    "Node.js and npm",
+    "uv for beat analysis"
+   ],
+   "readme_quote": "Use video-shotcraft to make a promo for my product."
+  },
+  {
+   "repo": "ahujasid/mcp-for-blender",
+   "job": "Let an AI build, light, animate and render a 3D scene in Blender",
+   "install": [
+    "uvx mcp-for-blender install-addon",
+    "claude mcp add blender uvx mcp-for-blender"
+   ],
+   "run": "uvx mcp-for-blender",
+   "needs": [
+    "Blender 3.0 or later",
+    "python 3.10 or later",
+    "uv"
+   ],
+   "readme_quote": "claude mcp add blender uvx mcp-for-blender"
+  },
+  {
+   "repo": "pmndrs/react-three-rapier",
+   "job": "Add physics (falling, colliding, bouncing bodies) to a 3D scene made with React and three.js",
+   "install": [
+    "npm install @react-three/rapier"
+   ],
+   "run": "npm install @react-three/rapier",
+   "needs": [
+    "node",
+    "a React Three Fiber project"
+   ],
+   "readme_quote": "import { Physics, RigidBody, CuboidCollider } from \"@react-three/rapier\";"
   }
  ]
 }

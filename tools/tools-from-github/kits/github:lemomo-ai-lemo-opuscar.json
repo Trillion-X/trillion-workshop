@@ -1,0 +1,34 @@
+{
+  "drafted_from": "tool:github:lemomo-ai-lemo-opuscar's row in tools/tools-from-github/what-this-tool-does-and-how-to-run-it.json (job, run, get_it, needs) and its sources row in sources.json; the command is the row's own run line with synthetic input filled in. What it prints or writes is read from the repository's own README; the folder test test/index-github-tools.test.mjs only checks the row, never runs lemo-opuscar.",
+  "start_here": "Say to your AI: \"Use lemo-opuscar on my computer: make a short film, explainer or motion-graphics piece entirely in code, in one of 99 ready film styles, with no video model, with a short film about a coffee farm.\" It reads the row, installs lemo-opuscar if it is missing, runs it and shows you what it made.",
+  "lists": [],
+  "no_lists_because": "It keeps no list: lemo-opuscar is a program that runs on the person's own computer and works on what it is handed there.",
+  "workflows": [],
+  "tools": [
+    "tool:github:lemomo-ai-lemo-opuscar"
+  ],
+  "instructions": [
+    "1. Say to your AI: \"Use lemo-opuscar on my computer: make a short film, explainer or motion-graphics piece entirely in code, in one of 99 ready film styles, with no video model, with a short film about a coffee farm.\" It reads the row with do_one_thing_in_my_account at @tools, method tools:list, input {tool: \"tool:github:lemomo-ai-lemo-opuscar\"}.",
+    "2. It checks that git, Claude Code, Node 20 or later, ffmpeg 7 or later, Python 3.11 or later are on your computer, and if lemo-opuscar is missing it runs the get_it steps: git clone https://github.com/lemomo-ai/lemo-opuscar.git ; claude plugin marketplace add lemomo-ai/lemo-opuscar ; claude plugin install lemo-opuscar@lemolab.",
+    "3. It runs the row's command: claude -p \"Make a 30-second film in the Neon Tubes style about a family coffee farm\"",
+    "4. Read what it shows you and open the result. The site you asked through runs none of this; it all happens on your own computer."
+  ],
+  "worked_examples": [
+    {
+      "title": "lemo-opuscar: a short film about a coffee farm",
+      "ask": "Use lemo-opuscar on my computer: make a short film, explainer or motion-graphics piece entirely in code, in one of 99 ready film styles, with no video model, with a short film about a coffee farm.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:github:lemomo-ai-lemo-opuscar"
+          }
+        }
+      },
+      "given": "Read from tools/tools-from-github/what-this-tool-does-and-how-to-run-it.json: tool:github:lemomo-ai-lemo-opuscar runs on your computer, so after tools:list the AI runs, in the folder it got lemo-opuscar in, the command line: claude -p \"Make a 30-second film in the Neon Tubes style about a family coffee farm\"",
+      "hands_back": "Claude Code writes the film's code in a films folder, renders it with ffmpeg and prints the path of the finished video. Its code is MIT; its docs are CC BY-NC 4.0, so read LICENSE before using its guides in a paid product."
+    }
+  ]
+}
