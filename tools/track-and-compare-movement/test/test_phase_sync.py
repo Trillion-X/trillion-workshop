@@ -32,6 +32,7 @@ def load(name, path):
 M = load("phase_sync", SCRIPT)
 L = sys.modules["swing_landmarks"]
 AUTHOR = load("author_comparison_edl", DO_WORK / "author_comparison_edl.py")
+ANALYZE = load("analyze_a_swing", DO_WORK / "analyze_a_swing.py")
 
 FPS = 30.0
 TORSO = 100.0                                         # pixels from the hips' middle to the shoulders' middle
@@ -97,6 +98,30 @@ def frames_of(plan, seconds=3.0, **kwargs):
 
 
 LANDMARKS_ONLY = {"pose_map": {"use": False}}   # the four-landmark pieces (the pose map is tested in ThePoseMap)
+
+
+class TheAnalysis(unittest.TestCase):
+    def test_uses_aligned_sources_and_keeps_only_derived_facts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            pair = write_pair(Path(folder))
+            result = ANALYZE.analyze(**pair)
+        alignment = result["alignment"]
+        self.assertEqual(alignment["target"]["contact"], CONTACT_TARGET)
+        self.assertEqual(alignment["reference"]["contact"], CONTACT_REFERENCE)
+        comparison = result["side_by_side"]["spine"]["segments"][0]
+        self.assertEqual(comparison["kind"], "split")
+        self.assertEqual([source["source"] for source in comparison["sources"]], ["target", "reference"])
+        self.assertIn("speed_ramp", comparison["sources"][1])
+        self.assertGreater(result["differences"]["measured"], 0)
+        self.assertIn("swing_arc", result["differences"]["channels"])
+        self.assertNotIn(folder, json.dumps(result))
+
+    def test_refuses_a_comparison_without_a_complete_swing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            pair = write_pair(Path(folder))
+            pair["target"]["contact"] = 0
+            with self.assertRaisesRegex(M.Refused, "target"):
+                ANALYZE.analyze(**pair)
 
 
 class ThePoseMap(unittest.TestCase):
