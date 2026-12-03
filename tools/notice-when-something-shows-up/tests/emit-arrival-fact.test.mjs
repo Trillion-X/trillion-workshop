@@ -356,6 +356,19 @@ test("a drive told as something-changed: the eight fields, added then removed, i
   assert.deepEqual(volumeAttachment.readSettings({ kinds: [""] }).kinds, ["drive-attached"]);
 });
 
+test("a link under the place is never a volume, and a watch that fails is closed while the place is looked at again and again", async () => {
+  const entries = { "1TB SSD": { isDirectory: () => true }, "Macintosh HD": { isDirectory: () => false }, "notes.txt": { isDirectory: () => false } };
+  assert.deepEqual(volumeAttachment.listReachableNames("/Volumes", { readdir: () => Object.keys(entries), stat: (p) => entries[path.basename(p)] }), ["1TB SSD"]);
+  let looks = 0;
+  const watcher = volumeAttachment.defaultWatchPlace("/no/such/place/to/watch", () => { looks += 1; }, { look_again_seconds: 0.01 });
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  watcher.close();
+  const after = looks;
+  assert.ok(after >= 2, `looked ${after} times`);
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(looks, after, "a closed watcher looks no more");
+});
+
 test("a mechanism that cannot wait becomes a recorded fact and does not take the other waiters down", async () => {
   const carrier = fakeCarrier({ waiters: [VOLUME_ROW, CLOCK_ROW] });
   const controller = new AbortController();

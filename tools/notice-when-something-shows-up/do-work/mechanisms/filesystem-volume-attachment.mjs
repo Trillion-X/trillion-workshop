@@ -32,7 +32,7 @@
  *   child processes; the host's volume-information command would not.
  */
 
-import { readdirSync, statSync, watch } from "node:fs";
+import { lstatSync, readdirSync, watch } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -67,6 +67,7 @@ export function readSettings(settings = {}) {
     attachment_place: place,
     settle_milliseconds: Number.isFinite(settleMs) && settleMs >= 0 ? settleMs : 750,
     place: typeof settings.place === "string" && settings.place.trim() ? settings.place.trim() : "attached-drives",
+    look_again_seconds: Number(settings.look_again_seconds) > 0 ? Number(settings.look_again_seconds) : 5,
     kinds,
   };
 }
@@ -99,7 +100,7 @@ export function changeOf(condition, observed, { place, kinds }, nowMs) {
  *
  *  Returns visible names only. Identity is read separately, because identity is
  *  what gets matched and a listing is only how the set is discovered. */
-export function listReachableNames(attachmentPlace, { readdir = readdirSync, stat = statSync } = {}) {
+export function listReachableNames(attachmentPlace, { readdir = readdirSync, stat = lstatSync } = {}) {
   let entries;
   try {
     entries = readdir(attachmentPlace);
@@ -117,6 +118,8 @@ export function listReachableNames(attachmentPlace, { readdir = readdirSync, sta
   for (const entry of entries) {
     if (entry.startsWith(".")) continue;
     try {
+      // lstat, so a link is never a volume: the host's own disk shows under /Volumes as a link to / (Macintosh HD), and
+      // following it told the boot disk as an attached drive (Dec 3 2026, 12:01 AM CST).
       if (stat(path.join(attachmentPlace, entry)).isDirectory()) names.push(entry);
     } catch {
       // Vanished between listing and inspection. It is not reachable, so it is
@@ -186,7 +189,7 @@ export async function observeVolume(attachmentPlace, visibleName, options = {}) 
  * @param {AbortSignal} handlers.signal
  * @param {(place:string)=>string[]} [handlers.listNames] injected listing, for tests
  * @param {object} [handlers.identityOptions] injected identity reader, for tests
- * @param {(place:string, onChange:()=>void)=>{close:()=>void}} [handlers.watchPlace] injected watcher, for tests
+ * @param {(place:string, onChange:()=>void, settings:object)=>{close:()=>void}} [handlers.watchPlace] injected watcher, for tests
  * @param {()=>number} [handlers.now] injected clock, for tests
  */
 export async function watchForTransitions(settings, handlers) {
@@ -268,7 +271,7 @@ export async function watchForTransitions(settings, handlers) {
       settleTimer = setTimeout(() => { void runReconcile(); }, resolved.settle_milliseconds);
     };
 
-    const watcher = watchPlace(resolved.attachment_place, onChange);
+    const watcher = watchPlace(resolved.attachment_place, onChange, resolved);
 
     const stop = () => {
       if (settleTimer) clearTimeout(settleTimer);
@@ -280,13 +283,21 @@ export async function watchForTransitions(settings, handlers) {
   });
 }
 
-function defaultWatchPlace(attachmentPlace, onChange) {
+export function defaultWatchPlace(attachmentPlace, onChange, { look_again_seconds = 5 } = {}) {
+  // The host's notification is the fast road and a look every look_again_seconds the sure one: inside a Mac sandbox the
+  // watch of /Volumes failed with EMFILE as soon as it started (tool:notice-drives-on-this-mac, Dec 3 2026 12:01 AM CST),
+  // its error event was unhandled and the program restarted three times in a minute, telling every drive again each time.
+  // A watch that fails is closed and the looks go on; listing /Volumes costs one directory read.
+  let watcher = null;
   try {
-    return watch(attachmentPlace, { persistent: true }, onChange);
+    watcher = watch(attachmentPlace, { persistent: true }, onChange);
+    watcher.on("error", (error) => {
+      console.error(`notice-when-something-shows-up: watching ${attachmentPlace} stopped (${error?.code ?? error?.message}); looking every ${look_again_seconds} s`);
+      try { watcher.close(); } catch { /* already closed */ }
+    });
   } catch (error) {
-    // A place this process is not allowed to watch is a waiter that is not
-    // waiting. Say so by throwing, so the emitter records it as a fact, rather
-    // than sitting on a null watcher that looks exactly like a quiet host.
-    throw new Error(`cannot watch ${attachmentPlace}: ${error?.code ?? error?.message ?? error}`);
+    console.error(`notice-when-something-shows-up: cannot watch ${attachmentPlace} (${error?.code ?? error?.message}); looking every ${look_again_seconds} s`);
   }
+  const looks = setInterval(onChange, look_again_seconds * 1000);
+  return { close() { clearInterval(looks); try { watcher?.close(); } catch { /* already closed */ } } };
 }
