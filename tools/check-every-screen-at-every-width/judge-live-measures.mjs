@@ -13,6 +13,7 @@
 //   It reads nothing and writes nothing; the answer is the printed JSON.
 //
 // USE
+//   tool:judge-live-screens-against-a-look runs judgeLiveScreens({ screens, look, bar }) (one input, through run-a-function.mjs).
 //   node judge-live-measures.mjs SCREENS_JSON LOOK_JSON BAR_JSON
 //     SCREENS_JSON  tool:check-live-screens' answer ({ pages: [{ id, views: [{ view, new: { measures } }] }] }).
 //     LOOK_JSON     the look's rows, [{ name, value }] (a pursuit's site_look): every colour written in a value is a look colour
@@ -162,6 +163,11 @@ export function judgeLiveMeasures(screens, look, bar = {}) {
     }
   }
   return { passed: failures.length === 0, failures, tolerance_px: tolerancePx, colour_tolerance: colourTolerance, look_colours: colours.length };
+}
+
+/** The tool row's entry: one input { screens, look, bar }. */
+export function judgeLiveScreens({ screens, look, bar } = {}) {
+  return judgeLiveMeasures(screens, look, bar ?? {});
 }
 
 // Whether node was started with this file, compared by real path (the Workshop place is a link to its tree).

@@ -2599,6 +2599,161 @@
           "source": "group 9: proof-session-mint.mjs, from main dude's hand path mint-proof-sessions.mjs (Nov 21 2026), split in three runs by the key-host rule."
         }
       }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:check-every-screen-at-every-width",
+        "listed_on": "2026-12-03T00:00:00Z",
+        "id": "tool:judge-live-screens-against-a-look",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "needs": {
+          "expected_seconds": 2,
+          "network_egress": false,
+          "memory_mb": 128
+        },
+        "label": "Judge live screens against a look and a layout bar",
+        "job": "Hold what the live screen check measured on a page to a layout bar and a look, and name every failure: two boxes not in one column, a page wider than a phone, a colour that is not one of the look's colours or a mix of two of them",
+        "description": "Give screens (tool:check-live-screens' answer for pages it measured with measures), look (the look's rows, [{ name, value }], such as a pursuit's site_look: every colour a value writes is a look colour, so a border value gives its colour and a font gives none) and bar ({ same_column: [{ a, b }], no_sideways_scroll_views: [view], tolerance_px?, colour_tolerance? }). It answers { passed, failures, tolerance_px, colour_tolerance, look_colours }: each failure is same-column (two named boxes differ in content left or content width by more than tolerance_px, default 1), sideways-scroll (in a view the bar names the page is wider than its window), colour (a drawn colour is no look colour and no color-mix of two of them; compared premultiplied, with transparent as a colour, so a token at any alpha passes; colour_tolerance default 3 of 255) or not-measured (a missing view, box or measure is a failure, never a pass). It reads and writes nothing.",
+        "read_only": true,
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "screens",
+            "look"
+          ],
+          "properties": {
+            "screens": {
+              "type": "object",
+              "description": "tool:check-live-screens' answer ({ pages: [{ id, views: [{ view, new: { measures } }] }] })."
+            },
+            "look": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "value"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "bar": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "same_column": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "a",
+                      "b"
+                    ],
+                    "properties": {
+                      "a": {
+                        "type": "string"
+                      },
+                      "b": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "no_sideways_scroll_views": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "tolerance_px": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "colour_tolerance": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "passed",
+            "failures"
+          ],
+          "properties": {
+            "passed": {
+              "type": "boolean"
+            },
+            "failures": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "check",
+                  "page",
+                  "view"
+                ]
+              }
+            }
+          }
+        },
+        "invoke": {
+          "kind": "container",
+          "workdir": "/opt/check-every-screen-at-every-width",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/workflows/do-work/run-a-function.mjs",
+            "/opt/check-every-screen-at-every-width/judge-live-measures.mjs",
+            "judgeLiveScreens"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "check-every-screen-at-every-width",
+                "paths": [
+                  "judge-live-measures.mjs"
+                ],
+                "at": "/opt/check-every-screen-at-every-width"
+              },
+              {
+                "package": "workflows",
+                "paths": [
+                  "do-work/run-a-function.mjs"
+                ],
+                "at": "/opt/workflows"
+              }
+            ]
+          }
+        },
+        "result_selector": "$.result",
+        "provenance": {
+          "source": "judge-live-measures.mjs judgeLiveScreens, for workflow:review-a-live-article (Dec 3 2026)."
+        },
+        "verify": []
+      }
     }
   ]
 }

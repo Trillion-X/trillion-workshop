@@ -67,3 +67,9 @@ test('a view with no measures, a skipped view and a missing box fail as not meas
   const answer = judgeLiveMeasures(screensOf([{ view: 'phone', skipped: 'until' }, viewOf('tablet', undefined), missing]), LOOK, BAR);
   assert.deepEqual(answer.failures.map(failure => failure.check), ['not-measured', 'not-measured', 'not-measured']);
 });
+
+test('the tool row entry takes one input of screens, look and bar', async () => {
+  const { judgeLiveScreens } = await import('../judge-live-measures.mjs');
+  assert.equal(judgeLiveScreens({ screens: screensOf([clean('phone', 390)]), look: LOOK, bar: BAR }).passed, true);
+  assert.throws(() => judgeLiveScreens({ look: LOOK }), /tool:check-live-screens' answer/);
+});
