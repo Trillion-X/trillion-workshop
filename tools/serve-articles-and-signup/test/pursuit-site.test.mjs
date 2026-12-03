@@ -2,17 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { createSite } from '../do-work/pursuit-site.mjs';
+import { SIGNUP, WORDS } from './site-words.mjs';
 
 const site = (overrides = {}) => createSite({
   db: async () => [], mail: async () => {}, origin: 'https://example.test', brand: 'Example', secret: 'x'.repeat(40),
-  signupText: { label: 'Email', consent: 'Send me new articles.', button: 'Sign up', confirm: { subject: 'Confirm', body: 'Confirm your address.', button: 'Confirm' } },
+  signupText: SIGNUP, words: WORDS,
   ...overrides,
 });
 
 const published = { slug: 'a-guide', title: 'A Guide', description: 'Plain words about a guide.', body_markdown: 'Body.', picture: '/img/guide.png', keywords: 'guide', status: 'published', canonical: null, published_at: '2026-11-01T09:00:00.000Z', updated_at: '2026-11-03T09:00:00.000Z' };
 const articleSite = (row = published, options = {}) => site({
   author: 'Example Author',
-  db: async (sql) => (sql.startsWith('SELECT slug, title, description, body_markdown, picture, keywords, status') ? [row] : []),
+  db: async (sql) => (sql.startsWith('SELECT * FROM articles WHERE slug') ? [row] : []),
   ...options,
 });
 const pageOf = async (handler, path) => (await handler.handle(new Request(`https://example.test${path}`))).text();
@@ -77,11 +78,11 @@ test('a published row whose time has come answers when read from the database as
   assert.equal(await answer.text(), 'article:dated');
 });
 
-test('the index lists the listed articles as links and carries its own canonical and the signup form', async () => {
+test('the index draws the listed articles as cards and carries its own canonical and the signup form', async () => {
   const rows = [published, { ...published, slug: 'second', title: 'Second' }];
   const html = await pageOf(site({ db: async (sql) => (sql.includes('listed IS DISTINCT FROM false') ? rows : []) }), '/articles');
-  assert.match(html, /<a class="doc-links-title" href="\/articles\/a-guide">A Guide<\/a>/);
-  assert.match(html, /<a class="doc-links-title" href="\/articles\/second">Second<\/a>/);
+  assert.match(html, /<a class="doc-card-link" href="\/articles\/a-guide">[\s\S]*?<span class="doc-card-title">A Guide<\/span>/);
+  assert.match(html, /<a class="doc-card-link" href="\/articles\/second">[\s\S]*?<span class="doc-card-title">Second<\/span>/);
   assert.match(html, /<link rel="canonical" href="https:\/\/example\.test\/articles"\/>/);
   assert.match(html, /<form class="doc-form" method="post" action="\/subscribe">/);
 });
@@ -156,7 +157,7 @@ test('the signup form posts to /subscribe with the page it came from', async () 
   const html = await pageOf(articleSite(), '/articles/a-guide');
   assert.match(html, /<form class="doc-form" method="post" action="\/subscribe">/);
   assert.match(html, /<input type="hidden" name="source" value="\/articles\/a-guide"\/>/);
-  assert.match(html, /<input class="doc-field-input" id="doc-field-email" name="email" type="email" required autocomplete="email"\/>/);
+  assert.match(html, /<input class="doc-field-input" id="doc-field-email" name="email" type="email" required autocomplete="email" placeholder="you@example\.test"\/>/);
   assert.match(html, /Send me new articles\./);
 });
 
@@ -229,4 +230,104 @@ test('a site that does not pass layout has its pages drawn by document-page', as
   assert.equal(confirmed.includes('data-parts'), false);
   const index = await (await handler.handle(new Request('https://example.test/articles'))).text();
   assert.match(index, /<form class="doc-form" method="post" action="\/subscribe">/);
+});
+
+// A row in the shape a pursuit keeps its articles (sections, short version, sources, related slugs, a course), drawn by the one
+// articles interface (article-pages.mjs) through document-page.
+const kept = {
+  ...published, slug: 'serve', title: 'Serve better', body_markdown: '', category: 'Serve', course_slug: 'serve-course', course_cta: 'Learn the serve step by step.',
+  sections: JSON.stringify([{ heading: 'The toss', paragraphs: [{ text: 'Toss it up.' }, { items: ['Low', 'Still'] }, { quote: 'Watch the ball.' }] }, { heading: 'The swing', paragraphs: [{ text: 'Swing [read this](/articles/a-guide) and [gone](/articles/gone).' }] }]),
+  short_version: [{ text: 'Toss low.' }, { text: 'Swing loose.' }],
+  sources: [{ n: 1, title: 'A study', label: 'Journal, 2024', excerpt: 'It held.', href: 'https://example.test/study' }],
+  related: ['a-guide'],
+};
+const keptSite = (row = kept, options = {}) => site({
+  db: async (sql, params = []) => {
+    if (sql.startsWith('SELECT * FROM articles WHERE slug')) return params[0] === row.slug ? [row] : [];
+    if (sql.includes('listed IS DISTINCT FROM false')) return [row, published];
+    if (sql.startsWith('SELECT slug, title FROM courses')) return params[0] === 'serve-course' ? [{ slug: 'serve-course', title: 'The serve course' }] : [];
+    return [];
+  },
+  ...options,
+});
+
+test('a kept article draws its sections, byline, short version, sources, related articles, course card and sign-up offer', async () => {
+  const html = await pageOf(keptSite(), '/articles/serve');
+  assert.match(html, /<h2 class="doc-h2" id="the-toss">The toss<\/h2><p class="doc-p">Toss it up\.<\/p><ul class="doc-list"><li>Low<\/li><li>Still<\/li><\/ul><blockquote class="doc-quote">Watch the ball\.<\/blockquote>/);
+  assert.match(html, /<p class="doc-byline">Serve · Published November 1, 2026 · 1 min read<\/p>/);
+  assert.match(html, /<a class="doc-link" href="\/articles\/a-guide">read this<\/a> and gone\./, 'a link to an article that is not live reads as its words');
+  assert.match(html, /<section class="doc-block doc-block--callout"><h2 class="doc-h2" id="the-short-version">The short version<\/h2><ul class="doc-list"><li>Toss low\.<\/li><li>Swing loose\.<\/li><\/ul><\/section>/);
+  assert.match(html, /<section class="doc-block doc-block--quiet"><h2 class="doc-h2" id="sources">Sources<\/h2><ul class="doc-links"><li class="doc-links-item" id="source-1"><a class="doc-links-title" href="https:\/\/example\.test\/study">A study<\/a><span class="doc-links-detail">Journal, 2024\. “It held\.”<\/span><\/li><\/ul><\/section>/);
+  assert.match(html, /<h2 class="doc-h2" id="keep-reading">Keep reading<\/h2><ul class="doc-links"><li class="doc-links-item"><a class="doc-links-title" href="\/articles\/a-guide">A Guide<\/a>/);
+  assert.match(html, /<h2 class="doc-h2" id="go-further">Go further<\/h2><p class="doc-p">Learn the serve step by step\.<\/p><ul class="doc-links"><li class="doc-links-item"><a class="doc-links-title" href="\/courses\/serve-course">The serve course<\/a>/);
+  assert.match(html, /<h2 class="doc-h2" id="get-the-guide-checklist">Get the guide checklist<\/h2>/);
+  assert.match(html, /<nav class="doc-minimap" data-minimap aria-label="On this page">/);
+  assert.match(html, /data-share-row/);
+  const order = ['id="the-short-version"', 'id="sources"', 'id="get-the-guide-checklist"', 'id="keep-reading"', 'id="go-further"'].map((mark) => html.indexOf(mark));
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'the blocks come in the default order');
+});
+
+test('a kept article with none of those parts draws none of their blocks, and a course that is gone draws no card', async () => {
+  const bare = { ...published, slug: 'bare', category: null, related: null, course_slug: 'missing-course' };
+  const html = await pageOf(keptSite(bare), '/articles/bare');
+  for (const id of ['the-short-version', 'sources', 'keep-reading', 'go-further', 'questions-people-ask']) assert.equal(html.includes(`id="${id}"`), false, id);
+  assert.match(html, /<p class="doc-byline">Published November 1, 2026 · 1 min read<\/p>/);
+  assert.equal(html.includes('doc-block--quiet{'), false, 'the quiet look is sent only with a page that draws a quiet block');
+});
+
+test('a site orders the blocks after an article with `order`', async () => {
+  const html = await pageOf(keptSite(kept, { order: ['related', 'sources'] }), '/articles/serve');
+  assert.ok(html.indexOf('id="keep-reading"') < html.indexOf('id="sources"'));
+  assert.equal(html.includes('id="the-short-version"'), false);
+});
+
+test('the reading column is drawn only for a site that asks for it, with its look sent only then', async () => {
+  const plain = await pageOf(keptSite(), '/articles/serve');
+  assert.match(plain, /<main class="doc-main">/);
+  assert.equal(plain.includes('.doc-main--reading'), false);
+  const reading = await pageOf(keptSite(kept, { readingColumn: true }), '/articles/serve');
+  assert.match(reading, /<main class="doc-main doc-main--reading">/);
+  assert.match(reading, /\.doc-main--reading\{max-width:680px;/);
+  assert.match(reading, /\.doc-main--reading \.doc-quote\{[^}]*background:var\(--ground-card, var\(--paper-tint\)\)/);
+});
+
+test('the header, nav and footer are the site\'s own', async () => {
+  const header = { brand: { name: 'Example School', href: '/' }, nav: { label: 'Main', items: [{ label: 'Courses', href: '/courses' }] } };
+  const footer = { links: [{ label: 'Privacy', href: '/privacy' }], lines: ['Example School, since 2020.'] };
+  const html = await pageOf(keptSite(kept, { header, footer }), '/articles/serve');
+  assert.match(html, /<a class="site-nav__brand" href="\/">Example School<\/a>/);
+  assert.match(html, /href="\/courses" data-nav-item="\/courses">Courses<\/a>/);
+  assert.match(html, /<a class="doc-footer-link" href="\/privacy">Privacy<\/a>/);
+  assert.match(html, /<p class="doc-footer-line">Example School, since 2020\.<\/p>/);
+  const fallback = await pageOf(keptSite(), '/articles/serve');
+  assert.match(fallback, /<a class="site-nav__brand" href="\/">Example<\/a>/, 'with no header the brand is the site\'s name');
+});
+
+test('the index narrows by the category shelf and names the shelf in its title and canonical', async () => {
+  const handler = keptSite();
+  const all = await pageOf(handler, '/articles');
+  assert.match(all, /<nav class="doc-filters" aria-label="Shelves"><a class="doc-filter" href="\/articles" aria-current="page">All<span class="doc-filter-count">2<\/span><\/a><a class="doc-filter" href="\/articles\?shelf=serve">Serve<span class="doc-filter-count">1<\/span><\/a><\/nav>/);
+  assert.match(all, /<title>Articles about guides \| Example<\/title>/);
+  assert.match(all, /<meta name="description" content="Every guide, newest first\."\/>/);
+  const shelf = await pageOf(handler, '/articles?shelf=serve');
+  assert.match(shelf, /<title>Serve: Articles about guides \| Example<\/title>/);
+  assert.match(shelf, /<link rel="canonical" href="https:\/\/example\.test\/articles\?shelf=serve"\/>/);
+  assert.equal(shelf.includes('<span class="doc-card-title">A Guide</span>'), false, 'an article on no shelf is left out of a shelf');
+  assert.match(shelf, /<span class="doc-card-title">Serve better<\/span>/);
+});
+
+test('a site that leaves out a page word is refused when it is made, naming the word', () => {
+  const { not_found: _left, ...words } = WORDS;
+  assert.throws(() => site({ words }), /not_found/);
+});
+
+test('a signup whose trap field is filled is answered as any signup and keeps and sends nothing', async () => {
+  const writes = [];
+  const mail = [];
+  const handler = site({ db: async (sql) => { writes.push(sql); return sql.includes('count(*)') ? [{ n: 0 }] : []; }, mail: async (m) => mail.push(m) });
+  const answer = await handler.handle(new Request('https://example.test/subscribe', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'email=bot%40example.test&website=spam&source=%2Farticles' }));
+  assert.equal(answer.status, 200);
+  assert.match(await answer.text(), /Check your inbox/);
+  assert.deepEqual(writes, []);
+  assert.deepEqual(mail, []);
 });

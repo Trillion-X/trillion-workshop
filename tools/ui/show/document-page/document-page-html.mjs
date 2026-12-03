@@ -15,8 +15,8 @@
 //      image, structured data), a header, a list of blocks and a footer. A block is the same shape
 //      everywhere: optional date, heading, picture, a diagram (../layer-diagram) or typed graph document (../layer-diagram/graph-contract.mjs), markdown, links, a row of filters (links that
 //      narrow the page, the current one marked), cards (a grid of picture cards, each one link), panels (titled cards side by side), questions (each opens
-//      its own answer), a form, a note, and a tone (e.g. `callout`, `split` for the picture beside the words, or `timeline` for
-//      dated entries on one rail, as a changelog). A new kind of page is new DATA.
+//      its own answer), a form, a note, and a tone (e.g. `callout`, `split` for the picture beside the words, `quiet` for small
+//      type such as sources, or `timeline` for dated entries on one rail, as a changelog). A new kind of page is new DATA.
 //   4. Structured data (JSON-LD) is serialised by JSON.stringify with `<` escaped, so no string in it
 //      can close the script element.
 //   5. Colours are never written here. Pages read role tokens (`--ink`, `--thread`, `--grey-strong`,
@@ -353,7 +353,8 @@ function linksHtml(links) {
     const title = textOrNull(link?.title);
     if (!title) return '';
     const detail = textOrNull(link?.detail);
-    return `<li class="doc-links-item">${linkHtml(title, link?.href, 'doc-links-title')}`
+    const anchor = anchorFor(textOrNull(link?.id) ?? '');
+    return `<li class="doc-links-item"${anchor ? ` id="${escapeHtml(anchor)}"` : ''}>${linkHtml(title, link?.href, 'doc-links-title')}`
       + (detail ? `<span class="doc-links-detail">${escapeHtml(detail)}</span>` : '') + '</li>';
   }).join('');
   return items ? `<ul class="doc-links">${items}</ul>` : '';
@@ -620,7 +621,9 @@ function footerHtml(footer) {
  * The whole document.
  * page: { lang, theme_attributes: {name: value}, title, description, canonical_url, share_image_url,
  *         share_kind, site_name, published_at, noindex, alternates[], stylesheets[], icons[],
- *         json_ld[], header: {brand, nav, icons}, article: { title, lead, byline, markdown, toc: bool, contents_label, share }, blocks[], footer }
+ *         json_ld[], header: {brand, nav, icons}, article: { title, lead, byline, markdown, toc: bool, contents_label, share }, blocks[], footer,
+ *         reading_column: bool }
+ *         (`reading_column` sets the main column to the reading column, READING_CSS: about 70 characters, quote cards)
  *         (`article.toc` draws the article's minimap: every section of the article and of the page's blocks, see minimapHtml)
  *         (`article.share` and a block's `share`, { url, text, compact? }, draw the shared share row, ../share-row)
  */
@@ -635,7 +638,7 @@ export function documentPageHtml(page) {
   return `<!doctype html><html lang="${escapeHtml(page?.lang ?? 'en')}"${attributes}><head>`
     + '<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>'
     + documentHeadHtml(page) + icons + stylesheets
-    + `<style>${DOCUMENT_CSS}${SITE_NAV_CSS}${diagramCss(body)}</style>`
+    + `<style>${DOCUMENT_CSS}${SITE_NAV_CSS}${usedPartsCss(body)}</style>`
     + `</head><body class="doc-page">${body}<script>${SITE_NAV_SCRIPT}</script>`
     + (/data-minimap/.test(body) ? `<script>${MINIMAP_SCRIPT}</script>` : '')
     + (/data-share-row/.test(body) ? `<script>${SHARE_ROW_SCRIPT}</script>` : '')
@@ -687,9 +690,9 @@ export function documentBodyHtml(page) {
     + `<div class="doc-body">${markdownHtml(article.markdown)}</div>`
     + shareRowHtml(article.share)
     + '</article>' : '';
-  const body = `${headerHtml(page?.header)}<main class="doc-main">${articleHtml}${blocksHtml(page?.blocks)}${capabilityMountsHtml(page?.placements)}</main>${footerHtml(page?.footer)}`;
+  const body = `${headerHtml(page?.header)}<main class="doc-main${page?.reading_column === true ? ' doc-main--reading' : ''}">${articleHtml}${blocksHtml(page?.blocks)}${capabilityMountsHtml(page?.placements)}</main>${footerHtml(page?.footer)}`;
   return page?.hidden_when_scripted
-    ? `<script>document.documentElement.setAttribute('data-scripted','')</script><style>[data-scripted] .doc-unscripted{display:none}${DOCUMENT_CSS}${SITE_NAV_CSS}${diagramCss(body)}</style><div class="doc-unscripted doc-page">${body}</div>`
+    ? `<script>document.documentElement.setAttribute('data-scripted','')</script><style>[data-scripted] .doc-unscripted{display:none}${DOCUMENT_CSS}${SITE_NAV_CSS}${usedPartsCss(body)}</style><div class="doc-unscripted doc-page">${body}</div>`
     : body;
 }
 
@@ -713,8 +716,9 @@ function minimapHtml(sections, label) {
     + '</ol></nav>';
 }
 
-// The diagram's look is sent only with a page that draws one.
-const diagramCss = (body) => (body.includes('class="layer-diagram"') ? LAYER_DIAGRAM_CSS : '');
+// Looks a page sends only when it draws the part they style (the class each one names), so a page without them is drawn
+// exactly as before and carries none of their rules.
+const usedPartsCss = (body) => PART_LOOKS.filter(([marker]) => body.includes(marker)).map(([, css]) => css).join('');
 
 const DOCUMENT_CSS = `
 .doc-page{margin:0;background:var(--ground-surface, var(--surface-base));color:var(--words-primary, var(--ink));font-family:var(--font-primary,var(--font-primary));-webkit-font-smoothing:antialiased}
@@ -831,6 +835,49 @@ const DOCUMENT_CSS = `
 .doc-footer-nav{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:12px}.doc-footer-line{margin:4px 0}
 @media (max-width:560px){.doc-main{padding-top:28px}.doc-body,.doc-block{font-size:17px}.doc-lead{font-size:19px}}
 ${SHARE_ROW_CSS}`;
+
+// The reading column (`page.reading_column`): one column of about 70 characters (680 px) for a long article, ported from
+// tools/publish-articles/show/article-look.ts: the lead and a line of facts between two rules under the title, headings sized
+// above the words with room before them, room between paragraphs, a quote set apart on a tinted card in larger words, and the
+// short version (a callout) as a smaller card. Every colour is a role token; sizes keep the look's type tokens.
+const READING_CSS = `
+.doc-main--reading{max-width:680px;padding:40px 16px 72px;overflow-wrap:anywhere}
+.doc-main--reading .doc-h1{font-size:clamp(2.125rem,4.6vw,3.25rem);line-height:1.04;margin:0 0 14px}
+.doc-main--reading .doc-lead{margin:0;font-size:1.125rem;line-height:1.5}
+.doc-main--reading .doc-byline{margin:24px 0 0;padding:12px 0;border-top:1px solid var(--grey-soft);border-bottom:1px solid var(--grey-soft);font-size:.875rem;color:var(--grey)}
+.doc-main--reading .doc-minimap{margin:32px 0 0}
+.doc-main--reading .doc-body,.doc-main--reading .doc-block{font-size:1.0625rem;line-height:1.7}
+.doc-main--reading .doc-body{margin-top:32px}
+.doc-main--reading .doc-p{margin:0 0 1.25em}
+.doc-main--reading .doc-h2{margin:2em 0 .6em;font-family:inherit;font-weight:700;font-size:var(--type-title-2-size,1.5rem);line-height:var(--type-title-2-leading,1.25);letter-spacing:var(--type-title-2-tracking,-0.017em)}
+.doc-main--reading .doc-h3{margin:1.6em 0 .5em;font-weight:650;font-size:var(--type-title-3-size,1.125rem);line-height:var(--type-title-3-leading,1.35)}
+.doc-main--reading .doc-list{margin:0 0 1.25em;padding-left:1.4em}.doc-main--reading .doc-list li{margin:0 0 .5em;padding-left:.2em}
+.doc-main--reading .doc-list li::marker{color:var(--grey)}
+.doc-main--reading .doc-quote{margin:1.6em 0;padding:20px 24px;border-radius:var(--radius-card,16px);background:var(--ground-card, var(--paper-tint));font-family:inherit;font-size:1.125rem;line-height:1.55}
+.doc-main--reading .doc-quote .doc-p{margin:0}
+.doc-main--reading .doc-block--callout{margin-top:2.25em;padding:20px 24px 4px;border-radius:var(--radius-card,16px)}
+.doc-main--reading .doc-block--callout .doc-h2{margin:0 0 .6em;font-size:var(--type-title-3-size,1.125rem)}
+@media (min-width:768px){
+.doc-main--reading{padding:64px 24px 96px}
+.doc-main--reading .doc-lead{font-size:1.25rem}
+.doc-main--reading .doc-body{margin-top:48px;font-size:1.1875rem}
+.doc-main--reading .doc-h2{font-size:var(--type-title-1-size,1.875rem);letter-spacing:var(--type-title-1-tracking,-0.02em)}
+.doc-main--reading .doc-h3{font-size:var(--type-title-2-size,1.5rem)}
+.doc-main--reading .doc-quote{padding:24px 28px;font-size:1.25rem}
+}`;
+
+// A quiet block (tone `quiet`): small type for what a reader checks rather than reads, such as an article's sources, each
+// item one link with its detail under it.
+const QUIET_CSS = `
+.doc-block.doc-block--quiet{font-size:.875rem;line-height:1.6;color:var(--words-secondary, var(--grey-strong))}
+.doc-block--quiet .doc-h2{margin:0 0 .8em;font-family:inherit;font-weight:700;font-size:1rem}
+.doc-block--quiet .doc-links{gap:.75em}.doc-block--quiet .doc-links-detail{font-size:inherit}`;
+
+const PART_LOOKS = [
+  ['class="layer-diagram"', LAYER_DIAGRAM_CSS],
+  ['doc-main--reading', READING_CSS],
+  ['doc-block--quiet', QUIET_CSS],
+];
 
 // The rail's thread follows the reader: it fills to the middle of the screen and each entry's dot lights
 // as the thread reaches it. Written with values only; with reduced motion it leaves the rail full.

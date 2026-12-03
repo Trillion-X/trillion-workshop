@@ -29,6 +29,7 @@
     "tools/book-time/read-data/derive-open-slots.ts",
     "tools/write-a-sales-page/read-data/sales-page.mjs",
     "tools/serve-articles-and-signup/do-work/pursuit-site.mjs",
+    "tools/serve-articles-and-signup/do-work/article-pages.mjs",
     "tools/content-identity/read-data/identity.mjs",
     "tools/ui/show/consent-banner/consent-banner.mjs",
     "tools/ui/show/consent-banner/consent-banner-check.mjs"

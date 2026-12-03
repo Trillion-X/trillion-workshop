@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { createSite } from '../do-work/pursuit-site.mjs';
+import { SIGNUP, WORDS } from './site-words.mjs';
 
 const secret = 'x'.repeat(40);
 const at = '2026-11-24T06:00:00.000Z';
@@ -58,7 +59,7 @@ function fixture(initial = null, options = {}) {
     db, mail: async (message) => { if (options.mailFailure) throw Object.assign(new Error('not sent'), { code: 503 }); sent.push(message); },
     origin: 'https://example.test', brand: 'Example', secret, now: () => at,
     signupTags: ['updates'], sourceTags: { '/guide': ['guide', 'updates'], '/other': ['other'] },
-    signupText: { label: 'Email', consent: 'Send me new articles.', button: 'Sign up', confirm: { subject: 'Confirm', body: 'Confirm your address.', button: 'Confirm' } },
+    signupText: SIGNUP, words: WORDS,
   });
   return { handler, sent, writes, row: () => row };
 }
