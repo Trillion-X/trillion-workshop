@@ -252,6 +252,8 @@ class Plan:
         audio, first = self.span_audio(s, self.grades(), source)
         a = max(first, s['from'] - e['handle_s'] - 0.5)
         b = s['to'] + e['handle_s'] + 0.5
+        if audio == source:
+            audio = streams.exact_sound(str(source), a, b)
         with tempfile.TemporaryDirectory() as tmp:
             wav = Path(tmp) / 'heard.wav'
             r = subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-ss', f'{a - first:.3f}', '-t', f'{b - a:.3f}', '-i', str(audio),

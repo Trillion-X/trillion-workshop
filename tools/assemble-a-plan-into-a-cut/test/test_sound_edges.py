@@ -10,6 +10,7 @@ import tempfile
 import unittest
 import wave
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'do-work'))
@@ -79,8 +80,9 @@ def joined_breath(src, rules, srcs, folder):
                             ((SPANS[1]['from'] - head, SPANS[1]['to']), joint - (SPANS[1]['from'] - head))):
         placed += [{'text': 'w', 'start': round(max(a0, lo) + shift, 3), 'end': round(min(b0, hi) + shift, 3)}
                    for a0, b0 in SOUND if b0 > lo and a0 < hi]
-    m._words = placed
-    value, detail = measure_a_cut.measure({'measure': 'breath_s'}, m, {'timeline': [{'seg': 0, 'start': 0.0}, {'seg': 1, 'start': round(joint, 3)}]})
+    value, detail = measure_a_cut.measure({'measure': 'breath_s'}, m,
+                                          {'timeline': [{'seg': 0, 'start': 0.0}, {'seg': 1, 'start': round(joint, 3)}],
+                                           'cut_words': placed})
     detail['cutter_read'] = cut.join_breath(p, SPANS, ['clip', 'clip'], edge, rules, srcs, 1, pause) if rules['edges'].get('sound_floor_db') is not None else None
     return value, detail
 
@@ -190,6 +192,29 @@ class SoundEdges(unittest.TestCase):
         self.assertGreaterEqual(span['to'] + tail, HISS[1] - cut.media.frame_s(rules), f'the cut ends at {span["to"] + tail}, before the "s" ends')
         whisper = cut.free_room(Hips(), span, self.word_timer_edges(), {'rec': str(src)})[1]
         self.assertLess(span['to'] + whisper, HISS[1], 'with the word timer\'s edges alone the "s" is cut off (the case this guards)')
+
+    def test_word_edges_read_the_recorded_sound_window_once(self):
+        rules = self.rules(sound_floor_db=-50)
+        span = SPANS[1]
+        source = 'http://127.0.0.1:1/recording'
+        plan = Plan()
+        with mock.patch.object(cut.streams, 'exact_sound', return_value=str(self.src)) as exact_sound:
+            captions = plan.heard_words(span, rules, source, 'captions')
+            self.assertEqual(plan.heard_words(span, rules, source, 'breath'), captions)
+            exact_sound.assert_called_once_with(source, span['from'] - rules['edges']['handle_s'] - 0.5,
+                                               span['to'] + rules['edges']['handle_s'] + 0.5)
+        self.assertEqual(captions, Plan().heard_words(span, rules, str(self.src), 'captions'))
+
+    def test_word_edges_keep_a_repaired_take_on_its_own_source_clock(self):
+        rules = self.rules(sound_floor_db=-50)
+        plan = Plan()
+        first = 2.0
+        with mock.patch.object(plan, 'span_audio', return_value=(self.src, first)), \
+                mock.patch.object(cut.streams, 'exact_sound') as exact_sound:
+            sound = plan.span_sound(SPANS[1], rules, 'http://127.0.0.1:1/recording')
+        exact_sound.assert_not_called()
+        self.assertEqual(sound['a'], first)
+        self.assertGreater(len(sound['l5']), 0)
 
     def test_a_captions_words_start_within_a_frame_of_their_sound(self):
         rules = self.rules(sound_floor_db=-50)
