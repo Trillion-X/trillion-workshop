@@ -13,7 +13,7 @@
 # USE
 #   python3 -I units-of-an-article.py ARTICLE_JSON
 #   ARTICLE_JSON is the article object as one argument. Prints {"units": [...]} on one line; each unit is
-#   {"id": "<slug>|<field path>", "kind": "article", "text": ...}.
+#   {"id": "<slug>|<field path>", "kind": "article", "field": "<field kind>", "text": ...}.
 #
 # NON-NEGOTIABLE INVARIANTS
 #   1. Every published text field in the writer's own words is a unit; a field the page shows is never skipped, except
@@ -36,27 +36,42 @@ def units_of(article: dict) -> list[dict]:
     slug = article.get("slug") or "article"
     units = []
 
-    def add(where, text):
+    def add(where, text, field):
         if isinstance(text, str) and text.strip():
-            units.append({"id": f"{slug}|{where}", "kind": "article", "text": text})
+            units.append({"id": f"{slug}|{where}", "kind": "article", "field": field, "text": text})
 
-    for field in ("title", "description", "course_cta"):
-        add(field, article.get(field))
+    for key, field in (("title", "title"), ("description", "description"), ("course_cta", "cta")):
+        add(key, article.get(key), field)
+    lede_seen = False
+
+    def add_body(where, text):
+        nonlocal lede_seen
+        if isinstance(text, str) and text.strip():
+            add(where, text, "body" if lede_seen else "lede")
+            lede_seen = True
+
     sections = parsed(article.get("sections")) or []
     for i, section in enumerate(sections):
-        add(f"sections[{i}].heading", section.get("heading"))
+        add(f"sections[{i}].heading", section.get("heading"), "heading")
         for j, paragraph in enumerate(section.get("paragraphs") or []):
-            add(f"sections[{i}].paragraphs[{j}]", paragraph.get("text"))
+            add_body(f"sections[{i}].paragraphs[{j}]", paragraph.get("text"))
             for k, item in enumerate(paragraph.get("items") or []):
-                add(f"sections[{i}].paragraphs[{j}].items[{k}]", item)
+                add(f"sections[{i}].paragraphs[{j}].items[{k}]", item, "list_item")
     if not sections:
         for i, block in enumerate((article.get("body_markdown") or "").split("\n\n")):
-            add(f"body[{i}]", block.lstrip("#").strip())
+            where = f"body[{i}]"
+            text = block.strip()
+            if text.startswith("#"):
+                add(where, text.lstrip("#").strip(), "heading")
+            elif text and all(line.startswith(">") for line in text.splitlines()):
+                continue
+            else:
+                add_body(where, text)
     for i, line in enumerate(parsed(article.get("short_version")) or []):
-        add(f"short_version[{i}]", line.get("text"))
+        add(f"short_version[{i}]", line.get("text"), "summary")
     for i, source in enumerate(parsed(article.get("sources")) or []):
-        add(f"sources[{i}].label", source.get("label"))
-        add(f"sources[{i}].title", source.get("title"))
+        add(f"sources[{i}].label", source.get("label"), "source_label")
+        add(f"sources[{i}].title", source.get("title"), "source_title")
     return units
 
 
