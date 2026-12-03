@@ -161,7 +161,10 @@ export function fromStreamTags(stream) {
 
 function ffprobe(source) {
   return new Promise((resolve) => {
-    execFile('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries',
+    // a Files stream answers in ranges: ffprobe reopens it where a response ends instead of stopping (Dec 3 2026: "stream ends
+    // prematurely" on 2 of the first 14 recordings of the backfill), as video-compose reads one
+    const reconnect = /^https?:\/\//.test(source) ? ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_at_eof', '1', '-reconnect_delay_max', '2'] : [];
+    execFile('ffprobe', ['-v', 'error', ...reconnect, '-select_streams', 'v:0', '-show_entries',
       'stream=codec_name,pix_fmt,bits_per_raw_sample,color_range,color_space,color_transfer,color_primaries', '-of', 'json', source],
     { maxBuffer: 1 << 20, timeout: 120_000 }, (error, stdout, stderr) => {
       if (error) return resolve({ error: String(stderr || error.message).slice(-300) });
