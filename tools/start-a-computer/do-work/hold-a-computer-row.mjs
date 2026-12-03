@@ -7,6 +7,12 @@
 // words into its own session's last statement, which the database shows any session of the same login (pg_stat_activity). The
 // lock ends with its session, so an apply that dies, or a session the network drops, holds nothing afterwards. Before the
 // row is written the holder checks it still holds the lock. A dry run and `differences` read and take no lock.
+// The hold's session is idle for as long as the apply's own work takes (unpacking, rendering, ssh), often over ten minutes,
+// so it turns the server's idle-session limit off for itself alone (`set idle_session_timeout = 0`) before it takes the lock:
+// the limit stays for every other client of the database. TCP keepalives are not activity to PostgreSQL. (Dec 2 2026: the row
+// database's server set idle_session_timeout = '10min' at 6:26 PM CST with its connection cap, and two applies, ended 7:35 PM
+// and 11:36 PM CST, lost their hold to "terminating connection due to idle-session timeout" and wrote nothing; finding
+// finding:row-apply-hold-killed-by-idle-session-timeout-2026-12-02.)
 //
 // Why (Nov 25 2026): four lanes shared one computer's row by messaging each other "row free" and "done", and two applies
 // still raced: a preview read a row another apply was about to change (4:08 AM CST), and two applies nearly overlapped
@@ -22,6 +28,9 @@ const HELD_BY = `select a.pid, a.query, a.backend_start, a.client_addr::text as 
     and l.classid::bigint = (hashtext($1)::bigint & 4294967295) and l.objid::bigint = (hashtext($2)::bigint & 4294967295)`;
 
 const refused = message => Object.assign(new Error(message), { exit: 3, row_held: true });
+
+/** The statement that keeps the hold's own session open however long it is idle: for this session alone. */
+export const KEEP_OPEN = 'set idle_session_timeout = 0';
 
 /** The holder's words from the last statement of the session that holds the row, or null when they are not there. */
 export function holderIn(query) {
@@ -53,6 +62,7 @@ export async function holdComputerRow(name, { connect, holder, now = () => Date.
   const words = { ...holder, since: new Date(now()).toISOString() };
   const mark = async () => client.query(`select ${client.escapeLiteral(MARK + JSON.stringify(words))} as holding`);
   try {
+    await client.query(KEEP_OPEN);
     const { rows: [got] } = await client.query('select pg_try_advisory_lock(hashtext($1), hashtext($2)) as got', [LOCK_CLASS, name]);
     if (got?.got !== true) {
       const { rows: [holding] } = await client.query(HELD_BY, [LOCK_CLASS, name]);

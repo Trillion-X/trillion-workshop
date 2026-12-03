@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { heldWords, holdComputerRow, holderIn, LOCK_CLASS } from '../do-work/hold-a-computer-row.mjs';
+import { heldWords, holdComputerRow, holderIn, KEEP_OPEN, LOCK_CLASS } from '../do-work/hold-a-computer-row.mjs';
 import { applyARow } from '../do-work/apply-a-computer-row.mjs';
 
 /** A made-up database: `connect()` opens a session of its own; advisory locks are kept per (class, name) with their session. */
@@ -16,7 +16,7 @@ function database() {
   let next = 100;
   const connect = async () => {
     const pid = next++;
-    const session = { pid, query: '', backend_start: '2026-11-25T11:00:00.000Z', open: true };
+    const session = { pid, query: '', backend_start: '2026-11-25T11:00:00.000Z', open: true, idleLimit: 10 * 60_000, statements: [] };
     sessions.set(pid, session);
     const client = new EventEmitter();
     client.escapeLiteral = text => `'${text.replaceAll("'", "''")}'`;
@@ -24,7 +24,11 @@ function database() {
       if (!session.open) throw new Error('the session has ended');
       const key = `${params[0]}|${params[1]}`;
       let answer;
-      if (sql.startsWith('select pg_try_advisory_lock')) {
+      session.statements.push(sql);
+      const limit = sql.match(/^set idle_session_timeout = (\d+)$/);
+      if (limit) answer = [];
+      if (limit) session.idleLimit = Number(limit[1]);
+      else if (sql.startsWith('select pg_try_advisory_lock')) {
         const holder = locks.get(key);
         if (holder === undefined || holder === pid) { locks.set(key, pid); answer = [{ got: true }]; } else answer = [{ got: false }];
       } else if (sql.startsWith('select pg_advisory_unlock')) {
@@ -43,9 +47,20 @@ function database() {
       for (const [key, holder] of locks) if (holder === pid) locks.delete(key);
     };
     client.session = session;
+    sessions.get(pid).client = client;
     return client;
   };
-  return { connect, locks };
+  // Every open session sits idle for `ms`: the server ends each whose idle-session limit (0: none) is shorter, as PostgreSQL
+  // does ("terminating connection due to idle-session timeout"), and its client hears the connection end.
+  const idle = ms => {
+    for (const session of sessions.values()) {
+      if (!session.open || session.idleLimit === 0 || session.idleLimit >= ms) continue;
+      session.open = false;
+      for (const [key, holder] of locks) if (holder === session.pid) locks.delete(key);
+      session.client.emit('error', new Error('Connection terminated unexpectedly'));
+    }
+  };
+  return { connect, locks, idle };
 }
 
 const holder = by => ({ by, pid: 4242, host: 'a-mac', log_folder: '/tmp/row-example-box-x' });
@@ -162,4 +177,30 @@ test('an apply that fails still gives its hold back', async () => {
   deps.store.read = async () => { throw new Error('no such row'); };
   await assert.rejects(applyARow({ computer: 'box-gone', workshop_commit: COMMIT }, {}, deps), /no such row/);
   assert.equal(db.locks.size, 0);
+});
+
+test('a hold outlasts the server\'s idle-session limit: its session turns the limit off for itself alone, before taking the lock', async () => {
+  const db = database();
+  const held = await holdComputerRow('example-box', { connect: db.connect, holder: holder('lane one') });
+  const other = await db.connect();
+  const heard = [];
+  other.on('error', error => heard.push(error.message));
+  // Dec 2 2026: the server ended any session idle for 10 minutes, and an apply's hold sat idle for 25.
+  db.idle(25 * 60_000);
+  await held.check();
+  assert.equal(db.locks.size, 1, 'the row is still held');
+  await assert.rejects(other.query('select 1'), /the session has ended/, 'any other session keeps the server\'s limit');
+  assert.deepEqual(heard, ['Connection terminated unexpectedly']);
+  await held.release();
+});
+
+test('the limit is turned off before the lock is taken, so a hold that is refused also asked nothing else first', async () => {
+  const db = database();
+  const held = await holdComputerRow('example-box', { connect: db.connect, holder: holder('lane one') });
+  const statements = [];
+  const watching = async () => { const client = await db.connect(); statements.push(client.session.statements); return client; };
+  await assert.rejects(holdComputerRow('example-box', { connect: watching, holder: holder('lane two') }), { exit: 3 });
+  assert.equal(statements[0][0], KEEP_OPEN);
+  assert.match(statements[0][1], /^select pg_try_advisory_lock/);
+  await held.release();
 });
