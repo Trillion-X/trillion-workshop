@@ -206,19 +206,35 @@ const alwaysArguments = settings => [...settings.program.always, ...(settings.pr
  *  id and text): one request, with the program, arguments and settings this harvest reads comments with. Used where a
  *  comment is read where it lives: tool:read-public-web-page reads a comment address this way (browse-public-page
  *  do-work/word-readers.json). */
-export async function readTopComments(url, count, settings = readSettings()) {
+export async function readTopComments(url, count, settings = readSettings(), pause = seconds => new Promise(done => setTimeout(done, seconds * 1000))) {
   const comments = settings.comment_arguments.map(arg => arg.replace('{count}', String(count)));
-  const ran = await runProgram(findProgram(settings.program), [...alwaysArguments(settings), ...settings.one_video_arguments, ...comments, url],
-    settings.request_seconds_at_most, settings.file_bytes_at_most);
-  let info;
-  try { info = JSON.parse(ran.stdout); } catch { return refuse(`${url} was not read: ${tail(ran.stderr) || 'the site described no video'}.`); }
-  return Array.isArray(info?.comments) ? info.comments : [];
+  const program = findProgram(settings.program);
+  const args = [...alwaysArguments(settings), ...settings.one_video_arguments, ...comments, url];
+  const read = async () => {
+    const ran = await runProgram(program, args, settings.request_seconds_at_most, settings.file_bytes_at_most);
+    try { return { info: JSON.parse(ran.stdout) }; } catch { return { ran }; }
+  };
+  let reading = await read();
+  // An answer with no error words and no whole description is a failed start or a cut-off answer, not the site's word:
+  // ask once more (Dec 2 2026: every YouTube address was answered "described no video" for about an hour, with no cause kept).
+  if (reading.ran && !reading.ran.killed && !tail(reading.ran.said)) { await pause(5); reading = await read(); }
+  if (reading.ran) return refuse(`${url} was not read: ${why(reading.ran, settings)}.`);
+  return Array.isArray(reading.info?.comments) ? reading.info.comments : [];
+}
+
+// Why one request gave no description: the program's own error words, else what ended it (a stop after the request's
+// seconds or an answer over the bytes the program may give), else what it answered.
+function why(ran, settings) {
+  const words = tail(ran.said);
+  if (words) return words;
+  if (ran.killed) return `the request took longer than ${settings.request_seconds_at_most} seconds or its answer was larger than ${settings.file_bytes_at_most} bytes`;
+  return `the program ended with ${ran.code ?? ran.signal ?? 'no code'} and answered ${Buffer.byteLength(ran.stdout ?? '')} bytes that are not a description`;
 }
 
 function runProgram(program, args, seconds, most) {
   return new Promise(done => {
     execFile(program, args, { timeout: Math.max(1, Math.floor(seconds * 1000)), killSignal: 'SIGKILL', maxBuffer: most, encoding: 'utf8' }, (error, stdout, stderr) => {
-      done({ stdout, stderr: `${stderr}${error && !error.killed && !stderr ? error.message : ''}`, killed: Boolean(error?.killed) });
+      done({ stdout, stderr: `${stderr}${error && !error.killed && !stderr ? error.message : ''}`, killed: Boolean(error?.killed), said: stderr, code: error?.code ?? null, signal: error?.signal ?? null });
     });
   });
 }
