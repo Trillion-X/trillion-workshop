@@ -30,6 +30,15 @@ def similarity(a, b):
     return float(ea @ eb / (np.linalg.norm(ea) * np.linalg.norm(eb)))
 
 
+def speech_similarity(reference, wav, ranges, out):
+    """Likeness of `wav` to `reference` over its speech only: the stretches in `ranges` ((from, to) seconds in the file) are cut out
+    and joined (written to `out`), so a pause or room tone inside a span does not dilute the voice embedding."""
+    x, sr = sf.read(wav, dtype="float32")
+    parts = [x[max(0, int(a * sr)):int(b * sr)] for a, b in ranges]
+    sf.write(out, np.concatenate(parts) if parts else x, sr)
+    return similarity(reference, out)
+
+
 if __name__ == "__main__":
     for p in sys.argv[2:]:
         print(round(similarity(sys.argv[1], p), 3), p)

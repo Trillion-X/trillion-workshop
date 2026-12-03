@@ -20,12 +20,12 @@ def load(path, given=None):
     """The settings at `path` (or `given`). Stops the run, naming each missing key and each key of the wrong type."""
     given = json.load(open(path)) if given is None else given
     keys = KEYS
-    problems = [f"{key} is missing ({spec['meaning']})" for key, spec in keys.items() if key not in given]
+    problems = [f"{key} is missing ({spec['meaning']})" for key, spec in keys.items() if key not in given and not spec.get("optional")]
     problems += [f"{key} must be a {spec['type']}" for key, spec in keys.items()
                  if key in given and (isinstance(given[key], bool) or not isinstance(given[key], TYPES[spec["type"]]))]
     if problems:
         raise SystemExit(f"{path}: the settings are not complete:\n  " + "\n  ".join(problems))
-    return {key: given[key] for key in keys}
+    return {key: given[key] for key in keys if key in given}
 
 
 def load_records(paths):
