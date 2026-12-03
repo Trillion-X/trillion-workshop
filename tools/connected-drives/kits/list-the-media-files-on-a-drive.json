@@ -1,0 +1,43 @@
+{
+  "start_here": "Say to your AI: \"List the media on my camera card.\" It lists each video, audio and picture file on the drive (path, size, modified time) and keeps nothing; a workflow keeps each new file in Files.",
+  "lists": [],
+  "no_lists_because": "It reads a drive and keeps no list: the workflow that hears its files keeps the rows.",
+  "workflows": [
+    "workflow:keep-media-items-that-appeared-in-a-source"
+  ],
+  "tools": [
+    "tool:list-the-media-files-on-a-drive",
+    "tool:list-connected-drives"
+  ],
+  "instructions": [
+    "1. Give tool:list-the-media-files-on-a-drive the see-connected-drives capability at your engine's grants door.",
+    "2. Run it with the drive's mount as tool:list-connected-drives lists it: {\"mount\": \"/Volumes/NAME\"}.",
+    "3. Read files: each has path, bytes, modified, kind and a key; settling counts files still being written, which a later look lists.",
+    "4. It reads no file's bytes and writes nothing to the drive."
+  ],
+  "worked_examples": [
+    {
+      "title": "List the video on a camera card",
+      "ask": "List the video on my camera card",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:list-the-media-files-on-a-drive",
+            "input": {
+              "mount": "/Volumes/1TB SSD",
+              "kinds": [
+                "video"
+              ]
+            }
+          }
+        }
+      },
+      "answer": "The card's video files with path, bytes and modified time, how many are still settling, and whether the list was cut.",
+      "hands_back": "{\"mount\": \"/Volumes/1TB SSD\", \"files\": [{\"key\": \"PRIVATE/M4ROOT/CLIP/C0001.MP4:104857600:1764700000000\", \"name\": \"C0001.MP4\", \"path\": \"PRIVATE/M4ROOT/CLIP/C0001.MP4\", \"bytes\": 104857600, \"modified\": \"2025-12-02T18:26:40.000Z\", \"kind\": \"video\"}], \"settling\": 0, \"skipped\": {\"hidden\": 3, \"not_media\": 230}, \"truncated\": false}"
+    }
+  ],
+  "drafted_from": "tool row tool:list-the-media-files-on-a-drive in tools/connected-drives/what-this-tool-does-and-how-to-run-it.json and read-data/media-file-list.mjs"
+}
