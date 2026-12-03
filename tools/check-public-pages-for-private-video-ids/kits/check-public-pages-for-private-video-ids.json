@@ -1,0 +1,41 @@
+{
+  "start_here": "Say to your AI: \"Check the public lesson page on my site against my private video list. Here are the lesson paths and the videos to protect.\"",
+  "lists": [],
+  "no_lists_because": "This tool takes site paths and video addresses as input, reads public site replies, and writes nothing.",
+  "workflows": [],
+  "tools": [
+    "tool:check-public-pages-for-private-video-ids"
+  ],
+  "instructions": [
+    "1. Give your site origin, paths to review and protected YouTube addresses. Include the preview addresses your site makes public.",
+    "2. Set the same-site reference prefixes and citation endpoint when your site serves public data or media previews there.",
+    "3. Read the answer. Check any unread paths and correct the paths with exposed IDs before running the check again."
+  ],
+  "worked_examples": [
+    {
+      "title": "Check a public lesson page",
+      "ask": "Check the public lesson page on the sample site against one private video.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:check-public-pages-for-private-video-ids",
+            "input": {
+              "origin": "https://example.com",
+              "paths": [
+                "/lesson"
+              ],
+              "protected_assets": [
+                "exampleID_0"
+              ]
+            }
+          }
+        }
+      },
+      "answer": "The page passed without exposing a protected identifier.",
+      "hands_back": "{\"passed\":true,\"protected_count\":1,\"findings\":[],\"unread\":[]}"
+    }
+  ]
+}

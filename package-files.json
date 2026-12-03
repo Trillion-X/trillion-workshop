@@ -10360,6 +10360,52 @@
  ],
  "tool:check-proof-of-finished-work": [],
  "tool:check-prose-against-its-writing-rules": [],
+ "tool:check-public-pages-for-private-video-ids": [
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/public-page-video-scan-tree/tools/run-sql-in-my-database"
+  },
+  {
+   "package": "check-public-pages-for-private-video-ids",
+   "paths": [
+    "do-work/scan.mjs"
+   ],
+   "at": "/opt/public-page-video-scan-tree/tools/check-public-pages-for-private-video-ids"
+  },
+  {
+   "package": "http-client",
+   "paths": [
+    "do-work/node-public-fetch.mjs",
+    "do-work/resolved-address.mjs",
+    "do-work/resolved-address.json",
+    "do-work/same-origin.mjs"
+   ],
+   "at": "/opt/public-page-video-scan-tree/tools/http-client"
+  },
+  {
+   "package": "refuse-requests-to-private-addresses",
+   "paths": [
+    "public-address.mjs",
+    "public-address.json"
+   ],
+   "at": "/opt/public-page-video-scan-tree/tools/refuse-requests-to-private-addresses"
+  },
+  {
+   "packages": [
+    "node_modules/tldts"
+   ],
+   "at": "/opt/node_modules/tldts"
+  },
+  {
+   "packages": [
+    "node_modules/tldts-core"
+   ],
+   "at": "/opt/node_modules/tldts-core"
+  }
+ ],
  "tool:check-published-words": [
   {
    "package": "check-published-words",

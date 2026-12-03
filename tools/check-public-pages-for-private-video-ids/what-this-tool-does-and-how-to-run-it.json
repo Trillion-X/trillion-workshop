@@ -1,0 +1,182 @@
+{
+  "kind": "tool-rows",
+  "record_set": "check-public-pages-for-private-video-ids-tool-rows",
+  "records": [
+    {
+      "id": "package::check-public-pages-for-private-video-ids::tool::check-public-pages-for-private-video-ids",
+      "address": "package::check-public-pages-for-private-video-ids::tool::check-public-pages-for-private-video-ids",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "id": "tool:check-public-pages-for-private-video-ids",
+        "label": "Check public pages for private video IDs",
+        "job": "Find private video IDs in signed-out public site replies so a page can be held when its HTML or data exposes one.",
+        "description": "Read named public site pages, their same-site script and data references and optional cited-video replies without signing in. Give the video assets to protect and any allowed public previews. Answer with affected paths, match counts and unread responses. A finding or unread response fails the check.",
+        "result_selector": "$",
+        "invoke": {
+          "kind": "container",
+          "may_reach": [],
+          "public_read": true,
+          "workdir": "/work",
+          "stdout": "json",
+          "run": [
+            "/usr/local/bin/node",
+            "/opt/public-page-video-scan-tree/tools/check-public-pages-for-private-video-ids/do-work/scan.mjs"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "do-work/through-the-run-proxy.mjs"
+                ],
+                "at": "/opt/public-page-video-scan-tree/tools/run-sql-in-my-database"
+              },
+              {
+                "package": "check-public-pages-for-private-video-ids",
+                "paths": [
+                  "do-work/scan.mjs"
+                ],
+                "at": "/opt/public-page-video-scan-tree/tools/check-public-pages-for-private-video-ids"
+              },
+              {
+                "package": "http-client",
+                "paths": [
+                  "do-work/node-public-fetch.mjs",
+                  "do-work/resolved-address.mjs",
+                  "do-work/resolved-address.json",
+                  "do-work/same-origin.mjs"
+                ],
+                "at": "/opt/public-page-video-scan-tree/tools/http-client"
+              },
+              {
+                "package": "refuse-requests-to-private-addresses",
+                "paths": [
+                  "public-address.mjs",
+                  "public-address.json"
+                ],
+                "at": "/opt/public-page-video-scan-tree/tools/refuse-requests-to-private-addresses"
+              },
+              {
+                "packages": [
+                  "node_modules/tldts"
+                ],
+                "at": "/opt/node_modules/tldts"
+              },
+              {
+                "packages": [
+                  "node_modules/tldts-core"
+                ],
+                "at": "/opt/node_modules/tldts-core"
+              }
+            ]
+          }
+        },
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "origin",
+            "paths",
+            "protected_assets"
+          ],
+          "properties": {
+            "origin": {
+              "type": "string",
+              "format": "uri"
+            },
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "protected_assets": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "public_assets": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 0
+            },
+            "minimum_ids": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "reference_prefixes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 0
+            },
+            "citation_endpoint": {
+              "type": "string",
+              "pattern": "^/(?!/)"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "passed",
+            "addresses",
+            "protected_count",
+            "findings",
+            "unread"
+          ],
+          "properties": {
+            "passed": {
+              "type": "boolean"
+            },
+            "addresses": {
+              "type": "integer"
+            },
+            "protected_count": {
+              "type": "integer"
+            },
+            "findings": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "unread": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "needs": {
+          "expected_seconds": 60,
+          "network_egress": true,
+          "memory_mb": 256
+        },
+        "licence_class": "licence:maker-own",
+        "maker": "maker:check-public-pages-for-private-video-ids",
+        "listed_on": "2026-12-03T00:00:00Z",
+        "placements": [
+          "placement:your-computer"
+        ]
+      }
+    }
+  ]
+}
