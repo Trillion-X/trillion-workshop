@@ -54,9 +54,12 @@ async function streamOf(source) {
   const reader = await rangeReader(source);
   try {
     const header = await headerOf(reader);
-    const found = await streamFromMoov(reader, header.moov).catch(() => null);
+    const found = await streamFromMoov(reader, header.moov);
     if (found) return found;
-  } catch { /* not an MP4 or QuickTime file: ffprobe reads it */ } finally { reader.close?.(); }
+  } catch (error) {
+    if (error instanceof SourceRangeError) throw error;
+    // A local file that is not MP4 or QuickTime can still be read by ffprobe.
+  } finally { reader.close?.(); }
   return (await ffprobe(source)).stream ?? null;
 }
 
@@ -83,6 +86,8 @@ export async function withMatrices(segments, streamFor = streamOf) {
   }));
 }
 
+class SourceRangeError extends Error {}
+
 /** a reader of byte ranges of a source: {read(offset, length) -> Buffer, size, bytes} */
 export async function rangeReader(source) {
   const counter = { bytes: 0 };
@@ -90,16 +95,39 @@ export async function rangeReader(source) {
     let size = null;
     const read = async (offset, length) => {
       if (size !== null && offset >= size) return Buffer.alloc(0);
-      const res = await fetch(source, { headers: { range: `bytes=${offset}-${offset + length - 1}` } });
+      const limit = offset + length - 1;
+      let res;
+      try {
+        res = await fetch(source, { headers: { range: `bytes=${offset}-${limit}` } });
+      } catch (error) {
+        throw new SourceRangeError(`range ${offset}+${length} could not be read: ${error.cause?.code ?? error.message}`);
+      }
       // a range at or past the end: nothing more to read
-      if (res.status === 416) { await res.arrayBuffer().catch(() => null); return Buffer.alloc(0); }
-      if (res.status !== 206 && res.status !== 200) throw new Error(`range ${offset}+${length} of the source answered ${res.status}`);
-      const total = /\/(\d+)$/.exec(res.headers.get('content-range') ?? '');
-      if (total) size = Number(total[1]);
-      const buf = Buffer.from(await res.arrayBuffer());
-      const part = res.status === 200 ? buf.subarray(offset, offset + length) : buf.subarray(0, length);
-      counter.bytes += part.length;
-      return part;
+      if (res.status === 416) { await res.body?.cancel().catch(() => {}); return Buffer.alloc(0); }
+      const range = /^bytes (\d+)-(\d+)\/(\d+|\*)$/.exec(res.headers.get('content-range') ?? '');
+      const last = Number(range?.[2]);
+      const total = range?.[3] === '*' ? null : Number(range?.[3]);
+      if (res.status !== 206 || Number(range?.[1]) !== offset || !(last >= offset && last <= limit)
+          || (total !== null && !(total > last))) {
+        await res.body?.cancel().catch(() => {});
+        throw new SourceRangeError(`range ${offset}+${length} did not receive the requested partial response (HTTP ${res.status})`);
+      }
+      const expected = last - offset + 1;
+      const out = Buffer.alloc(expected);
+      let received = 0;
+      try {
+        for await (const chunk of res.body ?? []) {
+          if (received + chunk.length > expected) throw new Error('body exceeds the declared range');
+          out.set(chunk, received);
+          received += chunk.length;
+        }
+        if (received !== expected) throw new Error('body ends before the declared range');
+      } catch (error) {
+        throw new SourceRangeError(`range ${offset}+${length} could not be read: ${error.message}`);
+      }
+      size = total ?? size;
+      counter.bytes += received;
+      return out;
     };
     return { read, size: () => size, counter };
   }
@@ -304,7 +332,7 @@ function ffprobe(source) {
     execFile('ffprobe', ['-v', 'error', ...reconnect, '-select_streams', 'v:0', '-show_entries',
       'stream=codec_name,pix_fmt,bits_per_raw_sample,width,height,color_range,color_space,color_transfer,color_primaries', '-of', 'json', source],
     { maxBuffer: 1 << 20, timeout: 120_000 }, (error, stdout, stderr) => {
-      if (error) return resolve({ error: String(stderr || error.message).slice(-300) });
+      if (error) return resolve({ error: String(stderr || error.message).replaceAll(source, '[recording]').slice(-300).trim() });
       try { resolve({ stream: JSON.parse(stdout).streams?.[0] ?? null }); } catch (e) { resolve({ error: e.message }); }
     });
   });
@@ -338,13 +366,22 @@ export function colourFact(xml, stream) {
 export async function readRecordingColour(source) {
   const reader = await rangeReader(source);
   let header = { xml: null, moov: null }, xmlError = null, stream = null, streamError = null;
-  try { header = await headerOf(reader); } catch (e) { xmlError = e.message; }
-  // a recording with the camera's record and an H.264 parameter set is read from moov alone: ffprobe's own walk of the file
-  // waits on the Files stream about 15-20 s a cold recording (Dec 3 2026), so it runs only for what moov does not answer
-  if (header.xml) { try { stream = await streamFromMoov(reader, header.moov); } catch (e) { streamError = e.message; } }
-  reader.close?.();
+  try {
+    try { header = await headerOf(reader); } catch (error) {
+      if (error instanceof SourceRangeError) throw error;
+      xmlError = error.message;
+    }
+    // A camera record and H.264 parameter set answer from moov alone. Probe when moov does not have both.
+    if (header.xml) {
+      try { stream = await streamFromMoov(reader, header.moov); } catch (error) {
+        if (error instanceof SourceRangeError) throw error;
+        streamError = error.message;
+      }
+    }
+  } finally { reader.close?.(); }
   const probe = stream ? { stream } : await ffprobe(source);
   const colour = colourFact(header.xml, probe.stream ?? null);
+  if (probe.error && !colour.transfer) throw new Error(`the recording's colour could not be read: ${probe.error}`);
   if (stream) colour.raw.stream.read_from = 'h264 parameter set';
   if (xmlError) colour.raw.camera_error = xmlError.slice(0, 200);
   if (streamError) colour.raw.parameter_set_error = streamError.slice(0, 200);

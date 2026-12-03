@@ -3,10 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, mkdtempSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { colourFact, fromCameraWords, fromStreamTags, itemOf, readRecordingColour } from '../do-work/recording-colour.mjs';
+import { colourFact, fromCameraWords, fromStreamTags, itemOf, rangeReader, readMany, readRecordingColour } from '../do-work/recording-colour.mjs';
 
 const box = (type, body) => { const b = Buffer.alloc(8); b.writeUInt32BE(8 + body.length, 0); b.write(type, 4, 'latin1'); return Buffer.concat([b, body]); };
 const record = (gamma, primaries, coding) => `<?xml version="1.0" encoding="UTF-8"?><NonRealTimeMeta xmlns="urn:schemas-professionalDisc:nonRealTimeMeta:ver.2.20"><AcquisitionRecord><Group name="CameraUnitMetadataSet"><Item name="CaptureGammaEquation" value="${gamma}"/><Item name="CaptureColorPrimaries" value="${primaries}"/><Item name="CodingEquations" value="${coding}"/></Group></AcquisitionRecord></NonRealTimeMeta>`;
@@ -87,4 +88,58 @@ test('a recording with the camera record and an H.264 parameter set is read with
   const { colour } = await readRecordingColour(path);
   assert.deepEqual([colour.transfer, colour.gamut, colour.matrix, colour.range, colour.raw.stream.read_from],
     ['s-log3', 's-gamut3.cine', 'bt709', 'pc', 'h264 parameter set']);
+});
+
+test('a failed colour probe is an error while a readable camera record can still supply the transfer', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'recording-colour-failed-'));
+  const broken = join(folder, 'broken.mp4');
+  writeFileSync(broken, 'not a video');
+  await assert.rejects(readRecordingColour(broken), /colour could not be read/);
+
+  const withRecord = join(folder, 'camera-record-only.mp4');
+  writeFileSync(withRecord, box('meta', Buffer.concat([
+    Buffer.alloc(4), Buffer.from(record('s-log3', 'S-Gamut3-SLog3', 'rec709')),
+  ])));
+  const { colour } = await readRecordingColour(withRecord);
+  assert.equal(colour.transfer, 's-log3');
+  assert.equal(colour.confidence, 'high');
+  assert.ok(colour.raw.probe_error);
+});
+
+test('a batch reports failed range requests as errors without opening a whole-response fallback', async t => {
+  const seen = [];
+  const server = createServer((req, res) => {
+    seen.push([req.url, req.headers.range]);
+    // Advertise a large whole object and do not send its body: a recorder must decline it immediately.
+    if (req.url === '/whole') res.writeHead(200, { 'Content-Length': 500_000_000 }).flushHeaders();
+    else res.writeHead(502).end();
+  });
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const out = [];
+  const bytes = await readMany(['whole', 'failed'], `http://127.0.0.1:${server.address().port}/`, '', 1, line => out.push(line));
+  assert.equal(bytes, 0);
+  assert.deepEqual(seen, [['/whole', 'bytes=0-15'], ['/failed', 'bytes=0-15']]);
+  assert.deepEqual(out.map(line => Object.keys(line)), [['identity', 'error'], ['identity', 'error']]);
+  assert.match(out[0].error, /partial response \(HTTP 200\)/);
+  assert.match(out[1].error, /partial response \(HTTP 502\)/);
+});
+
+test('a range must begin at the requested byte and stay within its declared length', async t => {
+  const server = createServer((req, res) => {
+    if (req.url === '/right') res.writeHead(206, { 'Content-Range': 'bytes 2-3/4' }).end('ok');
+    if (req.url === '/wrong-start') res.writeHead(206, { 'Content-Range': 'bytes 0-1/4' }).end('no');
+    if (req.url === '/too-long') res.writeHead(206, { 'Content-Range': 'bytes 2-3/7' }).end('too long');
+  });
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}/`;
+  const right = await rangeReader(`${base}right`);
+  assert.equal((await right.read(2, 8)).toString(), 'ok');
+  assert.equal(right.size(), 4);
+  assert.equal(right.counter.bytes, 2);
+  const wrong = await rangeReader(`${base}wrong-start`);
+  await assert.rejects(wrong.read(2, 2), /did not receive the requested partial response/);
+  const long = await rangeReader(`${base}too-long`);
+  await assert.rejects(long.read(2, 2), /exceeds the declared range/);
 });
