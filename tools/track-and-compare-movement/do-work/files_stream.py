@@ -43,7 +43,11 @@ class FilesStreams:
         self.before = 0
         if self.ledger and os.path.exists(self.ledger):
             with open(self.ledger) as f:
-                self.before = int(json.load(f).get("read_bytes", 0))
+                kept = json.load(f)
+            # the ledger is this run's alone: a work folder outlives its runs, and an earlier run's bytes counted
+            # against this run's cap would stop it before it read anything (Dec 2 2026: 6.05 GB carried over)
+            if kept.get("run") == job.get("run"):
+                self.before = int(kept.get("read_bytes", 0))
 
     def __enter__(self):
         # The match workflow deliberately runs on this Mac and already uses the
@@ -93,7 +97,7 @@ class FilesStreams:
             try:
                 total = self.read_so_far()
                 with open(self.ledger, "w") as f:
-                    json.dump({"read_bytes": total}, f)
+                    json.dump({"run": self.job.get("run"), "read_bytes": total}, f)
             except (StreamFailure, OSError):
                 pass
         try:

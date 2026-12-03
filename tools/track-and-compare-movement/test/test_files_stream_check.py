@@ -44,6 +44,17 @@ class CheckCountsFailures(unittest.TestCase):
                 streams.check({"identity": "1f:a", "name": "/a.mp4"})
         self.assertFalse(issubclass(f.ReadCapReached, (f.StreamFailure, RuntimeError, OSError)))
 
+    def test_an_earlier_runs_bytes_do_not_count_against_this_run(self):
+        import json as j
+        import tempfile
+        with tempfile.TemporaryDirectory() as work:
+            j.dump({"run": "run-1", "read_bytes": 6_050_000_000}, open(os.path.join(work, "stream-read-bytes.json"), "w"))
+            streams = f.FilesStreams({"call": ["x"], "work": work, "read_cap_gb": 6, "run": "run-2"},
+                                     [{"path": "/a.mp4", "identity": "1f:a"}])
+            streams.status = lambda identity=None: {"error": None} if identity else {"read_bytes": 1_000}
+            streams.check({"identity": "1f:a", "name": "a.mp4"})      # no cap reached: run-1's bytes are not this run's
+            self.assertEqual(streams.before, 0)
+
     def test_the_streams_read_cap_reached_is_final(self):
         streams = f.FilesStreams({"call": ["x"]}, [{"path": "/a.mp4", "identity": "1f:a"}])
         streams.status = lambda identity=None: {"error": "Files refused (read_cap_reached)", "failures": 1}
