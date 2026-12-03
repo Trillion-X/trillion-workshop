@@ -1,0 +1,29 @@
+{
+  "drafted_from": "tool:read-the-workspace-look's own card and its packaged native look test",
+  "start_here": "Ask for the shared workspace look for a device and give its IANA time zone. The device can also say where the look will be drawn so the person's saved rules can apply.",
+  "lists": [],
+  "no_lists_because": "The workspace already keeps the person's look settings. This tool reads them and keeps no new records.",
+  "workflows": [],
+  "tools": ["tool:read-the-workspace-look", "tool:run-sql-in-my-database"],
+  "instructions": [
+    "Use the workspace the person signed in to.",
+    "Call tool:read-the-workspace-look with the device's time zone as time_zone and only the screen facts it knows.",
+    "Use now for the current device tokens and ahead for scheduled looks. Read again at read_again_at when that time is present."
+  ],
+  "worked_examples": [
+    {
+      "title": "Read the look for a device in Chicago",
+      "ask": "Read the look I wear in my workspace on this device.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": { "tool": "tool:read-the-workspace-look", "input": { "time_zone": "America/Chicago" } }
+        }
+      },
+      "given": "The workspace fixture has no saved look choices, and the device reports America/Chicago.",
+      "hands_back": "The fixture returned 4 wearable looks, ahead [] and read_again_at null. Its worn id and now.look_id matched the workspace’s starting look."
+    }
+  ]
+}

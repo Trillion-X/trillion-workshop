@@ -53199,6 +53199,120 @@
    "at": "/opt/run-sql-in-my-database"
   }
  ],
+ "tool:read-the-workspace-look": [
+  {
+   "package": "screen-look",
+   "paths": [
+    "do-work/read-native-look.mjs",
+    "look-over-time.json",
+    "where-looks-apply.json"
+   ],
+   "at": "/opt/screen-look"
+  },
+  {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/workspace/account-records.json",
+    "web/src/workspace/looks.json"
+   ],
+   "at": "/opt/workspace-screens"
+  },
+  {
+   "package": "screen-looks",
+   "paths": [
+    "do-work/read-current-worn-look.mjs",
+    "read-data"
+   ],
+   "at": "/opt/screen-looks"
+  },
+  {
+   "package": "run-work-later-or-on-a-repeat",
+   "paths": [
+    "do-work/timed-action.mjs",
+    "built-stored-bytes/timed-action"
+   ],
+   "at": "/opt/run-work-later-or-on-a-repeat"
+  },
+  {
+   "package": "formula-engine",
+   "paths": [
+    "built-stored-bytes/formula-engine"
+   ],
+   "at": "/opt/formula-engine"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "do-work/run-a-function.mjs",
+    "read-data/host-actions.mjs",
+    "read-data/whole-file.mjs",
+    "read-data/large-file.json"
+   ],
+   "at": "/opt/workflows"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/raw-pieces.mjs",
+    "read-data/large-file.json"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "do-work",
+    "built-stored-bytes",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "read-data/capability-edges.mjs",
+    "read-data/expected-current-from-content-hash.mjs",
+    "read-data/identical-snapshot-ab-plan.mjs",
+    "read-data/namespace-records-from-a-name-and-identity-table.mjs",
+    "read-data/operation-pair-cases.mjs",
+    "read-data/operation-pair-outcome.mjs",
+    "read-data/reconcile-namespace-corpus.mjs",
+    "read-data/residual-read-demand-from-receiver-facts.mjs"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "send-requests-to-an-engine",
+   "paths": [
+    "read-data/find-the-running-app-and-send-requests-to-it.mjs"
+   ],
+   "at": "/opt/send-requests-to-an-engine"
+  }
+ ],
  "tool:read-this-computers-load": [
   {
    "package": "read-this-computers-load",
