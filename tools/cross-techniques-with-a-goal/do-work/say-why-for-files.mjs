@@ -26,20 +26,18 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
-import { existsSync, readFileSync, renameSync, writeFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
+import { keepFile } from './keep-a-file.mjs';
 import { embedder, sameMeaning, writer } from './meaning.mjs';
 import { askingJudge, forRows, makeProposer, makeSettler, proposalSchema, recordedJudge, rowText, settledFields } from './say-why.mjs';
 import { emptyLexicon, withoutProvisional } from './vocabulary.mjs';
 
 const conventionsFile = fileURLToPath(new URL('./technique-conventions.json', import.meta.url));
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
-const save = (path, value) => {
-  writeFileSync(`${path}.part`, `${JSON.stringify(value, null, 1)}\n`);
-  renameSync(`${path}.part`, path);
-};
+const save = (path, value) => keepFile(path, `${JSON.stringify(value, null, 1)}\n`);
 // The first 32 hex digits of the BLAKE3 of the value's JSON (the identity without its `1f:`).
 export const hashOf = value => makeHashCodeHexFromBytes(new TextEncoder().encode(JSON.stringify(value))).slice('1f:'.length, '1f:'.length + 32);
 export const rowsOf = document => {

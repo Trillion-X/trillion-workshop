@@ -28,8 +28,9 @@
 //      what changed, and a run with nothing changed asks none.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
+import { keepFile } from './keep-a-file.mjs';
 import { embedder, writer } from './meaning.mjs';
 import { askingJudge, forRows, makeProposer, makeSettler } from './say-why.mjs';
 import { withoutProvisional } from './vocabulary.mjs';
@@ -114,8 +115,7 @@ export async function describeRows({ sources, describe }, { read, write, propose
   let termsAdded = 0;
   if (rows) termsAdded = await keepNewTerms(lexicon, known, { ...rows, run: describe.run ?? null, madeBy: describe.made_by ?? 'tool:cross-the-library-with-goals' }, { write });
   else if (lexicon) {
-    writeFileSync(`${describe.vocabulary_file}.part`, `${JSON.stringify({ ...lexicon, vocabularies: Object.fromEntries(Object.entries(lexicon.vocabularies).map(([name, voc]) => [name, withoutProvisional(voc)])) }, null, 1)}\n`);
-    renameSync(`${describe.vocabulary_file}.part`, describe.vocabulary_file);
+    keepFile(describe.vocabulary_file, `${JSON.stringify({ ...lexicon, vocabularies: Object.fromEntries(Object.entries(lexicon.vocabularies).map(([name, voc]) => [name, withoutProvisional(voc)])) }, null, 1)}\n`);
   }
   const byId = new Map(todo.map(item => [item.id, item]));
   const described = [];

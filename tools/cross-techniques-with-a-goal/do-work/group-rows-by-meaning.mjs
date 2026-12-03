@@ -25,18 +25,16 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { cosine, embedder, kept, sameMeaning } from './meaning.mjs';
 import { hashOf, rowsOfFile } from './say-why-for-files.mjs';
+import { keepFile } from './keep-a-file.mjs';
 import { admit } from './vocabulary.mjs';
 
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
 const conventions = json(fileURLToPath(new URL('./technique-conventions.json', import.meta.url)));
-const save = (path, value) => {
-  writeFileSync(`${path}.part`, `${JSON.stringify(value)}\n`);
-  renameSync(`${path}.part`, path);
-};
+const save = (path, value) => keepFile(path, `${JSON.stringify(value)}\n`);
 
 // Every row of every source as { id, source, text }, in the order the sources are given.
 export function libraryRows(sources) {

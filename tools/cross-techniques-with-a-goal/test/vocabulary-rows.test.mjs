@@ -3,10 +3,11 @@
 // The crossing vocabulary as rows (do-work/vocabulary-rows.mjs): read page by page into the lexicon shape, kept by count
 // and newest kept_at, and only new terms are added, insert-only. The database stands in as stubs.
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { keepFile } from '../do-work/keep-a-file.mjs';
 import { keepNewTerms, readVocabulary, termKeys } from '../do-work/vocabulary-rows.mjs';
 
 const folder = mkdtempSync(path.join(os.tmpdir(), 'vocabulary-rows-'));
@@ -52,4 +53,26 @@ test('a model key is read by its held name through the reader, never from an env
   assert.throws(() => keyOf({ url: 'u', key_env: 'SOME_VAR' }, read), /never read from an environment variable/);
   assert.throws(() => keyOf({ url: 'u', key_name: 'test-held-key-b' }, read), /no key_reader/);
   assert.equal(keyOf({ url: 'u' }, read), undefined);
+});
+
+test('a page the door refuses as too large is read again in smaller pages, every term once, and the smaller size is kept', async () => {
+  const asked = [];
+  const wide = async request => {
+    const { sql } = request;
+    if (!sql.startsWith('SELECT count(*)') && !sql.includes('_kinds') && Number(sql.match(/LIMIT (\d+)/)[1]) > 60) { asked.push(sql); throw new Error('the door refused: reply_too_large'); }
+    return read(request);
+  };
+  const lexicon = await readVocabulary({ database: 'owner_db_wide' }, { read: wide });
+  const got = Object.values(lexicon.vocabularies).flatMap(voc => voc.terms.map(term => term.term));
+  assert.equal(got.length, 401);
+  assert.equal(new Set(got).size, 401, 'every term once');
+  assert.equal(asked.length, 3, 'only the pages above the limit were refused (400, 200, 100), then 50 rows a page held');
+  await assert.rejects(readVocabulary({ database: 'owner_db_one' }, { read: async ({ sql }) => { if (sql.includes('LIMIT')) throw new Error('reply_too_large'); return read({ sql }); } }), /reply_too_large/);
+});
+
+test('two runs keeping one file at once do not share a part file, and none is left behind', async () => {
+  const kept = path.join(folder, 'shared.json');
+  await Promise.all(Array.from({ length: 20 }, (_, at) => Promise.resolve().then(() => keepFile(kept, JSON.stringify({ at })))));
+  assert.ok(Number.isInteger(JSON.parse((await import('node:fs')).readFileSync(kept, 'utf8')).at));
+  assert.deepEqual(readdirSync(folder).filter(name => name.endsWith('.part')), []);
 });

@@ -23,7 +23,8 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { keepFile } from './keep-a-file.mjs';
 import { embedder, sameMeaning } from './meaning.mjs';
 import { rowsOfFile } from './say-why-for-files.mjs';
 import { findTerm, nearest } from './vocabulary.mjs';
@@ -106,8 +107,7 @@ export async function placeRowsInDeclaredTerms(request) {
       made: new Date().toISOString().slice(0, 10),
       rows: placed,
     };
-    writeFileSync(`${request.out_file}.part`, `${JSON.stringify(document)}\n`);
-    renameSync(`${request.out_file}.part`, request.out_file);
+    keepFile(request.out_file, `${JSON.stringify(document)}\n`);
     return { rows: rows.length, terms: counts, out_file: request.out_file };
   }
   throw new Error(`step must be closeness or place; it was ${JSON.stringify(request.step)}.`);

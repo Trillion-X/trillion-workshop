@@ -34,12 +34,14 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { crossTechniquesWithAGoal } from './cross.mjs';
 import { describeRows, isStale, stampOf, stampRows } from './describe-the-library.mjs';
+import { isTooLarge } from './door-reply.mjs';
+import { keepFile } from './keep-a-file.mjs';
 import { readVocabulary } from './vocabulary-rows.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -48,7 +50,7 @@ export const READING = json(path.join(HERE, 'library-reading.json'));
 const CONVENTIONS = json(path.join(HERE, 'technique-conventions.json'));
 const digest = value => makeHashCodeHexFromBytes(new TextEncoder().encode(JSON.stringify(value)));
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const keep = (file, value) => { writeFileSync(`${file}.part`, JSON.stringify(value)); renameSync(`${file}.part`, file); };
+const keep = (file, value) => keepFile(file, JSON.stringify(value));
 
 /** The person's installed command `cli`, run with `args` and `input` on standard input; its answer is the JSON after its first line. */
 export const commandOf = cli => (args, input) => {
@@ -65,7 +67,7 @@ export const commandOf = cli => (args, input) => {
 };
 
 /** The door refuses an answer over its size limit with reply_too_large; asking again for the same rows cannot help. */
-export const isTooLarge = error => String(error?.message ?? error).includes('reply_too_large');
+export { isTooLarge };
 
 /** One SQL read of the person's own database: { database, sql, pin? } -> rows. A read changes nothing, so one whose
  *  outcome the door could not tell (a lost answer) is asked again, up to three times. */
