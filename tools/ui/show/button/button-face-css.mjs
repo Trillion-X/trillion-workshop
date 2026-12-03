@@ -55,6 +55,7 @@ function declarationsOf(lookCss) {
 
 const namesRead = text => new Set([...text.matchAll(/var\(\s*(--[\w-]+)/g)].map(match => match[1]));
 
+/** @param {{ lookCss: string, themeCss?: string }} options */
 export async function buttonFaceCss({ lookCss, themeCss }) {
   if (typeof lookCss !== 'string' || !lookCss.trim()) throw new TypeError("Give the site's look CSS: the face takes its colours from it.");
   const screenLook = themeCss === undefined
