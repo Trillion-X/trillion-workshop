@@ -20,7 +20,7 @@
 .trillion-write .ca-root .ca-text-node[data-placeholder-always="true"][data-empty="true"]::before {
   content: attr(data-placeholder);
   position: absolute; top: 1px; left: 0; right: 0;
-  color: var(--text-tertiary, rgb(0 0 0 / 30%));
+  color: var(--text-tertiary);
   pointer-events: none; white-space: nowrap;
 }
 @media (max-width: 720px) {

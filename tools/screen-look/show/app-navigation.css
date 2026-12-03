@@ -2,7 +2,8 @@
 /* The navigation palette reads the worn look on the root itself, so the page's own ground (html) is the look's ground
    too: a fixed light copy here painted a #fbfaf8 band above "Your workspace could not open" on every look. The look
    alone decides light or dark (look-bridges.css). */
-:root{--bg:var(--bg-primary);--surface:var(--bg-surface);--surface-soft:var(--glass-bg-subtle);--surface-strong:var(--glass-bg-hover);--text:var(--text-primary);--muted:var(--text-secondary);--faint:var(--text-muted);--line:var(--border-primary);--line-strong:var(--border-secondary);--accent:#6c4cf4;--accent-soft:#eee9ff;--green:#2fb69b;--danger:#cc645e;--shadow:0 18px 55px rgba(66,57,44,.08);--rail:192px}
+/* Its palette (--bg, --surface, --text, --line, --accent, ... and --rail) is defined once, in the one token sheet
+   (look-bridges.css). */
 *{box-sizing:border-box}
 html,body{min-height:100%;background:var(--bg);color:var(--text)}
 body{margin:0;min-height:100vh;min-height:100svh;font-family:var(--font-primary,"SF Pro Text",-apple-system,sans-serif);-webkit-font-smoothing:antialiased}
@@ -36,7 +37,6 @@ body{margin:0;min-height:100vh;min-height:100svh;font-family:var(--font-primary,
    page scroller. */
 .page.active{animation:none!important;transform:none!important}
 @media(max-width:767px){
- :root{--rail:0px}
  .app-navigation{inset:8px auto auto 8px;width:auto}
  
  .app-navigation [data-slot=sidebar-wrapper]{min-height:0}

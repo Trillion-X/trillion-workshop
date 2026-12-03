@@ -435,26 +435,26 @@
 }
 
 .page-layout.page-layout--share .page-media-player [data-media-fullscreen-transcript] p button {
-  color: rgba(255, 255, 255, .88);
+  color: color-mix(in srgb, var(--on-media-light) 88%, transparent);
 }
 
 .page-layout.page-layout--share .page-media-player [data-media-fullscreen-transcript] p button[data-fullscreen-transcript-word-active="true"] {
-  color: #fff;
-  background: rgba(255, 255, 255, .22);
+  color: var(--on-media-light);
+  background: color-mix(in srgb, var(--on-media-light) 22%, transparent);
 }
 
 .page-layout.page-layout--share .page-media-player [data-media-caption-reader] [data-caption-control] [role="toolbar"] {
-  border-color: rgba(255, 255, 255, .18);
-  background: rgba(15, 15, 15, .85);
+  border-color: color-mix(in srgb, var(--on-media-light) 18%, transparent);
+  background: color-mix(in srgb, var(--on-media-dark) 85%, transparent);
 }
 
 .page-layout.page-layout--share .page-media-player [data-media-caption-reader] [data-caption-control] button {
-  color: rgba(255, 255, 255, .82);
+  color: color-mix(in srgb, var(--on-media-light) 82%, transparent);
 }
 
 .page-layout.page-layout--share .page-media-player [data-media-caption-reader] [data-caption-control] button:is(:hover, :focus-visible, [data-expanded], [data-pinned]) {
-  color: #fff;
-  background: rgba(255, 255, 255, .15);
+  color: var(--on-media-light);
+  background: color-mix(in srgb, var(--on-media-light) 15%, transparent);
 }
 
 .page-layout--share .page-section--share-featured .page-actions,

@@ -1,5 +1,5 @@
 .section {
-  color: #0f172a;
+  color: var(--ink);
 }
 
 .heading {
@@ -12,7 +12,7 @@
 }
 
 .eyebrow {
-  color: #008652;
+  color: var(--accent-primary);
   font-size: 0.76rem;
   font-weight: 750;
   letter-spacing: 0.12em;
@@ -31,7 +31,7 @@
 }
 
 .intro {
-  color: rgba(15, 23, 42, 0.67);
+  color: color-mix(in srgb, var(--ink) 67%, transparent);
   font-size: 1rem;
   line-height: 1.65;
   margin: 12px 0 0;
@@ -40,9 +40,9 @@
 
 .allLink {
   align-items: center;
-  border: 1px solid rgba(15, 23, 42, 0.14);
+  border: 1px solid var(--border-secondary);
   border-radius: 999px;
-  color: #0f172a;
+  color: var(--ink);
   display: inline-flex;
   flex: 0 0 auto;
   font-size: 0.9rem;
@@ -55,9 +55,9 @@
 
 .allLink:hover,
 .allLink:focus-visible {
-  background: rgba(0, 134, 82, 0.06);
-  border-color: rgba(0, 134, 82, 0.42);
-  color: #006b41;
+  background: color-mix(in srgb, var(--accent-primary) 6%, transparent);
+  border-color: color-mix(in srgb, var(--accent-primary) 42%, transparent);
+  color: color-mix(in srgb, var(--accent-primary) 80%, var(--text-primary));
 }
 
 .grid {

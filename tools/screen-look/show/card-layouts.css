@@ -29,23 +29,23 @@
 .card-layouts-section{display:flex;flex-direction:column;gap:18px;min-width:0}
 .card-layouts-section-header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;min-width:0}
 .card-layouts-heading{display:flex;flex-direction:column;gap:4px;min-width:0}
-.card-layouts-section-title{display:flex;align-items:baseline;gap:10px;margin:0;font-size:20px;line-height:26px;font-weight:650;letter-spacing:-.01em;color:var(--text,#111)}
-.card-layouts-count{font-size:13px;font-weight:500;color:var(--muted,#777);font-variant-numeric:tabular-nums}
-.card-layouts-subtitle{margin:0;font-size:14px;line-height:20px;color:var(--muted,#777);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card-layouts-section-title{display:flex;align-items:baseline;gap:10px;margin:0;font-size:20px;line-height:26px;font-weight:650;letter-spacing:-.01em;color:var(--text-primary)}
+.card-layouts-count{font-size:13px;font-weight:500;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.card-layouts-subtitle{margin:0;font-size:14px;line-height:20px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card-layouts-section-tools{display:flex;align-items:center;gap:6px;flex:none}
-.card-layouts-section-tools [data-slot=button]{color:var(--muted,#777)}
-.card-layouts-section-tools [data-slot=button]:hover{color:var(--text,#111)}
+.card-layouts-section-tools [data-slot=button]{color:var(--text-muted)}
+.card-layouts-section-tools [data-slot=button]:hover{color:var(--text-primary)}
 
 /* One card: a large rounded picture, the name under it, one quiet line. */
 .card-layouts-card{display:flex;flex-direction:column;gap:10px;min-width:0}
-.card-layouts-picture{position:relative;display:block;width:100%;aspect-ratio:var(--card-aspect,16/10);padding:0;border:1px solid color-mix(in srgb,var(--line,#e9e7e4) 70%,transparent);border-radius:var(--card-radius);overflow:hidden;background:color-mix(in srgb,var(--surface,#fff) 88%,var(--text,#111));cursor:pointer;transition:transform var(--motion-base) var(--ease-snap),box-shadow var(--motion-base),border-color var(--motion-base)}
+.card-layouts-picture{position:relative;display:block;width:100%;aspect-ratio:var(--card-aspect,16/10);padding:0;border:1px solid color-mix(in srgb,var(--border-primary) 70%,transparent);border-radius:var(--card-radius);overflow:hidden;background:color-mix(in srgb,var(--bg-surface) 88%,var(--text-primary));cursor:pointer;transition:transform var(--motion-base) var(--ease-snap),box-shadow var(--motion-base),border-color var(--motion-base)}
 .card-layouts-picture>*{position:absolute;inset:0;width:100%;height:100%}
 .card-layouts-picture img{object-fit:cover}
-.card-layouts-card:hover .card-layouts-picture,.card-layouts-picture:focus-visible{transform:translateY(-2px);border-color:color-mix(in srgb,var(--text,#111) 22%,transparent);box-shadow:0 18px 40px -22px #000c}
-.card-layouts-picture:focus-visible{outline:2px solid var(--accent,#5b8def);outline-offset:2px}
+.card-layouts-card:hover .card-layouts-picture,.card-layouts-picture:focus-visible{transform:translateY(-2px);border-color:color-mix(in srgb,var(--text-primary) 22%,transparent);box-shadow:0 18px 40px -22px color-mix(in srgb,var(--shadow-tint) 80%,transparent)}
+.card-layouts-picture:focus-visible{outline:2px solid var(--accent-primary);outline-offset:2px}
 .card-layouts-meta{display:flex;flex-direction:column;gap:2px;min-width:0;padding:0 2px}
-.card-layouts-title{font-size:14px;line-height:20px;font-weight:550;color:var(--text,#111);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.card-layouts-detail{font-size:12px;line-height:16px;color:var(--muted,#777);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card-layouts-title{font-size:14px;line-height:20px;font-weight:550;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card-layouts-detail{font-size:12px;line-height:16px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* Flow: row. One sideways row of about four cards, stepped by the end buttons. */
 .card-layouts-cards-frame{position:relative;min-width:0}
@@ -56,7 +56,7 @@
 .card-layouts-step{position:absolute;top:calc(var(--card-row-width) * 10 / 32);z-index:1;transform:translateY(-50%);opacity:0;pointer-events:none;transition:opacity .18s}
 .card-layouts-step[data-edge=start]{left:-6px}
 .card-layouts-step[data-edge=end]{right:-6px}
-.card-layouts-step [data-slot=button]{border-radius:999px;background:var(--surface,#fff);box-shadow:0 8px 22px -10px #000a}
+.card-layouts-step [data-slot=button]{border-radius:999px;background:var(--bg-surface);box-shadow:0 8px 22px -10px color-mix(in srgb,var(--shadow-tint) 67%,transparent)}
 .card-layouts-cards-frame[data-flow=row]:hover:has(.card-layouts-cards[data-scroll-fade~=left]) .card-layouts-step[data-edge=start],
 .card-layouts-cards-frame[data-flow=row]:hover:has(.card-layouts-cards[data-scroll-fade~=right]) .card-layouts-step[data-edge=end]{opacity:1;pointer-events:auto}
 .card-layouts-cards-frame:not([data-flow=row]) .card-layouts-step{display:none}
@@ -70,21 +70,21 @@
 .card-layouts-cards[data-flow=grid] .card-layouts-picture{--card-aspect:16/10}
 
 /* Hover card: what the card holds, its name, its actions. */
-.card-layouts-hover{display:flex;flex-direction:column;gap:10px;width:min(360px,calc(100vw - 24px));padding:10px;border:1px solid color-mix(in srgb,var(--line,#e9e7e4) 85%,transparent);border-radius:18px;background:color-mix(in srgb,var(--surface,#fff) 96%,transparent);box-shadow:0 24px 60px -24px #000d;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);transform-origin:var(--transform-origin);transition:opacity .16s,transform .16s}
+.card-layouts-hover{display:flex;flex-direction:column;gap:10px;width:min(360px,calc(100vw - 24px));padding:10px;border:1px solid color-mix(in srgb,var(--border-primary) 85%,transparent);border-radius:18px;background:color-mix(in srgb,var(--bg-surface) 96%,transparent);box-shadow:0 24px 60px -24px color-mix(in srgb,var(--shadow-tint) 87%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);transform-origin:var(--transform-origin);transition:opacity .16s,transform .16s}
 .card-layouts-hover[data-starting-style],.card-layouts-hover[data-ending-style]{opacity:0;transform:scale(.97)}
-.card-layouts-hover-media{border-radius:12px;overflow:hidden;background:#000;aspect-ratio:16/9}
+.card-layouts-hover-media{border-radius:12px;overflow:hidden;background:var(--on-media-dark);aspect-ratio:16/9}
 .card-layouts-hover-media:empty{display:none}
 .card-layouts-hover-body{display:flex;flex-direction:column;gap:2px;min-width:0;padding:0 4px}
-.card-layouts-hover-title{font-size:14px;line-height:20px;font-weight:600;color:var(--text,#111)}
-.card-layouts-summary{margin:2px 0 0;font-size:12.5px;line-height:18px;color:var(--muted,#777);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.card-layouts-hover-title{font-size:14px;line-height:20px;font-weight:600;color:var(--text-primary)}
+.card-layouts-summary{margin:2px 0 0;font-size:12.5px;line-height:18px;color:var(--text-muted);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .card-layouts-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 
 /* States: reading, failed, empty. */
-.card-layouts-pending{height:calc(var(--card-row-width) * 10 / 16 + 32px);border-radius:var(--card-radius);background:linear-gradient(90deg,color-mix(in srgb,var(--text,#111) 4%,transparent),color-mix(in srgb,var(--text,#111) 9%,transparent),color-mix(in srgb,var(--text,#111) 4%,transparent));background-size:200% 100%;animation:card-layouts-shimmer 1.4s linear infinite}
+.card-layouts-pending{height:calc(var(--card-row-width) * 10 / 16 + 32px);border-radius:var(--card-radius);background:linear-gradient(90deg,color-mix(in srgb,var(--text-primary) 4%,transparent),color-mix(in srgb,var(--text-primary) 9%,transparent),color-mix(in srgb,var(--text-primary) 4%,transparent));background-size:200% 100%;animation:card-layouts-shimmer 1.4s linear infinite}
 @keyframes card-layouts-shimmer{to{background-position:-200% 0}}
-.card-layouts-note{margin:0;font-size:13px;color:var(--muted,#777)}
-.card-layouts-empty{display:flex;flex-direction:column;gap:6px;padding:64px 0;text-align:center;color:var(--muted,#777)}
-.card-layouts-empty strong{font-size:16px;color:var(--text,#111)}
+.card-layouts-note{margin:0;font-size:13px;color:var(--text-muted)}
+.card-layouts-empty{display:flex;flex-direction:column;gap:6px;padding:64px 0;text-align:center;color:var(--text-muted)}
+.card-layouts-empty strong{font-size:16px;color:var(--text-primary)}
 .card-layouts-empty p{margin:0;font-size:13px}
 
 @container card-layouts (max-width:640px){.card-layouts{--card-row-width:72cqw;gap:32px}.card-layouts-section-title{font-size:18px}.card-layouts-cards[data-flow=wall]{column-width:160px}}

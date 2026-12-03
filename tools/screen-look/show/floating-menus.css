@@ -294,7 +294,7 @@
   border-radius: 20px 20px 0 0 !important;
   padding-top: 20px !important;
   padding-bottom: env(safe-area-inset-bottom, 0px) !important;
-  box-shadow: 0 -8px 32px rgb(0 0 0 / 0.12) !important;
+  box-shadow: 0 -8px 32px color-mix(in srgb, var(--shadow-tint) 12%, transparent) !important;
 }
 [data-phone-sheet] [data-phone-sheet-surface]::before { border-radius: 20px 20px 0 0 !important; }
 /* The rows read at a finger's size. */
@@ -322,12 +322,12 @@
   height: 5px;
   border-radius: 3px;
   translate: -50% 0;
-  background: color-mix(in srgb, var(--color-foreground, #1f1f1f) 22%, transparent);
+  background: color-mix(in srgb, var(--color-foreground) 22%, transparent);
 }
 .phone-sheet-backdrop {
   position: fixed;
   inset: 0;
-  background: rgb(0 0 0 / 0.32);
+  background: color-mix(in srgb, var(--on-media-dark) 32%, transparent);
   transition: opacity 260ms ease;
 }
 .phone-sheet-backdrop:is([data-starting-style], [data-ending-style]) { opacity: 0; }

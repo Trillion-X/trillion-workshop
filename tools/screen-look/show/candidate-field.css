@@ -25,7 +25,7 @@
 
 .candidate-collection[data-layout=single] .candidate-playback video{max-height:54dvh;object-fit:contain}
 .candidate-playback [data-media-playback-kind=video]{width:min(100%,calc(52dvh * var(--media-aspect,1.7778)));max-height:52dvh;margin-inline:auto}
-.candidate-selection{position:sticky;bottom:16px;display:flex;align-items:center;gap:8px;margin:24px auto 0;padding:6px 12px;background:var(--surface);border:1px solid var(--line);box-shadow:0 8px 30px #0001;border-radius:28px;width:fit-content;max-width:100%;z-index:5}.candidate-selection>span{padding:0 8px;font-size:12px}
+.candidate-selection{position:sticky;bottom:16px;display:flex;align-items:center;gap:8px;margin:24px auto 0;padding:6px 12px;background:var(--surface);border:1px solid var(--line);box-shadow:0 8px 30px color-mix(in srgb,var(--shadow-tint) 7%,transparent);border-radius:28px;width:fit-content;max-width:100%;z-index:5}.candidate-selection>span{padding:0 8px;font-size:12px}
 .candidate-empty{padding:80px 24px;text-align:center;color:var(--muted);font-size:16px}
 
 @media(hover:hover){.candidate-pick,.candidate-menu{opacity:0}.candidate-card:hover .candidate-pick,.candidate-card:hover .candidate-menu,.candidate-card:focus-within .candidate-pick,.candidate-card:focus-within .candidate-menu,.candidate-card[data-selected] .candidate-pick{opacity:1}}

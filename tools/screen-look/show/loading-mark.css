@@ -7,10 +7,10 @@
 .loading-mark[data-loading-mark=lg] {width:96px;height:36px}
 .loading-mark-art {width:100%;height:100%;overflow:visible}
 .loading-mark-guide {stroke:currentColor;stroke-opacity:.12;stroke-width:1;stroke-dasharray:2.4 2.6;stroke-linecap:round}
-.loading-mark-thread {stroke:var(--thread-line,var(--accent-primary,#ff1d1d));stroke-width:1.8;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;animation:loading-mark-thread 1.9s cubic-bezier(.55,0,.35,1) var(--placeholder-reveal-delay,.3s) infinite}
+.loading-mark-thread {stroke:var(--thread-line,var(--accent-primary));stroke-width:1.8;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;animation:loading-mark-thread 1.9s cubic-bezier(.55,0,.35,1) var(--placeholder-reveal-delay,.3s) infinite}
 .loading-mark-needle {offset-rotate:auto;offset-distance:0%;animation:loading-mark-needle 1.9s cubic-bezier(.55,0,.35,1) var(--placeholder-reveal-delay,.3s) infinite}
 .loading-mark-needle-body {fill:currentColor}
-.loading-mark-needle-eye {fill:var(--glass-bg-primary,#fffdf8)}
+.loading-mark-needle-eye {fill:var(--glass-bg-primary)}
 [data-loading-mark=sm] .loading-mark-thread {stroke-width:2.4}
 [data-loading-mark=sm] .loading-mark-guide {display:none}
 /* Inside a pressed button the thread takes the button's own text colour, so it reads on a red or an ink fill. */
@@ -22,7 +22,7 @@
 /* The screen-state loading rows: the mark over them, the whole block waiting the look's reveal delay, a highlight crossing each bar. */
 .shared-media-loading[data-screen-state=loading] {animation:loading-mark-appear .24s ease-out var(--placeholder-reveal-delay,.3s) both}
 .screen-state-loading-mark {grid-column:1/-1;display:flex;justify-content:center;padding:28px 0 20px}
-.shared-media-loading[data-screen-state=loading] [data-slot=skeleton] {background:linear-gradient(100deg,var(--glass-bg-secondary,rgba(25,25,25,.05)) 30%,color-mix(in srgb,var(--thread-line,var(--accent-primary,#ff1d1d)) 6%,var(--glass-bg-secondary,rgba(25,25,25,.05))) 50%,var(--glass-bg-secondary,rgba(25,25,25,.05)) 70%);background-size:300% 100%;animation:loading-mark-shimmer var(--shimmer-duration,1.9s) ease-in-out infinite}
+.shared-media-loading[data-screen-state=loading] [data-slot=skeleton] {background:linear-gradient(100deg,var(--glass-bg-secondary) 30%,color-mix(in srgb,var(--thread-line,var(--accent-primary)) 6%,var(--glass-bg-secondary)) 50%,var(--glass-bg-secondary) 70%);background-size:300% 100%;animation:loading-mark-shimmer var(--shimmer-duration,1.9s) ease-in-out infinite}
 @keyframes loading-mark-shimmer {from {background-position:100% 0} to {background-position:0 0}}
 @media(prefers-reduced-motion:reduce){
   .loading-mark,.shared-media-loading[data-screen-state=loading] {animation-duration:.01s}

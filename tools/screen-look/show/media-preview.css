@@ -13,11 +13,11 @@
  */
 
 .media-preview {
-  --media-preview-placeholder: var(--t-background-tertiary, rgb(0 0 0 / 0.06));
-  --media-preview-highlight: rgb(255 255 255 / 0.42);
-  --media-preview-ink: var(--t-font-color-tertiary, #5f6368);
-  --media-preview-muted: var(--t-font-color-light, #8a8f98);
-  --media-preview-bar: var(--t-font-color-tertiary, #5f6368);
+  --media-preview-placeholder: var(--t-background-tertiary);
+  --media-preview-highlight: color-mix(in srgb, var(--white-pure) 42%, transparent);
+  --media-preview-ink: var(--t-font-color-tertiary);
+  --media-preview-muted: var(--t-font-color-light);
+  --media-preview-bar: var(--t-font-color-tertiary);
   position: relative;
   display: block;
   box-sizing: border-box;
@@ -47,7 +47,7 @@
 
 /* A document's first page shows whole on white, never cropped: a wide page is not cut at its sides. */
 .media-preview[data-renderer='document-page'] {
-  background-color: #fff;
+  background-color: var(--white-pure);
 }
 
 .media-preview[data-renderer='document-page'] .media-preview-picture {
@@ -221,7 +221,7 @@
 }
 
 [data-look-scheme="dark"] .media-preview {
-  --media-preview-highlight: rgb(255 255 255 / 0.08);
+  --media-preview-highlight: color-mix(in srgb, var(--white-pure) 8%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -264,6 +264,6 @@
   left: 0;
   bottom: 0;
   height: 3px;
-  background: rgb(255 255 255 / 0.9);
-  box-shadow: 0 -1px 0 rgb(0 0 0 / 0.25);
+  background: color-mix(in srgb, var(--on-media-light) 90%, transparent);
+  box-shadow: 0 -1px 0 color-mix(in srgb, var(--on-media-dark) 25%, transparent);
 }

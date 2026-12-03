@@ -6,8 +6,8 @@
   --switch-width: 44px;
   --switch-thumb-height: 18px;
   --switch-thumb-width: 25px;
-  --switch-color: var(--color-primary, var(--accent-primary, #111));
-  --switch-muted: color-mix(in oklch, var(--color-muted-foreground, #737373) 22%, transparent);
+  --switch-color: var(--color-primary, var(--accent-primary));
+  --switch-muted: color-mix(in oklch, var(--color-muted-foreground) 22%, transparent);
   position: relative;
   display: inline-flex;
   flex-shrink: 0;
@@ -24,7 +24,7 @@
   background-size: calc(var(--switch-width) * 2.8) 100%;
   background-repeat: no-repeat;
   background-position-x: 100%;
-  box-shadow: inset 0 0 0 1px oklch(0 0 0 / 0.05), inset 0 1.5px 2px oklch(0 0 0 / 0.1);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--shadow-tint) 5%,transparent), inset 0 1.5px 2px color-mix(in srgb,var(--shadow-tint) 10%,transparent);
   transition: background-position 125ms cubic-bezier(.26, .75, .38, .45), box-shadow 125ms ease;
 }
 
@@ -43,15 +43,15 @@
 /* Off reads as off at a glance on every look: an outlined track and a dimmed thumb, so on (filled, white thumb) and off
  * never look alike. */
 .ui-switch[data-unchecked] {
-  box-shadow: inset 0 0 0 1.5px color-mix(in oklch, var(--color-muted-foreground, #737373) 55%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklch, var(--color-muted-foreground) 55%, transparent);
 }
 .ui-switch-thumb[data-unchecked] {
-  background: color-mix(in oklch, var(--color-muted-foreground, #737373) 60%, #fff);
+  background: color-mix(in oklch, var(--color-muted-foreground) 60%, var(--white-pure));
   box-shadow: none;
 }
 
 .ui-switch:focus-visible {
-  outline: 2px solid var(--color-ring, var(--border-focus, #3b82f6));
+  outline: 2px solid var(--color-ring, var(--border-focus));
   outline-offset: 2px;
 }
 
@@ -65,8 +65,8 @@
   width: var(--switch-thumb-width);
   height: var(--switch-thumb-height);
   border-radius: 999px;
-  background: #fff;
-  box-shadow: 0 0 1px 1px oklch(0 0 0 / 0.08), 0 1px 1px oklch(0 0 0 / 0.12), 1px 2px 4px -1px oklch(0 0 0 / 0.18);
+  background: var(--white-pure);
+  box-shadow: 0 0 1px 1px color-mix(in srgb,var(--shadow-tint) 8%,transparent), 0 1px 1px color-mix(in srgb,var(--shadow-tint) 12%,transparent), 1px 2px 4px -1px color-mix(in srgb,var(--shadow-tint) 18%,transparent);
   translate: 0 0;
   transition: translate 125ms cubic-bezier(.26, .75, .38, .45);
 }

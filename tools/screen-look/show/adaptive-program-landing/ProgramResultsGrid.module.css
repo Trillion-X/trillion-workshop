@@ -8,10 +8,10 @@
 }
 
 .card {
-  background: rgba(255, 255, 255, 0.82);
-  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: color-mix(in srgb, var(--surface-3) 82%, transparent);
+  border: 1px solid var(--border-primary);
   border-radius: 18px;
-  box-shadow: 0 18px 46px -34px rgba(15, 23, 42, 0.55);
+  box-shadow: 0 18px 46px -34px color-mix(in srgb, var(--shadow-tint) 55%, transparent);
   display: grid;
   align-content: start;
   gap: 16px;
@@ -21,16 +21,16 @@
 }
 
 .card:hover {
-  border-color: rgba(0, 134, 82, 0.35);
-  box-shadow: 0 26px 60px -34px rgba(15, 23, 42, 0.55);
+  border-color: color-mix(in srgb, var(--accent-primary) 35%, transparent);
+  box-shadow: 0 26px 60px -34px color-mix(in srgb, var(--shadow-tint) 55%, transparent);
   transform: translateY(-4px);
 }
 
 .result {
   align-self: start;
-  background: rgba(0, 134, 82, 0.1);
+  background: color-mix(in srgb, var(--accent-primary) 10%, transparent);
   border-radius: 999px;
-  color: #008652;
+  color: var(--accent-primary);
   font-size: 0.74rem;
   font-weight: 780;
   justify-self: start;
@@ -39,7 +39,7 @@
 }
 
 .quote {
-  color: #0f172a;
+  color: var(--ink);
   font-size: 1rem;
   font-weight: 520;
   line-height: 1.52;
@@ -47,20 +47,20 @@
 }
 
 .caption {
-  border-top: 1px solid rgba(15, 23, 42, 0.09);
+  border-top: 1px solid var(--border-primary);
   display: grid;
   gap: 2px;
   padding-top: 14px;
 }
 
 .name {
-  color: #0f172a;
+  color: var(--ink);
   font-size: 0.92rem;
   font-weight: 770;
 }
 
 .role {
-  color: rgba(15, 23, 42, 0.55);
+  color: color-mix(in srgb, var(--ink) 55%, transparent);
   font-size: 0.8rem;
 }
 

@@ -17,8 +17,8 @@
   --screen-edge-fade-size:28px;
   --screen-edge-fade-top:var(--screen-edge-fade-size);
   --screen-edge-fade-bottom:var(--screen-edge-fade-size);
-  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 var(--screen-edge-fade-top),#000 calc(100% - var(--screen-edge-fade-bottom)),transparent 100%);
-  mask-image:linear-gradient(to bottom,transparent 0,#000 var(--screen-edge-fade-top),#000 calc(100% - var(--screen-edge-fade-bottom)),transparent 100%);
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,var(--on-media-dark) var(--screen-edge-fade-top),var(--on-media-dark) calc(100% - var(--screen-edge-fade-bottom)),transparent 100%);
+  mask-image:linear-gradient(to bottom,transparent 0,var(--on-media-dark) var(--screen-edge-fade-top),var(--on-media-dark) calc(100% - var(--screen-edge-fade-bottom)),transparent 100%);
 }
 @supports (animation-timeline:scroll()){
   .screen-edge-fade{
@@ -41,8 +41,8 @@
 .screen-edge-fade-x{
   --screen-edge-fade-start:14%;
   --screen-edge-fade-end:var(--screen-edge-fade-start);
-  -webkit-mask-image:linear-gradient(to right,transparent 0,#000 var(--screen-edge-fade-start),#000 calc(100% - var(--screen-edge-fade-end)),transparent 100%);
-  mask-image:linear-gradient(to right,transparent 0,#000 var(--screen-edge-fade-start),#000 calc(100% - var(--screen-edge-fade-end)),transparent 100%);
+  -webkit-mask-image:linear-gradient(to right,transparent 0,var(--on-media-dark) var(--screen-edge-fade-start),var(--on-media-dark) calc(100% - var(--screen-edge-fade-end)),transparent 100%);
+  mask-image:linear-gradient(to right,transparent 0,var(--on-media-dark) var(--screen-edge-fade-start),var(--on-media-dark) calc(100% - var(--screen-edge-fade-end)),transparent 100%);
 }
 
 /* A pane shorter than its screen's own layout height shows the part that fits (screen-arrangement
@@ -50,11 +50,11 @@
  * squashed pane reads as tucked away rather than broken. Across, a screen always reflows to its pane. */
 [data-pane-cut]{position:relative}
 [data-pane-cut="y"]{
-  -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - var(--pane-cut-fade,28px)),transparent 100%);
-  mask-image:linear-gradient(to bottom,#000 calc(100% - var(--pane-cut-fade,28px)),transparent 100%);
+  -webkit-mask-image:linear-gradient(to bottom,var(--on-media-dark) calc(100% - var(--pane-cut-fade,28px)),transparent 100%);
+  mask-image:linear-gradient(to bottom,var(--on-media-dark) calc(100% - var(--pane-cut-fade,28px)),transparent 100%);
 }
 [data-pane-cut]::after{
   content:'';position:absolute;pointer-events:none;z-index:1;left:0;right:0;bottom:0;height:var(--pane-cut-fade,28px);
   -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
-  -webkit-mask-image:linear-gradient(to bottom,transparent,#000);mask-image:linear-gradient(to bottom,transparent,#000);
+  -webkit-mask-image:linear-gradient(to bottom,transparent,var(--on-media-dark));mask-image:linear-gradient(to bottom,transparent,var(--on-media-dark));
 }

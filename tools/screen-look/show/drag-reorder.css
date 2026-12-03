@@ -4,10 +4,7 @@
  * and the gap it will fill shows a soft slot with an accent line that moves
  * with it. Spring timing lives in SortableRows; reduced motion moves rows instantly.
  * Reference: 21st.dev #23550 "Reorder List" (lifted row, spring-shifted rows). */
-:root{
-  --reorder-line:var(--border-focus,var(--color-primary));
-  --reorder-lift-shadow:0 1px 2px color-mix(in srgb,var(--text-primary) 10%,transparent),0 12px 24px -14px color-mix(in srgb,var(--text-primary) 45%,transparent);
-}
+/* Its tokens (--reorder-line, --reorder-lift-shadow) are defined once, in the one token sheet (look-bridges.css). */
 [data-reorder-handle]{touch-action:none;cursor:grab}
 [data-reorder-list][data-reorder-dragging],[data-reorder-list][data-reorder-dragging] *{cursor:grabbing}
 [data-reorder-list] [data-reorder-lifted]{z-index:10;border-radius:var(--radius-control,8px);background:var(--glass-bg,var(--bg-primary));box-shadow:var(--reorder-lift-shadow)}

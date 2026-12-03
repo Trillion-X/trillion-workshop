@@ -1,10 +1,10 @@
 /* Diffusion Studio semantic colors, scoped to the shared range control. */
 .mw-range-slider { grid-column: 1 / -1; min-width: 0; }
 .diffusion-range {
-  --diffusion-accent: #008cff;
-  --diffusion-track: #dedfe2;
-  --diffusion-background: #fff;
-  --diffusion-foreground: #252528;
+  --diffusion-accent: var(--accent-primary);
+  --diffusion-track: var(--border-secondary);
+  --diffusion-background: var(--bg-surface);
+  --diffusion-foreground: var(--text-primary);
   --color-muted: var(--diffusion-track);
   --color-primary: var(--diffusion-accent);
   --color-background: var(--diffusion-background);
@@ -22,9 +22,4 @@
 .diffusion-range [data-slot="slider-thumb"] { box-sizing: border-box; cursor: grab; }
 .diffusion-range [data-slot="slider-thumb"]::after { content: ''; position: absolute; inset: -10px; }
 .diffusion-range [data-slot="slider-thumb"]:focus-visible { outline: 1px solid var(--color-primary); outline-offset: 3px; }
-[data-look-scheme="dark"] .diffusion-range {
-  --diffusion-track: hsla(0, 0%, 100%, 0.09);
-  --diffusion-background: hsla(0, 0%, 7%, 1);
-  --diffusion-foreground: hsla(0, 0%, 95%, 1);
-}
 @media (prefers-reduced-motion: reduce) { .diffusion-range * { transition: none !important; } }

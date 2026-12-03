@@ -134,15 +134,8 @@
     }
   ],
   "appearance": {
-    "owner": "packages/screen-look/show/balsa",
-    "files": [
-      "balsa-foundation.css",
-      "balsa-theme.css"
-    ],
-    "adaptations": [
-      "Original theme/foundation CSS compiled with Tailwind 4 and scoped to .balsa-color-field.",
-      "Contained panel laid out in normal form flow to fit narrow modal scroll area."
-    ]
+    "owner": null,
+    "removed": "Dec 3 2026: the scoped balsa-foundation.css and balsa-theme.css copies under screen-look/show/balsa (and its color-picker-integration.css) were loaded by no page and carried their own root tokens and 243 literal colours, a second token system beside Screen Look's one token sheet. The upstream sheets stay at screen-look/plans/2026-09-12-expansion-shared-source/reference/balsa/. A screen that places the picker adds its appearance to Screen Look from the look's roles (screen-look/show/look-bridges.css)."
   },
   "adaptations": [
     "Source dependency closure retained with original relative paths; terminal newlines normalized by extraction.",

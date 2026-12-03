@@ -18,8 +18,8 @@
 .trillion-file-review > [aria-label="Recording review"] { min-width: 0; }
 /* Written files stay readable inside a media carousel's dark video frame, in either screen look. */
 .file-preview:is([data-file-viewer="text"], [data-file-viewer="markdown"], [data-file-viewer="table"], [data-file-viewer="office"], [data-file-viewer="file"]) {
-  background: var(--color-background, #fff);
-  color: var(--color-foreground, #111);
+  background: var(--glass-bg-primary);
+  color: var(--text-primary);
 }
 
 /* A video or sound: the player box is a size container, and the player (media-playback, which reports the video's
@@ -33,28 +33,28 @@
 
 .file-preview-picture { display: block; width: 100%; height: 100%; object-fit: contain; }
 
-.file-preview-page { display: block; width: 100%; height: 100%; border: 0; border-radius: 8px; background: #fff; }
+.file-preview-page { display: block; width: 100%; height: 100%; border: 0; border-radius: 8px; background: var(--white-pure); }
 
 /* A PDF drawn as its pages (FilePreview Pdf): a quiet ground with each page a sheet of paper on it, a slim bar with the
  * page count and zoom above, and a strip of numbered page pictures to jump by on the left when the box is wide
  * (anatomy: Preview and Gemini Notebook's slide strip, mobbin.com/screens/af9c1d3b-3ad9-4db3-934b-1eccac821991; a page
  * on a quiet ground as AirOps shows a report, mobbin.com/screens/65ce500f-f8c3-4f83-b484-60c115f9f590). */
-.file-preview-pdf { container-type: inline-size; display: flex; flex-direction: column; min-height: 0; border-radius: 10px; overflow: hidden; background: color-mix(in srgb, var(--color-foreground, #eee) 5%, var(--color-background, #fff)); }
-.file-preview-pdf-bar { flex: none; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 8px; border-bottom: 1px solid color-mix(in srgb, var(--color-foreground, #eee) 8%, transparent); background: var(--color-background, #fff); }
-.file-preview-pdf-count { flex: 1 1 auto; min-width: 0; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--color-muted-foreground, #6b7280); white-space: nowrap; }
+.file-preview-pdf { container-type: inline-size; display: flex; flex-direction: column; min-height: 0; border-radius: 10px; overflow: hidden; background: color-mix(in srgb, var(--text-primary) 5%, var(--glass-bg-primary)); }
+.file-preview-pdf-bar { flex: none; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 8px; border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent); background: var(--glass-bg-primary); }
+.file-preview-pdf-count { flex: 1 1 auto; min-width: 0; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text-secondary); white-space: nowrap; }
 .file-preview-pdf-zoom { flex: none; display: flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
 .file-preview-pdf-body { flex: 1 1 auto; display: flex; min-height: 0; }
-.file-preview-pdf-rail { flex: none; display: flex; flex-direction: column; align-items: center; gap: 14px; width: 132px; padding: 16px 0; overflow-y: auto; overscroll-behavior: contain; border-inline-end: 1px solid color-mix(in srgb, var(--color-foreground, #eee) 8%, transparent); }
+.file-preview-pdf-rail { flex: none; display: flex; flex-direction: column; align-items: center; gap: 14px; width: 132px; padding: 16px 0; overflow-y: auto; overscroll-behavior: contain; border-inline-end: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent); }
 .file-preview-pdf-rail-item { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .file-preview-pdf-rail-page.file-preview-pdf-rail-page { height: auto; padding: 4px; border-radius: 8px; }
-.file-preview-pdf-rail-item[data-current] .file-preview-pdf-rail-page { background: color-mix(in srgb, var(--color-primary, #2563eb) 14%, transparent); }
-.file-preview-pdf-rail-number { font-size: 11px; color: var(--color-muted-foreground, #6b7280); font-variant-numeric: tabular-nums; }
-.file-preview-pdf-rail-item[data-current] .file-preview-pdf-rail-number { color: var(--color-foreground, #111); font-weight: 600; }
+.file-preview-pdf-rail-item[data-current] .file-preview-pdf-rail-page { background: color-mix(in srgb, var(--button-primary-bg) 14%, transparent); }
+.file-preview-pdf-rail-number { font-size: 11px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.file-preview-pdf-rail-item[data-current] .file-preview-pdf-rail-number { color: var(--text-primary); font-weight: 600; }
 .file-preview-pdf-pages { flex: 1 1 auto; min-width: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px; outline: none; }
-.file-preview-pdf-page { position: relative; flex: none; width: var(--pdf-page-width); height: var(--pdf-page-height); border-radius: 3px; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 4px 16px rgb(0 0 0 / 0.08); --scale-round-x: 1px; --scale-round-y: 1px; }
-.file-preview-pdf-page:not([data-drawn]) { background: linear-gradient(90deg, #fff, #f4f4f5, #fff); }
+.file-preview-pdf-page { position: relative; flex: none; width: var(--pdf-page-width); height: var(--pdf-page-height); border-radius: 3px; background: var(--white-pure); box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow-tint) 8%, transparent), 0 4px 16px color-mix(in srgb, var(--shadow-tint) 8%, transparent); --scale-round-x: 1px; --scale-round-y: 1px; }
+.file-preview-pdf-page:not([data-drawn]) { background: linear-gradient(90deg, var(--white-pure), color-mix(in srgb, var(--white-pure) 95%, var(--shadow-tint)), var(--white-pure)); }
 .file-preview-pdf-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border-radius: inherit; }
-.file-preview-pdf-rail .file-preview-pdf-page { box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08); }
+.file-preview-pdf-rail .file-preview-pdf-page { box-shadow: 0 0 0 1px color-mix(in srgb, var(--shadow-tint) 8%, transparent); }
 .file-preview-pdf[data-glance] { border-radius: 0; background: none; }
 .file-preview-pdf[data-glance] .file-preview-pdf-pages { padding: 0; overflow: hidden; }
 /* The strip of pages shows when the box has room for it beside a readable page; a narrow box reads the pages alone. */
@@ -66,11 +66,11 @@
 .file-preview-pdf-words.textLayer { position: absolute; inset: 0; overflow: clip; line-height: 1; text-align: initial; transform-origin: 0 0; z-index: 0; -webkit-text-size-adjust: none; text-size-adjust: none; forced-color-adjust: none; --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
 .file-preview-pdf-words.textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; user-select: text; }
 
-.file-preview-pdf-words.textLayer ::selection { background: color-mix(in srgb, var(--color-primary, #2563eb) 30%, transparent); }
+.file-preview-pdf-words.textLayer ::selection { background: color-mix(in srgb, var(--button-primary-bg) 30%, transparent); }
 
-.file-preview-reading { display: flex; align-items: center; justify-content: center; color: var(--color-muted-foreground, #9298a6); }
+.file-preview-reading { display: flex; align-items: center; justify-content: center; color: var(--text-secondary); }
 
-.file-preview-note { padding: 8px 2px 0; font-size: 12px; color: var(--color-muted-foreground, #9298a6); }
+.file-preview-note { padding: 8px 2px 0; font-size: 12px; color: var(--text-secondary); }
 
 /* Text and code: the file's own lines, monospaced, scrolling inside the box. */
 .file-preview-text { display: flex; flex-direction: column; overflow: auto; overscroll-behavior: contain; }
@@ -78,7 +78,7 @@
   box-sizing: border-box;
   padding: 14px 16px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--color-foreground, #eee) 5%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
   font-family: var(--t-font-family-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 12.5px;
   line-height: 1.55;
@@ -91,7 +91,7 @@
 /* Markdown: the file's words as a readable document in the look's own type (MarkdownBlock over the one markdown
  * renderer's doc-* parts); a code block keeps its lines and scrolls sideways. Pair every document word with the
  * foreground of this file-preview surface, including links and marks, rather than MarkdownBlock's separate text role. */
-.file-preview .file-preview-markdown { box-sizing: border-box; padding: 14px 18px; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; color: var(--color-foreground, var(--text-primary)); }
+.file-preview .file-preview-markdown { box-sizing: border-box; padding: 14px 18px; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; color: var(--text-primary); }
 .file-preview-markdown .doc-h2 { font-size: 1.35em; font-weight: 650; line-height: 1.3; margin: 1.1em 0 0.45em; }
 .file-preview-markdown .doc-h3 { font-size: 1.15em; font-weight: 620; line-height: 1.35; margin: 1em 0 0.4em; }
 .file-preview-markdown .doc-h4 { font-size: 1em; font-weight: 600; margin: 0.9em 0 0.35em; }
@@ -99,30 +99,30 @@
 .file-preview-markdown .doc-list { margin: 0 0 0.75em; padding-inline-start: 1.4em; list-style: disc; }
 .file-preview-markdown ol.doc-list { list-style: decimal; }
 .file-preview-markdown .doc-list li { margin: 0.2em 0; }
-.file-preview-markdown .doc-quote { margin: 0 0 0.75em; font-family: var(--font-display, inherit); font-size: 1.12em; line-height: 1.45; color: var(--color-muted-foreground, #9298a6); }
-.file-preview-markdown code { font-family: var(--t-font-family-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 0.88em; padding: 0.1em 0.35em; border-radius: 4px; background: color-mix(in srgb, var(--color-foreground, #eee) 7%, transparent); }
-.file-preview-markdown .doc-code { margin: 0 0 0.9em; padding: 12px 14px; border-radius: 8px; overflow-x: auto; white-space: pre; line-height: 1.5; background: color-mix(in srgb, var(--color-foreground, #eee) 5%, transparent); }
+.file-preview-markdown .doc-quote { margin: 0 0 0.75em; font-family: var(--font-display, inherit); font-size: 1.12em; line-height: 1.45; color: var(--text-secondary); }
+.file-preview-markdown code { font-family: var(--t-font-family-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 0.88em; padding: 0.1em 0.35em; border-radius: 4px; background: color-mix(in srgb, var(--text-primary) 7%, transparent); }
+.file-preview-markdown .doc-code { margin: 0 0 0.9em; padding: 12px 14px; border-radius: 8px; overflow-x: auto; white-space: pre; line-height: 1.5; background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
 .file-preview-markdown .doc-code code { padding: 0; background: none; font-size: 12.5px; }
-.file-preview-markdown .doc-rule { border: 0; border-top: 1px solid color-mix(in srgb, var(--color-foreground, #eee) 12%, transparent); margin: 1.2em 0; }
-.file-preview-markdown .doc-quote--held { font-family: inherit; font-size: 1em; line-height: inherit; color: inherit; padding: 10px 14px; border-radius: 8px; background: color-mix(in srgb, var(--color-foreground, #eee) 5%, transparent); }
+.file-preview-markdown .doc-rule { border: 0; border-top: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent); margin: 1.2em 0; }
+.file-preview-markdown .doc-quote--held { font-family: inherit; font-size: 1em; line-height: inherit; color: inherit; padding: 10px 14px; border-radius: 8px; background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
 .file-preview-markdown .doc-quote--held > :last-child { margin-bottom: 0; }
-.file-preview-markdown .doc-table-wrap { margin: 0 0 0.9em; overflow-x: auto; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--color-foreground, #eee) 10%, transparent); }
+.file-preview-markdown .doc-table-wrap { margin: 0 0 0.9em; overflow-x: auto; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent); }
 .file-preview-markdown .doc-table { width: 100%; border-collapse: collapse; font-size: 0.94em; }
-.file-preview-markdown .doc-table th, .file-preview-markdown .doc-table td { padding: 7px 12px; text-align: start; vertical-align: top; border-top: 1px solid color-mix(in srgb, var(--color-foreground, #eee) 8%, transparent); }
-.file-preview-markdown .doc-table thead th { border-top: 0; font-weight: 600; background: color-mix(in srgb, var(--color-foreground, #eee) 4%, transparent); }
+.file-preview-markdown .doc-table th, .file-preview-markdown .doc-table td { padding: 7px 12px; text-align: start; vertical-align: top; border-top: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent); }
+.file-preview-markdown .doc-table thead th { border-top: 0; font-weight: 600; background: color-mix(in srgb, var(--text-primary) 4%, transparent); }
 .file-preview-markdown .doc-table [data-align="right"] { text-align: end; }
 .file-preview-markdown .doc-table [data-align="center"] { text-align: center; }
 .file-preview-markdown .doc-img { display: block; max-width: 100%; height: auto; border-radius: 8px; }
 .file-preview-markdown .doc-task { list-style: none; margin-inline-start: -1.4em; display: flex; gap: 0.55em; align-items: baseline; }
-.file-preview-markdown .doc-task-box { flex: none; width: 0.85em; height: 0.85em; border-radius: 4px; border: 1.5px solid color-mix(in srgb, var(--color-foreground, #eee) 35%, transparent); transform: translateY(0.1em); }
-.file-preview-markdown .doc-task[data-done="true"] .doc-task-box { border-color: var(--color-primary, currentColor); background: var(--color-primary, currentColor); }
-.file-preview-markdown .doc-task[data-done="true"] { color: var(--color-muted-foreground, #9298a6); }
-.file-preview-markdown del { color: var(--color-muted-foreground, #9298a6); }
-.file-preview-markdown .file-preview-link { color: var(--color-foreground, currentColor); text-decoration: underline; text-underline-offset: 2px; }
+.file-preview-markdown .doc-task-box { flex: none; width: 0.85em; height: 0.85em; border-radius: 4px; border: 1.5px solid color-mix(in srgb, var(--text-primary) 35%, transparent); transform: translateY(0.1em); }
+.file-preview-markdown .doc-task[data-done="true"] .doc-task-box { border-color: var(--button-primary-bg); background: var(--button-primary-bg); }
+.file-preview-markdown .doc-task[data-done="true"] { color: var(--text-secondary); }
+.file-preview-markdown del { color: var(--text-secondary); }
+.file-preview-markdown .file-preview-link { color: var(--text-primary); text-decoration: underline; text-underline-offset: 2px; }
 /* Marks in plain words (document-page word-marks.json): a #tag as a small tinted tag, an @handle in the accent
  * colour, a bare address as a link that breaks anywhere so a long one never widens the passage. */
-.file-preview-markdown .doc-mark[data-mark="tag"] { display: inline-block; padding: 0 0.4em; border-radius: 999px; font-size: 0.92em; line-height: 1.45; color: var(--color-foreground, currentColor); background: color-mix(in srgb, var(--color-primary, #6b7cff) 12%, transparent); white-space: nowrap; }
-.file-preview-markdown .doc-mark[data-mark="handle"] { color: var(--color-foreground, currentColor); font-weight: 550; }
+.file-preview-markdown .doc-mark[data-mark="tag"] { display: inline-block; padding: 0 0.4em; border-radius: 999px; font-size: 0.92em; line-height: 1.45; color: var(--text-primary); background: color-mix(in srgb, var(--button-primary-bg) 12%, transparent); white-space: nowrap; }
+.file-preview-markdown .doc-mark[data-mark="handle"] { color: var(--text-primary); font-weight: 550; }
 .file-preview-markdown .doc-mark[data-mark="link"] { overflow-wrap: anywhere; }
 .file-preview-text[data-glance] .file-preview-markdown { padding: 10px 12px; font-size: 12px; }
 /* The document starts and ends at its padding, whatever its first and last parts are. */
@@ -137,7 +137,7 @@
   margin: 0 auto;
   padding: 40px 48px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--color-foreground, #eee) 4%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
   line-height: 1.6;
 }
 .file-preview-document[data-glance] .file-preview-page-sheet { padding: 12px 14px; font-size: 12px; }
@@ -151,13 +151,13 @@
 .file-preview-workbook { display: flex; flex-direction: column; min-height: 0; }
 .file-preview-workbook-grid { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .file-preview-grid { font-size: 12px; font-variant-numeric: tabular-nums; }
-.file-preview-grid td, .file-preview-grid th { white-space: nowrap; max-width: 24rem; overflow: hidden; text-overflow: ellipsis; border-inline-end: 1px solid color-mix(in srgb, var(--color-foreground, #eee) 8%, transparent); }
-.file-preview-grid-corner, .file-preview-grid-row { width: 3rem; text-align: end; color: var(--color-muted-foreground, #9298a6); }
-.file-preview-workbook-grid .file-preview-grid thead { position: sticky; top: 0; z-index: 1; background: var(--color-background, #111); }
-.file-preview-workbook-grid .file-preview-grid-row { position: sticky; left: 0; z-index: 1; background: var(--color-background, #111); }
-.file-preview-workbook-grid .file-preview-grid thead .file-preview-grid-corner { position: sticky; left: 0; z-index: 2; background: var(--color-background, #111); }
-.file-preview-workbook-grid .file-preview-grid thead th { text-align: center; font-weight: 500; color: var(--color-muted-foreground, #9298a6); }
-.file-preview-workbook-grid .file-preview-grid td { border-bottom: 1px solid color-mix(in srgb, var(--color-foreground, #eee) 6%, transparent); }
+.file-preview-grid td, .file-preview-grid th { white-space: nowrap; max-width: 24rem; overflow: hidden; text-overflow: ellipsis; border-inline-end: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent); }
+.file-preview-grid-corner, .file-preview-grid-row { width: 3rem; text-align: end; color: var(--text-secondary); }
+.file-preview-workbook-grid .file-preview-grid thead { position: sticky; top: 0; z-index: 1; background: var(--glass-bg-primary); }
+.file-preview-workbook-grid .file-preview-grid-row { position: sticky; left: 0; z-index: 1; background: var(--glass-bg-primary); }
+.file-preview-workbook-grid .file-preview-grid thead .file-preview-grid-corner { position: sticky; left: 0; z-index: 2; background: var(--glass-bg-primary); }
+.file-preview-workbook-grid .file-preview-grid thead th { text-align: center; font-weight: 500; color: var(--text-secondary); }
+.file-preview-workbook-grid .file-preview-grid td { border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 6%, transparent); }
 .file-preview-workbook[data-glance] .file-preview-grid { font-size: 11px; }
 .file-preview-document .file-preview-grid { margin-block: 0.6em 1em; }
 .file-preview-sheets { flex: none; display: flex; gap: 4px; overflow-x: auto; padding-top: 8px; }
@@ -171,10 +171,10 @@
   flex: none;
   padding: 28px 36px;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--color-foreground, #eee) 5%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
   overflow: hidden;
 }
-.file-preview-slide-number { position: absolute; top: 10px; right: 14px; font-size: 11px; color: var(--color-muted-foreground, #9298a6); }
+.file-preview-slide-number { position: absolute; top: 10px; right: 14px; font-size: 11px; color: var(--text-secondary); }
 
 /* Anything else: its icon, name and a Download button, centred. */
 .file-preview-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; }

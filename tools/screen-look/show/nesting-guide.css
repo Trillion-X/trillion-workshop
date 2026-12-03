@@ -7,11 +7,7 @@
  * like a pill, the tips not so close that they read as one line). A neutral guide for nesting, never a coloured bar.
  * The host is positioned and places it: --nesting-guide-left is the first guide's left edge, --nesting-guide-step the
  * distance between levels (a tree's indent). */
-:root{
-  --nesting-guide-width:3px;
-  --nesting-guide-inset:5px;
-  --nesting-guide-color:color-mix(in srgb,var(--text-primary,var(--color-foreground,currentColor)) 13%,transparent);
-}
+/* Its tokens (--nesting-guide-*) are defined once, in the one token sheet (look-bridges.css). */
 .nesting-guide{
   position:absolute;
   top:0;

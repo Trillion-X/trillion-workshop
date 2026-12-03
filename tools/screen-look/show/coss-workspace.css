@@ -400,7 +400,6 @@
 /* Openable text and marks. One token decides the hover colour of every link-like
    thing (record titles, platform and account marks, the open arrow), so a
    screen look changes them together. */
-:root{--link-hover-color:var(--accent-primary)}
 .coss-ui .record-views-open-link{text-decoration:underline;text-decoration-color:var(--t-border-color-medium,currentColor);text-underline-offset:3px;text-decoration-thickness:1px}
 .coss-ui .record-views-open-link:hover,.coss-ui .record-views-open-link:focus-visible{color:var(--link-hover-color);text-decoration-color:currentColor}
 .linked-identity{border-radius:var(--radius-chip)}
@@ -419,12 +418,9 @@
    colours a person gives a thing ([data-colour], ids from src/space-settings.json
    colours): each line below also sets --record-kind for that colour, and
    listing-card.css, collection-header.css and .colour-dot draw with it. */
-:root{--record-kind-blue:#6b9cf2;--record-kind-green:#4fbf8a;--record-kind-purple:#a98bf2;--record-kind-yellow:#e2b340;--record-kind-turquoise:#3fc1b0;--record-kind-grey:#9aa0a6;--record-kind-red:#e8736b;--record-kind-orange:#ec9a4c;--record-kind-pink:#e27bb4}
 /* The tone words other lists use (a status's success, warning, error, info) are the same hues, so a list that names
    its states that way colours a map, a dot or a mark from this one palette too. */
 /* The look's own colour as a tone: a thing that should wear the worn look (a meeting on the calendar) names `accent`. */
-:root{--record-kind-accent:var(--accent-primary,var(--record-kind-blue))}
-:root{--record-kind-success:var(--record-kind-green);--record-kind-positive:var(--record-kind-green);--record-kind-warning:var(--record-kind-orange);--record-kind-attention:var(--record-kind-yellow);--record-kind-error:var(--record-kind-red);--record-kind-danger:var(--record-kind-red);--record-kind-bad:var(--record-kind-red);--record-kind-info:var(--record-kind-blue);--record-kind-neutral:var(--record-kind-grey);--record-kind-muted:var(--record-kind-grey)}
 .record-kind-mark{--record-kind:var(--record-kind-grey);display:inline-flex;align-items:center;gap:4px;flex-shrink:0;white-space:nowrap;font-weight:500;color:color-mix(in oklab,var(--record-kind) 70%,var(--text-primary,currentColor));background:color-mix(in oklab,var(--record-kind) 13%,transparent);border-color:color-mix(in oklab,var(--record-kind) 32%,transparent)}
 .record-kind-mark-icon{width:12px;height:12px;flex-shrink:0;color:var(--record-kind)}
 .record-kind-mark[data-compact]{padding-inline:4px}

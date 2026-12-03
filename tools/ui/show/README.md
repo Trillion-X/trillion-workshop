@@ -135,7 +135,7 @@ CSS-string progress heights. The UI primitives normalize those aliases here so
 feature packages stay dumb renderers and do not grow local style adapters.
 # Source color chooser
 
-`balsa/color-picker.tsx` exports `mountColorPicker(node, {id, label, value, disabled, onChange})`, returning `getValue()` for imperative forms. Uses upstream MIT Balsa ColorPicker and its full original dependency closure. Values normalize to six-digit hex; unsaved form changes remain local. Existing shared root cleanup unmounts picker listeners when the host is removed. Shared appearance lives in `screen-look/show/balsa`, including scoped source tokens and contained panel layout. Exact source identities are in `balsa/provenance.json`.
+`balsa/color-picker.tsx` exports `mountColorPicker(node, {id, label, value, disabled, onChange})`, returning `getValue()` for imperative forms. Uses upstream MIT Balsa ColorPicker and its full original dependency closure. Values normalize to six-digit hex; unsaved form changes remain local. Existing shared root cleanup unmounts picker listeners when the host is removed. No page places it yet, and it has no appearance sheet: the scoped Balsa sheets that carried their own tokens were removed with Screen Look's one token sheet (`balsa/provenance.json` appearance), so a screen that places it adds its appearance to Screen Look from the look's roles. Exact source identities are in `balsa/provenance.json`.
 
 `coss/workspace-controls.tsx` record forms support boolean fields through the
 original Coss Checkbox. `allowAdd` and `allowRemove` default to true; fixed-record

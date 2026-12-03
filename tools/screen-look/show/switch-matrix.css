@@ -22,7 +22,7 @@ thead .ui-switch-matrix-label { padding-top: 10px; padding-bottom: 10px; }
 .ui-switch-matrix-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ui-switch-matrix[data-more]::after {
   content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: 40px; pointer-events: none;
-  background: linear-gradient(to right, transparent, var(--color-card, var(--surface-1, #fff)));
+  background: linear-gradient(to right, transparent, var(--color-card, var(--surface-1)));
 }
 @media (max-width: 480px) {
   .ui-switch-matrix-label { width: min(var(--matrix-label), 46vw); min-width: min(var(--matrix-label), 46vw); max-width: min(var(--matrix-label), 46vw); padding-inline: 12px; }

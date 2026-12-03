@@ -14,7 +14,7 @@
 .document-editor-picker {
   position: absolute; z-index: 30; bottom: calc(100% + 0.5rem); left: 0; right: 0; max-height: 20rem; overflow-y: auto;
   padding: 0.35rem; border: 1px solid var(--border-subtle); border-radius: 0.75rem; background: var(--surface-primary);
-  box-shadow: 0 12px 30px rgb(0 0 0 / 12%);
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--shadow-tint) 12%, transparent);
 }
 .document-block {
   min-height: 1.6rem; padding: 0.2rem 0.25rem; white-space: pre-wrap; overflow-wrap: break-word; outline: none; cursor: text;

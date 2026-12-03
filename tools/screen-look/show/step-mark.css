@@ -14,7 +14,7 @@
   transition: background-color .3s, border-color .3s, color .3s;
 }
 .step-mark svg { width: .9rem; height: .9rem; }
-.step-mark[data-state="done"] { border-color: transparent; background: var(--color-success, #16a34a); color: #fff; }
+.step-mark[data-state="done"] { border-color: transparent; background: var(--color-success); color: var(--button-primary-text); }
 .step-mark[data-state="unknown"] { border-style: dashed; color: var(--color-muted-foreground); }
 /* Checking: an empty ring that breathes slowly while the step's state is read; it never reads as not done. */
 .step-mark[data-state="checking"] { border-color: color-mix(in srgb, var(--color-foreground) 28%, transparent); animation: step-mark-checking 2.4s ease-in-out infinite; }

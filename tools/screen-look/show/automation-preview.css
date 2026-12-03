@@ -30,16 +30,16 @@
 }
 
 .automation-preview-said[data-tone='error'] {
-  color: var(--color-destructive, #dc2626);
+  color: var(--color-destructive);
 }
 
 .automation-preview-graph {
   position: relative;
   height: 200px;
   overflow: hidden;
-  border: 1px solid var(--color-border, rgba(0, 0, 0, .08));
+  border: 1px solid var(--color-border);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--color-foreground, #111) 3%, transparent);
+  background: color-mix(in srgb, var(--color-foreground) 3%, transparent);
 }
 
 .automation-preview-open {
@@ -55,12 +55,12 @@
   min-width: 0;
   max-width: 100%;
   cursor: pointer;
-  text-decoration: underline dotted color-mix(in srgb, var(--color-foreground, #111) 35%, transparent);
+  text-decoration: underline dotted color-mix(in srgb, var(--color-foreground) 35%, transparent);
   text-underline-offset: 3px;
 }
 
 .automation-preview-trigger:focus-visible {
-  outline: 2px solid var(--color-ring, #3b82f6);
+  outline: 2px solid var(--color-ring);
   outline-offset: 2px;
   border-radius: 4px;
 }

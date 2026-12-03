@@ -28,7 +28,7 @@
 .page-section--offer .page-card--primary .page-card-detail { color: inherit; }
 .page-section--proof { max-width: 64rem; }
 .page-section--proof .page-items { gap: 1.25rem; }
-.page-section--proof .page-item { padding: 1.5rem; border: 1px solid var(--page-line); border-radius: 1rem; background: var(--page-card, #fff); }
+.page-section--proof .page-item { padding: 1.5rem; border: 1px solid var(--page-line); border-radius: 1rem; background: var(--page-card, var(--surface-3)); }
 .page-section--proof .page-item-body { color: var(--page-ink); font-size: 1.0625rem; }
 .page-section--proof .page-item-heading { order: 2; font-size: .9375rem; color: var(--page-soft); font-weight: 560; }
 .page-section--cta { text-align: center; }

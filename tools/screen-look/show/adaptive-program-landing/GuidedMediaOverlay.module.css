@@ -1,18 +1,20 @@
 /* Glass guidance overlay over configured media. */
 
 .surface {
-  --lc-green: #008652;
-  --lc-ink: #101814;
-  --lc-line: rgba(16, 24, 20, 0.12);
+  --lc-green: var(--accent-primary);
+  /* The accent lifted toward light so it reads on the dark frame (the meter's bright end, its band, the live dot beside the name). */
+  --lc-green-lit: color-mix(in srgb, var(--accent-primary) 70%, var(--on-media-light));
+  --lc-ink: var(--on-media-dark);
+  --lc-line: var(--border-primary);
   position: relative;
   width: min(1100px, 100%);
   margin: 16px auto 0;
   border: 1px solid var(--lc-line);
   border-radius: 24px;
   overflow: hidden;
-  background: linear-gradient(155deg, #123024 0%, #0b120e 55%, #0a0f0c 100%);
-  box-shadow: 0 26px 80px rgba(18, 34, 25, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  color: #fff;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--accent-primary) 24%, var(--on-media-dark)) 0%, color-mix(in srgb, var(--accent-primary) 8%, var(--on-media-dark)) 55%, color-mix(in srgb, var(--accent-primary) 5%, var(--on-media-dark)) 100%);
+  box-shadow: 0 26px 80px color-mix(in srgb, var(--shadow-tint) 22%, transparent), inset 0 1px 0 color-mix(in srgb, var(--on-media-light) 6%, transparent);
+  color: var(--on-media-light);
   isolation: isolate;
 }
 .surface * { box-sizing: border-box; }
@@ -36,7 +38,7 @@
   height: 100%;
   object-fit: cover;
   filter: saturate(0.96) contrast(1.05);
-  background: linear-gradient(180deg, #2f6a4d 0 49.4%, #285b41 49.4% 50.6%, #2f6a4d 50.6%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-primary) 60%, var(--on-media-dark)) 0 49.4%, color-mix(in srgb, var(--accent-primary) 52%, var(--on-media-dark)) 49.4% 50.6%, color-mix(in srgb, var(--accent-primary) 60%, var(--on-media-dark)) 50.6%);
 }
 
 .scrim {
@@ -44,8 +46,8 @@
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(90deg, rgba(3, 11, 7, 0.34), transparent 40%, rgba(3, 11, 7, 0.30)),
-    linear-gradient(180deg, rgba(3, 11, 7, 0.30) 0%, transparent 30%, transparent 58%, rgba(3, 11, 7, 0.62));
+    linear-gradient(90deg, color-mix(in srgb, var(--on-media-dark) 34%, transparent), transparent 40%, color-mix(in srgb, var(--on-media-dark) 30%, transparent)),
+    linear-gradient(180deg, color-mix(in srgb, var(--on-media-dark) 30%, transparent) 0%, transparent 30%, transparent 58%, color-mix(in srgb, var(--on-media-dark) 62%, transparent));
 }
 
 /* ---------- top-left LIVE HUD + success meter ---------- */
@@ -66,8 +68,8 @@
   align-self: flex-start;
   padding: 6px 11px 6px 9px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  background: rgba(8, 17, 12, 0.6);
+  border: 1px solid color-mix(in srgb, var(--on-media-light) 24%, transparent);
+  background: color-mix(in srgb, var(--on-media-dark) 60%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   font-size: 12px;
@@ -79,15 +81,15 @@
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: #ff5a4d;
-  box-shadow: 0 0 0 0 rgba(255, 90, 77, 0.55);
+  background: var(--record-kind-red);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--record-kind-red) 55%, transparent);
   animation: lcLive 1.7s ease-out infinite;
 }
 .meter {
   padding: 11px 13px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid color-mix(in srgb, var(--on-media-light) 20%, transparent);
   border-radius: 15px;
-  background: rgba(8, 17, 12, 0.55);
+  background: color-mix(in srgb, var(--on-media-dark) 55%, transparent);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
 }
@@ -102,7 +104,7 @@
   font-weight: 850;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.62);
+  color: color-mix(in srgb, var(--on-media-light) 62%, transparent);
 }
 .meterValue {
   font-size: 20px;
@@ -114,7 +116,7 @@
   height: 7px;
   margin-top: 9px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
+  background: color-mix(in srgb, var(--on-media-light) 16%, transparent);
   overflow: hidden;
 }
 /* the green band = the target zone the coach holds you inside */
@@ -123,7 +125,7 @@
   top: 0;
   bottom: 0;
   border-radius: 999px;
-  background: rgba(110, 231, 169, 0.28);
+  background: color-mix(in srgb, var(--lc-green-lit) 28%, transparent);
 }
 .meterFill {
   position: absolute;
@@ -131,15 +133,15 @@
   top: 0;
   bottom: 0;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--lc-green), #34d17f);
-  box-shadow: 0 0 12px rgba(52, 209, 127, 0.5);
+  background: linear-gradient(90deg, var(--lc-green), var(--lc-green-lit));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--lc-green-lit) 50%, transparent);
   transition: width 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .meterCaption {
   margin-top: 7px;
   font-size: 11.5px;
   line-height: 1.35;
-  color: rgba(255, 255, 255, 0.66);
+  color: color-mix(in srgb, var(--on-media-light) 66%, transparent);
 }
 
 /* ---------- floating glass chat panel ---------- */
@@ -153,10 +155,10 @@
   display: flex;
   flex-direction: column;
   padding: 15px;
-  border: 1px solid rgba(255, 255, 255, 0.32);
+  border: 1px solid color-mix(in srgb, var(--on-media-light) 32%, transparent);
   border-radius: 20px;
-  background: linear-gradient(150deg, rgba(8, 17, 12, 0.58), rgba(20, 39, 29, 0.34));
-  box-shadow: 0 26px 72px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--on-media-dark) 58%, transparent), color-mix(in srgb, color-mix(in srgb, var(--accent-primary) 25%, var(--on-media-dark)) 34%, transparent));
+  box-shadow: 0 26px 72px color-mix(in srgb, var(--shadow-tint) 34%, transparent), inset 0 1px 0 color-mix(in srgb, var(--on-media-light) 24%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--on-media-light) 6%, transparent);
   backdrop-filter: blur(20px) saturate(1.2);
   -webkit-backdrop-filter: blur(20px) saturate(1.2);
   overflow: hidden;
@@ -166,7 +168,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(120deg, rgba(255, 255, 255, 0.12), transparent 38%);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--on-media-light) 12%, transparent), transparent 38%);
   opacity: 0.7;
 }
 .chat > * { position: relative; }
@@ -176,7 +178,7 @@
   align-items: center;
   gap: 10px;
   padding-bottom: 11px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  border-bottom: 1px solid color-mix(in srgb, var(--on-media-light) 16%, transparent);
 }
 .avatar {
   flex: none;
@@ -185,9 +187,9 @@
   border-radius: 12px;
   display: grid;
   place-items: center;
-  color: #fff;
+  color: var(--button-primary-text);
   background: var(--lc-green);
-  box-shadow: 0 8px 20px rgba(0, 134, 82, 0.28);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent-primary) 28%, transparent);
 }
 .headName {
   display: block;
@@ -203,14 +205,14 @@
   font-size: 11.5px;
   font-weight: 650;
   letter-spacing: 0.02em;
-  color: rgba(255, 255, 255, 0.66);
+  color: color-mix(in srgb, var(--on-media-light) 66%, transparent);
 }
 .headStatus i {
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: #34d17f;
-  box-shadow: 0 0 0 0 rgba(52, 209, 127, 0.55);
+  background: var(--lc-green-lit);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--lc-green-lit) 55%, transparent);
   animation: lcLive 1.7s ease-out infinite;
 }
 
@@ -222,9 +224,9 @@
   align-items: start;
   margin-top: 12px;
   padding: 11px 12px;
-  border: 1px solid rgba(52, 209, 127, 0.42);
+  border: 1px solid color-mix(in srgb, var(--lc-green-lit) 42%, transparent);
   border-radius: 13px;
-  background: rgba(0, 134, 82, 0.2);
+  background: color-mix(in srgb, var(--accent-primary) 20%, transparent);
 }
 .pinnedIcon {
   width: 22px;
@@ -232,7 +234,7 @@
   border-radius: 7px;
   display: grid;
   place-items: center;
-  color: #fff;
+  color: var(--button-primary-text);
   background: var(--lc-green);
 }
 .pinnedLabel {
@@ -241,7 +243,7 @@
   font-weight: 850;
   letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: #8ff0bd;
+  color: color-mix(in srgb, var(--lc-green-lit) 60%, var(--on-media-light));
 }
 .pinnedText {
   display: block;
@@ -275,8 +277,8 @@
 .coach {
   align-self: flex-start;
   color: var(--lc-ink);
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: color-mix(in srgb, var(--on-media-light) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--on-media-light) 40%, transparent);
   border-bottom-left-radius: 4px;
 }
 /* stat/difficulty bubble = the coach dialing the challenge */
@@ -285,10 +287,10 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: #fff;
+  color: var(--button-primary-text);
   font-weight: 700;
-  background: linear-gradient(135deg, rgba(0, 134, 82, 0.94), rgba(30, 158, 104, 0.92));
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent-primary) 94%, transparent), color-mix(in srgb, color-mix(in srgb, var(--accent-primary) 88%, var(--on-media-light)) 92%, transparent));
+  border: 1px solid color-mix(in srgb, var(--on-media-light) 18%, transparent);
   border-bottom-right-radius: 4px;
 }
 .statIcon { flex: none; opacity: 0.92; }
@@ -298,23 +300,23 @@
   display: inline-flex;
   gap: 4px;
   padding: 11px 13px;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border: 1px solid color-mix(in srgb, var(--on-media-light) 30%, transparent);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.88);
+  background: color-mix(in srgb, var(--on-media-light) 88%, transparent);
 }
 .typing i {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: rgba(16, 24, 20, 0.42);
+  background: color-mix(in srgb, var(--on-media-dark) 42%, transparent);
   animation: lcTyping 1s infinite;
 }
 .typing i:nth-child(2) { animation-delay: 0.16s; }
 .typing i:nth-child(3) { animation-delay: 0.32s; }
 
 @keyframes lcLive {
-  0% { box-shadow: 0 0 0 0 rgba(255, 90, 77, 0.5); }
-  70%, 100% { box-shadow: 0 0 0 7px rgba(255, 90, 77, 0); }
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--record-kind-red) 50%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--record-kind-red) 0%, transparent); }
 }
 @keyframes lcBubble { from { opacity: 0; transform: translateY(8px) scale(0.985); } }
 @keyframes lcTyping { 50% { transform: translateY(-3px); opacity: 0.9; } }
@@ -334,7 +336,7 @@
     width: 100%;
   }
   .scrim {
-    background: linear-gradient(180deg, rgba(3, 11, 7, 0.28) 0%, transparent 46%);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--on-media-dark) 28%, transparent) 0%, transparent 46%);
   }
   .chat {
     bottom: auto;

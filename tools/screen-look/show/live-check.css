@@ -9,13 +9,13 @@
 .live-check-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: .5rem; color: var(--color-muted-foreground); background: var(--color-muted); }
 .live-check-mark svg { width: 1rem; height: 1rem; }
 .live-check-row[data-state="watching"] .live-check-mark svg { animation: live-check-turn .9s linear infinite; }
-.live-check-row[data-state="done"] .live-check-mark { color: var(--color-success, #16a34a); background: color-mix(in oklab, var(--color-success, #16a34a) 14%, transparent); }
+.live-check-row[data-state="done"] .live-check-mark { color: var(--color-success); background: color-mix(in oklab, var(--color-success) 14%, transparent); }
 .live-check-row[data-state="failed"] .live-check-mark { color: var(--color-destructive); background: color-mix(in oklab, var(--color-destructive) 12%, transparent); }
 .live-check-words { display: flex; flex-direction: column; gap: .125rem; flex: 1; min-width: 0; }
 .live-check-label { font-size: .9375rem; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
 .live-check-detail { color: var(--color-muted-foreground); font-size: .8125rem; line-height: 1.4; overflow-wrap: anywhere; }
 .live-check-status { flex: none; padding: .125rem .625rem; border-radius: 999px; font-size: .8125rem; font-weight: 500; color: var(--color-muted-foreground); background: var(--color-muted); }
-.live-check-row[data-state="done"] .live-check-status { color: var(--color-success, #16a34a); background: color-mix(in oklab, var(--color-success, #16a34a) 12%, transparent); }
+.live-check-row[data-state="done"] .live-check-status { color: var(--color-success); background: color-mix(in oklab, var(--color-success) 12%, transparent); }
 .live-check-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @keyframes live-check-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .live-check-row[data-state="watching"] .live-check-mark svg { animation: none; } }

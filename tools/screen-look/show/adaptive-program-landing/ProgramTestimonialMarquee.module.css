@@ -31,10 +31,10 @@
 .card,
 .mediaCard {
   align-self: flex-start;
-  background: #fff;
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: var(--surface-3);
+  border: 1px solid var(--border-primary);
   border-radius: 14px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px -18px rgba(15, 23, 42, 0.35);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow-tint) 4%, transparent), 0 10px 28px -18px color-mix(in srgb, var(--shadow-tint) 35%, transparent);
   box-sizing: border-box;
   height: var(--proof-card-height, 176px);
   margin: 0;
@@ -52,7 +52,7 @@
 .quote {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 5;
-  color: #0f172a;
+  color: var(--ink);
   display: -webkit-box;
   font-size: 0.93rem;
   font-weight: 500;
@@ -63,7 +63,7 @@
 }
 
 .attribution {
-  color: rgba(15, 23, 42, 0.5);
+  color: color-mix(in srgb, var(--ink) 50%, transparent);
   font-size: 0.78rem;
   font-weight: 650;
   margin-top: auto;
@@ -76,7 +76,7 @@
  * follows its 16/9 frame rather than the other way round. */
 .mediaCard {
   aspect-ratio: 16 / 9;
-  background: #101714;
+  background: var(--on-media-dark);
 }
 
 .media {

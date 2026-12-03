@@ -7,11 +7,11 @@ body:has(.progressive-document) { overflow-anchor: none; }
   --document-reading-size: clamp(1.5rem, 2.45vw, 2.25rem);
   --document-reading-leading: 1.48;
   /* Semantic hues follow the active thread hue while ink keeps them legible. */
-  --document-semantic-base: color-mix(in oklch, var(--thread-line, var(--accent-primary, #ff1d1d)) 60%, var(--ink-line, var(--text-primary, #191919)));
-  --document-principle: oklch(from var(--document-semantic-base) l calc(c * .8) h);
-  --document-framework: oklch(from var(--document-semantic-base) l calc(c * .8) calc(h + 231));
-  --document-practice: oklch(from var(--document-semantic-base) l calc(c * .7) calc(h + 45));
-  --document-exercise: oklch(from var(--document-semantic-base) l calc(c * .8) calc(h + 116));
+  --document-semantic-base: color-mix(in oklch, var(--thread-line, var(--accent-primary)) 60%, var(--ink-line, var(--text-primary)));
+  --document-principle: var(--document-semantic-base);
+  --document-framework: color-mix(in oklch, var(--record-kind-purple) 55%, var(--document-semantic-base));
+  --document-practice: color-mix(in oklch, var(--record-kind-orange) 55%, var(--document-semantic-base));
+  --document-exercise: color-mix(in oklch, var(--record-kind-green) 55%, var(--document-semantic-base));
   /* Matches shared Reveal's 200ms interaction pace; JS FLIP reads this token. */
   --document-arrival: 200ms;
   --document-ease: ease-out;

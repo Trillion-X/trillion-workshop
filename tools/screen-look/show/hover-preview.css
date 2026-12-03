@@ -20,12 +20,12 @@
   display: block;
   overflow: hidden;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--color-foreground, #eee) 6%, transparent);
+  background: color-mix(in srgb, var(--color-foreground) 6%, transparent);
 }
 
 /* A playing video gets a definite height: the shared file preview fits its
  * player inside a size container, which has no height of its own to give. */
-.hover-preview-screen[data-preview-screen="video"] { height: min(42vh, 340px); background: #000; }
+.hover-preview-screen[data-preview-screen="video"] { height: min(42vh, 340px); background: var(--on-media-dark); }
 .hover-preview-screen[data-preview-screen="video"] [data-media-playback-browser-source] {
   border: 0;
   border-radius: 0;
@@ -68,5 +68,5 @@
   text-align: center;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  color: var(--muted, var(--color-muted-foreground, #9298a6));
+  color: var(--muted, var(--color-muted-foreground));
 }

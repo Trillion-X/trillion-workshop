@@ -12,10 +12,129 @@
 html[data-look-scheme="light"] { color-scheme: light !important; }
 html[data-look-scheme="dark"] { color-scheme: dark !important; }
 
-/* The arrival wash takes the existing record-reveal pace. A theme's authored root
-   property may replace it; ordinary pages need no test or host to inject a duration. */
-:root { --motion-arrival: calc(2400ms * var(--motion-scale, 1)); }
-@media (prefers-reduced-motion: reduce) { :root { --motion-scale: 0; } }
+/* The one token sheet. Every custom property a shared part reads is defined here, on the root, and in no other part
+ * file: the look's own roles (--bg-primary, --text-primary, --accent-primary, --color-success, --shadow-tint, ...) are
+ * written on the root from the worn look's rows (resolveScreenLookPalette, then a site's own look rows after it), and
+ * every name below is one of those roles, named once. A part never defines a root property and never writes a colour
+ * (no hex, rgb(), hsl(), oklch() or named colour): it reads a role, or mixes roles (a tint is
+ * color-mix(in srgb, var(--text-primary) 12%, transparent); a shadow mixes --shadow-tint). A colour no role names is
+ * added here, defaulted from the look's roles. Proof: test/one-token-source.test.mjs. */
+:root {
+  /* Short names parts and hosts read (the app navigation's palette, assistant-ui and BeautifulUI anatomy, page hosts).
+     Each is one look role, so --accent is the worn look's accent on every site, never a colour of its own. */
+  --bg: var(--bg-primary);
+  --surface: var(--bg-surface);
+  --surface-soft: var(--glass-bg-subtle);
+  --surface-strong: var(--glass-bg-hover);
+  --text: var(--text-primary);
+  --muted: var(--text-secondary);
+  --faint: var(--text-muted);
+  --line: var(--border-primary);
+  --line-strong: var(--border-secondary);
+  --accent: var(--accent-primary);
+  --accent-soft: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-surface));
+  --green: var(--color-success);
+  --danger: var(--color-error);
+  --shadow: 0 18px 55px color-mix(in srgb, var(--shadow-tint) 8%, transparent);
+  --link-hover-color: var(--accent-primary);
+  /* The component palette's short names (assistant-ui, BEUI and shadcn anatomy), so a part read outside a component
+     root that sets them still wears the look. */
+  --foreground: var(--text-primary);
+  --muted-foreground: var(--text-secondary);
+  --border: var(--border-secondary);
+  --destructive: var(--color-error);
+
+  /* The app navigation's rail; a phone has none (below). */
+  --rail: 192px;
+  /* A check beside text that can wrap centres on the text's first line (control-beside-text.css). */
+  --check-size: 1.125rem;
+  /* Shared compact workspace roles (creative-workspace.css; BeautifulUI SidebarNav/SelectionActions anatomy). */
+  --control-height: 34px;
+  --control-radius: 8px;
+  --workspace-gap: 24px;
+
+  /* Motion runs at full length unless the person asked for less: then every look duration (--motion-*, which the
+     resolver writes as a multiple of this) shrinks to almost nothing, never to zero, so a part waiting on transitionend
+     still hears it (below). The arrival wash takes the existing record-reveal pace; a theme's authored root property
+     may replace it. */
+  --motion-scale: 1;
+  --motion-arrival: calc(2400ms * var(--motion-scale, 1));
+
+  /* What kind of thing a record is, and the colours a person gives a thing ([data-colour], ids from
+     src/space-settings.json colours): one hue each, the same in every look, so no look role carries them; the look owns
+     only the neutral ground they sit on. Tone keys come from record-kind-appearance.json; coss-workspace.css,
+     listing-card.css, collection-header.css and .colour-dot draw with them. A new hue is one line here. */
+  --record-kind-blue: #6b9cf2;
+  --record-kind-green: #4fbf8a;
+  --record-kind-purple: #a98bf2;
+  --record-kind-yellow: #e2b340;
+  --record-kind-turquoise: #3fc1b0;
+  --record-kind-grey: #9aa0a6;
+  --record-kind-red: #e8736b;
+  --record-kind-orange: #ec9a4c;
+  --record-kind-pink: #e27bb4;
+  /* The look's own colour as a tone: a thing that should wear the worn look (a meeting on the calendar) names `accent`. */
+  --record-kind-accent: var(--accent-primary);
+  /* The tone words other lists use (a status's success, warning, error, info) are the same hues, so a list that names
+     its states that way colours a map, a dot or a mark from this one palette too. */
+  --record-kind-success: var(--record-kind-green);
+  --record-kind-positive: var(--record-kind-green);
+  --record-kind-warning: var(--record-kind-orange);
+  --record-kind-attention: var(--record-kind-yellow);
+  --record-kind-error: var(--record-kind-red);
+  --record-kind-danger: var(--record-kind-red);
+  --record-kind-bad: var(--record-kind-red);
+  --record-kind-info: var(--record-kind-blue);
+  --record-kind-neutral: var(--record-kind-grey);
+  --record-kind-muted: var(--record-kind-grey);
+
+  /* Notification tones (ui/show/notifications/notification-kinds.json names them): the same hue family. */
+  --notification-tone-blue: var(--record-kind-blue);
+  --notification-tone-green: var(--record-kind-green);
+  --notification-tone-red: var(--record-kind-red);
+  --notification-tone-yellow: var(--record-kind-yellow);
+  --notification-tone-purple: var(--record-kind-purple);
+  --notification-tone-neutral: var(--record-kind-grey);
+  --notification-spring: var(--ease-overshoot);
+  --notification-ease: var(--ease-enter);
+
+  /* A whole split into parts (usage-meter.css): taken and free space, then ten tones for kinds of things, chosen by the
+     caller's DATA, from the same hue family so they read as one family in light and dark looks. */
+  --usage-meter-track: var(--glass-bg-subtle);
+  --usage-meter-used: var(--text-primary);
+  --usage-meter-free: color-mix(in srgb, var(--text-primary) 12%, transparent);
+  --usage-meter-1: var(--record-kind-blue);
+  --usage-meter-2: var(--record-kind-purple);
+  --usage-meter-3: var(--record-kind-pink);
+  --usage-meter-4: var(--record-kind-yellow);
+  --usage-meter-5: var(--record-kind-green);
+  --usage-meter-6: var(--record-kind-turquoise);
+  --usage-meter-7: var(--record-kind-red);
+  --usage-meter-8: var(--record-kind-orange);
+  --usage-meter-9: color-mix(in srgb, var(--record-kind-yellow) 60%, var(--text-primary));
+  --usage-meter-10: var(--record-kind-grey);
+
+  /* The file tree's chosen rows and drop target (file-tree.css), and a sortable list's drop line (drag-reorder.css). */
+  --file-tree-accent: var(--border-focus);
+  --reorder-line: var(--border-focus);
+  --reorder-lift-shadow: 0 1px 2px color-mix(in srgb, var(--text-primary) 10%, transparent), 0 12px 24px -14px color-mix(in srgb, var(--text-primary) 45%, transparent);
+
+  /* The red ink that marks a full-viewport bridge's emphasis on the program landing's paper canvas
+     (adaptive-program-landing ProgramLandingSurface --bf-red, read by programHeroTypography.ts). */
+  --bridge-highlight-ink: color-mix(in srgb, var(--record-kind-red) 60%, var(--color-error));
+
+  /* Paint over pictures and video, which keep their own colours whatever the look: a scrim darkens a frame so words on it
+     read, and words, rings and controls on a frame are light. Every part mixes these, never a fixed black or white. */
+  --on-media-dark: #000;
+  --on-media-light: var(--white-pure, #fff);
+
+  /* The guide beside an open list's rows (nesting-guide.css): a soft neutral pill, 3px, inset from both ends. */
+  --nesting-guide-width: 3px;
+  --nesting-guide-inset: 5px;
+  --nesting-guide-color: color-mix(in srgb, var(--text-primary) 13%, transparent);
+}
+@media (prefers-reduced-motion: reduce) { :root { --motion-scale: 0.001; } }
+@media (max-width: 767px) { :root { --rail: 0px; } }
 
 body.screen-look-page {
   background: var(--bg-primary);

@@ -1,6 +1,6 @@
 /* Shared compact workspace roles. BeautifulUI SidebarNav/SelectionActions anatomy;
    existing ui Button primary/secondary/ghost sizing. MIT notice beside this file. */
-:root{--control-height:34px;--control-radius:8px;--workspace-gap:24px}
+/* Its tokens (--control-height, --control-radius, --workspace-gap) are defined once, in the one token sheet (look-bridges.css). */
 
 /* Placed in the shared record-views toolbar, the bar is one item of that row and adds no spacing of its own. */
 

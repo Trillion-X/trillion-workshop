@@ -1,8 +1,8 @@
 /* The shell of a screen drawn inside another AI app, before (or without) the service's own stylesheet.
    Every colour, face, radius and size is a look token (the :root block the embedded document writes from the person's
    look), so the page, its loading rows and its failed state wear the look even when nothing else could be fetched.
-   scripts/make-embedded-shell-css.mjs joins this with screen-state.css, media-loading.css and loading-mark.css into
-   embedded-shell-css.mjs; the full workspace stylesheet, when it arrives, only refines what is here. */
+   scripts/make-embedded-shell-css.mjs joins the one token sheet (look-bridges.css), this, screen-state.css,
+   media-loading.css and loading-mark.css into embedded-shell-css.mjs; the full workspace stylesheet, when it arrives, only refines what is here. */
 html,body {margin:0;background:var(--bg-primary);color:var(--text-primary);font-family:var(--font-primary),system-ui,sans-serif;font-size:var(--font-size-body,1rem);line-height:1.5;-webkit-font-smoothing:antialiased}
 *,*::before,*::after {box-sizing:border-box}
 #trillion-screen-view {min-height:0}

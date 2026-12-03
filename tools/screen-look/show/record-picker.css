@@ -12,7 +12,7 @@
 .record-picker-panel {
   min-width: 0; max-height: min(22rem, 60vh); overflow-y: auto; overscroll-behavior: contain;
   padding: 6px; border-radius: 12px;
-  border: 1px solid var(--line, color-mix(in srgb, var(--text, #111) 14%, transparent));
+  border: 1px solid var(--line, color-mix(in srgb, var(--text) 14%, transparent));
   background: var(--surface-raised, var(--surface, Canvas));
 }
 .record-picker-sort { flex-wrap: wrap; padding: 0 2px 2px; }

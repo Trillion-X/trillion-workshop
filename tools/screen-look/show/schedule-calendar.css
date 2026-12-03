@@ -108,10 +108,10 @@
 .calendar-task-verb-row { justify-content: flex-start; gap: .5rem; }
 .calendar-task-deadline-popup { width: min(17rem, calc(100vw - 2rem)); }
 .calendar-task-more-popup { width: min(16rem, calc(100vw - 2rem)); }
-[data-deadline-tone='danger'] { color: var(--color-destructive, var(--text-error, #dc2626)); }
-[data-deadline-tone='warning'] { color: var(--color-warning, var(--text-warning, #d97706)); }
+[data-deadline-tone='danger'] { color: var(--color-destructive, var(--text-error, var(--color-error))); }
+[data-deadline-tone='warning'] { color: var(--color-warning, var(--text-warning, var(--color-warning))); }
 [data-deadline-tone='muted'] { color: var(--text-muted); }
-.selection-format-bar { width: max-content; max-width: 100%; padding: .125rem; border: 1px solid var(--border-subtle, var(--glass-border)); border-radius: var(--radius-md, .5rem); background: var(--surface-primary); box-shadow: var(--shadow-md, 0 4px 12px rgb(0 0 0 / .18)); }
+.selection-format-bar { width: max-content; max-width: 100%; padding: .125rem; border: 1px solid var(--border-subtle, var(--glass-border)); border-radius: var(--radius-md, .5rem); background: var(--surface-primary); box-shadow: var(--shadow-md, 0 4px 12px color-mix(in srgb, var(--shadow-tint) 18%, transparent)); }
 .task-properties[data-compact='true'] [data-task-properties-actions] > button,
 .task-properties[data-compact='true'] [data-task-properties-supporting] button { gap: .375rem; padding-inline: .375rem; font-size: var(--font-size-caption); border-color: transparent; background: var(--glass-bg-active); box-shadow: none; }
 .task-properties[data-compact='true'] [data-task-properties-add-subtask] svg { color: var(--color-warning); }
@@ -305,7 +305,7 @@
   corner-shape: round;
   background: color-mix(in srgb, var(--hour-grid-color) 34%, var(--surface-primary));
 }
-.hour-grid-pill[data-selected='true'] { box-shadow: 0 0 0 1.5px var(--hour-grid-color), var(--shadow-card, 0 4px 12px rgb(0 0 0 / .25)); }
+.hour-grid-pill[data-selected='true'] { box-shadow: 0 0 0 1.5px var(--hour-grid-color), var(--shadow-card, 0 4px 12px color-mix(in srgb, var(--shadow-tint) 25%, transparent)); }
 .coss-ui .hour-grid-banner[data-selected='true'] { box-shadow: inset 0 0 0 1.5px var(--hour-grid-color); }
 .schedule-calendar-card[data-selected='true'] { box-shadow: 0 0 0 1.5px var(--schedule-item-color); }
 .hour-grid-pill[data-inactive='true'], [data-inactive='true'] > .hour-grid-banner, .schedule-calendar-card[data-inactive='true'] {

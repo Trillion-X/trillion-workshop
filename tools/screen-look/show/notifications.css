@@ -9,11 +9,7 @@
    Mobbin Dropbox/Supabase upload trays, Linear inbox, GitHub notifications,
    an activity feed grouped by date (full list: ui/show/notifications/README.md). */
 
-:root{
-  --notification-tone-blue:#6aa8ff;--notification-tone-green:#4fcf94;--notification-tone-red:#ff6b6b;
-  --notification-tone-yellow:#f2c14e;--notification-tone-purple:#b08cff;--notification-tone-neutral:#a3a9b1;
-  --notification-spring:var(--ease-overshoot);--notification-ease:var(--ease-enter);
-}
+/* Its tokens (--notification-tone-*, --notification-spring, --notification-ease) are defined once, in the one token sheet (look-bridges.css). */
 [data-tone="blue"]{--notification-tone:var(--notification-tone-blue)}
 [data-tone="green"]{--notification-tone:var(--notification-tone-green)}
 [data-tone="red"]{--notification-tone:var(--notification-tone-red)}
@@ -43,10 +39,10 @@
 /* Its corner follows the tile in it (screen-look nested-corners.css): the tile's 8px corner plus the 16px from the card's
    edge to the tile, so the two curves run parallel instead of a tight tile in a loose card. */
 .notification-root{overflow:hidden;--corner-held:8px;--corner-inset:16px;border-radius:var(--corner-out,24px)!important;
-  background:color-mix(in srgb,var(--surface,var(--color-popover,#13151a)) calc(100% - 4%*min(var(--toast-index,0),3)),#000)!important;
-  color:var(--text,var(--color-foreground,#eee));border-color:color-mix(in srgb,var(--color-foreground,#eee) 10%,transparent)!important;
-  box-shadow:0 1px 0 color-mix(in srgb,#fff 5%,transparent) inset,0 12px 32px -12px rgb(0 0 0/.55),0 2px 6px -2px rgb(0 0 0/.35)!important}
-.notification-root[data-expanded]{background:var(--surface,var(--color-popover,#13151a))!important}
+  background:color-mix(in srgb,var(--surface,var(--color-popover)) calc(100% - 4%*min(var(--toast-index,0),3)),var(--shadow-tint))!important;
+  color:var(--text,var(--color-foreground));border-color:color-mix(in srgb,var(--color-foreground) 10%,transparent)!important;
+  box-shadow:0 1px 0 color-mix(in srgb,var(--white-pure) 5%,transparent) inset,0 12px 32px -12px color-mix(in srgb,var(--shadow-tint) 55%,transparent),0 2px 6px -2px color-mix(in srgb,var(--shadow-tint) 35%,transparent)!important}
+.notification-root[data-expanded]{background:var(--surface,var(--color-popover))!important}
 .notification-card{position:relative;z-index:1;padding:4px}
 /* Each notification is the shared glance row (tools/ui/show/listing-card); the toast and the center row draw its edge
    and surface, so the row inside them is bare. */
@@ -70,10 +66,10 @@
 
 /* Dismiss: quiet until the card is hovered or focused; always there on touch */
 .notification-dismiss{display:grid;place-items:center;width:22px;height:22px;border-radius:999px;border:0;padding:0;cursor:pointer;
-  color:var(--color-muted-foreground,#aaa);background:transparent;opacity:0;transition:opacity .15s,background-color .15s,color .15s}
+  color:var(--color-muted-foreground);background:transparent;opacity:0;transition:opacity .15s,background-color .15s,color .15s}
 .notification-dismiss svg{width:13px;height:13px}
 .notification-root:hover .notification-dismiss,.notification-root:focus-within .notification-dismiss,.notification-dismiss:focus-visible{opacity:1}
-.notification-dismiss:hover{background:color-mix(in srgb,var(--color-foreground,#eee) 12%,transparent);color:var(--color-foreground,#eee)}
+.notification-dismiss:hover{background:color-mix(in srgb,var(--color-foreground) 12%,transparent);color:var(--color-foreground)}
 @media (pointer:coarse){.notification-dismiss{opacity:1}}
 
 /* Notification center: the body of an ordinary screen (a floating window or a
@@ -81,33 +77,33 @@
    frame it is placed in; the frame (window, tab, preview card) draws the edge.
    Every notification surface is opaque on the screen-look surface token. */
 .notification-center{box-sizing:border-box;width:100%;height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;
-  background:var(--surface,var(--color-popover,#13151a));color:var(--text,var(--color-foreground,#eee))}
+  background:var(--surface,var(--color-popover));color:var(--text,var(--color-foreground))}
 .notification-center-host{height:100%;min-height:0}
 .notification-center-count{margin:0;padding:10px 16px 0;font-size:12px;font-weight:600;color:var(--notification-tone-blue)}
 .notification-center[data-compact] .notification-center-row{padding:0 0 0 8px}
 .notification-center-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 12px 6px 16px}
 .notification-center-title{margin:0;font-size:15px;font-weight:650;letter-spacing:-.01em}
 .notification-center-header-actions{display:flex;align-items:center;gap:6px}
-.notification-center-filters{padding:4px 12px 10px;border-bottom:1px solid var(--line,color-mix(in srgb,var(--color-foreground,#eee) 8%,transparent))}
+.notification-center-filters{padding:4px 12px 10px;border-bottom:1px solid var(--line,color-mix(in srgb,var(--color-foreground) 8%,transparent))}
 .notification-center-scroll{overflow-y:auto;overscroll-behavior:contain;padding-bottom:8px}
 .notification-center-group-label{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:7px;margin:0;padding:10px 16px 6px;
-  font-size:11px;font-weight:650;color:var(--muted,var(--color-muted-foreground,#9298a6));background:var(--surface,var(--color-popover,#13151a))}
+  font-size:11px;font-weight:650;color:var(--muted,var(--color-muted-foreground));background:var(--surface,var(--color-popover))}
 /* One column that never grows past the panel: a row's one line truncates instead of pushing its value and buttons out. */
 .notification-center-list{list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0;padding:0 10px}
 .notification-center-row{position:relative;display:block;min-width:0;padding:0 0 0 8px;border-radius:12px;cursor:default;transition:background-color .15s}
-.notification-center-row:hover,.notification-center-row:focus-within{background:var(--surface-soft,color-mix(in srgb,var(--color-foreground,#eee) 5%,transparent))}
-.notification-center-row[data-running]{background:color-mix(in srgb,var(--notification-tone) 7%,var(--surface,#13151a))}
+.notification-center-row:hover,.notification-center-row:focus-within{background:var(--surface-soft,color-mix(in srgb,var(--color-foreground) 5%,transparent))}
+.notification-center-row[data-running]{background:color-mix(in srgb,var(--notification-tone) 7%,var(--surface))}
 .notification-center-unread{position:absolute;left:3px;top:21px;width:6px;height:6px;border-radius:999px;background:transparent;transition:background-color .2s}
 .notification-center-row[data-unread] .notification-center-unread{background:var(--notification-tone-blue)}
-.notification-center-row:not([data-unread]) [data-listing-line] p:not([data-listing-value])>span:first-child{font-weight:450;color:var(--muted,var(--color-muted-foreground,#aaa))}
+.notification-center-row:not([data-unread]) [data-listing-line] p:not([data-listing-value])>span:first-child{font-weight:450;color:var(--muted,var(--color-muted-foreground))}
 .notification-center-row-actions{display:flex;gap:4px;opacity:0;transition:opacity .15s}
 .notification-center-row:hover .notification-center-row-actions,.notification-center-row:focus-within .notification-center-row-actions{opacity:1}
 @media (pointer:coarse){.notification-center-row-actions{opacity:1}}
 .notification-center-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:44px 24px 40px;text-align:center}
-.notification-center-empty-mark{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--surface-soft,color-mix(in srgb,var(--color-foreground,#eee) 6%,transparent));color:var(--muted,#9298a6)}
+.notification-center-empty-mark{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--surface-soft,color-mix(in srgb,var(--color-foreground) 6%,transparent));color:var(--muted)}
 .notification-center-empty-mark svg{width:18px;height:18px}
 .notification-center-empty-title{margin:0;font-size:13.5px;font-weight:600}
-.notification-center-empty-detail{margin:0;max-width:280px;font-size:12.5px;color:var(--muted,var(--color-muted-foreground,#9298a6))}
+.notification-center-empty-detail{margin:0;max-width:280px;font-size:12.5px;color:var(--muted,var(--color-muted-foreground))}
 
 
 
@@ -117,7 +113,7 @@
 
 /* Notifications that say the same thing, listed under the row that stands for them: set in one step, a quiet line
    joining them to it. */
-.notification-center-row[data-within]{margin-inline-start:20px;border-inline-start:1px solid var(--color-border,#e5e5e5)}
+.notification-center-row[data-within]{margin-inline-start:20px;border-inline-start:1px solid var(--color-border)}
 
 /* A reply answered in place: the field over the notification, Send at its foot on the right. */
 .notification-answer{display:flex;flex-direction:column;gap:10px;width:min(320px,calc(100vw - 32px));padding:12px 12px 14px}

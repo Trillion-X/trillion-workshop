@@ -14,7 +14,9 @@ Expansion's `conversation.tsx` only supplies transport, context, drafts, media
 links and results through `useExternalStoreRuntime`. Onyx's unchanged Root/App/MainContent layout supplies the inner frame. Model execution is still
 Expansion's existing backend; this is not an OpenMausBot integration.
 
-The source theme is copied into `packages/screen-look/show/assistant-ui-theme.css`.
+Its upstream source theme is not kept as a Screen Look sheet: it defined its own root tokens in oklch and nothing
+loaded it, so it was removed (Dec 3 2026). assistant-ui's `--accent`, `--muted` and the other short names read the
+worn look from Screen Look's one token sheet (`screen-look/show/look-bridges.css`).
 The compiler isolates its selectors and removes CSS layer precedence conflicts
 with the existing application. Original source files remain byte-identical.
 Local HTTP posters become same-origin fetched blob URLs because assistant-ui's

@@ -45,7 +45,7 @@
 }
 
 /* What arrived since the reader last looked: a hairline in the alert colour with "New" at its end (Slack). */
-.chat-unread-line.chat-unread-line { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; color: var(--color-destructive, #d93f3f); }
+.chat-unread-line.chat-unread-line { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; color: var(--color-destructive); }
 .chat-unread-line.chat-unread-line::before { content: ''; flex: 1; height: 1px; background: currentColor; opacity: 0.55; }
 
 /* A run: one speaker's messages in a row. Others on the left, their picture at the run's foot, their name and the
@@ -99,7 +99,7 @@
   display: flex; align-items: center; gap: 12px; width: 22rem; max-width: 100%; height: auto; min-height: 0; padding: 8px 12px 8px 8px;
   box-sizing: border-box; border-radius: 14px; text-align: left; justify-content: flex-start; white-space: normal;
   border: 1px solid var(--border-subtle, var(--line, var(--color-border))); background: var(--surface-primary, var(--color-card));
-  color: var(--text-primary, var(--color-foreground)); box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+  color: var(--text-primary, var(--color-foreground)); box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow-tint) 4%, transparent);
 }
 button.chat-attachment.chat-attachment:hover { background: var(--surface-hover, color-mix(in oklab, var(--color-foreground) 3%, var(--color-card))); }
 .chat-attachment-picture.chat-attachment-picture {
@@ -121,7 +121,7 @@ button.chat-attachment.chat-attachment:hover { background: var(--surface-hover, 
 .chat-message-tools.chat-message-tools {
   display: flex; align-items: center; gap: 0; flex: none; padding: 2px; border-radius: 999px;
   background: var(--surface-primary, var(--color-card)); border: 1px solid var(--border-subtle, var(--line, var(--color-border)));
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.08); opacity: 0; pointer-events: none; transition: opacity 120ms ease;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--shadow-tint) 8%, transparent); opacity: 0; pointer-events: none; transition: opacity 120ms ease;
 }
 .chat-message-tools.chat-message-tools button { width: 28px; height: 28px; min-width: 28px; border-radius: 999px; }
 .chat-message-tools.chat-message-tools .reaction-row { display: inline-flex; }
@@ -136,7 +136,7 @@ button.chat-attachment.chat-attachment:hover { background: var(--surface-hover, 
   position: absolute; left: 50%; bottom: 12px; z-index: 2; transform: translateX(-50%) scale(1);
   transition: opacity 150ms ease, transform 150ms ease;
 }
-.chat-thread-newest.chat-thread-newest > button { width: 36px; height: 36px; border-radius: 999px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); }
+.chat-thread-newest.chat-thread-newest > button { width: 36px; height: 36px; border-radius: 999px; box-shadow: 0 6px 20px color-mix(in srgb, var(--shadow-tint) 12%, transparent); }
 .chat-thread-newest.chat-thread-newest[data-shown="false"] { opacity: 0; transform: translateX(-50%) scale(0.6); pointer-events: none; }
 
 /* Under the conversation: what the next message answers, then the one composer, in a column matching the messages. */

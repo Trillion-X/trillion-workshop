@@ -10,7 +10,7 @@
   flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 0.1rem 2.5rem 0.35rem 0.1rem;
   border-bottom: 1px solid var(--border-subtle);
   /* More kinds than fit scroll sideways; the far edge fades so a cut-off kind reads as "more this way". */
-  mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to right, var(--on-media-dark) calc(100% - 2.5rem), transparent);
 }
 .mention-picker-kinds::-webkit-scrollbar { display: none; }
 .mention-picker-kinds > * { flex-shrink: 0; gap: 0.3rem; }

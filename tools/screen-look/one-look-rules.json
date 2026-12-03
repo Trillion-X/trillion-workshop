@@ -631,22 +631,6 @@
       "why": "A sample colour written inside the words an author reads when a palette entry is not a colour; it is never painted. The sales page itself wears the business's own three colours (--page-bg, --page-ink, --page-accent), not a Trillion look."
     },
     {
-      "file": "tools/screen-look/show/coss-workspace.css",
-      "rule": "colour-literal-outside-the-look",
-      "values": [
-        "#6b9cf2",
-        "#4fbf8a",
-        "#a98bf2",
-        "#e2b340",
-        "#3fc1b0",
-        "#9aa0a6",
-        "#e8736b",
-        "#ec9a4c",
-        "#e27bb4"
-      ],
-      "why": "The nine record-kind hues (--record-kind-blue .. pink). A kind's colour names the kind, the same in every look, so no look variable carries it; the look owns only the neutral ground they sit on."
-    },
-    {
       "file": "tools/screen-look/show/public-share.css",
       "rule": "colour-literal-outside-the-look",
       "values": [
@@ -1099,10 +1083,10 @@
     "owner": [
       "^web/src/workspace/looks\\.json$",
       "^(?:tools|web/parts)/screen-look/read-data/",
-      "^(?:tools|web/parts)/screen-look/show/(?:onyx-root|look-bridges|assistant-ui-theme|beautiful-ui-controls|fonts|surfaces)\\.css$",
+      "^(?:tools|web/parts)/screen-look/show/(?:onyx-root|look-bridges|beautiful-ui-controls|fonts|surfaces)\\.css$",
       "^src/workspace/looks\\.json$",
       "^parts/screen-look/read-data/",
-      "^parts/screen-look/show/(?:onyx-root|look-bridges|assistant-ui-theme|beautiful-ui-controls|fonts|surfaces)\\.css$"
+      "^parts/screen-look/show/(?:onyx-root|look-bridges|beautiful-ui-controls|fonts|surfaces)\\.css$"
     ]
   }
 }

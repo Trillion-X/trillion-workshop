@@ -6,7 +6,7 @@
    Motion anatomy: Libraries.dev Border beam (MIT); written from scratch. */
 @property --border-beam-angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
 .border-beam {
-  --border-beam-colour: var(--thread-line, var(--accent-primary, #ff1d1d));
+  --border-beam-colour: var(--thread-line, var(--accent-primary));
   --border-beam-width: 1.5px;
   --border-beam-turn: 2.8s;
   display: block; position: absolute; inset: 0; margin: 0; border-radius: inherit; pointer-events: none;
@@ -21,9 +21,9 @@
     color-mix(in srgb, var(--border-beam-colour) 35%, transparent) 290deg,
     var(--border-beam-colour) 340deg,
     transparent 360deg);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask: linear-gradient(var(--on-media-dark) 0 0) content-box, linear-gradient(var(--on-media-dark) 0 0);
   -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask: linear-gradient(var(--on-media-dark) 0 0) content-box exclude, linear-gradient(var(--on-media-dark) 0 0);
   animation: border-beam-turn var(--border-beam-turn) linear infinite paused;
 }
 .border-beam-bloom > .border-beam-ring { padding: calc(var(--border-beam-width) * 2.5); }

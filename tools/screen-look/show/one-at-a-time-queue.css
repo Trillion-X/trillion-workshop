@@ -59,8 +59,8 @@ button.queue-card-link:hover { color: var(--color-foreground); }
 .queue-form .record-hover-form-label { font-size: .8125rem; font-weight: 500; }
 .queue-form textarea { min-height: 7rem; }
 .queue-refusal, .queue-form .record-hover-form-refusal { color: var(--color-destructive); font-size: .8125rem; }
-.queue-checked { display: flex; gap: .5rem; padding: .75rem .875rem; border-radius: .75rem; background: color-mix(in oklab, var(--color-success, #16a34a) 9%, var(--color-card)); line-height: 1.45; }
-.queue-checked svg, .queue-empty-icon { flex: none; color: var(--color-success, #16a34a); }
+.queue-checked { display: flex; gap: .5rem; padding: .75rem .875rem; border-radius: .75rem; background: color-mix(in oklab, var(--color-success) 9%, var(--color-card)); line-height: 1.45; }
+.queue-checked svg, .queue-empty-icon { flex: none; color: var(--color-success); }
 
 .queue-open, .queue-later:not(.queue-open + *) { margin-left: auto; }
 .queue-empty { display: flex; flex-direction: column; align-items: center; gap: .625rem; padding: 3rem 1rem; text-align: center; }

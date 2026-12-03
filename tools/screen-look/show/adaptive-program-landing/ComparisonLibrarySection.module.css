@@ -1,7 +1,7 @@
 .root {
-  --swing-accent: #315c49;
-  --swing-ink: #0f172a;
-  --swing-muted: #64748b;
+  --swing-accent: var(--accent-primary);
+  --swing-ink: var(--ink);
+  --swing-muted: var(--text-secondary);
   display: grid;
   gap: 30px;
   margin-top: 16px;
@@ -44,22 +44,22 @@
 
 .comparisonCard,
 .browser {
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: color-mix(in srgb, var(--surface-3) 90%, transparent);
+  border: 1px solid var(--border-primary);
   border-radius: 18px;
-  box-shadow: 0 26px 64px -42px rgba(15, 23, 42, 0.58);
+  box-shadow: 0 26px 64px -42px color-mix(in srgb, var(--shadow-tint) 58%, transparent);
   overflow: hidden;
   position: relative;
 }
 
 .featuredCard {
   border-radius: 22px;
-  box-shadow: 0 32px 80px -44px rgba(15, 23, 42, 0.68);
+  box-shadow: 0 32px 80px -44px color-mix(in srgb, var(--shadow-tint) 68%, transparent);
 }
 
 .comparisonCard::after,
 .browser::after {
-  background-image: radial-gradient(rgba(15, 23, 42, 0.13) 0.55px, transparent 0.55px);
+  background-image: radial-gradient(color-mix(in srgb, var(--ink) 13%, transparent) 0.55px, transparent 0.55px);
   background-size: 4px 4px;
   content: '';
   inset: 0;
@@ -70,7 +70,7 @@
 
 .comparisonVideo {
   aspect-ratio: 16 / 9;
-  background: #101714;
+  background: var(--on-media-dark);
   display: block;
   object-fit: cover;
   width: 100%;
@@ -82,8 +82,8 @@
 
 .mutedPill {
   align-items: center;
-  background: rgba(49, 92, 73, 0.09);
-  border: 1px solid rgba(49, 92, 73, 0.16);
+  background: color-mix(in srgb, var(--accent-primary) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 16%, transparent);
   border-radius: 999px;
   color: var(--swing-accent);
   display: inline-flex;
@@ -102,9 +102,9 @@
   box-sizing: border-box;
   margin-inline: auto;
   width: min(1136px, calc(100% - 32px));
-  --swing-accent: #315c49;
-  --swing-ink: #0f172a;
-  --swing-muted: #64748b;
+  --swing-accent: var(--accent-primary);
+  --swing-ink: var(--ink);
+  --swing-muted: var(--text-secondary);
   display: grid;
   gap: clamp(22px, 3vw, 34px);
   /* Bridge-scale breathing room above the library header (Alex: the video
@@ -112,7 +112,7 @@
      bridges separate sections). */
   margin-top: clamp(72px, 10vw, 150px);
   padding-top: clamp(56px, 8vw, 120px);
-  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  border-top: 1px solid var(--border-primary);
 }
 
 .libraryIntro h3 {
@@ -151,8 +151,8 @@
 
 .browserToolbar {
   align-items: center;
-  background: rgba(246, 247, 246, 0.96);
-  border-bottom: 1px solid rgba(15, 23, 42, 0.09);
+  background: color-mix(in srgb, var(--bg-primary) 96%, transparent);
+  border-bottom: 1px solid var(--border-primary);
   display: flex;
   gap: 8px;
   min-height: 44px;
@@ -165,7 +165,7 @@
 }
 
 .trafficLights span {
-  background: rgba(15, 23, 42, 0.15);
+  background: color-mix(in srgb, var(--ink) 15%, transparent);
   border-radius: 50%;
   height: 7px;
   width: 7px;
@@ -195,7 +195,7 @@
 
 .mainPreview {
   aspect-ratio: 16 / 9;
-  background: #111815;
+  background: var(--on-media-dark);
   display: grid;
   min-height: 0;
   overflow: hidden;
@@ -209,7 +209,7 @@
 }
 
 .previewShade {
-  background: linear-gradient(180deg, transparent 42%, rgba(5, 10, 8, 0.84));
+  background: linear-gradient(180deg, transparent 42%, color-mix(in srgb, var(--on-media-dark) 84%, transparent));
   inset: 0;
   pointer-events: none;
   position: absolute;
@@ -217,7 +217,7 @@
 
 .previewCopy {
   bottom: 0;
-  color: white;
+  color: var(--on-media-light);
   display: grid;
   gap: 4px;
   left: 0;
@@ -237,20 +237,20 @@
 }
 
 .previewCopy strong {
-  color: white;
+  color: var(--on-media-light);
   font-size: clamp(1.12rem, 2vw, 1.55rem);
   line-height: 1.15;
 }
 
 .previewCopy small {
-  color: white;
+  color: var(--on-media-light);
   font-size: 15px;
   line-height: 1.5;
   opacity: 0.72;
 }
 
 .libraryList {
-  background: rgba(250, 250, 249, 0.97);
+  background: color-mix(in srgb, var(--surface-3) 97%, transparent);
   contain: size;
   display: flex;
   flex-direction: column;
@@ -374,7 +374,7 @@
   }
 
   .libraryList {
-    border-top: 1px solid rgba(15, 23, 42, 0.09);
+    border-top: 1px solid var(--border-primary);
     contain: none;
     height: auto;
     max-height: 310px;

@@ -88,19 +88,19 @@
   background-image: radial-gradient(color-mix(in srgb, var(--text-muted) 16%, transparent) .75px, transparent 1px);
   background-size: 20px 20px;
 }
-.trillion-visual-editor__canvas .gjs-frame-wrapper { box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 8px 28px rgb(0 0 0 / 0.08); }
+.trillion-visual-editor__canvas .gjs-frame-wrapper { box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow-tint) 8%, transparent), 0 8px 28px color-mix(in srgb, var(--shadow-tint) 8%, transparent); }
 .trillion-visual-editor__overlay { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
 .trillion-visual-editor__frame-label { position: absolute; pointer-events: auto; color: var(--text-primary); justify-content: flex-start; padding-inline: 2px; overflow: hidden; text-overflow: ellipsis; }
-.trillion-visual-editor__peer { position: absolute; display: flex; align-items: flex-start; gap: 2px; transition: left 120ms linear, top 120ms linear; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25)); }
+.trillion-visual-editor__peer { position: absolute; display: flex; align-items: flex-start; gap: 2px; transition: left 120ms linear, top 120ms linear; filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--shadow-tint) 25%, transparent)); }
 .trillion-visual-editor__peer svg { fill: currentColor; }
 .trillion-visual-editor__peer-box { position: absolute; border: 2px solid; border-radius: 2px; pointer-events: none; transition: left 120ms linear, top 120ms linear, width 120ms linear, height 120ms linear; }
-.trillion-visual-editor__peer-box-name { position: absolute; left: -2px; bottom: 100%; margin-bottom: 2px; padding: 1px 6px; border-radius: 4px 4px 4px 0; color: white; font-size: 11px; font-weight: 600; line-height: 16px; white-space: nowrap; }
-.trillion-visual-editor__peer-name { margin-top: 14px; padding: 2px 7px; border-radius: 999px; color: white; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.trillion-visual-editor__peer-box-name { position: absolute; left: -2px; bottom: 100%; margin-bottom: 2px; padding: 1px 6px; border-radius: 4px 4px 4px 0; color: var(--button-primary-text); font-size: 11px; font-weight: 600; line-height: 16px; white-space: nowrap; }
+.trillion-visual-editor__peer-name { margin-top: 14px; padding: 2px 7px; border-radius: 999px; color: var(--button-primary-text); font-size: 11px; font-weight: 600; white-space: nowrap; }
 .trillion-visual-editor__dock {
   position: absolute; z-index: 3; left: 50%; bottom: 12px; transform: translateX(-50%);
   display: flex; align-items: center; gap: 2px; padding: 4px;
   border: 1px solid var(--border-primary); border-radius: 12px;
-  background: var(--bg-primary); box-shadow: 0 6px 24px rgb(0 0 0 / 0.12);
+  background: var(--bg-primary); box-shadow: 0 6px 24px color-mix(in srgb, var(--shadow-tint) 12%, transparent);
 }
 .layer-tree { min-height: 0; flex: 1 1 auto; padding: 2px 0; }
 .layer-tree-row { color: var(--text-primary); }
@@ -133,17 +133,17 @@
 }
 .trillion-source-frames { height: clamp(420px, 60vh, 760px); min-width: 0; }
 
-.trillion-public-card-options { display: grid; gap: .75rem; padding: 1rem; border: 1px solid var(--border-primary, #d9dfdc); border-radius: .8rem; background: var(--bg-secondary, #fff); }
+.trillion-public-card-options { display: grid; gap: .75rem; padding: 1rem; border: 1px solid var(--border-primary); border-radius: .8rem; background: var(--surface-3); }
 .trillion-public-card-options__heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .trillion-public-card-options__heading h2 { margin: 0; font-size: 1rem; font-weight: 650; }
-.trillion-public-card-options p { margin: 0; color: var(--text-muted, #527067); font-size: .9rem; line-height: 1.45; }
+.trillion-public-card-options p { margin: 0; color: var(--text-muted); font-size: .9rem; line-height: 1.45; }
 .trillion-public-card-options__style { display: grid; gap: .35rem; font-size: .875rem; font-weight: 600; }
-.trillion-public-card-preview { display: grid; gap: .65rem; padding: 1rem; border: 1px solid var(--border-primary, #d9dfdc); border-radius: .8rem; background: var(--bg-primary, #fff); }
+.trillion-public-card-preview { display: grid; gap: .65rem; padding: 1rem; border: 1px solid var(--border-primary); border-radius: .8rem; background: var(--bg-primary); }
 .trillion-public-card-preview--plain { border-color: transparent; border-radius: 0; background: transparent; padding-inline: 0; }
-.trillion-public-card-preview > h3, .trillion-public-card-preview__section h4 { margin: 0; color: var(--text-primary, #17231e); font-size: 1rem; font-weight: 650; }
+.trillion-public-card-preview > h3, .trillion-public-card-preview__section h4 { margin: 0; color: var(--text-primary); font-size: 1rem; font-weight: 650; }
 .trillion-public-card-preview > p { overflow-wrap: anywhere; }
-.trillion-public-card-preview .trillion-public-card-preview__source { color: var(--text-muted, #527067); font-size: .75rem; font-weight: 650; }
-.trillion-public-card-preview__section { display: grid; gap: .4rem; padding-top: .6rem; border-top: 1px solid var(--border-primary, #d9dfdc); }
-.trillion-public-card-preview__section ul { display: grid; gap: .35rem; margin: 0; padding-left: 1.15rem; color: var(--text-primary, #17231e); font-size: .85rem; line-height: 1.4; }
+.trillion-public-card-preview .trillion-public-card-preview__source { color: var(--text-muted); font-size: .75rem; font-weight: 650; }
+.trillion-public-card-preview__section { display: grid; gap: .4rem; padding-top: .6rem; border-top: 1px solid var(--border-primary); }
+.trillion-public-card-preview__section ul { display: grid; gap: .35rem; margin: 0; padding-left: 1.15rem; color: var(--text-primary); font-size: .85rem; line-height: 1.4; }
 .trillion-public-card-preview__actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.trillion-public-card-preview__actions span { padding: .4rem .65rem; border-radius: 999px; background: var(--bg-secondary, #f5f7f6); color: var(--text-primary, #17231e); font-size: .8rem; font-weight: 600; }
+.trillion-public-card-preview__actions span { padding: .4rem .65rem; border-radius: 999px; background: var(--glass-bg-subtle); color: var(--text-primary); font-size: .8rem; font-weight: 600; }

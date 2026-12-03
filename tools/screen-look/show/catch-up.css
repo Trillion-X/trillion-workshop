@@ -7,31 +7,31 @@
  * breathing is a ring that grows and fades from the dot, still for anyone who asked for less motion.
  */
 .catch-up-mark, [data-catch-up-panel], [data-catch-up-versions] {
-  --catch-up-tone: color-mix(in srgb, var(--color-foreground, #1f1f1f) 38%, transparent);
-  --catch-up-ink: color-mix(in srgb, var(--color-foreground, #1f1f1f) 72%, transparent);
+  --catch-up-tone: color-mix(in srgb, var(--text-primary) 38%, transparent);
+  --catch-up-ink: color-mix(in srgb, var(--text-primary) 72%, transparent);
 }
-[data-tone="good"] { --catch-up-tone: #16865c; --catch-up-ink: #0f6b48; }
-[data-tone="attention"] { --catch-up-tone: #d97706; --catch-up-ink: #92400e; }
-[data-tone="bad"] { --catch-up-tone: #b42318; --catch-up-ink: #b42318; }
-[data-tone="info"] { --catch-up-tone: #2563eb; --catch-up-ink: #1d4ed8; }
+[data-tone="good"] { --catch-up-tone: var(--color-success); --catch-up-ink: color-mix(in srgb, var(--color-success) 80%, var(--text-primary)); }
+[data-tone="attention"] { --catch-up-tone: var(--color-warning); --catch-up-ink: color-mix(in srgb, var(--color-warning) 75%, var(--text-primary)); }
+[data-tone="bad"] { --catch-up-tone: var(--color-error); --catch-up-ink: var(--color-error); }
+[data-tone="info"] { --catch-up-tone: var(--color-info); --catch-up-ink: color-mix(in srgb, var(--color-info) 80%, var(--text-primary)); }
 
 /* The mark: a pill with the dot (or the ring) and the state's words, or the state's icon with its dot. */
 .catch-up-mark {
   display: inline-flex; align-items: center; gap: 0.4rem; flex-shrink: 0; max-width: 100%; min-width: 0;
   height: 1.75rem; padding: 0 0.65rem 0 0.55rem; border-radius: 999px; cursor: pointer;
   font-size: 0.75rem; font-weight: 500; line-height: 1; color: var(--catch-up-ink);
-  background: color-mix(in srgb, var(--catch-up-tone) 10%, var(--color-background, #fff));
+  background: color-mix(in srgb, var(--catch-up-tone) 10%, var(--glass-bg-primary));
   border: 1px solid color-mix(in srgb, var(--catch-up-tone) 26%, transparent);
   transition: background-color .15s ease, border-color .15s ease, transform .1s ease;
 }
-.catch-up-mark:hover { background: color-mix(in srgb, var(--catch-up-tone) 16%, var(--color-background, #fff)); }
+.catch-up-mark:hover { background: color-mix(in srgb, var(--catch-up-tone) 16%, var(--glass-bg-primary)); }
 .catch-up-mark:active { transform: scale(0.97); }
 .catch-up-mark:focus-visible { outline: 2px solid color-mix(in srgb, var(--catch-up-tone) 60%, transparent); outline-offset: 2px; }
-.catch-up-mark[data-quiet] { background: transparent; border-color: color-mix(in srgb, var(--color-foreground, #1f1f1f) 12%, transparent); color: color-mix(in srgb, var(--color-foreground, #1f1f1f) 60%, transparent); }
+.catch-up-mark[data-quiet] { background: transparent; border-color: color-mix(in srgb, var(--text-primary) 12%, transparent); color: color-mix(in srgb, var(--text-primary) 60%, transparent); }
 [data-catch-up-mark-words] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .catch-up-mark[data-catch-up-mark="icon"] { width: 2rem; height: 2rem; padding: 0; justify-content: center; border-radius: 0.6rem; }
 [data-catch-up-mark-icon] { position: relative; display: inline-flex; }
-[data-catch-up-mark-icon] [data-catch-up-dot] { position: absolute; right: -0.2rem; top: -0.2rem; box-shadow: 0 0 0 2px var(--color-background, #fff); }
+[data-catch-up-mark-icon] [data-catch-up-dot] { position: absolute; right: -0.2rem; top: -0.2rem; box-shadow: 0 0 0 2px var(--glass-bg-primary); }
 
 [data-catch-up-dot] { position: relative; width: 0.5rem; height: 0.5rem; border-radius: 999px; flex-shrink: 0; background: var(--catch-up-tone); }
 [data-catch-up-dot][data-moving]::after {
@@ -54,13 +54,13 @@
 /* Beside its mark, the picture scrolls within the window; as a screen, its pane scrolls it. */
 .catch-up-popup { max-height: min(42rem, 80vh); overflow-y: auto; }
 [data-catch-up-head] { padding-bottom: 0.25rem; }
-[data-catch-up-apart-row][data-open] > [data-slot="listing-card"] { border-color: color-mix(in srgb, #d97706 34%, transparent); }
+[data-catch-up-apart-row][data-open] > [data-slot="listing-card"] { border-color: color-mix(in srgb, var(--color-warning) 34%, transparent); }
 
 /* Two versions: each version a column with its own head when there is room; one stacked list on a phone. */
 [data-catch-up-versions] {
   container-type: inline-size; padding: 0.85rem; border-radius: var(--radius-card, 0.75rem);
-  background: color-mix(in srgb, var(--color-foreground, #1f1f1f) 3%, var(--color-background, #fff));
-  border: 1px solid color-mix(in srgb, var(--color-foreground, #1f1f1f) 9%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 3%, var(--glass-bg-primary));
+  border: 1px solid color-mix(in srgb, var(--text-primary) 9%, transparent);
 }
 [data-catch-up-columns], [data-catch-up-field] { display: grid; grid-template-columns: minmax(5rem, 0.6fr) repeat(var(--catch-up-sides, 2), minmax(0, 1fr)); align-items: start; }
 [data-catch-up-versions][data-single] [data-catch-up-columns], [data-catch-up-versions][data-single] [data-catch-up-field] { grid-template-columns: repeat(var(--catch-up-sides, 2), minmax(0, 1fr)); }
@@ -69,12 +69,12 @@
 [data-catch-up-field-name] { padding-top: 0.55rem; overflow-wrap: anywhere; }
 [data-catch-up-side-head] { min-width: 0; padding: 0 0.75rem; }
 [data-catch-up-pick] {
-  position: relative; min-width: 0; border-radius: 0.6rem; border: 1px solid color-mix(in srgb, var(--color-foreground, #1f1f1f) 10%, transparent);
-  background: var(--color-background, #fff); text-align: start; transition: border-color .15s ease, background-color .15s ease;
+  position: relative; min-width: 0; border-radius: 0.6rem; border: 1px solid color-mix(in srgb, var(--text-primary) 10%, transparent);
+  background: var(--glass-bg-primary); text-align: start; transition: border-color .15s ease, background-color .15s ease;
 }
-[data-catch-up-pick]:hover { border-color: color-mix(in srgb, #2563eb 34%, transparent); }
-[data-catch-up-pick][data-picked] { border-color: color-mix(in srgb, #2563eb 55%, transparent); background: color-mix(in srgb, #2563eb 7%, var(--color-background, #fff)); color: inherit; }
-[data-catch-up-pick][data-picked] svg { color: #2563eb; }
+[data-catch-up-pick]:hover { border-color: color-mix(in srgb, var(--color-info) 34%, transparent); }
+[data-catch-up-pick][data-picked] { border-color: color-mix(in srgb, var(--color-info) 55%, transparent); background: color-mix(in srgb, var(--color-info) 7%, var(--glass-bg-primary)); color: inherit; }
+[data-catch-up-pick][data-picked] svg { color: var(--color-info); }
 [data-catch-up-value] { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 [data-catch-up-value][data-empty] { font-style: italic; opacity: 0.6; }
 [data-catch-up-pick-from] { display: none; }

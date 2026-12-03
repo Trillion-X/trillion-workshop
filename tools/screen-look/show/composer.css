@@ -13,7 +13,7 @@
  * box measures itself (a size container, so a narrow pane on a desktop behaves as a phone does): when the ways to add
  * do not fit beside Send they wrap onto a second row instead of leaving the box. */
 .composer { container: composer / inline-size; }
-.composer-field { box-shadow: 0 10px 30px rgb(46 35 85 / 8%); border-radius: 1rem; }
+.composer-field { box-shadow: 0 10px 30px color-mix(in srgb, var(--shadow-tint) 8%, transparent); border-radius: 1rem; }
 .composer-words { min-inline-size: 0; }
 .composer-tools > [data-expandable-tabs] { flex: 1 1 0; min-width: 0; margin-inline-start: -0.25rem; }
 @container composer (max-width: 18rem) {
