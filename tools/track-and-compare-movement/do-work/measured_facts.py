@@ -64,18 +64,31 @@ def read_rows(facts, identities):
                    [json.dumps(sorted(set(identities)))])
 
 
-def write_rows(facts, rows):
+# A store that does not answer for a moment (an engine restarting: 20-60 s, Dec 2 2026) is asked again, the waits
+# adding up to about two minutes; the insert keeps a row once, so asking again never doubles one.
+RETRY_WAITS_S = (5, 10, 20, 30, 60)
+
+
+def write_rows(facts, rows, waits=RETRY_WAITS_S):
     """Keep new rows; a row already kept under the same identity, fact, part and fingerprint stays as it was.
     Answers how many were written."""
+    import time
     if not facts or not rows:
         return 0
     written = 0
     for i in range(0, len(rows), CHUNK):
-        got = run_sql(facts, f"insert into {_table(facts)} (identity, fact, part, fingerprint, value, measured_by) "
-                             "select r->>'identity', r->>'fact', r->>'part', r->>'fingerprint', r->'value', r->'measured_by' "
-                             "from jsonb_array_elements($1::jsonb) r on conflict (identity, fact, part, fingerprint) do nothing "
-                             "returning identity",
-                      [json.dumps([{c: row[c] for c in COLUMNS} for row in rows[i:i + CHUNK]])])
+        for attempt, wait in enumerate((*waits, None)):
+            try:
+                got = run_sql(facts, f"insert into {_table(facts)} (identity, fact, part, fingerprint, value, measured_by) "
+                                     "select r->>'identity', r->>'fact', r->>'part', r->>'fingerprint', r->'value', r->'measured_by' "
+                                     "from jsonb_array_elements($1::jsonb) r on conflict (identity, fact, part, fingerprint) do nothing "
+                                     "returning identity",
+                              [json.dumps([{c: row[c] for c in COLUMNS} for row in rows[i:i + CHUNK]])])
+                break
+            except RuntimeError:
+                if wait is None:
+                    raise
+                time.sleep(wait)
         written += len(got)
     return written
 

@@ -658,10 +658,17 @@ def measure(job):
                     continue
                 new.append(row(clip["identity"], "perception", "", pfp, value))
                 kept += 1
-    written = measured_facts.write_rows(facts, new)
+    # what was measured is on this computer before the store is asked: measured.json for the stages after, and the
+    # rows themselves until the store has kept them (a store that never answers leaves them for the next run to keep)
     path = os.path.join(job["work"], "measured.json")
     with open(path, "w") as f:
         json.dump(out, f)
+    pending = os.path.join(job["work"], "rows-not-kept.json")
+    earlier = read(pending) if os.path.exists(pending) else []
+    with open(pending, "w") as f:
+        json.dump(earlier + new, f)
+    written = measured_facts.write_rows(facts, earlier + new)
+    os.remove(pending)
     if stopped:     # the rows are kept; the stage still says it stopped, so nothing after it reads a partial library
         raise stopped[0]
     return {"file": path, **counts, "outputs_kept": kept, "outputs_not_kept": not_kept, "rows_written": written,

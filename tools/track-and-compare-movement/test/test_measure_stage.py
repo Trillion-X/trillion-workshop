@@ -193,3 +193,45 @@ class MeasureStage(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AStoreThatDoesNotAnswer(unittest.TestCase):
+    """A store that does not answer for a moment is asked again; one that never answers leaves measure's rows and
+    measured.json on this computer, and the next measure keeps them first."""
+
+    def test_a_refused_write_is_asked_again(self):
+        calls = []
+
+        def run_sql(facts, sql, params):
+            calls.append(1)
+            if len(calls) < 3:
+                raise RuntimeError("facts store: no answer (No computer of yours answered)")
+            return [{"identity": "1f:a"}]
+        saved = measured_facts.run_sql
+        measured_facts.run_sql = run_sql
+        try:
+            n = measured_facts.write_rows({"table": "t", "database": "d", "sql": ["x"]},
+                                          [{c: "v" for c in measured_facts.COLUMNS}], waits=(0, 0, 0))
+        finally:
+            measured_facts.run_sql = saved
+        self.assertEqual((n, len(calls)), (1, 3))
+
+    def test_rows_the_store_never_took_are_kept_here_and_written_next_time(self):
+        case = MeasureStage("test_each_window_is_measured_once_with_its_camera_reading_and_contact")
+        case.setUp()
+        try:
+            def refuse(facts, rows):
+                raise RuntimeError("facts store: no answer")
+            measured_facts.write_rows = refuse
+            with self.assertRaises(RuntimeError):
+                m.measure(case.job)
+            self.assertTrue(os.path.exists(os.path.join(case.work, "measured.json")))
+            pending = m.read(os.path.join(case.work, "rows-not-kept.json"))
+            self.assertEqual(sorted(r["fact"] for r in pending), ["recording", "recording", "swing", "swing"])
+            got = []
+            measured_facts.write_rows = lambda facts, rows: got.extend(rows) or len(rows)
+            m.measure(case.job)
+            self.assertGreaterEqual(len(got), 4)                       # the earlier rows go first, then this run's
+            self.assertFalse(os.path.exists(os.path.join(case.work, "rows-not-kept.json")))
+        finally:
+            case.tearDown()
