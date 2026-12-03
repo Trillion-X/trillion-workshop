@@ -189,6 +189,34 @@ wfTest('rows are read through every computer\'s pin, one place per database, and
   assert.deepEqual(third.failing, first.failing);
 });
 
+wfTest('a definition longer than one page is read in parts by its md5, and a long row that changes while read is read again by its recipe', async () => {
+  // Dec 3 2026: one 1,053,928-character row made a 6 MB page larger than one answer of the door (reply_too_large).
+  const world = join(keep, 'long-world.json');
+  const log = join(keep, 'long-calls.jsonl');
+  const long = version => JSON.stringify({ ...V17, version, notes: 'x'.repeat(700 * 1024) });
+  writeFileSync(world, JSON.stringify({
+    computers: { mac: ['long-connection'] }, roads: { 'mac/long-connection': 'one/long' },
+    databases: { 'one/long': { rows: [{ recipe: 'workflow:long', text: long(1) }, { recipe: 'workflow:short', text: JSON.stringify(V17) },
+      { recipe: 'workflow:long-while-read', text: long(2), then_text: long(3) }] } },
+  }));
+  process.env.FAKE_OP_WORLD = world;
+  process.env.FAKE_OP_LOG = log;
+  const answer = await checkStoredRows({ command: [process.execPath, join(here, 'fake-op.mjs')], computers: [{ pin: 'mac' }],
+    judge_with: [{ label: 'now', wf: WF }], keep_folder: join(keep, 'long') });
+  assert.deepEqual(answer.rows.map(row => [row.recipe, row.pass, row.md5]), [
+    ['workflow:long', true, createHash('md5').update(long(1)).digest('hex')],
+    ['workflow:short', true, createHash('md5').update(JSON.stringify(V17)).digest('hex')],
+    ['workflow:long-while-read', true, createHash('md5').update(long(3)).digest('hex')]]);
+  const statements = readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+    .filter(call => call.method === 'tools:run').flatMap(call => call.input.input.statements);
+  // Every part asks at most 64 Ki characters; no page asks for a text longer than 256 KiB.
+  const parts = statements.filter(statement => statement.sql.startsWith('select substr'));
+  assert.ok(parts.length >= 2 * Math.ceil(long(1).length / (64 * 1024)), `${parts.length} parts`);
+  assert.ok(parts.every(statement => statement.params[2] === 64 * 1024));
+  const pages = statements.filter(statement => statement.sql.startsWith('select md5'));
+  assert.deepEqual(pages.map(statement => statement.params[0]), [[createHash('md5').update(JSON.stringify(V17)).digest('hex')]]);
+});
+
 wfTest('a workflow kept switched off is judged as it would be switched on, and says so', async () => {
   const off = { ...sender([edge('make', 'send'), edge('send', 'mark'), edge('send', 'mark', 'on_failure')]), is_active: false };
   off.uses[0].is_active = false;

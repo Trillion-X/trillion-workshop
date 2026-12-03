@@ -13,7 +13,15 @@
 //
 // Fast by the md5 of each definition's text (the database's own fingerprint, computed where the row is): a first statement
 // reads only (recipe, md5, bytes); a definition is fetched only when the keep folder does not hold its md5 yet, in pages of
-// at most PAGE_BYTES. A definition is kept as its text, byte for byte as the database printed it.
+// at most PAGE_BYTES. A definition longer than PAGE_BYTES is fetched alone, in parts of PART_CHARACTERS read by md5 with
+// substr, and kept only when the joined text has the md5 it was listed with. A definition is kept as its text, byte for
+// byte as the database printed it.
+//
+// Why the bound: one answer of the engine's door is at most request_bytes (the engine's calls settings, 1,114,112 bytes),
+// and a longer answer on the local command's session is dropped as reply_too_large. The
+// answer carries each text escaped inside JSON, and may cross as base64 (4/3 as long). The 6 MB page this replaced failed on
+// Dec 3 2026 (12:10 AM CST): workflow:make-one-piece-of-content-from-audience-to-publish is 1,053,928 characters, so every
+// push of the engine's repository that changes the workflow engine was refused as one the gate could not judge.
 //
 // Non-Negotiable Invariants
 //   1. Read only: every call is `then: rollback`, and only SELECT statements are sent.
@@ -22,11 +30,13 @@
 //
 // AI Assistant Directive: the documentation here is part of the design; keep it as detailed as the code.
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { eachAtMost, keepFile } from './check-with-the-engine.mjs';
 
-const PAGE_BYTES = 6 * 1024 * 1024;
+const PAGE_BYTES = 256 * 1024;
+const PART_CHARACTERS = 64 * 1024;
 const PAGE_ROWS = 400;
 const CALL_SECONDS = 300;
 const CONNECTION = /-connection$/;
@@ -72,7 +82,9 @@ export async function connectionsOf({ command, pin }) {
 const WHERE = 'select inet_server_addr()::text as address, inet_server_port() as port, current_database() as database';
 const LISTED = 'select recipe, md5(definition::text) as md5, length(definition::text) as bytes from workflow_recipes order by recipe';
 const FETCH = 'select md5(definition::text) as md5, definition::text as body from workflow_recipes where md5(definition::text) = any($1)';
-const AGAIN = 'select recipe, md5(definition::text) as md5, definition::text as body from workflow_recipes where recipe = any($1)';
+// A row read again by its recipe carries its text only when it fits one page; a longer one is fetched in parts by its md5.
+const AGAIN = 'select recipe, md5(definition::text) as md5, length(definition::text) as bytes, case when length(definition::text) <= $2 then definition::text end as body from workflow_recipes where recipe = any($1)';
+const PART = 'select substr(definition::text, $2, $3) as part from workflow_recipes where md5(definition::text) = $1 limit 1';
 
 /** Every place the roads reach, with its rows listed (recipe, md5, bytes): {places, unread}. The roads are every connection
  *  each computer holds (or only those in `only`), unless `roads` names them ([{pin, credential}]: the road of each place that
@@ -120,7 +132,8 @@ export async function definitionsOf({ command, place, keep }) {
   const path = md5 => join(folder, `${md5}.json`);
   const wanted = [...new Map((place.rows ?? []).filter(row => !existsSync(path(row.md5))).map(row => [row.md5, row])).values()];
   const pages = [];
-  for (const row of wanted) {
+  const long = wanted.filter(row => row.bytes > PAGE_BYTES);
+  for (const row of wanted.filter(row => row.bytes <= PAGE_BYTES)) {
     const page = pages.at(-1);
     if (!page || page.bytes + row.bytes > PAGE_BYTES || page.md5s.length >= PAGE_ROWS) pages.push({ bytes: row.bytes, md5s: [row.md5] });
     else { page.bytes += row.bytes; page.md5s.push(row.md5); }
@@ -131,20 +144,39 @@ export async function definitionsOf({ command, place, keep }) {
     if (fetched.error) throw new Error(`${place.place}: ${fetched.error}`);
     for (const row of fetched.rows) keepText(row);
   }
+  for (const row of long) await keepInParts(row);
   // A row changed between its listing and its fetch (its md5 is gone: on Nov 29 2026 a lane rewrote 16 rows between 5:09 and
   // 5:13 PM CST while a check read them) is read again by its recipe, as it is now, so it is judged as it stands, never as a
   // missing definition. A row that is gone by then is left out of the answer.
   const changed = (place.rows ?? []).filter(row => !existsSync(path(row.md5))).map(row => row.recipe);
   const now = new Map();
   if (changed.length) {
-    const [again] = await readSql({ command, pin, credential, statements: [{ sql: AGAIN, params: [changed] }] });
+    const [again] = await readSql({ command, pin, credential, statements: [{ sql: AGAIN, params: [changed, PAGE_BYTES] }] });
     if (again.error) throw new Error(`${place.place}: ${again.error}`);
-    for (const row of again.rows) { keepText(row); now.set(row.recipe, row.md5); }
+    for (const row of again.rows) {
+      if (typeof row.body === 'string') keepText(row);
+      else await keepInParts({ md5: row.md5, bytes: Number(row.bytes) });
+      if (existsSync(path(row.md5))) now.set(row.recipe, row.md5);
+    }
   }
   return (place.rows ?? []).map(row => (existsSync(path(row.md5)) ? row : now.has(row.recipe) ? { ...row, md5: now.get(row.recipe), changed_while_read: true } : null))
     .filter(Boolean).map(row => ({ ...row, text: readFileSync(path(row.md5), 'utf8') }));
 
   function keepText(row) { keepFile(path(row.md5), row.body); }
+
+  /** A definition longer than one page, read in parts of PART_CHARACTERS by its md5 and kept only when the joined text has
+   *  that md5. A row that changes or goes while its parts are read is left unkept: the read by recipe reaches it as it is. */
+  async function keepInParts({ md5, bytes }) {
+    const parts = [];
+    for (let from = 1; from <= bytes; from += PART_CHARACTERS) {
+      const [read] = await readSql({ command, pin, credential, statements: [{ sql: PART, params: [md5, from, PART_CHARACTERS] }] });
+      if (read.error) throw new Error(`${place.place}: ${read.error}`);
+      if (!read.rows.length || typeof read.rows[0].part !== 'string') return;
+      parts.push(read.rows[0].part);
+    }
+    const body = parts.join('');
+    if (createHash('md5').update(body, 'utf8').digest('hex') === md5) keepText({ md5, body });
+  }
 }
 
 /** Each workflow definition a switched-on wake carries in its switch input (its `definition`, else the first of its

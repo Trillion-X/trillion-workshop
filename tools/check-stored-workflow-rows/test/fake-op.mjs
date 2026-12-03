@@ -9,6 +9,7 @@
 //    switches: {PIN: [wake]} answers wake:list {inputs: true, after?} two wakes a page, `next` the index after the page
 //    (an input that does not ask for inputs is refused); a database
 //    and keeps nothing of an insert (every call ends in a rollback); a row's then_text is what it holds once it has been listed (a row changed while it is read)
+// A row's then_text may also be long, to be read in parts once it has changed.
 // Each SQL statement is recognised by its first words, as read-stored-rows.mjs sends them; every call is appended to the log
 // file FAKE_OP_LOG as one JSON line, so a test can count what was fetched.
 import { createHash } from 'node:crypto';
@@ -51,7 +52,10 @@ if (method === 'wake:list') {
       }
       // A row with then_text changes right after it is listed: the fetch and the read by recipe see then_text.
       const after = row => row.then_text ?? row.text;
-      if (sql.includes('where recipe = any')) return { rows: database.rows.filter(row => params[0].includes(row.recipe)).map(row => ({ recipe: row.recipe, md5: md5(after(row)), body: after(row) })) };
+      // The read by recipe carries a text only when it is at most params[1] characters long, as the database's case says.
+      if (sql.includes('where recipe = any')) return { rows: database.rows.filter(row => params[0].includes(row.recipe)).map(row => ({ recipe: row.recipe, md5: md5(after(row)), bytes: String(after(row).length), body: after(row).length <= params[1] ? after(row) : null })) };
+      // substr(text, from, count) by md5, characters counted from 1 (the made-up texts are ASCII).
+      if (sql.startsWith('select substr')) return { rows: database.rows.filter(row => md5(after(row)) === params[0]).slice(0, 1).map(row => ({ part: after(row).slice(params[1] - 1, params[1] - 1 + params[2]) })) };
       if (sql.startsWith('select recipe, md5')) {
         // Only the first listing of the database sees the text before the change.
         const listed = readFileSync(process.env.FAKE_OP_LOG, 'utf8').trim().split('\n').map(line => JSON.parse(line))
