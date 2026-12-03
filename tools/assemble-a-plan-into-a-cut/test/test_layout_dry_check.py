@@ -169,7 +169,7 @@ class LayoutCheck(unittest.TestCase):
                'sound_only': [], 'over': {},
                'shown_over': {0: {'clip': 'demo', 'from': 30.0, 'to': 32.0, 'at': 11.5},
                               1: {'clip': 'demo', 'from': 40.0, 'to': 44.0, 'at': 9.5}}}
-        clips, _, _, _ = cut.pictures(SimpleNamespace(look=lambda _: ''), lay, None, self.work, self.rules)
+        clips, _, _, _ = cut.pictures(SimpleNamespace(look_fields=lambda _: {}), lay, None, self.work, self.rules)
         insert = next(c for c in clips if c['id'] == '00b')
         insert['crop_rect'] = {'x': 0.25, 'y': 0, 'w': 0.5, 'h': 1}
         windows = cut.shown_picture_windows(clips, {'insert': (1280, 360)}, self.rules, lay['shown_over'])

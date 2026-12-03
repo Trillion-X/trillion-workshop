@@ -25,6 +25,8 @@
  * kept only when its tone is nearer the format's look than the look alone, so a look that already decodes is never doubled.
  * Dec 3 2026: a 10-bit S-Log3 recording under an eq punch-up measured chroma 6, white L* 64.5; decoded, 15.6 and 86. The
  * correction is fitted ONCE per recording and look over all its spans, then each span is measured through it on its own.
+ * A conversion carried by the look declares `grade_encoding: {input: {transfer, gamut?}, output: {transfer: 'display',
+ * gamut: 'bt709'}}`. The matcher checks the input against known recording facts and does not try a second conversion.
  *
  * THEN GRADE TOWARD A TARGET. The target is `rules.target` (the format's colour target, read from its row by the caller:
  * {median_L, std_L?, cast: [a, b], white_L?, chroma?}, with `rules.tolerance` {median_L, std_L, cast, chroma} and
@@ -495,6 +497,24 @@ function throughChainAll(raws, chain) {
   });
 }
 
+// A conversion already carried by the look wins over the fallback that tries a separate camera decode.
+function declaredLookConversion(segment) {
+  const conversion = segment.grade_encoding;
+  if (conversion === undefined) return null;
+  const { input, output } = conversion ?? {};
+  if (typeof segment.grade !== 'string' || !segment.grade.trim() ||
+      typeof input?.transfer !== 'string' || !input.transfer.trim() ||
+      output?.transfer !== 'display' || output?.gamut !== 'bt709') {
+    throw new Error(`Clip ${segment.id}: grade_encoding requires a grade, its input transfer, and Rec.709 display output.`);
+  }
+  for (const key of ['transfer', 'gamut']) {
+    if (input[key] && segment[key] && input[key] !== segment[key]) {
+      throw new Error(`Clip ${segment.id}: its look requires input ${key} ${input[key]}, but the recording is ${segment[key]}.`);
+    }
+  }
+  return conversion;
+}
+
 const staticNumberSetting = /^[a-z_]+=[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
 function batchableLook(look) {
   return look.split(',').every(filter => {
@@ -576,8 +596,8 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
   const exposure = () => (decode ? [0, 0, 0, 10] : [1, 1, 1, 0]);
   const toMedian = st => st.median_L;
   let now = await along(await through([0, 0, 0, 0]), exposure(), toMedian, target.median_L, tol.median_L / 2);
-  if (transfer === 's-log3') {
-    // decoded and not, each exposed to the target; the one whose TONE is nearer the format's look is kept (a look that already
+  if (transfer === 's-log3' && !segment.grade_encoding) {
+    // An undeclared look is tried decoded and not, each exposed to the target; the one whose TONE is nearer the format's look is kept (a look that already
     // decodes the recording, a conversion LUT, would be decoded twice: measured, that loses and the recording goes as it came).
     // Only tone decides (black and white points, spread, chroma, clipping): hue is the white balance's job after, and judging by
     // it split two spans of one recording 1 s apart, one decoded and one left hazy (Dec 3 2026)
@@ -837,6 +857,9 @@ export async function matchShots(edl, folder, rules = {}) {
   const size = resolveRenderDimensions(edl.encode ?? {});
   // each measured clip is read with its matrix, as video-compose renders it (recording-colour.mjs withMatrices)
   const given = edl.spine?.segments ?? [];
+  for (const segment of given) {
+    if (segment?.shot_match) declaredLookConversion(segment);
+  }
   const read = await withMatrices(given.map(s => (s?.shot_match ? s : null)));
   const segments = given.map((s, k) => read[k] ?? s);
   edl = { ...edl, spine: { ...edl.spine, segments } };
@@ -875,9 +898,12 @@ export async function matchShots(edl, folder, rules = {}) {
   const knownBefore = r.known_before ?? {};
   const measuredBefore = {};
   const fits = new Map(), through = new Map();
-  const recordingOf = x => JSON.stringify([x.source, x.grade, x.transfer, x.gamut, x.range, x.matrix, x.bits]);
+  const recordingOf = x => JSON.stringify([x.source, x.grade, x.transfer, x.gamut, x.range, x.matrix, x.bits, x.grade_encoding]);
   if (r.target && r.before_look !== false) {
     const plans = new Map(), spansOf = new Map();
+    const lookConversionKey = ({ grade_encoding: c }) => c
+      ? JSON.stringify([c.input.transfer, c.input.gamut, c.output.transfer, c.output.gamut])
+      : null;
     for (const [, measured] of groups) {
       for (const [id, { stats, graded }] of measured) {
         const segment = segments.find(x => x.id === id);
@@ -901,7 +927,8 @@ export async function matchShots(edl, folder, rules = {}) {
     let keptFits = 0;
     await inTurns([...plans].map(([recording, plan]) => async () => {
       const k = plan.key && knownBefore[plan.key];
-      if (k && k.v === measureVersion && Array.isArray(k.offsets)) {
+      const conversionKey = lookConversionKey(plan.segment);
+      if (k && k.v === measureVersion && Array.isArray(k.offsets) && (k.conversion_key ?? null) === conversionKey) {
         const file = join(folder, `${plan.id}.before-look.cube`);
         writeFileSync(file, offsetCube(k.offsets, `before look ${plan.id}`, k.decode ? 33 : 17, k.decode ?? null));
         fits.set(recording, { by: plan.id, key: plan.key, fit: { offsets: k.offsets, tries: k.tries, decoded: k.decoded, signature: k.signature, file, kept: k } });
@@ -912,7 +939,7 @@ export async function matchShots(edl, folder, rules = {}) {
       const fit = await beforeLook(plan.segment, plan.times, size, r.target, r.tolerance, folder, plan.id, readAtOnce, r.person_reader, r.limits);
       stepTook(`before_look ${plan.id}`, from);
       fits.set(recording, { by: plan.id, key: plan.key, fit });
-      if (plan.key) measuredBefore[plan.key] = { v: measureVersion, offsets: fit.offsets, decode: fit.decode, tries: fit.tries, decoded: fit.decoded, signature: fit.signature, spans: {} };
+      if (plan.key) measuredBefore[plan.key] = { v: measureVersion, ...(conversionKey ? { conversion_key: conversionKey } : {}), offsets: fit.offsets, decode: fit.decode, tries: fit.tries, decoded: fit.decoded, signature: fit.signature, spans: {} };
     }), fitAtOnce);
     if (plans.size) stepTook(`before_look ${plans.size} recordings at once (${keptFits} kept)`, fitFrom);
     const spanFrom = Date.now();
@@ -942,7 +969,8 @@ export async function matchShots(edl, folder, rules = {}) {
       let move = graded
         ? { identity: true, why: ['graded at its source (shot_match.graded): measured, not moved'] }
         : moveOf(stats, target, { tolerance: r.tolerance, clipped_share_max: r.clipped_share_max });
-      moves[id] = { group, target_from: r.target ? 'target' : 'pooled', measured: summary(stats) };
+      moves[id] = { group, target_from: r.target ? 'target' : 'pooled', measured: summary(stats),
+        ...(segment.grade_encoding ? { look_conversion: segment.grade_encoding } : {}) };
       // left alone is still measured: a recording graded before it came that is off the format's look is a finding against its
       // maker (the cut's piece measure then refuses its span), never passed in silence
       if (graded && r.limits) {

@@ -423,6 +423,29 @@ class Shots(unittest.TestCase):
                          'lut3d=file=/a b/c.cube,eq=gamma=1.1')
         self.assertEqual(media.filter_chain([{'filter': 'lut3d', 'options': {'file': '/a:b.cube'}}]), "lut3d=file='/a:b.cube'")
 
+    def test_a_look_with_a_conversion_sets_the_same_grade_on_held_and_recorded_pictures(self):
+        filters = [{'filter': 'lut3d', 'options': {'file': 'camera.cube'}}]
+        encoding = {'input': {'transfer': 's-log3', 'gamut': 's-gamut3.cine'},
+                    'output': {'transfer': 'display', 'gamut': 'bt709'}}
+        req = {'pieces': pieces(), 'looks': {'chains': {'decoded': {'filters': filters, 'encoding': encoding}, 'old': filters},
+                  'by_clip': {'a': 'decoded', 'b': 'old'}}}
+        with tempfile.TemporaryDirectory() as tmp:
+            clip = Path(tmp) / 'cut.json'
+            clip.write_text(json.dumps(plan('chain', ['opening'])))
+            p = cut.Plan(req, clip)
+            grade = 'lut3d=file=camera.cube'
+            self.assertEqual(p.look('a'), grade)
+            self.assertEqual(p.look_fields('b'), {'grade': grade})
+            self.assertEqual(p.look_fields('c'), {})
+            spans = {0: ('a', 1, 2)}
+            self.assertEqual(cut.held(p, 0, 'a', 'a.mp4', 1, 30, spans)['grade_encoding'], encoding)
+            lay = {'segs': [{'kind': 'take', 'clip': 'a', 'from': 1, 'to': 2}], 'piece': ['clip'],
+                   'is_clip': [True], 'srcs': {'a': 'a.mp4'}, 'sound_only': set(),
+                   'edge': [(0, 0, 0, 0)], 'frames': [30], 'over': {}}
+            shots, _, _, _ = cut.pictures(p, lay, None, Path(tmp), cut.rules_of({}))
+            self.assertEqual(shots[0]['grade'], grade)
+            self.assertEqual(shots[0]['grade_encoding'], encoding)
+
 
 class Encode(unittest.TestCase):
     def test_assembler_keeps_a_video_bitrate_from_the_encode_rules(self):
@@ -438,7 +461,7 @@ class VoicedRegionFilters(unittest.TestCase):
     def pictures(source, over, work, tail_pause=0):
         class TestPlan:
             slug = 'comparison'
-            look = staticmethod(lambda _: '')
+            look_fields = staticmethod(lambda _: {})
         plan = TestPlan()
         segment = {'kind': 'ask', 'text': 'Follow the movement', 'over': over}
         lay = {'segs': [segment], 'piece': ['voiced_line'], 'is_clip': [False], 'srcs': {'a': str(source)},
@@ -1106,8 +1129,8 @@ class World(unittest.TestCase):
         class Plan:
             slug, req = 'x', {'devices': {'stand_in': {'push': 0.04}}}
 
-            def look(self, clip):
-                return ''
+            def look_fields(self, clip):
+                return {}
         span = {'kind': 'take', 'clip': 'a', 'from': 1.0, 'to': 2.0, 'text': 'x'}
         lay = {'segs': [span], 'piece': ['clip'], 'is_clip': [True], 'srcs': {'a': 'a.mp4', 'm': 'm.wav'}, 'sound_only': set(),
                'edge': [(0, 0, 0, 0)], 'frames': [30], 'over': {}}
@@ -1334,7 +1357,7 @@ class World(unittest.TestCase):
                    'piece': ['voiced_line', 'clip'], 'is_clip': [False, True],
                    'srcs': {'reference': 'source-reference', 'original': 'source-original'}, 'sound_only': (),
                    'edge': {1: (0, 0, 0, 0)}, 'over': {0: o}, 'frames': [187, 30], 'pause': {1: 6}}
-            clips, _, _, _ = cut.pictures(SimpleNamespace(look=lambda _: ''), lay, None, Path(self.tmp.name), rules)
+            clips, _, _, _ = cut.pictures(SimpleNamespace(look_fields=lambda _: {}), lay, None, Path(self.tmp.name), rules)
             return lay, clips
 
         def times(lay, clips):

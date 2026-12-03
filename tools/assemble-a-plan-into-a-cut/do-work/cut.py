@@ -199,14 +199,27 @@ class Plan:
                 raise Refused(f'{self.slug} cuts clip {clip}: the request needs clips.words_folder, the folder of <clip>.words.json') from e
         return self._words[clip]
 
-    def look(self, clip):
+    def look_fields(self, clip):
         looks = self.req.get('looks') or {}
         name = (looks.get('by_clip') or {}).get(clip, looks.get('default'))
         if name is None:
-            return ''
+            return {}
         if name not in looks.get('chains', {}):
             raise Refused(f'clip {clip} takes look {name}, which looks.chains does not hold')
-        return media.filter_chain(looks['chains'][name])
+        chain = looks['chains'][name]
+        fields = {}
+        if isinstance(chain, dict):
+            if 'filters' not in chain or 'encoding' not in chain:
+                raise Refused(f'clip {clip} takes look {name}, which needs filters and encoding')
+            fields['grade_encoding'] = chain['encoding']
+            chain = chain['filters']
+        grade = media.filter_chain(chain)
+        if grade:
+            fields['grade'] = grade
+        return fields
+
+    def look(self, clip):
+        return self.look_fields(clip).get('grade', '')
 
     def grades(self):
         if self._grades is False:
@@ -770,8 +783,7 @@ def shot_of(spans, clip, t):
 def held(p, i, clip, src, t, n, spans):
     """the edit clip of a frame of clip held for n frames: fitted to the frame, in the clip's look, matched like its shot"""
     seg = {'id': seg_id(i), 'kind': 'clip', 'source': src, 'still': {'at': round(t, 3)}, 'frames': n, 'reframe': FIT}
-    if p.look(clip):
-        seg['grade'] = p.look(clip)
+    seg.update(p.look_fields(clip))
     shot = shot_of(spans, clip, t)
     if shot is not None:
         seg['shot_match'] = {'like': seg_id(shot)}
@@ -847,8 +859,7 @@ def pictures(p, lay, reader, work, rules):
                 seg = {'id': over_clip_id(i, k), 'kind': 'clip', 'source': srcs[o['clip']],
                        'in': round(o['from'], 3), 'out': round(o['from'] + m * fr, 4), 'frames': m, 'muted': True, 'reframe': FIT,
                        'shot_match': {'group': SHOTS}, **({'region_filters': o['region_filters']} if 'region_filters' in o else {})}
-                if p.look(o['clip']):
-                    seg['grade'] = p.look(o['clip'])
+                seg.update(p.look_fields(o['clip']))
                 clips.append(seg)
             stills[i] = work / f'{seg_id(i)}.png'
             continue
@@ -856,8 +867,7 @@ def pictures(p, lay, reader, work, rules):
             a = max(0.0, s['from'] - edge[i][2])
             seg = {'id': seg_id(i), 'kind': 'clip', 'source': srcs[s['clip']], 'in': round(a, 3), 'out': round(a + n * fr, 4), 'frames': n,
                    'muted': True, 'reframe': FIT, 'shot_match': {'group': SHOTS}}
-            if p.look(s['clip']):
-                seg['grade'] = p.look(s['clip'])
+            seg.update(p.look_fields(s['clip']))
             o = (lay.get('shown_over') or {}).get(i)
             if not o:
                 clips.append(seg)
@@ -870,8 +880,7 @@ def pictures(p, lay, reader, work, rules):
             over_seg = {'id': seg_id(i) + 'b', 'kind': 'clip', 'source': srcs[o['clip']], 'in': round(o['from'], 3), 'out': round(o['from'] + k2 * fr, 4),
                         'frames': k2, 'muted': True, 'reframe': FIT, 'shot_match': {'group': SHOTS},
                         **({'region_filters': o['region_filters']} if 'region_filters' in o else {})}
-            if p.look(o['clip']):
-                over_seg['grade'] = p.look(o['clip'])
+            over_seg.update(p.look_fields(o['clip']))
             parts = [({**seg, 'out': round(a + k1 * fr, 4), 'frames': k1}, k1), (over_seg, k2),
                      ({**seg, 'id': seg_id(i) + 'c', 'in': round(a + (k1 + k2) * fr, 4), 'frames': k3}, k3)]
             clips += [c for c, k in parts if k > 0]
@@ -1287,7 +1296,7 @@ def matched_shots(req, clips, ident, work, rules, graded=(), tone=None, tone_why
         if c.get('shot_match', {}).get('group') and c.get('source') in graded:
             c = {**c, 'shot_match': {**c['shot_match'], 'graded': True}}
         if c.get('shot_match', {}).get('group') and identity:
-            picture = {k: c.get(k) for k in ('grade', 'reframe', 'crop_rect', 'transfer', 'gamut', 'matrix', 'range', 'bits')}
+            picture = {k: c.get(k) for k in ('grade', 'grade_encoding', 'reframe', 'crop_rect', 'transfer', 'gamut', 'matrix', 'range', 'bits')}
             part = part_of(c['in'], c['out'] - c['in']) + '|' + Kept.short(picture)
             key = f'{identity}|{part}'
             c = {**c, 'shot_match': {**c['shot_match'], 'key': key, 'before_key': key}}
