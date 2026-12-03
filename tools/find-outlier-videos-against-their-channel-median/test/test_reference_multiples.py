@@ -169,5 +169,25 @@ class ReferenceMultiples(unittest.TestCase):
         self.assertIn('plain name', out['error'])
 
 
+class StoreCommandAnswers(unittest.TestCase):
+    """the store's command may be the engine (answers {exit_code, result}) or a direct Postgres reader (answers {result} or {error})"""
+
+    def run_with(self, stdout):
+        import subprocess
+        saved = subprocess.run
+        subprocess.run = lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout, '')
+        try:
+            return rm.run_sql({'sql': ['reader'], 'database': 'd'}, 'select 1', [])
+        finally:
+            subprocess.run = saved
+
+    def test_both_answers_give_their_rows_and_an_error_or_nonzero_exit_is_refused(self):
+        self.assertEqual(self.run_with('{"exit_code": 0, "result": {"rows": [{"a": 1}]}}'), [{'a': 1}])
+        self.assertEqual(self.run_with('{"result": {"rows": [{"a": 2}]}}'), [{'a': 2}])
+        for bad in ('{"exit_code": 1, "result": {"rows": []}}', '{"error": "no such table"}', '{"exit_code": 0}'):
+            with self.assertRaises(RuntimeError, msg=bad):
+                self.run_with(bad)
+
+
 if __name__ == '__main__':
     unittest.main()
