@@ -1,0 +1,146 @@
+{
+  "kind": "tool-rows",
+  "record_set": "classify-file-names-with-kept-rules-tool-rows",
+  "what_this_is": "Classify one page of existing name metadata with an approved classifier and the owner's rules.",
+  "third_party_github_release_downloads": [
+    {
+      "repository": "astral-sh/python-build-standalone",
+      "reason": "The upstream publishes the exact interpreter archives and the Mac release checksum used by this isolated classifier.",
+      "urls": [
+        "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS",
+        "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
+        "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz"
+      ]
+    }
+  ],
+  "records": [
+    {
+      "id": "package::classify-file-names-with-kept-rules::tool::classify-file-names-with-kept-rules",
+      "address": "package::classify-file-names-with-kept-rules::tool::classify-file-names-with-kept-rules",
+      "path": ["current-item", "published-record"],
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:classify-file-names-with-kept-rules",
+        "label": "Classify file names with kept rules",
+        "job": "Describe the file names the caller supplies and say which names need review.",
+        "description": "Takes a bounded page of name metadata, the owner's kept rules as JSON text, and the classifier source whose reviewed BLAKE3 identity this row pins. The contained run checks that identity before compiling the code and returns items, names on hold and a count. It has no records, file store, network or computer grants.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "rules", "rows"],
+          "properties": {
+            "code": {"type": "string", "minLength": 1},
+            "rules": {"type": "string", "minLength": 1},
+            "rows": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "type": "object",
+                "required": ["name", "identity"],
+                "properties": {
+                  "name": {"type": "string", "minLength": 1},
+                  "identity": {"type": "string", "minLength": 1}
+                }
+              }
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["items", "held", "count"],
+          "properties": {
+            "items": {"type": "array", "items": {"type": "object"}},
+            "held": {"type": "array", "items": {"type": "object"}},
+            "count": {"type": "integer", "minimum": 0, "maximum": 1000}
+          }
+        },
+        "result_selector": "$",
+        "invoke": {
+          "kind": "container",
+          "workdir": "/opt/classify-file-names-with-kept-rules",
+          "stdout": "json",
+          "run": [
+            "python3",
+            "-I",
+            "-B",
+            "/opt/classify-file-names-with-kept-rules/do-work/classify.py",
+            "1f:3f9c4aaeae35ab62d5ebb60fb2076c9245e14294b53afc8fa0b3ed781bd12631",
+            "/opt/conversations/read-data"
+          ],
+          "programs": {
+            "python3": {
+              "search": "python3",
+              "runtime_read_dirs": ["../lib"],
+              "fetch": {
+                "macos-aarch64": {
+                  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
+                  "version": "3.12.16",
+                  "blake3": "f2a7071462ed27b59d27daec8df408411adb3bae3195feb1791d3b39e982b286",
+                  "executable": "bin/python3.12",
+                  "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
+                },
+                "linux-x86_64": {
+                  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz",
+                  "version": "3.12.16",
+                  "blake3": "3e1c73bcd22f93f0ba3b0f54d176cc1a44998e82800576df0fc6b01da99d674d",
+                  "executable": "bin/python3.12",
+                  "executable_blake3": "0a1dc6266d9ed1178a7a4729cf28f2c2fd854c5b8937781c0933fa74729f7afa",
+                  "checked_against": "https://api.github.com/repos/astral-sh/python-build-standalone/releases/tags/20261110"
+                }
+              }
+            }
+          },
+          "stdin": {"fill": {"from": "input"}},
+          "packages": {
+            "blake3": {
+              "version": "1.0.5",
+              "archive": "zip",
+              "fetch": {
+                "macos-aarch64": {
+                  "url": "https://files.pythonhosted.org/packages/13/09/87c56b1d3113e1381178e2ff386ac58d32b23c65b20054ce4b8de59be93d/blake3-1.0.5-cp312-cp312-macosx_11_0_arm64.whl",
+                  "blake3": "8b3f48c4f30fe5937266cdb6dd60d9a49dfa1b5008616e857fc2efea84d69679",
+                  "checked_against": "https://pypi.org/pypi/blake3/1.0.5/json"
+                },
+                "linux-x86_64": {
+                  "url": "https://files.pythonhosted.org/packages/5c/04/a86bfb3c20e859e43ead0b13be59afd98feb166ea929e76fa3d190f65f6e/blake3-1.0.5-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+                  "blake3": "a89d0eeb26500e6b6baf7cac09336c4e3c6dde2d861994b3df0fed82865e85ff",
+                  "checked_against": "https://pypi.org/pypi/blake3/1.0.5/json"
+                }
+              }
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "classify-file-names-with-kept-rules",
+                "paths": ["do-work/classify.py"],
+                "at": "/opt/classify-file-names-with-kept-rules"
+              },
+              {
+                "package": "conversations",
+                "paths": ["read-data/content_identity.py"],
+                "at": "/opt/conversations"
+              },
+              {
+                "packages": ["blake3"],
+                "at": "/opt/classify-file-names-with-kept-rules/do-work"
+              }
+            ]
+          },
+          "may_reach": [],
+          "max_run_ms": 20000
+        },
+        "needs": null,
+        "placements": ["placement:your-computer"],
+        "licence_class": "licence:maker-own",
+        "maker": "maker:classify-file-names-with-kept-rules",
+        "provenance": {
+          "source": "The scheduled Files placement workflow's existing classification step and its reviewed classifier."
+        },
+        "verify": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "start_here": "Say to your AI, \"Classify the next page of file names with my kept rules.\" Give it the reviewed classifier, the rules, and the page of existing name metadata.",
+  "lists": [],
+  "no_lists_because": "The caller provides the saved rules and one page of name metadata directly.",
+  "workflows": [],
+  "tools": ["tool:classify-file-names-with-kept-rules"],
+  "instructions": [
+    "1. Read the reviewed classifier and rules from the owner that keeps them.",
+    "2. Give the classifier source as code, the rules as JSON text, and up to 1000 name records to tool:classify-file-names-with-kept-rules.",
+    "3. Read the returned items, held names, and count before keeping or placing anything."
+  ],
+  "worked_examples": [
+    {
+      "title": "A different program is refused before it runs",
+      "ask": "Try classifying an empty name page with a different program.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "address": "@tools",
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:classify-file-names-with-kept-rules",
+            "input": {"code": "print('example only')", "rules": "{\"rules\":[]}", "rows": []}
+          }
+        }
+      },
+      "given": "The source does not match the reviewed classifier.",
+      "hands_back": "The tool returns exit_code 1 and says the source does not match the reviewed content identity."
+    }
+  ],
+  "drafted_from": "The existing Files classification step and the contained classifier tool's input and refusal checks."
+}
