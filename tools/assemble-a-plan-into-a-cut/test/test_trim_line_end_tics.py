@@ -128,6 +128,18 @@ class TrimLineEndTics(unittest.TestCase):
         self.assertEqual(json.loads((d / 'spans.json').read_text()), {'spans': SPANS['spans'][2:]})
         self.assertFalse((d / 'spans.before-tics.json').exists())
 
+    def test_a_tic_is_found_whatever_its_case_punctuation_or_spelling(self):
+        def said(*texts):
+            return [{'text': t, 'start': k * 0.3, 'end': k * 0.3 + 0.25} for k, t in enumerate(texts)]
+        row = ['okay?', 'right?', 'you know']
+        self.assertEqual(tics.find_tics(said('the', 'pole,', 'ok?'), row), [(2, 2)], 'the row says "okay?", the transcript "ok?"')
+        self.assertEqual(tics.find_tics(said('the', 'pole,', 'OK.', 'Then'), row), [(2, 2)])
+        self.assertEqual(tics.find_tics(said('the', 'pole,', 'Okay'), row), [(2, 2)])
+        self.assertEqual(tics.find_tics(said('the', 'pole,', "y'know."), row), [(2, 2)], 'one word that is two tokens')
+        self.assertEqual(tics.find_tics(said('the', 'pole,', 'you', 'know.'), row), [(2, 3)])
+        self.assertEqual(tics.find_tics(said('the', 'pole,', 'ok?'), row, {}), [], 'a request\'s own spellings replace the defaults')
+        self.assertEqual(tics.find_tics(said('So', 'the', 'pole.'), row), [], '"so" is not a tic and never on the list')
+
     def test_the_tic_words_are_read_from_the_row_never_a_list_in_code(self):
         with self.assertRaises(tics.Refused) as no_row:
             self.run_on('norow', {'spans': SPANS['spans'][:1]}, rows={'loudness': {'silence_below_db': -50}})

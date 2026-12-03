@@ -3,11 +3,12 @@
 usage: python3 fake_renderer.py <spec.json> <out folder> [--stills s ...]
 
 Without --stills: overlay.mov (transparent, the spec's frame size, its duration), sound.wav (silence with one click at each
-event's "at") and timeline.json (each event's id and at). With --stills: one RGBA PNG per second named, transparent except an
+event's "at"; no clicks when the environment sets FAKE_RENDERER_SILENT, for a test that measures the cut's own sound) and timeline.json (each event's id and at). With --stills: one RGBA PNG per second named, transparent except an
 opaque box for each event that has "box" [x0, y0, x1, y1], or "pos" [x, y] with "w" and "h", and up at that second. A spec with
 "fill_colour" paints the whole still that colour (a slide).
 """
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -47,7 +48,7 @@ def main():
                     '-vf', 'format=rgba,colorchannelmixer=aa=0', '-c:v', 'png', str(out / 'overlay.mov')], check=True)
     sr = 48000
     y = np.zeros((int(dur * sr) + 1, 2), dtype=np.float32)
-    for e in spec['events']:
+    for e in ([] if os.environ.get('FAKE_RENDERER_SILENT') else spec['events']):
         if isinstance(e.get('at'), (int, float)):
             k = int(e['at'] * sr)
             y[k:k + 240] += 0.05

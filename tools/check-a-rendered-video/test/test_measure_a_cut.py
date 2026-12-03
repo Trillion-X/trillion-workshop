@@ -148,11 +148,17 @@ class MeasureACut(unittest.TestCase):
         report = measure_a_cut.checker_report({'cut': 'cut.mp4'}, r, {})['cut.mp4']
         self.assertEqual((report['stretch'][0]['t'], report['stretch'][0]['t_end']), (0.9, 2.6), 'the checker report carries it too')
 
-    def test_numbers_are_the_words_they_are_said_with_on_both_sides(self):
+    def test_numbers_are_compared_as_digits_on_both_sides(self):
         said = lambda t: measure_a_cut.norm_words(t, {})  # noqa: E731
         self.assertEqual(measure_a_cut.word_diff(said('This is part one of three'), said('This is part 1 of 3'))[0], 0)
-        self.assertEqual(said('1,000 balls, 3.5 hours, 50% on the 22nd for $20'),
-                         'one thousand balls three point five hours fifty percent on the twenty second for twenty dollars'.split())
+        for year in ('in 2026', 'in twenty twenty-six', 'in two thousand twenty six', 'in two thousand and twenty six'):
+            self.assertEqual(said(year), ['in', '2026'], f'a year said any way is its digits: {year!r}')
+        self.assertEqual(said('nineteen oh five, nineteen ninety nine'), ['1905', '1999'])
+        written, spoken = said('1,000 balls, 3.5 hours, 50% on the 22nd for $20'), said(
+            'one thousand balls, three point five hours, fifty percent on the twenty second for twenty dollars')
+        self.assertEqual(written, spoken)
+        self.assertEqual(written, '1000 balls 3 point 5 hours 50 percent on the 22 for 20 dollars'.split())
+        self.assertEqual(said('one two three, three hundred and five'), ['1', '2', '3', '305'], 'numbers side by side stay apart')
         self.assertEqual(said('v6 in an mp4'), ['v6', 'in', 'an', 'mp4'], 'a number inside a word is part of the word')
         code, r = run(self.request([{'id': 'words', 'measure': 'words_vs_script', 'at_most': 0}], timeline=None,
                                    script=['alpha bravo going to charlie'], spoken_forms={'going to': 'gonna', 'alpha': '1'}), self.folder / 'w10')

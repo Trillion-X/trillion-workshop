@@ -1,0 +1,10 @@
+{
+  "why": "a tic is one word however a transcript spells it: each spelling on the left is matched as the words on the right, on both the tic list and the words heard, so a row lists a tic once (Dec 2 2026: the row's \"okay?\" never matched a transcript's \"ok\"). A request's spellings replace these.",
+  "spellings": {
+    "ok": "okay",
+    "kay": "okay",
+    "alright": "all right",
+    "y'know": "you know",
+    "yknow": "you know"
+  }
+}

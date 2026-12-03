@@ -1078,6 +1078,18 @@ class World(unittest.TestCase):
         self.assertNotEqual(hashlib.sha256(a).hexdigest(), hashlib.sha256(b).hexdigest(), 'the picture under the line moves')
         self.assertAlmostEqual(made['seconds_made'], timeline[-1]['start'] + timeline[-1]['dur'], delta=0.1)
 
+    def test_8b_a_credit_over_a_clip_is_gone_by_the_clips_end(self):
+        devices = {'credit': {'event': {'type': 'pill', 'id': {'fill': 'id'}, 'text': {'fill': 'text'}, 'at': {'fill': 'at'},
+                                        'out': {'fill': 'out'}, 'fade_s': 0.25}}}
+        spans = [{'clip': 'a', 'from': 0.0, 'to': 2.9, 'credit': 'Made-up clay practice'}, {'clip': 'b', 'from': 5.0}]
+        (e,) = cut.credits(devices, spans, 4.0, 0)
+        self.assertEqual((e['at'], e['fade_s']), (0.0, 0.25))
+        self.assertLessEqual(e['out'] + e['fade_s'], 2.9 + 1e-6, 'fully gone by 2.9 s, the line\'s tail notwithstanding')
+        self.assertAlmostEqual(e['out'] + e['fade_s'], 2.9, delta=0.001)
+        devices['credit']['event'].pop('fade_s')
+        (e,) = cut.credits(devices, spans, 4.0, 0)
+        self.assertEqual((e['fade_s'], e['out']), (0.2, 2.7), 'the renderer\'s own fade when the device names none')
+
     def test_8a_a_voiced_line_plays_over_several_spans_each_with_its_own_sound_and_credit(self):
         req = self.moving('then', {'clip': 'take-one', 'from': 3.0, 'to': 4.0, 'credit': 'Made-up footage, credited',
                                    'then': [{'clip': 'take-one', 'from': 8.0, 'own_sound': 'replace'}]})
@@ -1098,7 +1110,9 @@ class World(unittest.TestCase):
         spec = json.loads(Path(made['spec']).read_text())
         credit = [e for e in spec['events'] if str(e.get('id', '')).endswith('credit0')]
         self.assertEqual(len(credit), 1, spec['events'])
-        self.assertAlmostEqual(credit[0]['out'] - credit[0]['at'], 1.0, delta=0.01)
+        self.assertAlmostEqual(credit[0]['out'] + credit[0]['fade_s'] - credit[0]['at'], 1.0, delta=0.01,
+                               msg='the credit is fully gone (out plus its fade) by its clip\'s end, never into the next clip')
+        self.assertEqual(credit[0]['fade_s'], 0.2, 'the renderer\'s pill fade, written on the event')
         self.assertEqual(credit[0]['text'], 'Made-up footage, credited')
         req = self.moving('then-bad', {'clip': 'take-one', 'from': 3.0, 'then': [{'clip': 'take-one', 'from': 8.0}]})
         code, out = run_tool('timeline', req, 'over-fixture')
@@ -1173,6 +1187,143 @@ class World(unittest.TestCase):
         code, out = run_tool('lay-out', req, 'chain-fixture')
         self.assertEqual(code, 1)
         self.assertIn("devices has no 'recorded'", out['error'])
+
+
+MEASURE = HERE.parents[1] / 'check-a-rendered-video' / 'do-work'
+BURST_TIMER = FIX / 'burst_word_timer.py'
+PAIR_RATE = 48000
+# the made-up words of the pairing world: in each recording a word every 0.44 s, its sound 0.32 s long, a sentence of four words
+# then 0.7 s of room; the word lists end each word 0.10 s before its sound, as whisper does (Dec 2 2026)
+PAIR_WORDS = ['one', 'two', 'three', 'four.', 'five', 'six', 'seven', 'eight.']
+HEARD_EARLY_S = 0.10
+
+
+def pair_words():
+    out, t = [], 0.4
+    for n, text in enumerate(PAIR_WORDS):
+        out.append({'text': text, 'start': round(t, 3), 'sound_end': round(t + 0.32, 3), 'end': round(t + 0.32 - HEARD_EARLY_S, 3)})
+        t += 0.44 + (0.7 if text.endswith('.') else 0)
+    return out
+
+
+def pair_sound(path, hz, room_db):
+    """a 16-bit mono wav: a tone over each word's sound, room noise at room_db between"""
+    import random
+    import wave
+    rng, words = random.Random(hz), pair_words()
+    with wave.open(str(path), 'wb') as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(PAIR_RATE)
+        frames = bytearray()
+        for i in range(int(5.0 * PAIR_RATE)):
+            t = i / PAIR_RATE
+            x = 10 ** (room_db / 20) * rng.gauss(0, 1)
+            if any(x0['start'] <= t < x0['sound_end'] for x0 in words):
+                x += 0.2 * math.sin(2 * math.pi * hz * t)
+            frames += int(max(-1, min(1, x)) * 32767).to_bytes(2, 'little', signed=True)
+        w.writeframes(bytes(frames))
+
+
+def pair_world(root, room_db):
+    """recordings whose words are bursts of tone with room between, their word lists ended early as whisper's are, and one plan of
+    three spans (two pictured takes, one sound-only memo) with a join between each"""
+    root = Path(root)
+    media_dir, words_dir, plans_dir, voice = root / 'media', root / 'words', root / 'plans', root / 'voice'
+    for d in (media_dir, words_dir, plans_dir, voice):
+        d.mkdir(parents=True, exist_ok=True)
+    identities, said = {}, [{'text': w['text'], 'start': w['start'], 'end': w['end']} for w in pair_words()]
+    for name, hz, pictured in (('take-one', 300, True), ('take-two', 500, True), ('memo', 400, False)):
+        wav = media_dir / f'{name}.wav'
+        pair_sound(wav, hz, room_db)
+        path = wav
+        if pictured:
+            path = media_dir / f'{name}.mp4'
+            subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=24000/1001:duration=5', '-i', str(wav),
+                            '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '256k', '-shortest', str(path)], check=True)
+        identities[name] = '1f:' + hashlib.sha256(('pair-' + name).encode()).hexdigest()
+        (words_dir / f'{name}.words.json').write_text(json.dumps({'source': identities[name], 'words': said}))
+    (media_dir / 'identities.json').write_text(json.dumps({identities[n]: str(media_dir / (n + ('.mp4' if n != 'memo' else '.wav'))) for n in identities}))
+    w = pair_words()
+    spans = [('opening', 'take-one', 0, 3), ('reply', 'take-two', 4, 7), ('reply', 'memo', 0, 3)]
+    plan = {'slug': 'pair-fixture', 'id': 'P1', 'title': 'A made-up pair', 'format': {'option': 'chain', 'medium': 'film'},
+            'segments': [{'kind': kind, 'clip': clip, 'from': w[a]['start'], 'to': w[b]['end'], 'text': ' '.join(x['text'] for x in w[a:b + 1])}
+                         for kind, clip, a, b in spans]}
+    (plans_dir / 'pair-fixture.json').write_text(json.dumps(plan))
+    texts = [x['text'] for _, _, a, b in spans for x in w[a:b + 1]]
+    (root / 'texts.json').write_text(json.dumps(texts))
+    return {'root': root, 'plans': plans_dir, 'voice': voice, 'words': words_dir, 'media': media_dir}
+
+
+class CutterAndMeasure(unittest.TestCase):
+    """the cutter and the measure step tested as a pair: the measure, with the person's rows, reads the cutter's own cut, so the two
+    can never drift apart again (Dec 2 2026: the cutter placed joins and caption starts from whisper's edges while the measure heard
+    the cut's sound)"""
+    ROWS = {'loudness': {'silence_below_db': -50, 'max_silence_s': 1.5}, 'piece': {'breath': {'min_value': '0.3'}}}
+    CHECKS = [{'id': 'breath', 'measure': 'breath_s', 'at_least': {'row': 'piece.breath.min_value'}},
+              {'id': 'captions', 'measure': 'caption_sync', 'at_most': 0},
+              {'id': 'silence', 'measure': 'longest_silence_s', 'below_db': {'row': 'loudness.silence_below_db'}, 'at_most': {'row': 'loudness.max_silence_s'}},
+              {'id': 'words', 'measure': 'words_vs_script', 'at_most': 0}]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        sys.path.insert(0, str(MEASURE))
+        import measure_a_cut
+        cls.measure_a_cut = measure_a_cut
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def built_and_measured(self, name, edges, room_db=-62):
+        """(the build's result, the measure's result by check id) for one build of the pair world"""
+        root = Path(self.tmp.name) / name
+        world = pair_world(root, room_db)
+        req = request(world)
+        req['folders'] = {'work': str(root / 'work'), 'seen': str(root / 'seen'), 'specs': str(root / 'specs'), 'holds_log': str(root / 'seen' / 'holds.json')}
+        (root / 'work').mkdir(parents=True, exist_ok=True)
+        req['rules'] = {'edges': edges, 'audio': {'piece_lufs': -16}}
+        os.environ['FAKE_RENDERER_SILENT'] = '1'  # the stand-in renderer's clicks are not the cut's sound
+        try:
+            code, out = run_tool('build', req, 'pair-fixture')
+        finally:
+            os.environ.pop('FAKE_RENDERER_SILENT', None)
+        self.assertEqual(code, 0, out)
+        made = out['result']
+        mc = self.measure_a_cut
+        saved, os.environ['BURST_TEXTS'] = mc.WORDTIME, str(root / 'texts.json')
+        mc.WORDTIME = BURST_TIMER
+        try:
+            work = root / 'measure'
+            work.mkdir()
+            result = mc.run({'cut': made['cut'], 'timeline': made['timeline'], 'spec': made['spec'], 'rows': self.ROWS, 'checks': self.CHECKS,
+                             'word_timer': {'sound_floor_db': {'row': 'loudness.silence_below_db'}}}, work)
+        finally:
+            mc.WORDTIME = saved
+        return made, {c['id']: c for c in result['checks']}, json.loads(Path(made['timeline']).read_text())
+
+    def test_the_cutters_own_cut_passes_the_measure_with_the_same_rows(self):
+        for room_db in (-62, -47):  # a quiet room, and a take whose room sits about 30 dB under its words
+            made, got, _ = self.built_and_measured(f'pair{-room_db}', {'breath_s': 0.3, 'sound_floor_db': -50}, room_db)
+            for check in ('breath', 'captions', 'silence', 'words'):
+                self.assertIs(got[check]['passed'], True, f'room {room_db} dB: {check} {got[check]}')
+
+    def test_breath_below_the_row_fails_the_measure_on_breath_alone_at_the_join(self):
+        made, got, timeline = self.built_and_measured('pair-low', {'breath_s': 0.1, 'sound_floor_db': -50})
+        failed = sorted(k for k, c in got.items() if c['passed'] is False)
+        self.assertEqual(failed, ['breath'], {k: (c.get('value'), c.get('not_run')) for k, c in got.items()})
+        joins = [s['start'] for s in timeline[1:]]
+        where = got['breath']['where'][0]
+        self.assertTrue(any(where['start_s'] - 0.05 <= j <= where['end_s'] + 0.05 for j in joins), (where, joins))
+
+    def test_whisper_edges_instead_of_sound_edges_fail_the_measure_on_breath_at_the_join(self):
+        made, got, timeline = self.built_and_measured('pair-whisper', {'breath_s': 0.3})
+        self.assertIs(got['breath']['passed'], False, got['breath'])
+        joins = [s['start'] for s in timeline[1:]]
+        where = got['breath']['where'][0]
+        self.assertTrue(any(where['start_s'] - 0.05 <= j <= where['end_s'] + 0.05 for j in joins), (where, joins))
+
 
 if __name__ == '__main__':
     unittest.main()

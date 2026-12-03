@@ -52,8 +52,8 @@ Measures (the field each reads):
                        where the longest is
   (every failed check carries where: [{what, start_s, end_s}], the places its measure found, else the whole cut)
   words_vs_script      word edit distance between the script and the words heard (lists missing and extra words), both rewritten
-                       by spoken_forms first (gonna = going to), then every written number as it is said (1 = one, 1st =
-                       first, 3.5 = three point five, 50% = fifty percent); detail.at holds each difference's time; per_word: true compares the distance divided by the script's word
+                       by spoken_forms first (gonna = going to), then every number as digits on both sides (one = 1, first
+                       = 1st = 1, twenty twenty six = two thousand twenty six = 2026, three point five = 3.5); detail.at holds each difference's time; per_word: true compares the distance divided by the script's word
                        count. The words are heard by the word timer's model (default whisper large-v3-turbo, the model the
                        source recordings are timed with), named in detail.model
   overlay_seconds      the shortest time an overlay is up: an event's out - at, or for an event with times and group
@@ -124,6 +124,9 @@ TOOLS = HERE.parents[1]
 STREAM = TOOLS / 'live-namespace' / 'do-work' / 'files-stream.mjs'
 WORDTIME = TOOLS / 'audio-transcription' / 'do-work' / 'wordtime.py'
 PICTURES = TOOLS / 'media-composition' / 'do-work' / 'match-shots.mjs'
+QUIET = TOOLS / 'audio-transcription' / 'do-work' / 'room_and_quiet.py'
+sys.path.insert(0, str(QUIET.parent))
+import room_and_quiet  # noqa: E402  (what counts as quiet: one definition, the cutter's joins call it too)
 IDENTITY = re.compile(r'^1f:[0-9a-f]{64}$')
 DEFAULT_MODEL = 'mlx-community/whisper-large-v3-turbo'
 RELATIONS = ('at_least', 'at_most', 'equals', 'one_of', 'within')
@@ -369,50 +372,84 @@ class Cut:
 ONES = ('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen '
         'eighteen nineteen').split()
 TENS = 'twenty thirty forty fifty sixty seventy eighty ninety'.split()
-ORDINAL = {'one': 'first', 'two': 'second', 'three': 'third', 'five': 'fifth', 'eight': 'eighth', 'nine': 'ninth', 'twelve': 'twelfth'}
+SCALES = {'thousand': 10 ** 3, 'million': 10 ** 6, 'billion': 10 ** 9}
+ORDINALS = {'first': 1, 'second': 2, 'third': 3, 'fourth': 4, 'fifth': 5, 'sixth': 6, 'seventh': 7, 'eighth': 8, 'ninth': 9, 'tenth': 10,
+            'eleventh': 11, 'twelfth': 12, 'thirteenth': 13, 'fourteenth': 14, 'fifteenth': 15, 'sixteenth': 16, 'seventeenth': 17,
+            'eighteenth': 18, 'nineteenth': 19, 'twentieth': 20, 'thirtieth': 30, 'fortieth': 40, 'fiftieth': 50, 'sixtieth': 60,
+            'seventieth': 70, 'eightieth': 80, 'ninetieth': 90, 'hundredth': 100, 'thousandth': 1000}
+NUMBER = {**{w: n for n, w in enumerate(ONES)}, **{w: 20 + 10 * n for n, w in enumerate(TENS)}, **ORDINALS}
 
 
-def said_number(n):
-    """a whole number as it is said: 1 one, 21 twenty one, 305 three hundred five, 1999 one thousand nine hundred ninety nine"""
-    if n < 20:
-        return ONES[n]
-    if n < 100:
-        return TENS[n // 10 - 2] + ('' if n % 10 == 0 else ' ' + ONES[n % 10])
-    for size, name in ((10 ** 9, 'billion'), (10 ** 6, 'million'), (1000, 'thousand'), (100, 'hundred')):
-        if n >= size:
-            return said_number(n // size) + ' ' + name + ('' if n % size == 0 else ' ' + said_number(n % size))
+def digits_written(t):
+    """written numbers in t as plain digit words: 1,000 1000; 3.5 3 point 5; 50% 50 percent; $20 20 dollars; 1st 1"""
+    t = re.sub(r'(?<=\d),(?=\d{3}\b)', '', t)
+    t = re.sub(r'(\d)\.(\d+)', lambda m: m.group(1) + ' point ' + ' '.join(m.group(2)), t)
+    t = re.sub(r'(?<![a-z0-9])(\d+)(st|nd|rd|th)(?![a-z0-9])', r'\1', t)
+    t = re.sub(r'(\d)\s*%', r'\1 percent', t)
+    return re.sub(r'\$\s*(\d+)', r'\1 dollars', t)
 
 
-def said_ordinal(n):
-    words = said_number(n).split()
-    last = words[-1]
-    words[-1] = ORDINAL.get(last) or (last[:-1] + 'ieth' if last.endswith('y') else last + 'th')
-    return ' '.join(words)
+def one_number(words, i):
+    """(value, next index) of the number said from words[i] (two thousand twenty six, three hundred and five), as far as it
+    reads as one number, or (None, i)"""
+    total, cur, last, j = 0, 0, None, i
+    while j < len(words):
+        w = words[j]
+        if w == 'and' and last in ('hundred', 'scale') and j + 1 < len(words) and words[j + 1] in NUMBER:
+            j += 1
+            continue
+        if w in NUMBER:
+            n = NUMBER[w]
+            kind = 'unit' if n < 10 else 'teen' if n < 20 else 'tens' if n < 100 else 'scale'
+            if n >= 100:  # hundredth, thousandth
+                cur, last, j = (cur or 1) * n, 'scale', j + 1
+                break
+            if (kind == 'unit' and last not in (None, 'tens', 'hundred', 'scale')) or (kind in ('teen', 'tens') and last not in (None, 'hundred', 'scale')):
+                break
+            cur, last = cur + n, kind
+        elif w == 'hundred' and last in ('unit', 'teen', 'tens') and cur < 100:
+            cur, last = cur * 100, 'hundred'
+        elif w in SCALES and last is not None and last != 'scale':
+            total, cur, last = total + (cur or 1) * SCALES[w], 0, 'scale'
+        else:
+            break
+        j += 1
+        if words[j - 1] in ORDINALS:
+            break
+    return (None, i) if last is None else (total + cur, j)
 
 
-def numbers_said(t):
-    """every written number in t as the words it is said with, so "part 1" and "part one" are the same words (Dec 2 2026: the
-    script's "part one" against the timer's "1" counted as a lost word): 1,000 / 3.5 / 50% / 1st / $20"""
-    def one(m):
-        cur, whole, frac, suffix, pct = m.group(1), m.group(2).replace(',', ''), m.group(3), m.group(4), m.group(5)
-        if len(whole) > 12:
-            return m.group(0)
-        out = said_ordinal(int(whole)) if suffix else said_number(int(whole))
-        if frac:
-            out += ' point ' + ' '.join(ONES[int(d)] for d in frac)
-        if pct:
-            out += ' percent'
-        if cur:
-            out += ' dollars'
-        return ' ' + out + ' '
-    return re.sub(r"(\$)?(?<![a-z0-9.])(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(st|nd|rd|th)?(%)?(?![a-z0-9])", one, t)
+def digits_said(words):
+    """the words with every number said in words made its digits (part one: part 1; twenty twenty six and two thousand twenty six:
+    2026; nineteen oh five: 1905), so a script and the words heard compare numbers by one rule whichever way either writes them"""
+    out, i = [], 0
+    while i < len(words):
+        v, j = one_number(words, i)
+        if v is None:
+            out.append(words[i])
+            i += 1
+            continue
+        # a year said in two halves: twenty twenty six, nineteen ninety nine, twenty twenty, nineteen oh five
+        if 10 <= v <= 99 and j - i <= 2:
+            if j + 1 < len(words) and words[j] == 'oh' and words[j + 1] in ONES[1:10]:
+                out.append(str(v * 100 + NUMBER[words[j + 1]]))
+                i = j + 2
+                continue
+            w, k = one_number(words, j)
+            if w is not None and 10 <= w <= 99 and k - j <= 2:
+                out.append(str(v * 100 + w))
+                i = k
+                continue
+        out.append(str(v))
+        i = j
+    return out
 
 
 def norm_words(text, spoken):
     t = ' ' + ' '.join(text.lower().replace('’', "'").split()) + ' '
     for written, said in sorted(spoken.items(), key=lambda x: -len(x[0])):
         t = re.sub(rf'(?<![a-z0-9]){re.escape(" ".join(written.lower().split()))}(?![a-z0-9])', said.lower(), t)
-    return re.sub(r"[^a-z0-9' ]+", ' ', numbers_said(t).replace('-', ' ')).split()
+    return digits_said(re.sub(r"[^a-z0-9' ]+", ' ', digits_written(t).replace('-', ' ')).split())
 
 
 def word_diff(want, heard, spots=None):
@@ -470,51 +507,16 @@ def overlay_spans(events, types, follows=None):
 
 
 def room_tone(cut, c):
-    """(threshold dBFS, detail): the cut's own room tone, a low percentile of its 10 ms levels outside the words heard, plus a margin"""
+    """(threshold dBFS, detail): the cut's own room tone, a percentile of its 10 ms levels outside the words heard, plus a margin
+    (room_and_quiet.room_line, the line the cutter's joins are held by too)"""
     rt = c.get('room_tone') or {}
     levels = cut.levels()
     try:
         words = cut.words()
     except Refused:
         words = []
-    if words:
-        spans = [(w['start'] - 0.03, w['end'] + 0.03) for w in words]
-        pool = [db for t, db in levels if not any(a <= t + LEVEL_FRAME_S / 2 <= b for a, b in spans)]
-    else:
-        pool = []
-    pct = rt.get('percentile', 50) if pool else rt.get('percentile_without_words', 10)
-    source = 'levels outside the words heard' if pool else 'every level (no words heard)'
-    pool = sorted(pool or [db for _, db in levels])
-    tone = pool[min(len(pool) - 1, int(round(pct / 100 * (len(pool) - 1))))]
-    margin = rt.get('margin_db', 6)
-    return round(tone + margin, 1), {'room_tone_db': round(tone, 1), 'percentile': pct, 'margin_db': margin, 'from': source, 'frames': len(pool)}
-
-
-def smoothed(levels, seconds):
-    """the 10 ms levels averaged (as power) over a window of `seconds` centred on each frame, so a room's own flicker does not
-    break a pause into pieces"""
-    k = max(0, int(round(seconds / LEVEL_FRAME_S)) // 2)
-    power = [10 ** (db / 10) for _, db in levels]
-    out = []
-    for i, (t, _) in enumerate(levels):
-        window = power[max(0, i - k): i + k + 1]
-        out.append((t, 10 * math.log10(max(sum(window) / len(window), 1e-12))))
-    return out
-
-
-def quiet_runs(levels, below_db, min_s):
-    """[(start, seconds)] of the runs of 10 ms levels under below_db, each at least min_s long"""
-    runs, start, last = [], None, None
-    for t, db in levels:
-        if db < below_db:
-            start = t if start is None else start
-            last = t
-        elif start is not None:
-            runs.append((start, last + LEVEL_FRAME_S - start))
-            start = None
-    if start is not None:
-        runs.append((start, last + LEVEL_FRAME_S - start))
-    return [(round(a, 3), round(d, 3)) for a, d in runs if d >= min_s - 1e-9]
+    return room_and_quiet.room_line([db for _, db in levels], LEVEL_FRAME_S, [(w['start'], w['end']) for w in words], levels[0][0],
+                                    rt.get('percentile', 50), rt.get('margin_db', 6), 0.03, rt.get('percentile_without_words', 10))
 
 
 def follows_speech(e):
@@ -712,18 +714,13 @@ def measure(c, cut, ctx):
         reach = c.get('reach_s', 0.25)
         below, tone = room_tone(cut, c)
         tone['smooth_s'] = c.get('smooth_s', 0.05)
-        # the average blurs each edge of a pause by half its window: give that back to every run found
-        half = (int(round(tone['smooth_s'] / LEVEL_FRAME_S)) // 2) * LEVEL_FRAME_S
-        end = cut.levels()[-1][0] + LEVEL_FRAME_S
-        runs = [(round(max(0.0, a - half), 3), round(min(end, a + d + half) - max(0.0, a - half), 3))
-                for a, d in quiet_runs(smoothed(cut.levels(), tone['smooth_s']), below, c.get('min_s', 0.01))]
+        lv = cut.levels()
+        # the average blurs each edge of a pause by half its window: quiet_runs gives that back to every run found
+        runs = room_and_quiet.quiet_runs([db for _, db in lv], LEVEL_FRAME_S, below, c.get('min_s', 0.01), tone['smooth_s'], lv[0][0])
         gaps = []
         for i, s in enumerate(tl[1:], 1):
-            at = s['start']
-            near = [(a, d) for a, d in runs if a <= at + reach and a + d >= at - reach]
-            holding = [r for r in near if r[0] <= at <= r[0] + r[1]]
-            best = max(holding or near, key=lambda r: r[1], default=None)
-            gaps.append([s.get('seg', i), round(best[1], 3) if best else 0.0, [round(best[0], 3), round(best[0] + best[1], 3)] if best else None])
+            value, where = room_and_quiet.join_quiet(runs, s['start'], reach)
+            gaps.append([s.get('seg', i), value, where])
         return (min(g[1] for g in gaps) if gaps else None), {
             'gaps': gaps, 'by': 'sound', 'below_db': below, 'room_tone': tone, 'reach_s': reach,
             'how': 'at each join, the longest run of the cut\'s sound under its room tone plus margin that holds the join (else the longest within reach_s of it)'}
@@ -956,7 +953,7 @@ def check_pins(req):
     if not isinstance(checks, list) or not checks:
         raise Refused('the request needs checks: [{id, measure, <relation>: limit}]')
     rows = req.get('rows') or {}
-    code, timer_code = Path(__file__).read_bytes(), WORDTIME.read_bytes() if WORDTIME.is_file() else b''
+    code, timer_code = Path(__file__).read_bytes() + QUIET.read_bytes(), WORDTIME.read_bytes() if WORDTIME.is_file() else b''
     pins = {}
     for raw in checks:
         if not isinstance(raw, dict) or not raw.get('id'):

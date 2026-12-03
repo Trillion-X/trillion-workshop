@@ -61,6 +61,7 @@ DEFAULT_RULES = HERE.parent / 'read-data' / 'cut-rules.json'
 # measure step times the made cut with it; the cutter sets the edges of the words it cuts and captions with the same functions
 sys.path.insert(0, str(HERE.parents[1] / 'audio-transcription' / 'do-work'))
 import wordtime  # noqa: E402
+import room_and_quiet  # noqa: E402  (what counts as quiet: the measure step's breath check calls the same functions)
 
 
 def rules_of(req, frame=None):
@@ -136,7 +137,7 @@ class Plan:
         self.slug = self.plan['slug']
         self.rows = pieces_of(self.plan, req['pieces'])
         self.folder = self.file.with_suffix('')
-        self._words, self._heard, self._grades = {}, {}, False
+        self._words, self._heard, self._grades, self._sound = {}, {}, False, {}
 
     def _clips(self):
         return self.req.get('clips') or {}
@@ -183,15 +184,37 @@ class Plan:
 
     def heard_words(self, s, rules, source, purpose):
         """the clip's words with the edges of those around span s set from the sound the cut plays for it (its graded file, or the
-        source for an as-is span), by wordtime.sound_bounds, the function the measure step's word timer uses: for captions at
-        edges.sound_floor_db as the cut will be heard (the span is brought to the piece level, so the floor is moved by that gain);
-        for breath at the lower of that and the span's own room plus 6 dB, the measure's breath line, so a join the cutter counts
-        as quiet is quiet to the measure too (Dec 2 2026: whisper's edges made joins the cutter thought were 0.3 s measure
+        source for an as-is span), by wordtime.sound_bounds, the function the measure step's word timer uses: over wordtime.edge_line: edges.sound_floor_db as the cut will be heard (the span is brought to the piece level, so the floor
+        is moved by that gain), raised to the span's own room tone plus 6 dB where its room is louder (the joins themselves are
+        read by join_breath, as the measure reads them) (Dec 2 2026: whisper's edges made joins the cutter thought were 0.3 s measure
         0.21-0.27 s, and caption groups land up to 0.3 s off their words)"""
         key = (span_key(s), purpose)
         if key in self._heard:
             return self._heard[key]
         words = self.clip_words(s['clip'])
+        e = rules['edges']
+        snd = self.span_sound(s, rules, source)
+        a, levels, step, gain = snd['a'], snd['l5'], snd['s5'], snd['gain']
+        floor = e['sound_floor_db'] - gain
+        end = a + len(levels) * step
+        inside = [i for i, w in enumerate(words) if w['start'] >= a and w['end'] <= end]
+        # one edge line for every purpose, the word timer's: the floor, raised to the span's own room line where its room is louder
+        line, _ = wordtime.edge_line(levels, step, [words[i] for i in inside], floor, offset=a)
+        edged = wordtime.sound_bounds([words[i] for i in inside], levels, step, line, offset=a)
+        out = list(words)
+        for i, w in zip(inside, edged):
+            out[i] = w
+        for want in ('captions', 'breath'):
+            self._heard[(span_key(s), want)] = out
+        return self._heard[key]
+
+    def span_sound(self, s, rules, source):
+        """the sound the cut plays for span s around it (from - handle - 0.5 s to to + handle + 0.5 s), read once: {a: its first
+        source second, l5/s5: 5 ms levels (the word timer's), l10/s10: 10 ms levels (the measure step's), gain: the dB that brings it
+        to the piece level}"""
+        k = span_key(s)
+        if k in self._sound:
+            return self._sound[k]
         e, au = rules['edges'], rules['audio']
         audio, first = self.span_audio(s, self.grades(), source)
         a = max(first, s['from'] - e['handle_s'] - 0.5)
@@ -201,27 +224,14 @@ class Plan:
             r = subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-ss', f'{a - first:.3f}', '-t', f'{b - a:.3f}', '-i', str(audio),
                                 '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', str(wav)], capture_output=True, text=True)
             if r.returncode or not wav.is_file():
-                raise Refused(f'{self.slug}: the sound of span {span_key(s)} could not be read to set its word edges: {r.stderr.strip()[-300:]}')
-            levels, step = wordtime.levels_of(str(wav), wordtime.LEVEL_WINDOW_S)
+                raise Refused(f'{self.slug}: the sound of span {k} could not be read to set its word edges: {r.stderr.strip()[-300:]}')
+            l5, s5 = wordtime.levels_of(str(wav), wordtime.LEVEL_WINDOW_S)
+            l10, s10 = wordtime.levels_of(str(wav), 0.01)
             lufs = media_lufs(str(wav))
         lo, hi = au['piece_gain_db']
         gain = min(hi, max(lo, au['piece_lufs'] - lufs)) if lufs is not None else 0.0
-        floor = e['sound_floor_db'] - gain
-        end = a + len(levels) * step
-        inside = [i for i, w in enumerate(words) if w['start'] >= a and w['end'] <= end]
-        for want in ('captions', 'breath'):
-            line = floor
-            if want == 'breath':
-                said = [(words[i]['start'] - 0.03, words[i]['end'] + 0.03) for i in inside]
-                room = sorted(v for n, v in enumerate(levels) if not any(x <= a + n * step <= y for x, y in said))
-                if room:
-                    line = min(floor, room[len(room) // 2] + 6)
-            edged = wordtime.sound_bounds([words[i] for i in inside], levels, step, line, offset=a)
-            out = list(words)
-            for i, w in zip(inside, edged):
-                out[i] = w
-            self._heard[(span_key(s), want)] = out
-        return self._heard[key]
+        self._sound[k] = {'a': a, 'l5': l5, 's5': s5, 'l10': l10, 's10': s10, 'gain': gain}
+        return self._sound[k]
 
     def span_audio(self, s, grades, source):
         """(file, its first source second) the span's sound is read from: the source for an as-is grade, else the row's graded file
@@ -400,9 +410,20 @@ def breath_pauses(p, segs, piece, edge, rules, srcs=None):
     e, fr = rules['edges'], media.frame_s(rules)
     breath = e.get('breath_s') or 0
     out = {}
+    by_sound = bool(srcs) and e.get('sound_floor_db') is not None and hasattr(p, 'span_sound')
     for i in range(1, len(segs)):
         a, b = segs[i - 1], segs[i]
         if not breath or piece[i - 1] not in ('clip', 'voiced_line'):
+            continue
+        if by_sound and 'clip' in (piece[i - 1], piece[i]):
+            # the join as the measure step will read it: the cut's sound around it, quiet under the room tone plus 6 dB on 50 ms
+            # smoothed 10 ms levels (room_and_quiet, the functions the measure calls), the pause grown a frame at a time until the
+            # run holding the join is breath_s and a frame
+            n = 0
+            while join_breath(p, segs, piece, edge, rules, srcs, i, n * fr) < breath + fr and n * fr <= breath + 2 * fr:
+                n += 1
+            if n:
+                out[i] = n
             continue
         if piece[i - 1] == 'voiced_line':
             gap = rules['voiced_line']['room_after_s']
@@ -421,6 +442,59 @@ def breath_pauses(p, segs, piece, edge, rules, srcs=None):
         if gap < breath + fr:
             out[i] = math.ceil(round((breath + fr - gap) / fr, 6))
     return out
+
+
+def join_breath(p, segs, piece, edge, rules, srcs, i, pause_s):
+    """the breath the measure step will read at the join before segment i with pause_s of silence before it: the cut's sound
+    around the join (the earlier span's to its sound tail, the pause, the next span from its sound head; a voiced line's room_after_s
+    as silence after sound, a voiced line ahead as sound), each span at the piece level, read by room_and_quiet as the measure
+    reads it: the room line from the spans' levels outside their words, the quiet runs on 50 ms smoothed levels, the run holding
+    the join (else the longest within 0.25 s)"""
+    st, j = 0.01, 0.0  # the measure's frame; the join (segment i's start) at 0
+    reach = 1.6
+    grid = [0.0] * int(round(2 * reach / st))  # power, from -reach
+    room_levels, room_heard, at0 = [], [], 0.0
+
+    def lay(levels, step, src0, cut_of, lo, hi):
+        for n, db in enumerate(levels):
+            x = src0 + n * step
+            if lo <= x < hi:
+                k = int(round((cut_of(x) + reach) / st))
+                if 0 <= k < len(grid):
+                    grid[k] += 10 ** (db / 10)
+
+    def own_room(snd, sg):
+        nonlocal at0
+        lv = [db + snd['gain'] for db in snd['l10']]
+        words = [w for w in p.heard_words(sg, rules, srcs[sg['clip']], 'captions') if snd['a'] <= w['start'] and w['end'] <= snd['a'] + len(lv) * st]
+        room_heard.extend((at0 + w['start'] - snd['a'], at0 + w['end'] - snd['a']) for w in words)
+        room_levels.extend(lv)
+        at0 += len(lv) * st
+
+    a, b = segs[i - 1], segs[i]
+    if piece[i - 1] == 'clip':
+        ah, at, vh, vt = edge[i - 1]
+        snd = p.span_sound(a, rules, srcs[a['clip']])
+        own_room(snd, a)
+        lay([db + snd['gain'] for db in snd['l10']], st, snd['a'], lambda x: x - (a['to'] + vt) - pause_s, a['to'] - reach, a['to'] + at)
+    else:
+        room_after = rules['voiced_line']['room_after_s']
+        for k in range(len(grid)):
+            if -reach + k * st < -pause_s - room_after:
+                grid[k] += 1.0  # the line's own sound, before its room
+    if piece[i] == 'clip':
+        ah, at, vh, vt = edge[i]
+        snd = p.span_sound(b, rules, srcs[b['clip']])
+        own_room(snd, b)
+        lay([db + snd['gain'] for db in snd['l10']], st, snd['a'], lambda x: x - (b['from'] - vh), b['from'] - ah, b['from'] + reach)
+    else:
+        for k in range(len(grid)):
+            if -reach + k * st >= 0:
+                grid[k] += 1.0
+    levels = [10 * math.log10(v) if v > 1e-12 else -120.0 for v in grid]
+    line, _ = room_and_quiet.room_line(room_levels, st, room_heard)
+    runs = room_and_quiet.quiet_runs(levels, st, line, 0.01, 0.05, -reach)
+    return room_and_quiet.join_quiet(runs, j, 0.25)[0]
 
 
 def span_over(p, i, o, rule, line, srcs, fr):
@@ -1074,16 +1148,26 @@ def people_in(req, still):
     return faces.people(pr, [still]) if pr and still else {'heads': [], 'legs': []}
 
 
+CREDIT_FADE_S = 0.2  # the overlay renderer's fade for a pill when the event names none
+
+
 def credits(devices, spans, dur, i):
     """the on-screen credit of each span over which a voiced line plays that names one (credit: its words), drawn from the devices'
-    credit event for exactly that span's seconds (third-party footage shown under a grant that asks for a credit)"""
+    credit event over that span's seconds (third-party footage shown under a grant that asks for a credit). A credit is seen only
+    over its own clip: the renderer keeps an event fading for fade_s after its out, so out is the clip's end less the fade (its
+    fade_s written on the event, the renderer's 0.2 when the device names none), and the voiced line's tail never carries it into
+    the next clip"""
     out, at = [], 0.0
     for k, (o, secs) in enumerate(zip(spans, span_seconds(spans, dur))):
         if o.get('credit'):
             if 'credit' not in devices:
                 raise Refused(f"segment {i}: a span over {o['clip']} names a credit, and the devices hold no credit event to draw it")
-            out.append(graphics.with_why(fill(devices['credit']['event'], {'id': f'credit{k}', 'text': o['credit'], 'at': round(at, 3), 'out': round(at + secs, 3)}),
-                                         devices['credit']['event'].get('why'), devices['credit'].get('why'), o.get('why')))
+            e = graphics.with_why(fill(devices['credit']['event'], {'id': f'credit{k}', 'text': o['credit'], 'at': round(at, 3), 'out': round(at + secs, 3)}),
+                                  devices['credit']['event'].get('why'), devices['credit'].get('why'), o.get('why'))
+            fade = min(float(e.get('fade_s', CREDIT_FADE_S)), secs / 2)
+            e['fade_s'] = round(fade, 3)
+            e['out'] = round(max(e['at'], at + secs - fade), 3)
+            out.append(e)
         at += secs
     return out
 

@@ -25,7 +25,9 @@ The request:
              and dip_reach_s (0.15: a dip between two words that run together has the level rise this much on both sides within
              this time), step_s (0.005)
 
-A tic is a run of span words equal to a tic phrase (lower case, ',' '.' '!' dropped, '?' kept) that closes a clause: the word before
+A tic is a run of span words equal to a tic phrase, both matched as tokens: lower case, punctuation dropped ("okay?" = "Okay."),
+and each spelling made one by spellings (read-data/tic-spellings.json: ok = okay, y'know = you know; a request's spellings, a
+dict or {"row": ...}, replace it), so a row lists a tic once. It must close a clause: the word before
 it ends with , . ? ! or ; and the tic is the span's last words, or the word after it starts a new sentence (a capital), or the tic
 ends with its own , . ? ! ("the pole, okay, because").
 For each, the level map is read from the word before it to the word after it (or 0.6 s past the tic when it ends the span), in 5 ms
@@ -70,8 +72,13 @@ def from_rows(value, rows):
     return value
 
 
-def token(word):
-    return re.sub(r"[.,!;:\"“”]+", '', word.lower().replace('’', "'")).strip()
+SPELLINGS = json.loads((HERE.parent / 'read-data' / 'tic-spellings.json').read_text())['spellings']
+
+
+def token(word, spellings=None):
+    """a word's tokens as matched: lower case, its punctuation dropped, its spelling made the one a tic list uses (ok = okay)"""
+    t = re.sub(r"[.,!?;:\"“”()]+", '', word.lower().replace('’', "'")).strip().strip("'") or word.lower().strip()
+    return (spellings if spellings is not None else SPELLINGS).get(t, t).split()
 
 
 def levels(path, starts_at, a, b, step):
@@ -131,14 +138,19 @@ def joined(runs):
     return out
 
 
-def find_tics(words, tics):
-    """[(first index, last index)] of the tic phrases in words that end a line"""
-    phrases = [[token(x) for x in t.split()] for t in tics]
+def find_tics(words, tics, spellings=None):
+    """[(first index, last index)] of the tic phrases in words that end a line; a phrase and the words are matched as tokens, case,
+    punctuation and spelling aside (a word may give two tokens: y'know = you know)"""
+    phrases = [sum((token(x, spellings) for x in t.split()), []) for t in tics]
+    toks = [token(w['text'], spellings) for w in words]
     found = []
     for i in range(1, len(words)):
         for p in phrases:
-            j = i + len(p) - 1
-            if j >= len(words) or [token(w['text']) for w in words[i:j + 1]] != p:
+            j, got = i, list(toks[i])
+            while len(got) < len(p) and j + 1 < len(words):
+                j += 1
+                got += toks[j]
+            if got != p:
                 continue
             before = words[i - 1]['text'].strip()
             after = words[j + 1]['text'].strip() if j + 1 < len(words) else ''
@@ -250,6 +262,10 @@ def run(req):
     tics = from_rows(req.get('tics'), rows)
     if not isinstance(tics, list) or not tics or not all(isinstance(t, str) for t in tics):
         raise Refused('the request needs tics: a list of phrases, or {"row": ...} naming one')
+    spellings = from_rows(req['spellings'], rows) if 'spellings' in req else SPELLINGS
+    if not isinstance(spellings, dict):
+        raise Refused('spellings is {spelling: the words it is matched as}, or {"row": ...} naming one')
+    spellings = {k.lower(): v.lower() for k, v in spellings.items()}
     floor = from_rows(req.get('floor_db'), rows)
     if not isinstance(floor, (int, float)):
         raise Refused('the request needs floor_db: a number, or {"row": ...} naming one')
@@ -266,7 +282,7 @@ def run(req):
     for s in spans[key_of]:
         ws = s.get('words') or [w for w in words_of.get(s.get('clip'), {}).get('words', [])
                                 if s.get('from') is not None and s['from'] - 0.05 <= w['start'] < s['to']]
-        hits = find_tics(ws, tics)
+        hits = find_tics(ws, tics, spellings)
         if not hits or 'clip' not in s:
             out_spans.append(s)
             continue

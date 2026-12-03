@@ -172,6 +172,15 @@ class SoundBoundsTests(unittest.TestCase):
         touching = self.bounded([{"text": "a", "start": 0.0, "end": 0.3}, {"text": "b", "start": 0.4, "end": 0.45}])
         self.assertLessEqual(touching[0]["end"], 0.4, "an end stops at the next word's start")
 
+    def test_a_room_louder_than_the_floor_raises_the_edge_line_to_the_room(self):
+        levels, step = [-47.0] * 40 + [-20.0] * 60 + [-47.0] * 40, 0.005  # room at -47 dB, a word from 0.2 s to 0.5 s
+        words = [{"text": "one", "start": 0.15, "end": 0.45}]
+        line, detail = wordtime.edge_line(levels, step, words, -50.0)
+        self.assertEqual((line, detail["room_tone_db"]), (-41.0, -47.0))
+        (w,) = wordtime.sound_bounds(words, levels, step, line)
+        self.assertEqual((w["start"], w["end"]), (0.2, 0.5), "the word is where it rises over the room, not where the room starts")
+        self.assertEqual(wordtime.edge_line([-62.0] * 40 + [-20.0] * 60, step, words, -50.0)[0], -50.0, "a quiet room keeps the floor")
+
 
 if __name__ == "__main__":
     unittest.main()

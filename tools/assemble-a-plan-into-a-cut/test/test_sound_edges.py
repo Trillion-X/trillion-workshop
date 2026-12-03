@@ -26,7 +26,7 @@ HEARD = [{'text': 'one', 'start': 0.5, 'end': 1.0}, {'text': 'two.', 'start': 1.
 SPANS = [{'clip': 'rec', 'from': 0.5, 'to': 1.40}, {'clip': 'rec', 'from': 2.45, 'to': 3.0}]
 
 
-def write(path):
+def write(path, room_db=-62):
     rng = random.Random(5)
     with wave.open(str(path), 'wb') as w:
         w.setnchannels(1)
@@ -36,7 +36,7 @@ def write(path):
         for i in range(int(3.6 * RATE)):
             t = i / RATE
             loud = any(a <= t < b for a, b in SOUND)
-            x = 0.2 * math.sin(2 * math.pi * 220 * t) if loud else 10 ** (-62 / 20) * rng.gauss(0, 1)
+            x = 0.2 * math.sin(2 * math.pi * 220 * t) if loud else 10 ** (room_db / 20) * rng.gauss(0, 1)
             frames += int(max(-1, min(1, x)) * 32767).to_bytes(2, 'little', signed=True)
         w.writeframes(bytes(frames))
 
@@ -44,7 +44,7 @@ def write(path):
 class Plan(cut.Plan):
     def __init__(self):  # noqa: D107 (a plan over one made-up recording, no plan file)
         self.req, self.slug = {}, 'edges'
-        self._words, self._heard, self._grades = {'rec': [dict(w) for w in HEARD]}, {}, None
+        self._words, self._heard, self._grades, self._sound = {'rec': [dict(w) for w in HEARD]}, {}, None, {}
 
 
 def joined_breath(src, rules, srcs, folder):
@@ -81,7 +81,40 @@ def joined_breath(src, rules, srcs, folder):
                    for a0, b0 in SOUND if b0 > lo and a0 < hi]
     m._words = placed
     value, detail = measure_a_cut.measure({'measure': 'breath_s'}, m, {'timeline': [{'seg': 0, 'start': 0.0}, {'seg': 1, 'start': round(joint, 3)}]})
+    detail['cutter_read'] = cut.join_breath(p, SPANS, ['clip', 'clip'], edge, rules, srcs, 1, pause) if rules['edges'].get('sound_floor_db') is not None else None
     return value, detail
+
+
+# a line's last word whose last sound is a quiet hiss ("hips": the voiced "hip" then its "s"), which the word timer leaves out:
+# it ended the word where the voice ended, and a cut at its end clipped the "s" (C2979 at 107-109 s, Dec 2 2026: the cut was heard
+# as "hip." while the source window is heard as "hips")
+HIP, HISS = (0.40, 0.80), (0.80, 1.02)  # an "s" longer than the edge handle (0.15 s)
+HIPS_HEARD = [{'text': 'my', 'start': 0.15, 'end': 0.38}, {'text': 'hips.', 'start': 0.40, 'end': 0.80}]
+
+
+def write_hips(path):
+    rng = random.Random(7)
+    with wave.open(str(path), 'wb') as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        frames = bytearray()
+        for i in range(int(1.6 * RATE)):
+            t = i / RATE
+            if 0.15 <= t < HIP[1]:
+                x = 0.2 * math.sin(2 * math.pi * 180 * t)
+            elif HISS[0] <= t < HISS[1]:
+                x = 10 ** (-32 / 20) * rng.gauss(0, 1)  # the "s": noise, far under the voice, well over the room
+            else:
+                x = 10 ** (-62 / 20) * rng.gauss(0, 1)
+            frames += int(max(-1, min(1, x)) * 32767).to_bytes(2, 'little', signed=True)
+        w.writeframes(bytes(frames))
+
+
+class Hips(cut.Plan):
+    def __init__(self):  # noqa: D107
+        self.req, self.slug = {}, 'hips'
+        self._words, self._heard, self._grades, self._sound = {'rec': [dict(w) for w in HIPS_HEARD]}, {}, None, {}
 
 
 class SoundEdges(unittest.TestCase):
@@ -105,12 +138,34 @@ class SoundEdges(unittest.TestCase):
         d.mkdir()
         value, detail = joined_breath(self.src, rules, {'rec': str(self.src)}, d)
         self.assertGreaterEqual(value, 0.3, detail)
+        self.assertAlmostEqual(detail['cutter_read'], value, delta=0.035, msg='the cutter reads the join as the measure does')
+
+    def test_on_a_noisy_take_the_cutter_reads_the_join_as_the_measure_does(self):
+        # a take whose room sits near -47 dBFS (about 30 dB under its words): over a fixed -50 dB floor the room is all sound, so
+        # only the room tone line says where the quiet is (Dec 2 2026: joins the cutter counted at 0.3 s measured 0.15-0.26 s)
+        noisy = self.folder / 'noisy.wav'
+        write(noisy, room_db=-47)
+        d = self.folder / 'noisy'
+        d.mkdir()
+        value, detail = joined_breath(noisy, self.rules(sound_floor_db=-50), {'rec': str(noisy)}, d)
+        self.assertGreaterEqual(value, 0.3, detail)
+        self.assertAlmostEqual(detail['cutter_read'], value, delta=0.035, msg=f'the cutter read the join as {detail["cutter_read"]}, the measure {value}')
 
     def test_with_the_word_timers_own_edges_the_same_join_measures_short(self):
         d = self.folder / 'whisper'
         d.mkdir()
         value, _ = joined_breath(self.src, self.rules(), {'rec': str(self.src)}, d)
         self.assertLess(value, 0.3, 'the word timer ended "two." 0.22 s before its sound: the cutter thought the join had room')
+
+    def test_a_line_ending_on_a_quiet_s_is_cut_after_the_s(self):
+        src = self.folder / 'hips.wav'
+        write_hips(src)
+        span = {'clip': 'rec', 'from': 0.15, 'to': 0.80}  # the plan's to: the word timer's end of "hips."
+        rules = self.rules(sound_floor_db=-50)
+        tail = cut.free_room(Hips(), span, rules, {'rec': str(src)})[1]
+        self.assertGreaterEqual(span['to'] + tail, HISS[1] - cut.media.frame_s(rules), f'the cut ends at {span["to"] + tail}, before the "s" ends')
+        whisper = cut.free_room(Hips(), span, self.rules(), {'rec': str(src)})[1]
+        self.assertLess(span['to'] + whisper, HISS[1], 'with the word timer\'s edges alone the "s" is cut off (the case this guards)')
 
     def test_a_captions_words_start_within_a_frame_of_their_sound(self):
         rules = self.rules(sound_floor_db=-50)
