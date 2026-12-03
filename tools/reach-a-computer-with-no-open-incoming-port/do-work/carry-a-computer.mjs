@@ -121,14 +121,21 @@ export function credentialFrom(command) {
   });
 }
 
-/** The JSON a command prints on its standard output, or null when it fails or prints something else. */
-function answerOf(spawnImpl, argv) {
+/** The exit status the announcing command ends with when the meeting point gave no answer at all (it could not be reached,
+ *  did not answer in time, or answered 5xx while its engine restarted): the shell command's status 4
+ *  (tools/use-your-tools-from-a-shell/do-work/command.mjs, "could not be reached"); a refusal the meeting point said ends 1.
+ *  A config's `announce.unanswered_exit` overrides it. */
+const UNANSWERED_EXIT = 4;
+
+/** What an announcement heard: `answer`, the JSON the command printed (null when it failed or printed something else), and
+ *  `exit`, its exit status (null when it could not start). */
+function heardOf(spawnImpl, argv) {
   return new Promise(done => {
     const child = spawnImpl(argv[0], argv.slice(1), { stdio: ['ignore', 'pipe', 'ignore'] });
     let said = '';
     child.stdout?.on('data', bytes => { if (said.length < 65536) said += bytes.toString(); });
-    child.once('error', () => done(null));
-    child.once('exit', code => { try { done(code === 0 ? JSON.parse(said) : null); } catch { done(null); } });
+    child.once('error', () => done({ answer: null, exit: null }));
+    child.once('exit', code => { let answer = null; try { answer = code === 0 ? JSON.parse(said) : null; } catch { answer = null; } done({ answer, exit: code }); });
   });
 }
 
@@ -180,10 +187,13 @@ export async function serveCarrier(given, { credential, state, have = here(), sp
     // An announcement whose answer the client needs (`announce.gives`: a value name for each answer field, such as the port the
     // meeting point gives this computer and a certificate that may listen on it alone) is asked before the client starts.
     if (gives) {
-      const answer = await answerOf(spawnImpl, await announceArgv(false));
+      const { answer, exit } = await heardOf(spawnImpl, await announceArgv(false));
       const given = answer && Object.entries(gives).map(([name, field]) => [name, answer[field]]);
       if (!given || given.some(([, value]) => value === undefined || value === null)) {
-        failed += 1;
+        // Only a meeting point that answered and refused moves to another salt: one that gave no answer (restarting, out of
+        // reach) refused no port, and moving would give up the port this computer's pinned callers are waiting for (Dec 2
+        // 2026, 8:15-8:47 PM CST: seven unanswered asks each moved the salt).
+        if (exit !== (config.announce.unanswered_exit ?? UNANSWERED_EXIT)) failed += 1;
         report({ way: way.id, ended: true, exit_code: null, why: 'the meeting point did not answer the announcement', held_ms: 0, said: '' });
         if (!signal?.aborted) await wait(2000);
         continue;
@@ -217,10 +227,25 @@ export async function serveCarrier(given, { credential, state, have = here(), sp
         child.kill('SIGTERM');
         timers.push(setTimeout(() => { if (!exited) child.kill('SIGKILL'); }, (config.end_seconds ?? 10) * 1000));
       };
+      // A renewal the meeting point refused ends the client (its forward passed nothing, or its port is another's). One it
+      // gave no answer to (`unanswered_exit`: its engine restarting, the network briefly gone) keeps the client: the link
+      // itself is up, its registration lasts `announce_seconds` past the last one kept, and the next renewal says carried
+      // again. Until Dec 2 2026 every unsuccessful renewal ended the client, so a meeting point that was only slow to answer
+      // also cut a working link. One renewal is asked at a time: an unanswered one can take minutes to give up.
+      let asking = false;
       const announce = async () => {
-        const argv = await announceArgv(true);
-        if (!gives) { spawnImpl(argv[0], argv.slice(1), { stdio: 'ignore' }).on?.('error', () => {}); return; }
-        answerOf(spawnImpl, argv).then(answer => {
+        if (asking) return;
+        asking = true;
+        let argv;
+        try { argv = await announceArgv(true); } catch (error) { asking = false; throw error; }
+        if (!gives) { asking = false; spawnImpl(argv[0], argv.slice(1), { stdio: 'ignore' }).on?.('error', () => {}); return; }
+        heardOf(spawnImpl, argv).then(({ answer, exit }) => {
+          asking = false;
+          if (exited) return;
+          if (!answer && exit === (config.announce.unanswered_exit ?? UNANSWERED_EXIT)) {
+            report({ way: way.id, renewal: 'unanswered', kept: true, held_ms: Date.now() - started });
+            return;
+          }
           if (!answer) { end('the meeting point refused the carried announcement'); return; }
           if (!carried) report({ way: way.id, carried: true, port: values.remote_port, after_ms: Date.now() - started });
           carried = true;

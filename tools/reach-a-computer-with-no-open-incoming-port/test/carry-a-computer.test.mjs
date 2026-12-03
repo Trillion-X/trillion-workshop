@@ -252,6 +252,38 @@ test('a carrier the meeting point gives a port and a certificate asks first, the
   assert.equal(written[0], `${answer.certificate}\n`);
 });
 
+test('a renewal the meeting point gives no answer to keeps the link, and an unanswered first ask keeps the salt', async t => {
+  const state = folder(t);
+  const answer = { port: 31337, seconds: 120, certificate: 'CERTIFICATE port-31337' };
+  const config = { way: way('ssh-certificate'), relay_host: relayHost, computer_id: 'mac-1', local_port: 9000, values: { public_key: 'ssh-ed25519 AAAAPUB carrier' },
+    announce: { argv: ['/bin/announce', '{"salt": "{salt}", "carried": {carried}}'], every_seconds: 0.02, gives: { remote_port: 'port', certificate: 'certificate' } } };
+  const controller = new AbortController();
+  // The first ask is unanswered (status 4), the next is answered; once carried, two renewals are unanswered, then one is
+  // answered, then one is refused (status 1).
+  const heard = [[null, 4], [answer, 0], [answer, 0], [null, 4], [null, 4], [answer, 0], [null, 1]];
+  const asked = [], rows = [];
+  let killed = 0;
+  const spawnImpl = (exe, argv) => {
+    const child = new EventEmitter(); child.stderr = new PassThrough(); child.stdout = new PassThrough(); child.kill = () => {};
+    if (exe === '/bin/announce') {
+      asked.push(argv[0]);
+      const [given, exit] = heard.shift() ?? [answer, 0];
+      setTimeout(() => { child.stdout.end(given ? JSON.stringify(given) : ''); child.emit('exit', exit); }, 2);
+      return child;
+    }
+    child.kill = () => { killed += 1; setTimeout(() => { child.emit('exit', 143); controller.abort(); }, 1); };
+    setTimeout(() => child.stderr.write('debug1: remote forward success for: listen 127.0.0.1:31337, connect 127.0.0.1:9000\n'), 5);
+    return child;
+  };
+  await serveCarrier(config, { credential: async () => 'PRIVATE', state, spawnImpl, wait: async () => {}, signal: controller.signal, report: row => rows.push(row) });
+  assert.deepEqual(asked.slice(0, 2), ['{"salt": "", "carried": false}', '{"salt": "", "carried": false}'], 'an unanswered ask refused no port: the same salt is asked again');
+  assert.equal(rows.filter(row => row.renewal === 'unanswered' && row.kept).length, 2, 'each unanswered renewal is said, and the link kept');
+  const ends = rows.filter(row => row.ended && row.why === 'the meeting point refused the carried announcement');
+  assert.equal(ends.length, 1, 'only the refused renewal ends the client');
+  assert.equal(killed, 1);
+  assert.equal(asked.length, 7, 'the renewals after the unanswered ones were still asked');
+});
+
 test('a client that ignores the ask to end is made to end end_seconds later', async t => {
   const state = folder(t);
   const answer = { port: 31337, seconds: 120, certificate: 'CERTIFICATE port-31337' };
