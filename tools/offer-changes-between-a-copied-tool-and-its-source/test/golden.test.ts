@@ -1,4 +1,4 @@
-// Golden: every case of read-data/golden-cases.json, with real bytes and real git merge-file, gives the file and tool
+// Golden: every case of ../merge-changes-from-branches/read-data/golden-cases.json, with real bytes and real git merge-file, gives the file and tool
 // verdicts the table names, and settles to the same tree ai-command-center's land_paths.merged_tree made of the same three
 // trees (recorded in the table's land_paths; README.md says how it was run), except where the table says this tool is
 // stricter on purpose.
@@ -12,7 +12,7 @@ import { mergeText } from '../read-data/merge-text.ts';
 type Texts = Record<string, string>;
 type Case = { name: string; base: Texts; project: Texts; upstream: Texts; files: Record<string, Verdict>; tool: string;
   land_paths: 'conflict' | Texts; differs_from_land_paths?: string };
-const table = JSON.parse(readFileSync(new URL('../read-data/golden-cases.json', import.meta.url), 'utf8')) as { cases: Case[] };
+const table = JSON.parse(readFileSync(new URL('../../merge-changes-from-branches/read-data/golden-cases.json', import.meta.url), 'utf8')) as { cases: Case[] };
 const bytes = (text: string) => new TextEncoder().encode(text);
 const digests = (texts: Texts) => Object.fromEntries(Object.entries(texts).map(([path, text]) => [path, fileDigest(bytes(text))]));
 

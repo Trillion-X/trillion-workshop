@@ -5,13 +5,6 @@
   "calls": [],
   "files": [
     {
-      "from": "tools/keep-tool-copies-in-step/read-data/golden-cases.json",
-      "commit": "ae55ad26578787e90f2f735759d0fcbf02da7336",
-      "to": "tools/offer-changes-between-a-copied-tool-and-its-source/read-data/golden-cases.json",
-      "source_identity": "1f:c39017b6a37f87682faef0764d47329ce62189ddb39e6b0e294809d5ce67e0f2",
-      "identity": "1f:c39017b6a37f87682faef0764d47329ce62189ddb39e6b0e294809d5ce67e0f2"
-    },
-    {
       "from": "tools/keep-tool-copies-in-step/test/classify.test.ts",
       "commit": "ae55ad26578787e90f2f735759d0fcbf02da7336",
       "to": "tools/offer-changes-between-a-copied-tool-and-its-source/test/classify.test.ts",

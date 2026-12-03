@@ -55,16 +55,16 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fileDigest, identityOfDigests } from '../../content-identity/read-data/manifest.mjs';
 import { canonicalJson } from '../../content-identity/read-data/identity.mjs';
-import { BadFrom, isInsidePath, isReachableAddress, readRegistry, type Hex64, type Registry } from '../../add-a-tool-to-a-project/read-data/registry.ts';
+import { BadFrom, TOOL_NAME, isInsidePath, isReachableAddress, readRegistry, type Hex64, type Registry } from '../../add-a-tool-to-a-project/read-data/registry.ts';
 import { FetchedCommit, GitRefused, NotAtCommit, type Fetched, type FileMap } from '../../add-a-tool-to-a-project/read-data/fetch-folder.ts';
 import { BadPlace, RECORD_FILE, importRootOf, placeOf, readProjectRecord, recordPlaceIn, renamesOf, writeProjectRecord, type RecordFile, type ToolRecord } from '../../add-a-tool-to-a-project/read-data/record.ts';
-import { projectInGrant } from '../../add-a-tool-to-a-project/do-work/add.ts';
+import { add, projectInGrant } from '../../add-a-tool-to-a-project/do-work/add.ts';
 import { gitEnv, runGit, withGitAccess } from '../../add-a-tool-to-a-project/read-data/git-access.ts';
-import { isCode, requestsIn } from '../../move-code-between-trees/read-data/imports.mjs';
+import { isCode, isRelative, requestsIn, resolveRequest } from '../../move-code-between-trees/read-data/imports.mjs';
 import { classifyTool, type Rename, type ToolVerdict, type Verdict } from '../read-data/classify.ts';
 import { mergeText, threeWayDiff } from '../read-data/merge-text.ts';
 import { githubReviewedSelection, type ReviewedGitHubPolicy } from '../read-data/github-reviewed-edit.ts';
@@ -74,13 +74,16 @@ import { isTestFile, missingTargets, projectCopy, projectModule, type CopyPlace 
 export type ToolState = ToolVerdict | 'forked' | 'skipped' | 'refused' | 'local-edit';
 export type Why = 'made-here' | 'not-in-registry' | 'bad-from' | 'fetch-refused' | 'identity-mismatch' | 'no-base'
   | 'record-changed-meanwhile' | 'changed-since-plan' | 'push-refused' | 'ref-refused' | 'local-edit' | 'needs-not-settled' | 'bad-place'
-  | 'import-reaches-no-copy' | 'import-target-missing' | 'names-not-written';
+  | 'import-reaches-no-copy' | 'import-target-missing' | 'names-not-written' | 'dependency-refused' | 'resolution-refused';
+type ConflictFiles = Record<string, { base: Hex64; project: Hex64; upstream: Hex64 }>;
 export type PlannedTool = { state: ToolState; files: Record<string, Verdict>; upstream_commit: string | null; renames?: Rename[]; why?: Why; said?: string;
+  conflict_files?: ConflictFiles;
   closure?: { recorded: Hex64; upstream: Hex64 } };
-export type PlanResult = { record_blake3: string; project_tip?: string; because?: { where?: string; place?: string; key?: string }; tools: Record<string, PlannedTool> };
+type Dependencies = { requested: string[]; added: Record<string, ToolRecord>; refusal?: { tool: string; said: string } };
+export type PlanResult = { record_blake3: string; project_tip?: string; because?: { where?: string; place?: string; key?: string }; tools: Record<string, PlannedTool>; dependencies?: Dependencies };
 /** Where the project is: its repository address, the branch read (main when not named), and the tool's state folder. */
 export type ProjectInput = { state: string; repo: string; branch?: string };
-export type PlanInput = ProjectInput & { only?: string[]; fact?: unknown; clones?: string[] };
+export type PlanInput = ProjectInput & { only?: string[]; fact?: unknown; clones?: string[]; add_dependencies?: string[] };
 type ShareRule = {
   tool: string;
   source_repo: string;
@@ -92,7 +95,7 @@ export type ProposalInput = ProjectInput & ShareRule & {
   projection_base?: string;
   clones?: string[];
 };
-type ApplyInput = ProjectInput & { plan: PlanResult; clones?: string[]; share?: ShareRule[] };
+type ApplyInput = ProjectInput & { plan: PlanResult; clones?: string[]; share?: ShareRule[]; take_upstream?: ConflictFiles };
 export type ProposalResult =
   | { state: 'unchanged' }
   | { state: 'refused'; said: string }
@@ -360,13 +363,19 @@ async function compareAll(project: string, recordAt: string, record: RecordFile,
       }
     }
     const settled = classifyTool(base, projectMap, upstreamMap, path => merged.has(path));
+    const conflictFiles: ConflictFiles = {};
     for (const [path, verdict] of Object.entries(settled.files)) {
-      if (verdict !== 'both-conflict' || diffs.has(path)) continue;
+      if (verdict !== 'both-conflict') continue;
       const b = baseBytes.get(path) ?? null;
+      if (b && projectMap[path] && upstreamMap[path]) {
+        conflictFiles[path] = { base: base[path], project: projectMap[path], upstream: upstreamMap[path] };
+      }
+      if (diffs.has(path)) continue;
       const note = base[path] !== undefined && b === null ? `# The base bytes of ${path} at ${line.copied_at_commit} could not be read; it is refused unmerged.\n` : '';
       diffs.set(path, note + threeWayDiff(path, b, projectNow.get(path)?.bytes ?? null, upstreamNow.get(path)?.bytes ?? null));
     }
     computed.push({ ...plain, state: settled.tool, files: settled.files, upstream_commit: upstream.commit,
+      ...(Object.keys(conflictFiles).length ? { conflict_files: conflictFiles } : {}),
       ...(settled.renames.length ? { renames: settled.renames } : {}), upstream, fetched, placed: placed.files, reached: needs,
       projected: placed.projected, commitDir, copies, project: projectNow, merged, diffs });
   }
@@ -404,6 +413,7 @@ function namesPending(dir: string, tip: string, recordAt: string, record: Record
 }
 
 const plannedOf = (one: Computed): PlannedTool => ({ state: one.state, files: one.files, upstream_commit: one.upstream_commit,
+  ...(one.conflict_files ? { conflict_files: one.conflict_files } : {}),
   ...(one.renames ? { renames: one.renames } : {}), ...(one.why ? { why: one.why, said: one.said } : {}), ...(one.closure ? { closure: one.closure } : {}) });
 
 function becauseOf(fact: unknown): PlanResult['because'] | undefined {
@@ -419,14 +429,64 @@ function withScratch<T>(state: string, work: (scratch: string) => Promise<T>): P
   return work(scratch).finally(() => rmSync(scratch, { recursive: true, force: true }));
 }
 
+/** Stage the named missing dependencies in the same disposable checkout used for the three-way comparison. */
+async function stageDependencies(dir: string, tip: string, recordAt: string, original: RecordFile, root: string, names: string[], clones?: string[]) {
+  const summary: Dependencies = { requested: names, added: {} };
+  const refuse = (tool: string, said: string) => ({ record: original, summary: { ...summary, refusal: { tool, said } } });
+  const source = original.tools[root]?.from;
+  if (!source || typeof source !== 'object' || !('registry' in source)) {
+    return refuse(root, 'Adding missing dependencies in this update requires an existing registry copy.');
+  }
+  for (const name of names) {
+    if (Object.hasOwn(original.tools, name)) continue;
+    const result = await add({ project: dir, record_at: recordAt, tool: name, from: source.registry, prepare: false, clones }, { reuseHeldDependencies: true });
+    const failure = result.refused[0];
+    if (failure) return refuse(failure.tool, failure.said.replaceAll(dir, 'the proposed project'));
+  }
+  const { record } = readProjectRecord(join(dir, recordAt));
+  for (const [name, line] of Object.entries(record.tools)) {
+    if (Object.hasOwn(original.tools, name)) continue;
+    if (git(dir, ['--literal-pathspecs', 'ls-tree', tip, '--', line.at])) {
+      return refuse(name, `The proposed place ${line.at} already exists in the project.`);
+    }
+    summary.added[name] = line;
+  }
+  return { record, summary };
+}
+
+function checkDependencyRequest(names: string[], only: string[] | undefined) {
+  if (!Array.isArray(names) || names.length === 0 || !names.every(name => typeof name === 'string' && TOOL_NAME.test(name)) ||
+      new Set(names).size !== names.length || only?.length !== 1 || names.includes(only[0])) {
+    throw new Error('add_dependencies needs distinct dependency names and exactly one existing tool in only.');
+  }
+}
+
+function checkResolution(input: ApplyInput, paths: ConflictFiles) {
+  if (!paths || typeof paths !== 'object' || Array.isArray(paths) || !Object.keys(paths).length ||
+      Object.keys(input.plan.tools).length !== 1 || !COMMIT.test(input.plan.project_tip ?? '') || input.share?.length) {
+    throw new Error('take_upstream needs one pinned tool plan and named conflict files without share.');
+  }
+  for (const [path, identities] of Object.entries(paths)) {
+    if (!isInsidePath(path) || !identities || typeof identities !== 'object' ||
+        ![identities.base, identities.project, identities.upstream].every(value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value))) {
+      throw new Error('Each take_upstream path needs base, project and upstream BLAKE3 file identities.');
+    }
+  }
+}
+
 /** What each tool's state is, with every file's verdict. Writes nothing to the project (it fetches into its own clone). */
 export async function plan(input: PlanInput, io: Io = realIo(input.clones)): Promise<PlanResult> {
+  if (input.add_dependencies !== undefined) checkDependencyRequest(input.add_dependencies, input.only);
   return withScratch(input.state, async scratch => {
     const { dir, recordAt, tip } = openProject(input, scratch);
     const { expected, record } = readProjectRecord(join(dir, recordAt));
-    const computed = namesPending(dir, tip, recordAt, record, input.only) ?? await compareAll(dir, recordAt, record, input.only, io, scratch);
+    const pending = namesPending(dir, tip, recordAt, record, input.only);
+    const staged = !pending && input.add_dependencies
+      ? await stageDependencies(dir, tip, recordAt, record, input.only![0], input.add_dependencies, input.clones) : undefined;
+    const computed = pending ?? await compareAll(dir, recordAt, staged?.record ?? record, input.only, io, scratch);
     const because = becauseOf(input.fact);
-    return { record_blake3: expected, project_tip: tip, ...(because ? { because } : {}), tools: Object.fromEntries(computed.map(one => [one.name, plannedOf(one)])) };
+    return { record_blake3: expected, project_tip: tip, ...(because ? { because } : {}),
+      tools: Object.fromEntries(computed.map(one => [one.name, plannedOf(one)])), ...(staged ? { dependencies: staged.summary } : {}) };
   });
 }
 
@@ -527,7 +587,7 @@ function openProject(input: ProjectInput, scratch: string): { dir: string; tip: 
   const places = found === null ? [] : Object.values(readProjectRecord(join(dir, recordAt)).record.tools).flatMap(line => {
     try { return [placeOf(line.at, 'at')]; } catch (error) { if (error instanceof BadPlace) return []; throw error; }
   }).filter(Boolean);
-  checkout([recordPath, ...places.map(place => `${place}/`)]);
+  checkout([recordPath, 'tsconfig.json', ...places.map(place => `${place}/`)]);
   return { dir, tip, recordAt };
 }
 
@@ -540,18 +600,46 @@ function recordBytes(scratch: string, record: RecordFile): Buffer {
 
 type Waiting = ApplyResult['waiting'][number];
 
+/** Certify a new copy's requests of other copies against the proposed Git tree. */
+function checkAddedTargets(dir: string, tree: string, recordAt: string, lines: Record<string, ToolRecord>, added: Record<string, ToolRecord>) {
+  const root = importRootOf(recordAt);
+  const files = new Set(git(dir, ['ls-tree', '-r', '-z', '--name-only', tree]).split('\0').filter(Boolean));
+  for (const line of Object.values(added)) {
+    for (const path of Object.keys(line.files ?? {}).filter(path => isCode(path) && !isTestFile(path) && !/\.d\.[cm]?ts$/u.test(path))) {
+      const file = posix.join(line.at, path);
+      const directory = posix.dirname(file);
+      for (const request of requestsIn(gitBytes(dir, ['show', `${tree}:${file}`]).toString('utf8'))) {
+        const [specifier] = request.specifier.split(/[?#]/u, 1);
+        if (specifier.startsWith(root)) {
+          const [name, ...rest] = specifier.slice(root.length).split('/');
+          const target = lines[name] && posix.join(lines[name].at, ...rest);
+          if (target && resolveRequest(file, './' + posix.relative(directory, target), candidate => files.has(candidate))) continue;
+        } else if (request.how === 'url' && isRelative(specifier)) {
+          const target = posix.normalize(posix.join(directory, specifier));
+          if (!Object.values(lines).some(other => other.at !== line.at && (target === other.at || target.startsWith(other.at + '/')))) continue;
+          if (files.has(target) || [...files].some(candidate => candidate.startsWith(target + '/'))) continue;
+        } else continue;
+        throw new RefRefused(`${file} imports ${request.specifier}, which the proposed review does not hold.`);
+      }
+    }
+  }
+}
+
 /** One commit on the project's tip holding `tools`' upstream changes and their advanced record lines (invariant 4). */
-function projectCommit(dir: string, tip: string, scratch: string, recordAt: string, record: RecordFile, tools: Computed[]): string {
+function projectCommit(dir: string, tip: string, scratch: string, recordAt: string, record: RecordFile, tools: Computed[], added: Record<string, ToolRecord> = {}, resolution?: ConflictFiles): string {
   const inTop = (place: string, path: string) => (place ? `${place}/${path}` : path);
   const env = { ...gitEnv(), GIT_INDEX_FILE: join(scratch, `index-${tools[0].name}`) };
   git(dir, ['read-tree', tip], { env });
+  const put = (path: string, bytes: Uint8Array, executable = false) => {
+    const blob = git(dir, ['hash-object', '-w', '--stdin'], { input: bytes });
+    git(dir, ['update-index', '--add', '--cacheinfo', `${executable ? '100755' : '100644'},${blob},${path}`], { env });
+  };
   const lines = { ...record.tools };
   for (const one of tools) {
     for (const [path, change] of movesOf(one).into) {
       const full = inTop(one.line.at, path);
       if (change.bytes === null) { git(dir, ['update-index', '--force-remove', '--', full], { env }); continue; }
-      const blob = git(dir, ['hash-object', '-w', '--stdin'], { input: change.bytes });
-      git(dir, ['update-index', '--add', '--cacheinfo', `${change.executable ? '100755' : '100644'},${blob},${full}`], { env });
+      put(full, change.bytes, change.executable);
     }
     const { projected_files: _previous, ...previous } = one.line;
     const { repo, path, commit } = one.upstream!;
@@ -561,19 +649,28 @@ function projectCommit(dir: string, tip: string, scratch: string, recordAt: stri
       ...(Object.keys(one.projected!).length ? { projected_files: one.projected } : {}),
       ...(typeof one.line.from === 'object' && 'repo' in one.line.from ? { from: { ...one.line.from, commit } } : {}) };
   }
-  const moved = new Set(tools.map(one => one.name));
+  for (const line of Object.values(added)) {
+    const executable = new Set(line.executable_files);
+    for (const path of Object.keys(line.files ?? {})) put(inTop(line.at, path), readFileSync(join(dir, line.at, path)), executable.has(path));
+  }
+  if (Object.keys(added).length && existsSync(join(dir, 'tsconfig.json'))) {
+    put('tsconfig.json', readFileSync(join(dir, 'tsconfig.json')));
+  }
+  const moved = new Set([...tools.map(one => one.name), ...Object.keys(added)]);
   for (const [name, line] of Object.entries(lines)) {
     const reached = reach(name, lines);
     if (line.closure_blake3 && reached.some(folder => moved.has(folder))) {
       lines[name] = { ...line, closure_blake3: identityOfDigests(reached.map((folder): [string, string] => [folder, lines[folder].copied_at_files_blake3!])) };
     }
   }
-  const blob = git(dir, ['hash-object', '-w', '--stdin'], { input: recordBytes(scratch, { ...record, tools: lines }) });
-  git(dir, ['update-index', '--add', '--cacheinfo', `100644,${blob},${inTop(recordAt, RECORD_FILE)}`], { env });
+  put(inTop(recordAt, RECORD_FILE), recordBytes(scratch, { ...record, tools: lines }));
   const tree = git(dir, ['write-tree'], { env });
+  if (Object.keys(added).length) checkAddedTargets(dir, tree, recordAt, lines, added);
   const when = git(dir, ['log', '-1', '--format=%cI', tip]);
   const sources = [...new Set(tools.map(one => one.upstream!.repo))].join(', ');
-  const message = `${tools.map(one => one.name).join(', ')} from upstream, by tool:offer-changes-between-a-copied-tool-and-its-source\n\nUpstream: ${sources}.\n`;
+  const selected = Object.entries(resolution ?? {}).sort(([a], [b]) => a.localeCompare(b))
+    .map(([path, ids]) => `Use incoming: ${JSON.stringify(path)} ${ids.base} ${ids.project} ${ids.upstream}\n`).join('');
+  const message = `${tools.map(one => one.name).join(', ')} from upstream, by tool:offer-changes-between-a-copied-tool-and-its-source\n\nUpstream: ${sources}.\n${selected}`;
   return git(dir, ['commit-tree', tree, '-p', tip, '-F', '-'], { env: { ...gitEnv(), ...SIGNER, GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when }, input: Buffer.from(message) });
 }
 
@@ -585,6 +682,13 @@ export async function apply(input: ApplyInput, io: Io = realIo(input.clones)): P
   const result: ApplyResult = { forked: [], conflicts: [], unchanged: [], project_only: [], waiting: [], skipped: [], refused: [] };
   const planned = input.plan?.tools;
   if (!planned || typeof planned !== 'object' || typeof input.plan.record_blake3 !== 'string') throw new Error('apply needs plan: the answer of op plan.');
+  const dependencies = input.plan.dependencies;
+  const resolution = input.take_upstream;
+  if (resolution !== undefined) checkResolution(input, resolution);
+  if (dependencies) {
+    checkDependencyRequest(dependencies.requested, Object.keys(planned));
+    if (!COMMIT.test(input.plan.project_tip ?? '') || input.share?.length) throw new Error('A dependency update needs a pinned project plan without share.');
+  }
   const share = input.share ?? [];
   if (!Array.isArray(share) || share.some(rule => !validShare(rule)) ||
       new Set(share.map(rule => rule.tool)).size !== share.length ||
@@ -602,12 +706,41 @@ export async function apply(input: ApplyInput, io: Io = realIo(input.clones)): P
       for (const tool of Object.keys(planned)) result.refused.push({ tool, why: 'changed-since-plan', said: 'The project branch changed after planning. Run plan again.' });
       return result;
     }
-    const computed = namesPending(dir, tip, recordAt, record, Object.keys(planned)) ?? await compareAll(dir, recordAt, record, Object.keys(planned), io, scratch);
+    const only = Object.keys(planned);
+    const pending = namesPending(dir, tip, recordAt, record, only);
+    const staged = !pending && dependencies
+      ? await stageDependencies(dir, tip, recordAt, record, only[0], dependencies.requested, input.clones) : undefined;
+    if (dependencies && (!staged || canonicalJson(dependencies) !== canonicalJson(staged.summary))) {
+      result.refused.push({ tool: only[0], why: 'changed-since-plan', said: 'The proposed dependencies changed after planning. Run plan again.' });
+      return result;
+    }
+    if (staged?.summary.refusal) {
+      result.refused.push({ ...staged.summary.refusal, why: 'dependency-refused' });
+      return result;
+    }
+    const candidate = staged?.record ?? record;
+    const computed = pending ?? await compareAll(dir, recordAt, candidate, only, io, scratch);
     const settling: Computed[] = [];
-    for (const one of computed) {
-      if (canonicalJson(plannedOf(one)) !== canonicalJson(planned[one.name])) {
-        result.refused.push({ tool: one.name, why: 'changed-since-plan', said: `${one.name} is ${one.state} now, not what plan found; plan again.` });
+    for (const original of computed) {
+      const supplied = planned[original.name];
+      const current = plannedOf(original);
+      if (!supplied.conflict_files && !resolution) delete current.conflict_files;
+      if (canonicalJson(current) !== canonicalJson(supplied)) {
+        result.refused.push({ tool: original.name, why: 'changed-since-plan', said: `${original.name} is ${original.state} now, not what plan found; plan again.` });
         continue;
+      }
+      let one = original;
+      if (resolution) {
+        const rejected = Object.entries(resolution).filter(([path, ids]) => original.files[path] !== 'both-conflict' ||
+          !original.conflict_files?.[path] || canonicalJson(original.conflict_files[path]) !== canonicalJson(ids));
+        if (rejected.length) {
+          result.refused.push({ tool: original.name, why: 'resolution-refused',
+            said: `The selected identities do not match current conflicts: ${rejected.map(([path]) => path).join(', ')}.` });
+          continue;
+        }
+        const files = Object.fromEntries(Object.entries(original.files).map(([path, verdict]) => [path, Object.hasOwn(resolution, path) ? 'upstream-only' : verdict]));
+        const diffs = new Map([...original.diffs].filter(([path]) => !Object.hasOwn(resolution, path)));
+        one = { ...original, files, diffs, state: Object.values(files).includes('both-conflict') ? 'both-conflict' : 'both-clean' };
       }
       if (one.state === 'forked') result.forked.push(one.name);
       else if (one.state === 'none-changed') result.unchanged.push(one.name);
@@ -618,6 +751,20 @@ export async function apply(input: ApplyInput, io: Io = realIo(input.clones)): P
       } else settling.push(one);
     }
     for (const one of settling) if (one.state === 'project-only') result.project_only.push(one.name);
+    if (staged) {
+      if (result.conflicts.length || result.refused.length || result.forked.length || result.skipped.length) return result;
+      const added = Object.keys(staged.summary.added);
+      const root = settling[0];
+      if (added.length) {
+        const tools = root ? { ...candidate.tools, [root.name]: { ...root.line, needs_tools: root.reached } } : candidate.tools;
+        const reached = new Set(root ? reach(root.name, tools) : []);
+        const unused = added.filter(name => !reached.has(name));
+        if (unused.length) {
+          result.refused.push({ tool: only[0], why: 'dependency-refused', said: `The proposed update does not reach ${unused.join(', ')}.` });
+          return result;
+        }
+      }
+    }
 
     // Upstream changes come to the project as one branch each (invariant 4).
     const own = settling.filter(one => movesOf(one).into.size > 0 || canonicalJson({ c: one.line.copied_at_commit, f: one.line.files })
@@ -648,7 +795,7 @@ export async function apply(input: ApplyInput, io: Io = realIo(input.clones)): P
       const upstreamCommit = one.upstream!.commit;
       let ref = syncRef(one.name, upstreamCommit);
       try {
-        const commit = projectCommit(dir, tip, scratch, recordAt, record, tools);
+        const commit = projectCommit(dir, tip, scratch, recordAt, candidate, tools, staged?.summary.added, resolution);
         let publication;
         try {
           publication = pushSyncBranch(dir, input.repo, commit, ref);
@@ -658,7 +805,7 @@ export async function apply(input: ApplyInput, io: Io = realIo(input.clones)): P
           publication = pushSyncBranch(dir, input.repo, commit, ref);
         }
         const { created } = publication;
-        const waiting: Waiting = { tools: tools.map(tool => tool.name), branch: ref.slice('refs/heads/'.length), commit, created, would_open: created, pull_request: null };
+        const waiting: Waiting = { tools: [...tools.map(tool => tool.name), ...Object.keys(staged?.summary.added ?? {})], branch: ref.slice('refs/heads/'.length), commit, created, would_open: created, pull_request: null };
         result.waiting.push(waiting);
         if (created) result.gap = REVIEW_READY;
       } catch (error) {
@@ -962,8 +1109,8 @@ async function main(): Promise<void> {
   const clones = (input.clones as string[] | undefined ?? []).map(clone => projectInGrant(state, clone));
   const where = { state, repo: input.repo as string, ...(input.branch !== undefined ? { branch: input.branch } : {}) };
   const perform = () => {
-    if (input.op === 'plan') return plan({ ...where, only: input.only, fact: input.fact, clones });
-    if (input.op === 'apply') return apply({ ...where, plan: input.plan as PlanResult, clones, share: input.share });
+    if (input.op === 'plan') return plan({ ...where, only: input.only, fact: input.fact, clones, add_dependencies: input.add_dependencies });
+    if (input.op === 'apply') return apply({ ...where, plan: input.plan as PlanResult, clones, share: input.share, take_upstream: input.take_upstream });
     if (input.op === 'propose') return propose({ ...where, tool: input.tool!, project_commit: input.project_commit!,
       source_repo: input.source_repo!, source_branch: input.source_branch!, paths: input.paths!, projection_base: input.projection_base, clones });
     if (input.op === 'propose-github-review') {

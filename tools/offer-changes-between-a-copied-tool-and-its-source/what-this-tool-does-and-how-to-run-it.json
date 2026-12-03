@@ -54,6 +54,27 @@
               },
               "description": "plan only these tool folders"
             },
+            "add_dependencies": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+              "description": "Plan the given missing registry copies and exactly one existing tool in only as one reviewed update."
+            },
+            "take_upstream": {
+              "type": "object",
+              "description": "Apply only: use the incoming file for each explicitly reviewed conflict in a one-tool plan. Key by path and supply the base, project, and upstream file identities returned by plan.",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["base", "project", "upstream"],
+                "properties": {
+                  "base": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+                  "project": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+                  "upstream": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+                }
+              }
+            },
             "fact": {
               "type": "object",
               "description": "The fact that woke this sync (where, place, key are echoed in plan's because); the sync finds changes itself by comparing files."
@@ -127,6 +148,10 @@
             "created": { "type": "boolean" },
             "said": { "type": "string" },
             "project_tip": { "type": "string", "description": "The exact Git revision used for the plan." },
+            "dependencies": {
+              "type": "object",
+              "description": "The proposed dependency copy receipts, or the refusal from staging them."
+            },
             "record_blake3": {
               "type": "string"
             },
@@ -177,6 +202,10 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "conflict_files": {
+                    "type": "object",
+                    "description": "Paths with verified base, project and upstream identities for review."
                   },
                   "renames": {
                     "type": "array"
@@ -318,6 +347,8 @@
                       "needs-not-settled",
                       "bad-place",
                       "import-reaches-no-copy",
+                      "dependency-refused",
+                      "resolution-refused",
                       "import-target-missing"
                     ]
                   },

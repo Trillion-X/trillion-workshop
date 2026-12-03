@@ -89,6 +89,32 @@ test('a tool whose needed tool cannot settle is refused as needs-not-settled, an
   assert.deepEqual(refsOf(at.repo), before);
 });
 
+test('a tool whose needed tools already settled but whose line kept an older closure settles alone on its own branch', async () => {
+  const { project, clones, next, at } = await baseMoved();
+  const stale = record(project).tools.app.closure_blake3;
+  await apply({ ...at, clones, plan: await plan({ ...at, clones }) });
+  // The project takes base's branch, and its record keeps app's older closure, as a merge of two parallel branches can.
+  git(project, 'fetch', '-q', 'origin', `sync/upstream/base/${next}`);
+  git(project, 'merge', '--ff-only', '-q', 'FETCH_HEAD');
+  const merged = record(project);
+  merged.tools.app.closure_blake3 = stale;
+  writeFileSync(recordFile(project), `${JSON.stringify(merged, null, 2)}\n`);
+  publish(project, 'base taken, app closure stale');
+  const planned = await plan({ ...at, clones });
+  assert.equal(planned.tools.base.state, 'none-changed');
+  assert.equal(planned.tools.app.state, 'upstream-only');
+  assert.deepEqual(Object.values(planned.tools.app.files).filter(v => v !== 'same'), []);
+  const done = await apply({ ...at, clones, plan: planned });
+  assert.deepEqual(done.refused, []);
+  assert.deepEqual(done.waiting.map(w => w.tools), [['app']]);
+  const branch = done.waiting[0].branch;
+  const onBranch = JSON.parse(execFileSync('git', ['-C', at.repo, 'show', `${branch}:${PLACE}/${RECORD_FILE}`], { encoding: 'utf8' }));
+  assert.equal(onBranch.tools.app.closure_blake3, planned.tools.app.closure!.upstream, 'the branch writes the closure the lines make');
+  const again = await plan({ ...at, clones, branch });
+  assert.equal(again.tools.app.state, 'none-changed');
+  assert.equal(again.tools.base.state, 'none-changed');
+});
+
 test('a hand-edited record line is reported as local-edit before any network call, and is never a start version', async () => {
   for (const edit of [
     (line: Record<string, any>) => { line.files['do-work/run.mjs'] = 'f'.repeat(64); },

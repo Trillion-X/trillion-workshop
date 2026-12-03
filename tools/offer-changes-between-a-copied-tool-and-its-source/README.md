@@ -109,6 +109,17 @@ node do-work/sync.ts STATE-FOLDER < {"op":"plan","repo":"https://github.com/OWNE
 node do-work/sync.ts STATE-FOLDER < {"op":"apply","repo":"https://github.com/OWNER/PROJECT.git","plan":<plan's answer>}
 ```
 
+If a new version introduces missing registry dependencies, include their names in a plan as
+`add_dependencies` and name the existing copy in `only`. The add tool stages the dependencies
+in the private sync checkout using their verified pointers. Apply rechecks the same plan and publishes
+the three-way merge, dependency files and their receipts in one review commit. Conflicts and unresolved
+import targets leave the project's remote refs alone.
+
+A one-tool plan reports three file identities in `conflict_files` for each conflict it can verify.
+After reviewing the exact changes, pass selected entries under `take_upstream` to apply. Apply uses
+the incoming version only for the named files whose identities still match. A changed identity or an
+unresolved conflict refuses the offer. The review commit records the choices.
+
 ## Offering an improvement back to its source
 
 Call `propose` with the project's `repo` and `branch`, the exact `project_commit`, the copied `tool` name,
