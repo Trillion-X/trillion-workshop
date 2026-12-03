@@ -57,7 +57,6 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { BuildPending, eachAtMost, judgeRow, keepFile, programPath, readyWf } from './check-with-the-engine.mjs';
 import { definitionsOf, listPlaces, switchDefinitions } from './read-stored-rows.mjs';
 import { PATHS_LABEL, answerShapes, pathRefusals } from './check-answer-paths.mjs';
@@ -206,7 +205,7 @@ export async function checkStoredRows(input) {
   };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (startedAsThisProgram()) {
   let input;
   try { input = JSON.parse(readFileSync(0, 'utf8')); } catch (error) {
     process.stdout.write(`${JSON.stringify({ error: `the input is not JSON: ${error.message}` })}\n`);
@@ -216,4 +215,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     process.stdout.write(`${JSON.stringify({ error: error.message, ...(error.building ? { building: error.building } : {}) })}\n`);
     process.exit(1);
   });
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

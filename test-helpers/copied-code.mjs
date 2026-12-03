@@ -61,7 +61,7 @@ export function copiedCode({ repo, ref }) {
   return { groups, total: groups.reduce((sum, paths) => sum + paths.length - 1, 0) };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (startedAsThisProgram()) {
   const args = process.argv.slice(2);
   const repo = fileURLToPath(new URL('..', import.meta.url));
   const { groups, total } = copiedCode({ repo, ref: args.find(arg => !arg.startsWith('--')) ?? 'HEAD' });
@@ -73,4 +73,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const pairs = new Map();
   for (const paths of groups) { const key = [...new Set(paths.map(toolOf))].join(' + '); pairs.set(key, (pairs.get(key) ?? 0) + paths.length - 1); }
   console.log(JSON.stringify({ total, groups: groups.length, most: [...pairs].sort((a, b) => b[1] - a[1]).slice(0, 12) }, null, 1));
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

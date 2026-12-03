@@ -90,7 +90,7 @@ export async function makeDeclaredStoredBytesExist({ packageSetFolder, packagesS
 
 // CLI. Runs only when this file is the program, so importing it for the function above costs
 // nothing and cannot exit the importing process.
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && startedAsThisProgram()) {
   try {
     const results = await makeDeclaredStoredBytesExist({
       packageSetFolder: required('--package-set-folder'),
@@ -112,4 +112,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.error(String(error?.message ?? error));
     process.exit(error?.message?.startsWith?.('materialize-package-stored-bytes-builds:') ? 1 : 2);
   }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

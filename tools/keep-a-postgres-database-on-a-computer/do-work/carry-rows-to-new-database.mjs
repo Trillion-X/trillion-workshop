@@ -11,7 +11,6 @@
 //
 // usage: OLD_CONNECTION=postgresql://... NEW_CONNECTION=postgresql://... node carry-rows-to-new-database.mjs [--keep-new] TABLE...
 // The connection strings come in the environment only. Prints counts only, never a row value.
-import { pathToFileURL } from 'node:url';
 import { openConnection } from './compare-two-databases.mjs';
 
 const columnsOf = (db, table) => db.query(`select a.attname as name, format_type(a.atttypid, a.atttypmod) as type from pg_attribute a
@@ -53,7 +52,7 @@ export async function carryRows(from, to, tables, { keep_new = false } = {}) {
   return report;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (startedAsThisProgram()) {
   const { OLD_CONNECTION, NEW_CONNECTION } = process.env;
   if (!OLD_CONNECTION || !NEW_CONNECTION) throw new Error('Give OLD_CONNECTION and NEW_CONNECTION in the environment.');
   const args = process.argv.slice(2);
@@ -63,4 +62,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   try {
     for (const line of await carryRows(from, to, tables, { keep_new: args.includes('--keep-new') })) console.log(JSON.stringify(line));
   } finally { await from.end(); await to.end(); }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

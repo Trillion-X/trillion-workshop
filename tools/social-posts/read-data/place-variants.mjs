@@ -71,9 +71,16 @@ export function withVariants(text) {
   return `${JSON.stringify(rows, null, 2)}\n`;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (startedAsThisProgram()) {
   const current = readFileSync(ROWS, 'utf8');
   const made = withVariants(current);
   if (process.argv.includes('--write')) writeFileSync(ROWS, made);
   else if (made !== current) { console.error('what-this-tool-does-and-how-to-run-it.json variants differ from the place rows: run with --write'); process.exit(1); }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

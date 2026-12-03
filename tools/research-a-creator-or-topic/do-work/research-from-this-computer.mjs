@@ -14,7 +14,6 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   CAPTION_FORMATS, captionFileOrder, channelListingUrl, DEFAULT_WATCH_BASE, MAX_SAVED_ITEMS, readBrowserSidebar, readCaptionFile,
   readChannelListing, readSavedList,
@@ -111,11 +110,18 @@ export function main(argv, run = spawnSync) {
   return { ...summary, out: given.out };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (startedAsThisProgram()) {
   try {
     process.stdout.write(`${JSON.stringify({ result: main(process.argv.slice(2)) })}\n`);
   } catch (error) {
     process.stdout.write(`${JSON.stringify({ failed: { code: error.code ?? 'failed', message: error.message } })}\n`);
     process.exitCode = 2;
   }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

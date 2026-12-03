@@ -273,7 +273,7 @@ export const start = ({ key, origin, log, places }) => startReading({ key, origi
 async function keyFromStdin() { let text = ''; for await (const chunk of process.stdin) text += chunk; return text.trim(); }
 
 const keepReading = process.argv.includes('--keep-reading');
-if (process.argv[1] === fileURLToPath(import.meta.url) && (keepReading || process.argv.includes('--once'))) {
+if (startedAsThisProgram() && (keepReading || process.argv.includes('--once'))) {
   const rows = rowsOf();
   const key = await keyFromStdin();
   // Started by the app: ends with it (computer/end-with-the-app.mjs).
@@ -294,4 +294,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url) && (keepReading || proces
     process.stdout.write(`${JSON.stringify(reader.status())}\n`);
     reader.stop();
   }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

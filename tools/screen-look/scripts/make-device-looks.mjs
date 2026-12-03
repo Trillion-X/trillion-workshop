@@ -217,9 +217,16 @@ export function deviceLookFiles() {
 /** The emitter ids this script can write, so a check can name a host whose language has none. */
 export const EMITTER_IDS = Object.keys(EMITTERS);
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && startedAsThisProgram()) {
   for (const file of deviceLookFiles()) {
     writeFileSync(join(process.cwd(), file.path), file.content); // host paths are the app repository's root paths: run it from there
     process.stdout.write(`wrote ${file.path} (${file.host})\n`);
   }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

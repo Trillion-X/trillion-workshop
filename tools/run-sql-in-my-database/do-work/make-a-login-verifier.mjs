@@ -6,7 +6,6 @@
 // the login with it (run-sql.mjs, recipe.password_verifier), so the password never leaves the computer that keeps it.
 // The password is never printed, logged or put in an argument.
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 
 // The iterations Postgres itself uses by default (scram_iterations); a caller may ask for more.
 export const ITERATIONS = 4096;
@@ -34,7 +33,7 @@ export function verifierOf(password, { iterations = ITERATIONS, salt = randomByt
   return `SCRAM-SHA-256$${iterations}:${salt.toString('base64')}$${storedKey.toString('base64')}:${serverKey.toString('base64')}`;
 }
 
-const startedAsProgram = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
+const startedAsProgram = process.argv[1] && startedAsThisProgram();
 if (startedAsProgram) {
   try {
     let text = '';
@@ -44,4 +43,11 @@ if (startedAsProgram) {
     process.stderr.write(`${error.message}\n`);
     process.exitCode = 1;
   }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

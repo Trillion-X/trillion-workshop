@@ -33,7 +33,6 @@
 //
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve, extname, isAbsolute, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 export const ROOT = resolve(process.cwd());
 export const RULES = JSON.parse(readFileSync(new URL('../one-look-rules.json', import.meta.url), 'utf8'));
@@ -410,7 +409,14 @@ export function runOneLookCli(argv = process.argv.slice(2), defaultRoot = ROOT) 
   return 0;
 }
 
-if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+if (startedAsThisProgram()) {
   try { process.exitCode = runOneLookCli(); }
   catch (error) { console.error(`one-look: ${error.message}`); process.exitCode = 2; }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

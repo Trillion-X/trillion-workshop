@@ -24,7 +24,6 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { embedder, sameMeaning } from './meaning.mjs';
 import { rowsOfFile } from './say-why-for-files.mjs';
 import { findTerm, nearest } from './vocabulary.mjs';
@@ -114,6 +113,13 @@ export async function placeRowsInDeclaredTerms(request) {
   throw new Error(`step must be closeness or place; it was ${JSON.stringify(request.step)}.`);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (startedAsThisProgram()) {
   console.log(JSON.stringify({ result: await placeRowsInDeclaredTerms(JSON.parse(readFileSync(0, 'utf8'))) }));
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

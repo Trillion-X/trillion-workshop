@@ -18,7 +18,6 @@
 // - Words, paths, record types and selectors are DATA (prove-seven-views.json); a line never prints a credential.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { keyBetween } from './do-work/fractional-order.ts';
 
 export const data = JSON.parse(readFileSync(new URL('./prove-seven-views.json', import.meta.url), 'utf8'));
@@ -215,4 +214,11 @@ export async function main(args = process.argv.slice(2), env = process.env) {
   return code;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) process.exitCode = await main();
+if (startedAsThisProgram()) process.exitCode = await main();
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
+}

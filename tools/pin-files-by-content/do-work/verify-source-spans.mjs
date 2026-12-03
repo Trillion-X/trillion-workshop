@@ -5,7 +5,6 @@
 // This cannot authenticate a speaker or judge meaning.
 import {readFileSync, writeFileSync} from 'node:fs';
 import {isAbsolute, resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
 import {makeHashCodeHexFromBytes} from '../../content-identity/read-data/identity.mjs';
 
 // The BLAKE3 of each byte buffer, in order, as the bare hex b3sum prints, from the one content-identity owner.
@@ -122,4 +121,11 @@ function main() {
     failures: result.failures.length}));
   return result.passed ? 0 : result.status === 'invalid' ? 2 : 1;
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) process.exitCode = main();
+if (process.argv[1] && startedAsThisProgram()) process.exitCode = main();
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
+}

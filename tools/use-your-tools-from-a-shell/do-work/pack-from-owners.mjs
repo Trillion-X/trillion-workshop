@@ -22,4 +22,11 @@ export function packFromOwners({ rules = settings, tools = TOOLS, here = HERE } 
   });
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) for (const path of packFromOwners()) process.stdout.write(`${path}\n`);
+if (startedAsThisProgram()) for (const path of packFromOwners()) process.stdout.write(`${path}\n`);
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
+}

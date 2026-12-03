@@ -164,7 +164,7 @@ export function makePlaces({ settings = placeSettings(), home = homedir(), now =
 // printed) and hand it back with that key.
 //   node tools/drive-the-screen/read-data/work-places.mjs take-over <place> [minutes]
 //   node tools/drive-the-screen/read-data/work-places.mjs hand-back <place> [note]
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (process.argv[1] && startedAsThisProgram()) {
   const [verb, place, extra] = process.argv.slice(2);
   const settings = placeSettings();
   const keys = join(expand(settings.folder, homedir()), 'keys');
@@ -180,4 +180,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       ? places.hand_back({ place, key: readFileSync(keyFile, 'utf8'), note: extra }).then(done => { rmSync(keyFile, { force: true }); return done; })
       : Promise.reject(new Error('Say take-over <place> [minutes] or hand-back <place> [note].'));
   answer.then(done => console.log(done.said), error => { console.error(error.message); process.exitCode = 1; });
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

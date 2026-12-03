@@ -72,7 +72,7 @@ export function openingCoverFiles({ outputRoot = ROOT } = {}) {
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (startedAsThisProgram()) {
   const args = process.argv.slice(2);
   if (args.length && (args.length !== 2 || args[0] !== '--output-root' || !args[1])) throw new Error('Usage: make-opening-cover.mjs [--output-root APP_REPOSITORY]');
   for (const [path, bytes] of Object.entries(openingCoverFiles(args.length ? { outputRoot: args[1] } : {}))) {
@@ -80,4 +80,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     writeFileSync(path, bytes);
     process.stdout.write(`wrote ${path}\n`);
   }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

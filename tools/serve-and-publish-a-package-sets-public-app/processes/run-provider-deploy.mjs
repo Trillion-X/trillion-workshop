@@ -4,7 +4,6 @@ import { randomUUID } from 'node:crypto';
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { providerCredential, providerCredentialConfiguration, vercelProviderCredential } from '../../write-a-sales-page/packages/hosted-public-app/processes/provider-credential.mjs';
 import { confirmLiveOrRestore, memoryMegabytesForMeasuredNeed, proveTheReleaseStarts } from './prove-a-release-starts-before-it-goes-live.mjs';
 import releaseMachineSettings from '../read-data/release-machine-settings.json' with { type: 'json' };
@@ -1998,7 +1997,7 @@ export async function currentContainerBaseResult(application, options = {}) {
   };
 }
 
-if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] !== undefined && startedAsThisProgram()) {
   const argv = process.argv.slice(2);
   const workspaceRoot = realpathSync(process.cwd());
   Promise.resolve()
@@ -2117,4 +2116,11 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
       process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
       process.exitCode = 1;
     });
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

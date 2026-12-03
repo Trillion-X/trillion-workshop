@@ -157,7 +157,7 @@ export async function askTheHostProviderForACertificate({
 }
 
 const invokedDirectly = process.argv[1]
-  && import.meta.url === new URL(`file://${process.argv[1]}`).href;
+  && startedAsThisProgram();
 if (invokedDirectly) {
   const [application, hostname, applicationHost] = process.argv.slice(2);
   if (!application || !hostname) {
@@ -171,4 +171,11 @@ if (invokedDirectly) {
   })
     .then((result) => { console.log(JSON.stringify(result, null, 2)); })
     .catch((error) => { console.error(String(error?.message ?? error)); process.exit(1); });
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

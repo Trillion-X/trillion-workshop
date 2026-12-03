@@ -22,8 +22,6 @@
 
 import { createHash } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 
 function nonEmpty(v) { const t = typeof v === 'string' ? v.trim() : ''; return t || null; }
@@ -221,7 +219,7 @@ export function buildAllocationFromMountedFiles({ args, readFile = readFileSync,
   });
 }
 
-const IS_MAIN = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
+const IS_MAIN = process.argv[1] && startedAsThisProgram();
 if (IS_MAIN) {
   const args = process.argv.slice(2);
   if (args.includes('--provider-facts-file')) {
@@ -233,4 +231,11 @@ if (IS_MAIN) {
   } else {
     allocateSession({ sessionRef: process.argv[2] }).catch((e) => console.error('[harness-alloc] unexpected:', e?.message ?? e)).finally(() => process.exit(0));
   }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

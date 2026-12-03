@@ -21,7 +21,6 @@
 // Usage: extract-dm-leads.mjs <atoms.json> <writes.json> [--descriptor <descriptor.json>]
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 
 const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value) => (value === null || value === undefined ? '' : String(value));
@@ -246,8 +245,15 @@ export { build, compileSignals, matchSignal, channelOf, isInbound, identityFor }
 
 // Run the CLI only when this file IS the process entry. Tests import `build` directly
 // to exercise descriptor behaviour, and an import must never write a file.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && startedAsThisProgram()) {
   const [, , atomsPath, outPath] = process.argv;
   const descriptor = { ...EMPTY_DESCRIPTOR, ...readJson(arg('--descriptor'), {}) };
   writeFileSync(outPath, JSON.stringify(build(readJson(atomsPath, []), descriptor)), 'utf8');
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

@@ -1,7 +1,5 @@
 /** Selected-app workflow process: decide one audience-question review. */
 import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { prepareQuestionReview } from '../prepare-question-review.mjs';
 
 function rows(items) {
@@ -78,10 +76,17 @@ export async function runNativeReviewReadback(argv = process.argv.slice(2)) {
   return verifyNativeQuestionReview(JSON.parse(expectedJson), JSON.parse(await readFile(path, 'utf8')));
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+if (process.argv[1] && startedAsThisProgram()) {
   const operation = process.argv[2] === '--native' ? runNativeQuestionReview(process.argv.slice(3))
     : process.argv[2] === '--verify' ? runNativeReviewReadback(process.argv.slice(3))
       : Promise.reject(new Error('The review process needs --native or --verify.'));
   operation.then((result) => process.stdout.write(`${JSON.stringify(result)}\n`))
     .catch((error) => { process.stderr.write(`${String(error?.message ?? error)}\n`); process.exitCode = 1; });
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

@@ -142,7 +142,7 @@ export function intakeWorkItem(tree, item) {
 
 // argv[2] is one JSON input: { tree, item }. Prints one JSON line: the tree with the item in it, whether it changed,
 // and the item as recorded.
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+if (process.argv[1] && startedAsThisProgram()) {
   try {
     const {tree, item} = JSON.parse(process.argv[2] ?? '{}')
     const result = intakeWorkItem(tree, item)
@@ -151,4 +151,11 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     process.stderr.write(`${error.message}\n`)
     process.exitCode = error instanceof IntakeRefused ? 2 : 1
   }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

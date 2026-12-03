@@ -15,7 +15,6 @@
 //      answer, and it is not forced on the request (codex-lb's per-request account selection is not verified here).
 
 import { execFile } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
 import { chooseAnswerer } from './choose-an-answerer.mjs';
 import { loadChoices, sqlThrough } from './load-choices.mjs';
 
@@ -76,10 +75,17 @@ export async function cli(argv, stdinText, deps = {}) {
     }) });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && startedAsThisProgram()) {
   const chunks = [];
   for await (const chunk of process.stdin) chunks.push(chunk);
   cli(process.argv.slice(2), Buffer.concat(chunks).toString('utf8'))
     .then(result => process.stdout.write(`${JSON.stringify(result)}\n`))
     .catch(error => { process.stderr.write(`${error.message}\n`); process.exitCode = 1; });
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

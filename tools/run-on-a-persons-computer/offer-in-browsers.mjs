@@ -171,10 +171,17 @@ export function restoreNativeHosts({ settings = settingsOf(), home = homedir(), 
 }
 
 // The person's own command line: node computer/offer-in-browsers.mjs native-hosts | place-native-hosts | remove-native-hosts
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (process.argv[1] && startedAsThisProgram()) {
   const stateFile = join(homedir(), settingsOf().state_file);
   const commands = { 'native-hosts': () => nativeHosts(), 'place-native-hosts': () => restoreNativeHosts({ stateFile }), 'remove-native-hosts': () => removeNativeHosts({ stateFile }) };
   const command = commands[process.argv[2]];
   if (!command) { process.stderr.write(`Use ${Object.keys(commands).join(', ')}.\n`); process.exitCode = 1; }
   else process.stdout.write(`${JSON.stringify(command(), null, 2)}\n`);
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

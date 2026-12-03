@@ -843,8 +843,15 @@ export function readNewItems({carriers, account, keep, stateFile, workdir = path
 }
 
 // Run as a child: node read-new-items.mjs --read '{"carrier": {...}, "since": "<iso>"}' prints the items as JSON.
-if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === '--read') {
+if (startedAsThisProgram() && process.argv[2] === '--read') {
   const {carrier, since} = JSON.parse(process.argv[3]);
   try { process.stdout.write(JSON.stringify(READERS[carrier.reader](carrier, new Date(since)))); }
   catch (error) { process.stderr.write(String(error.message ?? error)); process.exitCode = 1; }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

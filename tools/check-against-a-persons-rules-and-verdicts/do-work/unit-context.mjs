@@ -19,7 +19,6 @@
 //      the reason; it is never filled from anywhere else. A file not handed in is not found, never read from a disk.
 //   2. The judged text itself never appears in its own context.
 import { extname } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { text as readAll } from 'node:stream/consumers';
 
 // The files of this build, by name: the caller's, handed in. A name not among them is not found.
@@ -126,7 +125,7 @@ export function build(sources, files = held) {
   });
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (process.argv[1] && startedAsThisProgram()) {
   try {
     const input = JSON.parse((await readAll(process.stdin)) || '{}');
     if (!input.sources || !Array.isArray(input.sources.units)) throw new Error('usage: {"sources": {"units": [{"text", "source"}], "text_keys"?, "spoken_lead_s"?}, "files": {"<name>": "<text>"}}');
@@ -136,4 +135,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     console.log(JSON.stringify({ error: error.message }));
     process.exitCode = 1;
   }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

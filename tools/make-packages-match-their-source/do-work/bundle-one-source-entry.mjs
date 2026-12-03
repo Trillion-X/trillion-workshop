@@ -36,7 +36,6 @@
 import { build } from 'esbuild';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 /** Every value given for a repeatable flag, in order. */
 export function argumentValues(argv, flag) {
@@ -98,7 +97,7 @@ export async function bundleOneSourceEntry(request, bundle = build) {
   return { outfile: request.outfile, byte_length: output.contents.length };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(new URL(import.meta.url)))) {
+if (process.argv[1] && startedAsThisProgram()) {
   try {
     const request = bundleRequestFrom(process.argv.slice(2), process.env);
     const written = await bundleOneSourceEntry(request);
@@ -107,4 +106,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
     console.error(String(error?.message ?? error));
     process.exitCode = 2;
   }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

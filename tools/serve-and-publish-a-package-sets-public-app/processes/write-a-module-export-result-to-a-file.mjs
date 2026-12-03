@@ -101,7 +101,7 @@ export async function writeModuleExportResult(options, io = {}) {
 }
 
 // argv[1] rather than `import.meta.main`, which is not available on every node this repo runs.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && startedAsThisProgram()) {
   const result = await writeModuleExportResult(readOptions(process.argv.slice(2)));
   if (result.refused) {
     console.error(`refused: ${result.refused}`);
@@ -109,4 +109,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   } else {
     console.log(`wrote ${result.bytes} bytes to ${result.wrote} from ${result.from}`);
   }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

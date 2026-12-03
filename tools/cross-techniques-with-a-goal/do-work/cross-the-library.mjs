@@ -35,7 +35,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { crossTechniquesWithAGoal } from './cross.mjs';
 import { describeRows } from './describe-the-library.mjs';
@@ -231,7 +231,7 @@ export async function crossTheLibrary(input, deps = {}) {
   return { rows_digest: rowsDigest, rows_file: rowsFile, read: readCounts, crossed_rows: crossed.map(row => row.id), not_crossed: notCrossed, crossings, rows: listed, ...(described ? { described } : {}) };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && startedAsThisProgram()) {
   const chunks = [];
   for await (const chunk of process.stdin) chunks.push(chunk);
   try {
@@ -240,4 +240,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(JSON.stringify({ error: String(error?.message ?? error) }));
     process.exitCode = 1;
   }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

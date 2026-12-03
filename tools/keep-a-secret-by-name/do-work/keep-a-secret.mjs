@@ -20,8 +20,6 @@
 //      Without it the engine keeps a new value going nowhere and a replaced one keeps the hosts it had (src/secrets.rs SECRETS_PUT).
 //
 import { randomUUID } from 'node:crypto';
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { credentialFor, doorFor, speakAsInstalledSite, engineClient, CommandError } from '../../use-your-tools-from-a-shell/do-work/command.mjs';
 
 const say = (message, status) => new CommandError(message, { status });
@@ -81,9 +79,16 @@ async function main(argv, { stdin = process.stdin, print = line => process.stdou
   print(JSON.stringify(await keepSecret({ name, value, hosts, client })));
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+if (process.argv[1] && startedAsThisProgram()) {
   main(process.argv.slice(2)).catch(error => {
     process.stderr.write(`${error.message}\n`);
     process.exitCode = error.status ?? 1;
   });
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

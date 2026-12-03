@@ -218,7 +218,7 @@ export async function compareRenders({ browser, newBrowser = browser, old, now, 
   return { count: all.length, byKind, differences: all };
 }
 
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+if (process.argv[1] && startedAsThisProgram()) {
   // node render-parity.mjs OLD_URL NEW_URL OUT_DIR [widths]  (an old address may be a local one serving the old page)
   const { createRequire } = await import('node:module');
   const require = createRequire(process.env.PLAYWRIGHT_FROM ?? `${process.cwd()}/package.json`);
@@ -233,4 +233,11 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   if (newBrowser !== browser) await newBrowser.close();
   writeFileSync(`${out}/parity.json`, JSON.stringify(result, null, 1));
   console.log(JSON.stringify({ count: result.count, byKind: result.byKind }));
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

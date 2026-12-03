@@ -363,7 +363,7 @@ export function oneLookFindings(files = lookFiles()) {
   return found;
 }
 
-if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+if (startedAsThisProgram()) {
   const args = process.argv.slice(2);
   // --text <path>: judge the new words an edit is about to write to <path> (read on stdin), for the AI edit guard.
   if (args[0] === '--text') {
@@ -386,4 +386,11 @@ if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
     for (const [rule, words] of new Map(found.map(finding => [finding.rule, finding.says]))) console.error(`\n${rule}: ${words}`);
     process.exit(1);
   }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

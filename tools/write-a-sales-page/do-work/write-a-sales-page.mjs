@@ -6,7 +6,6 @@
 // identity, and the words on it (so the caller can check what it says without opening it).
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { salesPageHtml } from '../read-data/sales-page.mjs';
@@ -26,7 +25,7 @@ export function writeASalesPage(row, out, lookCss = look()) {
   return { title: row.title, sections: row.sections.length, bytes: bytes.length, identity: `1f:${bytesToHex(blake3(bytes))}`, words: wordsOf(row) };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (startedAsThisProgram()) {
   try {
     const lookCss = process.argv[4] ? readFileSync(process.argv[4], 'utf8') : undefined;
     process.stdout.write(`${JSON.stringify(writeASalesPage(JSON.parse(process.argv[2] ?? '{}'), process.argv[3], lookCss))}\n`);
@@ -34,4 +33,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.stderr.write(`${error.message}\n`);
     process.exit(1);
   }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

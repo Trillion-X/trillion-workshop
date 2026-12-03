@@ -4,7 +4,6 @@
 // argument is used instead (only https, or http to this computer's own loopback address, so the key is never sent in
 // the clear over a network). A request the door does not answer is answered with the cause, never silently dropped.
 import { createInterface } from 'node:readline';
-import { pathToFileURL } from 'node:url';
 import { accountKeyOrNull } from './account-key.mjs';
 import { localDoorAddress } from './local-door.mjs';
 
@@ -48,7 +47,7 @@ export async function runBridge({ key, address = localDoorAddress, fetchImpl = f
   }
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+if (process.argv[1] && startedAsThisProgram()) {
   const given = process.argv[2] ? new URL(process.argv[2]) : null;
   if (given) safeAddress(given.href);
   const key = accountKeyOrNull({ timeout: 0 }) ?? '';
@@ -56,4 +55,11 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     process.stderr.write(`${error.message}\n`);
     process.exitCode = 1;
   });
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

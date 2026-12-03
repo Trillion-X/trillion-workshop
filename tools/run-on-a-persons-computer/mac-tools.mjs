@@ -797,11 +797,18 @@ export function start({ key, origin, log: plainLog = () => {}, argv = process.ar
   return { ...host, log, relay, stop: async () => { relay?.stop(); const stoppedHost = host.stop(); await programs.stop(); await stoppedHost; await (await road)?.close(); log.close(); } };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (startedAsThisProgram()) {
   // The app that starts this hands it the personal key on the first line of stdin; nothing here reads a key store.
   let key = '';
   for await (const chunk of process.stdin) { key += chunk; if (key.includes('\n')) break; }
   key = key.split('\n')[0].trim();
   if (!key) throw new Error('No personal key: give it on the first line of stdin.');
   start({ key, origin: process.env.TRILLION_ORIGIN, log: line => process.stderr.write(`${JSON.stringify(line)}\n`) });
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

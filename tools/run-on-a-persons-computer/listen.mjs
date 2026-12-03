@@ -1524,7 +1524,7 @@ export const listeningTools = {
 
 async function keyFromStdin() { let text = ''; for await (const chunk of process.stdin) text += chunk; return text.trim(); }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (startedAsThisProgram()) {
   const option = name => { const at = process.argv.indexOf(name); return at > 0 ? process.argv[at + 1] : undefined; };
   const rows = JSON.parse(readFileSync(PLACE_ROWS, 'utf8'));
   const row = rowOf(rows);
@@ -1540,4 +1540,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   } else if (option('--file')) {
     process.stdout.write(`${JSON.stringify(await listen({ row, key, origin, file: path.resolve(option('--file')), fileAt: option('--at') }))}\n`);
   }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

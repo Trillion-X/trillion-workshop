@@ -362,7 +362,7 @@ function settingRecordOf(records, id) {
   return { id, type: RECORD_TYPE, value: record.value };
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (process.argv[1] && startedAsThisProgram()) {
   const args = process.argv.slice(2);
   const value = name => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
   const valueFlags = new Set(['--kind', '--branch', '--settings-record', '--records', '--decider', '--decider-python', '--decider-layer', '--json', '--report', '--reader', '--owner', '--context', '--stage', '--stands', '--artifact-kind', '--plan', '--root', '--reader-knowledge-python']);
@@ -475,4 +475,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (value('--json')) writeFileSync(value('--json'), JSON.stringify(results, null, 1));
   if (value('--report')) writeFileSync(value('--report'), JSON.stringify(reportData, null, 2));
   process.exit(reportData.status === 'unqualified' ? 2 : reportData.status === 'failed' ? 1 : reportData.status === 'uncertain' ? 3 : 0);
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

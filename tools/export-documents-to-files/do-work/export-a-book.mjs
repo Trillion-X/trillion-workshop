@@ -17,7 +17,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { checkABranch } from '../../check-against-a-persons-rules-and-verdicts/do-work/check-a-branch.mjs';
 import { recordsHandedIn } from '../../check-against-a-persons-rules-and-verdicts/do-work/records-in-hand.mjs';
@@ -108,7 +108,7 @@ export async function exportABook(input) {
 }
 
 // One JSON request on standard input, one { result } JSON line on standard output.
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (startedAsThisProgram()) {
   const { text } = await import('node:stream/consumers');
   try {
     console.log(JSON.stringify({ result: await exportABook(JSON.parse((await text(process.stdin)) || '{}')) }));
@@ -116,4 +116,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     console.log(JSON.stringify({ error: error.message }));
     process.exitCode = 1;
   }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

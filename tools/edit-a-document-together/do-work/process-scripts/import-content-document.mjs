@@ -20,7 +20,6 @@
 // Usage: node import-content-document.mjs --input-json '<json>' --output-json out.json
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 import { buildImportedDocument } from '../../../documents/do-work/imported-document.mjs';
 export {
   buildImportedDocument,
@@ -57,4 +56,11 @@ function valueOf(args, flag) {
   return i >= 0 && i + 1 < args.length ? args[i + 1] : undefined;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exit(main());
+if (process.argv[1] && startedAsThisProgram()) process.exit(main());
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
+}

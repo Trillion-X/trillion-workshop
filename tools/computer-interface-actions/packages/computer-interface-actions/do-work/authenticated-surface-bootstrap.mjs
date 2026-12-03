@@ -1,5 +1,4 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { pathToFileURL } from 'node:url';
 
 const PORTABLE_ALIAS = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const CONTENT_HASH = /^1f:[0-9a-f]{64}$/;
@@ -431,9 +430,16 @@ async function main() {
   throw failure('unknown_mode', 'The separate browsing screen request is invalid.');
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (startedAsThisProgram()) {
   main().catch((error) => {
     process.stderr.write(JSON.stringify(asAuthenticatedSurfaceRefusal(error)) + '\n');
     process.exit(1);
   });
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

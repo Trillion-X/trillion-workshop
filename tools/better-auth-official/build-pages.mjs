@@ -43,4 +43,11 @@ export const options = {
   outfile: 'pages/assets/sign-in.js',
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await build(options);
+if (startedAsThisProgram()) await build(options);
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
+}

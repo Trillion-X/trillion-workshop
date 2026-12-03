@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { text } from 'node:stream/consumers';
-import { pathToFileURL } from 'node:url';
 import { readDoor, runTool } from '../../workflows/read-data/engine-door.mjs';
 
 const SQL_TOOL = 'tool:run-sql-in-my-database';
@@ -150,7 +149,7 @@ function storeOverDoor(door, credentialName) {
   };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && startedAsThisProgram()) {
   const input = JSON.parse(await text(process.stdin));
   if (typeof input?.capture !== 'string' || !input.capture || typeof input?.credential_name !== 'string' || !input.credential_name ||
       typeof input.revision !== 'string' || !/^(0|[1-9][0-9]{0,18})$/.test(input.revision) ||
@@ -161,4 +160,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const { capture, credential_name: credential, revision, side, page } = input;
   const result = await collectParity(capture, storeOverDoor(readDoor(), credential), { revision, side, page });
   console.log(JSON.stringify({ result }));
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

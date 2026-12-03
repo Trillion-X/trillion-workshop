@@ -32,7 +32,6 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 
 /** Files or folders whose presence makes a folder a project. */
@@ -199,8 +198,15 @@ export function validateOneProjectPath(pathText) {
   return scanProjects({ roots: [], paths: [pathText] })[0] ?? null;
 }
 
-const isMain = process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
+const isMain = process.argv[1] && startedAsThisProgram();
 if (isMain) {
   const projects = scanProjects(readScanConfig(process.argv[2]));
   process.stdout.write(`${JSON.stringify({ projects })}\n`);
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

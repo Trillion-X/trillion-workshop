@@ -11,7 +11,6 @@
 // The connection strings come in the environment only, never in the arguments, so no process list shows them.
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { pathToFileURL } from 'node:url';
 
 const hash = text => bytesToHex(blake3(new TextEncoder().encode(text)));
 
@@ -71,7 +70,7 @@ export async function openConnection(connectionString) {
   return { query: async (sql, params = []) => (await client.query(sql, params)).rows, raw: client, end: () => client.end() };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (startedAsThisProgram()) {
   const { FIRST_CONNECTION, SECOND_CONNECTION } = process.env;
   if (!FIRST_CONNECTION || !SECOND_CONNECTION) throw new Error('Give FIRST_CONNECTION and SECOND_CONNECTION in the environment.');
   const [first, second] = [await openConnection(FIRST_CONNECTION), await openConnection(SECOND_CONNECTION)];
@@ -86,4 +85,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     }
     console.log(`tables: ${result.tables.length}; equal ${result.tables_equal}; differ ${result.tables_differ}`);
   } finally { await first.end(); await second.end(); }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

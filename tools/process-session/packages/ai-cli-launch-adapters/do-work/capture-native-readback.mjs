@@ -8,8 +8,6 @@
 // denies activation/effect locally before the guarded work-control launch.
 
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 // The built JS owner rather than the runtime-kit re-export, which ships as raw TypeScript inside
 // node_modules and cannot be loaded from a plain `.mjs` under `node --test`. Same authority.
@@ -340,7 +338,7 @@ export async function main(argv = process.argv) {
   process.stdout.write(JSON.stringify(receipt));
 }
 
-const IS_MAIN = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
+const IS_MAIN = process.argv[1] && startedAsThisProgram();
 if (IS_MAIN) {
   main().catch((error) => {
     process.stdout.write(JSON.stringify({
@@ -353,4 +351,11 @@ if (IS_MAIN) {
       launch_denied: true,
     }));
   }).finally(() => process.exit(0));
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

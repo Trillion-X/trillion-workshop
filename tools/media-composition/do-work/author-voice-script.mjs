@@ -121,7 +121,7 @@ export async function authorVoiceScript({ input, outdir, rules, showtime, cwd = 
     semantics: 'not established by lexical or byte checks', listening: 'not performed', authorAcceptance: false };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && startedAsThisProgram()) {
   const args = process.argv.slice(2), value = name => { const i = args.indexOf(name); return i < 0 || !args[i + 1] || args[i + 1].startsWith('--') ? undefined : args[i + 1]; };
   try {
     const rulesFile = value('--rules'), read = rulesFile && JSON.parse(await readFile(rulesFile, 'utf8'));
@@ -131,4 +131,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     process.stderr.write(`${error.message}\n`);
     process.exitCode = 1;
   }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

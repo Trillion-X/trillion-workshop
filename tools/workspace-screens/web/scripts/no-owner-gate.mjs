@@ -168,7 +168,7 @@ export function assertNoOwnerGate(scan) {
 }
 
 // The command line: the report, and the baseline's shrink or first write.
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (startedAsThisProgram()) {
   const mode = process.argv[2];
   const scan = scanNoOwnerAddresses();
   if (mode === '--write-baseline') writeFileSync(BASELINE, `${JSON.stringify({ _what: 'The non-door /work/api/ addresses known when the no-owner gate was written. Shrink only (scripts/no-owner-gate.mjs).', addresses: scan.keys }, null, 2)}\n`);
@@ -182,4 +182,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (mode === '--shrink' || mode === '--write-baseline') process.exit(0);
   try { assertNoOwnerGate(scan); console.log('no-owner: gate passes'); }
   catch (error) { console.error(error.message); process.exit(1); }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

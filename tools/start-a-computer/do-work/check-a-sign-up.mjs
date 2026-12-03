@@ -14,7 +14,6 @@
 //
 // usage: check-a-sign-up.mjs ORIGIN   (ORIGIN is https://host, no path)
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 
 const b64url = bytes => Buffer.from(bytes).toString('base64url');
 const sha256 = bytes => createHash('sha256').update(bytes).digest();
@@ -119,7 +118,7 @@ export async function checkASignUp(origin, { fetchImpl = fetch } = {}) {
   return done(address, read.status === 200 && without.status !== 200);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (startedAsThisProgram()) {
   const [origin] = process.argv.slice(2);
   try {
     if (!origin || process.argv.length !== 3) throw Object.assign(new Error('usage: check-a-sign-up.mjs ORIGIN'), { exit: 2 });
@@ -130,4 +129,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.stderr.write(`${error.message}\n`);
     process.exitCode = error.exit ?? 1;
   }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

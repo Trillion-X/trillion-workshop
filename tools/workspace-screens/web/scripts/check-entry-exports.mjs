@@ -185,11 +185,18 @@ export async function checkEntryExports(entryPoints, { esbuild, readSource } = {
   return findings;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && startedAsThisProgram()) {
   const entries = process.argv.slice(2);
   if (!entries.length) { process.stderr.write('usage: node scripts/check-entry-exports.mjs <entry> [<entry>…]\n'); process.exit(2); }
   const findings = await checkEntryExports(entries);
   for (const finding of findings) process.stderr.write(`${describeMissingExport(finding, finding.bundleRoot)}\n`);
   process.stdout.write(findings.length ? `${findings.length} missing export${findings.length === 1 ? '' : 's'}\n` : `every named export exists (${entries.join(', ')})\n`);
   process.exit(findings.length ? 1 : 0);
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

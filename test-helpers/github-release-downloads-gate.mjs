@@ -1,7 +1,6 @@
 // Compare committed Workshop cards and manifests. An upstream exception belongs
 // to the owning card or manifest and names exact URLs.
 import { execFileSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
 
 const CARD = 'what-this-tool-does-and-how-to-run-it.json';
 const MANIFEST_UPSTREAMS = 'test-helpers/github-release-download-upstreams.json';
@@ -176,7 +175,7 @@ export function newReleaseDownloads(repo, base, tip, firstPartyOwners) {
   return findings;
 }
 
-if (process.argv[1] === '-' || (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url)) {
+if (process.argv[1] === '-' || (process.argv[1] && startedAsThisProgram())) {
   try {
     const [repo, base, tip, ...firstPartyOwners] = process.argv.slice(2);
     const findings = newReleaseDownloads(repo, base, tip, firstPartyOwners);
@@ -189,4 +188,11 @@ if (process.argv[1] === '-' || (process.argv[1] && pathToFileURL(process.argv[1]
     console.error(`The release-download gate could not check the pushed tree: ${error.message}`);
     process.exitCode = 2;
   }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

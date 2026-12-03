@@ -62,11 +62,18 @@ export function writeSitePages(origin, site, folder, options) {
   return [...written, ...left.map(page => ({ page, removed: true }))];
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (startedAsThisProgram()) {
   const [origin, folder, file, namePointer = '/name', cliPointer = '/cli'] = process.argv.slice(2);
   if (!origin || !folder || !file) { process.stderr.write('usage: write-site-pages.mjs ORIGIN PAGES_FOLDER FILE [NAME_POINTER] [CLI_POINTER]\n'); process.exit(2); }
   const whole = JSON.parse(readFileSync(file, 'utf8'));
   const at = pointer => pointer.slice(1).split('/').map(key => key.replaceAll('~1', '/').replaceAll('~0', '~')).reduce((held, key) => held?.[key], whole);
   const site = { name: at(namePointer), cli: at(cliPointer) };
   for (const row of writeSitePages(origin, site, folder)) process.stdout.write(`${row.removed ? 'removed' : row.changed ? 'written' : 'unchanged'}: ${row.page}\n`);
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

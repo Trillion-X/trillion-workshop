@@ -12,8 +12,6 @@
 // so a second run can make it again. The output is one JSON line: {endpoint_id, kept_as}.
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { makeStripeSender, StripeError } from './stripe-send.mjs';
 
 const ENDPOINTS = 'https://api.stripe.com/v1/webhook_endpoints';
@@ -68,10 +66,17 @@ export async function registerWebhookEndpoint({ url, events, keep_as, hosts }, {
   return { endpoint_id: made.id, kept_as: keep_as };
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+if (process.argv[1] && startedAsThisProgram()) {
   const asked = argumentsOf(process.argv.slice(2));
   const key = readFileSync(0, 'utf8').trim();
   if (!key) throw new Error('no Stripe key arrived on stdin');
   const answer = await registerWebhookEndpoint(asked, { send: makeStripeSender({ key }), keep: input => keepWith(asked.keep, input) });
   process.stdout.write(`${JSON.stringify(answer)}\n`);
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

@@ -12,7 +12,6 @@
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { declaredPathCountsByKey, unresolvedPathsAcrossDocuments } from './report-declared-paths-that-do-not-resolve.mjs';
 
@@ -142,7 +141,14 @@ export function runReport(argv) {
   return { lines: reportLines({ documents, unreadable, absent, unresolved, counts, packagesFolder }), unresolved, unreadable, counts };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+if (process.argv[1] && startedAsThisProgram()) {
   const { lines } = runReport(process.argv);
   for (const line of lines) console.log(line);
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

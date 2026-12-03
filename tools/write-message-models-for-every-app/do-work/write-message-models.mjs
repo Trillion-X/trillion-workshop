@@ -8,7 +8,6 @@
 // (the old copy read one fixed file of its own repository; the models file and the root are now the caller's.)
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 const option = name => { const at = process.argv.indexOf(name); return at === -1 ? null : process.argv[at + 1] ?? null; };
 const swiftScalar = { String: 'String', Int: 'Int', Bool: 'Bool' };
@@ -43,7 +42,7 @@ export function outputs(spec, source = 'models.json') {
   ];
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (startedAsThisProgram()) {
   const SOURCE = option('--models') ?? 'models.json';
   const ROOT = resolve(option('--root') ?? dirname(resolve(SOURCE)));
   const behind = [];
@@ -57,4 +56,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv.includes('--check')) {
     if (behind.length) { process.stderr.write(`Behind ${SOURCE}: ${behind.join(', ')}. Run: node write-message-models.mjs --models ${SOURCE} --write\n`); process.exit(1); }
   } else process.stdout.write(behind.length ? `Wrote ${behind.join(', ')}\n` : 'Up to date.\n');
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

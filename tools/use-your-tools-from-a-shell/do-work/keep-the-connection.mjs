@@ -127,9 +127,16 @@ export function serveKeeper({ socket, idleSeconds, exit = () => process.exit(0) 
   return server;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1] && process.argv[2] === 'serve') {
+if (process.argv[1] && startedAsThisProgram() && process.argv[2] === 'serve') {
   const [socket, idleSeconds] = process.argv.slice(3);
   const keeper = serveKeeper({ socket, idleSeconds: Number(idleSeconds) });
   // Stopped by its pid: it leaves as it does when idle, taking its socket with it.
   process.once('SIGTERM', keeper.leave);
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

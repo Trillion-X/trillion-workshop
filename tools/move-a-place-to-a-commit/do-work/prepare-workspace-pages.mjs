@@ -54,7 +54,14 @@ export async function prepareWorkspacePages(place) {
   return { ...compiled, recovery: rollback };
 }
 
-if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+if (process.argv[1] && startedAsThisProgram()) {
   if (!process.argv[2]) throw new Error('Give the path to the pinned Workshop place.');
   console.log(JSON.stringify(await prepareWorkspacePages(resolve(process.argv[2]))));
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

@@ -16,7 +16,6 @@
 // statements were on the pointers row, but nothing ran them from it, and nothing recorded when they ran.
 import { readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 const refused = message => Object.assign(new Error(message), { exit: 2 });
 const words = value => typeof value === 'string' && /^[A-Za-z0-9._-]+$/.test(value);
@@ -61,10 +60,17 @@ export function pauseRequest({ phase, runs, pointer, commit }) {
   return { computer: pause.computer, workshop_commit: commit, edits };
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (process.argv[1] && startedAsThisProgram()) {
   const [phase, runsFile, pointerFile, commit] = process.argv.slice(2);
   try {
     const read = file => JSON.parse(readFileSync(file, 'utf8'));
     process.stdout.write(`${JSON.stringify(pauseRequest({ phase, runs: read(runsFile), pointer: read(pointerFile), commit }), null, 1)}\n`);
   } catch (error) { process.stderr.write(`${error.message}\n`); process.exit(error.exit ?? 1); }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

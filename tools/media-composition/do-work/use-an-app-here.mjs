@@ -40,7 +40,6 @@ import net from 'node:net';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { hearingHere as programHere } from '../../computer-programs/read-data/program-here.mjs';
 
 const HERE = new URL('.', import.meta.url);
@@ -350,10 +349,17 @@ export async function useAnAppHere({ operation = null, args = {}, ...options }) 
 
 const option = (argv, name) => { const at = argv.indexOf(`--${name}`); return at >= 0 ? argv[at + 1] : undefined; };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (startedAsThisProgram()) {
   const argv = process.argv.slice(2);
   const raw = option(argv, 'arguments');
   useAnAppHere({ app: option(argv, 'app'), operation: option(argv, 'operation') || null, args: raw ? JSON.parse(raw) : {} })
     .then(answer => process.stdout.write(`${JSON.stringify(answer)}\n`))
     .catch(error => { process.stderr.write(`${error.message}${error.said ? `\n${error.said.slice(-1500)}` : ''}\n`); process.exitCode = 1; });
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

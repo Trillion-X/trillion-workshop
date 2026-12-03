@@ -6,7 +6,6 @@ import { DatabaseSync } from 'node:sqlite';
 import { constants, openSync, closeSync, fstatSync, lstatSync, fchmodSync, ftruncateSync, fsyncSync, readFileSync,
   writeFileSync, renameSync, rmSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 const refuse = code => { throw Object.assign(new Error(code), { stateCode: code }); };
 const regular = (fd, maximum = Infinity) => {
@@ -66,7 +65,7 @@ export function exchangeLocalState(request, { afterLock = () => {}, beforePublis
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (process.argv[1] && startedAsThisProgram()) {
   process.umask(0o077);
   try {
     const answer = exchangeLocalState(JSON.parse(readFileSync(0, 'utf8')));
@@ -76,4 +75,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     process.stdout.write(JSON.stringify({ ok: false, code }));
     process.exitCode = 4;
   }
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

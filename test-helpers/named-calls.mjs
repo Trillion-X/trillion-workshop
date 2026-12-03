@@ -128,7 +128,7 @@ export function namedCallFindings({ repo, ref = 'HEAD' } = {}) {
   return { files: found, counts, total: Object.values(counts).reduce((sum, n) => sum + n, 0) };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (startedAsThisProgram()) {
   const args = process.argv.slice(2);
   const repo = fileURLToPath(new URL('..', import.meta.url));
   const { counts, total } = namedCallFindings({ repo, ref: args.find(arg => !arg.startsWith('--')) ?? 'HEAD' });
@@ -138,4 +138,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       total }, null, 1)}\n`);
   }
   console.log(JSON.stringify({ total, files: Object.keys(counts).length }));
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }

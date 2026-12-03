@@ -188,7 +188,7 @@ export async function layPinnedPackages(place, { kept = null, dry = false, fetch
   return answer;
 }
 
-const entry = process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
+const entry = process.argv[1] && startedAsThisProgram();
 if (entry) {
   const [place, ...rest] = process.argv.slice(2);
   const flag = name => { const at = rest.indexOf(name); return at >= 0 ? rest[at + 1] : null; };
@@ -203,4 +203,11 @@ if (entry) {
   const counts = answer.laid.reduce((all, row) => ({ ...all, [row.from]: (all[row.from] ?? 0) + 1 }), {});
   process.stdout.write(`${JSON.stringify({ laid: counts, kept_as_is: answer.kept_as_is, removed: answer.removed, refused: answer.refused, pages: answer.pages }, null, 2)}\n`);
   process.exit(answer.refused.length ? 1 : 0);
+}
+
+// Whether node was started with this file, compared by real path: a run through a linked folder (the Workshop place is a link to
+// its tree) is this program too. A string compare of argv[1] with this file's URL made such runs exit 0 having done nothing.
+function startedAsThisProgram() {
+  const fs = process.getBuiltinModule('node:fs');
+  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(new URL(import.meta.url)); } catch { return false; }
 }
