@@ -9,8 +9,7 @@
 //   1. View is pure: no fetch and no window while it renders. The host owns the state (`state`, the words typed, the consent
 //      chosen, the error, whether a send is under way) and passes it as props; every change is a callback (onSaidChange,
 //      onConsentChange, onSubmit).
-//   2. Every word drawn is `page` (the gathering's own row); the screen holds none of its own. A heading draws its last word
-//      solid, the way a landing's headings are drawn.
+//   2. Every word drawn is `page` (the gathering's own row); the screen holds none of its own. A heading is drawn plain.
 //   3. The consents are the gathering's `consents` (id and label), each a choice tile; no consent is chosen for the person,
 //      and the button waits for words and a consent.
 //
@@ -51,10 +50,9 @@ export type WordsProps = {
   onSubmit?: (said: string, consent: string) => void;
 };
 
-// A heading whose last word is drawn solid.
+// A heading, drawn plain: no word is drawn solid by its place.
 function Heading({ text }: { text: string }) {
-  const at = text.lastIndexOf(' ') + 1;
-  return <StatementText align="center" lines={[[{ text: text.slice(0, at) }, { text: text.slice(at), solid: true }]]} />;
+  return <StatementText align="center" lines={[[{ text }]]} />;
 }
 
 function Ask({ page, consents, said = '', consent = null, error = '', sending = false, onSaidChange, onConsentChange, onSubmit }: WordsProps) {

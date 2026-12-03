@@ -1,7 +1,7 @@
 // tools/ui/show/marketing-page/Hero.tsx
 //
 // PURPOSE
-//   The top of a marketing page: the page's one h1, whose last word (or the phrase `highlight` names) is drawn solid, a lead line under it, and one call to action with
+//   The top of a marketing page: the page's one h1, whose words `highlight` names are drawn solid (none when it is left out), a lead line under it, and one call to action with
 //   an optional note. A page row's layout names it by file and export (`ui/show/marketing-page/Hero.tsx#Hero`) and gives it
 //   these props, so a page and an AI app's screen draw the same hero.
 //
@@ -17,9 +17,9 @@ import { CtaBlock, SectionShell, StatementText, Text, TextColumn } from './Marke
 import { statementLinesOf } from './Heading.tsx';
 
 export type HeroProps = {
-  /** The heading; its last word is drawn solid, or `highlight` when that is given. */
+  /** The heading; drawn plain unless `highlight` names words of it. */
   heading: string;
-  /** The words of the heading drawn solid (the last occurrence in it); left out, the last word. */
+  /** The words of the heading drawn solid (the last occurrence in it); left out, none. */
   highlight?: string;
   /** The line under the heading. */
   lead?: string;
@@ -42,7 +42,7 @@ export function Hero({ heading, highlight, lead, lead_highlight, width, padding 
   return (
     <SectionShell paddingY={padding} size="narrow" style={width ? { maxWidth: width } : undefined}>
       <TextColumn align="center">
-        <Text as="h1"><StatementText align="center" size="page" lines={statementLinesOf(heading, highlight, true)} /></Text>
+        <Text as="h1"><StatementText align="center" size="page" lines={statementLinesOf(heading, highlight)} /></Text>
         {lead ? <Text style={LEAD}>{parts ? <>{parts.slice(0, -1).map((part, index) => <React.Fragment key={index}>{part}<span style={{ color: '#008652' }}>{lead_highlight}</span></React.Fragment>)}{parts[parts.length - 1]}</> : lead}</Text> : null}
         {cta && cta.label !== '' && cta.href !== '' ? <CtaBlock id="hero-cta" href={cta.href} label={cta.label} note={note} /> : null}
       </TextColumn>

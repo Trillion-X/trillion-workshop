@@ -29,7 +29,6 @@ export function View({ article, base_path = '/articles', course_path = '/courses
   const cites = new Map(article.sources.filter(source => source.passage).map(source => [source.n, { passage: source.passage!, title: source.title, excerpt: source.excerpt }]));
   const cited = (n: number) => cites.get(n) ?? null;
   const words = (text: string) => <Inline text={text} cited={cited} cited_path={cited_path} />;
-  const at = article.title.lastIndexOf(' ') + 1;
   const date = dateWords(article.published_at);
   const facts = [
     article.category ? <Text as="span" key="category">{article.category}</Text> : null,
@@ -43,7 +42,7 @@ export function View({ article, base_path = '/articles', course_path = '/courses
       <Text as="article" className="article-reading">
         <Text as="header" className="article-reading__head">
           <Text as="h1" className="article-reading__title">
-            <StatementText lines={[[{ text: article.title.slice(0, at) }, { text: article.title.slice(at), solid: true }]]} size="footer" style={ARTICLE_TITLE_STYLE} />
+            <StatementText lines={[[{ text: article.title }]]} size="footer" style={ARTICLE_TITLE_STYLE} />
           </Text>
           {article.description ? <Text className="article-reading__dek">{article.description}</Text> : null}
           <Text className="article-reading__meta">

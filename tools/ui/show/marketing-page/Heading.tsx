@@ -2,7 +2,7 @@
 //
 // PURPOSE
 //   A heading of a marketing page as the program's pages draw it: a page's heading size, with the words `highlight` names drawn
-//   solid (the heading's last word when `highlight` is left out and `solid_last` is true; nothing when neither). The page's one
+//   solid (nothing when `highlight` is left out: no word is drawn solid by its place). The page's one
 //   h1 is the Hero's; a section's heading is this part as an h2. A page row names it as `ui/show/marketing-page/Heading.tsx#Heading`.
 //
 // NON-NEGOTIABLE INVARIANTS
@@ -14,19 +14,18 @@
 import React from 'react';
 import { SectionShell, StatementText, Text } from './MarketingPagePrimitives.tsx';
 
-/** The heading split into plain and solid parts: the last occurrence of `highlight`, else (solid_last) the last word. */
-export function statementLinesOf(heading: string, highlight?: string, solidLast = false) {
+/** The heading split into plain and solid parts: the last occurrence of `highlight` is solid; with none named (or found) the whole heading is plain. */
+export function statementLinesOf(heading: string, highlight?: string) {
   const found = highlight ? heading.lastIndexOf(highlight) : -1;
-  if (found < 0 && !solidLast) return [[{ text: heading }]];
-  const at = found >= 0 ? found : heading.lastIndexOf(' ') + 1;
-  const end = found >= 0 ? found + (highlight as string).length : heading.length;
+  if (found < 0) return [[{ text: heading }]];
+  const at = found;
+  const end = found + (highlight as string).length;
   return [[{ text: heading.slice(0, at) }, { text: heading.slice(at, end), solid: true }, { text: heading.slice(end) }].filter(part => part.text !== '')];
 }
 
 export type HeadingProps = {
   text: string;
   highlight?: string;
-  solid_last?: boolean;
   as?: 'h1' | 'h2' | 'h3';
   /** Room above and below the heading, easing in with the width (53px each at 1280, 28px on a phone). */
   spaced?: boolean;
@@ -34,8 +33,8 @@ export type HeadingProps = {
 
 const SPACED = { margin: 'clamp(1.743rem,4.15vw,3.32rem) 0' } as const;
 
-export function Heading({ text, highlight, solid_last = false, as = 'h2', spaced = false }: HeadingProps) {
-  return <Text as={as} style={spaced ? SPACED : undefined}><StatementText align="center" size="page" lines={statementLinesOf(text, highlight, solid_last)} /></Text>;
+export function Heading({ text, highlight, as = 'h2', spaced = false }: HeadingProps) {
+  return <Text as={as} style={spaced ? SPACED : undefined}><StatementText align="center" size="page" lines={statementLinesOf(text, highlight)} /></Text>;
 }
 
 export type SectionProps = {

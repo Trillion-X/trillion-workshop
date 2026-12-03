@@ -42,19 +42,13 @@ export type CourseProps = CourseAnswer & {
   doneLabel?: string;
   /** The membership the course page sells: a post to a checkout, drawn under the header, and again after the lessons when `repeat` is given. */
   join?: CheckoutButtonProps & { note?: string; repeat?: { heading: string; lead?: string } };
-  /** Draw the page as a landing page: its header centred and the last word of the title solid. */
+  /** Draw the page as a landing page: its header centred. */
   landing?: boolean;
   /** The headings of the three cards, and the word after the category in the line above the title. */
   cardWords?: { learn: string; contents: string; requirements: string; course: string };
 };
 
 const WORDS = { lessons: { one: 'lesson', many: 'lessons' }, done: 'Done', cards: { learn: 'What you will learn', contents: 'What is in it', requirements: 'Before you start', course: 'course' } } as const;
-
-// A title with its last word solid, as a landing page draws it.
-function TwoTone({ text }: { text: string }) {
-  const at = text.lastIndexOf(' ') + 1;
-  return at === 0 ? <>{text}</> : <>{text.slice(0, at)}<Text as="span" color="success">{text.slice(at)}</Text></>;
-}
 
 // One of the three cards: a heading over the course row's own list; no card for an empty list.
 function ListCard({ heading, items, name }: { heading: string; items: readonly string[]; name: string }) {
@@ -74,7 +68,7 @@ export function View({ course, lessons, doneCount, action, join, landing = false
     <Text as="section" className="grid gap-6" data-course={course.slug}>
       <Text as="header" className={landing ? 'grid justify-items-center gap-3 text-center' : 'grid gap-3'}>
         {course.category === undefined || course.category === '' ? null : <Text as="p" variant="label" color="muted" className="uppercase" data-course-eyebrow>{`${course.category} ${cardWords.course} · ${count}`}</Text>}
-        <Text as="h1" variant="title">{landing ? <TwoTone text={course.title} /> : course.title}</Text>
+        <Text as="h1" variant="title">{course.title}</Text>
         {course.description === '' ? null : <Text as="p" color="muted">{course.description}</Text>}
         {action ?? null}
         {join === undefined ? null : <CheckoutButton action={join.action} hiddenFields={join.hiddenFields} label={join.label} choose={join.choose} />}
@@ -106,7 +100,7 @@ export function View({ course, lessons, doneCount, action, join, landing = false
       </Text>
       {join?.repeat === undefined ? null : (
         <Text as="section" className="grid justify-items-center gap-3 text-center" data-course-join-again>
-          <Text as="h2" variant="title"><TwoTone text={join.repeat.heading} /></Text>
+          <Text as="h2" variant="title">{join.repeat.heading}</Text>
           {join.repeat.lead === undefined || join.repeat.lead === '' ? null : <Text as="p" color="muted">{join.repeat.lead}</Text>}
           <CheckoutButton action={join.action} hiddenFields={join.hiddenFields} label={join.label} choose={join.choose} />
         </Text>

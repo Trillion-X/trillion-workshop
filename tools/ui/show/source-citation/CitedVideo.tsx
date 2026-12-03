@@ -208,11 +208,11 @@ export function CitedVideo({ passage, answer_path, label, footnote = false, titl
 }
 
 /** The card's look, for any page that draws a CitedVideo (an article, a chat answer). Colours come from the page's look
- *  variables (--accent, --text-primary, --text-secondary, --surface), with neutral fallbacks. */
+ *  variables (--accent-primary, --text-primary, --text-secondary, --surface), with neutral fallbacks. */
 export const SOURCE_CITATION_CSS = `
 .source-citation { display: inline; position: relative; }
-.source-citation__trigger--words { display: inline; height: auto; min-height: 0; padding: 0; font: inherit; color: var(--accent, #008652); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; white-space: normal; }
-.source-citation__trigger--mark { display: inline; height: auto; min-height: 0; padding: 0 .1em; font-size: .8em; color: var(--accent, #008652); }
+.source-citation__trigger--words { display: inline; height: auto; min-height: 0; padding: 0; font: inherit; color: var(--accent-primary); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; white-space: normal; }
+.source-citation__trigger--mark { display: inline; height: auto; min-height: 0; padding: 0 .1em; font-size: .8em; color: var(--accent-primary); }
 .source-citation__panel { position: absolute; z-index: 60; left: 50%; top: calc(100% + 8px); transform: translateX(-50%); display: flex; flex-direction: column; gap: 7px; width: min(360px, calc(100vw - 32px)); padding: 12px; border: 1px solid rgba(15,23,42,.12); border-radius: 14px; background: var(--surface, #fff); color: var(--text-primary, #0f172a); box-shadow: 0 18px 48px rgba(15,23,42,.18); font-size: .9rem; line-height: 1.45; text-align: left; }
 .source-citation__close { position: absolute; top: 4px; right: 4px; z-index: 2; }
 .source-citation__still { position: relative; display: block; width: 100%; aspect-ratio: 16/9; overflow: hidden; border-radius: 10px; background: #111; }
@@ -222,12 +222,12 @@ export const SOURCE_CITATION_CSS = `
 .source-citation__player { position: relative; display: block; width: 100%; aspect-ratio: 16/9; overflow: hidden; border-radius: 10px; background: #111; }
 .source-citation__frame, .source-citation__preview { display: block; width: 100%; height: 100%; border: 0; transition: filter .4s ease; }
 .source-citation__player--locked .source-citation__frame, .source-citation__player--locked .source-citation__preview { filter: blur(14px) brightness(.7); pointer-events: none; }
-.source-citation__locked { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 10px; background: color-mix(in srgb, var(--accent, #008652) 8%, white); }
+.source-citation__locked { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 10px; background: color-mix(in srgb, var(--accent-primary) 8%, white); }
 .source-citation__locked-title { font-size: .98rem; }
 .source-citation__actions, .source-citation__plans { display: flex; flex-wrap: wrap; gap: 8px; }
 .source-citation__plans { flex-direction: column; align-items: stretch; }
 .source-citation__preview-note { color: var(--text-secondary, rgba(15,23,42,.62)); font-size: .74rem; font-weight: 600; }
-.source-citation__label { color: var(--accent, #008652); font-size: .74rem; font-weight: 700; }
+.source-citation__label { color: var(--accent-primary); font-size: .74rem; font-weight: 700; }
 .source-citation__title { font-size: 1rem; line-height: 1.28; }
 .source-citation__excerpt { color: var(--text-secondary, rgba(15,23,42,.78)); }
 @media (max-width: 640px) { .source-citation__panel { position: fixed; left: 16px; right: 16px; top: auto; bottom: 16px; transform: none; width: auto; } }

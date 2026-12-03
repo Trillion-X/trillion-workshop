@@ -99,7 +99,7 @@ export const SITE_NAV_CSS = `
 .site-nav__brand-mark{display:block;width:10.5rem;max-width:100%;height:auto}
 .site-nav__brand-image{display:block;max-width:100%}
 .site-nav__panel{flex:1 1 auto;display:flex;align-items:center;justify-content:space-between;gap:24px}
-.site-nav__list{list-style:none;margin:0 auto;padding:0;display:flex;align-items:center;gap:24px}
+.site-nav__list{list-style:none;margin:0 auto 0 0;padding:0;display:flex;align-items:center;gap:24px}
 .site-nav__item{position:static;margin:0}
 .site-nav__link{display:inline-flex;align-items:center;gap:6px;padding:8px 0;border:0;background:none;font:inherit;font-size:15px;line-height:1;color:var(--words-primary, var(--ink));text-decoration:none;cursor:pointer;white-space:nowrap}
 .site-nav__link:hover,.site-nav__link:focus-visible,.site-nav__trigger[aria-expanded="true"]{color:var(--words-accent, var(--thread))}

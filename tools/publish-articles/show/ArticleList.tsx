@@ -45,13 +45,12 @@ export function ArticleCards({ articles, base_path, label, level }: { articles: 
 }
 
 export function View({ articles, heading, lede, empty, base_path = '/articles' }: ArticleListProps) {
-  const at = heading.lastIndexOf(' ') + 1;
   return (
     <Text as="div" className="article-reading">
       <style>{ARTICLE_LOOK_CSS}</style>
       <Text as="header" className="article-reading__list-head">
         <Text as="h1" className="article-reading__title">
-          <StatementText lines={[[{ text: heading.slice(0, at) }, { text: heading.slice(at), solid: true }]]} size="footer" style={ARTICLE_TITLE_STYLE} />
+          <StatementText lines={[[{ text: heading }]]} size="footer" style={ARTICLE_TITLE_STYLE} />
         </Text>
         {lede ? <Text>{lede}</Text> : null}
       </Text>

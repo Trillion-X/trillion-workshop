@@ -117,10 +117,11 @@ test('the catalogue draws a linked card per course, a picture only when it has o
   assert.match(await renderAView(at('CourseList.tsx'), { courses: [], heading: 'Courses' }), /Courses/);
 });
 
-test('the catalogue sits in the site section frame under the page heading, its last word solid', async () => {
+test('the catalogue sits in the site section frame under the page heading, drawn plain', async () => {
   const html = await renderAView(at('CourseList.tsx'), { courses: [], heading: 'Every video course.' });
   assert.match(html, /^<section class="bitfield-section-shell[^"]*"/);
-  assert.match(html, /<h1[^>]*><div[^>]*>.*Every video .*<span[^>]*>course\.<\/span>/);
+  assert.match(html, /<h1[^>]*><div[^>]*>(<[^>]+>)*Every video course\.(<\/[^>]+>)*<\/div>/);
+  assert.doesNotMatch(html, /<h1[^>]*>.*<span/);
   assert.doesNotMatch(await renderAView(at('CourseList.tsx'), { courses: [] }), /<h1/);
 });
 
@@ -170,11 +171,11 @@ test('the other courses draw as links with their lesson counts, leave out the cu
   assert.match(await renderAView(at('CourseLinks.tsx'), { courses: [courses[1]], current: 'x' }), /1 lesson</);
 });
 
-test('a landing course draws its title with the last word solid, the join post under the header and again after the lessons', async () => {
+test('a landing course draws its title plain, the join post under the header and again after the lessons', async () => {
   const lessons = [{ id: 'l1', position: 1, title: 'One', href: '/c/l1', done: false }];
   const join = { action: '/checkout', hiddenFields: { plan: 'membership' }, label: 'Join from $99 a month', choose: { label: 'Choose your own amount', href: '/#pricing' }, note: 'Cancel anytime.', repeat: { heading: 'One membership opens every course.', lead: 'Pay what you want.' } };
   const html = await renderAView(at('Course.tsx'), { course: { slug: 'c', title: 'The Big Breakdown', description: '' }, lessons, doneCount: 0, join, landing: true });
-  assert.match(html, /The Big <span[^>]*>Breakdown<\/span>/);
+  assert.match(html, /<h1[^>]*>The Big Breakdown<\/h1>/);
   assert.equal((html.match(/<form[^>]*action="\/checkout"/g) ?? []).length, 2);
   assert.equal((html.match(/name="plan" value="membership"/g) ?? []).length, 2);
   assert.equal((html.match(/Join from \$99 a month/g) ?? []).length, 2);

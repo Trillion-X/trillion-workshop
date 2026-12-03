@@ -18,7 +18,7 @@
 //      left edge, live on /courses Nov 25-26 2026), and one column of `grid-cols-1` so the picture fills the card whatever
 //      the length of its words.
 //   6. The list sits in the site's section frame (SectionShell, default size: the nav's width, the home page sections'
-//      side padding) and its heading is the site's page heading (StatementText, last word solid), as the articles list
+//      side padding) and its heading is the site's page heading (StatementText, drawn plain), as the articles list
 //      draws its own. The frame's padding and centring come from the page shell (PageShell) the page row places around
 //      the page's main node, as a course page's row does.
 //
@@ -38,11 +38,10 @@ export type CourseListProps = CatalogueAnswer & {
 
 export function View({ courses, heading, base_path = '/courses', image_template = '{image}' }: CourseListProps) {
   const base = base_path.replace(/\/+$/, '');
-  const at = heading ? heading.lastIndexOf(' ') + 1 : 0;
   return (
     <SectionShell paddingY="compact">
       <Text as="section" className="grid gap-10" data-course-list>
-        {heading ? <Text as="h1"><StatementText align="center" lines={[[{ text: heading.slice(0, at) }, { text: heading.slice(at), solid: true }]]} size="footer" /></Text> : null}
+        {heading ? <Text as="h1"><StatementText align="center" lines={[[{ text: heading }]]} size="footer" /></Text> : null}
         <Text as="ul" className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
           {courses.map(course => (
             <Text as="li" key={course.slug} data-course={course.slug}>
