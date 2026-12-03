@@ -59,8 +59,14 @@
  *     `resume_from_ms`, set when the leaf first sees that schedule, so one a
  *     wake switched on later starts then), never catching up on every time
  *     since its start_local_date.
- *   - A schedule asleep through many of its times is told once on waking, for its latest time, with how many it
- *     passed over (`missed_before`, timed-action's own count), never once for every time it missed.
+ *   - A schedule asleep through many of its times catches up as its row says in `catch_up` (Dec 3 2026):
+ *     "once" (the default) tells one fact, for its latest time, with how many it passed over (`missed_before`,
+ *     timed-action's own count) and the window it stands for (`window_from`, the first time not told, to
+ *     `window_to`, the latest); "each" tells every missed time, oldest first, each under its own occurrence key
+ *     with a window of itself. The event key is the latest time's occurrence key, so the engine's admit-once
+ *     marker and tool:run-a-workflow's claim (recipe|occurrence key) are judged per window: two computers whose
+ *     windows end at one time hold one claim. `catch_up` is read here and never handed to timed-action, so adding
+ *     it never moves a schedule's occurrence keys; another value refuses that schedule by name.
  *   - The state stays bounded however long a schedule runs: per schedule, only
  *     the proof of its last told occurrence and resume_from_ms at that
  *     occurrence's start; per one-off, only the receipts of actions still named.
@@ -93,7 +99,7 @@ const PROOF_OWNER = "notice-when-something-shows-up";
 export function describeMechanism() {
   return {
     mechanism_ref: MECHANISM_REF,
-    detail_fields: ["schedule_id", "start", "end", "missed_before", "missed_since", "record_id", "operation"],
+    detail_fields: ["schedule_id", "start", "end", "missed_before", "missed_since", "window_from", "window_to", "record_id", "operation"],
     conditions: ["became-reachable"],
   };
 }
@@ -176,11 +182,43 @@ export function withListeners(rule, wakes) {
   };
 }
 
+/** How a schedule catches up after missed times: its row's `catch_up`, "once" when it names none. */
+export const CATCH_UP = Object.freeze(["once", "each"]);
+
+/**
+ * What to do with one due occurrence timed-action answered, by the schedule's `catch_up` (pure: no clock, no state).
+ * Answers {tell: {window_from, window_to}} (tell this occurrence for that window), {ask_at_ms} (tell nothing of it; ask
+ * timed-action again as of that instant, the first missed time, which is then due on its own), or {refused} (the mode is
+ * neither "once" nor "each").
+ */
+export function catchUpPlan(mode, occurrence) {
+  const chosen = mode ?? "once";
+  if (!CATCH_UP.includes(chosen)) return { refused: `catch_up is ${JSON.stringify(mode)}, not one of ${CATCH_UP.join(", ")}` };
+  const missedSince = Number(occurrence.missed_before ?? 0) > 0 && typeof occurrence.missed_since === "string" ? occurrence.missed_since : null;
+  if (chosen === "each" && missedSince !== null) return { ask_at_ms: Date.parse(missedSince) };
+  return { tell: { window_from: missedSince ?? occurrence.start, window_to: occurrence.start } };
+}
+
+/** The schedule as timed-action reads it: `catch_up` is this leaf's, so it never changes an occurrence key. */
+const forTimedAction = ({ catch_up: _, ...schedule }) => schedule;
+
 /** One question to timed-action for each schedule (each keeps its own resume point) and one for the one-off actions. */
 export function dueAt(rule, state, nowMs) {
   const asked = rule.schedules.map((schedule) => {
     const kept = state.schedules[schedule.schedule_id] ?? { resume_from_ms: state.first_seen_ms, proofs: [] };
-    return whenToWake({ now: nowMs, schedules: [schedule], occurrence_states: kept.proofs, resume_from_ms: kept.resume_from_ms, spread: rule.spread });
+    const refused = catchUpPlan(schedule.catch_up, {}).refused;
+    if (refused) return { recurring_due: [], scheduled_due: [], next_wake_at: null, rejected_schedules: [{ schedule_id: schedule.schedule_id, reason: refused }] };
+    const ask = (now) => whenToWake({ now, schedules: [forTimedAction(schedule)], occurrence_states: kept.proofs, resume_from_ms: kept.resume_from_ms, spread: rule.spread });
+    const answer = ask(nowMs);
+    const recurring = answer.recurring_due.flatMap((occurrence) => {
+      const plan = catchUpPlan(schedule.catch_up, occurrence);
+      if (plan.tell) return [{ ...occurrence, ...plan.tell }];
+      // "each": the first missed time, as timed-action answers it at that instant (due then, under its own key).
+      const earliest = ask(plan.ask_at_ms).recurring_due;
+      return earliest.length > 0 ? earliest.map((first) => ({ ...first, window_from: first.start, window_to: first.start }))
+        : [{ ...occurrence, ...catchUpPlan("once", occurrence).tell }];
+    });
+    return { ...answer, recurring_due: [...new Map(recurring.map((occurrence) => [occurrence.occurrence_key, occurrence])).values()] };
   });
   if (rule.actions.length > 0) {
     asked.push(whenToWake({ now: nowMs, time_windows: rule.time_windows, actions: rule.actions, receipts: state.receipts, spread: rule.spread }));
@@ -307,7 +345,7 @@ export async function watchForTransitions(settings, handlers) {
       const next = provenRecurring(state, occurrence, observedAt, eventKey);
       const told = await handlers.onTransition({ condition: "became-reachable", observed_identity: {}, event_key: eventKey, state: next,
         detail: { schedule_id: occurrence.schedule_id, start: occurrence.start, end: occurrence.end, missed_before: occurrence.missed_before ?? 0,
-          missed_since: occurrence.missed_since ?? null, record_id: null, operation: null } });
+          missed_since: occurrence.missed_since ?? null, window_from: occurrence.window_from, window_to: occurrence.window_to, record_id: null, operation: null } });
       if (told === false) refused = true;
       else state = next;
     }
@@ -316,7 +354,8 @@ export async function watchForTransitions(settings, handlers) {
       const eventKey = `${fire.record_id}#${fire.operation}`;
       const next = provenOneOff(state, rule, fire);
       const told = await handlers.onTransition({ condition: "became-reachable", observed_identity: {}, event_key: eventKey, state: next,
-        detail: { schedule_id: null, start: fire.due_at ?? null, end: null, missed_before: 0, missed_since: null, record_id: fire.record_id, operation: fire.operation } });
+        detail: { schedule_id: null, start: fire.due_at ?? null, end: null, missed_before: 0, missed_since: null, window_from: fire.due_at ?? null,
+          window_to: fire.due_at ?? null, record_id: fire.record_id, operation: fire.operation } });
       if (told === false) refused = true;
       else state = next;
     }

@@ -6,7 +6,8 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { NOT_GIT_LOGINS } from "../do-work/mechanisms/repository-main-line.mjs";
+import { readFileSync } from "node:fs";
+import { GIT_NOT_NAMED, NOT_GIT_LOGINS } from "../do-work/mechanisms/repository-main-line.mjs";
 
 const mechanism = new URL("../do-work/mechanisms/repository-main-line.mjs", import.meta.url);
 // A login for an https address, as the vault holds them; the fetch here goes to a local path, which needs none.
@@ -35,8 +36,9 @@ function remote() {
   return { origin, commit, folder };
 }
 
-/** Run the leaf in a child process with `credential` on its standard input (descriptor 0, as the engine mounts one). */
-function watch(credential, settings, handlers) {
+/** Run the leaf in a child process with `credential` on its standard input (descriptor 0, as the engine mounts one), in
+ *  `env` when given (a run whose wake did not name git has none on its PATH). */
+function watch(credential, settings, handlers, env = process.env) {
   const program = `
     import { watchForTransitions } from ${JSON.stringify(mechanism.href)};
     const told = [];
@@ -58,7 +60,7 @@ function watch(credential, settings, handlers) {
       console.log(JSON.stringify({ error: error.message }));
     }
   `;
-  const run = spawnSync(process.execPath, ["--input-type=module", "--eval", program], { input: credential, encoding: "utf8", timeout: 20000 });
+  const run = spawnSync(process.execPath, ["--input-type=module", "--eval", program], { input: credential, encoding: "utf8", timeout: 20000, env });
   assert.equal(run.status, 0, run.stderr);
   return JSON.parse(run.stdout.trim().split("\n").at(-1));
 }
@@ -100,4 +102,26 @@ test("a credential that is no list of Git logins is refused with words that say 
   const settings = { repository: "example-owner/example-repo", git_address: origin, watched_paths: ["tools/"] };
   const refused = watch("a-github-token", settings, { state: null, folder, abortAfterMs: 500 });
   assert.equal(refused.error, NOT_GIT_LOGINS);
+});
+
+test("a waiter that reads over git in a run with no git is refused with words that say to name git", () => {
+  const { origin, folder } = remote();
+  const settings = { repository: "example-owner/example-repo", git_address: origin, watched_paths: ["tools/"] };
+  const noGit = mkdtempSync(join(tmpdir(), "main-line-no-git-"));
+  const refused = watch(logins, settings, { state: null, folder, abortAfterMs: 500 }, { ...process.env, PATH: noGit });
+  assert.equal(refused.error, GIT_NOT_NAMED);
+  assert.match(refused.error, /"programs": \{"git": \{\}\}/);
+});
+
+test("the card needs git only in the runs whose wake input names it", () => {
+  const card = JSON.parse(readFileSync(new URL("../what-this-tool-does-and-how-to-run-it.json", import.meta.url), "utf8"));
+  const row = card.records.map(record => record.payload).find(payload => payload.id === "tool:notice-when-something-shows-up");
+  assert.equal(row.invoke.programs_named_by_input, true);
+  assert.deepEqual(Object.keys(row.invoke.programs), ["git"]);
+  assert.deepEqual(Object.keys(row.input_schema.properties.programs.properties), ["git"]);
+  // The card's own main-line wakes read the public Workshop over the GitHub API with no credential: they need no git.
+  for (const wake of row.wakes.filter(wake => wake.input?.waiters?.some(waiter => waiter.mechanism_leaf === "repository-main-line.mjs"))) {
+    assert.equal(wake.input.credential_name, undefined, wake.id);
+    assert.equal(wake.input.programs, undefined, wake.id);
+  }
 });

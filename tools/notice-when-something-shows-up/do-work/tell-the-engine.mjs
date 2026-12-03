@@ -324,6 +324,14 @@ export function engineCarrier({ door, waiters, fetchImpl = fetch, say = line => 
       await remember(as, { payload: record.payload, state }, record.waiterRef, parity?.durable ? receipt : undefined);
     },
     hearing,
+    /** Runs the reader tool `name` with `input` at the engine's door (tools:run) and answers its result. The run's row
+     *  must name the right (`{at: "@own-records", id: <tool>, operations: ["tools:run"]}`); the door refuses any other
+     *  tool, so a waiter row can only read with a tool its owner named. Run once per pass, never retried here. */
+    async runTool(name, input) {
+      const { response, result } = await operate('tools:run', { tool: name, input }, `read:${name}:${Date.now()}`);
+      if (!response.ok || result.isError) throw new Error(result.structuredContent?.detail ?? result.structuredContent?.code ?? `the door answered HTTP ${response.status} for ${name}`);
+      return result.structuredContent?.output ?? result.structuredContent ?? null;
+    },
     /** The switched-on wakes that hear facts of `kind` (wake:list), each as the engine lists it. */
     async listening(kind) {
       return (await hearing(kind)).filter(wake => wake.switched_on === true);

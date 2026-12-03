@@ -60,6 +60,7 @@ import https from "node:https";
 import tls from "node:tls";
 import { whatsapp } from "../../../bring-in-new-items-from-this-computer/computer/connections/whatsapp.mjs";
 import carryConnections from "../../../run-on-a-persons-computer/carry-connections.json" with { type: "json" };
+import { changeFields } from "./change-fields.mjs";
 
 export const MECHANISM_REF = "package::notice-when-something-shows-up::mechanism::whatsapp-linked-device";
 // A told fact holds at most 1,024 bytes a field (the engine's fact inbox, tools/wake/src/host-events.json).
@@ -176,7 +177,7 @@ export function changesOf(event, data, context) {
     // them, and readers such as the history keeper find who a message is from at $.after.from.
     const after = parts ? afterOf({ chat, chat_name: context.names?.get(chat) ?? (group ? null : item.pushName ?? null), group, from: by ?? null, ...parts }) : JSON.stringify({ chat, group, from: by ?? null });
     const event_key = change === "changed" ? `${key}:changed:${wordsIdentity(parts)}` : `${key}:${change}`;
-    changes.push({ event_key, at, detail: { where: own.where, place: "message", change, at, key, by: by ?? null, after, kinds: JSON.stringify(own.kinds) } });
+    changes.push({ event_key, at, detail: changeFields({ where: own.where, place: "message", change, at, key, by, after, kinds: own.kinds }) });
   };
   // The first of these that names someone: Baileys 7 gives a message in a chat with one person an empty participant (""), so a
   // fall back on null alone told an empty sender for every such message (the first live one, 9:55:51 PM CST Nov 19).
@@ -246,7 +247,8 @@ export function linkChange(own, step, at, since = null) {
       : "WhatsApp does not take this linked device; every pass asks for a new pairing code. Link it again from the phone: WhatsApp > Settings > Linked devices > Link a device > Link with phone number instead.",
     since: step.state === "logged_out" ? Date.parse(at) : since,
   };
-  return { event_key: `link:${step.state}:${step.code ?? at}`, at, detail: { where: own.where, place: "link", change, at, key: `link:${own.where}`, by: null, after: JSON.stringify(after), kinds: JSON.stringify(kinds) }, ...(notOk ? { not_ok: notOk } : {}) };
+  const detail = changeFields({ where: own.where, place: "link", change, at, key: `link:${own.where}`, after, kinds });
+  return { event_key: `link:${step.state}:${step.code ?? at}`, at, detail, ...(notOk ? { not_ok: notOk } : {}) };
 }
 
 /**

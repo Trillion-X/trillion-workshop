@@ -25,6 +25,7 @@
  */
 
 import { execFile } from "node:child_process";
+import { attachmentChange } from "./change-fields.mjs";
 
 export const MECHANISM_REF = "package::notice-when-something-shows-up::mechanism::usb-device-attachment";
 const REPORT = ["/usr/sbin/system_profiler", ["SPUSBHostDataType", "-json"]];
@@ -94,12 +95,7 @@ function observed(device) {
 
 /** The change fields and event key of one transition: pure. */
 export function changeOf(condition, seen, { place, kinds }, nowMs) {
-  const change = condition === "became-reachable" ? "added" : "removed";
-  const key = `${place}:${seen.device_identity}:${change}@${nowMs}`;
-  return {
-    event_key: key,
-    detail: { place, change, at: new Date(nowMs).toISOString(), key, by: null, after: JSON.stringify(seen), kinds: JSON.stringify(kinds) },
-  };
+  return attachmentChange(condition, seen.device_identity, seen, { place, kinds }, nowMs);
 }
 
 function defaultReadReport() {

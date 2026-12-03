@@ -79,13 +79,20 @@ const rangeOf = item => [item.detail.after, item.detail.through, item.detail.cou
 test('it declares its fields and reads its settings, refusing a table name that is not a plain name', () => {
   assert.deepEqual(describeMechanism().detail_fields, ['where', 'after', 'through', 'count', 'changes_in', 'read_with']);
   assert.deepEqual(describeMechanism().conditions, ['became-reachable']);
-  assert.deepEqual(readSettings({}), { connection_fd: 4, table: 'row_changes', channel: 'row_changes', look_again_ms: 30000, held_back_ms: 120000, from_the_start: false, replay_from: null, replay_after: null, dry_run: false });
+  assert.deepEqual(readSettings({}), { connection_fd: 4, table: 'row_changes', channel: 'row_changes', look_again_ms: 30000, held_back_ms: 120000, from_the_start: false, replay_from: null, replay_after: null, replay_through: null, dry_run: false });
   assert.equal('most_per_read' in readSettings({ most_per_read: 5, batch: 1, tables: ['notes'] }), false, 'nothing splits or limits a read');
   assert.equal(readSettings({ from_the_start: 'yes' }).from_the_start, false, 'only true replays the table');
   assert.equal(readSettings({ replay_from: '2026-11-21T05:00:00-06:00' }).replay_from, '2026-11-21T05:00:00-06:00');
   assert.equal(readSettings({ replay_from: 'this morning' }).replay_from, null, 'a time that does not parse is no replay');
   assert.equal(readSettings({ replay_after: '9:10' }).replay_after, '9:10');
   assert.equal(readSettings({ replay_after: '9;10' }).replay_after, null);
+  assert.throws(() => readSettings({ replay_through: '9:10' }), /needs its own txid:position and a replay_after/);
+  assert.throws(() => readSettings({ replay_after: '9:1', replay_through: '9;10' }), /needs its own txid:position/);
+  assert.throws(() => readSettings({ replay_after: '9:1', replay_through: '9:2', replay_from: '2026-11-21' }), /without replay_from/);
+  assert.throws(() => readSettings({ replay_after: '10:2', replay_through: '10:2' }), /must be after replay_after/);
+  assert.throws(() => readSettings({ replay_after: '10:1', replay_through: '9:99' }), /must be after replay_after/);
+  assert.throws(() => readSettings({ replay_after: '10:1', replay_through: '18446744073709551616:2' }), /must fit PostgreSQL/);
+  assert.throws(() => readSettings({ replay_after: '10:1', replay_through: '11:9223372036854775808' }), /must fit PostgreSQL/);
   assert.equal(readSettings({ held_back_seconds: 5 }).held_back_ms, 5000);
   assert.equal(readSettings({ table: 'x; DROP TABLE y' }).table, 'row_changes');
   assert.match(rangeSql('row_changes'), /WITH h AS \(SELECT coalesce\(\(SELECT min\(x\) FROM pg_snapshot_xip\(pg_current_snapshot\(\)\) x/, 'the horizon is this database\'s own');
@@ -205,6 +212,37 @@ async function realTable(n, per = 1000) {
   const stand = { on: () => {}, query: (sql, params) => db.query(sql, params), end: async () => {} };
   return { db, stand };
 }
+
+test('a replay can retell precisely one historical change without moving a live waiter', async () => {
+  const { db, stand } = await realTable(6, 2);
+  const state = { after: { txid: '102', position: '6' } };
+  const settings = { replay_after: '100:2', replay_through: '101:3' };
+  try {
+    const dry = await run(stand, { state, settings: { ...settings, dry_run: true } });
+    assert.deepEqual(await dry.done, { dry_run: true, from: '100:2', changes: { notes: 1 } });
+    assert.deepEqual(dry.told, []);
+    const first = await run(stand, { state, settings });
+    assert.deepEqual(await first.done, { from: '100:2', through: '101:3', changes: 1, stopped: 'caught-up' });
+    assert.deepEqual(first.told.map(rangeOf), [['100:2', '101:3', '1']]);
+    assert.deepEqual(first.kept().after, state.after);
+    const again = await run(stand, { state, settings: { replay_after: '0100:002', replay_through: '0101:003' } });
+    await again.done;
+    assert.equal(again.told[0].event_key, first.told[0].event_key);
+  } finally {
+    await db.close();
+  }
+});
+
+test('a bounded replay with a missing end refuses before it tells a partial range', async () => {
+  const { db, stand } = await realTable(4, 2);
+  try {
+    const attempt = await run(stand, { settings: { replay_after: '100:2', replay_through: '102:5' } });
+    await assert.rejects(attempt.done, /replay_through 102:5 is not visible/);
+    assert.deepEqual(attempt.told, []);
+  } finally {
+    await db.close();
+  }
+});
 
 for (const n of [2000, 200000]) {
   test(`${n.toLocaleString('en-US')} changes in the change table are exactly 1 fact, with the right after, through and count`, async () => {

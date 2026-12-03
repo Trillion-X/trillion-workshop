@@ -13,7 +13,7 @@ import { EventEmitter } from 'node:events';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { keptWakes, readSettings, rowsSource, watchForTransitions } from '../do-work/mechanisms/due-time.mjs';
+import { catchUpPlan, keptWakes, readSettings, rowsSource, watchForTransitions } from '../do-work/mechanisms/due-time.mjs';
 import { engineCarrier } from '../do-work/tell-the-engine.mjs';
 
 const action = { operation: 'tell', owner_ref: 'wake:arrive', owner_dispatch: { name: 'wake:arrive', input: {} }, completion: { mode: 'synchronous-owner-return' } };
@@ -336,4 +336,59 @@ test('from_rows placement: the default {} passes [null, true] to the query', asy
   assert.deepEqual(calls[0].params, [null, true]);
   assert.match(calls[0].sql, /\$1/);
   assert.doesNotMatch(calls[0].sql, /computer-[ab]/);
+});
+
+// catch_up (Dec 3 2026): how a schedule asleep through several of its times catches up, DATA on its row.
+test('catchUpPlan: once tells the latest for its window, each asks again at the first missed time, anything else is refused', () => {
+  const on = { start: '2026-03-23T13:00:00.000Z' };
+  const late = { start: '2026-03-23T13:00:00.000Z', missed_before: 2, missed_since: '2026-03-09T13:00:00.000Z' };
+  const rows = [
+    ['once, on time', 'once', on, { tell: { window_from: on.start, window_to: on.start } }],
+    ['once, two missed', 'once', late, { tell: { window_from: late.missed_since, window_to: late.start } }],
+    ['no mode is once', undefined, late, { tell: { window_from: late.missed_since, window_to: late.start } }],
+    ['null mode is once', null, late, { tell: { window_from: late.missed_since, window_to: late.start } }],
+    ['each, on time', 'each', on, { tell: { window_from: on.start, window_to: on.start } }],
+    ['each, two missed', 'each', late, { ask_at_ms: Date.parse(late.missed_since) }],
+    ['missed with no since tells its own window', 'each', { ...on, missed_before: 1, missed_since: null }, { tell: { window_from: on.start, window_to: on.start } }],
+    ['a fold branch (same start, its own key) is planned alone', 'once', { ...on, occurrence_key: 'k-later-branch' }, { tell: { window_from: on.start, window_to: on.start } }],
+  ];
+  for (const [name, mode, occurrence, expected] of rows) assert.deepEqual(catchUpPlan(mode, occurrence), expected, name);
+  for (const bad of ['all', 'ONCE', 3, true, {}]) assert.match(catchUpPlan(bad, late).refused, /not one of once, each/, String(bad));
+});
+
+const asleep = async (mode) => {
+  const fields = mode === undefined ? {} : { catch_up: mode };
+  const first = await watch({ schedules: [schedule(fields)] }, { start: '2026-03-01T12:00:00Z', jumps: ['2026-03-02T14:00:00Z'] });
+  return { first, fields };
+};
+
+test('catch_up once: asleep through three Mondays, one fact for the latest, its window from the first missed', async () => {
+  const { first, fields } = await asleep('once');
+  const woke = await watch({ schedules: [schedule(fields)] }, { start: '2026-03-25T12:00:00Z', jumps: [], state: first.last });
+  assert.deepEqual(woke.told.map((fact) => [fact.detail.start, fact.detail.window_from, fact.detail.window_to, fact.detail.missed_before]),
+    [['2026-03-23T13:00:00.000Z', '2026-03-09T13:00:00.000Z', '2026-03-23T13:00:00.000Z', 2]]);
+  const plain = await watch({ schedules: [schedule()] }, { start: '2026-03-25T12:00:00Z', jumps: [], state: first.last });
+  assert.deepEqual(plain.told.map((fact) => fact.event_key), woke.told.map((fact) => fact.event_key), 'once is the default, and catch_up never moves an occurrence key');
+});
+
+test('catch_up each: asleep through three Mondays, three facts oldest first under their own keys; a restart tells only the rest', async () => {
+  const { first, fields } = await asleep('each');
+  assert.equal(first.told[0].event_key, (await asleep()).first.told[0].event_key, 'catch_up never moves an occurrence key');
+  const woke = await watch({ schedules: [schedule(fields)] }, { start: '2026-03-25T12:00:00Z', jumps: [], state: first.last });
+  const mondays = ['2026-03-09T13:00:00.000Z', '2026-03-16T13:00:00.000Z', '2026-03-23T13:00:00.000Z'];
+  assert.deepEqual(woke.told.map((fact) => [fact.detail.start, fact.detail.window_from, fact.detail.window_to]), mondays.map((day) => [day, day, day]));
+  assert.equal(new Set(woke.told.map((fact) => fact.event_key)).size, 3);
+  // The noticer stops after the first was told (the engine refused the second): the next start tells the other two, once.
+  const cut = await watch({ schedules: [schedule(fields)] }, { start: '2026-03-25T12:00:00Z', jumps: [], state: first.last, answers: [true, false] });
+  assert.deepEqual(starts(cut.told), mondays.slice(0, 2), 'the second was offered and refused');
+  const again = await watch({ schedules: [schedule(fields)] }, { start: '2026-03-25T12:05:00Z', jumps: [], state: cut.told[0].state });
+  assert.deepEqual(starts(again.told), mondays.slice(1), 'the refused one and the last, never the first again');
+  assert.deepEqual(again.told.map((fact) => fact.event_key), woke.told.slice(1).map((fact) => fact.event_key), 'the same keys as an unbroken catch-up');
+});
+
+test('a catch_up that is neither once nor each refuses its schedule by name, once, and tells nothing of it', async () => {
+  const { told, said } = await watch({ schedules: [schedule({ catch_up: 'all' })] },
+    { start: '2026-03-01T12:00:00Z', jumps: ['2026-03-02T14:00:00Z', '2026-03-09T13:00:00Z'] });
+  assert.equal(told.length, 0);
+  assert.deepEqual(said, ['due-time: timed-action refused schedule schedule:review: catch_up is "all", not one of once, each']);
 });

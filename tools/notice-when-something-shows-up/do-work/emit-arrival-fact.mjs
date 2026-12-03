@@ -726,6 +726,9 @@ async function startWaiter({ carrier, resolved, signal, nowMs, onWriteOutcome, c
     folder: carrier.folderFor ? carrier.folderFor(declared.waiter_ref) : null,
     // Which switched-on wakes hear a kind of fact, as the engine lists them (a carrier over the engine's door).
     listening: (kind) => (carrier.listening ? carrier.listening(kind) : Promise.resolve([])),
+    // Run a reader tool the waiter's row names and answer its result (a carrier over the engine's door); a carrier
+    // with none refuses, so a row naming a tool on such a carrier ends its pass with those words.
+    runTool: (name, input) => (carrier.runTool ? carrier.runTool(name, input) : Promise.reject(new Error("This carrier cannot run a tool."))),
     // Every wake that hears a kind, on or off, as the engine lists them; null when this carrier cannot list them, so a
     // mechanism that tells only what some wake could hear tells everything.
     hearing: (kind) => (carrier.hearing ? carrier.hearing(kind) : Promise.resolve(null)),

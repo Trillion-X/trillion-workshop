@@ -50,6 +50,7 @@ import { copyFileSync, existsSync, mkdtempSync, rmSync, watch } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import path from "node:path";
 import { appleTime, textFromAttributedBody } from "../../../bring-in-new-items-from-this-computer/computer/connections/imessage.mjs";
+import { changeFields } from "./change-fields.mjs";
 
 export const MECHANISM_REF = "package::notice-when-something-shows-up::mechanism::imessage-chat-database";
 // A told fact holds at most 1,024 bytes a field (the engine's fact inbox, tools/wake/src/host-events.json).
@@ -184,7 +185,9 @@ export function changeOf(own, row, change) {
   if (!at) return null;
   const event_key = change === "changed" ? `${key}:changed:${row.edited}` : `${key}:${change}`;
   if (change === "removed") {
-    return { event_key, at, detail: { where: own.where, place: "message", change, at, key, by: from, after: JSON.stringify({ chat, chat_name: row.chat_name ?? null, group, from }), kinds: JSON.stringify(own.kinds) } };
+    const detail = changeFields({ where: own.where, place: "message", change, at, key, by: from,
+      after: { chat, chat_name: row.chat_name ?? null, group, from }, kinds: own.kinds });
+    return { event_key, at, detail };
   }
   const words = (row.text && row.text.trim() ? row.text : textFromAttributedBody(row.body)) ?? null;
   // The object replacement character stands where an attachment sits in the words; it says nothing on its own.
@@ -198,7 +201,7 @@ export function changeOf(own, row, change) {
   }).filter(([, value]) => value !== null)));
   if (!said && !media.length) return null;
   const after = afterOf({ chat, chat_name: row.chat_name, group, from, account, words: said, media, reply_to: row.reply_to });
-  return { event_key, at, detail: { where: own.where, place: "message", change, at, key, by: from, after, kinds: JSON.stringify(own.kinds) } };
+  return { event_key, at, detail: changeFields({ where: own.where, place: "message", change, at, key, by: from, after, kinds: own.kinds }) };
 }
 
 /**
@@ -274,7 +277,9 @@ export function accessChange(own, error, at, program = process.execPath) {
     give_it_to: "the app that runs this engine, or the program below when it runs on its own",
     program,
   };
-  return { event_key: `access:refused`, at, detail: { where: own.where, place: "access", change: "removed", at, key: `access:${own.where}`, by: null, after: JSON.stringify(after), kinds: JSON.stringify(["imessage-needs-full-disk-access"]) } };
+  const detail = changeFields({ where: own.where, place: "access", change: "removed", at, key: `access:${own.where}`,
+    after, kinds: ["imessage-needs-full-disk-access"] });
+  return { event_key: "access:refused", at, detail };
 }
 
 const refused = (error) => /authorization denied|not permitted|unable to open|operation not permitted|EPERM|EACCES/i.test(String(error?.message ?? error));

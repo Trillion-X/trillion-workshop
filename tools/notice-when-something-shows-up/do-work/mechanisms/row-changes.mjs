@@ -89,6 +89,8 @@
  *                       before the first one (the kept place is neither used nor moved). Remove the setting once the replay
  *                       is done.
  *   replay_after        "txid:position": tell again, as one range, every change after that place
+ *   replay_through      "txid:position": with replay_after, end at this change, inclusive; tell no range
+ *                       until this end is visible below the horizon
  *   dry_run             with a replay setting: count the replay's changes per table and tell nothing
  *   held_back_seconds   how long committed changes may wait behind a running
  *                       transaction before that is told (default 120: longer
@@ -108,6 +110,8 @@ export const MECHANISM_REF = "package::notice-when-something-shows-up::mechanism
 const NAME = /^[a-z_][a-z0-9_]*$/;
 const HELD_BACK_LOOK_LIMIT = 64;
 const REPLAY_PLACE = /^(\d+):(\d+)$/;
+const XID_MAX = 2n ** 64n - 1n;
+const POSITION_MAX = 2n ** 63n - 1n;
 
 export function describeMechanism() {
   return {
@@ -122,7 +126,25 @@ export function readSettings(settings = {}) {
   const table = typeof settings.table === "string" && NAME.test(settings.table) ? settings.table : "row_changes";
   const channel = typeof settings.channel === "string" && NAME.test(settings.channel) ? settings.channel : table;
   const replayFrom = typeof settings.replay_from === "string" && !Number.isNaN(Date.parse(settings.replay_from)) ? settings.replay_from : null;
-  const replayAfter = typeof settings.replay_after === "string" && REPLAY_PLACE.test(settings.replay_after) ? settings.replay_after : null;
+  let replayAfter = typeof settings.replay_after === "string" && REPLAY_PLACE.test(settings.replay_after) ? settings.replay_after : null;
+  let replayThrough = settings.replay_through ?? null;
+  if (replayThrough !== null) {
+    const end = typeof replayThrough === "string" && REPLAY_PLACE.exec(replayThrough);
+    if (!replayAfter || settings.replay_from != null || !end) {
+      throw new Error("replay_through needs its own txid:position and a replay_after, without replay_from");
+    }
+    const start = REPLAY_PLACE.exec(replayAfter);
+    const [startTxid, startPosition] = start.slice(1).map(BigInt);
+    const [endTxid, endPosition] = end.slice(1).map(BigInt);
+    if (startTxid > XID_MAX || endTxid > XID_MAX || startPosition > POSITION_MAX || endPosition > POSITION_MAX) {
+      throw new Error("replay_after and replay_through must fit PostgreSQL xid8 and bigint");
+    }
+    if (endTxid < startTxid || (endTxid === startTxid && endPosition <= startPosition)) {
+      throw new Error("replay_through must be after replay_after");
+    }
+    replayAfter = `${startTxid}:${startPosition}`;
+    replayThrough = `${endTxid}:${endPosition}`;
+  }
   return {
     connection_fd: number(settings.connection_fd, 4),
     table,
@@ -132,6 +154,7 @@ export function readSettings(settings = {}) {
     from_the_start: settings.from_the_start === true,
     replay_from: replayFrom,
     replay_after: replayAfter,
+    replay_through: replayThrough,
     dry_run: settings.dry_run === true,
   };
 }
@@ -199,18 +222,19 @@ async function replayStart(client, own) {
 
 /** The changes after a place ($1 txid, $2 position; null for the table's start). */
 const afterPlaceSql = `(c.txid, c.position) > (coalesce($1::xid8, '0'::xid8), coalesce($2::bigint, 0))`;
+const throughPlaceSql = " AND (c.txid, c.position) <= ($3::xid8, $4::bigint)";
 
 /** One read's range: how many changes lie after the place and below the horizon, and the newest of them (no row when there
  *  are none). One horizon serves both (the CTE is read once), so the count is exactly the changes up to that newest one. */
-export const rangeSql = (table) => `WITH h AS (SELECT ${horizonSql} AS horizon)
-SELECT (SELECT count(*) FROM ${table} c WHERE c.txid < (SELECT horizon FROM h) AND ${afterPlaceSql})::text AS count,
+export const rangeSql = (table, bounded = false) => `WITH h AS (SELECT ${horizonSql} AS horizon)
+SELECT (SELECT count(*) FROM ${table} c WHERE c.txid < (SELECT horizon FROM h) AND ${afterPlaceSql}${bounded ? throughPlaceSql : ""})::text AS count,
   newest.txid::text AS txid, newest.position::text AS position, current_database() AS database
-FROM (SELECT c.txid, c.position FROM ${table} c WHERE c.txid < (SELECT horizon FROM h) AND ${afterPlaceSql}
+FROM (SELECT c.txid, c.position FROM ${table} c WHERE c.txid < (SELECT horizon FROM h) AND ${afterPlaceSql}${bounded ? throughPlaceSql : ""}
   ORDER BY c.txid DESC, c.position DESC LIMIT 1) newest`;
 
 /** A dry run's count: the changes after a place and below the horizon, per table, read and told nowhere. */
-export const countSinceSql = (table) => `SELECT c.table_name, count(*)::int AS changes FROM ${table} c
-  WHERE c.txid < ${horizonSql} AND ${afterPlaceSql}
+export const countSinceSql = (table, bounded = false) => `SELECT c.table_name, count(*)::int AS changes FROM ${table} c
+  WHERE c.txid < ${horizonSql} AND ${afterPlaceSql}${bounded ? throughPlaceSql : ""}
   GROUP BY c.table_name ORDER BY c.table_name`;
 
 const placeOf = ({ txid, position }) => ({ txid, position });
@@ -222,8 +246,14 @@ export const rangeKey = (database, through, { replay = false, after = null } = {
   `${database}:${through.txid}:${through.position}${replay ? `:after:${placeText(after) || "start"}` : ""}`;
 
 /** The range after `after` ({txid, position} or null), or null when no change waits: {count, through, database}. */
-async function readRange(client, table, after) {
-  const row = (await client.query(rangeSql(table), [after?.txid ?? null, after?.position ?? null])).rows?.[0];
+function rangeParams(after, through) {
+  const params = [after?.txid ?? null, after?.position ?? null];
+  if (through) params.push(through.txid, through.position);
+  return params;
+}
+
+async function readRange(client, table, after, through = null) {
+  const row = (await client.query(rangeSql(table, through !== null), rangeParams(after, through))).rows?.[0];
   return row ? { count: Number(row.count), through: placeOf(row), database: row.database } : null;
 }
 
@@ -242,17 +272,22 @@ function rangeTransition(range, after, state, { own, readWith, replay = false })
   };
 }
 
-/** A replay: one range from the replay's start to the newest change, told with the waiter's live place unmoved; with
- *  dry_run, only counted per table. */
+/** A replay: one range through its specified end or the newest change, with the waiter's live place unmoved; with
+ *  dry_run, only visible changes are counted per table. */
 async function replayRange(client, own, state, { onTransition, readWith }) {
   const resume = own.replay_after && REPLAY_PLACE.exec(own.replay_after);
   const after = resume ? { txid: resume[1], position: resume[2] }
     : own.replay_from ? (await replayStart(client, own)).after : state.after;
+  const end = own.replay_through && REPLAY_PLACE.exec(own.replay_through);
+  const through = end ? { txid: end[1], position: end[2] } : null;
   if (own.dry_run) {
-    const { rows } = await client.query(countSinceSql(own.table), [after?.txid ?? null, after?.position ?? null]);
+    const { rows } = await client.query(countSinceSql(own.table, through !== null), rangeParams(after, through));
     return { dry_run: true, from: placeText(after), changes: Object.fromEntries(rows.map(row => [row.table_name, row.changes])) };
   }
-  const range = await readRange(client, own.table, after);
+  const range = await readRange(client, own.table, after, through);
+  if (through && placeText(range?.through) !== placeText(through)) {
+    throw new Error(`replay_through ${placeText(through)} is not visible in the change table below the horizon`);
+  }
   if (!range) return { from: placeText(after), through: placeText(after), changes: 0, stopped: "caught-up" };
   const told = await onTransition(rangeTransition(range, after, state, { own, readWith, replay: true }));
   return { from: placeText(after), through: placeText(range.through), changes: range.count, stopped: told === false ? "refused" : "caught-up" };

@@ -234,7 +234,7 @@ export async function watchForTransitions(settings, handlers) {
     const readAt = new Date(now());
     let found;
     try {
-      found = await readList(listOwn, credential, fetchImpl);
+      found = await readList(listOwn, credential, fetchImpl, handlers.runTool);
     } catch (error) {
       await store.save(row.id, { seen: row.seen ?? undefined, read_at: row.read_at, due_at: now() + listOwn.look_again_ms, last_said: String(error?.message ?? error).slice(0, 500) });
       return;

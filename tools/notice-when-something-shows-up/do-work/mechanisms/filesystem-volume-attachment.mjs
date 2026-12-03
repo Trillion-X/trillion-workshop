@@ -35,6 +35,7 @@
 import { lstatSync, readdirSync, watch } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { attachmentChange } from "./change-fields.mjs";
 
 export const MECHANISM_REF = "package::notice-when-something-shows-up::mechanism::filesystem-volume-attachment";
 
@@ -78,22 +79,8 @@ export function readSettings(settings = {}) {
  *  seen, so each attachment is its own fact and a volume seen again after a restart is told again, which is the one
  *  failure this leaf may have. */
 export function changeOf(condition, observed, { place, kinds }, nowMs) {
-  const at = new Date(nowMs).toISOString();
   const who = observed.filesystem_identity ?? `name:${observed.visible_name}`;
-  const change = condition === "became-reachable" ? "added" : "removed";
-  const key = `${place}:${who}:${change}@${nowMs}`;
-  return {
-    event_key: key,
-    detail: {
-      place,
-      change,
-      at,
-      key,
-      by: null,
-      after: JSON.stringify(observed),
-      kinds: JSON.stringify(kinds),
-    },
-  };
+  return attachmentChange(condition, who, observed, { place, kinds }, nowMs);
 }
 
 /** List the volumes currently reachable at the attachment place.

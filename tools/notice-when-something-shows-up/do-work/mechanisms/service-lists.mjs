@@ -53,6 +53,7 @@
  */
 import { createHash } from "node:crypto";
 import { readGivenCredential } from "./given-credential.mjs";
+import { changeFields } from "./change-fields.mjs";
 
 export const MECHANISM_REF = "package::notice-when-something-shows-up::mechanism::service-lists";
 export const CARRIED_BYTES = 1000;
@@ -128,8 +129,26 @@ export function carriedOf(carry, item) {
   return carried(Object.fromEntries(named.map(([name, path]) => [name, at(item, path) ?? null])));
 }
 
+/** Read the list by running a reader tool the row names (`request.tool`: {name, input}) instead of fetching a url: the
+ *  list comes from the tool's own answer at `shape.items`, so a source no service lists over HTTP (a camera card's
+ *  index, a phone, a photo library) is read by the one tool that knows it and told as every list is. `runTool` is the
+ *  carrier's (the engine's tools:run over the run's door); a tool that answers an error is a pass that ends with its
+ *  words, read again when due. The tool is named by the row and may be run only if the run's right names it. */
+async function readListFromTool(own, runTool) {
+  const { name, input } = own.request.tool;
+  if (typeof name !== "string" || name === "") throw new Error("This waiter row's request.tool names no tool.");
+  if (!own.shape?.items) throw new Error("This waiter row names no items path.");
+  if (typeof runTool !== "function") throw new Error("This run cannot run a reader tool: its carrier gave no runTool.");
+  const answer = await runTool(name, input ?? {});
+  if (answer?.error) throw new Error(`The reader tool ${name} answered an error: ${String(answer.error).slice(0, 300)}`);
+  const found = at(answer, own.shape.items);
+  if (!Array.isArray(found)) throw new Error(`The reader tool ${name} answered no list at the row's items path.`);
+  return { items: found, whole: own.list_is_whole };
+}
+
 /** Read every page of the list once. Answers {items} or throws with words. */
-export async function readList(own, credential, fetchImpl = fetch) {
+export async function readList(own, credential, fetchImpl = fetch, runTool = null) {
+  if (own.request?.tool) return readListFromTool(own, runTool);
   if (!own.request?.url || !own.shape?.items) throw new Error("This waiter row names no request url or no items path.");
   const headers = Object.fromEntries(Object.entries(own.request.headers ?? {}).map(([name, value]) => [name, String(value).replaceAll("{credential}", credential)]));
   const items = [];
@@ -166,16 +185,16 @@ export function compare({ own, seen, items, whole, readAt = new Date() }) {
     const place = typeof own.shape.place === "object" && own.shape.place !== null && "value" in own.shape.place ? own.shape.place.value : at(item, own.shape.place);
     changes.push({
       key: id, print,
-      detail: { where: own.where, place: String(place ?? ""), change: seen[id] === undefined ? "added" : "changed",
+      detail: changeFields({ where: own.where, place, change: seen[id] === undefined ? "added" : "changed",
         at: isoOf(own.shape.at ? at(item, own.shape.at) : null, own.shape.at_unit) ?? readAt.toISOString(),
-        key: id, before: null, after: carriedOf(own.shape.carry, item), kinds: kindsOf(own.shape.kinds, seen[id] === undefined ? "added" : "changed", item) },
+        key: id, before: null, after: carriedOf(own.shape.carry, item), kinds: kindsOf(own.shape.kinds, seen[id] === undefined ? "added" : "changed", item) }),
     });
   }
   if (whole) {
     for (const id of Object.keys(seen)) {
       if (id in now) continue;
       const place = typeof own.shape.place === "object" && own.shape.place !== null && "value" in own.shape.place ? own.shape.place.value : "";
-      changes.push({ key: id, print: null, detail: { where: own.where, place: String(place), change: "removed", at: readAt.toISOString(), key: id, before: null, after: null, kinds: kindsOf(own.shape.kinds, "removed", null) } });
+      changes.push({ key: id, print: null, detail: changeFields({ where: own.where, place, change: "removed", at: readAt.toISOString(), key: id, before: null, after: null, kinds: kindsOf(own.shape.kinds, "removed", null) }) });
     }
   }
   changes.sort((a, b) => a.detail.at.localeCompare(b.detail.at));
@@ -191,7 +210,7 @@ export async function watchForTransitions(settings, handlers) {
   const own = readSettings(settings);
   const signal = handlers.signal;
   const keepState = handlers.keepState ?? (async () => {});
-  const credential = handlers.credential ?? readGivenCredential(handlers, own.credential_fd);
+  const credential = handlers.credential ?? (own.request?.tool ? null : readGivenCredential(handlers, own.credential_fd));
   let state = handlers.state?.seen ? handlers.state : null;
   const printRule = fingerprint(Array.isArray(own.shape.print) ? own.shape.print : null);
   const now = () => handlers.now?.() ?? Date.now();
@@ -222,7 +241,7 @@ export async function watchForTransitions(settings, handlers) {
     };
     const keptAs = (seen, read_at, print) => ({ seen, read_at, print_rule: fingerprint(print), print });
     while (!signal?.aborted) {
-      const { items, whole } = await readList(own, credential, handlers.fetch ?? fetch);
+      const { items, whole } = await readList(own, credential, handlers.fetch ?? fetch, handlers.runTool);
       const readAt = new Date(now());
       const read_at = readAt.getTime();
       const moved = state !== null && ruleFingerprintOf(state) !== printRule;

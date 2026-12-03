@@ -259,6 +259,14 @@
               },
               "description": "Log a digest of each projected change. The old side tells the engine unless capture_only is set. The shadow side keeps its own place and records the digest until its cutover."
             },
+            "programs": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "git": {"type": "object", "additionalProperties": false}
+              },
+              "description": "The programs this run starts besides node, each named with {}. Only git is declared: a wake whose waiters include a repository-main-line waiter that reads over git (it is given a credential and use_github_credential is not true) names {\"git\": {}}; every other run names none, so a computer without git still runs it (the card sets programs_named_by_input)."
+            },
             "places_in": {
               "type": "string",
               "description": "The vault name of a database of the person's where each waiter's place is kept (its last fact and its mechanism's state: a row-changes waiter's last told change, a service-lists waiter's fingerprints of what it has seen), handed to the run on descriptor 63: one row per tool and waiter in its kept_waiter_places table, made by the first run that finds it missing. The place then belongs to the person and the tool, not to a computer, so a wake moved to another computer goes on from where the last one stopped and tells nothing twice and passes over nothing; a place there wins over one in that computer's kept folder, which is read only for a waiter the database holds no place for yet. A run claims each place it reads; when the same wake runs on two computers at once, the run that started last holds it and the other's waiter ends with a refusal fact naming the run, the computer and the time that hold it. The run reaches only the hosts every key it holds may go to, so this names a database whose key may go where the waiters' own keys go. Left out, each place is kept in the computer's kept folder, as before."
@@ -440,6 +448,7 @@
           "workdir": "/opt/notice-when-something-shows-up",
           "may_reach": [],
           "programs": {"git": {"search": "git", "search_path": ["/usr/bin", "/opt/homebrew/bin", "/usr/local/bin"]}},
+          "programs_named_by_input": true,
           "run": [
             "node",
             "do-work/tell-the-engine.mjs",
@@ -1628,7 +1637,8 @@
                 "paths": [
                   "do-work/tell-the-engine.mjs",
                   "do-work/emit-arrival-fact.mjs",
-                  "do-work/mechanisms/imessage-chat-database.mjs"
+                  "do-work/mechanisms/imessage-chat-database.mjs",
+                  "do-work/mechanisms/change-fields.mjs"
                 ],
                 "at": "/opt/notice-when-something-shows-up"
               },
@@ -2047,7 +2057,8 @@
                 "paths": [
                   "do-work/tell-the-engine.mjs",
                   "do-work/emit-arrival-fact.mjs",
-                  "do-work/mechanisms/filesystem-volume-attachment.mjs"
+                  "do-work/mechanisms/filesystem-volume-attachment.mjs",
+                  "do-work/mechanisms/change-fields.mjs"
                 ],
                 "at": "/opt/notice-when-something-shows-up"
               },
@@ -2434,7 +2445,8 @@
                 "paths": [
                   "do-work/tell-the-engine.mjs",
                   "do-work/emit-arrival-fact.mjs",
-                  "do-work/mechanisms/usb-device-attachment.mjs"
+                  "do-work/mechanisms/usb-device-attachment.mjs",
+                  "do-work/mechanisms/change-fields.mjs"
                 ],
                 "at": "/opt/notice-when-something-shows-up"
               },
@@ -2629,7 +2641,8 @@
                 "package": "notice-when-something-shows-up",
                 "paths": [
                   "do-work/read-a-page-of-messages.mjs",
-                  "do-work/mechanisms/imessage-chat-database.mjs"
+                  "do-work/mechanisms/imessage-chat-database.mjs",
+                  "do-work/mechanisms/change-fields.mjs"
                 ],
                 "at": "/opt/notice-when-something-shows-up"
               },

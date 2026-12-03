@@ -28,6 +28,11 @@
  *     is read with git diff between the kept head and the new head. The summary, the kinds,
  *     the fact and its event key are the compare path's; one key, no API token. The logins
  *     live only in this process and go only to the repositories they name.
+ *   - Only this path starts git. The noticer's card declares git as named by input
+ *     (invoke.programs_named_by_input), so a run has git only when its wake's input names it:
+ *     a wake whose waiters include one that reads over git sets "programs": {"git": {}} beside
+ *     "waiters", and every other wake names none, so a computer without git still runs it.
+ *     Without the name the waiter is refused in words that say so (GIT_NOT_NAMED).
  *
  * Settings (mechanism_settings)
  *   repository              "owner/name", or the repository's https address (required)
@@ -231,6 +236,11 @@ export const NOT_GIT_LOGINS = "The credential this waiter was given is not a lis
   "Give the vault name of a list of Git logins (each {repo, ssh: {endpoint, private_key, host_key}} or {repo, username, password}) " +
   "that names this repository, or set use_github_credential: true and give a GitHub API token instead.";
 
+/** The words a waiter that reads over git is refused with when its run has no git: its wake's input did not name it. */
+export const GIT_NOT_NAMED = "This waiter reads the main line over git, and this run has no git. The noticer's card declares git as " +
+  "named by input: give the wake's input \"programs\": {\"git\": {}} beside its waiters, on a computer that has git; or set " +
+  "use_github_credential: true and give a GitHub API token instead.";
+
 /** One git command in the bare repository, with the Git logins bound to this call alone; its stdout as text. */
 function git(bare, args) {
   const done = runGit(["-C", bare, ...args], { env: gitEnv(), encoding: "utf8", maxBuffer: 1 << 26 });
@@ -275,6 +285,9 @@ export function gitCompare(bare, base, head) {
 /** Read the main line over git: fetch the branch into a bare repository in the waiter's own folder and answer its head. */
 function gitReader(own, handlers, logins) {
   if (!handlers.folder) throw new Error("Reading the main line over git needs the waiter's own folder; this carrier keeps none.");
+  if (runGit(["--version"], { env: gitEnv() }).error?.code === "ENOENT") {
+    throw Object.assign(new Error(GIT_NOT_NAMED), { reason: "git-not-named" });
+  }
   const bare = join(handlers.folder, "main-line.git");
   mkdirSync(bare, { recursive: true });
   const bound = (work) => withGitAccess(logins, work);
