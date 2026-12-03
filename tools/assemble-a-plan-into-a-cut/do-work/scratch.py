@@ -12,7 +12,9 @@ asked for the build, from the request's `made_by_run` ({run, recipe, step}), els
 so the store records which run made each video (keep_first.py --run RUN --recipe RECIPE --step STEP writes facts.made_by_run). A keep
 row that names one of them when neither gives it is refused before anything is kept, naming the field.
 """
+import json
 import os
+import re
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -43,6 +45,63 @@ def require_keep(req):
         raise Refused('the request needs keep.argv: the command that keeps one file of this run in the file store, so no video is lost when the scratch drains')
     # a keep row naming the run, recipe or step that neither the request nor the environment gives is refused now, before a build
     fill(req['keep']['argv'], {'path': '', 'role': '', 'slug': '', **made_by_run(req)})
+
+
+OWNER_NAME = re.compile(r'^[a-z][a-z0-9_]*$')
+RUNS_DATABASE_SUFFIX = '_for_who_runs_it'
+
+
+def run_database(run):
+    """the database the workflow run named `run` was started on (its input.json `database`), or None: the run's folder is
+    <runs>/<run>-... under WF_RUNS_DIR, else ~/.local/state/wf/runs"""
+    if not run:
+        return None
+    runs = Path(os.environ.get('WF_RUNS_DIR') or Path.home() / '.local' / 'state' / 'wf' / 'runs')
+    for folder in sorted(runs.glob(f'{run}*')) if runs.is_dir() else ():
+        try:
+            database = json.loads((folder / 'input.json').read_text()).get('database')
+        except (OSError, ValueError):
+            continue
+        if isinstance(database, str) and database:
+            return database
+    return None
+
+
+def owner_of(req):
+    """The pursuit whose rows this build reads and whose store keeps its videos: the request's owner, else the keep row's
+    --owner, else the pursuit of the database the asking workflow run was started on (<owner>_for_who_runs_it); None when none
+    names one."""
+    if req.get('owner'):
+        return str(req['owner'])
+    argv = (req.get('keep') or {}).get('argv') or []
+    for k, word in enumerate(argv[:-1]):
+        if word == '--owner' and isinstance(argv[k + 1], str):
+            given = argv[k + 1]
+            return given[:-len(RUNS_DATABASE_SUFFIX)] if given.endswith(RUNS_DATABASE_SUFFIX) else given
+    database = run_database(made_by_run(req).get('run'))
+    if database and database.endswith(RUNS_DATABASE_SUFFIX):
+        return database[:-len(RUNS_DATABASE_SUFFIX)]
+    return None
+
+
+def with_owner(req, make=True):
+    """The request with its owner settled before anything is laid out (Dec 2 2026: a 6-minute build lost at its first keep to
+    "keep needs --owner"; and a request with no owner reads and keeps no measured facts and reuses no rendered piece, so every
+    build re-read every recording): `owner` set, and --owner added to a keep row that names none. A build (make) whose owner
+    nothing names is refused here, naming where it is looked for."""
+    owner = owner_of(req)
+    if owner is None:
+        if make:
+            raise Refused('no owner for this build: give the request owner, or --owner in keep.argv, or run it from a workflow run '
+                          'whose input names its database (<owner>_for_who_runs_it); the owner keeps the videos and holds the measured facts')
+        return req
+    if not OWNER_NAME.match(owner):
+        raise Refused(f'owner {owner!r} is not a plain pursuit name (lower case letters, digits and _)')
+    out = {**req, 'owner': owner}
+    argv = (req.get('keep') or {}).get('argv')
+    if argv and '--owner' not in argv:
+        out['keep'] = {**req['keep'], 'argv': [*argv, '--owner', owner]}
+    return out
 
 
 def made_by_run(req):

@@ -781,6 +781,8 @@ def build(req, plan_file, make=True):
     """the cut of one plan (make False: its edit, its timeline and its overlay spec only; nothing rendered for the person, checked
     or moved). The cut is one media-composition edit (work/edit.json): every segment a clip of it, every sound a placement on its
     timeline, the overlay a layer over it, rendered by render-an-edit."""
+    # the owner is settled before anything is laid out: it keeps the videos, holds the measured facts and the rendered pieces
+    req = scratch.with_owner(req, make)
     p = Plan(req, plan_file)
     if is_slides(p.plan, p.rows):
         if not make:
@@ -815,6 +817,8 @@ def build(req, plan_file, make=True):
     fr, au = media.frame_s(rules), rules['audio']
     # where each clip's sound is read from, settled before any picture is laid out
     heard_from = {i: p.span_audio(x, grades, srcs[x['clip']]) for i, x in enumerate(segs) if is_clip[i]}
+    # a span heard as recorded is read from its recording's sound-only file, not through the picture's bytes (streams.sound_only)
+    heard_from = {i: ((streams.sound_only(f), first) if f == srcs[segs[i]['clip']] else (f, first)) for i, (f, first) in heard_from.items()}
     chain = {c: media.fitted(p.look(c), rules) for c in srcs}
     clips, transitions, holds, stills = pictures(p, lay, reader, work, rules)
     took('pictures')
@@ -955,6 +959,9 @@ def build(req, plan_file, make=True):
     if failed:
         raise Refused(f'{p.slug}: {", ".join(c["id"] for c in failed)} did not pass on {unfinished}; not moved to {final}\n'
                       + '\n'.join(line for c in failed for line in (c['fail_lines'] or [c['output_tail']])))
+    # the bytes this build asked Files for and handed to its readers, read from its streams before they close
+    result['files_bytes'] = streams.read_so_far()
+    took.also('files_bytes', result['files_bytes'])
     result['kept'] = keeper.finish(work, unfinished)
     took('keep')
     result['took_s'] = took.seconds

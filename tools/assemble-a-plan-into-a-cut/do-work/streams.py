@@ -60,6 +60,49 @@ def urls_for(req, identities):
     return {identity: _open[wanted][1] + identity for identity in wanted}
 
 
+_sound = {}
+
+
+def sound_only(url):
+    """The address a span's sound is read from: the stream's sound-only file of the recording (<url>/audio, the sound track
+    alone, on the recording's own timeline) when the stream serves one, else the recording itself (a local file, a recording
+    with no sound track or no index, an older stream). Why (Dec 2 2026): every narration span of a 90 s long-form cut was read
+    from its 4K recording, so a few seconds of sound pulled the picture's bytes too (17.7 GB read for one build)."""
+    if not isinstance(url, str) or not url.startswith('http://127.0.0.1:') or not IDENTITY.match(url.rsplit('/', 1)[-1]):
+        return url
+    if url not in _sound:
+        import urllib.error
+        import urllib.request
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url + '/audio', headers={'Range': 'bytes=0-0'}), timeout=60) as r:
+                _sound[url] = url + '/audio' if r.status in (200, 206) else url
+        except (urllib.error.URLError, OSError, ValueError):
+            _sound[url] = url
+    return _sound[url]
+
+
+def read_so_far():
+    """{read, served, caller} of every stream this process opened: the bytes it asked Files for and the bytes it handed to its
+    readers (each stream's status), summed; None when no stream was opened or none answered"""
+    import urllib.request
+    read = served = 0
+    callers, answered = [], False
+    for _, base in _open.values():
+        try:
+            with urllib.request.urlopen(base + 'status', timeout=10) as r:
+                status = json.loads(r.read())
+        except (OSError, ValueError):
+            continue
+        answered = True
+        read += int(status.get('read_bytes') or 0)
+        by = status.get('callers') or {}
+        served += sum(int((v or {}).get('served_bytes') or 0) for v in by.values())
+        callers += [c for c in by if c not in callers]
+    if not answered:
+        return None
+    return {'read': read, 'served': served, 'caller': ','.join(callers) or None}
+
+
 def close_all():
     for process, _ in _open.values():
         try:
