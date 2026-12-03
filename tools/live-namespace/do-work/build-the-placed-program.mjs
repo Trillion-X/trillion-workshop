@@ -25,11 +25,11 @@
  *     serves while the next one builds takes any stream at or above its least version.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync,
-  symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync,
+  rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
 /** The file that names this computer's Workshop place. */
@@ -197,7 +197,11 @@ export async function waitWhileBuilding({ folders = foldersOf(), most = 20 * 60_
   return true;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '/').href) {
+// Run as a program when the file node was asked to run is this one, compared by real paths: started through the place, which
+// can be a link to a tree, the two paths name one file differently, and a comparison of the strings did nothing (Dec 2 2026,
+// 7:28 PM CST, as files-stream.mjs).
+const isProgram = () => { try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } };
+if (isProgram()) {
   buildThePlaced().then(result => console.log(JSON.stringify(result)), error => {
     console.error('build-the-placed-program: ' + error.message);
     process.exit(1);

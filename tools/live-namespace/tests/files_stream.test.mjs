@@ -533,3 +533,28 @@ test('the stream runs as a program when it is started through a linked folder, a
   assert.equal(run.status, 1, 'stdout: ' + run.stdout + ' stderr: ' + run.stderr);
   assert.match(String(run.stderr), /JSON|Unexpected/);
 });
+
+test('each request is logged when it ends: who, which recording, the range, bytes handed and read, the time', async () => {
+  const { mkdtempSync, readFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const log = join(mkdtempSync(join(tmpdir(), 'range-log-')), 'ranges.jsonl');
+  const { read } = reader();
+  const { server, route } = streamServer({ identities: [identity], read, waitSeconds: 5, range_log: log });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port + route;
+  try {
+    await (await fetch(base + identity + '?caller=cutter', { headers: { range: 'bytes=0-99999' } })).arrayBuffer();
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const [line] = readFileSync(log, 'utf8').trim().split('\n').map(text => JSON.parse(text));
+    assert.equal(line.caller, 'cutter');
+    assert.equal(line.identity, identity);
+    assert.equal(line.range, 'bytes=0-99999');
+    assert.equal(line.handed_bytes, 100000);
+    assert.ok(line.files_bytes >= 100000, JSON.stringify(line));
+    assert.equal(line.served, 'original');
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});

@@ -87,3 +87,17 @@ test('a change outside tools/live-namespace builds nothing; a place with none is
   const empty = foldersOf(join(mkdtempSync(join(tmpdir(), 'placed-none-')), 'live-namespace'));
   assert.equal(await waitForABuild({ folders: empty, most: 3000, settle: 100 }), false);
 });
+
+test('the builder runs as a program when it is started through a linked folder, as the place can be', async () => {
+  const { symlinkSync } = await import('node:fs');
+  const { dirname } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const tool = dirname(dirname(fileURLToPath(import.meta.url)));
+  const linked = join(mkdtempSync(join(tmpdir(), 'linked-place-')), 'tool');
+  symlinkSync(tool, linked);
+  // A home with no place: the program says why and exits 1; a module that did not run as the program exits 0 and says nothing.
+  const home = mkdtempSync(join(tmpdir(), 'no-place-'));
+  const run = spawnSync(process.execPath, [join(linked, 'do-work', 'build-the-placed-program.mjs')], { env: { ...process.env, HOME: home }, timeout: 20000 });
+  assert.equal(run.status, 1, 'stdout: ' + run.stdout + ' stderr: ' + run.stderr);
+  assert.match(String(run.stderr), /build-the-placed-program:/);
+});

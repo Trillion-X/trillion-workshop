@@ -47,9 +47,11 @@ function apart(a, b, from = 0) {
 }
 
 /** A made-up Files over `source`, counting the bytes it sends. */
-function files(source, identity) {
+function files(source, identity, waitMs = 0) {
   const counted = { bytes: 0, calls: 0 };
   const read = async (id, offset, length) => {
+    // Files waits before its first byte (about a second from this Mac): a test gives its own wait.
+    if (waitMs) await new Promise(resolve => setTimeout(resolve, waitMs));
     if (id !== identity || offset + length > source.length) {
       throw Object.assign(new Error('Files rejected the raw range (original_input_refused)'), { permanent: true });
     }
@@ -60,8 +62,8 @@ function files(source, identity) {
   return { read, counted };
 }
 
-async function serving(source, identity, run) {
-  const { read, counted } = files(source, identity);
+async function serving(source, identity, run, waitMs = 0) {
+  const { read, counted } = files(source, identity, waitMs);
   const { server, route } = streamServer({ identities: [identity], read, waitSeconds: 5 });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = 'http://127.0.0.1:' + server.address().port + route;
@@ -138,5 +140,7 @@ test('a short cut seeked into a long sound reads little more than the cut: an op
       // A reader that takes it all is served it all.
       const all = await (await fetch(sound)).arrayBuffer();
       assert.equal(all.byteLength, audioOnly(await indexOf(async (at, length) => source.subarray(at, at + length), source.length)).size);
-    });
+    // Files waiting 300 ms a read, as it does from this Mac: an allowance counted from the request had grown past the whole sound
+    // before the first byte came (12.7 MB for this cut at 800 ms).
+    }, 300);
   });

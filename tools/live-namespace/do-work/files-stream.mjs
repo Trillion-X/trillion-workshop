@@ -10,7 +10,7 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -470,7 +470,37 @@ function requestedRange(header, size) {
   return Number.isSafeInteger(first) && Number.isSafeInteger(end) && first <= end ? { first, end } : null;
 }
 
-export function streamServer({ identities, read, waitSeconds = retrySeconds, caller, read_cap_bytes: capOfNamed, read_caps = {}, hold }) {
+// Smaller copies of a recording's picture for readers that need less than the original (proxies.json; make-proxies.mjs makes
+// them): what each reader needs and which copies there are is DATA.
+export const proxies = JSON.parse(readFileSync(new URL('./proxies.json', import.meta.url), 'utf8'));
+/** The folder where the recordings asked for a copy they do not have yet are noted (wanted.jsonl) and the copies are made. */
+export const proxyFolder = (environment = process.env) =>
+  environment.FILES_PROXY_STATE || join(homedir(), '.local', 'state', 'live-namespace', 'proxies');
+
+/** What a request needs of the picture: its reader's row (`?for=READER`), or `?min_height=N` with `&colour=1`; null: the original. */
+export function needOf(words, list = proxies) {
+  const reader = words.get('for');
+  if (reader && list.readers[reader]) return list.readers[reader];
+  if (words.has('min_height')) return { min_height: Math.max(0, Number(words.get('min_height')) || 0), colour: words.get('colour') === '1' };
+  return null;
+}
+
+/** The smallest copy that meets a need, or null (the original): a reader of colour is always served the original. */
+export function kindFor(need, list = proxies) {
+  if (!need || need.colour) return null;
+  return [...list.kinds].sort((a, b) => a.height - b.height).find(kind => kind.height >= (need.min_height ?? 0)) ?? null;
+}
+
+/** Start making the copies asked for (make-proxies.mjs --drain), once: a drain already running takes the new lines too. */
+function startBackfill(folder) {
+  const drain = spawn(process.execPath, [fileURLToPath(new URL('./make-proxies.mjs', import.meta.url)), '--drain'],
+    { detached: true, stdio: 'ignore', env: { ...process.env, FILES_PROXY_STATE: folder } });
+  drain.on('error', () => {});
+  drain.unref();
+}
+
+export function streamServer({ identities, read, waitSeconds = retrySeconds, caller, read_cap_bytes: capOfNamed, read_caps = {}, hold,
+  proxy_folder: proxiesAt = proxyFolder(), backfill = startBackfill, range_log: rangeLog = process.env.FILES_STREAM_LOG || null }) {
   // Bytes by who asked: `served` handed to a caller, `read` fetched from Files for it (on the direct road, the byte store's own
   // bytes). A caller is named by `?caller=LABEL` on its address, else by the stream's `caller` option or FILES_CALLER, else
   // `unnamed`, so each lane can report its own downloads from the status answer (`callers`).
@@ -538,6 +568,32 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
     return [identity, { identity, total: null, error: null, requested: 0, read: 0, pieces: [] }];
   }));
   const route = '/' + randomUUID() + '/';
+  // A recording's copy for a need (kindFor): its record, read from the copy's Files result once per kind; a recording with none
+  // yet is noted in wanted.jsonl (the first asked are made first) and served the original.
+  async function proxyOf(record, need, who) {
+    const kind = kindFor(need);
+    if (!kind || !read.call) return null;
+    record.proxies ??= new Map();
+    if (!record.proxies.has(kind.name)) {
+      record.proxies.set(kind.name, read.call('read_file_results', { identity: record.identity, kind: 'proxy-' + kind.name }).then(answer => {
+        const found = answer?.results ?? answer;
+        const value = Array.isArray(found) ? found[0]?.value : found?.value;
+        if (!value?.identity) {
+          mkdirSync(proxiesAt, { recursive: true });
+          appendFileSync(join(proxiesAt, 'wanted.jsonl'), JSON.stringify({ identity: record.identity, kind: kind.name, caller: who,
+            at: new Date().toISOString() }) + '\n');
+          backfill(proxiesAt);
+          return null;
+        }
+        // A recording no taller than the copy is its own copy.
+        return value.identity === record.identity || !identityPattern.test(value.identity) ? null : value.identity;
+      }, () => null));
+    }
+    const identity = await record.proxies.get(kind.name);
+    if (!identity) return null;
+    if (!records.has(identity)) records.set(identity, { identity, total: null, error: null, requested: 0, read: 0, pieces: [] });
+    return { kind: kind.name, identity, record: records.get(identity) };
+  }
   const cache = new Map(), inFlight = new Map();
   // Exact pieces kept (oldest first) and those on their way, by identity and first byte.
   const pieces = [];
@@ -768,7 +824,11 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   // Serve the sound-only file's bytes `first`..`end`: its head from memory, its mdat as reads of the source's sound chunks, a few
   // asked ahead of the one being written, each read only when a reader asks for bytes in it.
   async function serveSound(record, layout, first, end, response, who, open = false) {
+    // Bytes written to the reader, and when the first one was (the clock of `allowed`).
+    let written = 0, firstWritten = null;
     const write = async part => {
+      written += part.length;
+      firstWritten ??= performance.now();
       record.requested += part.length;
       count(who, 'served_bytes', part.length);
       if (response.write(part)) return;
@@ -804,8 +864,12 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       return i < reads.length;
     };
     // What an open range may have asked by now (audioOpenFirstReadBytes, doubling every audioOpenDoublingMs it stays open).
-    const began = performance.now();
-    const allowed = () => audioOpenFirstReadBytes * 2 ** ((performance.now() - began) / audioOpenDoublingMs);
+    // Its clock starts at the first byte written, not at the request: a Files read waits about a second, and an allowance that
+    // doubled through that wait had grown past the whole sound before the reader took a byte (Dec 2 2026, longform-speed: 8.6 to
+    // 36.2 MB for 5 to 9 s cuts on real recordings; 12.7 MB for a 6 s cut with Files at 800 ms a read). And it is never more than
+    // twice the bytes written: while the reader waits on a read, the allowance waits too.
+    const timeAllowed = () => audioOpenFirstReadBytes * 2 ** ((performance.now() - (firstWritten ?? performance.now())) / audioOpenDoublingMs);
+    const allowed = () => Math.min(timeAllowed(), Math.max(audioOpenFirstReadBytes, 2 * written));
     let asked = 0;
     const coming = [];
     const ask = i => {
@@ -815,8 +879,8 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       coming[i].catch(() => {});
     };
     for (let i = 0; planned(i) && !response.destroyed; i++) {
-      if (open && coming[i] === undefined && asked > 0 && asked + reads[i].length > allowed()) {
-        const due = audioOpenDoublingMs * Math.log2((asked + reads[i].length) / audioOpenFirstReadBytes) - (performance.now() - began);
+      if (open && coming[i] === undefined && asked > 0 && asked + reads[i].length > timeAllowed()) {
+        const due = audioOpenDoublingMs * Math.log2((asked + reads[i].length) / audioOpenFirstReadBytes) - (performance.now() - (firstWritten ?? performance.now()));
         await new Promise(resolve => {
           const done = () => { clearTimeout(timer); response.off('close', done); resolve(); };
           const timer = setTimeout(done, due);
@@ -878,7 +942,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
     const path = sound ? asked.slice(0, -'/audio'.length) : asked;
     const reported = path.startsWith(route + 'status/');
     const id = path.slice(route.length + (reported ? 'status/'.length : 0));
-    const record = path.startsWith(route) && records.get(id);
+    let record = path.startsWith(route) && records.get(id);
     if (!record && path.startsWith(route) && !reported && !identityPattern.test(id) &&
         request.headers.host === host && !request.headers.origin) {
       response.writeHead(400, { 'content-type': 'text/plain' }).end(refusal);
@@ -888,6 +952,32 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
         !['HEAD', 'GET'].includes(request.method) || request.headers.origin) {
       response.writeHead(404).end();
       return;
+    }
+    // A reader that needs less than the original (`?for=READER`, `?min_height=N`) is served the recording's smallest copy that meets
+    // it, under the original's address (x-files-served says which), when the copy is kept; else the original.
+    let served = 'original';
+    const need = !sound && !reported ? needOf(words) : null;
+    if (need) {
+      const proxy = await proxyOf(record, need, who).catch(() => null);
+      if (proxy) { record = proxy.record; served = 'proxy-' + proxy.kind + ' ' + proxy.identity; }
+    }
+    // Each request, logged when it ends (FILES_STREAM_LOG or the `range_log` option names the file): who asked, the recording
+    // served, the range asked, the bytes handed to the reader, the bytes this recording read from Files meanwhile (every reader of
+    // it in this stream: alone, they are this request's), and the time. Why (Dec 2 2026): a 90 s cut read 17.74 GB through one
+    // stream, and the stream's totals at its start and close could not say which recordings or which ranges read it.
+    if (rangeLog && record) {
+      const began = { at: Date.now(), read: record.read };
+      let handed = 0;
+      const write = response.write.bind(response);
+      response.write = (part, ...rest) => { handed += part?.length ?? 0; return write(part, ...rest); };
+      const logged = record;
+      response.once('close', () => {
+        try {
+          appendFileSync(rangeLog, JSON.stringify({ at: new Date(began.at).toISOString(), caller: who, identity: logged.identity, served,
+            sound, range: request.headers.range ?? null, handed_bytes: handed, files_bytes: logged.read - began.read,
+            ms: Date.now() - began.at, whole: response.writableFinished }) + '\n');
+        } catch {}
+      });
     }
     // A caller whose budget is spent is refused at once, whatever it asks (bytes already kept included): its reading is over.
     const capped = () => {
@@ -912,7 +1002,9 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
           'content-length': range.end - range.first + 1,
           ...(ranged ? { 'content-range': 'bytes ' + range.first + '-' + range.end + '/' + layout.size } : {}),
         });
-        const open = !/^bytes=\d+-\d+\s*$/.test(request.headers.range ?? '');
+        // A request with no range asks for the whole sound, so it is read as one with an end, at full pace (a transcriber reading
+        // it all); only a range left open (`bytes=N-`, a decoder that will stop when it has enough) is read as it is taken.
+        const open = request.headers.range !== undefined && !/^bytes=\d+-\d+\s*$/.test(request.headers.range);
         if (request.method === 'GET') await serveSound(record, layout, range.first, range.end, response, who, open);
         response.end();
       } catch (error) {
@@ -951,7 +1043,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       const { first, end } = range;
       const ranged = request.headers.range !== undefined;
       response.writeHead(ranged ? 206 : 200, {
-        'accept-ranges': 'bytes', 'cache-control': 'no-store', 'content-type': 'application/octet-stream',
+        'accept-ranges': 'bytes', 'cache-control': 'no-store', 'content-type': 'application/octet-stream', 'x-files-served': served,
         'content-length': end - first + 1,
         ...(ranged ? { 'content-range': 'bytes ' + first + '-' + end + '/' + record.total } : {}),
       });

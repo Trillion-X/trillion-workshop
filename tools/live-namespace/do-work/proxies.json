@@ -1,0 +1,16 @@
+{
+  "_what": "Smaller copies of a recording's picture that readers which need less than the original read instead (files-stream.mjs `?for=READER` or `?min_height=N[&colour=1]`, make-proxies.mjs makes them). kinds: each copy a recording may have, by name: its picture height in pixels (the width follows the original's shape), its group of pictures in seconds (a key frame every group_seconds at the original's own frame rate, never another rate: contacts are judged to within a frame on 60 and 120 fps footage), and its encoder's quality (crf) and speed (preset). A copy is picture only (sound readers read <identity>/audio), kept in Files by its own identity, named /{the original's day}/{the original's name without its ending}.{kind}.mp4, and found by the Files result of kind proxy-{kind} on the original's identity, the only record of it. readers: what each reader needs, by the label it gives as ?for=: the least picture height it can judge from (min_height) and whether it reads colour or grade (colour: true needs the original's bit depth, so it is always served the original). The stream serves the smallest kind at least min_height tall when the reader does not need colour and the original is taller; else the original. backfill: a recording asked for a copy it does not have yet is served the original at once and its copy is made later, the recordings first asked first, one at a time, while the bytes read from the byte store that day stay within bytes_per_day. Why (Dec 2 2026): the n x n library's tie reads were 5 GB of its 6, whole 1.5 s windows of 4K for judgments 540p serves; faces of far players need about 1080p and colour needs the original, so each reader says what it needs.",
+  "kinds": [
+    { "name": "540p", "height": 540, "group_seconds": 0.2, "crf": 23, "preset": "veryfast" }
+  ],
+  "readers": {
+    "ties": { "min_height": 540, "colour": false },
+    "movement-boxes": { "min_height": 540, "colour": false },
+    "shot-match": { "min_height": 540, "colour": false },
+    "framing": { "min_height": 540, "colour": false },
+    "lip-sync": { "min_height": 540, "colour": false },
+    "faces": { "min_height": 1080, "colour": false },
+    "colour": { "min_height": 0, "colour": true }
+  },
+  "backfill": { "bytes_per_day": 20000000000 }
+}
