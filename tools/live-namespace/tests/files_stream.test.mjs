@@ -517,3 +517,19 @@ test('a caller that holds names its hold on every read, releases it when it asks
     server.close();
   }
 });
+
+test('the stream runs as a program when it is started through a linked folder, as the place is', async () => {
+  const { mkdtempSync, symlinkSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join, dirname } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const { spawnSync } = await import('node:child_process');
+  const tool = dirname(dirname(fileURLToPath(import.meta.url)));
+  const linked = join(mkdtempSync(join(tmpdir(), 'linked-place-')), 'tool');
+  symlinkSync(tool, linked);
+  // A line that is not the stream's options: a program answers it with its reason and exits 1; a module that did not run as the
+  // program exits 0 and says nothing (Dec 2 2026, 7:28 PM CST: every stream started through the place).
+  const run = spawnSync(process.execPath, [join(linked, 'do-work', 'files-stream.mjs')], { input: 'not the options\n', timeout: 20000 });
+  assert.equal(run.status, 1, 'stdout: ' + run.stdout + ' stderr: ' + run.stderr);
+  assert.match(String(run.stderr), /JSON|Unexpected/);
+});

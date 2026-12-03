@@ -10,7 +10,7 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -1001,7 +1001,11 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   return { server, route, releaseAll };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '/').href) {
+// Run as a program when the file node was asked to run is this one, compared by real paths: the place is a link to a tree (since
+// 7:28 PM CST Dec 2 2026), so the path node was given and this module's own path name the same file by different paths, and a
+// comparison of the strings ended every stream started through the place at once, with no address and no reason.
+const isProgram = () => { try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } };
+if (isProgram()) {
   const input = createInterface({ input: process.stdin });
   input.once('line', async line => {
     try {
