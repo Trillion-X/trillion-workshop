@@ -242,6 +242,30 @@ class MeasureACut(unittest.TestCase):
         problems = r['checks'][0]['detail']['problems']
         self.assertTrue(any('no sound' in x['problem'] and x['at'] == 1.5 for x in problems), problems)
 
+    def test_the_script_is_held_to_the_edits_own_words_found_in_the_sound_and_two_reads_agree(self):
+        edit_words = WORDS['words']
+        checks = [{'id': 'words', 'measure': 'words_vs_script', 'at_most': 0, 'tics': ['okay?', 'right?']}]
+        saved, verdicts = WORDS['words'], []
+        try:
+            for k, timer_words in enumerate((saved, [dict(w, text='pulled') for w in saved])):  # a timer that hears other words
+                WORDS['words'] = timer_words
+                code, r = run(self.request(checks, cut_words=edit_words, timeline=None, script=['alpha bravo gonna charlie']), self.folder / f'w14-{k}')
+                verdicts.append({key: r['checks'][0][key] for key in ('value', 'passed', 'detail')})
+        finally:
+            WORDS['words'] = saved
+        self.assertEqual(verdicts[0], verdicts[1])
+        self.assertEqual((verdicts[0]['value'], verdicts[0]['detail']['words_from']), (0, 'the edit'))
+        # a script word the edit does not say, a word the edit says over silence, and a line-end tic it keeps: each counted, with times
+        said = [dict(edit_words[0]), dict(edit_words[1], text='bravo,'), {'text': 'okay.', 'start': 0.9, 'end': 0.98},
+                {'text': 'echo', 'start': 1.5, 'end': 1.8}, *edit_words[2:]]
+        code, r = run(self.request(checks, cut_words=said, timeline=None, script=['alpha bravo delta echo gonna charlie']), self.folder / 'w15')
+        d = r['checks'][0]['detail']
+        self.assertEqual(d['missing'], ['delta'])
+        self.assertEqual([x['word'] for x in d['unheard']], ['echo'])
+        self.assertEqual([x['tic'] for x in d['tics']], ['okay'])
+        self.assertEqual(r['checks'][0]['value'], 3)
+        self.assertEqual(d['said_not_in_script'], ['okay'], 'a word said beyond the script is listed, and fails only as a tic')
+
     def test_word_timed_text_is_a_caption_whatever_its_mark(self):
         marked_read = {'events': [SPEC['events'][0], dict(SPEC['events'][1], follows_speech=False)]}
         code, r = run(self.request([{'id': 'read', 'measure': 'overlay_seconds', 'follows_speech': False, 'at_least': 1.0}], spec=marked_read),

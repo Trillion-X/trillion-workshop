@@ -51,7 +51,9 @@ Measures (the field each reads):
   longest_pause_s      the longest stretch without a word: the lead-in, each pause between words, and the tail; detail.at is
                        where the longest is
   (every failed check carries where: [{what, start_s, end_s}], the places its measure found, else the whole cut)
-  words_vs_script      word edit distance between the script and the words heard (lists missing and extra words), both rewritten
+  words_vs_script      with cut_words (the edit's own words): the script words the edit does not say, the edit's words with no sound
+                       under them in the cut, and each line-end tic it keeps (tics: the row's phrases), counted, with their
+                       times; no model hears the cut. Without cut_words: word edit distance between the script and the words heard (lists missing and extra words), both rewritten
                        by spoken_forms first (gonna = going to), then every number as digits on both sides (one = 1, first
                        = 1st = 1, twenty twenty six = two thousand twenty six = 2026, three point five = 3.5); detail.at holds each difference's time; per_word: true compares the distance divided by the script's word
                        count. The words are heard by the word timer's model (default whisper large-v3-turbo, the model the
@@ -145,7 +147,7 @@ FIELDS = {
     'loudness_lufs': ((), ()), 'true_peak_db': ((), ()), 'loudness_range_lu': ((), ()), 'frame_gaps': ((), ()), 'longest_pause_s': ((), ()),
     'longest_silence_s': (('below_db',), ('min_s',)),
     'breath_s': ((), ('by', 'room_tone', 'smooth_s', 'min_s', 'reach_s')),
-    'words_vs_script': ((), ('per_word',)),
+    'words_vs_script': ((), ('per_word', 'tics')),
     'overlay_seconds': ((), ('types', 'follows_speech')),
     'caption_sync': ((), ('tolerance_s',)),
     'inside_zone': (('zone', 'boxes'), ()),
@@ -790,6 +792,8 @@ def measure(c, cut, ctx):
         return (min(g[1] for g in gaps) if gaps else None), {
             'gaps': gaps, 'by': 'sound', 'below_db': below, 'room_tone': tone, 'reach_s': reach,
             'how': 'at each join, the longest run of the cut\'s sound under its room tone plus margin that holds the join (else the longest within reach_s of it)'}
+    if kind == 'words_vs_script' and ctx.get('cut_words'):
+        return said_vs_script(c, cut, ctx)
     if kind in ('breath_s', 'longest_pause_s', 'words_vs_script'):
         words = cut.words()
         if not words:
@@ -910,6 +914,54 @@ def measure(c, cut, ctx):
         return len(outside), {'boxes': seen, 'outside': outside, 'zone': zone,
                               'not_measured': sorted({s for m in boxes.values() for s in ('left', 'top', 'right', 'bottom') if s not in m})}
     raise Refused(f"measure {kind!r} is not one this program reads (see its usage)")
+
+
+def said_vs_script(c, cut, ctx):
+    """words_vs_script when the edit gives its own words (cut_words): the cut's words are known by construction, so the script is
+    compared with them and each of them is found in the cut's sound by its energy, with no model hearing the cut again (Dec 2
+    2026: two passes of a model on one plan gave 15 and 16, "pull" against "pulled" and short words dropped or added). The value
+    counts only what is wrong: a script word the edit does not say (missing), a word the edit says with no sound under it in the
+    cut (unheard), and each line-end tic the edit keeps (tics: the row's tic phrases, matched as tokens, after , . ? ! or ;)."""
+    spoken, script = ctx['spoken_forms'], ctx['script']
+    if not script:
+        raise Refused('words_vs_script needs the timeline (its spoken beats) or a script')
+    said = ctx['cut_words']
+    want = norm_words(' '.join(script) if isinstance(script, list) else script, spoken)
+    have = norm_words(' '.join(w.get('text', '') for w in said), spoken)
+    dist, missing, extra = word_diff(want, have)
+    lv = cut.levels()
+    line, _ = room_and_quiet.room_line([db for _, db in lv], LEVEL_FRAME_S, [(w['start'], w['end']) for w in said], lv[0][0])
+    t0 = lv[0][0]
+    unheard = []
+    for w in said:
+        k0, k1 = max(0, int((w['start'] - t0) / LEVEL_FRAME_S)), int((w['end'] - t0) / LEVEL_FRAME_S) + 1
+        if not any(db >= line for _, db in lv[k0:k1]):
+            unheard.append({'word': w.get('text'), 'start': round(w['start'], 3), 'end': round(w['end'], 3)})
+    tics = []
+    phrases = [norm_words(t, {}) for t in (c.get('tics') or [])]
+    toks = [norm_words(w.get('text', ''), {}) for w in said]
+    for i in range(1, len(said)):
+        before = (said[i - 1].get('text') or '').strip()
+        if before[-1:] not in ',.?!;':
+            continue
+        for ph in phrases:
+            got, j = [], i
+            while j < len(said) and len(got) < len(ph):
+                got += toks[j]
+                j += 1
+            nxt = (said[j].get('text') or '').strip() if j < len(said) else ''
+            last = (said[j - 1].get('text') or '').strip()
+            if got == ph and (not nxt or nxt[:1].isupper() or last[-1:] in ',.?!;'):
+                tics.append({'tic': ' '.join(ph), 'start': round(said[i]['start'], 3), 'end': round(said[j - 1]['end'], 3)})
+                break
+    value = len(missing) + len(unheard) + len(tics)
+    if c.get('per_word'):
+        value = round(value / max(1, len(want)), 4)
+    at = [[x['start'], x['end']] for x in unheard + tics]
+    return value, {'script_from': ctx['script_from'], 'words_from': 'the edit', 'script_words': len(want), 'edit_words': len(have),
+                   'missing': missing[:40], 'unheard': unheard[:40], 'tics': tics[:40], 'said_not_in_script': extra[:40],
+                   'at': at[:40], 'room_line_db': line, 'spoken_forms': len(spoken),
+                   'how': 'the script against the edit\'s own words; each of them found in the cut\'s sound by its energy; tics kept counted'}
 
 
 def judged(value, relation, limit):
