@@ -41,6 +41,8 @@ def lines_of(given):
     for t in _items(given.get('titles')):
         if t.get('text'):
             lines.append({'id': f"title {t.get('id')}", 'text': after.get(str(t.get('id')), str(t['text'])), 'kind': 'title'})
+        if isinstance(t.get('cover'), str) and t['cover'].strip():
+            lines.append({'id': f"cover picture {t.get('id')}", 'text': after.get(f"cover {t.get('id')}", t['cover']), 'kind': 'the cover picture and its words'})
         cover = (t.get('pikzels') or {}).get('title_text') if isinstance(t.get('pikzels'), dict) else None
         if cover:
             lines.append({'id': f"cover {t.get('id')}", 'text': str(cover), 'kind': 'words on the cover'})

@@ -34,6 +34,10 @@ class Laws(unittest.TestCase):
         self.assertEqual(out['rules'], ['no-the-footage', 'only-long'])
         self.assertEqual([l['id'] for l in out['lines']], ['beat b1', 'hook h1', 'title t1', 'cover t1'])
 
+    def test_the_cover_picture_description_is_a_published_line_too(self):
+        out = laws({'rules': RULES, 'titles': [{'id': 't1', 'text': 'The loose wrist', 'cover': 'Me at the baseline, text: the second video you asked about'}]})
+        self.assertEqual([(f['where'], f['rule']) for f in out['failures']], [('cover picture t1', 'only-long')])
+
     def test_a_rewrite_replaces_the_line_it_names(self):
         out = laws({'rules': RULES, 'beats': BEATS, 'rewrites': [{'id': 'b2', 'after': 'Here is what to feel in your wrist.'}]})
         self.assertTrue(out['passed'], out['problems'])
