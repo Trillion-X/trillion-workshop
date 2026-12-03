@@ -140,13 +140,49 @@ class Keeper:
         if path.is_file() and path not in self.started:
             self.started[path] = self.pool.submit(self._one, path, role)
 
-    def finish(self, work, final):
-        """keep the deliverable and every other video left in work; [{path, role, kept}] in start order; a failed keep refuses the cut"""
+    def _many(self, items, work):
+        """keep.many_argv run once for every file left ({list}: a JSON-lines file of {path, role, facts}): one send for all of
+        them; returns [(path, role, completed)] with each file's own answer line as its stdout"""
+        listing = Path(work) / 'keep-list.jsonl'
+        listing.write_text(''.join(json.dumps({'path': str(path), 'role': role, **({'facts': facts} if facts else {})}) + '\n'
+                                   for path, role, facts in items))
+        argv = [str(a) for a in fill(self.req['keep']['many_argv'], {'list': str(listing), 'slug': self.slug, **self.run})]
+        a = time.monotonic()
+        r = subprocess.run(argv, capture_output=True, text=True)
+        b = time.monotonic()
+        answers = {}
+        for line in r.stdout.splitlines():
+            try:
+                got = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(got, dict) and got.get('path'):
+                answers[str(Path(got['path']).resolve())] = got
+        out = []
+        for path, role, _ in items:
+            size = path.stat().st_size if path.exists() else 0
+            got = answers.get(str(path))
+            self.files.append({'file': path.name, 'role': role, 'bytes': size, 'start_s': round(a - self.t0, 2), 'end_s': round(b - self.t0, 2),
+                               'seconds': round(b - a, 2), 'mb_s': round(size / 1e6 / max(b - a, 1e-6), 2), 'exit': r.returncode, 'together': len(items)})
+            ok = bool(got and got.get('kept'))
+            line = json.dumps(got) if got else (r.stdout + r.stderr).strip()[-400:] or 'no answer for this file'
+            out.append((path, role, subprocess.CompletedProcess(argv, 0 if ok else (r.returncode or 1), line + '\n', '')))
+        return out
+
+    def finish(self, work, final, facts=None):
+        """keep the deliverable (with `facts` on its row) and every other video left in work; [{path, role, kept}] in start order; a
+        failed keep refuses the cut. With keep.many_argv, everything not already started is kept by one run of it (one send)."""
         final = Path(final).resolve()
-        for p in sorted({p.resolve() for p in Path(work).rglob('*') if p.is_file() and p.suffix.lower() in VIDEO} - {final}):
-            self.start(p, 'intermediate')
-        self.start(final, 'deliverable')
-        done = [f.result() for f in self.started.values()]
+        left = [(p, 'intermediate') for p in sorted({p.resolve() for p in Path(work).rglob('*') if p.is_file() and p.suffix.lower() in VIDEO} - {final})
+                if p not in self.started] + [(final, 'deliverable')]
+        if self.req['keep'].get('many_argv'):
+            items = [(p, role, facts if role == 'deliverable' else None) for p, role in left if p.is_file()]
+            many = self.pool.submit(self._many, items, work) if items else None
+            done = [f.result() for f in self.started.values()] + (many.result() if many else [])
+        else:
+            for p, role in left:
+                self.start(p, role)
+            done = [f.result() for f in self.started.values()]
         self.pool.shutdown()
         failed = [(path, role, r) for path, role, r in done if r.returncode]
         if failed:

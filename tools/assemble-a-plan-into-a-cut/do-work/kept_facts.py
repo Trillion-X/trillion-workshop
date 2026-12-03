@@ -22,6 +22,8 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'track-and-compare-movement', 'do-work'))
 import measured_facts  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'read-data'))
+from fill import Refused  # noqa: E402
 
 COMMIT = None
 
@@ -60,6 +62,80 @@ def facts_of(req, plan=None):
     FOUND[owner] = {**ask, 'database': rows[0]['database'] or ask['database'], 'table': rows[0]['tbl']} if rows else None
     return FOUND[owner]
 
+
+def chosen_format(req):
+    """the format row the asking make-one-piece run chose (its format answer's chosen_format, the part after the last ':' of a
+    '<database>.<table>:' prefix kept whole), or None: the run's folder is found as scratch.run_database finds it"""
+    import glob
+    run = (req.get('made_by_run') or {}).get('run') or os.environ.get('WF_RUN')
+    if not run:
+        return None
+    runs = os.environ.get('WF_RUNS_DIR') or os.path.join(os.path.expanduser('~'), '.local', 'state', 'wf', 'runs')
+    for folder in sorted(glob.glob(os.path.join(runs, f'{run}*'))):
+        try:
+            with open(os.path.join(folder, 'answers.json')) as f:
+                answer = (json.load(f).get('format') or {}).get('chosen_format')
+        except (OSError, ValueError):
+            continue
+        if isinstance(answer, str) and answer:
+            table_prefix = answer.split(':', 1)
+            return table_prefix[1] if '.' in table_prefix[0] and len(table_prefix) == 2 else answer
+    return None
+
+
+def with_overlay_encode(req, frame):
+    """The request with the overlay's encode settled (Dec 2 2026: the codec is the person's choice, kept once as an encode_profile
+    thing and linked from their format rows, not carried by each editor's request; a qtrle overlay was 27% of ProRes' size).
+    A request whose overlay_renderer.specs.cut names `encode` keeps it. Else the encode_profile thing is, in turn:
+      1. the request's `encode_profile` (an id, encode_profile:<name> or things.encode_profile:<name>);
+      2. the reference.encode_profile.row of the format_references row the asking run's format answer chose;
+      3. that of the owner's one format_references row whose reference.frame is this cut's frame (how the measure pairs a cut
+         with its format row);
+      4. none: the build is refused by name.
+    Rows are read from <owner>_for_who_runs_it through the request's files_stream.shell; with no owner or no shell there are no
+    rows to read and the renderer's own default (ProRes 4444) stays. frame is (width, height)."""
+    cut = ((req.get('overlay_renderer') or {}).get('specs') or {}).get('cut')
+    owner, cli = req.get('owner'), (req.get('files_stream') or {}).get('shell')
+    if not isinstance(cut, dict) or 'encode' in cut or not owner or not cli or not str(owner).replace('_', '').isalnum():
+        return req
+    ask = {'sql': [cli, 'run-a-tool', 'tool:run-sql-in-my-database', '-'], 'database': f'{owner}_for_who_runs_it'}
+
+    def rows(sql, params):
+        try:
+            return measured_facts.run_sql(ask, sql, params)
+        except RuntimeError as e:
+            raise Refused(f'overlay encode: the rows of {owner} could not be read ({e})') from e
+    profile, how = req.get('encode_profile'), 'the request names it'
+    if not profile:
+        chosen = chosen_format(req)
+        if chosen:
+            got = rows("select reference->'encode_profile'->>'row' as row from public.format_references where format_id = $1", [chosen])
+            if got and got[0].get('row'):
+                profile, how = got[0]['row'], f'format {chosen} (the run chose it)'
+    if not profile:
+        got = rows("select format_id, reference->'encode_profile'->>'row' as row from public.format_references where "
+                   "reference ? 'encode_profile' and (reference->'frame'->>'width')::int = $1 and (reference->'frame'->>'height')::int = $2",
+                   [int(frame[0]), int(frame[1])])
+        if len(got) > 1:
+            raise Refused(f"{owner} has {len(got)} format rows of a {frame[0]}x{frame[1]} frame with an encode profile "
+                          f"({', '.join(r['format_id'] for r in got)}): name one as encode_profile")
+        if got:
+            profile, how = got[0]['row'], f"format {got[0]['format_id']} (its frame is the cut's)"
+    if not profile:
+        raise Refused(f'no overlay encode for this {frame[0]}x{frame[1]} cut of {owner}: give the request encode_profile, or link '
+                      'reference.encode_profile {"row": "things.encode_profile:<id>"} on the format row the run chose or on the one '
+                      'format_references row of this frame')
+    thing = str(profile).split('things.', 1)[-1]
+    got = rows("select id, facts->'encode' as encode from public.things where kind = 'encode_profile' and id = $1", [thing])
+    if not got:
+        raise Refused(f'{thing} ({how}) is not an encode_profile thing of {owner}')
+    encode = got[0]['encode']
+    encode = json.loads(encode) if isinstance(encode, str) else encode
+    if not isinstance(encode, list) or '-c:v' not in encode:
+        raise Refused(f"{thing}: facts.encode must be a list of ffmpeg output words naming -c:v")
+    renderer = req['overlay_renderer']
+    return {**req, 'overlay_encode_profile': {'id': thing, 'from': how},
+            'overlay_renderer': {**renderer, 'specs': {**renderer['specs'], 'cut': {**cut, 'encode': encode}}}}
 
 def part_of(t0, secs):
     return f'{float(t0):.3f}+{float(secs):.3f}'

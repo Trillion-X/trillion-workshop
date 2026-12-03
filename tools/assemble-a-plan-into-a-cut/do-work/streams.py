@@ -81,6 +81,41 @@ def sound_only(url):
     return _sound[url]
 
 
+_held = []
+_held_names = {}
+
+
+def exact_sound(url, start_s, end_s):
+    """The address a span's sound is read from, reading from Files only that span's sound bytes: the recording's sound-only file's
+    index and the exact byte range of start_s..end_s (grade-and-repair-speech-audio read-data/sound_ranges.py, the grader's road),
+    served to the render from this process's memory at their own offsets, so the render sees the whole sound-only file and every
+    source second keeps its place. A recording the stream has no sound-only file of, or no index at its front, is read through
+    sound_only (the recording itself). Measured Dec 2 2026 on two narration spans of a long-form cut: 1.2 MB and 1.6 MB this way,
+    8.6 MB and 36.2 MB through the sound-only file's open range, 148 MB of a 9.4 s span through the 4K recording."""
+    whole = sound_only(url)
+    if not whole.endswith('/audio'):
+        return whole
+    import sys
+    import urllib.request
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'grade-and-repair-speech-audio' / 'read-data'))
+    import sound_ranges
+
+    def read(address, first, last):
+        with urllib.request.urlopen(urllib.request.Request(address, headers={'Range': f'bytes={first}-{last}'}), timeout=300) as reply:
+            return reply.read(), int(reply.headers['Content-Range'].split('/')[1])
+    key = (whole, round(start_s, 3), round(end_s, 3))
+    if key not in _held_names:
+        try:
+            size, parts = sound_ranges.parts_of(whole, max(0.0, start_s), end_s, read)
+        except (sound_ranges.NotIndexed, OSError, ValueError, KeyError, TypeError, AttributeError, IndexError):
+            return whole
+        if not _held:
+            _held.append(sound_ranges.Held())
+        identity = whole[:-len('/audio')].rsplit('/', 1)[-1]
+        _held_names[key] = _held[0].add(f'span-{len(_held_names)}/{identity}/audio', size, parts)
+    return _held_names[key]
+
+
 def read_so_far():
     """{read, served, caller} of every stream this process opened: the bytes it asked Files for and the bytes it handed to its
     readers (each stream's status), summed; None when no stream was opened or none answered"""

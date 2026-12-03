@@ -53,5 +53,55 @@ class KeptFacts(unittest.TestCase):
         self.assertEqual((found['database'], found['table']), ('owner_b_for_who_runs_it', 'recording_facts'))
 
 
+    def test_the_overlay_encode_is_the_requests_profile_else_the_chosen_formats_else_the_formats_of_this_frame_else_refused(self):
+        import tempfile
+        tables = {'format_references': [], 'things': [{'id': 'encode_profile:q', 'encode': '["-c:v", "qtrle", "-pix_fmt", "argb"]'}]}
+        asked = []
+
+        def run_sql(facts, sql, params):
+            asked.append((facts['database'], sql.split(' from ')[1].split()[0], params))
+            if 'from public.things' in sql:
+                return [t for t in tables['things'] if t['id'] == params[0]]
+            if 'format_id = $1' in sql:
+                return [{'row': r['row']} for r in tables['format_references'] if r['format_id'] == params[0]]
+            return [r for r in tables['format_references'] if r.get('frame') == tuple(params)]
+        real = kept_facts.measured_facts.run_sql
+        kept_facts.measured_facts.run_sql = run_sql
+        runs = tempfile.TemporaryDirectory()
+        folder = os.path.join(runs.name, '17-1-workflow_make-a-piece')
+        os.makedirs(folder)
+        with open(os.path.join(folder, 'answers.json'), 'w') as f:
+            json.dump({'format': {'chosen_format': 'owner_b_for_who_runs_it.format_references:format:chosen'}}, f)
+        os.environ['WF_RUNS_DIR'] = runs.name
+        req = {'owner': 'owner_b', 'files_stream': {'shell': 'their-command'}, 'made_by_run': {'run': '17-1'},
+               'overlay_renderer': {'argv': ['r'], 'specs': {'cut': {'id': 1}}}}
+        qtrle = ['-c:v', 'qtrle', '-pix_fmt', 'argb']
+        try:
+            with self.assertRaises(kept_facts.Refused) as e:
+                kept_facts.with_overlay_encode(req, (1080, 1920))
+            self.assertIn('no overlay encode for this 1080x1920 cut of owner_b', str(e.exception))
+            tables['format_references'] = [{'format_id': 'format:tall', 'row': 'things.encode_profile:q', 'frame': (1080, 1920)}]
+            got = kept_facts.with_overlay_encode(req, (1080, 1920))
+            self.assertEqual(got['overlay_renderer']['specs']['cut'], {'id': 1, 'encode': qtrle})
+            self.assertEqual(got['overlay_encode_profile'], {'id': 'encode_profile:q', 'from': "format format:tall (its frame is the cut's)"})
+            self.assertNotIn('encode', req['overlay_renderer']['specs']['cut'], 'the given request is not changed')
+            tables['format_references'].append({'format_id': 'format:chosen', 'row': 'things.encode_profile:q', 'frame': (1, 1)})
+            self.assertEqual(kept_facts.with_overlay_encode(req, (1080, 1920))['overlay_encode_profile']['from'], 'format format:chosen (the run chose it)')
+            self.assertEqual(kept_facts.with_overlay_encode({**req, 'encode_profile': 'encode_profile:q'}, (9, 9))['overlay_encode_profile']['from'],
+                             'the request names it')
+            given = {**req, 'overlay_renderer': {'specs': {'cut': {'encode': ['-c:v', 'png']}}}}
+            self.assertIs(kept_facts.with_overlay_encode(given, (1, 1)), given, 'a request that gives an encode keeps it')
+            self.assertIs(kept_facts.with_overlay_encode({**req, 'files_stream': {}}, (1, 1)).get('overlay_encode_profile'), None,
+                          'no shell: no rows to read, the renderer default stays')
+            with self.assertRaises(kept_facts.Refused):
+                kept_facts.with_overlay_encode({**req, 'encode_profile': 'encode_profile:missing'}, (1, 1))
+            tables['format_references'] = [{'format_id': 'a', 'row': 'x', 'frame': (5, 5)}, {'format_id': 'b', 'row': 'y', 'frame': (5, 5)}]
+            with self.assertRaises(kept_facts.Refused):
+                kept_facts.with_overlay_encode({**req, 'made_by_run': {}}, (5, 5))
+        finally:
+            kept_facts.measured_facts.run_sql = real
+            os.environ.pop('WF_RUNS_DIR', None)
+            runs.cleanup()
+
 if __name__ == '__main__':
     unittest.main()

@@ -49,7 +49,7 @@ import segment_index
 import streams
 import graphics
 import media
-from kept_facts import Kept, facts_of, part_of
+from kept_facts import Kept, facts_of, part_of, with_overlay_encode
 from fill import Devices, Refused, fill, merged, stdin_json
 from plan_pieces import aspects_of, is_slides, pieces_of
 from spans import clip_words, source_for, span_key
@@ -793,6 +793,10 @@ def build(req, plan_file, make=True):
     took = Took()
     aspects = frame_of(p)
     rules = rules_of(req, aspects[0][1:])
+    if make:
+        # the overlay's codec from the person's encode profile when the request gives none (kept_facts.with_overlay_encode)
+        req = with_overlay_encode(req, (rules['frame']['width'], rules['frame']['height']))
+        p.req = req
     devices = Devices(req.get('devices') or {})
     renderer = graphics.Renderer(req.get('overlay_renderer'), rules)
     lay = lay_out(p, rules)
@@ -819,8 +823,9 @@ def build(req, plan_file, make=True):
     fr, au = media.frame_s(rules), rules['audio']
     # where each clip's sound is read from, settled before any picture is laid out
     heard_from = {i: p.span_audio(x, grades, srcs[x['clip']]) for i, x in enumerate(segs) if is_clip[i]}
-    # a span heard as recorded is read from its recording's sound-only file, not through the picture's bytes (streams.sound_only)
-    heard_from = {i: ((streams.sound_only(f), first) if f == srcs[segs[i]['clip']] else (f, first)) for i, (f, first) in heard_from.items()}
+    # a span heard as recorded is read as its own sound bytes only (streams.exact_sound), never through the picture's bytes
+    heard_from = {i: ((streams.exact_sound(f, segs[i]['from'] - edge[i][0] - 0.5, segs[i]['to'] + edge[i][1] + 0.5), first)
+                      if f == srcs[segs[i]['clip']] else (f, first)) for i, (f, first) in heard_from.items()}
     chain = {c: media.fitted(p.look(c), rules) for c in srcs}
     clips, transitions, holds, stills = pictures(p, lay, reader, work, rules)
     took('pictures')
@@ -969,7 +974,7 @@ def build(req, plan_file, make=True):
     # the bytes this build asked Files for and handed to its readers, read from its streams before they close
     result['files_bytes'] = streams.read_so_far()
     took.also('files_bytes', result['files_bytes'])
-    result['kept'] = keeper.finish(work, unfinished)
+    result['kept'] = keeper.finish(work, unfinished, {'files_bytes': result['files_bytes']} if result['files_bytes'] else None)
     took('keep')
     result['took_s'] = took.seconds
     result['keep_files'] = keeper.files
