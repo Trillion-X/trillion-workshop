@@ -739,6 +739,42 @@ def run_json(cmd, env=None, input_text=None):
         return json.loads(lines[-1]) if lines else {"error": (r.stderr.strip().splitlines() or ["no output"])[-1]}
 
 
+_SELECT = None
+
+
+def _select_ready(env, folder=MATCH):
+    """A match worker: the matcher's settings in its environment, then select_partner imported once."""
+    global _SELECT
+    os.environ.update({k: v for k, v in env.items() if k.startswith("MATCH_")})
+    sys.path.insert(0, folder)
+    import select_partner
+    _SELECT = select_partner
+
+
+def _select_one(argv):
+    """One window's answer, as the matcher's command line would have printed it (a JSON round trip), or its error."""
+    try:
+        return json.loads(json.dumps(_SELECT.answer(argv))) or {"error": "the matcher gave no answer"}
+    except Exception as error:     # one window's failure is that window's refusal; the batch goes on
+        return {"error": f"{type(error).__name__}: {error}"[-300:]}
+
+
+def partners_of(argvs, env, parallel, folder=MATCH):
+    """select_partner's answer for each window's flags, in order. Each of `parallel` worker processes (job.match_parallel,
+    default 4) imports the matcher once and keeps its reference index built across windows; a new process per window
+    spent 3.5 s of each 6 s importing it again (Dec 3 2026: 2,462 windows would have taken about 8 hours)."""
+    if not argvs:
+        return []
+    if parallel <= 1:
+        _select_ready(env, folder)
+        return [_select_one(a) for a in argvs]
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor
+    with ProcessPoolExecutor(max_workers=parallel, mp_context=multiprocessing.get_context("spawn"),
+                             initializer=_select_ready, initargs=(env, folder)) as pool:
+        return list(pool.map(_select_one, argvs, chunksize=max(1, len(argvs) // (parallel * 8))))
+
+
 def by_key(job, side):
     return {key(c): c for c in job[side]}
 
@@ -768,66 +804,68 @@ def match(job):
             json.dump(classes, f, indent=1)
         labelled = ["--labels", labels, "--want", job["movement"], "--class-margin", str(job["class_margin"]),
                     "--class-admit", str(job["class_admit"])]
+    asks = []
     for k, clip in by_key(job, "targets").items():
         desc_path = os.path.join(t_index, f"{k}.desc.json")
         if not os.path.exists(desc_path):
             continue
-        desc = read(desc_path)
-        for w, window in enumerate(desc.get("windows", [])):
-            got = run_json([sys.executable, os.path.join(MATCH, "select_partner.py"), "--target-desc", f"{desc_path}:{w}",
-                            "--target-kp", os.path.join(t_index, "_work", f"{k}.kp.json"), "--index", r_index,
-                            "--top", str(int(job.get("partner_pool", 50)))] + labelled, env)
-            if got.get("no_match", True) or not got.get("partner_clip"):
-                refused.append({"target": k, "window": w, "reason": got.get("reason") or got.get("error"),
-                                "class_check": got.get("class_check")})
+        for w, window in enumerate(read(desc_path).get("windows", [])):
+            asks.append((k, clip, w, window, ["--target-desc", f"{desc_path}:{w}",
+                                              "--target-kp", os.path.join(t_index, "_work", f"{k}.kp.json"),
+                                              "--index", r_index, "--top", str(int(job.get("partner_pool", 50)))] + labelled))
+    answers = partners_of([a[4] for a in asks], env, int(job.get("match_parallel") or 4))
+    for (k, clip, w, window, _), got in zip(asks, answers):
+        if got.get("no_match", True) or not got.get("partner_clip"):
+            refused.append({"target": k, "window": w, "reason": got.get("reason") or got.get("error"),
+                            "class_check": got.get("class_check")})
+            continue
+        side_check = None
+        if readable(clip):
+            try:
+                side_check = swing_of(job, "targets", k, w)["reading"]
+            except RuntimeError as unmeasured:   # its recording could not be read in measure: that swing waits for
+                refused.append({"target": k, "window": w, "reason": str(unmeasured)})  # the next run, the batch goes on
                 continue
-            side_check = None
-            if readable(clip):
+            if side_check["stroke"] != job.get("movement"):
+                refused.append({"target": k, "window": w, "reason": f"the swing reads as {side_check['stroke'] or 'unclear'}",
+                                "stroke_side": side_check, "class_check": got.get("class_check")})
+                continue
+        options = []
+        for option in got.get("pairs") or [got]:      # every admitted partner whose own swing reads as the movement too
+            r_ = refs_by_src.get(os.path.realpath(option.get("partner_clip") or ""))
+            d_ = read(os.path.join(r_index, f"{key(r_)}.desc.json")) if r_ else None
+            if d_ is None:
+                continue
+            w_ = d_["windows"][option["partner_window"]]
+            ps = None
+            if readable(r_):
                 try:
-                    side_check = swing_of(job, "targets", k, w)["reading"]
-                except RuntimeError as unmeasured:   # its recording could not be read in measure: that swing waits for
-                    refused.append({"target": k, "window": w, "reason": str(unmeasured)})  # the next run, the batch goes on
+                    ps = swing_of(job, "references", key(r_), option["partner_window"])["reading"]
+                except RuntimeError:              # an unmeasured partner is not offered
                     continue
-                if side_check["stroke"] != job.get("movement"):
-                    refused.append({"target": k, "window": w, "reason": f"the swing reads as {side_check['stroke'] or 'unclear'}",
-                                    "stroke_side": side_check, "class_check": got.get("class_check")})
+                if ps["stroke"] != job.get("movement"):
                     continue
-            options = []
-            for option in got.get("pairs") or [got]:      # every admitted partner whose own swing reads as the movement too
-                r_ = refs_by_src.get(os.path.realpath(option.get("partner_clip") or ""))
-                d_ = read(os.path.join(r_index, f"{key(r_)}.desc.json")) if r_ else None
-                if d_ is None:
-                    continue
-                w_ = d_["windows"][option["partner_window"]]
-                ps = None
-                if readable(r_):
-                    try:
-                        ps = swing_of(job, "references", key(r_), option["partner_window"])["reading"]
-                    except RuntimeError:              # an unmeasured partner is not offered
-                        continue
-                    if ps["stroke"] != job.get("movement"):
-                        continue
-                options.append({"ref": r_, "pw": w_, "side": ps, "got": {**got, **option}})
-            if not options:
-                refused.append({"target": k, "window": w, "reason": "no admitted partner's swing reads as the movement",
-                                "stroke_side": side_check})
+            options.append({"ref": r_, "pw": w_, "side": ps, "got": {**got, **option}})
+        if not options:
+            refused.append({"target": k, "window": w, "reason": "no admitted partner's swing reads as the movement",
+                            "stroke_side": side_check})
+            continue
+        orders = {c["name"]: prefer_without_text(job, order_options(options, c.get("channels")))
+                  for c in job.get("partner_choices") or [{"name": "best"}]}
+        taken = set()
+        for name, order in orders.items():
+            pick = next((o for o in order if (key(o["ref"]), o["got"]["partner_window"]) not in taken), None)
+            if pick is None:
                 continue
-            orders = {c["name"]: prefer_without_text(job, order_options(options, c.get("channels")))
-                      for c in job.get("partner_choices") or [{"name": "best"}]}
-            taken = set()
-            for name, order in orders.items():
-                pick = next((o for o in order if (key(o["ref"]), o["got"]["partner_window"]) not in taken), None)
-                if pick is None:
-                    continue
-                taken.add((key(pick["ref"]), pick["got"]["partner_window"]))
-                ref, pw, g = pick["ref"], pick["pw"], pick["got"]
-                pairs.append({"target": k, "target_window": w, "target_peak": window["peak_t"], "target_t": g["target_t"],
-                              "reference": key(ref), "reference_window": g["partner_window"], "reference_peak": pw["peak_t"],
-                              "reference_t": g["partner_t"], "parity": g.get("parity"), "dist": g.get("dist"),
-                              "heading_dist": g.get("heading_dist"), "scorecard": g.get("scorecard"),
-                              "motion_dist": g.get("motion_dist"), "class_check": g.get("class_check"),
-                              "choice": name, "tops": [n for n, o in orders.items() if o[0] is pick],
-                              "admitted": len(options), "stroke_side": {"target": side_check, "reference": pick["side"]}})
+            taken.add((key(pick["ref"]), pick["got"]["partner_window"]))
+            ref, pw, g = pick["ref"], pick["pw"], pick["got"]
+            pairs.append({"target": k, "target_window": w, "target_peak": window["peak_t"], "target_t": g["target_t"],
+                          "reference": key(ref), "reference_window": g["partner_window"], "reference_peak": pw["peak_t"],
+                          "reference_t": g["partner_t"], "parity": g.get("parity"), "dist": g.get("dist"),
+                          "heading_dist": g.get("heading_dist"), "scorecard": g.get("scorecard"),
+                          "motion_dist": g.get("motion_dist"), "class_check": g.get("class_check"),
+                          "choice": name, "tops": [n for n, o in orders.items() if o[0] is pick],
+                          "admitted": len(options), "stroke_side": {"target": side_check, "reference": pick["side"]}})
     out = os.path.join(job["work"], "pairs.json")
     with open(out, "w") as f:
         json.dump({"pairs": pairs, "refused": refused}, f, indent=1)
@@ -1611,7 +1649,7 @@ JOB_KEYS = JOB_REQUIRED | {
     "target_people", "reference_people", "target_hand", "reference_hand", "target_forehand_side",
     "reference_forehand_side", "facts", "movement", "view", "layout", "padding_s", "size", "keep_folder", "salience",
     "stroke_side_rules", "stroke_side_margin", "class_admit", "class_margin", "reference_classes",
-    "contact_audio_lag_s", "contact_tolerance_s", "contact_parallel", "measure_parallel", "contact_only_allowed", "text_in_picture", "ties", "code_commit", "run", "stream_media",
+    "contact_audio_lag_s", "contact_tolerance_s", "contact_parallel", "measure_parallel", "match_parallel", "contact_only_allowed", "text_in_picture", "ties", "code_commit", "run", "stream_media",
     "partner_choices", "partner_pool", "perceive_parallel", "perceive_bytes_in_flight_gb", "place_in", "progression",
     "reference_max_seconds", "thing_owner", "files_direct", "stream_runner", "stream_caller", "stream_read_cap_bytes",
     "read_cap_gb", "picture_index", "stream_retry_s", "fetch_parallel", "backend", "target_names"}

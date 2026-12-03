@@ -464,7 +464,10 @@ def select(target_desc_path, target_kp, win, index_dir, weights=None, max_dist=1
     best=pairs[0]
     return {"no_match":False, **best, "pairs":pairs, **diag}   # top-level best (back-compat) + full admissible set
 
-def main()->int:
+def answer(argv=None)->dict:
+    """One window's partners for the command-line words `argv` (main's flags), returned instead of printed: a caller
+    that asks many windows imports this module once, so its libraries load and the reference index (viewpoint_index's
+    cache) builds once, not once per window (Dec 3 2026: 3.5 s of each 6 s window was importing them again)."""
     ap=argparse.ArgumentParser()
     ap.add_argument("--target-desc",required=True); ap.add_argument("--target-kp",required=True)
     ap.add_argument("--index",required=True)
@@ -499,7 +502,7 @@ def main()->int:
     ap.add_argument("--class-margin",type=float,default=None,help="labelled mode: the target must be at least this much closer to --want than to any other class")
     ap.add_argument("--class-admit",type=float,default=None,help="labelled mode: the certified distance bound of a useful comparison (replaces cert_admit)")
     ap.add_argument("--comparison-spec",default=None,help='JSON dict of the domain certified comparison spec, e.g. \'{"channels":["l_ankle",...],"mirror":{...},"epsilon":0.3}\' (None=default COCO limb+trunk → byte-identical)')
-    a=ap.parse_args()
+    a=ap.parse_args(argv)
     tp,_,wi=a.target_desc.partition(":"); wi=int(wi) if wi else 0
     used=set(FJ.load_text(a.used).get("used",[])) if a.used and Path(a.used).exists() else set()  # #198.6: via finite waist
     recency=FJ.load_text(a.recency) if a.recency and Path(a.recency).exists() else {}  # #198.6: recency weights (floats) via finite waist
@@ -518,6 +521,10 @@ def main()->int:
              heading_tol=a.heading_tol,heading_met_tol=a.heading_met_tol,heading_min_conf=a.heading_min_conf,heading_min_frames=a.heading_min_frames,
              elev_birdseye=a.elev_birdseye,elev_min_conf=a.elev_min_conf,
              w_geom=a.w_geom,head_scale=a.head_scale,w_body=a.w_body,w_view=a.w_view)
+    return r
+
+def main()->int:
+    r=answer()
     print(json.dumps(r,indent=2))
     if r and r.get("no_match"): log(f"NO credible partner in {r.get('pool_windows',0)} windows (best_dist {r.get('best_dist')})")
     elif r: log(f"partner: {Path(r['partner_clip']).name if r.get('partner_clip') else '?'} (dist {r['dist']}, {r['parts']})")

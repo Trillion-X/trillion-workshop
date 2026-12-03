@@ -26,15 +26,15 @@ class MatchBySide(unittest.TestCase):
                 with open(os.path.join(self.work, f"{side}-index", f"{m.key(c)}.desc.json"), "w") as f:
                     json.dump({"windows": [{"t0": 0.0, "t1": 2.0, "peak_t": 1.0}, {"t0": 3.0, "t1": 5.0, "peak_t": 4.0}]}, f)
         self.strokes = {}
-        self.saved = (m.run_json, m.swing_of)
+        self.saved = (m.partners_of, m.swing_of)
         peaks = (1.0, 4.0)
         m.swing_of = lambda job, side, k, w: {"reading": {"stroke": self.strokes.get((f"{k}.kp.json", peaks[w]))}}
-        m.run_json = lambda cmd, env=None: {"no_match": False, "partner_clip": "/r1.mp4", "partner_window": 0, "pairs": [
+        m.partners_of = lambda argvs, env, parallel: [{"no_match": False, "partner_clip": "/r1.mp4", "partner_window": 0, "pairs": [
             {"partner_clip": "/r1.mp4", "partner_window": 0, "partner_t": [0, 2]},
-            {"partner_clip": "/r2.mp4", "partner_window": 1, "partner_t": [3, 5]}], "target_t": [0, 2]}
+            {"partner_clip": "/r2.mp4", "partner_window": 1, "partner_t": [3, 5]}], "target_t": [0, 2]} for _ in argvs]
 
     def tearDown(self):
-        m.run_json, m.swing_of = self.saved
+        m.partners_of, m.swing_of = self.saved
 
     def kp(self, c):
         return f"{m.key(c)}.kp.json"
@@ -52,10 +52,10 @@ class MatchBySide(unittest.TestCase):
     def test_each_choice_takes_a_different_partner_by_its_own_order(self):
         self.job["partner_choices"] = [{"name": "best"}, {"name": "footwork", "channels": ["approach", "stance_width"]}]
         card = lambda a, s: {"channels": {"approach": {"dist": a}, "stance_width": {"dist": s}}}  # noqa: E731
-        m.run_json = lambda cmd, env=None: {"no_match": False, "partner_clip": "/r1.mp4", "partner_window": 0, "target_t": [0, 2], "pairs": [
+        m.partners_of = lambda argvs, env, parallel: [{"no_match": False, "partner_clip": "/r1.mp4", "partner_window": 0, "target_t": [0, 2], "pairs": [
             {"partner_clip": "/r1.mp4", "partner_window": 0, "partner_t": [0, 2], "scorecard": card(0.7, 0.1)},
             {"partner_clip": "/r2.mp4", "partner_window": 0, "partner_t": [0, 2], "scorecard": card(0.1, 0.05)},
-            {"partner_clip": "/r2.mp4", "partner_window": 1, "partner_t": [3, 5], "scorecard": card(0.2, 0.2)}]}
+            {"partner_clip": "/r2.mp4", "partner_window": 1, "partner_t": [3, 5], "scorecard": card(0.2, 0.2)}]} for _ in argvs]
         self.strokes = {(self.kp(self.t), 1.0): "forehand", (self.kp(self.r1), 1.0): "forehand", (self.kp(self.r2), 1.0): "forehand",
                         (self.kp(self.r2), 4.0): "forehand"}
         out = json.load(open(m.match(self.job)["file"]))["pairs"]
