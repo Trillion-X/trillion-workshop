@@ -7,9 +7,9 @@ The card before a film shows that film's card_text over a soft brown-noise room 
 missing and left out. The reel is one media-composition edit (the films as clips, the cards as card segments) at the first film's
 frame size and rate, rendered by render-an-edit.
 """
-import textwrap
 from pathlib import Path
 
+import cards
 import media
 import scratch
 from fill import Refused
@@ -25,13 +25,8 @@ def picture_of(path):
 
 
 def card(k, text, c):
-    """the card segment that shows text: wrapped at wrap_chars, lines line_step of the size apart, centred"""
-    line = {'size': c['size'], 'color': c['text_colour'], 'gap': c['line_step'] - 1, 'border_px': c['border_px'], 'border_color': 'black@0.6'}
-    if c.get('font'):
-        line['font_file'] = str(c['font'])
-    return {'id': f'card{k:02d}', 'kind': 'card', 'duration': c['seconds'], 'bg': c['colour'],
-            'lines': [{**line, 'text': t} for t in textwrap.wrap(text, c['wrap_chars'])],
-            'audio_source': f"anoisesrc=color=brown:amplitude={c['noise_amplitude']}:r=48000"}
+    """the card segment between two films (cards.py, the one card owner), over its brown-noise room tone"""
+    return cards.card(f'card{k:02d}', text, c)
 
 
 def string_together(req):

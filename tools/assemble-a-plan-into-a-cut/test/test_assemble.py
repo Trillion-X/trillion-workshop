@@ -821,6 +821,37 @@ class World(unittest.TestCase):
         with self.assertRaises(AssertionError):
             build('over-bad', bad)
 
+
+    def test_2e_a_plan_whose_last_item_is_a_card_renders_it_as_its_own_segment(self):
+        req = self.fresh('card')
+        plan = json.loads((self.world['plans'] / 'chain-fixture.json').read_text())
+        plan['segments'].append({'kind': 'end', 'text': None})
+        folder = Path(self.tmp.name) / 'card' / 'plans'
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / 'chain-fixture.json').write_text(json.dumps(plan))
+        req['plans'] = {'folder': str(folder)}
+        # the words and seconds from the end card row, the colours from the look row: one home each
+        req['rows'] = {'end_card': {'words': 'Book a made-up call', 'seconds': 2.0}, 'look': {'paper': '#efe6d2', 'ink': '#222222'}}
+        req['pieces']['default']['end'] = {'piece': 'card', 'card': {
+            'text': {'row': 'end_card.words'}, 'seconds': {'row': 'end_card.seconds'}, 'colour': {'row': 'look.paper'},
+            'text_colour': {'row': 'look.ink'}, 'size': 40, 'wrap_chars': 24, 'line_step': 1.3, 'border_px': 0}}
+        run_tool('voice-lines', req)
+        code, out = run_tool('build', req, 'chain-fixture')
+        self.assertEqual(code, 0, out)
+        made = out['result']
+        timeline = json.loads(Path(made['timeline']).read_text())
+        self.assertEqual(timeline[-1]['kind'], 'end')
+        self.assertAlmostEqual(timeline[-1]['dur'], 2.0, delta=0.05)
+        last = json.loads(Path(made['edit']).read_text())['spine']['segments'][-1]
+        self.assertEqual((last['kind'], last['bg'], [x['text'] for x in last['lines']]), ('card', '#efe6d2', ['Book a made-up call']))
+        self.assertEqual(last['lines'][0]['color'], '#222222')
+        self.assertAlmostEqual(last['duration'], timeline[-1]['dur'], delta=0.001, msg='the card is its own segment, its own seconds')
+        self.assertAlmostEqual(made['seconds_made'], timeline[-1]['start'] + timeline[-1]['dur'], delta=0.1, msg='the render holds the card')
+        req['rows']['end_card'].pop('words')
+        code, out = run_tool('timeline', req, 'chain-fixture')
+        self.assertEqual(code, 1)
+        self.assertIn('end_card.words', out['error'], 'a card whose words row is missing is refused by name')
+
     def test_3_a_failed_check_keeps_the_cut_out_of_the_seen_folder(self):
         failing = [{'id': 'strict-check', 'argv': [PY, str(FIX / 'fake_checker.py'), '1', 'FAIL made-up fault', {'fill': 'cut'}], 'fail_line_contains': 'FAIL'}]
         req = self.fresh('gate', checks=failing)

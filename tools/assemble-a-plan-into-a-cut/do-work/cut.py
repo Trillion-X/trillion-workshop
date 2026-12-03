@@ -42,6 +42,7 @@ from PIL import Image
 import faces
 import framing
 import layout_dry_check
+import cards
 import clip_geometry
 import colour
 import converted_original
@@ -406,6 +407,8 @@ def lay_out(p, rules):
             if i in over:
                 line = span_over(p, i, over[i], moving[i], line, srcs, fr)
             n = media.frames(line, rules)
+        elif piece[i] == 'card':
+            n = media.frames(card_of(p, s)[1]['seconds'], rules)
         else:
             raise Refused(f"{p.slug}: segment kind {s['kind']} names piece {piece[i]}, which a film cut cannot hold")
         frames[i] = n
@@ -469,7 +472,7 @@ def breath_pauses(p, segs, piece, edge, rules, srcs=None):
     by_sound = bool(srcs) and e.get('sound_floor_db') is not None and hasattr(p, 'span_sound')
     for i in range(1, len(segs)):
         a, b = segs[i - 1], segs[i]
-        if not breath or piece[i - 1] not in ('clip', 'voiced_line'):
+        if not breath or piece[i - 1] not in ('clip', 'voiced_line') or piece[i] not in ('clip', 'voiced_line'):
             continue
         if by_sound and 'clip' in (piece[i - 1], piece[i]):
             # the join as the measure step will read it: the cut's sound around it, quiet under the room tone plus 6 dB on 50 ms
@@ -730,7 +733,7 @@ def pictures(p, lay, reader, work, rules):
     # every voiced line's held frame searched at once, before the segments are laid down in turn
     held_from = {}
     for i in range(len(segs)):
-        if i in lay['over'] or piece[i] == 'clip':
+        if i in lay['over'] or piece[i] != 'voiced_line':
             continue
         j = next((k for k in range(i + 1, len(segs)) if is_clip[k]), None)
         if j is not None and j == i + 1:
@@ -755,6 +758,10 @@ def pictures(p, lay, reader, work, rules):
             hold['id'] = seg_id(i) + 'p'
             clips.append(hold)
         n = lay['frames'][i]
+        if piece[i] == 'card':
+            text, c = card_of(p, s)
+            clips.append({**cards.card(seg_id(i), text, c, round(n * fr, 4)), 'frames': n})
+            continue
         if i in lay['over']:
             parts = spans_of(lay['over'][i])
             counts = [media.frames(x['to'] - x['from'], rules) for x in parts[:-1]]
@@ -1000,7 +1007,9 @@ def build(req, plan_file, make=True):
         dur = lay['frames'][i] * fr
         at_start[i] = (t_start, dur)
         sid = renderer.ident(f'{"q" if piece[i] == "voiced_line" else "s"}{i:02d}', style)
-        if piece[i] == 'clip':
+        if piece[i] == 'card':
+            pass  # the card segment draws its own words and sound (cards.py); nothing is laid over it
+        elif piece[i] == 'clip':
             ah, at, vh, vt = edge[i]
             a = max(0.0, s['from'] - vh)
             src = srcs[s['clip']]
@@ -1235,6 +1244,19 @@ def people_in(req, still):
 
 
 CREDIT_FADE_S = 0.2  # the overlay renderer's fade for a pill when the event names none
+
+
+def card_of(p, s):
+    """(text, settings) of a card piece: its piece row's card, each value read from the request's rows where it names one (the end
+    card row's words, the look row's colours), its text the segment's own text else the row's; refused by name when a setting is
+    missing"""
+    c = from_rows(p.rows[s['kind']].get('card') or {}, p.req.get('rows') or {})
+    text = s.get('text') or c.get('text')
+    lacking = cards.missing(c) + ([] if text else ['text'])
+    if lacking:
+        raise Refused(f"{p.slug}: segment kind {s['kind']} is a card piece and its piece row's card lacks {', '.join(lacking)} "
+                      f"(give each, or {{\"row\": ...}} naming the end card or look row that holds it)")
+    return text, c
 
 
 def credits(devices, spans, dur, i):

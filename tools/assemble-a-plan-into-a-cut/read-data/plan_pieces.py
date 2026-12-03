@@ -5,12 +5,13 @@ The piece table is DATA (the request's "pieces"):
   formats             {format option: {segment kind: piece row}} laid over default; a format with no row is not renderable
   aspects_by_medium   {medium: ["<ratio> <width>x<height>", ...]}
 A piece row is {"piece": <piece>, ...}. The pieces are what the cutter knows how to make (code): clip (a recording from-to),
-voiced_line (a voiced line over a held frame, or over a moving clip when the segment gives over), skip (not cut), slide (one still per segment, the plan becomes slides).
+voiced_line (a voiced line over a held frame, or over a moving clip when the segment gives over), skip (not cut), slide (one still per segment, the plan becomes slides),
+card (a plain text card in a cut, such as a closing end card: its row's card settings, cards.py).
 """
 from fill import Refused
 from spans import span_key  # noqa: F401  (kept importable from here)
 
-PIECES = ('clip', 'voiced_line', 'skip', 'slide')
+PIECES = ('clip', 'voiced_line', 'skip', 'slide', 'card')
 STILL_PIECES = {'slide'}
 
 
