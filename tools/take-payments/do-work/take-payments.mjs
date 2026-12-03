@@ -40,6 +40,8 @@ import {
 import { ensureOfferPaymentLinks, ensureOfferPrices } from './ensure-offer-payment-links.mjs';
 import { destinationCheckoutSubject, onboardingLinkSubject, payeeAccountSubject, payeeReadiness, shareTransferSubject } from './connect-payees.mjs';
 import { call } from '../../shared-code/src/build-provider-request.mjs';
+import { fileDigest } from '../../content-identity/read-data/manifest.mjs';
+import { orderItemsOf, writeOrderLines } from '../read-data/order-lines.mjs';
 import { verifyStripeWebhookSignature } from './admit-a-webhook.mjs';
 import { invoiceNeedingPaymentIntent, mapStripeWebhookEvent, paymentEventNamedBy } from './map-webhook-event.mjs';
 import { invoicePaymentIntent } from './invoice-payment-intent.mjs';
@@ -100,6 +102,72 @@ export function priceASale(input) {
   const quote = buildCheckoutMaterialQuote(offers, input, adjustments);
   const serialized = serializeQuote(quote);
   return { quote: serialized, material: checkoutMaterialFromQuote(serialized) };
+}
+
+function orderQuotes(input, build) {
+  const items = orderItemsOf(input.items);
+  const offers = offersOf(input);
+  const adjustments = adjustmentsOf(input);
+  const quotes = items.map((item, index) => build(offers, {
+    checkoutAttemptId: input.checkoutAttemptId,
+    checkoutStartedAt: input.checkoutStartedAt,
+    checkoutCode: index === 0 ? input.checkoutCode : undefined,
+    consent: input.consent,
+    customer: input.customer,
+    offerId: item.offer_id,
+    priceOptionId: item.price_option_id,
+  }, adjustments));
+  const currency = quotes[0].currency;
+  for (const quote of quotes) {
+    const charge = quote.schedule?.charges[0];
+    if (quote.paymentMode !== 'one_time' || quote.amountDueTodayCents <= 0n || quote.schedule?.repeat
+      || quote.schedule?.charges.length !== 1 || charge?.daysAfterSignup !== 0 || charge?.amountCents !== quote.amountDueTodayCents
+      || quote.currency !== currency || quote.chargeDimensions || quote.unitCount > 1) {
+      throw new Error('An order requires one-time items payable today in the same currency.');
+    }
+  }
+  const amount = quotes.reduce((sum, quote) => sum + quote.amountDueTodayCents, 0n);
+  if (amount > 99_999_999n) throw new Error('This order exceeds the checkout amount limit.');
+  return { items, quotes, amount, currency };
+}
+
+/** Quote both the order and each item. A referral, if supplied, applies to the first selected offer. */
+export function priceAnOrder(input) {
+  const { quotes, amount, currency } = orderQuotes(input, buildCheckoutMaterialQuote);
+  return {
+    currency, amountDueTodayCents: String(amount),
+    lines: quotes.map(quote => ({
+      offerId: quote.offerId, offerLabel: quote.offerLabel, priceOptionId: quote.priceOptionId,
+      priceLabel: quote.priceLabel, amountDueTodayCents: String(quote.amountDueTodayCents),
+    })),
+  };
+}
+
+/** Start one hosted charge with each independently priced item on its own line. Fulfillment follows the paid receipt. */
+export async function startAStripeOrder(input, context = {}) {
+  const { items, quotes, amount, currency } = orderQuotes(input, buildCheckoutQuote);
+  const reviewed = input.reviewedAmountsCents;
+  if (input.reviewedAmountCents !== String(amount) || input.reviewedCurrency !== currency
+    || !Array.isArray(reviewed) || reviewed.length !== quotes.length
+    || quotes.some((quote, index) => reviewed[index] !== String(quote.amountDueTodayCents))) {
+    throw new Error('The order price changed. Review the order again.');
+  }
+  const [first] = quotes;
+  const session = {
+    currency, payment_mode: 'payment',
+    client_reference_id: first.checkoutAttemptId, customer_email: first.customer?.email,
+    offer_id: first.offerId, price_option_id: first.priceOptionId,
+    cadence: 'one_time', validated_amount_cents: Number(amount),
+    order_lines: writeOrderLines(items),
+    success_url: input.success_url, cancel_url: input.cancel_url, metadata: input.metadata,
+    line_items: quotes.map(({ amountDueTodayCents, offerLabel }) => ({
+      amount_cents: Number(amountDueTodayCents),
+      product_name: offerLabel, billing_mode: 'one_time', quantity: 1,
+    })),
+  };
+  const idempotency_key = `checkout-order:create:${first.checkoutAttemptId}:${fileDigest(new TextEncoder().encode(JSON.stringify(session)))}`;
+  const made = await createHostedSession({ session, idempotency_key }, { send: sender(context, input) });
+  return { providerSessionId: made.provider_session_id, redirectUrl: made.url };
 }
 
 /**
@@ -250,10 +318,15 @@ function checkoutAsStripeEvent(checkout) {
       amount_total: checkout.amount_total_cents,
       currency: checkout.currency,
       // A listed session is a completed one: it holds money when it charged anything, and none is owed when it charged 0.
-      payment_status: checkout.amount_total_cents > 0 ? 'paid' : 'no_payment_required',
+      payment_status: checkout.order_receipt ? checkout.order_receipt.payment_status : checkout.amount_total_cents > 0 ? 'paid' : 'no_payment_required',
       subscription: checkout.subscription_id,
       customer_details: { email: checkout.customer_email },
-      metadata: { offer_id: checkout.offer_id, ...(checkout.price_option_id ? { price_option_id: checkout.price_option_id } : {}), ...(checkout.journey_visitor ? { journey_visitor: checkout.journey_visitor } : {}) },
+      metadata: {
+        ...checkout.order_receipt,
+        offer_id: checkout.offer_id,
+        ...(checkout.price_option_id ? { price_option_id: checkout.price_option_id } : {}),
+        ...(checkout.journey_visitor ? { journey_visitor: checkout.journey_visitor } : {}),
+      },
     } },
   };
 }
@@ -281,9 +354,10 @@ export async function listCompletedCheckoutsAsPaymentEvents(input, context = {})
     const invoice = invoiceNeedingPaymentIntent(event);
     const mapped = mapStripeWebhookEvent(event, eventMap, invoice ? await invoicePaymentIntent(invoice, sender(context, input)) : null);
     if (!mapped) { left.not_mapped += 1; continue; }
-    const pursuits = pursuitsOf.get(checkout.offer_id);
+    const paidOffers = mapped.attributes.order_lines?.map(line => line.offer_id) ?? [checkout.offer_id];
+    const pursuits = [...new Set(paidOffers.flatMap(offerId => pursuitsOf.get(offerId) ?? []))];
     const row = paymentEventNamedBy(mapped);
-    events.set(row.id, { ...row, ...(pursuits ? { pursuit_ids: pursuits } : {}) });
+    events.set(row.id, { ...row, ...(pursuits.length ? { pursuit_ids: pursuits } : {}) });
   }
   return { events: [...events.values()], left_out: left, complete: listed.complete, next_created_after_unix: listed.next_created_after_unix };
 }

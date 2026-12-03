@@ -121,6 +121,10 @@ export function effectsFromPaymentEvents(paymentEvents, rules) {
       for (const rule of usable.filter(item => ruleMatches(item, fact))) {
         try {
           const effect = effectFor(rule, event, fact);
+          // An order can be read again through a later provider event. Its original paid time controls access expiry.
+          const previous = effects.get(effect.effect_id);
+          if (Array.isArray(previous?.material?.order_lines) && (!Array.isArray(effect.material?.order_lines)
+            || Date.parse(previous.material.occurred_at) <= Date.parse(effect.material.occurred_at))) continue;
           effects.set(effect.effect_id, effect);
         } catch (error) {
           problems.push({ event_id: event.event_id, rule_id: text(rule.rule_id) ?? '', problem: `${error.message}, so this event gives no effect under this rule` });

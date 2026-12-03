@@ -31,6 +31,7 @@
 // already-verified event.
 
 import { readFileSync } from 'node:fs';
+import { settledOrderOf } from '../read-data/order-lines.mjs';
 
 function isRecord(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -144,6 +145,9 @@ export function mapStripeWebhookEvent(stripeEvent, eventMap, paymentIntent = nul
   if (!isRecord(stripeEvent) || typeof stripeEvent.type !== 'string') return null;
   const rule = ruleFor(eventMap, stripeEvent.type);
   if (!rule) return null; // unknown event type → ignored, never guessed
+  const isCheckout = stripeEvent.type === 'checkout.session.completed' || stripeEvent.type === 'checkout.session.async_payment_succeeded';
+  const orderLines = isCheckout ? settledOrderOf(stripeEvent.data?.object) : undefined;
+  if (orderLines === null) return null;
   if (skipWhenHolds(stripeEvent, rule.skip_when)) return null; // the one-time Checkout's PaymentIntent: its completed session is the payment
   if (invoiceNeedingPaymentIntent(stripeEvent) && !paymentIntent) {
     throw new Error(`webhook-event-map: ${stripeEvent.type} ${stripeEvent.data?.object?.id} needs its PaymentIntent before it is mapped.`);
@@ -166,6 +170,8 @@ export function mapStripeWebhookEvent(stripeEvent, eventMap, paymentIntent = nul
   if (key) attributes.provider_object_ref = key;
   // Provenance the revenue/audit trail always carries.
   attributes.provider_event_id = stripeEvent.id;
+  if (orderLines) attributes.order_lines = orderLines;
+  if (stripeEvent.type === 'charge.dispute.created') attributes.full_reversal = true;
 
   return {
     event_id: paymentEventIdOf(stripeEvent, paymentIntent),

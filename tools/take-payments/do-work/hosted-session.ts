@@ -2,6 +2,7 @@ import { call } from '../../shared-code/src/build-provider-request.mjs';
 import { paymentScheduleFromTheWire } from '../read-data/when-money-is-taken.ts';
 import webhookEventMap from '../read-data/webhook-event-map.json' with { type: 'json' };
 import { checkoutPaymentIntentMetadata } from './map-webhook-event.mjs';
+import { ORDER_LINES_KEY } from '../read-data/order-lines.mjs';
 import {
   howStripeTakesASchedule,
   whatTheCheckoutDoes,
@@ -65,6 +66,8 @@ export type CreateHostedSessionInput = {
     offer_id?: string;
     price_option_id?: string;
     validated_amount_cents?: number;
+    /** The payment owner's encoded one-time order receipt. */
+    order_lines?: string;
     /** Authoritative total expected on the first subscription invoice. */
     initial_amount_cents?: number;
     cadence?: string;
@@ -270,6 +273,10 @@ export function sessionRequestBody(session: CreateHostedSessionInput['session'])
   if (validatedAmountCents > 0) metadata.validated_amount_cents = String(validatedAmountCents);
   if (cadence) metadata.cadence = cadence;
   if (initialAmountCents > 0) metadata.initial_amount_cents = String(initialAmountCents);
+  if (session.order_lines) {
+    metadata[ORDER_LINES_KEY] = session.order_lines;
+    metadata.order_currency = currency;
+  }
 
   const body: Record<string, unknown> = {
     mode: stripeMode,
@@ -383,6 +390,7 @@ function subscriptionRecurringCents(subscription: Record<string, unknown>): numb
 const GRANT_METADATA_KEYS = [
   'offer_id', 'checkout_attempt_id', 'unit_count', 'price_option_id', 'validated_amount_cents', 'cadence',
   'initial_amount_cents', 'installment_count', 'installments_paid', 'customer_email',
+  ORDER_LINES_KEY, 'order_currency',
 ];
 
 /** The caller's metadata, checked against Stripe's limits and kept apart from the grant keys above. */
@@ -580,6 +588,7 @@ export type CompletedCheckout = {
   payment_intent: string | null;
   invoice_id: string | null;
   journey_visitor: string | null;
+  order_receipt?: { order_lines: unknown; order_currency: unknown; validated_amount_cents: unknown; payment_status: unknown };
 };
 
 /**
@@ -628,6 +637,10 @@ export async function listCompletedHostedSessions(input: unknown, { send }: { se
         payment_intent: text(candidate.payment_intent) || null,
         invoice_id: text(candidate.invoice) || null,
         journey_visitor: text(metadata.journey_visitor) || null,
+        ...(Object.hasOwn(metadata, ORDER_LINES_KEY) ? { order_receipt: {
+          order_lines: metadata[ORDER_LINES_KEY], order_currency: metadata.order_currency,
+          validated_amount_cents: metadata.validated_amount_cents, payment_status: candidate.payment_status,
+        } } : {}),
       });
     }
     more = page.has_more === true && sessions.length > 0;

@@ -47,6 +47,8 @@ const order = (a, b) => occurredAt(a).localeCompare(occurredAt(b)) || String(a.e
 export function observedLifecycleFactSet({ effects, lifecycle }) {
   if (!object(lifecycle) || !Array.isArray(lifecycle.transitions)) throw new Error('A lifecycle row with transitions is needed.');
   const episodes = new Map();
+  const orders = new Map();
+  const reversals = new Map();
   for (const effect of [...(effects ?? [])].filter(object).sort(order)) {
     const ref = episodeOf(effect, lifecycle);
     const transition = transitionFor(effect, lifecycle);
@@ -61,6 +63,25 @@ export function observedLifecycleFactSet({ effects, lifecycle }) {
     episode.state = transition.to;
     episode.events.push({ effect_id: effect.effect_id, kind: effect.kind, at: occurredAt(effect) });
     episodes.set(ref, episode);
+    const material = effect.material;
+    if (transition.to === 'active' && Array.isArray(material?.order_lines) && !orders.has(ref)) {
+      orders.set(ref, { lines: material.order_lines, amount: Number(material.amount_due_today_cents), currency: material.currency, at: occurredAt(effect), subject: effect.subject });
+    }
+    if (transition.to === 'ended') {
+      const ended = reversals.get(ref) ?? [];
+      ended.push({ full: material?.full_reversal === true, amount: Number(material?.amount_due_today_cents), currency: material?.currency, at: occurredAt(effect) });
+      reversals.set(ref, ended);
+    }
+  }
+  for (const [ref, paid] of orders) {
+    const episode = episodes.get(ref);
+    const refund = reversals.get(ref)?.find(event => event.full || (event.currency === paid.currency && event.amount >= paid.amount));
+    episode.order_lines = paid.lines;
+    episode.subject = paid.subject;
+    episode.started_at = paid.at;
+    episode.state = refund ? 'ended' : 'active';
+    if (refund) episode.ended_at = refund.at;
+    else delete episode.ended_at;
   }
   return [...episodes.values()];
 }
@@ -93,7 +114,13 @@ export function currentCapabilityState({ effects, offers, lifecycle, subject, no
   const offerById = new Map((offers ?? []).filter(object).map(offer => [offer.id, offer]));
   // An offer that asks for no money is held by everyone, with no episode.
   const free = [...offerById.values()].filter(offer => (offer.price_options ?? []).every(option => !(option?.amount_cents > 0))).map(offer => offer.id);
-  const activeEpisodes = episodes.filter(episode => episode.state === 'active' && offerById.has(episode.offer_id));
+  const activeEpisodes = episodes.filter(episode => episode.state === 'active').flatMap(episode => {
+    if (!Array.isArray(episode.order_lines)) return offerById.has(episode.offer_id) ? [episode] : [];
+    return episode.order_lines.flatMap(({ offer_id, price_option_id }) => {
+      const offer = offerById.get(offer_id);
+      return offer && optionOf(offer, price_option_id) ? [{ ...episode, offer_id, price_option_id }] : [];
+    });
+  });
   const paid = activeEpisodes.map(episode => episode.offer_id);
   const activeOffers = [...new Set([...free, ...paid])];
   const capabilities = [...new Set([
