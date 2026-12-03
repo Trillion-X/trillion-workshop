@@ -1,0 +1,42 @@
+{
+  "start_here": "Check the approval lookup on my test workspace with the owner-places record and the approvals role.",
+  "lists": [],
+  "no_lists_because": "The door reads the owner's existing approval records and rule; it does not make a configurable list.",
+  "workflows": [],
+  "tools": [
+    "tool:check-share-grant-approval",
+    "tool:run-sql-in-my-database"
+  ],
+  "instructions": [
+    "Use a test workspace that already has the owner-places record.",
+    "Ask the tool to find the approvals role from that record with the test workspace's held connection name.",
+    "Read back the approval store and decision source before testing any operation that can write a decision."
+  ],
+  "worked_examples": [
+    {
+      "title": "Read the approval place in the parity fixture",
+      "ask": "Find the approvals role for owner-places in my test workspace.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:check-share-grant-approval",
+            "input": {
+              "action": "find-approver",
+              "credential_name": "owner-records",
+              "details": {
+                "label": "owner-places",
+                "role": "approvals"
+              },
+              "statement_timeout_ms": 5000
+            }
+          }
+        }
+      },
+      "given": "The test database's owner-places row names the approvals role.",
+      "hands_back": "{\"rows\":[{\"credential_name\":\"decisions\",\"decision_source\":\"public.approval_decision\",\"approver\":\"owner\",\"own_actors\":[\"program\"]}]}"
+    }
+  ]
+}
