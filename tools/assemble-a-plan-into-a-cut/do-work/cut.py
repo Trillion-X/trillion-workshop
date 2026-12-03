@@ -43,6 +43,7 @@ import faces
 import framing
 import layout_dry_check
 import cards
+import plan_checks
 import clip_geometry
 import colour
 import converted_original
@@ -969,6 +970,8 @@ def build(req, plan_file, make=True):
             shutil.rmtree(old)
     work.mkdir(parents=True, exist_ok=True)
     store = segment_store(req, work)
+    # every check that reads the plan alone (R12 whys, plan graphics' fields) runs here, before any picture work (plan_checks.py)
+    plan_checks.refused(p, plan_checks.checks(p, lay, devices, style))
     # the plan's own graphics laid out and looked at before any picture is read or anything rendered (README: The layout check)
     checked = [layout_dry_check.check(req, renderer, rules, lay, layout_dry_check.plan_events(lay, renderer, devices), work,
                                       moment='plan', devices=devices)]

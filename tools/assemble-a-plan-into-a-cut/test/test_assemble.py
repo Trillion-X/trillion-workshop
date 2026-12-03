@@ -20,6 +20,7 @@ import assemble  # noqa: E402
 import graphics  # noqa: E402
 import media  # noqa: E402
 import plans  # noqa: E402
+import plan_checks  # noqa: E402
 from fill import Refused, bind, fill, stdin_json  # noqa: E402
 from fixture_world import FIX, PY, fake_renderer_row, make_world, pieces, request, run_tool  # noqa: E402
 import spans  # noqa: E402
@@ -748,7 +749,7 @@ class World(unittest.TestCase):
         del req['devices']['caption']['why']
         code, out = run_tool('lay-out', req, 'chain-fixture')
         self.assertEqual(code, 1)
-        self.assertRegex(out['error'], r'chain-fixture: \d+ overlay event\(s\) carry no why: s\d\d-t-lit-c0 \(caption: ')
+        self.assertIn("why: device caption's caption event says no why", out['error'], 'refused from the plan, before any picture')
         self.assertIn('give the device', out['error'])
 
     def test_2c_a_write_outside_the_run_scratch_or_a_refused_keep_stops_the_cut(self):
@@ -854,6 +855,27 @@ class World(unittest.TestCase):
         code, out = run_tool('timeline', req, 'chain-fixture')
         self.assertEqual(code, 1)
         self.assertIn('end_card.words', out['error'], 'a card whose words row is missing is refused by name')
+
+    def test_2g_a_plan_fault_fails_in_seconds_before_any_picture_work(self):
+        req = self.fresh('why-fast')
+        plan = json.loads((self.world['plans'] / 'chain-fixture.json').read_text())
+        plan['segments'][0]['graphics'] = [{'type': 'pill', 'id': 'p1', 'text': 'a made-up pill', 'times': 'source', 'at': 1.2, 'out': 2.0,
+                                            'pos': [20, 20]}]
+        folder = Path(self.tmp.name) / 'why-fast' / 'plans'
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / 'chain-fixture.json').write_text(json.dumps(plan))
+        req['plans'] = {'folder': str(folder)}
+        run_tool('voice-lines', req)
+        started = time.monotonic()
+        code, out = run_tool('build', req, 'chain-fixture')
+        took_s = time.monotonic() - started
+        self.assertEqual(code, 1, out)
+        self.assertIn("why: segment 0 graphic p1 (pill: 'a made-up pill') says no why", out['error'])
+        self.assertLess(took_s, 30, 'a plan fault is found from the plan, in seconds')
+        took = Path(req['folders']['work']) / 'chain-fixture' / 'took.json'
+        self.assertFalse(took.exists() and 'pictures' in took.read_text(), 'no picture was read before the plan check refused it')
+        self.assertFalse((Path(req['folders']['work']) / 'chain-fixture' / 'stills').exists())
+        self.assertEqual([c['reads'] for c in plan_checks.CHECKS], ['plan', 'plan'], 'every check says what it reads')
 
     def test_3_a_failed_check_keeps_the_cut_out_of_the_seen_folder(self):
         failing = [{'id': 'strict-check', 'argv': [PY, str(FIX / 'fake_checker.py'), '1', 'FAIL made-up fault', {'fill': 'cut'}], 'fail_line_contains': 'FAIL'}]
