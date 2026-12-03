@@ -259,6 +259,15 @@ describe('the edit grammar of a frame-exact cut', { concurrency: true }, () => {
     assert.ok(m.before_look && m.before_look.offsets.every(v => v < 0), `its exposure is brought down before the look (${JSON.stringify(m.before_look)})`);
     assert.ok(Math.abs(m.after.median_L - 50) <= 6, `and through the look it lands on the target (${m.after.median_L})`);
     assert.match(out.spine.segments[0].grade, /^format=gbrp16le,lut3d=file=.*log\.before-look\.cube,eq=contrast=1\.6/, 'the offset runs before the look');
+
+    // a grade that cannot reach the row's limits is a finding on its span, not the end of the edit (unless refuse is asked)
+    const narrow = { samples: 2, target: { median_L: 50 }, tolerance: { median_L: 6 }, limits: { median_L: [90, 95] } };
+    const found = await matchShots(edl, join(made, 'before-look-finding'), narrow);
+    assert.equal(found.findings.length, 1);
+    assert.equal(found.findings[0].id, 'log');
+    assert.deepEqual(found.findings[0].span, { in: 0, out: 2 });
+    assert.match(found.findings[0].outside, /median L\* .* outside \[90, 95\]/);
+    await assert.rejects(() => matchShots(edl, join(made, 'before-look-refused'), { ...narrow, refuse: true }), /outside the format's colour limits/);
   });
 
   test('skin, foliage and the white point: one judge for the grade step and the piece measure', () => {
@@ -275,6 +284,10 @@ describe('the edit grammar of a frame-exact cut', { concurrency: true }, () => {
     assert.deepEqual(m.map(x => x.what), ['a* cast', 'b* cast', 'skin hue', 'foliage hue']);
     assert.ok(m[0].signed < 0 && Math.abs(m[2].signed) < 0.1, 'signed misses in tolerance units');
     const face = { bytes: Buffer.from(Array.from({ length: 400 }, (_, k) => (k % 2 ? [200, 150, 120] : [20, 20, 20])).flat()), width: 20, height: 20 };
+    const turned = { bytes: Buffer.from(Array.from({ length: 400 }, (_, k) => (k % 10 ? [20, 20, 20] : [200, 150, 120])).flat()), width: 20, height: 20 };
+    assert.equal(skinOf([turned]), null, 'a head turned away (skin under 15% of its box) gives no skin reading');
+    const greenBehind = { bytes: Buffer.from(Array.from({ length: 400 }, () => [120, 150, 90]).flat()), width: 20, height: 20 };
+    assert.equal(skinOf([greenBehind]), null, 'green behind a head (hue near 120) is not skin');
     const skin = skinOf([face]);
     assert.ok(skin && skin.pixels === 200 && skin.hue > 45 && skin.hue < 75, `skin pixels are read and hair is not (${JSON.stringify(skin)})`);
   });

@@ -193,7 +193,10 @@ export function pictureStats(frames) {
 }
 
 /** skin: the pixels inside a person's head box (the people reader's) that can be skin: not hair or shadow, not the green behind */
-const skinGate = { L: [20, 92], chroma: [6, 60], hue: [-10, 100] };
+// hue 20..80: a gate that let in hue 100 read the hair and the green behind a head turned away as skin (hue 89.6) and the
+// white balance chased it, Dec 3 2026; skin is read only when it is at least skinShareMin of the head boxes' pixels
+const skinGate = { L: [20, 92], chroma: [6, 60], hue: [20, 80] };
+const skinShareMin = 0.15;
 /** foliage and grass: yellow-green to green pixels with colour anywhere in the picture */
 const foliageGate = { L: [12, 90], chroma: 8, hue: [95, 170] };
 const newRegion = () => ({ n: 0, L: 0, chroma: 0, x: 0, y: 0, hist: new Array(12).fill(0) });
@@ -433,7 +436,13 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
   // the skin's hue and the foliage's hue (a whites-only balance left the foliage yellow-green, Dec 2 2026)
   // a part the picture held at the start and loses under a try (its whites, skin or foliage no longer read as such) counts as
   // far off: a search that may drop a term escapes by tinting the picture until nothing is measured
-  let present = null;
+  let present = null, inside = null;
+  // a part that was inside its tolerance at the start may not be pushed out of it to bring another in (Dec 3 2026: a step that
+  // chased a misread skin took a span's foliage from hue 127, inside, to 113)
+  const keepsInside = st => {
+    const now = Object.fromEntries(colourMisses(st, target, tol).map(m => [m.what, m.units]));
+    return [...inside].every(what => what in now && now[what] <= 1);
+  };
   const miss = st => {
     const found = Object.fromEntries(colourMisses(st, target, tol).map(m => [m.what, m.units]));
     return [...present].reduce((a, what) => a + (what in found ? found[what] ** 2 : 25), 0);
@@ -442,6 +451,7 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
   // along each axis, the least-squares step (at most 0.04) kept only when it lowers the total miss; at most 5 steps
   const balance = async start => {
     present ??= new Set(colourMisses(start.stats, target, tol).map(m => m.what));
+    inside ??= new Set(colourMisses(start.stats, target, tol).filter(m => m.units <= 1).map(m => m.what));
     const order = [...present];
     const residual = st => {
       const found = Object.fromEntries(colourMisses(st, target, tol).map(m => [m.what, m.signed]));
@@ -465,7 +475,7 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
       let improved = false;
       for (let half = 0; half < 2 && !improved; half += 1, step = step.map(v => v / 2)) {
         const at = await through(clampAll(best.offsets.map((v, c) => v + axes[0][c] * step[0] + axes[1][c] * step[1])));
-        if (miss(at.stats) < miss(best.stats)) { best = at; improved = true; }
+        if (miss(at.stats) < miss(best.stats) && keepsInside(at.stats)) { best = at; improved = true; }
       }
       if (!improved) break;
     }
@@ -604,14 +614,16 @@ function headPixels({ box: [x0, y0, x1, y1], png, width, height }, chain = []) {
 /** skin of head crops: the pixels that can be skin (skinGate), {pixels, L, chroma, hue, hist} or null when under 20 pixels */
 export function skinOf(crops) {
   const r = newRegion();
+  let all = 0;
   for (const { bytes } of crops) {
+    all += bytes.length / 3;
     for (let p = 0; p < bytes.length; p += 3) {
       const v = lab([bytes[p] / 255, bytes[p + 1] / 255, bytes[p + 2] / 255]);
       const hue = (Math.atan2(v[2], v[1]) * 180) / Math.PI, c = Math.hypot(v[1], v[2]);
       if (v[0] > skinGate.L[0] && v[0] < skinGate.L[1] && c > skinGate.chroma[0] && c < skinGate.chroma[1] && hue > skinGate.hue[0] && hue < skinGate.hue[1]) addTo(r, v, hue, c);
     }
   }
-  if (r.n < 20) return null;
+  if (r.n < 20 || r.n < all * skinShareMin) return null;
   return { pixels: r.n, L: r.L / r.n, chroma: r.chroma / r.n, hue: (Math.atan2(r.y / r.n, r.x / r.n) * 180) / Math.PI, hist: r.hist.map(k => k / r.n) };
 }
 
@@ -706,7 +718,16 @@ export async function matchShots(edl, folder, rules = {}) {
       }
       if (pre || !move.identity) {
         moves[id].after = { ...summary(after), by };
-        if (r.target && r.strength >= 1) refuseOffTarget(id, after, target, r.tolerance, r.limits);
+        // a grade that cannot reach the look is a finding on its span (for the edit's fix loop: regrade, or another span of the
+        // same moment), never the end of the whole build; rules.refuse: true makes it stop the edit instead (Dec 3 2026)
+        if (r.target && r.strength >= 1) {
+          try {
+            refuseOffTarget(id, after, target, r.tolerance, r.limits);
+          } catch (error) {
+            if (r.refuse === true) throw error;
+            moves[id].finding = { against: 'this grade', span: { in: segment.in, out: segment.out }, outside: error.message };
+          }
+        }
       }
       let file = null;
       if (!move.identity) {
@@ -723,6 +744,7 @@ export async function matchShots(edl, folder, rules = {}) {
     ...edl,
     measured_stats: measuredStats,
     moves,
+    findings: Object.entries(moves).filter(([, m]) => m.finding).map(([id, m]) => ({ id, ...m.finding })),
     spine: {
       ...edl.spine,
       segments: segments.map(s => {

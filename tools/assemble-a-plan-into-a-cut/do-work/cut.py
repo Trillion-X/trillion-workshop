@@ -1193,6 +1193,11 @@ def matched_shots(req, clips, ident, work, rules, graded=(), tone=None, tone_why
     kept.keep()
     (work / 'grade' / 'moves.json').write_text(json.dumps(out.get('moves') or {}, indent=1))
     (work / 'grade' / 'colour.json').write_text(json.dumps({'target': tone, 'from': tone_why or {}}, indent=1))
+    # a span the grade could not bring to the look is a finding on that span, kept for the edit's fix loop; the build goes on and
+    # the piece measure refuses the span by name (Dec 3 2026: one such span had ended a whole build with nothing kept)
+    (work / 'grade' / 'findings.json').write_text(json.dumps(out.get('findings') or [], indent=1))
+    for f in out.get('findings') or []:
+        print(f"colour finding on clip {f['id']}: {f.get('outside')}", file=sys.stderr)
     return out['spine']['segments']
 
 
