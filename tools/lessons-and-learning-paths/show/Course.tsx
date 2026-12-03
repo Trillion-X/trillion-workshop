@@ -42,9 +42,9 @@ export type CourseProps = CourseAnswer & {
   doneLabel?: string;
   /** The membership the course page sells: a post to a checkout, drawn under the header, and again after the lessons when `repeat` is given. */
   join?: CheckoutButtonProps & { note?: string; repeat?: { heading: string; lead?: string } };
-  /** Draw the page as a landing page: its header centred. */
+  /** Draw the public landing page's introduction and course preview together. */
   landing?: boolean;
-  /** The headings of the three cards, and the word after the category in the line above the title. */
+  /** The headings of the three cards, and the word that follows the course category. */
   cardWords?: { learn: string; contents: string; requirements: string; course: string };
 };
 
@@ -64,27 +64,33 @@ function ListCard({ heading, items, name }: { heading: string; items: readonly s
 export function View({ course, lessons, doneCount, action, join, landing = false, image_template = '{image}', lessonWords = WORDS.lessons, doneLabel = WORDS.done, cardWords = WORDS.cards }: CourseProps) {
   const count = `${lessons.length} ${lessons.length === 1 ? lessonWords.one : lessonWords.many}`;
   const percentage = lessons.length === 0 ? 0 : Math.round((doneCount / lessons.length) * 100);
+  const progress = doneCount > 0 ? `${doneCount} of ${count} ${doneLabel.toLowerCase()}` : count;
+  const preview = course.image
+    ? <MediaFrame url={image_template.replace('{image}', course.image)} mediaType="image/jpeg" label={course.title} transform={{ aspectRatio: '16:9', keepAspectRatio: false }} />
+    : course.preview_video_id
+      ? <LiveFrame src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(course.preview_video_id)}`} title={course.title} allow="encrypted-media; picture-in-picture; fullscreen" />
+      : null;
+
   return (
-    <Text as="section" className="grid gap-6" data-course={course.slug}>
-      <Text as="header" className={landing ? 'grid justify-items-center gap-3 text-center' : 'grid gap-3'}>
-        {course.category === undefined || course.category === '' ? null : <Text as="p" variant="label" color="muted" className="uppercase" data-course-eyebrow>{`${course.category} ${cardWords.course} · ${count}`}</Text>}
-        <Text as="h1" variant="title">{course.title}</Text>
-        {course.description === '' ? null : <Text as="p" color="muted">{course.description}</Text>}
-        {action ?? null}
-        {join === undefined ? null : <CheckoutButton action={join.action} hiddenFields={join.hiddenFields} label={join.label} choose={join.choose} />}
-        {join?.note === undefined || join.note === '' ? null : <Text as="p" variant="caption" color="muted">{join.note}</Text>}
+    <Text as="section" className={landing ? 'grid gap-10' : 'grid gap-6'} data-course={course.slug}>
+      <Text as="div" data-course-intro className={landing && preview ? 'grid items-center gap-8 lg:grid-cols-2' : 'grid gap-6'}>
+        <Text as="header" className={landing ? 'grid min-w-0 justify-items-start gap-4' : 'grid gap-3'}>
+          <Text as="h1" variant={landing ? 'display' : 'title'} leading={landing ? 'tight' : undefined} className={landing ? 'text-balance' : undefined}>{course.title}</Text>
+          {course.description === '' ? null : <Text as="p" color="muted" className={landing ? 'max-w-prose text-pretty' : undefined}>{course.description}</Text>}
+          {action ?? null}
+          {join === undefined ? null : <CheckoutButton action={join.action} hiddenFields={join.hiddenFields} label={join.label} choose={join.choose} />}
+          {join?.note === undefined || join.note === '' ? null : <Text as="p" variant="caption" color="muted" className={landing ? 'max-w-prose text-pretty' : undefined}>{join.note}</Text>}
+        </Text>
+        {preview}
       </Text>
-      {course.image === undefined || course.image === ''
-        ? (course.preview_video_id === undefined || course.preview_video_id === '' ? null : <LiveFrame src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(course.preview_video_id)}`} title={course.title} allow="encrypted-media; picture-in-picture; fullscreen" />)
-        : <MediaFrame url={image_template.replace('{image}', course.image)} mediaType="image/jpeg" label={course.title} transform={{ aspectRatio: '16:9', keepAspectRatio: false }} />}
       <Text as="div" className="grid gap-4 sm:grid-cols-3" data-course-cards>
         <ListCard heading={cardWords.learn} items={course.learning_objectives ?? []} name="learn" />
         <ListCard heading={cardWords.contents} items={course.features ?? []} name="contents" />
         <ListCard heading={cardWords.requirements} items={course.requirements ?? []} name="requirements" />
       </Text>
-      {course.short_description === undefined || course.short_description === '' ? null : <Text as="h2" variant="heading-lg" data-course-lessons-heading>{course.short_description}</Text>}
+      {course.short_description === undefined || course.short_description === '' ? null : <Text as="h2" variant={landing ? 'heading-2xl' : 'heading-lg'} data-course-lessons-heading>{course.short_description}</Text>}
       <Text as="div" className="grid gap-2" data-course-progress={`${doneCount}/${lessons.length}`}>
-        <Text as="p" variant="label" color="muted">{doneCount > 0 ? `${doneCount} of ${count} ${doneLabel.toLowerCase()}` : count}</Text>
+        <Text as="p" variant="label" color="muted">{course.category ? `${course.category} ${cardWords.course} · ${progress}` : progress}</Text>
         <ProgressBar percentage={percentage} color="var(--color-success)" />
       </Text>
       <Text as="ol" className="m-0 grid list-none gap-2 p-0">
@@ -100,7 +106,7 @@ export function View({ course, lessons, doneCount, action, join, landing = false
       </Text>
       {join?.repeat === undefined ? null : (
         <Text as="section" className="grid justify-items-center gap-3 text-center" data-course-join-again>
-          <Text as="h2" variant="title">{join.repeat.heading}</Text>
+          <Text as="h2" variant={landing ? 'heading-2xl' : 'title'}>{join.repeat.heading}</Text>
           {join.repeat.lead === undefined || join.repeat.lead === '' ? null : <Text as="p" color="muted">{join.repeat.lead}</Text>}
           <CheckoutButton action={join.action} hiddenFields={join.hiddenFields} label={join.label} choose={join.choose} />
         </Text>
