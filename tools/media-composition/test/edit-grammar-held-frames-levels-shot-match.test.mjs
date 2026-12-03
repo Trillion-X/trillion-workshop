@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { measureLoudness } from '../do-work/measure-loudness.mjs';
-import { activeArea, colourMisses, cubeText, lab, matchShots, midtoneCurve, moved, moveOf, outsideLimits, pictureStats, precise, refuseOffTarget, rgbOf, skinOf } from '../do-work/match-shots.mjs';
+import { activeArea, colourMisses, cubeText, decoded, lab, logSignature, matchShots, midtoneCurve, moved, moveOf, outsideLimits, pictureStats, precise, refuseOffTarget, rgbOf, skinOf, slog3ToLinear } from '../do-work/match-shots.mjs';
 
 const root = resolve(fileURLToPath(new URL('../', import.meta.url)));
 const made = tempFolder(join(tmpdir(), 'edit-grammar-'));
@@ -268,6 +268,52 @@ describe('the edit grammar of a frame-exact cut', { concurrency: true }, () => {
     assert.deepEqual(found.findings[0].span, { in: 0, out: 2 });
     assert.match(found.findings[0].outside, /median L\* .* outside \[90, 95\]/);
     await assert.rejects(() => matchShots(edl, join(made, 'before-look-refused'), { ...narrow, refuse: true }), /outside the format's colour limits/);
+  });
+
+  test('a log recording is decoded before a look made for display footage, fitted once for all its spans', { timeout: 600000 }, async () => {
+    // Sony's S-Log3 curve: black at code 95, mid grey (0.18) at 420, of 1023
+    assert.ok(Math.abs(slog3ToLinear(95 / 1023)) < 1e-9 && Math.abs(slog3ToLinear(420 / 1023) - 0.18) < 1e-9);
+    const grey = decoded([420 / 1023, 420 / 1023, 420 / 1023]);
+    assert.ok(Math.max(...grey) - Math.min(...grey) < 0.01 && grey[0] > 0.4 && grey[0] < 0.5, `mid grey stays grey, near sRGB 0.46 (${grey})`);
+    // the measured spans of Dec 3 2026 (raw code values, 16-bit RGB, 5 frames each): Austin b1 (C8564, 10-bit 4:2:2),
+    // rotation b4a and b4b (C2976, 8-bit). Each signature is rebuilt as luma spread evenly from its 2nd to its 98th percentile
+    // with its mean channel spread; the graded comparison export (a display picture) is not log
+    const frameOf = (black, white, spread) => {
+      const n = 2000, bytes = Buffer.alloc(n * 6);
+      for (let k = 0; k < n; k += 1) {
+        const y = black + ((white - black) * k) / (n - 1);
+        [y + spread / 2, y - spread / 2, y].forEach((v, c) => bytes.writeUInt16LE(Math.round(Math.min(1, Math.max(0, v)) * 65535), k * 6 + c * 2));
+      }
+      return { bytes, width: n, height: 1 };
+    };
+    for (const [span, black, white, spread] of [['b1', 0.256, 0.584, 0.027], ['b4a', 0.252, 0.654, 0.034], ['b4b', 0.279, 0.654, 0.035]]) {
+      assert.equal(logSignature([frameOf(black, white, spread)]).log, true, `${span} reads as a log recording`);
+    }
+    assert.equal(logSignature([frameOf(0.03, 0.93, 0.16)]).log, false, 'a display picture is not log');
+    assert.equal(logSignature([frameOf(0.25, 0.6, 0.15)]).log, false, 'a hazy but colourful display picture is not log');
+
+    // a log-like recording (an S-Log3-shaped encode of a test picture: lifted black, low white, little colour) cut into two
+    // spans 1 s apart under the eq look of display footage: both are decoded by one fit, the same offsets, and land in tone
+    const log = lavfi('log-like.mp4', ['testsrc2=size=64x36:rate=24:duration=4,eq=contrast=0.38:brightness=-0.05:saturation=0.1'], ['-pix_fmt', 'yuv420p']);
+    const look = 'eq=contrast=1.22:brightness=0.01:saturation=1.45:gamma=0.97,curves=preset=medium_contrast';
+    const span = (id, a, b) => ({ id, kind: 'clip', source: log, in: a, out: b, grade: look, shot_match: { group: 'cut' } });
+    const edl = { encode: ENCODE, spine: { segments: [span('a', 0, 1.5), span('b', 2.5, 4)] } };
+    const target = { median_L: 55, std_L: 19, chroma: 18 }, tolerance = { median_L: 6, std_L: 4, chroma: 6 };
+    const limits = { black_L_max: 30, std_L_min: 14 };
+    const out = await matchShots(edl, join(made, 'log-decode'), { samples: 2, target, tolerance, limits });
+    const [a, b] = [out.moves.a, out.moves.b];
+    assert.ok(a.before_look.signature.log, `the recording reads as log (${JSON.stringify(a.before_look.signature)})`);
+    assert.equal(a.before_look.decoded?.transfer, 's-log3', `it is decoded (${JSON.stringify(a.before_look)})`);
+    assert.equal(b.before_look.fitted_with, 'a', 'the second span takes the first span\'s fit');
+    assert.deepEqual(b.before_look.offsets, a.before_look.offsets, 'one fit for the recording');
+    for (const m of [a, b]) {
+      assert.ok(m.after.std_L > m.measured.std_L + 3 && m.after.white_L > m.measured.white_L + 20, `decoded it has the contrast the look alone left flat (${JSON.stringify(m.measured)} -> ${JSON.stringify(m.after)})`);
+      assert.ok(m.after.chroma > m.measured.chroma, 'and its colour');
+    }
+    // a recording that says it is display footage (its transfer fact) is never decoded
+    const told = { encode: ENCODE, spine: { segments: [{ ...span('c', 0, 1.5), transfer: 'display' }] } };
+    const plain = await matchShots(told, join(made, 'log-told'), { samples: 2, target, tolerance, limits });
+    assert.equal(plain.moves.c.before_look.decoded, null);
   });
 
   test('skin, foliage and the white point: one judge for the grade step and the piece measure', () => {

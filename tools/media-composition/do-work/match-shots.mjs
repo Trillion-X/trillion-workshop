@@ -19,6 +19,13 @@
  * colour from a right exposure. Pulling a converted picture down after its look left it flat and grey (Dec 2 2026: median
  * L* 61 but chroma 7.5; before the look: 58, spread 20.7, black point 12, chroma 13.7). What is left is moved after the look.
  *
+ * A LOG RECORDING under a look made for display footage is DECODED first (`decoded`: S-Log3 to scene light, S-Gamut3.Cine
+ * to Rec.709, exposure as a gain in stops, a soft shoulder, display code), with the white balance as gains in its light. A
+ * recording is log by its `transfer` fact ('s-log3' or 'display') or else by its own code values (`logSignature`); decoding is
+ * kept only when its tone is nearer the format's look than the look alone, so a look that already decodes is never doubled.
+ * Dec 3 2026: a 10-bit S-Log3 recording under an eq punch-up measured chroma 6, white L* 64.5; decoded, 15.6 and 86. The
+ * correction is fitted ONCE per recording and look over all its spans, then each span is measured through it on its own.
+ *
  * THEN GRADE TOWARD A TARGET. The target is `rules.target` (the format's colour target, read from its row by the caller:
  * {median_L, std_L?, cast: [a, b], white_L?, chroma?}, with `rules.tolerance` {median_L, std_L, cast, chroma} and
  * `rules.clipped_share_max`; `rules.before_look: false` turns the before-look correction off);
@@ -345,13 +352,56 @@ export function outsideLimits(st, lim) {
 }
 
 /** the .cube text of offsets [r, g, b] added to each channel (0..1) and clipped: an exposure and white balance in the
- * source's own code values, applied before a clip's look (a log recording's offset) */
-export function offsetCube(offsets, title, n = 17) {
+ * source's own code values, applied before a clip's look. With `decode` ({transfer: 's-log3', stops}) the recording is
+ * first decoded (`decoded`) and the offsets are white-balance gains in its scene light instead. */
+export function offsetCube(offsets, title, n = 17, decode = null) {
   const lines = [`TITLE "${title}"`, `LUT_3D_SIZE ${n}`];
   for (let bi = 0; bi < n; bi += 1) for (let gi = 0; gi < n; gi += 1) for (let ri = 0; ri < n; ri += 1) {
-    lines.push([ri, gi, bi].map((v, c) => Math.min(1, Math.max(0, v / (n - 1) + offsets[c])).toFixed(6)).join(' '));
+    const code = [ri / (n - 1), gi / (n - 1), bi / (n - 1)];
+    const out = decode ? decoded(code, decode.stops ?? 0, offsets) : code.map((v, c) => Math.min(1, Math.max(0, v + offsets[c])));
+    lines.push(out.map(v => v.toFixed(6)).join(' '));
   }
   return `${lines.join('\n')}\n`;
+}
+
+/** S-Log3 code value (0..1 of the full 10-bit range) to scene light (0.18 is mid grey), Sony's published curve */
+export function slog3ToLinear(v) {
+  const code = v * 1023;
+  return code >= 171.2102946929 ? 10 ** ((code - 420) / 261.5) * 0.19 - 0.01 : ((code - 95) * 0.01125) / (171.2102946929 - 95);
+}
+// S-Gamut3.Cine to CIE XYZ (Sony's published matrix), then XYZ to Rec.709 primaries (INV, D65): one matrix
+const SGAMUT3CINE = [[0.5990839208, 0.2489255161, 0.1024464902], [0.2150758201, 0.8850685017, -0.1001443219], [-0.0320658495, -0.0276583907, 1.148781991]];
+const SG3C_TO_709 = [0, 1, 2].map(i => [0, 1, 2].map(j => [0, 1, 2].reduce((t, k) => t + INV[i][k] * SGAMUT3CINE[k][j], 0)));
+// scene light above the knee rolls off smoothly toward white instead of clipping (slope 1 at the knee)
+const knee = 0.6;
+const shoulder = x => (x <= knee ? x : knee + (1 - knee) * (1 - Math.exp(-(x - knee) / (1 - knee))));
+
+/** a log recording's code values [r, g, b] to display code values: decoded to scene light, moved into Rec.709 primaries,
+ * white-balanced by gains 2^(4*offset) per channel, exposed by 2^stops, rolled off at the top and encoded for display */
+export function decoded(code, stops = 0, offsets = [0, 0, 0]) {
+  const lin = code.map(slog3ToLinear);
+  const rgb = SG3C_TO_709.map(row => row[0] * lin[0] + row[1] * lin[1] + row[2] * lin[2]);
+  return rgb.map((v, c) => toSrgb(shoulder(Math.max(0, v * 2 ** stops * 2 ** (4 * offsets[c])))));
+}
+
+/** whether a recording's own code values read as a log recording: nothing near black (the 2nd percentile of luma over 0.08,
+ * where S-Log3 puts black at 0.093), nothing near full white (98th under 0.85) and almost no colour (the mean spread of a
+ * pixel's channels under 0.06; a display picture of a tennis court measures over 0.1). Frames are 16-bit RGB (rawFrameAt).
+ * {log, black, white, spread} */
+export function logSignature(raws) {
+  const hist = new Array(256).fill(0);
+  let n = 0, spread = 0;
+  for (const { bytes } of raws) {
+    for (let p = 0; p + 5 < bytes.length; p += 6) {
+      const r = bytes.readUInt16LE(p) / 65535, g = bytes.readUInt16LE(p + 2) / 65535, b = bytes.readUInt16LE(p + 4) / 65535;
+      hist[Math.min(255, Math.floor((0.2126 * r + 0.7152 * g + 0.0722 * b) * 256))] += 1;
+      spread += Math.max(r, g, b) - Math.min(r, g, b);
+      n += 1;
+    }
+  }
+  const at = q => { let seen = 0; for (let k = 0; k < 256; k += 1) { seen += hist[k]; if (seen >= q * n) return (k + 0.5) / 256; } return 1; };
+  const black = at(0.02), white = at(0.98), mean = n ? spread / n : 0;
+  return { log: n > 0 && black > 0.08 && white < 0.85 && mean < 0.06, black: round(black), white: round(white), spread: round(mean) };
 }
 
 /** the frame at `t` of a clip's source, fitted (crop or bars) as it is rendered and before its grade, 320 px wide, in 16-bit
@@ -387,9 +437,15 @@ function throughChain(raw, chain) {
  * tolerance or 4 rounds pass. The sample frames are read once. {offsets, stats, frames (rgb24 after offsets and look), tries,
  * file (the offset .cube)}.
  */
-async function beforeLook(segment, times, size, target, tolerance, folder, id, atOnce = 8, reader = null) {
+async function beforeLook(segment, times, size, target, tolerance, folder, id, atOnce = 8, reader = null, limits = null) {
   const tol = { ...defaults.tolerance, ...tolerance };
   const raws = await inTurns(times.map(t => () => rawFrameAt(segment, t, size)), atOnce);
+  // a log recording is decoded before its look when its look does not decode it (Dec 3 2026: a 10-bit S-Log3 recording under
+  // an eq punch-up made for display footage measured chroma 6, white L* 64.5 and yellow foliage, and offsets only lifted its
+  // blacks). The segment's `transfer` ('s-log3' or 'display', a fact of its recording) decides; else its own code values do.
+  const signature = logSignature(raws);
+  const transfer = segment.transfer ?? (signature.log ? 's-log3' : 'display');
+  let decode = null;
   // the heads, found once on the recording's own full-size picture through its look (fitted into a tall frame a person in a wide
   // recording is too small for the reader); their skin is read from the picture before the look, through each try
   const heads = reader && Number.isFinite(target.skin_hue)
@@ -397,15 +453,17 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
       ['format=rgb48le'])), atOnce)).flat() : [];
   const file = join(folder, `${id}.before-look.cube`);
   let tries = 0;
+  // a state's offsets are [r, g, b, stops]: stops is the decode's exposure (0 when nothing is decoded)
+  const cube = o => offsetCube(o.slice(0, 3), `before look ${id}`, decode ? 33 : 17, decode ? { ...decode, stops: o[3] } : null);
   const through = async offsets => {
     tries += 1;
-    writeFileSync(file, offsetCube(offsets, `before look ${id}`));
+    writeFileSync(file, cube(offsets));
     const chain = [`lut3d=file=${quoted(file)}`, segment.grade];
     const frames = await inTurns(raws.map(raw => () => throughChain(raw, chain)), atOnce);
     const skin = heads.length ? skinOf(await inTurns(heads.map(h => () => headPixels(h, chain)), atOnce)) : null;
     return { offsets, frames, stats: { ...pictureStats(frames), skin } };
   };
-  const clampAll = o => o.map(v => Math.max(-0.35, Math.min(0.35, v)));
+  const clampAll = o => o.map((v, c) => (c === 3 ? Math.max(-4, Math.min(4, v)) : Math.max(-0.35, Math.min(0.35, v))));
   const gap = (st, read, want) => { const y = read(st); return y === null ? Infinity : Math.abs(y - want); };
   // one measure toward its target by moving the offsets along `dir` from the state `now`, secant steps; the closest state wins
   const along = async (now, dir, read, want, within) => {
@@ -431,7 +489,24 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
   };
   const castOf = c => st => (st.cast ? st.cast[c] : null);
   const hasCast = Array.isArray(target.cast);
-  let now = await through([0, 0, 0]);
+  // exposure: a common offset in the recording's code values, or (decoded) a gain in stops of its scene light
+  const exposure = () => (decode ? [0, 0, 0, 10] : [1, 1, 1, 0]);
+  const toMedian = st => st.median_L;
+  let now = await along(await through([0, 0, 0, 0]), exposure(), toMedian, target.median_L, tol.median_L / 2);
+  if (transfer === 's-log3') {
+    // decoded and not, each exposed to the target; the one whose TONE is nearer the format's look is kept (a look that already
+    // decodes the recording, a conversion LUT, would be decoded twice: measured, that loses and the recording goes as it came).
+    // Only tone decides (black and white points, spread, chroma, clipping): hue is the white balance's job after, and judging by
+    // it split two spans of one recording 1 s apart, one decoded and one left hazy (Dec 3 2026)
+    const tone = limits ? { black_L_max: limits.black_L_max, std_L_min: limits.std_L_min, chroma_min: limits.chroma_min, white_L_min: limits.white_L_min, clipped_share_max: limits.clipped_share_max } : null;
+    const gapOf = (v, want, t) => (Number.isFinite(v) && Number.isFinite(want) ? ((v - want) / t) ** 2 : 0);
+    const score = st => (tone ? 100 * outsideLimits(st, tone).length : 0) + gapOf(st.chroma, target.chroma, tol.chroma ?? 6) + gapOf(st.std[0], target.std_L, tol.std_L ?? 4);
+    const plain = now;
+    decode = { transfer };
+    const log = await along(await through([0, 0, 0, 0]), exposure(), toMedian, target.median_L, tol.median_L / 2);
+    if (score(log.stats) < score(plain.stats)) now = log;
+    else decode = null;
+  }
   // the white balance answers to everything the target names at once, each in units of its own tolerance: the whites' cast,
   // the skin's hue and the foliage's hue (a whites-only balance left the foliage yellow-green, Dec 2 2026)
   // a part the picture held at the start and loses under a try (its whites, skin or foliage no longer read as such) counts as
@@ -457,7 +532,7 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
       const found = Object.fromEntries(colourMisses(st, target, tol).map(m => [m.what, m.signed]));
       return order.map(what => found[what] ?? null);
     };
-    const axes = [[0.5, -1, 0.5], [0, 0, -1]], h = 0.01;
+    const axes = [[0.5, -1, 0.5, 0], [0, 0, -1, 0]], h = 0.01;
     let best = start;
     for (let k = 0; k < 5 && order.length && miss(best.stats) > 0.25; k += 1) {
       const r0 = residual(best.stats);
@@ -482,17 +557,26 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
     return best;
   };
   for (let round = 0; round < 3; round += 1) {
-    now = await along(now, [1, 1, 1], st => st.median_L, target.median_L, tol.median_L / 2);
+    now = await along(now, exposure(), toMedian, target.median_L, tol.median_L / 2);
     // the whites first (cheap secant steps), then the balance of whites, skin and foliage searched from there
     if (hasCast && round === 0) {
-      now = await along(now, [0.5, -1, 0.5], castOf(0), target.cast[0], tol.cast / 2);
-      now = await along(now, [0, 0, -1], castOf(1), target.cast[1], tol.cast / 2);
+      now = await along(now, [0.5, -1, 0.5, 0], castOf(0), target.cast[0], tol.cast / 2);
+      now = await along(now, [0, 0, -1, 0], castOf(1), target.cast[1], tol.cast / 2);
     }
     if (hasCast || Number.isFinite(target.skin_hue) || Number.isFinite(target.foliage_hue)) now = await balance(now);
     if (Math.abs(now.stats.median_L - target.median_L) <= tol.median_L / 2 && colourMisses(now.stats, target, tol).every(m => m.units <= 1)) break;
   }
-  writeFileSync(file, offsetCube(now.offsets, `before look ${id}`));
-  return { offsets: now.offsets, stats: now.stats, frames: now.frames, tries, file };
+  writeFileSync(file, cube(now.offsets));
+  return { offsets: now.offsets.slice(0, 3), stats: now.stats, frames: now.frames, tries, file,
+    decoded: decode ? { transfer: decode.transfer, stops: round(now.offsets[3], 2), from: segment.transfer ? 'the recording\'s transfer fact' : 'its code values', signature } : null,
+    signature };
+}
+
+/** a span's own sample frames through a before-look cube and its look: {stats, frames} (rgb24) */
+async function throughFile(segment, times, size, file, atOnce = 8) {
+  const raws = await inTurns(times.map(t => () => rawFrameAt(segment, t, size)), atOnce);
+  const frames = await inTurns(raws.map(raw => () => throughChain(raw, [`lut3d=file=${quoted(file)}`, segment.grade])), atOnce);
+  return { stats: pictureStats(frames), frames };
 }
 
 /** how far a measure's colour lies from the target, each in units of its tolerance: the whites' cast (a*, b*), the skin's hue
@@ -683,7 +767,7 @@ export async function matchShots(edl, folder, rules = {}) {
     groups.get(s.shot_match.group).set(s.id, { stats, graded: s.shot_match.graded === true, frames: isKnown(s) ? null : frames.filter(([m]) => m === s).map(([, frame]) => frame) });
   }
   mkdirSync(folder, { recursive: true });
-  const luts = new Map(), moves = {};
+  const luts = new Map(), moves = {}, fits = new Map();
   for (const [group, measured] of groups) {
     const target = r.target ?? pooled([...measured.values()].map(m => m.stats));
     for (const [id, { stats, graded, frames: read }] of measured) {
@@ -702,11 +786,23 @@ export async function matchShots(edl, folder, rules = {}) {
       if (!move.identity && r.target && segment.grade && r.before_look !== false) {
         // a clip with a look of its own (a log recording's conversion) is corrected BEFORE its look: offsets in the source's
         // code values, found by measuring through the look, so the look shapes contrast and colour from a right exposure
-        const fit = await beforeLook(segment, sampleTimes(segment.in, segment.out, r), size, target, r.tolerance, folder, id, r.at_once, r.person_reader);
+        // fitted ONCE per recording and look: the light of one recording is one light, and a fit per span on its own few frames
+        // put two spans of one shot 1 s apart 23 degrees of foliage hue apart (Dec 3 2026, rotation b4a/b4b). The fit samples
+        // every span of the recording in this group; each span is then measured through it on its own frames.
+        const recording = `${segment.source}\u0000${segment.grade}\u0000${segment.transfer ?? ''}`;
+        if (!fits.has(recording)) {
+          const spans = [...measured.keys()].map(k => segments.find(x => x.id === k))
+            .filter(x => `${x.source}\u0000${x.grade}\u0000${x.transfer ?? ''}` === recording);
+          const all = spans.flatMap(x => sampleTimes(x.in, x.out, r));
+          const times = all.length > 8 ? Array.from({ length: 8 }, (_, k) => all[Math.round((k * (all.length - 1)) / 7)]) : all;
+          fits.set(recording, { by: id, fit: await beforeLook(segment, times, size, target, r.tolerance, folder, id, r.at_once, r.person_reader, r.limits) });
+        }
+        const { by: fittedBy, fit } = fits.get(recording);
         pre = fit.file;
-        moves[id].before_look = { offsets: fit.offsets.map(v => round(v, 4)), tries: fit.tries, measured: summary(fit.stats) };
-        after = fit.stats;
-        frames = fit.frames;
+        const own = await throughFile(segment, sampleTimes(segment.in, segment.out, r), size, fit.file, r.at_once);
+        moves[id].before_look = { offsets: fit.offsets.map(v => round(v, 4)), tries: fittedBy === id ? fit.tries : 0, fitted_with: fittedBy, decoded: fit.decoded, signature: fit.signature, measured: summary(own.stats) };
+        after = own.stats;
+        frames = own.frames;
         // the white balance was settled before the look against whites, skin and foliage together: not moved again here
         move = moveOf(after, { ...target, cast: undefined }, { tolerance: r.tolerance, clipped_share_max: r.clipped_share_max });
       }
