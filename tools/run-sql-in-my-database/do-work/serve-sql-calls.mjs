@@ -21,9 +21,12 @@
 //   or the environment (`sayWithout` takes each value and its password out of every error's words).
 // - What a run gets for itself alone comes in the call's `_meta`: the task's `cause` and the use ticket signed for this request
 //   (`tickets["5"]`, the descriptor a one-run process got it on). A ticket is claimed once, so none is kept.
-// - At most `cap` connections are open at once: the login's own CONNECTION LIMIT (pg_roles.rolconnlimit, read on the first
-//   connection), or read-data/time-limits.json `connections_when_the_login_sets_no_limit` when it sets none. A request past the
-//   cap waits for a connection in the order it came and never opens one more.
+// - At most `cap` connections are open at once: read-data/time-limits.json `most_connections`, or the login's own CONNECTION
+//   LIMIT when that is smaller (pg_roles.rolconnlimit, read live on the first connection, never copied: other programs share
+//   it). A request past the cap waits for a connection in the order it came and never opens one more.
+// - A server that refuses a connection because the login or the server is full (SQLSTATE 53300) is waited for: nothing opens
+//   for `full_wait_first_ms`, doubling to `full_wait_most_ms`, and no request is refused for it. A request is refused only
+//   when its own time ends before a connection is free, and then nothing of it ran.
 // - A connection serves one request at a time, so a transaction is never shared. One the server closed, or one a request saw
 //   fail outside the database's own refusal, is dropped and never given to the next.
 // - Each request sets its own time on the connection it takes (run-sql.mjs `endStatementsBy`, from the login's own value).
@@ -52,20 +55,30 @@ const reading = descriptor => {
   };
 };
 
-/** How many connections a login may hold here: its own CONNECTION LIMIT, or the DATA's number when it sets none. */
+/** How many connections this process may hold to one database: the login's own CONNECTION LIMIT or `most_connections`, the
+ * smaller; `most_connections` when the login sets none. */
 export const capOf = (connectionLimit, limits = TIME_LIMITS) =>
-  (Number.isInteger(connectionLimit) && connectionLimit > 0 ? connectionLimit : limits.connections_when_the_login_sets_no_limit);
+  (Number.isInteger(connectionLimit) && connectionLimit > 0 ? Math.min(connectionLimit, limits.most_connections) : limits.most_connections);
+
+// The server's SQLSTATE for a connection it refuses because the login or the server is full (too many connections).
+const FULL = '53300';
 
 /**
- * The connections one session keeps for its one login: at most `cap` open, a request past it waiting in order, each idle one
- * closed after `idleCloseMs`. `open` makes a connected client (a test hands its own); `limitOf` reads the login's own limit
- * on the first connection.
+ * The connections one session keeps for its one login: at most `cap` open, every request served in the order it came, each
+ * idle connection closed after `idleCloseMs`. A refusal for a full login or server pauses all opening (`fullWaitFirstMs`,
+ * doubling up to `fullWaitMostMs`) while the requests keep waiting. `open` makes a connected client (a test hands its own);
+ * `limitOf` reads the login's own limit on the first connection.
  */
-export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_close_ms, limitOf = readLimit } = {}) {
+export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_close_ms, limitOf = readLimit,
+  fullWaitFirstMs = TIME_LIMITS.full_wait_first_ms, fullWaitMostMs = TIME_LIMITS.full_wait_most_ms } = {}) {
   const idle = [];
   const waiting = [];
   let opened = 0;
   let cap;
+  let pausedUntil = 0;
+  let fullWait = fullWaitFirstMs;
+  // Until the first connection says the login's limit, one connection is opened and every other request waits for it.
+  const mayOpen = () => Date.now() >= pausedUntil && (cap === undefined ? opened === 0 : opened < cap);
   const drop = client => {
     const at = idle.indexOf(client);
     if (at >= 0) idle.splice(at, 1);
@@ -80,53 +93,16 @@ export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_clos
     void client.end().catch(() => {});
     serveNext();
   };
-  const openOne = async () => {
-    opened += 1;
-    let client;
-    try {
-      client = await open();
-    } catch (error) {
-      opened -= 1;
-      serveNext();
-      throw error;
-    }
-    // An idle connection the server closes emits its error here, not under a request: it is dropped, never thrown.
-    client.on('error', () => { drop(client); serveNext(); });
-    client.on('end', () => { drop(client); serveNext(); });
-    if (cap === undefined) {
-      try {
-        cap = capOf(await limitOf(client));
-      } catch (error) {
-        end(client);
-        throw error;
-      }
-      // The requests that waited for the limit may now open up to it.
-      serveNext();
-    }
-    return client;
+  const settle = (request, client) => {
+    request.settled = true;
+    clearTimeout(request.timer);
+    request.resolve(client);
   };
-  // A connection is free or may be opened: the first request waiting takes it.
-  function serveNext() {
-    while (waiting.length && (idle.length || (cap !== undefined && opened < cap))) {
-      const next = waiting.shift();
-      const kept = idle.pop();
-      if (kept) {
-        clearTimeout(kept.idleTimer);
-        next.resolve(kept);
-      } else {
-        openOne().then(next.resolve, next.reject);
-      }
-    }
-  }
-  const take = () => {
-    const kept = idle.pop();
-    if (kept) {
-      clearTimeout(kept.idleTimer);
-      return Promise.resolve(kept);
-    }
-    // Until the first connection says the login's limit, one connection is opened and every other request waits for it.
-    if ((cap === undefined && opened === 0) || (cap !== undefined && opened < cap)) return openOne();
-    return new Promise((resolve, reject) => waiting.push({ resolve, reject }));
+  const refuse = (request, error) => {
+    if (request.settled) return;
+    request.settled = true;
+    clearTimeout(request.timer);
+    request.reject(error);
   };
   const giveBack = (client, failed) => {
     if (failed || client.broken) {
@@ -135,18 +111,83 @@ export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_clos
     }
     const next = waiting.shift();
     if (next) {
-      next.resolve(client);
+      settle(next, client);
       return;
     }
     idle.push(client);
     client.idleTimer = setTimeout(() => end(client), idleCloseMs);
   };
+  // Open one connection for `request`; the request may have run out of time by the time it opens, and then it is kept.
+  const openFor = async request => {
+    opened += 1;
+    let client;
+    try {
+      client = await open();
+    } catch (error) {
+      opened -= 1;
+      if (error?.code === FULL) {
+        // Full: nothing opens until the pause ends; the request waits first in line, under its own time.
+        pausedUntil = Date.now() + fullWait;
+        setTimeout(serveNext, fullWait);
+        fullWait = Math.min(fullWait * 2, fullWaitMostMs);
+        if (!request.settled) waiting.unshift(request);
+      } else {
+        refuse(request, error);
+      }
+      serveNext();
+      return;
+    }
+    fullWait = fullWaitFirstMs;
+    // An idle connection the server closes emits its error here, not under a request: it is dropped, never thrown.
+    client.on('error', () => { drop(client); serveNext(); });
+    client.on('end', () => { drop(client); serveNext(); });
+    if (cap === undefined) {
+      try {
+        cap = capOf(await limitOf(client));
+      } catch (error) {
+        end(client);
+        refuse(request, error);
+        return;
+      }
+    }
+    if (request.settled) giveBack(client, false);
+    else settle(request, client);
+    // The requests that waited for the limit may now open up to it.
+    serveNext();
+  };
+  // A connection is free or may be opened: the first request waiting takes it.
+  function serveNext() {
+    while (waiting.length) {
+      const kept = idle.pop();
+      if (kept) {
+        clearTimeout(kept.idleTimer);
+        settle(waiting.shift(), kept);
+      } else if (mayOpen()) {
+        void openFor(waiting.shift());
+      } else {
+        return;
+      }
+    }
+  }
+  /** A connection for one request, waiting its turn for at most `withinMs` (the request's own time). */
+  const take = (withinMs = Infinity) => new Promise((resolve, reject) => {
+    const request = { resolve, reject, settled: false };
+    if (Number.isFinite(withinMs)) {
+      request.timer = setTimeout(() => {
+        const at = waiting.indexOf(request);
+        if (at >= 0) waiting.splice(at, 1);
+        refuse(request, new Error(`no connection to this database came free within the run's ${withinMs} ms: the login's connections here (${cap ?? 1} at most) were all in use or the server was full; nothing was run.`));
+      }, withinMs);
+    }
+    waiting.push(request);
+    serveNext();
+  });
   const closeAll = async () => {
     const all = idle.splice(0);
     for (const client of all) drop(client);
     await Promise.all(all.map(client => client.end().catch(() => {})));
   };
-  return { take, giveBack, closeAll, open: () => opened, waiting: () => waiting.length, cap: () => cap };
+  return { take, giveBack, closeAll, open: () => opened, waiting: () => waiting.length, cap: () => cap, paused: () => Date.now() < pausedUntil };
 }
 
 /** The login's own CONNECTION LIMIT, as the server keeps it (-1 when it sets none). */
@@ -160,7 +201,7 @@ async function readLimit(client) {
 export async function answerCall(kept, held, input, meta = {}) {
   let failed = false;
   const lent = async (_connection, timeLimit) => {
-    const client = await kept.take();
+    const client = await kept.take(timeLimit);
     try {
       await endStatementsBy(client, timeLimit);
     } catch (error) {

@@ -18,6 +18,8 @@ const PORT = 56000 + (process.pid % 900);
 const PASSWORD = 'made-up-admin-pw-for-the-kept-session';
 const CONNECTION = `postgres://postgres:${PASSWORD}@127.0.0.1:${PORT}/postgres`;
 const CAPPED = `postgres://capped_login:made-up-capped-pw@127.0.0.1:${PORT}/postgres`;
+const ROOMY = `postgres://roomy_login:made-up-roomy-pw@127.0.0.1:${PORT}/postgres`;
+const SHARED = `postgres://shared_login:made-up-shared-pw@127.0.0.1:${PORT}/postgres`;
 const SERVER = fileURLToPath(new URL('../do-work/serve-sql-calls.mjs', import.meta.url));
 let server;
 
@@ -33,6 +35,8 @@ before(async () => {
   await server.initialise();
   await server.start();
   await admin(client => client.query("CREATE ROLE capped_login LOGIN PASSWORD 'made-up-capped-pw' CONNECTION LIMIT 4"));
+  await admin(client => client.query("CREATE ROLE roomy_login LOGIN PASSWORD 'made-up-roomy-pw' CONNECTION LIMIT 40"));
+  await admin(client => client.query("CREATE ROLE shared_login LOGIN PASSWORD 'made-up-shared-pw' CONNECTION LIMIT 6"));
 });
 after(async () => { await server.stop(); });
 
@@ -132,12 +136,19 @@ test('fifty runs at once to one database use at most the login\'s own CONNECTION
 test('a kept connection idle past its close time is closed, so a quiet pool holds no backend', async () => {
   const kept = keptConnections(() => openClient(CAPPED), { idleCloseMs: 300 });
   const clients = await Promise.all([kept.take(), kept.take()]);
-  assert.equal(kept.cap(), 4, 'the cap is the login\'s own CONNECTION LIMIT');
+  assert.equal(kept.cap(), 4, 'the login\'s limit and most_connections are both 4');
+  const givenBack = Date.now();
   for (const client of clients) kept.giveBack(client, false);
-  assert.equal(await backendsOf('capped_login'), 2);
-  await new Promise(done => setTimeout(done, 700));
+  assert.equal(kept.open(), 2, 'given back, they stay open while idle');
+  // The server's own count, read until it is 0: on a loaded computer the reading itself can take longer than the idle time.
+  let backends = await backendsOf('capped_login');
+  while (backends > 0 && Date.now() - givenBack < 15_000) {
+    await new Promise(done => setTimeout(done, 100));
+    backends = await backendsOf('capped_login');
+  }
+  assert.equal(backends, 0, 'idle connections are closed after the idle time');
   assert.equal(kept.open(), 0);
-  assert.equal(await backendsOf('capped_login'), 0, 'idle connections are closed after the idle time');
+  assert.ok(Date.now() - givenBack >= 300, 'not before the idle time');
   // A request after that opens one again.
   const again = await kept.take();
   assert.equal(kept.open(), 1);
@@ -145,9 +156,12 @@ test('a kept connection idle past its close time is closed, so a quiet pool hold
   await kept.closeAll();
 });
 
-test('the cap is the login\'s limit, or the DATA\'s number when the login sets none; requests past it wait in order', async () => {
-  assert.equal(capOf(4), 4);
-  assert.equal(capOf(-1), TIME_LIMITS.connections_when_the_login_sets_no_limit);
+test('the cap is most_connections, or the login\'s limit when that is smaller; requests past it wait in order', async () => {
+  assert.equal(TIME_LIMITS.most_connections, 4);
+  assert.equal(capOf(40), 4, 'a login allowed 40 still gets 4 here: other programs share its limit');
+  assert.equal(capOf(24), 4);
+  assert.equal(capOf(2), 2, 'a login allowed fewer gets its own limit');
+  assert.equal(capOf(-1), 4, 'a login with no limit gets most_connections');
   assert.equal(TIME_LIMITS.kept_idle_close_ms, 60000);
   let made = 0;
   const fake = () => ({ on() {}, end: async () => {}, made: ++made });
@@ -166,6 +180,59 @@ test('the cap is the login\'s limit, or the DATA\'s number when the login sets n
   assert.equal(made, 2);
   kept.giveBack(c, false);
   kept.giveBack(d, false);
+  await kept.closeAll();
+});
+
+test('a login allowed 40 connections still holds at most 4 here, read live from its role', async () => {
+  const session = startSession(ROOMY);
+  let most = 0;
+  let watching = true;
+  const watch = (async () => { while (watching) { most = Math.max(most, await backendsOf('roomy_login')); await new Promise(done => setTimeout(done, 20)); } })();
+  const replies = await Promise.all(Array.from({ length: 50 }, (_, n) => session.run({ sql: 'SELECT $1::int AS n, pg_sleep(0.05)', params: [n] })));
+  watching = false;
+  await watch;
+  assert.deepEqual(replies.map(reply => reply.result.structuredContent?.rows?.[0]?.n), Array.from({ length: 50 }, (_, n) => n));
+  assert.ok(most <= 4, `most_connections is 4 and ${most} backends were open`);
+  await session.stop();
+});
+
+test('two sessions on one login stay within its limit together: the one refused for a full login waits and every run answers', async () => {
+  const first = startSession(SHARED);
+  const second = startSession(SHARED);
+  let most = 0;
+  let watching = true;
+  const watch = (async () => { while (watching) { most = Math.max(most, await backendsOf('shared_login')); await new Promise(done => setTimeout(done, 10)); } })();
+  const runs = session => Promise.all(Array.from({ length: 50 }, (_, n) => session.run({ sql: 'SELECT $1::int AS n, pg_sleep(0.1)', params: [n] })));
+  const [a, b] = await Promise.all([runs(first), runs(second)]);
+  watching = false;
+  await watch;
+  for (const replies of [a, b]) {
+    assert.deepEqual(replies.map(reply => reply.result.isError ? reply.result.content[0].text : reply.result.structuredContent.rows[0].n),
+      Array.from({ length: 50 }, (_, n) => n), 'no run is refused because the login was full');
+  }
+  assert.ok(most <= 6, `the login's limit is 6 and ${most} backends were open`);
+  await Promise.all([first.stop(), second.stop()]);
+});
+
+test('a full login pauses all opening and the waiting requests are served after; one whose time ends first is refused with nothing run', async () => {
+  let tries = 0;
+  const fake = () => ({ on() {}, end: async () => {} });
+  const open = async () => {
+    tries += 1;
+    if (tries <= 2) throw Object.assign(new Error('too many connections for role "x"'), { code: '53300' });
+    return fake();
+  };
+  const kept = keptConnections(open, { idleCloseMs: 10_000, limitOf: async () => -1, fullWaitFirstMs: 40, fullWaitMostMs: 100 });
+  const started = Date.now();
+  const short = kept.take(20);
+  const long = kept.take(5_000);
+  await assert.rejects(short, /came free within the run's 20 ms.*nothing was run/);
+  assert.equal(kept.paused(), true, 'nothing opens while the server says full');
+  const client = await long;
+  assert.equal(tries, 3, 'one try after each pause, never one per waiting request');
+  assert.ok(Date.now() - started >= 40 + 80, 'the second wait was doubled');
+  assert.equal(kept.cap(), 4);
+  kept.giveBack(client, false);
   await kept.closeAll();
 });
 
