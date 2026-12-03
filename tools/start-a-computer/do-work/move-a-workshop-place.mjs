@@ -27,13 +27,14 @@
 //    (`git worktree add --detach`, objects shared, nothing copied), with its packages linked in (below), whole (at the commit,
 //    with no change), and read-only: no write bit on any file or folder, nor on its HEAD and index in REPO (read-only files alone
 //    do not hold a checkout still: git then leaves the files and still moves HEAD, exiting 0). A move:
-//    1. lays the commit out at `~/TREES/<commit>`, checks one import from it, and has the engine keep it (`{"home":
+//    1. lays the commit out at `~/TREES/<commit>`, prepares any tool-owned pages, and checks one import from it.
+//       After both trees pass their checks the engine keeps this tree (`{"home":
 //       "TREES/<commit>"}`). That folder never moves, so the engine's place never changes under it; the keeping seals the new
 //       code before the engine's entry names it and carries the digests of the place before (`before`), so a run resolving the
 //       old entry between the engine's two writes is still given its value.
 //    2. lays the same commit out again at `~/PLACE.next-<commit>`, the folder every other reader will read by the place path,
 //       and checks one import (`--check-import`) and, when given, that one program run from it (`--check-run FILE`, given `{}`
-//       on its input) says `--check-says` within 20 s. If either check fails, nothing has moved but the engine.
+//       on its input) says `--check-says` within 20 s. If either check fails, neither tree is activated.
 //    3. trades the names of that folder and `~/PLACE` in one step (swap-two-names.py: renamex_np RENAME_SWAP on macOS,
 //       renameat2 RENAME_EXCHANGE on Linux), so the place path is never missing and never a link. The folder that was the
 //       place gets the name `~/PLACE.was-<its commit>` (or `-<time>` when it is no checkout), and git is told where both
@@ -44,7 +45,7 @@
 //    ERR_MODULE_NOT_FOUND). So they are installed once per lockfile identity, the BLAKE3 of every package-lock.json the checkout
 //    tracks (each path and its bytes), into `~/MODULES/<identity>/<the lock's folder>/node_modules` with `npm ci` from the
 //    checkout's own package.json and lock, and each checkout links `node_modules` beside each of its locks to that install
-//    before it is made read-only (these links are the only untracked entries a whole checkout may hold).
+//    before it is made read-only (the package links and recorded tool-owned page folders are the only generated entries).
 //    What goes after a move: commit folders under TREES that are neither the new one, nor the place the engine kept before (its
 //    answer's `before`; an answer that names none removes none), nor the tree a run that has not ended was started on (one run,
 //    one tree: wf names each run's tree in `--runs FOLDER/<run>/workshop_tree.json` = {sha, path} when the run starts, and every
@@ -62,8 +63,8 @@
 // Prints one JSON summary: { commit, place, kept: <the engine's answer without approvals_kept>, modules?: {identity, home,
 // made}, placed?: {folder, was}, removed: [folders] }.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync,
-  symlinkSync, unlinkSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync,
+  symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -132,13 +133,47 @@ function lockFolders(folder) {
 /** The tree's own `node_modules` links, one beside each lock: the only untracked entries a tree holds. */
 const moduleLinks = folder => lockFolders(folder).map(lock => (lock ? `${lock}/node_modules` : 'node_modules'));
 
-/** A tree is whole and untouched: at the commit, with no change and no untracked entry but its `node_modules` links. */
+// The generated files belong to each tool. The receipt lives with this checkout's Git metadata.
+const pageReceipt = folder => join(partsOf(folder)[1], 'workshop-pages.json');
+
+function pageFolders(folder) {
+  const receipt = pageReceipt(folder);
+  if (!existsSync(receipt)) return [];
+  const owners = JSON.parse(readFileSync(receipt, 'utf8'));
+  if (!Array.isArray(owners) || owners.some(owner => typeof owner !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(owner))) {
+    throw refused(`The generated Workshop page receipt is invalid in ${folder}`);
+  }
+  return [...new Set(owners)].map(owner => `tools/${owner}/show/built`);
+}
+
+function preparePages(folder, from) {
+  const script = join(folder, 'tools/move-a-place-to-a-commit/do-work/prepare-workspace-pages.mjs');
+  const receipt = pageReceipt(folder);
+  if (!existsSync(script) || existsSync(receipt)) return;
+  if (from) {
+    for (const path of pageFolders(from)) cpSync(join(from, path), join(folder, path), { recursive: true, errorOnExist: true, force: false });
+    if (existsSync(pageReceipt(from))) writeFileSync(receipt, readFileSync(pageReceipt(from)), { flag: 'wx' });
+    return;
+  }
+  const ran = spawnSync(process.execPath, [script, realpathSync(folder)], { cwd: folder, encoding: 'utf8' });
+  if (ran.status !== 0) throw refused(`Could not prepare tool-owned pages in ${folder}: ${(ran.stderr || '').trim().slice(0, 600)}`);
+  const answer = JSON.parse(ran.stdout);
+  if (!answer.skipped) writeFileSync(receipt, JSON.stringify(answer.owners), { flag: 'wx' });
+}
+
+/** A tree is at the commit, with only its package links and recorded page outputs. */
 function whole(folder, commit) {
   const head = git(folder, ['rev-parse', 'HEAD']);
   if (head !== commit) throw refused(`${folder} is at ${head}, not ${commit}`);
   // A link is untracked (`??`), or ignored (`!!`) when an ignore rule names it as a file too: `node_modules/` names only folders.
   const links = new Set(moduleLinks(folder).flatMap(link => [`!! ${link}`, `!! ${link}/`, `?? ${link}`]));
-  const changes = git(folder, ['status', '--porcelain', '--ignored']).split('\n').filter(line => line && !links.has(line));
+  const pages = new Set(pageFolders(folder).map(path => {
+    const output = join(folder, path);
+    if (!lstatSync(output, { throwIfNoEntry: false })?.isDirectory()) throw refused(`The generated page folder is missing in ${folder}: ${path}`);
+    return `!! ${path}/`;
+  }));
+  const changes = git(folder, ['status', '--porcelain', '--ignored=matching']).split('\n')
+    .filter(line => line && !links.has(line) && !pages.has(line));
   if (changes.length) throw refused(`${folder} has changes and is not one commit's tree: ${changes[0]}`);
 }
 
@@ -207,7 +242,7 @@ function importCheck(folder, file) {
  * Lay the commit out as a read-only linked checkout of `repo` at `folder` (unless it is there whole already), with its
  * packages installed and linked. Answers the install.
  */
-function layOut(repo, folder, commit, move, modules) {
+function layOut(repo, folder, commit, move, modules, pagesFrom) {
   if (git(repo, ['rev-parse', '--is-bare-repository']) !== 'true') {
     throw refused(`${repo} has a checkout of its own, which any program could switch; the trees come from a bare repository`);
   }
@@ -224,6 +259,7 @@ function layOut(repo, folder, commit, move, modules) {
   writable(folder, true);
   try {
     linkModules(folder, install.home);
+    preparePages(folder, pagesFrom);
   } finally {
     writable(folder, false);
   }
@@ -328,14 +364,14 @@ export function move(options) {
     importCheck(folder, checkImport);
     if (checkRun !== undefined) runCheck(folder, checkRun, checkSays);
   };
-  // 1. The engine's folder: laid out, checked, kept.
+  // 1. Prepare the engine's tree and generate its per-tool pages.
   const install = layOut(repo, tree, commit, move, installs);
   importCheck(tree, checkImport);
-  const kept = keep(options, { home: `${trees}/${commit}` });
-  // 2. The place's folder: the same commit again, checked before anything is renamed.
+  // 2. Prepare and check the public path's tree before switching the engine to the new tree.
   const next = `${placed}.next-${commit}`;
-  layOut(repo, next, commit, move, installs);
+  layOut(repo, next, commit, move, installs, tree);
   checks(next);
+  const kept = keep(options, { home: `${trees}/${commit}` });
   // 3. One step of the file system trades the names; the folder that was the place keeps a name of its own.
   let was = null;
   if (facts) {
@@ -356,8 +392,10 @@ export function move(options) {
   // stays; an engine that names no place before leaves nothing this move can tell is unread among the commit folders.
   const real = path => (existsSync(path) ? realpathSync(path) : path);
   const removeCheckout = old => {
+    whole(old, git(old, ['rev-parse', 'HEAD']));
     writable(old, true);
-    // Its node_modules links are its only untracked entries, and git removes no checkout that holds untracked entries.
+    // The receipt names the generated folders this checkout owns.
+    for (const path of pageFolders(old)) rmSync(join(old, path), { recursive: true, force: true });
     for (const link of moduleLinks(old)) if (lstatSync(join(old, link), { throwIfNoEntry: false })?.isSymbolicLink()) unlinkSync(join(old, link));
     git(repo, ['worktree', 'remove', old], { move });
     summary.removed.push(old);

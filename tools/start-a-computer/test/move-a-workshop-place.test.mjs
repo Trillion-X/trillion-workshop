@@ -31,6 +31,7 @@ const fs = require("fs"), path = require("path"), { execFileSync } = require("ch
 const [input, state, home, mode] = process.argv.slice(1);
 const asked = JSON.parse(input);
 const folder = asked.place.home !== undefined ? path.join(home, asked.place.home) : asked.place.at;
+if (asked.place.home && fs.readFileSync(path.join(folder, "tools/say/show/built/open.mjs"), "utf8") !== "export default true;") throw new Error("Pages must be present before tools:place");
 const commit = execFileSync("git", ["-C", folder, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 const was = fs.existsSync(state) ? JSON.parse(fs.readFileSync(state, "utf8")) : null;
 fs.appendFileSync(state + ".calls", input + "\\n");
@@ -72,7 +73,15 @@ function computer() {
   writeFileSync(join(source, 'package.json'), JSON.stringify({ name: 'made-up-workshop', private: true, type: 'module', dependencies: { greet: `file:${packed}` } }));
   execFileSync('npm', ['install', '--package-lock-only', '--offline', '--no-audit', '--no-fund', '--silent'], { cwd: source });
   // `node_modules/` names only folders, as the Workshop's own rule does, so a checkout's node_modules link is untracked.
-  writeFileSync(join(source, '.gitignore'), 'node_modules/\n');
+  writeFileSync(join(source, '.gitignore'), 'node_modules/\n/tools/*/show/built/\n');
+  const preparer = join(source, 'tools/move-a-place-to-a-commit/do-work');
+  mkdirSync(preparer, { recursive: true });
+  writeFileSync(join(preparer, 'prepare-workspace-pages.mjs'), `import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+const output = join(process.argv[2], 'tools/say/show/built');
+mkdirSync(output, { recursive: true });
+writeFileSync(join(output, 'open.mjs'), 'export default true;');
+console.log(JSON.stringify({ owners: ['say'] }));`);
   mkdirSync(join(source, 'tools/say/do-work'), { recursive: true });
   writeFileSync(join(source, CHECK), `import { hello } from ${JSON.stringify('greet')};\nexport const said = hello();\n`);
   writeFileSync(join(source, RUN), GUARDED);
@@ -127,6 +136,10 @@ test('each move keeps a read-only folder for the engine, then trades the place f
     assert.equal(git(place, 'rev-parse', 'HEAD'), one);
     // A main-guarded program run through the place path runs.
     assert.equal(spawnSync('node', [join(place, RUN)], { encoding: 'utf8' }).stdout, 'run: hello\n');
+    for (const folder of [place, tree(one)]) {
+      assert.equal(readFileSync(join(folder, 'tools/say/show/built/open.mjs'), 'utf8'), 'export default true;');
+      assert.equal(lstatSync(join(folder, 'tools/say/show/built/open.mjs')).mode & 0o222, 0);
+    }
     assert.equal(first.modules.made, true);
     assert.equal(readlinkSync(join(place, 'node_modules')), join(first.modules.home, 'node_modules'), 'one install for both checkouts');
     assert.equal(readlinkSync(join(tree(one), 'node_modules')), join(first.modules.home, 'node_modules'));
