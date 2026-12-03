@@ -1,8 +1,8 @@
-// Run by the existing Node executable with its public --experimental-sqlite flag (available since Node22.6).
+// Run in the command's own process when its node has SQLite without a flag (`sqliteHere`, Node 22.13 and later), else by the
+// existing Node executable with its public --experimental-sqlite flag (available since Node22.6).
 // JSON is the only state truth. SQLite holds no application rows: BEGIN IMMEDIATE supplies process-lifetime exclusion
 // for one exact-byte compare-and-replace, released by COMMIT/close/crash. Never rename/remove its coordination inode.
 // Request bytes arrive only on stdin. Errors never print input, state, filenames, SQLite messages or credentials.
-import { DatabaseSync } from 'node:sqlite';
 import { constants, openSync, closeSync, fstatSync, lstatSync, fchmodSync, ftruncateSync, fsyncSync, readFileSync,
   writeFileSync, renameSync, rmSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
@@ -22,6 +22,21 @@ const decode = (text, most) => {
   return bytes;
 };
 
+let sqlite;
+/** node:sqlite when this node has it without a flag, else null; read once. Its one ExperimentalWarning is not said: a command's
+ *  standard error is for what the person needs, and the state it keeps is no experiment of theirs. */
+export function sqliteHere() {
+  if (sqlite !== undefined) return sqlite;
+  const said = process.emitWarning;
+  process.emitWarning = function (warning, ...rest) {
+    const type = typeof rest[0] === 'string' ? rest[0] : rest[0]?.type;
+    if (type === 'ExperimentalWarning' && /SQLite/.test(String(warning?.message ?? warning))) return;
+    return said.call(this, warning, ...rest);
+  };
+  try { sqlite = process.getBuiltinModule('node:sqlite') ?? null; } catch { sqlite = null; } finally { process.emitWarning = said; }
+  return sqlite;
+}
+
 /** Seams are synchronous test observations at real lock/publication boundaries, never input-controlled commands. */
 export function exchangeLocalState(request, { afterLock = () => {}, beforePublish = () => {}, afterPublish = () => {} } = {}) {
   const { file, expected, replacement, max_bytes, writer_wait_ms } = request ?? {};
@@ -36,6 +51,7 @@ export function exchangeLocalState(request, { afterLock = () => {}, beforePublis
     if (!named.isFile() || named.dev !== opened.dev || named.ino !== opened.ino) refuse('invalid-file');
     fchmodSync(fd, 0o600);
     // busy_timeout exists in the initial Node22.6 API as SQL, unlike later DatabaseSync constructor options.
+    const { DatabaseSync } = sqliteHere() ?? refuse('transaction-failed');
     db = new DatabaseSync(lock);
     db.exec(`PRAGMA busy_timeout=${writer_wait_ms}; BEGIN IMMEDIATE`);
     acquired = true;

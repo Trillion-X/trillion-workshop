@@ -50,6 +50,7 @@ import { settledWrite } from './settled-write.mjs';
 import { KeepRefused, keepResult, readResult } from './keep-result.mjs';
 import { localDoorAddress } from './local-door.mjs';
 import { keptFetch, startKeeper } from './keep-the-connection.mjs';
+import { exchangeLocalState, sqliteHere } from './local-state-transaction.mjs';
 import settings from './command.json' with { type: 'json' };
 import taskRules from './packs/tools/plan-tasks-and-todo-lists/task-moves.json' with { type: 'json' };
 import { declaredStates, readFor, runTaskMove, statesFrom, stateOfWord, tasksIn, wordsOfStates } from './packs/tools/plan-tasks-and-todo-lists/run-a-task-move.mjs';
@@ -74,7 +75,40 @@ export const computerOf = (name = hostname()) => name.split('.')[0].toLowerCase(
 /** A chat session's id as it reads in an agent id: its last letters and digits (the random end of a UUID v4 or v7). */
 export const sessionOf = (value, rules = settings) => String(value).toLowerCase().replace(/[^a-z0-9]+/g, '').slice(-rules.agent_id.session_chars);
 
-const run = (command, args, options = {}) => spawnSync(command, args, { encoding: 'utf8', timeout: 10_000, ...options });
+// The answers a program that only reads gave when asked ahead (`readAhead`), each kept for the one read it was asked for. Every
+// start of a program costs whole seconds on a loaded Mac (Dec 2 2026, load 52: /bin/echo 0.39 s, /usr/bin/security 0.3-1.0 s),
+// so a command asks its Keychain item and the computer's name at once, together and without blocking, and the read that
+// needs each takes it from here. A later read of the same item asks again (a sign-in renewed under its lock reads the
+// Keychain afresh), and a program that changes the Keychain forgets every answer asked ahead.
+const askedAhead = new Map();
+const askedKey = (command, args) => JSON.stringify([command, args]);
+const run = (command, args, options = {}) => {
+  const key = askedKey(command, args);
+  const ahead = askedAhead.get(key);
+  if (ahead !== undefined) { askedAhead.delete(key); return ahead; }
+  if (command === '/usr/bin/security') askedAhead.clear();
+  return spawnSync(command, args, { encoding: 'utf8', timeout: 10_000, ...options });
+};
+
+/** Asks each of `reads` ([program, args], programs that only read and print what they read) at once, without blocking, and keeps
+ *  each answer for `run`'s next read of it ({ status, stdout } as spawnSync gives it). `then(answer)` of a read may name the
+ *  read that comes after it (the key, asked only when no sign-in was kept). Nothing asked is ever an argument holding a value. */
+export function readAhead(reads) {
+  const ask = ([command, args, then]) => new Promise(done => {
+    const out = [];
+    let child;
+    try { child = spawn(command, args, { stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000 }); } catch { done(); return; }
+    child.stdout.on('data', chunk => out.push(chunk));
+    child.on('error', () => done());
+    child.on('close', status => {
+      const answer = { status, stdout: Buffer.concat(out).toString('utf8') };
+      askedAhead.set(askedKey(command, args), answer);
+      const next = then?.(answer);
+      done(next ? ask(next) : undefined);
+    });
+  });
+  return Promise.all(reads.filter(Boolean).map(ask));
+}
 
 /** The name the person gave this computer, as people read it: the system's own computer name (command.json
  *  `computer_name.programs`, per platform) with the copy counter the system adds to a duplicate ("MacBook Pro (3)")
@@ -464,11 +498,14 @@ export function keyStore({ rules = settings, home = homedir(), platform = proces
   const file = account === null ? expand(rules.key_file, home) : `${expand(rules.key_file, home)}.${account}`;
   const holder = account === null ? rules.keychain_account : `${rules.keychain_account}:${account}`;
   const keychain = platform === 'darwin';
+  const asks = ['/usr/bin/security', ['find-generic-password', ...(account === null ? [] : ['-a', holder]), '-s', rules.keychain_item, '-w']];
   return {
     where: keychain ? `the Keychain item ${rules.keychain_item}${account === null ? '' : ` for ${account}`}` : file,
+    // The program `read` asks (`readAhead`), or null when the key is a file.
+    reads: keychain ? asks : null,
     read() {
       if (keychain) {
-        const answer = exec('/usr/bin/security', ['find-generic-password', ...(account === null ? [] : ['-a', holder]), '-s', rules.keychain_item, '-w'], { stdio: ['ignore', 'pipe', 'ignore'] });
+        const answer = exec(...asks, { stdio: ['ignore', 'pipe', 'ignore'] });
         const key = answer.status === 0 ? String(answer.stdout).trim() : '';
         return bearerOf(key, rules);
       }
@@ -506,11 +543,14 @@ export function grantStore({ rules = settings, home = homedir(), platform = proc
   const decode = text => {
     try { const grant = JSON.parse(Buffer.from(String(text).trim(), 'base64url').toString('utf8')); return object(grant) && typeof grant.access_token === 'string' ? grant : null; } catch { return null; }
   };
+  const asks = ['/usr/bin/security', ['find-generic-password', '-a', rules.keychain_account, '-s', rules.grant.keychain_item, '-w']];
   return {
     where: keychain ? `the Keychain item ${rules.grant.keychain_item}` : file,
+    // The program `read` asks (`readAhead`), or null when the sign-in is a file.
+    reads: keychain ? asks : null,
     read() {
       if (keychain) {
-        const answer = exec('/usr/bin/security', ['find-generic-password', '-a', rules.keychain_account, '-s', rules.grant.keychain_item, '-w'], { stdio: ['ignore', 'pipe', 'ignore'] });
+        const answer = exec(...asks, { stdio: ['ignore', 'pipe', 'ignore'] });
         return answer.status === 0 ? decode(answer.stdout) : null;
       }
       try { return decode(readFileSync(file, 'utf8')); } catch { return null; }
@@ -887,7 +927,8 @@ export async function carryThisComputer(context, { rules = settings, home = home
   if (!key) { key = carrier.makeKey(way, { state }); keys.write(key); }
   // The carrier runs this very program as it was invoked: the command learns its name, and so its sign-in, from the file
   // it runs as, so the program file under another name (command.mjs) would be signed in to nobody.
-  const self = program ?? [process.execPath, process.argv[1] ? resolvePath(process.argv[1]) : fileURLToPath(import.meta.url)];
+  // Under the app's own node when there is one, as it ran when this program always started again under it.
+  const self = program ?? [appNodeToRunUnder({ rules }) ?? process.execPath, process.argv[1] ? resolvePath(process.argv[1]) : fileURLToPath(import.meta.url)];
   const { announce } = rules.carry;
   return carrier.installCarrier({
     label: rules.carry.label, way, relay_host: { id: 'site', hostname: new URL(site).hostname },
@@ -906,21 +947,54 @@ async function carriedWords(context) {
 /** Asks this computer's engine to hold the person the pass or key names: `POST /persons/add` on the engine's own unix socket,
  *  which it serves only to the same user on this computer, as this login is. Answers { person, added }; null when this computer
  *  has no engine socket; a CommandError saying why when the engine refused or does not answer. */
-export async function addPersonHere({ socket, bearer, rules = settings }) {
+export async function addPersonHere({ socket, bearer, rules = settings, runtime = appNodeToRunUnder({ rules }) }) {
   if (!socket) return null;
-  const reply = await new Promise((resolve, reject) => {
-    const request = httpRequest({ socketPath: socket, path: '/persons/add', method: 'POST', headers: { authorization: `Bearer ${bearer}`, host: 'localhost' } }, response => {
+  // The engine admits on its socket only code the Mac app signed (agent_peer_requirement): this one request is made by the app's
+  // own node when this program runs under another (`runtime`), so no other command starts node twice.
+  const reply = await (runtime === null ? postOnSocket({ socket, path: '/persons/add', bearer }) : postUnder(runtime, { socket, path: '/persons/add', bearer })).catch(error => { throw new CommandError(rules.words.not_running, { status: 4, detail: fill(rules.words.details.not_running_engine, { url: socket, why: error.code ?? error.message }) }); });
+  let answer = {};
+  try { answer = JSON.parse(reply.text); } catch { /* no JSON body */ }
+  if (reply.status < 200 || reply.status > 299) throw Object.assign(new CommandError(reply.status === 401 ? rules.words.refused : rules.words.not_taken_in, { status: reply.status === 401 ? 3 : 4, detail: fill(rules.words.details.not_taken_in, { url: socket, status: reply.status, why: answer.error ?? 'refused' }) }), { notTaken: true, why: typeof answer.why === 'string' ? answer.why : null });
+  return answer;
+}
+
+/** One POST with a bearer on a unix socket: { status, text }. */
+function postOnSocket({ socket, path, bearer }) {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest({ socketPath: socket, path, method: 'POST', headers: { authorization: `Bearer ${bearer}`, host: 'localhost' } }, response => {
       const chunks = [];
       response.on('data', chunk => chunks.push(chunk));
       response.on('end', () => resolve({ status: response.statusCode, text: Buffer.concat(chunks).toString('utf8') }));
     });
     request.on('error', reject);
     request.end();
-  }).catch(error => { throw new CommandError(rules.words.not_running, { status: 4, detail: fill(rules.words.details.not_running_engine, { url: socket, why: error.code ?? error.message }) }); });
-  let answer = {};
-  try { answer = JSON.parse(reply.text); } catch { /* no JSON body */ }
-  if (reply.status < 200 || reply.status > 299) throw Object.assign(new CommandError(reply.status === 401 ? rules.words.refused : rules.words.not_taken_in, { status: reply.status === 401 ? 3 : 4, detail: fill(rules.words.details.not_taken_in, { url: socket, status: reply.status, why: answer.error ?? 'refused' }) }), { notTaken: true, why: typeof answer.why === 'string' ? answer.why : null });
-  return answer;
+  });
+}
+
+/** `postOnSocket` made by the node `runtime`: the request (with its bearer) goes on that node's standard input, never in its
+ *  arguments, and its answer comes back on its standard output. */
+function postUnder(runtime, request) {
+  const program = `const input = []; for await (const chunk of process.stdin) input.push(chunk);
+const { socket, path, bearer } = JSON.parse(Buffer.concat(input).toString('utf8'));
+const { request } = await import('node:http');
+const ask = request({ socketPath: socket, path, method: 'POST', headers: { authorization: 'Bearer ' + bearer, host: 'localhost' } }, response => {
+  const chunks = []; response.on('data', chunk => chunks.push(chunk));
+  response.on('end', () => process.stdout.write(JSON.stringify({ status: response.statusCode, text: Buffer.concat(chunks).toString('utf8') })));
+});
+ask.on('error', error => process.stdout.write(JSON.stringify({ error: error.code ?? error.message }))); ask.end();`;
+  return new Promise((resolve, reject) => {
+    const child = spawn(runtime, ['--input-type=module', '-e', program], { stdio: ['pipe', 'pipe', 'ignore'], timeout: 30_000 });
+    const out = [];
+    child.stdout.on('data', chunk => out.push(chunk));
+    child.on('error', reject);
+    child.on('close', () => {
+      let answer;
+      try { answer = JSON.parse(Buffer.concat(out).toString('utf8')); } catch { reject(Object.assign(new Error('no answer'), { code: 'no answer from the app node' })); return; }
+      if (answer.error) reject(Object.assign(new Error(answer.error), { code: answer.error }));
+      else resolve(answer);
+    });
+    child.stdin.end(JSON.stringify(request));
+  });
 }
 
 // ── The MCP road ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1377,7 +1451,8 @@ export function stateOf({ rules = settings, home = homedir() } = {}) {
   const fail = (name, why) => new CommandError(`Local command state ${name} ${why}; read it again before retrying.`, { status: 4 });
   const policy = rules.local_state;
   if (!policy || !['max_bytes', 'writer_wait_ms', 'helper_timeout_ms', 'cas_attempts'].every(key => Number.isSafeInteger(policy[key]) && policy[key] > 0)
-      || policy.writer_wait_ms > 2_147_483_647 || policy.helper_timeout_ms <= policy.writer_wait_ms)
+      || policy.writer_wait_ms > 2_147_483_647 || policy.helper_timeout_ms <= policy.writer_wait_ms
+      || (policy.in_process !== undefined && typeof policy.in_process !== 'boolean'))
     throw fail('policy', 'has invalid byte/wait/helper/retry settings');
   const prepare = () => {
     mkdirSync(folder, { recursive: true, mode: 0o700 });
@@ -1408,14 +1483,23 @@ export function stateOf({ rules = settings, home = homedir() } = {}) {
       if (after !== null && after.length > policy.max_bytes) throw fail(name, 'exceeds its byte bound');
       const request = { file: path(name), expected: found.bytes?.toString('base64') ?? null,
         replacement: after?.toString('base64') ?? null, max_bytes: policy.max_bytes, writer_wait_ms: policy.writer_wait_ms };
-      const result = spawnSync(process.execPath, ['--experimental-sqlite', join(HERE, 'local-state-transaction.mjs')], {
-        input: JSON.stringify(request), encoding: 'utf8', timeout: policy.helper_timeout_ms, maxBuffer: 4096,
-      });
-      // The helper may have published before its reply was lost/killed. Refuse without reminting/replaying here;
-      // the next command rereads the canonical JSON. Never include helper stderr or state in the refusal.
-      let answer;
-      try { answer = JSON.parse(result.stdout); } catch { throw fail(name, 'has an unknown helper outcome'); }
-      if (result.error || result.status !== 0 || answer.ok !== true)
+      // In this process when its node has SQLite without a flag (Node 22.13 and later): starting a helper node cost whole
+      // seconds a change on a loaded Mac (Dec 2 2026). An older node starts the helper with --experimental-sqlite.
+      let answer, failed = false;
+      if (policy.in_process !== false && sqliteHere()) {
+        try { answer = { ok: true, ...exchangeLocalState(request) }; } catch (error) {
+          answer = { ok: false, code: error.stateCode ?? (error.errcode === 5 || error.code === 'SQLITE_BUSY' ? 'busy' : 'transaction-failed') };
+        }
+      } else {
+        const result = spawnSync(process.execPath, ['--experimental-sqlite', join(HERE, 'local-state-transaction.mjs')], {
+          input: JSON.stringify(request), encoding: 'utf8', timeout: policy.helper_timeout_ms, maxBuffer: 4096,
+        });
+        // The helper may have published before its reply was lost/killed. Refuse without reminting/replaying here;
+        // the next command rereads the canonical JSON. Never include helper stderr or state in the refusal.
+        try { answer = JSON.parse(result.stdout); } catch { throw fail(name, 'has an unknown helper outcome'); }
+        failed = Boolean(result.error) || result.status !== 0;
+      }
+      if (failed || answer.ok !== true)
         throw fail(name, answer.code === 'busy' ? 'is busy; its active writer was not replaced' : 'could not complete its state transaction');
       if (answer.exchanged === true) return proposal.answer;
       if (answer.exchanged !== false) throw fail(name, 'has an unknown helper outcome');
@@ -2289,8 +2373,23 @@ export async function main(argv, seams = {}) {
   const flags = parsed.flags;
   const env = seams.env ?? process.env;
   const asked = (flags.origin ?? env[settings.env.origin])?.replace(/\/$/, '') || null;
+  // Help reads nothing of this computer, so it is answered before anything is asked of it.
+  if (command === 'help' || flags.help) return fill(helpText(), settings.site ? { ...settings.site, CLI: settings.site.cli.toUpperCase().replace(/-/g, '_') } : {});
+  if (!COMMAND_WORDS.has(command)) throw new CommandError(`Unknown command ${command}. Run ${cliName()} help.`, { status: 2 });
+  const store = seams.store ?? keyStore(), grants = seams.grants ?? grantStore();
+  // What a command reads of this computer is asked at once, together and without blocking (`readAhead`): the computer's name, the
+  // sign-in kept, and the key only when no sign-in is (credentialFor's order).
+  {
+    const named = seams.computerName === undefined ? settings.computer_name.programs[process.platform] : undefined;
+    const key = env[settings.env.key] ? null : store.reads;
+    await readAhead([
+      named && [named[0], named.slice(1)],
+      !env[settings.env.key] && grants.reads && [...grants.reads, found => (found.status === 0 ? null : key)],
+      !env[settings.env.key] && !grants.reads && key,
+    ]);
+  }
   const context = { asked, declared: env[settings.env.origin]?.replace(/\/$/, '') || null, flags, env, rest: parsed.rest, transcriptHome: seams.transcriptHome, fetchImpl: seams.fetchImpl ?? (seams.state ? fetch : keptConnection()), wait: seams.wait ?? pause,
-    store: seams.store ?? keyStore(), grants: seams.grants ?? grantStore(), state: seams.state ?? stateOf(), open: seams.open ?? null,
+    store, grants, state: seams.state ?? stateOf(), open: seams.open ?? null,
     localMcp: seams.localDoor ?? (() => findLocalDoor()), agentSocket: seams.agentSocket ?? (() => findAgentSocket()),
     uploadDoor: seams.uploadDoor ?? (seams.state ? () => null : door => uploadDoorHere(door)),
     me: agentOf({ as: flags.as ?? null, env, computerName: seams.computerName ?? computerNameOf(), ...(seams.model !== undefined ? { model: seams.model } : {}) }),
@@ -2299,8 +2398,6 @@ export async function main(argv, seams = {}) {
   context.carry = seams.carry ?? (seams.state ? null : () => carryThisComputer(context));
   const print = (name, answer) => (flags.json ? JSON.stringify(answer, null, 2) : render(name, answer));
   const engine = settings.engine;
-  if (command === 'help' || flags.help) return fill(helpText(), settings.site ? { ...settings.site, CLI: settings.site.cli.toUpperCase().replace(/-/g, '_') } : {});
-  if (!COMMAND_WORDS.has(command)) throw new CommandError(`Unknown command ${command}. Run ${cliName()} help.`, { status: 2 });
   if (command === 'sign-in') return login(context, { again: flags.again === true });
   if (command === 'sign-out') return logout(context);
   if (command === 'make-this-computer-reachable-from-anywhere') return carriedWords(context);
@@ -2519,12 +2616,9 @@ if (startedAsProgram) {
   // The site this command speaks for, first: its folders, its app and what it follows are the site's.
   const site = siteOf();
   speakFor(site);
-  // The engine on this computer admits only code the Mac app signed, so a shell's own node runs this program again under the app's.
-  const appNode = appNodeToRunUnder();
-  if (appNode !== null) {
-    const again = spawnSync(appNode, process.argv.slice(1), { stdio: 'inherit', env: { ...process.env, [settings.env.rerun]: '1' } });
-    process.exit(again.status ?? 1);
-  }
+  // One node runs the command: the one it was started with. The engine admits only code the Mac app signed on its own socket, and
+  // the one request made there (`addPersonHere`) is made by the app's node; every other call goes to the door with its pass.
+  // Running the whole program again under the app's node doubled every command's start (Dec 2 2026, load 52: --help 4.9-6.2 s).
   // The installed copy runs the Workshop's copy when there is one; a copy that cannot be loaded leaves this one to run.
   let run = { main, CommandError };
   const followed = workshopProgram();

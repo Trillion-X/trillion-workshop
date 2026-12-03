@@ -262,14 +262,15 @@ test('helper compares exact JSON bytes, rejects stale basis, and has bounded coo
 
 test('nondefault CAS retry bound refuses repeated changes without losing peer writes', async () => {
   const dir = home(); mkdirSync(folder(dir), { recursive: true }); writeFileSync(file(dir), '{"retained":123}');
-  const child = await launch(dir, 'forced-conflicts', '', { cas_attempts: 2 }); child.go(); const result = await child.ended;
+  const child = await launch(dir, 'forced-conflicts', '', { cas_attempts: 2, in_process: false }); child.go(); const result = await child.ended;
   assert.equal(result.code, 0, result.stderr); const answer = JSON.parse(result.stdout);
   assert.equal(answer.conflicts, 2); assert.match(answer.words, /changed too often/);
   assert.deepEqual(json(file(dir)), { retained: 123, 'peer-1': 1, 'peer-2': 2 });
 });
 
 for (const mode of ['lost-reply', 'failed-provider']) test(`${mode}: no private data is exposed; an unknown publication is read back on retry`, async () => {
-  const dir = home(), child = await launch(dir, mode); child.go(); const r = await child.ended; assert.equal(r.code, 0, r.stderr);
+  // The child's transport is what these exercise: a reply lost or a provider failed (local_state.in_process false).
+  const dir = home(), child = await launch(dir, mode, '', { in_process: false }); child.go(); const r = await child.ended; assert.equal(r.code, 0, r.stderr);
   const answer = JSON.parse(r.stdout); assert.equal(answer.refused, true); assert.equal(answer.status, 4); assert.doesNotMatch(answer.words, /PRIVATE/);
   if (mode === 'lost-reply') {
     assert.deepEqual(stateOf({ home: dir }).connection(), { fake: 'PRIVATE-STATE' });
