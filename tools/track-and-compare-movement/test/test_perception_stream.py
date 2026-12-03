@@ -7,6 +7,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -14,7 +15,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "do-work/process-scripts/perception"))
 from pose_estimate_onnx import _iter_frames, _probe_video
-from window_frames import read_frames, stream_video_info
+from window_frames import StreamLimits, read_frames, stream_video_info
 
 
 @contextlib.contextmanager
@@ -56,6 +57,10 @@ def serve_video(source, *, break_at=None):
 
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg and ffprobe required")
 class PerceptionStreamTest(unittest.TestCase):
+    limits = StreamLimits(
+        max_width=128, max_height=96, max_fps=24, max_seconds=2, max_frames=48, probe_timeout_seconds=5,
+    )
+
     @classmethod
     def setUpClass(cls):
         workspace = tempfile.TemporaryDirectory()
@@ -92,6 +97,34 @@ class PerceptionStreamTest(unittest.TestCase):
                     decoded.append(index)
             self.assertGreater(len(decoded), 0)
             self.assertLess(len(decoded), 48)
+
+    def test_bounded_stream_accepts_the_limit_and_rejects_excess_metadata(self):
+        with serve_video(self.video) as url:
+            self.assertEqual(stream_video_info(url, self.limits), (128, 96, 24.0, 48))
+            variations = [
+                {"max_width": 127}, {"max_height": 95}, {"max_fps": 23.99},
+                {"max_seconds": 1.99}, {"max_frames": 47},
+            ]
+            for override in variations:
+                with self.subTest(override=override):
+                    with self.assertRaisesRegex(RuntimeError, "exceeds the configured video limits"):
+                        stream_video_info(url, replace(self.limits, **override))
+            frames = _iter_frames("ffmpeg", url, 128, 96, streamed=True, limits=self.limits)
+            self.assertEqual(sum(1 for _ in frames), 48)
+
+    def test_bounded_stream_refuses_a_local_path_or_remote_url(self):
+        for source in (str(self.video), "https://example.com/clip.mp4"):
+            with self.subTest(source=source):
+                with self.assertRaisesRegex(RuntimeError, "failed to read valid video metadata"):
+                    stream_video_info(source, self.limits)
+
+    def test_decode_frame_limit_still_applies_when_the_probe_is_wrong(self):
+        with serve_video(self.video) as url:
+            frames = _iter_frames("ffmpeg", url, 128, 96, streamed=True, expected_frames=1,
+                                  limits=replace(self.limits, max_frames=3))
+            self.assertEqual([next(frames)[0] for _ in range(3)], [0, 1, 2])
+            with self.assertRaisesRegex(RuntimeError, "exceeds the configured frame limit"):
+                next(frames)
 
 
 if __name__ == "__main__":

@@ -44,7 +44,7 @@ from pose_schema import COCO as COCO17, canonicalize_pose_track          # SSOT 
 import pose_onnx
 
 from model_location import model_path               # where the models are found at run time (never a tracked link)
-from window_frames import stream_video_info
+from window_frames import StreamLimits, stream_video_info
 
 DEFAULT_ONNX_CHECKPOINT = model_path("yolo11n-pose.onnx")
 
@@ -68,17 +68,20 @@ def _probe_video(ffmpeg: str, video: str):
 
 
 def _iter_frames(ffmpeg: str, video: str, w: int, h: int, *, streamed=False,
-                 max_frames=0, expected_frames=0):
+                 max_frames=0, expected_frames=0, limits: StreamLimits | None = None):
     """Yield (i, HxWx3 uint8 RGB) by piping the mounted ffmpeg as raw rgb24. No cv2."""
     frame_bytes = w * h * 3
     argv = [ffmpeg, "-hide_banner", "-loglevel", "error"]
     if streamed:
         argv += ["-xerror"]
+    if limits:
+        argv += [*limits.input_args(video), "-max_pixels", str(limits.decoder_max_pixels())]
     argv += ["-i", video]
     if streamed:
         argv += ["-map", "0:v:0", "-fps_mode", "passthrough"]
-    if max_frames:
-        argv += ["-frames:v", str(max_frames)]
+    decode_frames = max_frames or (limits.max_frames + 1 if limits else 0)
+    if decode_frames:
+        argv += ["-frames:v", str(decode_frames)]
     argv += ["-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
     # A long broken read can fill a stderr pipe before the picture pipe is drained.
     with tempfile.TemporaryFile() as errors:
@@ -91,6 +94,8 @@ def _iter_frames(ffmpeg: str, video: str, w: int, h: int, *, streamed=False,
                 if len(buf) < frame_bytes:
                     finished = True
                     break
+                if limits and i == limits.max_frames:
+                    raise RuntimeError("stream exceeds the configured frame limit")
                 yield i, np.frombuffer(buf, np.uint8).reshape(h, w, 3)
                 i += 1
         finally:
@@ -213,6 +218,7 @@ def main() -> int:
     ap.add_argument("--video", required=True)
     ap.add_argument("--media-url", help="stream used to decode the recording named by --video")
     ap.add_argument("--source-identity", help="content identity of the stream. Retained separately from local-file MD5")
+    ap.add_argument("--stream-limits", help="owner-supplied StreamLimits JSON for untrusted media")
     ap.add_argument("--out", required=True)
     ap.add_argument("--checkpoint", default=DEFAULT_ONNX_CHECKPOINT)
     ap.add_argument("--ffmpeg", default="ffmpeg")          # on Fly: the mounted static binary's path
@@ -225,6 +231,16 @@ def main() -> int:
         ap.error("--media-url and --source-identity must be supplied together")
     if a.max_frames < 0:
         ap.error("--max-frames cannot be negative")
+    limits = None
+    if a.stream_limits:
+        if not a.media_url:
+            ap.error("--stream-limits requires a Files stream")
+        try:
+            limits = StreamLimits(**json.loads(a.stream_limits))
+        except (TypeError, ValueError) as error:
+            ap.error(f"invalid stream limits: {error}")
+        if a.max_frames > limits.max_frames:
+            ap.error("--max-frames cannot exceed the stream frame limit")
 
     import onnxruntime as ort
     engine = {"name": "yolo11-pose-onnx", "checkpoint": a.checkpoint,
@@ -238,7 +254,7 @@ def main() -> int:
         source_record = {"source_fingerprint": fingerprint(a.video), "content_md5": full_content_md5(a.video)}
 
     # cache: reuse ONLY a pose of the SAME video CONTENT by the SAME checkpoint (iter117 discipline)
-    if not a.no_cache and os.path.exists(a.out):
+    if not limits and not a.no_cache and os.path.exists(a.out):
         try:
             prev = json.loads(Path(a.out).read_text())
             if a.media_url:
@@ -259,7 +275,7 @@ def main() -> int:
 
     expected_frames = 0
     if a.media_url:
-        w, h, fps, expected_frames = stream_video_info(source)
+        w, h, fps, expected_frames = stream_video_info(source, limits)
         if expected_frames and a.max_frames:
             expected_frames = min(expected_frames, a.max_frames)
     else:
@@ -273,7 +289,7 @@ def main() -> int:
     persons: dict[int, dict] = {}
     t0 = time.time(); nframes = 0
     for i, frame in _ahead(_iter_frames(a.ffmpeg, source, w, h, streamed=bool(a.media_url),
-                                        max_frames=a.max_frames, expected_frames=expected_frames)):
+                                        max_frames=a.max_frames, expected_frames=expected_frames, limits=limits)):
         dets = pose_onnx.infer(frame, sess, conf_thr=a.conf, iou_thr=a.iou)  # conf-desc order
         ids = tracker.update([d["box"] for d in dets])
         t = i / fps

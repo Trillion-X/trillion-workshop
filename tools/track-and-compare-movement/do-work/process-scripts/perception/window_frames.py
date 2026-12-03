@@ -13,9 +13,12 @@ properties does not grow (measured), and caching reads it once per clip rather t
 """
 from __future__ import annotations
 import json
+import math
 import subprocess
+from dataclasses import dataclass
 from functools import lru_cache
 from fractions import Fraction
+from urllib.parse import urlsplit
 
 import numpy as np
 
@@ -30,24 +33,73 @@ def clip_props(video: str) -> tuple[float, int]:
     return fps, tot
 
 
-@lru_cache(maxsize=8)
-def _video_info(video: str):
-    ran = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                          "stream=width,height,avg_frame_rate,r_frame_rate,nb_frames:stream_side_data=rotation",
-                          "-of", "json", video],
-                         capture_output=True, text=True, check=True)
-    stream = json.loads(ran.stdout)["streams"][0]
+@dataclass(frozen=True)
+class StreamLimits:
+    """Owner-supplied bounds for untrusted video behind the local Files range server."""
+
+    max_width: int
+    max_height: int
+    max_fps: float
+    max_seconds: float
+    max_frames: int
+    probe_timeout_seconds: float
+
+    def __post_init__(self):
+        for field in (self.max_width, self.max_height, self.max_frames):
+            if type(field) is not int or field <= 0:
+                raise ValueError("stream width, height and frame limits must be positive integers")
+        for field in (self.max_fps, self.max_seconds, self.probe_timeout_seconds):
+            if type(field) not in (int, float) or not math.isfinite(field) or field <= 0:
+                raise ValueError("stream FPS, duration and probe timeout limits must be finite and positive")
+
+    def input_args(self, video: str) -> list[str]:
+        address = urlsplit(video)
+        if (address.scheme != "http" or address.hostname != "127.0.0.1" or not address.port
+                or address.username is not None or address.password is not None or address.fragment):
+            raise ValueError("bounded media requires a local Files range address")
+        # Disallow file, concat and other external-input protocols. Do not follow
+        # MP4 data references to other resources.
+        return ["-protocol_whitelist", "http,tcp", "-format_whitelist", "mov", "-enable_drefs", "0"]
+
+    def decoder_max_pixels(self) -> int:
+        # Video decoders may allocate whole 64-pixel blocks at the picture edges.
+        block = 64
+        coded_width = (self.max_width + block - 1) // block * block
+        coded_height = (self.max_height + block - 1) // block * block
+        return coded_width * coded_height
+
+
+def _probe_stream(video: str, limits: StreamLimits | None = None):
+    input_args = limits.input_args(video) if limits else []
+    fields = "stream=width,height,avg_frame_rate,r_frame_rate,nb_frames:stream_side_data=rotation"
+    if limits:
+        fields += ":format=duration"
+    ran = subprocess.run(["ffprobe", "-v", "error", *input_args, "-select_streams", "v:0", "-show_entries",
+                          fields, "-of", "json", video],
+                         capture_output=True, text=True, check=True,
+                         timeout=limits.probe_timeout_seconds if limits else None)
+    parsed = json.loads(ran.stdout)
+    stream = parsed["streams"][0]
     width, height = int(stream["width"]), int(stream["height"])
     turns = [abs(int(float(side.get("rotation", 0)))) % 180 for side in stream.get("side_data_list", [])]
     if any(turn == 90 for turn in turns):
         width, height = height, width
+    return width, height, stream, parsed.get("format", {})
+
+
+@lru_cache(maxsize=8)
+def _video_info(video: str):
+    width, height, stream, _ = _probe_stream(video)
     return width, height, stream
 
 
-def stream_video_info(video: str) -> tuple[int, int, float, int]:
+def stream_video_info(video: str, limits: StreamLimits | None = None) -> tuple[int, int, float, int]:
     """Read the video header without hashing or copying the source. A missing frame count is allowed."""
     try:
-        width, height, stream = _video_info(video)
+        if limits:
+            width, height, stream, container = _probe_stream(video, limits)
+        else:
+            width, height, stream = _video_info(video)
         rate = stream.get("avg_frame_rate") or "0/0"
         if rate == "0/0":
             rate = stream["r_frame_rate"]
@@ -55,9 +107,17 @@ def stream_video_info(video: str) -> tuple[int, int, float, int]:
         if width <= 0 or height <= 0 or fps <= 0:
             raise ValueError("invalid stream geometry")
         count = stream.get("nb_frames") or ""
-        return width, height, fps, int(count) if str(count).isdigit() else 0
-    except (OSError, subprocess.CalledProcessError, KeyError, IndexError, ValueError, ZeroDivisionError):
+        count = int(count) if str(count).isdigit() else 0
+        if limits:
+            duration = float(container["duration"])
+            if not math.isfinite(duration) or duration <= 0:
+                raise ValueError("invalid stream duration")
+    except (OSError, subprocess.SubprocessError, KeyError, IndexError, ValueError, ZeroDivisionError):
         raise RuntimeError("stream probe failed to read valid video metadata") from None
+    if limits and (width > limits.max_width or height > limits.max_height or fps > limits.max_fps
+                   or count > limits.max_frames or duration > limits.max_seconds):
+        raise RuntimeError("stream exceeds the configured video limits")
+    return width, height, fps, count
 
 
 def _shape(video: str) -> tuple[int, int]:
