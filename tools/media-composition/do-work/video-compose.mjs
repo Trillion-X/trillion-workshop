@@ -2171,7 +2171,7 @@ if (edl.master_loudnorm_linear === true && typeof edl.master_loudnorm === 'numbe
   ff(['-i', base, ...narInputs, '-filter_complex', filter, '-map', '[a]', '-c:a', 'alac', '-ar', '48000', '-ac', '2', sound], 'sound preflight mix');
   const truePeak = typeof edl.master_true_peak_dbfs === 'number' ? edl.master_true_peak_dbfs : -1.5;
   const done = masterLinear(sound, { lufs: edl.master_loudnorm, truePeak, video: false, tag: '-preflight' });
-  preflight = { seed: done.seed, said: { integrated_lufs: done.masterPeak.integrated_lufs, true_peak_db: done.masterPeak.measured_db, gain_db: done.seed.gain, ceiling_db: done.seed.ceiling, passes: done.masterPeak.corrections.length + 1, took_s: round3((Date.now() - started) / 1000) } };
+  preflight = { sound, seed: done.seed, said: { integrated_lufs: done.masterPeak.integrated_lufs, true_peak_db: done.masterPeak.measured_db, gain_db: done.seed.gain, ceiling_db: done.seed.ceiling, passes: done.masterPeak.corrections.length + 1, took_s: round3((Date.now() - started) / 1000) } };
 }
 for (const segment of edl.spine.segments) {
   const track = segment.track_id != null ? trackById.get(segment.track_id) : undefined;
@@ -2341,6 +2341,20 @@ if (Array.isArray(audio.narration) && audio.narration.length > 0) {
   // Resolve each entry to a real audio file: use its `artifact` if present, else GENERATE it at
   // render time from the `tts_text` descriptor via the DATA-selected engine (tts-narrate producer).
   // This is why the UI can stay pure-DATA: it authors the text, the render makes the voice (L069).
+  if (preflight?.sound) {
+    // The preflight already mixed this narration over silence, and it ran only because the spine's own sound is silent: the
+    // same mix over the spine's sound is the same sound, so it is laid under the picture as it is (padded with silence to the
+    // picture's end) instead of every placement being read and mixed again (Dec 2 2026: the second mix of a 90 s long-form
+    // cut took 96 s and read 167 MB, the same as the preflight's).
+    ff(['-i', mixed, '-i', preflight.sound, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-af', 'apad',
+      ...(edl.master_loudnorm !== undefined && edl.master_loudnorm !== false ? ['-c:a', 'alac', '-ar', '48000', '-ac', '2'] : A), '-shortest', narrated],
+    'narration mix (the preflight\'s)');
+    mixed = narrated;
+  }
+}
+if (!preflight?.sound && Array.isArray(audio.narration) && audio.narration.length > 0) {
+  const nar = audio.narration;
+  const narrated = join(T, 'narrated.mp4');
   const narFiles = narrationFiles(nar);
   const { narInputs, filter } = narrationGraph(nar, narFiles, pictureSeconds(mixed));
   ff(['-i', mixed, ...narInputs, '-filter_complex', filter,
@@ -2471,7 +2485,10 @@ const videoOverlays = (batch.kind === 'video' ? batch.items : [])
   .filter((o) => o && (typeof o.source_ref === 'string' || typeof o.source_path === 'string'));
 if (videoOverlays.length > 0) {
   const vided = join(T, `vided-${batchIndex}.mp4`);
-  const inputs = ['-i', mixed];
+  // The overlay graph over `mixed`, every input read from `shift` seconds on (a chunk of the picture) and every gate moved by it.
+  const overlayGraph = (shift) => {
+  const seekArgs = shift > 0 ? ['-ss', String(round3(shift))] : [];
+  const inputs = [...seekArgs, '-i', mixed];
   const chains = [];
   let cur = '0:v';
   let inIdx = 1; // running input index (a matte adds a second input per overlay, so no i+1)
@@ -2480,7 +2497,7 @@ if (videoOverlays.length > 0) {
     const timedSource = o.in !== undefined || o.out !== undefined;
     if (timedSource && (!Number.isFinite(o.in) || !Number.isFinite(o.out) || o.in < 0 || o.out <= o.in)) throw Error('A video overlay needs valid source in/out points.');
     const trimArgs = timedSource ? ['-ss', String(o.in), '-t', String(o.out - o.in)] : [];
-    inputs.push(...trimArgs, '-i', src);
+    inputs.push(...(timedSource ? trimArgs : seekArgs), '-i', src);
     const srcIdx = inIdx++;
     // ALPHA SOURCE: three ways to make the overlay transparent, all producing the same rgba.
     //  1. a MATTE video (grayscale alpha from segmentation or any producer): alphamerge the matte
@@ -2493,7 +2510,7 @@ if (videoOverlays.length > 0) {
     // A `matte` producer key (e.g. 'person') generates the matte from the source at render time.
     if (!matteSrc && typeof o.matte === 'string' && o.matte.trim()) matteSrc = matteProduce(src, o.matte.trim());
     if (matteSrc) {
-      inputs.push(...trimArgs, '-i', matteSrc);
+      inputs.push(...(timedSource ? trimArgs : seekArgs), '-i', matteSrc);
       const matteIdx = inIdx++;
       chains.push(`[${srcIdx}:v]format=rgba[bsrc${i}]`);
       chains.push(`[${matteIdx}:v]format=gray[bmat${i}]`);
@@ -2524,8 +2541,8 @@ if (videoOverlays.length > 0) {
     if (post.length) { chains.push(`[keyed${i}]${post.join(',')}[vid${i}]`); vidLabel = `vid${i}`; }
     const x = o.x !== undefined && o.x !== null ? String(o.x) : '(W-w)/2';
     const y = o.y !== undefined && o.y !== null ? String(o.y) : '(H-h)/2';
-    const start = Number.isFinite(o.start) ? Math.max(0, o.start) : 0;
-    const end = Number.isFinite(o.end) ? o.end : 1e9;
+    const start = (Number.isFinite(o.start) ? Math.max(0, o.start) : 0) - shift;
+    const end = (Number.isFinite(o.end) ? o.end : 1e9) - shift;
     const out = i === videoOverlays.length - 1 ? '[vov]' : `[vb${i}]`;
     const gate = `enable='between(t\\,${round3(start)}\\,${round3(end)})'`;
     // blend composites the whole frame (timeline-gated: outside the window the base passes through);
@@ -2535,8 +2552,41 @@ if (videoOverlays.length > 0) {
       : `[${cur}][${vidLabel}]overlay=x=${x}:y=${y}:${gate}${out}`);
     cur = `vb${i}`;
   });
+  return { inputs, chains };
+  };
+  // A picture whose overlays are laid over the whole of it at fixed places (no source trim, no fade at a time of its own) is
+  // composited in `overlay_chunks` (DATA, default 4) slices of whole frames at once and the slices joined, the sound mapped whole
+  // from `mixed`: one pass at a time used one encoder (Dec 2 2026: 127 s for the overlay of an 87.5 s long-form cut).
+  const sliceable = videoOverlays.every((o) => o.in === undefined && o.out === undefined && !(o.fade_in > 0) && !(o.fade_out > 0) && !o.matte);
+  const fpsNum = String(FPS).includes('/') ? Number(String(FPS).split('/')[0]) / Number(String(FPS).split('/')[1]) : Number(FPS);
+  const totalFrames = probeFrames(mixed);
+  const wanted = Number.isInteger(edl.overlay_chunks) ? edl.overlay_chunks : 4;
+  const chunks = sliceable && Number.isFinite(totalFrames) ? Math.max(1, Math.min(wanted, Math.floor(totalFrames / (fpsNum * 10)))) : 1;
+  if (chunks > 1) {
+    const per = Math.ceil(totalFrames / chunks);
+    const parts = [];
+    await Promise.all(Array.from({ length: chunks }, (_, k) => new Promise((resolve, reject) => {
+      const first = k * per;
+      const frames = Math.min(per, totalFrames - first);
+      const part = join(T, `vided-${batchIndex}-part${k}.mp4`);
+      parts[k] = part;
+      const { inputs: ins, chains: ch } = overlayGraph(first / fpsNum);
+      const argv = ['-hide_banner', '-loglevel', 'error', '-y', ...DET_FILTER_ARGS, ...withReconnect([...ins, '-filter_complex', ch.join(';'), '-map', '[vov]',
+        '-frames:v', String(frames), '-an', ...V, part])];
+      const child = spawn('ffmpeg', argv, { stdio: ['ignore', 'ignore', 'pipe'] });
+      let err = '';
+      child.stderr.on('data', (d) => { err += d; });
+      child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`[video.compose] ffmpeg failed at video overlays slice ${k}: ${err.slice(-400)}`))));
+    })));
+    const list = join(T, `vided-${batchIndex}-parts.txt`);
+    writeFileSync(list, parts.map((f) => `file '${f}'`).join('\n') + '\n');
+    ff(['-f', 'concat', '-safe', '0', '-i', list, '-i', mixed, '-map', '0:v', '-map', '1:a?', '-c', 'copy', vided], 'video overlays (slices joined)');
+    mixed = vided;
+  } else {
+  const { inputs, chains } = overlayGraph(0);
   ff([...inputs, '-filter_complex', chains.join(';'), '-map', '[vov]', '-map', '0:a?', ...V, '-c:a', 'copy', vided], 'video overlays');
   mixed = vided;
+  }
 }
 }
 
