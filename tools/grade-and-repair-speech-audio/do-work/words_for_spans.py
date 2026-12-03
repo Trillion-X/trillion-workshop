@@ -73,8 +73,9 @@ def hear(identities, words, keep):
     request = {k: v for k, v in b.items() if k != "argv"}
     request.update({"jobs": [{"identity": i, "name": names[i], "owner_db": owners[i]} for i in identities], "keep": keep})
     r = subprocess.run([str(a) for a in b["argv"]], input=json.dumps(request), capture_output=True, text=True)
-    if r.returncode:
-        raise SystemExit(f"the transcription batch failed ({r.returncode}): {(r.stderr or r.stdout).strip()[-600:]}")
+    if r.returncode or not r.stdout.strip():
+        raise SystemExit(f"the transcription batch failed ({r.returncode}, {'no answer' if not r.stdout.strip() else 'exit'}): "
+                         f"{(r.stderr or r.stdout).strip()[-600:]}")
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 

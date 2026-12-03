@@ -3,7 +3,10 @@
 // sound is read from it and not extracted, one known to have no sound is skipped, and a done recording is not done again.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { compactArgs, dayOf, keepStatements, soundThingStatement, transcribeRecordings } from '../batch/transcribe-an-owners-recordings.mjs';
@@ -182,4 +185,16 @@ test('a derived sound is named by its recording\'s own day', () => {
   assert.equal(dayOf('/2026-08-28/C8559.MP4'), '2026-08-28');
   assert.equal(dayOf('/Recordings/a/b.mp4'), null);
   assert.throws(() => soundThingStatement({ identity: ID(1), name: 'A' }, 'bad owner', {}, {}), /plain lower-case name/);
+});
+
+test('run through a linked folder (how a placed tool is named) it still answers as a program', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'transcribe-link-'));
+  try {
+    const tool = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+    symlinkSync(tool, join(tmp, 'tools'));
+    const r = spawnSync(process.execPath, [join(tmp, 'tools', 'audio-transcription', 'batch', 'transcribe-an-owners-recordings.mjs')],
+      { input: JSON.stringify({ cli: 'x', state: join(tmp, 'state'), jobs: [], keep: {} }), encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout.trim()).jobs, 0, 'one answer line, not silence');
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
 });

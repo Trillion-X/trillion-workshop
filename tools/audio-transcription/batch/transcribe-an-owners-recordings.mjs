@@ -29,7 +29,7 @@
 //   KEEP: { entry?: { table, id, label, media, extra }, segment: { table, id, text, start, end, ref?, media?, title?, source?, words?,
 //           unit: 's' | 'ms', fixed?: { column: value } }, replace_where?: { column: value } }
 import { execFile, spawn } from 'node:child_process';
-import { appendFileSync, existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, linkSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -277,7 +277,10 @@ export async function transcribeRecordings(input, deps = {}) {
   return { jobs: jobs.length, before: done.size, ...counts, files_bytes_read: spent.bytes, budget_reached: spent.bytes >= budget, paused: existsSync(`${state}/pause`), embedded, seconds: (Date.now() - t0) / 1000 };
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+// Run as a program whatever path names it: the place is a link to a tree, and a path through a link is not the module's own
+// path, so comparing the two strings left a run through the place silent with exit 0 (Dec 2 2026).
+const isMain = () => { try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } };
+if (process.argv[1] && isMain()) {
   const answer = await transcribeRecordings(JSON.parse(readFileSync(0, 'utf8')));
   process.stdout.write(`${JSON.stringify(answer)}\n`);
   process.exit(0);
