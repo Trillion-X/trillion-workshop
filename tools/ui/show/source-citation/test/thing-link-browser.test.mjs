@@ -39,7 +39,7 @@ test('the cited lesson card holds the diagonal pointer path, dismisses, and open
     bundle: true, write: false, platform: 'browser', jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' },
   });
   const page = '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<style>:root{--motion-base:100ms;--motion-fast:70ms;--ease-enter:ease;--ease-exit:ease;--accent-primary:#12654d;--surface-raised:white}main{margin:60px;height:600px}</style>' +
+    '<style>:root{--motion-base:100ms;--motion-fast:70ms;--ease-enter:ease;--ease-exit:ease;--accent-primary:#12654d;--bg-surface:#ebebeb}main{margin:60px;height:600px}</style>' +
     '<main></main><script src="/bundle.js"></script>';
   const previews = {
     '/courses/serve': { kind: 'program', title: 'Serve Mastery Program', facts: ['12 lessons', '$100 once'], links: [{ label: 'Ball toss', href: '/lessons/toss' }] },
@@ -106,6 +106,7 @@ test('the cited lesson card holds the diagonal pointer path, dismisses, and open
     return panel.getBoundingClientRect().toJSON();
   })()`, 'hover did not open the lesson preview');
   const play = await evaluate(whoseBox('.source-citation__play'));
+  assert.equal(await evaluate('getComputedStyle(document.querySelector("[role=dialog]")).backgroundColor'), 'rgb(235, 235, 235)');
   assert.ok(popup.top > link.bottom, 'the preview must have a gap between the trigger and card');
   for (let step = 1; step <= 10; step++) {
     await move(link.x + (play.x - link.x) * step / 10, link.y + (play.y - link.y) * step / 10);

@@ -137,7 +137,7 @@ export function CitedVideoBody({ answer }: { answer: CitedVideoAnswer }) {
   const locked = !full && (!media || ended);
   return (
     <>
-      {playing && media ? <MediaPlayer answer={answer} onLocked={onLocked} /> : playing && embed ? <Player answer={{ ...answer, embed }} /> : (
+      {playing && media ? <MediaPlayer answer={answer} onLocked={onLocked} /> : playing && embed ? <Player answer={{ ...answer, embed }} /> : answer.still || playable ? (
         <Text as="span" className={`source-citation__still${locked ? ' source-citation__still--locked' : ''}`} data-locked={locked ? 'true' : undefined}>
           {answer.still ? <Text as="img" className="source-citation__thumbnail" src={answer.still} alt="" loading="lazy" /> : null}
           <Text as="span" className="source-citation__time">{clock(answer.start_s)}</Text>
@@ -147,7 +147,7 @@ export function CitedVideoBody({ answer }: { answer: CitedVideoAnswer }) {
             </Button>
           ) : null}
         </Text>
-      )}
+      ) : null}
       {locked ? (
         <Text as="span" className="source-citation__locked" role="status">
           <Text as="strong" className="source-citation__locked-title">{words.locked_title}</Text>
@@ -199,7 +199,7 @@ export function CitedVideo({ passage, answer_path, label, footnote = false, titl
 }
 
 /** The card's look, for any page that draws a CitedVideo (an article, a chat answer). Every colour is the page look's own
- *  variable (--accent-primary, --text-primary, --text-secondary, --surface-raised, --surface-sunken, --surface-overlay,
+ *  variable (--accent-primary, --text-primary, --text-secondary, --bg-surface, --bg-primary,
  *  --border-primary, --elevation-3, --radius-card, --radius-default), every duration and curve the look's motion variables. The
  *  standard Floating UI safe polygon keeps the panel open across the actual gap. The body draws with the look's motion. */
 export const SOURCE_CITATION_CSS = `
@@ -209,31 +209,31 @@ export const SOURCE_CITATION_CSS = `
 .source-citation__trigger--mark { display: inline; height: auto; min-height: 0; padding: 0 .1em; font-size: .8em; color: var(--accent-primary); }
 .source-citation__positioner { z-index: var(--layer-floating-panel, 60); }
 .source-citation__positioner[data-preview-loading] { visibility: hidden; }
-.source-citation__panel { width: min(360px, calc(100vw - 32px)); max-height: min(var(--available-height), calc(100dvh - 32px)); overflow: auto; text-align: left; font-size: .9rem; line-height: 1.45; transform-origin: var(--transform-origin); border-radius: var(--radius-card); animation: source-citation-in var(--motion-base) var(--ease-enter) both; }
+.source-citation__panel { width: min(360px, calc(100vw - 32px)); max-height: min(var(--available-height), calc(100dvh - 32px)); overflow: auto; text-align: left; font-size: .9rem; line-height: 1.45; transform-origin: var(--transform-origin); border-radius: var(--radius-card); background: var(--bg-surface, var(--surface-base)); box-shadow: var(--elevation-3); animation: source-citation-in var(--motion-base) var(--ease-enter) both; }
 .source-citation__panel[data-ending-style] { animation: source-citation-out var(--motion-fast) var(--ease-exit) both; pointer-events: none; }
-.source-citation__card { position: relative; display: flex; flex-direction: column; gap: 7px; padding: 12px; border: 1px solid var(--border-primary); border-radius: var(--radius-card); background: var(--surface-raised); color: var(--text-primary); box-shadow: var(--elevation-3); }
+.source-citation__card { position: relative; display: flex; flex-direction: column; gap: 7px; padding: 12px; border: 1px solid var(--border-primary); border-radius: var(--radius-card); color: var(--text-primary); }
 .source-citation__card > * { animation: source-citation-rise var(--motion-base) var(--ease-enter) both; }
 .source-citation__card > :nth-child(2) { animation-delay: calc(var(--motion-instant) * 1); }
 .source-citation__card > :nth-child(3) { animation-delay: calc(var(--motion-instant) * 2); }
 .source-citation__card > :nth-child(4) { animation-delay: calc(var(--motion-instant) * 3); }
 .source-citation__card > :nth-child(n+5) { animation-delay: calc(var(--motion-instant) * 4); }
 .source-citation__close { position: absolute; top: 4px; right: 4px; z-index: 2; animation: none; }
-.source-citation__still { position: relative; display: block; width: 100%; aspect-ratio: 16/9; overflow: hidden; border-radius: var(--radius-default); background: var(--surface-sunken); }
-.source-citation__still--locked .source-citation__thumbnail { filter: blur(14px) brightness(.7); }
+.source-citation__still { position: relative; display: block; width: 100%; aspect-ratio: 16/9; overflow: hidden; border-radius: var(--radius-control, var(--radius-card)); background: var(--bg-primary, var(--surface-base)); }
+.source-citation__still--locked .source-citation__thumbnail { filter: blur(8px) brightness(.7); }
 .source-citation__thumbnail { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale var(--motion-slow) var(--ease-enter); }
 .source-citation__still:hover .source-citation__thumbnail { scale: 1.04; }
-.source-citation__time { position: absolute; right: 8px; bottom: 8px; padding: 1px 6px; border-radius: var(--radius-default); background: var(--surface-overlay); color: var(--text-primary); font-size: .72rem; font-variant-numeric: tabular-nums; }
+.source-citation__time { position: absolute; right: 8px; bottom: 8px; padding: 1px 6px; border-radius: var(--radius-control, var(--radius-card)); background: var(--bg-primary, var(--surface-base)); color: var(--text-primary); font-size: .72rem; font-variant-numeric: tabular-nums; }
 .source-citation__play { position: absolute; left: 50%; top: 50%; translate: -50% -50%; transition: scale var(--motion-fast) var(--ease-snap); }
 .source-citation__play:hover { scale: 1.06; }
 .source-citation__play:active { scale: .96; }
-.source-citation__player { position: relative; display: block; width: 100%; aspect-ratio: 16/9; overflow: hidden; border-radius: var(--radius-default); background: var(--surface-sunken); }
+.source-citation__player { position: relative; display: block; width: 100%; aspect-ratio: 16/9; overflow: hidden; border-radius: var(--radius-control, var(--radius-card)); background: var(--bg-primary, var(--surface-base)); }
 .source-citation__frame, .source-citation__preview { display: block; width: 100%; height: 100%; border: 0; transition: filter var(--motion-slow) var(--ease-enter); }
-.source-citation__player--locked .source-citation__frame, .source-citation__player--locked .source-citation__preview { filter: blur(14px) brightness(.7); pointer-events: none; }
+.source-citation__player--locked .source-citation__frame, .source-citation__player--locked .source-citation__preview { filter: blur(8px) brightness(.7); pointer-events: none; }
 .source-citation__progress { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 3px; appearance: none; border: 0; background: transparent; accent-color: var(--accent-primary); pointer-events: none; }
 .source-citation__progress::-webkit-progress-bar { background: transparent; }
 .source-citation__progress::-webkit-progress-value { background: var(--accent-primary); transition: width var(--motion-base) linear; }
 .source-citation__progress::-moz-progress-bar { background: var(--accent-primary); }
-.source-citation__locked { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: var(--radius-default); background: color-mix(in srgb, var(--accent-primary) 8%, var(--surface-raised)); animation: source-citation-rise var(--motion-sheet) var(--ease-enter) both; }
+.source-citation__locked { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: var(--radius-control, var(--radius-card)); background: color-mix(in srgb, var(--accent-primary) 8%, var(--bg-surface, var(--surface-base))); animation: source-citation-rise var(--motion-sheet) var(--ease-enter) both; }
 .source-citation__locked-title { font-size: .98rem; }
 .source-citation__actions, .source-citation__plans { display: flex; flex-wrap: wrap; gap: 8px; }
 .source-citation__plans { flex-direction: column; align-items: stretch; }
