@@ -10264,6 +10264,15 @@
  ],
  "tool:check-proof-of-finished-work": [],
  "tool:check-prose-against-its-writing-rules": [],
+ "tool:check-published-words": [
+  {
+   "package": "check-published-words",
+   "paths": [
+    "do-work/check_published_words.py"
+   ],
+   "at": "/opt/check-published-words"
+  }
+ ],
  "tool:check-quotes-against-their-source-bytes": [],
  "tool:check-someone-is-in-a-space": [
   {
@@ -40384,6 +40393,22 @@
     "do-work/serve-sql-calls.mjs"
    ],
    "at": "/opt/run-sql-in-my-database"
+  }
+ ],
+ "tool:plan-a-pieces-disclosure-and-end-screen": [
+  {
+   "package": "plan-a-pieces-disclosure-and-end-screen",
+   "paths": [
+    "do-work/plan_disclosure_and_end_screen.py"
+   ],
+   "at": "/opt/plan-a-pieces-disclosure-and-end-screen"
+  },
+  {
+   "package": "social-posts",
+   "paths": [
+    "read-data/post-places.json"
+   ],
+   "at": "/opt/social-posts"
   }
  ],
  "tool:plan-a-side-by-side-movement-comparison": [],

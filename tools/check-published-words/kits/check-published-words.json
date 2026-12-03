@@ -1,0 +1,134 @@
+{
+  "drafted_from": "tool row in tools/check-published-words/what-this-tool-does-and-how-to-run-it.json, do-work/check_published_words.py and test/test_check_published_words.py",
+  "start_here": "Say to your AI: \"Hold every word of my piece to my word rules, then have each line judged against my rubric for a note from the maker.\"",
+  "lists": [
+    {
+      "list": "list:word-rules",
+      "label": "Word rules",
+      "row_type": "record:word-rule",
+      "holds": "One row per pattern a published word must not match, with why it matters and the channels it covers.",
+      "fields": [
+        {
+          "id": "pattern",
+          "kind": "text",
+          "label": "Pattern",
+          "alike": [
+            "regex",
+            "phrase",
+            "words not to use"
+          ]
+        },
+        {
+          "id": "says",
+          "kind": "long-text",
+          "label": "Why",
+          "alike": [
+            "reason",
+            "rule in words"
+          ]
+        },
+        {
+          "id": "only_channels",
+          "kind": "text",
+          "label": "Only these channels",
+          "alike": [
+            "applies to"
+          ]
+        },
+        {
+          "id": "skip_channels",
+          "kind": "text",
+          "label": "Not these channels",
+          "alike": [
+            "except"
+          ]
+        }
+      ],
+      "example_rows": [
+        {
+          "id": "no-talk-about-the-footage",
+          "values": {
+            "pattern": "\\\\b(the footage|this clip|the take)\\\\b",
+            "says": "A line speaks to the viewer; it never talks about how the piece was made.",
+            "only_channels": "",
+            "skip_channels": ""
+          }
+        },
+        {
+          "id": "no-batch-talk",
+          "values": {
+            "pattern": "\\\\b(second video|the other version|you asked)\\\\b",
+            "says": "A line never refers to other videos in the batch, versions, or who asked.",
+            "only_channels": "video",
+            "skip_channels": ""
+          }
+        }
+      ],
+      "alike": [
+        "a banned-phrases list",
+        "a style guide checklist",
+        "a brand voice rules sheet"
+      ]
+    }
+  ],
+  "workflows": [],
+  "tools": [
+    "tool:check-published-words",
+    "tool:pour-example-rows-into-my-list"
+  ],
+  "instructions": [
+    "1. Read your word rules (rows with id, pattern, says, and the channels each covers) and, to have a model judge each line, your judge row (rubric and calibrated examples).",
+    "2. Run tool:check-published-words with mode laws, the rules, the piece's beats, hooks, titles and any rewrites. Read passed, failures (each names the line, the rule and the match) and lines.",
+    "3. When laws passes, ask a model the judge_input (one call), then run tool:check-published-words with mode judge, the model's answer and the lines from step 2.",
+    "4. On a failure, rewrite or re-pick the footage for the named line, never label or disclaim it, and run the laws again."
+  ],
+  "worked_examples": [
+    {
+      "title": "A line that talks about the batch is caught",
+      "ask": "Check the words of my piece against my word rules.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:check-published-words"
+          }
+        }
+      },
+      "given": "Rules [{id: no-batch-talk, pattern: \"\\\\bsecond video\\\\b\", says: no batch talk}] and a beat b2 \"This is the second video you asked about.\" Run: python3 -I tools/check-published-words/do-work/check_published_words.py < request.json",
+      "hands_back": "{\"passed\":false,\"failures\":[{\"where\":\"beat b2\",\"rule\":\"no-batch-talk\",\"match\":\"second video\",...}],\"problems\":[\"beat b2: \\\"second video\\\" breaks no-batch-talk (no batch talk) in: This is the second video you asked about.\"]}"
+    }
+  ],
+  "pour": {
+    "tool": "tool:pour-example-rows-into-my-list",
+    "least_coverage": 0.8,
+    "how": "Name the list you already keep for the same job and read its fields and row type from your own store. Run tool:pour-example-rows-into-my-list with that list as into and this kit list as kit_list: it matches each kit field to one of yours, pours nothing under 80% and names the fields with no home, and otherwise answers the example rows to keep beside your own.",
+    "example": {
+      "kit_list": "list:word-rules",
+      "into": {
+        "list": "list:my-word-rules",
+        "row_type": "record:my-word-rule",
+        "fields": [
+          {
+            "id": "pattern",
+            "label": "Pattern"
+          },
+          {
+            "id": "says",
+            "label": "Why"
+          },
+          {
+            "id": "only_channels",
+            "label": "Only these channels"
+          },
+          {
+            "id": "skip_channels",
+            "label": "Not these channels"
+          }
+        ]
+      },
+      "field_map": {}
+    }
+  }
+}

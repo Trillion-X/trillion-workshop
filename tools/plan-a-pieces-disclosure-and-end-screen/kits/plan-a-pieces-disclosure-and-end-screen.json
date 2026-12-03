@@ -1,0 +1,119 @@
+{
+  "drafted_from": "tool row in tools/plan-a-pieces-disclosure-and-end-screen/what-this-tool-does-and-how-to-run-it.json, do-work/plan_disclosure_and_end_screen.py and test/test_plan_disclosure_and_end_screen.py",
+  "start_here": "Say to your AI: \"Before I post this cut, tell me what each place must be told about its voice and where its end screen and cards go, and stop me if the next video is not live or the end screen would cover a lesson.\"",
+  "lists": [
+    {
+      "list": "list:post-places",
+      "label": "Places a post can go",
+      "row_type": "record:post-place",
+      "holds": "One row per place a person posts to, with how that place is told a voice is synthetic and what its end screen takes.",
+      "fields": [
+        {
+          "id": "platform",
+          "kind": "text",
+          "label": "Place",
+          "alike": [
+            "channel",
+            "network"
+          ]
+        },
+        {
+          "id": "synthetic_disclosure",
+          "kind": "long-text",
+          "label": "Synthetic-content setting (JSON)",
+          "alike": [
+            "AI label",
+            "altered content flag"
+          ]
+        },
+        {
+          "id": "end_screen",
+          "kind": "long-text",
+          "label": "End screen (JSON)",
+          "alike": [
+            "end cards",
+            "outro links"
+          ]
+        }
+      ],
+      "example_rows": [
+        {
+          "id": "youtube",
+          "values": {
+            "platform": "youtube",
+            "synthetic_disclosure": "{\"setting\":\"containsSyntheticMedia\",\"value\":true,\"the_sender_sets_it\":false}",
+            "end_screen": "{\"min_seconds\":5,\"max_seconds\":20}"
+          }
+        },
+        {
+          "id": "tiktok",
+          "values": {
+            "platform": "tiktok",
+            "synthetic_disclosure": "{\"setting\":\"aiGenerated\",\"value\":true,\"the_sender_sets_it\":true}",
+            "end_screen": ""
+          }
+        }
+      ],
+      "alike": [
+        "a platform settings sheet",
+        "a publishing checklist per channel"
+      ]
+    }
+  ],
+  "workflows": [],
+  "tools": [
+    "tool:plan-a-pieces-disclosure-and-end-screen",
+    "tool:pour-example-rows-into-my-list"
+  ],
+  "instructions": [
+    "1. Have the cut's edit.json, timeline.json and plan (the cutter's result names them), the script's beats, the call to action your edit placed (each with its target kind and the seconds it appears) and which next pieces are live.",
+    "2. Say the line in start_here. Your AI builds the request and runs the command in the tool row.",
+    "3. Read passed and each refusal: it names the place, the rule and the numbers (the shortfall in seconds, the teaching line covered, the target not live).",
+    "4. Put settings_by_platform into the post's settings, and set each end screen element and card at its second; then check the post."
+  ],
+  "worked_examples": [
+    {
+      "title": "An end screen that is 0.9 s too short",
+      "ask": "Check where my end screen can go before I post.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:plan-a-pieces-disclosure-and-end-screen"
+          }
+        }
+      },
+      "given": "A 123.1 s cut whose call to action block starts at 119.0 s, posted to youtube. Run: python3 -I tools/plan-a-pieces-disclosure-and-end-screen/do-work/plan_disclosure_and_end_screen.py < request.json",
+      "hands_back": "{\"passed\":false,\"refusals\":[{\"rule\":\"end-screen-window\",\"where\":\"youtube\",\"says\":\"the youtube end screen window is 4.1 s (119.0 to 123.1 s); it must be at least 5 s, 0.9 s short\"}],...}"
+    }
+  ],
+  "pour": {
+    "tool": "tool:pour-example-rows-into-my-list",
+    "least_coverage": 0.8,
+    "how": "Name the list you already keep for the same job and read its fields and row type from your own store. Run tool:pour-example-rows-into-my-list with that list as into and this kit list as kit_list: it matches each kit field to one of yours, pours nothing under 80% and names the fields with no home, and otherwise answers the example rows to keep beside your own.",
+    "example": {
+      "kit_list": "list:post-places",
+      "into": {
+        "list": "list:my-channels",
+        "row_type": "record:my-channel",
+        "fields": [
+          {
+            "id": "platform",
+            "label": "Place"
+          },
+          {
+            "id": "synthetic_disclosure",
+            "label": "Synthetic-content setting (JSON)"
+          },
+          {
+            "id": "end_screen",
+            "label": "End screen (JSON)"
+          }
+        ]
+      },
+      "field_map": {}
+    }
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "kind": "package-set-records",
+  "record_set": "plan-a-pieces-disclosure-and-end-screen-tool-rows",
+  "what_this_is": "The Workshop row for the plan-a-pieces-disclosure-and-end-screen folder: a program that works out which places must carry an AI-voice setting and where a cut's end screen and cards go, and refuses what would break a place's rules.",
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:plan-a-pieces-disclosure-and-end-screen",
+        "label": "Work out what each place must be told about my voice and where my end screen and cards go, before I post (runs on your computer)",
+        "job": "Before I post a cut, tell me which places need their AI-voice setting, and stop me if the next video is not live or the end screen is too short or covers a lesson",
+        "description": "From the edit's own data (edit.json, timeline, plan, the script's beats) and the place rows of the person's posting tool: when the cut has a voice the cutter generated, every place the post goes to must carry its synthetic-content setting (the place row's synthetic_disclosure), answered as settings_by_platform; a place with no such setting, or whose sender does not send it yet, refuses. Each call to action names a target kind (next_in_series, best_for_viewer, site_link or channel) and the seconds it appears as a card or an end-screen element; a next_in_series target refuses until it is live. The end-screen window (the call-to-action block, held to the place's longest end screen) must be at least the place's minimum seconds and must not cover a teaching line, or the answer refuses naming the shortfall or the line. Answers passed, refusals (rule, place, plain sentence), problems, disclosure, end_screen (per place: window and each element's second), cards and settings_by_platform. Posts and sets nothing.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "destinations"
+          ],
+          "properties": {
+            "destinations": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The place slugs the post goes to (youtube, tiktok, ...)."
+            },
+            "duration_s": {
+              "type": "number",
+              "description": "Seconds of the cut; else the end of the last timeline segment."
+            },
+            "edit": {
+              "description": "The cutter's edit.json (a path or the JSON): its audio_graph.narration 'voiced line' entries are the generated voice."
+            },
+            "timeline": {
+              "description": "The cutter's timeline.json (a path or the list): seg, start, dur."
+            },
+            "plan": {
+              "description": "The plan the cut was made from (a path or the JSON): segments, each naming its beat."
+            },
+            "beats": {
+              "type": "array",
+              "description": "The script's beats ({id, teach})."
+            },
+            "voiced_spans": {
+              "type": "array",
+              "description": "Instead of edit: [{id, from_s, to_s}] spans in a generated voice."
+            },
+            "teaching_spans": {
+              "type": "array",
+              "description": "Instead of timeline, plan and beats: [{id, from_s, to_s}] teaching lines."
+            },
+            "ctas": {
+              "type": "array",
+              "description": "[{id, target: {kind, ref?}, placements: [{surface: card|end_screen, from_s, to_s?}]}]"
+            },
+            "cta_block": {
+              "type": "object",
+              "description": "{from_s, to_s?}: where the call to action runs in the cut."
+            },
+            "live": {
+              "type": "object",
+              "description": "{ref: {url, seen_live}}: which next pieces are live."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "{ passed, refusals: [{rule, where, says}], problems: [text], disclosure: {needed, voiced, by_place}, end_screen: {place: {from_s, to_s, window_s, ok, elements}}, cards, settings_by_platform } or { error }."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url)"
+          ],
+          "run": "python3 tools/plan-a-pieces-disclosure-and-end-screen/do-work/plan_disclosure_and_end_screen.py --request {request}",
+          "needs": [
+            "a Mac",
+            "python"
+          ],
+          "files": {
+            "package_files": [
+              {
+                "package": "plan-a-pieces-disclosure-and-end-screen",
+                "paths": [
+                  "do-work/plan_disclosure_and_end_screen.py"
+                ],
+                "at": "/opt/plan-a-pieces-disclosure-and-end-screen"
+              },
+              {
+                "package": "social-posts",
+                "paths": [
+                  "read-data/post-places.json"
+                ],
+                "at": "/opt/social-posts"
+              }
+            ]
+          },
+          "say": "Runs on the person's own Mac from the root of the Workshop checkout. Read passed; each refusal names the place, the rule and the numbers."
+        },
+        "maker": "maker:plan-a-pieces-disclosure-and-end-screen",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "The publish step of the one-piece-of-content workflow (Dec 3 2026): the AI-voice setting and the end screen and cards were set by an AI step from memory; this is the measurable part, with two real pieces' numbers as its tests"
+        }
+      }
+    }
+  ]
+}

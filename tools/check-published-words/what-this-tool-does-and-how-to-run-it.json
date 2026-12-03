@@ -1,0 +1,109 @@
+{
+  "kind": "package-set-records",
+  "record_set": "check-published-words-tool-rows",
+  "what_this_is": "The Workshop row for the check-published-words folder: a program that holds every word a piece will publish to the person's word rules, and reads a model's verdicts on whether each line speaks to the viewer or is a note from the maker.",
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:check-published-words",
+        "label": "Check every word my piece will publish against my word rules, and the judge's verdicts on maker's notes (runs on your computer)",
+        "job": "Before anything is shot or posted, make sure no published word breaks my word rules or reads as a note from the maker",
+        "description": "Two modes. mode laws holds each published line (every spoken or on-screen beat, hook, title and the words on a cover, after the rewrites a word check made) to every rule row that applies to the channel (rules: id, pattern, says, only_channels, skip_channels) and fails the piece by name on a match; a beat new in the piece must say what the viewer gets from it (viewer_gets). With judge (rubric and examples) it also answers judge_input: the very lines it checked, for one model call. mode judge reads that model's verdicts (model, the model step's answer, and lines, the laws answer's lines): every line needs a verdict, a line judged maker_note or with none fails. The rows are handed in; nothing is read from a database here. Nothing passes on silence: no rules, no lines, an unreadable pattern or unreadable verdicts each fail. Answers passed, failures, problems (one plain sentence each), and in laws mode checked, rules, lines and judge_input.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "mode"
+          ],
+          "properties": {
+            "mode": {
+              "enum": [
+                "laws",
+                "judge"
+              ],
+              "description": "laws: hold the words to the rules. judge: read the model's verdicts."
+            },
+            "rules": {
+              "type": "array",
+              "description": "laws: the word-rule rows {id, pattern, says, only_channels?, skip_channels?, flags?}.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "pattern"
+                ]
+              }
+            },
+            "channel": {
+              "type": "string",
+              "description": "laws: the channel the piece goes to (default video); a rule applies when it names the channel or names none, and does not skip it."
+            },
+            "beats": {
+              "type": "array",
+              "description": "laws: the script's beats {id, words, source?, new_in_piece?, viewer_gets?}."
+            },
+            "hooks": {
+              "type": "array",
+              "description": "laws: {id, words}."
+            },
+            "titles": {
+              "type": "array",
+              "description": "laws: {id, text, pikzels?: {title_text}}."
+            },
+            "rewrites": {
+              "type": "array",
+              "description": "laws: {id, after} from a word check; a rewrite replaces the line of that id."
+            },
+            "judge": {
+              "type": "object",
+              "description": "laws: {rubric, examples} of the person's judge row; makes judge_input."
+            },
+            "model": {
+              "description": "judge: the model step's answer (its choices[0].message.content holds {\"verdicts\":[{id, verdict: teaches|maker_note, why}]})."
+            },
+            "lines": {
+              "type": "array",
+              "description": "judge: the laws answer's lines {id, text, kind}."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "description": "{ passed, failures: [{where, rule|why, says?, match?, text}], problems: [text], checked?, rules?, lines?, judge_input?, judged? } or { error }."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url)"
+          ],
+          "run": "python3 tools/check-published-words/do-work/check_published_words.py --request {request}",
+          "needs": [
+            "a Mac",
+            "python"
+          ],
+          "files": {
+            "package_files": [
+              {
+                "package": "check-published-words",
+                "paths": [
+                  "do-work/check_published_words.py"
+                ],
+                "at": "/opt/check-published-words"
+              }
+            ]
+          },
+          "say": "Runs on the person's own Mac from the root of the Workshop checkout. Read passed; each problem names a line, the rule it breaks and the words that broke it."
+        },
+        "maker": "maker:check-published-words",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "provenance": {
+          "source": "The word-rule and maker's-note checks of the one-piece-of-content workflow (Dec 2 2026), made one program: a person's word rules held to every published line, then each line judged teaches or maker_note"
+        }
+      }
+    }
+  ]
+}

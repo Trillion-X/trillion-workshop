@@ -99,6 +99,32 @@
           "prefix": "Bearer "
         },
         "timeout_seconds": 20
+      },
+      "synthetic_disclosure": {
+        "setting": "containsSyntheticMedia",
+        "value": true,
+        "the_sender_sets_it": false,
+        "source": {
+          "kind": "hand-typed",
+          "from": "YouTube Data API v3 videos resource, status.containsSyntheticMedia; @opencoredev/social-sdk youtube.js publishTarget sends privacyStatus and selfDeclaredMadeForKids only (only cancelScheduled keeps containsSyntheticMedia)",
+          "read_on": "2026-12-03"
+        }
+      },
+      "end_screen": {
+        "min_seconds": 5,
+        "max_seconds": 20,
+        "set_by": "no public API: set in the place after the upload",
+        "elements": {
+          "next_in_series": "video",
+          "best_for_viewer": "video",
+          "channel": "subscribe",
+          "site_link": "link"
+        },
+        "source": {
+          "kind": "hand-typed",
+          "from": "YouTube end screens last 5 to 20 seconds at the end of a video",
+          "read_on": "2026-12-03"
+        }
       }
     },
     {
@@ -148,6 +174,16 @@
           "kind": "hand-typed",
           "from": "@opencoredev/social-sdk dist/platforms/tiktok.js publish checks",
           "read_on": "2026-09-29"
+        }
+      },
+      "synthetic_disclosure": {
+        "setting": "aiGenerated",
+        "value": true,
+        "the_sender_sets_it": true,
+        "source": {
+          "kind": "hand-typed",
+          "from": "@opencoredev/social-sdk dist/platforms/tiktok.js (aiGenerated sends is_aigc)",
+          "read_on": "2026-12-03"
         }
       }
     },
