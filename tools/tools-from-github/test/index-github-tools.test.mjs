@@ -35,3 +35,12 @@ test('a licence is read, never guessed: GitHub\'s own id, or a licence file that
   assert.deepEqual(await licenceOf({ repo: 'a/b' }, { license: { spdx_id: 'MIT' } }, null), { spdx: 'MIT', read_from: 'GitHub\'s licence field for a/b' });
   assert.throws(() => indexRow({ repo: 'a/b', job: 'x', install: [], run: 'x' }, { html_url: 'https://github.com/a/b' }, { classes, licence: { spdx: 'LicenseRef-all-rights-reserved', read_from: 'x' }, read_on: '2026-09-29' }), /no licence class lists LicenseRef-all-rights-reserved/);
 });
+
+test('a copyleft licence is never in the permissive class, and a row under one is in a class that keeps it a separate program', () => {
+  const permissive = classes.find(item => item.id === 'licence:permissive');
+  assert.deepEqual(permissive.licences.filter(spdx => /GPL/.test(spdx)), [], 'no GPL or LGPL spelling is permissive');
+  const copyleft = classes.find(item => item.id === 'licence:copyleft');
+  for (const spelling of ['GPL-3.0', 'GPL-2.0-or-later', 'LGPL-2.1-or-later', 'LGPL-3.0']) assert.ok(copyleft.licences.includes(spelling), spelling);
+  for (const place of ['placement:public-web-address', 'placement:hosted-sites', 'placement:this-worker']) assert.ok(!copyleft.allowed_placements.includes(place), `${place} would link copyleft code into served source`);
+  for (const row of rows.filter(item => /GPL/.test(item.provenance.licence_spdx))) assert.equal(row.licence_class, 'licence:copyleft', row.id);
+});

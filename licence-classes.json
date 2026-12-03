@@ -21,18 +21,6 @@
           "BSD-3-Clause",
           "ISC",
           "MPL-2.0",
-          "LGPL-2.1",
-          "LGPL-3.0",
-          "GPL-2.0",
-          "GPL-3.0",
-          "LGPL-2.1-or-later",
-          "LGPL-2.1-only",
-          "LGPL-3.0-only",
-          "LGPL-3.0-or-later",
-          "GPL-2.0-only",
-          "GPL-2.0-or-later",
-          "GPL-3.0-only",
-          "GPL-3.0-or-later",
           "Unlicense",
           "CC0-1.0",
           "0BSD",
@@ -46,6 +34,42 @@
           "placement:small-container",
           "placement:hosted-sites",
           "placement:this-worker",
+          "placement:your-computer"
+        ],
+        "serve_source_link": false,
+        "store_bytes": true
+      }
+    },
+    {
+      "id": "package::ai-tool-catalog::licence-class::copyleft",
+      "address": "package::ai-tool-catalog::licence-class::copyleft",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "kind": "tool-licence-class",
+        "id": "licence:copyleft",
+        "label": "Open licence that asks for the source of anything joined to it to be shared: run it as its own program, never joined into other source",
+        "licences": [
+          "LGPL-2.1",
+          "LGPL-3.0",
+          "GPL-2.0",
+          "GPL-3.0",
+          "LGPL-2.1-or-later",
+          "LGPL-2.1-only",
+          "LGPL-3.0-only",
+          "LGPL-3.0-or-later",
+          "GPL-2.0-only",
+          "GPL-2.0-or-later",
+          "GPL-3.0-only",
+          "GPL-3.0-or-later"
+        ],
+        "allowed_placements": [
+          "placement:rented-model-runtime",
+          "placement:caller-sandbox",
+          "placement:deployed-container",
+          "placement:small-container",
           "placement:your-computer"
         ],
         "serve_source_link": false,

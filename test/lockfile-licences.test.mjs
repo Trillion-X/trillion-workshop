@@ -20,9 +20,9 @@ test('the committed package-lock.json passes against this repository\'s own rows
   assert.deepEqual(lockLicenceRefusals(json(resolve(root, 'package-lock.json')), classes, rows().map(row => row.payload)), []);
 });
 
-test('a licence is judged, not its spelling: the sharp natives (LGPL-3.0-or-later) are licence:permissive like LGPL-3.0', () => {
+test('a licence is judged, not its spelling: the sharp natives (LGPL-3.0-or-later) are licence:copyleft like LGPL-3.0', () => {
   for (const spelling of ['LGPL-3.0', 'LGPL-3.0-only', 'LGPL-3.0-or-later', 'GPL-2.0-only', 'GPL-3.0-or-later']) {
-    assert.equal(classes.find(item => item.licences.includes(spelling))?.id, 'licence:permissive', spelling);
+    assert.equal(classes.find(item => item.licences.includes(spelling))?.id, 'licence:copyleft', spelling);
   }
   assert.equal(classes.find(item => item.licences.includes('AGPL-3.0-or-later'))?.id, 'licence:network-copyleft');
   assert.deepEqual(refusals({
@@ -42,8 +42,8 @@ test('a licence in no class is refused, alone or carried with AND', () => {
   ]);
 });
 
-test('GPL-3.0 (libsignal) is licence:permissive, a run right with no placement limit here, so it passes', () => {
-  assert.equal(classes.find(item => item.licences.includes('GPL-3.0')).id, 'licence:permissive');
+test('GPL-3.0 (libsignal) is licence:copyleft, which allows every place the tools here run, so it passes', () => {
+  assert.equal(classes.find(item => item.licences.includes('GPL-3.0')).id, 'licence:copyleft');
   assert.deepEqual(refusals({ 'node_modules/libsignal': { version: '2.0.1', license: 'GPL-3.0' } }), []);
 });
 

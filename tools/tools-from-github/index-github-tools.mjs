@@ -57,6 +57,7 @@ export function indexRow(source, github, { classes, licence, read_on }) {
       say: 'This runs on the person\'s own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps.',
     },
     licence_class: cls.id,
+    ...(source.conditions ? { licence_conditions: source.conditions } : {}),
     placements: [PLACEMENT],
     provenance: {
       repository: github.html_url,

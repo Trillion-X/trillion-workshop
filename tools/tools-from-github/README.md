@@ -6,7 +6,8 @@ Open-source repositories on GitHub offered as tools: when an AI asks Trillion fo
 
 | File | Purpose |
 |------|---------|
-| `sources.json` | One row per repository: `repo`, the `job` it does, `install` and `run` commands (`{input}` and `{output}` stand for the person's files), what it `needs`, and, when GitHub names no licence, which licence file to read and what it must say. Edit this to add a repository. |
+| `sources.json` | One row per repository: `repo`, the `job` it does, `install` and `run` commands (`{input}` and `{output}` stand for the person's files), what it `needs`, the `conditions` a person must keep (each clause quoted from the repository's own licence text, written to the row as `licence_conditions`), and, when GitHub names no licence, which licence file to read and what it must say. Edit this to add a repository. |
+| `read-pickable-rows.mjs` | Reads the named styles and recipes two repositories publish (their own files, at a named commit) and prints one reference row for each, naming the tool row that renders it and the licence condition with the clause quoted. Reference only: no guide text is copied. `--count` says how many each gives. |
 | `index-github-tools.mjs` | Reads each repository's licence, description and activity from GitHub and writes `what-this-tool-does-and-how-to-run-it.json`. `--check` says whether the kept rows still match GitHub. |
 | `what-this-tool-does-and-how-to-run-it.json` | Made by `index-github-tools.mjs`, never by hand: one row per repository, on `placement:caller-sandbox`, with where and when each fact was read. |
 | `test/index-github-tools.test.mjs` | Every source became one row whose licence a class lists for the person's computer; a licence is read, never guessed. |

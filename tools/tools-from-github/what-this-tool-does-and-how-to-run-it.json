@@ -121,7 +121,7 @@
      "licence_spdx": "BSD-2-Clause",
      "licence_read_from": "GitHub's licence field for m-bain/whisperX",
      "read_on": "2026-12-03",
-     "stars": 26432,
+     "stars": 26433,
      "last_pushed_at": "2026-11-21T12:32:21Z",
      "default_branch": "main",
      "readme_quote": "whisperx path/to/audio.wav --compute_type int8 --device cpu"
@@ -180,7 +180,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for SYSTRAN/faster-whisper",
      "read_on": "2026-12-03",
-     "stars": 27190,
+     "stars": 27191,
      "last_pushed_at": "2026-11-25T18:03:50Z",
      "default_branch": "master",
      "readme_quote": "model = WhisperModel(model_size, device=\"cpu\", compute_type=\"int8\")"
@@ -239,7 +239,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for danielgatis/rembg",
      "read_on": "2026-12-03",
-     "stars": 25902,
+     "stars": 25903,
      "last_pushed_at": "2026-11-24T13:54:32Z",
      "default_branch": "main",
      "readme_quote": "rembg i path/to/input.png path/to/output.png"
@@ -299,7 +299,7 @@
      "licence_spdx": "Unlicense",
      "licence_read_from": "GitHub's licence field for yt-dlp/yt-dlp",
      "read_on": "2026-12-03",
-     "stars": 212454,
+     "stars": 212461,
      "last_pushed_at": "2026-12-02T23:15:54Z",
      "default_branch": "master",
      "readme_quote": "yt-dlp [OPTIONS] [--] URL [URL...]"
@@ -347,7 +347,7 @@
      "needs": [],
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
-    "licence_class": "licence:permissive",
+    "licence_class": "licence:copyleft",
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -356,7 +356,7 @@
      "licence_spdx": "LGPL-2.1-or-later",
      "licence_read_from": "https://raw.githubusercontent.com/FFmpeg/FFmpeg/master/LICENSE.md",
      "read_on": "2026-12-03",
-     "stars": 68747,
+     "stars": 68749,
      "last_pushed_at": "2026-12-02T21:49:29Z",
      "default_branch": "master",
      "readme_quote": "ffmpeg is a command line toolbox to manipulate, convert and stream multimedia content."
@@ -468,7 +468,7 @@
      ],
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
-    "licence_class": "licence:permissive",
+    "licence_class": "licence:copyleft",
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -536,7 +536,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for microsoft/markitdown",
      "read_on": "2026-12-03",
-     "stars": 199515,
+     "stars": 199519,
      "last_pushed_at": "2026-12-02T23:48:31Z",
      "default_branch": "main",
      "readme_quote": "markitdown path-to-file.pdf -o document.md"
@@ -595,7 +595,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for docling-project/docling",
      "read_on": "2026-12-03",
-     "stars": 71355,
+     "stars": 71357,
      "last_pushed_at": "2026-12-02T10:52:08Z",
      "default_branch": "main",
      "readme_quote": "docling https://arxiv.org/pdf/2206.01062"
@@ -655,7 +655,7 @@
      "licence_spdx": "BSD-3-Clause",
      "licence_read_from": "GitHub's licence field for Breakthrough/PySceneDetect",
      "read_on": "2026-12-03",
-     "stars": 5731,
+     "stars": 5732,
      "last_pushed_at": "2026-12-02T03:20:09Z",
      "default_branch": "main",
      "readme_quote": "scenedetect -i video.mp4 split-video"
@@ -829,7 +829,7 @@
      "licence_spdx": "MPL-2.0",
      "licence_read_from": "GitHub's licence field for ocrmypdf/OCRmyPDF",
      "read_on": "2026-12-03",
-     "stars": 35460,
+     "stars": 35459,
      "last_pushed_at": "2026-12-02T21:37:06Z",
      "default_branch": "main",
      "readme_quote": "ocrmypdf input.jpg output.pdf"
@@ -889,8 +889,8 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for coreyhaines31/marketingskills",
      "read_on": "2026-12-03",
-     "stars": 64033,
-     "last_pushed_at": "2026-12-02T20:15:36Z",
+     "stars": 64035,
+     "last_pushed_at": "2026-12-03T01:48:50Z",
      "default_branch": "main",
      "readme_quote": "git clone https://github.com/coreyhaines31/marketingskills.git"
     }
@@ -950,7 +950,7 @@
      "licence_read_from": "GitHub's licence field for zenbu-labs/terminal-browser",
      "read_on": "2026-12-03",
      "stars": 5164,
-     "last_pushed_at": "2026-12-03T00:22:10Z",
+     "last_pushed_at": "2026-12-03T01:57:05Z",
      "default_branch": "main",
      "readme_quote": "terminal-browser open <url> # opens the browser at a url"
     }
@@ -1186,7 +1186,7 @@
      ],
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
-    "licence_class": "licence:permissive",
+    "licence_class": "licence:copyleft",
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1371,6 +1371,15 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:no-hosting-rights",
+    "licence_conditions": [
+     "Code (core/, tools/, plugin/, each demo's code): MIT (LICENSE rule 4). Usable, including commercially.",
+     "Docs (every Markdown file: the guides, each style's STYLE.md and DEMO.md, and the image-generation prompts): CC BY-NC 4.0 (LICENSE rule 2). Not for commercial use by itself.",
+     "Grant for making films, from LICENSE 'ADDITIONAL PERMISSION FOR THE DOCS': \"a worldwide, royalty-free, non-exclusive, irrevocable permission to you and the people working with you on a film (staff, contractors, the client) to read, follow, copy and adapt the docs to make your own films (commercial and client films included), and to include them, or versions you adapted, in the project files you deliver for that film.\" So a commercial company may follow a style guide to make its own films.",
+     "Limit, same clause: \"This permission does not cover sharing the docs or adapted versions with others beyond those people and those project files, or selling them.\" So the guides' text must not be published, resold or put into a product or service; only a row that points at a style by name and path is safe.",
+     "Films made with it, LICENSE 'FILMS YOU MAKE': \"Films you make with the library are yours, commercial films included, and need no credit; third-party material you use in them (for example samples under CC BY) keeps its own terms.\"",
+     "Demo films, posters and stills: CC BY 4.0 with credit 'Lemo-Opuscar by Lemomo (LemoLab)'. Excluded from every licence: six narration tracks, the character Clawd, third-party interfaces and marks, and third-party footage, music and maps.",
+     "Any other commercial use of the docs (selling them, or putting them into a product or service run for commercial advantage, paid or not) needs a commercial licence from the maker."
+    ],
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1379,7 +1388,7 @@
      "licence_spdx": "NOASSERTION",
      "licence_read_from": "https://raw.githubusercontent.com/lemomo-ai/lemo-opuscar/main/LICENSE",
      "read_on": "2026-12-03",
-     "stars": 24274,
+     "stars": 24291,
      "last_pushed_at": "2026-11-26T09:48:06Z",
      "default_branch": "main",
      "readme_quote": "Make a film in the Neon Tubes style about the coffee farm my family runs."
@@ -1432,6 +1441,9 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "licence_conditions": [
+     "MIT. Usable, including commercially; LaTeX and ffmpeg are separate installs with their own licences."
+    ],
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1440,7 +1452,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for ManimCommunity/manim",
      "read_on": "2026-12-03",
-     "stars": 43265,
+     "stars": 43266,
      "last_pushed_at": "2026-11-30T10:10:34Z",
      "default_branch": "main",
      "readme_quote": "manim -p -ql example.py SquareToCircle"
@@ -1500,7 +1512,7 @@
      "licence_spdx": "MIT",
      "licence_read_from": "GitHub's licence field for patch-gg/pixelfx",
      "read_on": "2026-12-03",
-     "stars": 10616,
+     "stars": 10623,
      "last_pushed_at": "2026-11-13T08:43:39Z",
      "default_branch": "main",
      "readme_quote": "node tools/render.mjs fire/torch --gif --opts '{\"palette\": [\"#102\",\"#215\",\"#43a\",\"#8cf\",\"#cff\",\"#fff\"]}'"
@@ -1559,7 +1571,7 @@
      "licence_spdx": "ISC",
      "licence_read_from": "GitHub's licence field for librosa/librosa",
      "read_on": "2026-12-03",
-     "stars": 9354,
+     "stars": 9355,
      "last_pushed_at": "2026-12-02T19:32:08Z",
      "default_branch": "main",
      "readme_quote": "import librosa"
@@ -1614,6 +1626,11 @@
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
     "licence_class": "licence:permissive",
+    "licence_conditions": [
+     "Code and docs: Apache-2.0 (README 'License'). Usable, including commercially, keeping the licence notice.",
+     "Rendering uses Remotion, which has its own licence (README: \"free for individuals and small teams, companies may need a paid license\"). Check Remotion's licence before commercial rendering.",
+     "Freesound audio and background music keep each file's own licence (README 'License')."
+    ],
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1622,7 +1639,7 @@
      "licence_spdx": "Apache-2.0",
      "licence_read_from": "GitHub's licence field for Vincentwei1021/video-shotcraft",
      "read_on": "2026-12-03",
-     "stars": 24302,
+     "stars": 24308,
      "last_pushed_at": "2026-12-02T08:39:53Z",
      "default_branch": "main",
      "readme_quote": "Use video-shotcraft to make a promo for my product."
@@ -1675,7 +1692,10 @@
      ],
      "say": "This runs on the person's own computer, never on the site that lists it. If you can run commands where they are: check whether it is already installed, install it with get_it if not, run `run` with their files in place of {input} and {output}, and show them the result. If you cannot run commands, give them these steps."
     },
-    "licence_class": "licence:permissive",
+    "licence_class": "licence:copyleft",
+    "licence_conditions": [
+     "GPL-3.0. Run it only as its own separate program (uvx mcp-for-blender). Never copy or link its code into Workshop or any other source; Blender's own licence is separate."
+    ],
     "placements": [
      "placement:caller-sandbox"
     ],
@@ -1684,7 +1704,7 @@
      "licence_spdx": "GPL-3.0",
      "licence_read_from": "GitHub's licence field for ahujasid/mcp-for-blender",
      "read_on": "2026-12-03",
-     "stars": 36835,
+     "stars": 36836,
      "last_pushed_at": "2026-12-01T07:29:40Z",
      "default_branch": "main",
      "readme_quote": "claude mcp add blender uvx mcp-for-blender"
