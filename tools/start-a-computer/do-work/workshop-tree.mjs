@@ -4,10 +4,11 @@
 //   node workshop-tree.mjs --place FOLDER --trees FOLDER
 //
 // It says `{"sha": COMMIT, "path": TREE}`: COMMIT is the commit the place is checked out at now, and TREE is the read-only
-// folder of that commit under TREES that the engine keeps (move-a-workshop-place.mjs lays both out). wf writes that answer to
-// the run's own folder as workshop_tree.json when the run starts, and every step of the run reads TREE, never the place, so a
-// move in the middle of a run does not mix two commits into one run (Dec 2 2026, 11:19-11:49 PM CST, a build read files
-// from two trees across a move). The mover keeps every tree a run that has not ended names.
+// folder of that commit under TREES that the engine keeps (move-a-workshop-place.mjs lays both out). It is for a driver that
+// starts a Workshop program by path, not through wf (wf resolves each run's tree itself and keeps it as the run's
+// `workshop_tree`): the driver runs TREE's programs, never the place's, so a move in the middle of its work does not mix two
+// commits into one piece of work (Dec 2 2026, 11:19-11:49 PM CST, a build read files from two trees across a move). A move
+// keeps a tree only while wf names it for a live run, so such a driver finishes within one move or goes through wf.
 //
 // PLACE and TREES are absolute, or relative to the home folder. A place with no commit, or a commit with no kept tree of
 // its own, is refused: the run must not start on a folder that can change under it.

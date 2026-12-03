@@ -16,7 +16,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { RUN_TREE, treesOfOpenRuns } from '../do-work/move-a-workshop-place.mjs';
+import { liveTrees } from '../do-work/move-a-workshop-place.mjs';
 import { fileURLToPath } from 'node:url';
 
 const PROGRAM = fileURLToPath(new URL('../do-work/move-a-workshop-place.mjs', import.meta.url));
@@ -98,12 +98,12 @@ console.log(JSON.stringify({ owners: ['say'] }));`);
   mkdirSync(join(home, '.places'), { recursive: true });
   execFileSync('git', ['clone', '-q', '--bare', source, repo]);
   const env = { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, ENGINE_STATE: join(base, 'engine.json') };
-  const run = (commit, { mode, repository = repo, runs } = {}) => {
+  const run = (commit, { mode, repository = repo, wf } = {}) => {
     try {
       return { summary: JSON.parse(execFileSync('node', [PROGRAM, '--command', 'engine-cli', '--pin', 'test-pin', '--commit', commit,
         '--repo', repository, '--trees', TREES, '--place', PLACE, '--modules', MODULES, '--check-import', CHECK,
-        '--check-run', RUN, '--check-says', 'run: hello', '--move-variable', 'PLACE_PIN_MOVE', ...(runs ? ['--runs', runs] : [])],
-      { encoding: 'utf8', env: { ...env, ENGINE_MODE: mode ?? '' }, stdio: ['ignore', 'pipe', 'pipe'] })) };
+        '--check-run', RUN, '--check-says', 'run: hello', '--move-variable', 'PLACE_PIN_MOVE', ...(wf ? ['--wf', wf] : [])],
+      { encoding: 'utf8', env: { ...env, ...(process.env.LIVE_TREES && { LIVE_TREES: process.env.LIVE_TREES }), ENGINE_MODE: mode ?? '' }, stdio: ['ignore', 'pipe', 'pipe'] })) };
     } catch (error) {
       return { status: error.status, stderr: String(error.stderr) };
     }
@@ -159,13 +159,15 @@ test('each move keeps a read-only folder for the engine, then trades the place f
     assert.equal(readFileSync(join(was, 'tools/say/says.txt'), 'utf8'), 'one\n', 'the place before keeps a name of its own');
     assert.equal(git(was, 'rev-parse', 'HEAD'), one, 'git still reads the folder set aside');
     assert.equal(git(place, 'rev-parse', 'HEAD'), two, 'and the place under its new name');
-    const third = moved(three);
+    const wf = join(home, 'wf');
+    writeFileSync(wf, '#!/bin/sh\nprintf "[]\\n"\n', { mode: 0o755 });
+    const third = moved(three, { wf });
     assert.equal(says(), 'three\n');
     assert.deepEqual(third.removed.sort(), [tree(one), was].sort(), 'the folders no one reads any more go');
     assert.ok(existsSync(tree(two)) && existsSync(tree(three)) && existsSync(third.placed.was));
     assert.deepEqual(calls().map(call => call.place.home.split('/').pop()), [one, two, three]);
     // An engine that names no place before: no commit folder goes.
-    const older = moved(one, { mode: 'no-before' });
+    const older = moved(one, { mode: 'no-before', wf });
     assert.ok(existsSync(tree(two)) && existsSync(tree(three)));
     assert.equal(says(), 'one\n');
     assert.ok(!older.removed.includes(tree(two)));
@@ -255,8 +257,8 @@ test('the arguments are one way to lay the place out and a commit id', () => {
     [[...c, '--repo', '/r', '--trees', 't', '--modules', 'm', '--check-import', 'f', '--move-variable', 'M'], /relative to the home folder/],
     [[...c, '--repo', '/r', '--trees', 't', '--place', 'p', '--modules', 'm', '--move-variable', 'M'], /--check-import names one file/],
     [[...c, ...local, '--check-run', 'r.mjs', '--move-variable', 'M'], /--check-run names one program/],
-    [[...c, ...local, '--move-variable', 'M', '--runs', 'runs'], /--runs names the absolute folder/],
-    [[...c, '--at', '/x', '--runs', '/runs'], /--runs names the absolute folder/],
+    [[...c, ...local, '--move-variable', 'M', '--wf', 'wf'], /--wf names the workflow program/],
+    [[...c, '--at', '/x', '--wf', '/bin/wf'], /--wf names the workflow program/],
     [['--command', 'c', '--commit', 'a'.repeat(40), '--at', '/x'], /--pin names the computer/],
     [[...c, ...local], /--move-variable names the variable/],
     [['--pin', 'p', '--pin', 'q'], /unknown or repeated argument --pin/],
@@ -271,52 +273,76 @@ test('the arguments are one way to lay the place out and a commit id', () => {
   }
 });
 
-test('a tree a run that has not ended was started on stays until the run ends; the resolver names the tree a run starts on', () => {
+// A made-up wf: `runs --live-trees` prints the file LIVE_TREES names, or exits 1 when it holds `fail`.
+const WF = `#!/bin/sh
+test "$1 $2" = "runs --live-trees" || exit 2
+grep -qx fail "$LIVE_TREES" && { echo "the runs table cannot be read" >&2; exit 1; }
+cat "$LIVE_TREES"
+`;
+
+test('a tree a live run reads stays until wf no longer names it; an unknown answer removes no commit folder', () => {
   const { home, commits, moved, tree, done } = computer();
   try {
     const [one, two, three] = commits;
+    const wf = join(home, 'wf'), live = join(home, 'live-trees.json');
+    writeFileSync(wf, WF);
+    chmodSync(wf, 0o755);
+    process.env.LIVE_TREES = live;
     moved(one);
-    // A run starts: it reads the tree the resolver names, as wf does.
+    // A driver that starts a program by path asks the resolver which tree to read.
     const started = spawnSync('node', [RESOLVER, '--place', PLACE, '--trees', TREES], { encoding: 'utf8', env: { ...process.env, HOME: home } });
     assert.equal(started.status, 0, started.stderr);
-    const named = JSON.parse(started.stdout);
-    assert.deepEqual(named, { sha: one, path: tree(one) });
-    const runs = join(home, 'runs'), open = join(runs, 'run-open');
-    mkdirSync(open, { recursive: true });
-    writeFileSync(join(open, RUN_TREE), JSON.stringify(named));
-    writeFileSync(join(open, 'last.json'), JSON.stringify({ status: 'waiting' }));
-    moved(two, { runs });
-    const third = moved(three, { runs });
-    assert.ok(existsSync(tree(one)) && !third.removed.includes(tree(one)), 'the open run keeps reading its tree');
-    // The run ends: the next move removes the tree no one reads.
-    writeFileSync(join(open, 'last.json'), JSON.stringify({ status: 'completed' }));
-    const fourth = moved(two, { runs });
-    assert.ok(fourth.removed.includes(tree(one)) && !existsSync(tree(one)));
+    assert.deepEqual(JSON.parse(started.stdout), { sha: one, path: tree(one) });
+    writeFileSync(live, JSON.stringify([{ run_id: 'run-open', sha: one, path: tree(one) }]));
+    moved(two, { wf });
+    const third = moved(three, { wf });
+    assert.deepEqual(third.live_run_trees, [tree(one)]);
+    assert.ok(existsSync(tree(one)) && !third.removed.includes(tree(one)), 'the live run keeps reading its tree');
+    // wf cannot say: nothing under TREES goes.
+    writeFileSync(live, 'fail\n');
+    const unknown = moved(two, { wf });
+    assert.match(unknown.trees_kept_because, /exited 1: the runs table cannot be read/);
+    assert.ok(existsSync(tree(one)) && existsSync(tree(three)));
+    const withoutWf = moved(three);
+    assert.match(withoutWf.trees_kept_because, /no wf program/);
+    assert.ok(existsSync(tree(one)));
+    // The run ended: wf names no tree, and the next move removes the tree no one reads.
+    writeFileSync(live, '[]');
+    const released = moved(two, { wf });
+    assert.ok(released.removed.includes(tree(one)) && !existsSync(tree(one)));
   } finally {
+    delete process.env.LIVE_TREES;
     done();
   }
 });
 
-test('a run has ended when its folder holds cancelled.json or its last.json says completed; anything else keeps its tree', () => {
-  const runs = realpathSync(tempFolder(join(tmpdir(), 'open-runs-')));
-  const made = (name, files) => {
-    mkdirSync(join(runs, name), { recursive: true });
-    for (const [file, body] of Object.entries(files)) writeFileSync(join(runs, name, file), body);
-  };
-  const tree = name => JSON.stringify({ sha: name, path: `/trees/${name}` });
-  made('waiting', { [RUN_TREE]: tree('waiting'), 'last.json': JSON.stringify({ status: 'waiting' }) });
-  made('failed', { [RUN_TREE]: tree('failed'), 'last.json': JSON.stringify({ status: 'failed' }) });
-  made('no-status', { [RUN_TREE]: tree('no-status') });
-  made('completed', { [RUN_TREE]: tree('completed'), 'last.json': JSON.stringify({ status: 'completed' }) });
-  made('pending', { [RUN_TREE]: tree('pending'), 'last.json': JSON.stringify({ status: 'completed_with_pending' }) });
-  made('paused', { [RUN_TREE]: tree('paused'), 'last.json': JSON.stringify({ status: 'paused' }) });
-  made('cancelled', { [RUN_TREE]: tree('cancelled'), 'cancelled.json': '{}', 'last.json': JSON.stringify({ status: 'waiting' }) });
-  made('no-tree', { 'last.json': JSON.stringify({ status: 'waiting' }) });
-  made('broken-tree', { [RUN_TREE]: '{not json' });
-  writeFileSync(join(runs, 'a-file'), 'not a run');
-  assert.deepEqual(treesOfOpenRuns(runs).sort(), ['/trees/failed', '/trees/no-status', '/trees/paused', '/trees/pending', '/trees/waiting']);
-  assert.deepEqual(treesOfOpenRuns(join(runs, 'missing')), []);
-  assert.deepEqual(treesOfOpenRuns(undefined), []);
+test('only a whole list of absolute tree paths from wf counts as an answer', () => {
+  const base = realpathSync(tempFolder(join(tmpdir(), 'live-trees-')));
+  const wf = join(base, 'wf'), live = join(base, 'live.json');
+  writeFileSync(wf, WF);
+  chmodSync(wf, 0o755);
+  process.env.LIVE_TREES = live;
+  try {
+    for (const [printed, answer] of [
+      ['[]', []],
+      [JSON.stringify([{ run_id: 'a', sha: 'B'.repeat(40), path: '/trees/b' }, { run_id: 'c', sha: null, path: '/trees/launcher' }]), ['/trees/b', '/trees/launcher']],
+      ['{not json', { unknown: /printed no JSON/ }],
+      [JSON.stringify({ path: '/trees/b' }), { unknown: /no list/ }],
+      [JSON.stringify([{ run_id: 'a', sha: 'b'.repeat(40), path: 'trees/b' }]), { unknown: /absolute paths/ }],
+      [JSON.stringify([{ run_id: 'a', sha: 'b'.repeat(40) }]), { unknown: /no list/ }],
+      [JSON.stringify([{ run_id: 'a', path: '/trees/b' }]), { unknown: /no list/ }],
+      [JSON.stringify([{ sha: null, path: '/trees/b' }]), { unknown: /no list/ }],
+      ['fail', { unknown: /exited 1/ }],
+    ]) {
+      writeFileSync(live, `${printed}\n`);
+      const got = liveTrees(wf);
+      if (Array.isArray(answer)) assert.deepEqual(got, answer, printed);
+      else assert.match(got.unknown, answer.unknown, printed);
+    }
+    assert.match(liveTrees(join(base, 'no-wf-here')).unknown, /ENOENT/);
+  } finally {
+    delete process.env.LIVE_TREES;
+  }
 });
 
 test('the resolver refuses a place with no kept tree of its commit', () => {
