@@ -118,6 +118,25 @@ class Render(unittest.TestCase):
             self.assertTrue(all(s['file'] == os.path.join(EXAMPLE, 'tick.wav') for s in timeline['sound_events']), 'sound files are read from assets')
             self.assertTrue(os.path.getsize(got['sound']) > 1000)
 
+    def test_the_spec_can_choose_the_overlay_codec_and_keeps_its_alpha(self):
+        qtrle = ['-c:v', 'qtrle', '-pix_fmt', 'argb']
+        with tempfile.TemporaryDirectory() as out:
+            code, answer, p = run(request(out, [STRIP, {'type': 'exit', 'at': 1.2}], spec_extra={'encode': qtrle}))
+            self.assertEqual(code, 0, p.stderr[-800:])
+            ov = answer['result']['overlay']
+            probe = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name,pix_fmt',
+                                    '-of', 'json', ov], capture_output=True, text=True).stdout
+            stream = json.loads(probe)['streams'][0]
+            self.assertEqual((stream['codec_name'], stream['pix_fmt']), ('qtrle', 'argb'))
+            frame = subprocess.run(['ffmpeg', '-v', 'error', '-ss', '0.6', '-i', ov, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'],
+                                   capture_output=True).stdout
+            alpha = np.frombuffer(frame, dtype=np.uint8).reshape(360, 640, 4)[:, :, 3]
+            self.assertTrue((alpha > 200).any() and (alpha == 0).any(), 'the strip is opaque and the rest of the frame clear')
+        with tempfile.TemporaryDirectory() as out:
+            code, _, p = run(request(out, [STRIP, {'type': 'exit', 'at': 1.2}], spec_extra={'encode': 'qtrle'}))
+            self.assertNotEqual(code, 0)
+            self.assertIn('encode must be a list of ffmpeg output words', p.stderr + p.stdout)
+
     def test_stills_draw_frames_over_the_spec_background(self):
         with tempfile.TemporaryDirectory() as out:
             code, answer, p = run(request(out, [STRIP, {'type': 'exit', 'at': 1.2}], stills=[0.1, 0.8], spec_extra={'still_bg': 'none'}))

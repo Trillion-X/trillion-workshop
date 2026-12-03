@@ -1,4 +1,4 @@
-"""One render: a spec's events drawn into overlay.mov (ProRes 4444 with alpha), its sound stem sound.wav (the voice, if the spec
+"""One render: a spec's events drawn into overlay.mov (ProRes 4444 with alpha, or the spec's encode), its sound stem sound.wav (the voice, if the spec
 mixes one, and every placed sound), sfx-only.wav (the sounds without the voice) and timeline.json (every element, sound and
 placed box with its time); or, with stills, single frames over the spec's still background.
 
@@ -53,6 +53,20 @@ def shift_inputs(graph):
     return re.sub(r'\[(\d+):a\]', lambda m: f'[{int(m.group(1)) - 1}:a]', graph)
 
 
+def encode_args(spec):
+    """The ffmpeg words that encode overlay.mov: the spec's `encode` (a list of ffmpeg output words, DATA: the person's renderer
+    row or format chooses it), else ProRes 4444 with 16-bit alpha at the spec's qscale (default 6). An alpha codec is the
+    spec's choice because its size is what the cut keeps and reads: on a 2202-frame overlay ProRes 4444 q6 was 162 MB and
+    took 4.3 s to decode, Apple Animation (qtrle, argb) 43 MB, encoded in 12 s and decoded in 0.9 s (Dec 2 2026)."""
+    given = spec.get('encode')
+    if given:
+        if not isinstance(given, list) or not all(isinstance(w, (str, int, float)) for w in given) or '-c:v' not in given:
+            raise SystemExit(f"{spec.get('id')}: encode must be a list of ffmpeg output words that names -c:v, not {given!r}")
+        return [str(w) for w in given]
+    return ['-c:v', 'prores_ks', '-profile:v', '4', '-pix_fmt', 'yuva444p10le', '-alpha_bits', '16', '-vendor', 'apl0', '-threads', '4',
+            '-qscale:v', str(spec.get('qscale', 6)), '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709']
+
+
 def render(spec, stills=None):
     """spec: the spec object. Returns the answer: what was written."""
     events.bind(Build)
@@ -81,9 +95,7 @@ def render(spec, stills=None):
         return {'id': spec['id'], 'stills': written}
     ov = os.path.join(out, 'overlay.mov')
     p = subprocess.Popen(['nice', '-n', '10', 'ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', f'{stage.W}x{stage.H}',
-                          '-r', f'{stage.FPS_N}/{stage.FPS_D}', '-i', '-', '-c:v', 'prores_ks', '-profile:v', '4', '-pix_fmt', 'yuva444p10le',
-                          '-alpha_bits', '16', '-vendor', 'apl0', '-threads', '4', '-qscale:v', str(spec.get('qscale', 6)),
-                          '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', ov], stdin=subprocess.PIPE)
+                          '-r', f'{stage.FPS_N}/{stage.FPS_D}', '-i', '-', *encode_args(spec), ov], stdin=subprocess.PIPE)
     for n in range(b.n_frames):
         last = b.frame(n)
         p.stdin.write(last.tobytes())

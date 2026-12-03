@@ -9,7 +9,7 @@ Request:
   settings_record  the person's look row (handed as the record), or the record, its value or a file of them
   settings  the look (overlay/look.py says what it holds): recipe, look, look3, frame, faces, sound_layers, named sections
   settings_files  optional: JSON files of a look kept on this computer, laid under `settings` in order (weakest first)
-  spec      the spec: {id, duration_s, events: [{type, at, ...}], voice?, canvas?, still_bg?, still_format?, qscale?,
+  spec      the spec: {id, duration_s, events: [{type, at, ...}], voice?, canvas?, still_bg?, still_format?, qscale?, encode? (ffmpeg output words for overlay.mov; ProRes 4444 when not given),
             sound_trim_db?, subtitles?}
   assets    the folder the settings' relative file names (faces, textures, recordings) are read from
   root      optional: the folder a spec's relative file names (voice, clips, pictures, mattes) are read from; default assets

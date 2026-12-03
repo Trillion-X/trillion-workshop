@@ -228,7 +228,7 @@
                 "duration_s",
                 "events"
               ],
-              "description": "The spec: id, duration_s, events [{type, at, ...}], and optionally voice {wav, words, start_s}, canvas [w, h], still_bg, still_format, qscale, sound_trim_db, subtitles"
+              "description": "The spec: id, duration_s, events [{type, at, ...}], and optionally voice {wav, words, start_s}, canvas [w, h], still_bg, still_format, qscale, encode (a list of ffmpeg output words naming -c:v for overlay.mov, for example [\"-c:v\", \"qtrle\", \"-pix_fmt\", \"argb\"]; ProRes 4444 with alpha when not given), sound_trim_db, subtitles"
             },
             "assets": {
               "type": "string",
