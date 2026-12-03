@@ -175,5 +175,53 @@ class SoundEdges(unittest.TestCase):
         self.assertEqual(three['start_heard'], 2.45, 'the word timer\'s own time is kept beside it')
 
 
+class EveryTakeKind(unittest.TestCase):
+    """one sound-edge rule for every take kind: a recorded span's words (above), a voiced take's words, and a voiced line said over
+    a moving clip whose own sound plays (its join has no quiet room of its own)"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.folder = Path(cls.tmp.name)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_a_voiced_takes_words_are_edged_by_its_own_sound(self):
+        take = self.folder / 'take.wav'
+        rng = random.Random(3)
+        with wave.open(str(take), 'wb') as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(RATE)
+            frames = bytearray()
+            for i in range(int(1.2 * RATE)):
+                t = i / RATE
+                x = 0.2 * math.sin(2 * math.pi * 200 * t) if 0.30 <= t < 0.80 else 10 ** (-65 / 20) * rng.gauss(0, 1)
+                frames += int(max(-1, min(1, x)) * 32767).to_bytes(2, 'little', signed=True)
+            w.writeframes(bytes(frames))
+        words = [{'text': 'One.', 'start': 0.45, 'end': 0.70}]  # the timer's: late start, early end
+        rules = cut.rules_of({'rules': {'edges': {'sound_floor_db': -50}}}, (640, 360))
+        (one,) = cut.take_by_sound(take, words, rules)
+        self.assertAlmostEqual(one['start'], 0.30, delta=0.011)
+        self.assertAlmostEqual(one['end'], 0.80, delta=0.011)
+        self.assertEqual(one['start_heard'], 0.45)
+        self.assertEqual(cut.take_by_sound(take, words, cut.rules_of({}, (640, 360))), words, 'no sound floor, the timer\'s own times')
+
+    def test_a_line_said_over_a_clip_whose_sound_plays_has_no_quiet_room_at_its_join(self):
+        src = self.folder / 'rec.wav'
+        write(src)
+        rules = cut.rules_of({'rules': {'edges': {'breath_s': 0.3, 'sound_floor_db': -50}}}, (640, 360))
+        p = Plan()
+        segs = [{'kind': 'ask', 'text': 'a made-up line'}, SPANS[1]]
+        edge = {1: (0.15, 0, 0.15, 0)}
+        p.over_sound = {}
+        quiet_room = cut.join_breath(p, segs, ['voiced_line', 'clip'], edge, rules, {'rec': str(src)}, 1, 0.0)
+        p.over_sound = {0: True}
+        clip_sound = cut.join_breath(p, segs, ['voiced_line', 'clip'], edge, rules, {'rec': str(src)}, 1, 0.0)
+        self.assertGreater(quiet_room, clip_sound + 0.1, (quiet_room, clip_sound))
+        self.assertLess(clip_sound, 0.3, 'the cutter holds a pause here: the clip\'s own sound fills the line\'s room')
+
 if __name__ == '__main__':
     unittest.main()

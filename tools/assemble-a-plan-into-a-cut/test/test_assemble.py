@@ -815,6 +815,8 @@ class World(unittest.TestCase):
         seconds = timeline[0]['dur'] - 0.1
         self.assertEqual(pcm(made['cut'], seconds), pcm(plain['cut'], seconds), "the span's sound is unchanged by its over")
         self.assertEqual(timeline[0]['over'], 'take-two')
+        said = json.loads(Path(made['words']).read_text())['words']
+        self.assertTrue(said and all(a['start'] <= b['start'] for a, b in zip(said, said[1:])), 'the cut word times, in cut seconds, for the checks')
         bad = {**over, 'own_sound': 'replace'}
         with self.assertRaises(AssertionError):
             build('over-bad', bad)
@@ -1032,6 +1034,20 @@ class World(unittest.TestCase):
         devices = {k: v for k, v in req['devices'].items() if k != 'plan_graphics'}
         g = graphics.Graphics(devices, graphics.Renderer(req['overlay_renderer'], rules), graphics.faces.FaceReader(req['face_reader']), rules)
         self.assertEqual(g.plan_graphics({'clip': 'take-one', 'from': 2.0, 'to': 8.0}, 1.9, 'unread', '', False, Path('.'), '00'), ([], 0.0))
+
+    def test_6c1_a_caption_shows_with_its_first_word_even_in_the_sound_lead_in(self):
+        rules = cut.rules_of({}, (640, 360))
+        req = request(self.world)
+        devices = json.loads(json.dumps(req['devices']))
+        devices['voiced_line']['styles']['timed'] = {'top_gap': 12, 'block': {'sizes': [20]}, 'tail_s': 0.3,
+                                                     'events': [{'type': 'words', 'id': 'q', 'text': {'fill': 'text'}, 'at': 0.1,
+                                                                 'times': {'fill': 'times'}, 'out': {'fill': 'out'}}]}
+        g = graphics.Graphics(devices, graphics.Renderer(req['overlay_renderer'], rules), graphics.faces.FaceReader(req['face_reader']), rules)
+        lead_in = [{'text': 'and', 'start': -0.2, 'end': 0.05}, {'text': 'then', 'start': 0.3, 'end': 0.6}]
+        ev, _ = g.spoken_captions('timed', lead_in, 2.0)
+        self.assertEqual((ev[0]['at'], ev[0]['times'][0]), (-0.2, -0.2), 'it shows with "and", heard before the picture starts')
+        ev, _ = g.spoken_captions('timed', [dict(w, start=w['start'] + 0.5, end=w['end'] + 0.5) for w in lead_in], 2.0)
+        self.assertEqual(ev[0]['at'], 0.1, 'a first word after the style\'s at leaves its at as it is')
 
     def test_6c_a_recorded_span_is_captioned_with_its_own_words_in_a_voiced_line_style_without_the_tag(self):
         rules = cut.rules_of({}, (640, 360))

@@ -176,6 +176,11 @@ class Graphics:
                   'size': st['block']['sizes'][0], **self.placed(st, head_boxes, leg_boxes)}
         ev = [with_why(spoken(fill(item, values, 'left')), item.get('why'), st.get('why'), self.d['voiced_line'].get('why'))
               for item in st['events'] if not (isinstance(item, dict) and set(item) == {'use'})]
+        for e in ev:
+            # a caption shows with its first word, even one heard in the sound's lead-in before the span's picture starts (Dec 2
+            # 2026: "and" at 35.22 s in a lead-in showed 0.42 s late, at the picture's start)
+            if isinstance(e.get('times'), list) and e['times'] and isinstance(e.get('at'), (int, float)) and e['times'][0] < e['at']:
+                e['at'] = e['times'][0]
         return ev, out
 
     def line_ids(self, style_name):

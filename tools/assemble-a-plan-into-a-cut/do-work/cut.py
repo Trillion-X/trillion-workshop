@@ -104,6 +104,29 @@ def voice_takes(folder):
     return out
 
 
+def take_by_sound(take, words, rules):
+    """a voiced take's words with their edges set from the take's own sound (wordtime.edge_line and sound_bounds, the rule every
+    recorded span's words take), so a voiced line's captions start where its words are heard, not where the timer put them (Dec 2
+    2026: voiced lines showed 0.12-0.24 s after their first word was heard); as the timer gave them when edges.sound_floor_db is
+    not set"""
+    floor = rules['edges'].get('sound_floor_db')
+    if floor is None or not words:
+        return words
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = Path(tmp) / 'take.wav'
+        r = subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-i', str(take), '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', str(wav)],
+                           capture_output=True, text=True)
+        if r.returncode or not wav.is_file():
+            raise Refused(f'the take {take} could not be read to set its word edges: {r.stderr.strip()[-300:]}')
+        levels, step = wordtime.levels_of(str(wav), wordtime.LEVEL_WINDOW_S)
+        lufs = media_lufs(str(wav))
+    au = rules['audio']
+    lo, hi = au['piece_gain_db']
+    gain = min(hi, max(lo, au['piece_lufs'] - lufs)) if lufs is not None else 0.0
+    line, _ = wordtime.edge_line(levels, step, words, floor - gain)
+    return wordtime.sound_bounds(words, levels, step, line)
+
+
 def take_words(take, timer):
     """the take's word times, cached beside it as <name>.words.json ({"words": [...], "take": <BLAKE3 of the take>}), made by the
     request's word timer. The cache holds only for the take it was made from: a take made again under the same name (its text
@@ -139,6 +162,7 @@ class Plan:
         self.rows = pieces_of(self.plan, req['pieces'])
         self.folder = self.file.with_suffix('')
         self._words, self._heard, self._grades, self._sound = {}, {}, False, {}
+        self.over_sound = {}  # {segment: True} for each voiced line said over a moving clip whose own sound plays
 
     def _clips(self):
         return self.req.get('clips') or {}
@@ -365,6 +389,8 @@ def lay_out(p, rules):
             vh = max(vh, e['speech_lead_s'])
         edge[i] = (ah, at, vh, xf[i] / 2 if i in xf else free[i][1])
     takes = voice_takes(p.req['voice']['folder']) if 'voiced_line' in piece else {}
+    p.over_sound = {i: True for i in over if any(x.get('own_sound', moving[i]['own_sound']['mode']) != 'replace' and x['clip'] in audible
+                                                 for x in spans_of(over[i]))}
     pause = breath_pauses(p, segs, piece, edge, rules, srcs)
     timeline, t, frames = [], 0.0, {}
     for i, s in enumerate(segs):
@@ -509,6 +535,9 @@ def join_breath(p, segs, piece, edge, rules, srcs, i, pause_s):
         lay([db + snd['gain'] for db in snd['l10']], st, snd['a'], lambda x: x - (a['to'] + vt) - pause_s, a['to'] - reach, a['to'] + at)
     else:
         room_after = rules['voiced_line']['room_after_s']
+        o = (getattr(p, 'over_sound', None) or {}).get(i - 1)
+        if o:
+            room_after = 0.0  # said over a moving clip whose own sound plays on after the line: no quiet room of its own
         for k in range(len(grid)):
             if -reach + k * st < -pause_s - room_after:
                 grid[k] += 1.0  # the line's own sound, before its room
@@ -1016,7 +1045,7 @@ def build(req, plan_file, make=True):
             said += [{'text': w['text'], 'start': round(t_start + w['start'] - a, 3), 'end': round(t_start + w['end'] - a, 3)} for w in words]
         else:
             take = lay['takes'][s['text']]
-            heard = take_words(take, p.req['voice'].get('word_timer'))
+            heard = take_by_sound(take, take_words(take, p.req['voice'].get('word_timer')), rules)
             line = [{'text': w['text'], 'start': round(t_start + w['start'], 3), 'end': round(t_start + w['end'], 3)} for w in heard]
             said += line
             asked += line
@@ -1040,6 +1069,9 @@ def build(req, plan_file, make=True):
     placed += room_beds(p, segs, piece, is_clip, sound_only, lay['over'], heard_from, span_placed, at_start, rules, au, level)
     took('graphics_layout')
     (work / 'timeline.json').write_text(json.dumps(lay['timeline'], indent=1))
+    # every word the cut says, in cut seconds: each word's source times bounded by its own sound, mapped through the edit; the checks
+    # step holds the captions to these (measure caption_sync cut_words), never to a model hearing the cut again
+    (work / 'words.json').write_text(json.dumps({'words': sorted(said, key=lambda w: w['start']), 'by': 'the edit'}, indent=1))
     oid = renderer.ident('cut', style)
     spec = cut_spec(req, p, final, t_start, specs, said, asked, work, renderer, oid, aspects)
     # the whole cut's graphics, with the heads its captions keep clear of and the legs and feet they never cover, looked at before
@@ -1064,7 +1096,7 @@ def build(req, plan_file, make=True):
         raise Refused(f"{p.slug}: the picture of a clip's source could not be read for its geometry: {e}")
     took('geometry')
     result = {'slug': p.slug, 'seconds': round(t_start, 4), 'timeline': str(work / 'timeline.json'), 'spec': spec['file'],
-              'edit': str(work / 'edit.json'), 'geometry': str(work / 'geometry.json'),
+              'edit': str(work / 'edit.json'), 'geometry': str(work / 'geometry.json'), 'words': str(work / 'words.json'),
               **({'framing': str(work / 'framing.json')} if framed is not None else {}), 'holds': holds, 'crossfades': [round(v, 3) for v in xf.values()], 'graphics': len(specs),
               'layout_check': checked}
     if not make:
