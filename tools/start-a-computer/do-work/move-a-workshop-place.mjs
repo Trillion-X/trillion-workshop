@@ -4,7 +4,7 @@
 // no live place any other program can switch, and with the place path always a real folder.
 //
 //   node move-a-workshop-place.mjs --command CLI --pin PIN --commit SHA --repo REPO --trees FOLDER --place FOLDER
-//                                  --modules FOLDER --check-import FILE [--check-run FILE --check-says TEXT]
+//                                  --modules FOLDER --check-import FILE [--check-run FILE --check-says TEXT] [--runs FOLDER]
 //                                  --move-variable NAME [--label workshop] [--packages tools]
 //   node move-a-workshop-place.mjs --command CLI --pin PIN --commit SHA --at COMMIT_FOLDER [--label workshop] [--packages tools]
 //
@@ -45,8 +45,12 @@
 //    tracks (each path and its bytes), into `~/MODULES/<identity>/<the lock's folder>/node_modules` with `npm ci` from the
 //    checkout's own package.json and lock, and each checkout links `node_modules` beside each of its locks to that install
 //    before it is made read-only (these links are the only untracked entries a whole checkout may hold).
-//    What goes after a move: commit folders under TREES that are neither the new one nor the place the engine kept before (its
-//    answer's `before`; an answer that names none removes none); `PLACE.was-*` checkouts of REPO but the newest; and installs
+//    What goes after a move: commit folders under TREES that are neither the new one, nor the place the engine kept before (its
+//    answer's `before`; an answer that names none removes none), nor the tree a run that has not ended was started on (one run,
+//    one tree: wf names each run's tree in `--runs FOLDER/<run>/workshop_tree.json` = {sha, path} when the run starts, and every
+//    step of the run reads that tree, so a build that crosses a move keeps reading the commit it began on; Dec 2 2026,
+//    11:19-11:49 PM CST, a build mixed two trees across a move; a run has ended when its folder holds cancelled.json or its
+//    last.json says `completed`); `PLACE.was-*` checkouts of REPO but the newest; and installs
 //    no checkout links to. A folder that is no checkout of REPO is never removed. TREES, PLACE and MODULES are relative to the
 //    home folder, so one layout serves the same place on any of the person's computers.
 //  - `--at COMMIT_FOLDER` (a server): the computer's row unit lays the commit out (a Workshop place unit lays it at
@@ -72,8 +76,8 @@ const refused = message => Object.assign(new Error(message), { refused: true });
 
 /** The command line as named fields; a field given twice, or one this program does not take, is refused. */
 export function readArguments(argv) {
-  const known = new Set(['command', 'pin', 'commit', 'repo', 'trees', 'place', 'modules', 'check-import', 'check-run', 'check-says', 'at',
-    'label', 'packages', 'move-variable']);
+  const known = new Set(['command', 'pin', 'commit', 'repo', 'trees', 'place', 'modules', 'check-import', 'check-run', 'check-says', 'runs',
+    'at', 'label', 'packages', 'move-variable']);
   const fields = {};
   for (let index = 0; index < argv.length; index += 2) {
     const name = argv[index]?.replace(/^--/, '');
@@ -83,7 +87,7 @@ export function readArguments(argv) {
     fields[name] = argv[index + 1];
   }
   const { command, pin, commit, repo, trees, place, modules, at, label = 'workshop', packages = 'tools' } = fields;
-  const { 'move-variable': moveVariable, 'check-import': checkImport, 'check-run': checkRun, 'check-says': checkSays } = fields;
+  const { 'move-variable': moveVariable, 'check-import': checkImport, 'check-run': checkRun, 'check-says': checkSays, runs } = fields;
   if (!command) throw refused('--command names the engine command that keeps the place');
   if (!pin) throw refused('--pin names the computer whose engine keeps the place');
   if (!COMMIT.test(commit ?? '')) throw refused('--commit is one 40-hex commit id');
@@ -97,8 +101,9 @@ export function readArguments(argv) {
   if ((checkRun === undefined) !== (checkSays === undefined) || (checkRun !== undefined && !ORDINARY(checkRun))) {
     throw refused('--check-run names one program of the tree, and --check-says what it must say');
   }
+  if (runs !== undefined && (at !== undefined || !isAbsolute(runs))) throw refused('--runs names the absolute folder of wf\'s runs, for a person\'s computer');
   if (at === undefined && !/^[A-Z_][A-Z0-9_]*$/.test(moveVariable ?? '')) throw refused('--move-variable names the variable the ref guard admits a pin move by');
-  return { command, pin, commit, repo, trees, place, modules, checkImport, checkRun, checkSays, at, label, packages, moveVariable };
+  return { command, pin, commit, repo, trees, place, modules, checkImport, checkRun, checkSays, runs, at, label, packages, moveVariable };
 }
 
 /** git in `repo`; `move` names the ref guard's pin-move variable, set to 1 for this command only. */
@@ -274,6 +279,24 @@ function repaired(repo, folders) {
   }
 }
 
+/** The file in a run's folder that names the Workshop tree the run was started on, `{sha, path}` (written by wf). */
+export const RUN_TREE = 'workshop_tree.json';
+
+/**
+ * The trees runs that have not ended were started on: each `<runs>/<run>/workshop_tree.json` path, unless the run's folder
+ * holds cancelled.json or its last.json says `completed` (wf's own words: a failed, paused or still-pending run can go on). No runs folder: none.
+ */
+export function treesOfOpenRuns(runs) {
+  if (!runs || !existsSync(runs)) return [];
+  const readJson = path => { try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return null; } };
+  return readdirSync(runs).flatMap(name => {
+    const named = readJson(join(runs, name, RUN_TREE));
+    if (typeof named?.path !== 'string') return [];
+    if (existsSync(join(runs, name, 'cancelled.json')) || readJson(join(runs, name, 'last.json'))?.status === 'completed') return [];
+    return [named.path];
+  });
+}
+
 /** Whether `folder` is a linked checkout of `repo` (its git folder is one of REPO's). */
 function checkoutOf(repo, folder) {
   try {
@@ -292,7 +315,7 @@ function linkedCheckouts(repo, parent) {
 }
 
 export function move(options) {
-  const { commit, repo, trees, place, modules, checkImport, checkRun, checkSays, at, moveVariable: move } = options;
+  const { commit, repo, trees, place, modules, checkImport, checkRun, checkSays, runs: runsFolder, at, moveVariable: move } = options;
   if (at !== undefined) {
     const kept = { at };
     return { commit, place: kept, kept: keep(options, kept), removed: [] };
@@ -340,7 +363,7 @@ export function move(options) {
     summary.removed.push(old);
   };
   if (kept.before) {
-    const stay = new Set([tree, folderOf(kept.before.place)].filter(Boolean).map(real));
+    const stay = new Set([tree, folderOf(kept.before.place), ...treesOfOpenRuns(runsFolder)].filter(Boolean).map(real));
     for (const old of linkedCheckouts(repo, parent)) if (!stay.has(old)) removeCheckout(old);
   }
   const prefix = `${placed.split(sep).pop()}.was-`;
