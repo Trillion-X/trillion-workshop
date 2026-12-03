@@ -1,9 +1,9 @@
 // tools/check-stored-workflow-rows/do-work/check-with-the-engine.mjs
 //
 // Purpose
-//   Judge stored workflow rows with the workflow engine's own code: `wf check`, the native program built from trillion-rust
+//   Judge stored workflow rows with the workflow engine's own code: `wf check`, the native program built from trillion-x
 //   tools/workflow-host (its `check` road calls workflow_component::checked(), the same walk tool:run-a-workflow makes as
-//   `wf woken`). "The validator at commit C" is exactly the wf built from trillion-rust commit C: nothing here decides
+//   `wf woken`). "The validator at commit C" is exactly the wf built from trillion-x commit C: nothing here decides
 //   whether a definition is valid.
 //
 //   Why: Workshop 50e2ca14dc (11:11 AM CST Nov 21 2026) added the workflow-core rule "Two edges join step X to step Y", and
@@ -159,7 +159,7 @@ function startBuild({ repo, commit, keep, buildScript, home, program }) {
   const place = kept ? join(keep, 'wf-build', `${basename(real)}-${makeHashCodeHexFromBytes(Buffer.from(real)).split(':').pop().slice(0, 12)}`) : join(home, 'cold');
   mkdirSync(place, { recursive: true });
   const target = join(place, 'target');
-  const env = { ...process.env, WF_HOME: place, WF_CONTENT_CRYPTO_CHECKOUT: repo, WF_REVISION: commit, CARGO_TARGET_DIR: target };
+  const env = { ...process.env, WF_HOME: place, WF_CHECKOUT: repo, WF_REVISION: commit, CARGO_TARGET_DIR: target };
   if (kept) env.WF_STAGE = join(place, 'stage'); else delete env.WF_STAGE;
   for (const old of [`${program}.exit`, `${program}.part`]) if (existsSync(old)) unlinkSync(old);
   const since = Date.now();
