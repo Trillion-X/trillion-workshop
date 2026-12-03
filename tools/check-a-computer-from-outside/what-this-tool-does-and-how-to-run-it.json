@@ -162,7 +162,7 @@
             ]
           }
         },
-        "result_selector": "$",
+        "result_selector": "$.result",
         "needs": {
           "expected_seconds": 30,
           "memory_mb": 128
