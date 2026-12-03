@@ -18,6 +18,20 @@
   ],
   "capabilities": [
     {
+      "capability": "serve a site's built assets and Worker bundle on a computer the site's owner chooses",
+      "owner": [
+        "tools/host-a-sites-own-backend-inside-the-install/"
+      ],
+      "entry": "tools/host-a-sites-own-backend-inside-the-install/do-work/serve-a-site-worker.mjs",
+      "evidence": "The release builder copies the pinned host into each computer release. Its start program imports the Worker bundle and serves its assets with the same settings. A host layout check and the Workers API stand-in tests exercise this contract.",
+      "distinct_from": [
+        {
+          "job": "publish a website's files and give it its own address",
+          "why": "Publishing assigns an address and makes saved website files public. This host runs a compiled Worker and serves its assets with the site's database and credentials on an already configured computer."
+        }
+      ]
+    },
+    {
       "capability": "Rust crates and packages that more than one Workshop tool builds on",
       "owner": ["tools/shared-code/"],
       "entry": "tools/shared-code/part.json",

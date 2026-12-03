@@ -1,0 +1,8 @@
+{
+  "entry": "do-work/serve-a-site-worker.mjs",
+  "release_contract": {
+    "mount": "host",
+    "program": "do-work/serve-a-site-worker.mjs",
+    "dependencies": "package-lock.json"
+  }
+}
