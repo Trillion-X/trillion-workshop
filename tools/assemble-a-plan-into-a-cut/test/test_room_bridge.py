@@ -1,0 +1,130 @@
+"""Render the cutter's room fill through the compositor and run the production sound measures on the result."""
+import copy
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from types import SimpleNamespace
+from blake3 import blake3
+
+from fixture_world import ffmpeg, request, run_tool
+from test_assemble import cut, pair_words, pair_world
+
+import measure_a_cut
+
+
+class RoomBridge(unittest.TestCase):
+    def test_donor_must_be_audible_steady_and_clear_of_the_saved_words(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            lay = {'srcs': {'owner': ''}}
+            spec = {'clear_s': 0.05, 'min_gap_s': 0.25, 'donor': {'clip': 'owner', 'from': 0.2, 'to': 0.6}}
+            plan = SimpleNamespace(slug='room', clip_words=lambda _: [], source=lambda _: 'test-owner-source')
+            with patch.object(cut.streams, 'exact_sound', side_effect=lambda source, *_: source):
+                for name, signal in (
+                    ('silence', 'anullsrc=r=48000'),
+                    ('transient', 'aevalsrc=0.0005*sin(2*PI*220*t)+if(between(t\\,0.31\\,0.4)\\,0.3*sin(2*PI*400*t)\\,0):s=48000'),
+                ):
+                    path = root / f'{name}.wav'
+                    ffmpeg('-f', 'lavfi', '-i', signal, '-t', '1', str(path))
+                    lay['srcs']['owner'] = str(path)
+                    with self.assertRaisesRegex(cut.Refused, 'does not contain steady, audible room'):
+                        cut.selected_room_donor(plan, lay, spec)
+                plan.clip_words = lambda _: [{'start': 0.614, 'end': 0.7}]
+                with self.assertRaisesRegex(cut.Refused, 'overlaps a saved word or its guard'):
+                    cut.selected_room_donor(plan, lay, spec)
+
+    def test_measured_room_bridges_silent_pauses_and_a_replaced_moving_span(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            world = pair_world(root, -60)
+            plan_path = world['plans'] / 'pair-fixture.json'
+            plan = json.loads(plan_path.read_text())
+            text = 'Room stays under this voice.'
+            take = world['voice'] / 'take.wav'
+            take.with_suffix('.txt').write_text(text)
+            ffmpeg('-f', 'lavfi', '-i', 'aevalsrc=if(between(t\\,0.16\\,0.55)\\,0.2*sin(2*PI*220*t)\\,0):s=48000:d=1.0',
+                   '-c:a', 'pcm_s24le', str(take))
+            take.with_suffix('.words.json').write_text(json.dumps({'words': [
+                {'text': word, 'start': 0.16 + 0.08 * i, 'end': 0.23 + 0.08 * i} for i, word in enumerate(text.split())
+            ]}))
+            # The speech recordings have at most 0.72 s of clear room. The quieter background recording provides a longer
+            # donor outside its shown interval, so this exercises the explicit donor and its gain match.
+            donor = world['media'] / 'room.mp4'
+            ffmpeg('-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=24000/1001:duration=3',
+                   '-f', 'lavfi', '-i', 'anoisesrc=r=48000:d=3:a=0.00043:s=23',
+                   '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-b:a', '256k', str(donor))
+            identity = '1f:' + blake3(donor.read_bytes()).hexdigest()
+            identity_file = world['media'] / 'identities.json'
+            identity_file.write_text(json.dumps({**json.loads(identity_file.read_text()), identity: str(donor)}))
+            (world['words'] / 'room.words.json').write_text(json.dumps({'source': identity, 'words': [
+                {'text': 'outside', 'start': 2.85, 'end': 2.95}
+            ]}))
+            first, second, _ = plan['segments']
+            words = pair_words()
+            first.update(to=words[4]['end'], text='one two three four. five', cloned=True)
+            second.update({'from': words[3]['start'], 'text': 'four. five six seven eight.'})
+            plan['segments'] = [first, {'kind': 'ask', 'text': text, 'over': {'clip': 'room', 'from': 0, 'to': 1.35,
+                                                                                 'own_sound': 'replace'}}, second]
+            plan_path.write_text(json.dumps(plan))
+            req = request(world)
+            req['rows'] = {'format': {'breath_min': 0.3, 'room_join_max_db': 3, 'bridge_joins': True},
+                           'room': {'donor': {'clip': 'room', 'from': 1.5, 'to': 2.6}}}
+            req['rules'] = {'edges': {'breath_s': {'row': 'format.breath_min'}},
+                            'audio': {'room_bed': {'bridge_joins': {'row': 'format.bridge_joins'}, 'min_gap_s': 0.8,
+                                                    'donor': {'row': 'room.donor'}}}}
+            checks = [{'id': 'breath', 'measure': 'breath_s', 'at_least': {'row': 'format.breath_min'}},
+                      {'id': 'room', 'measure': 'room_join', 'at_most': {'row': 'format.room_join_max_db'}}]
+
+            def build(setting, mode):
+                target = root / mode
+                target.mkdir()
+                local = copy.deepcopy(req)
+                local['rows']['format']['bridge_joins'] = setting
+                local['folders'] = {key: str(target / Path(value).name) for key, value in req['folders'].items()}
+                with patch.dict(os.environ, {'FAKE_RENDERER_SILENT': '1'}):
+                    code, out = run_tool('build', local, 'pair-fixture')
+                self.assertEqual(code, 0, out)
+                saved = out['result']
+                work = target / 'measure'
+                work.mkdir()
+                value = measure_a_cut.run({'cut': saved['cut'], 'timeline': saved['timeline'], 'cut_words': saved['words'],
+                                           'rows': req['rows'], 'checks': checks}, work)
+                return saved, {item['id']: item for item in value['checks']}
+
+            before, old = build(False, 'before')
+            after, fixed = build(True, 'after')
+            if os.getenv('ROOM_BRIDGE_PRINT_MEASURES'):
+                print(json.dumps({'old': old, 'fixed': fixed}, indent=2))
+            self.assertIs(old['room']['passed'], False, old['room'])
+            self.assertGreater(old['room']['value'], 30, old['room'])
+            self.assertIs(fixed['room']['passed'], True, fixed['room'])
+            self.assertIs(fixed['breath']['passed'], True, fixed['breath'])
+            self.assertEqual([row[0] for row in fixed['room']['detail']['joins'] if row[1] is None], [], fixed['room'])
+            self.assertEqual(len(fixed['room']['detail']['joins']), 2)
+            self.assertEqual(json.loads(Path(before['words']).read_text())['words'], json.loads(Path(after['words']).read_text())['words'])
+            self.assertEqual(Path(before['timeline']).read_bytes(), Path(after['timeline']).read_bytes())
+
+            def timeline_audio(made):
+                return json.loads(Path(made['edit']).read_text())['audio_graph']['narration']
+
+            beds = [row for row in timeline_audio(after) if row.get('ambient_from')]
+            self.assertTrue(beds, 'the bridge records its original source interval')
+            for bed in beds:
+                self.assertEqual((bed['ambient_from']['in'], bed['ambient_from']['out']), (1.5, 2.6))
+                self.assertIn('volume=', bed['audio_filters'])
+                self.assertNotIn('recording', bed)
+                self.assertNotIn('converted_voice', bed)
+            keys = ('name', 'start', 'in', 'out', 'recording', 'converted_voice', 'original', 'picture_over')
+            def speech(made):
+                return [{k: row[k] for k in keys if k in row} for row in timeline_audio(made)
+                        if row.get('recording') or row.get('picture_over')]
+            self.assertEqual(speech(before), speech(after))
+            self.assertEqual(len(speech(after)), 3)
+            self.assertTrue(speech(after)[0]['converted_voice'])
+
+
+if __name__ == '__main__':
+    unittest.main()
