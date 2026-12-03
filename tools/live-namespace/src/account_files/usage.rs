@@ -46,7 +46,7 @@
 // own in that account's store (`@namespace/readers`, kind `namespace-reader`, id `<computer>:<pid>:<started_at_ms>`): the bytes
 // this process read from the byte store for the account and the bytes it handed on (`delivered_bytes`, counted once where every
 // handed-on range passes, `AccountFiles::read_range_into`, or told by a relay that hands them on itself, `serve-reads`
-// `delivered`), with the program, the source it is built from and the process's start, as running-programs reads it (BSD start
+// `delivered`, also by the caller label the relay serves: `callers`), with the program and the process's start, as running-programs reads it (BSD start
 // time, so a pause names the same program). Why: on Dec 2 2026 Files read 496 GB from the byte store by 10 AM CST for far fewer
 // bytes delivered, and copies of the reader kept running after the fix; the day row shows how much was read, not by whom, nor
 // how much of it reached anyone. The hourly comparison (workflow:compare-files-reads-with-deliveries-each-hour) reads these rows.
@@ -224,18 +224,34 @@ impl Default for Tally {
     fn default() -> Self { Self { words: Words::heap(), flushing: Mutex::new(()), process: ProcessCounts::default() } }
 }
 
-/// The bytes this process read from the byte store for one account and the bytes it handed on, and the pair its reader row
-/// last carried.
+/// The bytes this process read from the byte store for one account and the bytes it handed on, the same by the caller label a
+/// relay told them under (`delivered_to`), and the counts its reader row last carried.
 #[derive(Default)]
 struct ProcessCounts {
     read: AtomicU64,
     delivered: AtomicU64,
-    written: Mutex<(u64, u64)>,
+    /// label -> (bytes read for that caller, bytes handed on to it), as relays told them; at most `MOST_CALLERS` labels, the rest
+    /// under `OTHER_CALLERS`.
+    callers: Mutex<std::collections::BTreeMap<String, (u64, u64)>>,
+    written: Mutex<Value>,
 }
+
+/// The most caller labels one reader row names; the bytes of any more are counted under `OTHER_CALLERS`.
+const MOST_CALLERS: usize = 64;
+const OTHER_CALLERS: &str = "other callers";
+/// The longest caller label kept (as the stream's own status keeps it).
+const LABEL_CHARS: usize = 80;
 
 impl ProcessCounts {
     fn now(&self) -> (u64, u64) { (self.read.load(Ordering::Acquire), self.delivered.load(Ordering::Acquire)) }
     fn any(&self) -> bool { self.now() != (0, 0) }
+    /// The counts a reader row carries: totals and, by caller label, {read_bytes, delivered_bytes}.
+    fn counts(&self) -> Value {
+        let (read, delivered) = self.now();
+        let callers: serde_json::Map<String, Value> = self.callers.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).iter()
+            .map(|(label, (read, delivered))| (label.clone(), json!({ "read_bytes": read, "delivered_bytes": delivered }))).collect();
+        json!({ "source_bytes_read": read, "delivered_bytes": delivered, "callers": callers })
+    }
 }
 
 impl Tally {
@@ -260,8 +276,22 @@ impl Tally {
     }
     /// Bytes this process handed on to whoever asked for them, for this account (its reader row only).
     pub fn delivered(&self, bytes: u64) { self.process.delivered.fetch_add(bytes, Ordering::Relaxed); }
+    /// A relay's bytes for one caller label (the lane or run it serves): `read` fetched for that caller, `delivered` handed on to it.
+    /// The delivered bytes count in the total too; the read bytes are already in it (this process read them).
+    pub fn delivered_to(&self, caller: &str, read: u64, delivered: u64) {
+        self.delivered(delivered);
+        let label: String = caller.chars().take(LABEL_CHARS).collect();
+        let mut callers = self.process.callers.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let label = if callers.contains_key(&label) || callers.len() < MOST_CALLERS { label } else { OTHER_CALLERS.to_owned() };
+        let counts = callers.entry(label).or_insert((0, 0));
+        counts.0 = counts.0.saturating_add(read);
+        counts.1 = counts.1.saturating_add(delivered);
+    }
     /// This process's reads from the byte store and deliveries for this account, as its reader row will carry them.
     pub fn this_process(&self) -> (u64, u64) { self.process.now() }
+    /// This process's counts as its reader row carries them: source_bytes_read, delivered_bytes and, by caller label, the bytes
+    /// read and handed on (serve-reads `usage`).
+    pub fn this_process_counts(&self) -> Value { self.process.counts() }
     /// One tool run that worked `ms` milliseconds for this account.
     pub fn worked(&self, ms: u64) {
         self.add(WORK_MS, ms);
@@ -445,22 +475,23 @@ fn started_at_ms(_pid: u32) -> Option<u64> { None }
 /// when it wrote. Only this process writes this id, by compare-and-set on the version it read.
 fn write_reader_row(tally: &Tally, store: &Store, reader: &Reader, at: &str) -> Result<bool, Error> {
     let mut written = tally.process.written.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let (read, delivered) = tally.process.now();
-    if *written == (read, delivered) {
+    let counts = tally.process.counts();
+    let nothing = !tally.process.any() && tally.process.callers.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).is_empty();
+    if nothing || *written == counts {
         return Ok(false);
     }
-    let value = json!({
+    let mut value = json!({
         "kind": READER_KIND,
         "computer": reader.computer,
         "pid": reader.pid,
         "started_at_ms": reader.started_at_ms,
         "program": reader.program,
         "command": reader.command,
-        "built_from": crate::BUILT_FROM,
-        "source_bytes_read": read,
-        "delivered_bytes": delivered,
         "updated_at": at,
     });
+    if let (Some(row), Some(fields)) = (value.as_object_mut(), counts.as_object()) {
+        row.extend(fields.clone());
+    }
     let mut last = crate::cause!(Error::Unavailable);
     for _ in 0..MOST_ATTEMPTS {
         let (version, _) = store.held_record_with_version(READERS, &reader.id)?;
@@ -470,7 +501,7 @@ fn write_reader_row(tally: &Tally, store: &Store, reader: &Reader, at: &str) -> 
         };
         match store.mutate(READERS, mutation) {
             Ok(_) => {
-                *written = (read, delivered);
+                *written = counts;
                 return Ok(true);
             }
             Err(Error::Conflict(_)) => last = crate::cause!(Error::Conflict),
@@ -697,17 +728,13 @@ mod tests {
             self.gate()?;
             self.rows.ids(scope, after, limit)
         }
-        fn mutate_many(&self, changes: &[(String, Mutation)]) -> Result<Vec<Change>, Error> {
-            self.gate()?;
-            self.rows.mutate_many(changes)
-        }
-        fn count_under(&self, prefix: &str) -> Result<Vec<(String, i64)>, Error> {
-            self.gate()?;
-            self.rows.count_under(prefix)
-        }
         fn mutate(&self, scope: &str, input: Mutation) -> Result<Change, Error> {
             self.gate()?;
             self.rows.mutate(scope, input)
+        }
+        fn mutate_many(&self, changes: &[(String, Mutation)]) -> Result<Vec<Change>, Error> {
+            self.gate()?;
+            self.rows.mutate_many(changes)
         }
         fn stamp(&self, scope: &str) -> Result<i64, Error> {
             self.gate()?;
@@ -716,6 +743,10 @@ mod tests {
         fn totals(&self) -> Result<Vec<Total>, Error> {
             self.gate()?;
             self.rows.totals()
+        }
+        fn count_under(&self, prefix: &str) -> Result<Vec<(String, i64)>, Error> {
+            self.gate()?;
+            self.rows.count_under(prefix)
         }
         fn search(&self, words: &[String], hits: usize) -> Result<Vec<Record>, Error> {
             self.gate()?;
@@ -911,7 +942,23 @@ mod tests {
         let row = row.unwrap().value;
         assert_eq!((row["source_bytes_read"].as_u64(), row["delivered_bytes"].as_u64()), (Some(4096), Some(4096)));
         assert_eq!((row["kind"].as_str(), row["pid"].as_u64(), row["started_at_ms"].as_u64()), (Some(READER_KIND), Some(42), Some(1000)));
-        assert_eq!(row["built_from"].as_str(), Some(crate::BUILT_FROM));
+        assert_eq!(row["program"].as_str(), Some("/p"));
+        // A relay's bytes by caller label: each lane its own, the delivered bytes in the total too.
+        tally.delivered_to("lane-a", 100, 40);
+        tally.delivered_to("lane-b", 7, 7);
+        tally.delivered_to("lane-a", 1, 1);
+        assert!(write_reader_row(&tally, &store, &reader, "t4").unwrap());
+        let (_, row) = store.held_record_with_version(READERS, "mac:42:1000").unwrap();
+        let row = row.unwrap().value;
+        assert_eq!(row["delivered_bytes"].as_u64(), Some(4096 + 48));
+        assert_eq!(row["callers"]["lane-a"], json!({ "read_bytes": 101, "delivered_bytes": 41 }));
+        assert_eq!(row["callers"]["lane-b"], json!({ "read_bytes": 7, "delivered_bytes": 7 }));
+        // More labels than a row names go under one label; a long label is cut as the stream cuts it.
+        for at in 0..MOST_CALLERS { tally.delivered_to(&format!("run-{at}"), 1, 1); }
+        tally.delivered_to(&"x".repeat(200), 0, 0);
+        let callers = tally.process.callers.lock().unwrap();
+        assert_eq!(callers.len(), MOST_CALLERS + 1);
+        assert!(callers.contains_key(OTHER_CALLERS) && callers.keys().all(|label| label.chars().count() <= LABEL_CHARS));
         // A delivery is this process's alone: the day row's counts are not changed by it.
         assert_eq!(tally.peek().source_bytes_read, 4096);
     }

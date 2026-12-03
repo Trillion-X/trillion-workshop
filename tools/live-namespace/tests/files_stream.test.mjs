@@ -236,7 +236,7 @@ test('the stream names its version to the program, which refuses an older stream
   // A copy from before versions starts the program with no --stream-version: refused, naming where the current stream is.
   const old = spawnSync(process.execPath, [fake, 'serve-reads', '--state', '/nowhere', '--settings', settings], { encoding: 'utf8', input: '' });
   assert.notEqual(old.status, 0);
-  assert.match(old.stderr, /older than this program serves .*files-stream\.mjs in the Workshop place of this computer/);
+  assert.match(old.stderr, /older than this program serves .*files-stream\.mjs of Workshop main/);
   const older = spawnSync(process.execPath, [fake, 'serve-reads', '--state', '/nowhere', '--stream-version', String(least - 1)], { encoding: 'utf8', input: '' });
   assert.notEqual(older.status, 0);
 });
@@ -282,7 +282,14 @@ test('a decoder opened again on the same recording reads its header and index fr
     const first = calls.length;
     await grab(10 * 1024 * 1024 + 50_000);
     await new Promise(resolve => setTimeout(resolve, 100));
-    assert.ok(calls.length - first <= 1, `the second grab asked Files ${calls.length - first} times: ${JSON.stringify(calls.slice(first))}`);
+    // Nothing the first grab had is asked again (the header, the index, the place). The open range at the start may still ask
+    // the piece after the last it kept, as long as the one it reads, while it serves (timing decides whether the reader is still
+    // there), so a few new calls may come, never one over bytes already had.
+    const again = calls.slice(first);
+    const had = calls.slice(0, first);
+    const overlaps = again.filter(call => had.some(old => call.offset < old.offset + old.length && old.offset < call.offset + call.length));
+    assert.deepEqual(overlaps, [], `the second grab asked Files again for bytes it had: ${JSON.stringify(overlaps)}`);
+    assert.ok(again.length <= 2, `the second grab asked Files ${again.length} times: ${JSON.stringify(again)}`);
   });
 });
 
@@ -327,5 +334,186 @@ test('every stream on this computer shares one Files program: started once, foun
     assert.notEqual(after.base, rebuilt.base);
   } finally {
     for (const pid of pids) try { process.kill(pid); } catch { /* already ended */ }
+  }
+});
+
+test('the engine road finds the installed command\'s local door when the caller names no command', async () => {
+  const { siteFor, shellModule } = await import('../do-work/files-stream.mjs');
+  const shell = await import(new URL('./fixtures/shell-with-one-site.mjs', import.meta.url).href);
+  // No `invoked`: the site is the installed command's, so the door is found (it was "unavailable" before).
+  const site = siteFor(shell);
+  assert.equal(site.cli, 'installed-site');
+  shell.speakFor(site);
+  assert.equal(shell.findLocalDoor(), 'http://127.0.0.1:8788/mcp');
+  // A command the caller names still wins.
+  assert.equal(siteFor(shell, '/usr/local/bin/other').cli, 'other');
+  // With no option at all, the engine road uses the shell module beside this tool in the same Workshop.
+  assert.match(shellModule, /tools\/use-your-tools-from-a-shell\/do-work\/command\.mjs$/);
+});
+
+test('a cold render never reads more from Files than its readers asked plus the read-ahead they earned', async () => {
+  // A cold render as a decoder reads one recording: its header, its index at the end, a long open read of the picture from a
+  // place, a seek and another open read, each given up part way. What Files sends may exceed what the readers took only by the
+  // read-ahead each open read earned (half of what it took), plus each request's first 64 KiB; never a widened block or window
+  // (Dec 2 2026: 364 GB came from the byte store for far fewer delivered).
+  const { read, calls } = reader();
+  let taken = 0, requests = 0, earned = 0;
+  await serving(read, async base => {
+    for (const [range, take, open] of [
+      ['bytes=0-65535', 65_536, false],
+      [`bytes=${size - 300_000}-`, 300_000, true],
+      [`bytes=${4 * 1024 * 1024}-`, 18 * 1024 * 1024, true],
+      [`bytes=${30 * 1024 * 1024}-`, 3 * 1024 * 1024, true],
+      ['bytes=100000-199999', 100_000, false],
+    ]) {
+      const controller = new AbortController();
+      const response = await fetch(base + identity, { headers: { range }, signal: controller.signal });
+      const pieces = response.body.getReader();
+      let got = 0;
+      while (got < take) {
+        const { value, done } = await pieces.read();
+        if (done) break;
+        got += value.length;
+      }
+      controller.abort();
+      await new Promise(resolve => setTimeout(resolve, 150));
+      // What the stream handed this reader (a socket holds some it had not read yet when it went away): the stream's own count.
+      const served = Object.values((await (await fetch(base + 'status')).json()).callers)
+        .reduce((total, caller) => total + caller.served_bytes, 0);
+      const handed = served - taken;
+      assert.ok(handed >= got);
+      taken = served;
+      requests += 1;
+      if (open) earned += handed / 2;
+    }
+  });
+  const fetched = calls.reduce((total, call) => total + call.length, 0);
+  const most = taken + earned + requests * 64 * 1024;
+  assert.ok(fetched <= most, `Files sent ${fetched} bytes for ${taken} taken (at most ${most}: taken, ${earned} earned, ${requests} first reads)`);
+});
+
+test('a file shorter than the first read opens with an open range, at once, through a stream already running', async () => {
+  // Files refuses a span that runs past the end of the file, as the program does (the span must lie inside the file).
+  const small = '1f:' + 'cd'.repeat(32);
+  const bytes = source.subarray(0, 64_401);
+  const asked = [];
+  const read = async (id, offset, length) => {
+    asked.push({ offset, length });
+    if (id === identity) return { total: size, bytes: Buffer.from(source.subarray(offset, offset + length)) };
+    if (id !== small || offset + length > bytes.length) {
+      throw Object.assign(new Error('Files rejected the raw range (original_input_refused)'), { permanent: true });
+    }
+    return { total: bytes.length, bytes: Buffer.from(bytes.subarray(offset, offset + length)) };
+  };
+  const { server, route } = streamServer({ identities: [identity, small], read, waitSeconds: 5 });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port + route;
+  try {
+    // The stream is already serving another recording when the new, small one is first opened.
+    assert.equal((await get(base + identity, 'bytes=0-999')).status, 206);
+    for (const range of ['bytes=0-', null, 'bytes=60000-']) {
+      const got = await get(base + small, range);
+      assert.equal(got.status, range ? 206 : 200, String(range));
+      const first = range ? Number(/\d+/.exec(range)[0]) : 0;
+      assert.ok(got.bytes.equals(bytes.subarray(first)), String(range));
+    }
+    // Asked once past the end, then one byte for the size, then what was asked.
+    assert.ok(asked.filter(call => call.offset + call.length > bytes.length && call.length > 1).length <= 1);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test('a caller\'s read budget: the stream never reads more for it, then refuses it for good; other callers read on', async () => {
+  const { read, calls } = reader();
+  const cap = 5 * 1024 * 1024;
+  await serving(read, async base => {
+    // The budget comes with the address. A long read stops where the next Files read would pass it.
+    const long = await fetch(base + identity + '?caller=capped&read_cap_bytes=' + cap, { headers: { range: 'bytes=0-' } })
+      .then(response => response.arrayBuffer()).then(() => 'whole', () => 'ended early');
+    assert.equal(long, 'ended early');
+    let status = (await (await fetch(base + 'status')).json()).callers;
+    assert.ok(status.capped.read_bytes <= cap, JSON.stringify(status.capped));
+    assert.deepEqual([status.capped.read_cap_bytes, status.capped.read_cap_reached], [cap, true]);
+    // From then on, every request of that caller is refused at once, even for bytes already kept, and a higher budget is not
+    // taken.
+    for (const address of [base + identity + '?caller=capped', base + identity + '?caller=capped&read_cap_bytes=' + 10 * cap]) {
+      const refused = await fetch(address, { headers: { range: 'bytes=0-99' } });
+      assert.equal(refused.status, 403);
+      assert.equal((await refused.json()).code, 'read_cap_reached');
+    }
+    // Another caller is not touched by it, and its own budget holds for it alone.
+    const other = await get(base + identity + '?caller=other&read_cap_bytes=' + 3 * cap, `bytes=${20 * 1024 * 1024}-${20 * 1024 * 1024 + 99999}`);
+    assert.equal(other.status, 206);
+    assert.ok(other.bytes.equals(source.subarray(20 * 1024 * 1024, 20 * 1024 * 1024 + 100000)));
+    status = (await (await fetch(base + 'status')).json()).callers;
+    assert.equal(status.other.read_cap_reached, false);
+    assert.ok(status.capped.read_bytes <= cap);
+  });
+  assert.ok(calls.length > 0);
+});
+
+test('a budget given when the stream starts holds for its own caller', async () => {
+  const { read } = reader();
+  const { server, route } = streamServer({ identities: [identity], read, caller: 'lane-a', read_cap_bytes: 1024 * 1024 });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port + route;
+  try {
+    assert.equal((await get(base + identity, 'bytes=0-99999')).status, 206);
+    // A range that would take the caller past its budget is not read: its answer ends (its head was already sent) or is refused.
+    const past = await fetch(base + identity, { headers: { range: `bytes=${10 * 1024 * 1024}-${12 * 1024 * 1024}` } })
+      .then(response => response.status === 403 ? 'refused' : response.arrayBuffer().then(() => 'whole', () => 'ended early'), () => 'ended early');
+    assert.notEqual(past, 'whole');
+    const refused = await fetch(base + identity, { headers: { range: 'bytes=0-99' } });
+    assert.equal(refused.status, 403);
+    const status = (await (await fetch(base + 'status')).json()).callers['lane-a'];
+    assert.ok(status.read_bytes <= 1024 * 1024 && status.read_cap_reached, JSON.stringify(status));
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
+test('a caller that holds names its hold on every read, releases it when it asks, and every hold ends with the stream', async () => {
+  const holds = [];
+  const released = [];
+  const { read } = reader();
+  const holdingRead = Object.assign(async (id, offset, length, limit, onPart, extra) => {
+    holds.push(extra?.hold ?? null);
+    return read(id, offset, length, limit, onPart);
+  }, {
+    release: async (holder, only) => { released.push(only ? holder + ' ' + only : holder); return { released_blocks: 3 }; },
+    holds: async () => Object.fromEntries(holds.filter(Boolean).map(holder => [holder, { [identity]: 4096 }])),
+  });
+  const { server, route, releaseAll } = streamServer({ identities: [identity], read: holdingRead, waitSeconds: 5 });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port + route;
+  try {
+    assert.equal((await get(base + identity + '?caller=pose&hold=1', 'bytes=0-99999')).status, 206);
+    assert.equal((await get(base + identity + '?caller=other', `bytes=${30 * 1024 * 1024}-${30 * 1024 * 1024 + 9999}`)).status, 206);
+    const named = holds.filter(Boolean);
+    assert.ok(named.length >= 1 && named.every(holder => /^[0-9a-f]{8}:pose$/.test(holder)), JSON.stringify(holds));
+    assert.ok(holds.includes(null), 'a caller that does not hold names none');
+    const pose = (await (await fetch(base + 'status')).json()).callers.pose;
+    assert.deepEqual([pose.holding, pose.held_bytes_by_identity], [true, { [identity]: 4096 }]);
+    // Released on one recording: the hold stays for the rest.
+    assert.deepEqual(await (await fetch(base + 'release?caller=pose&identity=' + identity)).json(),
+      { caller: 'pose', identity, released: { released_blocks: 3 } });
+    assert.deepEqual(released, [named[0] + ' ' + identity]);
+    assert.equal((await (await fetch(base + 'status')).json()).callers.pose.holding, true);
+    released.length = 0;
+    // Released when it asks; a second release has nothing left.
+    assert.deepEqual(await (await fetch(base + 'release?caller=pose')).json(), { caller: 'pose', released: { released_blocks: 3 } });
+    assert.deepEqual(released, [named[0]]);
+    assert.equal((await (await fetch(base + 'release?caller=pose')).json()).released, null);
+    // A hold still open when the stream ends is released then.
+    await get(base + identity + '?caller=describe&hold=1', 'bytes=0-999');
+    await releaseAll();
+    assert.equal(released.length, 2);
+    assert.match(released[1], /:describe$/);
+  } finally {
+    server.closeAllConnections();
+    server.close();
   }
 });

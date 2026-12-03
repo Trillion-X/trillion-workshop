@@ -1,7 +1,6 @@
 /**
- * Seekable media input over the person's Files raw spans. Only the placed Workshop's copy of this file reads Files: a copy that
- * differs refuses before its first read and names the placed file (the-placed-copy.mjs; Dec 2 2026, copies kept reading whole
- * blocks after the fix). Two roads, one stream server:
+ * Seekable media input over the person's Files raw spans. Any copy at the current `streamVersion` may read, wherever it lives:
+ * the Files program refuses an older stream (src/serve/reads.json `least_stream_version`). Two roads, one stream server:
  *   - direct (`directReader`): on the computer that holds this tool's program, the program itself reads Files
  *     (`live-namespace serve-reads`, src/serve/reads.rs), with each held value its settings name handed on a pipe from this
  *     computer's vault reader, never an argument, a file or a line of output (as send-files-from-this-computer.mjs starts
@@ -18,11 +17,10 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { refuseUnlessPlaced } from './the-placed-copy.mjs';
+import { building, startBuildIfMoved, waitForABuild, waitWhileBuilding } from './build-the-placed-program.mjs';
+import { AudioOnlyRefused, audioOnly, indexOf, readsFor } from './audio-only.mjs';
 
-/** The files of this reader that must be the placed Workshop's copies before it reads one byte. */
-const readerFiles = [import.meta.url, new URL('./the-placed-copy.mjs', import.meta.url).href];
-// How often a direct reader tells its Files program the bytes it handed to its callers since it last told (`delivered`).
+// How often a direct reader tells its Files program, by caller, the bytes it read and handed on since it last told (`delivered`).
 const deliveredEveryMilliseconds = 5_000;
 // A shared Files program ends after this long with no span or call (`serve-reads --idle-seconds`). Why (Dec 2 2026, 12:31 PM CST):
 // each cutter build started its own program, and its start (two connections to the rows' database across the ocean, each a TLS
@@ -38,7 +36,7 @@ const sharedStartWaitMilliseconds = 60_000;
  * from before 293e16a96 fetched up to 72 MiB for each 1 KiB asked). Raise it, and the program's least version, with any change
  * every caller must get.
  */
-export const streamVersion = 5;
+export const streamVersion = 6;
 const identityPattern = /^(?:1f|12):[a-f0-9]{64}$/;
 const refusal = 'A Files identity must match ' + identityPattern.source;
 const blockBytes = 2 * 1024 * 1024;
@@ -65,6 +63,24 @@ const firstBytes = 64 * 1024;
 // index from here, not from Files again. Dec 2 2026, 11:40 AM CST: 20 grabs of one recording asked Files 202 times, the same
 // header and index each time, about 10 waits on Files a grab.
 const pieceBytes = 128 * 1024 * 1024;
+// A recording's sound alone (`<identity>/audio`, audio-only.mjs): its chunks' reads asked ahead of the one being served (each a
+// Files call, which waits about a second before its first byte, so many go at once), how far apart in the source two chunks may lie
+// and still be one read (the picture's bytes between them are read too), and the longest such read. Measured 2:45 PM CST Dec 2
+// 2026 on a 90 s 1080p recording at 40 Mbit/s (ffmpeg's muxer: a sound chunk every few frames): no merging read 1.6 MB for 40 s
+// of sound against 291.6 MB through the recording; merging chunks 1 MiB apart without a cap read the whole recording.
+const audioReadsAhead = 16;
+const audioGapBytes = 64 * 1024;
+const audioReadBytes = 4 * 1024 * 1024;
+// An open range of the sound (`bytes=N-`, what a decoder asks when it opens or seeks, and leaves when it has enough) is not read
+// ahead at once: what it may have asked starts at this many bytes and doubles every audioOpenDoublingMs while it stays open (reads
+// of at most a quarter of that, up to audioReadBytes). A reader that takes it all reads at full pace after a second or two; one that
+// seeks or stops within moments has asked for little more than it took. The bound is time, not bytes written: a local socket takes
+// a few MiB its reader has not read, so a write that went through is not a byte taken (Dec 2 2026: bounding by bytes written still read
+// 5.2 MB for a 6 s cut). Why (Dec 2 2026): a 6 s cut 53 s into a 63 MB sound file (ffmpeg -ss -t on
+// /audio) read 12 MB in 27.8 s, and 8 such cuts at once read 200 MB for spans of under 2 MB, because each open range asked 16
+// reads of 4 MiB at once.
+const audioOpenFirstReadBytes = 256 * 1024;
+const audioOpenDoublingMs = 100;
 const retrySeconds = 300;
 // One attempt is given up only when no byte has come for this long, not when a slow but moving range passes a fixed total.
 // Dec 1 2026, 9:50 PM CST: a 25 s cap on the whole attempt was met twice in a row, then the third attempt answered: 61 s. A call
@@ -72,10 +88,21 @@ const retrySeconds = 300;
 // row, sampled 10:45 PM CST); abandoning it does not take it out of that queue, it only adds a second one behind it.
 const idleMilliseconds = 120_000;
 
-export async function filesReader(cli, invoked) {
-  refuseUnlessPlaced(readerFiles);
+/** The shell command's module beside this tool in the same Workshop: the engine road's door and sign-in when a caller names none. */
+export const shellModule = fileURLToPath(new URL('../../use-your-tools-from-a-shell/do-work/command.mjs', import.meta.url));
+
+/**
+ * The shell's site for the engine road: the command a caller names, else the installed command's. This file is run as its own
+ * program, so its own name (process.argv[1], the shell's default) names no site and finds no door. Dec 2 2026: every fallback to
+ * the engine road said "The local Files door is unavailable" until a caller passed the command's name itself.
+ */
+export function siteFor(shell, invoked) {
+  return shell.siteOf({ invoked: invoked || shell.installedCli?.() || undefined });
+}
+
+export async function filesReader(cli = shellModule, invoked) {
   const shell = await import(pathToFileURL(cli));
-  const site = shell.siteOf({ invoked });
+  const site = siteFor(shell, invoked);
   shell.speakFor(site);
   const address = shell.findLocalDoor();
   if (!address || !['127.0.0.1', '[::1]', 'localhost'].includes(new URL(address).hostname)) {
@@ -116,12 +143,25 @@ export async function filesReader(cli, invoked) {
 }
 
 /**
- * The one Files program a reader on this computer runs: the placed Workshop's tools/live-namespace (the place
- * the-placed-copy.mjs `placeFile` names) built with `cargo build --release --manifest-path <place>/tools/live-namespace/Cargo.toml
- * --target-dir ~/.local/share/live-namespace/placed` (src/source_identity.rs `PLACED_BUILD` names the same folder). The program
- * itself refuses to serve reads when it is not built from the placed source.
+ * The one Files program every reader on this computer runs: the build `current` names, which follows the Workshop place by itself
+ * (build-the-placed-program.mjs: each placed tools/live-namespace built once, kept under its tree in
+ * ~/.local/share/live-namespace/builds/, `current` moved to it once it is ready).
  */
-export const placedProgram = join(homedir(), '.local', 'share', 'live-namespace', 'placed', 'release', 'live-namespace');
+export const currentProgram = join(homedir(), '.local', 'share', 'live-namespace', 'current', 'live-namespace');
+
+/**
+ * Before a direct read starts: when the place has moved past the current build, start its build (on its own) and go on with the
+ * current build, which serves until the new one is ready; with no build at all yet, wait for it. A road with its own FILES_PROGRAM
+ * is left as it is.
+ */
+export async function followThePlace(environment = process.env) {
+  if (environment.FILES_PROGRAM) return;
+  if (startBuildIfMoved().serves) return;
+  process.stderr.write('files-stream: waiting for the placed Files program to build\n');
+  if (!await waitForABuild()) {
+    process.stderr.write('files-stream: the placed Files program did not build; see ~/.local/share/live-namespace/builds/build.log\n');
+  }
+}
 /** The settings of a run on the computer that holds the files and the code: the held names each descriptor carries. */
 export const directSettings = fileURLToPath(new URL('../on-a-computer/send-files-settings.json', import.meta.url));
 
@@ -131,7 +171,7 @@ export const directSettings = fileURLToPath(new URL('../on-a-computer/send-files
  * (`<reader> read NAME` writes NAME's value on stdout, for a pipe only); `FILES_STATE` the run's own folder.
  */
 export function roadOf(environment = process.env) {
-  const program = environment.FILES_PROGRAM || placedProgram;
+  const program = environment.FILES_PROGRAM || currentProgram;
   const reader = environment.FILES_VAULT_READER || '';
   const state = environment.FILES_STATE || join(environment.XDG_STATE_HOME || join(homedir(), '.local', 'state'), 'live-namespace', 'reads');
   const here = Boolean(reader) && existsSync(program) && existsSync(reader);
@@ -155,7 +195,7 @@ export async function startDirect(road, shared) {
 
 /**
  * The one Files program every stream on this computer shares: the run named in `<state>/shared-reader.json` when it is alive, is
- * the same program file (its device, inode, size and change time) at the same stream version, and answers `placed`; else a new one
+ * the same program file (its device, inode, size and change time) at the same stream version, and answers `alive`; else a new one
  * started detached with `--idle-seconds` (one starter at a time, by `<state>/shared-reader.lock`), its address kept in that file
  * (owner-only, as the folder is), its own messages in `<state>/shared-reader.log`. A run that was replaced (the program rebuilt, the
  * place moved) ends by itself once idle. `FILES_SHARED=0` starts a program for this stream alone (`startDirect`).
@@ -211,14 +251,14 @@ function programIdentity(program) {
   return [facts.dev, facts.ino, facts.size, Math.round(facts.ctimeMs)].join(':');
 }
 
-/** The shared run named in `named`, when it is alive, the same program at this stream's version, and answers `placed`. */
+/** The shared run named in `named`, when it is alive, the same program at this stream's version, and answers `alive`. */
 async function sharedRun(named, program) {
   let facts;
   try { facts = JSON.parse(readFileSync(named, 'utf8')); } catch { return null; }
   if (facts?.program !== program || facts.stream_version !== streamVersion || !Number.isSafeInteger(facts.pid) ||
       !/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}\/$/.test(String(facts.base))) return null;
   try { process.kill(facts.pid, 0); } catch { return null; }
-  const answer = await fetch(facts.base + 'placed', { redirect: 'error', signal: AbortSignal.timeout(2000) }).catch(() => null);
+  const answer = await fetch(facts.base + 'alive', { redirect: 'error', signal: AbortSignal.timeout(2000) }).catch(() => null);
   await answer?.body?.cancel();
   return answer?.ok ? { base: facts.base, run: null, shared: true } : null;
 }
@@ -260,27 +300,19 @@ async function startDirectOnce({ program, reader, state, settings }, { idleSecon
 }
 
 /**
- * Files spans read by this computer's own Files program (`serve-reads`), no engine between. The program must say it is built from
- * the placed Workshop's source (`placed`): a build from a copy refuses to start, and an older build, which does not answer
- * `placed`, is refused here. Every span is asked as a relay (`relay=1`): the program then counts no delivery for it, and this
- * reader tells it the bytes it handed to its own callers (`delivered`), so the program's reader row compares the bytes it read
- * from the byte store with the bytes that reached a caller.
+ * Files spans read by this computer's own Files program (`serve-reads`), no engine between. Every span is asked as a relay
+ * (`relay=1`): the program then counts no delivery for it, and this reader tells it, by caller label, the bytes it read for that
+ * caller and the bytes it handed on to it (`delivered`), so the program's reader row compares the bytes read from the byte store
+ * with the bytes that reached each caller (each lane reports its own).
  */
 export async function directReader(road = roadOf(), environment = process.env) {
-  refuseUnlessPlaced(readerFiles);
   // Shared by every stream on this computer unless FILES_SHARED=0 (then this stream's own, ended with it).
   const shared = environment.FILES_SHARED !== '0';
-  const start = () => shared ? startShared(road) : startDirect(road);
+  // A build from before shared runs (no --idle-seconds: it ends at once with its usage) still serves this stream alone, so the
+  // build that serves while the next one builds is never refused by a newer stream.
+  const start = () => shared ? startShared(road).catch(() => startDirect(road)) : startDirect(road);
   let { base, run } = await start();
   if (run) process.once('exit', () => run.kill());
-  const placed = await fetch(base + 'placed', { redirect: 'error' }).catch(() => null);
-  if (!placed?.ok) {
-    run?.kill();
-    throw Object.assign(new Error('Refused: the Files program ' + road.program + ' does not say it is built from the placed ' +
-      'Workshop source; run ' + placedProgram + ', built from the placed tools/live-namespace'),
-    { code: 'not_the_placed_reader', permanent: true });
-  }
-  await placed.body?.cancel();
   // A shared program that ended (idle while this stream waited, or stopped) is found again or started again, once for all the
   // reads that found it gone; the read that found it asks again through the retry (rangeReader).
   let renewing = null;
@@ -290,17 +322,23 @@ export async function directReader(road = roadOf(), environment = process.env) {
     if (gone(error)) await renew().catch(() => {});
     throw error;
   });
-  let untold = 0;
+  // Bytes not yet told, by caller label: {read_bytes, delivered_bytes}.
+  let untold = new Map();
   const tell = () => {
-    if (!untold) return Promise.resolve();
-    const bytes = untold;
-    untold = 0;
+    if (!untold.size) return Promise.resolve();
+    const callers = Object.fromEntries(untold);
+    untold = new Map();
     return reach('delivered', { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ bytes }) }).then(response => response.body?.cancel(), () => { untold += bytes; });
+      body: JSON.stringify({ callers }) }).then(response => response.body?.cancel(), () => {
+      for (const [who, counts] of Object.entries(callers)) {
+        read.counted(who, 'read_bytes', counts.read_bytes);
+        read.counted(who, 'delivered_bytes', counts.delivered_bytes);
+      }
+    });
   };
   setInterval(tell, deliveredEveryMilliseconds).unref();
-  const ask = (identity, from, length, signal) => reach('span?' + new URLSearchParams({
-    identity, offset: String(from), length: String(length), relay: '1' }), { redirect: 'error', signal });
+  const ask = (identity, from, length, signal, { hold } = {}) => reach('span?' + new URLSearchParams({
+    identity, offset: String(from), length: String(length), relay: '1', ...(hold ? { hold } : {}) }), { redirect: 'error', signal });
   const codeOf = body => JSON.parse(body)?.code;
   const read = rangeReader(ask, codeOf);
   read.call = async (name, args) => {
@@ -311,16 +349,36 @@ export async function directReader(road = roadOf(), environment = process.env) {
     return answer.result;
   };
   read.run = run;
-  read.delivered = bytes => { untold += bytes; };
+  // A holder's hold on the computer's block copies ends (serve-reads `release`): its blocks may be given back again.
+  // With an identity, only on that recording's blocks.
+  read.release = (holder, identity) => reach('release', { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(identity ? { holder, identity } : { holder }) }).then(response => response.json(), () => null);
+  // What each holder's hold keeps now, by recording: {holder: {identity: bytes}} (serve-reads `usage`).
+  read.holds = () => reach('usage', { redirect: 'error' }).then(response => response.json()).then(usage => usage.copies?.holders ?? {}, () => ({}));
+  // `field` is read_bytes or delivered_bytes.
+  read.counted = (who, field, bytes) => {
+    if (!untold.has(who)) untold.set(who, { read_bytes: 0, delivered_bytes: 0 });
+    untold.get(who)[field] += bytes;
+  };
   read.tellDelivered = tell;
   return read;
 }
 
 /** The reader of this computer's road: direct when the program is here, the engine's door otherwise. */
-export async function readerFor({ cli, invoked } = {}, environment = process.env) {
+export async function readerFor({ cli = existsSync(shellModule) ? shellModule : undefined, invoked } = {}, environment = process.env) {
+  if (environment.FILES_VAULT_READER && environment.FILES_ROAD !== 'engine') await followThePlace(environment);
   const road = roadOf(environment);
   if (road.road === 'direct') {
-    try { return Object.assign(await directReader(road, environment), { road: 'direct' }); } catch (error) {
+    try {
+      return Object.assign(await directReader(road, environment).catch(async error => {
+        // The build that served may refuse once the place has moved (a build from before builds followed the place): the next
+        // one is building, so wait for it and start again once.
+        if (environment.FILES_PROGRAM || !building()) throw error;
+        process.stderr.write('files-stream: the Files program is being built for the moved place; waiting for it\n');
+        await waitWhileBuilding();
+        return directReader(roadOf(environment), environment);
+      }), { road: 'direct' });
+    } catch (error) {
       // A program here that can not start (an older build without serve-reads, no vault answer) leaves the engine's road.
       if (environment.FILES_ROAD === 'direct' || !cli) throw error;
       process.stderr.write('files-stream: the direct road did not start (' + error.message + '); reading through the engine\n');
@@ -334,7 +392,8 @@ export async function readerFor({ cli, invoked } = {}, environment = process.env
 // end. An attempt that breaks part way is taken up again from the first byte not yet had, so a retry never asks again for bytes
 // already come.
 function rangeReader(ask, codeOf) {
-  return async (identity, offset, length, limit = retrySeconds, onPart) => {
+  // `extra` reaches the road's ask as it is ({hold}: the holder the direct road's block copies keep this span's blocks for).
+  return async (identity, offset, length, limit = retrySeconds, onPart, extra) => {
     if (!Number.isFinite(limit) || limit <= 0) throw new Error('Files retry time must be positive');
     const deadline = Date.now() + limit * 1000;
     const parts = [];
@@ -353,7 +412,7 @@ function rangeReader(ask, codeOf) {
       };
       moving();
       try {
-        const response = await ask(identity, from, length - got, quiet.signal);
+        const response = await ask(identity, from, length - got, quiet.signal, extra);
         if (!response.ok || !response.headers.get('content-type')?.startsWith('application/octet-stream')) {
           const body = await response.text();
           let code;
@@ -404,7 +463,7 @@ function requestedRange(header, size) {
   return Number.isSafeInteger(first) && Number.isSafeInteger(end) && first <= end ? { first, end } : null;
 }
 
-export function streamServer({ identities, read, waitSeconds = retrySeconds, caller }) {
+export function streamServer({ identities, read, waitSeconds = retrySeconds, caller, read_cap_bytes: capOfNamed, read_caps = {}, hold }) {
   // Bytes by who asked: `served` handed to a caller, `read` fetched from Files for it (on the direct road, the byte store's own
   // bytes). A caller is named by `?caller=LABEL` on its address, else by the stream's `caller` option or FILES_CALLER, else
   // `unnamed`, so each lane can report its own downloads from the status answer (`callers`).
@@ -413,7 +472,60 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   const count = (who, field, bytes) => {
     if (!meter.has(who)) meter.set(who, { served_bytes: 0, read_bytes: 0 });
     meter.get(who)[field] += bytes;
+    // The direct road tells its program the same counts by caller (its reader row's `callers`).
+    read.counted?.(who, field === 'served_bytes' ? 'delivered_bytes' : 'read_bytes', bytes);
   };
+  // Each caller's read budget: the most bytes the stream may read from Files for it (`read_cap_bytes`). A caller states it with
+  // `?read_cap_bytes=N` on its address, or the stream is started with it (`read_cap_bytes` for its own caller, FILES_READ_CAP_BYTES,
+  // or `read_caps` by label). A budget once stated can be lowered, never raised. Every read for the caller is counted against it
+  // before it is asked, with the reads still on their way, so the bytes read never pass it; a read that would pass it is refused,
+  // and from then on every request of that caller is refused at once with `read_cap_reached` (final: the caller's budget is
+  // spent). Read-ahead that would pass it is not asked, and does not end the caller. Why (Dec 2 2026): three readers (n x n's
+  // movement compare, said-search, outside guards on the shared count) had each built a cap of their own on the same count.
+  // Callers that hold the blocks they read in this computer's block copies until they release them (`?hold=1` on the address,
+  // the stream's `hold` option or FILES_HOLD=1 for its own caller; `<route>release?caller=LABEL` ends it,
+  // `<route>release?caller=LABEL&identity=1f:...` ends it on that recording's blocks only, and every hold of this stream ends when
+  // the stream does; `status` shows each holding caller's held bytes by recording): a reader that reads a recording again (a pose pass, then a describe pass) finds its blocks
+  // kept however much others read meanwhile, so its second pass reads nothing from the byte store. Held blocks count toward the
+  // copies' bound; while only held blocks could make room, others' new bytes are read and not kept. Each hold is named by this
+  // stream and the caller, so two streams of one label hold apart. Why (Dec 2 2026): the n x n library decoded 8 recordings of
+  // 1 to 3 GB at once, the copies (10 GiB, least recently used given back) were full, and its describe pass found the pose
+  // pass's blocks gone.
+  const holding = new Set();
+  const streamId = randomUUID().slice(0, 8);
+  const holdFor = who => (holding.has(who) ? { hold: streamId + ':' + who } : undefined);
+  if (hold || process.env.FILES_HOLD === '1') holding.add(named);
+  async function releaseHold(who, identity) {
+    if (identity ? !holding.has(who) : !holding.delete(who)) return null;
+    return (await read.release?.(streamId + ':' + who, identity)) ?? null;
+  }
+  const caps = new Map(), reserved = new Map(), spent = new Set();
+  const capOf = who => caps.get(who);
+  function stateCap(who, bytes) {
+    const cap = Number(bytes);
+    if (!Number.isSafeInteger(cap) || cap < 0) return;
+    if (!caps.has(who) || cap < caps.get(who)) caps.set(who, cap);
+  }
+  stateCap(named, capOfNamed ?? process.env.FILES_READ_CAP_BYTES);
+  for (const [who, bytes] of Object.entries(read_caps)) stateCap(String(who).slice(0, 80), bytes);
+  const capReached = who => Object.assign(new Error('read_cap_reached: the caller ' + who + ' has read ' +
+    (meter.get(who)?.read_bytes ?? 0) + ' of its ' + capOf(who) + ' bytes'), { code: 'read_cap_reached', permanent: true });
+  // Count `length` bytes against the caller's budget before they are asked; answers the release for when the read has ended
+  // (its bytes are then in read_bytes). `ahead`: a read-ahead, which is left out (null) instead of ending the caller.
+  function spend(who, length, { ahead = false } = {}) {
+    const cap = capOf(who);
+    if (cap === undefined) return () => {};
+    if (spent.has(who)) { if (ahead) return null; throw capReached(who); }
+    const now = (meter.get(who)?.read_bytes ?? 0) + (reserved.get(who) ?? 0);
+    if (now + length > cap) {
+      if (ahead) return null;
+      spent.add(who);
+      throw capReached(who);
+    }
+    reserved.set(who, (reserved.get(who) ?? 0) + length);
+    let released = false;
+    return () => { if (!released) { released = true; reserved.set(who, reserved.get(who) - length); } };
+  }
   const records = new Map(identities.map(identity => {
     if (!identityPattern.test(identity)) throw new Error(refusal + ' (got ' + JSON.stringify(String(identity).slice(0, 80)) + ')');
     return [identity, { identity, total: null, error: null, requested: 0, read: 0, pieces: [] }];
@@ -440,13 +552,15 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   function exact(record, at, length, who) {
     const key = record.identity + ':' + at;
     if (comingPieces.has(key)) return comingPieces.get(key);
-    const coming = read(record.identity, at, length, waitSeconds).then(result => {
+    let release;
+    try { release = spend(who, length); } catch (error) { return Promise.reject(error); }
+    const coming = read(record.identity, at, length, waitSeconds, undefined, holdFor(who)).then(result => {
       if (record.total !== null && result.total !== record.total) throw new Error('Files changed the source size');
       record.read += result.bytes.length;
       count(who, 'read_bytes', result.bytes.length);
       keepPiece(record, at, result.bytes);
       return { at, bytes: result.bytes };
-    }).finally(() => { if (comingPieces.get(key) === coming) comingPieces.delete(key); });
+    }).finally(() => { release(); if (comingPieces.get(key) === coming) comingPieces.delete(key); });
     comingPieces.set(key, coming);
     return coming;
   }
@@ -468,14 +582,21 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   }
 
   // The size comes with the first read of a recording: the bytes the first request asked first, at most `firstBytes`, read where it
-  // asked (one call, so a cold seek costs one wait), kept as the recording's `probe` and served from there. A place past the end is
-  // refused by Files; its size is then asked with one byte at the start.
+  // asked (one call, so a cold seek costs one wait), kept as the recording's `probe` and served from there. A read that runs past
+  // the end is refused by Files (the span must lie inside the file), a place past the end too; the size is then asked with one byte
+  // at the start. Dec 2 2026, 2:10 PM CST: every file shorter than `firstBytes` (a 64,401-byte cut) failed an open range
+  // (`bytes=0-`, how a decoder opens a file) with 502, because its first read asked 64 KiB from 0 and only a place past 0 was asked
+  // again.
   async function sizeOf(record, at, length, who) {
     if (record.total !== null) return;
     if (!record.sizeRequest) {
-      record.sizeRequest = read(record.identity, at, length, waitSeconds).then(result => ({ at, result }), error => {
-        if (!error.permanent || at === 0) throw error;
-        return read(record.identity, 0, 1, waitSeconds).then(result => ({ at: 0, result }));
+      const counted = (from, bytes) => {
+        const release = spend(who, bytes);
+        return read(record.identity, from, bytes, waitSeconds, undefined, holdFor(who)).finally(release);
+      };
+      record.sizeRequest = Promise.resolve().then(() => counted(at, length)).then(result => ({ at, result }), error => {
+        if (!error.permanent || error.code === 'read_cap_reached' || (at === 0 && length === 1)) throw error;
+        return counted(0, 1).then(result => ({ at: 0, result }));
       }).then(({ at, result }) => {
         if (record.total === null) record.total = result.total;
         record.read += result.bytes.length;
@@ -504,7 +625,8 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       if (inFlight.get(key) === pending) inFlight.delete(key);
     }
     const fetching = (async () => {
-      const result = await read(record.identity, offset, length, waitSeconds);
+      const release = spend(who, length);
+      const result = await read(record.identity, offset, length, waitSeconds, undefined, holdFor(who)).finally(release);
       if (record.total !== null && result.total !== record.total) throw new Error('Files changed the source size');
       record.total = result.total;
       record.read += result.bytes.length;
@@ -520,6 +642,9 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   // is in, while the rest of the run still comes.
   function run(record, start, blocks, who) {
     const length = Math.min(blocks * blockBytes, record.total - start);
+    // Read-ahead past the caller's budget is not asked: each block is then read on its own when the reader reaches it.
+    const release = spend(who, length, { ahead: true });
+    if (!release) return;
     const waiting = [];
     for (let at = start; at < start + length; at += blockBytes) {
       const entry = { key: record.identity + ':' + at, length: Math.min(blockBytes, record.total - at) };
@@ -546,12 +671,12 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
         entry.resolve(bytes);
       }
     };
-    read(record.identity, start, length, waitSeconds, take).then(result => {
+    read(record.identity, start, length, waitSeconds, take, holdFor(who)).then(result => {
       if (result.bytes) take(result.total, result.bytes);
       if (waiting.length) throw new Error('The Files range ended early');
     }).catch(error => {
       for (const entry of waiting.splice(0)) { settle(entry); entry.reject(error); }
-    });
+    }).finally(release);
   }
 
   // Keep the next `windowBlocks` blocks of a range asked for, from the one being served: each stretch nobody has asked yet goes
@@ -570,7 +695,10 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       const open = at <= last && !cache.has(key) && !inFlight.has(key);
       if (open && gap === null) { gap = at; n = 0; }
       if (open) n++;
-      const short = at > last && last < stop && n < length && gap !== start;
+      // The window's tail is asked once it is half a run, not only when the reader reaches it: otherwise each run was asked only
+      // when the one before was used up, one call at a time (Dec 2 2026: a frame grab's 40 MB open range at 3 MB/s, one call in
+      // flight; half-run tails keep two going).
+      const short = at > last && last < stop && 2 * n < length && gap !== start;
       if (gap !== null && (!open || n === length) && !short) {
         // A run waits while the blocks already asked ahead fill their share of the cache, unless it holds the block needed now.
         // Every reader may keep one run going whatever the others hold, so none falls back to one block a call.
@@ -588,11 +716,102 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
     }
   }
 
+  // `length` bytes of a recording at `at`: from a kept piece that holds them all, else one exact read (kept, asked once).
+  async function bytesAt(record, at, length, who) {
+    const held = pieceAt(record, at);
+    if (held && at + length <= held.at + held.bytes.length) return held.bytes.subarray(at - held.at, at - held.at + length);
+    const { at: from, bytes } = await exact(record, at, length, who);
+    return bytes.subarray(at - from, at - from + length);
+  }
+
+  // The sound-only file of a recording (audio-only.mjs), made once from its index: the ftyp and moov read whole, nothing else.
+  function soundOf(record, who) {
+    record.sound ??= (async () => {
+      await sizeOf(record, 0, firstBytes, who);
+      return audioOnly(await indexOf((at, length) => bytesAt(record, at, length, who), record.total));
+    })();
+    record.sound.catch(() => { record.sound = null; });
+    return record.sound;
+  }
+
+  // Serve the sound-only file's bytes `first`..`end`: its head from memory, its mdat as reads of the source's sound chunks, a few
+  // asked ahead of the one being written, each read only when a reader asks for bytes in it.
+  async function serveSound(record, layout, first, end, response, who, open = false) {
+    const write = async part => {
+      record.requested += part.length;
+      count(who, 'served_bytes', part.length);
+      if (response.write(part)) return;
+      const flow = new AbortController();
+      const closed = () => flow.abort();
+      response.once('close', closed);
+      try { await once(response, 'drain', { signal: flow.signal }); } finally { response.off('close', closed); }
+    };
+    if (first < layout.head.length) await write(layout.head.subarray(first, Math.min(layout.head.length, end + 1)));
+    // The reads, planned a read at a time from where the reader is: chunks close together in the source are one read of at most
+    // audioReadBytes, and a chunk longer than a read (a sound file's chunks can be a MiB each) is read in parts, so no read starts
+    // before the reader's first byte or runs past its last. A range with an end is what its reader will take, and its reads are
+    // asked audioReadsAhead ahead; an open range starts with a read of audioOpenFirstReadBytes and grows as its reader takes it.
+    const reads = [];
+    let next = Math.max(first, layout.head.length);
+    const planned = i => {
+      while (reads.length <= i && next <= end) {
+        const most = open ? Math.min(audioReadBytes, Math.max(audioOpenFirstReadBytes, Math.floor(allowed() / 4))) : audioReadBytes;
+        const [read] = readsFor(layout, next, end, audioGapBytes, most, 1);
+        if (!read) break;
+        const [chunk] = read.chunks;
+        const last = read.chunks.at(-1);
+        if (read.length > most || next > chunk.at || last.at + last.length - 1 > end) {
+          const skip = Math.max(0, next - chunk.at);
+          const length = Math.min(most, chunk.length - skip, end + 1 - (chunk.at + skip));
+          reads.push({ sourceAt: chunk.sourceAt + skip, length, chunks: [{ at: chunk.at + skip, sourceAt: chunk.sourceAt + skip, length }] });
+          next = chunk.at + skip + length;
+        } else {
+          reads.push(read);
+          next = last.at + last.length;
+        }
+      }
+      return i < reads.length;
+    };
+    // What an open range may have asked by now (audioOpenFirstReadBytes, doubling every audioOpenDoublingMs it stays open).
+    const began = performance.now();
+    const allowed = () => audioOpenFirstReadBytes * 2 ** ((performance.now() - began) / audioOpenDoublingMs);
+    let asked = 0;
+    const coming = [];
+    const ask = i => {
+      if (coming[i] !== undefined) return;
+      asked += reads[i].length;
+      coming[i] = bytesAt(record, reads[i].sourceAt, reads[i].length, who);
+      coming[i].catch(() => {});
+    };
+    for (let i = 0; planned(i) && !response.destroyed; i++) {
+      if (open && coming[i] === undefined && asked > 0 && asked + reads[i].length > allowed()) {
+        const due = audioOpenDoublingMs * Math.log2((asked + reads[i].length) / audioOpenFirstReadBytes) - (performance.now() - began);
+        await new Promise(resolve => {
+          const done = () => { clearTimeout(timer); response.off('close', done); resolve(); };
+          const timer = setTimeout(done, due);
+          response.once('close', done);
+        });
+        if (response.destroyed) break;
+      }
+      ask(i);
+      for (let k = i + 1; k < i + audioReadsAhead && planned(k) && (!open || asked + reads[k].length <= allowed()); k++) ask(k);
+      const bytes = await coming[i];
+      coming[i] = null;
+      for (const chunk of reads[i].chunks) {
+        const from = Math.max(first, chunk.at), to = Math.min(end, chunk.at + chunk.length - 1);
+        if (from > to || response.destroyed) continue;
+        const inRead = chunk.sourceAt - reads[i].sourceAt;
+        await write(bytes.subarray(inRead + from - chunk.at, inRead + to - chunk.at + 1));
+      }
+    }
+  }
+
   const server = createServer(async (request, response) => {
     const host = '127.0.0.1:' + server.address().port;
     if (request.url === route + 'status' && request.method === 'GET' &&
         request.headers.host === host && !request.headers.origin) {
       const used = [...records.values()].filter(record => record.total !== null || record.error);
+      const holds = holding.size && read.holds ? await read.holds() : {};
       response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
         recordings: used.length,
         failed: used.filter(record => record.error).length,
@@ -602,12 +821,30 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
         ahead_blocks: waiting.size,
         readers,
         version: streamVersion,
-        callers: Object.fromEntries(meter),
+        callers: Object.fromEntries([...new Set([...meter.keys(), ...caps.keys(), ...holding])].map(who => [who, {
+          ...(meter.get(who) ?? { served_bytes: 0, read_bytes: 0 }),
+          ...(caps.has(who) ? { read_cap_bytes: caps.get(who), read_cap_reached: spent.has(who) } : {}),
+          ...(holding.has(who) ? { holding: true, held_bytes_by_identity: holds[streamId + ':' + who] ?? {} } : {}),
+        }])),
       }));
       return;
     }
-    const [path, query = ''] = (request.url ?? '').split('?', 2);
-    const who = (new URLSearchParams(query).get('caller') || named).slice(0, 80);
+    if ((request.url ?? '').startsWith(route + 'release?') && request.headers.host === host && !request.headers.origin) {
+      const who = (new URLSearchParams(request.url.split('?', 2)[1]).get('caller') || named).slice(0, 80);
+      const identity = new URLSearchParams(request.url.split('?', 2)[1]).get('identity') || undefined;
+      const released = await releaseHold(who, identity);
+      response.writeHead(200, { 'content-type': 'application/json' })
+        .end(JSON.stringify({ caller: who, ...(identity ? { identity } : {}), released }));
+      return;
+    }
+    const [asked, query = ''] = (request.url ?? '').split('?', 2);
+    const words = new URLSearchParams(query);
+    const who = (words.get('caller') || named).slice(0, 80);
+    if (words.has('read_cap_bytes')) stateCap(who, words.get('read_cap_bytes'));
+    if (words.get('hold') === '1') holding.add(who);
+    // `<identity>/audio`: the recording's sound alone, as an MP4 of its sound track (audio-only.mjs).
+    const sound = asked.endsWith('/audio');
+    const path = sound ? asked.slice(0, -'/audio'.length) : asked;
     const reported = path.startsWith(route + 'status/');
     const id = path.slice(route.length + (reported ? 'status/'.length : 0));
     const record = path.startsWith(route) && records.get(id);
@@ -621,8 +858,52 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       response.writeHead(404).end();
       return;
     }
+    // A caller whose budget is spent is refused at once, whatever it asks (bytes already kept included): its reading is over.
+    const capped = () => {
+      response.writeHead(403, { 'content-type': 'application/json', 'x-files-refusal': 'read_cap_reached' }).end(JSON.stringify({
+        code: 'read_cap_reached', caller: who, read_bytes: meter.get(who)?.read_bytes ?? 0, read_cap_bytes: capOf(who) }));
+    };
+    if (spent.has(who) && !reported) {
+      capped();
+      return;
+    }
+    if (sound && !reported) {
+      try {
+        const layout = await soundOf(record, who);
+        const range = requestedRange(request.headers.range, layout.size);
+        if (!range) {
+          response.writeHead(416, { 'content-range': 'bytes */' + layout.size }).end();
+          return;
+        }
+        const ranged = request.headers.range !== undefined;
+        response.writeHead(ranged ? 206 : 200, {
+          'accept-ranges': 'bytes', 'cache-control': 'no-store', 'content-type': 'audio/mp4',
+          'content-length': range.end - range.first + 1,
+          ...(ranged ? { 'content-range': 'bytes ' + range.first + '-' + range.end + '/' + layout.size } : {}),
+        });
+        const open = !/^bytes=\d+-\d+\s*$/.test(request.headers.range ?? '');
+        if (request.method === 'GET') await serveSound(record, layout, range.first, range.end, response, who, open);
+        response.end();
+      } catch (error) {
+        if (response.destroyed) return;
+        if (error instanceof AudioOnlyRefused && !response.headersSent) {
+          response.writeHead(422, { 'content-type': 'text/plain' }).end('No sound-only file: ' + error.message);
+          return;
+        }
+        if (error.code === 'read_cap_reached') {
+          if (response.headersSent) response.destroy();
+          else capped();
+          return;
+        }
+        record.error = error.message;
+        record.failures = (record.failures ?? 0) + 1;
+        if (response.headersSent) response.destroy();
+        else response.writeHead(502).end();
+      }
+      return;
+    }
     if (reported) {
-      const { pieces: kept, sizeRequest, ...facts } = record;
+      const { pieces: kept, sizeRequest, sound: made, ...facts } = record;
       response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ...facts, kept_pieces: kept.length }));
       return;
     }
@@ -688,7 +969,6 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
           offset += part.length;
           taken += part.length;
           record.requested += part.length;
-          read.delivered?.(part.length);
           count(who, 'served_bytes', part.length);
           if (!response.write(part)) {
             const flow = new AbortController();
@@ -702,6 +982,12 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       }
       response.end();
     } catch (error) {
+      // A spent budget is the caller's, not the recording's: it fails no other caller's reads.
+      if (error.code === 'read_cap_reached') {
+        if (response.headersSent) response.destroy();
+        else capped();
+        return;
+      }
       // counted, not only kept: a reader asks whether a failure happened since it last looked, so one timed-out range
       // fails the clip that read it, not every later clip of the recording (Nov 29 2026: one 300 s timeout failed 14)
       record.error = error.message;
@@ -710,7 +996,9 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
       else response.writeHead(502).end();
     }
   });
-  return { server, route };
+  // Every hold of this stream ends (its owner calls this when the stream ends).
+  const releaseAll = () => Promise.all([...holding].map(releaseHold));
+  return { server, route, releaseAll };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '/').href) {
@@ -720,10 +1008,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '/').href) {
       const options = JSON.parse(line);
       const read = await readerFor(options);
       console.error('files-stream: reading Files on the ' + read.road + ' road');
-      const { server, route } = streamServer({ ...options, read });
+      const { server, route, releaseAll } = streamServer({ ...options, read });
       input.once('close', () => {
         server.closeAllConnections();
-        server.close(() => Promise.resolve(read.tellDelivered?.()).finally(() => process.exit(0)));
+        server.close(() => Promise.all([read.tellDelivered?.(), releaseAll()]).finally(() => process.exit(0)));
       });
       server.listen(0, '127.0.0.1', () => console.log('http://127.0.0.1:' + server.address().port + route));
     } catch (error) {

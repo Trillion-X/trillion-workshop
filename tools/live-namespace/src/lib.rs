@@ -53,7 +53,3 @@ pub mod tool_runs;
 
 pub mod account_files;
 pub mod share_bytes;
-pub mod source_identity;
-
-/// The identity of the live-namespace source this program is built from (build.rs, src/source_identity.rs).
-pub const BUILT_FROM: &str = env!("LIVE_NAMESPACE_SOURCE");

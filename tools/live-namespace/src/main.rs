@@ -16,7 +16,6 @@
 //                        computer with no engine between: span bytes raw and any account files call, on one loopback port under a
 //                        random path (src/serve/reads.rs), until stdin ends or, with --idle-seconds, until idle that long (a run
 //                        every stream shares);
-//                        refused unless this program is built from the placed Workshop's source (src/source_identity.rs)
 //
 // A credential is never an argument: the engine attaches the person's `files-store` connection (and the database's own) to the run on
 // the file descriptors `settings.json` `attached` names (src/serve/mod.rs). The program opens no port: the engine runs `mcp` as a
@@ -205,8 +204,6 @@ fn run(command: Command) -> Result<(), String> {
             Ok(())
         }
         Command::Reads { state, settings, idle } => {
-            // A copy of the Files reader never runs: only a program built from the placed Workshop's source serves reads.
-            live_namespace::source_identity::refuse_unless_placed(live_namespace::BUILT_FROM, live_namespace::source_identity::placed_tool().as_deref())?;
             let settings = Settings::read_or_shipped(settings.as_deref()).map_err(|error| error.to_string())?;
             let namespace = Arc::new(Namespace::open(&settings, &state, Value::Null).map_err(|error| error.to_string())?);
             serve::reads::run(namespace, idle).map_err(|error| error.to_string())
@@ -264,7 +261,7 @@ mod tests {
         let least = serve::reads::least_stream_version();
         for old in [words(&["serve-reads", "--state", "/s"]), words(&["serve-reads", "--state", "/s", "--stream-version", &(least - 1).to_string()])] {
             let refused = parse(&old).err().expect("an old stream is refused");
-            assert!(refused.contains("files-stream.mjs in the Workshop place of this computer"), "{refused}");
+            assert!(refused.contains("files-stream.mjs of Workshop main"), "{refused}");
         }
         assert!(matches!(parse(&words(&["serve-reads", "--state", "/s", "--stream-version", &least.to_string()])), Ok(Command::Reads { .. })));
         assert!(matches!(parse(&words(&["serve-reads", "--state", "/s", "--stream-version", &(least + 1).to_string()])), Ok(Command::Reads { .. })));
