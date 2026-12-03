@@ -964,6 +964,39 @@
                     "type": "string",
                     "description": "A CSS selector that must draw visible content before the page is usable and still draw it at capture; usable_ms is null if readiness is lost or the DOM or document changes during capture"
                   },
+                  "measures": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "Read on the new side after its picture, before taps, without a tap; measures only, judges nothing. The answer's measures gives window_width (the view's width) and page_width (the page's scroll width), boxes: each named box's first visible elements as { left, width, content_left, content_width } in CSS pixels (content is inside padding and borders), and colours: every distinct computed colour the visible elements under the colours selector draw with (color where the element has its own text, background-color when not fully transparent, each drawn border side's colour), each { property, value, srgb: [r, g, b, a], count, where, text }. tools/check-every-screen-at-every-width/judge-live-measures.mjs holds them to a bar and a look.",
+                    "properties": {
+                      "boxes": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "name",
+                            "css"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "css": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      },
+                      "colours": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "A CSS selector: the elements under it (itself included) whose colours are read."
+                      }
+                    }
+                  },
                   "finds": {
                     "type": "array",
                     "description": "Read-only DOM checks of visible text or a CSS selector on the new side before taps. Each answers found and rendered text. They are read together with readiness around the picture; if the DOM or document changes during capture, capture_changed is true and each find answers found and rendered as null with error capture_changed. These facts do not judge screen correctness or pixel-only motion.",
@@ -1644,6 +1677,39 @@
                   "ready": {
                     "type": "string",
                     "description": "A CSS selector that must draw visible content before the page is usable and still draw it at capture; usable_ms is null if readiness is lost or the DOM or document changes during capture"
+                  },
+                  "measures": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "Read on the new side after its picture, before taps, without a tap; measures only, judges nothing. The answer's measures gives window_width (the view's width) and page_width (the page's scroll width), boxes: each named box's first visible elements as { left, width, content_left, content_width } in CSS pixels (content is inside padding and borders), and colours: every distinct computed colour the visible elements under the colours selector draw with (color where the element has its own text, background-color when not fully transparent, each drawn border side's colour), each { property, value, srgb: [r, g, b, a], count, where, text }. tools/check-every-screen-at-every-width/judge-live-measures.mjs holds them to a bar and a look.",
+                    "properties": {
+                      "boxes": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "name",
+                            "css"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "css": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      },
+                      "colours": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "A CSS selector: the elements under it (itself included) whose colours are read."
+                      }
+                    }
                   },
                   "finds": {
                     "type": "array",

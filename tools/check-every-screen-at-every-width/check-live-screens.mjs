@@ -26,16 +26,23 @@
 //
 // SHAPE
 //   checkLiveScreens({ pages, views?, until?, keep_as? }, host) -> { run, seconds, pages: [{ id, views: [{ view, new, old?, taps? }] }], things? }
-//     pages   [{ id, url, old_url?, sign_in?, reach?, ready?, finds?, taps? }]: id is a name for the page; url is the address a person opens;
+//     pages   [{ id, url, old_url?, sign_in?, reach?, ready?, finds?, measures?, taps? }]: id is a name for the page; url is the address a person opens;
 //             old_url is the address of the old way, measured the same way; sign_in is { kind: 'held-session' } (the cookies of
 //             the page's origin, read from the proof session the signed-in row mounts on fd 4); ready is a CSS selector that must be visible before the page is usable;
 //             finds is [{ name, text } or { name, appears: css }], read together on the new side before taps; each reports found and rendered.
+//             measures is { boxes?: [{ name, css }], colours?: css }, read on the new side after its picture, before taps:
+//             window_width and page_width (the page's scroll width), each named box's first visible elements (left, width,
+//             content_left, content_width: the border box and the box inside its padding and borders, in CSS pixels), and every
+//             distinct computed colour the visible elements under colours draw with (color where the element has its own text,
+//             background-color when not fully transparent, each border side's colour where that side is drawn), each with its
+//             count, the CSS value, the colour as sRGB [r, g, b, a] and where it was first seen. It measures; the caller judges.
 //             taps is [{ name, selector, expect: { appears?: css, text?: string, url_changes?: true, changes?: true } }], each tap
 //             made on the new side after its load, one after another, with every expect named there holding to count as worked.
 //     views   the view ids of views.json (phone, tablet, desktop); all of them when left out. A view's throttle is in live-screens.json.
 //     until   epoch milliseconds; a view not begun by then is answered as { view, skipped: 'until' }.
 //   A side is { status, first_paint_ms, first_contentful_paint_ms, usable_ms, blank_ms, longest_task_ms, console_errors,
-//   console_error_count, failed_requests, failed_request_count, picture, picture_kept, reason?, png_base64?, error?, signed_out?, finds? }.
+//   console_error_count, failed_requests, failed_request_count, picture, picture_kept, reason?, png_base64?, error?, signed_out?, finds?,
+//   measures? }.
 //   signed_out is true when a signed-in view ended on a sign-in path (live-screens.json sign_in_paths).
 //   capture_changed is true when the document or DOM changed across the picture: usable_ms and the finds' found/rendered
 //   are then null, with error capture_changed on each find. The witness measures DOM consistency, not pixel-only motion.
@@ -119,6 +126,26 @@ function findsOf(finds, what) {
   });
 }
 
+// measures: { boxes?: [{ name, css }], colours?: css }: what is read of the page's boxes and colours (see SHAPE).
+function measuresOf(measures, what) {
+  if (measures === undefined) return null;
+  if (!measures || typeof measures !== 'object' || Array.isArray(measures)) throw refuse(`${what}: measures is { boxes?, colours? }.`);
+  const extra = Object.keys(measures).filter(key => !['boxes', 'colours'].includes(key));
+  if (extra.length > 0) throw refuse(`${what}: measures names boxes and colours only, not ${extra.join(', ')}.`);
+  const boxes = measures.boxes ?? [];
+  if (!Array.isArray(boxes)) throw refuse(`${what}: measures.boxes is a list of { name, css }.`);
+  const names = new Set();
+  boxes.forEach((box, at) => {
+    if (!box || typeof box.name !== 'string' || !box.name || typeof box.css !== 'string' || !box.css || Object.keys(box).length !== 2) {
+      throw refuse(`${what}: measures.boxes[${at}] is { name, css }, each a non-empty string.`);
+    }
+    if (names.has(box.name)) throw refuse(`${what}: measures.boxes names ${box.name} twice.`);
+    names.add(box.name);
+  });
+  if (measures.colours !== undefined && (typeof measures.colours !== 'string' || !measures.colours)) throw refuse(`${what}: measures.colours is a CSS selector.`);
+  return { boxes, colours: measures.colours ?? null };
+}
+
 function tapsOf(taps, what) {
   if (taps === undefined) return [];
   if (!Array.isArray(taps)) throw refuse(`${what}: taps is a list of { name, selector, expect }.`);
@@ -166,6 +193,7 @@ export function planOf(input) {
       ready: page.ready ?? null,
       taps: tapsOf(page.taps, what),
       finds: findsOf(page.finds, what),
+      measures: measuresOf(page.measures, what),
     };
   });
   return {
@@ -285,6 +313,82 @@ function measureInit({ idleMs, ready }) {
     if (live.usableAt === null || live.blankAt === null) requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+}
+
+// Runs in the page once its picture is taken: the window and page widths, the named boxes, and the distinct computed colours
+// of the visible elements under the colours selector. Self-contained (page.evaluate sends its source). A colour is also read
+// back as sRGB [r, g, b, a] through a 1x1 canvas, so a value written as color(srgb ...), color-mix() or oklab() is comparable.
+function readMeasures({ boxes, colours, most, textLimit, windowWidth }) {
+  const shown = element => {
+    const box = element.getBoundingClientRect();
+    if (box.width <= 0 || box.height <= 0) return false;
+    for (let parent = element; parent; parent = parent.parentElement) {
+      const style = getComputedStyle(parent);
+      if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) return false;
+    }
+    return true;
+  };
+  const px = value => Number.parseFloat(value) || 0;
+  const round = value => Math.round(value * 10) / 10;
+  const boxOf = element => {
+    const box = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    const leftEdge = px(style.borderLeftWidth) + px(style.paddingLeft);
+    const rightEdge = px(style.borderRightWidth) + px(style.paddingRight);
+    return { left: round(box.left), width: round(box.width), content_left: round(box.left + leftEdge), content_width: round(box.width - leftEdge - rightEdge) };
+  };
+  // The window is the width the view was opened at: a phone widens its layout viewport to fit a page wider than itself, so
+  // window.innerWidth would hide exactly the sideways scroll being measured.
+  const answer = { window_width: windowWidth, page_width: Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth ?? 0), boxes: {} };
+  for (const { name, css } of boxes) {
+    try {
+      answer.boxes[name] = [...document.querySelectorAll(css)].filter(shown).slice(0, most).map(boxOf);
+    } catch (error) {
+      answer.boxes[name] = { error: String(error.message).split('\n')[0].slice(0, 300) };
+    }
+  }
+  if (!colours) return answer;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  const pen = canvas.getContext('2d', { willReadFrequently: true });
+  const srgbOf = value => {
+    pen.clearRect(0, 0, 1, 1);
+    pen.fillStyle = 'rgba(0, 0, 0, 0)';
+    pen.fillStyle = value;
+    pen.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
+    return [r, g, b, Math.round((a / 255) * 1000) / 1000];
+  };
+  const whereOf = element => {
+    const classes = typeof element.className === 'string' ? element.className.trim().split(/\s+/).filter(Boolean).slice(0, 2) : [];
+    return [element.tagName.toLowerCase(), ...classes].join('.');
+  };
+  const ownText = element => [...element.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join(' ').replace(/\s+/g, ' ').trim();
+  const seen = new Map();
+  const note = (property, value, element, text) => {
+    const key = `${property}|${value}`;
+    const known = seen.get(key);
+    if (known) { known.count += 1; return; }
+    seen.set(key, { property, value, srgb: srgbOf(value), count: 1, where: whereOf(element), text: text.slice(0, textLimit) });
+  };
+  let roots;
+  try { roots = [...document.querySelectorAll(colours)]; } catch (error) { return { ...answer, colours: { error: String(error.message).split('\n')[0].slice(0, 300) } }; }
+  const elements = new Set();
+  for (const root of roots) { elements.add(root); root.querySelectorAll('*').forEach(element => elements.add(element)); }
+  for (const element of elements) {
+    if (!shown(element)) continue;
+    const style = getComputedStyle(element);
+    const text = ownText(element);
+    if (text) note('color', style.color, element, text);
+    const ground = style.backgroundColor;
+    if (srgbOf(ground)[3] > 0) note('background-color', ground, element, text);
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      const drawn = px(style.getPropertyValue(`border-${side}-width`)) > 0 && !['none', 'hidden'].includes(style.getPropertyValue(`border-${side}-style`));
+      if (drawn) note('border-color', style.getPropertyValue(`border-${side}-color`), element, text);
+    }
+  }
+  return { ...answer, colours: [...seen.values()].sort((a, b) => b.count - a.count) };
 }
 
 // The phone's processor and network, as the page's own session asks for them (the emulation is per page).
@@ -444,7 +548,7 @@ async function usableAfter(page, since) {
 }
 
 // One side of a view: a cold load in its own context, its reach steps, measured, pictured and (on the new side) tapped.
-async function measureSide({ browser, url, view, signIn, ready, reach = [], name, run, keep, capture, taps = [], finds = [] }) {
+async function measureSide({ browser, url, view, signIn, ready, reach = [], name, run, keep, capture, taps = [], finds = [], measures = null }) {
   const context = await browser.newContext({ viewport: view.viewport, isMobile: !!view.mobile, hasTouch: !!view.mobile, deviceScaleFactor: 1 });
   const errors = [];
   const failed = [];
@@ -491,6 +595,9 @@ async function measureSide({ browser, url, view, signIn, ready, reach = [], name
     const found = finds.length > 0 && !error ? (captureChanged
       ? finds.map(find => ({ ...find, found: null, rendered: null, error: 'capture_changed' })) : after.finds) : null;
     const shot = bytes ? await keep(`${name}.png`, bytes) : { picture: null, picture_kept: false, reason: 'no_picture' };
+    const measured = measures && !error
+      ? await page.evaluate(readMeasures, { ...measures, most: LIST_LIMIT, textLimit: 80, windowWidth: view.viewport.width }).catch(caught => ({ error: firstLine(caught) }))
+      : null;
     const side = {
       status,
       // Every time is from the moment the page was asked for, to the document the person ends on.
@@ -506,6 +613,7 @@ async function measureSide({ browser, url, view, signIn, ready, reach = [], name
       ...(signIn && LIVE.sign_in_paths.includes(new URL(page.url()).pathname) ? { signed_out: true } : {}),
       ...(reach.length > 0 ? { reach: reached.steps } : {}),
       ...(found ? { finds: found } : {}),
+      ...(measured ? { measures: measured } : {}),
       // A screen that never showed anything is blank for the whole wait.
       blank_ms: ms(sinceBegan(live, live?.blankAt, began) ?? Date.now() - began),
       longest_task_ms: ms(Math.max(longest, live?.longest ?? 0)),
@@ -597,7 +705,7 @@ export async function checkLiveScreens(input = {}, host, { keep: keepOne = (name
         const answer = { view: view.id };
         const shared = { browser, view, ready: page.ready, run, keep, capture };
         await spaced(page.signIn);
-        const current = await measureSide({ ...shared, url: page.url, signIn: page.signIn && signIns.get(page.url), reach: page.reach, name: `${name}-new`, taps: page.taps, finds: page.finds });
+        const current = await measureSide({ ...shared, url: page.url, signIn: page.signIn && signIns.get(page.url), reach: page.reach, name: `${name}-new`, taps: page.taps, finds: page.finds, measures: page.measures });
         answer.new = current.side;
         if (page.taps.length > 0) answer.taps = current.taps;
         if (page.oldUrl) {

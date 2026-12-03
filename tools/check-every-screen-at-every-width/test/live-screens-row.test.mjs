@@ -91,3 +91,12 @@ test('the three refresh rows hold only what their step needs: no key, the mailbo
   assert.deepEqual(sign.records.rights.map(right => right.id), ['proof-sign-in-code', 'proof-sessions']);
   assert.ok(sign.records.rights.every(right => right.at === '@secrets' && right.operations.join() === 'secrets:put'));
 });
+
+test('both live rows take the same read-only measures of boxes and colours', () => {
+  const measuresOf = tool => tool.input_schema.properties.pages.items.properties.measures;
+  assert.deepEqual(measuresOf(signed), measuresOf(row));
+  assert.equal(measuresOf(row).additionalProperties, false);
+  assert.deepEqual(Object.keys(measuresOf(row).properties), ['boxes', 'colours']);
+  assert.deepEqual(measuresOf(row).properties.boxes.items.required, ['name', 'css']);
+  assert.match(measuresOf(row).description, /measures only, judges nothing/);
+});

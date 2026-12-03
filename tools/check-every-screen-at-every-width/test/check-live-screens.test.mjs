@@ -46,6 +46,7 @@ const FIXTURES = {
     requestAnimationFrame(clearOnceMeasured);`),
   '/labelled': pageOf('<h1>Labels</h1><button id="show">Show</button>', ''),
   '/capture-pane': pageOf('<h1>Board</h1><button id="show">Show</button><section id="pane" data-ready><p id="row">Source and count</p></section>', ''),
+  '/article-columns': pageOf('<header id="hero" style="width:600px;padding:0 20px"><h1>Title</h1></header><article id="body" style="width:400px;border:1px solid rgb(0, 134, 82)"><p>Words <a href="#s1" style="color:#6c4cf4">a lesson</a></p><p style="color:color-mix(in srgb, #008652 50%, transparent)">Tint</p></article><div style="width:900px;height:4px;background:rgba(0, 0, 0, 0.05)"></div><p hidden style="color:red">Hidden</p>'),
   '/late': pageOf('<h1 id="late" hidden>Late</h1>', `setTimeout(() => { document.getElementById('late').hidden = false; }, 1200);`),
 };
 
@@ -344,6 +345,27 @@ test('finds read a label and a selector on the page without a tap, and say what 
   const finds = answer.pages[0].views[0].new.finds;
   assert.deepEqual(finds.map(find => [find.name, find.found]), [['button', true], ['control', true], ['missing', false]]);
   assert.equal(finds[1].rendered, 'Show');
+});
+
+test('measures read the window and page widths, the named boxes and every distinct colour visible elements draw with', async () => {
+  assert.throws(() => planOf({ pages: [{ id: 'a', url: origin, measures: { boxes: [{ name: 'x' }] } }] }), /is \{ name, css \}/);
+  assert.throws(() => planOf({ pages: [{ id: 'a', url: origin, measures: { pixels: true } }] }), /boxes and colours only/);
+  const answer = await checkLiveScreens({ pages: [{ id: 'columns', url: `${origin}/article-columns`, measures: { boxes: [{ name: 'hero', css: '#hero' }, { name: 'body', css: '#body' }, { name: 'none', css: '#absent' }], colours: 'body' } }], views: ['phone'] }, undefined, { keep: recorder().keep });
+  const { measures } = answer.pages[0].views[0].new;
+  assert.equal(measures.window_width, 390);
+  assert.ok(measures.page_width > 900, 'the 900 px stripe makes the page wider than the phone');
+  assert.deepEqual(measures.boxes.hero[0], { left: 16, width: 640, content_left: 36, content_width: 600 });
+  assert.deepEqual(measures.boxes.body[0], { left: 16, width: 402, content_left: 17, content_width: 400 });
+  assert.deepEqual(measures.boxes.none, []);
+  const colour = (property, value) => measures.colours.find(entry => entry.property === property && entry.value === value);
+  assert.deepEqual(colour('color', 'rgb(108, 76, 244)').srgb, [108, 76, 244, 1]);
+  assert.equal(colour('color', 'rgb(108, 76, 244)').text, 'a lesson');
+  assert.equal(colour('border-color', 'rgb(0, 134, 82)').count, 4, 'each drawn side of the border');
+  assert.deepEqual(colour('background-color', 'rgba(0, 0, 0, 0.05)').srgb.slice(3), [0.051]);
+  const tint = measures.colours.find(entry => entry.text === 'Tint');
+  assert.ok(tint.srgb.slice(0, 3).every((value, at) => Math.abs(value - [0, 134, 82][at]) <= 1), 'a color-mix is read back as sRGB (one step of canvas rounding)');
+  assert.equal(tint.srgb[3], 0.502);
+  assert.ok(!measures.colours.some(entry => entry.value === 'rgb(255, 0, 0)'), 'a hidden element draws nothing');
 });
 
 test('a ready pane cleared inside capture has no current readiness or positive finds, even after reach', async () => {
