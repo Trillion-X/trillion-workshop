@@ -580,8 +580,38 @@
     };
   }
 
-  // The one resolver. theme.tokens (Society data) -> concrete palette map.
-  function resolveScreenLookPalette(theme) {
+  // A look may be based on another: `based_on` names the base by its address, and the look's tokens are the base's tokens
+  // (the base itself laid out the same way, so a chain of looks works) with the look's own tokens laid over them, a token
+  // matched by its key. `lookup(address)` returns the base look or nothing; this file reads no store, so the caller says
+  // where looks are kept. An address nothing answers for, or a chain that comes back to a look already in it, is refused.
+  function layerScreenLookTheme(theme, lookup, chain) {
+    var baseAddress = theme && theme.based_on;
+    if (baseAddress == null) return theme;
+    if (typeof baseAddress !== 'string' || !baseAddress) {
+      throw new Error('A screen look\'s based_on must be the address of another look.');
+    }
+    var path = chain || [];
+    if (path.indexOf(baseAddress) >= 0) {
+      throw new Error('Screen looks are based on each other in a circle: ' + path.concat([baseAddress]).join(' -> ') + '.');
+    }
+    if (typeof lookup !== 'function') {
+      throw new Error('The screen look is based on "' + baseAddress + '" and needs a way to read it.');
+    }
+    var base = lookup(baseAddress);
+    if (!base) throw new Error('The screen look is based on "' + baseAddress + '", which no look has.');
+    var tokens = tokensOf(layerScreenLookTheme(base, lookup, path.concat([baseAddress]))).slice();
+    tokensOf(theme).forEach(function (token) {
+      var at = tokens.findIndex(function (held) { return held && token && held.key === token.key; });
+      if (at >= 0) tokens[at] = token; else tokens.push(token);
+    });
+    var layered = Object.assign({}, theme, { tokens: tokens });
+    delete layered.based_on;
+    return layered;
+  }
+
+  // The one resolver. theme.tokens (Society data) -> concrete palette map. `lookup` is only needed by a look with `based_on`.
+  function resolveScreenLookPalette(rawTheme, lookup) {
+    var theme = layerScreenLookTheme(rawTheme, lookup);
     var background = firstTokenValue(
       theme,
       'backgroundColor',
@@ -754,6 +784,7 @@
   }
 
 var ScreenLookPalette = {
+  layerScreenLookTheme: layerScreenLookTheme,
   resolveScreenLookPalette: resolveScreenLookPalette,
   resolveScreenLookNamedPalette: resolveScreenLookNamedPalette,
   resolveScreenLookTypography: resolveScreenLookTypography,
@@ -779,6 +810,7 @@ export {
   MOTION,
   TYPE_ROLES,
   holdingCorner,
+  layerScreenLookTheme,
   nestedCorner,
   parseHexColor,
   readableTextFor,
