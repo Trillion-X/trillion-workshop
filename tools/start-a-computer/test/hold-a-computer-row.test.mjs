@@ -7,30 +7,43 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { heldWords, holdComputerRow, holderIn, KEEP_OPEN, LOCK_CLASS } from '../do-work/hold-a-computer-row.mjs';
+import { BEAT_MS, heldWords, holdComputerRow, holderIn, KEEP_OPEN, LOCK_CLASS, OWN_LOGIN } from '../do-work/hold-a-computer-row.mjs';
 import { applyARow } from '../do-work/apply-a-computer-row.mjs';
 
 /** A made-up database: `connect()` opens a session of its own; advisory locks are kept per (class, name) with their session. */
 function database() {
   const locks = new Map(), sessions = new Map();
-  let next = 100;
+  let next = 100, clock = Date.parse('2026-12-03T08:16:00Z'), offline = false;
   const connect = async () => {
+    if (offline) throw Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' });
     const pid = next++;
-    const session = { pid, query: '', backend_start: '2026-11-25T11:00:00.000Z', open: true, idleLimit: 10 * 60_000, statements: [] };
+    const session = { pid, query: '', backend_start: '2026-11-25T11:00:00.000Z', open: true, idleLimit: 10 * 60_000, statements: [], sentAt: clock, cut: false };
     sessions.set(pid, session);
     const client = new EventEmitter();
     client.escapeLiteral = text => `'${text.replaceAll("'", "''")}'`;
     client.query = async (sql, params = []) => {
+      if (session.cut) {
+        // The carrier forgot the flow: the first packet sent on it meets a reset, which the client hears and the statement fails on.
+        const reset = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+        client.emit('error', reset);
+        throw reset;
+      }
       if (!session.open) throw new Error('the session has ended');
+      session.sentAt = clock;
       const key = `${params[0]}|${params[1]}`;
       let answer;
       session.statements.push(sql);
       const limit = sql.match(/^set idle_session_timeout = (\d+)$/);
-      if (limit) answer = [];
+      if (limit || sql === OWN_LOGIN) answer = [];
       if (limit) session.idleLimit = Number(limit[1]);
       else if (sql.startsWith('select pg_try_advisory_lock')) {
         const holder = locks.get(key);
-        if (holder === undefined || holder === pid) { locks.set(key, pid); answer = [{ got: true }]; } else answer = [{ got: false }];
+        if (holder === undefined || holder === pid) { locks.set(key, pid); answer = [{ got: true, pid }]; } else answer = [{ got: false, pid }];
+      } else if (sql.startsWith('select pg_terminate_backend')) {
+        // Ends session $3 only while it holds this lock, as the statement's join to the lock list does.
+        const ended = locks.get(key) === params[2];
+        if (ended) endSession(params[2]);
+        answer = ended ? [{ ended: true }] : [];
       } else if (sql.startsWith('select pg_advisory_unlock')) {
         answer = [{ released: locks.get(key) === pid }];
         if (locks.get(key) === pid) locks.delete(key);
@@ -50,6 +63,12 @@ function database() {
     sessions.get(pid).client = client;
     return client;
   };
+  // The server ends session `pid` (its locks go with it); a flow the carrier forgot carries no word of it to the client.
+  const endSession = pid => {
+    const session = sessions.get(pid);
+    session.open = false;
+    for (const [key, holder] of locks) if (holder === pid) locks.delete(key);
+  };
   // Every open session sits idle for `ms`: the server ends each whose idle-session limit (0: none) is shorter, as PostgreSQL
   // does ("terminating connection due to idle-session timeout"), and its client hears the connection end.
   const idle = ms => {
@@ -60,7 +79,13 @@ function database() {
       session.client.emit('error', new Error('Connection terminated unexpectedly'));
     }
   };
-  return { connect, locks, idle };
+  // `ms` pass on a carrier network between this client and the server that forgets a flow nothing was sent on for longer than
+  // `window` (Dec 3 2026: the Mac's mobile carrier forgot an idle database flow after 5 to 6 minutes, and told neither end).
+  const pass = (ms, window) => {
+    clock += ms;
+    for (const session of sessions.values()) if (session.open && clock - session.sentAt > window) session.cut = true;
+  };
+  return { connect, locks, idle, pass, endSession, now: () => clock, sessions, set offline(down) { offline = down; } };
 }
 
 const holder = by => ({ by, pid: 4242, host: 'a-mac', log_folder: '/tmp/row-example-box-x' });
@@ -93,7 +118,7 @@ test('holds of two different rows both stand, and the lock key is the row name u
   await Promise.all([one.release(), two.release()]);
 });
 
-test('a hold whose session ended frees the row, and a hold no longer this session\'s or whose session failed is refused', async () => {
+test('a hold whose session ended frees the row, a hold no longer this session\'s is refused, and a failed session is taken back', async () => {
   const db = database();
   const clients = [];
   const connect = async () => { const client = await db.connect(); clients.push(client); return client; };
@@ -105,9 +130,15 @@ test('a hold whose session ended frees the row, and a hold no longer this sessio
   await clients.at(-1).end();
   const next = await holdComputerRow('example-box', { connect, holder: holder('lane three') });
   assert.equal(next.holder.by, 'lane three', 'an apply that died holds nothing');
-  clients.at(-1).emit('error', new Error('connection reset'));
-  await assert.rejects(next.check(), /the hold on the example-box row was lost \(connection reset\)/);
+  const failed = clients.at(-1);
+  failed.emit('error', new Error('connection reset'));
+  await next.check();
+  assert.equal(next.retaken.length, 1);
+  assert.equal(next.retaken[0].cause, 'connection reset');
+  assert.equal(failed.session.open, false, 'the failed session, which still held the row, was ended');
+  assert.equal(db.locks.get(`${LOCK_CLASS}|example-box`), clients.at(-1).session.pid, 'the row is held on the new session');
   await Promise.all([died.release(), next.release()]);
+  assert.equal(db.locks.size, 0);
 });
 
 test('the holder\'s words survive a quote, and a session with no words is named by its process and address', () => {
@@ -201,6 +232,134 @@ test('the limit is turned off before the lock is taken, so a hold that is refuse
   const watching = async () => { const client = await db.connect(); statements.push(client.session.statements); return client; };
   await assert.rejects(holdComputerRow('example-box', { connect: watching, holder: holder('lane two') }), { exit: 3 });
   assert.equal(statements[0][0], KEEP_OPEN);
-  assert.match(statements[0][1], /^select pg_try_advisory_lock/);
+  assert.equal(statements[0][1], OWN_LOGIN);
+  assert.match(statements[0][2], /^select pg_try_advisory_lock/);
+  await held.release();
+});
+
+// Timers the test fires by hand: each setInterval is kept with its period, and clearInterval switches it off.
+function handTimers() {
+  const beats = [];
+  return {
+    beats,
+    setInterval: (fire, ms) => { const beat = { fire, ms, on: true }; beats.push(beat); return beat; },
+    clearInterval: beat => { beat.on = false; },
+  };
+}
+const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(done => setImmediate(done)); };
+const QUIET = 5 * 60_000;
+const lockOf = (db, name) => db.locks.get(`${LOCK_CLASS}|${name}`);
+
+test('a beating hold keeps its one session through a carrier that forgets a quiet flow; a quiet one is taken back at check()', async () => {
+  // Dec 3 2026, 1:5x and 2:16 AM CST: two applies lost the hold about 7 minutes in, while the computer's plan ran, on a carrier
+  // that forgets a flow quiet for 5 to 6 minutes, and refused at check() with "read ECONNRESET".
+  const db = database();
+  const timers = handTimers(), still = handTimers();
+  const held = await holdComputerRow('example-box', { connect: db.connect, holder: holder('lane one'), timers, now: db.now });
+  const quiet = await holdComputerRow('other-box', { connect: db.connect, holder: holder('lane two'), timers: still, now: db.now });
+  const [heldPid, quietPid] = [lockOf(db, 'example-box'), lockOf(db, 'other-box')];
+  assert.equal(timers.beats.length, 1);
+  assert.equal(timers.beats[0].ms, BEAT_MS);
+  assert.ok(BEAT_MS < QUIET, 'a beat comes well inside the shortest window seen');
+  for (let minute = 0; minute < 25; minute++) {
+    db.pass(BEAT_MS, QUIET);
+    timers.beats[0].fire();
+    await settle();
+  }
+  await held.check();
+  assert.equal(lockOf(db, 'example-box'), heldPid, 'the beating hold kept its first session');
+  assert.deepEqual(held.retaken, []);
+  await quiet.check();
+  assert.equal(quiet.retaken.length, 1);
+  assert.equal(quiet.retaken[0].cause, 'read ECONNRESET');
+  assert.notEqual(lockOf(db, 'other-box'), quietPid, 'the quiet hold holds its row again, on a new session');
+  assert.equal(db.sessions.get(quietPid).open, false, 'its forgotten session, which the server still kept with the lock, was ended');
+  await held.release();
+  await quiet.release();
+  assert.equal(timers.beats[0].on, false, 'release stops the beat');
+  assert.equal(db.locks.size, 0);
+});
+
+test('a hold lost while the database is out of reach refuses at check(), naming when, and is taken back once it is reachable', async () => {
+  // Dec 3 2026, 4:38 AM CST: the carrier dropped for about a minute; the server kept both test holds' sessions and locks.
+  const db = database();
+  const timers = handTimers();
+  const held = await holdComputerRow('example-box', { connect: db.connect, holder: holder('lane one'), timers, now: db.now });
+  const first = lockOf(db, 'example-box');
+  db.pass(7 * 60_000, QUIET);
+  const lostAt = new Date(db.now()).toISOString();
+  db.offline = true;
+  timers.beats[0].fire();
+  await settle();
+  timers.beats[0].fire();
+  await settle();
+  await assert.rejects(held.check(), error => {
+    assert.equal(error.exit, 3);
+    assert.equal(error.message, `the hold on the example-box row was lost at ${lostAt} (read ECONNRESET) and could not be taken again; nothing more was written.`);
+    return true;
+  });
+  assert.equal(lockOf(db, 'example-box'), first, 'nothing took the row while the hold was out of reach');
+  db.offline = false;
+  db.pass(BEAT_MS, QUIET);
+  timers.beats[0].fire();
+  await settle();
+  assert.deepEqual(held.retaken.map(({ lost_at, cause }) => [lost_at, cause]), [[lostAt, 'read ECONNRESET']]);
+  await held.check();
+  await held.release();
+  assert.equal(db.locks.size, 0);
+});
+
+test('a hold lost while another apply took the row is refused, naming both, and never ends the other apply\'s session', async () => {
+  const db = database();
+  const timers = handTimers();
+  const held = await holdComputerRow('example-box', { connect: db.connect, holder: holder('lane one'), timers, now: db.now });
+  const lostAt = new Date(db.now() + 7 * 60_000).toISOString();
+  db.pass(7 * 60_000, QUIET);
+  db.endSession(lockOf(db, 'example-box'));
+  const other = await holdComputerRow('example-box', { connect: db.connect, holder: holder('lane two'), timers: handTimers(), now: db.now });
+  const otherPid = lockOf(db, 'example-box');
+  timers.beats[0].fire();
+  await settle();
+  timers.beats[0].fire();
+  await settle();
+  await assert.rejects(held.check(), error => {
+    assert.equal(error.exit, 3);
+    assert.match(error.message, new RegExp(`^the hold on the example-box row was lost at ${lostAt.replaceAll('.', '\\.')} \\(read ECONNRESET\\), and the example-box row is being applied by lane two `));
+    return true;
+  });
+  assert.equal(lockOf(db, 'example-box'), otherPid, 'the other apply still holds the row');
+  assert.equal(db.sessions.get(otherPid).open, true);
+  await held.release();
+  await other.release();
+});
+
+test('one beat at a time: a beat still waiting for its answer is not sent again', async () => {
+  const db = database();
+  const timers = handTimers();
+  const marks = [], waiting = [];
+  const held = await holdComputerRow('example-box', {
+    connect: async () => {
+      const client = await db.connect();
+      const query = client.query.bind(client);
+      client.query = (sql, params) => {
+        if (!sql.startsWith("select 'apply-a-computer-row holds")) return query(sql, params);
+        marks.push(sql);
+        return marks.length === 1 ? query(sql, params) : new Promise(done => waiting.push(() => done(query(sql, params))));
+      };
+      return client;
+    },
+    holder: holder('lane one'), timers, now: db.now,
+  });
+  timers.beats[0].fire();
+  timers.beats[0].fire();
+  timers.beats[0].fire();
+  await settle();
+  assert.equal(marks.length, 2, 'the second and third beats were not sent while the first waited');
+  waiting.shift()();
+  await settle();
+  timers.beats[0].fire();
+  await settle();
+  assert.equal(marks.length, 3, 'once answered, the next beat is sent');
+  waiting.shift()();
   await held.release();
 });
