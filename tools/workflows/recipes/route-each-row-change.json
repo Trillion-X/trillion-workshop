@@ -1147,6 +1147,7 @@
                                 },
                                 "input": {
                                   "$kind": "binding",
+                                  "resolve_nested_bindings": false,
                                   "select": {
                                     "from": "steps",
                                     "key": "read-definition",
@@ -1155,6 +1156,7 @@
                                 },
                                 "definition": {
                                   "$kind": "binding",
+                                  "resolve_nested_bindings": false,
                                   "select": {
                                     "from": "steps",
                                     "key": "read-definition",
@@ -1165,7 +1167,7 @@
                             }
                           }
                         ],
-                        "resolve_nested_bindings": true
+                        "resolve_nested_bindings": false
                       },
                       "write_tag": {
                         "$kind": "binding",
