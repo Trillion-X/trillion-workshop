@@ -37,7 +37,9 @@ class FilesStreams:
         self.base = None
         self.seen = {}  # identity -> read failures already reported by check
         cap = job.get("read_cap_gb")
-        self.cap = float(cap) * 1e9 if cap else None
+        self.cap = float(cap) * 1e9 if cap not in (None, "") else None
+        stream_cap = job.get("stream_read_cap_bytes")
+        self.stream_cap = int(stream_cap) if stream_cap not in (None, "") else None
         # bytes this run's earlier stages read, so the cap counts the whole run (work/stream-read-bytes.json)
         self.ledger = os.path.join(job["work"], "stream-read-bytes.json") if job.get("work") else None
         self.before = 0
@@ -50,6 +52,8 @@ class FilesStreams:
                 self.before = int(kept.get("read_bytes", 0))
 
     def __enter__(self):
+        if self.cap == 0 or self.stream_cap == 0:
+            raise ReadCapReached("This run has a zero-byte Files allowance")
         # The match workflow deliberately runs on this Mac and already uses the
         # installed account shell for Files, model and saved measurement calls.
         call = self.job["call"]
@@ -72,8 +76,7 @@ class FilesStreams:
                 # bytes by lane: the stream's status counts this job's reads under its caller label
                 **({"caller": self.job["stream_caller"]} if self.job.get("stream_caller") else {}),
                 # the stream's own read budget for this caller: it never reads past it, then answers read_cap_reached
-                **({"read_cap_bytes": int(self.job["stream_read_cap_bytes"])}
-                   if self.job.get("stream_read_cap_bytes") else {}),
+                **({"read_cap_bytes": self.stream_cap} if self.stream_cap is not None else {}),
             }) + "\n")
             self.process.stdin.flush()
             if select.select([self.process.stdout], [], [], 45)[0]:
@@ -143,7 +146,7 @@ class FilesStreams:
                 raise ReadCapReached(f"{total / 1e9:.2f} GB read by this run, at its cap of {self.cap / 1e9:g} GB")
         # the stream refuses (403) the read that would cross a caller's cap, so the bytes read never pass it: the
         # stream's own flag says the cap is reached, and every read after it failed, whatever the reader made of it
-        callers = ((self.status() or {}).get("callers") or {}) if self.job.get("stream_read_cap_bytes") else {}
+        callers = ((self.status() or {}).get("callers") or {}) if self.stream_cap else {}
         if any((c or {}).get("read_cap_reached") for c in callers.values()):
             raise ReadCapReached(f"{clip['name']}: the stream's read cap for this run is reached")
         status = self.status(clip["identity"])

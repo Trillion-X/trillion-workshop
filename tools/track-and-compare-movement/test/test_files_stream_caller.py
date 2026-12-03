@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "do-work"))
 import files_stream as f  # noqa: E402
@@ -39,6 +40,17 @@ class StreamCallerAndRunner(unittest.TestCase):
     def test_the_streams_own_read_cap_is_passed(self):
         got = self.start({"call": ["cli", "run-an-engine-operation"], "stream_read_cap_bytes": 12_000_000_000})
         self.assertEqual(got["options"]["read_cap_bytes"], 12_000_000_000)
+
+    def test_explicit_zero_cap_denies_before_launching_a_files_reader(self):
+        clips = [{"path": "/a.mp4", "identity": "1f:a"}]
+        for field in ("read_cap_gb", "stream_read_cap_bytes"):
+            with self.subTest(field=field), patch.object(f.subprocess, "Popen", side_effect=AssertionError("zero-byte job launched a Files reader")) as start:
+                job = {"call": ["cli", "run-an-engine-operation"], "stream_media": True, field: 0}
+                with patch.object(f.shutil, "which", return_value="/bin/cli"):
+                    with self.assertRaisesRegex(f.ReadCapReached, "zero-byte Files allowance"):
+                        with f.opened(job, clips):
+                            self.fail("a job with zero allowance opened a Files reader")
+                start.assert_not_called()
 
     def test_without_them_the_sibling_runner_and_no_label(self):
         got = self.start({"call": ["cli", "run-an-engine-operation"]})
