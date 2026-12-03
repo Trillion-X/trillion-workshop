@@ -1,0 +1,221 @@
+"""How each clip of a cut sits in the frame when its source's shape is not the frame's (a wide recording in a tall piece): the
+whole movement (the person and what they hold, through the whole span) measured, and the first layout of the request's framing
+rule that keeps all of it in view, within the scale cap, picked; when none does, the clip stays fitted with bars and the reason
+is kept.
+
+The rule is DATA (the request's rules.framing, given from the format's row: {"row": "format_references.<format>.reference.framing"}):
+  layouts          the framing tool's layout rows, tried in order (tools/frame-the-whole-movement-in-view: sizing full-height,
+                   at-max-zoom, around-movement; pan_max_per_s lets a window slide with the person)
+  max_zoom         the most a source pixel may be enlarged (give it from the scale check's row, so the cut and its check hold one
+                   number)
+  margin, edge_margin, follow_window_frames   the framing tool's own numbers
+Without rules.framing every clip is fitted with bars, as before.
+
+The movement is measured by the framing tool's measure (its detector, the request's movement_reader: {model, subject_class,
+implement_class, imgsz, conf, near_px, sample_fps}) over each moving clip's window, read through the Files stream as byte ranges,
+and kept as the fact movement_boxes by the recording's identity (kept_facts.py), so a window is measured once ever. A held frame
+takes the framing of the span its shot is matched to (its shot_match like), else its own frame is measured.
+
+What a picked layout becomes in the edit (media-composition video-compose):
+  a window of the frame's own shape   crop_rect to the window, reframe cover at the frame's aspect (no bars); a sliding window is
+                                      reframe cover with its track (the window's centre over the clip's seconds)
+  any other window                    crop_rect to the window, fitted with bars (reframe fill_mode black); it cannot slide
+Each framed clip carries framing {layout, zoom, why} and work/framing.json keeps every clip's choice and every candidate.
+"""
+import json
+import os
+import sys
+from pathlib import Path
+
+import clip_geometry
+from fill import Refused
+from kept_facts import Kept, facts_of, part_of
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'frame-the-whole-movement-in-view' / 'do-work'))
+import frame_the_movement as ftm  # noqa: E402
+
+FIT = {'fill_mode': 'black'}
+READER_KEYS = ('model', 'subject_class', 'implement_class', 'imgsz', 'conf', 'near_px', 'sample_fps')
+SAME_SHAPE = 0.01   # a window whose width over height is within 1 % of the frame's fills it
+
+
+def measure_windows(reader, source, windows, work):
+    """{part: frames} of the framing tool's measure over each window (part: (start, end)) of one source"""
+    shots = [{'id': f'w{k:02d}', 'start': a, 'end': b} for k, (a, b) in enumerate(windows.values())]
+    out = ftm.measure({**{k: reader[k] for k in READER_KEYS}, 'video': source, 'shots': shots, 'out': str(work)})
+    return {part: shot['frames'] for part, shot in zip(windows, out['shots'])}
+
+
+MEASURE = measure_windows
+
+
+def fills(window, frame):
+    return abs((window[2] / window[3]) / (frame['width'] / frame['height']) - 1) <= SAME_SHAPE
+
+
+def renderable(candidate, frame):
+    """a passing candidate the edit can draw: a sliding window only when it fills the frame"""
+    return candidate['fits'] and candidate.get('window') and (not candidate.get('pan') or fills(candidate['window'], frame))
+
+
+def placed(clip, candidate, size, frame):
+    """the clip with the candidate's window drawn by crop_rect and reframe"""
+    sw, sh = size
+    x, y, w, h = candidate['window']
+    r4 = lambda v: round(v, 4)
+    out = {k: v for k, v in clip.items() if k not in ('crop_rect', 'reframe')}
+    aspect = {'aspect_w': frame['width'], 'aspect_h': frame['height']}
+    if candidate.get('pan'):
+        # the window slides: only its rows are cut first, the cover crop at the frame's shape follows the track across them
+        if h < sh - 0.5:
+            out['crop_rect'] = {'x': 0.0, 'y': r4(y / sh), 'w': 1.0, 'h': r4(h / sh)}
+        out['reframe'] = {**aspect, 'track': [{'t': round(t, 3), 'cx': r4((px + w / 2) / sw)} for t, px in candidate['pan']]}
+    elif fills(candidate['window'], frame):
+        out['crop_rect'] = {'x': r4(x / sw), 'y': r4(y / sh), 'w': r4(w / sw), 'h': r4(h / sh)}
+        out['reframe'] = dict(aspect)
+    else:
+        out['crop_rect'] = {'x': r4(x / sw), 'y': r4(y / sh), 'w': r4(w / sw), 'h': r4(h / sh)}
+        out['reframe'] = dict(FIT)
+    out['framing'] = {'layout': candidate['layout'], 'zoom': candidate.get('zoom')}
+    return out
+
+
+def why_not(candidates):
+    return '; '.join(f"{c['layout']}: {c.get('why') or str(c.get('out_of_view_frames')) + ' frames out of view'}" for c in candidates)
+
+
+def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_facts):
+    """(clips, decisions, sizes): each clip of a source whose shape is not the frame's placed by the request's framing rule; decisions
+    (also work/framing.json) say for each what was picked and why. Without the rule: the clips as they are and no decisions."""
+    rule = rules.get('framing')
+    if not rule:
+        return clips, None, {}
+    reader = req.get('movement_reader') or {}
+    missing = [k for k in READER_KEYS if k not in reader]
+    if missing:
+        raise Refused(f'{p.slug}: the framing rule needs the request\'s movement_reader with {", ".join(missing)} (the framing '
+                      'tool\'s detector settings and model file)')
+    for k in ('layouts', 'max_zoom'):
+        if k not in rule:
+            raise Refused(f'{p.slug}: the framing rule names no {k}')
+    frame = rules['frame']
+    request = {'output': [frame['width'], frame['height']], 'layouts': rule['layouts'], 'margin': rule.get('margin', 0.0),
+               'edge_margin': rule.get('edge_margin', 0.0), 'follow_window_frames': rule.get('follow_window_frames', 3),
+               'max_zoom': float(rule['max_zoom'])}
+    sizes = {s: probe(s) for s in sorted({c['source'] for c in clips if c.get('source')})}
+    wide = lambda c: c.get('source') and abs((sizes[c['source']]['width'] / sizes[c['source']]['height'])
+                                              / (frame['width'] / frame['height']) - 1) > SAME_SHAPE
+    step = 1.0 / float(reader['sample_fps'])
+    by_id = {c['id']: c for c in clips}
+
+    def window_of(c):
+        if 'in' in c:
+            return (float(c['in']), float(c['out']))
+        like = (c.get('shot_match') or {}).get('like')
+        if like and like in by_id and 'in' in by_id[like]:
+            return None
+        at = float(c['still']['at'])
+        return (at, at + step)
+    jobs = {}
+    for c in clips:
+        if wide(c) and window_of(c):
+            jobs.setdefault(c['source'], {})[part_of(window_of(c)[0], window_of(c)[1] - window_of(c)[0])] = window_of(c)
+    kept = Kept(facts_of(req), 'movement_boxes', {k: reader[k] for k in READER_KEYS}, [ident.get(s) for s in jobs])
+    frames = {}
+    for source, windows in jobs.items():
+        for part in windows:
+            frames[(source, part)] = kept.get(ident.get(source), part)
+        todo = {part: w for part, w in windows.items() if frames[(source, part)] is None}
+        if todo:
+            folder = work / 'framing' / f'm{len(frames):02d}'
+            for part, found in MEASURE(reader, source, todo, folder).items():
+                frames[(source, part)] = found
+                kept.put(ident.get(source), part, found)
+    kept.keep()
+    decisions, placed_of, picked_of = [], {}, {}
+    # the moving clips first, so a held frame shown before its span finds that span's choice
+    for c in sorted(clips, key=lambda c: window_of(c) is None if wide(c) else False):
+        if not wide(c):
+            continue
+        size = (sizes[c['source']]['width'], sizes[c['source']]['height'])
+        w = window_of(c)
+        if w is None:
+            # a held frame of a matched span: that span's window, at the place it holds at the frame's moment
+            like = picked_of.get(c['shot_match']['like'])
+            row = {'id': c['id'], 'start_s': c['still']['at'], 'end_s': c['still']['at'], 'like': c['shot_match']['like']}
+            if like and like.get('pan'):
+                t = float(c['still']['at']) - float(by_id[c['shot_match']['like']]['in'])
+                x = min(like['pan'], key=lambda tx: abs(tx[0] - t))[1]
+                like = {**like, 'window': [x, *like['window'][1:]], 'pan': None}
+            placed_of[c['id']] = placed(c, like, size, frame) if like else c
+            decisions.append({**row, 'layout': like['layout'] if like else None, 'zoom': like.get('zoom') if like else None,
+                              'why': 'the framing of the span it is matched to'})
+            continue
+        part = part_of(w[0], w[1] - w[0])
+        shot = {'id': c['id'], 'frames': frames.get((c['source'], part)) or []}
+        _, candidates = ftm.pick(shot, size, request)
+        chosen = next((x for x in candidates if renderable(x, frame)), None)
+        picked_of[c['id']] = chosen
+        row = {'id': c['id'], 'source': ident.get(c['source']) or c['source'], 'start_s': round(w[0], 3), 'end_s': round(w[1], 3),
+               'source_size': list(size), 'frames_measured': len(shot['frames']),
+               'candidates': [{k: x.get(k) for k in ('layout', 'fits', 'zoom', 'out_of_view_frames', 'window', 'why', 'pan')
+                               if x.get(k) is not None} for x in candidates]}
+        if chosen:
+            placed_of[c['id']] = placed(c, chosen, size, frame)
+            decisions.append({**row, 'layout': chosen['layout'], 'zoom': chosen.get('zoom'),
+                              'why': f"the first layout in the rule's order with every measured frame in view at zoom {chosen.get('zoom')}"})
+        else:
+            reason = 'no movement measured' if not shot['frames'] else why_not(candidates)
+            placed_of[c['id']] = {**c, 'framing': {'layout': None, 'why': reason}}
+            decisions.append({**row, 'layout': None, 'zoom': None, 'why': f'fitted with bars: {reason}'})
+    out = [placed_of.get(c['id'], c) for c in clips]
+    order = {c['id']: k for k, c in enumerate(clips)}
+    decisions.sort(key=lambda d: order[d['id']])
+    (work / 'framing.json').write_text(json.dumps({'rule': rule, 'frame': frame, 'clips': decisions}, indent=1))
+    return out, decisions, {s: (v['width'], v['height']) for s, v in sizes.items()}
+
+
+def segment_chains(clips, sizes, rules, lay, look, seg_id):
+    """{segment: analysis chain} of every segment whose first clip is framed by a crop: a recorded span (its clip) or a voiced
+    line over a moving span (the span's clip)"""
+    at = {c['id']: c for c in clips}
+    out = {}
+    for i, s in enumerate(lay['segs']):
+        c = at.get(seg_id(i))
+        if not c or not c.get('crop_rect') or c.get('source') not in sizes:
+            continue
+        name = lay['over'][i]['clip'] if i in lay['over'] else s.get('clip')
+        out[i] = analysis_chain(c, sizes[c['source']], rules, look(name))
+    return out
+
+
+def analysis_chain(clip, size, rules, look):
+    """the chain a frame of this clip is read through for analysis (faces, heads, calm sides), drawn as the edit draws it: its
+    crop_rect and cover window first, then fitted inside the frame, then its look"""
+    sw, sh = size
+    W, H = rules['frame']['width'], rules['frame']['height']
+    parts = []
+    r = clip.get('crop_rect')
+    x, y, w, h = 0.0, 0.0, float(sw), float(sh)
+    if r:
+        x, y, w, h = r['x'] * sw, r['y'] * sh, r['w'] * sw, r['h'] * sh
+        parts.append(f'crop={int(w)}:{int(h)}:{int(x)}:{int(y)}')
+    re = clip.get('reframe') or {}
+    if 'aspect_w' in re and str(re.get('fill_mode') or '') in ('', 'crop'):
+        cw = min(w, h * re['aspect_w'] / re['aspect_h'])
+        ch = min(h, w * re['aspect_h'] / re['aspect_w'])
+        track = re.get('track') or [{'t': 0, 'cx': 0.5}]
+        # a sliding window: the crop's left edge follows the track, piecewise linear in the clip's own seconds
+        xe = _piecewise([(k['t'], k['cx'] * w - cw / 2) for k in track])
+        parts.append(f"crop={int(cw)}:{int(ch)}:'clip({xe},0,{int(w - cw)})':{int((h - ch) / 2)}")
+    parts += [f'scale={W}:{H}:force_original_aspect_ratio=decrease', f'pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=black', 'setsar=1',
+              'format=yuv420p']
+    return ','.join(parts + ([look] if look else []))
+
+
+def _piecewise(knots):
+    knots = sorted(knots)
+    expr = f'{knots[-1][1]:.1f}'
+    for (t0, v0), (t1, v1) in reversed(list(zip(knots, knots[1:]))):
+        expr = f'if(lt(t,{t1:.3f}),{v0:.1f}+({v1 - v0:.1f})*(t-{t0:.3f})/{max(t1 - t0, 1e-3):.3f},{expr})'
+    return f'if(lt(t,{knots[0][0]:.3f}),{knots[0][1]:.1f},{expr})' if len(knots) > 1 else expr

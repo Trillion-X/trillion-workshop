@@ -73,6 +73,12 @@ Measures (the field each reads):
   timer read that; ffprobe reads only the container's header)
   frame_gaps           how many times the picture skips: each step between its presentation times longer than 1.5 frames, with
                        its time (detail.gaps), and the frame count against the seconds it holds; read from the packets' times
+  bars_where_fill_fits how many clips are shown with bars (their picture's box in the cutter's geometry.json is smaller than the
+                       frame) where a window of the frame's own shape would have held the whole measured movement (the person and
+                       what they hold, every measured frame, in the cutter's framing.json candidates) at no more than max_scale
+                       (optional; the scale check's own number, from its row; without it any enlargement counts). Reads the request's
+                       geometry and framing (paths or the JSON, beside the cut); detail.clips names each with start_s/end_s in the cut
+                       (from the timeline) and in its source
   probe                a field of the cut: width, height, fps (the stream's frame rate), average_fps (frames over seconds), duration_s, video_codec, audio_codec, audio_rate, bitrate_kbps
   span_picture         each timeline segment's picture against limits {median_L: [low, high], clipped_share_max, cast_max} (a row:
                        the format's colour target row): samples frames (default 3) inside the segment (edge_s, default 0.2 s, in
@@ -128,6 +134,7 @@ FIELDS = {
     'caption_sync': ((), ('tolerance_s',)),
     'inside_zone': (('zone', 'boxes'), ()),
     'probe': (('field',), ()),
+    'bars_where_fill_fits': ((), ('max_scale',)),
     'span_picture': (('limits',), ('boxes', 'samples', 'edge_s')),
 }
 EVERY_CHECK = ('id', 'measure', 'why', 'note', 'then') + RELATIONS  # then: what the step after does with it, not read here
@@ -543,6 +550,32 @@ def box_of(e, model):
     return out
 
 
+def bars_where_fill_fits(geometry, framing, timeline, max_scale=None):
+    """(count, detail): the clips shown with bars whose own measured movement a frame-shaped window would have held"""
+    W, H = geometry['frame']['width'], geometry['frame']['height']
+    shown = {r['id']: r for r in geometry['clips']}
+    start, t = {}, 0.0
+    for seg in timeline:
+        start[int(seg['seg'])] = (seg.get('start', t), seg.get('start', t) + seg.get('dur', 0))
+        t = start[int(seg['seg'])][1]
+    found = []
+    for row in framing['clips']:
+        g = shown.get(row['id'])
+        if not g or (g['output']['w'] >= W - 1 and g['output']['h'] >= H - 1):
+            continue
+        fill = [c for c in row.get('candidates', []) if c.get('window') and c.get('out_of_view_frames') == 0
+                and abs((c['window'][2] / c['window'][3]) / (W / H) - 1) <= 0.01
+                and (max_scale is None or (c.get('zoom') or 0) <= max_scale + 1e-9)]
+        if not fill or not row.get('frames_measured'):
+            continue
+        seg = int(row['id'][:2]) if row['id'][:2].isdigit() else None
+        at = start.get(seg, (None, None))
+        found.append({'id': row['id'], 'start_s': at[0], 'end_s': at[1], 'source': row.get('source'), 'source_start_s': row.get('start_s'),
+                      'source_end_s': row.get('end_s'), 'shown': g['output'], 'fill_layout': fill[0]['layout'], 'fill_zoom': fill[0].get('zoom')})
+    return len(found), {'clips': found, 'max_scale': max_scale, 'frame': [W, H],
+                        'why': 'a wide recording in a tall piece is cropped to fill whenever the whole body and the whole swing stay in the crop'}
+
+
 def overlay_masks(events, boxes, t, width, height):
     """[[x0, y0, x1, y1]] as fractions of the frame: the box of every overlay event up at t whose type boxes names"""
     masks = []
@@ -602,6 +635,12 @@ def span_picture(c, cut, ctx):
 def measure(c, cut, ctx):
     """(value, detail) of one check's measure"""
     kind = c['measure']
+    if kind == 'bars_where_fill_fits':
+        if not ctx.get('geometry') or not ctx.get('framing'):
+            raise Refused('bars_where_fill_fits reads the cutter\'s geometry and framing beside the cut; the request gives '
+                          + ' and '.join(k for k in ('geometry', 'framing') if not ctx.get(k)) + ' not')
+        return bars_where_fill_fits(loaded(ctx['geometry'], 'geometry'), loaded(ctx['framing'], 'framing'), ctx['timeline'],
+                                    c.get('max_scale'))
     if kind == 'loudness_lufs':
         return cut.ebur()['lufs'], {}
     if kind == 'true_peak_db':
@@ -798,7 +837,7 @@ def run(req, work):
         if script is None:
             script, script_from = '', 'none'
     ctx = {'timeline': timeline, 'events': spec.get('events', []), 'script': script, 'script_from': script_from,
-           'spoken_forms': from_rows(req.get('spoken_forms') or {}, rows)}
+           'spoken_forms': from_rows(req.get('spoken_forms') or {}, rows), 'geometry': req.get('geometry'), 'framing': req.get('framing')}
     if 'words' in req:
         raise Refused('the request hands in words: the cut is always word-timed here (see word_timer), never by a word file')
     # every check is read before the cut is opened: its fields against its measure's, its rows from the rows, so a renamed key or a
@@ -925,6 +964,9 @@ def places_of(kind, detail):
             return [(f"segment {x['seg']}: {'; '.join(x['outside'])}", x['start_s'], x['end_s']) for x in detail.get('spans', []) if x['outside']]
         if kind == 'caption_sync':
             return [(f"{p.get('group')}: {p['problem']}", p['at'], None) for p in detail.get('problems', [])]
+        if kind == 'bars_where_fill_fits':
+            return [(f"{x['id']} is shown with bars; {x['fill_layout']} holds the whole movement at {x['fill_zoom']}x", x['start_s'], x['end_s'])
+                    for x in detail.get('clips', [])]
         if kind == 'frame_gaps':
             return [(f'the picture steps {d} s after {t} s', t, round(t + d, 4)) for t, d in detail.get('gaps', [])]
         if kind == 'longest_silence_s' and detail.get('runs'):

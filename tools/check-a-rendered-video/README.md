@@ -182,6 +182,7 @@ Two more commands, each its own row, for cuts made from a plan by tool:assemble-
 | `overlay_seconds` (`types`, `follows_speech`) | the shortest time an overlay is up: `out - at`, or per word group (`group.max_words`, `group.break_after`) of an event with `times`; `follows_speech: false` keeps only text read without hearing it (the cutter marks each spec event `follows_speech`) |
 | `caption_sync` (`tolerance_s` one frame) | caption groups that follow the speech out of step with it: each must start at its first word as heard, show until its last word ends, and leave no word said where no group shows; each problem with its time |
 | `inside_zone` (`zone`, `boxes`) | overlay boxes outside the zone; `boxes` are expressions over the event's numbers (`pos_x`, `pos_y`, `height`, `bottom`) |
+| `bars_where_fill_fits` (`max_scale`?) | clips shown with bars (their box in the request's `geometry`, the cutter's geometry.json, is smaller than the frame) where a window of the frame's shape held every measured frame of the movement (the request's `framing`, the cutter's framing.json) at no more than `max_scale`; each named with start_s/end_s in the cut and in its source |
 | `frame_gaps` | how many times the picture skips (a step between presentation times over 1.5 frames), each with its time, and the frame count against the seconds held |
 | `probe` (`field`) | `width`, `height`, `fps`, `average_fps`, `duration_s`, `video_codec`, `audio_codec`, `audio_rate`, `bitrate_kbps` |
 

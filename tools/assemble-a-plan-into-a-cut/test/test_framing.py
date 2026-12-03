@@ -1,0 +1,137 @@
+"""framing.py: a wide recording in a tall cut is cropped to fill when the whole measured movement stays in the crop at the scale
+cap, else cropped as far as the cap allows, else left with bars and the reason kept. Made-up boxes, no detector, no Files."""
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / 'do-work'))
+sys.path.insert(0, str(HERE.parent / 'read-data'))
+
+import clip_geometry  # noqa: E402
+import framing  # noqa: E402
+from fill import Refused  # noqa: E402
+
+FRAME = {'width': 1080, 'height': 1920}
+RULE = {'layouts': [{'name': 'fill-the-frame', 'aspect': 9 / 16, 'sizing': 'full-height', 'pan_max_per_s': 0.2},
+                    {'name': 'largest-the-cap-allows', 'sizing': 'at-max-zoom'}],
+        'max_zoom': 1.25, 'margin': 0.0, 'edge_margin': 0.04}
+READER = {'model': 'm.pt', 'subject_class': 0, 'implement_class': 38, 'imgsz': 960, 'conf': 0.2, 'near_px': 400, 'sample_fps': 6}
+SIZES = {'hd': {'width': 1920, 'height': 1080, 'mbps': 95}, 'uhd': {'width': 3840, 'height': 2160, 'mbps': 100},
+         'tall': {'width': 1080, 'height': 1920, 'mbps': 8}}
+
+
+class Plan:
+    slug = 'p'
+
+
+def clip(cid, source, a=10.0, b=12.0):
+    return {'id': cid, 'kind': 'clip', 'source': source, 'in': a, 'out': b, 'frames': 60, 'reframe': dict(framing.FIT)}
+
+
+class Framing(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.work = Path(self.tmp.name)
+        self.boxes = {}
+        self.asked = []
+        self.saved = framing.MEASURE
+        framing.MEASURE = self.measure
+        self.addCleanup(lambda: setattr(framing, 'MEASURE', self.saved))
+
+    def measure(self, reader, source, windows, work):
+        self.asked.append((source, sorted(windows)))
+        return {part: [{'t': k / 6, 'box': box, 'subject': box} for k, box in enumerate(self.boxes[source])] for part in windows}
+
+    def run_it(self, clips, rule=RULE):
+        return framing.frame_clips(Plan(), clips, {}, {'movement_reader': READER}, {'framing': rule, 'frame': FRAME}, self.work,
+                                   probe=lambda s: SIZES[s])
+
+    def shown(self, c, source):
+        return clip_geometry.row(c, SIZES[source], FRAME)
+
+    def test_without_the_rule_nothing_changes_and_nothing_is_measured(self):
+        clips = [clip('01', 'hd')]
+        out, decided, _ = framing.frame_clips(Plan(), clips, {}, {}, {'frame': FRAME}, self.work)
+        self.assertEqual((out, decided, self.asked), (clips, None, []))
+
+    def test_a_uhd_swing_inside_the_window_fills_the_frame_within_the_cap(self):
+        self.boxes['uhd'] = [[1700, 700, 2200, 1500]] * 12
+        out, decided, _ = self.run_it([clip('01', 'uhd')])
+        self.assertEqual(decided[0]['layout'], 'fill-the-frame')
+        g = self.shown(out[0], 'uhd')
+        self.assertEqual((g['output']['w'], g['output']['h']), (1080.0, 1920.0), 'no bars')
+        self.assertLessEqual(g['effective_scale'], 1.25)
+        self.assertEqual(out[0]['framing']['layout'], 'fill-the-frame')
+
+    def test_a_hd_swing_that_fills_only_over_the_cap_takes_the_largest_crop_the_cap_allows(self):
+        self.boxes['hd'] = [[800, 360, 1200, 770]] * 12
+        out, decided, _ = self.run_it([clip('02', 'hd')])
+        self.assertEqual(decided[0]['layout'], 'largest-the-cap-allows')
+        self.assertEqual(decided[0]['candidates'][0]['why'], 'zoom above 1.25')
+        self.assertEqual(decided[0]['candidates'][0]['out_of_view_frames'], 0, 'the fill would hold the swing; only the cap refuses it')
+        g = self.shown(out[0], 'hd')
+        self.assertAlmostEqual(g['effective_scale'], 1.25, places=2)
+        self.assertAlmostEqual(g['output']['h'], 1350, delta=2, msg='bars of 285 px instead of 656')
+
+    def test_with_the_cap_raised_the_same_hd_swing_fills(self):
+        self.boxes['hd'] = [[800, 360, 1200, 770]] * 12
+        out, decided, _ = self.run_it([clip('02', 'hd')], {**RULE, 'max_zoom': 1.8})
+        self.assertEqual(decided[0]['layout'], 'fill-the-frame')
+        self.assertEqual(self.shown(out[0], 'hd')['output']['h'], 1920.0)
+
+    def test_a_movement_wider_than_every_window_keeps_its_bars_and_says_why(self):
+        self.boxes['hd'] = [[1, 3, 1155, 1078]] * 9
+        out, decided, _ = self.run_it([clip('00', 'hd')])
+        self.assertIsNone(decided[0]['layout'])
+        self.assertEqual(out[0]['reframe'], framing.FIT)
+        self.assertNotIn('crop_rect', out[0])
+        self.assertIn('fitted with bars: fill-the-frame: zoom above 1.25; largest-the-cap-allows: 9 frames out of view', decided[0]['why'])
+        saved = json.loads((self.work / 'framing.json').read_text())
+        self.assertEqual(saved['clips'][0]['start_s'], 10.0)
+
+    def test_a_player_who_walks_gets_a_sliding_fill(self):
+        self.boxes['uhd'] = [[1000 + 80 * k, 700, 1400 + 80 * k, 1500] for k in range(12)]
+        out, decided, _ = self.run_it([clip('03', 'uhd')])
+        self.assertEqual(decided[0]['layout'], 'fill-the-frame')
+        track = out[0]['reframe']['track']
+        self.assertGreater(track[-1]['cx'], track[0]['cx'])
+        self.assertNotIn('fill_mode', out[0]['reframe'])
+
+    def test_a_held_frame_takes_the_window_of_the_span_it_is_matched_to(self):
+        self.boxes['hd'] = [[800, 360, 1200, 770]] * 12
+        held = {'id': '04', 'kind': 'clip', 'source': 'hd', 'still': {'at': 10.0}, 'frames': 30, 'reframe': dict(framing.FIT),
+                'shot_match': {'like': '05'}}
+        out, decided, _ = self.run_it([held, clip('05', 'hd')])
+        self.assertEqual(out[0]['crop_rect'], out[1]['crop_rect'])
+        self.assertEqual(len(self.asked[0][1]), 1, 'the held frame is not measured on its own')
+        self.assertEqual([d['id'] for d in decided], ['04', '05'])
+
+    def test_a_source_of_the_frames_own_shape_is_left_alone(self):
+        out, decided, _ = self.run_it([clip('06', 'tall')])
+        self.assertEqual((out[0]['reframe'], decided, self.asked), (framing.FIT, [], []))
+
+    def test_the_rule_needs_the_detector_settings(self):
+        with self.assertRaises(Refused):
+            framing.frame_clips(Plan(), [clip('01', 'hd')], {}, {}, {'framing': RULE, 'frame': FRAME}, self.work, probe=lambda s: SIZES[s])
+
+    def test_the_format_rows_framing_reads_the_scale_checks_cap_from_its_row(self):
+        import cut
+        rows = {'format_references': {'f': {'reference': {'framing': {**RULE, 'max_zoom': {'row': 'piece_required_checks.scale.threshold.max_value'}}}}},
+                'piece_required_checks': {'scale': {'threshold': {'max_value': '1.25'}}}}
+        rules = cut.rules_of({'rules': {'framing': {'row': 'format_references.f.reference.framing'}}, 'rows': rows})
+        self.assertEqual(rules['framing']['max_zoom'], 1.25)
+        self.assertEqual(rules['framing']['layouts'], RULE['layouts'])
+
+    def test_the_analysis_chain_draws_the_crop_before_fitting(self):
+        c = {'crop_rect': {'x': 0.25, 'y': 0.0, 'w': 0.45, 'h': 1.0}, 'reframe': dict(framing.FIT)}
+        chain = framing.analysis_chain(c, (1920, 1080), {'frame': FRAME}, 'eq=contrast=1.1')
+        self.assertTrue(chain.startswith('crop=864:1080:480:0,scale=1080:1920'))
+        self.assertTrue(chain.endswith('eq=contrast=1.1'))
+
+
+if __name__ == '__main__':
+    unittest.main()

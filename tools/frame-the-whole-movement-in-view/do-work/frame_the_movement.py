@@ -13,9 +13,15 @@ implement's box crosses the picture edge is 0. The layouts are the request's row
                      out_of_view_frames is the gate's count (0 passes; a shot with no passing layout is named and fails).
 
 A layout is {name, aspect, sizing}: sizing 'full-height' is the whole source height at that aspect (its zoom is
-out_h / window_h and must not exceed max_zoom); sizing 'around-movement' is the smallest window at that aspect that holds
+out_h / window_h and must not exceed max_zoom); sizing 'at-max-zoom' is the part of the source the output shows at max_zoom
+(output width and height over max_zoom, each cut to the source), fitted inside the output: it fills the output when the
+source is big enough, else leaves the least bars max_zoom allows; sizing 'around-movement' is the smallest window at that aspect that holds
 the shot's whole extent plus margin, capped at the source; sizing 'follow' is a window at that aspect per frame, holding
 the boxes of the frames within follow_window_frames of it, so it moves and widens with the movement.
+A static layout may give pan_max_per_s (a share of the source width per second): when its window, placed once, does not hold
+every box, the same window slides sideways along the least path that holds every box and moves no faster than that, and the
+candidate carries the path (pan: [[t, x], ...], t in seconds from the shot's start). The request's edge_margin (default 0) is
+the share of a window's width and height each box keeps clear of its edges.
 
 The request's command is measure or choose. Run it under taskpolicy, one at a time. measure waits while the 1-minute load is
 LOAD_CEILING or more, checking every LOAD_CHECK_S, and refuses only after LOAD_WAIT_S.
@@ -124,17 +130,21 @@ def measure(request):
     return out
 
 
-def _inside(box, window):
-    return box[0] >= window[0] and box[1] >= window[1] and box[2] <= window[0] + window[2] and box[3] <= window[1] + window[3]
+def _inside(box, window, edge=0.0):
+    dx, dy = edge * window[2], edge * window[3]
+    return (box[0] >= window[0] + dx and box[1] >= window[1] + dy and box[2] <= window[0] + window[2] - dx
+            and box[3] <= window[1] + window[3] - dy)
 
 
 def _clamp_origin(centre, size, limit):
     return min(max(centre - size / 2, 0.0), limit - size)
 
 
-def _static_window(layout, extent, src_w, src_h, margin):
-    aspect = layout['aspect']
-    if layout['sizing'] == 'full-height':
+def _static_window(layout, extent, src_w, src_h, margin, out=None, max_zoom=None):
+    aspect = layout.get('aspect')
+    if layout['sizing'] == 'at-max-zoom':
+        win_w, win_h = min(float(src_w), out[0] / max_zoom), min(float(src_h), out[1] / max_zoom)
+    elif layout['sizing'] == 'full-height':
         win_h = float(src_h)
         win_w = win_h * aspect
         if win_w > src_w:
@@ -183,15 +193,47 @@ def _follow_windows(layout, boxes, src_w, src_h, margin, reach):
     return windows
 
 
-def _out_of_view(boxes, windows):
+def _out_of_view(boxes, windows, edge=0.0):
     """Frames whose box crosses a window's edge; a frame with no box or no window is counted as out of view."""
     count = 0
     for box, window in zip(boxes, windows):
         if box is None:
             continue
-        if window is None or not _inside(box, window):
+        if window is None or not _inside(box, window, edge):
             count += 1
     return count
+
+
+def _pan(window, boxes, times, src_w, max_per_s, edge=0.0):
+    """The window's left edge at each frame along the least sideways path that holds every box (edge kept clear) and moves at
+    most max_per_s of the source width per second, or None when no such path exists. Each frame allows an interval of left
+    edges; a forward pass keeps what is reachable from the frames before, a backward pass settles each frame as near its
+    successor as it may be, so the window moves only as far and as late as the boxes make it."""
+    w = window[2]
+    inner = w * (1 - 2 * edge)
+    allowed = []
+    for box in boxes:
+        lo, hi = 0.0, src_w - w
+        if box is not None:
+            if box[2] - box[0] > inner:
+                return None
+            lo, hi = max(lo, box[2] - w + edge * w), min(hi, box[0] - edge * w)
+        if lo > hi:
+            return None
+        allowed.append((lo, hi))
+    reach = [allowed[0]]
+    for k in range(1, len(allowed)):
+        step = max_per_s * src_w * (times[k] - times[k - 1])
+        lo, hi = max(allowed[k][0], reach[-1][0] - step), min(allowed[k][1], reach[-1][1] + step)
+        if lo > hi:
+            return None
+        reach.append((lo, hi))
+    x = [min(max(window[0], reach[-1][0]), reach[-1][1])]
+    for k in range(len(reach) - 2, -1, -1):
+        step = max_per_s * src_w * (times[k + 1] - times[k])
+        lo, hi = max(reach[k][0], x[0] - step), min(reach[k][1], x[0] + step)
+        x.insert(0, min(max(x[0], lo), hi))
+    return x
 
 
 def _inside_zone(area, zone):
@@ -214,7 +256,7 @@ def _text_room_fits(layout, window, out_w, out_h, safe, room, band_top=None, zon
 
 
 def _candidate(layout, shot, src_w, src_h, out_w, out_h, margin, reach, max_zoom, reference=None, text_room=None, safe=60,
-               band_top=None, zone=None):
+               band_top=None, zone=None, edge=0.0):
     boxes = [f['box'] for f in shot['frames']]
     known = [b for b in boxes if b is not None]
     if not known:
@@ -228,25 +270,33 @@ def _candidate(layout, shot, src_w, src_h, out_w, out_h, margin, reach, max_zoom
         zoom = [out_h / win[3] for win in windows if win is not None]
         window = None
     else:
-        window = _static_window(layout, extent, src_w, src_h, margin)
+        window = _static_window(layout, extent, src_w, src_h, margin, (out_w, out_h), max_zoom)
         windows = [window] * len(boxes)
         if window and layout['sizing'] == 'full-height':
             zoom = [out_h / window[3]]
+        elif window and layout['sizing'] == 'at-max-zoom':
+            zoom = [min(out_w / window[2], out_h / window[3])]
         else:
             zoom = [out_w / window[2]] if window else []
     if window is None and layout['sizing'] != 'follow':
         return {'layout': layout['name'], 'fits': False, 'out_of_view_frames': len(boxes), 'window': None,
                 'why': 'the window at this aspect does not fit the source'}
-    if zoom and max(zoom) > max_zoom:
-        return {'layout': layout['name'], 'fits': False, 'out_of_view_frames': _out_of_view(boxes, windows),
-                'window': window, 'zoom': round(max(zoom), 3), 'why': f'zoom above {max_zoom}'}
-    count = _out_of_view(boxes, windows)
+    pan = None
+    if window is not None and layout.get('pan_max_per_s') and _out_of_view(boxes, windows, edge):
+        xs = _pan(window, boxes, [f['t'] for f in shot['frames']], src_w, layout['pan_max_per_s'], edge)
+        if xs is not None:
+            windows = [[x, window[1], window[2], window[3]] for x in xs]
+            pan = [[f['t'], round(x, 1)] for f, x in zip(shot['frames'], xs)]
+    if zoom and max(zoom) > max_zoom + 1e-9:
+        return {'layout': layout['name'], 'fits': False, 'out_of_view_frames': _out_of_view(boxes, windows, edge),
+                'window': window, 'zoom': round(max(zoom), 3), 'why': f'zoom above {max_zoom}', **({'pan': pan} if pan else {})}
+    count = _out_of_view(boxes, windows, edge)
     if not _text_room_fits(layout, window, out_w, out_h, safe, text_room, band_top, zone):
         return {'layout': layout['name'], 'fits': False, 'out_of_view_frames': count, 'window': window,
                 'why': f'no graphic area holds the text room {text_room[0]} by {text_room[1]} px'}
     return {'layout': layout['name'], 'fits': count == 0, 'out_of_view_frames': count, 'window': window,
             'zoom': round(max(zoom), 3) if zoom else None, 'extent': [int(v) for v in extent],
-            'undetected_frames': len(boxes) - len(known)}
+            'undetected_frames': len(boxes) - len(known), **({'pan': pan} if pan else {})}
 
 
 def graphic_areas(layout, window, out_w, out_h, safe, band_top=None):
@@ -273,19 +323,26 @@ def graphic_areas(layout, window, out_w, out_h, safe, band_top=None):
     raise SystemExit(f'no graphic areas rule for layout {layout!r}')
 
 
+def pick(shot, source, request):
+    """(picked candidate or None, every candidate) of one measured shot: each layout of the request in order, the first with 0
+    frames out of view picked"""
+    src_w, src_h = source
+    out_w, out_h = request['output']
+    room = request.get('text_room', {}).get(shot['id'])
+    candidates = [_candidate(layout, shot, src_w, src_h, out_w, out_h, request['margin'], request['follow_window_frames'],
+                             request['max_zoom'], request.get('reference'), room, request.get('safe_margin_px', 60),
+                             request.get('band_top'), request.get('safe_zone'), request.get('edge_margin', 0.0))
+                  for layout in request['layouts']]
+    return next((c for c in candidates if c['fits']), None), candidates
+
+
 def choose(request):
     boxes = _read(os.path.join(request['out'], 'boxes.json'))
     src_w, src_h = boxes['source']
     out_w, out_h = request['output']
     results = []
     for shot in boxes['shots']:
-        room = request.get('text_room', {}).get(shot['id'])
-        candidates = [_candidate(layout, shot, src_w, src_h, out_w, out_h, request['margin'], request['follow_window_frames'],
-                                 request['max_zoom'], request.get('reference'), room, request['safe_margin_px'],
-                                 request.get('band_top'), request.get('safe_zone'))
-                      for layout in request['layouts']]
-        passing = [c for c in candidates if c['fits']]
-        picked = passing[0] if passing else None
+        picked, candidates = pick(shot, (src_w, src_h), request)
         results.append({'id': shot['id'], 'picked': picked and picked['layout'], 'window': picked and picked['window'],
                         'out_of_view_frames': picked['out_of_view_frames'] if picked else None,
                         'graphic_areas': picked and graphic_areas(picked['layout'], picked['window'], out_w, out_h, request['safe_margin_px'], request.get('band_top')),

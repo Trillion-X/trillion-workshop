@@ -196,6 +196,74 @@ class LoadGate(unittest.TestCase):
             ftm._guard_load(loadavg=lambda: (150.0,), sleep=lambda s: None, clock=lambda: next(clock))
 
 
+HD_W, HD_H = 1920, 1080
+FILL = {'name': 'fill', 'aspect': 9 / 16, 'sizing': 'full-height'}
+CAPPED = {'name': 'capped', 'sizing': 'at-max-zoom'}
+
+
+def hd(layout, frames, edge=0.0):
+    return ftm._candidate(layout, shot(frames), HD_W, HD_H, OUT_W, OUT_H, 0.08, 3, 1.25, edge=edge)
+
+
+class TestAtMaxZoom(unittest.TestCase):
+    def test_a_hd_source_cannot_fill_at_the_cap_and_its_fill_is_counted_as_out_of_view_only_by_zoom(self):
+        c = hd(FILL, [[800, 300, 1000, 900]] * 6)
+        self.assertFalse(c['fits'])
+        self.assertEqual(c['zoom'], 1.778)
+        self.assertEqual(c['out_of_view_frames'], 0)   # the body and swing are inside: only the enlargement refuses it
+
+    def test_the_capped_window_shows_864_px_of_a_hd_source_at_1_25(self):
+        c = hd(CAPPED, [[800, 300, 1000, 900]] * 6)
+        self.assertTrue(c['fits'])
+        self.assertEqual([round(v) for v in c['window'][2:]], [864, 1080])
+        self.assertEqual(c['zoom'], 1.25)
+
+    def test_a_4k_source_at_the_cap_fills_the_frame(self):
+        c = ftm._candidate(CAPPED, shot([[1700, 600, 2100, 1800]] * 6), SRC_W, SRC_H, OUT_W, OUT_H, 0.08, 3, 1.25)
+        self.assertTrue(c['fits'])
+        self.assertEqual([round(v) for v in c['window'][2:]], [864, 1536])
+
+    def test_a_swing_wider_than_the_capped_window_does_not_fit(self):
+        self.assertFalse(hd(CAPPED, [[400, 300, 1400, 900]] * 6)['fits'])
+
+    def test_the_edge_margin_keeps_a_box_off_the_window_edge(self):
+        # 860 px of movement in an 864 px window fits with no margin and not with 4 % kept clear on each side
+        self.assertTrue(hd(CAPPED, [[500, 300, 1360, 900]] * 3)['fits'])
+        self.assertFalse(hd(CAPPED, [[500, 300, 1360, 900]] * 3, edge=0.04)['fits'])
+
+
+class TestPan(unittest.TestCase):
+    def moving(self):
+        # a player who walks 900 px right over 3 s (one box a sixth of a second): no one place of an 864 px window holds him
+        return [[300 + 50 * i, 300, 600 + 50 * i, 900] for i in range(19)]
+
+    def test_without_pan_a_walk_does_not_fit(self):
+        self.assertFalse(hd(CAPPED, self.moving())['fits'])
+
+    def test_a_pan_follows_within_its_speed_and_holds_every_box(self):
+        c = hd(dict(CAPPED, pan_max_per_s=0.2), self.moving())
+        self.assertTrue(c['fits'])
+        xs = [x for _, x in c['pan']]
+        steps = [abs(b - a) for a, b in zip(xs, xs[1:])]
+        self.assertLessEqual(max(steps), 0.2 * HD_W / 6 + 0.1)
+        self.assertGreater(xs[-1], xs[0])
+
+    def test_a_pan_too_slow_for_the_walk_does_not_fit(self):
+        self.assertFalse(hd(dict(CAPPED, pan_max_per_s=0.02), self.moving())['fits'])
+
+    def test_a_still_player_gets_no_pan(self):
+        self.assertNotIn('pan', hd(dict(CAPPED, pan_max_per_s=0.2), [[800, 300, 1000, 900]] * 6))
+
+
+class TestPick(unittest.TestCase):
+    def test_pick_takes_the_first_fitting_layout_and_keeps_every_candidate(self):
+        picked, candidates = ftm.pick(shot([[800, 300, 1000, 900]] * 6), (HD_W, HD_H),
+                                      {'output': [OUT_W, OUT_H], 'layouts': [FILL, CAPPED], 'margin': 0.08,
+                                       'follow_window_frames': 3, 'max_zoom': 1.25})
+        self.assertEqual(picked['layout'], 'capped')
+        self.assertEqual([c['layout'] for c in candidates], ['fill', 'capped'])
+
+
 if __name__ == '__main__':
     unittest.main()
 

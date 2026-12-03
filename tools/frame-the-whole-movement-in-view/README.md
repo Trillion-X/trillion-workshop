@@ -15,6 +15,9 @@ Keeps a vertical video's whole movement inside the picture, by measurement. The 
 A layout is `{name, aspect, sizing}`, optionally `needs_reference: true` (the stacked comparison: refused unless the request names a `reference` clip). The tool does not know any layout's name; the workflow passes the layout rows of the law, in order (tightest first, side-by-side last, never the default):
 
 - `full-height`: the whole source height at `aspect` (9:16 for full-bleed). Its zoom is output height over window height and must not exceed `max_zoom`.
+- `at-max-zoom`: the part of the source the output shows at `max_zoom` (output width and height over `max_zoom`, each cut to the source), fitted inside the output: it fills the output when the source is big enough (a 4K source into 1080x1920), else leaves the least bars the cap allows (a 1080p source: an 864 px wide window, bars of 285 px). No `aspect`.
+- Any static layout may give `pan_max_per_s` (a share of the source width per second): when its window, placed once, does not hold every box, the same window slides sideways along the least path that does, no faster than that; the candidate carries `pan` [[t, x], ...].
+- The request's `edge_margin` (default 0) is the share of a window's width and height each box keeps clear of its edges. `pick(shot, source, request)` is the choice of one measured shot, for a caller that measures its own windows (the cutter's framing step).
 - `movement-shape`: the largest window whose aspect is the movement box's own aspect (with margin) and which fits the source; used for the blurred-bars layout, so the bars shrink to the movement's shape.
 - `around-movement`: the smallest window at `aspect` holding the shot's whole extent plus `margin`, capped at the source. Used for the wide layout with blurred bars and for the stacked comparison's panel (aspect = output width over half the output height).
 - `follow`: one window per frame at `aspect`, holding the boxes of the frames within `follow_window_frames` of it, so it moves and widens with the movement.
@@ -38,7 +41,7 @@ Every candidate keeps its window, zoom, extent and `undetected_frames` (frames w
 | `do-work/frame_the_movement.py` | the three commands |
 | `test/test_frame_the_movement.py` | 17 tests on synthetic boxes, no detection model: `python3 test/test_frame_the_movement.py` |
 | `what-this-tool-does-and-how-to-run-it.json` | the Workshop row (`tool:frame-the-whole-movement-in-view`), on the person's computer |
-| `part.json` | nothing here is imported by other code |
+| `part.json` | `do-work/frame_the_movement.py` is imported by the cutter (tools/assemble-a-plan-into-a-cut do-work/framing.py: its `measure` and `pick`) |
 
 ## Limits
 

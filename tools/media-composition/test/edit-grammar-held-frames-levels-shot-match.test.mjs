@@ -175,7 +175,11 @@ describe('the edit grammar of a frame-exact cut', { concurrency: true }, () => {
     assert.deepEqual(again.measured_stats, measuredOnce.measured_stats, 'known windows are not measured again');
 
     await assert.rejects(() => matchShots({ ...edl, spine: { segments: [{ ...edl.spine.segments[2], shot_match: { like: 'nowhere' } }] } }, folder), /takes the shot match of nowhere/);
-    await assert.rejects(() => matchShots({ ...edl, spine: { segments: [{ ...edl.spine.segments[0], reframe: { aspect_w: 9, aspect_h: 16 } }] } }, folder), /crop or blur fill/);
+    await assert.rejects(() => matchShots({ ...edl, spine: { segments: [{ ...edl.spine.segments[0], reframe: { aspect_w: 9, aspect_h: 16, fill_mode: 'blur' } }] } }, folder), /blur fill/);
+    // a clip cropped to fill (crop_rect and a cover reframe at the frame's shape, its window sliding) is measured on the picture it shows
+    const cropped = await matchShots({ ...edl, spine: { segments: [0, 1].map((k) => ({ ...edl.spine.segments[k], crop_rect: { x: 0.25, y: 0, w: 0.5, h: 1 },
+      reframe: { aspect_w: 9, aspect_h: 16, track: [{ t: 0, cx: 0.4 }, { t: 1, cx: 0.6 }] } })) } }, folder, { samples: 2 });
+    assert.ok(cropped.spine.segments.every((seg) => /lut3d/.test(seg.grade || '')), 'every cropped clip is measured and graded');
   });
 
   test('the bars around a picture are not the picture: black, lifted by a look, or under a graphic', () => {

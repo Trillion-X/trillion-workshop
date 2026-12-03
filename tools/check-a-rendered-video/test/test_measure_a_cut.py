@@ -232,6 +232,37 @@ class MeasureACut(unittest.TestCase):
         self.assertGreater(got['breath']['detail']['room_tone']['room_tone_db'], -70, 'the room is read, not digital silence')
 
 
+def framing_of(fill_out_of_view, fill_zoom):
+    """a cutter's geometry and framing for a two-clip cut: clip 00 shown with bars, clip 01 cropped to fill"""
+    geometry = {'frame': {'width': 1080, 'height': 1920}, 'clips': [
+        {'id': '00', 'output': {'x': 0.0, 'y': 656.25, 'w': 1080.0, 'h': 607.5}},
+        {'id': '01', 'output': {'x': 0.0, 'y': 0.0, 'w': 1080.0, 'h': 1920.0}}]}
+    candidates = [{'layout': 'fill-the-frame', 'window': [600, 0, 607.5, 1080], 'zoom': fill_zoom, 'out_of_view_frames': fill_out_of_view}]
+    framing = {'clips': [{'id': '00', 'start_s': 12.0, 'end_s': 16.0, 'frames_measured': 24, 'candidates': candidates},
+                         {'id': '01', 'start_s': 20.0, 'end_s': 21.0, 'frames_measured': 6, 'candidates': candidates}]}
+    return geometry, framing
+
+
+class BarsWhereFillFits(unittest.TestCase):
+    def test_bars_where_the_fill_holds_the_whole_movement_is_counted_with_its_time_in_the_cut(self):
+        value, detail = measure_a_cut.bars_where_fill_fits(*framing_of(0, 1.778), TIMELINE)
+        self.assertEqual(value, 1)
+        self.assertEqual((detail['clips'][0]['id'], detail['clips'][0]['start_s'], detail['clips'][0]['end_s']), ('00', 0.0, 2.5))
+        self.assertEqual(measure_a_cut.places_of('bars_where_fill_fits', detail)[0][1:], (0.0, 2.5))
+
+    def test_a_fill_that_loses_part_of_the_swing_is_not_counted(self):
+        self.assertEqual(measure_a_cut.bars_where_fill_fits(*framing_of(3, 1.778), TIMELINE)[0], 0)
+
+    def test_a_fill_over_the_scale_cap_is_not_counted_when_the_check_gives_the_cap(self):
+        self.assertEqual(measure_a_cut.bars_where_fill_fits(*framing_of(0, 1.778), TIMELINE, max_scale=1.25)[0], 0)
+        self.assertEqual(measure_a_cut.bars_where_fill_fits(*framing_of(0, 0.889), TIMELINE, max_scale=1.25)[0], 1)
+
+    def test_without_the_cutters_files_the_check_is_not_run_and_says_why(self):
+        with self.assertRaises(measure_a_cut.Refused) as err:
+            measure_a_cut.measure({'measure': 'bars_where_fill_fits'}, None, {'geometry': None, 'framing': None, 'timeline': []})
+        self.assertIn('geometry and framing', str(err.exception))
+
+
 if __name__ == '__main__':
     unittest.main()
 

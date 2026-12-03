@@ -248,16 +248,32 @@ function quoted(path) {
 }
 
 /**
- * The picture a clip is fitted to the edit's size by, as video-compose renders it: stretched to the size, or (a
- * `reframe` whose fill_mode is a colour) fitted inside it with bars of that colour. A follow-crop or blurred fill is
- * refused: its frame depends on a moving window this measure does not draw.
+ * The picture a clip is fitted to the edit's size by, as video-compose renders it: its crop_rect (a 0..1 part of the source) first,
+ * then stretched to the size, or (a `reframe` whose fill_mode is a colour) fitted inside it with bars of that colour, or (a reframe
+ * with no fill_mode, or 'crop') the cover window of the reframe's aspect, at the middle of its track's centres when it follows a
+ * track (a window that slides keeps the same look). A blurred fill is refused: its frame mixes two pictures this measure does not draw.
  */
 function fitted(segment, size) {
-  const fill = typeof segment.reframe?.fill_mode === 'string' ? segment.reframe.fill_mode.trim() : null;
-  if (!segment.reframe) return [`scale=${size.width}:${size.height}`];
+  const parts = [];
+  const r = segment.crop_rect;
+  if (r && typeof r === 'object' && r.w > 0 && r.h > 0) {
+    const n = (v) => Math.round(Math.min(1, Math.max(0, Number(v) || 0)) * 1000) / 1000;
+    parts.push(`crop=w=iw*${n(r.w)}:h=ih*${n(r.h)}:x=iw*${n(r.x)}:y=ih*${n(r.y)}`);
+  }
+  const fill = typeof segment.reframe?.fill_mode === 'string' ? segment.reframe.fill_mode.trim() : '';
+  if (!segment.reframe) return [...parts, `scale=${size.width}:${size.height}`];
   if (fill && fill !== 'crop' && fill !== 'blur')
-    return [`scale=${size.width}:${size.height}:force_original_aspect_ratio=decrease`, `pad=${size.width}:${size.height}:(ow-iw)/2:(oh-ih)/2:color=${fill}`];
-  throw new Error(`Clip ${segment.id} is reframed with a crop or blur fill; a shot match measures clips that are stretched or fitted with bars.`);
+    return [...parts, `scale=${size.width}:${size.height}:force_original_aspect_ratio=decrease`, `pad=${size.width}:${size.height}:(ow-iw)/2:(oh-ih)/2:color=${fill}`];
+  if (fill === 'blur') throw new Error(`Clip ${segment.id} is reframed with a blur fill; a shot match measures clips that are cropped, stretched or fitted with bars.`);
+  const aw = Number.isFinite(segment.reframe.aspect_w) ? segment.reframe.aspect_w : 9;
+  const ah = Number.isFinite(segment.reframe.aspect_h) ? segment.reframe.aspect_h : 16;
+  const track = Array.isArray(segment.reframe.track) ? segment.reframe.track : [];
+  const mid = (key) => {
+    const v = track.map((k) => k[key]).filter(Number.isFinite);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0.5;
+  };
+  parts.push(`crop=w=min(iw\\,ih*${aw}/${ah}):h=min(ih\\,iw*${ah}/${aw}):x=clip(${mid('cx').toFixed(4)}*iw-ow/2\\,0\\,iw-ow):y=clip(${mid('cy').toFixed(4)}*ih-oh/2\\,0\\,ih-oh)`);
+  return [...parts, `scale=${size.width}:${size.height}`];
 }
 
 /** the frame at `t` of a source through a filter chain, 320 px wide, as {bytes, width, height} (rgb24) */

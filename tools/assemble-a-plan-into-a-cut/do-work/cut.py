@@ -40,6 +40,7 @@ from blake3 import blake3
 from PIL import Image
 
 import faces
+import framing
 import layout_dry_check
 import clip_geometry
 import converted_original
@@ -73,7 +74,7 @@ def rules_of(req, frame=None):
 
 
 def from_rows(value, rows):
-    """value with every {"row": "a.b.c"} in it read from rows"""
+    """value with every {"row": "a.b.c"} in it read from rows, and in what those rows hold"""
     if isinstance(value, dict) and set(value) == {'row'}:
         here = rows
         for part in value['row'].split('.'):
@@ -82,7 +83,8 @@ def from_rows(value, rows):
             here = here[part]
         if isinstance(here, str) and re.fullmatch(r'-?\d+(\.\d+)?', here.strip()):
             return float(here)
-        return here
+        # a row may name another row (the format's framing names the scale check's cap), read the same way
+        return from_rows(here, rows)
     if isinstance(value, dict):
         return {k: from_rows(v, rows) for k, v in value.items()}
     if isinstance(value, list):
@@ -539,7 +541,7 @@ def run_checks(rows, values, work):
     return out
 
 
-FIT = {'fill_mode': 'black'}
+FIT = framing.FIT
 SHOTS = 'cut'
 
 
@@ -823,11 +825,15 @@ def build(req, plan_file, make=True):
     clips, transitions, holds, stills = pictures(p, lay, reader, work, rules)
     took('pictures')
     ident = {srcs[c]: p.source(c) for c in srcs}
+    # a wide recording in a tall frame: cropped to fill wherever the whole movement stays in view (the request's framing rule)
+    clips, framed, sizes = framing.frame_clips(p, clips, ident, req, rules, work)
+    took('framing')
+    seg_chain = framing.segment_chains(clips, sizes, rules, lay, p.look, seg_id)
     clips = matched_shots(req, clips, ident, work, rules, {srcs[c] for c in (req.get('looks') or {}).get('graded', []) if c in srcs})
     took('match_shots')
     read_stills(clips, stills, work, rules, store)
     took('stills')
-    people = people_of_all(req, lay, chain, devices, fr, work, ident)
+    people = people_of_all(req, lay, chain, devices, fr, work, ident, seg_chain)
     took('people')
     level = level_of(au)
     placed, specs, said, asked, caps = [], [], [], [], []
@@ -847,9 +853,9 @@ def build(req, plan_file, make=True):
             if s['clip'] in sound_only:
                 left = faces.away_left(reader, stills[i], rules)
             elif s.get('label') or recreated:
-                left, top = g.place_recorded(src, chain[s['clip']], a, dur, s.get('label'), recreated, work, f'{i:02d}')
+                left, top = g.place_recorded(src, seg_chain.get(i, chain[s['clip']]), a, dur, s.get('label'), recreated, work, f'{i:02d}')
             ev, ov = g.recorded_events(s.get('label'), recreated, dur, left, top)
-            gev, gov = g.plan_graphics(s, a, src, chain[s['clip']], s['clip'] in sound_only, work, f'{i:02d}')
+            gev, gov = g.plan_graphics(s, a, src, seg_chain.get(i, chain[s['clip']]), s['clip'] in sound_only, work, f'{i:02d}')
             ev, ov = ev + gev, max(ov, gov)
             # which words are the span's is read from the word timer's own times; their edges from the sound
             words = [w for w in edged_words(p, s, rules, srcs, 'captions')
@@ -926,7 +932,8 @@ def build(req, plan_file, make=True):
         raise Refused(f"{p.slug}: the picture of a clip's source could not be read for its geometry: {e}")
     took('geometry')
     result = {'slug': p.slug, 'seconds': round(t_start, 4), 'timeline': str(work / 'timeline.json'), 'spec': spec['file'],
-              'edit': str(work / 'edit.json'), 'geometry': str(work / 'geometry.json'), 'holds': holds, 'crossfades': [round(v, 3) for v in xf.values()], 'graphics': len(specs),
+              'edit': str(work / 'edit.json'), 'geometry': str(work / 'geometry.json'),
+              **({'framing': str(work / 'framing.json')} if framed is not None else {}), 'holds': holds, 'crossfades': [round(v, 3) for v in xf.values()], 'graphics': len(specs),
               'layout_check': checked}
     if not make:
         (work / 'edit.json').write_text(json.dumps(edit, indent=1))
@@ -1012,10 +1019,11 @@ def matched_shots(req, clips, ident, work, rules, graded=()):
     return out['spine']['segments']
 
 
-def people_of_all(req, lay, chain, devices, fr, work, ident=None):
+def people_of_all(req, lay, chain, devices, fr, work, ident=None, seg_chain=None):
     """{segment: {heads, legs}} for every moving segment whose captions are placed clear of heads and of legs and feet (a recorded
     span captioned in a style, a voiced line over a moving clip), read at once: each read over the stream mostly waits for its first
-    bytes"""
+    bytes. A segment framed by a crop is read through its own chain (seg_chain), so its people are where the cut shows them"""
+    seg_chain = seg_chain or {}
     if not req.get('person_reader'):
         return {}
     captioned = ((devices.get('recorded') or {}).get('captions') or {}).get('style')
@@ -1023,10 +1031,10 @@ def people_of_all(req, lay, chain, devices, fr, work, ident=None):
     for i, s in enumerate(lay['segs']):
         dur = lay['frames'][i] * fr
         if lay['piece'][i] == 'clip' and captioned and s['clip'] not in lay['sound_only']:
-            jobs[i] = (lay['srcs'][s['clip']], chain[s['clip']], max(0.0, s['from'] - lay['edge'][i][2]), dur)
+            jobs[i] = (lay['srcs'][s['clip']], seg_chain.get(i, chain[s['clip']]), max(0.0, s['from'] - lay['edge'][i][2]), dur)
         elif i in lay['over']:
             o = lay['over'][i]
-            jobs[i] = (lay['srcs'][o['clip']], chain[o['clip']], o['from'], dur)
+            jobs[i] = (lay['srcs'][o['clip']], seg_chain.get(i, chain[o['clip']]), o['from'], dur)
     # Each window's people are read from the person's kept facts by its recording's identity (fact people, kept_facts.py); only
     # the windows not kept are read from the recording and looked at. (The older fact heads holds no legs, so it is not read.)
     pr = req['person_reader']
