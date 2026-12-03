@@ -139,6 +139,7 @@
       "trillion-workshop/run-sql-in-my-database",
       "trillion-workshop/run-tools-in-my-signed-in-browser",
       "trillion-workshop/run-work-later-or-on-a-repeat",
+      "trillion-workshop/say-why-a-call-failed",
       "trillion-workshop/screen-arrangement",
       "trillion-workshop/screen-look",
       "trillion-workshop/screen-looks",
@@ -315,6 +316,23 @@
          "effect-outcomes.json"
         ],
         "at": "/opt/tweak-live-controls"
+       },
+       {
+        "package": "say-why-a-call-failed",
+        "paths": [
+         "failure.mjs"
+        ],
+        "at": "/opt/say-why-a-call-failed"
+       },
+       {
+        "package": "workspace-screens",
+        "paths": [
+         "web/src/failure.mjs",
+         "web/src/failure-codes.json",
+         "web/src/platform-failures.json",
+         "web/src/effect-outcomes.json"
+        ],
+        "at": "/opt/workspace-screens"
        },
        {
         "package": "workflows",

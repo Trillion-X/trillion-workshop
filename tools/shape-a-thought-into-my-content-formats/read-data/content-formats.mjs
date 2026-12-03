@@ -48,7 +48,7 @@ import starters from '../data/content-format-starters.json' with { type: 'json' 
 import sourceKinds from '../data/content-format-sources.json' with { type: 'json' };
 import captionStyles from '../../media-composition/read-data/caption-styles.json' with { type: 'json' };
 import { follow, heardWords, scriptFor, scriptFromWords, sentencesOf, scriptSegments, scriptText, scriptWords, teleprompterAt } from '../../turn-any-recording-already-in-the-persons-files/src/workspace/recording.mjs';
-import { failureOf } from '../../tweak-live-controls/failure.mjs';
+import { failureOf } from '../../say-why-a-call-failed/failure.mjs';
 
 // How a finished piece is reached from the scripts: each format's own workflow when the person's saved format names one,
 // else the job to find one for with find_workflow (DATA: records/content-format-sources.json before_writing). No

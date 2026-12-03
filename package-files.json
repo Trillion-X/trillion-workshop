@@ -2023,6 +2023,23 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "package": "say-why-a-call-failed",
+   "paths": [
+    "failure.mjs"
+   ],
+   "at": "/opt/say-why-a-call-failed"
+  },
+  {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/failure.mjs",
+    "web/src/failure-codes.json",
+    "web/src/platform-failures.json",
+    "web/src/effect-outcomes.json"
+   ],
+   "at": "/opt/workspace-screens"
   }
  ],
  "tool:answer-the-decisions-route": [
@@ -14842,6 +14859,23 @@
     "node_modules/tldts-core"
    ],
    "at": "/opt/node_modules/tldts-core"
+  },
+  {
+   "package": "say-why-a-call-failed",
+   "paths": [
+    "failure.mjs"
+   ],
+   "at": "/opt/say-why-a-call-failed"
+  },
+  {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/failure.mjs",
+    "web/src/failure-codes.json",
+    "web/src/platform-failures.json",
+    "web/src/effect-outcomes.json"
+   ],
+   "at": "/opt/workspace-screens"
   }
  ],
  "tool:deploy-the-files-front": [
@@ -41824,6 +41858,23 @@
     "node_modules/tldts-core"
    ],
    "at": "/opt/node_modules/tldts-core"
+  },
+  {
+   "package": "say-why-a-call-failed",
+   "paths": [
+    "failure.mjs"
+   ],
+   "at": "/opt/say-why-a-call-failed"
+  },
+  {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/failure.mjs",
+    "web/src/failure-codes.json",
+    "web/src/platform-failures.json",
+    "web/src/effect-outcomes.json"
+   ],
+   "at": "/opt/workspace-screens"
   }
  ],
  "tool:plan-the-address-a-live-camera-streams-to": [
@@ -47567,6 +47618,23 @@
     "read-data/workflows.mjs"
    ],
    "at": "/opt/write-a-job-done-in-several-steps-have"
+  },
+  {
+   "package": "say-why-a-call-failed",
+   "paths": [
+    "failure.mjs"
+   ],
+   "at": "/opt/say-why-a-call-failed"
+  },
+  {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/failure.mjs",
+    "web/src/failure-codes.json",
+    "web/src/platform-failures.json",
+    "web/src/effect-outcomes.json"
+   ],
+   "at": "/opt/workspace-screens"
   }
  ],
  "tool:read-ai-setups": [
@@ -48597,6 +48665,23 @@
     "node_modules/tldts-core"
    ],
    "at": "/opt/node_modules/tldts-core"
+  },
+  {
+   "package": "say-why-a-call-failed",
+   "paths": [
+    "failure.mjs"
+   ],
+   "at": "/opt/say-why-a-call-failed"
+  },
+  {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/failure.mjs",
+    "web/src/failure-codes.json",
+    "web/src/platform-failures.json",
+    "web/src/effect-outcomes.json"
+   ],
+   "at": "/opt/workspace-screens"
   }
  ],
  "tool:read-documents-as-list-rows": [
@@ -49375,6 +49460,23 @@
     "read-data/workflows.mjs"
    ],
    "at": "/opt/write-a-job-done-in-several-steps-have"
+  },
+  {
+   "package": "say-why-a-call-failed",
+   "paths": [
+    "failure.mjs"
+   ],
+   "at": "/opt/say-why-a-call-failed"
+  },
+  {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/failure.mjs",
+    "web/src/failure-codes.json",
+    "web/src/platform-failures.json",
+    "web/src/effect-outcomes.json"
+   ],
+   "at": "/opt/workspace-screens"
   }
  ],
  "tool:read-live-matches": [
@@ -51983,6 +52085,23 @@
     "node_modules/tldts-core"
    ],
    "at": "/opt/node_modules/tldts-core"
+  },
+  {
+   "package": "say-why-a-call-failed",
+   "paths": [
+    "failure.mjs"
+   ],
+   "at": "/opt/say-why-a-call-failed"
+  },
+  {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/failure.mjs",
+    "web/src/failure-codes.json",
+    "web/src/platform-failures.json",
+    "web/src/effect-outcomes.json"
+   ],
+   "at": "/opt/workspace-screens"
   }
  ],
  "tool:read-source-health": [
@@ -58624,6 +58743,23 @@
     "read-data/kept-piped-values.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "package": "say-why-a-call-failed",
+   "paths": [
+    "failure.mjs"
+   ],
+   "at": "/opt/say-why-a-call-failed"
+  },
+  {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/failure.mjs",
+    "web/src/failure-codes.json",
+    "web/src/platform-failures.json",
+    "web/src/effect-outcomes.json"
+   ],
+   "at": "/opt/workspace-screens"
   }
  ],
  "tool:sales-contracts": [
@@ -63933,6 +64069,23 @@
     "node_modules/tldts-core"
    ],
    "at": "/opt/node_modules/tldts-core"
+  },
+  {
+   "package": "say-why-a-call-failed",
+   "paths": [
+    "failure.mjs"
+   ],
+   "at": "/opt/say-why-a-call-failed"
+  },
+  {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/failure.mjs",
+    "web/src/failure-codes.json",
+    "web/src/platform-failures.json",
+    "web/src/effect-outcomes.json"
+   ],
+   "at": "/opt/workspace-screens"
   }
  ],
  "tool:set-fields-by-rules": [
@@ -64353,6 +64506,23 @@
     "node_modules/tldts-core"
    ],
    "at": "/opt/node_modules/tldts-core"
+  },
+  {
+   "package": "say-why-a-call-failed",
+   "paths": [
+    "failure.mjs"
+   ],
+   "at": "/opt/say-why-a-call-failed"
+  },
+  {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/failure.mjs",
+    "web/src/failure-codes.json",
+    "web/src/platform-failures.json",
+    "web/src/effect-outcomes.json"
+   ],
+   "at": "/opt/workspace-screens"
   }
  ],
  "tool:set-up-account-hooks-in-an-ai-app-on-this-computer": [],
