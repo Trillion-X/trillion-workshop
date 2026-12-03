@@ -26,8 +26,7 @@ test('shared share controls keep their touch layout, tokens and actions', async 
   const browser = await launchChromium();
   try {
     const face = await buttonFaceCss({ lookCss });
-    const pageHtml = documentPageHtml({ article, blocks, header })
-      .replace('</head>', `<style>${face}</style></head>`);
+    const pageHtml = documentPageHtml({ article, blocks, header, stylesheets: ['/button.css'] });
     for (const phone of [false, true]) {
       const context = await browser.newContext({
         viewport: { width: phone ? 390 : 1440, height: 900 },
@@ -36,6 +35,7 @@ test('shared share controls keep their touch layout, tokens and actions', async 
         reducedMotion: 'reduce',
       });
       await context.route('https://example.test/article', route => route.fulfill({ contentType: 'text/html', body: pageHtml }));
+      await context.route('https://example.test/button.css', route => route.fulfill({ contentType: 'text/css', body: face }));
       await context.addInitScript(() => {
         Object.defineProperty(navigator, 'clipboard', {
           value: { writeText: async url => { document.body.dataset.clipboardProof = url; } },
