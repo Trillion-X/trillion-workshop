@@ -10,7 +10,10 @@
  *   const index = await recordingIndexOf(reads.readAt, await reads.total());   // once per recording; keep it
  *   const window = mayWatchAll ? wholeFile(index.total) : previewWindowOf(index, citedSecond, previewSeconds);
  *   return await recordingRangeAnswer({ method, range, total: index.total, window, contentType, reads });
+ *   For a browser preview, use compactPreviewOf and compactPreviewRangeAnswer below. This gives the video element a
+ *   contiguous address space. Start the player at the compact representation's mediaStart_s.
  */
+import { Readable } from 'node:stream';
 import { windowedRange } from '../read-data/preview-window.mjs';
 
 /** The store did not answer a range as asked: the status it gave is in the message. */
@@ -69,4 +72,30 @@ export async function recordingRangeAnswer({ method = 'GET', range = null, total
     ...(answer.status === 206 ? { 'content-range': answer.content_range } : {}),
   };
   return { status: answer.status, headers, body: method === 'HEAD' ? null : await reads.stream(answer.from, answer.to) };
+}
+
+/** A browser can fetch any range in the compact MP4; it addresses only the vetted window's header and packet bytes. */
+export function compactPreviewRangeAnswer({ method = 'GET', range = null, preview, reads }) {
+  const { header, length, spans } = preview;
+  const projected = {
+    async stream(from, to) {
+      async function* pieces() {
+        if (from < header.length) yield header.subarray(from, Math.min(to + 1, header.length));
+        for (const span of spans) {
+          const offset = header.length + span.at;
+          const length = span.to - span.from;
+          const begin = Math.max(from, offset);
+          const end = Math.min(to + 1, offset + length);
+          if (end > begin) {
+            const stream = await reads.stream(span.from + begin - offset, span.from + end - offset - 1);
+            for await (const chunk of stream) yield chunk;
+          }
+        }
+      }
+      return Readable.toWeb(Readable.from(pieces()));
+    },
+  };
+  return recordingRangeAnswer({
+    method, range, total: length, window: { spans: [{ from: 0, to: length }] }, reads: projected,
+  });
 }

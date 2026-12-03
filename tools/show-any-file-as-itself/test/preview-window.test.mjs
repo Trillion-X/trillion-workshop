@@ -12,8 +12,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
-import { PreviewWindowRefused, previewWindowOf, recordingIndexOf, topBoxesOf, wholeFile, windowedRange } from '../read-data/preview-window.mjs';
-import { rangeReads, recordingRangeAnswer } from '../do-work/serve-a-preview-window.mjs';
+import { PreviewWindowRefused, compactPreviewOf, previewWindowOf, recordingIndexOf, topBoxesOf, wholeFile, windowedRange } from '../read-data/preview-window.mjs';
+import { compactPreviewRangeAnswer, rangeReads, recordingRangeAnswer } from '../do-work/serve-a-preview-window.mjs';
 
 const ffmpeg = spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0;
 const skip = !ffmpeg && 'ffmpeg is not here';
@@ -199,4 +199,47 @@ test('a recording in fragments, or with no index, has no preview window', async 
   await assert.rejects(recordingIndexOf(readerOf(noIndex), noIndex.length), /no moov/);
   const broken = Buffer.concat([box('ftyp', 16), (() => { const b = box('mdat', 32); b.writeUInt32BE(9999); return b; })()]);
   await assert.rejects(recordingIndexOf(readerOf(broken), broken.length), /runs past the recording/);
+});
+
+test('a browser reads contiguous ranges of a compact preview built only from the vetted packet bytes', { skip }, async () => {
+  const source = recording(true);
+  const index = await recordingIndexOf(readerOf(source), source.length);
+  const from = CITED + 1;
+  const preview = compactPreviewOf(index, from, PREVIEW);
+  assert.equal(preview.mediaStart_s, 1, 'a non-keyframe citation starts a second inside the compact file');
+  const requests = [];
+  const reads = {
+    stream: async (from, to) => {
+      requests.push({ from, to });
+      return Readable.toWeb(Readable.from([source.subarray(from, to + 1)]));
+    },
+  };
+  const outside = await compactPreviewRangeAnswer({ range: `bytes=${preview.length}-`, preview, reads });
+  assert.equal(outside.status, 416);
+  assert.equal(requests.length, 0);
+  const head = await compactPreviewRangeAnswer({ method: 'HEAD', preview, reads });
+  assert.equal(head.headers['content-length'], String(preview.length));
+  assert.equal(requests.length, 0);
+  const first = await compactPreviewRangeAnswer({ range: 'bytes=0-', preview, reads });
+  assert.equal(first.status, 206);
+  assert.equal(first.headers['content-range'], `bytes 0-${preview.length - 1}/${preview.length}`);
+  const projected = Buffer.from(await new Response(first.body).arrayBuffer());
+  assert.equal(projected.length, preview.length);
+  assert.deepEqual(requests, preview.spans.map(({ from, to }) => ({ from, to: to - 1 })));
+
+  const expected = previewWindowOf(index, from, PREVIEW);
+  for (const { from, to } of preview.spans) assert.ok(inSpans(expected.spans, from, to));
+  const readProjected = (at, length) => Promise.resolve(projected.subarray(at, at + length));
+  const compactIndex = await recordingIndexOf(readProjected, projected.length);
+  assert.equal(compactIndex.duration, preview.mediaStart_s + PREVIEW);
+  assert.deepEqual(compactIndex.tracks.map(track => track.kind), ['vide', 'soun']);
+  const gate = await gateServer(projected, compactIndex => wholeFile(compactIndex.total));
+  try {
+    const watched = await play(gate.address, preview.mediaStart_s, PREVIEW);
+    assert.ok(watched.ok, watched.errors);
+    assert.equal(watched.frames, PREVIEW * 25);
+    assert.equal((await play(gate.address, PREVIEW + preview.mediaStart_s + 0.1, 1)).frames, 0);
+  } finally {
+    await gate.close();
+  }
 });

@@ -97,11 +97,12 @@ function samplesOf(trak, movieTimescale) {
       break;
     }
   }
-  const starts = new Float64Array(count);
+  const starts = new Float64Array(count), durations = new Uint32Array(count);
   for (let i = 0, n = stts.body.readUInt32BE(4), sample = 0, time = 0; i < n && sample < count; i++) {
     const run = stts.body.readUInt32BE(8 + 8 * i), delta = stts.body.readUInt32BE(12 + 8 * i);
     for (let k = 0; k < run && sample < count; k++, sample++, time += delta) {
       starts[sample] = time / scale + shift;
+      durations[sample] = delta;
     }
   }
   const offsets = [];
@@ -130,7 +131,19 @@ function samplesOf(trak, movieTimescale) {
     for (let i = 0, n = stss.body.readUInt32BE(4); i < n; i++) keys.push(stss.body.readUInt32BE(8 + 4 * i) - 1);
     keys.sort((a, b) => a - b);
   }
-  return { kind, starts, places, sizes, keys };
+  const ctts = child(stbl, 'ctts');
+  const composition = new Int32Array(count);
+  if (ctts) {
+    const signed = versionOf(ctts.body) === 1;
+    for (let i = 0, entries = ctts.body.readUInt32BE(4), sample = 0; i < entries; i++) {
+      const run = ctts.body.readUInt32BE(8 + 8 * i);
+      const offset = signed ? ctts.body.readInt32BE(12 + 8 * i) : ctts.body.readUInt32BE(12 + 8 * i);
+      if (sample + run > count || offset > 0x7fffffff) throw new PreviewWindowRefused('bad composition times');
+      composition.fill(offset, sample, sample + run);
+      sample += run;
+    }
+  }
+  return { kind, starts, places, sizes, keys, scale, durations, composition, trak };
 }
 
 /** Byte spans {from, to} (to exclusive), sorted and merged where they touch or overlap. */
@@ -171,7 +184,7 @@ export async function recordingIndexOf(readAt, total) {
   const movieDuration = versionOf(mvhd.body) === 1 ? Number(mvhd.body.readBigUInt64BE(24)) : mvhd.body.readUInt32BE(16);
   const tracks = (moov.children ?? []).filter(box => box.type === 'trak').map(trak => samplesOf(trak, movieScale)).filter(Boolean);
   if (!tracks.length) throw new PreviewWindowRefused('the recording has no track with a sample table');
-  return { total, duration: movieScale ? movieDuration / movieScale : 0, boxes, tracks };
+  return { total, duration: movieScale ? movieDuration / movieScale : 0, boxes, tracks, moov, movieScale };
 }
 
 /**
@@ -241,4 +254,135 @@ export function windowedRange(range, total, spans) {
   if (!span) return refused;
   const to = Math.min(last, span.to - 1, total - 1);
   return { status: 206, from: first, to, content_range: `bytes ${first}-${to}/${total}` };
+}
+
+const integers = (words, signed = false) => {
+  const buffer = Buffer.alloc(words.length * 4);
+  words.forEach((word, index) => {
+    if (signed) buffer.writeInt32BE(word, index * 4);
+    else buffer.writeUInt32BE(word, index * 4);
+  });
+  return buffer;
+};
+
+const atom = (type, ...parts) => Buffer.concat([
+  integers([8 + parts.reduce((size, part) => size + part.length, 0)]), Buffer.from(type, 'latin1'), ...parts,
+]);
+
+function timeEntries(type, values, signed = false) {
+  const runs = [];
+  for (const value of values) {
+    const run = runs.at(-1);
+    if (run?.value === value) run.count++;
+    else runs.push({ count: 1, value });
+  }
+  return atom(type, integers([signed ? 0x01000000 : 0, runs.length]),
+    ...runs.flatMap(({ count, value }) => [integers([count]), integers([value], signed)]));
+}
+
+function timedHeader(box, duration, at32, at64) {
+  const body = Buffer.from(box.body);
+  if (versionOf(body) === 1) body.writeBigUInt64BE(BigInt(duration), at64);
+  else body.writeUInt32BE(duration, at32);
+  return atom(box.type, body);
+}
+
+const pictureTime = (track, sample) => track.starts[sample] + track.composition[sample] / track.scale;
+
+function atOrBefore(starts, when) {
+  const at = firstAtOrAfter(starts, when);
+  return Math.max(0, at - Number(starts[at] !== when));
+}
+
+function firstPicture(track, start) {
+  if (!track.keys?.length) return atOrBefore(track.starts, start);
+  let key = track.keys[0];
+  for (const sample of track.keys) {
+    if (pictureTime(track, sample) > start) break;
+    key = sample;
+  }
+  return key;
+}
+
+function compactTrack({ track, first, descriptions, selected }, mediaAt, origin, movieScale, duration) {
+  const media = child(track.trak, 'mdia'), minf = child(media, 'minf');
+  const picture = track.kind === 'vide';
+  const deltas = selected.map(({ sample }) => track.durations[sample]);
+  const composition = selected.map(({ sample }) => track.composition[sample]);
+  const count = selected.length;
+  const sync = track.keys?.filter(sample => sample >= first && sample < first + count);
+  const tables = atom('stbl', atom('stsd', descriptions.body), timeEntries('stts', deltas),
+    ...(composition.some(value => value !== 0) ? [timeEntries('ctts', composition, composition.some(value => value < 0))] : []),
+    atom('stsc', integers([0, 1, 1, 1, 1])),
+    atom('stsz', integers([0, 0, count, ...selected.map(({ size }) => size)])),
+    atom('stco', integers([0, count, ...selected.map(({ offset }) => mediaAt + offset)])),
+    ...(sync ? [atom('stss', integers([0, sync.length, ...sync.map(sample => sample - first + 1)]))] : []));
+  const mediaTime = Math.round((origin - track.starts[first]) * track.scale);
+  const lead = Math.min(duration, Math.max(0, Math.round(-mediaTime * movieScale / track.scale)));
+  const edit = (length, at) => Buffer.concat([integers([length]), integers([at], true), integers([0x10000])]);
+  const edits = atom('edts', atom('elst', integers([0, lead > 0 ? 2 : 1]),
+    ...(lead > 0 ? [edit(lead, -1)] : []), edit(duration - lead, Math.max(0, mediaTime))));
+  const info = child(minf, picture ? 'vmhd' : 'smhd');
+  const dinf = atom('dinf', atom('dref', integers([0, 1]), atom('url ', integers([1]))));
+  return atom('trak', timedHeader(child(track.trak, 'tkhd'), duration, 20, 28), edits,
+    atom('mdia', timedHeader(child(media, 'mdhd'), deltas.reduce((sum, delta) => sum + delta, 0), 16, 24),
+      atom('hdlr', child(media, 'hdlr').body), atom('minf', atom(info.type, info.body), dinf, tables)));
+}
+
+/** In-memory MP4 header and the original packet ranges to stream behind it, in a contiguous virtual address space. */
+export function compactPreviewOf(index, from, seconds) {
+  if (!Number.isFinite(from) || from < 0 || !(Number.isFinite(seconds) && seconds > 0)) {
+    throw new PreviewWindowRefused('the preview needs a nonnegative start and a positive duration');
+  }
+  const picture = index.tracks.find(track => track.kind === 'vide' && track.starts.length > 0);
+  if (!picture || !index.movieScale) throw new PreviewWindowRefused('the recording has no indexed picture');
+  const pictureStart = firstPicture(picture, from);
+  const origin = Math.min(from, picture.starts[pictureStart]);
+  const end = Math.min(index.duration, from + seconds);
+  if (!(end > from)) throw new PreviewWindowRefused('the cited second is past the recording');
+  const duration = Math.round((end - origin) * index.movieScale);
+  const data = index.boxes.filter(box => box.type === 'mdat');
+  const tracks = [], packets = [];
+
+  for (const track of index.tracks) {
+    if (track !== picture && track.kind !== 'soun') continue;
+    const first = track === picture ? pictureStart : atOrBefore(track.starts, origin);
+    const selected = [];
+    const descriptions = path(track.trak, 'mdia', 'minf', 'stbl', 'stsd');
+    if (!descriptions || descriptions.body.length < 24 || descriptions.body.readUInt32BE(4) !== 1 ||
+        descriptions.body.readUInt16BE(22) !== 1) throw new PreviewWindowRefused('the track uses a different sample reference');
+    for (let sample = first; sample < track.starts.length; sample++) {
+      if (track.starts[sample] >= end || pictureTime(track, sample) >= end) break;
+      const at = track.places[sample], size = track.sizes[sample];
+      if (!data.some(box => box.at + box.header <= at && at + size <= box.at + box.size)) {
+        throw new PreviewWindowRefused('a sample points outside the recording data');
+      }
+      const entry = { at, size, sample, offset: 0 };
+      selected.push(entry);
+      packets.push(entry);
+    }
+    if (selected.length) tracks.push({ track, first, descriptions, selected });
+  }
+  if (!tracks.some(entry => entry.track === picture)) throw new PreviewWindowRefused('no picture is inside the preview');
+  packets.sort((left, right) => left.at - right.at);
+  const spans = [];
+  let length = 0, last = 0;
+  for (const packet of packets) {
+    if (packet.at < last) throw new PreviewWindowRefused('recording samples overlap');
+    packet.offset = length;
+    const previous = spans.at(-1);
+    last = packet.at + packet.size;
+    if (previous?.to === packet.at) previous.to = last;
+    else spans.push({ at: length, from: packet.at, to: last });
+    length += packet.size;
+  }
+  if (length > 0xffffffff - 8) throw new PreviewWindowRefused('the preview is too large for a compact MP4');
+
+  const ftyp = atom('ftyp', Buffer.from('isom'), integers([0x200]), Buffer.from('isomiso2mp41'));
+  const moov = mediaAt => atom('moov', timedHeader(child(index.moov, 'mvhd'), duration, 16, 24),
+    ...tracks.map(track => compactTrack(track, mediaAt, origin, index.movieScale, duration)));
+  const mediaAt = ftyp.length + moov(0).length + 8;
+  if (length + mediaAt > 0xffffffff) throw new PreviewWindowRefused('the compact recording offset is too large');
+  const header = Buffer.concat([ftyp, moov(mediaAt), integers([8 + length]), Buffer.from('mdat')]);
+  return { header, spans, length: header.length + length, mediaStart_s: from - origin };
 }

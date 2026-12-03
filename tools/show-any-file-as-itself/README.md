@@ -23,6 +23,8 @@ The screens that show a file in its own form: the file-content renderer (markdow
 | `show/file-mount.tsx` | The screen's module entry, the file its row names: `mount` is the screen's own mount function. |
 | `README.md` | This file |
 
+For browser previews, build the in-memory header with `compactPreviewOf(index, second, seconds)`, serve its virtual ranges with `compactPreviewRangeAnswer({ method, range, preview, reads })`, and start playback at the returned media-relative `mediaStart_s`. The browser reads a contiguous address while the server streams each allowed packet range from the source.
+
 ## The row
 
 `tool:choose-how-each-file-is-shown` reads only the names and media types it is given: it opens no file, draws nothing, sends nothing and does not ask the signed-in classification owner the screen asks first. Drawing the file, playing sound and video and editing the facts kept about a file stay with the screens.
