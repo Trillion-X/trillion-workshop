@@ -180,73 +180,77 @@ export function siteNavHover(item, api, delays) {
   let openTimer = 0;
   let closeTimer = 0;
   let apex = null;
-  const side = (x, y, ax, ay, bx, by) => (x - bx) * (ay - by) - (ax - bx) * (y - by);
-  // Is (x, y) inside the triangle from the point the pointer left at to the card's top edge?
-  const heading = (x, y) => {
-    const card = item.querySelector('.site-nav__menu-card');
-    if (!apex || !card) return false;
-    const box = card.getBoundingClientRect();
-    if (!(box.width > 0) || !(box.height > 0) || !(apex.y < box.top)) return false;
-    const one = side(x, y, apex.x, apex.y, box.left, box.top);
-    const two = side(x, y, box.left, box.top, box.right, box.top);
-    const three = side(x, y, box.right, box.top, apex.x, apex.y);
-    return !((one < 0 || two < 0 || three < 0) && (one > 0 || two > 0 || three > 0));
-  };
-  const settle = () => {
-    clearTimeout(closeTimer);
-    closeTimer = 0;
-    apex = null;
-    doc.removeEventListener('pointermove', follow);
-  };
-  function close() {
-    settle();
-    if (api.isOpen() && api.isSoft()) api.hide();
-  }
-  function follow(event) {
-    if (!closeTimer || !heading(event.clientX, event.clientY)) return;
-    clearTimeout(closeTimer);
-    closeTimer = setTimeout(close, closeAfter);
-  }
-  const onEnter = (event) => {
-    if (event.pointerType !== 'mouse') return;
-    settle();
-    if (api.isOpen() || openTimer) return;
-    openTimer = setTimeout(() => {
+  // Method names are intrinsic to the object. The source the browser receives
+  // can keep them without calling a function-name helper from the server bundle.
+  const hover = {
+    side(x, y, ax, ay, bx, by) {
+      return (x - bx) * (ay - by) - (ax - bx) * (y - by);
+    },
+    // Is (x, y) inside the triangle from where the pointer left to the card's top edge?
+    heading(x, y) {
+      const card = item.querySelector('.site-nav__menu-card');
+      if (!apex || !card) return false;
+      const box = card.getBoundingClientRect();
+      if (!(box.width > 0) || !(box.height > 0) || !(apex.y < box.top)) return false;
+      const one = hover.side(x, y, apex.x, apex.y, box.left, box.top);
+      const two = hover.side(x, y, box.left, box.top, box.right, box.top);
+      const three = hover.side(x, y, box.right, box.top, apex.x, apex.y);
+      return !((one < 0 || two < 0 || three < 0) && (one > 0 || two > 0 || three > 0));
+    },
+    settle() {
+      clearTimeout(closeTimer);
+      closeTimer = 0;
+      apex = null;
+      doc.removeEventListener('pointermove', hover.follow);
+    },
+    close() {
+      hover.settle();
+      if (api.isOpen() && api.isSoft()) api.hide();
+    },
+    follow(event) {
+      if (!closeTimer || !hover.heading(event.clientX, event.clientY)) return;
+      clearTimeout(closeTimer);
+      closeTimer = setTimeout(hover.close, closeAfter);
+    },
+    enter(event) {
+      if (event.pointerType !== 'mouse') return;
+      hover.settle();
+      if (api.isOpen() || openTimer) return;
+      openTimer = setTimeout(() => {
+        openTimer = 0;
+        if (!api.isOpen()) api.show();
+      }, openAfter);
+    },
+    leave(event) {
+      if (event.pointerType !== 'mouse') return;
+      clearTimeout(openTimer);
       openTimer = 0;
-      if (!api.isOpen()) api.show();
-    }, openAfter);
-  };
-  const onLeave = (event) => {
-    if (event.pointerType !== 'mouse') return;
-    clearTimeout(openTimer);
-    openTimer = 0;
-    if (!api.isOpen() || !api.isSoft()) return;
-    settle();
-    apex = { x: event.clientX, y: event.clientY };
-    closeTimer = setTimeout(close, closeAfter);
-    doc.addEventListener('pointermove', follow);
-  };
-  item.addEventListener('pointerenter', onEnter);
-  item.addEventListener('pointerleave', onLeave);
-  const cancel = () => {
-    clearTimeout(openTimer);
-    openTimer = 0;
-    settle();
-  };
-  return {
-    cancel,
-    destroy: () => {
-      cancel();
-      item.removeEventListener('pointerenter', onEnter);
-      item.removeEventListener('pointerleave', onLeave);
+      if (!api.isOpen() || !api.isSoft()) return;
+      hover.settle();
+      apex = { x: event.clientX, y: event.clientY };
+      closeTimer = setTimeout(hover.close, closeAfter);
+      doc.addEventListener('pointermove', hover.follow);
+    },
+    cancel() {
+      clearTimeout(openTimer);
+      openTimer = 0;
+      hover.settle();
+    },
+    destroy() {
+      hover.cancel();
+      item.removeEventListener('pointerenter', hover.enter);
+      item.removeEventListener('pointerleave', hover.leave);
     },
   };
+  item.addEventListener('pointerenter', hover.enter);
+  item.addEventListener('pointerleave', hover.leave);
+  return { cancel: hover.cancel, destroy: hover.destroy };
 }
 
 // Open and close for a server-sent page. Hover (mouse only, timed and with a safe path by siteNavHover) and keyboard
 // focus open a menu softly; a click on a softly opened menu keeps it open, a second click closes it; touch opens on
 // tap. Escape closes and returns focus to the button; a press outside the nav closes everything.
-export const SITE_NAV_SCRIPT = `(()=>{${siteNavHover.toString()}
+export const SITE_NAV_SCRIPT = `(()=>{const siteNavHover=(${siteNavHover.toString()});
 document.querySelectorAll('[data-site-nav]').forEach((nav)=>{
 nav.setAttribute('data-nav-ready','');
 const buttons=[...nav.querySelectorAll('button[aria-controls][aria-expanded]')];
