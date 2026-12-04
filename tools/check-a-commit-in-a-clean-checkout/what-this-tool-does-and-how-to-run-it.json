@@ -212,7 +212,6 @@
           ],
           "max_run_ms": 3600000,
           "workdir": "/opt/check-a-commit-in-a-clean-checkout",
-          "may_reach": [],
           "stdout": "json",
           "run": [
             "node",
