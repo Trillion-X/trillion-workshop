@@ -29401,6 +29401,38 @@
    "at": "/opt/browse-and-upload-my-files"
   }
  ],
+ "tool:list-a-stores-file-versions": [
+  {
+   "package": "list-a-stores-file-versions",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/list-a-stores-file-versions"
+  },
+  {
+   "package": "read-objects-in-an-s3-store",
+   "paths": [
+    "do-work/read-objects.mjs"
+   ],
+   "at": "/opt/read-objects-in-an-s3-store"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
  "tool:list-clips-that-are-parts-of-a-series": [],
  "tool:list-comparisons": [
   {

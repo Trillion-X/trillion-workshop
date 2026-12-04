@@ -1,0 +1,37 @@
+{
+  "drafted_from": "tool:list-a-stores-file-versions row in what-this-tool-does-and-how-to-run-it.json, do-work/list-file-versions.ts and test/list-file-versions.test.ts",
+  "start_here": "Say to your AI: \"List the file versions under live-namespace/0.1.28-pool-cap/ in my downloads store.\" It runs tool:list-a-stores-file-versions with that prefix and answers each file's name, file id, size and upload time.",
+  "lists": [],
+  "no_lists_because": "It names no list: it reads the versions under a prefix of a bucket whose key the person keeps in their vault.",
+  "workflows": [],
+  "tools": [
+    "tool:list-a-stores-file-versions"
+  ],
+  "instructions": [
+    "1. Keep the store's five values in your vault under one name: <store>-key-id, <store>-secret, <store>-endpoint (an https root), <store>-bucket and <store>-region, each reaching only the store's host. The key never appears in a request.",
+    "2. Your AI calls do_one_thing_in_my_account with method tools:run, tool tool:list-a-stores-file-versions and input {store, prefix}.",
+    "3. Read the answer: each version's name, file_id, size and uploaded_at. If truncated is true, ask again with key_marker and version_id_marker from the answer.",
+    "4. On Backblaze B2 a file_id is the id a download by file id takes (https://<download host>/b2api/v3/b2_download_file_by_id?fileId=ID), so a release can pin a file by it. A refused key (401 or 403) means a current key for that store belongs in the vault."
+  ],
+  "worked_examples": [
+    {
+      "title": "Find the file ids of a release just put",
+      "ask": "List the file versions under live-namespace/0.1.28-pool-cap/ in my downloads store.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:list-a-stores-file-versions",
+            "input": {
+              "store": "downloads-store",
+              "prefix": "live-namespace/0.1.28-pool-cap/"
+            }
+          }
+        }
+      },
+      "hands_back": "{\"store\":\"downloads-store\",\"prefix\":\"live-namespace/0.1.28-pool-cap/\",\"versions\":[{\"name\":\"live-namespace/0.1.28-pool-cap/blake3.txt\",\"file_id\":\"4_z...\",\"size\":235,\"uploaded_at\":\"2026-12-04T07:48:21.000Z\"}],\"truncated\":false,\"next_key_marker\":null,\"next_version_id_marker\":null}"
+    }
+  ]
+}

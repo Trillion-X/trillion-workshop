@@ -210,6 +210,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `legal-document-builder` | `tool:make-a-sales-contract`, `tool:write-legal-documents` |
 | `lessons-and-learning-paths` | `tool:list-the-courses-a-learner-is-on`, `tool:mark-a-lesson-done`, `tool:plan-an-evaluation-write`, `tool:read-a-course`, `tool:read-a-learners-done-lessons`, `tool:read-a-lesson`, `tool:read-the-courses`, `tool:show-the-courses-a-learner-is-on`, `tool:work-out-where-a-learner-stands` |
 | `list-a-repositorys-place-inputs` | `tool:list-a-repositorys-place-inputs` |
+| `list-a-stores-file-versions` | `tool:list-a-stores-file-versions` |
 | `list-and-run-my-tools-for-any-ai` | `tool:publish-tool`, `tool:save-tool`, `tool:unpublish-tool` |
 | `list-clips-that-are-parts-of-a-series` | `tool:list-clips-that-are-parts-of-a-series` |
 | `list-tools-for-an-ai` | `tool:fit-a-tool-list-in-a-budget`, `tool:pick-the-release-a-host-runs`, `tool:say-a-tools-hints-in-its-description`, `tool:tell-if-a-tool-changes-anything` |

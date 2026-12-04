@@ -1,0 +1,203 @@
+{
+  "kind": "tool-rows",
+  "record_set": "list-a-stores-file-versions-tool-rows",
+  "what_this_is": "The Workshop row for the tool in tools/list-a-stores-file-versions.",
+  "records": [
+    {
+      "id": "package::list-a-stores-file-versions::tool::list-a-stores-file-versions",
+      "address": "package::list-a-stores-file-versions::tool::list-a-stores-file-versions",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:small-container"
+        ],
+        "maker": "maker:list-a-stores-file-versions",
+        "needs": {
+          "expected_seconds": 30,
+          "network_egress": true
+        },
+        "read_only": true,
+        "id": "tool:list-a-stores-file-versions",
+        "label": "List the file versions under a prefix of an S3-compatible store",
+        "job": "List the files under a prefix of a storage bucket I keep the key of, each with its file id, size and upload time, such as the id a download by file id takes",
+        "description": "Lists the file versions under one prefix of an S3-compatible store the person keeps in their vault (Backblaze B2, Cloudflare R2, any store that speaks S3 ListObjectVersions). `store` names the store's values in the person's vault: <store>-key-id, <store>-secret, <store>-endpoint (an https root), <store>-bucket and <store>-region, such as downloads-store; they reach this run on private pipes, only for the account's owner, and each goes only to the hosts the vault keeps for it, so the only host reached is the store's own. Answers { name, file_id, size, uploaded_at } for each version (a delete marker is left out), a page of at most 1000, and where the next page starts. On Backblaze B2 the file id is the one a download by file id takes, so a release can pin it. It only reads; it never answers a key value or a signature. A refused key means the store's key in the vault is not current.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "store",
+            "prefix"
+          ],
+          "properties": {
+            "store": {
+              "type": "string",
+              "description": "The vault name the store's values begin with, such as downloads-store"
+            },
+            "prefix": {
+              "type": "string",
+              "description": "The keys to list begin with this, such as live-namespace/0.1.28-pool-cap/"
+            },
+            "max_keys": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "description": "How many versions one page holds (default 1000)"
+            },
+            "key_marker": {
+              "type": "string",
+              "description": "For the next page: next_key_marker from the page before"
+            },
+            "version_id_marker": {
+              "type": "string",
+              "description": "For the next page: next_version_id_marker from the page before"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "store",
+            "prefix",
+            "versions",
+            "truncated"
+          ],
+          "properties": {
+            "store": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "prefix": {
+              "type": "string"
+            },
+            "versions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "file_id",
+                  "size",
+                  "uploaded_at"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "file_id": {
+                    "type": "string"
+                  },
+                  "size": {
+                    "type": "integer"
+                  },
+                  "uploaded_at": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "next_key_marker": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "next_version_id_marker": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "invoke": {
+          "kind": "container",
+          "may_reach": [],
+          "workdir": "/opt/list-a-stores-file-versions",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/list-a-stores-file-versions/do-work/list-file-versions.ts"
+          ],
+          "files": {
+            "package_files": [
+              {
+                "package": "list-a-stores-file-versions",
+                "paths": [
+                  "do-work"
+                ],
+                "at": "/opt/list-a-stores-file-versions"
+              },
+              {
+                "package": "read-objects-in-an-s3-store",
+                "paths": [
+                  "do-work/read-objects.mjs"
+                ],
+                "at": "/opt/read-objects-in-an-s3-store"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              }
+            ]
+          },
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "key": [
+            {
+              "secret_name_from_input": "store",
+              "held_suffix": "-key-id",
+              "fd": 3
+            },
+            {
+              "secret_name_from_input": "store",
+              "held_suffix": "-secret",
+              "fd": 4
+            },
+            {
+              "secret_name_from_input": "store",
+              "held_suffix": "-endpoint",
+              "fd": 5
+            },
+            {
+              "secret_name_from_input": "store",
+              "held_suffix": "-bucket",
+              "fd": 6
+            },
+            {
+              "secret_name_from_input": "store",
+              "held_suffix": "-region",
+              "fd": 7
+            }
+          ]
+        },
+        "result_selector": "$"
+      }
+    }
+  ]
+}
