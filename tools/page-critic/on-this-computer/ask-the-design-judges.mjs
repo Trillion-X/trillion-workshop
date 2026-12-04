@@ -201,6 +201,14 @@ function observeControlHitArea(minimum, pseudoBoxes, hasShadowContent) {
   return { text, unknown: `the potential target is large enough, but no ${minimum}px hit square was observed; clipping, occlusion or a nonrectangular target needs review` };
 }
 
+// Whether a page a card opens has a picture of its own: its og:image, or a picture inside its main element. A picture before
+// the main element (the site's navigation) or after it (a footer mark) is on every page and is not the item's (Dec 4 2026:
+// one site's footer wordmark made every listing page it links read as pictured).
+export function hasAPictureOfItsOwn(html) {
+  const main = String(html).match(/<(?:main)\b[\s\S]*?<\/(?:main)\s*>/i)?.[0] ?? '';
+  return /<meta[^>]+property=["']og:image["'][^>]+content=["'][^"']+/i.test(html) || /<(img|video|picture)\b/i.test(main);
+}
+
 // Each reader answers a list of readings ({ values } fills the rubric's state template) or [] with why nothing was read.
 const READERS = {
   // Two named blocks' edges, like a wide picture above and the text column under it. reads: { boxes: { name: [selectors] } }
@@ -390,8 +398,13 @@ const READERS = {
 
   // Lists of cards (sibling links that each hold more than one line of words) and whether each card shows a picture;
   // for a list whose cards are not all pictured, whether the pages the bare cards open have a picture of their own
-  // (og:image or a picture in their main). reads: { lists: [selectors], cards: selector, pictures: selector, most_opened }
+  // (hasAPictureOfItsOwn: its og:image or a picture inside its main element). A lazy picture inside a list is loaded first,
+  // as a reader who scrolls to it sees it, so a card is never called bare only because this reader did not scroll.
+  // reads: { lists: [selectors], cards: selector, pictures: selector, most_opened }
   async 'card-pictures'(page, reads, width, url) {
+    await evaluate(page, inPage(`const lazy = allShown(args.lists).flatMap(list => [...list.querySelectorAll('img[loading=lazy]')]);
+      for (const image of lazy) image.loading = 'eager';
+      return Promise.race([Promise.all(lazy.map(image => image.decode().catch(() => null))), new Promise(done => setTimeout(done, 10000))]).then(() => lazy.length);`, reads));
     const lists = await evaluate(page, inPage(`
       // A picture counts only when it has loaded and is drawn: a broken or empty picture is no picture.
       const drawn = card => [...card.querySelectorAll(args.pictures)].some(picture => shown(picture) && (picture.tagName !== 'IMG' || (picture.complete && picture.naturalWidth > 0)))
@@ -415,7 +428,7 @@ const READERS = {
         if (!card.href || new URL(card.href).origin !== new URL(url).origin) continue;
         try {
           const html = await (await fetch(card.href, { signal: AbortSignal.timeout(15000) })).text();
-          if (/<meta[^>]+property=["']og:image["'][^>]+content=["'][^"']+/i.test(html) || /<main[\s\S]*?<(img|video|picture)\b/i.test(html)) itemsPictured += 1;
+          if (hasAPictureOfItsOwn(html)) itemsPictured += 1;
         } catch { /* a page that cannot be opened is not counted as pictured */ }
       }
       readings.push({ values: { list: list.name, cards: list.cards.length, pictured: list.cards.length - bare.length, bare: bare.length, items_pictured: itemsPictured, first_bare: bare[0]?.text ?? '' }, where: list.name || list.cards[0].text });

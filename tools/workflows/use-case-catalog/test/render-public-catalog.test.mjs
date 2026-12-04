@@ -9,13 +9,13 @@ test('only public rows leave, with allow-listed fields', () => {
   const { catalog } = renderPublicCatalog({
     origin,
     workflows: [
-      { recipe: 'workflow:progress-digest', title: 'Progress digest', job: 'Reads progress.', produces: 'A digest.', kind: 'workflow', public: true, secret_column: 'x' },
+      { recipe: 'workflow:progress-digest', title: 'Progress digest', job: 'Reads progress.', summary: 'You get a digest of your progress.', produces: 'A digest.', kind: 'workflow', public: true, secret_column: 'x' },
       { recipe: 'workflow:private-one', title: 'Private', job: 'No.', kind: 'workflow', public: false },
     ],
   });
   const out = JSON.parse(catalog);
   assert.equal(out.items.length, 1);
-  assert.deepEqual(Object.keys(out.items[0]).sort(), ['id', 'inputs', 'job', 'kind', 'produces', 'recipe', 'steps', 'title']);
+  assert.deepEqual(Object.keys(out.items[0]).sort(), ['id', 'inputs', 'job', 'kind', 'produces', 'recipe', 'steps', 'summary', 'title']);
 });
 
 test('sitemap lists each public workflow and use-case address', () => {

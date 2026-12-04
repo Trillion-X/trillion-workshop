@@ -10,12 +10,13 @@
 // INVARIANTS
 //   1. Only rows with public === true leave. A row without that flag is dropped before any field is read.
 //   2. Each kind has an allow list of fields. Nothing else is copied, so no private column can reach a file.
+//   2a. A workflow's summary is its buyer-facing card words (workflow_recipes.summary); job stays the engine's description.
 //   3. Inputs leave as names and descriptions only: no defaults, values or types beyond what the words say.
 //   4. Every output is checked for email addresses, phone numbers (an international +, a bracketed area code or
 //      three-three-four groups; a date is not one) and vault connection names (a store name such as
 //      sales_store-connection, which always has an underscore); a match refuses the render.
 const ALLOW = {
-  workflow: ['recipe', 'title', 'job', 'produces', 'kind', 'about', 'inputs', 'steps'],
+  workflow: ['recipe', 'title', 'job', 'summary', 'produces', 'kind', 'about', 'inputs', 'steps'],
   tool: ['id', 'title', 'job', 'shelf', 'marketplace', 'kind', 'about', 'inputs', 'steps'],
   use: ['id', 'title', 'job', 'shelf', 'marketplace', 'uses'],
 };
