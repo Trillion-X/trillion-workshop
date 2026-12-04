@@ -135,7 +135,8 @@ export function signupBlock(signup, source, { email = '', bare = false } = {}) {
 }
 
 /**
- * The course an article points to, as one block: its heading and the article's own words for it, then the course as a link, or
+ * The course an article points to, as one block: the site's course heading and the article's own words for it (a site with no
+ * course heading gets the article's words as the heading, never a line of words above a heading-less card), then the course as a link, or
  * as a picture card when the site gives the course a picture, a detail line or a price line (`image`, `detail`, `meta`), and a
  * button (`button`, the call to action's label) to the course.
  */
@@ -144,7 +145,7 @@ export function courseBlock(course, heading) {
   const picture = text(course.image);
   const rich = picture || text(course.detail) || text(course.meta);
   return {
-    heading, markdown: course.cta,
+    ...(heading ? { heading, markdown: course.cta } : { heading: text(course.cta) }),
     ...(rich
       ? { cards: [{ title: course.title, href: course.href, detail: course.detail, meta: course.meta, image: picture ? { src: picture } : null }] }
       : { links: [{ title: course.title, href: course.href }] }),

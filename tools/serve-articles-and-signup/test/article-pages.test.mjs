@@ -185,3 +185,9 @@ test('the course an article points to is a link, or a picture card with a price 
   assert.deepEqual(card.action, { href: '/courses/serve', label: 'See the course' });
   assert.equal(card.links, undefined);
 });
+
+test('a site with no course heading gets the article\'s words as the course block\'s heading, not a line above a heading-less card', () => {
+  const block = courseBlock({ title: 'Serve', href: '/courses/serve', cta: 'Build a serve', image: '/still.jpg' }, undefined);
+  assert.equal(block.heading, 'Build a serve');
+  assert.equal(block.markdown, undefined);
+});
