@@ -457,7 +457,7 @@ pub struct SqlStore {
 /// sum of every group, and each counted row's own part of them (a row's group and sum, under 64 bits of its scope and id that the
 /// database makes: `Tally::key_sql`), so a changed or removed row is taken out exactly as it was put in. The rows are read once,
 /// when the total is first asked for; after that only the rows whose `changed` is past the newest this tally folded in and the
-/// tombstones past the newest it folded in are read. `marks` are what `total_marks` said when the tally was last made current:
+/// tombstones past the newest it folded in are read. `marks` are what `marks_question` said when the tally was last made current:
 /// the scope's stamp and the newest tombstone's. Equal marks mean no change, and the tally is answered as it is. The totals of a
 /// table are not kept here: the database keeps them (`ns_totals`, `SqlStore::prepare_totals`).
 #[derive(Clone)]
@@ -1139,15 +1139,20 @@ impl SqlStore {
 
     /// The marks the declared totals of a scope are counted at, read in one statement: the newest tombstone's change order, and for each
     /// declared total of a scope (in tables.json order) its scope's stamp. Each is one step down an index (`ns_gone_changed`, the
-    /// `ns_stamp` key), so asking costs the same however many rows the totals count.
-    fn total_marks(link: &mut Link) -> Result<(i64, Vec<i64>), Error> {
+    /// `ns_stamp` key), so asking costs the same however many rows the totals count. This is the statement and its parameters (asked with other statements in one round trip by `totals`).
+    fn marks_question() -> (String, Vec<Cell>) {
         let mut parts = vec!["COALESCE((SELECT MAX(changed) FROM ns_gone), 0)".to_owned()];
         let mut params = Vec::new();
         for scope in declared().totals.iter().filter_map(|total| total.scope.as_ref()) {
             parts.push("COALESCE((SELECT stamp FROM ns_stamp WHERE scope = ?), 0)".to_owned());
             params.push(Cell::text(scope));
         }
-        let cells = link.query(&format!("SELECT {}", parts.join(", ")), &params)?.into_iter().next().ok_or(crate::cause!(Error::Unavailable))?;
+        (format!("SELECT {}", parts.join(", ")), params)
+    }
+
+    /// The marks the answer to `marks_question` holds: the newest tombstone's, then each counted scope's stamp.
+    fn marks_of(rows: Vec<Vec<Cell>>) -> Result<(i64, Vec<i64>), Error> {
+        let cells = rows.into_iter().next().ok_or(crate::cause!(Error::Unavailable))?;
         let marks: Vec<i64> = cells.iter().map(|cell| cell.as_int().unwrap_or(0)).collect();
         Ok((marks[0], marks[1..].to_vec()))
     }
@@ -1159,18 +1164,30 @@ impl SqlStore {
         const PAGE: i64 = 5_000;
         let Some(scope) = &total.scope else { return Err(crate::cause!(Error::Unavailable)) };
         let key = Tally::key_sql(link.dialect());
+        // The database reads each value's kind and counted field and answers those, not the value: the person's 3,220 upload rows are
+        // 3.7 MB, and carried to this Mac that was 1.6 s of the first call (Dec 4 2026).
+        let field = total.sum.as_deref().unwrap_or_default().replace('\'', "''");
+        let (kind_sql, sum_sql) = match link.dialect() {
+            Dialect::Postgres => (
+                "CAST(value AS jsonb)->>'kind'".to_owned(),
+                format!("CASE WHEN (CAST(value AS jsonb)->>'{field}') ~ '^-{{0,1}}[0-9]{{1,18}}$' THEN CAST(CAST(value AS jsonb)->>'{field}' AS BIGINT) ELSE 0 END"),
+            ),
+            Dialect::Sqlite => (
+                "json_extract(value, '$.kind')".to_owned(),
+                format!("CASE WHEN typeof(json_extract(value, '$.{field}')) = 'integer' THEN json_extract(value, '$.{field}') ELSE 0 END"),
+            ),
+        };
         loop {
             let asked = link.query(
-                &format!("SELECT {key}, value, changed FROM {} WHERE scope = ? AND changed > ? ORDER BY changed LIMIT ?", declared().generic),
+                &format!("SELECT {key}, {kind_sql}, {sum_sql}, changed FROM {} WHERE scope = ? AND changed > ? ORDER BY changed LIMIT ?", declared().generic),
                 &[Cell::text(scope), Cell::int(tally.rows_seen), Cell::int(PAGE)],
             )?;
             for cells in &asked {
-                let value: Value = serde_json::from_str(&cells[1].as_text().ok_or(crate::cause!(Error::Unavailable))?).map_err(unavailable)?;
-                let counts = value.get("kind").and_then(Value::as_str) == Some(total.kind.as_str());
-                let sum = total.sum.as_deref().and_then(|field| value.get(field)).and_then(Value::as_i64).unwrap_or(0);
+                let counts = cells[1].as_text().as_deref() == Some(total.kind.as_str());
+                let sum = if total.sum.is_some() { cells[2].as_int().unwrap_or(0) } else { 0 };
                 tally.set(Tally::key_of(&cells[0]), counts.then_some((None, sum)));
             }
-            if let Some(last) = asked.last().and_then(|cells| cells[2].as_int()) {
+            if let Some(last) = asked.last().and_then(|cells| cells[3].as_int()) {
                 tally.rows_seen = last;
             }
             if (asked.len() as i64) < PAGE {
@@ -1629,19 +1646,31 @@ impl Rows for SqlStore {
 
     /// Every declared total. A table's totals are the rows the database keeps (`ns_totals`): one read, whatever the table holds, so no
     /// program counts a row of it. A scope's totals are made current only when their marks moved since this process last made them
-    /// so (`total_marks`, one statement of index steps): the first time its rows are read once, after that only the rows and
+    /// so (`marks_question`, one statement of index steps): the first time its rows are read once, after that only the rows and
     /// tombstones changed since (`fold_total`).
     fn totals(&self) -> Result<Vec<Total>, Error> {
         let mut link = self.link()?;
-        if !self.totals_kept.load(std::sync::atomic::Ordering::Relaxed) {
-            let (sql, params) = Self::kept_totals_look(self.dialect);
-            if link.query(sql, &params)?.first().and_then(|cells| cells[0].as_int()).unwrap_or(0) == 0 {
+        // The look at the catalog (until it has found the triggers once), the kept totals and the marks are one round trip: over
+        // the Mac's link to the database computer each round trip is 0.35 s.
+        let looking = !self.totals_kept.load(std::sync::atomic::Ordering::Relaxed);
+        let (look_sql, look_params) = Self::kept_totals_look(self.dialect);
+        let (marks_sql, marks_params) = Self::marks_question();
+        let mut asked: Vec<(&str, &[Cell])> = Vec::new();
+        if looking {
+            asked.push((look_sql, &look_params));
+        }
+        asked.push(("SELECT total, grp, n, bytes FROM ns_totals WHERE n > 0 ORDER BY total, grp", &[]));
+        asked.push((&marks_sql, &marks_params));
+        let mut answers = link.query_together(&asked)?.into_iter();
+        if looking {
+            let found = answers.next().and_then(|rows| rows.first().and_then(|cells| cells[0].as_int())).unwrap_or(0);
+            if found == 0 {
                 return Err(Error::Invalid(TOTALS_NOT_PREPARED, crate::cause!()));
             }
             self.totals_kept.store(true, std::sync::atomic::Ordering::Relaxed);
         }
-        let kept = link.query("SELECT total, grp, n, bytes FROM ns_totals WHERE n > 0 ORDER BY total, grp", &[])?;
-        let (gone, marks) = Self::total_marks(&mut link)?;
+        let kept = answers.next().ok_or(crate::cause!(Error::Unavailable))?;
+        let (gone, marks) = Self::marks_of(answers.next().ok_or(crate::cause!(Error::Unavailable))?)?;
         let mut counted = self.counted.lock().map_err(unavailable)?;
         let mut marks = marks.into_iter();
         let mut totals = Vec::new();
