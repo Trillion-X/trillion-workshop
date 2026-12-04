@@ -171,6 +171,9 @@ test('every command that writes by argument is read from the one table: the exac
     ['env -i PATH=/bin cp a /h/f', ['/h/f']],
     ['nice -n 5 tee /h/g', ['/h/g']],
     ['toString /h/x', []],
+    ["wf answer R step '{\"answer\":\"`find . | cpio -pdmu ~/elsewhere` was refused\"}'", []],
+    ['echo "it\'s $(cpio -pdmu /h/sub)"', ['/h/sub']],
+    ['x=`tar -xf a.tar -C /h/bt`', ['/h/bt']],
   ];
   for (const [command, expected] of cases) assert.deepEqual(paths(command), expected, command);
 });

@@ -276,6 +276,31 @@ function writesOf(simple) {
   return found;
 }
 
+// The bodies of the command substitutions a shell would run: $( ... ) (nested parentheses kept) and `...`, outside single
+// quotes. A quoted argument that only mentions one ('... `cpio -p dir` ...') runs nothing.
+function substitutions(source) {
+  const found = [];
+  let doubled = false; // inside "...", where a ' is only a letter and $( ) and ` ` still run
+  for (let at = 0; at < source.length; at += 1) {
+    const ch = source[at];
+    if (ch === '\\') { at += 1; continue; }
+    if (ch === '"') { doubled = !doubled; continue; }
+    if (ch === "'" && !doubled) { const end = source.indexOf("'", at + 1); at = end < 0 ? source.length : end; continue; }
+    if (ch === '`') { const end = source.indexOf('`', at + 1); found.push(source.slice(at + 1, end < 0 ? source.length : end)); at = end < 0 ? source.length : end; continue; }
+    if (ch === '$' && source[at + 1] === '(') {
+      let depth = 0;
+      let end = at + 1;
+      for (; end < source.length; end += 1) {
+        if (source[end] === '(') depth += 1;
+        else if (source[end] === ')' && (depth -= 1) === 0) break;
+      }
+      found.push(source.slice(at + 2, end));
+      at = end;
+    }
+  }
+  return found;
+}
+
 function expandKnown(textValue, home, cwd) {
   return textValue.replace(/^~(?=\/|$)/, home).replace(/\$\{?HOME\}?/g, home).replace(/\$\{?TMPDIR\}?/g, (process.env.TMPDIR || '/tmp').replace(/\/$/, ''))
     .replace(/\$\{?PWD\}?/g, cwd);
@@ -292,9 +317,9 @@ export function writtenPaths(call, { cwd, home = homedir() } = {}) {
     return typeof path === 'string' && path ? [{ path: absolute(path), how: tool }] : [];
   }
   const out = [];
-  // What a command substitution runs writes too: `f=$(mktemp)` makes a file.
-  for (const inner of withoutHeredocBodies(input.command ?? '').matchAll(/\$\(([^()]*(?:\([^()]*\)[^()]*)*)\)|`([^`]*)`/g)) {
-    out.push(...writtenPaths({ tool_name: 'Bash', tool_input: { command: inner[1] ?? inner[2] } }, { cwd, home }));
+  // What a command substitution runs writes too: `f=$(mktemp)` makes a file. Text in single quotes is not run.
+  for (const inner of substitutions(withoutHeredocBodies(input.command ?? ''))) {
+    out.push(...writtenPaths({ tool_name: 'Bash', tool_input: { command: inner } }, { cwd, home }));
   }
   let here = cwd;
   for (const simple of simpleCommands(input.command ?? '')) {
