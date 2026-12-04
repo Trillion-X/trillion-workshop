@@ -14,7 +14,7 @@
 //   { check_ids: [ids of the shipped ai-readiness check rows], extra_checks: [check rows in the same shape],
 //     title_template: "{title} | {brand}", title_max_characters, description_min_characters, description_max_characters }.
 //   BRAND_NAME: the site's brand name (its look row). ORIGIN: the site's address.
-//   Prints {"passed", "failed": [{id, says, fix}], "ran": [ids], "search_title", "words"}.
+//   Prints {"passed", "failed": [{id, says, fix}], "advisory": [{id, says, fix}] (misses of the row's advisory_ids), "ran": [ids], "search_title", "words"}.
 //
 // NON-NEGOTIABLE INVARIANTS
 //   1. No check, threshold or word list lives here: the check rows are the ai-readiness DATA and the owner's row.
@@ -48,14 +48,18 @@ const html = `<!doctype html><html lang="en"><head><title>${escape(searchTitle)}
   + `<link rel="canonical" href="${escape(origin)}/articles/${escape(article.slug)}"></head><body><main><h1>${escape(article.title)}</h1>`
   + `${sections}${short}${sources}${course}</main></body></html>`;
 
-const wanted = new Set(row.check_ids ?? []);
+// advisory_ids are checks the owner wants read, never obeyed as refusals (the owner's correction of Dec 4 2026: the sentences that force a page to say
+// who it is for or to carry an "as of" date sound robotic): they run, and a miss is reported in `advisory`, not in `failed`.
+const advisoryIds = new Set(row.advisory_ids ?? []);
+const wanted = new Set([...(row.check_ids ?? []), ...advisoryIds]);
+const advisory = [];
 const checks = [...shipped.checks.filter(c => wanted.has(c.id)), ...(row.extra_checks ?? [])];
 const missingIds = [...wanted].filter(id => !shipped.checks.some(c => c.id === id));
 for (const id of missingIds) faults.push({ id, says: 'The owner names a check the ai-readiness rows do not have', fix: 'Fix the check row.' });
 const audit = await auditServedHtml({ html, pageUrl: `${origin}/articles/${article.slug}`, checks });
 const results = audit.results ?? [];
-for (const r of results) if (r.status === 'fail') faults.push({ id: r.id, says: r.says, fix: r.fix });
+for (const r of results) if (r.status === 'fail') (advisoryIds.has(r.id) ? advisory : faults).push({ id: r.id, says: r.says, fix: r.fix });
 const words = String(html.replace(/<[^>]+>/g, ' ')).split(/\s+/).filter(Boolean).length;
-const out = { passed: faults.length === 0, failed: faults, ran: checks.map(c => c.id), not_checked: audit.not_checked ?? [], search_title: searchTitle, words };
+const out = { passed: faults.length === 0, failed: faults, advisory, ran: checks.map(c => c.id), not_checked: audit.not_checked ?? [], search_title: searchTitle, words };
 console.log(JSON.stringify(out));
 process.exitCode = out.passed ? 0 : 1;
