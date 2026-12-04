@@ -452,20 +452,23 @@ pub struct SqlStore {
 }
 
 /// One declared total as this process keeps it: the count and sum of every group, and each counted row's own part of them (a row's
-/// group and sum, under a 128-bit BLAKE3 of its scope and id), so a changed or removed row is taken out exactly as it was put in.
-/// The rows are read from the table once, when the total is first asked for; after that only the rows whose `changed` is past the
-/// newest this tally folded in (the table's `<table>_changed` index) and the tombstones past the newest it folded in
-/// (`ns_gone_changed`) are read, whatever the table holds. `marks` are what `total_marks` said when the tally was last made
-/// current: the newest change order of the rows it counts (its table's newest `changed`, or its scope's stamp) and the newest
-/// tombstone's. Equal marks mean no change, and the tally is answered as it is. Each change a row can have moves one of the two
-/// to a number it never held before (a new or changed row takes the newest order, a removal leaves a tombstone with it, a scope's
-/// stamp only grows), and a removal and a return of one row never both stand (a return takes its tombstone away).
+/// group and sum, under 64 bits of its scope and id that the database makes: `Tally::key_sql`), so a changed or removed row is
+/// taken out exactly as it was put in. The first pass reads the rows that count once, in big pages carrying 8 bytes of name a row;
+/// after that only the rows whose `changed` is past the newest this tally folded in (the table's `<table>_changed` index) and the
+/// tombstones past the newest it folded in (`ns_gone_changed`) are read, whatever the table holds. `marks` are what `total_marks`
+/// said when the tally was last made current: the newest change order of the rows it counts (its table's newest `changed`, or its
+/// scope's stamp) and the newest tombstone's. Equal marks mean no change, and the tally is answered as it is. Each change a row can
+/// have moves one of the two to a number it never held before (a new or changed row takes the newest order, a removal leaves a
+/// tombstone with it, a scope's stamp only grows), and a removal and a return of one row never both stand (a return takes its
+/// tombstone away).
 #[derive(Clone)]
 struct Tally {
     marks: (i64, i64),
     rows_seen: i64,
     gone_seen: i64,
-    parts: HashMap<u128, (usize, i64)>,
+    parts: HashMap<u64, (usize, i64)>,
+    /// The first pass is done: every row of the table that counts has been read once.
+    warm: bool,
     groups: Vec<Option<String>>,
     sums: Vec<(i64, i64)>,
 }
@@ -474,19 +477,36 @@ impl Tally {
     /// A tally with no rows, to be folded from the first row on and from the tombstones after `gone_mark` (a row gone before the
     /// marks were read is not in the table, so its tombstone adds nothing to read).
     fn starting_after(gone_mark: i64) -> Self {
-        Self { marks: (-1, -1), rows_seen: 0, gone_seen: gone_mark, parts: HashMap::new(), groups: Vec::new(), sums: Vec::new() }
+        Self { marks: (-1, -1), rows_seen: 0, gone_seen: gone_mark, parts: HashMap::new(), warm: false, groups: Vec::new(), sums: Vec::new() }
     }
 
-    fn key(scope: &str, id: &str) -> u128 {
-        let hash = content_crypto::advanced::blake3::hash(format!("{scope}\0{id}").as_bytes());
-        let mut first = [0u8; 16];
-        first.copy_from_slice(&hash.as_bytes()[..16]);
-        u128::from_be_bytes(first)
+    /// The SQL that names a row by 64 bits of its scope and id: the database makes it (Postgres: the first 8 bytes of the MD5 of
+    /// scope, one 0x01 byte and id; SQLite: the text itself, which `key_of` hashes here), so the first pass over a table of a
+    /// million rows carries 8 bytes a row and not the scope and the id (Dec 4 2026: the first pass carried both, and over this
+    /// Mac's link to the database computer the first call of a started program waited 70 s and more).
+    fn key_sql(dialect: Dialect) -> &'static str {
+        match dialect {
+            Dialect::Postgres => "('x' || substr(md5(scope || chr(1) || id), 1, 16))::bit(64)::bigint",
+            Dialect::Sqlite => "scope || char(1) || id",
+        }
+    }
+
+    /// The row's key from the cell `key_sql` answered.
+    fn key_of(cell: &Cell) -> u64 {
+        match cell {
+            Cell::Int(Some(number)) => *number as u64,
+            other => {
+                let hash = content_crypto::advanced::blake3::hash(other.as_text().unwrap_or_default().as_bytes());
+                let mut first = [0u8; 8];
+                first.copy_from_slice(&hash.as_bytes()[..8]);
+                u64::from_be_bytes(first)
+            }
+        }
     }
 
     /// The row `key` now counts as `part` (its group and sum), or counts no more (`None`): its earlier part, if it had one, is taken
     /// out first.
-    fn set(&mut self, key: u128, part: Option<(Option<String>, i64)>) {
+    fn set(&mut self, key: u64, part: Option<(Option<String>, i64)>) {
         if let Some((group, sum)) = self.parts.remove(&key) {
             self.sums[group].0 -= 1;
             self.sums[group].1 -= sum;
@@ -971,32 +991,34 @@ impl SqlStore {
     /// Makes `tally` current for one declared total: reads the rows changed after the newest it folded in, a page at a time in change
     /// order (every row of a table, or of a scope, the first time), and the tombstones after the newest it folded in, and sets each
     /// row's part (a row of another kind than the total counts, or a tombstone, takes its part out). No row is read twice.
-    fn fold_total(link: &mut Link, total: &DeclaredTotal, tally: &mut Tally) -> Result<(), Error> {
-        const PAGE: i64 = 5_000;
+    fn fold_total(link: &mut Link, total: &DeclaredTotal, tally: &mut Tally, mark: i64) -> Result<(), Error> {
+        // The first pass reads big pages of the rows that count only; every later pass is the few rows changed since.
+        let page: i64 = if tally.warm { 5_000 } else { 100_000 };
+        let key = Tally::key_sql(link.dialect());
         let counts = |kind: Option<String>, group: Option<String>, sum: i64| (kind.as_deref() == Some(total.kind.as_str())).then_some((group, sum));
         loop {
             let (rows, last) = match (&total.table, &total.scope) {
                 (Some(table), _) => {
                     let group = total.group.as_deref().map_or("NULL".to_owned(), |column| format!("\"{column}\""));
                     let sum = total.sum.as_deref().map_or("CAST(0 AS BIGINT)".to_owned(), |column| format!("COALESCE(\"{column}\", 0)"));
+                    let mut params = vec![Cell::int(tally.rows_seen)];
+                    let of_kind = if tally.warm { "" } else { params.push(Cell::text(&total.kind)); " AND \"kind\" = ?" };
+                    params.push(Cell::int(page));
                     let asked = link.query(
-                        &format!("SELECT scope, id, changed, \"kind\", {group}, {sum} FROM {table} WHERE changed > ? ORDER BY changed LIMIT ?"),
-                        &[Cell::int(tally.rows_seen), Cell::int(PAGE)],
+                        &format!("SELECT {key}, changed, \"kind\", {group}, {sum} FROM {table} WHERE changed > ?{of_kind} ORDER BY changed LIMIT ?"),
+                        &params,
                     )?;
-                    let last = asked.last().and_then(|cells| cells[2].as_int());
+                    let last = asked.last().and_then(|cells| cells[1].as_int());
                     let parts = asked
                         .iter()
-                        .map(|cells| {
-                            let (scope, id) = (cells[0].as_text().unwrap_or_default(), cells[1].as_text().unwrap_or_default());
-                            (Tally::key(&scope, &id), counts(cells[3].as_text(), cells[4].as_text(), cells[5].as_int().unwrap_or(0)))
-                        })
+                        .map(|cells| (Tally::key_of(&cells[0]), counts(cells[2].as_text(), cells[3].as_text(), cells[4].as_int().unwrap_or(0))))
                         .collect::<Vec<_>>();
                     (parts, last)
                 }
                 (None, Some(scope)) => {
                     let asked = link.query(
-                        &format!("SELECT id, value, changed FROM {} WHERE scope = ? AND changed > ? ORDER BY changed LIMIT ?", declared().generic),
-                        &[Cell::text(scope), Cell::int(tally.rows_seen), Cell::int(PAGE)],
+                        &format!("SELECT {key}, value, changed FROM {} WHERE scope = ? AND changed > ? ORDER BY changed LIMIT ?", declared().generic),
+                        &[Cell::text(scope), Cell::int(tally.rows_seen), Cell::int(page)],
                     )?;
                     let last = asked.last().and_then(|cells| cells[2].as_int());
                     let mut parts = Vec::with_capacity(asked.len());
@@ -1004,13 +1026,13 @@ impl SqlStore {
                         let value: Value = serde_json::from_str(&cells[1].as_text().ok_or(crate::cause!(Error::Unavailable))?).map_err(unavailable)?;
                         let kind = value.get("kind").and_then(Value::as_str).map(str::to_owned);
                         let sum = total.sum.as_deref().and_then(|field| value.get(field)).and_then(Value::as_i64).unwrap_or(0);
-                        parts.push((Tally::key(scope, &cells[0].as_text().unwrap_or_default()), counts(kind, None, sum)));
+                        parts.push((Tally::key_of(&cells[0]), counts(kind, None, sum)));
                     }
                     (parts, last)
                 }
                 (None, None) => return Err(crate::cause!(Error::Unavailable)),
             };
-            let full = rows.len() as i64 == PAGE;
+            let full = rows.len() as i64 == page;
             for (key, part) in rows {
                 tally.set(key, part);
             }
@@ -1021,6 +1043,12 @@ impl SqlStore {
                 break;
             }
         }
+        // Every row that counts is read: rows of other kinds before `mark` need no later look, and a row changed after it is read
+        // by the next pass.
+        if total.table.is_some() {
+            tally.rows_seen = tally.rows_seen.max(mark);
+        }
+        tally.warm = true;
         loop {
             let mut params = vec![Cell::int(tally.gone_seen)];
             let in_scope = match &total.scope {
@@ -1030,22 +1058,21 @@ impl SqlStore {
                 }
                 None => "",
             };
-            params.push(Cell::int(PAGE));
-            let asked = link.query(&format!("SELECT scope, id, changed FROM ns_gone WHERE changed > ?{in_scope} ORDER BY changed LIMIT ?"), &params)?;
+            params.push(Cell::int(5_000));
+            let asked = link.query(&format!("SELECT {key}, scope, changed FROM ns_gone WHERE changed > ?{in_scope} ORDER BY changed LIMIT ?"), &params)?;
             for cells in &asked {
-                let (scope, id) = (cells[0].as_text().unwrap_or_default(), cells[1].as_text().unwrap_or_default());
                 let ours = match &total.table {
-                    Some(table) => Self::table_of(&scope).is_some_and(|held| held.table == *table),
+                    Some(table) => Self::table_of(&cells[1].as_text().unwrap_or_default()).is_some_and(|held| held.table == *table),
                     None => true,
                 };
                 if ours {
-                    tally.set(Tally::key(&scope, &id), None);
+                    tally.set(Tally::key_of(&cells[0]), None);
                 }
             }
             if let Some(last) = asked.last().and_then(|cells| cells[2].as_int()) {
                 tally.gone_seen = last;
             }
-            if (asked.len() as i64) < PAGE {
+            if asked.len() < 5_000 {
                 return Ok(());
             }
         }
@@ -1496,7 +1523,7 @@ impl Rows for SqlStore {
             let marks = (mark, gone);
             if held.as_ref().is_none_or(|held| held.marks != marks) {
                 let mut tally = held.take().unwrap_or_else(|| Tally::starting_after(gone));
-                Self::fold_total(&mut link, declared, &mut tally)?;
+                Self::fold_total(&mut link, declared, &mut tally, mark)?;
                 tally.marks = marks;
                 *held = Some(tally);
             }
