@@ -4,7 +4,7 @@
   "batch": "15 rows per statement: a statement of 25 whole rows (definitions and kits) has gone past the door's answer time (Nov 28 2026).",
   "command": "The trillion command reaches the person's databases through tool:run-sql-in-my-database; no login is named.",
   "tries": "A call whose outcome the door could not tell is asked again under the request key it names, at most this many times in all (Nov 28 2026: a kit gate run got one such answer).",
-  "database_from": "The database is the person's own, never named in a shared tool: the runs_database of the computer's wf settings (WF_CONFIG, else ~/.config/wf/wf.json), unless a caller hands its own setting with a database."
+  "database_from": "The database is the person's own, never named in a shared tool: the runs_database of the computer's wf settings (the file `wf settings-file` names: WF_CONFIG, else wf.json beside the wf program), unless a caller hands its own setting with a database."
  },
  "table": "workflow_recipes",
  "batch": 15,
