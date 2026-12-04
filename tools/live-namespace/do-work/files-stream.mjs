@@ -40,7 +40,7 @@ const sharedStartWaitMilliseconds = 60_000;
  * from before 293e16a96 fetched up to 72 MiB for each 1 KiB asked). Raise it, and the program's least version, with any change
  * every caller must get.
  */
-export const streamVersion = 6;
+export const streamVersion = 7;
 const identityPattern = /^(?:1f|12):[a-f0-9]{64}$/;
 const refusal = 'A Files identity must match ' + identityPattern.source;
 const blockBytes = 2 * 1024 * 1024;
