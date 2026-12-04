@@ -12,6 +12,20 @@ const origin = {
   'tool:beta': [itemOf('beta', ['do-work']), itemOf('gamma', ['read-data'])],
 };
 
+test('the same layout with reordered object keys is unchanged and produces no finding', async () => {
+  const generated = Object.fromEntries(Object.entries(origin).map(([row, items]) => [row,
+    items.map(({ package: pkg, paths, at }) => ({ at, paths, package: pkg }))]));
+  const verdict = classify({ oldRows: origin, newRows: generated });
+  assert.deepEqual(verdict.merged, origin, 'the original layout is preserved');
+  assert.deepEqual(verdict.added, []);
+  assert.deepEqual(verdict.skipped, [], 'equal entries are not mistaken for duplicate additions');
+  assert.deepEqual(verdict.findings, [], 'JSON object key order does not change a package layout');
+  assert.equal(verdict.land, false);
+  const { seams, calls } = fakes({ generated });
+  assert.equal((await keepPackageFilesCurrent({ root: '/x', seams })).outcome, 'nothing-to-do');
+  assert.equal(calls.landed.length, 0);
+});
+
 // Fake seams: the generated text is what the test names; the landing and the findings record what they were handed.
 function fakes({ generated, movedAfterGenerate = false }) {
   const calls = { landed: [] };
