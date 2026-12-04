@@ -88,6 +88,9 @@ export async function withMatrices(segments, streamFor = streamOf) {
 
 class SourceRangeError extends Error {}
 
+/** how long one range read over a stream may take, header to last byte */
+const rangeTimeoutMs = 90_000;
+
 /** a reader of byte ranges of a source: {read(offset, length) -> Buffer, size, bytes} */
 export async function rangeReader(source) {
   const counter = { bytes: 0 };
@@ -98,7 +101,9 @@ export async function rangeReader(source) {
       const limit = offset + length - 1;
       let res;
       try {
-        res = await fetch(source, { headers: { range: `bytes=${offset}-${limit}` } });
+        // a range that does not answer within rangeTimeoutMs is a failed read, not a wait without end (Dec 3 2026: one read of
+        // the footage backfill hung 6 minutes and held 99 finished recordings behind it)
+        res = await fetch(source, { headers: { range: `bytes=${offset}-${limit}` }, signal: AbortSignal.timeout(rangeTimeoutMs) });
       } catch (error) {
         throw new SourceRangeError(`range ${offset}+${length} could not be read: ${error.cause?.code ?? error.message}`);
       }
