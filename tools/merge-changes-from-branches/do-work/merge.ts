@@ -882,9 +882,12 @@ export async function runOp(ask: Ask, io: Io): Promise<Answer> {
 /**
  * The SQL road and tools through the engine, for a run where the code is. The command that runs one tool is the caller's
  * own: TOOL_CALL_COMMAND holds it as a JSON list (the program and its first words, before the tool id), the tool's input
- * goes on stdin, and its answer is printed as JSON holding `result`. No command is guessed.
+ * goes on stdin, and its answer is printed as JSON holding `result`. No command is guessed. SQL_READER_COMMAND, when given,
+ * is the caller's local SQL reader as a JSON list (tool:run-sql-in-my-database's request on stdin, its answer {"result"} or
+ * {"error"} on stdout): the SQL then runs on this computer and
+ * no engine is asked (code on this computer runs directly, Dec 3 2026); other tools still go through TOOL_CALL_COMMAND.
  */
-function engineIo(): Io {
+export function engineIo(): Io {
   const given = process.env.TOOL_CALL_COMMAND;
   const command: unknown = given ? JSON.parse(given) : null;
   if (!Array.isArray(command) || command.length === 0 || !command.every(word => typeof word === 'string' && word !== '')) {
@@ -898,8 +901,23 @@ function engineIo(): Io {
     if (done.status !== 0 || start < 0) throw new Error(`${tool} failed: ${done.stderr.toString('utf8').trim() || text.trim()}`);
     return JSON.parse(text.slice(start)).result;
   };
+  const reader: unknown = process.env.SQL_READER_COMMAND ? JSON.parse(process.env.SQL_READER_COMMAND) : null;
+  if (reader !== null && (!Array.isArray(reader) || reader.length === 0 || !reader.every(word => typeof word === 'string' && word !== ''))) {
+    throw new Error('SQL_READER_COMMAND is the local SQL reader as a JSON list: the program and its arguments.');
+  }
+  const read = (request: Json) => {
+    const [readerProgram, ...readerWords] = reader as string[];
+    const done = spawnSync(readerProgram, readerWords, { input: JSON.stringify(request), maxBuffer: 1 << 28 });
+    const text = done.stdout.toString('utf8');
+    const start = text.indexOf('{');
+    const answer = start < 0 ? null : JSON.parse(text.slice(start)) as Row;
+    if (done.status !== 0 || !answer || answer.error !== undefined) {
+      throw new Error(`tool:run-sql-in-my-database failed: ${answer?.error ?? (done.stderr.toString('utf8').trim() || text.trim())}`);
+    }
+    return answer.result;
+  };
   return {
-    sql: async request => call('tool:run-sql-in-my-database', request as Json),
+    sql: async request => (reader ? read(request as Json) : call('tool:run-sql-in-my-database', request as Json)),
     callTool: async (tool, input) => call(tool, input) as ToolAnswer,
   };
 }
