@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, chmodSync, rmSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, chmodSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +30,80 @@ test('binary input remains atomic even when its changed bytes differ', () => {
   const answer = mergeText(bytes('a\0b'), bytes('a\0a'), bytes('b\0a'), 'clip.bin');
   assert.equal(answer.ok, false);
   assert.equal('bytes' in answer, false);
+});
+
+function withAmbientGitConfiguration(config: string, body: string) {
+  const folder = mkdtempSync(join(tmpdir(), 'merge-git-configuration-'));
+  try {
+    const repository = join(folder, 'repository');
+    mkdirSync(join(repository, '.git'), { recursive: true });
+    // A real repository with a malformed local config must not govern this operation's three supplied byte strings.
+    const init = spawnSync('git', ['init', '--quiet', repository], { encoding: 'utf8' });
+    assert.equal(init.status, 0, init.stderr);
+    writeFileSync(join(repository, '.git', 'config'), '[invalid local configuration\n');
+    const system = join(folder, 'system.gitconfig');
+    const global = join(folder, 'global.gitconfig');
+    writeFileSync(system, config);
+    writeFileSync(global, config);
+    const source = new URL('../read-data/merge-text.ts', import.meta.url).href;
+    const child = join(folder, 'call.mjs');
+    writeFileSync(child, `import assert from 'node:assert/strict';
+      import { mergeText, threeWayDiff } from ${JSON.stringify(source)};
+      const bytes = text => Buffer.from(text);
+      const base = ${JSON.stringify(base)};
+      ${body}`);
+    const done = spawnSync(process.execPath, [child], {
+      cwd: repository,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GIT_CONFIG_SYSTEM: system,
+        GIT_CONFIG_GLOBAL: global,
+        GIT_DIR: join(repository, '.git'),
+        GIT_CONFIG_COUNT: '1',
+        GIT_CONFIG_KEY_0: 'merge.conflictStyle',
+        GIT_CONFIG_VALUE_0: 'not-a-conflict-style',
+        GIT_CONFIG_PARAMETERS: "'merge.conflictStyle=not-a-conflict-style'",
+        GIT_EXTERNAL_DIFF: 'a-program-this-merge-did-not-request',
+        // Its temporary folder may be inside a repository too; it is still not a repository operation.
+        TMPDIR: repository,
+        TMP: repository,
+        TEMP: repository,
+      },
+    });
+    // The person's actual configuration, even invalid configuration, is never edited or removed by a merge.
+    assert.equal(readFileSync(system, 'utf8'), config);
+    assert.equal(readFileSync(global, 'utf8'), config);
+    assert.equal(readFileSync(join(repository, '.git', 'config'), 'utf8'), '[invalid local configuration\n');
+    return done;
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+}
+
+test('a pure merge does not need machine, user or current-repository Git configuration', () => {
+  const child = withAmbientGitConfiguration('[invalid ambient configuration\n', `
+    const answer = mergeText(bytes(base.replace('One', 'Alpha')), bytes(base), bytes(base.replace('end', 'beta')), 'index.html');
+    assert.equal(answer.ok, true);
+    assert.equal(Buffer.from(answer.bytes).toString(), base.replace('One', 'Alpha').replace('end', 'beta'));
+  `);
+  assert.equal(child.status, 0, child.stderr);
+});
+
+test('ambient conflict style and diff programs cannot change a conflict or its explicit side labels', () => {
+  const child = withAmbientGitConfiguration('[merge]\nconflictStyle = diff3\n[diff]\nexternal = a-program-this-merge-did-not-request\n', `
+    const answer = mergeText(bytes(base.replace('One', 'Alpha')), bytes(base), bytes(base.replace('One', 'Beta')), 'folder/index.html');
+    assert.equal(answer.ok, false);
+    assert.equal('bytes' in answer, false);
+    assert.match(answer.diff, /--- base\\/folder\\/index.html/);
+    assert.match(answer.diff, /\\+\\+\\+ project\\/folder\\/index.html/);
+    assert.match(answer.diff, /\\+\\+\\+ upstream\\/folder\\/index.html/);
+    assert.match(answer.diff, /Alpha/);
+    assert.match(answer.diff, /Beta/);
+    assert.doesNotMatch(answer.diff, /^<<<<<<<|^=======|^>>>>>>>/m);
+    const removed = threeWayDiff('removed.txt', bytes('old\\n'), null, bytes('changed\\n'));
+    assert.match(removed, /--- base\\/removed.txt/);
+    assert.match(removed, /\\+\\+\\+ \\/dev\\/null/);
+  `);
+  assert.equal(child.status, 0, child.stderr);
 });
 
 function withGitFailure(body: string) {
@@ -75,4 +149,5 @@ test('the packaged tool declares Git without changing its container authority', 
   assert.ok(invoke.programs.git.search_path.indexOf('/Library/Developer/CommandLineTools/usr/bin') < invoke.programs.git.search_path.indexOf('/usr/bin'));
   assert.equal(invoke.capabilities, undefined);
 });
+
 
