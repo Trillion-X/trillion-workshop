@@ -375,7 +375,12 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
           const path = sourceOf.get(need) ?? (lineFrom !== undefined && typeof lineFrom === 'object' && 'path' in lineFrom ? lineFrom.path : posix.join(posix.dirname(wanted.path), need));
           // A sibling is recorded by the address its asked folder is (the record keeps no local path), and is read from the repo as given.
           const recorded = 'repo' in wanted.from ? wanted.from.repo : wanted.repo;
-          queue.push({ folder: need, from: { repo: recorded, path, commit: wanted.commit }, repo: wanted.repo, path, commit: wanted.commit, files_blake3: null });
+          // The project already chose which files of this same dependency it keeps. Preserve that selection;
+          // missingTargets below still refuses a new importer that reaches an unselected file.
+          const paths = lineFrom !== undefined && typeof lineFrom === 'object' && 'repo' in lineFrom
+            && lineFrom.repo === recorded && lineFrom.path === path ? lineFrom.paths : undefined;
+          queue.push({ folder: need, from: { repo: recorded, path, commit: wanted.commit, ...(paths ? { paths } : {}) },
+            repo: wanted.repo, path, commit: wanted.commit, paths, files_blake3: null });
         }
       }
     }
