@@ -12,10 +12,24 @@ const RECENT_MS = 120_000;
 
 export const BASE_ENV = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_') || key.includes('SSH')));
 
-// Runs git in the folder with stdin closed (no pipe a child can exit under). A failure throws with the arguments and
-// git's own stderr, so the pass's `why` names the call that failed and the words git gave.
+// How long a call waits for another git process's index.lock before it fails: a shared checkout has editors, hooks and
+// lanes running short git commands all the time, and a pass writes hundreds of paths one by one (Dec 4 2026, 12:40 PM
+// CST: two passes in a row died at the first collision, half moved, and the checkout stayed behind).
+const LOCK_WAIT_MS = 30_000;
+const LOCK_RETRY_MS = 200;
+const lockHeld = (stderr) => /index\.lock': File exists/.test(stderr);
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+// Runs git in the folder with stdin closed (no pipe a child can exit under). A call that finds another git process's
+// index.lock waits and asks again, for at most LOCK_WAIT_MS. A failure throws with the arguments and git's own stderr,
+// so the pass's `why` names the call that failed and the words git gave.
 export function git(root, args, { env = {} } = {}) {
-  const run = spawnSync('git', ['-C', root, ...args], { env: { ...BASE_ENV, ...env }, encoding: 'utf8', maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'pipe'] });
+  const started = Date.now();
+  let run = spawnSync('git', ['-C', root, ...args], { env: { ...BASE_ENV, ...env }, encoding: 'utf8', maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'pipe'] });
+  while (run.status !== 0 && lockHeld(run.stderr || '') && Date.now() - started < LOCK_WAIT_MS) {
+    pause(LOCK_RETRY_MS);
+    run = spawnSync('git', ['-C', root, ...args], { env: { ...BASE_ENV, ...env }, encoding: 'utf8', maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'pipe'] });
+  }
   if (run.error || run.status !== 0) {
     const stderr = (run.stderr || run.error?.message || '').trim();
     throw new Error(`git ${args.join(' ')} failed (status ${run.status ?? run.signal}): ${stderr}`);
