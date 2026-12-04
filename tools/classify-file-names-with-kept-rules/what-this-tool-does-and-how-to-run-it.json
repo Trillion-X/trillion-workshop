@@ -72,7 +72,12 @@
           "programs": {
             "python3": {
               "search": "python3",
-              "runtime_read_dirs": ["../lib"],
+              "runtime_read_dirs": [
+                "../lib",
+                {
+                  "from_program": "../lib/{executable_name}/site-packages"
+                }
+              ],
               "fetch": {
                 "macos-aarch64": {
                   "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
@@ -81,14 +86,34 @@
                   "executable": "bin/python3.12",
                   "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
                 },
+                "macos-x86_64": {
+                  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-apple-darwin-install_only.tar.gz",
+                  "version": "3.12.16",
+                  "blake3": "ca29c21d084a43a46005d91354927bf2b5618fc82f53ab5435b3f88eb801fc06",
+                  "bytes": 25078514,
+                  "executable": "bin/python3.12",
+                  "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
+                },
                 "linux-x86_64": {
                   "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz",
                   "version": "3.12.16",
                   "blake3": "3e1c73bcd22f93f0ba3b0f54d176cc1a44998e82800576df0fc6b01da99d674d",
+                  "bytes": 68163679,
                   "executable": "bin/python3.12",
-                  "checked_against": "https://api.github.com/repos/astral-sh/python-build-standalone/releases/tags/20261110"
+                  "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
+                },
+                "linux-aarch64": {
+                  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-unknown-linux-gnu-install_only.tar.gz",
+                  "version": "3.12.16",
+                  "blake3": "e8f6368ea9b4c50353d9338d7963e39ae78cc298803ca556fa548c615b3f4bae",
+                  "bytes": 53264815,
+                  "executable": "bin/python3.12",
+                  "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
                 }
-              }
+              },
+              "runtime_programs": [
+                "../Resources/Python.app/Contents/MacOS/Python"
+              ]
             }
           },
           "stdin": {"fill": {"from": "input"}},
@@ -102,9 +127,22 @@
                   "blake3": "8b3f48c4f30fe5937266cdb6dd60d9a49dfa1b5008616e857fc2efea84d69679",
                   "checked_against": "https://pypi.org/pypi/blake3/1.0.5/json"
                 },
+                "macos-x86_64": {
+                  "url": "https://files.pythonhosted.org/packages/8f/a4/7ea6cb45d8ce36b05dd01cc35a1bf9921c07d36dc56869e461f0e832ca76/blake3-1.0.5-cp312-cp312-macosx_10_12_x86_64.whl",
+                  "blake3": "3517a1cbcf49f7541b70044478197bf93fb3e3f6a07ffbf87a42dfe628023e3b",
+                  "bytes": 345971,
+                  "checked_against": "https://pypi.org/pypi/blake3/1.0.5/json"
+                },
                 "linux-x86_64": {
                   "url": "https://files.pythonhosted.org/packages/5c/04/a86bfb3c20e859e43ead0b13be59afd98feb166ea929e76fa3d190f65f6e/blake3-1.0.5-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
                   "blake3": "a89d0eeb26500e6b6baf7cac09336c4e3c6dde2d861994b3df0fed82865e85ff",
+                  "bytes": 384757,
+                  "checked_against": "https://pypi.org/pypi/blake3/1.0.5/json"
+                },
+                "linux-aarch64": {
+                  "url": "https://files.pythonhosted.org/packages/c1/40/b81a25077df6fa1722be8c268732205281e12a244f9d5a15e9e72c2baa04/blake3-1.0.5-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl",
+                  "blake3": "e00c285827bf2f0f2500e48c3d306fbc377343363a5af85e6866c10c3925e5ef",
+                  "bytes": 374599,
                   "checked_against": "https://pypi.org/pypi/blake3/1.0.5/json"
                 }
               }

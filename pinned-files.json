@@ -1,5 +1,5 @@
 {
- "_what": "The programs and packages this Workshop's tools share, each pinned by the BLAKE3 of its archive: the engine reads this file from the copy of the source (trillion-rust src/tool_runs/tools/pinned_files.rs), gives each tool row the program its first run word names and the packages its package_files items name, and fetches each at the run that needs it. `programs` and the wheel and model entries of `packages` are written by hand from the publisher's own checksum (`checked_against`); the `node_modules/...` entries are written from package-lock.json by test-helpers/write-pinned-files.mjs and checked against it by test/pinned-files-agree-with-the-lockfile.test.mjs. There is no bytecode command: with no install there is no copy to compile once, so Python compiles each script as it starts (trillion-rust card-names-only, Task 3.2).",
+ "_what": "The programs and packages this Workshop's tools share, each pinned by the BLAKE3 of its archive: the engine reads this file from the copy of the source (trillion-rust src/tool_runs/tools/pinned_files.rs), gives each tool row the program its first run word names and the packages its package_files items name, and fetches each at the run that needs it. `programs` and the wheel and model entries of `packages` are written by hand from the publisher's own checksum (`checked_against`); the `node_modules/...` entries are written from package-lock.json by test-helpers/write-pinned-files.mjs and checked against it by test/pinned-files.test.mjs. There is no bytecode command: with no install there is no copy to compile once, so Python compiles each script as it starts (trillion-rust card-names-only, Task 3.2). Shared subsidiary program and wheel declarations are materialized from this file with test-helpers/shared-pins.mjs --write; test/shared-program-pins.test.mjs checks every consumer, including source-listed records and input variants, against this owner.",
  "programs": {
   "node": {
    "fetch": {
@@ -46,7 +46,12 @@
      "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
     },
     "macos-x86_64": {
-     "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+     "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-apple-darwin-install_only.tar.gz",
+     "version": "3.12.16",
+     "blake3": "ca29c21d084a43a46005d91354927bf2b5618fc82f53ab5435b3f88eb801fc06",
+     "bytes": 25078514,
+     "executable": "bin/python3.12",
+     "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
     },
     "linux-x86_64": {
      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz",
@@ -57,7 +62,12 @@
      "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
     },
     "linux-aarch64": {
-     "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+     "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-unknown-linux-gnu-install_only.tar.gz",
+     "version": "3.12.16",
+     "blake3": "e8f6368ea9b4c50353d9338d7963e39ae78cc298803ca556fa548c615b3f4bae",
+     "bytes": 53264815,
+     "executable": "bin/python3.12",
+     "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
     }
    },
    "search": "python3",
@@ -70,6 +80,178 @@
    "runtime_programs": [
     "../Resources/Python.app/Contents/MacOS/Python"
    ]
+  },
+  "ffmpeg": {
+   "fetch": {
+    "macos-aarch64": {
+     "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip",
+     "version": "9.0.2",
+     "archive": "zip",
+     "blake3": "9220d549857e4d4012133fde5f4ddbeb0576e5385e59ad5d917e1f3dfeb79d23",
+     "executable": "ffmpeg",
+     "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip.sha256"
+    },
+    "macos-x86_64": {
+     "url": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffmpeg.zip",
+     "version": "9.0.2",
+     "archive": "zip",
+     "blake3": "73596614137da19a30661845f44f3329df54fa4e5bf1ba1ee3060bf0fd530b70",
+     "bytes": 33816391,
+     "executable": "ffmpeg",
+     "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffmpeg.zip.sha256"
+    },
+    "linux-x86_64": {
+     "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffmpeg.zip",
+     "version": "9.0.2",
+     "archive": "zip",
+     "blake3": "540eb26b7b7989b0dc0f1bbe18b580ad4ff652c502c7ed2348771c5bd90457a6",
+     "bytes": 33326445,
+     "executable": "ffmpeg",
+     "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffmpeg.zip.sha256"
+    },
+    "linux-aarch64": {
+     "url": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffmpeg.zip",
+     "version": "9.0.2",
+     "archive": "zip",
+     "blake3": "1747a8434d955ae328a2ec9ffa99e01f7bb9f8513b0a8aa232a86da09877c25c",
+     "bytes": 28753826,
+     "executable": "ffmpeg",
+     "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffmpeg.zip.sha256"
+    }
+   },
+   "search": "ffmpeg",
+   "search_path": [
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+    "/opt/local/bin"
+   ]
+  },
+  "ffprobe": {
+   "fetch": {
+    "macos-aarch64": {
+     "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip",
+     "version": "9.0.2",
+     "archive": "zip",
+     "blake3": "6f4839c66c9bde7e8a02fe19d87059265ccd8dcb49b2ce8c6fd8e827b9e6c1e7",
+     "executable": "ffprobe",
+     "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip.sha256"
+    },
+    "macos-x86_64": {
+     "url": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffprobe.zip",
+     "version": "9.0.2",
+     "archive": "zip",
+     "blake3": "eba34866f98456f53c31ebbb3066d6dc651dd4c70b3adbee0a1f57bd50ad58dc",
+     "bytes": 33719233,
+     "executable": "ffprobe",
+     "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffprobe.zip.sha256"
+    },
+    "linux-x86_64": {
+     "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffprobe.zip",
+     "version": "9.0.2",
+     "archive": "zip",
+     "blake3": "2b7f5ab6ef1f356a1d9ddbd84ad8d0aa1e02b4e5ea4078dc30d0322e0cb80591",
+     "bytes": 33223234,
+     "executable": "ffprobe",
+     "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffprobe.zip.sha256"
+    },
+    "linux-aarch64": {
+     "url": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffprobe.zip",
+     "version": "9.0.2",
+     "archive": "zip",
+     "blake3": "5dc5a99b659e9b7e08033cca14bc6bdfad4472aa11fb8294dee04192c8f58610",
+     "bytes": 28655683,
+     "executable": "ffprobe",
+     "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffprobe.zip.sha256"
+    }
+   },
+   "search": "ffprobe",
+   "search_path": [
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+    "/opt/local/bin"
+   ]
+  },
+  "yt-dlp": {
+   "fetch": {
+    "macos-aarch64": {
+     "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_macos.zip",
+     "archive": "zip",
+     "version": "2026.11.23",
+     "blake3": "348fb12061fa21f2fe8e89ccd19bd68af93df99c4bcf5ca33d77577c19c23540",
+     "bytes": 54175412,
+     "executable": "yt-dlp_macos",
+     "checked_against": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS"
+    },
+    "macos-x86_64": {
+     "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_macos.zip",
+     "archive": "zip",
+     "version": "2026.11.23",
+     "blake3": "348fb12061fa21f2fe8e89ccd19bd68af93df99c4bcf5ca33d77577c19c23540",
+     "bytes": 54175412,
+     "executable": "yt-dlp_macos",
+     "checked_against": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS"
+    },
+    "linux-x86_64": {
+     "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux.zip",
+     "archive": "zip",
+     "version": "2026.11.23",
+     "blake3": "be9412ea6e661cc0c1ba150e8e9491b07f379a5d83b67e7686cc24a573b3cb72",
+     "bytes": 41243981,
+     "executable": "yt-dlp_linux",
+     "checked_against": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS"
+    },
+    "linux-aarch64": {
+     "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux_aarch64.zip",
+     "archive": "zip",
+     "version": "2026.11.23",
+     "blake3": "23afb3c437eab3dce75a0933f46e1b504c1afbfd89bd530e3db4b92aa8fa5213",
+     "bytes": 40843663,
+     "executable": "yt-dlp_linux_aarch64",
+     "checked_against": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS"
+    }
+   },
+   "search": "yt-dlp",
+   "runtime_read_dirs": [
+    "_internal"
+   ]
+  },
+  "chrome-headless-shell": {
+   "fetch": {
+    "macos-aarch64": {
+     "url": "https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/mac-arm64/chrome-headless-shell-mac-arm64.zip",
+     "version": "153.0.8010.12",
+     "archive": "zip",
+     "blake3": "f9daf3404db01b9bd1434183a6a49f1f3e6961ceb921ad2d113d5212c476194a",
+     "executable": "chrome-headless-shell-mac-arm64/chrome-headless-shell",
+     "checked_against": "https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"
+    },
+    "macos-x86_64": {
+     "url": "https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/mac-x64/chrome-headless-shell-mac-x64.zip",
+     "version": "153.0.8010.12",
+     "archive": "zip",
+     "blake3": "2b023aea50846c38f28fe52bf70cf67703bb7a71483c39bf48f9db226b716a04",
+     "bytes": 104060463,
+     "executable": "chrome-headless-shell-mac-x64/chrome-headless-shell",
+     "checked_against": "https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"
+    },
+    "linux-x86_64": {
+     "url": "https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/linux64/chrome-headless-shell-linux64.zip",
+     "version": "153.0.8010.12",
+     "archive": "zip",
+     "blake3": "abccf17437cf7bd491fa423539d416a14ef08a4624215341684bdc3aefc72a47",
+     "executable": "chrome-headless-shell-linux64/chrome-headless-shell",
+     "checked_against": "https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"
+    },
+    "linux-aarch64": {
+     "url": "https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/linux-arm64/chrome-headless-shell-linux-arm64.zip",
+     "version": "153.0.8010.12",
+     "archive": "zip",
+     "blake3": "02725326f0f74537a48fa53a489b3bb1012846a33c51c43dfa079a56369e234b",
+     "bytes": 120278638,
+     "executable": "chrome-headless-shell-linux-arm64/chrome-headless-shell",
+     "checked_against": "https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"
+    }
+   }
   }
  },
  "packages": {
@@ -82,9 +264,21 @@
      "blake3": "e51cbf944ce90a93b614679c56a92aa38d373c7bcbaf9536c5a411cef606186f",
      "checked_against": "https://pypi.org/pypi/tokenizers/0.23.3/json"
     },
+    "macos-x86_64": {
+     "url": "https://files.pythonhosted.org/packages/aa/2e/4ce5b9716f26e526eff6b0502ebed4ea8d7161f03b3c77617c9f25528e97/tokenizers-0.23.3-cp310-abi3-macosx_10_12_x86_64.whl",
+     "blake3": "4eb7cecfffd5c4cea79311537ddd232929d2d63e2e4d1bf02f144d6b8a18949c",
+     "bytes": 3148800,
+     "checked_against": "https://pypi.org/pypi/tokenizers/0.23.3/json"
+    },
     "linux-x86_64": {
      "url": "https://files.pythonhosted.org/packages/3a/40/6706b82693715581457c6d5423eaa7faae576bb0526c5738a57085eb4449/tokenizers-0.23.3-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
      "blake3": "d92b2549f1e82cf53e8b564c0ca9d277ca0e626149905a9df7664d197483a024",
+     "checked_against": "https://pypi.org/pypi/tokenizers/0.23.3/json"
+    },
+    "linux-aarch64": {
+     "url": "https://files.pythonhosted.org/packages/15/fc/ae987741829b1cd547668c4c94be732ae3eefd1d74344e64c3d2ca714acd/tokenizers-0.23.3-cp310-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl",
+     "blake3": "2f8fddd7589fbefacbf0c3342d840b7b070f417b1e03606aa48fa45087c4be0a",
+     "bytes": 3519944,
      "checked_against": "https://pypi.org/pypi/tokenizers/0.23.3/json"
     }
    }
@@ -120,6 +314,24 @@
     "macos-aarch64": {
      "url": "https://files.pythonhosted.org/packages/13/09/87c56b1d3113e1381178e2ff386ac58d32b23c65b20054ce4b8de59be93d/blake3-1.0.5-cp312-cp312-macosx_11_0_arm64.whl",
      "blake3": "8b3f48c4f30fe5937266cdb6dd60d9a49dfa1b5008616e857fc2efea84d69679",
+     "checked_against": "https://pypi.org/pypi/blake3/1.0.5/json"
+    },
+    "macos-x86_64": {
+     "url": "https://files.pythonhosted.org/packages/8f/a4/7ea6cb45d8ce36b05dd01cc35a1bf9921c07d36dc56869e461f0e832ca76/blake3-1.0.5-cp312-cp312-macosx_10_12_x86_64.whl",
+     "blake3": "3517a1cbcf49f7541b70044478197bf93fb3e3f6a07ffbf87a42dfe628023e3b",
+     "bytes": 345971,
+     "checked_against": "https://pypi.org/pypi/blake3/1.0.5/json"
+    },
+    "linux-x86_64": {
+     "url": "https://files.pythonhosted.org/packages/5c/04/a86bfb3c20e859e43ead0b13be59afd98feb166ea929e76fa3d190f65f6e/blake3-1.0.5-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+     "blake3": "a89d0eeb26500e6b6baf7cac09336c4e3c6dde2d861994b3df0fed82865e85ff",
+     "bytes": 384757,
+     "checked_against": "https://pypi.org/pypi/blake3/1.0.5/json"
+    },
+    "linux-aarch64": {
+     "url": "https://files.pythonhosted.org/packages/c1/40/b81a25077df6fa1722be8c268732205281e12a244f9d5a15e9e72c2baa04/blake3-1.0.5-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl",
+     "blake3": "e00c285827bf2f0f2500e48c3d306fbc377343363a5af85e6866c10c3925e5ef",
+     "bytes": 374599,
      "checked_against": "https://pypi.org/pypi/blake3/1.0.5/json"
     }
    }
@@ -164,6 +376,24 @@
     "macos-aarch64": {
      "url": "https://files.pythonhosted.org/packages/77/64/e57ce185dda028b7b9af72cdfb16825bfa52183653945681e7cb8e7c2dfa/kaldi_native_fbank-1.22.3-cp312-cp312-macosx_11_0_arm64.whl",
      "blake3": "0d34490d091361273617543ab1239b78e56b87dce1c7f879a6d37df719bb1f56",
+     "checked_against": "https://pypi.org/pypi/kaldi-native-fbank/1.22.3/json"
+    },
+    "macos-x86_64": {
+     "url": "https://files.pythonhosted.org/packages/c2/de/fbdbfcc75fad9d9a6f9a250bc986f1002902581eaa47a5948f53a7f11851/kaldi_native_fbank-1.22.3-cp312-cp312-macosx_10_15_x86_64.whl",
+     "blake3": "1489d9c04c7a3c04e60bb8f2a08c9d535fc80803f4417e2d8f1d6b719e3f8085",
+     "bytes": 249003,
+     "checked_against": "https://pypi.org/pypi/kaldi-native-fbank/1.22.3/json"
+    },
+    "linux-x86_64": {
+     "url": "https://files.pythonhosted.org/packages/84/90/01ef7331c52b1eaf9916f3f7a535155aac2e9e2ddad12a141613d92758c7/kaldi_native_fbank-1.22.3-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+     "blake3": "942fe481541c4c53b433a9306e78c1ace60eef3f21c1f532f3fd2b84686c6d37",
+     "bytes": 322002,
+     "checked_against": "https://pypi.org/pypi/kaldi-native-fbank/1.22.3/json"
+    },
+    "linux-aarch64": {
+     "url": "https://files.pythonhosted.org/packages/43/28/6f4fd8953c0b3f30de4526fd024095032abcdc25b6736c77a891687c604e/kaldi_native_fbank-1.22.3-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
+     "blake3": "0dc7bec5b1c81006c1db8fd716521aee9e304369e45f4bb3d147d391eba60ecd",
+     "bytes": 298887,
      "checked_against": "https://pypi.org/pypi/kaldi-native-fbank/1.22.3/json"
     }
    }
@@ -4401,9 +4631,21 @@
      "blake3": "ffac82fe681dda30e2126993ab13d148357947528dce181e066eb6614299ee08",
      "checked_against": "https://pypi.org/pypi/numpy/2.3.3/json"
     },
+    "macos-x86_64": {
+     "url": "https://files.pythonhosted.org/packages/51/5d/bb7fc075b762c96329147799e1bcc9176ab07ca6375ea976c475482ad5b3/numpy-2.3.3-cp312-cp312-macosx_10_13_x86_64.whl",
+     "blake3": "d8b62da5f473a163e4105f01d9655a5d47857ed3df4a6444e8b1d64546b36048",
+     "bytes": 20957014,
+     "checked_against": "https://pypi.org/pypi/numpy/2.3.3/json"
+    },
     "linux-x86_64": {
      "url": "https://files.pythonhosted.org/packages/51/64/7de3c91e821a2debf77c92962ea3fe6ac2bc45d0778c1cbe15d4fce2fd94/numpy-2.3.3-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
      "blake3": "f362cf2ec894f93989b67ee637e7f7da78f1aaee695c1312968581a93ce076dd",
+     "checked_against": "https://pypi.org/pypi/numpy/2.3.3/json"
+    },
+    "linux-aarch64": {
+     "url": "https://files.pythonhosted.org/packages/5d/f5/122d9cdb3f51c520d150fef6e87df9279e33d19a9611a87c0d2cf78a89f4/numpy-2.3.3-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+     "blake3": "a6a537658c6be1a131b7c91a3cc0576e5368e8ba17c5a6406ee031cef32b08f6",
+     "bytes": 14281991,
      "checked_against": "https://pypi.org/pypi/numpy/2.3.3/json"
     }
    }
@@ -4417,9 +4659,21 @@
      "blake3": "652903ef9e88ce12ea33144c14db0de7af2e306e0167587cb41896e4f04bd728",
      "checked_against": "https://pypi.org/pypi/onnxruntime/1.23.2/json"
     },
+    "macos-x86_64": {
+     "url": "https://files.pythonhosted.org/packages/91/9d/a81aafd899b900101988ead7fb14974c8a58695338ab6a0f3d6b0100f30b/onnxruntime-1.23.2-cp312-cp312-macosx_13_0_x86_64.whl",
+     "blake3": "dfaf40048677239022426c498340b1a2488380ef4123c40259edae74bcc1bd89",
+     "bytes": 19157705,
+     "checked_against": "https://pypi.org/pypi/onnxruntime/1.23.2/json"
+    },
     "linux-x86_64": {
      "url": "https://files.pythonhosted.org/packages/ef/88/9cc25d2bafe6bc0d4d3c1db3ade98196d5b355c0b273e6a5dc09c5d5d0d5/onnxruntime-1.23.2-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
      "blake3": "537bf485691faa435e9ec80a863cb456b896e0f5d6ec3507decf4c49e62d47b4",
+     "checked_against": "https://pypi.org/pypi/onnxruntime/1.23.2/json"
+    },
+    "linux-aarch64": {
+     "url": "https://files.pythonhosted.org/packages/3c/35/4e40f2fba272a6698d62be2cd21ddc3675edfc1a4b9ddefcc4648f115315/onnxruntime-1.23.2-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+     "blake3": "2b0a73635a94bca2382354e57625ec537c21b4bc5b8c05d0e55c21585a163825",
+     "bytes": 15226915,
      "checked_against": "https://pypi.org/pypi/onnxruntime/1.23.2/json"
     }
    }
@@ -4443,6 +4697,24 @@
      "url": "https://files.pythonhosted.org/packages/2c/32/7e2ac19b5713657384cec55f89065fb306b06af008cfd87e572035b27119/pillow-11.3.0-cp312-cp312-macosx_11_0_arm64.whl",
      "blake3": "2b77cea04d1ab829663528d089a5e4f626c70d8e014d739bde05a01fbe1e537d",
      "checked_against": "https://pypi.org/pypi/pillow/11.3.0/json"
+    },
+    "macos-x86_64": {
+     "url": "https://files.pythonhosted.org/packages/40/fe/1bc9b3ee13f68487a99ac9529968035cca2f0a51ec36892060edcc51d06a/pillow-11.3.0-cp312-cp312-macosx_10_13_x86_64.whl",
+     "blake3": "798f27e6519a2b7e5391416b4478a268d29f63fcd6f0c3099c45630a682ea872",
+     "bytes": 5278800,
+     "checked_against": "https://pypi.org/pypi/pillow/11.3.0/json"
+    },
+    "linux-x86_64": {
+     "url": "https://files.pythonhosted.org/packages/8d/33/e9200d2bd7ba00dc3ddb78df1198a6e80d7669cce6c2bdbeb2530a74ec58/pillow-11.3.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+     "blake3": "3bd93e969ad3e242be63838b53401002bf9453128a6e62a8a105ac3943308f06",
+     "bytes": 7644652,
+     "checked_against": "https://pypi.org/pypi/pillow/11.3.0/json"
+    },
+    "linux-aarch64": {
+     "url": "https://files.pythonhosted.org/packages/8e/1e/b9e12bbe6e4c2220effebc09ea0923a07a6da1e1f1bfbc8d7d29a01ce32b/pillow-11.3.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
+     "blake3": "8a085f0e65dcf1924033d86fb61e69f719a2dafa102fef23a2e7bd523982fb49",
+     "bytes": 5871726,
+     "checked_against": "https://pypi.org/pypi/pillow/11.3.0/json"
     }
    }
   },
@@ -4455,9 +4727,21 @@
      "blake3": "4f0f51ab57a60340d713ed924c9bba2d33cdc78ca08ccf9160d8927c39baac8e",
      "checked_against": "https://pypi.org/pypi/protobuf/7.36.2/json"
     },
+    "macos-x86_64": {
+     "url": "https://files.pythonhosted.org/packages/32/72/98342feb672507c8f3a69e34b4fa8961f608edba5c1a48a6f47156d92cb5/protobuf-7.36.2-cp310-abi3-macosx_10_9_universal2.whl",
+     "blake3": "4f0f51ab57a60340d713ed924c9bba2d33cdc78ca08ccf9160d8927c39baac8e",
+     "bytes": 456039,
+     "checked_against": "https://pypi.org/pypi/protobuf/7.36.2/json"
+    },
     "linux-x86_64": {
      "url": "https://files.pythonhosted.org/packages/db/f3/3996583dd2906297a637af12114deddf7658af6e683fedb83be061983fb5/protobuf-7.36.2-cp310-abi3-manylinux2014_x86_64.whl",
      "blake3": "dcad06af3175e0b6290c4849984c55617f800ca8524f1a817ed18b616740084d",
+     "checked_against": "https://pypi.org/pypi/protobuf/7.36.2/json"
+    },
+    "linux-aarch64": {
+     "url": "https://files.pythonhosted.org/packages/b6/ea/91fdf7c2b8bbd49cde056f00a9df6773532987e1c00fe2830b895af95c7e/protobuf-7.36.2-cp310-abi3-manylinux2014_aarch64.whl",
+     "blake3": "3710577370188ad72e2c7d15de16f29fce3ac05f35db161b16907718754e8578",
+     "bytes": 344219,
      "checked_against": "https://pypi.org/pypi/protobuf/7.36.2/json"
     }
    }
@@ -4492,6 +4776,24 @@
     "macos-aarch64": {
      "url": "https://files.pythonhosted.org/packages/df/7f/8ff8af528b0a8db20d28356dc5486ecf779a7d1bd9ff379d8b3d921a2ab3/webrtcvad_wheels-2.0.14-cp312-cp312-macosx_11_0_arm64.whl",
      "blake3": "6a5c0d0fb8cabab9c260ac02b4ab9634f3fd01377d8b3d082abffb45fc6cb306",
+     "checked_against": "https://pypi.org/pypi/webrtcvad-wheels/2.0.14/json"
+    },
+    "macos-x86_64": {
+     "url": "https://files.pythonhosted.org/packages/dd/1f/af4af5d30228d46bbc3ad85cd12aac670b930d94107d8c755c191e5454f3/webrtcvad_wheels-2.0.14-cp312-cp312-macosx_10_9_x86_64.whl",
+     "blake3": "442c9e3473c4c56e1b037668f87cc1938b7638bcdfafcda9a071e2aabaf358bc",
+     "bytes": 31016,
+     "checked_against": "https://pypi.org/pypi/webrtcvad-wheels/2.0.14/json"
+    },
+    "linux-x86_64": {
+     "url": "https://files.pythonhosted.org/packages/84/59/a6cd0eeae17640e43215843ea6176645b65f58dd6d15a38c77c253116e87/webrtcvad_wheels-2.0.14-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+     "blake3": "906f88183c71d23802747e325da03e76823839e0c4c343ca7fa5126fdd18d700",
+     "bytes": 82895,
+     "checked_against": "https://pypi.org/pypi/webrtcvad-wheels/2.0.14/json"
+    },
+    "linux-aarch64": {
+     "url": "https://files.pythonhosted.org/packages/24/16/8e21cfabd0cd9b9d01231e3b65716ab0cf1a6bd0b9115e2ed038996fe2c1/webrtcvad_wheels-2.0.14-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl",
+     "blake3": "e4e47637461bc2217addc1978be13ca9ee58ecf081ede495e821275e2e821dde",
+     "bytes": 86036,
      "checked_against": "https://pypi.org/pypi/webrtcvad-wheels/2.0.14/json"
     }
    }

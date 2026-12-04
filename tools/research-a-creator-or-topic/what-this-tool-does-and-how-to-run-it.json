@@ -2197,6 +2197,13 @@
      "files": {
       "package_files": [
        {
+        "package": "audio-transcription",
+        "paths": [
+         "read-data/run-link-fetcher.mjs"
+        ],
+        "at": "/opt/audio-transcription"
+       },
+       {
         "package": "research-a-creator-or-topic",
         "paths": [
          "do-work/harvest-channels.mjs",

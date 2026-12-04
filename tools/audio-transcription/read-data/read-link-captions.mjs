@@ -1,5 +1,5 @@
-/** Whether a page refused the link reader itself (an old copy it no longer answers), which updating the reader fixes. */
-export const refusedThisCopy = error => /\b(403|Forbidden|Sign in|confirm you|not a bot)\b/i.test(String(error?.message ?? error));
+/** An access refusal, not evidence of a stale reader; generic version-check advice does not establish a refusal. */
+export const refusedThisCopy = error => /\b(?:403|Forbidden|Sign in|not a bot|confirm you(?: are|'re) (?:a human|not a bot))\b/i.test(String(error?.message ?? error));
 
 const seconds = stamp => {
   const parts = String(stamp).trim().replace(',', '.').split(':').map(Number);

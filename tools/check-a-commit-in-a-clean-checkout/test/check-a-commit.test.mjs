@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkACommit, filled } from '../do-work/check-a-commit.mjs';
@@ -27,12 +27,64 @@ function project(prefix = 'check-a-commit-') {
     git(work, 'add', '-A'); git(work, 'commit', '--quiet', '-m', words.trim()); git(work, 'push', '--quiet', 'origin', 'HEAD:main');
     return git(work, 'rev-parse', 'HEAD');
   };
-  return { origin, commit, clone: join(top, 'clone'), out: join(top, 'out') };
+  return { origin, commit, work, clone: join(top, 'clone'), out: join(top, 'out') };
 }
 
 const node = script => ['node', '-e', script];
 const STEPS = 'checks/steps.json';
 const run = (p, commit, more = {}) => checkACommit({ repo: p.origin, commit, clone_folder: p.clone, out_folder: p.out, steps_file: STEPS, ...more });
+
+test('the shipped native row preserves its granted network and accepts only committed steps', () => {
+  const rows = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8'));
+  const row = rows.records.find(record => record.payload.id === 'tool:check-a-commit-in-a-clean-checkout').payload;
+  assert.equal(row.needs.network_egress, true);
+  assert.equal(row.invoke.kind, 'computer');
+  assert.deepEqual(row.invoke.capabilities, ['use-this-computer-as-you']);
+  assert.equal(Object.hasOwn(row.invoke, 'may_reach'), false, 'an empty proxy override denies the network already granted to the native checker');
+  assert.notEqual(row.invoke.public_read, true);
+  assert.ok(row.input_schema.required.includes('steps_file'));
+  assert.equal(Object.hasOwn(row.input_schema.properties, 'steps'), false);
+  assert.equal(row.input_schema.additionalProperties, false);
+});
+
+test('the committed source-proof steps read back the actual checked Git revision and platform', async () => {
+  const p = project();
+  const descriptor = 'tools/check-a-commit-in-a-clean-checkout/what-this-tool-does-and-how-to-run-it.json';
+  mkdirSync(join(p.work, 'tools/check-a-commit-in-a-clean-checkout'), { recursive: true });
+  writeFileSync(join(p.work, descriptor), readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url)));
+  const proof = JSON.parse(readFileSync(new URL('../checks/read-checked-source.json', import.meta.url), 'utf8'));
+  const commit = p.commit('source proof\n', proof.steps);
+  const got = await run(p, commit, { read_back: [{ name: 'source', path: '{out}/checked-source.json', as: 'json' }] });
+  assert.equal(got.ok, true, JSON.stringify(got));
+  const evidence = readFileSync(join(got.out, 'checked-source.json'), 'utf8');
+  assert.ok(evidence.endsWith('\n'), 'the proof writes a real final newline, not literal escape text');
+  assert.deepEqual(JSON.parse(evidence), got.read.source, 'the checked file itself is valid JSON and is what read_back returns');
+  assert.equal(got.read.source.observed_commit, commit);
+  assert.equal(got.read.source.requested_commit, commit);
+  assert.equal(got.read.source.platform, process.platform);
+  assert.equal(got.read.source.arch, process.arch);
+  assert.equal(got.read.source.committed_steps_only, true);
+  assert.equal(got.read.source.empty_network_override, false);
+});
+
+test('live: the public GitHub commit runs its committed source proof with the normal network environment', { skip: process.env.CHECKOUT_LIVE_TEST !== '1' }, async () => {
+  const commit = process.env.CHECKOUT_LIVE_COMMIT;
+  assert.match(commit ?? '', /^[0-9a-f]{40}$/, 'name the published commit carrying the source-proof steps file');
+  const top = mkdtempSync(join(tmpdir(), 'checked-public-source-'));
+  try {
+    const got = await checkACommit({
+      repo: 'https://github.com/Trillion-X/trillion-workshop.git', commit,
+      clone_folder: join(top, 'clone'), out_folder: join(top, 'out'),
+      steps_file: 'tools/check-a-commit-in-a-clean-checkout/checks/read-checked-source.json',
+      read_back: [{ name: 'source', path: '{out}/checked-source.json', as: 'json' }],
+    });
+    assert.equal(got.ok, true, JSON.stringify(got));
+    assert.equal(got.read.source.observed_commit, commit);
+    assert.equal(got.read.source.requested_commit, commit);
+    assert.equal(got.read.source.committed_steps_only, true);
+    assert.equal(got.read.source.empty_network_override, false);
+  } finally { rmSync(top, { recursive: true, force: true }); }
+});
 
 test('each step the commit lists runs in a clean checkout of exactly the commit, and what it leaves in {out} is handed back', async () => {
   const p = project();

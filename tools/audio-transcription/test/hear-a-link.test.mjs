@@ -7,7 +7,7 @@
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync, symlinkSync } from 'node:fs';
+import { existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { captionWords, hearALink, linkSettings, refusedThisCopy } from '../read-data/hear-here.mjs';
@@ -37,6 +37,26 @@ test('the recovered confinement branch calls the supplied current runner with it
   assert.deepEqual(asked, ['/granted/reader', ['--folder', '/case'], { tier: 'workspace', workspace: '/case', timeout_ms: 5000, scoped_env: { MODE: 'test' } }]);
 });
 
+test('the reader honors explicitly configured host CA trust without disabling certificate verification', async () => {
+  const declarations = linkSettings().fetchers.find(row => row.id === 'yt-dlp').environment_arguments;
+  const observed = [];
+  const run = createLinkFetcher({ execFile(command, args, options, done) { observed.push({ command, args, env: options.env }); done(null, 'ok'); }, fill: value => value });
+  const row = { check: ['reader'], info: ['reader', '--info'], environment_arguments: declarations };
+  for (const env of [{}, { SSL_CERT_FILE: '/host/ca.pem' }, { SSL_CERT_DIR: '/host/certs' }, { SSL_CERT_FILE: '' }]) {
+    await run({ ...row, env }, 'info', {}, 5);
+  }
+  assert.deepEqual(observed.map(call => call.args), [['--info'], ['--compat-options', 'no-certifi', '--info'], ['--compat-options', 'no-certifi', '--info'], ['--info']]);
+  assert.deepEqual(observed[1].env, { SSL_CERT_FILE: '/host/ca.pem' });
+  assert.ok(observed.every(call => !call.args.includes('--no-check-certificates')));
+});
+
+test('certificate failures retain their cause instead of matching the generic yt-dlp update advice as a refusal', () => {
+  assert.equal(refusedThisCopy(new Error('[SSL: CERTIFICATE_VERIFY_FAILED] self-signed certificate; Confirm you are on the latest version using yt-dlp -U')), false);
+  for (const message of ['HTTP Error 403: Forbidden', 'Sign in to confirm you are not a bot', 'Confirm you are a human']) {
+    assert.equal(refusedThisCopy(new Error(message)), true);
+  }
+});
+
 const VTT = `WEBVTT
 Kind: captions
 
@@ -53,9 +73,9 @@ general &amp; friends
 const fetcherRow = ({ withCaptions = false, soundError = null, infoError = null, title = 'A talk' } = {}) => {
   const run = code => [process.execPath, '-e', code];
   return {
-    id: 'node-reader', label: 'a link reader', check: [process.execPath], program: process.execPath, update_hint: 'update it',
+    id: 'node-reader', label: 'a link reader', check: [process.execPath], program: process.execPath, update_hint: 'Inspect the selected reader and its checked pin.',
     info: run(infoError ? `process.stderr.write(${JSON.stringify(infoError)}); process.exit(1)` : `console.log(JSON.stringify({ title: ${JSON.stringify(title)}, duration: 61 }))`),
-    captions: [...run(withCaptions ? `require("fs").writeFileSync(process.argv[1] + "/captions.en.vtt", ${JSON.stringify(VTT)})` : 'process.exit(1)'), '{folder}'],
+    captions: [...run(withCaptions ? `require("fs").writeFileSync(process.argv[1] + "/captions.en.vtt", ${JSON.stringify(VTT)})` : 'process.exit(0)'), '{folder}'],
     sound: [...run(soundError ? `process.stderr.write(${JSON.stringify(soundError)}); process.exit(1)` : 'require("fs").writeFileSync(process.argv[1] + "/sound.opus", "bytes")'), '{folder}'],
   };
 };
@@ -111,15 +131,58 @@ test('a page with captions answers its captions without fetching the sound', asy
 });
 
 test('a page with no captions is heard on the computer, and the answer holds its words and keeps nothing', async () => {
+  let temporarySound;
   const answer = await linkTools.hear({ url: 'https://video.example/watch' }, {}, {
     fetchers: [fetcherRow()],
-    hear: async file => { assert.match(file, /sound\.opus$/); return { text: 'spoken words', segments: [{ start: 0, end: 1, text: 'spoken words' }], language: 'en', heard_whole: true, produced_by: 'ears on this computer' }; },
+    hear: async file => { temporarySound = file; assert.match(file, /sound\.opus$/); assert.equal(readFileSync(file, 'utf8'), 'bytes'); return { text: 'spoken words', segments: [{ start: 0, end: 1, text: 'spoken words' }], language: 'en', heard_whole: true, produced_by: 'ears on this computer' }; },
   });
   assert.equal(answer.source, 'heard');
   assert.equal(answer.text, 'spoken words');
   assert.equal(answer.produced_by, 'ears on this computer');
   assert.equal(answer.title, 'A talk');
   assert.equal('file' in answer || 'kept_error' in answer, false);
+  assert.equal(existsSync(temporarySound), false, 'the downloaded source has been removed before the result reaches the caller');
+  assert.equal(existsSync(dirname(temporarySound)), false, 'the whole run folder, including intermediates, has been removed');
+});
+
+test('a failed transcription removes only its temporary downloads and leaves an original recording intact', async () => {
+  const originals = tempFolder(join(tmpdir(), 'original-recordings-'));
+  const original = join(originals, 'original.mp4');
+  writeFileSync(original, 'the person owns this recording');
+  let sound;
+  await assert.rejects(linkTools.hear({ url: 'https://video.example/watch' }, {}, {
+    fetchers: [fetcherRow()],
+    hear: async file => {
+      sound = file;
+      writeFileSync(join(dirname(file), 'intermediate.wav'), 'temporary normalized audio');
+      throw new Error('The transcription process failed.');
+    },
+  }), /transcription process failed/);
+  assert.equal(existsSync(dirname(sound)), false);
+  assert.equal(readFileSync(original, 'utf8'), 'the person owns this recording');
+});
+
+test('a failed media download removes the partial video and its whole run folder', async () => {
+  const observation = join(tempFolder(join(tmpdir(), 'download-observation-')), 'folder.txt');
+  const row = fetcherRow();
+  const source = `const fs = require('fs'); const folder = process.argv[1]; fs.writeFileSync(${JSON.stringify(observation)}, folder); fs.writeFileSync(folder + '/sound.mp4.part', 'partial media'); process.stderr.write('download interrupted'); process.exit(1);`;
+  row.sound = [process.execPath, '-e', source, '{folder}'];
+  await assert.rejects(linkTools.hear({ url: 'https://video.example/watch' }, {}, {
+    fetchers: [row], hear: async () => assert.fail('A partial download must not be transcribed'),
+  }), /download interrupted/);
+  assert.equal(existsSync(readFileSync(observation, 'utf8')), false);
+});
+
+test('the declared link reader ignores user configs and caches, reads captions without media, and removes extracted video', () => {
+  const row = linkSettings().fetchers.find(row => row.id === 'yt-dlp');
+  for (const part of ['info', 'captions', 'sound']) {
+    assert.ok(row[part].includes('--ignore-config'));
+    assert.ok(row[part].includes('--no-cache-dir'));
+  }
+  assert.ok(row.info.includes('--skip-download'));
+  assert.ok(row.captions.includes('--skip-download'));
+  assert.ok(row.sound.includes('--no-keep-video'));
+  assert.ok(row.sound.includes('-x'));
 });
 
 test('no words never comes back empty: each road says why', async () => {
@@ -127,12 +190,12 @@ test('no words never comes back empty: each road says why', async () => {
   await assert.rejects(linkTools.hear({ url }, {}, { fetchers: [] }), /no program that reads video links/);
   await assert.rejects(linkTools.hear({ url }, {}, { fetchers: [fetcherRow()] }), /no captions, and no Whisper model was given/);
   await assert.rejects(linkTools.hear({ url }, {}, { fetchers: [fetcherRow()], hear: async () => ({ text: '  ', segments: [] }) }), /nobody speaks in it/);
-  await assert.rejects(linkTools.hear({ url }, {}, { fetchers: [fetcherRow({ soundError: 'ERROR: HTTP Error 403: Forbidden' })], hear: async () => ({}) }), /refused this computer's copy of a link reader; updating it often fixes this \(update it\)/);
+  await assert.rejects(linkTools.hear({ url }, {}, { fetchers: [fetcherRow({ soundError: 'ERROR: HTTP Error 403: Forbidden' })], hear: async () => ({}) }), /The request was refused\. Inspect the selected reader and its checked pin\./);
   await assert.rejects(linkTools.hear({ url }, {}, { fetchers: [fetcherRow({ infoError: 'ERROR: Unsupported URL' })] }), /Could not read https:\/\/video.example\/watch on this computer: Unsupported URL/);
   await assert.rejects(linkTools.hear({ url: 'not a link' }, {}, { fetchers: [fetcherRow()] }), /Send the link/);
 });
 
-test('tool:hear-a-link answers the words with no door and declares no records or files write right', async () => {
+test('the native link-reader fallback answers words with no records or files write right', async () => {
   const { hearALink } = await import('../read-data/hear-here.mjs');
   const answer = await hearALink({ url: 'https://video.example/watch' }, {}, {
     fetchers: [fetcherRow()],
@@ -141,7 +204,7 @@ test('tool:hear-a-link answers the words with no door and declares no records or
   assert.equal(answer.text, 'spoken words');
   assert.equal(answer.source, 'heard');
   const rows = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')).records;
-  const row = rows.map(r => r.payload).find(p => p.id === 'tool:hear-a-link');
+  const row = rows.map(r => r.payload).find(p => p.id === 'tool:hear-a-link-with-a-link-reader');
   assert.equal(row.invoke.records, undefined);
   assert.equal('keep_sound' in row.input_schema.properties, false);
 });

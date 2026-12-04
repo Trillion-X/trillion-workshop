@@ -291,16 +291,35 @@
               "warm": "python-script",
               "fetch": {
                 "macos-aarch64": {
-                  "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+                  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
+                  "version": "3.12.16",
+                  "blake3": "f2a7071462ed27b59d27daec8df408411adb3bae3195feb1791d3b39e982b286",
+                  "executable": "bin/python3.12",
+                  "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
                 },
                 "macos-x86_64": {
-                  "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+                  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-apple-darwin-install_only.tar.gz",
+                  "version": "3.12.16",
+                  "blake3": "ca29c21d084a43a46005d91354927bf2b5618fc82f53ab5435b3f88eb801fc06",
+                  "bytes": 25078514,
+                  "executable": "bin/python3.12",
+                  "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
                 },
                 "linux-x86_64": {
-                  "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+                  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz",
+                  "version": "3.12.16",
+                  "blake3": "3e1c73bcd22f93f0ba3b0f54d176cc1a44998e82800576df0fc6b01da99d674d",
+                  "bytes": 68163679,
+                  "executable": "bin/python3.12",
+                  "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
                 },
                 "linux-aarch64": {
-                  "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+                  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-unknown-linux-gnu-install_only.tar.gz",
+                  "version": "3.12.16",
+                  "blake3": "e8f6368ea9b4c50353d9338d7963e39ae78cc298803ca556fa548c615b3f4bae",
+                  "bytes": 53264815,
+                  "executable": "bin/python3.12",
+                  "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
                 }
               },
               "search": "python3",
@@ -692,16 +711,35 @@
               "warm": "python-script",
               "fetch": {
                 "macos-aarch64": {
-                  "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+                  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
+                  "version": "3.12.16",
+                  "blake3": "f2a7071462ed27b59d27daec8df408411adb3bae3195feb1791d3b39e982b286",
+                  "executable": "bin/python3.12",
+                  "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
                 },
                 "macos-x86_64": {
-                  "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+                  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-apple-darwin-install_only.tar.gz",
+                  "version": "3.12.16",
+                  "blake3": "ca29c21d084a43a46005d91354927bf2b5618fc82f53ab5435b3f88eb801fc06",
+                  "bytes": 25078514,
+                  "executable": "bin/python3.12",
+                  "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
                 },
                 "linux-x86_64": {
-                  "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+                  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz",
+                  "version": "3.12.16",
+                  "blake3": "3e1c73bcd22f93f0ba3b0f54d176cc1a44998e82800576df0fc6b01da99d674d",
+                  "bytes": 68163679,
+                  "executable": "bin/python3.12",
+                  "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
                 },
                 "linux-aarch64": {
-                  "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+                  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-unknown-linux-gnu-install_only.tar.gz",
+                  "version": "3.12.16",
+                  "blake3": "e8f6368ea9b4c50353d9338d7963e39ae78cc298803ca556fa548c615b3f4bae",
+                  "bytes": 53264815,
+                  "executable": "bin/python3.12",
+                  "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
                 }
               },
               "search": "python3",

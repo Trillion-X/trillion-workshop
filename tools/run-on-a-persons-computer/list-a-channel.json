@@ -1,7 +1,7 @@
 {
   "_what": "How computer/list-a-channel.mjs (tool:list-every-video-on-a-channel) lists every video a channel, a channel's tab or a playlist holds, on the person's computer. `fetchers` are the link readers that have a `list` command, tried in order as tool:hear-a-link tries them (tools/audio-transcription/read-data/hear-here.mjs runs each one); what a page's list needs beyond one read (the other lists that hold the same videos, how many the page states it has, which videos are shorts or live) is `rules`. Both were the hear-fetcher and video-list-rule rows of Trillion-X/trillion records/ (moved-from.json). `most_minutes` is the longest one list may take to read. Every word the AI reads is under `words`; a link that lists nothing is always answered with why.",
   "most_minutes": 10,
-  "fetchers_what": "The programs that read a link to a video or a recording on a person's Mac (kind hear-fetcher), tried in order by computer/hear-a-link.mjs and computer/list-a-channel.mjs: the first whose `check` answers here (its program found in `search_path`, then PATH) is used. Each payload has `info` (prints the page's facts as JSON), `captions` (writes the captions the page offers, in `languages`, into {folder}), `sound` (writes the sound alone into {folder}) and `list` (prints, as JSON, every video a channel, a channel's tab or a playlist lists, each without being read, for computer/list-a-channel.mjs); every value in braces is filled when it runs ({url}, {folder}, {languages}, {node}), and `update_hint` is what is told when a page refuses an old copy. The rest of how a link is heard (languages, kept sound, time, words) stays in computer/hear-a-link.json. A new reader is a new row.",
+  "fetchers_what": "The programs that read a link to a video or a recording on a person's Mac (kind hear-fetcher), tried in order by computer/hear-a-link.mjs and computer/list-a-channel.mjs: the first whose `check` answers here (its program found in `search_path`, then PATH) is used. Each payload has `info` (prints the page's facts as JSON), `captions` (writes the captions the page offers, in `languages`, into {folder}), `sound` (writes the sound alone into {folder}) and `list` (prints, as JSON, every video a channel, a channel's tab or a playlist lists, each without being read, for computer/list-a-channel.mjs); every value in braces is filled when it runs ({url}, {folder}, {languages}, {node}), and `update_hint` gives the owning reader's recovery guidance after an access refusal; a refusal alone does not establish that a version change is needed. The rest of how a link is heard (languages, kept sound, time, words) stays in computer/hear-a-link.json. A new reader is a new row.",
   "fetchers": [
     {
       "id": "yt-dlp",
@@ -18,6 +18,19 @@
       "check": [
         "yt-dlp",
         "--version"
+      ],
+      "environment_arguments": [
+        {
+          "_why": "The bundled certifi store ignores an explicitly configured host CA. This yt-dlp compatibility mode uses the system trust paths when the host declares them; certificate verification remains enabled.",
+          "when_any": [
+            "SSL_CERT_FILE",
+            "SSL_CERT_DIR"
+          ],
+          "arguments": [
+            "--compat-options",
+            "no-certifi"
+          ]
+        }
       ],
       "info": [
         "yt-dlp",
@@ -74,7 +87,7 @@
         "{folder}/sound.%(ext)s",
         "{url}"
       ],
-      "update_hint": "python3 -m pip install -U yt-dlp"
+      "update_hint": "Inspect the refusal and the actual selected reader. If a runtime-pinned reader needs an update, verify the replacement in pinned-files.json and install the updated source through its owner."
     }
   ],
   "rules_what": "What a page's list of videos needs beyond reading it once, for computer/list-a-channel.mjs (tool:list-every-video-on-a-channel), kind video-list-rule. Every row whose `when` tests all hold for the link asked for applies, in order (a row with no `when` applies to every link). `read_also` lists the other lists that hold the same page's videos: `from` names a field of what the link answered and the pattern its value must match, and `url` is filled with the pattern's groups ({1}, {2}) and the answer's own fields; `stated_count` names the field of that list's answer that says how many videos the page itself states it has. `kinds` decide each video's kind (video, short, live): the first whose `when` tests all hold for the video wins, where a video's fields are its own plus `list_url`, the address of the list it came in. `skip` leaves out an entry that is a list rather than a video. A test is { field, matches } with a regular expression. A new site, or a new way a site splits its videos, is a new row.",
@@ -172,7 +185,7 @@
     "needs_url": "Send the link to a channel, a channel's tab or a playlist as url.",
     "no_fetcher": "This computer has no program that lists the videos at a link (such as yt-dlp), so {url} could not be listed.",
     "list_failed": "Could not list {url} on this computer: {error}",
-    "stale_fetcher": "Could not list {url} on this computer: {error}. The page refused this computer's copy of {fetcher}; updating it often fixes this ({hint}).",
+    "refused_fetcher": "Could not list {url} on this computer: {error}. The request was refused. {hint}",
     "no_entries": "{url} was read on this computer, but it lists no videos."
   }
 }
