@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Button } from '../../../../ui/show/button/Button';
-import { LANDING_SOLID_HIGHLIGHT_COLOR } from '../../../../ui/show/marketing-page/MarketingPagePrimitives';
+import { Emphasis } from '../../../../ui/show/marketing-page/MarketingPagePrimitives';
 import styles from '../../../../screen-look/show/adaptive-program-landing/ComparisonLibrarySection.module.css';
 import { useProgramLandingData } from './ProgramLandingData';
 import { ProgramComparisonShowcase } from './ProgramComparisonShowcase';
@@ -29,7 +29,7 @@ export function ComparisonLibrarySection({ showComparison = true }: { showCompar
 
       <div className={styles.libraryBlock}>
         <div className={styles.libraryIntro}>
-          <h3>{copy.intro.map((segment: { text: string; highlighted?: boolean }, index: number) => segment.highlighted ? <span key={index} style={{ color: LANDING_SOLID_HIGHLIGHT_COLOR }}>{segment.text}</span> : <React.Fragment key={index}>{segment.text}</React.Fragment>)}</h3>
+          <h3>{copy.intro.map((segment: { text: string; highlighted?: boolean }, index: number) => segment.highlighted ? <Emphasis key={index}>{segment.text}</Emphasis> : <React.Fragment key={index}>{segment.text}</React.Fragment>)}</h3>
         </div>
 
         <div aria-label={copy.selectorAriaLabel} className={styles.librarySelector} role="group">

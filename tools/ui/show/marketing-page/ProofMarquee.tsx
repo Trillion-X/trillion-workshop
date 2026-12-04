@@ -22,6 +22,7 @@
 
 import React from 'react';
 import { MarqueeRail } from '../marquee-rail';
+import { Words } from './MarketingPagePrimitives.tsx';
 
 export type ProofQuoteItem = {
   readonly attribution?: string;
@@ -53,7 +54,7 @@ export type ProofMarqueeClassNames = {
 function QuoteCard({ classNames, item }: { classNames: ProofMarqueeClassNames; item: ProofQuoteItem }) {
   return (
     <figure className={classNames.quoteCard} data-proof-kind="quote">
-      <blockquote className={classNames.quoteText}>{item.text}</blockquote>
+      <blockquote className={classNames.quoteText}><Words text={item.text} /></blockquote>
       {item.attribution ? <figcaption className={classNames.attribution}>{item.attribution}</figcaption> : null}
     </figure>
   );

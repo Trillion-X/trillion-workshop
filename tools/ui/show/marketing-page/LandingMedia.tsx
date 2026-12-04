@@ -33,6 +33,8 @@ export type LandingMediaItem = {
   readonly alt: string;
   readonly id: string;
   readonly kind?: 'image' | 'video';
+  /** A video's still, shown until it plays (and where it never plays). */
+  readonly poster?: string;
   readonly src: string;
 };
 
@@ -67,6 +69,7 @@ export function LandingMediaCard({
           loop
           muted
           playsInline
+          poster={item.poster}
           preload="auto"
           src={item.src}
         />

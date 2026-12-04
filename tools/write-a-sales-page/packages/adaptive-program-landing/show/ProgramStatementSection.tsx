@@ -13,12 +13,9 @@ import { GuidedMediaSection } from './GuidedMediaSection';
 import { StrategySequenceSection } from './StrategySequenceSection';
 import { AdaptivePriorityVisual, ComposureReadoutVisual, ObservedDialogueVisual } from './ProgramSystemVisuals';
 import { ComparisonLibrarySection } from './ComparisonLibrarySection';
-import {
-  PROGRAM_BRIDGE_SOLID_HIGHLIGHT_COLOR,
-  PROGRAM_HERO_ENGRAVED_HEADING_STYLE,
-} from './programHeroTypography';
+import { PROGRAM_HERO_ENGRAVED_HEADING_STYLE } from './programHeroTypography';
 import { highlightInkColor } from '../../../../ui/show/marketing-page/MarketingPagePrimitives';
-import { LANDING_SOLID_HIGHLIGHT_COLOR } from '../../../../ui/show/marketing-page/MarketingPagePrimitives';
+import { Emphasis } from '../../../../ui/show/marketing-page/MarketingPagePrimitives';
 import type { ProgramCopySegment, ProgramSectionCopy } from '../read-data/program-landing-data';
 import styles from '../../../../screen-look/show/adaptive-program-landing/ProgramStatementSection.module.css';
 
@@ -29,7 +26,7 @@ function renderGetLine(getLine: string | readonly ProgramCopySegment[]) {
   if (typeof getLine === 'string') return getLine;
   return getLine.map((seg, i) => {
     if (seg.tone) return <span key={i} style={{ color: highlightInkColor(seg.tone), fontWeight: 800 }}>{seg.text}</span>;
-    if (seg.solid) return <span key={i} style={{ color: LANDING_SOLID_HIGHLIGHT_COLOR, fontWeight: 800 }}>{seg.text}</span>;
+    if (seg.solid) return <Emphasis key={i}>{seg.text}</Emphasis>;
     return <React.Fragment key={i}>{seg.text}</React.Fragment>;
   });
 }
@@ -57,10 +54,7 @@ export function ProgramBridgeMoment({ bridge, id }: { bridge: readonly ProgramCo
     ...(segment.tone
       ? { tone: segment.tone }
       : segment.solid
-        ? {
-            solid: true,
-            solidColor: PROGRAM_BRIDGE_SOLID_HIGHLIGHT_COLOR,
-          }
+        ? { solid: true }
         : {}),
   }));
 

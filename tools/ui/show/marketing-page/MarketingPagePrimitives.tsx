@@ -7,7 +7,55 @@ import { ScrollViewport } from '../scrollable-surface/ScrollViewport';
 // this file.
 export { Button };
 
-export const LANDING_SOLID_HIGHLIGHT_COLOR = '#008652';
+// Emphasis: the one way the words a row gives mark the words drawn with emphasis, in any text of any part (a hero's heading
+// or lead, a section heading, a card's name or lines, a button's words or note, a quote). The row writes those words between
+// asterisks, as Markdown writes emphasis: "Get more power from your forehand, *effortlessly.*"; a literal asterisk is \*.
+// How emphasis looks is the site's look rows (CSS variables), never a part: --emphasis-ink (the look's --accent-primary when
+// absent), --emphasis-face, --emphasis-style, --emphasis-weight, --emphasis-size, --emphasis-wrap, --emphasis-overhang,
+// --emphasis-room and --emphasis-stroke (block: a pen stroke under the words that draws itself once; none, the default).
+export type WordsPart = { text: string; solid?: true };
+
+/** A row's words split into plain parts and the parts its asterisks mark; a lone or empty pair of asterisks stays plain. */
+export function emphasisOf(text: string): WordsPart[] {
+  const parts: WordsPart[] = [];
+  let plain = '';
+  for (let at = 0; at < text.length; at += 1) {
+    if (text[at] === '\\' && text[at + 1] === '*') { plain += '*'; at += 1; continue; }
+    if (text[at] === '*') {
+      const end = text.indexOf('*', at + 1);
+      if (end > at + 1) {
+        if (plain) parts.push({ text: plain });
+        plain = '';
+        parts.push({ text: text.slice(at + 1, end), solid: true });
+        at = end;
+        continue;
+      }
+    }
+    plain += text[at];
+  }
+  if (plain) parts.push({ text: plain });
+  return parts;
+}
+
+/** The words a row marks, drawn as the look says (.bitfield-emphasis in MARKETING_PAGE_LAYOUT_CSS). The stroke is a picture
+ *  only (aria-hidden), shown when the look's --emphasis-stroke is block. */
+export function Emphasis({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="bitfield-emphasis" data-emphasis="">
+      {children}
+      <svg aria-hidden="true" className="bitfield-emphasis__stroke" focusable="false" preserveAspectRatio="none" viewBox="0 0 220 18">
+        <path d="M4 12.6C40 8.4 82 5.4 122 4.5c31-.7 62 0 94 2.9" pathLength={1} />
+        <path d="M30 15.4c46-3.5 94-4.9 150-3.6" pathLength={1} />
+      </svg>
+    </span>
+  );
+}
+
+/** Any words a row gives, with the words it marks drawn as Emphasis. */
+export function Words({ text }: { text: string }) {
+  return <>{emphasisOf(text).map((part, index) => part.solid ? <Emphasis key={index}>{part.text}</Emphasis> : <React.Fragment key={index}>{part.text}</React.Fragment>)}</>;
+}
+
 export const LANDING_PRICING_SECTION_ID = 'pricing';
 export const LANDING_FILM_GRAIN_TEXTURE = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='280' viewBox='0 0 280 280'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.62' numOctaves='2' seed='2' stitchTiles='stitch' result='noise'/%3E%3CfeColorMatrix in='noise' type='saturate' values='0' result='mono'/%3E%3CfeComponentTransfer in='mono' result='contrast'%3E%3CfeFuncR type='linear' slope='3'/%3E%3CfeFuncG type='linear' slope='3'/%3E%3CfeFuncB type='linear' slope='3'/%3E%3C/feComponentTransfer%3E%3CfeColorMatrix in='contrast' type='matrix' values='1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 16 -8'/%3E%3C/filter%3E%3Crect width='280' height='280' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E")`;
 export const LANDING_LAYER_Z_INDEX = { pageTexture: 100 } as const;
@@ -59,6 +107,24 @@ export const MARKETING_PAGE_LAYOUT_CSS = `
   .bitfield-cta-block__note { color: rgba(15,23,42,.6); font-size: .95rem; font-weight: 600; margin: 0; }
   @media (max-width: 640px) {
     .bitfield-cta-block > [data-button-face] { width: min(100%, 420px); }
+  }
+  /* A hero's scene (Hero's media): one living subject across the page's column under the action, wide on a screen and
+     tall on a phone, the subject kept in the middle of the crop. */
+  .bitfield-hero-scene { aspect-ratio: 21 / 9; background: var(--ground-accent, currentColor); border-radius: var(--radius-card, 14px); overflow: hidden; width: 100%; }
+  .bitfield-hero-scene__media { display: block; height: 100%; object-fit: cover; object-position: 52% 50%; width: 100%; }
+  @media (max-width: 640px) {
+    .bitfield-hero-scene { aspect-ratio: 4 / 5; }
+  }
+  /* Emphasis (Emphasis, Words): the words a row marks with asterisks, drawn as the site's look rows say. With no row they
+     are the accent's ink in the surrounding face. --emphasis-stroke: block adds a pen stroke under them that draws itself once,
+     left to right; with reduced motion it is simply there. */
+  .bitfield-emphasis { color: var(--emphasis-ink, var(--accent-primary, currentColor)); display: inline-block; font-family: var(--emphasis-face, inherit); font-size: var(--emphasis-size, 1em); font-style: var(--emphasis-style, inherit); font-weight: var(--emphasis-weight, inherit); padding: 0 var(--emphasis-overhang, 0) var(--emphasis-room, 0) 0; position: relative; white-space: var(--emphasis-wrap, normal); }
+  .bitfield-emphasis__stroke { bottom: -.2em; color: inherit; display: var(--emphasis-stroke, none); height: .36em; left: -.02em; overflow: visible; position: absolute; width: calc(100% + .04em); }
+  .bitfield-emphasis__stroke path { animation: bitfield-emphasis-stroke .95s cubic-bezier(.65,0,.35,1) .4s both; fill: none; stroke: currentColor; stroke-dasharray: 1; stroke-dashoffset: 1; stroke-linecap: round; stroke-width: 3; }
+  .bitfield-emphasis__stroke path + path { animation-delay: 1.15s; animation-duration: .55s; opacity: .6; stroke-width: 2.2; }
+  @keyframes bitfield-emphasis-stroke { to { stroke-dashoffset: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .bitfield-emphasis__stroke path { animation: none; stroke-dashoffset: 0; }
   }
   .bitfield-site-header-menu-link {
     color: #0f172a !important;
@@ -172,8 +238,8 @@ export function Text({ as: Tag = 'p', children, className = '', color, style, ..
 export function CtaBlock({ href, id, label, note }: { href: string; id?: string; label: string; note?: string }) {
   return (
     <Container layout="vertical" alignItems="center" width="full" className="bitfield-cta-block py-[var(--cta-block-space,0px)]" data-cta-block={id ?? 'cta'} data-testid="landing-cta-block" id={id}>
-      <Button data-testid="landing-cta-button" href={href} size="cta" radius="cta" variant="primary" emphasis="cta" arrow>{label}</Button>
-      {note ? <Text className="bitfield-cta-block__note">{note}</Text> : null}
+      <Button data-testid="landing-cta-button" href={href} size="cta" radius="cta" variant="primary" emphasis="cta" arrow><Words text={label} /></Button>
+      {note ? <Text className="bitfield-cta-block__note"><Words text={note} /></Text> : null}
     </Container>
   );
 }
@@ -188,11 +254,11 @@ const HIGHLIGHT_INK: Record<StatementTone, string> = { blue: '#005cff', green: '
 export function highlightInkColor(tone: StatementTone) { return HIGHLIGHT_INK[tone]; }
 export function StatementHighlight({ children, tone = 'green' }: { children: React.ReactNode; tone?: StatementTone }) { return <span style={{ color: HIGHLIGHT_INK[tone], filter: ENGRAVED_HEADING_FILTER }}>{children}</span>; }
 
-export function StatementText({ align = 'left', className = '', lines, size = 'section', solidColor = LANDING_SOLID_HIGHLIGHT_COLOR, style }: any) {
+export function StatementText({ align = 'left', className = '', lines, size = 'section', style }: any) {
   // `page` is a page's own headings (the hero, a section's heading): the size, tightness and family the program's pages always had.
   const page = size === 'page';
   const fontSize = page ? 'clamp(2.1rem,5vw,4rem)' : size === 'footer' ? 'clamp(2rem,5vw,4.4rem)' : 'clamp(2.35rem,6vw,5.65rem)';
-  return <div className={className} style={{ color: '#0f172a', fontFamily: page ? 'inherit' : 'var(--font-display, Georgia, serif)', fontSize, fontWeight: 700, letterSpacing: page ? '-.02em' : '-.045em', lineHeight: page ? 1.05 : .98, textAlign: align, textWrap: 'var(--statement-text-wrap, balance)', ...style }}>{lines.map((line: any[], lineIndex: number) => <div key={lineIndex}>{line.map((segment: any, index: number) => segment.solid ? <span key={index} style={{ color: solidColor }}>{segment.text}</span> : segment.tone ? <StatementHighlight key={index} tone={segment.tone}>{segment.text}</StatementHighlight> : <React.Fragment key={index}>{segment.text}</React.Fragment>)}</div>)}</div>;
+  return <div className={className} style={{ color: '#0f172a', fontFamily: page ? 'inherit' : 'var(--font-display, Georgia, serif)', fontSize, fontWeight: 700, letterSpacing: page ? '-.02em' : '-.045em', lineHeight: page ? 1.05 : .98, textAlign: align, textWrap: 'var(--statement-text-wrap, balance)', ...style }}>{lines.map((line: any[], lineIndex: number) => <div key={lineIndex}>{line.map((segment: any, index: number) => segment.solid ? <Emphasis key={index}>{segment.text}</Emphasis> : segment.tone ? <StatementHighlight key={index} tone={segment.tone}>{segment.text}</StatementHighlight> : <React.Fragment key={index}>{segment.text}</React.Fragment>)}</div>)}</div>;
 }
 
 export function SectionDivider() { return <div aria-hidden="true" style={{ background: 'linear-gradient(90deg,transparent,rgba(15,23,42,.16),transparent)', height: 1, margin: '0 auto', maxWidth: 1120 }} />; }

@@ -44,7 +44,7 @@ import { Container } from '../container/index.ts';
 import { Form } from '../form/Form.tsx';
 import { SegmentedControl } from '../segmented-control/SegmentedControl.tsx';
 import { stampAttempt, withAttemptFields, type PricingAttempt } from './attempt.ts';
-import { ShowcaseStrip, Text } from '../marketing-page/MarketingPagePrimitives.tsx';
+import { ShowcaseStrip, Text, Words } from '../marketing-page/MarketingPagePrimitives.tsx';
 import { CARD_BADGE, CARD_CADENCE, CARD_CADENCE_COMPACT, CARD_FEATURE, CARD_FEATURE_COMPACT, CARD_FIELD_BOX, CARD_FIELD_TEXT, CARD_HEAD, CARD_LINE, CARD_NAME, CARD_NAME_COMPACT, CARD_NOTE, CARD_NOTE_COMPACT, CARD_PRICE, CARD_PRICE_COMPACT, CARD_SAVING, cardSurface, centsOf } from './card-type.ts';
 
 export type PricingFeature = {
@@ -167,7 +167,7 @@ export function View(props: PricingCardProps) {
   const body = (
     <>
       <Text as="div" className={CARD_HEAD}>
-        <Text as="h3" style={compact ? CARD_NAME_COMPACT : CARD_NAME}>{name}</Text>
+        <Text as="h3" style={compact ? CARD_NAME_COMPACT : CARD_NAME}><Words text={name} /></Text>
         {plans && plan ? (
           <SegmentedControl ariaLabel={plans.label} value={plan.id} onValueChange={choosePlan} className="justify-self-start" items={plans.options.map(option => ({ id: option.id, label: option.label }))} />
         ) : null}
@@ -179,7 +179,7 @@ export function View(props: PricingCardProps) {
         ) : null}
         {saving ? <Text as="p" style={CARD_SAVING} data-pricing-saving>{saving}</Text> : null}
       </Text>
-      {note ? <Text as="p" style={compact ? CARD_NOTE_COMPACT : CARD_NOTE}>{note}</Text> : null}
+      {note ? <Text as="p" style={compact ? CARD_NOTE_COMPACT : CARD_NOTE}><Words text={note} /></Text> : null}
       {amounts ?? null}
       <Text as="div" className="grid gap-3" data-pricing-buy>
         {more ? (
@@ -220,14 +220,14 @@ export function View(props: PricingCardProps) {
         <Text as="ul" className="m-0 grid list-none gap-0 p-0" aria-label={`${name} includes`}>
           {features.map(feature => (
             <Text as="li" key={feature.id} className="grid gap-[14px] border-t border-[rgba(15,23,42,.09)] py-[18px] first:border-t-0 first:pt-1" data-feature={feature.id}>
-              <Text as="p" style={compact ? CARD_FEATURE_COMPACT : CARD_FEATURE} className="flex items-start gap-3"><Text as="span" aria-hidden="true" className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[#0f172a] text-white"><Check size={14} strokeWidth={3} /></Text>{feature.label}</Text>
+              <Text as="p" style={compact ? CARD_FEATURE_COMPACT : CARD_FEATURE} className="flex items-start gap-3"><Text as="span" aria-hidden="true" className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[#0f172a] text-white"><Check size={14} strokeWidth={3} /></Text><Words text={feature.label} /></Text>
               {feature.showcase?.length ? <ShowcaseStrip ariaLabel={`${feature.label} showcase`} items={feature.showcase} /> : null}
             </Text>
           ))}
         </Text>
       )}
       {repeatCta ? <Cta cta={cta} onCheckout={onCheckout} pending={pending || blocked} posts={posts} /> : null}
-      {footnote ? <Text as="p" variant="caption" color="muted">{footnote}</Text> : null}
+      {footnote ? <Text as="p" variant="caption" color="muted"><Words text={footnote} /></Text> : null}
     </>
   );
   return (

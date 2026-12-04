@@ -19,5 +19,3 @@ export const PROGRAM_HERO_ENGRAVED_HEADING_STYLE = {
   filter: ENGRAVED_HEADING_FILTER,
 } as const satisfies CSSProperties;
 
-/** Red ink is reserved for full-viewport bridge emphasis on the paper canvas. */
-export const PROGRAM_BRIDGE_SOLID_HIGHLIGHT_COLOR = 'var(--bf-red)';

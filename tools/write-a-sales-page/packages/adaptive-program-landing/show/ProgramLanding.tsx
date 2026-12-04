@@ -6,13 +6,12 @@
 import React from 'react';
 import { PageShell, SectionShell, TextColumn } from '../../../../ui/show/marketing-page/MarketingPagePrimitives';
 import { Container } from '../../../../ui/show/marketing-page/MarketingPagePrimitives';
-import { StatementText, StatementHighlight } from '../../../../ui/show/marketing-page/MarketingPagePrimitives';
+import { Emphasis, StatementText, StatementHighlight } from '../../../../ui/show/marketing-page/MarketingPagePrimitives';
 import { SectionDivider } from '../../../../ui/show/marketing-page/MarketingPagePrimitives';
 import { FaqSection } from '../../../../ui/show/marketing-page/MarketingPagePrimitives';
 import { SiteHeader } from '../../../../ui/show/marketing-page/MarketingPagePrimitives';
 import { LandingMinimap } from '../../../../ui/show/marketing-page/LandingMinimap';
 import { EngravedTextDefs } from '../../../../ui/show/marketing-page/MarketingPagePrimitives';
-import { LANDING_SOLID_HIGHLIGHT_COLOR } from '../../../../ui/show/marketing-page/MarketingPagePrimitives';
 import { LANDING_FILM_GRAIN_TEXTURE, LANDING_LAYER_Z_INDEX } from '../../../../ui/show/marketing-page/MarketingPagePrimitives';
 import { ProgramBridgeMoment, ProgramStatementSection } from './ProgramStatementSection';
 import { ProgramPricingSection } from './ProgramPricingSection';
@@ -42,7 +41,7 @@ import '../../../../screen-look/show/styles/landing-canvas-material.css';
 // segment painter (the landing flow visual): `solid` paints the crisp solid
 // highlight color, `tone` the watercolor gradient. Byte-same treatment (L193).
 function renderHeroSegment(seg: { text: string; tone?: string; solid?: boolean }, i: number) {
-  if (seg.solid) return <span key={i} style={{ color: LANDING_SOLID_HIGHLIGHT_COLOR }}>{seg.text}</span>;
+  if (seg.solid) return <Emphasis key={i}>{seg.text}</Emphasis>;
   if (seg.tone) return <StatementHighlight key={i} tone={seg.tone as never}>{seg.text}</StatementHighlight>;
   return <React.Fragment key={i}>{seg.text}</React.Fragment>;
 }

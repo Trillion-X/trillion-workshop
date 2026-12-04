@@ -1,4 +1,6 @@
 .bridgeMoment {
+  /* Red ink is reserved for the full-viewport bridge's emphasis on the paper canvas (the shared Emphasis reads it). */
+  --emphasis-ink: var(--bf-red);
   align-items: center;
   box-sizing: border-box;
   display: grid;

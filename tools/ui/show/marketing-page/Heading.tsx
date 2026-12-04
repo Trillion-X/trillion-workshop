@@ -1,8 +1,8 @@
 // tools/ui/show/marketing-page/Heading.tsx
 //
 // PURPOSE
-//   A heading of a marketing page as the program's pages draw it: a page's heading size, with the words `highlight` names drawn
-//   solid (nothing when `highlight` is left out: no word is drawn solid by its place). The page's one
+//   A heading of a marketing page as the program's pages draw it: a page's heading size, with the words its row marks
+//   (*like this*) drawn as the one shared Emphasis (no word is emphasised by its place). The page's one
 //   h1 is the Hero's; a section's heading is this part as an h2. A page row names it as `ui/show/marketing-page/Heading.tsx#Heading`.
 //
 // NON-NEGOTIABLE INVARIANTS
@@ -12,20 +12,16 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import React from 'react';
-import { SectionShell, StatementText, Text } from './MarketingPagePrimitives.tsx';
+import { emphasisOf, SectionShell, StatementText, Text } from './MarketingPagePrimitives.tsx';
 
-/** The heading split into plain and solid parts: the last occurrence of `highlight` is solid; with none named (or found) the whole heading is plain. */
-export function statementLinesOf(heading: string, highlight?: string) {
-  const found = highlight ? heading.lastIndexOf(highlight) : -1;
-  if (found < 0) return [[{ text: heading }]];
-  const at = found;
-  const end = found + (highlight as string).length;
-  return [[{ text: heading.slice(0, at) }, { text: heading.slice(at, end), solid: true }, { text: heading.slice(end) }].filter(part => part.text !== '')];
+/** A heading's one line: its words, with the words the row marks (*like this*) drawn as Emphasis. */
+export function statementLinesOf(heading: string) {
+  return [emphasisOf(heading)];
 }
 
 export type HeadingProps = {
+  /** The heading's words; words between asterisks are drawn with emphasis. */
   text: string;
-  highlight?: string;
   as?: 'h1' | 'h2' | 'h3';
   /** Room above and below the heading, easing in with the width (53px each at 1280, 28px on a phone). */
   spaced?: boolean;
@@ -33,8 +29,8 @@ export type HeadingProps = {
 
 const SPACED = { margin: 'clamp(1.743rem,4.15vw,3.32rem) 0' } as const;
 
-export function Heading({ text, highlight, as = 'h2', spaced = false }: HeadingProps) {
-  return <Text as={as} style={spaced ? SPACED : undefined}><StatementText align="center" size="page" lines={statementLinesOf(text, highlight)} /></Text>;
+export function Heading({ text, as = 'h2', spaced = false }: HeadingProps) {
+  return <Text as={as} style={spaced ? SPACED : undefined}><StatementText align="center" size="page" lines={statementLinesOf(text)} /></Text>;
 }
 
 export type SectionProps = {
