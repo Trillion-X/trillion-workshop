@@ -6,7 +6,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/add-a-tool-to-a-project",
-        "commit": "71c7267932314d0f8845abdc54729b6bb4ad8c1a"
+        "commit": "bb1d8243dc5597aaeebe041aefadccd000bc98fa"
       },
       "synced": true,
       "projection": {
@@ -16,10 +16,10 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/add-a-tool-to-a-project"
       },
-      "copied_at_commit": "71c7267932314d0f8845abdc54729b6bb4ad8c1a",
-      "copied_at_files_blake3": "99f485fe871ff1658bee36a87b11d274af31759ff3f33fe3983bdccafb269f5a",
+      "copied_at_commit": "bb1d8243dc5597aaeebe041aefadccd000bc98fa",
+      "copied_at_files_blake3": "0a8289671202c267aeebe5cd9910d130c66c7ba76d6a3970c14c646dce8b8891",
       "files": {
-        "README.md": "2d1cee3a5f5263de723bacd7fc04758ce9586f60fec2ba5191659ac5834a5fba",
+        "README.md": "f1659d0f227a53f5328177c75041e6521db7f330eb2c39fc15e371b952f46bfc",
         "do-work/add.ts": "5c68379ba371585d0d57d02289cd858b559c1394e2d29556703498bc72919336",
         "kits/add-a-tool-to-a-project.json": "961adef3d4fd995a384daf20d212e6fe7241fdab573ce5e1466486b7aaa5cf20",
         "moved-from.json": "74f5eb65a5ad16a968f9bf14e812fb82bce987c3a82bd8bcdcba84bf3f1de427",

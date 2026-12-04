@@ -3,7 +3,8 @@
 `tool:add-a-tool-to-a-project` copies one tool folder, and every folder it needs, into a project at the exact commit a
 pointer names, at the place the project's own layout wants it. After the copy the folder is the project's: a person or
 an AI reads and edits it like the rest of the project's code. A later sync (`tool:offer-changes-between-a-copied-tool-and-its-source`) merges
-three ways from the record this tool writes.
+three ways from the record this tool writes, and `tool:keep-tool-copies-in-step` carries a change landed in either the
+copy or its source to the other on each landing (`workflow:keep-tool-copies-in-step`).
 
 ## The folder contract
 
