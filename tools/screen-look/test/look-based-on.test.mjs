@@ -2,7 +2,7 @@
 // No look in this file is the site's or the app's; the rule is the same for any look.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { layerScreenLookTheme, resolveScreenLookPalette } from '../read-data/resolve-screen-look-palette.js';
+import { layerScreenLookTheme, resolveScreenLookPalette, resolveScreenLookSchemes } from '../read-data/resolve-screen-look-palette.js';
 
 const colour = (key, value) => ({ key, label: key, description: key, kind: 'color', value, css_variable: `--${key}` });
 const BASE = 'package::screen-look::published-record::editable-theme::base';
@@ -63,4 +63,37 @@ test('looks based on each other in a circle are refused, and a look based on its
 
 test('a look with no base resolves as before', () => {
   assert.equal(layerScreenLookTheme(LOOKS[BASE]), LOOKS[BASE]);
+});
+
+const DARK = 'package::screen-look::published-record::editable-theme::dark';
+const PAIRED = {
+  [BASE]: { id: 'base', dark_look: DARK, tokens: [colour('black-pure', '#f4f0e8'), colour('text-primary', '#191919'), colour('accent-primary', '#ff1d1d')] },
+  [DARK]: { id: 'dark', tokens: [colour('black-pure', '#000000'), colour('text-primary', '#ffffff'), colour('accent-primary', '#ff1d1d')] },
+};
+const paired = (address) => PAIRED[address] ?? null;
+
+test('a look that names its dark look resolves both palettes; a look with none has no dark', () => {
+  const { light, dark } = resolveScreenLookSchemes(PAIRED[BASE], paired);
+  assert.equal(light['--bg-primary'], '#f4f0e8');
+  assert.equal(dark['--bg-primary'], '#000000');
+  assert.equal(dark['--text-primary'], '#ffffff');
+  assert.equal(dark['--button-primary-bg'], light['--button-primary-bg'], 'the strong action is the same in both');
+  assert.equal(resolveScreenLookSchemes(LOOKS[BASE], lookup).dark, null);
+});
+
+test('a look based on a paired look wears the base\'s dark look, keeps its own light differences, and may name its own dark look', () => {
+  const child = { id: 'child', based_on: BASE, tokens: [colour('black-pure', '#f7f7f7')] };
+  const { light, dark } = resolveScreenLookSchemes(child, paired);
+  assert.equal(light['--bg-primary'], '#f7f7f7');
+  assert.equal(dark['--bg-primary'], '#000000');
+  const own = 'package::screen-look::published-record::editable-theme::own-dark';
+  const looks = { ...PAIRED, [own]: { id: 'own-dark', based_on: DARK, tokens: [colour('black-pure', '#0d0d0d')] } };
+  const named = resolveScreenLookSchemes({ ...child, dark_look: own }, (address) => looks[address] ?? null);
+  assert.equal(named.dark['--bg-primary'], '#0d0d0d');
+  assert.equal(named.dark['--text-primary'], '#ffffff');
+});
+
+test('a dark look no one can read is refused', () => {
+  assert.throws(() => resolveScreenLookSchemes({ id: 'x', dark_look: 'package::nowhere', tokens: [] }, lookup), /dark look/);
+  assert.throws(() => resolveScreenLookSchemes({ id: 'x', dark_look: 4, tokens: [] }, lookup), /dark_look must be/);
 });

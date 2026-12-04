@@ -599,14 +599,34 @@
     }
     var base = lookup(baseAddress);
     if (!base) throw new Error('The screen look is based on "' + baseAddress + '", which no look has.');
-    var tokens = tokensOf(layerScreenLookTheme(base, lookup, path.concat([baseAddress]))).slice();
+    var layeredBase = layerScreenLookTheme(base, lookup, path.concat([baseAddress]));
+    var tokens = tokensOf(layeredBase).slice();
     tokensOf(theme).forEach(function (token) {
       var at = tokens.findIndex(function (held) { return held && token && held.key === token.key; });
       if (at >= 0) tokens[at] = token; else tokens.push(token);
     });
     var layered = Object.assign({}, theme, { tokens: tokens });
     delete layered.based_on;
+    // A look with no dark look of its own wears its base's.
+    if (layered.dark_look == null && layeredBase.dark_look != null) layered.dark_look = layeredBase.dark_look;
     return layered;
+  }
+
+  // A look may name its dark counterpart, `dark_look`, by address: the same token keys with dark values, worn while the
+  // reader's own setting is dark. `{ light, dark }` is the look's palette and its dark look's palette (dark is null for a
+  // look with none). A look based on another wears the base's dark look unless it names its own. The caller decides how the
+  // two are worn (a page: the dark one under prefers-color-scheme: dark); nothing here knows a page.
+  function resolveScreenLookSchemes(theme, lookup) {
+    var layered = layerScreenLookTheme(theme, lookup);
+    var light = resolveScreenLookPalette(layered);
+    var darkAddress = layered && layered.dark_look;
+    if (darkAddress == null) return { light: light, dark: null };
+    if (typeof darkAddress !== 'string' || !darkAddress) {
+      throw new Error('A screen look\'s dark_look must be the address of another look.');
+    }
+    var darkTheme = typeof lookup === 'function' ? lookup(darkAddress) : null;
+    if (!darkTheme) throw new Error('The screen look\'s dark look "' + darkAddress + '" is not one the caller can read.');
+    return { light: light, dark: resolveScreenLookPalette(darkTheme, lookup) };
   }
 
   // The one resolver. theme.tokens (Society data) -> concrete palette map. `lookup` is only needed by a look with `based_on`.
@@ -785,6 +805,7 @@
 
 var ScreenLookPalette = {
   layerScreenLookTheme: layerScreenLookTheme,
+  resolveScreenLookSchemes: resolveScreenLookSchemes,
   resolveScreenLookPalette: resolveScreenLookPalette,
   resolveScreenLookNamedPalette: resolveScreenLookNamedPalette,
   resolveScreenLookTypography: resolveScreenLookTypography,
@@ -816,6 +837,7 @@ export {
   readableTextFor,
   resolveScreenLookNamedPalette,
   resolveScreenLookPalette,
+  resolveScreenLookSchemes,
   resolveScreenLookButton,
   resolveScreenLookRadiusRoles,
   resolveScreenLookSpacing,

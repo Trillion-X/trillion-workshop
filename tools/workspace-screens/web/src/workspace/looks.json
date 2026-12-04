@@ -1,5 +1,5 @@
 {
- "_what": "The looks this app offers (Trillion: warm paper, ink and the logo's thread red, the tokens of the service's ink-and-thread theme; Trillion Black: the same on pitch black with white, as the Trillion apps and share pages wear it; and the screen-look parts' Paper and Midnight), as DATA, and the one a new account starts with. A person who picks another look keeps it in their own records.",
+ "_what": "The looks this app offers (Trillion: warm paper, ink and the logo's thread red, the tokens of the service's ink-and-thread theme; Trillion Black: the same on pitch black with white, as the apps and share pages wear it; and the screen-look parts' Paper and Midnight), as DATA, and the one a new account starts with. A person who picks another look keeps it in their own records.",
  "start_with": "trillion",
  "themes": [
   {
@@ -13,6 +13,7 @@
     "is_public": true,
     "is_favorite": false,
     "order": 0,
+    "dark_look": "package::screen-look::published-record::editable-theme::trillion-black",
     "tokens": [
      {
       "key": "black-pure",
