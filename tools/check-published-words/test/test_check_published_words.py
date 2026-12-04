@@ -3,7 +3,9 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -155,6 +157,17 @@ class Laws(unittest.TestCase):
         self.assertFalse(out['passed'])
         self.assertEqual(out['failures'][0]['rule'], 'word-rule-engine')
         self.assertIn('node is unavailable', out['problems'][0])
+
+    def test_a_tool_checkout_reached_through_a_symlink_still_runs_its_shared_adapter(self):
+        checkout = Path(C.__file__).resolve().parents[3]
+        with tempfile.TemporaryDirectory() as folder:
+            linked = Path(folder) / 'workshop'
+            linked.symlink_to(checkout, target_is_directory=True)
+            program = linked / 'tools/check-published-words/do-work/check_published_words.py'
+            got = subprocess.run([sys.executable, '-I', str(program)],
+                                 input=json.dumps({'mode': 'laws', 'without_judge': True, 'rules': RULES, 'beats': BEATS[:1]}),
+                                 capture_output=True, text=True, check=True)
+            self.assertTrue(json.loads(got.stdout)['passed'], got.stdout)
 
     def test_exclusion_requires_literal_verified_words_with_owner_origin_names(self):
         rules = [{'id': 'writing-only', 'pattern': r'\bzirble\b', 'says': 'A made-up writing rule.',

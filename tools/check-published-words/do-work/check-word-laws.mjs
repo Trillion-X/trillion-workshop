@@ -2,6 +2,7 @@
 // This adapter reads only the supplied rows and recording spans. It does not grant an exception,
 // authenticate a recording, or trust an origin label written on a unit by its caller.
 import { text } from 'node:stream/consumers';
+import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { check } from '../../check-against-a-persons-rules-and-verdicts/do-work/rules-and-verdicts.mjs';
 import { withSpokenOrigins } from '../../check-against-a-persons-rules-and-verdicts/do-work/spoken-origins.mjs';
@@ -102,7 +103,7 @@ export function checkWordLaws(given) {
       ({ where, verdict, applicable_rule_ids, qualification, advisory })) };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   try {
     console.log(JSON.stringify(checkWordLaws(JSON.parse((await text(process.stdin)) || '{}'))));
   } catch (error) {

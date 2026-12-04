@@ -36,4 +36,4 @@ characters. PostgreSQL character classes outside ASCII depend on locale; this ad
 interpreter. Other POSIX classes, collating elements and equivalence classes are refused explicitly. Escaped text is not
 rewritten as a class. Broken rules and an unavailable Node/shared-judge dependency fail visibly instead of passing unchecked text.
 
-Tests: `python3 -I test/test_check_published_words.py`. The exclusion integration case requires the companion shared-judge change in PR426. Apply that dependency before testing or installing this revision. The 21-test combined run verifies the owner-configured origin vocabulary, PostgreSQL bracket handling, and keeps unverified speech, changed wording and mechanical faults checked.
+Tests: `python3 -I test/test_check_published_words.py`. The exclusion integration case requires the companion shared-judge change in PR426. Apply that dependency before testing or installing this revision. The 22-test combined run verifies the owner-configured origin vocabulary, PostgreSQL bracket handling, execution through a linked checkout, and keeps unverified speech, changed wording and mechanical faults checked.
