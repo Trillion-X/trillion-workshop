@@ -867,6 +867,27 @@
       "needs_tools": [],
       "executable_files": []
     },
+    "tell-when-a-wake-cannot-run-here": {
+      "at": "tools/tell-when-a-wake-cannot-run-here",
+      "from": {
+        "repo": "https://github.com/Trillion-X/trillion-x.git",
+        "path": "tools/tell-when-a-wake-cannot-run-here",
+        "commit": "41ebfc603f02a0c32c918ad015d6b947bf77d175"
+      },
+      "synced": true,
+      "projection": {
+        "list": "tools/published-tools.json"
+      },
+      "source": {
+        "repo": "https://github.com/Trillion-X/trillion-x.git",
+        "path": "tools/tell-when-a-wake-cannot-run-here"
+      },
+      "copied_at_commit": "41ebfc603f02a0c32c918ad015d6b947bf77d175",
+      "copied_at_files_blake3": "6e46dd10defc9b56c29a6ec56b508c21f54c08192194e4df25bf36f0c9c3c279",
+      "files": {},
+      "needs_tools": [],
+      "executable_files": []
+    },
     "workflows": {
       "at": "tools/workflows",
       "from": {
