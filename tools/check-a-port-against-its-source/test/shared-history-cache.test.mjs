@@ -43,6 +43,17 @@ function traceGit(t) {
   t.after(() => { childProcess.execFileSync = original; syncBuiltinESMExports(); });
   return calls;
 }
+// The searches prepareCodeSearch hands to its child process: each request ({searches: [{folder, main, pattern}], parallel}).
+function traceSearches(t) {
+  const requests = [], original = childProcess.spawnSync;
+  childProcess.spawnSync = function (file, args, options) {
+    if (Array.isArray(args) && args.includes('--search-each')) requests.push(JSON.parse(options.input));
+    return original.call(this, file, args, options);
+  };
+  syncBuiltinESMExports();
+  t.after(() => { childProcess.spawnSync = original; syncBuiltinESMExports(); });
+  return requests;
+}
 function withGitEnvironment(values, run) {
   const saved = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]));
   for (const [key, value] of Object.entries(values)) process.env[key] = value;
@@ -362,7 +373,7 @@ test('an unpinned targetState read returns unreadable for a changing index and r
 });
 
 
-test('prepared searches preserve exact per-pattern Git semantics and scan all source paths only once', (t) => {
+test('prepared searches answer exactly what each pattern\'s own search answers, from one child running them side by side', (t) => {
   const {root} = fixture(t);
   const paths = ['src/a.mjs', 'src/[literal]*.mjs', 'src/tab\tline\n.mjs', 'src/filename_only.mjs'];
   const tip = commit(root, {
@@ -377,14 +388,16 @@ test('prepared searches preserve exact per-pattern Git semantics and scan all so
   const patterns = ['alpha', 'beta', '(a)\\1', '(b)\\1', 'filename_only', '.*', '^export const alpha', 'true;$', 'alpha.*beta'];
   const ordinary = gitReaders({root, tree: tip});
   const expected = patterns.map(pattern => ordinary.searchCode('tools-repo', pattern));
-  const calls = traceGit(t), prepared = gitReaders({root, tree: tip});
-  prepared.prepareCodeSearch(['tools-repo'], patterns);
+  const searches = traceSearches(t), prepared = gitReaders({root, tree: tip});
+  prepared.prepareCodeSearch([{repositories: ['tools-repo'], patterns: patterns.slice(0, 4)}, {repositories: ['tools-repo'], patterns: patterns.slice(4)}]);
+  assert.equal(searches.length, 1, 'one child runs every search of the judgment');
+  assert.deepEqual(searches[0].searches.map(search => search.pattern), patterns);
+  assert.ok(searches[0].parallel >= 1);
+  const calls = traceGit(t);
   for (let index = 0; index < patterns.length; index += 1) {
     assert.deepEqual(prepared.searchCode('tools-repo', patterns[index]), expected[index]);
   }
-  const greps = calls.filter(args => args.includes('grep'));
-  assert.equal(greps.filter(args => args.at(-1) === '--').length, 1, 'only the union scans every path');
-  assert.ok(greps.filter(args => args.includes('--no-index')).length === patterns.length, 'Git itself classifies the retained complete lines');
+  assert.equal(calls.filter(args => args.includes('grep')).length, 0, 'a prepared answer runs no search again');
   assert.deepEqual(prepared.searchCode('tools-repo', 'unrelated'), ordinary.searchCode('tools-repo', 'unrelated'),
     'a pattern outside the prepared set keeps the original full search');
   const copy = prepared.searchCode('tools-repo', 'alpha'); copy.length = 0;
@@ -403,12 +416,12 @@ test('the judge warms only contracts that claim an actual declared feature chang
     'tools/rows/ports/unused.json': contract(unused, 'must_never_be_warmed')});
   const rules = {schema: 'port-contracts/feature-files', feature_files: [{matches: '^tools/[^/]+/do-work/[^/]+[.]mjs$', added: true, grown_lines_over: 0}],
     contracts_match: '^tools/[^/]+/ports/[^/]+[.]json$', modes: ['NO_PRIOR_OWNER']};
-  const calls = traceGit(t);
+  const searches = traceSearches(t), calls = traceGit(t);
   const result = judgeRepository({root, span: {from: initial, to: tip}, rules, searchRepositories: ['tools-repo']});
   assert.deepEqual(result.judged.map(change => change.path), [active]);
-  const greps = calls.filter(args => args.includes('grep'));
-  assert.ok(greps.some(args => args.includes('marker_active')), 'the claimed change is searched');
-  assert.ok(greps.every(args => !args.includes('must_never_be_warmed')), 'an unchanged unjudged contract adds no search work');
+  const searched = [...searches.flatMap(request => request.searches.map(search => search.pattern)), ...calls.filter(args => args.includes('grep')).flat()];
+  assert.ok(searched.includes('marker_active'), 'the claimed change is searched');
+  assert.ok(!searched.includes('must_never_be_warmed'), 'an unchanged unjudged contract adds no search work');
 });
 
 

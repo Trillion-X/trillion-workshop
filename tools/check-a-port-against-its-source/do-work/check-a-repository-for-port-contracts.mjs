@@ -135,11 +135,12 @@ export function judgeRepository({ root, span, rules, rulesPath = 'ports/feature-
   // Git's original per-pattern expression and flags on those paths; filename matches remain independent.
   const selectedSearches = contracts.filter(({contract}) => contract?.mode === 'NO_PRIOR_OWNER'
     && (contract.targets ?? []).some(target => selected.has(target?.path))).map(({contract}) => contract.proof?.search);
-  const searchScope = [...searchRepositories, ...selectedSearches.flatMap(search =>
-    Array.isArray(search?.repositories) ? search.repositories.map(row => row?.repository ??
-      (row?.repository_multihash ? {repository_multihash: row.repository_multihash} : null)).filter(Boolean) : [])];
-  readers.prepareCodeSearch?.(searchScope, selectedSearches.flatMap(search =>
-    Array.isArray(search?.code_patterns) ? search.code_patterns : []));
+  // Each claim's patterns are searched in the repositories it names and the ones the caller requires, nowhere else.
+  readers.prepareCodeSearch?.(selectedSearches.map(search => ({
+    repositories: [...searchRepositories, ...(Array.isArray(search?.repositories) ? search.repositories.map(row => row?.repository ??
+      (row?.repository_multihash ? {repository_multihash: row.repository_multihash} : null)).filter(Boolean) : [])],
+    patterns: Array.isArray(search?.code_patterns) ? search.code_patterns : [],
+  })));
 
   const options = {
     readers,

@@ -24,12 +24,16 @@
 //     baselineHistory(commit, paths) object | null ancestry and all earlier/parallel content, with explicit coverage
 //     retirementOf(source)          { state: 'absent' | 'regular' | 'unreadable', bytes? } candidate for self, else published main
 //     lives(repository, path)       boolean | null  whether the path is in that repository's main line now
-//     prepareCodeSearch(repositories, patterns)  optional exact search warming on the same immutable scopes
+//     prepareCodeSearch(requests)   runs each claim's own searches ([{ repositories, patterns }], a pattern only in
+//                                                   the repositories its claim names) at once, side by side, on the
+//                                                   same immutable scopes searchCode then reads
 //     searchCode(repository, pattern)  string[] | null  paths in that repository's main line whose text or path matches
 //     mainOf(repository)            string | null   the commit searched
 //   }
-import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 
@@ -117,29 +121,59 @@ function indexHistory(text) {
   return { parents, paths, incoming, identityIncoming };
 }
 
+// The environment one git read runs in. -C does not override Git's inherited repository/object/namespace selectors:
+// every read is bound to its declared checkout; only self staged operations use the caller's private index, and self
+// history overrides stay visible to the fresh shallow/graft guards but never reach another repository's source view.
+function gitEnvironment(environment, { index = false, history = false, verifiedContext } = {}) {
+  const env = { ...environment };
+  for (const key of Object.keys(env)) {
+    if (['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+      'GIT_NAMESPACE', 'GIT_PREFIX', 'GIT_CONFIG', 'GIT_CONFIG_PARAMETERS', 'GIT_CONFIG_COUNT'].includes(key)
+      || /^GIT_CONFIG_(?:KEY|VALUE)_\d+$/.test(key)
+      || (key === 'GIT_INDEX_FILE' && !index)
+      || (['GIT_GRAFT_FILE', 'GIT_SHALLOW_FILE'].includes(key) && !history)) delete env[key];
+  }
+  if (verifiedContext) {
+    env.GIT_DIR = verifiedContext.admin;
+    env.GIT_COMMON_DIR = verifiedContext.common;
+    env.GIT_WORK_TREE = verifiedContext.root;
+    if (index) env.GIT_INDEX_FILE = verifiedContext.index;
+    else delete env.GIT_INDEX_FILE;
+    env.GIT_CONFIG_COUNT = '1';
+    env.GIT_CONFIG_KEY_0 = 'core.hooksPath';
+    env.GIT_CONFIG_VALUE_0 = dirname(verifiedContext.hooks['reference-transaction'].path);
+  }
+  return env;
+}
+
+// One code search: the paths at `main` whose text matches `pattern` (-i -E, text files only), as git grep names them.
+const searchArgs = (pattern, main) => ['grep', '-z', '-l', '-i', '-I', '-E', '-e', pattern, main, '--'];
+
+// Each search ({ folder, main, pattern }: one pattern at one commit of one checkout), `parallel` git processes at a
+// time, in this process's environment: [paths | null] in the same order, null where git could not answer. Run as a
+// child (prepareCodeSearch), so the judge's synchronous readers can wait on searches that run side by side.
+async function searchEach({ searches, parallel }) {
+  const answers = new Array(searches.length);
+  let next = 0;
+  const one = () => new Promise((done) => {
+    const at = next++;
+    if (at >= searches.length) return done(false);
+    const { folder, main, pattern } = searches[at];
+    execFile('git', ['--no-replace-objects', '-C', folder, ...searchArgs(pattern, main)],
+      { encoding: 'buffer', maxBuffer: MAX_BUFFER }, (error, stdout) => {
+        answers[at] = !error ? stdout.toString('utf8').split('\0').filter(Boolean).map((line) => line.slice(main.length + 1))
+          : error.code === 1 ? [] : null;
+        done(true);
+      });
+  });
+  const lane = async () => { while (await one()); };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(parallel, searches.length)) }, lane));
+  return answers;
+}
+
 function repositoryGit(root, args, { bytes = false, index = false, history = false, environment, verifiedContext, maxBuffer = MAX_BUFFER, input } = {}) {
   try {
-    // -C does not override Git's inherited repository/object/namespace selectors. Bind every read to its declared
-    // checkout; only self staged operations use the caller's private index. Keep self history overrides visible to
-    // the fresh shallow/graft guards, but never carry them into another repository's published source view.
-    const env = { ...environment };
-    for (const key of Object.keys(env)) {
-      if (['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES',
-        'GIT_NAMESPACE', 'GIT_PREFIX', 'GIT_CONFIG', 'GIT_CONFIG_PARAMETERS', 'GIT_CONFIG_COUNT'].includes(key)
-        || /^GIT_CONFIG_(?:KEY|VALUE)_\d+$/.test(key)
-        || (key === 'GIT_INDEX_FILE' && !index)
-        || (['GIT_GRAFT_FILE', 'GIT_SHALLOW_FILE'].includes(key) && !history)) delete env[key];
-    }
-    if (verifiedContext) {
-      env.GIT_DIR = verifiedContext.admin;
-      env.GIT_COMMON_DIR = verifiedContext.common;
-      env.GIT_WORK_TREE = verifiedContext.root;
-      if (index) env.GIT_INDEX_FILE = verifiedContext.index;
-      else delete env.GIT_INDEX_FILE;
-      env.GIT_CONFIG_COUNT = '1';
-      env.GIT_CONFIG_KEY_0 = 'core.hooksPath';
-      env.GIT_CONFIG_VALUE_0 = dirname(verifiedContext.hooks['reference-transaction'].path);
-    }
+    const env = gitEnvironment(environment, { index, history, verifiedContext });
     const out = execFileSync('git', ['--no-replace-objects', '-C', root, ...args], { env, maxBuffer, input, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'ignore'] });
     return bytes ? out : out.toString('utf8');
   } catch (error) {
@@ -603,68 +637,46 @@ export function gitReaders({ root, repositories = {}, repositoryNames = [], tree
   const listings = new Map();
   const preparedSearches = new Map();
   let preparedSearchBytes = 0;
-  // Git's own regex engine classifies exactly the complete lines its union matched. This avoids reading the
-  // same large committed files for every pattern; no JS regex substitutes for Git's text semantics.
-  const grepLines = (wire, prefix) => {
-    const rows = [];
-    for (let at = 0; at < wire.length;) {
-      const nameEnd = wire.indexOf(0, at), numberEnd = wire.indexOf(0, nameEnd + 1);
-      if (nameEnd < at || numberEnd <= nameEnd) return null;
-      const name = wire.subarray(at, nameEnd).toString('utf8');
-      const number = wire.subarray(nameEnd + 1, numberEnd).toString('ascii');
-      if (!name.startsWith(prefix) || name.includes('\uFFFD') || !/^[1-9][0-9]*$/.test(number)) return null;
-      const end = wire.indexOf(10, numberEnd + 1), next = end < 0 ? wire.length : end + 1;
-      rows.push({path: name.slice(prefix.length), number: Number(number),
-        text: end < 0 ? Buffer.concat([wire.subarray(numberEnd + 1), Buffer.from('\n')]) : wire.subarray(numberEnd + 1, next)});
-      at = next;
-    }
-    return rows;
-  };
-  const prepareCodeSearch = (references, patterns) => {
-    if (!Array.isArray(references) || !Array.isArray(patterns)) return;
-    const unique = [...new Set(patterns.filter(pattern => typeof pattern === 'string' && pattern.length))];
-    if (!unique.length || unique.length > 1024 || unique.reduce((sum, pattern) => sum + Buffer.byteLength(pattern) + 4, 0) > 32768) return;
-    for (const reference of [...new Set(references)]) {
-      const folder = checkout(reference), main = mainOf(reference);
-      if (!folder || !main) continue;
-      const scope = JSON.stringify([folder, main]);
-      const flags = ['--null', '--line-number', '--no-column', '--no-heading', '--no-break', '--color=never', '-i', '-E'];
-      const wire = git(folder, ['grep', ...flags, '-I', ...unique.flatMap(pattern => ['-e', pattern]), main, '--'],
-        {bytes: true, maxBuffer: MAX_BUFFER});
-      let lines = wire === null ? null : grepLines(wire, main + ':');
-      if (lines === null) continue;
-      const groups = new Map();
-      for (const line of lines) {
-        const identity = makeHashCodeHexFromBytes(line.text);
-        if (!groups.has(identity)) groups.set(identity, []);
-        const bucket = groups.get(identity);
-        let group = bucket.find(one => one.text.equals(line.text));
-        if (!group) { group = {text: line.text, paths: new Set()}; bucket.push(group); }
-        group.paths.add(line.path);
+  // Every claim's own searches, run once for the whole judgment: a pattern only in the repositories its claim names, all
+  // of them side by side up to the core count (Dec 4 2026: one -i -E search joining 215 patterns ran 13.5 min over
+  // a 400 MB main of a sibling repository; 37 of them took 129 s joined and 1.7-5.2 s each alone; the claims need 647 repository-pattern pairs,
+  // not the 1,935 of every pattern in every repository). Each answer is the git grep searchCode runs for that pattern.
+  const prepareCodeSearch = (requests) => {
+    if (!Array.isArray(requests)) return;
+    const scopes = new Map();
+    for (const request of requests) {
+      const patterns = (Array.isArray(request?.patterns) ? request.patterns : []).filter(pattern => typeof pattern === 'string' && pattern.length);
+      for (const reference of Array.isArray(request?.repositories) ? request.repositories : []) {
+        const folder = checkout(reference), main = mainOf(reference);
+        if (!folder || !main) continue;
+        const scope = JSON.stringify([folder, main]);
+        if (!scopes.has(scope)) scopes.set(scope, { folder, main, patterns: new Set() });
+        for (const pattern of patterns) scopes.get(scope).patterns.add(pattern);
       }
-      lines = [...groups.values()].flat();
-      if (lines.reduce((sum, line) => sum + line.text.length, 0) > 1 << 26) continue;
-      const answers = new Map();
-      let workspace;
-      try {
-        if (lines.length) {
-          // Only the reader owns this bounded, private, short-lived corpus. No caller supplies its location.
-          if (!common || !statSync(common).isDirectory()) continue;
-          workspace = mkdtempSync(join(common, 'port-search-lines-'));
-          chmodSync(workspace, 0o700);
-          writeFileSync(join(workspace, 'lines'), Buffer.concat(lines.map(line => line.text)), {mode: 0o600, flag: 'wx'});
-        }
-        for (const pattern of unique) {
-          const found = lines.length ? git(workspace,
-            ['grep', '--no-index', '--text', ...flags, '-e', pattern, '--', 'lines'], {bytes: true, maxBuffer: 1 << 24}) : Buffer.alloc(0);
-          const matches = found === null ? null : grepLines(found, '');
-          if (matches === null || matches.some(line => line.path !== 'lines' || !lines[line.number - 1])) { answers.clear(); break; }
-          answers.set(pattern, [...new Set(matches.flatMap(line => [...lines[line.number - 1].paths]))]);
-        }
-      } catch { continue; }
-      finally { if (workspace) rmSync(workspace, {recursive: true, force: true}); }
-      if (answers.size !== unique.length) continue;
-      const size = [...answers].reduce((sum, [pattern, paths]) => sum + pattern.length * 2 + 64
+    }
+    const searches = [...scopes.values()].filter(({ patterns }) => patterns.size <= 1024)
+      .flatMap(({ folder, main, patterns }) => [...patterns].map(pattern => ({ folder, main, pattern })));
+    // Self is read in its verified context, every other checkout with the selectors that would bind it stripped.
+    const answers = new Map();
+    for (const self of [true, false]) {
+      const group = searches.filter(({ folder }) => (folder === here) === self);
+      if (!group.length) continue;
+      const ran = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--search-each'], {
+        input: JSON.stringify({ searches: group, parallel: availableParallelism() }),
+        env: gitEnvironment(environment, { history: self, verifiedContext: self ? currentContext() : null }),
+        maxBuffer: MAX_BUFFER, stdio: ['pipe', 'pipe', 'ignore'] });
+      let answered;
+      try { answered = ran.status === 0 ? JSON.parse(ran.stdout.toString('utf8')) : null; } catch { answered = null; }
+      if (!Array.isArray(answered) || answered.length !== group.length) continue;
+      group.forEach(({ folder, main, pattern }, at) => {
+        if (!Array.isArray(answered[at])) return;
+        const scope = JSON.stringify([folder, main]);
+        if (!answers.has(scope)) answers.set(scope, new Map());
+        answers.get(scope).set(pattern, answered[at]);
+      });
+    }
+    for (const [scope, found] of answers) {
+      const size = [...found].reduce((sum, [pattern, paths]) => sum + pattern.length * 2 + 64
         + paths.reduce((one, path) => one + path.length * 2 + 32, 0), 0);
       if (size > 1 << 24) continue;
       if (preparedSearches.has(scope)) { preparedSearchBytes -= preparedSearches.get(scope).size; preparedSearches.delete(scope); }
@@ -672,12 +684,12 @@ export function gitReaders({ root, repositories = {}, repositoryNames = [], tree
         const first = preparedSearches.keys().next().value;
         preparedSearchBytes -= preparedSearches.get(first).size; preparedSearches.delete(first);
       }
-      preparedSearches.set(scope, {answers, size}); preparedSearchBytes += size;
+      preparedSearches.set(scope, { answers: found, size }); preparedSearchBytes += size;
     }
   };
   const searchText = (folder, main, pattern) => {
     const prepared = preparedSearches.get(JSON.stringify([folder, main]));
-    if (!prepared?.answers.has(pattern)) return git(folder, ['grep', '-z', '-l', '-i', '-I', '-E', '-e', pattern, main, '--']);
+    if (!prepared?.answers.has(pattern)) return git(folder, searchArgs(pattern, main));
     return prepared.answers.get(pattern).map(path => main + ':' + path + '\0').join('');
   };
   // Many paths of the judged tree in one read: the scope is checked once before and once after, the staged index is
@@ -859,4 +871,8 @@ export function gitReaders({ root, repositories = {}, repositoryNames = [], tree
     }
   }
   return api;
+}
+
+if (process.argv[1] && process.argv[2] === '--search-each' && import.meta.url === `file://${realpathSync(process.argv[1])}`) {
+  process.stdout.write(JSON.stringify(await searchEach(JSON.parse(readFileSync(0, 'utf8')))));
 }
