@@ -484,7 +484,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/notice-when-something-shows-up",
-        "commit": "2ce24ba050007fb5361f46bcfc2f50fb062b0e82"
+        "commit": "3c1442fcf8e02e116bf3f924a0985aeb53c3b26f"
       },
       "synced": true,
       "projection": {
@@ -494,15 +494,15 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/notice-when-something-shows-up"
       },
-      "copied_at_commit": "2ce24ba050007fb5361f46bcfc2f50fb062b0e82",
-      "copied_at_files_blake3": "6ba8431c1582b11cb663260b1237e84fc6ce5d29f4c3e8dd0c7bf5e5c2c966a6",
+      "copied_at_commit": "3c1442fcf8e02e116bf3f924a0985aeb53c3b26f",
+      "copied_at_files_blake3": "43b3f49e5992b2c5858bf597948b681bb847dd44918e98c80c1aa35d13a4c8a6",
       "files": {
         "README.md": "70173c5c183480d5d23d061af473b676eda8219ca664e983c7f04062a33651f4",
         "do-work/README.md": "a9370f7b049eb640c578ac5367d541ff3ceb0a3e9c793a5ab01f58c58e8214d6",
         "do-work/door-call.json": "5d84431277edc0d38dadc5ebb2fa6c5c77636177184d2bc97e40c2232d182347",
         "do-work/emit-arrival-fact.mjs": "f4790d86a91fd258540276030e85e63bb48122f287af83f253cb9f46d3f5fd71",
         "do-work/kept-places.mjs": "3b452b003b9dbc597bffed9eabf3c629be12668a9d772a6e6caa57d3d483b95e",
-        "do-work/mechanisms/README.md": "34569934250ae8ab06453adbe071104ff6b16bdf6d400aa07c91f1c116630fbd",
+        "do-work/mechanisms/README.md": "52368690578361617d9f25b200970f836c735d2b4ff728b7ae357c1a8c1eb803",
         "do-work/mechanisms/change-fields.mjs": "7ff4117f9494b93093209869f043d0a7d3d20e111eedd6b8462fecba4e845298",
         "do-work/mechanisms/due-time.mjs": "175cfc5d893448f6efb2dfb0ade2712943f0bab310bfc98787c0b01fb4e43bf6",
         "do-work/mechanisms/elapsed-time.mjs": "8a978a87a879162968a704290db0210c48f42b6b305596c60dfc8a6117e39c4f",
