@@ -435,7 +435,7 @@
             "use-git-in-a-folder"
           ],
           "workdir": "/opt/offer-changes-between-a-copied-tool-and-its-source",
-          "may_reach": [],
+          "may_reach": ["github.com"],
           "key": [
             {
               "secret_name_from_input": "git_credential_name",

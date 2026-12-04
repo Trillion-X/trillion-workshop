@@ -1,0 +1,15 @@
+{
+  "steps": [
+    {
+      "id": "read-checked-source",
+      "run": [
+        "node",
+        "-e",
+        "const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');const [requested,out]=process.argv.slice(1);const observed=cp.execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();if(observed!==requested)throw Error('The checked source differs from the requested commit');const rows=JSON.parse(fs.readFileSync('tools/check-a-commit-in-a-clean-checkout/what-this-tool-does-and-how-to-run-it.json','utf8'));const row=rows.records.find(record=>record.payload.id==='tool:check-a-commit-in-a-clean-checkout').payload;const committed=row.input_schema.required.includes('steps_file')&&!Object.hasOwn(row.input_schema.properties,'steps')&&row.input_schema.additionalProperties===false;const empty=Object.hasOwn(row.invoke,'may_reach');if(!committed||empty||row.invoke.kind!=='computer'||!row.invoke.capabilities.includes('use-this-computer-as-you'))throw Error('The checked source has the wrong input or native network boundary');const evidence={requested_commit:requested,observed_commit:observed,platform:process.platform,arch:process.arch,committed_steps_only:committed,empty_network_override:empty};fs.writeFileSync(path.join(out,'checked-source.json'),JSON.stringify(evidence,null,2)+'\\n');console.log(JSON.stringify(evidence));",
+        "{commit}",
+        "{out}"
+      ],
+      "seconds": 30
+    }
+  ]
+}

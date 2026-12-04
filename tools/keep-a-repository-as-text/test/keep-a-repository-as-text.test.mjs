@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { mkdtemp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
+import { createServer } from 'node:http';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
@@ -42,6 +43,39 @@ async function freshFolder(base) {
   await mkdir(dir);
   return dir;
 }
+
+test('the public repository reader declares public network reads without a held key', async () => {
+  const row = JSON.parse(await readFile(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')).records
+    .map(record => record.payload).find(tool => tool.id === 'tool:keep-a-repository-as-text');
+  assert.equal(row.needs.network_egress, true);
+  assert.equal(row.invoke.public_read, true);
+  assert.deepEqual(row.invoke.may_reach, [], 'the process activates its public-address proxy without naming a conflicting host restriction');
+  assert.equal(row.invoke.key, undefined);
+});
+
+test('git uses the provided proxy instead of trying an unavailable direct route', async () => {
+  const proxy = createServer();
+  const requests = [];
+  proxy.on('connect', (request, socket) => {
+    requests.push(request.url);
+    socket.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
+  });
+  await new Promise(resolve => proxy.listen(0, '127.0.0.1', resolve));
+  const base = await mkdtemp(path.join(tmpdir(), 'kart-proxy-'));
+  try {
+    const address = `http://127.0.0.1:${proxy.address().port}`;
+    const module = new URL('../keep-a-repository-as-text.mjs', import.meta.url).href;
+    const script = `import { cloneShallow } from ${JSON.stringify(module)}; try { await cloneShallow('https://git.example.test/owner/repo', null, process.argv[1]); } catch {}`;
+    await run(process.execPath, ['--input-type=module', '-e', script, base], {
+      env: { ...process.env, https_proxy: address, HTTPS_PROXY: address, all_proxy: address, ALL_PROXY: address, no_proxy: '', NO_PROXY: '' },
+      timeout: 10000,
+    });
+    assert.ok(requests.includes('git.example.test:443'), 'the real Git request reached the policy proxy');
+  } finally {
+    await new Promise(resolve => proxy.close(resolve));
+    await rm(base, { recursive: true, force: true });
+  }
+});
 
 test('the DATA default root resolves to the unbranded pulled-files folder without creating it', () => {
   assert.equal(pullRoot(), path.join(homedir(), 'Library', 'Application Support', 'pulled-files', 'repos'));

@@ -1,28 +1,34 @@
-// The actual caller file-list packs must include the identity API's private compressor dependency.
+// The engine replaces inline file lists with package-files.json. Exercise every canonical caller/mount, including
+// source-listed rows and directory packs, with no inline fallback. Identical ordered layouts share one process probe;
+// each test names all callers it covers. Every identity fragment is laid, including separately packed private helpers.
 import { tempFolder } from '../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, cpSync, rmSync } from 'node:fs';
+import { mkdirSync, cpSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { root, tools, folders, json } from '../test-helpers/tool-rows.mjs';
+import { root, tools, json } from '../test-helpers/tool-rows.mjs';
 
-const callers = [];
-for (const folder of folders) {
-  const file = join(tools, folder, 'what-this-tool-does-and-how-to-run-it.json');
-  if (!existsSync(file)) continue;
-  for (const record of json(file).records ?? []) {
-    const row = record.payload;
-    const specs = [row?.invoke?.files?.package_files ?? []].flat();
-    for (const identity of specs.filter(spec => spec.package === 'content-identity'
-      && spec.paths?.includes('read-data/identity.mjs'))) {
-      callers.push({ id: row.id, identity, dependencies: specs.filter(spec => spec.module === '@noble/hashes') });
-    }
+const identityEntry = 'read-data/identity.mjs';
+const holdsEntry = spec => spec.package === 'content-identity' && (spec.paths ?? []).some(path =>
+  path === '.' || path === identityEntry || identityEntry.startsWith(`${path.replace(/\/$/, '')}/`));
+const noble = spec => spec.module === '@noble/hashes' || spec.packages?.includes('node_modules/@noble/hashes');
+const layouts = new Map();
+for (const [id, specs] of Object.entries(json(join(root, 'package-files.json')))) {
+  assert.ok(Array.isArray(specs), `${id} has a canonical package list`);
+  const mounts = new Set(specs.filter(holdsEntry).map(spec => spec.at));
+  // Keep the full specs and their order in the key: different subsets, destinations, or overlapping copy orders
+  // are different probes. Do not merge identity fragments into a larger directory than the engine actually copies.
+  const relevant = specs.filter(spec => spec.package === 'content-identity' || noble(spec));
+  for (const at of mounts) {
+    const key = JSON.stringify({ at, specs: relevant });
+    if (!layouts.has(key)) layouts.set(key, { at, specs: relevant, callers: [] });
+    layouts.get(key).callers.push(id);
   }
 }
-assert.ok(callers.length, 'exercise at least one actual explicit identity pack');
+assert.ok(layouts.size, 'exercise at least one canonical identity pack');
 
 const probe = `
 import assert from 'node:assert/strict';
@@ -36,18 +42,24 @@ hash.destroy();
 process.stdout.write('packed-identity-ok');
 `;
 
-for (const caller of callers) test(`${caller.id} packs the complete identity library at ${caller.identity.at}`, () => {
+let number = 0;
+for (const layout of layouts.values()) test(`canonical identity layout ${++number} at ${layout.at} covers ${layout.callers.length} callers`, t => {
+  t.diagnostic(`callers: ${layout.callers.join(', ')}`);
   const folder = tempFolder(join(tmpdir(), 'packed-content-identity-'));
   try {
-    for (const spec of [caller.identity, ...caller.dependencies]) {
-      const source = spec.module ? join(root, 'node_modules', spec.module) : join(tools, spec.package);
-      for (const path of spec.paths) {
+    for (const spec of layout.specs) {
+      // A pinned package with no path subset lays the whole archive. Only this dependency's files are needed by
+      // the identity API; use the exact subset and destination its caller declares, including legacy module entries.
+      const sources = spec.packages
+        ? spec.packages.filter(name => name === 'node_modules/@noble/hashes').map(name => join(root, name))
+        : [spec.module ? join(root, 'node_modules', spec.module) : join(tools, spec.package)];
+      for (const source of sources) for (const path of spec.paths ?? (spec.packages ? ['.'] : [])) {
         const target = join(folder, spec.at, path);
         mkdirSync(dirname(target), { recursive: true });
         cpSync(join(source, path), target, { recursive: true });
       }
     }
-    const entry = pathToFileURL(join(folder, caller.identity.at, 'read-data/identity.mjs')).href;
+    const entry = pathToFileURL(join(folder, layout.at, identityEntry)).href;
     const result = spawnSync(process.execPath, ['--input-type=module', '--eval', probe, entry], {
       encoding: 'utf8', cwd: folder, timeout: 20_000,
     });

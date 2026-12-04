@@ -32,7 +32,15 @@ const limits = JSON.parse(await readFile(new URL('./read-data/limits.json', impo
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 
 // git sees no global or system config, no templates, and no hooks: the repository is data and its hooks never run.
-const GIT_ENV = { PATH: process.env.PATH, GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_LFS_SKIP_SMUDGE: '1' };
+// Keep the engine's network route while excluding ambient Git configuration and credentials. Dropping these proxy
+// variables leaves git unable to reach the only network path the run is permitted to use.
+function gitEnvironment() {
+  const env = { PATH: process.env.PATH, GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_LFS_SKIP_SMUDGE: '1' };
+  for (const name of ['http_proxy', 'https_proxy', 'all_proxy', 'no_proxy', 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY']) {
+    if (process.env[name] !== undefined) env[name] = process.env[name];
+  }
+  return env;
+}
 const GIT_SAFETY = ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', '-c', 'filter.lfs.required=false', '-c', 'filter.lfs.smudge=', '-c', 'filter.lfs.process='];
 
 class PlainError extends Error {}
@@ -60,7 +68,7 @@ export function checkInput(input) {
 
 async function git(args, { cwd, most_git_seconds = limits.most_git_seconds } = {}) {
   try {
-    const { stdout } = await execFileAsync('git', [...GIT_SAFETY, ...args], { cwd, env: GIT_ENV, timeout: most_git_seconds * 1000, maxBuffer: 1_000_000 });
+    const { stdout } = await execFileAsync('git', [...GIT_SAFETY, ...args], { cwd, env: gitEnvironment(), timeout: most_git_seconds * 1000, maxBuffer: 1_000_000 });
     return stdout.trim();
   } catch (error) {
     if (error.killed) throw new PlainError(`git did not finish within ${most_git_seconds} seconds.`);

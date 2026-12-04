@@ -1,0 +1,42 @@
+{
+  "drafted_from": "tools/audio-transcription/read-data/hear-a-link.mjs, read-published-transcript.mjs, hear-here.mjs and their executed tests",
+  "start_here": "Say to your AI: \"Read the captions from https://videos.example.com/watch?v=sample, and transcribe its audio if captions are absent.\" The normal entry point is tool:hear-a-link; its native fallback is tool:hear-a-link-with-a-link-reader.",
+  "lists": [],
+  "no_lists_because": "It keeps no list of its own: it reads one link and answers its words; nothing is kept, not a list row and not a file.",
+  "workflows": [],
+  "tools": [
+    "tool:hear-a-link",
+    "tool:hear-a-link-by-source",
+    "tool:hear-a-link-with-a-link-reader"
+  ],
+  "instructions": [
+    "Start through tool:hear-a-link. For automatic global computer selection with a personal model, name execution: personal-model and the existing record-and-hear scope on that public call before it starts; the portable default does not attempt personal escalation on an arbitrary host.",
+    "1. The tool:hear-a-link router calls this operation only after the direct publisher transcript route has no matching text.",
+    "2. The captions variant uses only declared pinned companion programs, with no personal computer grant or model preflight. Confirmed absence is returned as needs_hearing with reason no_matching_captions; a denied or failed caption request remains an error.",
+    "3. The router selects personal-model only after that absence. Supply model_path inside the models folder of the existing computer.start-a-program record-and-hear target. The granted program is ffmpeg and whisper is the speech executable; the engine checks these targets before any process starts.",
+    "4. The whole temporary directory is removed before the result reaches the caller, including on transcription or download failure. The operation does not remove an original recording or persist the downloaded video."
+  ],
+  "worked_examples": [
+    {
+      "title": "The native caption path skips audio and media retention",
+      "ask": "Read the captions in https://videos.example.com/watch?v=sample.",
+      "mcp": {
+        "server": "Trillion",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "request_key": "sample-reader-captions",
+          "input": {
+            "tool": "tool:hear-a-link-with-a-link-reader",
+            "input": {
+              "url": "https://videos.example.com/watch?v=sample",
+              "execution": "captions"
+            }
+          }
+        }
+      },
+      "given": "The stand-in link reader in the native row sample returns a title and two caption cues. The native tests also execute successful and failed media extraction and check that the entire temporary directory is gone while an original file is unchanged.",
+      "hands_back": "{\"url\": \"https://videos.example.com/watch?v=sample\", \"title\": \"Sample garden talk\", \"duration_seconds\": 12.5, \"text\": \"Welcome to the sample garden talk. Today we plant tomatoes.\", \"segments\": [{\"start\": 0, \"end\": 2.5, \"text\": \"Welcome to the sample garden talk.\"}, {\"start\": 2.5, \"end\": 5, \"text\": \"Today we plant tomatoes.\"}], \"language\": \"en\", \"heard_whole\": true, \"source\": \"captions\", \"produced_by\": \"captions on the page, read on this computer\"}"
+    }
+  ]
+}

@@ -44,6 +44,8 @@
           "kind": "computer",
           "capabilities": [],
           "local_doors": [],
+          "may_reach": [],
+          "public_read": true,
           "workdir": "/opt/keep-a-repository-as-text",
           "stdout": "json",
           "run": [

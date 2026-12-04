@@ -241,15 +241,32 @@
             "node": {
               "fetch": {
                 "macos-aarch64": {
-                  "url": "https://nodejs.org/dist/v25.3.0/node-v25.3.0-darwin-arm64.tar.gz",
-                  "version": "25.3.0",
-                  "blake3": "b52c8ba09296f9048c0b1b4b95fe7e5c08baaf2406e38a0869a2f15c70c9f77b",
-                  "executable": "node-v25.3.0-darwin-arm64/bin/node",
-                  "executable_blake3": "3c2ad9874425285131914e0d178e5a1db6a11cb6ab0e5c60bc681feb0d57e2c2",
-                  "checked_against": "https://nodejs.org/dist/v25.3.0/SHASUMS256.txt"
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-arm64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "83953e43803ef8cc00a350d6bc55d5f466281ea51268c8d06740dde84b8e3333",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
                 },
                 "macos-x86_64": {
-                  "unverified": "No pinned download yet: the darwin-x64 archive of Node 25.3.0 was not downloaded or checked when this row was written."
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-x64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "be2a02e1ee47044688e916fa5950836e3082cbf935abe0f0d066aefc6f400daf",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "linux-x86_64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-linux-x64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "fe87dbd0d76de1168c42ae26a2a0eee3aabd698b641e126dfae1f497c8dfa102",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
+                },
+                "linux-aarch64": {
+                  "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-linux-arm64.tar.gz",
+                  "version": "26.13.0",
+                  "blake3": "33e1c0deeca64f313b18beca4c00a406cb21b5d1aa9bbb3d6e4bd995af2cf424",
+                  "executable": "bin/node",
+                  "checked_against": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt"
                 }
               },
               "search": "node"

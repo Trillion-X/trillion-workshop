@@ -1,0 +1,40 @@
+{
+  "drafted_from": "The adopted execution row tool:hear-a-link-by-source and the engine invoke_with/listed_input/by_input contract; the public hear-a-link kit is the entry point.",
+  "start_here": "Use tool:hear-a-link for a public recording. It supplies the portable default to this execution owner; choose execution: personal-model with the existing scope when speech recognition may be needed.",
+  "lists": [],
+  "no_lists_because": "It keeps no list of its own: it reads one link and answers its words; nothing is kept, not a list row and not a file.",
+  "workflows": [],
+  "tools": [
+    "tool:hear-a-link",
+    "tool:hear-a-link-by-source",
+    "tool:hear-a-link-with-a-link-reader"
+  ],
+  "instructions": [
+    "1. Start at tool:hear-a-link. Its alias supplies execution: portable when no mode is named.",
+    "2. This execution owner requires an explicit execution value if called directly. portable is a container; personal-model is admitted through the existing record-and-hear capability before any process starts.",
+    "3. Both variants run the same publisher-transcript, caption, and scoped-hearing function. Only a declared fallback tool can be started; it removes all tool-owned temporary media before returning the words."
+  ],
+  "worked_examples": [
+    {
+      "title": "The adopted portable execution owner reads a publisher transcript",
+      "ask": "Get the words in https://www.ted.com/talks/a_sample_talk.",
+      "mcp": {
+        "server": "Trillion",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "request_key": "sample-published-transcript",
+          "input": {
+            "tool": "tool:hear-a-link-by-source",
+            "input": {
+              "url": "https://www.ted.com/talks/a_sample_talk",
+              "execution": "portable"
+            }
+          }
+        }
+      },
+      "given": "The synthetic publisher page in the row sample has the same embedded transcript structure read from the live publisher. published-transcript-routing.test.mjs executes this branch and fails if it requests the native fallback.",
+      "hands_back": "{\"url\": \"https://www.ted.com/talks/a_sample_talk\", \"title\": \"Sample garden talk\", \"duration_seconds\": 5, \"text\": \"Welcome to the sample garden talk. Today we plant tomatoes.\", \"segments\": [{\"start\": 0, \"end\": 2.5, \"text\": \"Welcome to the sample garden talk.\"}, {\"start\": 2.5, \"end\": 5, \"text\": \"Today we plant tomatoes.\"}], \"language\": \"en\", \"source\": \"captions\", \"heard_whole\": true, \"produced_by\": \"the publisher's transcript page\", \"transcript_url\": \"https://www.ted.com/talks/a_sample_talk/transcript?language=en\", \"timing\": \"publisher cue starts; ends use the next cue start\"}"
+    }
+  ]
+}

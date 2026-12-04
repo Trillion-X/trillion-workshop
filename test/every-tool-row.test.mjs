@@ -100,6 +100,34 @@ test('a row\'s most_writes, when it gives one, is a whole number of at least 1',
   }
 });
 
+// A by_input variant replaces its own fields over the base invoke before admission. Check those effective invokes,
+// including source-listed rows, rather than assuming that each variant repeats its kind and capabilities.
+const effectiveInvokes = rows.flatMap(({ payload }) => {
+  const base = payload.invoke;
+  if (!base || typeof base !== 'object') return [];
+  return [
+    { payload, where: 'invoke', invoke: base },
+    ...Object.entries(base.by_input?.variants ?? {}).map(([name, variant]) => ({
+      payload, where: `invoke.by_input.variants.${name}`, invoke: { ...base, ...variant },
+    })),
+  ];
+});
+
+test('native network work does not install a deny-all proxy over its existing full-computer grant', () => {
+  const broken = effectiveInvokes.filter(({ payload, invoke }) => payload.needs?.network_egress === true
+    && invoke.kind === 'computer' && invoke.capabilities?.includes('use-this-computer-as-you')
+    && Array.isArray(invoke.may_reach) && invoke.may_reach.length === 0 && invoke.public_read !== true);
+  assert.deepEqual(broken.map(({ payload, where }) => `${payload.id} ${where}`), [],
+    'An empty may_reach list starts a proxy that denies every host. Preserve the already-admitted native capability, or declare the intended proxy reach.');
+});
+
+test('a process declaring public reads activates the proxy with an empty host list', () => {
+  const broken = effectiveInvokes.filter(({ invoke }) => ['computer', 'container'].includes(invoke.kind)
+    && invoke.public_read === true && (!Array.isArray(invoke.may_reach) || invoke.may_reach.length !== 0));
+  assert.deepEqual(broken.map(({ payload, where }) => `${payload.id} ${where}`), [],
+    'public_read selects the public-address policy; may_reach: [] activates the process proxy without naming a conflicting host restriction.');
+});
+
 test('a row\'s files are in the tool folder it names, and its licence class is a listed one', () => {
   for (const { payload } of rows) {
     if (payload.licence_class) assert.ok(classes.has(payload.licence_class), `${payload.id}: ${payload.licence_class} is in licence-classes.json`);

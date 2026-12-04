@@ -29,7 +29,11 @@ test('package-files.json is the laid-out files every tool row needs, made from t
   try { made = packageFilesText({ repo, ref }); } finally { for (const key of Object.keys(env)) { if (key in saved) process.env[key] = saved[key]; else delete process.env[key]; } }
   assert.equal(readFileSync(join(repo, PACKAGE_FILES), 'utf8'), made, `${PACKAGE_FILES} is stale: run node test-helpers/write-package-files.mjs and commit it.`);
   const rows = JSON.parse(made);
-  assert.ok(rows['tool:run-workflow-definition'].some(item => item.package === 'decide-with-a-method' && item.paths.includes('read-data/decision-outcome.mjs')), 'the workflow runner is laid out with the decision outcome module its kit check imports');
+  const runner = rows['tool:run-workflow-definition'];
+  assert.ok(runner.some(item => item.package === 'workflows' && item.paths.includes('do-work/run-a-function.mjs')), 'the workflow runner is laid out with its declared process entry');
+  for (const path of ['read-data/run-a-workflow.mjs', 'read-data/recipe-definition.mjs']) {
+    assert.ok(runner.some(item => item.package === 'write-a-job-done-in-several-steps-have' && item.paths.includes(path)), `the workflow runner is laid out with its own module ${path}`);
+  }
 });
 
 test('every file a tool row is laid out with is in this tree', () => {

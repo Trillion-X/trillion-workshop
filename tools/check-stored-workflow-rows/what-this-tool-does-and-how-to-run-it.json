@@ -255,7 +255,6 @@
           ],
           "max_run_ms": 1800000,
           "workdir": "/opt/check-stored-workflow-rows",
-          "may_reach": [],
           "stdout": "json",
           "run": [
             "node",
