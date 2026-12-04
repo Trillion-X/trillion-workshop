@@ -560,20 +560,20 @@ test('the Instagram relay puts collaborators only in the media container request
   assert.ok(!JSON.stringify(calls).includes(RELAYED));
 });
 
-test('a relayed upload follows only an allowed session the successful opener returned and carries no account sign-in there', async () => {
+test('a relayed upload follows only an allowed session the successful opener returned, sends the file once as its share through the relay, and never leaves the relay', async () => {
   const relay = places.relays.find(item => item.reaches.includes('youtube'));
   const place = places.places.find(item => item.id === 'post-place:youtube');
-  const writes = [];
   const calls = [];
   const base = 'https://www.googleapis.com/upload/youtube/v3/videos';
   const session = `${base}?upload_id=fake-session`;
   const proxy = async (...args) => {
     calls.push(args);
+    if (args[0].binary_body) return { status: 200, headers: {}, data: { id: 'fake-vid' } };
     return { status: args[0].method === 'GET' ? 302 : 200, headers: { Location: session }, data: {} };
   };
-  const send = async (url, init) => { writes.push({ url, init }); return Response.json({ id: 'fake-vid' }); };
+  const share = { url: 'https://files.example.test/share/made-up', media_type: 'video/mp4' };
   const request = relaySend({ relay, hosts: place.hosts, upload: relay.upload_sessions.youtube,
-    connection: { plain: { relay_account_id: 'account-test' } }, proxy, send });
+    connection: { plain: { relay_account_id: 'account-test' } }, proxy, share });
   assert.equal((await request(base)).headers.get('location'), null);
   await assert.rejects(request(session, { method: 'PUT', body: Uint8Array.of(1) }), /JSON/);
   await assert.rejects(request(base.replace('https:', 'http:')), /HTTPS/);
@@ -581,14 +581,47 @@ test('a relayed upload follows only an allowed session the successful opener ret
   const opened = await request(`${base}?uploadType=resumable`, { method: 'POST', body: '{"status":{"containsSyntheticMedia":true}}' });
   assert.equal(opened.headers.get('location'), session);
   await assert.rejects(request(session, { method: 'POST', body: Uint8Array.of(1) }), /request method/);
-  await request(session, { method: 'PUT', headers: { authorization: `Bearer ${RELAYED}`, 'content-range': 'bytes 0-0/1' }, body: Uint8Array.of(1) });
-  assert.equal(calls.length, 2);
+  const first = await request(session, { method: 'PUT', headers: { authorization: `Bearer ${RELAYED}`, 'content-range': 'bytes 0-0/1', 'content-type': 'video/mp4' }, body: Uint8Array.of(0) });
+  assert.deepEqual(await first.json(), { id: 'fake-vid' });
+  assert.equal(calls.length, 3);
   assert.deepEqual(calls[1][0].body, { status: { containsSyntheticMedia: true } });
-  assert.equal(writes.length, 1);
-  assert.equal(writes[0].url, session);
-  assert.equal(writes[0].init.headers.get('authorization'), null);
-  assert.equal(writes[0].init.headers.get('content-range'), 'bytes 0-0/1');
-  assert.equal(writes[0].init.redirect, 'manual');
+  assert.equal(calls[2][0].endpoint, session);
+  assert.equal(calls[2][0].method, 'PUT');
+  assert.deepEqual(calls[2][0].binary_body, { url: share.url, content_type: 'video/mp4' });
+  assert.equal(calls[2][0].body, undefined, 'the stand-in bytes are never sent');
+  assert.deepEqual(calls[2][0].parameters, [{ name: 'content-type', value: 'video/mp4', in: 'header' }], 'no sign-in and no chunk range go with the whole file');
+  const again = await request(session, { method: 'PUT', body: Uint8Array.of(0) });
+  assert.deepEqual(await again.json(), { id: 'fake-vid' });
+  assert.equal(calls.length, 3, 'the file is sent once; a later chunk is answered by the place\'s first answer');
+  const noShare = relaySend({ relay, hosts: place.hosts, upload: relay.upload_sessions.youtube, connection: { plain: { relay_account_id: 'account-test' } }, proxy });
+  await noShare(`${base}?uploadType=resumable`, { method: 'POST', body: '{}' });
+  await assert.rejects(noShare(session, { method: 'PUT', body: Uint8Array.of(0) }), /share/);
+});
+
+test('a relayed YouTube post goes through the relay end to end with no fetch of the share and no request beside the relay', async () => {
+  const youtube = 'service_connection:youtube:through-relay';
+  const record = { id: `connection:${encodeURIComponent(youtube)}`, type: 'connection', value: { connection_id: youtube, vendor: 'youtube', plain: { youtube_channel_id: 'UC-made-up', relay: 'relay:composio', relay_account_id: 'account-test' } } };
+  const calls = [];
+  const proxy = async request => {
+    calls.push(request);
+    if (request.method === 'POST') return { status: 200, headers: { location: 'https://www.googleapis.com/upload/youtube/v3/videos?upload_id=made-up' }, data: null };
+    return { status: 200, headers: {}, data: { id: 'vid-made-up', snippet: { channelId: 'UC-made-up', title: 'A title' }, status: { uploadStatus: 'uploaded', privacyStatus: 'private' } } };
+  };
+  const video = post({ destinations: [youtube], media: { identity: 'made-up-file', media_type: 'video/mp4', byte_length: 9 * 1024 * 1024 + 5 }, settings_by_platform: { youtube: { title: 'A title', visibility: 'private', madeForKids: false, containsSyntheticMedia: false } } });
+  await withDoor([video, record], async () => {
+    const result = await sendAPost({ post_id: video.id, place: 'youtube@composio', account_id: youtube, media_url: SHARE_URL }, {
+      relayProxy: proxy,
+      send: () => assert.fail('nothing leaves beside the relay'),
+      fetchMedia: () => assert.fail('the relay fetches the share, never this run'),
+      held: () => assert.fail('an account token must not be read'),
+    });
+    assert.ok(['posted', 'scheduled'].includes(result.status), result.said);
+    assert.equal(store.kept.get(video.id).value.deliveries[youtube].delivery_ref.deliveryId, 'vid-made-up', 'the place took the video (it may still be processing)');
+    assert.equal(calls.filter(call => call.binary_body).length, 1, 'the file goes once, as its share');
+    assert.equal(calls.find(call => call.binary_body).binary_body.url, SHARE_URL);
+    assert.equal(calls.find(call => call.method === 'POST').body.status.containsSyntheticMedia, false);
+    assert.ok(!JSON.stringify(calls).includes(RELAYED));
+  });
 });
 
 test('the sender uses the selected account relay, decodes the result, and keeps the native post id', async () => {

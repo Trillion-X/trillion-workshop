@@ -16,7 +16,13 @@ test('what-this-tool-does-and-how-to-run-it.json holds the variants the place ro
 });
 
 test('a place with no check has no check variant and every place has a send variant', () => {
-  assert.deepEqual(Object.keys(sendVariants()).sort(), places.places.map(slugOf).sort());
+  const relayed = (places.relays ?? []).flatMap(relay => relay.reaches.map(slug => `${slug}@${relay.id.replace(/^relay:/, '')}`));
+  assert.deepEqual(Object.keys(sendVariants()).sort(), [...places.places.map(slugOf), ...relayed].sort());
+  for (const slug of relayed) {
+    const variant = sendVariants()[slug];
+    assert.equal(variant.public_read, null, `${slug} is not a public reader: a run holding a key reaches only its key's hosts`);
+    assert.deepEqual(variant.may_reach, [places.relays.find(relay => slug.endsWith(`@${relay.id.replace(/^relay:/, '')}`)).host], `${slug} names only the relay host`);
+  }
   assert.deepEqual(Object.keys(checkVariants()).sort(), places.places.filter(place => place.check).map(slugOf).sort());
   assert.ok(Object.keys(checkVariants()).length < Object.keys(sendVariants()).length);
 });

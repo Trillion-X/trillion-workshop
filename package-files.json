@@ -3718,6 +3718,13 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
+  },
+  {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
   }
  ],
  "tool:approve-words-to-show": [
@@ -8174,6 +8181,13 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
+  },
+  {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
   }
  ],
  "tool:check-a-presentation-plans-readiness": [
@@ -15737,6 +15751,13 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
+  },
+  {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
   }
  ],
  "tool:draw-pages-in-a-layout": [],
@@ -29773,6 +29794,13 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
+  },
+  {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
   }
  ],
  "tool:list-posts-by-status": [
@@ -29843,6 +29871,13 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
+  },
+  {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
   }
  ],
  "tool:list-public-prediction-markets": [
@@ -43165,6 +43200,13 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
+  },
+  {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
   }
  ],
  "tool:publish-tool": [
@@ -47199,6 +47241,13 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
+  },
+  {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
   }
  ],
  "tool:read-a-tool-setting": [],
@@ -50730,6 +50779,13 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
+  },
+  {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
   }
  ],
  "tool:read-prediction-market-order-book": [
@@ -61571,6 +61627,13 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
+  },
+  {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
   }
  ],
  "tool:see-if-my-copies-are-in-step": [
@@ -64009,6 +64072,13 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
+  },
+  {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
   }
  ],
  "tool:set-deleted-files-keep-for": [
@@ -69195,6 +69265,13 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
+  },
+  {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
   }
  ],
  "tool:take-a-request": [
@@ -69855,6 +69932,13 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
+  },
+  {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
   }
  ],
  "tool:take-given-tasks-on-this-computer": [
@@ -71629,6 +71713,13 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
+  },
+  {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
   }
  ],
  "tool:use-an-app-on-this-computer": [

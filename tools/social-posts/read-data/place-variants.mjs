@@ -49,7 +49,10 @@ export function sendVariants(places = placeRows.places, relays = placeRows.relay
   const relayed = relays.flatMap(relay => places.filter(place => relay.reaches.includes(slugOf(place))).map(place => [relayedSlug(place, relay), {
     connection: null,
     key: [{ secret_name: relay.key.secret_name, fd: FIRST_HELD_DESCRIPTOR }],
-    may_reach: [relay.host, ...(relay.upload_sessions?.[slugOf(place)] ? place.hosts.filter(host => typeof host === 'string') : [])],
+    // A run that holds a key reaches only that key's hosts (the engine's host limit), so a relayed run names only the relay's
+    // host, and is not a public reader: a file's bytes go to the place through the relay, from the file's share.
+    may_reach: [relay.host],
+    public_read: null,
     refresh: null,
   }]));
   return Object.fromEntries([...direct, ...relayed]);

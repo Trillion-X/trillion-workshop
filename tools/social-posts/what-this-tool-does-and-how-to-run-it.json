@@ -5713,10 +5713,9 @@
                   }
                 ],
                 "may_reach": [
-                  "backend.composio.dev",
-                  "www.googleapis.com",
-                  "youtube.googleapis.com"
+                  "backend.composio.dev"
                 ],
+                "public_read": null,
                 "refresh": null
               },
               "instagram@composio": {
@@ -5730,6 +5729,7 @@
                 "may_reach": [
                   "backend.composio.dev"
                 ],
+                "public_read": null,
                 "refresh": null
               }
             }

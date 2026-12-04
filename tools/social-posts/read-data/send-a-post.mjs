@@ -118,15 +118,29 @@ export const RELAYED = 'relayed-account-sign-in';
 const RELAY_OWNS = new Set(['authorization', 'content-length', 'host', 'connection', 'transfer-encoding', 'content-encoding']);
 
 /** The send a publisher's requests go through when a relay holds the account's sign-in. A request to one of the place's hosts goes
- *  to the relay with its JSON body; a request to an upload address the relay's own answer named (an app's Location for a large
- *  file) goes there directly with no sign-in, since that address is the upload's own credential, kept only in this run's memory.
- *  Any other host, a body that is not JSON for the relay, or bytes for an address no answer named, is refused before it leaves. */
-export function relaySend({ relay, connection, hosts, upload, proxy, send = fetch }) {
+ *  to the relay with its JSON body. A run that holds the relay's key reaches only the relay's host, so a file's bytes never leave
+ *  this run: a byte request to an upload address the relay's own answer named (an app's Location for a large file) is sent once
+ *  through the relay as the file's share (binary_body), which the relay fetches and sends whole, and the place's answer to it
+ *  answers every chunk the publisher would have sent. The address is kept only in this run's memory. Any other host, a body that
+ *  is not JSON for the relay, bytes for an address no answer named, or bytes with no share, is refused before it leaves. */
+export function relaySend({ relay, connection, hosts, upload, proxy, share = null }) {
   const plain = object(connection?.plain) ? connection.plain : {};
   const accountId = plain[relay.request.account.plain];
   const userId = plain[relay.request.owner.plain];
   if (typeof accountId !== 'string' || !accountId) throw new Refused(`This connection does not say its ${relay.label} account (${relay.request.account.plain}), so nothing can be sent through ${relay.label}. Connect it again.`);
   const uploads = new Set();
+  let finished = null;
+  const responseOf = answer => {
+    const replyHeaders = new Headers();
+    for (const [name, value] of Object.entries(object(answer.headers) ? answer.headers : {})) {
+      if (!RELAY_OWNS.has(name.toLowerCase()) && name.toLowerCase() !== 'location') replyHeaders.set(name, Array.isArray(value) ? value.join(', ') : String(value));
+    }
+    const status = answer.status;
+    if (!Number.isInteger(status) || status < 200 || status >= 600) throw new Error(`${relay.label} did not return the place's response status.`);
+    const text = [204, 205, 304].includes(status) || answer.data === null || answer.data === undefined ? null : typeof answer.data === 'string' ? answer.data : JSON.stringify(answer.data);
+    if (text !== null && !replyHeaders.has('content-type')) replyHeaders.set('content-type', 'application/json');
+    return new Response(text, { status, headers: replyHeaders });
+  };
   return async (input, init = {}) => {
     const source = input instanceof Request ? input : null;
     const url = new URL(String(source ? source.url : input));
@@ -138,10 +152,14 @@ export function relaySend({ relay, connection, hosts, upload, proxy, send = fetc
     }
     if (uploads.has(url.toString())) {
       if (method !== upload.method) throw refusedBeforeSending('The upload session does not take this request method.');
-      for (const [name, value] of [...headers]) {
-        if (RELAY_OWNS.has(name) || value.includes(RELAYED)) headers.delete(name);
-      }
-      return send(url.toString(), { method, headers, ...(body === undefined || body === null ? {} : { body }), ...(body instanceof ReadableStream ? { duplex: 'half' } : {}), redirect: 'manual', ...(init.signal ?? source?.signal ? { signal: init.signal ?? source.signal } : {}) });
+      const bytes = body !== undefined && body !== null;
+      if (bytes && finished) return finished.clone();
+      if (bytes && !share?.url) throw refusedBeforeSending(`${relay.label} sends a file only from its share, and this send has none, so nothing was sent.`);
+      const kept = [...headers].filter(([name, value]) => !RELAY_OWNS.has(name.toLowerCase()) && !value.includes(RELAYED) && !(bytes && name.toLowerCase() === 'content-range'));
+      const answer = await proxy({ endpoint: url.toString(), method, ...(bytes ? { binary_body: { url: share.url, ...(share.media_type ? { content_type: share.media_type } : {}) } } : {}), ...(kept.length ? { parameters: kept.map(([name, value]) => ({ name, value, in: 'header' })) } : {}) }, accountId, userId || undefined);
+      const reply = responseOf(answer);
+      if (bytes && reply.status >= 200 && reply.status < 300) finished = reply.clone();
+      return reply;
     }
     for (const [name, value] of [...url.searchParams]) if (value === RELAYED) url.searchParams.delete(name);
     let json;
@@ -353,6 +371,26 @@ function formatMedia(spec, post, mediaUrl, items) {
   return items;
 }
 
+// In a relayed send the run cannot reach the file's share (it reaches only the relay), so the publisher is handed a source of the
+// file's declared size whose bytes are zeros and are never sent: the relay sends the share in their place (relaySend).
+export function standInForTheShare(post) {
+  const size = Number(post.media?.byte_length);
+  if (!Number.isSafeInteger(size) || size <= 0) throw new Refused('A relayed send needs the post\'s file size (media.byte_length). Nothing was sent.');
+  const step = 1024 * 1024;
+  return async () => {
+    let left = size;
+    const stream = new ReadableStream({ pull(controller) { if (left <= 0) return controller.close(); const take = Math.min(step, left); left -= take; controller.enqueue(new Uint8Array(take)); } });
+    return new Response(stream, { status: 200, headers: { 'content-length': String(size), 'content-type': post.media.media_type ?? 'application/octet-stream' } });
+  };
+}
+
+// The relay's own client, made from the relay key the run is handed on descriptor 4. Loaded only by a relayed send, so the other
+// tools that read this folder do not carry it (tool:send-a-post's files lay it out).
+async function relayProxyFromKey(send) {
+  const { makeComposioProxy } = await import('../../composio-connection/read-data/composio-call.mjs');
+  return makeComposioProxy({ send });
+}
+
 /** tool:send-a-post: sends the post to one destination once its time has come, and answers the outcome as the post to keep.
  *  The post and the destination's connection are handed in as `records`; the run stores nothing and answers the post as it
  *  ends under `keep`. Given armed_at (the timed run of workflow:send-each-post-at-its-time gives it), it sends nothing once the
@@ -411,14 +449,13 @@ export async function sendAPost(input = {}, { now = () => new Date(), send = fet
     // Settings the place takes in a request of its own (added_settings): each the post asks for is put in that request as it leaves.
     const added = (place.added_settings ?? []).filter(item => asked[item.setting] !== undefined).map(item => ({ ...item, seen: { count: 0 } }));
     // Through a relay the run holds the relay's key (descriptor 4) and no value of the account's own.
-    if (relay && typeof relayProxy !== 'function') throw new Refused(`${relay.label} is not available to this send, so nothing was sent.`);
-    const relayed = relay ? relaySend({ relay, connection, hosts: place.hosts.filter(item => typeof item === 'string'), upload: relay.upload_sessions?.[askedSlug], proxy: relayProxy, send }) : send;
+    const relayed = relay ? relaySend({ relay, connection, hosts: place.hosts.filter(item => typeof item === 'string'), upload: relay.upload_sessions?.[askedSlug], proxy: relayProxy ?? await relayProxyFromKey(send), share: mediaUrl ? { url: mediaUrl, media_type: post.media?.media_type } : null }) : send;
     const viaAdded = added.reduce((inner, item) => injectingSend(inner, item.sent_in, asked[item.setting], item.seen), relayed);
     const { social, account, options } = publisherFor(place, connection, { held: relay ? () => RELAYED : held ?? heldFromDescriptors(place), send: disclosure ? injectingSend(viaAdded, disclosure.sent_in, asked[disclosure.setting], injection) : viaAdded, publishers });
     const byFormat = formatOf(post.format);
     if (byFormat && byFormat.platform !== place.platform) throw new Refused(`${byFormat.label} posts go to ${byFormat.platform}, not ${place.label}. Nothing was sent.`);
     if (byFormat && replyTo !== undefined) throw new Refused(`${byFormat.label} posts cannot be sent as a reply yet. Nothing was sent.`);
-    const media = byFormat ? null : mediaName !== undefined ? await filesMediaFor(post, place, mediaName, files) : await mediaFor(post, place, mediaUrl, fetchMedia);
+    const media = byFormat ? null : mediaName !== undefined ? await filesMediaFor(post, place, mediaName, files) : await mediaFor(post, place, mediaUrl, relay && place.media_from !== 'address' && post.media ? standInForTheShare(post) : fetchMedia);
     if (coverUrl !== undefined && !/^https:\/\//.test(String(coverUrl))) throw new Refused('cover_url must be an https address of the cover image. Nothing was sent.');
     const chosen = Object.fromEntries(Object.entries(asked).filter(([key]) => key !== disclosure?.setting && !added.some(item => item.setting === key)));
     // Until the place answers, the outcome is not known: a send that is cut off answers nothing, and the caller's post
