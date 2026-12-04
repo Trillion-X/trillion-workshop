@@ -221,11 +221,30 @@ class AppearanceFacts(unittest.TestCase):
         self.assertEqual(facts["basis"], ["face", "voice"])
         self.assertEqual(facts["made_by_run"], "run-1")
 
-    def test_a_turned_away_or_unsure_face_alone_names_nobody(self):
-        only = {"turns": [], "face_keyframes": [self.ANSWER["face_keyframes"][0]["faces"][1:]] and [{"t": 0, "faces": self.ANSWER["face_keyframes"][0]["faces"][1:]}]}
-        facts = w.appearance_facts(only, "r")
-        self.assertEqual(facts["names"], [])
+    def faces_only(self, *faces):
+        return {"turns": [], "face_keyframes": [{"t": 0, "faces": list(faces)}]}
+
+    def test_a_turned_away_face_alone_is_someone_and_not_the_owner(self):
+        facts = w.appearance_facts(self.faces_only({"who": "Someone (turned away)", "person": None, "me": False, "face": None, "score": None, "turned": True}), "r")
+        self.assertEqual(facts["names"], ["Someone"])
         self.assertFalse(facts["owner_present"])
+
+    def test_an_unsure_face_or_voice_is_someone_and_never_the_owner(self):
+        facts = w.appearance_facts({"turns": [{"who": "Unsure (Ann?)", "person": None, "me": False, "voice": "voice-3", "score": 0.55}],
+                                    "face_keyframes": [{"t": 0, "faces": [{"who": "Unsure (Ann?)", "person": None, "me": False, "face": None, "score": 0.4}]}]}, "r")
+        self.assertEqual(facts["names"], ["Someone"])
+        self.assertFalse(facts["owner_present"])
+
+    def test_an_unknown_voice_or_face_each_make_someone_once(self):
+        facts = w.appearance_facts({"turns": [{"who": "Someone (voice-1)", "person": None, "me": False, "voice": "voice-1", "score": None}],
+                                    "face_keyframes": [{"t": 0, "faces": [{"who": "Someone (face-1)", "person": None, "me": False, "face": "face-1", "score": 0.1}]}]}, "r")
+        self.assertEqual(facts["names"], ["Someone"])
+
+    def test_nobody_found_is_empty_and_the_owner_alone_has_no_someone(self):
+        self.assertEqual(w.appearance_facts({"turns": [], "face_keyframes": []}, "r")["names"], [])
+        facts = w.appearance_facts({"turns": [{"who": "Ann", "person": "ann", "me": True, "voice": "voice-1", "score": 0.8}], "face_keyframes": [{"t": 0, "faces": []}]}, "r")
+        self.assertEqual(facts["names"], ["Ann"])
+        self.assertTrue(facts["owner_present"])
 
 
 if __name__ == "__main__":
