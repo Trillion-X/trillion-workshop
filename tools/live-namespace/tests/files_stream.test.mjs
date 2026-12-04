@@ -9,7 +9,7 @@ import { createServer } from 'node:http';
 import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { boundedSharedReader, roadOf, startDirect, startShared, streamServer, streamVersion } from '../do-work/files-stream.mjs';
+import { boundedSharedReader, directReader, roadOf, startDirect, startShared, streamServer, streamVersion } from '../do-work/files-stream.mjs';
 import { callerReadBudget, releaseCaller, releaseOf, reserveCallerRead } from '../do-work/caller-read-budget.mjs';
 import { book, released } from './released-callers.mjs';
 
@@ -806,5 +806,63 @@ test('a release bound to a run is read by that run and refused to every other: i
     try {
       for (const [tail, want] of expects) assert.equal(await status('http://127.0.0.1:' + server.address().port + route + identity, tail), want, JSON.stringify([options, tail]));
     } finally { server.closeAllConnections(); server.close(); }
+  }
+});
+
+test('two callers reading through one shared program are each told to it under their own label, whoever started the program', async () => {
+  const state = mkdtempSync(join(tmpdir(), 'two-callers-'));
+  const road = { program: process.execPath, state };
+  const route = '/' + 'b'.repeat(32) + '/';
+  const told = [];
+  const server = createServer((request, response) => {
+    const url = new URL(request.url, 'http://127.0.0.1');
+    if (url.pathname === route + 'alive') return void response.writeHead(200).end();
+    if (url.pathname === route + 'delivered') {
+      const parts = [];
+      request.on('data', part => parts.push(part));
+      request.on('end', () => { told.push(JSON.parse(Buffer.concat(parts))); response.writeHead(204).end(); });
+      return;
+    }
+    assert.equal(url.pathname, route + 'span');
+    const from = Number(url.searchParams.get('offset')), length = Number(url.searchParams.get('length'));
+    response.writeHead(200, { 'content-type': 'application/octet-stream', 'x-total-bytes': String(size), 'x-content-identity': identity, 'x-offset': String(from), 'content-length': String(length) });
+    response.end(source.subarray(from, from + length));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const servers = [];
+  try {
+    const facts = statSync(road.program);
+    writeFileSync(join(state, 'shared-reader.json'), JSON.stringify({ pid: process.pid, stream_version: streamVersion,
+      program: [facts.dev, facts.ino, facts.size, Math.round(facts.ctimeMs)].join(':'), base: 'http://127.0.0.1:' + server.address().port + route }));
+    released(['austin-ep1-r2', 'nxn-library-r2']);
+    // One program, one reader of it per process; two streams of it, as two lanes of a render would hold, the first named as the lane
+    // that started the program.
+    const read = await directReader(road, { FILES_SHARED: '1' }, { reuseOnly: true });
+    const open = async options => {
+      const { server: stream, route: path } = streamServer({ identities: [identity], read, waitSeconds: 5, ...options });
+      await new Promise(resolve => stream.listen(0, '127.0.0.1', resolve));
+      servers.push(stream);
+      return 'http://127.0.0.1:' + stream.address().port + path + identity;
+    };
+    const first = await open({ caller: 'austin-ep1-r2' });
+    const second = await open({ caller: 'nxn-library-r2' });
+    assert.equal((await get(first, 'bytes=0-99999')).bytes.length, 100000);
+    assert.equal((await get(second, `bytes=${20 * 1024 * 1024}-${20 * 1024 * 1024 + 4999}`)).bytes.length, 5000);
+    // A second caller by address on the first stream.
+    assert.equal((await get(first + '?caller=nxn-library-r2', `bytes=${30 * 1024 * 1024}-${30 * 1024 * 1024 + 999}`)).bytes.length, 1000);
+    await read.tellDelivered();
+    const all = {};
+    for (const call of told) for (const [who, counts] of Object.entries(call.callers)) {
+      all[who] ??= { read_bytes: 0, delivered_bytes: 0 };
+      all[who].read_bytes += counts.read_bytes;
+      all[who].delivered_bytes += counts.delivered_bytes;
+    }
+    assert.equal(all['austin-ep1-r2'].delivered_bytes, 100000, JSON.stringify(all));
+    assert.equal(all['nxn-library-r2'].delivered_bytes, 6000, JSON.stringify(all));
+    assert.ok(all['austin-ep1-r2'].read_bytes >= 100000 && all['nxn-library-r2'].read_bytes >= 6000, JSON.stringify(all));
+  } finally {
+    for (const stream of servers) { stream.closeAllConnections(); stream.close(); }
+    server.closeAllConnections();
+    server.close();
   }
 });
