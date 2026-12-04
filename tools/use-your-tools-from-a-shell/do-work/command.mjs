@@ -2362,6 +2362,13 @@ async function taskCommand(client, context, { command, call, flags, requestKey, 
   return print(command, moved);
 }
 
+/** A refusal as --json says it: {code, message}, the technical line as `detail` with --verbose, and `engine`, the engine's own
+ *  refusal whole when the engine refused (its code, its condition, its detail and cause), so a program keeps why. Dec 3 2026,
+ *  7:12 PM CST: wf kept only "tools_tool_not_runnable_here" for refused steps, and the condition that refused them was lost. */
+export function refusalLine(error, message, technical = null) {
+  return { code: error.code ?? null, message, ...(technical ? { detail: technical } : {}), ...(error.answer && typeof error.answer === 'object' ? { engine: error.answer } : {}) };
+}
+
 /** The commands a line of answer-engine-operations-one-per-line may run. */
 const LINE_CALLS = ['run-an-engine-operation', 'run-a-tool'];
 
@@ -2395,7 +2402,7 @@ export async function answerLines(seams = {}) {
       const known = error instanceof CommandError;
       const message = known ? error.message : `${cliName()}: ${error.stack ?? error}`;
       const technical = known && error.detail && words.includes('--verbose') ? error.detail : null;
-      const last = words.includes('--json') ? JSON.stringify({ code: error.code ?? null, message, ...(technical ? { detail: technical } : {}) }) : [message, technical].filter(Boolean).join('\n');
+      const last = words.includes('--json') ? JSON.stringify(refusalLine(error, message, technical)) : [message, technical].filter(Boolean).join('\n');
       write({ id, status: known ? error.status : 1, stdout: '', stderr: [...said, last].map(text => `${text}\n`).join('') });
     }
   };
@@ -2677,7 +2684,7 @@ if (startedAsProgram) {
     // The technical line of a refusal is printed only with --verbose.
     const technical = known && error.detail && process.argv.includes('--verbose') ? error.detail : null;
     // With --json a refusal is {code, message} on the error line, so a program reads the engine's code and never the words.
-    process.stderr.write(`${process.argv.includes('--json') ? JSON.stringify({ code: error.code ?? null, message: words, ...(technical ? { detail: technical } : {}) }) : [words, technical].filter(Boolean).join('\n')}\n`);
+    process.stderr.write(`${process.argv.includes('--json') ? JSON.stringify((run.refusalLine ?? refusalLine)(error, words, technical)) : [words, technical].filter(Boolean).join('\n')}\n`);
     process.exitCode = known ? error.status : 1;
   });
 }

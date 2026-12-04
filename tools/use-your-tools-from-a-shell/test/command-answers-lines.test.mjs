@@ -70,3 +70,16 @@ test('a call whose every try fails is answered as the command alone says it, eve
   assert.match(byId.x.stderr, /run-an-engine-operation or run-a-tool/);
   assert.equal(byId.null.status, 2, 'a line that is not JSON is refused');
 });
+
+test('a refusal keeps the engine\'s own refusal whole on its --json line, its condition among it', async () => {
+  const refusal = { code: 'tools_tool_not_runnable_here', detail: { condition: 'records_need_a_door', words: 'a records run needs a door' } };
+  const fetchImpl = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    return Response.json({ jsonrpc: '2.0', id: body.id, result: { isError: true, structuredContent: refusal, content: [] } });
+  };
+  const [answer] = await answered([op('r', 'key-refused', {})], fetchImpl);
+  assert.notEqual(answer.status, 0);
+  const last = JSON.parse(answer.stderr.trim().split('\n').at(-1));
+  assert.equal(last.code, 'tools_tool_not_runnable_here');
+  assert.equal(last.engine.detail.condition, 'records_need_a_door', JSON.stringify(last));
+});
