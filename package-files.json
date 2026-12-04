@@ -37416,11 +37416,11 @@
    "at": "/opt/content-identity"
   },
   {
-   "package": "workflows",
+   "package": "records-door",
    "paths": [
-    "read-data/engine-door.mjs"
+    "read-data"
    ],
-   "at": "/opt/workflows"
+   "at": "/opt/records-door"
   },
   {
    "packages": [
@@ -37437,6 +37437,16 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-retry.mjs",
+    "do-work/send-window.mjs",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
   }
  ],
  "tool:mix-sound-layers": [
