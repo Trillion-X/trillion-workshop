@@ -8,8 +8,10 @@
 // read `git status --porcelain --branch`) are `renderArgv` and `parsePorcelain` here, and the git commands stay DATA
 // (git-commands.json). Git is started with an argument list and never through a shell.
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+import { text as readStdin } from 'node:stream/consumers';
+import { pathToFileURL } from 'node:url';
 
 const commands = JSON.parse(readFileSync(new URL('./git-commands.json', import.meta.url), 'utf8'));
 
@@ -155,10 +157,26 @@ export async function unstageChanges(input = {}, _context, deps = {}) {
   return changesOf(project, deps);
 }
 
-/** `tool:commit-changes`: commit what is staged with the message given. */
+/** `tool:commit-changes`: commit what is staged, or the current contents of explicit paths through Git's --only. */
 export async function commitChanges(input = {}, _context, deps = {}) {
   const project = projectOf(input);
   const message = asString(input.message) ?? fail('Give message: what this commit says.');
-  await runCommand('commit', project, { message }, deps);
+  if (input.paths === undefined) await runCommand('commit', project, { message }, deps);
+  else await runCommand('commit_paths', project, { message, paths: pathsOf(input) }, deps);
   return changesOf(project, deps);
+}
+
+// The same module is the five rows' command. Keep the established tool-local main-module pattern so imports retain
+// the function API; Node reads JSON and awaits the existing Git operation directly, without a workflow or records host.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+  try {
+    const operations = { seeChangesInAProject, seeAFilesChange, stageChanges, unstageChanges, commitChanges };
+    const [operation, ...extra] = process.argv.slice(2);
+    if (extra.length || !Object.hasOwn(operations, operation)) throw new Error('Give one of the five Git operations named by this tool.');
+    const input = JSON.parse((await readStdin(process.stdin)) || '{}');
+    console.log(JSON.stringify({ result: await operations[operation](input) }));
+  } catch (error) {
+    console.log(JSON.stringify({ error: error?.message ?? String(error) }));
+    process.exitCode = 1;
+  }
 }

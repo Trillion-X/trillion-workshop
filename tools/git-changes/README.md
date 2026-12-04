@@ -6,11 +6,12 @@ See and commit the changes in a project folder on the person's own computer: whi
 
 | File | Purpose |
 |------|---------|
-| `read-data/git-changes.mjs` | `seeChangesInAProject`, `seeAFilesChange`, `stageChanges`, `unstageChanges` and `commitChanges`, run by `tools/workflows`' `do-work/run-a-function.mjs`. Also `renderArgv` (a command template as its argument list), `parsePorcelain` and `parseBranchHeader` (the reading of `git status --porcelain --branch`) and `startGit`. Ported from the old git-worktree package's two process scripts. |
+| `read-data/git-changes.mjs` | `seeChangesInAProject`, `seeAFilesChange`, `stageChanges`, `unstageChanges` and `commitChanges`. The same importable module is the Node command: its one argument selects one of those five operations, stdin supplies JSON, and stdout answers `{ result }` or `{ error }` with a nonzero exit. Also `renderArgv`, `parsePorcelain`, `parseBranchHeader` and `startGit`. Ported from the old git-worktree package's two process scripts. |
 | `read-data/git-commands.json` | DATA: the five git commands as templates, the settings every command starts with (`GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0`, `LC_ALL=C`), the time limit and the most output returned. |
 | `what-this-tool-does-and-how-to-run-it.json` | `tool:see-changes-in-a-project`, `tool:see-a-files-change`, `tool:stage-changes`, `tool:unstage-changes` and `tool:commit-changes`. All `computer` rows with `capabilities: ["use-git-in-a-folder"]`; each takes `folder`. |
 | `part.json` | Nothing here is imported by other code. |
 | `test/git-changes.test.mjs` | Templates, the reading of status lines, all five tools against a real git in a throwaway folder with made-up files and a made-up author, the refusals, the output bound and the rows. |
+| `test/packed-git-changes.test.mjs` | The actual declared commands run from a relocated package containing only the two production files, against an independent real Git project, including argument, malformed JSON and Git refusals. |
 
 ## Key Types / Functions
 
@@ -23,7 +24,9 @@ See and commit the changes in a project folder on the person's own computer: whi
 
 ## Dependencies
 
-**Depends on:** `tools/workflows` (`do-work/run-a-function.mjs`), Node's standard library, and the `git` command on the computer.
+**Depends on:** Node's standard library and the `git` command granted on the computer. Each card carries the existing Node pin and Git search declaration so an ordinary copy does not rely on Workshop's root program configuration. Its complete production package is `read-data/git-changes.mjs` plus `read-data/git-commands.json`; the function API stays available to importers.
+
+The cards declare no dependency on another tool. The earlier 179-tool declarations and the workflow host's unrelated Files, records and npm packages were unnecessary for these Git operations. The old screen and request-builder source described below remains preserved separately from the runnable cards' explicit package files.
 
 **Depended on by:** `what-this-tool-does-and-how-to-run-it.json`. The local engine runs the rows on the person's computer (`computer` kind) for its owner, with nothing more to allow (installing it or switching its job on is the one yes).
 
@@ -37,8 +40,12 @@ See and commit the changes in a project folder on the person's own computer: whi
 
 ## Capability this folder needs
 
-`use-git-in-a-folder` is not yet a row in the engine's `product/computer-capabilities.json`. It is a folder-parameter capability like `change-a-folder`: it grants the files in the one folder (read and write, since staging and committing write `.git`) and the right to start git. Until that row exists a run that names it is refused before anything starts.
+`use-git-in-a-folder` names the one project the person grants. Staging and committing need writes to that project's `.git`; the card and source do not grant themselves a folder. The computer must support and admit that capability before a run starts.
 
 ## The original package files (prepared restore)
 
 `from-bitfield-packages/moved-from.json` names the files moved here byte for byte from bitfield-packages `packages/git-worktree`: the Git changes screen (`show/GitChangesPanel.tsx`, `mount-git-worktree.tsx`), the read side (`read-data/read-git-worktree-records.ts`, `read-git-current-project.ts`, `read-git-worktree-saved-records.ts`, `use-git-worktree-read.tsx`), the five action request builders (`do-work/*.ts`) and the two process scripts (`do-work/process-scripts/*.py`). `read-data/git-changes.mjs` above is a port of those two scripts into one module; it stays because the rows run it. What is held: the screen, the readers and the request builders import the retired package runtime (`@bitfield/runtime-kit`) and `git-worktree-types` (never committed in the package), so none of them runs until the records door replaces that runtime; one test is held (`.held`).
+
+### Commit only selected paths
+
+`tool:commit-changes` accepts optional `paths`, a nonempty list of exact names relative to the project. It uses Git's existing `commit --only` operation: the selected files' current contents become the commit, and other staged changes stay staged. This includes a selected file's changes made after it was staged. With no `paths`, the tool keeps its existing behavior and commits the index. An empty list is refused instead of falling back to an all-staged commit. Git hooks and normal Git refusal behavior are retained. See the [Git commit documentation](https://git-scm.com/docs/git-commit).

@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {
+      "id": "packed-git-commands",
+      "run": [
+        "node",
+        "--test",
+        "tools/git-changes/test/git-changes.test.mjs",
+        "tools/git-changes/test/packed-git-changes.test.mjs"
+      ],
+      "seconds": 120
+    }
+  ]
+}
