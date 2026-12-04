@@ -432,17 +432,22 @@ const zoneInstant = ({ year, month, day, hour, minute }, zone) => {
  * name no (readable) reset, so the caller rests limit_rest_hours instead. */
 export function limitResetAt(settings, words, nowMs) {
   const rule = settings.limit_reset;
-  const found = rule && new RegExp(rule.pattern, 'i').exec(String(words ?? ''));
+  const found = rule && new RegExp(rule.pattern, 'i').exec(providerFailureWords(words));
   if (!found) return null;
-  const { month, day, hour, minute, meridiem, zone } = found.groups;
-  if (Number(hour) < 1 || Number(hour) > 12) return null;
+  const { month, day, hour, minute, meridiem, year, zone: namedZone } = found.groups;
+  // The CLI's fully dated "Try again at" message uses this computer's local clock. A bare clock still needs a zone.
+  if ((!namedZone && !year) || Number(hour) < 1 || Number(hour) > 12 || Number(minute ?? 0) > 59) return null;
+  const zone = namedZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const at = { hour: (Number(hour) % 12) + (meridiem.toLowerCase() === 'pm' ? 12 : 0), minute: Number(minute ?? 0) };
   try {
     const today = zoneClock(nowMs, zone);
     const named = month ? rule.months.indexOf(month.toLowerCase()) : today.month - 1;
     if (named < 0) return null;
-    const first = { ...at, year: today.year, month: named, day: month ? Number(day) : today.day };
+    const first = { ...at, year: year ? Number(year) : today.year, month: named, day: month ? Number(day) : today.day };
     let instant = zoneInstant(first, zone);
+    const actual = zoneClock(instant, zone);
+    if (month && (actual.year !== first.year || actual.month !== first.month + 1 || actual.day !== first.day)) return null;
+    if (year && instant <= nowMs) return null; // An explicit year is never silently moved to a later year.
     // Already past: a dated reset is next year's, a bare time is tomorrow's.
     if (instant <= nowMs) instant = zoneInstant(month ? { ...first, year: first.year + 1 } : { ...first, day: first.day + 1 }, zone);
     return new Date(instant).toISOString();
@@ -470,7 +475,21 @@ export function withComputerArgs(settings, values) {
 
 /** Whether an AI run's words say it reached its usage limit (settings.limit_patterns, case-insensitive, per line); only a
  * run that failed is read this way, so work that merely talks about limits is never taken for one. */
-export const reachedLimit = (settings, words) => (settings.limit_patterns ?? []).some(pattern => new RegExp(pattern, 'im').test(String(words ?? '')));
+export const reachedLimit = (settings, words) => (settings.limit_patterns ?? []).some(pattern => new RegExp(pattern, 'im').test(providerFailureWords(words)));
+
+// A CLI turn separates errors from its answer in JSON lines. Read only the error messages, never an agent's answer
+// quoting a limit. Dec 4: the native Codex owner returned turn.failed with a curly apostrophe and a dated reset;
+// treating that as ordinary output repeatedly resumed the same exhausted login and consumed the task's attempts.
+function providerFailureWords(words) {
+  return String(words ?? '').split('\n').map(line => {
+    let row;
+    try { row = JSON.parse(line); } catch { return line; }
+    if (row?.type === 'error') return typeof row.message === 'string' ? row.message : '';
+    if (row?.type === 'turn.failed') return typeof row.error?.message === 'string' ? row.error.message : '';
+    if (row?.type === 'item.completed' && row.item?.type === 'error') return typeof row.item.message === 'string' ? row.item.message : '';
+    return '';
+  }).join('\n');
+}
 
 /** The line of a run's words in which the provider refused the login itself (settings.login_refused.patterns: an account
  * or organisation refusal, never a task's own failure), or null. Such a login is rested and no next task is run on it, so a
@@ -640,7 +659,7 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
         const chat_agent_id = item.to_agent ?? fill(settings.chat_agent_id, { session: chat.session });
         const prompt = fill(settings.prompts.chat, { handoff_id: item.handoff_id, source_id, chat_agent_id, computer });
         job = { handoff_id: item.handoff_id, mode: 'chat', agent_id: chat_agent_id, source_id, cwd: found.cwd, prompt,
-          command: chat.row.command.map(part => fill(part, { session: chat.session, prompt })), ai_id: chat.row.id, work_mcp: chat.row.work_mcp };
+          command: chat.row.command.map(part => fill(part, { session: chat.session, prompt })), ai_id: chat.row.ai ?? chat.row.id, work_mcp: chat.row.work_mcp };
       }
     }
     if (!job) {
@@ -652,6 +671,9 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
       job = { handoff_id: item.handoff_id, mode: 'claim', agent_id, cwd: home(settings.working_folder), prompt,
         command: ai.command.map(part => fill(part, { prompt })), ai_id: ai.id, work_mcp: ai.work_mcp, ...(ai.env ? { env: envOf(ai) } : {}) };
     }
+    // Named turns must honor the same provider rest as unnamed work. Otherwise a source chat can repeatedly start
+    // its exhausted login even though the worker already recorded the provider's reset.
+    if (restOf(settings, job.ai_id, now)) { leave('its AI is resting'); continue; }
     if (item.task) {
       job.job_contract = taskContract(item, settings);
       // The actor this computer takes it for: one of its assignees it acts for, when the task does not name this worker.

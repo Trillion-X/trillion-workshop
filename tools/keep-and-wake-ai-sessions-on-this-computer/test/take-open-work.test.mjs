@@ -489,6 +489,28 @@ test('a usage-limit message that names its reset rests until then, in its own ti
   assert.equal(restUntil(settings, "resets Oct 13 at 7am (America/Los_Angeles)", now), '2026-10-13T14:00:00.000Z');
 });
 
+test('a dated CLI limit in a failed JSON turn rests until its named local date, not six hours or next year', async () => {
+  const { reachedLimit } = await import('../harness/take-open-work.mjs');
+  const now = Date.parse('2026-12-04T06:43:12Z');
+  const message = 'You’ve hit your usage limit. Try again at Dec 10th, 2026 1:50 AM.';
+  const rows = [
+    message,
+    JSON.stringify({type: 'error', message}),
+    JSON.stringify({type: 'turn.failed', error: {message}}),
+    JSON.stringify({type: 'item.completed', item: {type: 'error', message}}),
+  ];
+  for (const words of rows) {
+    assert.equal(reachedLimit(settings, words), true);
+    assert.equal(restUntil(settings, words, now), new Date(2026, 11, 10, 1, 50).toISOString());
+  }
+  assert.equal(reachedLimit(settings, JSON.stringify({type: 'item.completed', item: {type: 'agent_message', text: message}})), false);
+  assert.equal(reachedLimit(settings, JSON.stringify({type: 'tool.result', message})), false);
+  assert.equal(limitResetAt(settings, 'Try again at Dec 10th, 2025 1:50 AM.', now), null);
+  assert.equal(limitResetAt(settings, 'Try again at Dec 32nd, 2026 1:50 AM.', now), null);
+  assert.equal(limitResetAt(settings, 'Try again at Feb 30th, 2027 1:50 AM.', now), null);
+  assert.equal(limitResetAt(settings, 'Try again at Dec 10th, 2026 1:90 AM.', now), null);
+});
+
 test('a Claude settings file kept on this computer is added right after claude in every claude command, and nothing else changes', () => {
   const plain = withComputerArgs(settingsFile, {});
   assert.equal(plain, settingsFile, 'no setting, no change');
@@ -872,6 +894,20 @@ test('a turn runs as the AI its chat row names, so it takes that AI\'s login; a 
     if (row.ai) assert.ok(settings.ais.some(ai => ai.id === row.ai), `${row.id} names an AI the ais rows hold`);
   }
   assert.equal(settings.chats.find(row => row.id === 'claude-code').ai, 'claude', 'Claude Code\'s chat runs on the logins kept for claude');
+});
+
+test('a named turn and unnamed work wait for their provider reset without consuming another execution', () => {
+  const turn = {handoff_id: 'limited-turn', task: true, state: 'open', status: 'To do', assignees: ['ai:t'],
+    description: 'Continue the requested work.', source: {kind: 'chat', ref: 'codex:new'}, handed_at: NOW};
+  const until = '2026-10-01T10:00:00.000Z';
+  const held = {...settings, use_ai: 'codex', resting: {codex: until}};
+  const waiting = plan({...base, settings: held, agent_id: 'ai:t', open: [turn, job('h1')]});
+  assert.equal(waiting.ready.length, 0);
+  assert.equal(waiting.start.length, 0);
+  assert.equal(waiting.left['its AI is resting'], 2);
+  assert.equal(plan({...base, settings: held, agent_id: 'ai:t', open: [turn], now: until}).start[0].mode, 'turn');
+  const next = plan({...base, settings: {...held, ai_order: ['codex', 'claude']}, agent_id: 'ai:t', open: [turn, job('h1')]});
+  assert.equal(next.start[0].ai_id, 'claude', 'only the existing chosen alternative takes unnamed work; the named chat stays with its owner');
 });
 
 test('a taker with no fresh card publishes it on a pass with nothing to start, then not again until it is due; a failed refresh does not fail the pass', async () => {
