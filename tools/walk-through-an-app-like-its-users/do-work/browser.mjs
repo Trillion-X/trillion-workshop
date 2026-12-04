@@ -23,12 +23,10 @@ const endBrowser = child => {
   try { child?.kill('SIGKILL'); } catch { /* already ended */ }
 };
 
-/** Where a browser is on this computer: the request's own path, then the named environment variables, then the usual places. */
-export function findBrowser(conventions, asked) {
-  if (asked) {
-    if (!existsSync(asked)) throw new Error(`No browser at ${asked}. Give browser.executable as the path of a Chromium-family browser, or browser.devtools_address of one already listening.`);
-    return asked;
-  }
+/** Where a browser is on this computer: the named environment variables (WALK_BROWSER, CHROME_PATH: this computer's own
+ *  settings), then the usual places. Never the request's: a program is never named in a tool's input (Dec 3 2026: whoever
+ *  sent browser.executable picked the program the tool starts). */
+export function findBrowser(conventions) {
   for (const name of conventions.executable_env) if (process.env[name] && existsSync(process.env[name])) return process.env[name];
   for (const place of conventions.executable_places) if (existsSync(place)) return place;
   for (const cache of conventions.playwright_cache_places) {
@@ -38,7 +36,7 @@ export function findBrowser(conventions, asked) {
       .sort((a, b) => Number(b.slice(cache.folder_prefix.length)) - Number(a.slice(cache.folder_prefix.length)));
     for (const build of builds) for (const inside of cache.inside) if (existsSync(join(folder, build, inside))) return join(folder, build, inside);
   }
-  throw new Error('No Chromium-family browser was found on this computer. Install Chrome or Chromium, or give browser.executable (its path) or browser.devtools_address (one already listening, such as `obscura serve`).');
+  throw new Error('No Chromium-family browser was found on this computer. Install Chrome or Chromium, name its path in WALK_BROWSER or CHROME_PATH on this computer, or give browser.devtools_address (one already listening, such as `obscura serve`).');
 }
 
 function connect(address, answerSeconds) {
@@ -149,6 +147,9 @@ export async function openBrowser(conventions, window, asked = {}) {
   let ending = () => {};
   let address;
   let name;
+  if ('executable' in asked) {
+    throw new Error('browser.executable is not an input: a program is never named in a tool\'s input; this computer names its browser in WALK_BROWSER or CHROME_PATH, or give browser.devtools_address of one already listening');
+  }
   const switches = requestSwitches(asked.switches);
   const passkeys = requestPasskeys(asked.passkeys);
   if (asked.devtools_address) {
@@ -156,7 +157,7 @@ export async function openBrowser(conventions, window, asked = {}) {
     address = await attachedAddress(asked.devtools_address);
     name = `attached:${asked.devtools_address}`;
   } else {
-    const executable = findBrowser(conventions, asked.executable);
+    const executable = findBrowser(conventions);
     const started = await startBrowser(executable, conventions, window, switches);
     address = started.address;
     ending = started.end;

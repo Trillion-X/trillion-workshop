@@ -1086,6 +1086,7 @@
               ]
             },
             "expect_command": {
+              "x-not-a-program-because": "A pattern the command line must match before the signal; nothing runs it.",
               "type": "string",
               "minLength": 1,
               "description": "A pattern the program's command line must match, read just before the signal."

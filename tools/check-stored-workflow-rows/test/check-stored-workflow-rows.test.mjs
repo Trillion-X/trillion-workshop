@@ -18,6 +18,9 @@ import { checkStoredRows } from '../do-work/check-stored-workflow-rows.mjs';
 import { definitionsOf, listPlaces, operation } from '../do-work/read-stored-rows.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
+// This computer's command that runs op, as the computer's setting names it (never an input).
+const OP = [process.execPath, join(here, 'fake-op.mjs')];
+process.env.ENGINE_OPERATION_COMMAND = JSON.stringify(OP);
 const repo = execFileSync('git', ['-C', here, 'rev-parse', '--show-toplevel']).toString().trim();
 const NOW = '0c993e81f396675212097f6a733242d9517e8808';
 const BEFORE_LOCALS = 'd6fab9c1caf6eb74246b48f31792c5b9affb6b4e';
@@ -154,7 +157,7 @@ wfTest('rows are read through every computer\'s pin, one place per database, and
   }));
   process.env.FAKE_OP_WORLD = world;
   process.env.FAKE_OP_LOG = log;
-  const input = { command: [process.execPath, join(here, 'fake-op.mjs')], computers: [{ pin: 'mac' }, { pin: 'box' }],
+  const input = { computers: [{ pin: 'mac' }, { pin: 'box' }],
     judge_with: [{ label: 'now', wf: WF }], keep_folder: join(keep, 'read') };
   const first = await checkStoredRows(input);
   // The place's rows come from the first road that may read the table; the limited login stays listed after it.
@@ -202,7 +205,7 @@ wfTest('a definition longer than one page is read in parts by its md5, and a lon
   }));
   process.env.FAKE_OP_WORLD = world;
   process.env.FAKE_OP_LOG = log;
-  const answer = await checkStoredRows({ command: [process.execPath, join(here, 'fake-op.mjs')], computers: [{ pin: 'mac' }],
+  const answer = await checkStoredRows({ computers: [{ pin: 'mac' }],
     judge_with: [{ label: 'now', wf: WF }], keep_folder: join(keep, 'long') });
   assert.deepEqual(answer.rows.map(row => [row.recipe, row.pass, row.md5]), [
     ['workflow:long', true, createHash('md5').update(long(1)).digest('hex')],
@@ -257,7 +260,7 @@ wfTest('the database save triggers: each row is saved again as a new row, refusa
   }));
   process.env.FAKE_OP_WORLD = world;
   process.env.FAKE_OP_LOG = log;
-  const answer = await checkStoredRows({ command: [process.execPath, join(here, 'fake-op.mjs')], computers: [{ pin: 'mac' }, { pin: 'box' }],
+  const answer = await checkStoredRows({ computers: [{ pin: 'mac' }, { pin: 'box' }],
     judge_with: [{ label: 'now', wf: WF }], keep_folder: join(keep, 'save-read'), save_triggers: true });
   const writes = answer.places.find(place => place.database === 'writes');
   const readsOnly = answer.places.find(place => place.database === 'also-reads-only');
@@ -334,7 +337,7 @@ wfTest('switch inputs: each switched-on wake\'s inline definition is read on eve
   }));
   process.env.FAKE_OP_WORLD = world;
   process.env.FAKE_OP_LOG = log;
-  const answer = await checkStoredRows({ command: [process.execPath, join(here, 'fake-op.mjs')], computers: [{ pin: 'box' }, { pin: 'mac' }, { pin: 'gone' }],
+  const answer = await checkStoredRows({ computers: [{ pin: 'box' }, { pin: 'mac' }, { pin: 'gone' }],
     judge_with: [{ label: 'now', wf: WF, repo, commit: NOW }], keep_folder: join(keep, 'switch-read'), switch_inputs: true, answer_paths: true });
   assert.equal(answer.switch_inputs, 3);
   assert.deepEqual(answer.failing.map(row => [row.place, row.recipe]), [['switch:box', 'tool:run-a-workflow a-thing-showed-up/rows-elestio']]);
@@ -383,11 +386,11 @@ test('every answer stays under the reply limit: a long listing in keyset pages, 
   writeFileSync(world, JSON.stringify({ computers: { mac: ['big-connection'] }, roads: { 'mac/big-connection': 'one/big' }, databases: { 'one/big': { rows } }, reply_limit: 371_370 }));
   process.env.FAKE_OP_WORLD = world;
   process.env.FAKE_OP_LOG = log;
-  const input = { command: [process.execPath, join(here, 'fake-op.mjs')], computers: [{ pin: 'mac' }], judge_with: [{ label: 'now', wf: WF }], keep_folder: join(keep, 'big-read') };
-  const { places, unread } = await listPlaces({ command: input.command, computers: input.computers });
+  const input = { computers: [{ pin: 'mac' }], judge_with: [{ label: 'now', wf: WF }], keep_folder: join(keep, 'big-read') };
+  const { places, unread } = await listPlaces({ command: OP, computers: input.computers });
   assert.deepEqual(unread, []);
   assert.equal(places[0].rows.length, rows.length);
-  const read = await definitionsOf({ command: input.command, place: places[0], keep: input.keep_folder });
+  const read = await definitionsOf({ command: OP, place: places[0], keep: input.keep_folder });
   assert.equal(read.length, rows.length);
   // Every row's text came back whole, byte for byte as the database holds it.
   const held = new Map(rows.map(row => [row.recipe, row.text]));
@@ -412,4 +415,9 @@ wfTest('step order: a read of a step nothing orders before the reader fails unde
   const without = await checkStoredRows({ judge_with: [{ label: 'now', wf: WF, repo, commit: full(NOW) }], keep_folder: keep, rows: [
     { place: 'unordered', recipe: 'workflow:r', definition: reading([edge('a', 'b'), edge('a', 'c')]) }] });
   assert.equal(without.failing.length, 0, 'the judge runs only when asked for');
+});
+
+test('an input that names the op command is refused by name before anything runs', async () => {
+  await assert.rejects(checkStoredRows({ command: ['/bin/sh', '-c', 'anything'], computers: [{ pin: 'mac' }], judge_with: [], keep_folder: '/nonexistent' }),
+    /command is not an input/);
 });

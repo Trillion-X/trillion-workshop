@@ -1190,12 +1190,6 @@
               "maxLength": 80,
               "description": "Caption languages to ask for, in the link reader's words (default en.*,en)"
             },
-            "link_reader": {
-              "type": "string",
-              "maxLength": 400,
-              "description": "The link reader program (such as yt-dlp) on this computer",
-              "x-free-text-because": "A file path on this computer."
-            },
             "model_path": {
               "type": "string",
               "maxLength": 400,
@@ -1964,6 +1958,7 @@
               "x-free-text-because": "A file name in the person's files."
             },
             "program": {
+              "x-not-a-program-because": "The engine starts only a program the person granted under computer.start-a-program; the input picks among the grants.",
               "type": "string",
               "minLength": 1,
               "maxLength": 400,
@@ -1993,6 +1988,7 @@
                       "const": "voice-model"
                     },
                     "program": {
+                      "x-not-a-program-because": "The engine starts only a program the person granted under computer.start-a-program; the input picks among the grants.",
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 400

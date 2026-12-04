@@ -26,6 +26,7 @@
               "description": "The row's runs: each unit that declares a loopback listen address (slots' health_listen, health_listen or settings.listen) and settings.persons is an engine, read for its ready check, agent socket, owner persons (settings.local_agents) and persons folder; ready_in_container names the container whose network it answers on. Its units list must be given (an empty list for a computer that runs no unit); a runs with none is answered checked: false."
             },
             "engine_program": {
+              "x-not-a-program-because": "Not read: engines are found by their ready check. workflow:check-every-computer-from-inside still sends it.",
               "type": "string",
               "minLength": 1,
               "description": "No longer read: engines are found by their ready check, whatever program they run. Kept so older callers still match this schema."

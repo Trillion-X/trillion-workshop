@@ -54,7 +54,7 @@ With `switch_inputs`:
 ## Reach
 
 It runs as the person (`use-this-computer-as-you`):
-- their own command for engine operations (`command`, which holds their sign-in, so this tool holds no key);
+- their own command for engine operations, named by this computer's ENGINE_OPERATION_COMMAND setting (a JSON list; never an input, so an input naming `command` is refused; it holds their sign-in, so this tool holds no key);
 - the system `git` and `bash`, which build a wf from a trillion-rust commit (`cargo` is then on the computer's PATH);
 - `wf check`, which runs no step, reads and writes nothing and holds no secret.
 

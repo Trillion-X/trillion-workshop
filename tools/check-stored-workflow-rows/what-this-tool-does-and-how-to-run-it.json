@@ -16,14 +16,6 @@
             "keep_folder"
           ],
           "properties": {
-            "command": {
-              "type": "array",
-              "minItems": 1,
-              "items": {
-                "type": "string"
-              },
-              "description": "Your own command that runs engine operations (op): the program, then its leading words. It holds your sign-in, so this tool holds no key."
-            },
             "computers": {
               "type": "array",
               "items": {

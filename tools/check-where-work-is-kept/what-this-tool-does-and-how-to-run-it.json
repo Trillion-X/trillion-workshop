@@ -154,6 +154,7 @@
                       "type": "string"
                     },
                     "command": {
+                      "x-not-a-program-because": "The command being checked, read as text; nothing runs it.",
                       "type": "string"
                     }
                   }

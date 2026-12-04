@@ -80,21 +80,12 @@ test('the existing eligibility owner skips an unavailable first reader and uses 
   assert.equal(answer.text, 'hello there general & friends');
 });
 
-test('an explicit link_reader is checked by the existing owner and the chosen executable is used', async () => {
-  const folder = tempFolder(join(tmpdir(), 'reader-choice-'));
-  const chosen = join(folder, 'chosen-reader');
-  symlinkSync(process.execPath, chosen);
-  const first = namedReader('synthetic-template-reader', 'template');
-  first.info = ['synthetic-template-reader', '-e', 'console.log(JSON.stringify({ title: process.argv0, duration: 61 }))'];
-  const answer = await hearALink({ url: 'https://video.example/watch', link_reader: chosen }, {}, { settings: settingsWithRows([first, nodeReader('unchosen')]) });
-  assert.equal(answer.title, chosen);
-  assert.equal(answer.source, 'captions');
-});
-
-test('an explicit executable path never substitutes a different installation from PATH', async () => {
-  const folder = tempFolder(join(tmpdir(), 'reader-choice-'));
-  const exact = join(folder, basename(process.execPath));
-  await assert.rejects(hearALink({ url: 'https://video.example/watch', link_reader: exact }, {}, { settings: settingsWithRows([nodeReader('other installation')]) }), /no program that reads video links/);
+test('an input that names a link reader program is refused by name before anything runs', async () => {
+  let fetched = false;
+  await assert.rejects(hearALink({ url: 'https://video.example/watch', link_reader: '/bin/sh' }, {},
+    { settings: settingsWithRows([nodeReader('never run')]), fetchers: () => { fetched = true; return []; } }),
+  /link_reader is not an input/);
+  assert.equal(fetched, false);
 });
 
 test('a list with no eligible reader fails through the existing owner before fetching', async () => {

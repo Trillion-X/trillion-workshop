@@ -1891,6 +1891,7 @@
                       "description": "The program row of this computer's sandbox the AI is started under (such as ai-developer, or ai-developer-codex for Codex); the computer refuses a name its rows do not declare"
                     },
                     "program": {
+                      "x-not-a-program-because": "The engine starts only a program the person granted under computer.start-a-program; the input picks among the grants.",
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 400,

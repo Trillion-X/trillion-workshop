@@ -9,8 +9,9 @@
 //   node do-work/check-stored-workflow-rows.mjs < input.json     (prints one JSON answer)
 //
 // Input (one JSON object on standard input)
-//   command       the person's own command that runs `op` (its first word the program, then its leading words): it holds the
-//                 sign-in, so nothing here holds a key.
+//   (setting)     ENGINE_OPERATION_COMMAND, this computer's own command that runs `op` as a JSON list (its first word the
+//                 program, then its leading words): it holds the sign-in, so nothing here holds a key. Never an input: a
+//                 program is never named in a tool's input (Dec 3 2026), so an input naming `command` is refused by name.
 //   computers     [{pin}]: each computer whose held connections are read, met by its pin.
 //   judge_with    [{label, wf, repo?, commit | ref | place_folder?} | {label, unknown}]: each judge. `wf` is the engine that
 //                 judges: an absolute path to a wf program (a computer's placed wf), or {repo, commit | ref, build_script?} of
@@ -96,7 +97,20 @@ function keptRoads({ keep, hours, computers }) {
 }
 
 /** The whole check, as the tool answers it. */
+/** This computer's command that runs `op`: ENGINE_OPERATION_COMMAND, a JSON list of words. */
+export function operationCommand(env = process.env) {
+  let words;
+  try { words = JSON.parse(env.ENGINE_OPERATION_COMMAND ?? ''); } catch { words = null; }
+  if (!Array.isArray(words) || !words.length || !words.every(word => typeof word === 'string' && word)) {
+    throw new Error('ENGINE_OPERATION_COMMAND names this computer\'s command that runs op, as a JSON list of words');
+  }
+  return words;
+}
+
 export async function checkStoredRows(input) {
+  if (input && typeof input === 'object' && 'command' in input) {
+    throw new Error('command is not an input: a program is never named in a tool\'s input; this computer names its op command in ENGINE_OPERATION_COMMAND');
+  }
   const began = Date.now();
   const keep = input.keep_folder;
   if (typeof keep !== 'string' || !keep.startsWith('/')) throw new Error('keep_folder is an absolute folder');
@@ -133,8 +147,8 @@ export async function checkStoredRows(input) {
     if (input.switch_inputs) throw new Error('switch_inputs reads the wakes of computers; it takes no rows');
     for (const row of input.rows) rows.push({ place: row.place ?? 'given', recipe: row.recipe, md5: null, definition: row.definition });
   } else {
-    if (!Array.isArray(input.command) || !input.command.length) throw new Error('command names the program that runs op');
-    const command = [programPath(input.command[0]), ...input.command.slice(1)];
+    const given = operationCommand();
+    const command = [programPath(given[0]), ...given.slice(1)];
     if (!Array.isArray(input.computers) || !input.computers.length) throw new Error('computers names at least one {pin}');
     ({ places, unread } = await listPlaces({ command, computers: input.computers, only: input.connections ?? null,
       roads: keptRoads({ keep, hours: input.roads_kept_hours, computers: input.computers }) }));

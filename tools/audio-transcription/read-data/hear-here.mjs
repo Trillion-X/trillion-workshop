@@ -166,25 +166,23 @@ export function fetcherProgram(row, given = null) {
 }
 
 /**
- * tool:hear-a-link: { url, languages?, model_path?, link_reader? } -> { url, title, duration_seconds, text,
+ * tool:hear-a-link: { url, languages?, model_path? } -> { url, title, duration_seconds, text,
  * segments, language, heard_whole, source: 'captions' | 'heard', produced_by }. Throws why when there are none.
+ * The link reader is this computer's: a fetcher row of the settings, found in its search_path or on PATH. An input never
+ * names a program (Dec 3 2026: link_reader let whoever sent the input pick the program the tool runs), so one that does
+ * is refused by name before anything runs.
  */
 export async function hearALink(input, _context = {}, { fetchers = null, hear = hearFile, settings = linkSettings() } = {}) {
+  if (input && typeof input === 'object' && 'link_reader' in input) {
+    throw new Error('link_reader is not an input: a program is never named in a tool\'s input; the link reader is this computer\'s (a fetcher row of its settings, in its search_path or on PATH)');
+  }
   const words = settings.words;
   const hearing = hear === hearFile
     ? (String(input?.model_path ?? '').trim() ? { ...hearingOf(input, words), produced_by: words.heard_by } : null)
     : { produced_by: words.heard_by };
   const flow = linkToolsFor({
     linkSettings: () => settings,
-    hearingHere: rows => {
-      if (!input.link_reader || !rows.length) return hearingHere(rows);
-      const row = rows[0];
-      const requested = String(input.link_reader);
-      const exact = path.isAbsolute(requested) || requested.includes(path.sep) ? path.resolve(expand(requested)) : null;
-      const found = hearingHere([{ ...row, check: [path.basename(requested), ...row.check.slice(1)], ...(exact ? { search_path: [path.dirname(exact)] } : {}) }]);
-      if (!found || (exact && found.program !== exact)) return null;
-      return { ...found, check: row.check };
-    },
+    hearingHere,
     hearWith: (row, file) => hear(file, hear === hearFile ? hearingOf(input, words) : {}, words),
     runFetcher, captionWords, refusedThisCopy, fill,
   });

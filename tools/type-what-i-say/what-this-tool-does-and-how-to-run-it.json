@@ -231,6 +231,7 @@
               "type": "boolean"
             },
             "command": {
+              "x-not-a-program-because": "Spoken instruction words for the model that cleans the text; nothing runs them.",
               "type": "string"
             },
             "inserted": {

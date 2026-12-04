@@ -114,7 +114,7 @@ test('a request without journeys or with a bad address is refused with what to c
 });
 
 let browserProblem = null;
-try { findBrowser(conventions.browser, process.env.WALK_BROWSER); } catch (error) { browserProblem = error.message; }
+try { findBrowser(conventions.browser); } catch (error) { browserProblem = error.message; }
 
 test('a broken shop fails with evidence and a fix handoff; after the fix, a re-run reports it fixed', { skip: browserProblem ?? false, timeout: 180000 }, async () => {
   const shop = await startShop({ broken: true });
