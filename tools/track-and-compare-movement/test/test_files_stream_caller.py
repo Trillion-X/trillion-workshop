@@ -38,7 +38,7 @@ class StreamCallerAndRunner(unittest.TestCase):
         self.assertEqual(got["options"]["caller"], "nxn-library")
 
     def test_the_streams_own_read_cap_is_passed(self):
-        got = self.start({"call": ["cli", "run-an-engine-operation"], "stream_read_cap_bytes": 12_000_000_000})
+        got = self.start({"call": ["cli", "run-an-engine-operation"], "stream_caller": "nxn-library", "stream_read_cap_bytes": 12_000_000_000})
         self.assertEqual(got["options"]["read_cap_bytes"], 12_000_000_000)
 
     def test_explicit_zero_cap_denies_before_launching_a_files_reader(self):
@@ -52,11 +52,17 @@ class StreamCallerAndRunner(unittest.TestCase):
                             self.fail("a job with zero allowance opened a Files reader")
                 start.assert_not_called()
 
-    def test_without_them_the_sibling_runner_and_no_label(self):
-        got = self.start({"call": ["cli", "run-an-engine-operation"]})
+    def test_without_a_runner_the_sibling_runner_and_no_cap(self):
+        got = self.start({"call": ["cli", "run-an-engine-operation"], "stream_caller": "nxn-library"})
         self.assertTrue(got["cmd"][1].endswith(os.path.join("live-namespace", "do-work", "files-stream.mjs")))
-        self.assertNotIn("caller", got["options"])
         self.assertNotIn("read_cap_bytes", got["options"])
+        self.assertNotIn("release", got["options"])
+
+    def test_a_job_that_names_no_label_is_refused_by_name_before_a_reader_starts(self):
+        with patch.object(f.subprocess, "Popen", side_effect=AssertionError("a job with no label launched a Files reader")):
+            with patch.object(f.shutil, "which", return_value="/bin/cli"):
+                with self.assertRaisesRegex(f.StreamFailure, "caller_not_named"):
+                    f.FilesStreams({"call": ["cli", "run-an-engine-operation"]}, []).__enter__()
 
 
 if __name__ == "__main__":

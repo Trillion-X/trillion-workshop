@@ -253,16 +253,16 @@ class Cut:
 
     def open_stream(self, identity):
         spec = self.req.get('files_stream') or {}
+        # a label is a lead's to release: a request that names none is refused, never given one of this tool's own
+        if not (spec.get('options') or {}).get('caller'):
+            raise Refused('caller_not_named: files_stream.options.caller is needed; a lead releases the label it reads under')
         argv = [str(a) for a in spec['argv']] if spec.get('argv') else [shutil.which('node') or 'node', str(STREAM)]
         if not spec.get('argv') and not STREAM.is_file():
             raise Refused(f'a Files identity is read through {STREAM} (the Workshop tool live-namespace, beside this tool)')
         env = {**os.environ, **{str(k): str(v) for k, v in (spec.get('env') or {}).items()}}
         self.stream = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env)
         named = spec.get('options') or {}
-        # a request that names no caller label reads under this tool's own, which this tool releases as its lead; a label the request
-        # names must already be released by a lead
-        own = {} if named.get('caller') else {'caller': 'check-a-rendered-video', 'release': {'lane': 'check', 'lead': 'check-a-rendered-video'}}
-        self.stream.stdin.write(json.dumps({'identities': [identity], **own, **named}) + '\n')
+        self.stream.stdin.write(json.dumps({'identities': [identity], **named}) + '\n')
         self.stream.stdin.flush()
         answer = self.stream.stdout.readline().strip() if select.select([self.stream.stdout], [], [], 45)[0] else ''
         if not answer.startswith('http://127.0.0.1:'):

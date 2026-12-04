@@ -8,7 +8,7 @@ Reads one JSON object on stdin:
                   listening-faces records (kinds that stay on this device); made with owner-only rights if absent
   face_every      seconds between the keyframes looked at (default 30; 0 looks at no picture)
   max_seconds     the most of the recording heard and seen (default 3600)
-  caller          the label the stream counts these reads under (default "who")
+  caller          the label the stream counts these reads under; needed, and a lead releases it
   read_cap_bytes  the most this run may read from Files (default 600 MB)
   cli             the engine command's path (the program that opens the Files stream; the caller names it)
   stream          optional: another placed files-stream.mjs
@@ -42,13 +42,13 @@ class Stream:
 
     def __init__(self, identity, caller, cap, cli=None, runner=None):
         runner = runner or os.path.join(HERE, "..", "..", "live-namespace", "do-work", "files-stream.mjs")
+        if not caller:
+            raise RuntimeError("caller_not_named: give caller; a lead releases the label it reads under")
         if not cli:
             raise RuntimeError("Give cli: the engine command that opens the Files stream")
         self.process = subprocess.Popen(["node", runner], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
         self.process.stdin.write(json.dumps({"cli": os.path.realpath(cli), "invoked": os.path.basename(cli), "identities": [identity], "waitSeconds": 300,
-                                             "caller": caller, "read_cap_bytes": cap,
-                                             # the default label is this tool's own, which it releases as its lead; a label the request names must already be released
-                                             **({"release": {"lane": "who-in-recording", "lead": "know-who-is-in-this"}} if caller == "who" else {})}) + "\n")
+                                             "caller": caller, "read_cap_bytes": cap}) + "\n")
         self.process.stdin.flush()
         self.caller = caller
         if not select.select([self.process.stdout], [], [], 60)[0]:
@@ -179,7 +179,7 @@ def main():
     request = json.load(sys.stdin)
     import keyframes
     import measure
-    stream = Stream(request["identity"], request.get("caller", "who"), int(request.get("read_cap_bytes", 600_000_000)), request.get("cli"), request.get("stream"))
+    stream = Stream(request["identity"], request.get("caller"), int(request.get("read_cap_bytes", 600_000_000)), request.get("cli"), request.get("stream"))
     try:
         print(json.dumps(analyse(request, measure, keyframes, stream), separators=(",", ":")))
     finally:

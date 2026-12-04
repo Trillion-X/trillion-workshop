@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boundedSharedReader, roadOf, startDirect, startShared, streamServer, streamVersion } from '../do-work/files-stream.mjs';
-import { releaseCaller, releaseOf } from '../do-work/caller-read-budget.mjs';
+import { callerReadBudget, releaseCaller, releaseOf, reserveCallerRead } from '../do-work/caller-read-budget.mjs';
 import { book, released } from './released-callers.mjs';
 
 released(['unnamed', 'lane-a', 'lane-b', 'capped', 'other', 'cutter', 'pose', 'describe']);
@@ -706,5 +706,59 @@ test('the internal callers release their own labels when they start the stream, 
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   try {
     assert.equal((await fetch('http://127.0.0.1:' + server.address().port + route + identity + '?caller=transcribe-9', { headers: { range: 'bytes=0-9' } })).status, 403);
+  } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('a cap lowered after spending never reads below what was spent, and the spend never passes the cap', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'cap-lowered-'));
+  releaseCaller(folder, { label: 'lane-colour-grade', cap_bytes: 600_000_000, lane: 'lane-colour-grade', lead: 'the-editing-lead' });
+  assert.ok(reserveCallerRead(folder, 'lane-colour-grade', 598_000_000, { cap: 600_000_000 }));
+  // A later stream of the same label states a lower cap (?read_cap_bytes=300000000).
+  assert.equal(reserveCallerRead(folder, 'lane-colour-grade', 1, { cap: 300_000_000 }), null, 'nothing more is granted');
+  const row = callerReadBudget(folder, 'lane-colour-grade');
+  assert.ok(row.direct + row.copies <= row.cap, `spent ${row.direct + row.copies} passes cap ${row.cap}`);
+  // Spending is atomic across processes: none of them takes the label past the cap.
+  const program = fileURLToPath(new URL('../do-work/caller-read-budget.mjs', import.meta.url));
+  const attempt = `import { reserveCallerRead } from ${JSON.stringify(program)};
+let got = 0; for (let i = 0; i < 300; i += 1) { if (reserveCallerRead(process.argv[1], 'shared', 1 + (i * 7919) % 2_000_000, { cap: Number(process.argv[2]), copy: i % 3 === 0 })) got += 1; } console.log(got);`;
+  releaseCaller(folder, { label: 'shared', cap_bytes: 300_000_000, lane: 'lane', lead: 'lead' });
+  const runs = [300_000_000, 900_000_000, 300_000_000, 900_000_000].map(cap =>
+    spawnSync(process.execPath, ['--input-type=module', '--eval', attempt, folder, String(cap)], { encoding: 'utf8' }));
+  assert.ok(runs.every(run => run.status === 0), runs.map(run => run.stderr).join());
+  const shared = callerReadBudget(folder, 'shared');
+  assert.ok(shared.direct + shared.copies <= shared.cap, JSON.stringify(shared));
+});
+
+test('a run releases its own label at its start, once, with the run\'s starter as lead; a stream then reads under it to its cap', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'run-release-'));
+  const program = fileURLToPath(new URL('../do-work/caller-read-budget.mjs', import.meta.url));
+  const start = (fields, verb = 'release-run') => spawnSync(process.execPath, [program, verb, JSON.stringify(fields), folder], { encoding: 'utf8' });
+  const refusedWith = (fields) => JSON.parse(start(fields).stderr.split('\n').find(line => line.startsWith('{'))).code;
+  // A long-form-shaped run: the recipe's files_read states the prefix and cap, the engine states the run and who started it.
+  const austin = { prefix: 'long-form', run: '1796335553', cap_bytes: 2 * 1024 * 1024, recipe: 'make-one-piece-of-content-from-audience-to-publish', started_by: 'ai:the-run-starter' };
+  const first = start(austin);
+  assert.equal(first.status, 0, first.stderr);
+  assert.deepEqual({ ...releaseOf(folder, 'long-form-1796335553') },
+    { label: 'long-form-1796335553', cap_bytes: 2 * 1024 * 1024, lane: austin.recipe, lead: 'ai:the-run-starter', released_at: releaseOf(folder, 'long-form-1796335553').released_at });
+  // Edge cases: a restart of the same run, a missing starter, a missing cap, a label that is too long, a second run.
+  assert.equal(refusedWith(austin), 'caller_already_released');
+  assert.equal(refusedWith({ ...austin, run: '2', started_by: '' }), 'release_missing_field');
+  assert.equal(refusedWith({ ...austin, run: '3', cap_bytes: undefined }), 'release_missing_field');
+  assert.equal(refusedWith({ ...austin, run: 'r'.repeat(80) }), 'release_missing_field');
+  assert.equal(start({ ...austin, run: '1796356275' }).status, 0);
+  for (const label of ['long-form-2', 'long-form-3']) assert.equal(releaseOf(folder, label), null, label);
+  // The stream reads under the run's label up to its cap; the run's neighbour label and a made-up one read nothing.
+  const { read } = reader();
+  const { server, route } = streamServer({ identities: [identity], read, waitSeconds: 5, proxy_folder: folder, backfill: () => {} });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port + route + identity;
+  try {
+    assert.equal((await get(base + '?caller=long-form-1796335553', 'bytes=0-99999')).status, 206);
+    const past = await fetch(base + '?caller=long-form-1796335553', { headers: { range: `bytes=${10 * 1024 * 1024}-${14 * 1024 * 1024}` } })
+      .then(response => response.status === 403 ? 'refused' : response.arrayBuffer().then(() => 'whole', () => 'ended early'), () => 'ended early');
+    assert.notEqual(past, 'whole');
+    assert.equal((await fetch(base + '?caller=long-form-1796335554', { headers: { range: 'bytes=0-9' } })).status, 403);
+    const row = callerReadBudget(folder, 'long-form-1796335553');
+    assert.ok(row.direct + row.copies <= row.cap, JSON.stringify(row));
   } finally { server.closeAllConnections(); server.close(); }
 });

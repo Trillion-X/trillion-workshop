@@ -274,15 +274,16 @@ def files_stream(identities, options=None):
     identities with a read budget, as {base, read_bytes()}; ended when the block ends. options: caller, read_cap_bytes (default 150 MB),
     waitSeconds, runner (a test's stand-in)."""
     options = options or {}
+    # a label is a lead's to release: a caller that names none is refused, never given one of this tool's own
+    if not options.get('caller'):
+        raise Refusal('caller_not_named: options.caller is needed; a lead releases the label it reads under')
     runner = options.get('runner')
     if not runner:
         with open(os.path.expanduser('~/.config/workshop/place')) as f:
             runner = os.path.join(f.read().strip(), 'tools', 'live-namespace', 'do-work', 'files-stream.mjs')
     process = subprocess.Popen(['node', runner], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     try:
-        process.stdin.write(json.dumps({'identities': list(dict.fromkeys(identities)), 'caller': options.get('caller', 'measure-lip-sync'),
-                                        # the default label is this tool's own, which it releases as its lead; a label the caller names must already be released
-                                        **({} if options.get('caller') else {'release': {'lane': 'lip-sync', 'lead': 'measure-lip-sync'}}),
+        process.stdin.write(json.dumps({'identities': list(dict.fromkeys(identities)), 'caller': options['caller'],
                                         'read_cap_bytes': int(options.get('read_cap_bytes', 150_000_000)),
                                         'waitSeconds': options.get('waitSeconds', 120)}) + '\n')
         process.stdin.flush()

@@ -393,9 +393,14 @@ class Stream(unittest.TestCase):
         self.assertTrue(process_ids)
         self.assertEqual([p for p in subprocess_children() if p in process_ids], [], 'the stream process ended with the block')
 
+    def test_a_call_that_names_no_label_is_refused_by_name(self):
+        with self.assertRaisesRegex(L.Refusal, 'caller_not_named'):
+            with L.files_stream([], {'runner': os.path.join(HERE, 'fixtures', 'silent.mjs')}):
+                pass
+
     def test_a_stream_that_gives_no_address_is_refused(self):
         with self.assertRaises(L.Refusal):
-            with L.files_stream([], {'runner': os.path.join(HERE, 'fixtures', 'silent.mjs')}):
+            with L.files_stream([], {'runner': os.path.join(HERE, 'fixtures', 'silent.mjs'), 'caller': 'lane'}):
                 pass
 
 
