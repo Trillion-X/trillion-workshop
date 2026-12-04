@@ -5,6 +5,7 @@
 // The logins are values a run was handed (vault `run mounts`), so no vault command and no secret is used.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -104,10 +105,8 @@ test('a run that hits its limit rests the login it used, gives the work back nam
   const environments = [];
   const spawnRun = (command, args, options) => {
     environments.push(options.env.CLAUDE_CODE_OAUTH_TOKEN);
-    const listeners = {};
     writeFileSync(join(folder, 'runs', 'h1.log'), "You've hit your weekly limit · resets Nov 24 at 9pm (America/Chicago)\n");
-    setTimeout(() => listeners.close?.(1), 5);
-    return { pid: process.pid, on: (name, fn) => { listeners[name] = fn; } };
+    return spawn(process.execPath, ['-e', 'setTimeout(() => process.exit(1), 10)'], { stdio: 'ignore' });
   };
   const pass = await runPass({ locate: located, settings: { ...settings, state_folder: folder, resting: {}, resting_because: {} }, call, computer: 'Mac', spawnRun, now: () => new Date(NOW) });
   await Promise.all(pass.runs);
@@ -214,10 +213,8 @@ test('a login its provider refuses rests at once, keeps one board finding and ru
   const started = [];
   const spawnRun = (command, args, options) => {
     started.push(options.env.CLAUDE_CODE_OAUTH_TOKEN);
-    const listeners = {};
     for (const file of readdirSync(join(folder, 'runs'))) writeFileSync(join(folder, 'runs', file), finishes ? 'done\n' : 'Your organization has disabled Claude subscription access for Claude Code · Use an Anthropic API key instead\n');
-    setTimeout(() => listeners.close?.(finishes ? 0 : 1), 5);
-    return { pid: process.pid, on: (name, fn) => { listeners[name] = fn; } };
+    return spawn(process.execPath, ['-e', `setTimeout(() => process.exit(${finishes ? 0 : 1}), 10)`], { stdio: 'ignore' });
   };
   const scoped = { ...settings, state_folder: folder, resting: {}, resting_because: {}, tasks: { ...settings.tasks, take_unassigned_when: [{}] }, ai_auth: { claude: { ...POOL, claude_token_names: ['login-5'] } } };
   const pass = await runPass({ locate: located, settings: scoped, call, computer: 'MacBook Pro (3)', spawnRun, now: () => new Date(NOW) });

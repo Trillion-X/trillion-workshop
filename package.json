@@ -102,5 +102,11 @@
     "@whiskeysockets/baileys": {
       "optional": true
     }
+  },
+  "optionalDependencies": {
+    "fs-ext": "2.1.1"
+  },
+  "allowScripts": {
+    "fs-ext@2.1.1": true
   }
 }
