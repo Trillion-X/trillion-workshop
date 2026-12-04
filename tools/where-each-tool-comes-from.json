@@ -437,7 +437,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/merge-changes-from-branches",
-        "commit": "a40616b85eacdb9a0778aa646ae4fccc614e7513"
+        "commit": "41ebfc603f02a0c32c918ad015d6b947bf77d175"
       },
       "synced": true,
       "projection": {
@@ -447,11 +447,11 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/merge-changes-from-branches"
       },
-      "copied_at_commit": "a40616b85eacdb9a0778aa646ae4fccc614e7513",
-      "copied_at_files_blake3": "673a70c24e8db46697d6d7c40f04c05e5b3a72c5b0b91a01359d26de5149fbdb",
+      "copied_at_commit": "41ebfc603f02a0c32c918ad015d6b947bf77d175",
+      "copied_at_files_blake3": "e705380a00467222b296a9c79c2be7e851a6973f6376ec8626cad99dd72c807d",
       "files": {
         "README.md": "a9e05bb63d457bf3c7d7aa59e9fe48f4a42ed62c0b1f3337122e4008b7eeb4f1",
-        "do-work/merge.ts": "0806fa8261c5b1cbf5c9b41c3927ae554cdbc1101f01780be68064251231ea34",
+        "do-work/merge.ts": "09df6898f9ac48a5a267f48e99aea069d95e276028d9fab293411d8c7283b3b4",
         "kits/merge-changes-from-branches.json": "5fba819780db07b604864e9259b964ef4b98bfc1b13c9a21b4e5cdde9e5142e4",
         "moved-from.json": "786974792e35eb46486ffdf585f82c4ecd7a1600c3f586e1b1eb9d967fac081b",
         "read-data/golden-cases.json": "2b15f22e06094e92c3766b8794d0722c7cd33a0e050d5dac5c9c01a8935d5396",
@@ -467,7 +467,7 @@
         "test/merge-base.test.ts": "87ae48af631a59dedaa26caacc4429c013412f3377c2bfd0c47607c96aa9fba9",
         "test/operations.test.ts": "473ff728c51dfbc29807f2a71853799bb81098f409da32a4d56beb70affcc0cb",
         "test/owner-database.sql": "a4d694cf0d0e8c73a313900edbe0ebbafb58c2468f79c4d66dd5e997617f7920",
-        "test/sql-reader.test.ts": "a4bfb360237ddf9418d87ac45ae8c2ed141865a2b0520fa1160c5b72b170d221",
+        "test/sql-reader.test.ts": "cee14a403c9b823e976eea39046efc120a1505008a2b779b663d10446da7c2fb",
         "test/ways.test.ts": "03403ae4186e47399f9f5ebf6cc8e51674914dd06e6b9546d8d98b417bd70e76",
         "what-this-tool-does-and-how-to-run-it.json": "b06fa374b6a8757bda29bc9dbe26e951c98fb7e944d5260dd3222053fb49d551"
       },
