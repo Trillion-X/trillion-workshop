@@ -95,6 +95,25 @@ test('an edit made on the line after a request the projection wrote goes back to
   assert.equal(git(source.bare, 'show', `${proposal.commit}:${path}`), beside(raw, request).trim());
 });
 
+test('a copy\'s new request of another Workshop file goes back as the source\'s import name, declared in its manifest', async () => {
+  // Dec 4 2026: a Workshop edit to add-a-tool's runtime-closure.test.ts added `../../content-identity/read-data/manifest.mjs`,
+  // and the proposal carried the relative request to a source that holds no such file.
+  const { source, workshop, state } = copies();
+  const added = `import { other } from '../../ui/show/other.mjs';\n`;
+  const testFile = 'test/card.test.mjs';
+  const edited = commitUpstream(workshop, { [path]: added + inCopy(raw),
+    [`${folder}/${testFile}`]: `import { identityOfDigests } from '../../content-identity/read-data/manifest.mjs';\nexport const named = identityOfDigests;\n` });
+  const proposal = await propose({ state, repo: workshop.bare, tool: name, project_commit: edited,
+    source_repo: source.bare, source_branch: 'main', paths: [file, testFile] });
+  assert.equal(proposal.state, 'proposed', JSON.stringify(proposal));
+  if (proposal.state !== 'proposed') return;
+  const named = (target: string) => `${'trillion-workshop'}/${target}`;
+  assert.equal(git(source.bare, 'show', `${proposal.commit}:${path}`), (`import { other } from '${named('tools/ui/show/other.mjs')}';\n` + raw).trim());
+  assert.match(git(source.bare, 'show', `${proposal.commit}:${folder}/${testFile}`), /from 'trillion-workshop\/tools\/content-identity\/read-data\/manifest\.mjs'/u);
+  const declared = JSON.parse(git(source.bare, 'show', `${proposal.commit}:${folder}/workshop-imports.json`));
+  assert.deepEqual([declared.paths, declared.test_paths], [['tools/ui/show/controls.mjs', 'tools/ui/show/other.mjs'], ['tools/content-identity/read-data/manifest.mjs']]);
+});
+
 test('one line changed in both copies is refused on both roads and moves no branch', async () => {
   const { source, workshop, state } = copies();
   commitUpstream(source, { [path]: raw.replace('"Open"', '"Source title"') });
