@@ -912,7 +912,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/workflows",
-        "commit": "59732a8c44aaab4f78773b93e5fffba15c32ee2b"
+        "commit": "78cb7e10e397881312dfc39701481706d94f29fb"
       },
       "synced": true,
       "projection": {
@@ -922,7 +922,7 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/workflows"
       },
-      "copied_at_commit": "59732a8c44aaab4f78773b93e5fffba15c32ee2b",
+      "copied_at_commit": "78cb7e10e397881312dfc39701481706d94f29fb",
       "copied_at_files_blake3": "694e87d32d9260ba3eb3622f9bba910f43457d2cd8d91a0bcf847683fbe58121",
       "files": {
         "README.md": "8cf6921fb6c33adf9c55dba811f064b1cd85a5a05e9e5742801d2bc003a2daaa",
