@@ -476,7 +476,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/notice-when-something-shows-up",
-        "commit": "5a3b80ec5e14abb56fee76fc6090c3a7ab385725"
+        "commit": "30f25edee80fb9212c06dd4a20c622e7025da091"
       },
       "synced": true,
       "projection": {
@@ -486,10 +486,10 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/notice-when-something-shows-up"
       },
-      "copied_at_commit": "5a3b80ec5e14abb56fee76fc6090c3a7ab385725",
-      "copied_at_files_blake3": "5c0f3f707602f175fa2aa66bc69edee597b3f56be556114a9db3a2a52c1dc413",
+      "copied_at_commit": "30f25edee80fb9212c06dd4a20c622e7025da091",
+      "copied_at_files_blake3": "697348e674d90ab43e6bc2acf83c8b67d3d157624be74d1a37e75433429e59b4",
       "files": {
-        "README.md": "a72d141d3576d0212a254379f9eb00bb46e3a2684fbafc81bb9925471d12c6c5",
+        "README.md": "4e87d08ca34c7d6dfdc29fbed0659dd91d70cbd7306451e8765480d6c444f417",
         "do-work/README.md": "a9370f7b049eb640c578ac5367d541ff3ceb0a3e9c793a5ab01f58c58e8214d6",
         "do-work/door-call.json": "5d84431277edc0d38dadc5ebb2fa6c5c77636177184d2bc97e40c2232d182347",
         "do-work/emit-arrival-fact.mjs": "f4790d86a91fd258540276030e85e63bb48122f287af83f253cb9f46d3f5fd71",
@@ -535,7 +535,7 @@
         "ports/from-bitfield-packages-do-work-mechanisms-files-someone-finished-putting-here.json": "a1858fa34c59656ca0e47696e2d91dc7b39e6e3cae27e19bd676d0d82f784139",
         "ports/from-bitfield-packages-do-work-mechanisms-filesystem-volume-attachment.json": "34deb2921db3855d66185b2940b2a2f925e90b85f2257c1ff813dee3c08016ef",
         "ports/from-bitfield-packages-do-work-mechanisms-inbound-http-delivery.json": "c4fa2bcb2fe7d0cb6566f4528c5bb56165b0075a9330387a32668d21b295ad0c",
-        "receivers/github-pull-request-review.json": "4f82220f9bed0bffe85079bc14c283e6a10c12a9c8a44ed3a2b1cd0f2b13e78e",
+        "receivers/github-pull-request-review.json": "608675c192b54646a9a7a8c8040d749cd1adb06b546554a6aa9b0252e52f0bf7",
         "receivers/github-push.json": "3f63d5666477b5931fdb5347497793c6139090cecaf12228422918a822c57efa",
         "receivers/sample.json": "d24d3a27192a1be424e5e733303e84f30189f6649a3fa7c9fae123b04d55282e",
         "tests/README.md": "802b910b9f8ce4cdc9d28a6c7c67bc114d6075c6b03fac7dec3ca133c0b6989a",
@@ -580,7 +580,7 @@
         "tests/whatsapp-linked-device.test.mjs": "fcd8a6ede3382418c2d2507630462955e9332f8698530eeadb65a9b518f5b933",
         "things-to-store-and-run.json": "e047f06779543f75ef69815d756a1a0d6a00cb020e52a2bd461f8b6837eedf4a",
         "what-this-tool-does-and-how-to-run-it.json": "3ba001571c051646fe027c6618171b30c04928d3b76ab38ff317a0565fb399a9",
-        "read-data/workshop-projection.mjs": "b8ae011c2b77f868e9a4d36eefd563f337e0da8d13367984a23fc49169f8845e"
+        "read-data/workshop-projection.mjs": "16cbe8a1c33c1a842f39c1adc3484918a3cf4878ef173e230b67ff622bd14965"
       },
       "needs_tools": [],
       "executable_files": []
