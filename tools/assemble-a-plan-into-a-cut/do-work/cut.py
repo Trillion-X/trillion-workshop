@@ -1581,8 +1581,73 @@ def room_sample(p, seg, src, placement, first, rules):
     return None if best is None else (round(float(best[0] - first), 3), round(float(best[1] - first), 3))
 
 
-def selected_room_donor(p, lay, spec):
-    """Read only an editor's named source interval. It must be separated from saved words and have steady, audible room."""
+ROOM_SCAN_S = 8.0  # how far before a recording's first saved word and after its last the donor search listens
+
+
+def found_room_donor(p, lay, spec, rules):
+    """The room a cut's pauses and silent stretches are filled with when the request names none: a stretch of at least 0.3 s
+    (min_gap_s if longer) of steady, audible, word-free room on one of the recordings in the edit, found where a recording is
+    quiet of speech: before its first saved word, after its last, and in its pauses between words (never a stretch near a saved
+    word). The one whose room is nearest the spans' own room tone is taken, and it must pass the same test as a named donor
+    (selected_room_donor). Refused, naming what was looked at, when no recording in the edit has such a stretch. Why (Dec 3
+    2026, a rotation cut): no span of the edit had a quiet stretch inside its placed words, the breath pauses the cutter lays were
+    digital silence, and the room-join check read a 60 dB step at every one of them."""
+    win, clear, found, looked = max(spec['min_gap_s'], 0.3), spec['clear_s'], [], []
+    tones = []
+    for seg in lay['segs']:
+        if seg.get('clip') in lay['srcs']:
+            snd = p.span_sound(seg, rules, lay['srcs'][seg['clip']])
+            spoken = [(w['start'], w['end']) for w in edged_words(p, seg, rules, lay['srcs'], 'breath')]
+            tones.append(room_and_quiet.room_line(snd['l10'], snd['s10'], spoken, offset=snd['a'])[1]['room_tone_db'])
+    target = sorted(tones)[len(tones) // 2] if tones else None
+    for clip, src in lay['srcs'].items():
+        try:
+            words = sorted(p.clip_words(clip), key=lambda w: w['start'])
+        except (OSError, ValueError, KeyError, Refused):
+            continue  # no saved words: nothing says where it is speech-free, so it is not looked at
+        if not words:
+            continue
+        lo, hi = words[0]['start'], words[-1]['end']
+        regions = [(max(0.0, lo - ROOM_SCAN_S), lo), (hi, hi + ROOM_SCAN_S)]
+        regions += [(a['end'], b['start']) for a, b in zip(words, words[1:]) if b['start'] - a['end'] >= win + 2 * clear]
+        for a0, b0 in regions:
+            a0, b0 = a0 + clear, b0 - clear
+            if b0 - a0 < win:
+                continue
+            looked.append(f'{clip} {a0:.1f}-{b0:.1f}')
+            with tempfile.TemporaryDirectory() as tmp:
+                wav = Path(tmp) / 'scan.wav'
+                try:
+                    url = streams.exact_sound(src, a0, b0)
+                    reply = subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-ss', str(a0), '-t', str(round(b0 - a0, 3)),
+                                            '-i', url, '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', str(wav)], capture_output=True, text=True)
+                    levels, step = wordtime.levels_of(str(wav), 0.01) if reply.returncode == 0 and wav.is_file() else ([], 0.01)
+                except (OSError, ValueError, Refused):
+                    levels, step = [], 0.01
+            n = int(round(win / step))
+            for i in range(0, len(levels) - n + 1, 10):
+                t = a0 + i * step
+                if any(w['start'] < t + win + clear and w['end'] > t - clear for w in words):
+                    continue
+                seg = levels[i:i + n]
+                line, tone = room_and_quiet.room_line(seg, step, [], percentile_without_words=50)
+                if tone['room_tone_db'] > -120 and max(seg) < line:
+                    found.append((abs(tone['room_tone_db'] - target) if target is not None else 0.0, clip, round(t, 3), round(t + win, 3)))
+    found.sort()
+    for _, clip, a, b in found[:6]:
+        try:
+            return selected_room_donor(p, lay, {**spec, 'donor': {'clip': clip, 'from': a, 'to': b}})
+        except Refused:
+            continue
+    raise Refused(f'{p.slug}: no recording in the edit has {win} s of steady, audible room clear of its words (looked at '
+                  f'{", ".join(looked) or "nothing"}); name one with audio.room_bed.donor {{clip, from, to}}')
+
+
+def selected_room_donor(p, lay, spec, rules=None):
+    """Read only an editor's named source interval, or (none named) the one found_room_donor finds. It must be separated from saved
+    words and have steady, audible room."""
+    if 'donor' not in spec:
+        return found_room_donor(p, lay, spec, rules)
     donor = spec['donor']
     if not isinstance(donor, dict) or set(donor) != {'clip', 'from', 'to'}:
         raise Refused(f'{p.slug}: audio.room_bed.donor needs clip, from and to')
@@ -1628,7 +1693,10 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
     records = sorted((max(0, x['start']), max(0, x['start']) + x['out'] - x['in'],
                       x['fade_in'], x['fade_out'], i) for i, x in spans.items())
     cards = [(start, start + duration, 0, 0, None) for i, (start, duration) in at_start.items() if lay['piece'][i] == 'card']
-    coverage = sorted(records + cards, key=lambda item: item[0])
+    # a re-voiced span's sound is a made voice: silent between its words and at its edges (digital silence), as a voiced line's is, so
+    # it is no cover for the room, which runs under it (Dec 3 2026, a rotation cut: the side after the join into a re-voiced span
+    # read digital silence, a 59.5 dB step on the room-join check)
+    coverage = sorted([r for r in records if not spans[r[-1]].get('converted_voice')] + cards, key=lambda item: item[0])
     spec = rules['audio']['room_bed']
     room, samples, donor = [], {}, None
 
@@ -1640,7 +1708,7 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
                 samples[i] = room_sample(p, seg, lay['srcs'][seg['clip']], spans[i], heard_from[i][1], rules)
             if samples[i] is not None:
                 return i, False
-        if 'donor' in spec and order:
+        if order:  # the edit's own recordings hold no clear room of their own: a donor, named or found (selected_room_donor)
             return order[0][-1], True
         raise Refused(f'{p.slug}: no audible, word-free recorded room is available for the gap at {at:.3f} s')
 
@@ -1654,7 +1722,7 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
         gain = None
         if selected:
             if donor is None:
-                donor = selected_room_donor(p, lay, spec)
+                donor = selected_room_donor(p, lay, spec, rules)
             source = donor
             start_in, end_in = donor['from'], donor['to']
             # Compare like measurements from the donor and neighboring recording. Dial the loop to the neighbor's room at

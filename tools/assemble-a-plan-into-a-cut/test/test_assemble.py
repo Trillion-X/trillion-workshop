@@ -765,7 +765,8 @@ class World(unittest.TestCase):
         req = self.fresh('level-rows')
         req['rows'] = {**req.get('rows', {}), 'loudness': {'integrated_lufs': -18.0, 'tolerance_lu': 0.5, 'silence_below_db': -50}}
         req['rules'] = {**req.get('rules', {}), 'audio': {'piece_lufs': {'row': 'loudness.integrated_lufs'}, 'tolerance_lu': {'row': 'loudness.tolerance_lu'},
-                                                          'floor_db': {'row': 'loudness.silence_below_db'}}}
+                                                          'floor_db': {'row': 'loudness.silence_below_db'},
+                                                          'room_bed': {'bridge_joins': False}}}
         run_tool('voice-lines', req)
         code, out = run_tool('lay-out', req, 'chain-fixture')
         self.assertEqual(code, 0, out)
@@ -789,7 +790,7 @@ class World(unittest.TestCase):
             self.assertIn('aloop=loop=-1', bed['audio_filters'])
             self.assertNotIn('fade_in', bed, 'its fades are in its filters, timed on the line')
         req = self.fresh('room-bed-refused')
-        req['rules'] = {**req.get('rules', {}), 'audio': {'room_bed': {'min_gap_s': 30}}}
+        req['rules'] = {**req.get('rules', {}), 'audio': {'room_bed': {'min_gap_s': 30, 'bridge_joins': False}}}
         run_tool('voice-lines', req)
         code, out = run_tool('lay-out', req, 'chain-fixture')
         self.assertEqual(code, 1)

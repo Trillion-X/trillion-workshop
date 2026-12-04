@@ -36,6 +36,26 @@ class RoomBridge(unittest.TestCase):
                 with self.assertRaisesRegex(cut.Refused, 'overlaps a saved word or its guard'):
                     cut.selected_room_donor(plan, lay, spec)
 
+    def test_a_donor_is_found_before_the_first_word_when_none_is_named_and_refused_when_there_is_no_room(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / 'rec.wav'
+            # 2 s of steady room, then speech from 2.0 s
+            ffmpeg('-f', 'lavfi', '-i', 'anoisesrc=r=48000:d=2:a=0.0005:s=3', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=2:sample_rate=48000',
+                   '-filter_complex', '[1:a]volume=0.3[s];[0:a][s]concat=n=2:v=0:a=1', str(path))
+            lay = {'srcs': {'owner': str(path)}, 'segs': []}
+            spec = {'clear_s': 0.05, 'min_gap_s': 0.25}
+            words = [{'start': 2.0, 'end': 3.9, 'text': 'speech'}]
+            plan = SimpleNamespace(slug='room', clip_words=lambda _: words, source=lambda _: 'test-owner-source')
+            with patch.object(cut.streams, 'exact_sound', side_effect=lambda source, *_: source):
+                donor = cut.found_room_donor(plan, lay, spec, {})
+                self.assertEqual(donor['clip'], 'owner')
+                self.assertLessEqual(donor['to'], 2.0 - spec['clear_s'] + 1e-6, 'a stretch clear of the first word')
+                self.assertGreaterEqual(donor['to'] - donor['from'], 0.3)
+                words[0] = {'start': 0.05, 'end': 3.95, 'text': 'speech'}
+                with self.assertRaisesRegex(cut.Refused, 'no recording in the edit has 0.3 s of steady, audible room'):
+                    cut.found_room_donor(plan, lay, spec, {})
+
     def test_measured_room_bridges_silent_pauses_and_a_replaced_moving_span(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

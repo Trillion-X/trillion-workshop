@@ -143,6 +143,9 @@ def request(world, face_x=40, checks=None):
     root = world['root']
     return {
         'pieces': pieces(),
+        # the fixture's recordings are constant tones with no quiet to fill a room from: its builds keep the voiced line's own room bed
+        # (bridge_joins is on by default in the cutter's rules; test_room_bridge builds with it)
+        'rules': {'audio': {'room_bed': {'bridge_joins': False}}},
         'plans': {'folder': str(world['plans'])},
         'clips': {'words_folder': str(world['words'])},
         'looks': {'chains': {'warm': [{'filter': 'eq', 'options': {'saturation': 1.1}}]}, 'by_clip': {'take-two': 'warm'}},
