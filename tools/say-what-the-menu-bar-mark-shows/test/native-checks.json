@@ -1,0 +1,41 @@
+{
+  "steps": [
+    {
+      "id": "install-locked-dependencies",
+      "run": [
+        "/usr/bin/env",
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--prefer-offline",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 600
+    },
+    {
+      "id": "formatter-browser-cli-and-refusals",
+      "run": [
+        "/usr/bin/env",
+        "node",
+        "--test",
+        "tools/say-what-the-menu-bar-mark-shows/test/say-what-the-menu-bar-mark-shows.test.mjs",
+        "tools/say-what-the-menu-bar-mark-shows/test/browser-and-cli.test.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "id": "build-real-owned-pages",
+      "run": [
+        "/usr/bin/env",
+        "node",
+        "--input-type=module",
+        "-e",
+        "const fs = await import('node:fs/promises'); const path = await import('node:path'); const url = await import('node:url'); const root = process.cwd(); const output = path.join(process.argv[1], 'owned-pages'); const {buildOwnedWorkspacePages} = await import(url.pathToFileURL(path.join(root,'tools/workspace-pieces/scripts/build-owned-workspace-pages.mjs')).href); const result = await buildOwnedWorkspacePages(root, output); const compiled = JSON.parse(await fs.readFile(path.join(output,'compiled.json'),'utf8')); const formatter = Object.entries(compiled).find(([address, item]) => item.sourcePackage === 'say-what-the-menu-bar-mark-shows' && item.inputs.some(input => input.endsWith('menu-bar-mark.mjs'))); if (!formatter) throw new Error('The normal page build did not retain the formatter under its own tool.'); const page = await fs.readFile(path.join(output,'workspace-screens/show/menu-bar.mjs'),'utf8'); if (page.includes(\"newRunKey('glance')\") || page.includes('\"tool:say-what-the-menu-bar-mark-shows\"')) throw new Error('The menu still starts a formatter tool run.'); const proof = {source:process.argv[2],...result,formatter_address:formatter[0],menu_imports_formatter:page.includes(formatter[0])}; if(!proof.menu_imports_formatter) throw new Error('The menu does not import the actual owned formatter.'); await fs.writeFile(path.join(process.argv[1],'menu-formatter-build-proof.json'),JSON.stringify(proof,null,2)); console.log(JSON.stringify(proof));",
+        "{out}",
+        "{commit}"
+      ],
+      "seconds": 300
+    }
+  ]
+}

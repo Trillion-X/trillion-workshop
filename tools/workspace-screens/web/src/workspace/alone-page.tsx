@@ -62,7 +62,8 @@ import type { ScreenRow } from './offered-screens';
 import { screenMountFor } from './open-screen';
 import type { Unmount } from './lazy-screen';
 import { keepNextCommitment, type CommitmentReach } from './keep-next-commitment';
-import { newRunKey, runWorkshopTool } from './workshop-tool-api';
+import { runWorkshopTool } from './workshop-tool-api';
+import { sayWhatTheMenuBarMarkShows } from '../../../../say-what-the-menu-bar-mark-shows/show/menu-bar-mark.mjs';
 import settings from '../alone-page.json';
 import { PANEL_SHORTCUT_EVENT } from './panel-shortcut';
 import { PANEL_SETTINGS_EVENT } from './panel-settings';
@@ -262,18 +263,14 @@ export async function startAlone(first: Routed, offered: ScreenRow[], {
   // What the bell shows, for the host's own mark (the Mac menu bar item), told on change (invariant 3).
   let said = '';
   let next: string | null = null;
-  // The mark's message is the Workshop tool's answer (tool:say-what-the-menu-bar-mark-shows); a later ask replaces an earlier one still running.
-  let asked = 0;
+  // These records already live in this page. Format their mark here without starting a tool run.
   const glance = () => {
-    const turn = ++asked;
     const records = center.history().map(record => ({ title: record.title, kind: record.kind, running: record.running, updatedAt: record.updatedAt, ...(record.progress ? { progress: record.progress } : {}) }));
-    void runWorkshopTool<Glance>('tool:say-what-the-menu-bar-mark-shows', { records, unread_count: center.unreadCount(), ...(next ? { next } : {}) }, newRunKey('glance'))
-      .then(ran => {
-        if (turn !== asked) return;
-        const key = JSON.stringify(ran.result);
-        if (key !== said) { said = key; tellHost(ran.result as Glance); }
-      })
-      .catch(() => { /* a failed run keeps what the host was last told */ });
+    try {
+      const result = sayWhatTheMenuBarMarkShows({ records, unread_count: center.unreadCount(), ...(next ? { next } : {}) }) as Glance;
+      const key = JSON.stringify(result);
+      if (key !== said) { said = key; tellHost(result); }
+    } catch { /* an invalid snapshot keeps what the host was last told */ }
   };
   center.subscribe(glance);
   keepNextCommitment(line => { next = line; glance(); }, reach);
