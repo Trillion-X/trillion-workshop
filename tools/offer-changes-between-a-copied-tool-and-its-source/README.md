@@ -33,6 +33,12 @@ algebra is then the same three-way comparison. A source whose list stops publish
 
 ## The algebra (read-data/classify.ts)
 
+The two runnable cards carry the shared merge algebra and text merger, their existing Node and Git program declarations,
+and the pinned Babel and Noble packages they actually import. A copied card therefore has the same dependency closure
+without relying on the Workshop root's generated manifest or pins. The packed-invocation tests run both actual entries
+outside the source tree, including real Git planning, review-branch creation, repetition and conflict refusal. The offer
+tool keeps its selected credential and host fence; the follower keeps its existing native grant and authorized copy list.
+
 The merge compares the files as they belong in the project. Sync verifies the incoming source fingerprints, then writes
 them by the add tool's one rule (`tools/add-a-tool-to-a-project/read-data/project-files.ts` `projectModule`: a request of
 another tool by its import name), so an upstream change comes in rewritten and the plan after it is taken says

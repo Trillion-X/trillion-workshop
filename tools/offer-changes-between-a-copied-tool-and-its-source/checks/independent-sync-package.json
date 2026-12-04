@@ -1,0 +1,16 @@
+{
+  "steps": [
+    {
+      "id": "packed-sync-consumers",
+      "run": [
+        "node",
+        "--test",
+        "tools/offer-changes-between-a-copied-tool-and-its-source/test/packed-invocation.test.mjs",
+        "tools/offer-changes-between-a-copied-tool-and-its-source/test/native-network.test.mjs",
+        "tools/offer-changes-between-a-copied-tool-and-its-source/test/classify.test.ts",
+        "tools/offer-changes-between-a-copied-tool-and-its-source/test/golden.test.ts"
+      ],
+      "seconds": 120
+    }
+  ]
+}
