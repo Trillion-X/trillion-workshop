@@ -1,5 +1,5 @@
-// The record:hook-guard row that wires this judge, run by tools/check-every-tool-call `check_switches.py run` the way
-// a repository's hook starts it, against a made-up list reader: a Write to /tmp is refused in the judge's words (exit 2),
+// The guard that wires this judge, from tools/check-every-tool-call's own guards list, run by its `check_switches.py run`
+// the way a repository's hook starts it, with no list reader at all: a Write to /tmp is refused in the judge's words (exit 2),
 // a Write to the repository's source and an ordinary command pass in silence, and a judge that cannot run refuses
 // nothing (failure_policy is not "deny").
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
@@ -11,18 +11,18 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const RUNNER = resolve(import.meta.dirname, '..', '..', 'check-every-tool-call', 'do-work', 'check_switches.py');
-const ROW = JSON.parse(readFileSync(resolve(import.meta.dirname, '..', 'read-data', 'hook-guard-row.json'), 'utf8'));
+const GUARDS = resolve(import.meta.dirname, '..', '..', 'check-every-tool-call', 'read-data', 'guards.json');
+const GUARD = JSON.parse(readFileSync(GUARDS, 'utf8')).guards.find((one) => one.workshop_run.some((part) => part.includes('check-where-work-is-kept')));
 
-function settings(t, records) {
+function settings(t) {
   const folder = tempFolder(join(tmpdir(), 'check-where-work-is-kept-settings-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
-  // The declared list reader: a made-up one that answers every page with these rows.
-  const page = join(folder, 'page.json');
-  writeFileSync(page, JSON.stringify({ records, next: null }));
+  // No list reader is declared: the guard comes from the runner's own list, as in a session with no database.
   const file = join(folder, 'check-list.json');
   writeFileSync(file, JSON.stringify({
-    rows_from: { command: [process.execPath, '-e', `process.stdout.write(require('fs').readFileSync(${JSON.stringify(page)}, 'utf8'))`], page: 100, timeout_seconds: 5 },
-    types: [{ type: 'record:hook-guard', id_prefix: 'record:hook-guard:' }],
+    rows_from: { command_from: { env: 'UNSET_SYNTHETIC_LIST_READER' }, page: 100, timeout_seconds: 5 },
+    types: [{ type: 'record:example-check', id_prefix: 'record:example-check:' }],
+    guards_list: GUARDS,
     field: 'on', off_value: 'Off', detail_fields: ['why_off'],
     snapshot: { file: 'check-switches.json', refresh_seconds: 60 },
     honour_off: false, harness: 'claude', scope: 'every-repository',
@@ -55,22 +55,22 @@ function checkout(t, home) {
   return root;
 }
 
-test('the hook-guard row given to the lead: a Write to /tmp is refused naming the list and the row to keep; source passes', async (t) => {
-  const definition = JSON.parse(ROW.value.full_definition);
-  assert.equal(ROW.type, 'record:hook-guard');
+test("the runner's listed guard: a Write to /tmp is refused naming the list and the row to keep; source passes", async (t) => {
+  const definition = GUARD;
   assert.deepEqual(definition.on, [{ harness: 'claude', event: 'PreToolUse', tools: 'Write|Edit|Bash', scope: 'every-repository' }]);
   assert.notEqual(definition.failure_policy, 'deny');
   const home = tempFolder(join(tmpdir(), 'check-where-work-is-kept-home-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const root = checkout(t, home);
-  const where = settings(t, [ROW]);
+  const where = settings(t);
   const refused = await call(where, { cwd: root, tool_name: 'Write', tool_input: { file_path: '/tmp/plan.md', content: 'the plan' } }, home);
   assert.equal(refused.status, 2, refused.stderr);
   assert.match(refused.stderr, /never onto disk/);
-  assert.match(refused.stderr, /Keep it in list:notes instead, as the person's own row: \{"id":"record:note:plan","type":"record:note"/);
+  // The rules name list:notes for /tmp and define no list:notes, so the refusal names the default list.
+  assert.match(refused.stderr, /Keep it in list:agent-memories instead, as the person's own row: \{"id":"record:agent-memory:plan","type":"record:agent-memory"/);
   const memory = await call(where, { cwd: root, tool_name: 'Bash', tool_input: { command: 'echo remember > ~/.claude/projects/x/memory/MEMORY.md' } }, home);
   assert.equal(memory.status, 2, memory.stderr);
-  assert.match(memory.stderr, /Keep it in list:memories instead/);
+  assert.match(memory.stderr, /the copy of list:agent-memories that the list-copy sync writes/);
   for (const event of [
     { cwd: root, tool_name: 'Write', tool_input: { file_path: join(root, 'tools', 'reader.mjs'), content: 'y\n' } },
     { cwd: root, tool_name: 'Edit', tool_input: { file_path: join(root, 'tools', 'reader.mjs'), old_string: 'x', new_string: 'y' } },

@@ -1,0 +1,90 @@
+{
+  "what_this_is": "The guards check_switches.py run starts on every tool call, for the settings whose guards_list names this file. Each guard is one definition: on, acts_on, workshop_run ({tools}, {repository} and {tool_input.<field>} filled per call), failure_policy and timeout_s, as guard_rows.py picks and answers them. A guard listed here runs in every session that has this Workshop, with or without a reachable check list; the person's Off switch for a guard is still read from the list.",
+  "guards": [
+    {
+      "id": "feature-code-has-a-port-contract",
+      "why": "Rework audit 2026-11-01: of 28 pieces of work none was moved from its older owner; 8 rewrote an owner and 10 left a second live copy. A git commit or push in any repository is judged by the Workshop's tools/check-a-port-against-its-source against that repository's ports/feature-files.json: every feature file it adds or grows is a port of its older owner (first commit the byte copy, the old copy gone within days) or a NO_PRIOR_OWNER claim whose search is run again. A repository with no rules is unjudged. Run by each repository's own Claude settings (tools/check-every-tool-call), here and in cloud sessions alike, so it carries workshop_run and no run.",
+      "workshop_run": [
+        "node",
+        "{tools}/check-a-port-against-its-source/do-work/check-a-repository-for-port-contracts.mjs",
+        "--root",
+        "{repository}",
+        "--for-command",
+        "{tool_input.command}"
+      ],
+      "failure_policy": "deny",
+      "timeout_s": 120,
+      "acts_on": {
+        "tools": "Bash",
+        "fields": [
+          "command"
+        ],
+        "matches": "\\bgit\\b[^\\n]*\\b(commit|push)\\b"
+      },
+      "on": [
+        {
+          "harness": "claude",
+          "event": "PreToolUse",
+          "tools": "Bash",
+          "scope": "every-repository"
+        }
+      ]
+    },
+    {
+      "id": "names-say-what-a-thing-is",
+      "why": "Nov 3 2026: a name in trillion-rust, trillion-workshop or trillion-apps must not be possible to get wrong even under a bad instruction. generic-naming.md rules 1 and 4: no codename, status, time or technical-metaphor word in a folder or file name; outside names (a product, a format) pass. Every git commit and push an AI runs is judged by the Workshop's tools/check-new-names with the rules below; only names the change brings in are judged, so the names ai-job:finish:finger-point-names is renaming are not refused until a change moves them. Run by each repository's own Claude settings (tools/check-every-tool-call), here and in cloud sessions alike.",
+      "workshop_run": [
+        "node",
+        "{tools}/check-new-names/do-work/check-new-names.mjs",
+        "--root",
+        "{repository}",
+        "--for-command",
+        "{tool_input.command}",
+        "--rules-json",
+        "{\"repositories\":[\"Trillion-X/trillion-rust\",\"Trillion-X/trillion-workshop\",\"Trillion-X/trillion-apps\"],\"words\":[{\"why\":\"a status, which changes while the name stays (generic-naming.md rule 1: name the job or the thing)\",\"words\":[\"legacy\",\"kept\",\"old\",\"new\",\"temp\",\"tmp\",\"deprecated\",\"obsolete\",\"wip\",\"draft\",\"final\",\"current\",\"next\",\"previous\",\"prev\",\"backup\",\"unused\",\"stale\"]},{\"why\":\"a time, which is past as soon as it is written (generic-naming.md rule 1)\",\"words\":[\"today\",\"yesterday\",\"tomorrow\",\"nightly\",\"soon\",\"later\"]},{\"why\":\"a technical metaphor that names no job (generic-naming.md rule 4)\",\"words\":[\"engine\",\"runtime\",\"platform\",\"framework\",\"orchestration\",\"orchestrator\",\"lineage\",\"admission\",\"projection\",\"receipt\",\"custody\",\"boot\"]}],\"patterns\":[{\"why\":\"a codename: letters and digits run together that no reader can point at (generic-naming.md rule 1)\",\"pattern\":\"^(?=[a-z0-9]*[a-z])(?=[a-z0-9]*[0-9])[a-z0-9]+$\"},{\"why\":\"a time, which is past as soon as it is written (generic-naming.md rule 1)\",\"pattern\":\"^(19|20)[0-9]{2}([0-9]{2}){0,2}$\"}],\"passes\":[\"blake3\",\"sha1\",\"sha256\",\"sha512\",\"md5\",\"utf8\",\"utf16\",\"base32\",\"base64\",\"x86\",\"x64\",\"arm64\",\"aarch64\",\"mp3\",\"mp4\",\"m4a\",\"h264\",\"h265\",\"ipv4\",\"ipv6\",\"oauth2\",\"http2\",\"http3\",\"i18n\",\"l10n\",\"2d\",\"3d\"]}"
+      ],
+      "timeout_s": 60,
+      "acts_on": {
+        "tools": "Bash",
+        "fields": [
+          "command"
+        ],
+        "matches": "\\bgit\\b[^\\n]*\\b(commit|push)\\b"
+      },
+      "on": [
+        {
+          "harness": "claude",
+          "event": "PreToolUse",
+          "tools": "Bash",
+          "scope": "every-repository"
+        }
+      ]
+    },
+    {
+      "id": "work-is-kept-in-trillion-not-on-disk",
+      "on": [
+        {
+          "harness": "claude",
+          "event": "PreToolUse",
+          "tools": "Write|Edit|Bash",
+          "scope": "every-repository"
+        }
+      ],
+      "workshop_run": [
+        "node",
+        "{tools}/check-where-work-is-kept/do-work/check-where-work-is-kept.mjs",
+        "--root",
+        "{repository}",
+        "--file-path",
+        "{tool_input.file_path}",
+        "--command",
+        "{tool_input.command}",
+        "--rules-json",
+        "{\"source_repositories\":[\"Trillion-X/trillion-workshop\",\"Trillion-X/trillion-apps\",\"Trillion-X/trillion-rust\",\"Trillion-X/trillion\",\"Trillion-X/trillion-x\"],\"scratch\":\".git/scratch\",\"new_files_refused\":[{\"why\":\"Markdown note\",\"pattern\":\"\\\\.md$\",\"except\":\"(^|/)(README|CONTRIBUTING|CHANGELOG|LICENSE|SECURITY|CLAUDE|AGENTS)\\\\.md$|(^|/)docs/\",\"list\":\"list:notes\"}],\"list_copies\":[{\"folder\":\"~/.claude/projects/*/memory\",\"list\":\"list:agent-memories\"}],\"list_copy_sync\":\"read-list-view\\\\.mjs[^\\\\n]*--refresh\",\"refused_places\":[{\"place\":\"/tmp\",\"why\":\"a temporary file, outside every repository\",\"list\":\"list:notes\"},{\"place\":\"/private/tmp\",\"why\":\"a temporary file, outside every repository\",\"list\":\"list:notes\"},{\"place\":\"/private/var/folders\",\"why\":\"a temporary file, outside every repository\",\"list\":\"list:notes\"},{\"place\":\"/var/folders\",\"why\":\"a temporary file, outside every repository\",\"list\":\"list:notes\"},{\"place\":\"~\",\"why\":\"a file in the home folder, outside every declared repository\",\"list\":\"list:notes\"},{\"place\":\"~/.claude/**/memory\",\"why\":\"a Claude memory file, which only that one app reads\",\"list\":\"list:memories\"},{\"place\":\"**/.claude/**/memory\",\"why\":\"a Claude memory file, which only that one app reads\",\"list\":\"list:memories\"}],\"lists\":{\"list:agent-memories\":{\"type\":\"record:agent-memory\",\"value\":{\"note.by\":\"<this AI>\",\"note.name\":\"{name}\",\"document.text\":\"<what you were writing>\"}},\"list:intake-receipts\":{\"type\":\"record:intake-receipt\",\"value\":\"<the receipt JSON>\"},\"list:library\":{\"type\":\"record:library\",\"id_prefix\":\"record:library:\",\"value\":{\"statement\":\"<what this knowledge says, one line>\",\"family\":\"Knowledge and memory\",\"description\":\"<the whole text>\",\"came_from\":\"{path}\"}}},\"default_list\":\"list:agent-memories\",\"says\":\"Everything an AI keeps goes into the person's lists, never onto disk. A file write passes only for a declared source repository's source, that repository's .git/scratch, or a list copy the list-copy sync makes.\"}"
+      ],
+      "failure_policy": "warn",
+      "timeout_s": 45,
+      "check": "record:check:work-is-kept-in-trillion-not-on-disk"
+    }
+  ]
+}

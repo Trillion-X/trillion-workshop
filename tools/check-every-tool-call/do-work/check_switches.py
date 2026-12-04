@@ -424,9 +424,49 @@ def judge_check_rows(rules: dict, taken: dict, event: dict, filled) -> list:
     return results
 
 
+def listed_guards(rules: dict) -> list:
+    """The guards of this runner's own lists: `guards_list` in the settings names one file or a list of files, each in
+    this tool's read-data (an absolute path is used as it is) and holding {"guards": [definition, ...]}; each
+    definition names its `id` and its `workshop_run`. A guard in a later file replaces one of the same id in an earlier
+    file (a computer's own list after this Workshop's). No `guards_list`: no listed guards. A named list that cannot be
+    read, or that holds a definition without an id or a workshop_run, raises RuntimeError with the reason, and nothing
+    of that list runs; the guards of the other lists still do."""
+    names = rules.get("guards_list") or []
+    names = [names] if isinstance(names, str) else names
+    folder = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "read-data")
+    by_id, failed = {}, []
+    for name in names:
+        try:
+            with open(os.path.join(folder, name), encoding="utf-8") as handle:
+                listed = json.load(handle)
+        except (OSError, ValueError) as error:
+            failed.append("the guards list %s could not be read: %s" % (name, type(error).__name__))
+            continue
+        guards = listed.get("guards") if isinstance(listed, dict) else None
+        if not isinstance(guards, list) or not all(
+                isinstance(one, dict) and isinstance(one.get("id"), str) and one["id"]
+                and isinstance(one.get("workshop_run"), list) and one["workshop_run"] for one in guards):
+            failed.append("the guards list %s holds a guard without an id or a workshop_run" % name)
+            continue
+        by_id.update((one["id"], one) for one in guards)
+    if failed:
+        raise GuardsListUnreadable("; ".join(failed), list(by_id.values()))
+    return list(by_id.values())
+
+
+class GuardsListUnreadable(RuntimeError):
+    """A guards list that could not be read: its reason, and the guards of the lists that could."""
+
+    def __init__(self, why: str, guards: list):
+        super().__init__(why)
+        self.guards = guards
+
+
 def run_the_check_list(event: dict, settings_file: str) -> tuple[int, str, str]:
-    """(exit code, stdout, stderr) for one hook event: every row that names `workshop_run`, in the settings' one scope,
-    picked and answered by guard_rows.py as the dispatcher picks and answers its own rows. Placeholders in
+    """(exit code, stdout, stderr) for one hook event: every guard of the settings' `guards_list` (`listed_guards`) and
+    every row that names `workshop_run`, a listed guard replacing a row of the same id, in the settings' one scope,
+    picked and answered by guard_rows.py as the dispatcher picks and answers its own rows. Listed guards run whether or
+    not the list can be read; a guards list that cannot be read is said as the list is. Placeholders in
     `workshop_run`: {tools} the Workshop's tools folder, {repository} the session's project folder,
     {tool_input.<field>} one field of the call.
 
@@ -449,7 +489,7 @@ def run_the_check_list(event: dict, settings_file: str) -> tuple[int, str, str]:
     except OSError:
         pass
     taken = indexed_snapshot(state, rules)
-    guards = []
+    by_id = {}
     for guard, value in sorted((taken.get("rows") or {}).items()):
         if not isinstance(value, dict):
             continue
@@ -460,7 +500,14 @@ def run_the_check_list(event: dict, settings_file: str) -> tuple[int, str, str]:
             except ValueError:
                 continue
         if isinstance(definition, dict) and definition.get("workshop_run"):
-            guards.append({**definition, "id": definition.get("id") or guard})
+            by_id[definition.get("id") or guard] = {**definition, "id": definition.get("id") or guard}
+    try:
+        listed = listed_guards(rules)
+    except GuardsListUnreadable as error:
+        listed = error.guards
+        why = "%s%s" % (why + "; " if why else "", error)
+    by_id.update((guard["id"], guard) for guard in listed)
+    guards = [by_id[guard] for guard in sorted(by_id)]
     project = os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or os.getcwd()
     tools = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
     tool_input = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}

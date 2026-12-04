@@ -19,7 +19,7 @@ An unplaced path goes to `tools/ask-a-small-model-for-a-verdict` (`do-work/ask-a
 
 ## Run by a check row
 
-The person's check list holds a row of type `record:hook-guard` whose `workshop_run` starts this tool for every Write, Edit and Bash call an AI is about to make (`tools/check-every-tool-call` picks and runs it), with the rules inline. `read-data/hook-guard-row.json` is that row, whole: the value to write once this tool is on main.
+`tools/check-every-tool-call`'s own guards list (`read-data/guards.json`, the guard whose `workshop_run` starts this tool) starts this tool for every Write, Edit and Bash call an AI is about to make, with the rules inline. That list is the one place the guard is written; every session with the Workshop runs it, with or without a reachable check list.
 
 ```json
 ["node", "{tools}/check-where-work-is-kept/do-work/check-where-work-is-kept.mjs", "--root", "{repository}",
@@ -45,9 +45,8 @@ The record id is the list's `id_prefix` (default `<type>:`) and the file's name 
 |------|---------|
 | `do-work/check-where-work-is-kept.mjs` | `writtenPaths(call, { cwd, home })`, `placePath(path, rules, { home })`, `keepInstead(path, list, rules)`, `judgeCall({ call, root, rules, home, ask })`, `askTheModel(request, seconds)` and the command line: `--root FOLDER [--file-path PATH] [--command COMMAND] --rules-json RULES` (the hook), or `--root FOLDER --input-on-stdin` with `{ rules, call }` (the Workshop tool, `{ result }` on the last line). |
 | `do-work/commands-that-write.json` | How each command that writes by argument says where it writes: the one table the Bash reader uses. |
-| `read-data/hook-guard-row.json` | The `record:hook-guard` row that wires this tool: `on` PreToolUse `Write\|Edit\|Bash`, scope `every-repository`, `failure_policy: "warn"`, `timeout_s: 45`, and the rules. |
 | `test/check-where-work-is-kept.test.mjs` | Throwaway checkouts and a made-up home: the passing fixtures (tracked source, an Edit, new source, a README, the scratch, `git archive \| tar -x` into it, the list-copy sync, `/dev/null`, a plain command), the refusing fixtures (`/tmp`, home, `.ai-orchestra`, its `data`, a Claude memory file, a new `.md` note, a list copy, `mktemp`), the refusal's words and row shape, the command reader, the classifier deciding and failing, the real model tool timing out against a server that never answers, and the Workshop tool. |
-| `test/run-by-the-check-list.test.mjs` | `read-data/hook-guard-row.json` run by `tools/check-every-tool-call` `check_switches.py run` against a made-up door: a Write to `/tmp` and a Claude memory write refused naming their lists, source writes, an Edit, the scratch and a Read passing. |
+| `test/run-by-the-check-list.test.mjs` | The guard in `tools/check-every-tool-call/read-data/guards.json` run by its `check_switches.py run` with no list reader: a Write to `/tmp` and a Claude memory write refused naming their lists, source writes, an Edit, the scratch and a Read passing. |
 | `ports/check-where-work-is-kept.json` | The claim that no older owner did this job. `tools/keep-and-wake-ai-sessions-on-this-computer` `harness/keep-written-files.mjs` copies written files into Trillion after a turn, and `tools/check-declared-places-keep-what-is-written-there` reports declared places that keep nothing; neither refuses a write. |
 | `what-this-tool-does-and-how-to-run-it.json` | `tool:check-where-work-is-kept`: `{ rules, call }` in, `{ valid, judged, passed, refused, warnings }` out. |
 

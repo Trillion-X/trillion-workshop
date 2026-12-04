@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
@@ -51,7 +51,7 @@ async function door(t, { status = 200, key = 'made-up-key', records = ROWS } = {
   return `http://127.0.0.1:${server.address().port}/mcp`;
 }
 
-function settings(t, url, reader = { command: ['python3', '-I', READER, url, 'EXAMPLE_CHECK_LIST_KEY'] }) {
+function settings(t, url, reader = { command: ['python3', '-I', READER, url, 'EXAMPLE_CHECK_LIST_KEY'] }, more = {}) {
   const folder = tempFolder(join(tmpdir(), 'check-every-tool-call-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const file = join(folder, 'check-list.json');
@@ -60,9 +60,9 @@ function settings(t, url, reader = { command: ['python3', '-I', READER, url, 'EX
     types: [{ type: 'record:example-check', id_prefix: 'record:example-check:' }],
     field: 'on', off_value: 'Off', detail_fields: ['why_off'],
     snapshot: { file: 'check-switches.json', refresh_seconds: 60 },
-    honour_off: false, harness: 'claude', scope: 'every-repository',
+    honour_off: false, harness: 'claude', scope: 'every-repository', ...more,
   }));
-  return { file, state: join(folder, 'state') };
+  return { file, state: join(folder, 'state'), folder };
 }
 
 // The runner runs as its own process while this one keeps serving the made-up door.
@@ -229,4 +229,76 @@ test('a refused refresh is asked again only once per window, not once per tool c
   await new Promise((done) => child.on('close', done));
   await new Promise((done) => setTimeout(done, 1000));
   assert.equal(asked, 1, 'one refused refresh, then none until failed_retry_seconds');
+});
+
+// The runner's own guards list: a guard listed there runs with no list reader at all, as in a session with no database.
+function listed(t, guards) {
+  const folder = tempFolder(join(tmpdir(), 'check-every-tool-call-list-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const file = join(folder, 'guards.json');
+  writeFileSync(file, typeof guards === 'string' ? guards : JSON.stringify({ guards }));
+  return file;
+}
+
+const LISTED = {
+  id: 'refuses-a-commit',
+  on: [{ harness: 'claude', event: 'PreToolUse', tools: 'Bash', scope: 'every-repository' }],
+  acts_on: { tools: 'Bash', fields: ['command'], matches: '\\bgit\\b.*\\bcommit\\b' },
+  workshop_run: ['sh', '-c', 'echo "listed refused {tool_input.command}"; exit 1'],
+  failure_policy: 'deny',
+};
+
+test('a listed guard runs where no list reader is declared: it refuses its call, passes others, and the list is said unreachable', async (t) => {
+  const where = settings(t, 'unused', { command_from: { env: 'UNSET_SYNTHETIC_LIST_READER' } }, { guards_list: listed(t, [LISTED]) });
+  const { status, stderr } = await call(where, { tool_name: 'Bash', tool_input: { command: 'git commit -m x' } });
+  assert.equal(status, 2, stderr);
+  assert.match(stderr, /^listed refused git commit -m x$/m);
+  assert.match(stderr, /check list unreachable: no declared list reader/);
+  const passed = await allowed(where, { tool_name: 'Bash', tool_input: { command: 'ls' } });
+  assert.match(passed.systemMessage, /^check list unreachable: no declared list reader/);
+  assert.equal(passed.hookSpecificOutput, undefined);
+});
+
+test('a listed guard replaces a row of the same id', async (t) => {
+  const where = settings(t, await door(t), undefined, { guards_list: listed(t, [LISTED]) });
+  const { status, stderr } = await call(where, { tool_name: 'Bash', tool_input: { command: 'git commit -m x' } }, 'made-up-key');
+  assert.equal(status, 2, stderr);
+  assert.match(stderr, /^listed refused git commit -m x$/m);
+  assert.doesNotMatch(stderr, /^refused git commit/m);
+});
+
+test('a guards list that cannot be read, or holds a guard with no workshop_run, is said and refuses nothing of its own', async (t) => {
+  for (const [guards, why] of [['{', /could not be read: JSONDecodeError/], [[{ id: 'no-command' }], /holds a guard without an id or a workshop_run/]]) {
+    const where = settings(t, await door(t, { records: [] }), undefined, { guards_list: listed(t, guards) });
+    const answer = await allowed(where, { tool_name: 'Bash', tool_input: { command: 'git commit -m x' } }, 'made-up-key');
+    assert.match(answer.systemMessage, why);
+  }
+});
+
+test("a computer's own list after the Workshop's replaces a guard of the same id, and one list that cannot be read leaves the others running", async (t) => {
+  const computer = { ...LISTED, workshop_run: ['sh', '-c', 'echo "computer refused {tool_input.command}"; exit 1'] };
+  const where = settings(t, 'unused', { command_from: { env: 'UNSET_SYNTHETIC_LIST_READER' } },
+    { guards_list: [listed(t, [LISTED]), listed(t, [computer])] });
+  const replaced = await call(where, { tool_name: 'Bash', tool_input: { command: 'git commit -m x' } });
+  assert.equal(replaced.status, 2, replaced.stderr);
+  assert.match(replaced.stderr, /^computer refused git commit -m x$/m);
+  assert.doesNotMatch(replaced.stderr, /^listed refused/m);
+  const broken = settings(t, 'unused', { command_from: { env: 'UNSET_SYNTHETIC_LIST_READER' } },
+    { guards_list: [listed(t, [LISTED]), listed(t, '{')] });
+  const still = await call(broken, { tool_name: 'Bash', tool_input: { command: 'git commit -m x' } });
+  assert.equal(still.status, 2, still.stderr);
+  assert.match(still.stderr, /^listed refused git commit -m x$/m);
+  assert.match(still.stderr, /could not be read: JSONDecodeError/);
+});
+
+test("this tool's own guards list: every guard is whole, and the default settings name it", async () => {
+  const own = JSON.parse(readFileSync(resolve(import.meta.dirname, '..', 'read-data', 'guards.json'), 'utf8'));
+  const defaults = JSON.parse(readFileSync(resolve(import.meta.dirname, '..', 'read-data', 'settings.json'), 'utf8'));
+  assert.equal(defaults.guards_list, 'guards.json');
+  assert.ok(own.guards.length > 0);
+  for (const guard of own.guards) {
+    assert.ok(typeof guard.id === 'string' && guard.id, JSON.stringify(guard).slice(0, 80));
+    assert.ok(Array.isArray(guard.workshop_run) && guard.workshop_run.length, guard.id);
+    assert.ok(guard.on.every((on) => on.scope === defaults.scope), guard.id);
+  }
 });

@@ -1,5 +1,5 @@
 {
-  "what_this_is": "The settings check_switches.py run uses when the session names none (CHECK_LIST_SETTINGS). CHECK_LIST_READER is a JSON argument list naming the person's existing authorized list reader. It receives {type, limit, where?, after?} on stdin and returns {records, next}; the reader opens its own database. This runner reads no key and owns no table layout. Without a reader every tool call says check list unreachable. The check rows (record:check, read with where {kind: check}, kept as checks) are judged by check_rows.judge on each call; only rows whose kinds name the call's unit kind are kept.",
+  "what_this_is": "The settings check_switches.py run uses when the session names none (CHECK_LIST_SETTINGS). CHECK_LIST_READER is a JSON argument list naming the person's existing authorized list reader. It receives {type, limit, where?, after?} on stdin and returns {records, next}; the reader opens its own database. This runner reads no key and owns no table layout. Without a reader every tool call says check list unreachable. The check rows (record:check, read with where {kind: check}, kept as checks) are judged by check_rows.judge on each call; only rows whose kinds name the call's unit kind are kept. The guards in guards_list (a file in this read-data) run on every call, whether or not the check list can be read; a row of the same id is replaced by the listed guard.",
   "rows_from": {
     "command_from": {
       "env": "CHECK_LIST_READER"
@@ -25,6 +25,7 @@
       "into": "checks"
     }
   ],
+  "guards_list": "guards.json",
   "field": "on",
   "off_value": "Off",
   "detail_fields": [
