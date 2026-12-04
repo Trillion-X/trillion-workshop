@@ -46,6 +46,7 @@ import { describeRows, isStale, stampOf, stampRows } from './describe-the-librar
 import { readerReadsOnly, refuseAProgramInTheInput, throughTheReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
 import { keepFile } from './keep-a-file.mjs';
 import { readVocabulary } from './vocabulary-rows.mjs';
+import { writer } from './meaning.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const json = file => JSON.parse(readFileSync(file, 'utf8'));
@@ -163,26 +164,6 @@ async function pages(source, where, { read, reading }) {
   }
 }
 
-/** tool:ask-a-model as cross.mjs's writer: one JSON object a call, asked again (up to 3 times) when the answer is not JSON. */
-export const askAModel = (model = {}, run) => async ({ system, examples = [], user, schema, name }) => {
-  const said = value => (typeof value === 'string' ? value : JSON.stringify(value));
-  const messages = [
-    { role: 'system', content: `${system}\nReply with only one JSON object that matches this JSON schema, no other text:\n${JSON.stringify(schema)}` },
-    ...examples.flatMap(example => [{ role: 'user', content: said(example.user) }, { role: 'assistant', content: said(example.answer) }]),
-    { role: 'user', content: said(user) },
-  ];
-  let why = 'no JSON';
-  for (let attempt = 0; attempt < 3; attempt++) {
-    // An answer the door lost (its outcome not known) or one that is not JSON is asked again: asking a model changes nothing.
-    try {
-      const answer = await run(['run-a-tool', 'tool:ask-a-model', '-'], { ...(model.job ? { job: model.job } : {}), messages });
-      const text = (answer.result ?? answer)?.choices?.[0]?.message?.content ?? '';
-      return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
-    } catch (error) { why = String(error?.message ?? error).slice(0, 200); }
-  }
-  throw new Error(`the model gave no JSON for ${name} (${why})`);
-};
-
 /** The whole tool (see Purpose). `deps` are seams for tests: read, write, now. */
 export async function crossTheLibrary(input, deps = {}) {
   const { goals, vocabulary_file: vocabularyFile, cache_folder: cacheFolder } = input ?? {};
@@ -254,7 +235,9 @@ export async function crossTheLibrary(input, deps = {}) {
   const rowsFile = path.join(cacheFolder, `rows-${rowsDigest.slice(3, 35)}.json`);
   if (!existsSync(rowsFile)) keep(rowsFile, { rows: crossed });
   if (listOnly) return { rows_digest: rowsDigest, rows_file: rowsFile, read: readCounts, crossed_rows: crossed.map(row => row.id), not_crossed: notCrossed, crossings: [], rows: listed, ...(described ? { described } : {}) };
-  const write = deps.write ?? askAModel(input.model ?? {}, run);
+  // The writer is the one road (meaning.mjs): the job names the answer's length and time (default cross-the-library-writing), and an answer cut by
+  // length or by the time limit says so in those words.
+  const write = deps.write ?? writer({ job: input.model?.job ?? 'cross-the-library-writing' });
   const now = deps.now ?? (() => Date.now());
   const crossings = await Promise.all(goals.map(async ({ id, goal, constraints = [] }) => {
     const key = digest({ rows: rowsDigest, goal, constraints, conventions: CONVENTIONS });

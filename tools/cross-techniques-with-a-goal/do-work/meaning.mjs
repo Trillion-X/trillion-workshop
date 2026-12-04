@@ -248,6 +248,9 @@ export function writer(writing, fallback = null) {
         { role: 'user', content: said(user) },
       ],
     });
+    // An answer cut by length says so in those words, never "no JSON" (Dec 3 2026: a 4000-token cap on a Claude route that spends tokens on
+    // hidden reasoning cut every answer at about 2000 characters).
+    if (answer.choices?.[0]?.finish_reason === 'length') throw new Error(`The answer was cut at ${answer.usage?.completion_tokens ?? 'the job\'s most_tokens'} tokens by the job's length limit (finish_reason length); raise the job's most_tokens.`);
     const text = answer.choices?.[0]?.message?.content ?? '';
     const bare = text.replace(/<think>[\s\S]*?<\/think>/g, '');
     try { return JSON.parse(bare.slice(bare.indexOf('{'), bare.lastIndexOf('}') + 1)); } catch { throw new NotJson(`${answer.model ?? writing.job} answered text that is not JSON: ${text.slice(0, 300)}`); }
@@ -272,6 +275,9 @@ export function writer(writing, fallback = null) {
         { role: 'user', content: said(user) },
       ],
     });
+    // An answer cut by length says so in those words, never "no JSON" (Dec 3 2026: a 4000-token cap on a Claude route that spends tokens on
+    // hidden reasoning cut every answer at about 2000 characters).
+    if (answer.choices?.[0]?.finish_reason === 'length') throw new Error(`The answer was cut at ${answer.usage?.completion_tokens ?? 'the job\'s most_tokens'} tokens by the job's length limit (finish_reason length); raise the job's most_tokens.`);
     const text = answer.choices?.[0]?.message?.content ?? '';
     const bare = text.replace(/<think>[\s\S]*?<\/think>/g, '');
     try {

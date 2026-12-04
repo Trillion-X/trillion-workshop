@@ -189,18 +189,32 @@ export async function crossTechniquesWithAGoal(input, conventions) {
   ];
   const lineOf = new Map();
   const answered = item => item && (item.line.trim() || item.ruled_out_by.trim());
-  // Invariant 6: a line the writer left empty without a reason is asked for once more, alone with the others missing.
+  // Invariant 6: a line the writer left empty without a reason is asked for once more, alone with the others missing. The lines are
+  // asked conventions.cross.adapt_batch at a time (all at once when it says none), so one answer is never longer than the writer can
+  // give; a batch the writer could not answer is told in `batch_errors` with the writer's own words, and the run fails only when no
+  // batch of any attempt answered.
+  const batchErrors = [];
+  let answeredAny = false;
+  const batchSize = Number.isInteger(conventions.cross.adapt_batch) && conventions.cross.adapt_batch > 0 ? conventions.cross.adapt_batch : Infinity;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const missing = asks.filter(item => !answered(lineOf.get(item.key)));
     if (!missing.length) break;
-    const { lines: said } = await write({
-      name: attempt ? 'adapt_lines_again' : 'adapt_lines',
-      system: conventions.cross.adapt_system,
-      user: { goal, constraints, techniques: missing.filter(item => item.kind === 'techniques').map(item => item.ask), pairs: missing.filter(item => item.kind === 'pairs').map(item => item.ask) },
-      schema: linesSchema,
-    });
-    for (const item of said) if (answered(item) && !answered(lineOf.get(item.key))) lineOf.set(item.key, item);
+    for (let at = 0; at < missing.length; at += batchSize) {
+      const part = missing.slice(at, at + batchSize);
+      let said;
+      try {
+        ({ lines: said } = await write({
+          name: attempt ? 'adapt_lines_again' : 'adapt_lines',
+          system: conventions.cross.adapt_system,
+          user: { goal, constraints, techniques: part.filter(item => item.kind === 'techniques').map(item => item.ask), pairs: part.filter(item => item.kind === 'pairs').map(item => item.ask) },
+          schema: linesSchema,
+        }));
+      } catch (error) { batchErrors.push({ attempt, from: at, of: missing.length, error: String(error?.message ?? error).slice(0, 300) }); continue; }
+      answeredAny = true;
+      for (const item of said) if (answered(item) && !answered(lineOf.get(item.key))) lineOf.set(item.key, item);
+    }
   }
+  if (!answeredAny && batchErrors.length) throw new Error(`the writer answered no adapt_lines batch: ${batchErrors[0].error}`);
   const ruledOut = [];
   const unadapted = [];
   const adapted = (items, keyOf) => items.flatMap(item => {
@@ -224,6 +238,7 @@ export async function crossTechniquesWithAGoal(input, conventions) {
     ruled_out: ruledOut,
     unadapted,
     unknown,
+    ...(batchErrors.length ? { batch_errors: batchErrors } : {}),
     lines: [
       ...keptTechniques.map(technique => `${technique.name} (from ${technique.from_medium}; ${technique.serves.through}): ${technique.adaptation}`),
       ...keptPairs.map(pair => `${nameOf.get(pair.first)} + ${nameOf.get(pair.then)} (${pair.how}): ${pair.adaptation}`),

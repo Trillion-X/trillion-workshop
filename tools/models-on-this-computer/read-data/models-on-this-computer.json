@@ -157,8 +157,8 @@
     },
     "cross-the-library-writing": {
       "_what": "The writing step of tools/cross-techniques-with-a-goal (describing library rows, saying why a technique works, judging a term): one JSON object that the caller's schema (in its words) shapes, so the folder names this job and no model or address.",
-      "most_tokens": 4000,
-      "timeout_seconds": 150,
+      "most_tokens": 16000,
+      "timeout_seconds": 300,
       "response_format": {
         "type": "json_object"
       },
