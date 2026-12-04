@@ -268,8 +268,7 @@
           "run": [
             "node",
             "/opt/merge-changes-from-branches/do-work/merge.ts",
-            "--door-module",
-            "/opt/workflows/read-data/engine-door.mjs"
+            "--door"
           ],
           "stdin": {
             "fill": {
@@ -294,11 +293,11 @@
                 "at": "/opt/content-identity"
               },
               {
-                "package": "workflows",
+                "package": "records-door",
                 "paths": [
-                  "read-data/engine-door.mjs"
+                  "read-data"
                 ],
-                "at": "/opt/workflows"
+                "at": "/opt/records-door"
               },
               {
                 "packages": [
