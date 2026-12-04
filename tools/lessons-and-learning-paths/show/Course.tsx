@@ -25,6 +25,7 @@ import React from 'react';
 import { Button } from '../../ui/show/button/Button.tsx';
 import { Card } from '../../ui/show/card/Card.tsx';
 import { CheckoutButton, type CheckoutButtonProps } from '../../ui/show/pricing/CheckoutButton.tsx';
+import { ImageBlock } from '../../ui/show/image-block/ImageBlock.tsx';
 import { LiveFrame } from '../../ui/show/live-frame/LiveFrame.tsx';
 import { MediaFrame } from '../../ui/show/media-frame/MediaFrame.tsx';
 import { ProgressBar } from '../../ui/show/progress-bar/ProgressBar.tsx';
@@ -34,6 +35,8 @@ import type { CourseAnswer } from '../do-work/courses.ts';
 export type CourseProps = CourseAnswer & {
   /** A part the host draws under the description (a button to join, a link to continue). */
   action?: React.ReactNode;
+  /** The page headline, when it differs from the course name. */
+  heading?: string;
   /** Where a course's picture is, with {image} standing for the course's own picture id (the course's first lesson's thumbnail). */
   image_template?: string;
   /** The word after the count of lessons, singular and plural. */
@@ -61,7 +64,7 @@ function ListCard({ heading, items, name }: { heading: string; items: readonly s
   );
 }
 
-export function View({ course, lessons, doneCount, action, join, landing = false, image_template = '{image}', lessonWords = WORDS.lessons, doneLabel = WORDS.done, cardWords = WORDS.cards }: CourseProps) {
+export function View({ course, lessons, doneCount, action, heading, join, landing = false, image_template = '{image}', lessonWords = WORDS.lessons, doneLabel = WORDS.done, cardWords = WORDS.cards }: CourseProps) {
   const count = `${lessons.length} ${lessons.length === 1 ? lessonWords.one : lessonWords.many}`;
   const percentage = lessons.length === 0 ? 0 : Math.round((doneCount / lessons.length) * 100);
   const progress = doneCount > 0 ? `${doneCount} of ${count} ${doneLabel.toLowerCase()}` : count;
@@ -75,7 +78,7 @@ export function View({ course, lessons, doneCount, action, join, landing = false
     <Text as="section" className={landing ? 'grid gap-10' : 'grid gap-6'} data-course={course.slug}>
       <Text as="div" data-course-intro className={landing && preview ? 'grid items-center gap-8 lg:grid-cols-2' : 'grid gap-6'}>
         <Text as="header" className={landing ? 'grid min-w-0 justify-items-start gap-4' : 'grid gap-3'}>
-          <Text as="h1" variant={landing ? 'display' : 'title'} leading={landing ? 'tight' : undefined} className={landing ? 'text-balance' : undefined}>{course.title}</Text>
+          <Text as="h1" variant={landing ? 'display' : 'title'} leading={landing ? 'tight' : undefined} className={landing ? 'text-balance' : undefined}>{heading?.trim() || course.title}</Text>
           {course.description === '' ? null : <Text as="p" color="muted" className={landing ? 'max-w-prose text-pretty' : undefined}>{course.description}</Text>}
           {action ?? null}
           {join === undefined ? null : <CheckoutButton action={join.action} hiddenFields={join.hiddenFields} label={join.label} choose={join.choose} />}
@@ -83,22 +86,23 @@ export function View({ course, lessons, doneCount, action, join, landing = false
         </Text>
         {preview}
       </Text>
-      <Text as="div" className="grid gap-4 sm:grid-cols-3" data-course-cards>
+      <Text as="div" className="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]" data-course-cards>
         <ListCard heading={cardWords.learn} items={course.learning_objectives ?? []} name="learn" />
         <ListCard heading={cardWords.contents} items={course.features ?? []} name="contents" />
         <ListCard heading={cardWords.requirements} items={course.requirements ?? []} name="requirements" />
       </Text>
       {course.short_description === undefined || course.short_description === '' ? null : <Text as="h2" variant={landing ? 'heading-2xl' : 'heading-lg'} data-course-lessons-heading>{course.short_description}</Text>}
-      <Text as="div" className="grid gap-2" data-course-progress={`${doneCount}/${lessons.length}`}>
+      {!landing || doneCount > 0 ? <Text as="div" className="grid gap-2" data-course-progress={`${doneCount}/${lessons.length}`}>
         <Text as="p" variant="label" color="muted">{course.category ? `${course.category} ${cardWords.course} · ${progress}` : progress}</Text>
         <ProgressBar percentage={percentage} color="var(--color-success)" />
-      </Text>
+      </Text> : null}
       <Text as="ol" className="m-0 grid list-none gap-2 p-0">
         {lessons.map(lesson => (
           <Text as="li" key={lesson.id} data-lesson={lesson.id} data-done={lesson.done ? 'true' : 'false'}>
             <Button variant="ghost" wrap href={lesson.href} className="h-auto w-full justify-start gap-3 py-2 text-start">
-              <Text as="span" color="muted">{lesson.position}</Text>
-              <Text as="span">{lesson.title}</Text>
+              {lesson.image ? <ImageBlock src={lesson.image} alt="" loading="lazy" objectFit="cover" className="aspect-video w-20 shrink-0 sm:w-28" /> : null}
+              {landing ? null : <Text as="span" color="muted">{lesson.position}</Text>}
+              <Text as="span" className="min-w-0">{lesson.title}</Text>
               {lesson.done ? <Text as="span" variant="label" color="success">{doneLabel}</Text> : null}
             </Button>
           </Text>

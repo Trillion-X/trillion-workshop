@@ -146,21 +146,21 @@ test('a course draws its picture at the address the template makes of its pictur
   assert.doesNotMatch(await renderAView(at('Course.tsx'), { course: { slug: 'c', title: 'The Course', description: '', image: '' }, lessons, doneCount: 0, image_template: 'https://i.ytimg.com/vi/{image}/hqdefault.jpg' }), /ytimg/);
 });
 
-test('a course page draws its eyebrow, its three cards from the course row lists, a heading over the lessons, and the preview frame when there is no picture', async () => {
+test('a course page draws its category and lesson count over its progress, its three cards from the course row lists, a heading over the lessons, and the preview frame when there is no picture', async () => {
   const lessons = [{ id: 'l1', position: 1, title: 'One', href: '/c/l1', done: false }];
   const course = { slug: 'c', title: 'The Course', description: 'About', category: 'Masterclass', short_description: 'A short line.', features: ['Deep Dive'], learning_objectives: ['Understand the swing', 'See the principles'], requirements: [], preview_video_id: 'Gaz2qA4t3Fs', image: '' };
   const html = await renderAView(at('Course.tsx'), { course, lessons, doneCount: 0 });
-  assert.match(html, /data-course-eyebrow[^>]*>Masterclass course · 1 lesson</);
+  assert.match(html, /data-course-progress[^>]*><p[^>]*>Masterclass course · 1 lesson</);
   assert.match(html, /What you will learn/);
   assert.match(html, /Understand the swing/);
   assert.match(html, /What is in it/);
   assert.doesNotMatch(html, /Before you start/, 'an empty list draws no card');
   assert.match(html, /data-course-lessons-heading[^>]*>A short line\./);
   assert.match(html, /youtube-nocookie\.com\/embed\/Gaz2qA4t3Fs/);
-  assert.doesNotMatch(await renderAView(at('Course.tsx'), { course: { slug: 'c', title: 'Bare', description: '' }, lessons, doneCount: 0 }), /youtube|data-course-eyebrow/);
+  assert.doesNotMatch(await renderAView(at('Course.tsx'), { course: { slug: 'c', title: 'Bare', description: '' }, lessons, doneCount: 0 }), /youtube|Masterclass/);
 });
 
-test('the other courses draw as links with their lesson counts, leave out the current course, and draw nothing when none are left', async () => {
+test('the other courses draw as the catalogue\'s picture cards with their lesson counts, leave out the current course, and draw nothing when none are left', async () => {
   const courses = [{ slug: 'a', title: 'A course', short_description: '', category: '', image: '', lesson_count: 26 }, { slug: 'b', title: 'B course', short_description: '', category: '', image: '', lesson_count: 1 }];
   const html = await renderAView(at('CourseLinks.tsx'), { courses, heading: 'The other courses', base_path: '/courses', current: 'b' });
   assert.match(html, /The other courses/);
@@ -184,4 +184,15 @@ test('a landing course draws its title plain, the join post under the header and
   assert.match(html, /data-course-join-again/);
   const plain = await renderAView(at('Course.tsx'), { course: { slug: 'c', title: 'The Big Breakdown', description: '' }, lessons, doneCount: 0 });
   assert.doesNotMatch(plain, /<form|data-course-join-again/);
+});
+
+test('a course is one card wherever it is listed: the catalogue and the other courses draw the same picture card', async () => {
+  const courses = [{ slug: 'a', title: 'A course', short_description: 'A line.', category: 'Technique', image: 'abc', lesson_count: 26 }, { slug: 'b', title: 'B course', short_description: '', category: '', image: '', lesson_count: 1 }];
+  const card = (html: string) => html.match(/<li[^>]*data-course="a"[\s\S]*?<\/li>/)?.[0];
+  const catalogue = card(await renderAView(at('CourseList.tsx'), { courses, image_template: 'https://img.example/{image}.jpg' }));
+  const others = card(await renderAView(at('CourseLinks.tsx'), { courses, current: 'b', image_template: 'https://img.example/{image}.jpg' }));
+  assert.ok(catalogue && others);
+  assert.equal(others, catalogue);
+  assert.match(others, /src="https:\/\/img\.example\/abc\.jpg"/);
+  assert.match(others, />Technique · 26 lessons</);
 });

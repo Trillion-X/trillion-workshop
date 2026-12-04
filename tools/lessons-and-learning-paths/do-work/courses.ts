@@ -57,7 +57,7 @@ export type Timed = { word: string; start: number; end: number };
 export type Passage = { id: string; start: number; end: number; speaker?: string; text: string; words: Timed[] };
 // A lesson as its course lists it: video_url is the address it plays (with its stretch, if it is one), null for a lesson
 // with no video; length_seconds is the video's or the stretch's length, null when the video row holds none.
-export type LessonLink = { id: string; position: number; title: string; href: string; done: boolean; video_url: string | null; length_seconds: number | null };
+export type LessonLink = { id: string; position: number; title: string; href: string; done: boolean; video_url: string | null; length_seconds: number | null; image?: string };
 // What a course page says of the course itself: the lists are the course row's own (a list column may be empty or missing).
 export type CourseHead = {
   slug: string; title: string; description: string; image?: string;
