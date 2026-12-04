@@ -542,14 +542,18 @@ function jsonLdHtml(values) {
     .join('');
 }
 
+/** The schemes a page may say it is drawn for: `light dark` only when its stylesheet carries a dark look. */
+const COLOR_SCHEMES = new Set(['light', 'dark', 'light dark']);
+
 function metaHtml(page) {
+  const scheme = COLOR_SCHEMES.has(page?.color_scheme) ? page.color_scheme : 'light';
   const title = escapeHtml(page?.title ?? '');
   const description = escapeHtml(page?.description ?? '');
   const canonical = safeHref(page?.canonical_url);
   const image = safeHref(page?.share_image_url);
   const kind = plainWord(page?.share_kind) ?? 'website';
   return `<title>${title}</title>`
-    + '<meta name="color-scheme" content="light"/>'
+    + `<meta name="color-scheme" content="${scheme}"/>`
     + `<meta name="description" content="${description}"/>`
     + (page?.noindex ? '<meta name="robots" content="noindex"/>' : '<meta name="robots" content="index, follow, max-image-preview:large"/>')
     + (canonical ? `<link rel="canonical" href="${escapeHtml(canonical)}"/>` : '')

@@ -10,7 +10,10 @@
 //   3. the face: Tailwind compiles exactly the class words of the Button's own files (bundled from ./index.ts, so every
 //      part it draws with is read) against Screen Look's theme and variants, the same theme the Workshop's web build uses.
 // Another site gives its own look and gets its own colours: nothing here is one site's.
-// usage: const css = await buttonFaceCss({ lookCss, themeCss })
+// A look with a dark counterpart gives it as darkLookCss: the same names the face carries are set again from it under
+// prefers-color-scheme: dark, so a dark reader's Button wears the dark look like the rest of the page (without it the
+// Button kept the light surface on a dark page).
+// usage: const css = await buttonFaceCss({ lookCss, darkLookCss, themeCss })
 // A copied Button can supply the Screen Look coss-workspace.css source as themeCss. The Workshop uses its sibling copy.
 import esbuild from 'esbuild';
 import { readFileSync } from 'node:fs';
@@ -55,9 +58,10 @@ function declarationsOf(lookCss) {
 
 const namesRead = text => new Set([...text.matchAll(/var\(\s*(--[\w-]+)/g)].map(match => match[1]));
 
-/** @param {{ lookCss: string, themeCss?: string }} options */
-export async function buttonFaceCss({ lookCss, themeCss }) {
+/** @param {{ lookCss: string, darkLookCss?: string, themeCss?: string }} options */
+export async function buttonFaceCss({ lookCss, darkLookCss, themeCss }) {
   if (typeof lookCss !== 'string' || !lookCss.trim()) throw new TypeError("Give the site's look CSS: the face takes its colours from it.");
+  if (darkLookCss !== undefined && (typeof darkLookCss !== 'string' || !darkLookCss.trim())) throw new TypeError("A dark look is CSS declarations; leave darkLookCss out when the look has none.");
   const screenLook = themeCss === undefined
     ? readFileSync(path.join(here, '..', '..', '..', 'screen-look', 'show', 'coss-workspace.css'), 'utf8')
     : themeCss;
@@ -84,5 +88,9 @@ export async function buttonFaceCss({ lookCss, themeCss }) {
   // Set on the Button itself (its words and marks inherit them), never on the page: a page reading a look name of its
   // own (a heading's --font-display) keeps its own value.
   const worn = `:where([data-button-face]){${[...carried].map(([name, value]) => `${name}:${value}`).join(';')}}`;
-  return ['@layer theme, base, components, utilities;', worn, blank, face].join('\n');
+  // The dark look's value of every carried name it sets, for a dark reader.
+  const dark = darkLookCss === undefined ? new Map() : declarationsOf(darkLookCss);
+  const darkCarried = [...carried.keys()].filter(name => dark.has(name)).map(name => `${name}:${dark.get(name)}`);
+  const wornDark = darkCarried.length ? `@media (prefers-color-scheme: dark){:where([data-button-face]){${darkCarried.join(';')}}}` : '';
+  return ['@layer theme, base, components, utilities;', worn, wornDark, blank, face].filter(Boolean).join('\n');
 }
