@@ -3,7 +3,7 @@
 // The one reader of the workflow rows. A workflow is a row of the workflow_recipes table in the person's own database (the
 // original); the Workshop ships no copy of the rows. The rows are read through the trillion command
 // (tool:run-sql-in-my-database), from the person's own database (the runs_database of the computer's wf settings,
-// WF_CONFIG else ~/.config/wf/wf.json; a caller's setting may name one), in batches read-data/workflow-rows.json sizes.
+// the file `wf settings-file` names; a caller's setting may name one), in batches read-data/workflow-rows.json sizes.
 //
 // workflowRows() -> [row]: every row, each with its own columns (recipe, title, definition, kit, ...).
 // rowRecipes() -> [payload]: each row as the recipe payload its file would carry (render-a-workflow-file-from-its-row
@@ -29,7 +29,11 @@ export { SETTING };
 // The person's own database: the caller's setting.database, else the runs_database of this computer's wf settings.
 export function databaseOf(setting = SETTING) {
   if (setting.database) return setting.database;
-  const file = process.env.WF_CONFIG || join(homedir(), '.config', 'wf', 'wf.json');
+  // The file wf itself reads (`wf settings-file`: WF_CONFIG, else wf.json beside the wf program), never a guess of our own.
+  let file;
+  try { file = process.env.WF_CONFIG || execFileSync(SETTING.wf ?? 'wf', ['settings-file'], { encoding: 'utf8' }).trim(); } catch (error) {
+    throw new NoRowsReachable(`no database named: wf settings-file did not answer (${error.message})`);
+  }
   let named;
   try { named = JSON.parse(readFileSync(file, 'utf8')).runs_database; } catch (error) {
     throw new NoRowsReachable(`no database named: ${file} could not be read (${error.message})`);
