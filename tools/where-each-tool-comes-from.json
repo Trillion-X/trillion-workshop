@@ -6,7 +6,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/add-a-tool-to-a-project",
-        "commit": "bb1d8243dc5597aaeebe041aefadccd000bc98fa"
+        "commit": "06a41863a12c34d600216fd6cedbb54e1e27f12a"
       },
       "synced": true,
       "projection": {
@@ -16,8 +16,8 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/add-a-tool-to-a-project"
       },
-      "copied_at_commit": "bb1d8243dc5597aaeebe041aefadccd000bc98fa",
-      "copied_at_files_blake3": "0a8289671202c267aeebe5cd9910d130c66c7ba76d6a3970c14c646dce8b8891",
+      "copied_at_commit": "06a41863a12c34d600216fd6cedbb54e1e27f12a",
+      "copied_at_files_blake3": "033b4f3ecef9c794149a1b37878529256aec44ccd20088642d1f077dae894144",
       "files": {
         "README.md": "f1659d0f227a53f5328177c75041e6521db7f330eb2c39fc15e371b952f46bfc",
         "do-work/add.ts": "5c68379ba371585d0d57d02289cd858b559c1394e2d29556703498bc72919336",
@@ -38,7 +38,7 @@
         "read-data/resolve-hook.mjs": "7308f97666119db43c99bd2ce18a4fe027e346d09cfc9a6f66f360e9dbf440b0",
         "test/add-again.test.ts": "1d7ce7f71c93e9f3ccee8ed0ed8b70337b2f8da198c23051cafc86d5f36002fb",
         "test/add.test.ts": "10a4d85579e4b47f366615a62e35b29e7f95d7066c90aee7fe5522f921523877",
-        "test/closure.test.ts": "1213e84bd09fc863eb542e2578aeb6cfc3f12eb251239b6e717bb2d81dc42215",
+        "test/closure.test.ts": "b2028856d20b38a9c0273913418c97a164df191a7c7ad23630c1d3964ae7f0b3",
         "test/cross-tool-imports.test.ts": "e538124b3388f1ef0a0b85a6210527ab4c6115b862f269bf3820b881be4c6295",
         "test/edited-copy.test.ts": "13c4550d9eec2dd16d365240e22f4db464211454f27d5f626fdc8c00324e92fc",
         "test/fixtures.ts": "96048e1a64a2efb40729c3c3f7fcc6d7e764b2bf0719781aac79d58ed2ad0017",
