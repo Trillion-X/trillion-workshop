@@ -31,7 +31,11 @@
  * Settings (mechanism_settings)
  *   where               the connection's name (no secret)
  *   credential_fd       the descriptor holding the credential (default 4; a waiter that names its own credential_name reads it from the descriptor the run gave it instead)
- *   request             { url, method?: "GET", headers?: { <name>: "<text with {credential}>" } }
+ *   request             { url, method?: "GET", headers?: { <name>: "<text with {credential}>" }, answer?: "json" | "sitemap" }
+ *                       answer "sitemap": the list is a site's sitemap (the sitemaps.org protocol every site publishes for
+ *                         search engines), read as { urls: [{ loc, lastmod }] }; a sitemap index's child sitemaps are read
+ *                         too, each one page of most_pages. So "a page of any site went live or changed" is one row per
+ *                         site, with no call from the site's repository or release.
  *   shape               { items: "<path to the list>", place: "<path>" | { value }, key: "<path>" | [..],
  *                         at?: "<path>", at_unit?: "seconds" | "ms" | "iso", next?: "<path to the next page's url>",
  *                         kinds?: [{ change?: "added" | "changed" | "removed", has?: "<path>", lacks?: "<path>", kinds: [..] }],
@@ -146,6 +150,20 @@ async function readListFromTool(own, runTool) {
   return { items: found, whole: own.list_is_whole };
 }
 
+const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const xmlText = (text) => text.trim().replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/, "$1").replace(/&(amp|lt|gt|quot|apos);/g, (whole, name) => ENTITIES[name]);
+const tagText = (block, tag) => { const found = block.match(new RegExp(`<(?:[\\w-]+:)?${tag}>([\\s\\S]*?)</(?:[\\w-]+:)?${tag}>`)); return found ? xmlText(found[1]) : null; };
+const blocks = (text, tag) => [...text.matchAll(new RegExp(`<(?:[\\w-]+:)?${tag}[\\s>][\\s\\S]*?</(?:[\\w-]+:)?${tag}>`, "g"))].map((found) => found[0]);
+
+/** A sitemap's words as a list: { urls: [{ loc, lastmod }], sitemaps: [child sitemap address] } (sitemaps.org protocol). */
+export function sitemapOf(text) {
+  if (!/<(?:[\w-]+:)?(urlset|sitemapindex)[\s>]/.test(text)) throw new Error("The answer is not a sitemap: it holds no urlset or sitemapindex.");
+  return {
+    urls: blocks(text, "url").map((block) => ({ loc: tagText(block, "loc"), lastmod: tagText(block, "lastmod") })).filter((one) => one.loc),
+    sitemaps: blocks(text, "sitemap").map((block) => tagText(block, "loc")).filter(Boolean),
+  };
+}
+
 /** Read every page of the list once. Answers {items} or throws with words. */
 export async function readList(own, credential, fetchImpl = fetch, runTool = null) {
   if (own.request?.tool) return readListFromTool(own, runTool);
@@ -153,6 +171,7 @@ export async function readList(own, credential, fetchImpl = fetch, runTool = nul
   const headers = Object.fromEntries(Object.entries(own.request.headers ?? {}).map(([name, value]) => [name, String(value).replaceAll("{credential}", credential)]));
   const items = [];
   let url = own.request.url;
+  const children = [];
   for (let page = 0; url && page < own.most_pages; page += 1) {
     let response;
     try {
@@ -162,13 +181,15 @@ export async function readList(own, credential, fetchImpl = fetch, runTool = nul
       throw error;
     }
     if (!response.ok) throw new Error(`The service answered ${response.status} for its list.`);
-    const answer = await response.json();
+    const answer = own.request.answer === "sitemap" ? sitemapOf(await response.text()) : await response.json();
     const found = at(answer, own.shape.items);
     if (!Array.isArray(found)) throw new Error("The service's answer holds no list at the row's items path.");
     items.push(...found);
-    url = own.shape.next ? at(answer, own.shape.next) : null;
+    // A sitemap index names child sitemaps: each is read as the next page.
+    if (own.request.answer === "sitemap") children.push(...answer.sitemaps);
+    url = own.shape.next ? at(answer, own.shape.next) : (children.shift() ?? null);
   }
-  return { items, whole: own.list_is_whole && !url };
+  return { items, whole: own.list_is_whole && !url && !children.length };
 }
 
 /** What differs between the kept fingerprints and this read: each change's fact fields, oldest first. */
