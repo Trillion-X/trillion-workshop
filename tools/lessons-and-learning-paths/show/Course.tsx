@@ -25,12 +25,12 @@ import React from 'react';
 import { Button } from '../../ui/show/button/Button.tsx';
 import { Card } from '../../ui/show/card/Card.tsx';
 import { CheckoutButton, type CheckoutButtonProps } from '../../ui/show/pricing/CheckoutButton.tsx';
-import { ImageBlock } from '../../ui/show/image-block/ImageBlock.tsx';
 import { LiveFrame } from '../../ui/show/live-frame/LiveFrame.tsx';
 import { MediaFrame } from '../../ui/show/media-frame/MediaFrame.tsx';
 import { ProgressBar } from '../../ui/show/progress-bar/ProgressBar.tsx';
 import { Text } from '../../ui/show/text/Text.tsx';
 import type { CourseAnswer } from '../do-work/courses.ts';
+import { COVER_16_9 } from './CourseList.tsx';
 
 export type CourseProps = CourseAnswer & {
   /** A part the host draws under the description (a button to join, a link to continue). */
@@ -100,7 +100,7 @@ export function View({ course, lessons, doneCount, action, heading, join, landin
         {lessons.map(lesson => (
           <Text as="li" key={lesson.id} data-lesson={lesson.id} data-done={lesson.done ? 'true' : 'false'}>
             <Button variant="ghost" wrap href={lesson.href} className="h-auto w-full justify-start gap-3 py-2 text-start">
-              {lesson.image ? <ImageBlock src={lesson.image} alt="" loading="lazy" objectFit="cover" className="aspect-video w-20 shrink-0 sm:w-28" /> : null}
+              {lesson.image ? <MediaFrame url={lesson.image} mediaType="image/jpeg" label={lesson.title} transform={COVER_16_9} className="w-20 shrink-0 sm:w-28" /> : null}
               {landing ? null : <Text as="span" color="muted">{lesson.position}</Text>}
               <Text as="span" className="min-w-0">{lesson.title}</Text>
               {lesson.done ? <Text as="span" variant="label" color="success">{doneLabel}</Text> : null}

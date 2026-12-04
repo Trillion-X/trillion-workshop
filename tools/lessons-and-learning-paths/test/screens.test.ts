@@ -117,11 +117,12 @@ test('the catalogue draws a linked card per course, a picture only when it has o
   assert.match(await renderAView(at('CourseList.tsx'), { courses: [], heading: 'Courses' }), /Courses/);
 });
 
-test('the catalogue sits in the site section frame under the page heading, drawn plain', async () => {
+test('the catalogue sits in the site section frame under the page heading, drawn plain at the look\'s display size', async () => {
   const html = await renderAView(at('CourseList.tsx'), { courses: [], heading: 'Every video course.' });
   assert.match(html, /^<section class="bitfield-section-shell[^"]*"/);
-  assert.match(html, /<h1[^>]*><div[^>]*>(<[^>]+>)*Every video course\.(<\/[^>]+>)*<\/div>/);
-  assert.doesNotMatch(html, /<h1[^>]*>.*<span/);
+  assert.match(html, /<h1[^>]*--font-size-display[^>]*>Every video course\.<\/h1>/);
+  const course = await renderAView(at('Course.tsx'), { course: { slug: 'c', title: 'The Course', description: '' }, lessons: [], doneCount: 0, landing: true });
+  assert.match(course, /<h1[^>]*--font-size-display[^>]*>The Course<\/h1>/, 'a course page heading and the catalogue heading share one size');
   assert.doesNotMatch(await renderAView(at('CourseList.tsx'), { courses: [] }), /<h1/);
 });
 
@@ -160,15 +161,14 @@ test('a course page draws its category and lesson count over its progress, its t
   assert.doesNotMatch(await renderAView(at('Course.tsx'), { course: { slug: 'c', title: 'Bare', description: '' }, lessons, doneCount: 0 }), /youtube|Masterclass/);
 });
 
-test('the other courses draw as the catalogue\'s picture cards with their lesson counts, leave out the current course, and draw nothing when none are left', async () => {
+test('the other courses draw as the catalogue\'s picture cards, leave out the current course, and draw nothing when none are left', async () => {
   const courses = [{ slug: 'a', title: 'A course', short_description: '', category: '', image: '', lesson_count: 26 }, { slug: 'b', title: 'B course', short_description: '', category: '', image: '', lesson_count: 1 }];
   const html = await renderAView(at('CourseLinks.tsx'), { courses, heading: 'The other courses', base_path: '/courses', current: 'b' });
   assert.match(html, /The other courses/);
   assert.match(html, /href="\/courses\/a"/);
-  assert.match(html, /26 lessons/);
   assert.doesNotMatch(html, /B course/);
   assert.doesNotMatch(await renderAView(at('CourseLinks.tsx'), { courses: [courses[1]], current: 'b' }), /data-course-links/);
-  assert.match(await renderAView(at('CourseLinks.tsx'), { courses: [courses[1]], current: 'x' }), /1 lesson</);
+  assert.match(await renderAView(at('CourseLinks.tsx'), { courses: [courses[1]], current: 'x' }), /href="\/courses\/b"/);
 });
 
 test('a landing course draws its title plain, the join post under the header and again after the lessons', async () => {
@@ -194,5 +194,6 @@ test('a course is one card wherever it is listed: the catalogue and the other co
   assert.ok(catalogue && others);
   assert.equal(others, catalogue);
   assert.match(others, /src="https:\/\/img\.example\/abc\.jpg"/);
-  assert.match(others, />Technique · 26 lessons</);
+  assert.doesNotMatch(others, /Technique|26 lessons/, 'a card draws no label line over its title');
+  assert.match(others, /aspect-ratio:16\/9[^"]*object-fit:cover|object-fit:cover[^"]*aspect-ratio:16\/9/, 'the picture fills a 16:9 frame, so a still\'s black bands are cut off');
 });
