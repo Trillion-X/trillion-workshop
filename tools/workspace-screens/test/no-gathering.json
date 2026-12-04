@@ -1,0 +1,10 @@
+{
+  "why": "Plan section 33 check C1: a page build does not gather screen offers or other tools' screen modules. Each row is one way a build gathers, as a regular expression over a file's text. no-gathering.test.mjs reads the rows against the files each names; the push gate push-time-no-gathering-builders.py reads the same rows against every line a push adds under tools/**/show/, tools/**/web/ and any *build*.mjs. This file is the one copy of the check.",
+  "gathering": [
+    { "file": "scripts/build-workspace.mjs", "text": "\\b(?:offeredRows|screensToolsOffer|screenModuleSpecs|buildScreenModules)\\(" },
+    { "file": "scripts/screen-modules.mjs", "text": "\\b(?:screenModuleSpecs|buildScreenModules)\\b" },
+    { "file": "scripts/workspace-pages.mjs", "text": "\\b(?:toolScreenSurfaces|readScreenModules)\\(" },
+    { "file": "members-page/build.mjs", "text": "\\bregistryTextOf\\(screenModulesOf\\(" },
+    { "file": "examples/standalone-workspace/entry.ts", "text": "\\bimport .*?-screen-mount" }
+  ]
+}
