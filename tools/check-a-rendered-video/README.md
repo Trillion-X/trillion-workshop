@@ -194,3 +194,142 @@ For a gate that takes a checker's report and nothing typed by hand (tool:workflo
 
 - `measure_a_cut.py --request REQUEST.json --checker-report OUT.json` measures as above (the same result line and exit codes) and also writes `OUT.json`: `{"_check": {"check_pins": {check id: pin}, "config_overridden": false}, "<real path of the cut>": {"<check id>": [{status, message, t?, t_end?, data?}]}}`, one entry per check in the request. A failed check is a `FAIL` finding with its value, limit and relation in `data` and, where the measure knows, its time (`t`, `t_end`, from the check's `where`; a caption or frame check lists each problem as its own `FAIL` finding). A passed check is an `INFO` note. A check that did not run, or had nothing of its kind in the cut to judge, is a `WARN` finding with `data.not_measured` and `data.why`, so the gate lists its rule as unanswered and never as passed. No report is written when the cut could not be measured (exit 2).
 - `measure_a_cut.py pins --request REQUEST.json` prints `{check id: pin}` as one JSON line and measures nothing (no cut is opened; stderr and exit 2 for a request it cannot pin, such as two checks with one id). A pin is the BLAKE3 of the check as the request gives it, the check with its rows read (so a changed limit in a row changes it), for a check that hears the cut the word timer's model and floor (and the spoken forms for `words_vs_script`), and the bytes of `measure_a_cut.py` (and of the word timer's `wordtime.py` for a check that hears the cut). A changed limit, row or measure therefore gives a new pin and the gate refuses the report until the new pin is reviewed. Needs the `blake3` module. Tests: `test/test_measure_checker_report.py`.
+
+## Still covers: compare with an actual source
+
+`tool:check-a-cover-against-its-source` is a separate command in this quality
+package. It does not alter any rendered-video command, schema or check.
+
+```sh
+python3 tools/check-a-rendered-video/do-work/check_cover_picture.py request.json
+# The same request can arrive on standard input.
+```
+
+This is a **new, explicitly specified algorithm**, not a recovered historical
+cover checker. It has no private limits. The caller supplies the exact saved
+`venue`, `held_object` and `foreign_text` limits, source/model byte identities,
+all preprocessing, exact dependency versions, intended words and genuinely
+labelled controls. The output is one last-line `{"result": ...}` JSON object.
+It changes no images, records, provider accounts or publishing state.
+
+### Request and calibration
+
+The required fields are `operation`, `reference` (`{path, sha256}`), `limits`,
+`preprocessing`, `model`, `expected_words` (a list of exact copy strings), and
+`held_object_required` (the script/cover requirement's boolean). `check` and
+`measure` also take `candidate: {path, sha256}`. Paths may move; identities may not.
+The exact original image must be supplied. A path without a digest is refused.
+
+`model` holds `name`, an existing local `path`, `sha256`, and `versions`. Its
+name must match the saved venue/person and held-object model names. Its version
+map must name `numpy`, `opencv` (`cv2.__version__`), `Pillow`, `torch`,
+`ultralytics` and `tesseract` (the first `tesseract --version` line). Obtain the
+model from its official distribution before running; the checker never fetches
+or substitutes one. Install those libraries and the requested Tesseract language
+in an isolated environment and retain the installation lock with the job.
+
+The operations are:
+
+| Operation | What it establishes |
+|---|---|
+| `pins` | Returns the algorithm, implementation, settings and source identities. It makes no image verdict. |
+| `calibrate` | Replays source self-comparison and the supplied labelled controls; returns `CALIBRATED` only if all expected results match. |
+| `check` | Replays that calibration again, then measures the candidate. Changed code, dependencies, settings or reference are refused. |
+| `measure` | Diagnostic measurements without calibration. Its gate verdict is always `NOT_CALIBRATED`, even if individual numbers meet the limits. |
+
+After `pins`, construct `calibration` with `kind: "new-calibration"`, those four
+pin fields (`algorithm`, `code_sha256`, `settings_sha256`, `reference_sha256`),
+and `controls`. Each control has a unique `id`, an `image: {path, sha256}`, source
+`provenance`, and an `expected` map such as `{"venue": "PASS"}`. Add a top-level
+calibration `provenance` statement and a `limitations` list; both appear in the
+result. Record colour treatments, crop/time origins and any observed
+counterexamples in these descriptions. Never claim a small control set measures
+general detector accuracy, and never count alternate encodings as independent
+scenes. The command refuses duplicate bytes and reference-self controls.
+
+Calibration requires labelled same-scene and different-scene controls, an actual
+unexpected-text control (`foreign_text: "REVIEW"`), and, when a held object is
+required, object-present and object-absent controls. The source itself must pass
+the venue and applicable held-object checks. Every check invocation reads and
+replays the actual pinned controls; a boolean claim that calibration once passed
+is not sufficient. A control mismatch refuses the candidate run. It is evidence
+to repair the comparison or clarify its applicability, not a reason to change
+the picture or silently relax a saved limit.
+
+### Explicit numerical definition
+
+The algorithm identifier is `registered-background-and-object-boxes/v1`:
+
+1. Validate one still's shape/mode/opacity with Pillow, then decode to BGR with
+   OpenCV `IMREAD_COLOR`, which honors EXIF orientation. Refuse nonopaque images,
+   unsupported colour encodings, excess pixel counts and a canvas aspect-ratio mismatch.
+   Resize to the supplied analysis canvas with OpenCV `INTER_AREA`. Detection
+   runs on the original decoded image, with the supplied `imgsz`, confidence
+   thresholds, IoU and detection count; CPU float32, `rect=true`, no augmentation,
+   one thread, and the supplied random seed. One image is detected per child
+   process before the parent loads its image-comparison working set, so replaying
+   controls cannot accumulate inference tensors or hold both large working sets.
+2. OCR both supplied image variants/page modes with Tesseract TSV. Normalize
+   words to case-folded alphanumerics, use unit-cost Levenshtein distance, and
+   retain every unexpected token meeting the caller's confidence/length/edit
+   limits. The result is `REVIEW` when any remains; OCR false positives are not
+   silently dropped. Exact word boxes and each TSV digest are retained.
+3. Exclude all qualifying person boxes and confident OCR word boxes from each
+   background mask. Extract SIFT descriptors from the remaining grayscale pixels.
+   Use brute-force L2 two-neighbour matches and the supplied ratio test, then
+   `findHomography` with RANSAC and the supplied support/error limits. Refuse
+   unmeasurable, mirrored, singular or inadequately overlapping comparisons.
+   Too few consistent matches fails the same-scene test; it is not a claim that
+   a low-texture photograph physically depicts a different place.
+4. Warp the candidate into source coordinates with `INTER_LINEAR`; warp its mask
+   with `INTER_NEAREST`. On the intersection of the two valid background masks,
+   separately equalize the 8-bit grayscale samples with `equalizeHist`, then take
+   their Pearson correlation as `structure`. Calculate one-dimensional HSV hue
+   histograms on these same samples, with the supplied number of bins over
+   `[0,180)`, and use `HISTCMP_CORREL` for `hue_correlation`. Zero variance is
+   undefined and never passed. Both caller-supplied limits must be met.
+5. Require the saved object and person confidence thresholds. When exactly one
+   person qualifies, measure rectangular object/person separation as
+   `max(horizontal_gap / person_width, vertical_gap / person_height)`. Overlap is
+   zero; a value at or below the saved `touch_margin` passes this proximity
+   measurement. Missing qualifying detections fails; several possible subjects
+   require `REVIEW`. This establishes neither actual hand contact nor anatomy.
+
+`preprocessing` must explicitly include every field below; none is silently
+borrowed from another production:
+
+| Fields | Meaning |
+|---|---|
+| `analysis_width`, `analysis_height` | The comparison/OCR canvas; its aspect ratio must match the images. |
+| `imgsz`, `iou`, `max_det`, `rect`, `device`, `seed` | Detector size, NMS, count, shape, compute and deterministic seed. This version supports CPU float32 with `rect=true`. |
+| `sift` | All five OpenCV arguments: `nfeatures`, `nOctaveLayers`, `contrastThreshold`, `edgeThreshold`, `sigma`. |
+| `match_ratio`, `min_matches`, `min_inliers` | Descriptor ambiguity and geometric-support limits. |
+| `ransac_pixels`, `ransac_iterations`, `ransac_confidence` | The explicit registration settings. |
+| `min_overlap_share`, `hue_bins` | Minimum common measurable background and hue histogram resolution. |
+| `ocr_language`, `ocr_psms`, `ocr_variants`, `ocr_timeout_seconds` | OCR language, page modes, `colour`/`gray` variants, and bounded execution. |
+
+These are algorithm applicability settings, not replacements for the person's
+saved acceptance limits. Pin and validate them against actual controls. A
+colour-sensitive same-scene comparison may reject a source with a different
+colour treatment; keep that limitation and the failed receipt instead of
+claiming universal scene recognition.
+
+`numeric_verdict` covers venue and applicable object proximity. Overall
+`verdict` additionally includes OCR review. Missing measurements are
+`NOT_MEASURED` or `REFUSED`, never `PASS`. Face identity, actual grip, logo shapes,
+the original prompt-word policy module and publication permission are outside
+this tool's scope and must retain their separate checks.
+
+The implementation is `do-work/check_cover_picture.py` and `do-work/covercheck/`.
+Focused tests run with `python3 test/test_cover_picture.py`; they verify missing
+and changed evidence, genuine positive/negative contract coverage, distinct
+controls, object thresholds/proximity, and subject ambiguity. Actual model/image
+behaviour is established by the caller's replayed controls, not invented test
+detections. No private images or calibration limits are bundled with this tool.
+
+Primary algorithm documentation:
+
+- [OpenCV feature matching and RANSAC](https://docs.opencv.org/4.x/d1/de0/tutorial_py_feature_homography.html)
+- [OpenCV histogram comparison](https://docs.opencv.org/5.0/tutorials/imgproc/histograms/histogram_comparison/histogram_comparison.html)
+- [Ultralytics prediction parameters](https://docs.ultralytics.com/modes/predict/)
+- [Tesseract TSV output](https://tesseract-ocr.github.io/tessdoc/Command-Line-Usage.html)

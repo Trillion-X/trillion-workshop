@@ -1108,6 +1108,189 @@
           "source": "The editors' hand checks of Dec 2 2026 (ffmpeg ebur128 and silencedetect, a word diff with whisper large-v3-turbo, breath, overlay seconds and safe zone from the spec), made one program and tested on a made-up cut"
         }
       }
+    },
+    {
+      "id": "package::check-a-rendered-video::tool::check-a-cover-against-its-source",
+      "address": "package::check-a-rendered-video::tool::check-a-cover-against-its-source",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:check-a-cover-against-its-source",
+        "label": "Check a cover against its actual source and replayed controls (runs on your computer)",
+        "status": "active",
+        "job": "Measure whether my cover preserves its source scene, shows the promised object near the person, and contains unexpected words, using my limits and real positive and negative controls",
+        "description": "A new, explicitly versioned still-image checker in the existing rendered-video quality owner. It pins source/model bytes, all preprocessing, code and dependency versions; replays labelled calibration controls on each checked image; and refuses missing controls, unknown references, changed pins or unavailable measurements. Venue uses SIFT/RANSAC background registration followed by equalized-luminance and hue-histogram correlations outside people and OCR text. The object check measures detector class/confidence and bounding-box proximity, not anatomy or grip. OCR retains every qualifying unexpected token for review. Limits come only from the request. It does not replace a historical prompt-word module, establish face identity, detect unwritten logos, approve publication, edit images or write records.",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "operation",
+            "reference",
+            "limits",
+            "preprocessing",
+            "model",
+            "expected_words",
+            "held_object_required"
+          ],
+          "properties": {
+            "operation": {
+              "enum": [
+                "pins",
+                "calibrate",
+                "check",
+                "measure"
+              ],
+              "description": "pins gives identities only. calibrate replays controls. check replays controls before the candidate. measure is explicitly uncalibrated and cannot pass a gate."
+            },
+            "reference": {
+              "type": "object",
+              "required": [
+                "path",
+                "sha256"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            },
+            "candidate": {
+              "type": "object",
+              "required": [
+                "path",
+                "sha256"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            },
+            "limits": {
+              "type": "object",
+              "required": [
+                "venue",
+                "held_object",
+                "foreign_text"
+              ],
+              "description": "Exact caller-owned venue, held_object and foreign_text rows; no private taste defaults are supplied."
+            },
+            "preprocessing": {
+              "type": "object",
+              "description": "Every analysis/detection/SIFT/RANSAC/OCR parameter, explicitly supplied and pinned. The README lists each required field."
+            },
+            "model": {
+              "type": "object",
+              "required": [
+                "name",
+                "path",
+                "sha256",
+                "versions"
+              ],
+              "description": "Existing local detector with exact name and digest and version pins for numpy, opencv, Pillow, torch, ultralytics and tesseract; no network download fallback."
+            },
+            "expected_words": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Exact intended copy; part of the calibration pin."
+            },
+            "held_object_required": {
+              "type": "boolean"
+            },
+            "calibration": {
+              "type": "object",
+              "description": "new-calibration manifest bound to pins and the known reference. Pinned, genuinely labelled same-scene/different-scene, object/no-object and unexpected-text controls are replayed; reference self-control is automatic and never counted as independent."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "verdict"
+          ],
+          "properties": {
+            "verdict": {
+              "enum": [
+                "PASS",
+                "FAIL",
+                "REVIEW",
+                "REFUSED",
+                "NOT_MEASURED",
+                "NOT_CALIBRATED",
+                "CALIBRATED"
+              ]
+            },
+            "numeric_verdict": {
+              "type": "string"
+            },
+            "pins": {
+              "type": "object"
+            },
+            "calibration": {
+              "type": "object"
+            },
+            "measurement": {
+              "type": "object"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "description": "Last-line result. An OCR REVIEW, incomplete measurement, failed calibration or missing source is never passed. The report includes detections, correlation values, transformations, source digests and calibration evidence/limitations."
+        },
+        "invoke": {
+          "kind": "on-your-computer",
+          "get_it": [
+            "clone the Workshop repository (package.json repository.url)",
+            "Install numpy, opencv-python, Pillow, torch, ultralytics and Tesseract with the requested language in an isolated environment; pin their actual versions in the supplied calibration. Obtain the caller-required model through its official distribution and pin its exact bytes."
+          ],
+          "run": "python3 tools/check-a-rendered-video/do-work/check_cover_picture.py request.json",
+          "needs": [
+            "python",
+            "numpy",
+            "OpenCV",
+            "Pillow",
+            "PyTorch",
+            "Ultralytics",
+            "Tesseract and requested language",
+            "the exact pinned local detector and original/control images"
+          ],
+          "files": {
+            "package_files": [
+              {
+                "package": "check-a-rendered-video",
+                "paths": [
+                  "do-work/check_cover_picture.py",
+                  "do-work/covercheck"
+                ],
+                "at": "/opt/check-a-rendered-video"
+              }
+            ]
+          },
+          "say": "Write the tool input to request.json or send it on stdin. Read the saved limits and actual source identities; do not invent limits or historical calibration. Use operation pins, then build the new-calibration manifest from genuine labelled controls. calibrate and check replay all controls. A PASS covers only the measured checks. Keep original text-policy, face identity, logo and publishing gates separate; say exactly which remained unmeasured. No writes or paid generation occur."
+        },
+        "result_selector": "$.result",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "maker": "maker:check-a-rendered-video",
+        "provenance": {
+          "source": "New registered-background comparison using the official OpenCV SIFT/RANSAC/histogram APIs, local Ultralytics detections and Tesseract TSV; caller-provided calibration is replayed, not claimed as historical."
+        }
+      }
     }
   ]
 }

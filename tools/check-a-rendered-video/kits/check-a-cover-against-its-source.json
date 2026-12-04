@@ -1,0 +1,37 @@
+{
+  "drafted_from": "The new covercheck contract and implementation, with focused refusal tests and actual source/negative-control replay; no historical calibration is assumed.",
+  "start_here": "Say to your AI: \"Check this cover against its real source, with my saved limits and real controls.\" It reads tool:check-a-cover-against-its-source and prepares the source, limits and calibration request.",
+  "lists": [],
+  "no_lists_because": "The tool reads request data and existing local images only. It writes no list, record or image.",
+  "workflows": [],
+  "tools": [
+    "tool:check-a-cover-against-its-source"
+  ],
+  "instructions": [
+    "1. Discover the row, read the caller-owned limits, and identify the actual source, cover and detector bytes by SHA-256.",
+    "2. Install the declared libraries on the permitted computer and record exact versions and every preprocessing parameter.",
+    "3. Run operation pins. Give a new-calibration manifest with those pins, source identity, source provenance and genuinely labelled positive/negative control images. Do not reuse derivatives as independent controls.",
+    "4. Run calibrate. Every control and the source self-comparison must behave as labelled. Preserve counterexamples and limitations; never lower a limit silently.",
+    "5. Run check with the selected candidate and the same manifest. It repeats the controls, then reports numerical measurements and any unexpected OCR candidates.",
+    "6. Keep unmeasured face/logo/original-prompt/publication requirements separate. Save the JSON evidence with the calling job through its normal owner; this tool changes no records."
+  ],
+  "worked_examples": [
+    {
+      "title": "A check with no saved limits is refused before any model work",
+      "ask": "Check the cover.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:check-a-cover-against-its-source"
+          }
+        }
+      },
+      "given": "The script is given {\"operation\":\"check\"} on stdin. This is the focused command refusal test, not a claim of real image calibration.",
+      "hands_back": "Exit 2, result.verdict REFUSED, reason Supply limits; no model, generation or publication occurs."
+    }
+  ],
+  "no_pour_because": "There are no example list rows to pour: the command is read-only and the calling job owns its saved evidence."
+}
