@@ -3,11 +3,11 @@
 // A model named by a job (no url) is reached through tool:ask-a-model, the one road, and the road's own code runs directly on this
 // computer from this folder's own tree: the call carries only the job and its words, so a program, a tree, an engine, a port or a held
 // key's name in a model's data is never used. The ports come from the computer's declaration (COMPUTER_READER), the held key's name and
-// descriptor from the road tool's own row, and the key's value by name from the vault reader (VAULT_READER), on its descriptor only.
+// descriptor from the road tool's own row, and the key's value by name from the vault reader (held_value_reader of the settings file in the OS account's home), on its descriptor only.
 // A copy of meaning.mjs is placed in a stand-in tree, so its neighbours are the stand-ins.
 import assert from 'node:assert/strict';
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
@@ -23,11 +23,7 @@ const stand = async (run, { keys = [] } = {}) => {
   writeFileSync(join(tree, 'tools/workflows/do-work/run-a-function.mjs'), run);
   const declaration = join(tree, 'computer-reader.json');
   writeFileSync(declaration, JSON.stringify({ local_runtime: { computer: { report: { local_ports: { 'claude-proxy': 8317, 'local-model-server': 11434 } } } } }));
-  const reader = join(tree, 'reader.sh');
-  writeFileSync(reader, '#!/bin/sh\necho "secret-value"\n');
-  chmodSync(reader, 0o755);
   process.env.COMPUTER_READER = declaration;
-  process.env.VAULT_READER = reader;
   return { ...(await import(pathToFileURL(join(tree, 'tools/cross-techniques-with-a-goal/do-work/meaning.mjs')).href + `?t=${Math.random()}`)), tree };
 };
 const call = { system: 'Say it.', user: { n: 1 }, schema: { type: 'object', properties: { ok: { type: 'boolean' } } }, name: 'x' };
@@ -35,10 +31,10 @@ const reply = body => `import { readFileSync } from 'node:fs';\nconst given = JS
 
 test('the writer asks for one JSON object under the schema in words and reads it, passing the computer ports and the held key on its descriptor', async () => {
   const { writer } = await stand(reply(`let key = ''; try { key = readFileSync('/dev/fd/4', 'utf8'); } catch {}
-console.log(JSON.stringify({ choices: [{ message: { content: 'Here: ' + JSON.stringify({ ports: given.local_ports, key_length: key.length, job: given.input.job, temperature: given.input.temperature, system: given.input.messages[0].content, messages: given.input.messages.length }) } }] }));`), { keys: [{ secret_name: 'a-held-name', fd: 4 }] });
+console.log(JSON.stringify({ choices: [{ message: { content: 'Here: ' + JSON.stringify({ ports: given.local_ports, key_length: key.length, job: given.input.job, temperature: given.input.temperature, system: given.input.messages[0].content, messages: given.input.messages.length }) } }] }));`), { keys: [{ secret_name: 'claude-proxy-client-key', fd: 4 }] });
   const answer = await writer({ job: 'cross-the-library-writing' })({ ...call, examples: [{ user: 'a', answer: { ok: false } }] });
   assert.deepEqual(answer.ports, { 'claude-proxy': 8317, 'local-model-server': 11434 });
-  assert.equal(answer.key_length, 'secret-value'.length);
+  assert.ok(answer.key_length > 0, 'the held key reached the descriptor, read by the OS account reader');
   assert.equal(answer.job, 'cross-the-library-writing');
   assert.equal(answer.temperature, 0);
   assert.equal(answer.messages, 4);
@@ -75,12 +71,27 @@ test('a road that never answers is stopped at its limit after two tries, and an 
   await assert.rejects(words.writer({ job: 'j' })(call), /not JSON/);
 });
 
-test('a route that needs a held key is refused by the name VAULT_READER when no vault reader is declared, and nothing is searched for', async () => {
-  const { writer } = await stand(reply(`console.log(JSON.stringify({ choices: [{ message: { content: '{}' } }] }));`), { keys: [{ secret_name: 'a-held-name', fd: 4 }] });
-  delete process.env.VAULT_READER;
-  process.env.FILES_VAULT_READER = process.env.COMPUTER_READER;
-  await assert.rejects(writer({ job: 'j' })(call), /The road was refused: VAULT_READER is not set/);
-  process.env.VAULT_READER = '/no/such/reader';
-  await assert.rejects(writer({ job: 'j' })(call), /VAULT_READER names \/no\/such\/reader/);
-  delete process.env.FILES_VAULT_READER;
+test('the reader is named only by held_value_reader in the OS account\'s settings: a missing key or file is refused by name, and no environment variable or search stands in', async () => {
+  const { vaultReader, tree } = await stand(reply(`console.log('{}');`));
+  const home = join(tree, 'empty-home');
+  mkdirSync(join(home, '.config/run-sql-in-my-database'), { recursive: true });
+  writeFileSync(join(home, '.config/run-sql-in-my-database/settings.json'), JSON.stringify({}));
+  process.env.VAULT_READER = '/bin/echo'; process.env.FILES_VAULT_READER = '/bin/echo';
+  assert.throws(() => vaultReader(home), /held_value_reader is not set in/);
+  assert.throws(() => vaultReader(join(tree, 'no-such-home')), /held_value_reader is not set in/);
+  writeFileSync(join(home, '.config/run-sql-in-my-database/settings.json'), JSON.stringify({ held_value_reader: ['sh', '/x/read'] }));
+  assert.deepEqual(vaultReader(home), ['sh', '/x/read']);
+  delete process.env.VAULT_READER; delete process.env.FILES_VAULT_READER;
+});
+
+test('a step that makes a model call with HOME set to a run folder still finds the reader in the OS account\'s own home', async () => {
+  const { vaultReader, tree } = await stand(reply(`console.log('{}');`));
+  const own = userInfo().homedir;
+  const real = (() => { try { return JSON.parse(readFileSync(join(own, '.config/run-sql-in-my-database/settings.json'), 'utf8')).held_value_reader; } catch { return null; } })();
+  const run = join(tree, 'run-folder'); mkdirSync(run, { recursive: true });
+  const kept = process.env.HOME; process.env.HOME = run;
+  assert.equal(userInfo().homedir, own);
+  if (real) assert.deepEqual(vaultReader(), real);
+  else assert.throws(() => vaultReader(), /held_value_reader is not set in/);
+  process.env.HOME = kept;
 });
