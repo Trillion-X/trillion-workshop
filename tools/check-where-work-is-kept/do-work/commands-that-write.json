@@ -1,6 +1,6 @@
 {
   "what_this_is": "How a shell command line says where it writes, for every command that writes to a path given as an argument. do-work/check-where-work-is-kept.mjs reads this table and has no branch for any one command: a command missing here writes nothing it can see, so a new command that writes is one more row, never more code. This is how to read a command, not where a write may go: that stays the caller's rules.",
-  "why": "Dec 4 2026: `cpio -pdmu DIR` wrote past the guard, which knew the writing commands one branch at a time (tee, cp, mv, install, ln, mkdir, touch, dd, curl, wget, mktemp, tar, unzip, git archive) and not cpio, rsync, ditto, scp, truncate or git clone, init and worktree add.",
+  "why": "Dec 4 2026: `cpio -pdmu DIR` wrote past the guard, which knew the writing commands one branch at a time (tee, cp, mv, install, ln, mkdir, touch, dd, curl, wget, mktemp, tar, unzip, git archive) and not cpio, rsync, ditto, scp, truncate or git clone, init and worktree add. sed -i and perl -i edit their last operand in place; -i is read as taking a value, so BSD sed -i '' and GNU sed -i both land on the file.",
   "how_a_row_reads": {
     "names": "the command's names (the first word's file name)",
     "subcommand": "words that must follow the command (after its global options): git clone, git worktree add",
@@ -42,6 +42,10 @@
       "writes": [{ "min_operands": 2, "operands": "last" }] },
     { "names": ["clonefile"], "writes": [{ "min_operands": 2, "operands": "last" }] },
     { "names": ["dd"], "writes": [{ "key": "of" }] },
+    { "names": ["sed", "gsed"], "options_with_value": ["-i", "-e", "--expression", "-f", "--file", "-l", "--line-length"],
+      "writes": [{ "when": ["-i", "--in-place"], "operands": "last" }] },
+    { "names": ["perl"], "options_with_value": ["-i", "-e", "-E", "-M", "-m", "-I", "-x", "-0", "-l", "-F"],
+      "writes": [{ "when": ["-i"], "operands": "last" }] },
     { "names": ["tar", "bsdtar", "gtar"], "bundled_first_word": true,
       "options_with_value": ["-f", "--file", "-C", "--directory", "-T", "--files-from", "-X", "--exclude-from", "-b", "--blocking-factor", "--exclude"],
       "writes": [{ "when": ["-x", "--extract", "--get"], "option": ["-C", "--directory"] },
