@@ -30,6 +30,8 @@ import {PROTOCOLS} from './ask-a-locally-served-model.mjs'
 export const ADAPTERS = {
   'locally-served': () => import('./ask-a-locally-served-model.mjs'),
   'hosted-classifier': () => import('./ask-a-hosted-classifier.mjs'),
+  'model-proxy': () => import('./ask-through-the-model-proxy.mjs'),
+  'model-response': () => import('./ask-through-model-response.mjs'),
 }
 
 const isText = value => typeof value === 'string' && value.trim() !== ''

@@ -1,0 +1,2 @@
+# Optional selected-adapter runtime. Keep base-only classifier operation independent.
+peft==0.21.2

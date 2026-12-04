@@ -610,6 +610,14 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "package": "ask-a-small-model-for-a-verdict",
+   "paths": [
+    "do-work/ask-through-model-response.mjs",
+    "do-work/ask-through-the-model-proxy.mjs"
+   ],
+   "at": "/opt/ask-a-small-model-for-a-verdict"
   }
  ],
  "tool:add-reviewed-videos-to-a-packaging-ledger": [],
@@ -2166,6 +2174,14 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "package": "ask-a-small-model-for-a-verdict",
+   "paths": [
+    "do-work/ask-through-model-response.mjs",
+    "do-work/ask-through-the-model-proxy.mjs"
+   ],
+   "at": "/opt/ask-a-small-model-for-a-verdict"
   }
  ],
  "tool:answer-the-media-page": [
@@ -5538,6 +5554,14 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "package": "ask-a-small-model-for-a-verdict",
+   "paths": [
+    "do-work/ask-through-model-response.mjs",
+    "do-work/ask-through-the-model-proxy.mjs"
+   ],
+   "at": "/opt/ask-a-small-model-for-a-verdict"
   }
  ],
  "tool:build-a-filmcraft-option-preview": [
@@ -13315,6 +13339,14 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "package": "ask-a-small-model-for-a-verdict",
+   "paths": [
+    "do-work/ask-through-model-response.mjs",
+    "do-work/ask-through-the-model-proxy.mjs"
+   ],
+   "at": "/opt/ask-a-small-model-for-a-verdict"
   }
  ],
  "tool:correct-when-a-message-was-written": [
@@ -14816,6 +14848,14 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "package": "ask-a-small-model-for-a-verdict",
+   "paths": [
+    "do-work/ask-through-model-response.mjs",
+    "do-work/ask-through-the-model-proxy.mjs"
+   ],
+   "at": "/opt/ask-a-small-model-for-a-verdict"
   }
  ],
  "tool:decide-the-replies": [
@@ -15432,6 +15472,14 @@
     "web/src/effect-outcomes.json"
    ],
    "at": "/opt/workspace-screens"
+  },
+  {
+   "package": "ask-a-small-model-for-a-verdict",
+   "paths": [
+    "do-work/ask-through-model-response.mjs",
+    "do-work/ask-through-the-model-proxy.mjs"
+   ],
+   "at": "/opt/ask-a-small-model-for-a-verdict"
   }
  ],
  "tool:deploy-the-files-front": [
@@ -16829,6 +16877,14 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "package": "ask-a-small-model-for-a-verdict",
+   "paths": [
+    "do-work/ask-through-model-response.mjs",
+    "do-work/ask-through-the-model-proxy.mjs"
+   ],
+   "at": "/opt/ask-a-small-model-for-a-verdict"
   }
  ],
  "tool:end-shares-whose-condition-failed": [
@@ -30320,6 +30376,14 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "package": "ask-a-small-model-for-a-verdict",
+   "paths": [
+    "do-work/ask-through-model-response.mjs",
+    "do-work/ask-through-the-model-proxy.mjs"
+   ],
+   "at": "/opt/ask-a-small-model-for-a-verdict"
   }
  ],
  "tool:list-my-spaces-and-events": [
@@ -35084,6 +35148,14 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "package": "ask-a-small-model-for-a-verdict",
+   "paths": [
+    "do-work/ask-through-model-response.mjs",
+    "do-work/ask-through-the-model-proxy.mjs"
+   ],
+   "at": "/opt/ask-a-small-model-for-a-verdict"
   }
  ],
  "tool:make-tracked-link": [
@@ -53339,6 +53411,14 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "package": "ask-a-small-model-for-a-verdict",
+   "paths": [
+    "do-work/ask-through-model-response.mjs",
+    "do-work/ask-through-the-model-proxy.mjs"
+   ],
+   "at": "/opt/ask-a-small-model-for-a-verdict"
   }
  ],
  "tool:read-sharing-state": [
@@ -56217,6 +56297,14 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "package": "ask-a-small-model-for-a-verdict",
+   "paths": [
+    "do-work/ask-through-model-response.mjs",
+    "do-work/ask-through-the-model-proxy.mjs"
+   ],
+   "at": "/opt/ask-a-small-model-for-a-verdict"
   }
  ],
  "tool:record-a-publishing-step": [
@@ -58840,6 +58928,14 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "package": "ask-a-small-model-for-a-verdict",
+   "paths": [
+    "do-work/ask-through-model-response.mjs",
+    "do-work/ask-through-the-model-proxy.mjs"
+   ],
+   "at": "/opt/ask-a-small-model-for-a-verdict"
   }
  ],
  "tool:report-on-accrual-or-cash": [
@@ -61539,6 +61635,14 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "package": "ask-a-small-model-for-a-verdict",
+   "paths": [
+    "do-work/ask-through-model-response.mjs",
+    "do-work/ask-through-the-model-proxy.mjs"
+   ],
+   "at": "/opt/ask-a-small-model-for-a-verdict"
   }
  ],
  "tool:say-where-file-sync-stands": [
@@ -62933,6 +63037,14 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "package": "ask-a-small-model-for-a-verdict",
+   "paths": [
+    "do-work/ask-through-model-response.mjs",
+    "do-work/ask-through-the-model-proxy.mjs"
+   ],
+   "at": "/opt/ask-a-small-model-for-a-verdict"
   }
  ],
  "tool:see-tasks": [
@@ -68513,6 +68625,14 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "package": "ask-a-small-model-for-a-verdict",
+   "paths": [
+    "do-work/ask-through-model-response.mjs",
+    "do-work/ask-through-the-model-proxy.mjs"
+   ],
+   "at": "/opt/ask-a-small-model-for-a-verdict"
   }
  ],
  "tool:start-a-form-sitting": [

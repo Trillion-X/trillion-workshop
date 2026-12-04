@@ -8,6 +8,14 @@ Teaches a small multiple-choice decider model (such as decider-2b) a person's la
 
 The pass and fail lines a gate uses are then fitted from those scores by `tool:fit-pass-and-fail-lines` (`tools/ask-a-small-model-for-a-verdict`), which holds each good line out in turn.
 
+## The local classifier: diagnose, train, serve
+
+Moved from ai-command-center `.claude/hooks/judges/` (Dec 4 2026). These files load a downloaded Decider classifier snapshot (the model folder a request names) and work on it with no network:
+
+- **Diagnose** (`do-work/diagnose-local-classifier.py --data REQUEST`): by default a preflight that plans every request of a batch with no model weights (`local_classifier_diagnostics.py`: request fields, token ids and their BLAKE3 identities, the row limit `MAX_ROW_TOKENS`) and answers the identities with `inference_performed: false`; `--prepare-token-ids --output PATH` writes the captured rows' token ids with only the pinned tokenizer; `--run-model` then compares rowwise and batched inference. `tools/ask-a-small-model-for-a-verdict` composes its source-bound review batches through it.
+- **Train-only fits** (`do-work/train_local_classifier_smoke.py`, `do-work/train_local_classifier_fit.py`, sharing `do-work/local_classifier_training_core.py`): a bounded LoRA overfit smoke on a tiny captured set, and a recoverable fit with atomic checkpoints and resume; `do-work/inspect_local_classifier_checkpoint.py` reads a checkpoint's metadata without its weights. These measure whether an adapter can learn a set; they are not model qualification (that is the verdict tool's calibration).
+- **Serve** (`do-work/serve_a_local_classifier.py`, `do-work/serve_a_contrastive_model.py`): the classifier or a contrastive model over the shared decision contract on the device the computer has (the runtime's own server hardcodes CUDA). `hold_the_port_first.py` binds the port before loading so a second start fails at once, `hand_back_gpu_memory.py` returns the allocator's cached blocks after each pass, and `served_model_identity.py` answers the BLAKE3 identity of the weights and of this folder's `*.py` sources, so a verdict names the exact build that gave it. `local_classifier_runtime.py` loads the snapshot and its declared `peft` (`do-work/requirements-local-classifier-adapter.txt`).
+
 ## The person's settings
 
 Everything personal is the request or the person's settings row: the laws and their questions, the lines they ruled on, their transcript, the caption folder, the made-up lines, the held-out lines, the never-train lines, the frame a line is put in, the model, the set names, the seed, every count and every training setting. The code names no law, person, film or folder.
@@ -31,9 +39,13 @@ The settings live in the person's `list:settings` as `record:setting:fine-tune-a
 | `do-work/build_training_rows.py` | Step 1: writes `items.json` (`laws`, `narrator`: the never-train lines, `items`: every real line with its side, group, sets, `bad_for`, `bad_laws`, `good`, and `synthetic_dropped_as_test_overlap`) and `train.jsonl` (`{law, question, options, text, gold, bad, source}`); prints the old summary lines, then the answer. Also `norm`, `sentences` and `side`, which step 3 shares. |
 | `do-work/train_an_adapter.py` | Step 2: saves the adapter and `train-info.json`; writes the progress log beside the adapter folder. |
 | `do-work/score_held_out_lines.py` | Step 3: writes `<name>.json` with the report per law (`film` is the held-out set, `narrator` the never-train lines) and every score it was made from; `scores_from` reports again from an earlier run's kept scores with no model. `auc`, `at_fpr` and `report` are pure. |
+| `do-work/diagnose-local-classifier.py`, `do-work/local_classifier_diagnostics.py` | No-inference request planning and identities for a local classifier batch (see above). |
+| `do-work/train_local_classifier_smoke.py`, `do-work/train_local_classifier_fit.py`, `do-work/local_classifier_training_core.py`, `do-work/inspect_local_classifier_checkpoint.py` | Train-only adapter fits and the checkpoint reader. |
+| `do-work/serve_a_local_classifier.py`, `do-work/serve_a_contrastive_model.py`, `do-work/hold_the_port_first.py`, `do-work/hand_back_gpu_memory.py`, `do-work/served_model_identity.py`, `do-work/local_classifier_runtime.py`, `do-work/requirements-local-classifier-adapter.txt` | The model servers and what they share. |
 | `read-data/common.py` | The request (a file or `-` for standard input), refusals that say what to change, rows given inline or as a JSON Lines file, the person's settings under the request; and the decider model folder (its own `decider` package and `decider_config.json`), loaded with or without an adapter on the device asked for, else `DECIDER_DEVICE`, else cuda, mps or cpu, framing and scoring asks at the stored temperature. torch is imported only when a model is configured. |
 | `ports/*.json` | The four port contracts: each file's first commit here is the byte copy of its old owner. |
 | `what-this-tool-does-and-how-to-run-it.json` | The three Workshop rows. |
+| `test/test_local_classifier_diagnostics.py`, `test/test_served_model_identity.py`, `test/test_train_local_classifier_smoke.py`, `test/test_train_local_classifier_fit.py`, `test/test_inspect_local_classifier_checkpoint.py` | The local classifier files with no model download: request DATA and adapter selection, the served identity, the fit schemas and a synthetic CPU fit, and checkpoint refusals. |
 | `test/test_fine_tune.py`, `test/fine-tune.test.mjs` | Building rows and reporting from kept scores on made-up laws and lines, determinism, settings rows (merged, retired, another tool's), refusals, and that each row names its script. |
 
 ## What is fixed in code, and why
@@ -55,7 +67,7 @@ Moved from `source-repo-a/tools/decider-laws-finetune/` (build_data.py, common.p
 
 ## Dependencies
 
-**Depends on:** Python 3; `tools/settings` (`read-data/settings.py`) for `settings_record`. Training and scoring with a model also need torch, peft and transformers, and a decider model folder on disk.
+**Depends on:** Python 3; `tools/settings` (`read-data/settings.py`) for `settings_record`. The local classifier files need torch, peft, transformers and blake3, a downloaded Decider snapshot, and fastapi and uvicorn to serve; the contrastive server also needs its `clm` package. Training and scoring with a model also need torch, peft and transformers, and a decider model folder on disk.
 
 ## Shared model API
 
