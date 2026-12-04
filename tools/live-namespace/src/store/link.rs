@@ -122,8 +122,6 @@ pub(super) struct LinkSettings {
     pub(super) most_connections: usize,
     /// How long a call waits for a connection of its store when all are held, or the database has no room for its login's next one.
     pub(super) connect_wait_seconds: u64,
-    /// Of a login's own connection limit, how many a store leaves for the login's other programs.
-    pub(super) connections_left_for_others: usize,
 }
 const LINK_SETTINGS: &[u8] = include_bytes!("links.json");
 

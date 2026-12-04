@@ -34,7 +34,7 @@ implementation, over SQLite (a file of the person's own) or Postgres (the person
 | `Rows::minted` | `(&[prefix], minted) -> Option<(scope, Record)>` | The live row holding a minted id (tables.json `minted`, the stable `item` of names and folders) |
 | `Rows::wait_for_order` | `(after, until) -> i64` | Holds until a change past `after` commits (this process at once; on Postgres any process, by `NOTIFY` heard on the connection `SqlStore::hearing` gives) or `until` |
 | `SqlStore::open` / `memory` | `(Link)` / `()` | Rows in a SQLite file, its tables made when they are not there, over its one connection / rows that live as long as the store |
-| `SqlStore::postgres` | `(connection)` | Rows in a Postgres database: one connection opened at once, one more only when a call finds every one held, and a connection unused for `links.json` `idle_seconds` (30) closed, all but the one used last; no number of connections is set ahead |
+| `SqlStore::postgres` | `(connection)` | Rows in a Postgres database: one connection opened at once, one more only when a call finds every one held, and at most `most_connections` (3) held at once, the calls past it waiting their turn (`connect_wait_seconds`); every connection unused for `idle_seconds` (60) closed, the last too, so a program with no work holds none |
 | `SqlStore::hearing` | `()` | The same store with one more connection that listens for every other process's commits (Postgres only) |
 
 ## How it works
