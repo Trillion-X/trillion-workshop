@@ -28,7 +28,7 @@ A refused input is answered as `refused: {said}`.
 
 It runs as the person (`use-this-computer-as-you`). A step reaches what they can: their git login (the fetch), their programs (`npm`, `docker`, a browser) and the Docker daemon's socket. That reach is the person's own, so the engine hands this tool no held key. The steps come from the person's own workflow row.
 
-It also declares `read-processes`. Native compiler admission guards inspect the running processes before admitting compilation. On the Mac, the sandbox has an explicit process-inspection denial that the general `use-this-computer-as-you` allowance does not override; the existing `read-processes` capability supplies the specific allowance those guards require. The compiler guards still run and enforce their existing admission rules.
+It also declares `read-processes`. Native compiler admission guards inspect the running processes before admitting compilation. On the Mac, the sandbox has an explicit process-inspection denial that the general `use-this-computer-as-you` allowance does not override. The existing `read-processes` capability grants access to the kernel process information used by libproc and supported readers such as `pgrep`. It does not make the setuid `/bin/ps` executable inside the sandbox; admission guards must use the supported process reader. Their ownership, ancestry, process-birth and cleanup checks remain in force.
 
 ## Source and checks
 
