@@ -9,10 +9,15 @@ import test from 'node:test';
 import { promisify } from 'node:util';
 import { drain, wantedOf } from '../do-work/make-proxies.mjs';
 import { drainSpentBy, streamServer } from '../do-work/files-stream.mjs';
+import { released } from '../tests/released-callers.mjs';
 
 const one = name => '1f:' + name.repeat(64).slice(0, 64);
 const lines = file => existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line)) : [];
-const folderOf = () => mkdtempSync(join(tmpdir(), 'queue-rule-'));
+function folderOf() {
+  const folder = mkdtempSync(join(tmpdir(), 'queue-rule-'));
+  released(['reader-a', 'reader-b', 'a', 'b', 'both', 'other', 'same-release'], { folder });
+  return folder;
+}
 
 /** A stream on its own, over a fake road that has no copy of anything; `asks` counts the backfill starts. */
 async function stream(folder, identities, options = {}) {

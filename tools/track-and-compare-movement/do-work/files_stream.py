@@ -74,7 +74,11 @@ class FilesStreams:
                 "identities": list(dict.fromkeys(self.clips.values())),
                 "waitSeconds": self.job.get("stream_retry_s", 300),
                 # bytes by lane: the stream's status counts this job's reads under its caller label
-                **({"caller": self.job["stream_caller"]} if self.job.get("stream_caller") else {}),
+                # a job that names no label reads under this tool's own, which this tool releases as its lead; a label the
+                # job names must already be released by a lead
+                **({"caller": self.job["stream_caller"]} if self.job.get("stream_caller") else {
+                    "caller": "track-and-compare-movement",
+                    "release": {"lane": "movement-compare", "lead": "track-and-compare-movement"}}),
                 # the stream's own read budget for this caller: it never reads past it, then answers read_cap_reached
                 **({"read_cap_bytes": self.stream_cap} if self.stream_cap is not None else {}),
             }) + "\n")

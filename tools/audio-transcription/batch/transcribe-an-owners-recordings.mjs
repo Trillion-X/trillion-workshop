@@ -181,7 +181,9 @@ export async function transcribeRecordings(input, deps = {}) {
   if (!deps.makeSound) {
     const { streamServer } = await import('../../live-namespace/do-work/files-stream.mjs');
     const backstop = !hardBudget && Number.isFinite(budget) ? budget + (input.largest_sound_bytes ?? 250_000_000) : null;
+    // This batch starts its own lane labels, so it releases them as their lead (a repeated run keeps the release it has).
     stream = streamServer({ identities: todo.map(job => job.identity), read, caller: callerOf(0),
+      release: { lane: 'transcription', lead: 'transcribe-an-owners-recordings', labels: Array.from({ length: lanesAt }, (_, at) => callerOf(at)) },
       read_caps: backstop ? Object.fromEntries(Array.from({ length: lanesAt }, (_, at) => [callerOf(at), backstop])) : {} });
     await new Promise(r => stream.server.listen(0, '127.0.0.1', r));
   }

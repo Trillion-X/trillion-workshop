@@ -6,12 +6,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { drain, keepByTheSendRoad } from '../do-work/make-proxies.mjs';
+import { released } from '../tests/released-callers.mjs';
 
 const one = name => '1f:' + name.repeat(64).slice(0, 64);
 const read = { call: async () => ({ byte_length: 10 }) };
 const lines = file => existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line)) : [];
 function folderWith(identities) {
   const folder = mkdtempSync(join(tmpdir(), 'proxies-'));
+  released(['test'], { folder });
   for (const identity of identities) appendFileSync(join(folder, 'wanted.jsonl'), JSON.stringify({ identity, kind: '540p', caller: 'test' }) + '\n');
   return folder;
 }

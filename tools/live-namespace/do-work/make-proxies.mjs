@@ -99,7 +99,7 @@ export async function makeProxy({ identity, kind = proxies.kinds[0], read, folde
       reserveRetry: retry => { count(retry); extra?.reserveRetry?.(retry); },
     });
   }, read);
-  const { server, route } = streamServer({ identities: [identity], read: counted, caller: 'make-proxies', proxy_folder: folder, backfill: () => {} });
+  const { server, route } = streamServer({ identities: [identity], read: counted, caller: 'make-proxies', release: { lane: 'preview-drain', lead: 'make-proxies' }, proxy_folder: folder, backfill: () => {} });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const work = join(folder, 'work', identity.slice(3, 19));
   mkdirSync(work, { recursive: true });
@@ -181,7 +181,12 @@ export async function drain({ folder = proxyFolder(), read, budget = proxies.bac
       const dayBefore = spentOn(folder, day);
       if (size > budget - dayBefore) break;
       // Reserve the whole copy before any read. Foreground calls and other streams see it even while the copy is still running.
-      const reserve = bytes => next.caller ? reserveCallerRead(folder, next.caller, bytes, { cap: next.read_cap_bytes, copy: true }) : undefined;
+      // A label no lead has released reserves nothing: its copy is held, as one over its cap is.
+      const reserve = bytes => {
+        if (!next.caller) return undefined;
+        try { return reserveCallerRead(folder, next.caller, bytes, { cap: next.read_cap_bytes, copy: true }); }
+        catch (error) { if (error.code === 'caller_not_released') return null; throw error; }
+      };
       const settle = reserve(size);
       if (settle === null) { held.push(next); continue; }
       // A stopped drain can have spent bytes that never reached its report. Keep the conservative charge before opening them.

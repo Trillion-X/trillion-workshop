@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { streamServer } from '../do-work/files-stream.mjs';
+import { released } from '../tests/released-callers.mjs';
 
 const have = tool => { try { execFileSync(tool, ['-version'], { stdio: 'ignore' }); return true; } catch { return false; } };
 const identity = '1f:' + 'ab'.repeat(32);
@@ -15,6 +16,7 @@ const block = 2 * 1024 * 1024;
 
 test('a seek to a key frame whose group is under a block reads about the group, not whole blocks', { skip: !(have('ffmpeg') && have('ffprobe')) }, async () => {
   const folder = mkdtempSync(join(tmpdir(), 'stream-seek-'));
+  released(['test'], { folder });
   const file = join(folder, 'copy.mp4');
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=60', '-t', '12', '-c:v', 'libx264',
     '-preset', 'ultrafast', '-crf', '12', '-g', '4', '-keyint_min', '4', '-sc_threshold', '0', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', file]);
