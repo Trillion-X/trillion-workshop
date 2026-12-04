@@ -12,12 +12,14 @@ Reads one JSON object on stdin:
   tables         { entries, segments, things }: the owner's tables for transcript entries (id, label, media_ref = the recording's
                  identity), their timed stretches (id, transcript_ref, start_ms, end_ms, text, speaker) and the recordings'
                  rows (id, facts jsonb). The caller reads these names from the owner's where_each_kind_lives rows; nothing here names a table.
-  thing_id       how a recording's row id is made from its identity, as a text with {identity} (for example "thing:owner:footage:{identity}")
+  thing_id       optional: how a recording's row id is made from its identity, as a text with {identity}. Without it the recording's row is
+                 the one whose identity column holds the identity (rows made by different roads carry different id shapes)
+  width          recordings read at once (default 2)
   prints_dir     the private folder of prints on this computer (see who-in-recording.py)
-  limit          most recordings this run (default 50); width 2; face_every 30; max_seconds 1800 (all overridable)
+  limit          most recordings this run (default 50); face_every 30; max_seconds 1800 (all overridable)
   budget_bytes   stop when this run's reads reach it (default 6 GB)
   connections    pause while more than this many connections are open on the database (default 40)
-Resumable: a recording whose row already holds facts.who_is_in_this is skipped. Only timed transcripts are used.
+Newest first (the row's facts.recorded_at, else when it was made). Resumable: a recording whose row already holds facts.who_is_in_this is skipped. Only timed transcripts are used.
 Prints one JSON line per recording and a last line with the totals."""
 
 import concurrent.futures as futures
@@ -30,6 +32,9 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "run-sql-in-my-database", "do-work"))
 import sql_reader  # noqa: E402
+
+sys.path.insert(0, os.path.join(HERE, "..", "read-data"))
+import who_is_in  # noqa: E402
 
 
 def sql_runner(request):
@@ -64,15 +69,20 @@ def sql_runner(request):
 
 
 def to_do(run, request, limit):
+    """[(row id, identity)] of recordings with a timed transcript and no who_is_in_this yet, newest first."""
     t = request["tables"]
-    thing = "replace(%s, '{identity}', e.media_ref)" % "'" + request["thing_id"].replace("'", "''") + "'"
-    return [r["identity"] for r in run(
-        f"select distinct e.media_ref identity from {t['entries']} e join {t['segments']} s on s.transcript_ref = e.id "
-        f"join {t['things']} f on f.id = {thing} where e.media_ref like '1f:%' and s.start_ms is not null and s.end_ms is not null "
-        f"and not (coalesce(f.facts, '{{}}'::jsonb) ? 'who_is_in_this') order by 1 limit {int(limit)}")]
+    if request.get("thing_id"):
+        on = "f.id = replace('%s', '{identity}', e.media_ref)" % request["thing_id"].replace("'", "''")
+    else:
+        on = "f.identity = e.media_ref"
+    return [(r["id"], r["identity"]) for r in run(
+        f"select f.id, e.media_ref identity from {t['entries']} e join {t['things']} f on {on} "
+        f"where e.media_ref like '1f:%' and exists (select 1 from {t['segments']} s where s.transcript_ref = e.id and s.start_ms is not null and s.end_ms is not null) "
+        f"and not (coalesce(f.facts, '{{}}'::jsonb) ? 'who_is_in_this') group by f.id, e.media_ref, f.facts, f.made_at "
+        f"order by coalesce(f.facts->>'recorded_at', f.made_at::text) desc, f.id limit {int(limit)}")]
 
 
-def one(run, request, identity):
+def one(run, request, row_id, identity):
     t = request["tables"]
     rows = run(f"select s.id, s.start_ms, s.end_ms, s.text from {t['segments']} s join {t['entries']} e on e.id = s.transcript_ref "
                f"where e.media_ref = $1 and s.start_ms is not null and s.end_ms is not null order by s.start_ms::bigint", [identity])
@@ -85,19 +95,21 @@ def one(run, request, identity):
     if not line:
         return {"identity": identity, "ok": False, "error": ran.stderr[-300:]}
     result = json.loads(line[-1])
-    facts = {"who_is_in_this": {"people": result["people"], "face_keyframes": result["face_keyframes"], "turns": result["turns"], "coverage": result["coverage"],
-                                "models": "wespeaker (voices), ArcFace (faces); rules in tools/know-who-is-in-this/read-data/who_is_in.py", "at": time.strftime("%Y-%m-%d %H:%M %Z")}}
+    facts = {"who_is_in_this": who_is_in.appearance_facts(
+        result, request.get("made_by_run") or "tool:know-who-is-in-this backfill", time.strftime("%Y-%m-%d %H:%M %Z"),
+        "wespeaker (voices), ArcFace (faces); rules in tools/know-who-is-in-this/read-data/who_is_in.py")}
     statements = [{"sql": f"update {t['things']} set facts = coalesce(facts, '{{}}'::jsonb) || $2::jsonb, changed_at = now() where id = $1",
-                   "params": [request["thing_id"].replace("{identity}", identity), json.dumps(facts)]}]
+                   "params": [row_id, json.dumps(facts)]}]
     statements += [{"sql": f"update {t['segments']} set speaker = $2 where id = $1", "params": [a["id"], a["speaker"]]} for a in result["answers"]]
     run(None, statements=statements, commit=True)
-    return {"identity": identity, "ok": True, "secs": round(time.time() - began), "read_bytes": result["read_bytes"], "people": [p["name"] for p in result["people"]], "turns": len(result["turns"])}
+    return {"identity": identity, "names": facts["who_is_in_this"]["names"], "ok": True, "secs": round(time.time() - began), "read_bytes": result["read_bytes"], "people": [p["name"] for p in result["people"]], "turns": len(result["turns"])}
 
 
 def main():
     request = json.load(sys.stdin)
     run = sql_runner(request)
     budget, limit = int(request.get("budget_bytes", 6_000_000_000)), int(request.get("connections", 40))
+    width = max(1, int(request.get("width", 2)))
     spent, done, waiting = 0, 0, []
 
     def collect(finished):
@@ -109,15 +121,15 @@ def main():
             done += bool(r["ok"])
             print(json.dumps(r), flush=True)
 
-    with futures.ThreadPoolExecutor(2) as pool:
-        for identity in to_do(run, request, request.get("limit", 50)):
+    with futures.ThreadPoolExecutor(width) as pool:
+        for row_id, identity in to_do(run, request, request.get("limit", 50)):
             collect([w for w in waiting if w.done()])
             if spent >= budget:
                 break
             while int(run("select count(*) c from pg_stat_activity")[0]["c"]) > limit:
                 time.sleep(30)
-            waiting.append(pool.submit(one, run, request, identity))
-            while len(waiting) >= 2:
+            waiting.append(pool.submit(one, run, request, row_id, identity))
+            while len(waiting) >= width:
                 time.sleep(5)
                 collect([w for w in waiting if w.done()])
         collect(list(waiting))

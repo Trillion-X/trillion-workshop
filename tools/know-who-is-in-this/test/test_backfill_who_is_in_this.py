@@ -70,6 +70,14 @@ class Backfill(unittest.TestCase):
         self.assertIn("s.start_ms is not null", sql)
         self.assertIn("limit 7", sql)
         self.assertIn("thing:o:footage:", sql)
+        self.assertIn("order by coalesce(f.facts->>'recorded_at', f.made_at::text) desc", sql)
+
+    def test_without_a_thing_id_the_row_is_found_by_its_identity_column(self):
+        seen = []
+        request = {k: v for k, v in REQUEST.items() if k != "thing_id"}
+        backfill.to_do(lambda sql, *a, **k: seen.append(sql) or [], request, 3)
+        self.assertIn("f.identity = e.media_ref", seen[0])
+        self.assertNotIn("thing:o:footage:", seen[0])
 
     def test_one_recording_writes_its_facts_and_each_speaker_and_nothing_from_a_print(self):
         written = []
@@ -80,11 +88,12 @@ class Backfill(unittest.TestCase):
                 return []
             return [{"id": "seg1", "start_ms": "1000", "end_ms": "4000", "text": "hello"}]
 
-        result = {"people": [{"name": "Ann", "person": "ann"}], "face_keyframes": [], "turns": [{"who": "Ann"}], "coverage": {"face_every_s": 30, "heard_s": 5},
+        result = {"people": [{"name": "Ann", "person": "ann"}], "face_keyframes": [{"t": 0, "faces": [{"who": "Someone (face-1)", "person": None, "face": "face-1", "score": 0.1}]}],
+                  "turns": [{"who": "Ann", "person": "ann", "me": True, "voice": "voice-1", "score": 0.8}], "coverage": {"face_every_s": 30, "heard_s": 5},
                   "answers": [{"id": "seg1", "speaker": "Ann"}], "read_bytes": 99}
         ran = SimpleNamespace(stdout=json.dumps(result) + "\n", stderr="")
         with patch.object(backfill.subprocess, "run", return_value=ran) as sub:
-            out = backfill.one(run, REQUEST, IDENTITY)
+            out = backfill.one(run, REQUEST, "thing:o:footage:" + IDENTITY, IDENTITY)
         sent = json.loads(sub.call_args.kwargs["input"])
         self.assertEqual(sent["segments"], [{"id": "seg1", "start": 1.0, "end": 4.0, "text": "hello"}])
         self.assertEqual(out["read_bytes"], 99)
@@ -95,12 +104,19 @@ class Backfill(unittest.TestCase):
         self.assertIn("s_tab", statements[1]["sql"])
         self.assertEqual(statements[1]["params"], ["seg1", "Ann"])
         self.assertNotIn("samples", json.dumps(statements))
+        facts = json.loads(statements[0]["params"][1])["who_is_in_this"]
+        self.assertEqual(facts["names"], ["Ann", "Someone"])
+        self.assertTrue(facts["owner_present"])
+        self.assertEqual(facts["scores"], {"Ann": 0.8})
+        self.assertEqual(facts["basis"], ["voice"])
+        self.assertEqual(facts["made_by_run"], "tool:know-who-is-in-this backfill")
+        self.assertEqual(out["names"], ["Ann", "Someone"])
 
     def test_a_failed_run_writes_nothing(self):
         written = []
         run = lambda sql, params=None, statements=None, commit=False: written.append(1) if statements else [{"id": "s", "start_ms": "0", "end_ms": "2000", "text": "x"}]
         with patch.object(backfill.subprocess, "run", return_value=SimpleNamespace(stdout="", stderr="boom")):
-            out = backfill.one(run, REQUEST, IDENTITY)
+            out = backfill.one(run, REQUEST, "r", IDENTITY)
         self.assertFalse(out["ok"])
         self.assertEqual(written, [])
 

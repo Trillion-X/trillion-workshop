@@ -136,7 +136,7 @@ def analyse(request, measure, keyframes, stream):
             names = who_is_in.name_faces([finder.print_of(rgb, f).tolist() if look else None for f, look in zip(found, looks)], face_prints)
             row = []
             for f, name, look in zip(found, names, looks):
-                entry = {"who": (name["who"] or {}).get("name"), "person": (name["who"] or {}).get("id"), "face": None, "score": name["score"], "px": round(float(f[2] - f[0]))}
+                entry = {"who": (name["who"] or {}).get("name"), "person": (name["who"] or {}).get("id"), "me": bool(name["who"] and name["who"]["me"]), "face": None, "score": name["score"], "px": round(float(f[2] - f[0]))}
                 if not look:
                     entry["who"], entry["turned"] = "Someone (turned away)", True
                 elif name["unsure"]:
