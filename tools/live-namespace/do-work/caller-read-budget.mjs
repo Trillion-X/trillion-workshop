@@ -33,12 +33,14 @@ function budgetBook(folder) {
       caller TEXT PRIMARY KEY, cap INTEGER, direct INTEGER NOT NULL, copies INTEGER NOT NULL
     ) STRICT;
     CREATE TABLE IF NOT EXISTS releases (
-      label TEXT PRIMARY KEY, cap_bytes INTEGER NOT NULL, lane TEXT NOT NULL, lead TEXT NOT NULL, released_at TEXT NOT NULL
+      label TEXT PRIMARY KEY, cap_bytes INTEGER NOT NULL, lane TEXT NOT NULL, lead TEXT NOT NULL, released_at TEXT NOT NULL, run TEXT
     ) STRICT;
     CREATE TRIGGER IF NOT EXISTS release_is_not_changed BEFORE UPDATE ON releases
       BEGIN SELECT RAISE(ABORT, 'a release is written once and never re-opened'); END;
     CREATE TRIGGER IF NOT EXISTS release_is_not_removed BEFORE DELETE ON releases
       BEGIN SELECT RAISE(ABORT, 'a release is written once and never re-opened'); END`);
+  // A book made before releases were bound to a run has no `run` column: those releases stay unbound.
+  if (!db.prepare('PRAGMA table_info(releases)').all().some(column => column.name === 'run')) db.exec('ALTER TABLE releases ADD COLUMN run TEXT');
   books.set(folder, db);
   return db;
 }
@@ -70,15 +72,22 @@ export function claimPreviewDrain(folder) {
 
 const refusal = (code, message) => Object.assign(new Error(code + ': ' + message), { code, permanent: true });
 
-/** The release of a caller label: {label, cap_bytes, lane, lead, released_at}, or null when no lead has released it. */
+/** The release of a caller label: {label, cap_bytes, lane, lead, released_at} and, when it was released to one run, that `run`; or null
+ * when no lead has released it. */
 export function releaseOf(folder, label) {
-  return (existsSync(fileOf(folder)) && budgetBook(folder).prepare('SELECT * FROM releases WHERE label = ?').get(label)) || null;
+  const row = existsSync(fileOf(folder)) && budgetBook(folder).prepare('SELECT * FROM releases WHERE label = ?').get(label);
+  if (!row) return null;
+  const { run, ...release } = row;
+  return run === null ? release : { ...release, run };
 }
 
 /** A lead releases one caller label: the most bytes it may read from Files, the lane it is for, and the lead who gave it (made_by).
- * Written once and never re-opened: a new allowance is a new label. A missing field, or a label already released, is refused. */
+ * With `run` the release is bound to that workflow run: the stream serves the label only to a request that names the run
+ * (`caller_not_yours` to any other); with none it is the lane's, open to whoever names the label. Written once and never
+ * re-opened: a new allowance is a new label. A missing field, or a label already released, is refused. */
 export function releaseCaller(folder, release = {}) {
-  const { label, cap_bytes: capBytes, lane, lead } = release;
+  const { label, cap_bytes: capBytes, lane, lead, run = null } = release;
+  if (run !== null && (typeof run !== 'string' || run.trim() === '')) throw refusal('release_missing_field', 'run is a workflow run id when given');
   const word = value => typeof value === 'string' && value.trim() !== '';
   for (const [field, value] of Object.entries({ label, lane, lead })) {
     if (!word(value)) throw refusal('release_missing_field', field + ' is needed');
@@ -86,8 +95,8 @@ export function releaseCaller(folder, release = {}) {
   if (label.length > 80) throw refusal('release_missing_field', 'label is at most 80 characters');
   if (!validBytes(capBytes)) throw refusal('release_missing_field', 'cap_bytes is needed, whole nonnegative bytes');
   try {
-    budgetBook(folder).prepare('INSERT INTO releases VALUES (?, ?, ?, ?, ?)')
-      .run(label, capBytes, lane, lead, new Date().toISOString());
+    budgetBook(folder).prepare('INSERT INTO releases (label, cap_bytes, lane, lead, released_at, run) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(label, capBytes, lane, lead, new Date().toISOString(), run);
   } catch (failure) {
     if (/UNIQUE|PRIMARY/i.test(String(failure.message))) throw refusal('caller_already_released', 'the label ' + label + ' is released once; a new allowance is a new label');
     throw failure;
@@ -96,13 +105,14 @@ export function releaseCaller(folder, release = {}) {
 }
 
 /** A run's own release at its start: the label is `prefix-run` (a recipe step's `files_read` states prefix and cap_bytes), the lane is
- * the recipe, and the lead is the run's started_by (verified by the engine that started it). Once per run: a restart is a new run
- * with a new label, and a second release of the label is refused. */
+ * the recipe, and the lead is the run's started_by (verified by the engine that started it). It is bound to that run: only a request
+ * that names the run reads under the label. Once per run: a restart is a new run with a new label, and a second release of the label
+ * is refused. */
 export function releaseForARun(folder, { prefix, run, cap_bytes: capBytes, recipe, started_by: startedBy } = {}) {
   for (const [field, value] of Object.entries({ prefix, run, recipe, started_by: startedBy })) {
     if (typeof value !== 'string' || value.trim() === '') throw refusal('release_missing_field', field + ' is needed');
   }
-  return releaseCaller(folder, { label: prefix + '-' + run, cap_bytes: capBytes, lane: recipe, lead: startedBy });
+  return releaseCaller(folder, { label: prefix + '-' + run, cap_bytes: capBytes, lane: recipe, lead: startedBy, run });
 }
 
 /** What an internal program states where it starts its own caller label: the release when the label has none (a restart keeps
@@ -145,7 +155,7 @@ export function reserveCallerRead(folder, caller, bytes, { cap = null, copy = fa
   };
 }
 
-/** `node caller-read-budget.mjs release '{"label":..,"cap_bytes":..,"lane":..,"lead":..}' [proxy folder]` writes one release;
+/** `node caller-read-budget.mjs release '{"label":..,"cap_bytes":..,"lane":..,"lead":..,"run":..?}' [proxy folder]` writes one release;
  * `release-run '{"prefix":..,"run":..,"cap_bytes":..,"recipe":..,"started_by":..}'` writes a run's own at its start. */
 const isProgram = () => { try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } };
 if (isProgram()) {

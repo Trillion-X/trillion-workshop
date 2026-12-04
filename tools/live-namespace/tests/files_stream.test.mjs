@@ -757,7 +757,7 @@ test('a run releases its own label at its start, once, with the run\'s starter a
   const first = start(austin);
   assert.equal(first.status, 0, first.stderr);
   assert.deepEqual({ ...releaseOf(folder, 'long-form-1796335553') },
-    { label: 'long-form-1796335553', cap_bytes: 2 * 1024 * 1024, lane: austin.recipe, lead: 'ai:the-run-starter', released_at: releaseOf(folder, 'long-form-1796335553').released_at });
+    { label: 'long-form-1796335553', cap_bytes: 2 * 1024 * 1024, lane: austin.recipe, lead: 'ai:the-run-starter', released_at: releaseOf(folder, 'long-form-1796335553').released_at, run: '1796335553' });
   // Edge cases: a restart of the same run, a missing starter, a missing cap, a label that is too long, a second run.
   assert.equal(refusedWith(austin), 'caller_already_released');
   assert.equal(refusedWith({ ...austin, run: '2', started_by: '' }), 'release_missing_field');
@@ -771,12 +771,40 @@ test('a run releases its own label at its start, once, with the run\'s starter a
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = 'http://127.0.0.1:' + server.address().port + route + identity;
   try {
-    assert.equal((await get(base + '?caller=long-form-1796335553', 'bytes=0-99999')).status, 206);
-    const past = await fetch(base + '?caller=long-form-1796335553', { headers: { range: `bytes=${10 * 1024 * 1024}-${14 * 1024 * 1024}` } })
+    assert.equal((await get(base + '?caller=long-form-1796335553&run=1796335553', 'bytes=0-99999')).status, 206);
+    // The label is the run's: another run naming it, and a request naming no run, are refused before any byte is read.
+    for (const claim of ['&run=1796356275', '']) {
+      const refused = await fetch(base + '?caller=long-form-1796335553' + claim, { headers: { range: 'bytes=0-9' } });
+      assert.deepEqual([refused.status, refused.headers.get('x-files-refusal'), (await refused.json()).code], [403, 'caller_not_yours', 'caller_not_yours'], claim);
+    }
+    const past = await fetch(base + '?caller=long-form-1796335553&run=1796335553', { headers: { range: `bytes=${10 * 1024 * 1024}-${14 * 1024 * 1024}` } })
       .then(response => response.status === 403 ? 'refused' : response.arrayBuffer().then(() => 'whole', () => 'ended early'), () => 'ended early');
     assert.notEqual(past, 'whole');
     assert.equal((await fetch(base + '?caller=long-form-1796335554', { headers: { range: 'bytes=0-9' } })).status, 403);
     const row = callerReadBudget(folder, 'long-form-1796335553');
     assert.ok(row.direct + row.copies <= row.cap, JSON.stringify(row));
   } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('a release bound to a run is read by that run and refused to every other: its own releasing run, a lane label with no run, and the stream\'s own run', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'bound-release-'));
+  releaseCaller(folder, { label: 'austin-ep1-r2', cap_bytes: 50 * 1024 * 1024, lane: 'austin-editor', lead: 'the-editor', run: '111' });
+  releaseCaller(folder, { label: 'lane-label', cap_bytes: 50 * 1024 * 1024, lane: 'a-lane', lead: 'the-lead' });
+  assert.equal(releaseOf(folder, 'austin-ep1-r2').run, '111');
+  assert.equal('run' in releaseOf(folder, 'lane-label'), false, 'a release with no run is the lane\'s');
+  assert.throws(() => releaseCaller(folder, { label: 'bad-run', cap_bytes: 1, lane: 'l', lead: 'x', run: ' ' }), { code: 'release_missing_field' });
+  const status = async (base, tail) => (await fetch(base + tail, { headers: { range: 'bytes=0-9' } })).status;
+  for (const [options, expects] of [
+    [{}, [['?caller=austin-ep1-r2&run=111', 206], ['?caller=austin-ep1-r2&run=222', 403], ['?caller=austin-ep1-r2', 403], ['?caller=lane-label', 206], ['?caller=lane-label&run=222', 206]]],
+    // The stream started inside the run reads its own caller as that run, with no run on the address.
+    [{ caller: 'austin-ep1-r2', run: '111' }, [['', 206], ['?caller=austin-ep1-r2&run=222', 403]]],
+    [{ caller: 'austin-ep1-r2', run: '222' }, [['', 403], ['?run=111', 206]]],
+  ]) {
+    const { read } = reader();
+    const { server, route } = streamServer({ identities: [identity], read, waitSeconds: 5, proxy_folder: folder, backfill: () => {}, ...options });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    try {
+      for (const [tail, want] of expects) assert.equal(await status('http://127.0.0.1:' + server.address().port + route + identity, tail), want, JSON.stringify([options, tail]));
+    } finally { server.closeAllConnections(); server.close(); }
+  }
 });

@@ -578,10 +578,12 @@ export { proxyFolder };
 /** Copy bytes committed to the caller's release, including any in-flight copy reservation. */
 export const drainSpentBy = (folder, who) => callerReadBudget(folder, who).copies;
 
-/** What a request needs of the picture: its reader's row (`?for=READER`), or `?min_height=N` with `&colour=1`; null: the original. */
+/** What a request needs of the picture: its reader's row (`?for=READER`), a copy kind by name (`?kind=NAME`), or `?min_height=N` with
+ * `&colour=1`; null: the original. */
 export function needOf(words, list = proxies) {
   const reader = words.get('for');
   if (reader && list.readers[reader]) return list.readers[reader];
+  if (words.has('kind')) return { kind: words.get('kind') };
   if (words.has('min_height')) return { min_height: Math.max(0, Number(words.get('min_height')) || 0), colour: words.get('colour') === '1' };
   return null;
 }
@@ -590,10 +592,14 @@ export function needOf(words, list = proxies) {
 export const sameSettings = (value, kind) => value.height === kind.height && value.group_seconds === kind.group_seconds && value.crf === kind.crf
   && value.preset === kind.preset;
 
-/** The smallest copy that meets a need, or null (the original): a reader of colour is always served the original. */
+/** The copy that meets a need, or null (the original). A need that names a kind (`kind`) is served that kind, and the original when
+ * there is no such kind. Any other need is served the smallest kind at least `min_height` tall that is not a colour kind; a need that
+ * reads colour and names no kind is always served the original. */
 export function kindFor(need, list = proxies) {
-  if (!need || need.colour) return null;
-  return [...list.kinds].sort((a, b) => a.height - b.height).find(kind => kind.height >= (need.min_height ?? 0)) ?? null;
+  if (!need) return null;
+  if (need.kind) return list.kinds.find(kind => kind.name === need.kind) ?? null;
+  if (need.colour) return null;
+  return [...list.kinds].filter(kind => !kind.colour).sort((a, b) => a.height - b.height).find(kind => kind.height >= (need.min_height ?? 0)) ?? null;
 }
 
 /** Start making the copies asked for (make-proxies.mjs --drain), once: a drain already running takes the new lines too. */
@@ -606,11 +612,12 @@ function startBackfill(folder) {
 
 export function streamServer({ identities, read, waitSeconds = retrySeconds, caller, read_cap_bytes: capOfNamed, read_caps = {}, release, hold,
   proxy_folder: proxiesAt = proxyFolder(), backfill = startBackfill, range_log: rangeLog = process.env.FILES_STREAM_LOG || null,
-  proxy_look_again_ms: lookAgainMs = proxyLookAgainMs }) {
+  proxy_look_again_ms: lookAgainMs = proxyLookAgainMs, run: ownRunOption }) {
   // Bytes by who asked: `served` handed to a caller, `read` fetched from Files for it (on the direct road, the byte store's own
   // bytes). A caller is named by `?caller=LABEL` on its address, else by the stream's `caller` option or FILES_CALLER, else
   // `unnamed`, so each lane can report its own downloads from the status answer (`callers`).
   const named = String(caller || process.env.FILES_CALLER || 'unnamed').slice(0, 80);
+  const ownRun = ownRunOption ?? process.env.WF_RUN ?? null;
   const meter = new Map();
   const count = (who, field, bytes) => {
     if (!meter.has(who)) meter.set(who, { served_bytes: 0, read_bytes: 0 });
@@ -1092,6 +1099,17 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
     const words = new URLSearchParams(query);
     const who = (words.get('caller') || named).slice(0, 80);
     const reported = asked.startsWith(route + 'status/');
+    // A label released to a run (caller-read-budget.mjs `releaseCaller` with `run`) is read only by a request that names that run
+    // (`?run=RUN`, the caller's WF_RUN); the stream's own caller is the run the stream was started in (`run` option or WF_RUN).
+    if (!reported && isReleased(who)) {
+      const bound = releaseOf(proxiesAt, who)?.run;
+      const claimed = words.get('run') || (who === named ? ownRun : null);
+      if (bound && claimed !== bound) {
+        response.writeHead(403, { 'content-type': 'application/json', 'x-files-refusal': 'caller_not_yours' }).end(JSON.stringify({
+          code: 'caller_not_yours', caller: who }));
+        return;
+      }
+    }
     // A label no lead has released is refused before any byte is read.
     if (!reported && !isReleased(who)) {
       response.writeHead(403, { 'content-type': 'application/json', 'x-files-refusal': 'caller_not_released' }).end(JSON.stringify({

@@ -26,6 +26,16 @@ test('each reader is served the smallest copy that meets its need, and colour an
   assert.equal(kindFor(needOf(words('min_height=300')))?.name, '540p');
   assert.equal(kindFor(needOf(words('min_height=300&colour=1'))), null);
   assert.equal(needOf(words('caller=x')), null, 'a reader that states no need reads the original');
+  // The colour-measuring copy (Dec 4 2026): a reader asks for it by kind, in its row or on the request; no height picks it, and a
+  // reader of colour that names no kind is still served the original.
+  assert.deepEqual(kindFor(needOf(words('for=colour-match'))), proxies.kinds.find(kind => kind.name === '540p-colour'));
+  assert.equal(kindFor(needOf(words('for=colour-match')))?.crf, 10);
+  assert.equal(kindFor(needOf(words('kind=540p-colour')))?.colour, true);
+  assert.equal(kindFor(needOf(words('kind=540p')))?.name, '540p');
+  assert.equal(kindFor(needOf(words('kind=no-such-kind'))), null, 'an unknown kind is served the original');
+  for (const reader of ['ties', 'shot-match', 'framing', 'lip-sync']) assert.equal(kindFor(needOf(words('for=' + reader)))?.name, '540p', reader);
+  assert.equal(kindFor(needOf(words('min_height=1')))?.colour, undefined, 'a height never picks the colour kind');
+  assert.ok(proxies.read_again.queue_for.includes('colour-match'), 'its copy is made at the first ask');
   assert.equal(groupFrames(119.88, proxies.kinds[0]), 4, 'the group is seconds of the original frame rate');
   assert.equal(groupFrames(59.94, proxies.kinds[0]), 2);
   assert.equal(groupFrames(29.97, proxies.kinds[0]), 1);
