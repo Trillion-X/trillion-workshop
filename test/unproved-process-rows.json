@@ -143,7 +143,6 @@
     "tool:restore-a-conversation": "its sample did not exit 0",
     "tool:restore-mail": "its sample did not exit 0",
     "tool:run-sql-in-my-database": "no sample run",
-    "tool:run-workflow-definition": "its sample could not run here",
     "tool:sales-contracts": "no sample run",
     "tool:save-a-mail-draft": "its sample did not exit 0",
     "tool:save-a-stay": "no sample run",
