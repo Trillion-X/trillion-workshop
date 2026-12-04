@@ -289,6 +289,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `read-a-videos-shape` | `tool:read-a-videos-shape` |
 | `read-and-edit-the-saved-configurations-others-shared` | `tool:answer-the-configurations-page` |
 | `read-and-write-mail` | `tool:delete-a-mail-draft`, `tool:find-mail`, `tool:find-my-mailbox`, `tool:keep-a-mail-attachment`, `tool:list-mail-drafts`, `tool:list-new-mail`, `tool:list-send-as-addresses`, `tool:organize-a-conversation`, `tool:organize-mail`, `tool:read-a-conversation`, `tool:read-a-mail`, `tool:read-a-mail-draft`, `tool:read-mail-headers`, `tool:restore-a-conversation`, `tool:restore-mail`, `tool:save-a-mail-draft`, `tool:send-a-mail-draft`, `tool:set-a-mail-signature`, `tool:trash-a-conversation`, `tool:trash-mail` |
+| `read-lesson-video-links` | `tool:read-lesson-video-links` |
 | `read-my-other-ais-files` | `tool:other-ai-files` |
 | `read-objects-in-an-s3-store` | `tool:read-objects-in-an-s3-store` |
 | `read-other-ais-setups` | `tool:read-ai-setups` |

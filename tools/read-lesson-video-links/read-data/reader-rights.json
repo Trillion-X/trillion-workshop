@@ -1,0 +1,11 @@
+{
+  "_what": "The column the lesson-video read takes through a pursuit's reader login (held as <database>-reader-connection): which files each lesson video lists. It is a reads file: a computer row's database unit names it in a reader's grants reads_from, and prepare-a-database-unit renders the reader's grant as the union of every such file.",
+  "reads": [
+    {
+      "table": "public.lesson_videos",
+      "columns": [
+        "sources"
+      ]
+    }
+  ]
+}

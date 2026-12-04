@@ -1,0 +1,41 @@
+{
+  "start_here": "Say to your AI: \"Give me a link to this lesson video.\" It calls tool:read-lesson-video-links with your pursuit database, the file's identity and the site's use, and gets back a short link.",
+  "lists": [],
+  "no_lists_because": "It names no list of yours: it checks one lesson_videos row of your pursuit database and shares that one file from your own Files session.",
+  "tools": [
+    "tool:read-lesson-video-links"
+  ],
+  "instructions": [
+    "1. List the video in lesson_videos.sources as {\"kind\":\"files\",\"ref\":\"<identity>\"}.",
+    "2. Ask for the link with that identity; the site sends use {purpose, surface} from its own list.",
+    "3. Read the answer: url (https) and expires_at. Ask again for a fresh link; never store it."
+  ],
+  "worked_examples": [
+    {
+      "title": "Link a lesson video",
+      "ask": "Give me a link to this lesson video",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:read-lesson-video-links",
+            "input": {
+              "database": "example_for_who_runs_it",
+              "identity": "1f:0000000000000000000000000000000000000000000000000000000000000000",
+              "seconds": 3600,
+              "use": {
+                "purpose": "members",
+                "surface": "members"
+              }
+            }
+          }
+        }
+      },
+      "given": "A lesson_videos row whose sources list that identity as a files source.",
+      "hands_back": "{ url, expires_at }; an identity no row lists is refused and nothing is shared."
+    }
+  ],
+  "workflows": []
+}
