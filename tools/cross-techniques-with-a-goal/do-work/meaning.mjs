@@ -34,7 +34,7 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -236,6 +236,49 @@ const said = value => (typeof value === 'string' ? value : JSON.stringify(value)
 // without that one answer (a judge that may leave a term undecided) tells it from a failure to reach the model.
 export class NotJson extends Error {}
 
+// The first complete JSON object in a model's text: the text before it (a preface, a ``` fence) and after it (a note, a second object)
+// is not part of the answer. Scanned brace by brace with strings and escapes skipped, so a '{' or '}' inside a string or after the
+// object changes nothing; an object that does not parse is passed over for the next '{'. undefined when the text holds none.
+// Why (Dec 4 2026, run 1796402366 cross-for-idea): the old reader parsed from the first '{' to the LAST '}', so any brace after the
+// object made a whole answer "not JSON", and the error kept only its first 300 characters, so nobody could see why.
+export function firstJsonObject(text) {
+  const bare = String(text ?? '').replace(/<think>[\s\S]*?<\/think>/g, '');
+  for (let start = bare.indexOf('{'); start !== -1; start = bare.indexOf('{', start + 1)) {
+    let depth = 0, inString = false, escaped = false;
+    for (let at = start; at < bare.length; at += 1) {
+      const c = bare[at];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (c === '\\') escaped = true;
+        else if (c === '"') inString = false;
+      } else if (c === '"') inString = true;
+      else if (c === '{') depth += 1;
+      else if (c === '}' && --depth === 0) {
+        try { return JSON.parse(bare.slice(start, at + 1)); } catch { break; }
+      }
+    }
+  }
+  return undefined;
+}
+
+// A writer's answer that holds no JSON object is kept whole, so its reason can be read: in the run's own folder when a workflow
+// run started this (WF_RUN, as model-answers/<time>-<who>.txt), else in the error itself. The error names where.
+export function notJson(who, text) {
+  const words = String(text ?? '');
+  let kept = null;
+  try {
+    const run = process.env.WF_RUN;
+    if (run && statSync(run).isDirectory()) {
+      const folder = join(run, 'model-answers');
+      mkdirSync(folder, { recursive: true });
+      kept = join(folder, `${new Date().toISOString().replace(/[:.]/g, '-')}-${String(who).replace(/[^A-Za-z0-9._-]+/g, '-')}.txt`);
+      writeFileSync(kept, words);
+    }
+  } catch { kept = null; }
+  return new NotJson(`${who} answered text that is not JSON (${words.length} characters, ${kept ? `kept whole at ${kept}` : 'whole below'}): `
+    + (kept ? words.slice(0, 300) : words.slice(0, 20000)));
+}
+
 // `fallback` (optional, the same call shape) is asked once when the direct door timed out or could not be reached: the person's
 // chooser of models (tool:ask-a-model) instead of a second try at the same door.
 export function writer(writing, fallback = null) {
@@ -254,8 +297,9 @@ export function writer(writing, fallback = null) {
     // hidden reasoning cut every answer at about 2000 characters).
     if (answer.choices?.[0]?.finish_reason === 'length') throw new Error(`The answer was cut at ${answer.usage?.completion_tokens ?? 'the job\'s most_tokens'} tokens by the job's length limit (finish_reason length); raise the job's most_tokens.`);
     const text = answer.choices?.[0]?.message?.content ?? '';
-    const bare = text.replace(/<think>[\s\S]*?<\/think>/g, '');
-    try { return JSON.parse(bare.slice(bare.indexOf('{'), bare.lastIndexOf('}') + 1)); } catch { throw new NotJson(`${answer.model ?? writing.job} answered text that is not JSON: ${text.slice(0, 300)}`); }
+    const parsed = firstJsonObject(text);
+    if (parsed === undefined) throw notJson(answer.model ?? writing.job, text);
+    return parsed;
   };
   return async (call) => {
     try { return await direct(call); } catch (error) {
@@ -281,11 +325,8 @@ export function writer(writing, fallback = null) {
     // hidden reasoning cut every answer at about 2000 characters).
     if (answer.choices?.[0]?.finish_reason === 'length') throw new Error(`The answer was cut at ${answer.usage?.completion_tokens ?? 'the job\'s most_tokens'} tokens by the job's length limit (finish_reason length); raise the job's most_tokens.`);
     const text = answer.choices?.[0]?.message?.content ?? '';
-    const bare = text.replace(/<think>[\s\S]*?<\/think>/g, '');
-    try {
-      return JSON.parse(bare.slice(bare.indexOf('{'), bare.lastIndexOf('}') + 1));
-    } catch {
-      throw new NotJson(`${writing.model} answered text that is not JSON: ${text.slice(0, 300)}`);
-    }
+    const parsed = firstJsonObject(text);
+    if (parsed === undefined) throw notJson(writing.model, text);
+    return parsed;
   }
 }
