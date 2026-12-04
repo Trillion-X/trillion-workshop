@@ -1342,7 +1342,8 @@
               "type": "object",
               "additionalProperties": {
                 "type": "object"
-              }
+              },
+              "description": "All outgoing platform settings are included in the exact approval snapshot. For an Instagram video, optional instagram.trial_params is {graduation_strategy: MANUAL} or {graduation_strategy: SS_PERFORMANCE}; the latter authorizes automatic sharing with followers if Instagram finds it performs well. Optional instagram.cover_url is the public HTTPS URL of the reviewed JPEG Reel cover (at most 8 MB, with safe 9:16 and 1:1 crops). Both are sent only to the REELS media container. Omit trial_params for an ordinary Reel. These settings do not require the legacy post.format route."
             },
             "link": {
               "type": [

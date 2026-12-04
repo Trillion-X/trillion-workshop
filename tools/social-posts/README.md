@@ -116,3 +116,22 @@ adapter is historical evidence, not a second implementation of the current owner
 - `src/thread-summaries.mjs`, `src/thread-summaries.json` -> `read-data/thread-summaries.mjs`, `read-data/thread-summaries.json` (byte for byte at the move, then trimmed to the read); `test/thread-summaries.test.mjs` -> `test/thread-summaries.test.mjs`.
 - Their words still name trillion's AI tools (`list_snippets`, `read_messages`, `save_thread_summary`); here those are the store's recipes `workflow:keep-the-persons-snippets` and `workflow:keep-conversation-summaries`, the messages owner's read, and `tool:read-a-thread-summary` for the reading.
 - Trillion's `src/social-posts.mjs` (with `src/social-post-tools.mjs`, `src/work-posts.mjs` and the thread ends wired in `src/person-store.mjs`) still imports its own copies of both until it moves.
+
+## Approved Instagram Trial Reels and covers
+
+The normal draft and approval path carries these options in `settings_by_platform.instagram`:
+
+```json
+{
+  "trial_params": { "graduation_strategy": "SS_PERFORMANCE" },
+  "cover_url": "https://files.example.test/reviewed-reel-cover.jpg"
+}
+```
+
+`MANUAL` leaves graduation to the native Instagram app. `SS_PERFORMANCE` authorizes Instagram to share a trial with followers if it performs well. Omit `trial_params` for an ordinary Reel. Both the strategy and cover URL are part of the exact approval snapshot; changing either returns the post to draft. They do not depend on the separate legacy `post.format` route and do not add a follow-up story.
+
+The place row's `added_settings` declares the request path and body conditions. The tool sender, account sender and relay path use the same request-setting helper. The first matching media request must be a `REELS` container, or the request is refused before it leaves. Later requests with a different media type are left unchanged. A missing required injection is reported as an unknown outcome, never as a completed trial.
+
+Draft checks and send checks validate the complete trial object, the HTTPS cover address and video media kind. The cover bytes still need their own review: Meta requires a JPEG of at most 8 MB and uses the central 9:16 crop for Reels and central 1:1 crop for a feed share. The sender does not claim an image-byte or crop check from a URL alone. The existing media, approval, connection and outcome-ambiguity gates remain in force.
+
+Source: [Meta IG User Media reference](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media), read December 4, 2026.
