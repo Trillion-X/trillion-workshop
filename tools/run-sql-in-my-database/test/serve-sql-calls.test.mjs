@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
-import { cancelling, capOf, connectionPools, keptConnections, TIME_LIMITS } from '../do-work/serve-sql-calls.mjs';
+import { cancelling, capOf, connectionBudget, connectionPools, keptConnections, TIME_LIMITS } from '../do-work/serve-sql-calls.mjs';
 import { openClient } from '../do-work/run-sql.mjs';
 
 const PORT = 56000 + (process.pid % 900);
@@ -410,4 +410,30 @@ test('a call cancelled while it waits for a connection never runs', async () => 
   watched.done();
   assert.equal(calls.running(), 0);
   assert.equal(await calls.cancel(8), false, 'a cancel of no running call changes nothing');
+});
+
+test('one process holds at most its whole budget across pools: an idle connection of another pool is closed to make room, a busy one is waited for', async () => {
+  let open = 0;
+  let peak = 0;
+  const fake = () => { open += 1; peak = Math.max(peak, open); return { on() {}, end: async () => { open -= 1; } }; };
+  const pools = connectionPools(async () => fake(), { idleCloseMs: 60000, limitOf: async () => 2, budget: connectionBudget(3) });
+  const logins = ['a', 'b', 'c', 'd', 'e'].map(name => `postgres://${name}-login:made-up-${name}-pw@127.0.0.1:${PORT}/${name}`);
+  for (const login of logins) {
+    const client = await pools.of(login).take(1000);
+    pools.of(login).giveBack(client, false);
+  }
+  assert.ok(peak <= 3, `five logins one after another held ${peak} connections at once, over the budget of 3`);
+  const held = await Promise.all(logins.slice(0, 3).map(login => pools.of(login).take(1000)));
+  let fourth = false;
+  const waiting = pools.of(logins[3]).take(1000).then(client => { fourth = true; return client; });
+  await new Promise(done => setTimeout(done, 50));
+  assert.equal(fourth, false, 'the fourth login waits while the three connections of the budget are all in use');
+  pools.of(logins[0]).giveBack(held[0], false);
+  const client = await waiting;
+  assert.equal(fourth, true);
+  assert.ok(peak <= 3, `peak ${peak}`);
+  pools.of(logins[3]).giveBack(client, false);
+  pools.of(logins[1]).giveBack(held[1], false);
+  pools.of(logins[2]).giveBack(held[2], false);
+  await pools.closeAll();
 });

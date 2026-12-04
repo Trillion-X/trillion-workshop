@@ -75,7 +75,8 @@ const FULL = '53300';
  * `limitOf` reads the login's own limit on the first connection.
  */
 export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_close_ms, limitOf = readLimit,
-  fullWaitFirstMs = TIME_LIMITS.full_wait_first_ms, fullWaitMostMs = TIME_LIMITS.full_wait_most_ms, onEmpty = () => {} } = {}) {
+  fullWaitFirstMs = TIME_LIMITS.full_wait_first_ms, fullWaitMostMs = TIME_LIMITS.full_wait_most_ms, onEmpty = () => {},
+  budget = unlimited } = {}) {
   const idle = [];
   const waiting = [];
   let opened = 0;
@@ -83,7 +84,9 @@ export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_clos
   let pausedUntil = 0;
   let fullWait = fullWaitFirstMs;
   // Until the first connection says the login's limit, one connection is opened and every other request waits for it.
-  const mayOpen = () => Date.now() >= pausedUntil && (cap === undefined ? opened === 0 : opened < cap);
+  // The process's whole budget (`connectionBudget`) is spent too: a slot is made by closing the longest idle connection of
+  // another pool, and when every connection is in use the request waits for one to come back.
+  const mayOpen = () => Date.now() >= pausedUntil && (cap === undefined ? opened === 0 : opened < cap) && budget.room(pool);
   // Nothing open and nothing waiting: the pool's owner may let it go (`connectionPools`).
   const emptied = () => { if (opened === 0 && waiting.length === 0) onEmpty(); };
   const drop = client => {
@@ -92,6 +95,7 @@ export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_clos
     if (!client.broken) {
       client.broken = true;
       opened -= 1;
+      budget.released();
       clearTimeout(client.idleTimer);
     }
   };
@@ -122,17 +126,21 @@ export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_clos
       settle(next, client);
       return;
     }
+    client.idleSince = Date.now();
     idle.push(client);
     client.idleTimer = setTimeout(() => end(client), idleCloseMs);
+    budget.idled();
   };
   // Open one connection for `request`; the request may have run out of time by the time it opens, and then it is kept.
   const openFor = async request => {
     opened += 1;
+    budget.opened();
     let client;
     try {
       client = await open();
     } catch (error) {
       opened -= 1;
+      budget.released();
       if (error?.code === FULL) {
         // Full: nothing opens until the pause ends; the request waits first in line, under its own time.
         pausedUntil = Date.now() + fullWait;
@@ -202,8 +210,47 @@ export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_clos
     if (opened > 0 || waiting.length > 0) return;
     void openFor({ resolve: client => giveBack(client, false), reject: () => {}, settled: false });
   };
-  return { take, giveBack, closeAll, prime, open: () => opened, idle: () => idle.length, waiting: () => waiting.length, cap: () => cap,
+  const pool = { take, giveBack, closeAll, prime, serve: serveNext, oldestIdle: () => idle.reduce((oldest, client) => (!oldest || client.idleSince < oldest.idleSince ? client : oldest), undefined), endIdle: end, open: () => opened, idle: () => idle.length, waiting: () => waiting.length, cap: () => cap,
     paused: () => Date.now() < pausedUntil };
+  budget.join(pool);
+  return pool;
+}
+
+/** No limit across pools: one pool alone (a test's, or a caller that keeps one login). */
+const unlimited = { room: () => true, opened() {}, released() {}, join() {}, leave() {}, idled() {} };
+
+/**
+ * What one process may hold across all its pools: at most `most` connections in all (read-data/time-limits.json
+ * `most_connections_in_all`). Each pool is capped to one database already; this caps their sum, because one process serves
+ * every database whose login may reach the same hosts, and 31 databases at 2 each held 62 idle backends of Elestio's 140
+ * at 11:08 AM CST Dec 4 2026. A pool that needs a slot when the budget is spent closes the longest idle connection of
+ * another pool; with none idle it waits, and any connection that closes or is given back serves the pools that wait.
+ */
+export function connectionBudget(most = TIME_LIMITS.most_connections_in_all) {
+  const pools = new Set();
+  let used = 0;
+  const serveAll = () => queueMicrotask(() => { for (const other of [...pools]) other.serve(); });
+  return {
+    join: pool => { pools.add(pool); },
+    leave: pool => { pools.delete(pool); },
+    opened: () => { used += 1; },
+    released: () => { used -= 1; serveAll(); },
+    idled: serveAll,
+    room: pool => {
+      if (used < most) return true;
+      let oldest;
+      for (const other of pools) {
+        if (other === pool) continue;
+        const candidate = other.oldestIdle();
+        if (candidate && (!oldest || candidate.idleSince < oldest.client.idleSince)) oldest = { client: candidate, other };
+      }
+      if (!oldest) return false;
+      oldest.other.endIdle(oldest.client);
+      return used < most;
+    },
+    used: () => used,
+    size: () => pools.size,
+  };
 }
 
 /**
@@ -213,11 +260,12 @@ export function keptConnections(open, { idleCloseMs = TIME_LIMITS.kept_idle_clos
  */
 export function connectionPools(open = openClient, options = {}) {
   const pools = new Map();
+  const budget = options.budget ?? connectionBudget();
   const of = connection => {
     const key = Buffer.from(blake3(Buffer.from(connection, 'utf8'))).toString('hex');
     let pool = pools.get(key);
     if (!pool) {
-      pool = keptConnections(() => open(connection), { ...options, onEmpty: () => { if (pools.get(key) === pool) pools.delete(key); } });
+      pool = keptConnections(() => open(connection), { ...options, budget, onEmpty: () => { if (pools.get(key) === pool) { pools.delete(key); budget.leave(pool); } } });
       pools.set(key, pool);
     }
     return pool;
