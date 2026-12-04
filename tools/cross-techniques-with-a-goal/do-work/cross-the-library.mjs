@@ -164,13 +164,13 @@ async function pages(source, where, { read, reading }) {
   }
 }
 
-/** The whole tool (see Purpose). `deps` are seams for tests: read, write, now. */
+/** The whole tool (see Purpose). `deps` are seams for tests: read, write, now, and home (where the run-sql settings are read). */
 export async function crossTheLibrary(input, deps = {}) {
   const { goals, vocabulary_file: vocabularyFile, cache_folder: cacheFolder } = input ?? {};
   const listOnly = input?.list_only === true;
   const account = commandOf(input?.cli);
   refuseAProgramInTheInput(input);
-  const run = throughTheReader(account);
+  const run = throughTheReader(account, deps.home);
   const read = deps.read ?? (request => readRows(request, run));
   let sources = input?.sources;
   if (!sources && input?.map?.database) {

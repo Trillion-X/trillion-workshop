@@ -150,7 +150,7 @@ export async function transcribeRecordings(input, deps = {}) {
     if (hardBudget) spent.bytes += span.bytes.length;
     return span;
   }, { call: (...args) => reader.call(...args), counted: (...args) => reader.counted?.(...args) });
-  const requestSql = sqlReader() && throughTheReader(null);
+  const requestSql = sqlReader(deps.home) && throughTheReader(null, deps.home);
   const doorSql = async input => {
     const child = run(cli, ['run-a-tool', SQL_TOOL, '-', ...(computer ? ['--pin', computer] : [])], { maxBuffer: 1 << 26 });
     child.child.stdin.on('error', () => {});

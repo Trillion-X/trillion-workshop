@@ -9,11 +9,12 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { compactArgs, dayOf, keepStatements, soundThingStatement, transcribeRecordings } from '../batch/transcribe-an-owners-recordings.mjs';
+import { compactArgs, dayOf, keepStatements, soundThingStatement, transcribeRecordings as transcribeWithDeps } from '../batch/transcribe-an-owners-recordings.mjs';
 
-// This computer's own run-sql settings never reach these tests: HOME is a folder of the test's own, with no settings file
-// (the engine road), unless a test names its own local_reader.
-process.env.HOME = mkdtempSync(join(tmpdir(), 'no-run-sql-settings-'));
+// This computer's own run-sql settings never reach these tests: each call is given a home of the test's own (deps.home), with
+// no settings file (the engine road), unless a test names its own local_reader. HOME is never read for them.
+const noSettings = mkdtempSync(join(tmpdir(), 'no-run-sql-settings-'));
+const transcribeRecordings = (input, deps = {}) => transcribeWithDeps(input, { home: noSettings, ...deps });
 
 const ID = n => `1f:${String(n).repeat(64).slice(0, 64)}`;
 const ENTRY = { entry: { table: 'talk_entry', id: 'id', label: 'label', media: 'media_ref', extra: 'extra', id_prefix: 'talk:' }, segment: { table: 'talk_line', id: 'id', text: 'text', start: 'start_ms', end: 'end_ms', ref: 'talk_ref', unit: 'ms' } };
@@ -207,17 +208,12 @@ test('a configured native SQL reader takes both lookup and keep without calling 
       return { total: length, bytes: Buffer.alloc(length) };
     };
     read.call = async op => op === 'find_file' ? { byte_length: 20 } : { results: [] };
-    // This computer's run-sql settings name the local reader (the one place a computer names it), in a HOME of the test's own.
-    const home = process.env.HOME;
-    process.env.HOME = state;
+    // This computer's run-sql settings name the local reader (the one place a computer names it), in a home of the test's own.
     mkdirSync(join(state, '.config', 'run-sql-in-my-database'), { recursive: true });
     writeFileSync(join(state, '.config', 'run-sql-in-my-database', 'settings.json'), JSON.stringify({ local_reader: [process.execPath, '-e', command, calls] }));
-    let answer;
-    try {
-      answer = await transcribeRecordings({ cli: '/missing-door', state, keep: { a_db: ROWS },
-        jobs: [{ identity: ID(1), name: '/d/a.MP4', owner_db: 'a_db' }] },
-      { read, skipEmbed: true, makeSound: async () => { throw new Error('kept sound was ignored'); }, hear: async () => ({ segments: [], seconds: 0 }) });
-    } finally { process.env.HOME = home; }
+    const answer = await transcribeRecordings({ cli: '/missing-door', state, keep: { a_db: ROWS },
+      jobs: [{ identity: ID(1), name: '/d/a.MP4', owner_db: 'a_db' }] },
+    { read, home: state, skipEmbed: true, makeSound: async () => { throw new Error('kept sound was ignored'); }, hear: async () => ({ segments: [], seconds: 0 }) });
     await assert.rejects(transcribeRecordings({ cli: 'x', state, keep: {}, jobs: [], sql_reader: { argv: ['/bin/sh'] } }, { read }),
       /sql_reader is not an input/);
     const [lookup, keep] = readFileSync(calls, 'utf8').trim().split('\n').map(JSON.parse);
