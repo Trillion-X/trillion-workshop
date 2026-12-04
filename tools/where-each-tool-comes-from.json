@@ -870,7 +870,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/workflows",
-        "commit": "71c7267932314d0f8845abdc54729b6bb4ad8c1a"
+        "commit": "375fbcaae6aa3ddc01518eb3dceea14b426e3e2a"
       },
       "synced": true,
       "projection": {
@@ -880,10 +880,10 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/workflows"
       },
-      "copied_at_commit": "71c7267932314d0f8845abdc54729b6bb4ad8c1a",
-      "copied_at_files_blake3": "2b4bd515622023aa0dfeae1c4e0b853c52f1732858788b92c50a51600416c597",
+      "copied_at_commit": "375fbcaae6aa3ddc01518eb3dceea14b426e3e2a",
+      "copied_at_files_blake3": "a9755a0a41ba32cf656a42dcc6401d9b44a943427fc120800afde1d36f30bec1",
       "files": {
-        "README.md": "e098ff16128fe83f3262bb605fa3894f24abf3847ef64e1e6a290c621220ba2f",
+        "README.md": "348a2b21aa04d50a3f5e027315cb112acc0aa3d9f676b8ecb912427a2644f9d6",
         "branches/fires-when.json": "1ad4b82e45e2315243db9989c900a09a7124015abdaf4c0d070b682a657b9a71",
         "citation-resolvers.json": "5553e3cd7f3e56263f0532c16aff8ced0283ef5508ee8cefb9692b9eb2aa42e2",
         "do-work/cancel-a-workflow-run.mjs": "b59cc91915a228af45de543df9e4e895672126d6894499bf4b59ec4d7b214e00",
@@ -1530,7 +1530,7 @@
         "read-data/large-file.json": "7a2e35f1f6ff180e44c8655241e54fd055e0ca9b495bdb42164e042053367d73",
         "read-data/library_applications.py": "025987a3a3b78bbc82359f2f07d1f97ac4daa84ff512034cb10586b687faad9c",
         "read-data/library_checks.py": "3a7a15b5ba99fed4552a36810066a0d20e00cb1a15142d76bdc026881332377f",
-        "read-data/public-recipes.mjs": "6e9857e07f46466e96e2dcb08f900f33a22508eb2aa3f2dd2ae8800c7894dd95",
+        "read-data/public-recipes.mjs": "7d4c71640d20a38f7c33ec59a070b2309858b475fc18137db05bee72e3544107",
         "read-data/recipe-problems.mjs": "67590fb85523fc1bb78562d43cd77a2c65c4df27fbf1f9771fc42452286bc7b2",
         "read-data/recipe-rows.mjs": "139beb94b65a7b194f9d62228b476a9b30967fc201cdb8cdafa4cd184a02a931",
         "read-data/resolve-citations.mjs": "590bcba0d43a358110af54a3e26e926cea71da8cb765dc0eaf8d67d88ac054d9",
@@ -2189,6 +2189,7 @@
         "test/outreach-recipes.test.mjs": "8724cb930f5b9d6479b617cc0b84101a63a28afb5d743c1e83335bdecbe8d33e",
         "test/pin-a-commit-by-its-files.test.mjs": "db23ecbafa4533ef0c27d6405af2964a0fd94a8c133ac111106764491f7e2800",
         "test/program-entry-guards.test.mjs": "9043fc6f8cf04f9e6b9f8f4ce1db5c6ec967f621e67dfb30073695168e05bc8d",
+        "test/public-recipes.test.mjs": "3c4da3a2eb8b4027c706b8a359715497600211124b52fef03229cad4b33e069c",
         "test/recipe-rows.test.mjs": "f91ca0ed228c20c99894585ee8f2f7f57868432d1b89d03b482089c497d0e0e5",
         "test/recipe-wakes.test.mjs": "930348fbdfc60d915daca42070cc89a13c401be068cbef064da904a81d15d6a2",
         "test/recipes.test.mjs": "d019882b64452e7875b11adfb89ffde84f5708b411a20d562280200ac8bdf241",
