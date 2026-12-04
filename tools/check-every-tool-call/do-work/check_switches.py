@@ -4,7 +4,7 @@
 
 Purpose
     Each check is a row of a check list with a choice field `on`.
-    The dispatcher asks `switched_off(state)` which guard ids are marked Off before it runs the chosen guards. The rows
+    The dispatcher asks `switched_off(state, ids)` which of the chosen guard ids are marked Off before it runs them. The rows
     are read from a local snapshot so a tool call never waits for the list reader; `refresh(state)` rewrites the snapshot
     through the declared reader and runs detached (`python3 check_switches.py refresh <state folder>`), started by
     `start_refresh_if_stale`. The snapshot also keeps every row's value (`rows`), so a session that has no other copy
@@ -17,6 +17,14 @@ Purpose
     The settings (the list reader's command and the list types) are the caller's DATA: `configure(rules)` from a process
     that already holds them, else the JSON file named by CHECK_LIST_SETTINGS. The existing list owner reads its own
     database and returns a page on stdout; this runner owns no database layout, credential or retired records route.
+
+    A tool call reads the snapshot through its index (`<snapshot>.index.sqlite`), never the snapshot itself. The snapshot
+    holds every row of every declared list type (116 MB, 47,881 rows on Dec 3 2026): parsing it whole cost each tool call
+    about 2 s of CPU and 400-850 MB, twice per call (the dispatcher and `run`), across every session at once. The index
+    holds each Off mark keyed by guard id, and the rows `run` can act on (rows whose definition names `workshop_run`,
+    check rows that name `kinds`); `run` applies its own rules to those rows exactly as to the whole snapshot. `refresh`
+    writes it with the snapshot; the first reader that finds its recorded snapshot identity (inode, size, mtime) differs
+    makes it again from the snapshot, one builder at a time (an flock beside it), and every other reader waits for that.
 
 Non-negotiable invariants
     1. Off only on an exact "Off". Absent, "On", any other value, a missing row, an unreadable list, a failed refresh or
@@ -41,6 +49,7 @@ import sys
 import time
 
 _CONFIGURED: dict | None = None
+INDEX_SUFFIX = ".index.sqlite"
 
 
 def configure(rules: dict) -> None:
@@ -60,14 +69,110 @@ def snapshot_path(state, rules: dict) -> str:
     return os.path.join(str(state), rules["snapshot"]["file"])
 
 
-def switched_off(state) -> tuple[dict, dict]:
-    """({guard id: details} for every guard marked Off in the snapshot, the rules). Empty on any failure."""
+def _identity(status: os.stat_result) -> str:
+    """The snapshot file an index was made from, and the index's own table layout (`rows-and-checks-1`)."""
+    return "rows-and-checks-1:%d:%d:%d" % (status.st_ino, status.st_size, status.st_mtime_ns)
+
+
+def write_index(path: str, snapshot: dict, identity: str) -> None:
+    """Write `<path>.index.sqlite` from the parsed snapshot whose file identity is `identity`, replaced whole."""
+    import sqlite3
+    index = path + INDEX_SUFFIX
+    scratch = "%s.%d.tmp" % (index, os.getpid())
+    if os.path.exists(scratch):
+        os.remove(scratch)
+    off = snapshot.get("off") or {}
+    # Superset filters only: `run` applies its own rules to these rows exactly as it did to the whole snapshot.
+    rows = [(guard, value) for guard, value in (snapshot.get("rows") or {}).items()
+            if isinstance(value, dict) and "workshop_run" in json.dumps(value.get("full_definition"))]
+    checks = [(row_id, value) for row_id, value in (snapshot.get("checks") or {}).items()
+              if isinstance(value, dict) and isinstance(value.get("kinds"), list)]
+    db = sqlite3.connect(scratch)
+    try:
+        with db:
+            db.executescript("CREATE TABLE identity(snapshot TEXT NOT NULL);"
+                             "CREATE TABLE off(id TEXT PRIMARY KEY, mark TEXT NOT NULL);"
+                             "CREATE TABLE rows(id TEXT PRIMARY KEY, value TEXT NOT NULL);"
+                             "CREATE TABLE checks(id TEXT PRIMARY KEY, value TEXT NOT NULL);")
+            db.execute("INSERT INTO identity VALUES (?)", (identity,))
+            if isinstance(off, dict):
+                db.executemany("INSERT INTO off VALUES (?, ?)", ((str(guard), json.dumps(mark)) for guard, mark in off.items()))
+            db.executemany("INSERT INTO rows VALUES (?, ?)", ((str(guard), json.dumps(value)) for guard, value in rows))
+            db.executemany("INSERT INTO checks VALUES (?, ?)", ((str(row_id), json.dumps(value)) for row_id, value in checks))
+    finally:
+        db.close()
+    os.replace(scratch, index)
+
+
+def _index_matching(index: str, identity: str):
+    """An open index whose recorded snapshot identity is `identity`, else None."""
+    import sqlite3
+    if not os.path.exists(index):
+        return None
+    try:
+        db = sqlite3.connect(index)
+        row = db.execute("SELECT snapshot FROM identity").fetchone()
+    except sqlite3.Error:
+        return None
+    if row and row[0] == identity:
+        return db
+    db.close()
+    return None
+
+
+def open_index(state, rules: dict):
+    """The index of the snapshot as it is now, made from it first when missing or made from another snapshot; None
+    when there is no readable snapshot (every check then runs)."""
+    import fcntl
+    path = snapshot_path(state, rules)
+    try:
+        identity = _identity(os.stat(path))
+    except OSError:
+        return None
+    db = _index_matching(path + INDEX_SUFFIX, identity)
+    if db is not None:
+        return db
+    with open(path + INDEX_SUFFIX + ".lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            with open(path, encoding="utf-8") as handle:
+                identity = _identity(os.fstat(handle.fileno()))
+                db = _index_matching(path + INDEX_SUFFIX, identity)
+                if db is not None:
+                    return db
+                snapshot = json.load(handle)
+        except (OSError, ValueError):
+            return None
+        write_index(path, snapshot if isinstance(snapshot, dict) else {}, identity)
+        return _index_matching(path + INDEX_SUFFIX, identity)
+
+
+def indexed_snapshot(state, rules: dict) -> dict:
+    """{"rows": {...}, "checks": {...}}: the snapshot's rows `run` can act on, read from its index; {} when there is no
+    readable snapshot."""
+    db = open_index(state, rules)
+    if db is None:
+        return {}
+    try:
+        return {table: {row_id: json.loads(value) for row_id, value in db.execute("SELECT id, value FROM %s" % table)}
+                for table in ("rows", "checks")}
+    finally:
+        db.close()
+
+
+def switched_off(state, ids) -> tuple[dict, dict]:
+    """({guard id: details} for each of `ids` marked Off in the snapshot, the rules). Empty on any failure."""
     try:
         rules = settings()
-        with open(snapshot_path(state, rules), encoding="utf-8") as handle:
-            snapshot = json.load(handle)
-        off = snapshot.get("off") or {}
-        return (off if isinstance(off, dict) else {}), rules
+        db = open_index(state, rules)
+        if db is None:
+            return {}, rules
+        try:
+            wanted = sorted(set(ids))
+            found = db.execute("SELECT id, mark FROM off WHERE id IN (%s)" % ",".join("?" * len(wanted)), wanted).fetchall()
+        finally:
+            db.close()
+        return {guard: json.loads(mark) for guard, mark in found}, rules
     except Exception:
         return {}, {}
 
@@ -171,12 +276,17 @@ def refresh(state) -> str | None:
         rows = read_rows(rules)
     except Exception as error:
         return _unreachable(path, str(error) or type(error).__name__)
+    import fcntl
     scratch = "%s.%d.tmp" % (path, os.getpid())
+    snapshot = {"read_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "off": read_off(rules, rows.get("rows", {})),
+                "rows": {}, **{into: {guard: value for guard, (_, value) in kept.items()} for into, kept in rows.items()}}
     with open(scratch, "w", encoding="utf-8") as handle:
-        json.dump({"read_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "off": read_off(rules, rows.get("rows", {})),
-                   "rows": {}, **{into: {guard: value for guard, (_, value) in kept.items()} for into, kept in rows.items()}},
-                  handle, indent=1)
-    os.replace(scratch, path)
+        json.dump(snapshot, handle, indent=1)
+    # The snapshot and its index change together under the index lock, so no reader builds from a half-replaced pair.
+    with open(path + INDEX_SUFFIX + ".lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        os.replace(scratch, path)
+        write_index(path, snapshot, _identity(os.stat(path)))
     try:
         os.remove(path + ".unreachable")
     except OSError:
@@ -227,7 +337,7 @@ def _settings_file(state, rules: dict) -> str:
 
 def apply(guards: list, state) -> tuple[list, list[str]]:
     """(guards to run, notes) after the switches: removes guards marked Off only when honour_off is true."""
-    off, rules = switched_off(state)
+    off, rules = switched_off(state, [guard["id"] for guard in guards])
     if rules:
         start_refresh_if_stale(state, rules)
     else:
@@ -338,11 +448,7 @@ def run_the_check_list(event: dict, settings_file: str) -> tuple[int, str, str]:
             why = handle.read()
     except OSError:
         pass
-    try:
-        with open(path, encoding="utf-8") as handle:
-            taken = json.load(handle)
-    except (OSError, ValueError):
-        taken = {}
+    taken = indexed_snapshot(state, rules)
     guards = []
     for guard, value in sorted((taken.get("rows") or {}).items()):
         if not isinstance(value, dict):

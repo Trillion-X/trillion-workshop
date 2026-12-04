@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -68,6 +69,47 @@ class Reader(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "repeated a page cursor"):
                 check_switches.read_rows(RULES)
         self.assertEqual(run.call_count, 2)
+
+
+class Index(unittest.TestCase):
+    """A tool call reads the snapshot's index, never the snapshot; the answers are the snapshot's."""
+
+    RULES = {"snapshot": {"file": "check-switches.json"}}
+
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.state = scratch.name
+        self.path = Path(self.state, "check-switches.json")
+
+    def write(self, snapshot):
+        scratch = self.path.with_name("next.json")
+        scratch.write_text(json.dumps(snapshot))
+        os.replace(scratch, self.path)
+
+    def test_off_marks_are_looked_up_by_id_and_follow_a_replaced_snapshot(self):
+        self.write({"off": {"g1": {"record": "record:hook-guard:g1", "why_off": "noisy"}, "other": {"record": "x"}}})
+        with mock.patch.object(check_switches, "settings", return_value=self.RULES):
+            self.assertEqual(check_switches.switched_off(self.state, ["g1", "g2"])[0],
+                             {"g1": {"record": "record:hook-guard:g1", "why_off": "noisy"}})
+            self.write({"off": {"g2": {"record": "record:hook-guard:g2"}}})
+            self.assertEqual(check_switches.switched_off(self.state, ["g1", "g2"])[0], {"g2": {"record": "record:hook-guard:g2"}})
+
+    def test_the_index_keeps_every_row_run_can_act_on(self):
+        definition = {"id": "w", "workshop_run": ["true"], "on": []}
+        rows = {"w": {"full_definition": json.dumps(definition)}, "x": {"full_definition": definition},
+                "plain": {"full_definition": {"id": "plain", "run": "true"}}, "broken": "not a row"}
+        checks = {"c1": {"kinds": ["git-commit"]}, "c2": {"kind": "check"}, "c3": "not a row"}
+        self.write({"off": {}, "rows": rows, "checks": checks})
+        self.assertEqual(check_switches.indexed_snapshot(self.state, self.RULES),
+                         {"rows": {"w": rows["w"], "x": rows["x"]}, "checks": {"c1": checks["c1"]}})
+
+    def test_no_snapshot_or_an_unreadable_one_means_every_check_runs(self):
+        with mock.patch.object(check_switches, "settings", return_value=self.RULES):
+            self.assertEqual(check_switches.switched_off(self.state, ["g1"])[0], {})
+            self.path.write_text("{not json")
+            self.assertEqual(check_switches.switched_off(self.state, ["g1"])[0], {})
+        self.assertEqual(check_switches.indexed_snapshot(self.state, self.RULES), {})
 
 
 if __name__ == "__main__":
