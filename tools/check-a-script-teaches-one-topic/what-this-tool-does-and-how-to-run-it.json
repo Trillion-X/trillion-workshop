@@ -1,0 +1,25 @@
+{
+  "kind": "package-set-records",
+  "record_set": "check-a-script-teaches-one-topic-tool-rows",
+  "what_this_is": "The Workshop row for the check-a-script-teaches-one-topic folder: a program that says whether a script teaches exactly one topic, the one its format marks as this piece, in the script and in every beat.",
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:check-a-script-teaches-one-topic",
+        "label": "Check that my script teaches one topic and no beat teaches another (runs on your computer)",
+        "job": "Before a script is filmed, tell me whether it teaches only the one topic this piece is for",
+        "description": "Reads the format's topics (exactly one marked piece 'this') and the script (its topic and each beat's topic). Returns problems: the format has no topics or not exactly one 'this'; the script names no topic or not the 'this' topic; a beat has no topic or names another. Always answers; an empty problems list means the script teaches one topic.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "required": ["answer", "format"],
+          "properties": {
+            "answer": { "type": "object", "description": "the script: {topic, beats: [{id, topic}]}" },
+            "format": { "type": "object", "description": "the format: {topics: [{topic, piece}]}, one topic with piece 'this'" }
+          }
+        }
+      }
+    }
+  ]
+}
