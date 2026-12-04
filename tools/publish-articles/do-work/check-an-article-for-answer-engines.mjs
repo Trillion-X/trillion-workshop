@@ -35,7 +35,12 @@ const description = String(article.description ?? '');
 if (row.description_min_characters && description.length < row.description_min_characters) faults.push({ id: 'meta-description-length', says: `The description is ${description.length} characters, under ${row.description_min_characters}`, fix: 'Lengthen the description.' });
 if (row.description_max_characters && description.length > row.description_max_characters) faults.push({ id: 'meta-description-length', says: `The description is ${description.length} characters, over ${row.description_max_characters}`, fix: 'Shorten the description.' });
 
-const sections = (article.sections ?? []).map(s => `<h2>${escape(s.heading)}</h2>${(s.paragraphs ?? []).map(p => `<p>${escape(p.text ?? p)}</p>`).join('')}`).join('');
+// A paragraph is words ({text}), a list ({items}) or a quote ({quote}), as the live page draws them (articles.ts Paragraph): each is drawn
+// as its own words here, never as an object's name.
+const paragraphHtml = p => (typeof p === 'string' ? `<p>${escape(p)}</p>`
+  : Array.isArray(p?.items) ? `<ul>${p.items.map(item => `<li>${escape(item)}</li>`).join('')}</ul>`
+    : typeof p?.quote === 'string' ? `<blockquote><p>${escape(p.quote)}</p></blockquote>` : `<p>${escape(p?.text ?? '')}</p>`);
+const sections = (article.sections ?? []).map(s => `<h2>${escape(s.heading)}</h2>${(s.paragraphs ?? []).map(paragraphHtml).join('')}`).join('');
 const short = (article.short_version ?? []).length ? `<h2>The short version</h2><ul>${article.short_version.map(l => `<li>${escape(l.text ?? l)}</li>`).join('')}</ul>` : '';
 const sources = (article.sources ?? []).length ? `<h2>Sources</h2><ul>${article.sources.map(s => `<li><a href="${escape(s.href)}">${escape(s.title)}</a></li>`).join('')}</ul>` : '';
 const course = article.course_slug ? `<p><a href="${escape(origin)}/courses/${escape(article.course_slug)}">${escape(article.course_title ?? article.course_slug)}</a></p>` : '';

@@ -3038,6 +3038,20 @@
                 "why": "that runs whichever checks a call matches; this is one of those checks, the one about where an AI's work is kept"
             }
         ]
+    },
+    {
+        "capability": "write articles from a customer's question and the owner's own lesson passages, check them (measured limits, answer-engine rules, the person's word rules) and publish them with their pictures, structured data, RSS feed and sitemap, then prove the live page",
+        "owner": [
+            "tools/publish-articles/"
+        ],
+        "entry": "tools/publish-articles/what-this-tool-does-and-how-to-run-it.json",
+        "evidence": "tests/check-an-article-for-answer-engines.test.mjs counts a list or quote paragraph as its words, tests/ask-a-model-for-a-step.test.py holds a model's answer to the whole shape its step declares, test/article-copy-units.test.mjs cuts an article into the units the word rules read",
+        "distinct_from": [
+            {
+                "job": "check a public page the way search and answer engines read it (served HTML, no script run), score it against editable check rows and say how to fix each miss",
+                "why": "that scores any served page against check rows; this makes the article, runs those rows over its own fields before it is published, and publishes it"
+            }
+        ]
     }
   ]
 }
