@@ -38,6 +38,17 @@ def with_fresh_node_dependencies(app)
   end
 end
 
+# XcodeGen's parsed-json dump writes every unset field as null ("entitlements": null), and its spec reader refuses a
+# null where it expects a dictionary or list. A key whose value is null is the same as an absent key, so it is dropped
+# before the configured spec is written (Dec 4 2026: every Mac release from main failed here after 3186c2c6d).
+def without_nulls(value)
+  case value
+  when Hash then value.each_with_object({}) { |(key, item), kept| kept[key] = without_nulls(item) unless item.nil? }
+  when Array then value.map { |item| without_nulls(item) }
+  else value
+  end
+end
+
 def use_mac_distribution_signing(project, options, fingerprint)
   release_settings = lambda do |owner|
     settings = owner["settings"] ||= {}
@@ -104,7 +115,7 @@ platform :mac do
       options = release.fetch("export_options").merge("signingCertificate" => identity)
       data = JSON.parse(sh("xcodegen", "dump", "--spec", spec, "--project-root", macos, "--type", "parsed-json", log: false))
       Tempfile.create([".distribution-signing-", ".json"], macos) do |configured|
-        configured.write(JSON.generate(use_mac_distribution_signing(data, options, identity)))
+        configured.write(JSON.generate(use_mac_distribution_signing(without_nulls(data), options, identity)))
         configured.flush
         sh("xcodegen", "generate", "--spec", configured.path, "--project-root", macos, "--project", macos)
       end
