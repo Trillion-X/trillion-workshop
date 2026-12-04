@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,7 @@ const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'do-work', 'c
 // list names are made up for the test.
 const RULES = {
   source_repositories: ['example-owner/example-tools'],
-  scratch_ledger: { repository: '~/ledger', path: 'scratch-roots.json' },
+  scratch: '.git/scratch',
   new_files_refused: [{ why: 'Markdown note', pattern: '\\.md$', except: '(^|/)(README|CONTRIBUTING|CHANGELOG)\\.md$', list: 'list:notes' }],
   list_copies: [{ folder: '~/kept-lists/notes', list: 'list:notes' }],
   list_copy_sync: 'read-list-view\\.mjs[^\\n]*--refresh',
@@ -50,30 +50,7 @@ function world(t) {
   writeFileSync(join(root, 'src', 'reader.mjs'), 'x\n');
   writeFileSync(join(root, '.gitignore'), 'build/\n');
   git('add', '.');
-  const other = join(home, 'code', 'other-site');
-  mkdirSync(other, { recursive: true });
-  execFileSync('git', ['-C', other, 'init', '-q', '-b', 'main']);
-  execFileSync('git', ['-C', other, 'remote', 'add', 'origin', 'git@example.test:someone/other-site.git']);
-  keepLedger(home, LEDGER);
-  return { home, root, other };
-}
-
-// The scratch ledger the rules name, committed in its own repository: one scratch root in the declared checkout, one in
-// a checkout no rule declares a source owner of, a root that only drains, and a system folder that only drains.
-const LEDGER = { roots: [
-  { repo: 'code/example-tools', paths: ['.git/scratch', '.local'] },
-  { repo: 'code/other-site', paths: ['.git/scratch'] },
-  { repo: 'old-junk', paths: ['.'], is_repository: false, accepts_new: false },
-  { system_path: '/private/tmp', accepts_new: false },
-] };
-
-function keepLedger(home, ledger, { commit = true } = {}) {
-  const repository = join(home, 'ledger');
-  mkdirSync(repository, { recursive: true });
-  const git = (...args) => execFileSync('git', ['-C', repository, '-c', 'user.name=t', '-c', 'user.email=t@example.test', ...args], { stdio: 'pipe' });
-  if (!existsSync(join(repository, '.git'))) git('init', '-q', '-b', 'main');
-  writeFileSync(join(repository, 'scratch-roots.json'), JSON.stringify(ledger));
-  if (commit) { git('add', '.'); git('commit', '-q', '-m', 'ledger'); }
+  return { home, root };
 }
 
 const write = (file_path) => ({ tool_name: 'Write', tool_input: { file_path } });
@@ -119,43 +96,6 @@ test('the fixtures that refuse: /tmp, home, an orchestra folder, its data, Claud
     assert.equal(record.type, RULES.lists[list].type);
     assert.ok(record.id.startsWith(`${record.type}:`));
   }
-});
-
-test('the scratch ledger is the one list of scratch roots: a write into any root that takes new scratch passes, read at HEAD', async (t) => {
-  const { home, root, other } = world(t);
-  for (const call of [
-    write(join(other, '.git', 'scratch', 'austin-episodes', 'one_topic_check.py')),
-    bash(`mkdir -p ${other}/.git/scratch/blue-shirt/episodes && echo x > ${other}/.git/scratch/blue-shirt/episodes/a.json`),
-    { tool_name: 'Edit', tool_input: { file_path: join(other, '.git', 'scratch', 'austin-episodes', 'one_topic_check.py') } },
-    write(join(root, '.git', 'scratch', 'plan.json')),
-  ]) {
-    const result = await judgeCall({ call, root: other, rules: RULES, home });
-    assert.equal(result.valid, true, JSON.stringify(result));
-    assert.deepEqual(result.warnings, [], JSON.stringify(call));
-    assert.match(result.passed[0].why, /scratch ledger declares/);
-  }
-  const outside = [
-    [write(join(home, 'runs', 'r1', 'scratch', 'edit', 'cut.json')), /home folder/],
-    [write(join(home, 'old-junk', 'day', 'x.json')), /home folder/],
-    [write(join(other, 'src', 'page.tsx')), /home folder/],
-    [write('/tmp/x.json'), /temporary/],
-  ];
-  for (const [call, why] of outside) {
-    const result = await judgeCall({ call, root: other, rules: RULES, home });
-    assert.equal(result.valid, false, JSON.stringify(call));
-    assert.match(result.refused[0].why, why, JSON.stringify(call));
-  }
-  const notScratch = await judgeCall({ call: write(join(root, '.git', 'hooks', 'pre-commit')), root, rules: RULES, home });
-  assert.match(notScratch.warnings[0], /in no scratch root the scratch ledger declares/);
-  // A root written into the ledger on disk and not committed declares nothing.
-  keepLedger(home, { roots: [...LEDGER.roots, { repo: 'runs', paths: ['.'], is_repository: false }] }, { commit: false });
-  const uncommitted = await judgeCall({ call: write(join(home, 'runs', 'r1', 'x.json')), root, rules: RULES, home });
-  assert.equal(uncommitted.valid, false);
-  // A ledger that cannot be read passes nothing as scratch and says why.
-  const unread = await judgeCall({ call: write(join(other, '.git', 'scratch', 'a', 'x.py')), root: other,
-    rules: { ...RULES, scratch_ledger: { repository: '~/ledger', path: 'missing.json' } }, home });
-  assert.equal(unread.valid, false);
-  assert.match(unread.warnings[0], /scratch ledger missing\.json .* could not be read at HEAD/);
 });
 
 test('the refusal names the list and the exact row to keep, and the command line exits 2', (t) => {
@@ -256,37 +196,4 @@ test('a checkout with no origin that the rules name by its folder holds source: 
   assert.match(refused.refused[0].why, /control-plane/);
   const unnamed = await judgeCall({ call: write(join(plane, 'hook.py')), root: plane, rules: RULES, home });
   assert.equal(unnamed.valid, false, 'without source_checkouts the same checkout is the home folder');
-});
-
-test('the declared repository roots, read at HEAD from their one declaration, make a checkout source: no second list of repositories to keep', async (t) => {
-  const { home, root, other } = world(t);
-  const declaration = join(home, 'plane');
-  mkdirSync(join(declaration, 'data'), { recursive: true });
-  const git = (...args) => execFileSync('git', ['-C', declaration, '-c', 'user.name=t', '-c', 'user.email=t@example.test', ...args], { stdio: 'pipe' });
-  git('init', '-q', '-b', 'main');
-  const keep = (rows, { commit = true } = {}) => {
-    writeFileSync(join(declaration, 'data', 'may-do.json'), JSON.stringify({ source_ownership: { declared_repository_roots: rows } }));
-    if (commit) { git('add', '.'); git('commit', '-q', '-m', 'roots'); }
-  };
-  keep([{ path_contains: '/code/other-site/' }, { path_contains: '/' }, { path_contains: '/code/*/' }]);
-  const rules = { ...RULES, declared_roots: { repository: '~/plane', path: 'data/may-do.json', field: 'source_ownership.declared_repository_roots' } };
-  const site = await judgeCall({ call: write(join(other, 'src', 'page.tsx')), root: other, rules, home });
-  assert.equal(site.valid, true, JSON.stringify(site));
-  assert.match(site.passed[0].why, /new source of other-site/);
-  // A row too wide to name one folder declares nothing: an undeclared checkout and the home folder stay refused.
-  const stray = join(home, 'code', 'stray');
-  mkdirSync(stray, { recursive: true });
-  execFileSync('git', ['-C', stray, 'init', '-q', '-b', 'main']);
-  for (const path of [join(stray, 'a.mjs'), join(home, 'random-note.md'), '/tmp/x']) {
-    const result = await judgeCall({ call: write(path), root, rules, home });
-    assert.equal(result.valid, false, path);
-  }
-  // A root added on disk and not committed declares nothing.
-  keep([{ path_contains: '/code/other-site/' }, { path_contains: '/code/stray/' }], { commit: false });
-  assert.equal((await judgeCall({ call: write(join(stray, 'a.mjs')), root, rules, home })).valid, false);
-  // A declaration that cannot be read places nothing and says why.
-  const unread = await judgeCall({ call: write(join(other, 'src', 'page.tsx')), root: other,
-    rules: { ...rules, declared_roots: { ...rules.declared_roots, path: 'data/missing.json' } }, home });
-  assert.equal(unread.valid, false);
-  assert.match(unread.warnings.join('\n'), /declared repository roots data\/missing\.json .* could not be read at HEAD/);
 });
