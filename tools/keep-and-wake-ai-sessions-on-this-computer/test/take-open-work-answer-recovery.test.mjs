@@ -126,8 +126,9 @@ test('original obligations and declared finish refusals take the existing bounde
   assert.equal(refused.state.state, 'open');
 });
 
-test('only a known successful chat exit may deliver a retained unstructured reply after coordinator loss', async t => {
+test('only a known successful chat exit may deliver a retained explicitly requested reply after coordinator loss', async t => {
   const w = world(t);
+  w.state.asks.submit = { type: 'object', required: ['reply'], properties: { reply: { type: 'string' } } };
   const out = join(w.folder, 'original.out');
   writeFileSync(out, 'The actual requested reply.');
   w.records.update(ID, { mode: 'turn', turn_context: { source_id: 'claude-code:new', fresh: true,
