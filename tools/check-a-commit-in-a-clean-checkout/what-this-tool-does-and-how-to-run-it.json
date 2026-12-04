@@ -21,7 +21,7 @@
           "properties": {
             "repo": {
               "type": "string",
-              "description": "The repository's https address, ending in .git, fetched with your own git login."
+              "description": "The repository's https address ending in .git, fetched with your own git login, or an absolute path to an existing local Git repository."
             },
             "commit": {
               "type": "string",

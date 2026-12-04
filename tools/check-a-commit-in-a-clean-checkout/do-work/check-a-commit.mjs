@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { text } from 'node:stream/consumers';
 
 const COMMIT = /^[0-9a-f]{40}$/;
-const REPO = /^https:\/\/[a-z0-9.-]+(?:\/[A-Za-z0-9_.-]+)+\.git$|^(?:\/[A-Za-z0-9_.-]+)+$/;
+const REPO = /^https:\/\/[a-z0-9.-]+(?:\/[A-Za-z0-9_.-]+)+\.git$/;
 const FOLDER = /^(?:\/[^\/\0\n]+)+$/;
 const STEP_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const ENV_NAME = /^[A-Z_][A-Z0-9_]{0,63}$/;
@@ -32,7 +32,7 @@ export class Refused extends Error {}
 /** The input as given, checked: { repo, commit, clone_folder, out_folder, steps }, or a Refused naming the field to fix. */
 export function checkedInput(input) {
   if (!input || typeof input !== 'object') throw new Refused('The input is missing.');
-  if (typeof input.repo !== 'string' || !REPO.test(input.repo) || input.repo.includes('..')) throw new Refused('repo was refused: give the repository\'s https address ending in .git.');
+  if (typeof input.repo !== 'string' || !(REPO.test(input.repo) || FOLDER.test(input.repo)) || input.repo.includes('..')) throw new Refused('repo was refused: give an https repository address ending in .git or an absolute local repository folder.');
   if (typeof input.commit !== 'string' || !COMMIT.test(input.commit)) throw new Refused('commit was refused: give the full 40-character commit id to check.');
   for (const key of ['clone_folder', 'out_folder']) {
     if (typeof input[key] !== 'string' || !FOLDER.test(input[key]) || input[key].split('/').includes('..')) throw new Refused(`${key} was refused: give an absolute folder.`);

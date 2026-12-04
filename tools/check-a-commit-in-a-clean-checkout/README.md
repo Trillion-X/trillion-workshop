@@ -6,6 +6,8 @@ Why: on Nov 29 2026, before each push of the Ethos deploy branch, the candidate 
 
 ## What it does
 
+The repository may be an HTTPS address ending in `.git` or an absolute path to an existing local Git repository. Local paths may contain spaces, including the Mac's private temporary folders. The path is passed to Git as one argument; parent traversal, NUL and newline inputs are refused.
+
 | Part | How |
 |------|-----|
 | Clone | One bare repository in `clone_folder`, made there when the folder is empty (a folder that holds other files is refused). The commit is fetched from `repo` when the clone does not hold it. |
