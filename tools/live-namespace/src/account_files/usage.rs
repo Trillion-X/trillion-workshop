@@ -589,6 +589,16 @@ pub fn stored_level(store: &Store) -> Result<u64, Error> {
     Ok(totals.iter().filter(|row| row.total == total).map(|row| row.sum.max(0) as u64).sum())
 }
 
+/// `stored_level`, or `None` while the database's totals have not been installed (`store::TOTALS_NOT_PREPARED`): a usage flush
+/// and a usage listing go on without the level, and only the totals call itself answers the missing install.
+fn stored_level_if_prepared(store: &Store) -> Result<Option<u64>, Error> {
+    match stored_level(store) {
+        Ok(level) => Ok(Some(level)),
+        Err(Error::Invalid(message, _)) if message == crate::store::TOTALS_NOT_PREPARED => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
 /// Add `counts` to the account's row for `day`, by compare-and-set on the version it read, and set the day's stored
 /// level to what the store holds now.
 pub fn add_to_day(store: &Store, day: &str, at: &str, counts: &Counts) -> Result<Value, Error> {
@@ -617,7 +627,7 @@ fn add_to_day_once(store: &Store, day: &str, at: &str, counts: &Counts,
         let value = json!({
             "kind": USAGE_KIND,
             "day": day,
-            "stored_bytes": stored_level(store)?,
+            "stored_bytes": stored_level_if_prepared(store)?.unwrap_or_else(|| old("stored_bytes")),
             "stored_bytes_written": old("stored_bytes_written").saturating_add(counts.stored_bytes_written),
             "source_bytes_read": old("source_bytes_read").saturating_add(counts.source_bytes_read),
             "work_ms": old("work_ms").saturating_add(counts.work_ms),
@@ -656,7 +666,7 @@ pub fn days(store: &Store, after: Option<&str>, limit: Option<usize>) -> Result<
     let page = store.list_page(USAGE, after.unwrap_or(""), limit)?;
     let next = (page.items.len() == limit).then(|| page.items.last().map(|record| record.id.clone())).flatten();
     let days: Vec<Value> = page.items.into_iter().map(|record| record.value).collect();
-    Ok(json!({ "days": days, "next_after": next, "stored_bytes_now": stored_level(store)? }))
+    Ok(json!({ "days": days, "next_after": next, "stored_bytes_now": stored_level_if_prepared(store)? }))
 }
 
 /// Start the process's one usage flush: every `period`, every counted account's counts go into its own day row. It
@@ -691,6 +701,8 @@ mod tests {
     struct Flaky {
         rows: Store,
         down: Arc<AtomicBool>,
+        /// Answers the totals call with the named missing install, as a Postgres store whose totals were never installed does.
+        unprepared: Arc<AtomicBool>,
     }
     impl Flaky {
         fn gate(&self) -> Result<(), Error> {
@@ -746,6 +758,9 @@ mod tests {
         }
         fn totals(&self) -> Result<Vec<Total>, Error> {
             self.gate()?;
+            if self.unprepared.load(Ordering::SeqCst) {
+                return Err(Error::Invalid(crate::store::TOTALS_NOT_PREPARED, crate::cause!()));
+            }
             self.rows.totals()
         }
         fn count_under(&self, prefix: &str) -> Result<Vec<(String, i64)>, Error> {
@@ -775,6 +790,21 @@ mod tests {
             self.gate()?;
             self.rows.wait_for_order(after, until)
         }
+    }
+
+    /// While the database's totals are not installed the usage flush and listing go on: the day row keeps the level it had, and
+    /// the listing's current level is null; the totals call itself still names the missing install.
+    #[test]
+    fn a_usage_flush_and_listing_go_on_while_the_totals_are_not_installed() {
+        let unprepared = Arc::new(AtomicBool::new(false));
+        let store: Store = Arc::new(Flaky { rows: store(), down: Arc::default(), unprepared: unprepared.clone() });
+        let one = Counts { stored_bytes_written: 5, ..Counts::default() };
+        add_to_day(&store, "2026-12-04", "t1", &one).unwrap();
+        unprepared.store(true, Ordering::SeqCst);
+        let row = add_to_day(&store, "2026-12-04", "t2", &one).unwrap();
+        assert_eq!((row["stored_bytes_written"].as_u64(), row["flushes"].as_u64()), (Some(10), Some(2)));
+        assert!(days(&store, None, None).unwrap()["stored_bytes_now"].is_null());
+        assert!(matches!(store.totals(), Err(Error::Invalid(crate::store::TOTALS_NOT_PREPARED, _))));
     }
 
     #[test]
@@ -817,7 +847,7 @@ mod tests {
     #[test]
     fn a_flush_into_rows_that_refuse_carries_every_count_to_the_next_flush() {
         let down = Arc::new(AtomicBool::new(true));
-        let store: Store = Arc::new(Flaky { rows: store(), down: down.clone() });
+        let store: Store = Arc::new(Flaky { rows: store(), down: down.clone(), unprepared: Arc::default() });
         let meters = Meters::default();
         let folder = std::env::temp_dir().join(format!("usage-no-folder-{}", std::process::id()));
         let tally = meters.tally(&folder, &store, "account");
@@ -878,7 +908,7 @@ mod tests {
     fn a_write_a_death_interrupted_is_written_once_before_or_after_its_row() {
         let (_state, root) = kept_folder();
         let down = Arc::new(AtomicBool::new(false));
-        let store: Store = Arc::new(Flaky { rows: store(), down: down.clone() });
+        let store: Store = Arc::new(Flaky { rows: store(), down: down.clone(), unprepared: Arc::default() });
         let meters = Meters::default();
         let tally = meters.tally(&root, &store, "account-1");
         tally.read(7);

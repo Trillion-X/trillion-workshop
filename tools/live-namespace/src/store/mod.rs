@@ -34,7 +34,7 @@
 //   ends. A commit in this process wakes the waiters at once; on Postgres a commit in any process does too (`NOTIFY`, heard by the
 //   connection `hearing` gives the store). A SQLite file is one run's own, so only its own commits wake it.
 // - A declared total of a table is kept by the database: triggers on each counted table add every add, change and removal to
-//   `ns_totals` in the same transaction (`keep_table_totals`), so `totals` is one read and no program counts a row. A declared total
+//   `ns_totals` in the same transaction (installed once by `prepare_totals`, never at a Postgres program's start), so `totals` is one read and no program counts a row. A declared total
 //   of a scope (the uploads, JSON values of `ns_record`) is kept by this process as a tally of the rows and tombstones changed since
 //   it last looked (`Tally`, `fold_total`).
 //
@@ -449,6 +449,8 @@ pub struct SqlStore {
     place: String,
     signal: Arc<Signal>,
     counted: Arc<Mutex<Vec<Option<Tally>>>>,
+    /// Set once a look at the catalog found the kept totals' triggers (`SqlStore::totals`): they are never taken out by a program.
+    totals_kept: Arc<std::sync::atomic::AtomicBool>,
 }
 
 /// One declared total of a scope (the person's uploads, kept as JSON values of `ns_record`) as this process keeps it: the count and
@@ -457,7 +459,7 @@ pub struct SqlStore {
 /// when the total is first asked for; after that only the rows whose `changed` is past the newest this tally folded in and the
 /// tombstones past the newest it folded in are read. `marks` are what `total_marks` said when the tally was last made current:
 /// the scope's stamp and the newest tombstone's. Equal marks mean no change, and the tally is answered as it is. The totals of a
-/// table are not kept here: the database keeps them (`ns_totals`, `SqlStore::keep_table_totals`).
+/// table are not kept here: the database keeps them (`ns_totals`, `SqlStore::prepare_totals`).
 #[derive(Clone)]
 struct Tally {
     marks: (i64, i64),
@@ -537,8 +539,12 @@ impl Tally {
     }
 }
 
-/// How long the one-time install of the kept totals waits for the lock on the counted tables before it gives up (`keep_table_totals`).
+/// How long the one-time install of the kept totals waits for the lock on the counted tables before it gives up (`prepare_totals`).
 const INSTALL_LOCK_WAIT: Duration = Duration::from_secs(3);
+/// What `SqlStore::totals` answers while the database has not had its totals installed: every other call goes on being served.
+pub const TOTALS_NOT_PREPARED: &str = "totals not prepared: run `live-namespace prepare-totals --login-fd N` once (a deliberate step, never at a program's start)";
+/// What the install answers when it could not finish: it changed nothing (one transaction that rolled back).
+pub const INSTALL_GAVE_UP: &str = "totals install gave up and changed nothing: a lock on a counted table was not got in time, or the database refused; run it again when writers are quiet";
 
 /// The connections of one store.
 enum Links {
@@ -846,7 +852,7 @@ impl SqlStore {
 
     fn prepared(links: Links, dialect: Dialect, place: String) -> Result<Self, Error> {
         let counted = Arc::new(Mutex::new(vec![None; declared().totals.len()]));
-        let store = Self { links: Arc::new(links), dialect, place, signal: Arc::default(), counted };
+        let store = Self { links: Arc::new(links), dialect, place, signal: Arc::default(), counted, totals_kept: Arc::default() };
         store.prepare()?;
         Ok(store)
     }
@@ -961,8 +967,30 @@ impl SqlStore {
                 sql.push_str(&format!("CREATE INDEX IF NOT EXISTS {t}_{minted} ON {t} (\"{minted}\");\n", t = table.table));
             }
         }
-        self.link()?.batch(&sql)?;
-        self.keep_table_totals()
+        // A Postgres database that has every table and index already is asked its catalog and nothing more: CREATE INDEX IF NOT EXISTS
+        // takes a lock on its table (it waits behind a running writer's transaction, and writers wait behind it) even when the index is
+        // there, so no program's start runs it for what exists.
+        let mut link = self.link()?;
+        let complete = self.dialect == Dialect::Postgres && {
+            let mut names: Vec<String> = declared().tables.iter().map(|table| table.table.clone()).collect();
+            names.extend([declared().generic.clone(), "ns_gone".into(), "ns_stamp".into(), "ns_order".into(), "ns_totals".into()]);
+            names.extend(declared().tables.iter().map(|table| table.table.as_str()).chain([declared().generic.as_str(), "ns_gone"]).map(|table| format!("{table}_changed")));
+            names.extend(declared().tables.iter().filter_map(|table| table.minted.as_ref().map(|minted| format!("{}_{minted}", table.table))));
+            let list = names.iter().map(|name| format!("'{name}'")).collect::<Vec<_>>().join(", ");
+            let present = link.query(&format!("SELECT CAST(COUNT(*) AS BIGINT) FROM unnest(ARRAY[{list}]) AS wanted(name) WHERE to_regclass(wanted.name) IS NOT NULL"), &[])?;
+            present.first().and_then(|cells| cells[0].as_int()) == Some(names.len() as i64)
+        };
+        if !complete {
+            link.batch(&sql)?;
+        }
+        drop(link);
+        // A SQLite file has one writer and no other login to hold up: its totals are installed as it opens. A Postgres database
+        // is shared with writers of other programs: no start takes a lock on its tables; its install is `prepare_totals`, run by
+        // a person or a workflow on its own (`live-namespace prepare-totals`), and `totals` names the missing install until then.
+        if self.dialect == Dialect::Sqlite {
+            self.prepare_totals()?;
+        }
+        Ok(())
     }
 
     /// The totals of the declared tables are kept by the database itself, in `ns_totals`, by triggers on each counted table, in the
@@ -970,29 +998,25 @@ impl SqlStore {
     /// from a select, a hand fix). A program that starts reads those rows and counts nothing: until Dec 4 2026 each program that
     /// started read every row of `ns_file`, `ns_name` and `ns_chunk` (about a million), and the first call of one over this Mac's
     /// link to the database computer waited more than the 30 s a call through the rows session is given.
-    /// An ordinary start takes no lock: it asks the catalog (`pg_trigger`, no lock) whether the triggers are there and goes on.
-    /// Only when they are missing does the one-time install run, as a deliberate step: one transaction that holds the counted tables
-    /// against writers while the rows are counted (Postgres `SHARE ROW EXCLUSIVE`; a SQLite file has one writer), and gives up
-    /// after `INSTALL_LOCK_WAIT` rather than keep writers queued behind it; a program that gave up asks the catalog again (another
-    /// program may have installed them meanwhile) and else refuses to start, with the cause. The triggers are there when it ends,
-    /// and the totals are what the rows say. The triggers carry a version in their names (`ns_totals_v1_`), so a change of what they keep is a new version
-    /// beside the old, never a replaced function another login owns.
-    fn keep_table_totals(&self) -> Result<(), Error> {
+    /// No program takes a lock on these tables at its start: a Postgres store asks nothing of the catalog until `totals` is called,
+    /// and `totals` answers `TOTALS_NOT_PREPARED` while the triggers are missing; every other call is served. This install is its
+    /// own command (`live-namespace prepare-totals`), run on a quiet moment: when the triggers are there it answers `false` and
+    /// takes no lock (a catalog read). Otherwise one transaction holds the counted tables against writers while the rows are counted
+    /// (Postgres `SHARE ROW EXCLUSIVE`; a SQLite file has one writer and installs as it opens), and gives up after `INSTALL_LOCK_WAIT`
+    /// rather than keep writers queued behind it: it answers `INSTALL_GAVE_UP` and has changed nothing. It answers `true` when it
+    /// installed; the triggers are then there and the totals are what the rows say. The triggers carry a version in their names
+    /// (`ns_totals_v1_`), so a change of what they keep is a new version beside the old, never a replaced function another login owns.
+    pub fn prepare_totals(&self) -> Result<bool, Error> {
         let counted: Vec<&DeclaredTotal> = declared().totals.iter().filter(|total| total.table.is_some()).collect();
-        let Some(first) = counted.first() else { return Ok(()) };
-        let present = format!("ns_totals_v1_{}_0_ins", first.table.as_deref().unwrap_or_default());
+        if counted.is_empty() {
+            return Ok(false);
+        }
         let installed = |tx: &mut Tx<'_>| -> Result<bool, Error> {
-            let sql = match tx.dialect() {
-                // The trigger of this schema's table (`to_regclass` follows the connection's search path), not one of the same name
-                // on a table of another schema of the database.
-                Dialect::Postgres => "SELECT CAST(COUNT(*) AS BIGINT) FROM pg_trigger WHERE tgname = ? AND tgrelid = to_regclass(?) AND NOT tgisinternal",
-                Dialect::Sqlite => "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = ? AND tbl_name = ?",
-            };
-            let params = [Cell::text(&present), Cell::text(first.table.as_deref().unwrap_or_default())];
+            let (sql, params) = Self::kept_totals_look(tx.dialect());
             Ok(tx.query(sql, &params)?.first().and_then(|cells| cells[0].as_int()).unwrap_or(0) > 0)
         };
         if self.transaction(|tx| installed(tx))? {
-            return Ok(());
+            return Ok(false);
         }
         let installing = self.transaction(|tx| {
             if tx.dialect() == Dialect::Postgres {
@@ -1018,9 +1042,24 @@ impl SqlStore {
             Ok(())
         });
         match installing {
-            Err(_) if self.transaction(|tx| installed(tx))? => Ok(()),
-            other => other,
+            Ok(()) => Ok(true),
+            // Another program may have installed them meanwhile: then there is nothing left to do.
+            Err(_) if self.transaction(|tx| installed(tx))? => Ok(false),
+            Err(error) => Err(Error::Invalid(INSTALL_GAVE_UP, error.cause())),
         }
+    }
+
+    /// The catalog question that says whether the kept totals' triggers are there: its text and parameters. It takes no lock.
+    fn kept_totals_look(dialect: Dialect) -> (&'static str, [Cell; 2]) {
+        let first = declared().totals.iter().find_map(|total| total.table.as_deref()).unwrap_or_default();
+        let present = Cell::text(&format!("ns_totals_v1_{first}_0_ins"));
+        let sql = match dialect {
+            // The trigger of this schema's table (`to_regclass` follows the connection's search path), not one of the same name
+            // on a table of another schema of the database.
+            Dialect::Postgres => "SELECT CAST(COUNT(*) AS BIGINT) FROM pg_trigger WHERE tgname = ? AND tgrelid = to_regclass(?) AND NOT tgisinternal",
+            Dialect::Sqlite => "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = ? AND tbl_name = ?",
+        };
+        (sql, [present, Cell::text(first)])
     }
 
     /// The statements that make the database keep the totals of `counted` (each declared with a table): its triggers and, last, the
@@ -1594,6 +1633,13 @@ impl Rows for SqlStore {
     /// tombstones changed since (`fold_total`).
     fn totals(&self) -> Result<Vec<Total>, Error> {
         let mut link = self.link()?;
+        if !self.totals_kept.load(std::sync::atomic::Ordering::Relaxed) {
+            let (sql, params) = Self::kept_totals_look(self.dialect);
+            if link.query(sql, &params)?.first().and_then(|cells| cells[0].as_int()).unwrap_or(0) == 0 {
+                return Err(Error::Invalid(TOTALS_NOT_PREPARED, crate::cause!()));
+            }
+            self.totals_kept.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
         let kept = link.query("SELECT total, grp, n, bytes FROM ns_totals WHERE n > 0 ORDER BY total, grp", &[])?;
         let (gone, marks) = Self::total_marks(&mut link)?;
         let mut counted = self.counted.lock().map_err(unavailable)?;
@@ -1784,7 +1830,10 @@ mod tests {
         let schema = format!("t{}_{}", std::process::id(), NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
         Link::postgres(&connection).unwrap().batch(&format!("CREATE SCHEMA {schema}")).unwrap();
         let joiner = if connection.contains('?') { '&' } else { '?' };
-        SqlStore::postgres(&format!("{connection}{joiner}options=-c%20search_path%3D{schema}")).unwrap()
+        let store = SqlStore::postgres(&format!("{connection}{joiner}options=-c%20search_path%3D{schema}")).unwrap();
+        // A program installs no totals at its start (`prepare_totals`): the tests that read them install them first, as a person does.
+        store.prepare_totals().unwrap();
+        store
     }
 
     fn put(store: &SqlStore, scope: &str, id: &str, expected: i64, key: &str, value: Value) -> Result<Change, Error> {
@@ -2151,7 +2200,12 @@ mod tests {
             Link::postgres(&connection).unwrap().batch(&format!("CREATE SCHEMA {schema}")).unwrap();
             let joiner = if connection.contains('?') { '&' } else { '?' };
             let address = format!("{connection}{joiner}options=-c%20search_path%3D{schema}");
-            return (Box::new(move || SqlStore::postgres(&address).unwrap()), None);
+            // A Postgres program installs nothing at its start; the test's restarted process finds the install already made, as one does.
+            return (Box::new(move || {
+                let store = SqlStore::postgres(&address).unwrap();
+                store.prepare_totals().unwrap();
+                store
+            }), None);
         }
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("names.sqlite");
@@ -2272,9 +2326,13 @@ mod tests {
             // Rows written while there were no triggers.
             link.execute(&format!("INSERT INTO {first} (scope, id, version, \"kind\", \"origin\", \"byte_length\", changed) VALUES ('@namespace/files', 'raw:1', 1, 'namespace-file', 'b2', 1000, 0)"), &[]).unwrap();
         }
-        assert_eq!(kept(&store).iter().find(|row| row.0 == "namespace-file/origin").map(|row| row.2), None, "no triggers, no totals");
+        if store.dialect == Dialect::Postgres {
+            assert!(matches!(store.totals(), Err(Error::Invalid(TOTALS_NOT_PREPARED, _))), "no triggers: totals name the missing install");
+        }
+        // The install is its own step: a SQLite file does it as it opens, a Postgres database when it is run.
         let again = open();
-        same_totals(&again, "counted once when the program opened the database");
+        again.prepare_totals().unwrap();
+        same_totals(&again, "counted once when the install ran");
         // A copy that inserts from a select, and a statement of many rows, with no change order of their own.
         again.link().unwrap().execute(&format!("INSERT INTO {first} (scope, id, version, \"kind\", \"origin\", \"byte_length\", changed) SELECT scope, 'copy:' || id, version, \"kind\", \"origin\", \"byte_length\", 0 FROM {first} WHERE id LIKE '1f:%'"), &[]).unwrap();
         same_totals(&again, "after a copy that inserts from a select");
@@ -2317,6 +2375,67 @@ mod tests {
         let again = open();
         let still = put(&again, "@namespace/chunks", "bad2", 0, "c", chunk(7, "b2"));
         assert!(still.is_err(), "the open did not install over the installed triggers");
+    }
+
+    /// A schema of its own on the test Postgres, and its address; None when no Postgres is given to the tests.
+    fn own_schema() -> Option<String> {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let connection = std::env::var("NAMESPACE_POSTGRES_TEST_CONNECTION").ok()?;
+        let schema = format!("u{}_{}", std::process::id(), NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+        Link::postgres(&connection).unwrap().batch(&format!("CREATE SCHEMA {schema}")).unwrap();
+        let joiner = if connection.contains('?') { '&' } else { '?' };
+        Some(format!("{connection}{joiner}options=-c%20search_path%3D{schema}"))
+    }
+
+    fn triggers_in_catalog(store: &SqlStore) -> i64 {
+        let (sql, params) = SqlStore::kept_totals_look(store.dialect);
+        store.link().unwrap().query(sql, &params).unwrap()[0][0].as_int().unwrap()
+    }
+
+    /// A Postgres program that finds the totals not installed starts and serves every call; only `totals` answers, naming what to
+    /// run, and installs nothing itself. The install command then makes the totals equal a recount, and run again changes nothing.
+    #[test]
+    fn a_program_starts_and_serves_with_the_totals_not_installed_and_only_totals_names_it() {
+        let Some(address) = own_schema() else { return };
+        let store = SqlStore::postgres(&address).unwrap();
+        assert_eq!(triggers_in_catalog(&store), 0, "a start installs nothing");
+        put(&store, "@namespace/chunks", "a", 0, "a", chunk(5, "b2")).unwrap();
+        put(&store, "@namespace/files", "1f:1", 0, "b", json!({"kind": "namespace-file", "origin": "b2", "byte_length": 3})).unwrap();
+        assert!(store.get("@namespace/chunks", "a").unwrap().record.is_some(), "every other call is served");
+        match store.totals() {
+            Err(Error::Invalid(message, _)) => assert_eq!(message, TOTALS_NOT_PREPARED),
+            other => panic!("totals must name the missing install, got {other:?}"),
+        }
+        assert!(TOTALS_NOT_PREPARED.contains("prepare-totals"));
+        assert!(store.prepare_totals().unwrap(), "the install ran");
+        same_totals(&store, "after the install, counting rows written before it");
+        put(&store, "@namespace/chunks", "b", 0, "c", chunk(9, "b2")).unwrap();
+        same_totals(&store, "after a write that follows the install");
+        assert!(!store.prepare_totals().unwrap(), "run again it finds the triggers and changes nothing");
+        assert_eq!(kept(&SqlStore::postgres(&address).unwrap()), recounted(&store), "another program reads the same kept totals");
+    }
+
+    /// No program's start waits for a lock a writer's transaction holds (the check of what exists is a catalog read), and the install
+    /// gives up in a few seconds with its named reason, changing nothing, while a writer's transaction holds the counted table.
+    #[test]
+    fn a_start_takes_no_lock_and_an_install_gives_up_with_a_named_reason_changing_nothing() {
+        let Some(address) = own_schema() else { return };
+        let store = SqlStore::postgres(&address).unwrap();
+        put(&store, "@namespace/chunks", "a", 0, "a", chunk(5, "b2")).unwrap();
+        let mut writer = Link::postgres(&address).unwrap();
+        writer.begin().unwrap();
+        writer.execute("LOCK TABLE ns_chunk IN ROW EXCLUSIVE MODE", &[]).unwrap();
+        let began = Instant::now();
+        let second = SqlStore::postgres(&address).unwrap();
+        assert!(began.elapsed() < Duration::from_secs(2), "a start waited {:?} behind a writer's lock", began.elapsed());
+        let began = Instant::now();
+        let refused = second.prepare_totals().unwrap_err();
+        assert!(matches!(refused, Error::Invalid(INSTALL_GAVE_UP, _)), "named reason, got {refused}");
+        assert!(began.elapsed() < INSTALL_LOCK_WAIT + Duration::from_secs(4), "gave up after {:?}", began.elapsed());
+        writer.rollback();
+        assert_eq!(triggers_in_catalog(&second), 0, "the give-up changed nothing");
+        assert!(second.prepare_totals().unwrap(), "when the writer is done the install goes through");
+        same_totals(&second, "after the install that followed the give-up");
     }
 
     /// Not run with the others (`cargo test --lib -- --ignored measure_the_install`, `NAMESPACE_POSTGRES_TEST_CONNECTION` set): the

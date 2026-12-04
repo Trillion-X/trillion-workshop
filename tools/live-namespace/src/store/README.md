@@ -54,8 +54,9 @@ implementation, over SQLite (a file of the person's own) or Postgres (the person
 - A change that would leave the row as it is writes nothing.
 - Ids are compared as bytes in both databases (`COLLATE "C"` in Postgres), so a walk by cursor is the same everywhere.
 - Word search is asked of the database when it is called. The totals of a table (files by store, names, chunks, with their bytes) are
-  kept by the database: triggers on each counted table (`ns_totals_v1_*`, made once per database by `keep_table_totals`, which holds the
-  tables against writers while it counts what is there) add every add, change and removal to the `ns_totals` rows in the same
+  kept by the database: triggers on each counted table (`ns_totals_v1_*`, made once per database by `prepare_totals` (`live-namespace prepare-totals`, its own command and never a program's start: it
+  holds the tables against writers for at most 3 s while it counts what is there, and gives up changing nothing); until then `totals`
+  answers "totals not prepared" and every other call is served) add every add, change and removal to the `ns_totals` rows in the same
   transaction, whoever makes it, so `totals` reads a few rows and no program counts one (Dec 4 2026: each program that started read
   about a million rows, and the first call of one over the Mac's link waited more than the 30 s a call is given). The total of the
   uploads, a scope of JSON values, is kept by the process as a tally of the rows and tombstones changed since it last looked, found by
