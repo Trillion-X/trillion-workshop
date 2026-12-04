@@ -678,7 +678,7 @@ function projectCommit(dir: string, tip: string, scratch: string, recordAt: stri
       if (change.bytes === null) { git(dir, ['update-index', '--force-remove', '--', full], { env }); continue; }
       put(full, change.bytes, change.executable);
     }
-    const { projected_files: _previous, ...previous } = one.line;
+    const { projected_files: _previous, source_files_blake3: _sourcePin, ...previous } = one.line;
     const { repo, path, commit } = one.upstream!;
     lines[one.name] = { ...previous, copied_at_commit: commit, copied_at_files_blake3: one.fetched!.files_blake3,
       files: one.fetched!.digests, needs_tools: one.reached!, ...(isReachableAddress(repo) ? { source: { repo, path } } : {}),

@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { add } from '../do-work/add.ts';
 import { FetchedCommit } from '../read-data/fetch-folder.ts';
 import { foldersReached, projectCopy, testReach } from '../read-data/project-files.ts';
-import { emptyProject, makeRepo, rootAt, scratch, standInTool } from './fixtures.ts';
+import { identityOfDigests } from '../../content-identity/read-data/manifest.mjs';
+import { emptyProject, makeRepo, makeRegistry, pinOf, rootAt, scratch, standInTool } from './fixtures.ts';
 
 /** A relative request as a file's text spells it: built here, so no relative request is spelled out beside from, import() or require() in this test. */
 const q = (specifier: string): string => `'${specifier}'`;
@@ -78,6 +79,35 @@ test('a tool only a test imports is no need: the record names only what runtime 
   assert.deepEqual(record.tools.greet.needs_tools, ['helper']);
   assert.equal(record.tools.other, undefined);
   assert.deepEqual(Object.keys(record.tools.greet.files).filter(path => path.startsWith('test/')), []);
+});
+
+test('leaving out an unreachable test keeps a trustworthy copy manifest and an independently verifiable source pin', async () => {
+  const { repo, commit } = makeRepo({
+    ...standInTool('greet', {}, ['helper']),
+    ...standInTool('helper'),
+    'tools/greet/test/outside.test.mjs': `import ${q('../../../test-helpers/not-part-of-the-tool.mjs')};\n`,
+    'tools/helper/test/outside.test.mjs': `import ${q('../../../test-helpers/not-part-of-the-tool.mjs')};\n`,
+  });
+  const registry = makeRegistry(repo, commit, ['greet', 'helper']);
+  const project = emptyProject();
+  const output = await add({ project, tool: 'greet', from: registry, prepare: false });
+  assert.deepEqual(output.refused, []);
+  assert.equal(output.tests_left_out.length, 2);
+  const file = join(project, 'where-each-tool-comes-from.json');
+  const before = readFileSync(file, 'utf8');
+  const record = JSON.parse(before);
+  for (const name of ['greet', 'helper']) {
+    const line = record.tools[name];
+    assert.equal(line.copied_at_files_blake3, identityOfDigests(line.files), `${name}: sync can trust the baseline it was given`);
+    assert.equal(line.source_files_blake3, pinOf(repo, commit, `tools/${name}`), `${name}: the fetched source still matches its registry pin`);
+    assert.equal(output.added.find(one => one.tool === name)!.files_blake3, line.copied_at_files_blake3);
+  }
+  assert.equal(record.tools.greet.closure_blake3, identityOfDigests(['greet', 'helper'].map(name => [name, record.tools[name].copied_at_files_blake3])));
+  const again = await add({ project, tool: 'greet', from: registry, prepare: false });
+  assert.deepEqual(again.refused, []);
+  assert.deepEqual(again.added, []);
+  assert.deepEqual(again.already.sort(), ['greet', 'helper']);
+  assert.equal(readFileSync(file, 'utf8'), before, 'a repeated add does not rewrite the source identity into the copy identity');
 });
 
 test('a test that imports a test left out is left out too, and a test that reads another tool\'s data is left out naming it', async () => {

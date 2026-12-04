@@ -36,6 +36,7 @@ A record line (keyed by the folder's name):
 | `synced` | `true` for a copy whose source changes a sync offers; `false` is a deliberate fork |
 | `copied_at_commit` | the source commit the files came from |
 | `copied_at_files_blake3` | the manifest identity of the files (`tools/content-identity/read-data/manifest.mjs`): BLAKE3 of the JSON text of `{path: BLAKE3 hex}`, keys in byte order, bare 64 hex |
+| `source_files_blake3` | the fetched source pin when tests outside the runtime closure were omitted; `files` and `copied_at_files_blake3` still identify exactly the retained baseline |
 | `needs_tools` | the folders this folder's files import (its needs, read by the rewrite's parser), each found at its own line's `at` |
 | `closure_blake3` | the manifest identity of `{folder: copied_at_files_blake3}` over this folder and every folder it reaches through `needs_tools` |
 | `files` | path (relative to the folder) to BLAKE3 hex, for every file that came from the pointer |
@@ -76,6 +77,9 @@ A record line (keyed by the folder's name):
    this add: a request that leaves the tools folder, names a tool or loose file outside the closure, or names a file a copy
    does not hold leaves the test out, and so does a request of another test that was left out. The answer's `tests_left_out`
    lists each one with that import as the file writes it. A pointer's `paths` still narrows the files first.
+   After that selection, the retained files and every closure get their own manifest identity. When it differs,
+   `source_files_blake3` keeps the fetched pin so a repeated add can verify the same registry pointer without
+   mistaking an intentionally omitted test for a different source version.
 4. Every copied code file (.ts, .tsx, .mjs, .js and the other JavaScript and TypeScript kinds) is written as it belongs in
    the project, by one rule (`read-data/project-files.ts` `projectModule`, which tool:offer-changes-between-a-copied-tool-and-its-source imports):
    a relative request that leaves the file's own tool for another tool (static import, export from, dynamic `import()`,
@@ -124,6 +128,9 @@ The card is `what-this-tool-does-and-how-to-run-it.json` and nothing else; its t
 - Nothing is overwritten: the same pointer is `already`; an edited copy is refused with a unified diff
   (`edited-copy`); another version from the same source is refused (`other-version-present`: that is a sync);
   another source's folder of the same name is refused (`name-clash`) unless `as` names the new folder.
+  A dependency of a newly added tool can reuse an older pinned copy from the same source location when its entire
+  non-test file set is byte-for-byte identical to the fetched version, its baseline is valid and the copy is unedited.
+  That copy and its source pin remain unchanged. A differing runtime file still requires a sync.
 - Writes stay inside the project, at each line's `at` and in the record's folder; the project must be inside the granted
   folder; names and places never climb, are never absolute and never pass through a link (`bad-place`).
 - The record holds no path of the computer that wrote it: it travels in the project's git, so registries and repos are

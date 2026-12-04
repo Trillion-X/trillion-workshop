@@ -105,10 +105,13 @@ export type ImportNames = { settings: string | null; renamed: string[]; left: st
 type Wanted = { folder: string; from: Exclude<FromWhere, 'made-here'>; repo: string; path: string; commit: string;
   files_blake3: Hex64 | null; paths?: string[] };
 type Member = { folder: string; at: string; from: Exclude<FromWhere, 'made-here'>; source: { repo: string; path: string }; commit: string; files_blake3: Hex64; needs: string[];
+  source_files_blake3?: Hex64;
   fetched: Fetched | null; prepare: string[] | null };
 
 const COMMIT = /^[0-9a-f]{40}$/;
 const sameFrom = (a: FromWhere | undefined, b: FromWhere): boolean => a !== undefined && canonicalJson(a) === canonicalJson(b);
+const sameDirectSource = (a: FromWhere | undefined, b: FromWhere): boolean =>
+  typeof a === 'object' && 'repo' in a && typeof b === 'object' && 'repo' in b && a.repo === b.repo && a.path === b.path;
 
 /** True when every file the record line names is on disk with the digest it names. */
 function unedited(folder: string, line: ToolRecord): boolean {
@@ -295,14 +298,29 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
       const at = line ? line.at : posix.join(into || '.', wanted.folder);
       const here = join(project, at);
       let needs: string[] = [];
-      if (line && sameFrom(line.from, wanted.from)) {
+      if (line && (sameFrom(line.from, wanted.from) || (wanted !== root && sameDirectSource(line.from, wanted.from)))) {
         // A sync stages missing dependencies in its private checkout before it merges the existing copy.
         // These dependencies keep their receipts and bytes. The requested import targets are checked below.
         const held = reuseHeldDependencies && wanted !== root && line.synced &&
           Boolean(line.files && line.copied_at_commit && COMMIT.test(line.copied_at_commit) &&
             identityOfDigests(line.files) === line.copied_at_files_blake3);
-        const same = held || (wanted.files_blake3 === null ? line.copied_at_commit === wanted.commit : line.copied_at_files_blake3 === wanted.files_blake3);
+        let same = held || (wanted.files_blake3 === null ? line.copied_at_commit === wanted.commit : (line.source_files_blake3 ?? line.copied_at_files_blake3) === wanted.files_blake3);
         const clean = held || unedited(here, line);
+        // Adding a new tool does not upgrade a dependency the project already maintains. A later source commit may
+        // still hold exactly the same runtime files. Reuse that clean copy only after checking its whole non-test file
+        // set against the fetched source, its source location and its trustworthy baseline; otherwise it needs a sync.
+        if (!same && clean && wanted !== root && line.synced && line.files && line.copied_at_files_blake3
+          && identityOfDigests(line.files) === line.copied_at_files_blake3
+          && line.source?.repo === source.repo && line.source?.path === source.path) {
+          let fetched: Fetched;
+          try { fetched = fetchFolder(wanted); } catch (error) { refused.push(fetchRefusal(wanted.folder, error)); continue; }
+          if (wanted.files_blake3 !== null && fetched.files_blake3 !== wanted.files_blake3) {
+            refused.push({ tool: wanted.folder, why: 'identity-mismatch', said: `The files at ${wanted.commit} have identity ${fetched.files_blake3}, not the pointer's ${wanted.files_blake3}.` });
+            continue;
+          }
+          const runtime = (files: Record<string, string>) => Object.fromEntries(Object.entries(files).filter(([path]) => !isTestFile(path)));
+          same = canonicalJson(runtime(line.files)) === canonicalJson(runtime(fetched.digests));
+        }
         if (same && clean) {
           already.push(wanted.folder);
           members.set(wanted.folder, { folder: wanted.folder, at, from: wanted.from, source, commit: line.copied_at_commit!, files_blake3: line.copied_at_files_blake3!,
@@ -405,7 +423,12 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
     for (const member of fresh) {
       const kept = holds.get(`${member.source.repo}\n${member.source.path}`)!;
       const files = member.fetched!.files.filter(([path]) => kept.has(path));
-      member.fetched = { files, digests: Object.fromEntries(Object.entries(member.fetched!.digests).filter(([path]) => kept.has(path))), files_blake3: member.fetched!.files_blake3 };
+      const digests = Object.fromEntries(Object.entries(member.fetched!.digests).filter(([path]) => kept.has(path)));
+      // The baseline names exactly the files retained. Keep a differing fetched pin separately so a repeated registry
+      // add can still verify its source without mistaking omitted tests for a changed version.
+      member.source_files_blake3 = member.files_blake3;
+      member.files_blake3 = identityOfDigests(digests);
+      member.fetched = { files, digests, files_blake3: member.files_blake3 };
     }
     testsLeftOut.sort((a, b) => a.tool.localeCompare(b.tool) || a.file.localeCompare(b.file));
     for (const member of fresh) {
@@ -428,6 +451,7 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
       }
       writeFolder(join(staging, 'tools', member.folder), copy.files);
       lines[member.folder] = { at: member.at, from: member.from, synced: true, copied_at_commit: member.commit, copied_at_files_blake3: member.files_blake3,
+        ...(member.source_files_blake3 !== member.files_blake3 ? { source_files_blake3: member.source_files_blake3 } : {}),
         closure_blake3: closureOf(member.folder), needs_tools: member.needs, files: member.fetched!.digests,
         ...(isReachableAddress(member.source.repo) ? { source: member.source } : {}),
         executable_files: copy.files.filter(([, , executable]) => executable).map(([path]) => path).sort(),
