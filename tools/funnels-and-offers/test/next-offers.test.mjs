@@ -20,8 +20,8 @@ const ask = (extra = {}) => nextOffersFor({ offers, held_offers: heldMonthly, mo
 
 test('monthly to lifetime upsell inside the same offer, then the cross-sell, in leads_to order', () => {
   assert.deepEqual(ask(), [
-    { from_offer_id: 'offer:club', offer_id: 'offer:club', price_option_id: 'price:lifetime', relation: 'upsell' },
-    { from_offer_id: 'offer:club', offer_id: 'offer:book', price_option_id: null, relation: 'cross-sell' },
+    { from_offer_id: 'offer:club', offer_id: 'offer:club', price_option_id: 'price:lifetime', relation: 'upsell', in_cart: null },
+    { from_offer_id: 'offer:club', offer_id: 'offer:book', price_option_id: null, relation: 'cross-sell', in_cart: null },
   ]);
 });
 
@@ -91,4 +91,13 @@ test('empty or malformed leads_to, unknown targets and bad input are ignored', (
   assert.deepEqual(nextOffersFor({ offers: messy, held_offers: held, moment: 'holding' }), []);
   for (const input of [undefined, {}, { offers: null, moment: 'holding' }, { offers, held_offers: 'x', moment: 'holding' }, { offers, held_offers: [null, {}, 4], moment: 'holding' }]) assert.deepEqual(nextOffersFor(input), []);
   assert.equal(readLeadsTo({ offer_id: 'offer:b', shown_when: ['holding'] }).relation, null);
+});
+
+test('in_cart is carried as written when it is swap or add, else null', () => {
+  const marked = offers.map(row => (row.id === 'offer:club' ? { ...row, leads_to: [
+    { ...row.leads_to[0], in_cart: 'swap' }, { ...row.leads_to[1], in_cart: 'add' }, { ...row.leads_to[2], in_cart: 'replace' },
+  ] } : row));
+  assert.deepEqual(nextOffersFor({ offers: marked, held_offers: heldMonthly, moment: 'holding' }).map(link => link.in_cart), ['swap', 'add']);
+  assert.equal(nextOffersFor({ offers: marked, held_offers: heldMonthly, moment: 'declined' })[0].in_cart, null);
+  assert.equal(readLeadsTo({ offer_id: 'offer:b', shown_when: ['in-cart'], in_cart: ' add ' }).in_cart, 'add');
 });

@@ -328,11 +328,21 @@ function scheduleAfterFirstInvoiceDiscount(price: CommercialPriceOption, fullAmo
   return { ...schedule, charges: [{ ...first, amountCents: first.amountCents - discountCents }, ...later] };
 }
 
-export function buildCheckoutMaterialQuote(
+/** The request a price is worked out from: everything a checkout request names except its attempt. */
+export type PriceRequest = Omit<CheckoutMaterialRequest, 'checkoutAttemptId' | 'checkoutStartedAt'>;
+
+/** A quote without the attempt it was made for: what a page that shows a price before any attempt starts (a cart) reads. */
+export type OptionQuote = Omit<CheckoutQuote, 'checkoutAttemptId' | 'checkoutStartedAt'>;
+
+/**
+ * What one offer's price option takes and when, from the request alone. The one place a price is worked out: the checkout
+ * quote below is this plus its attempt, and a cart prices each of its items here.
+ */
+export function quoteAnOption(
   offers: readonly CheckoutOffer[],
-  input: CheckoutMaterialRequest,
+  input: PriceRequest,
   adjustments: readonly CheckoutCodeAdjustment[] = [],
-): CheckoutQuote {
+): OptionQuote {
   const offer = selectedOffer(offers, normalizedText(input.offerId));
   const price = selectedPrice(offer, normalizedText(input.priceOptionId));
   const mode = paymentMode(price);
@@ -400,9 +410,7 @@ export function buildCheckoutMaterialQuote(
     cadence: mode === 'one_time' ? 'one_time' : priceCadence(price),
     canonicalPlanId: offer.id,
     ...(dimensionEvaluation ? { chargeDimensions: dimensionEvaluation.breakdown } : {}),
-    checkoutAttemptId: normalizeCheckoutAttemptId(input.checkoutAttemptId),
     checkoutCode,
-    checkoutStartedAt: normalizeCheckoutStartedAt(input.checkoutStartedAt),
     currency: priceCurrency(price),
     ...(price.installment_count == null ? {} : { installmentCount: price.installment_count }),
     offerId: offer.id,
@@ -416,6 +424,19 @@ export function buildCheckoutMaterialQuote(
     trialDays,
     unitCount,
     validatedAmountCents: amountDueBeforeTrial,
+  };
+}
+
+export function buildCheckoutMaterialQuote(
+  offers: readonly CheckoutOffer[],
+  input: CheckoutMaterialRequest,
+  adjustments: readonly CheckoutCodeAdjustment[] = [],
+): CheckoutQuote {
+  const priced = quoteAnOption(offers, input, adjustments);
+  return {
+    ...priced,
+    checkoutAttemptId: normalizeCheckoutAttemptId(input.checkoutAttemptId),
+    checkoutStartedAt: normalizeCheckoutStartedAt(input.checkoutStartedAt),
   };
 }
 

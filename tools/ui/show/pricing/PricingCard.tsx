@@ -43,6 +43,7 @@ import { Input } from '../coss/ui/input.tsx';
 import { Container } from '../container/index.ts';
 import { Form } from '../form/Form.tsx';
 import { SegmentedControl } from '../segmented-control/SegmentedControl.tsx';
+import { stampAttempt, withAttemptFields, type PricingAttempt } from './attempt.ts';
 import { ShowcaseStrip, Text } from '../marketing-page/MarketingPagePrimitives.tsx';
 import { CARD_BADGE, CARD_CADENCE, CARD_CADENCE_COMPACT, CARD_FEATURE, CARD_FEATURE_COMPACT, CARD_FIELD_BOX, CARD_FIELD_TEXT, CARD_HEAD, CARD_LINE, CARD_NAME, CARD_NAME_COMPACT, CARD_NOTE, CARD_NOTE_COMPACT, CARD_PRICE, CARD_PRICE_COMPACT, CARD_SAVING, cardSurface, centsOf } from './card-type.ts';
 
@@ -89,9 +90,8 @@ export type PricingPlan = {
 /** The prices a buyer chooses between, the first chosen at the start; `label` names the choice for a screen reader. */
 export type PricingPlans = { label: string; options: readonly PricingPlan[] };
 
-/** A post that names one checkout attempt: the form carries an id and the time the buyer pressed Checkout, made when it is
- *  submitted (a new pair for every press), in these fields, and, when `origin_field` is named, this page's origin. */
-export type PricingAttempt = { id_field: string; started_field: string; /** The field that carries this page's origin (location.origin) when the receiving page asks for where to send the buyer back. */ origin_field?: string };
+/** A post that names one checkout attempt, made when it is submitted (attempt.ts, shared with the cart). */
+export type { PricingAttempt };
 
 export type PricingCardProps = {
   /** The card draws its own surface (see CARD_FRAME) instead of sitting on the page's card. */
@@ -163,18 +163,7 @@ export function View(props: PricingCardProps) {
   const cta = { ...ctaGiven, label: ctaGiven.label.replace('{price}', picked?.label ?? given ?? '') };
   const blocked = typed !== null && picked === null;
   const chosen = more && picked ? { ...fields, [more.field]: String(picked.cents) } : fields;
-  const hiddenFields = attempt ? { ...chosen, [attempt.id_field]: '', [attempt.started_field]: '', ...(attempt.origin_field ? { [attempt.origin_field]: '' } : {}) } : chosen;
-  // The attempt is made as the form is submitted, so every press is its own: an id of letters, digits and dashes, and the time.
-  const stamp = (event: React.FormEvent<HTMLFormElement>) => {
-    if (!attempt) return;
-    const form = event.currentTarget.elements;
-    const id = form.namedItem(attempt.id_field) as HTMLInputElement | null;
-    const started = form.namedItem(attempt.started_field) as HTMLInputElement | null;
-    if (id) id.value = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `attempt-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    if (started) started.value = new Date().toISOString();
-    const origin = attempt.origin_field ? (form.namedItem(attempt.origin_field) as HTMLInputElement | null) : null;
-    if (origin) origin.value = window.location.origin;
-  };
+  const hiddenFields = withAttemptFields(chosen, attempt);
   const body = (
     <>
       <Text as="div" className={CARD_HEAD}>
@@ -244,7 +233,7 @@ export function View(props: PricingCardProps) {
   return (
     <Text as="article" className="grid content-start gap-4" style={cardSurface({ framed, compact, highlighted: highlight !== undefined })} data-offer-card={id} data-highlighted={highlight ? '' : undefined}>
       {highlight ? <Text as="span" style={CARD_BADGE} data-pricing-badge>{highlight.badge}</Text> : null}
-      {posts ? <Form method="post" action={action} hiddenFields={hiddenFields} onSubmit={attempt ? stamp : undefined} className="grid gap-4">{body}</Form> : body}
+      {posts ? <Form method="post" action={action} hiddenFields={hiddenFields} onSubmit={attempt ? event => stampAttempt(attempt, event) : undefined} className="grid gap-4">{body}</Form> : body}
     </Text>
   );
 }

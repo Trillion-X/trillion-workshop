@@ -1,4 +1,5 @@
-// A provider receipt identifies the one-time items paid for by its single payment.
+// A provider receipt names every item one payment paid for: the items of a cart (one-time, or repeating on one interval with
+// one-time items on its first invoice), written into the checkout's metadata and read back from the paid events.
 export const ORDER_LINES_KEY = 'order_lines';
 const MAX_LINES = 8;
 const MAX_METADATA_LENGTH = 500;
@@ -29,12 +30,8 @@ export function readOrderLines(value) {
   return orderItemsOf(tuple.map(([offer_id, price_option_id]) => ({ offer_id, price_option_id })));
 }
 
-export function settledOrderOf(session) {
-  const metadata = session?.metadata;
-  if (!metadata || !Object.hasOwn(metadata, ORDER_LINES_KEY)) return undefined;
-  if (session.mode !== 'payment' || session.payment_status !== 'paid' || !/^pi_[A-Za-z0-9_]+$/.test(session.payment_intent ?? '')) return null;
-  const expected = Number(metadata.validated_amount_cents);
-  if (!Number.isSafeInteger(expected) || expected <= 0 || expected !== session.amount_total || metadata.order_currency !== session.currency) return null;
+/** The lines a receipt's metadata names, when its first line is the offer and price the metadata names; null otherwise. */
+function linesOfReceipt(metadata) {
   try {
     const lines = readOrderLines(metadata[ORDER_LINES_KEY]);
     if (lines[0].offer_id !== metadata.offer_id || lines[0].price_option_id !== metadata.price_option_id) return null;
@@ -42,4 +39,39 @@ export function settledOrderOf(session) {
   } catch {
     return null;
   }
+}
+
+/** The exact total a receipt's metadata says was checked before it was sent, or null when it names none. */
+function checkedTotalOf(metadata) {
+  const expected = Number(metadata.validated_amount_cents);
+  return Number.isSafeInteger(expected) && expected > 0 ? expected : null;
+}
+
+/**
+ * The lines a completed checkout paid for: undefined when it names no order, null when it names one it did not pay exactly.
+ * A one-time order is paid by its PaymentIntent; an order that repeats is paid by the subscription its checkout made (the
+ * first invoice's PaymentIntent names that payment's row, see map-webhook-event.mjs).
+ */
+export function settledOrderOf(session) {
+  const metadata = session?.metadata;
+  if (!metadata || !Object.hasOwn(metadata, ORDER_LINES_KEY)) return undefined;
+  const paidBy = session.mode === 'payment' ? /^pi_[A-Za-z0-9_]+$/.test(session.payment_intent ?? '')
+    : session.mode === 'subscription' && /^sub_[A-Za-z0-9_]+$/.test(session.subscription ?? '');
+  if (!paidBy || session.payment_status !== 'paid') return null;
+  const expected = checkedTotalOf(metadata);
+  if (expected === null || expected !== session.amount_total || metadata.order_currency !== session.currency) return null;
+  return linesOfReceipt(metadata);
+}
+
+/**
+ * The lines a paid invoice of an order that repeats names, from the metadata its subscription carries (the checkout copies
+ * its own there): undefined when it names no order, null when the receipt is not its own. The first invoice is the order's
+ * payment, so it must be the exact checked total; a later invoice repeats only the repeating lines and names the same order.
+ */
+export function invoicedOrderOf(invoice) {
+  const metadata = invoice?.parent?.subscription_details?.metadata;
+  if (!metadata || !Object.hasOwn(metadata, ORDER_LINES_KEY)) return undefined;
+  if (metadata.order_currency !== invoice.currency) return null;
+  if (invoice.billing_reason === 'subscription_create' && checkedTotalOf(metadata) !== invoice.amount_paid) return null;
+  return linesOfReceipt(metadata);
 }

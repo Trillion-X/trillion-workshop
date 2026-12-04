@@ -25,6 +25,10 @@
 // held, since nobody can say the window is open. Every other ref of the offer lasts as long as the episode. The option is
 // looked up among the offer's `price_options` and its `retired_price_options` (options no longer sold, kept so a purchase
 // made under one is still read by its own terms).
+//
+// One payment may name several items (`order_lines`, a cart): each line is held from that payment's episode. A line whose
+// option is taken once lasts until the payment is reversed in full; a line whose option repeats also ends when the episode's
+// own effects end it (the subscription the cart made is cancelled), so a one-time item bought beside a subscription is kept.
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const present = value => value !== undefined && value !== null && value !== '';
@@ -77,6 +81,9 @@ export function observedLifecycleFactSet({ effects, lifecycle }) {
     const episode = episodes.get(ref);
     const refund = reversals.get(ref)?.find(event => event.full || (event.currency === paid.currency && event.amount >= paid.amount));
     episode.order_lines = paid.lines;
+    // What the episode's own effects say of it (a subscription renewed or ended) is what its repeating lines follow; the
+    // order as a whole ends only when its payment is reversed.
+    episode.repeat_state = episode.state;
     episode.subject = paid.subject;
     episode.started_at = paid.at;
     episode.state = refund ? 'ended' : 'active';
@@ -87,6 +94,10 @@ export function observedLifecycleFactSet({ effects, lifecycle }) {
 }
 
 const DAY_MS = 86_400_000;
+
+/** Whether a price option repeats: everything its `payment_timing` does not say is taken once (or free), as a checkout reads it. */
+const ONCE_TIMINGS = ['one_time', 'one-time', 'free'];
+const repeats = option => !ONCE_TIMINGS.includes(String(option.payment_timing ?? '').trim().toLowerCase());
 
 /** The price option an episode was bought under, among the offer's sold and retired options, or null. */
 function optionOf(offer, priceOptionId) {
@@ -118,7 +129,9 @@ export function currentCapabilityState({ effects, offers, lifecycle, subject, no
     if (!Array.isArray(episode.order_lines)) return offerById.has(episode.offer_id) ? [episode] : [];
     return episode.order_lines.flatMap(({ offer_id, price_option_id }) => {
       const offer = offerById.get(offer_id);
-      return offer && optionOf(offer, price_option_id) ? [{ ...episode, offer_id, price_option_id }] : [];
+      const option = offer ? optionOf(offer, price_option_id) : null;
+      if (!option || (repeats(option) && episode.repeat_state !== 'active')) return [];
+      return [{ ...episode, offer_id, price_option_id }];
     });
   });
   const paid = activeEpisodes.map(episode => episode.offer_id);

@@ -25,7 +25,8 @@ import { readCheckoutCodeAdjustments } from '../read-data/read-code-adjustments.
 import { buildCheckoutMaterialQuote, buildCheckoutQuote } from '../read-data/checkout-quote.ts';
 import { applyOfferEligibility } from '../read-data/offer-eligibility.ts';
 import { assertPaidAmountMatchesOffer, paidAmountMatchesSignedQuote, normalizePaidCurrency } from '../read-data/verify-paid-amount.ts';
-import { checkoutMaterialFromQuote, serializeQuote, sessionIntentFromQuote } from './session-intent.ts';
+import { cartSessionIntentFromQuotes, checkoutMaterialFromQuote, serializeQuote, sessionIntentFromQuote } from './session-intent.ts';
+import { quoteACart } from '../read-data/cart-quote.ts';
 import {
   advanceInstallment,
   cancelSubscription,
@@ -40,8 +41,6 @@ import {
 import { ensureOfferPaymentLinks, ensureOfferPrices } from './ensure-offer-payment-links.mjs';
 import { destinationCheckoutSubject, onboardingLinkSubject, payeeAccountSubject, payeeReadiness, shareTransferSubject } from './connect-payees.mjs';
 import { call } from '../../shared-code/src/build-provider-request.mjs';
-import { makeHashCodeHexFromJson } from '../../content-identity/read-data/identity.mjs';
-import { orderItemsOf, writeOrderLines } from '../read-data/order-lines.mjs';
 import { verifyStripeWebhookSignature } from './admit-a-webhook.mjs';
 import { invoiceNeedingPaymentIntent, mapStripeWebhookEvent, paymentEventNamedBy } from './map-webhook-event.mjs';
 import { invoicePaymentIntent } from './invoice-payment-intent.mjs';
@@ -104,70 +103,69 @@ export function priceASale(input) {
   return { quote: serialized, material: checkoutMaterialFromQuote(serialized) };
 }
 
-function orderQuotes(input, build) {
-  const items = orderItemsOf(input.items);
-  const offers = offersOf(input);
-  const adjustments = adjustmentsOf(input);
-  const quotes = items.map((item, index) => build(offers, {
-    checkoutAttemptId: input.checkoutAttemptId,
-    checkoutStartedAt: input.checkoutStartedAt,
-    checkoutCode: index === 0 ? input.checkoutCode : undefined,
-    consent: input.consent,
-    customer: input.customer,
-    offerId: item.offer_id,
-    priceOptionId: item.price_option_id,
-  }, adjustments));
-  const currency = quotes[0].currency;
-  for (const quote of quotes) {
-    const charge = quote.schedule?.charges[0];
-    if (quote.paymentMode !== 'one_time' || quote.amountDueTodayCents <= 0n || quote.schedule?.repeat
-      || quote.schedule?.charges.length !== 1 || charge?.daysAfterSignup !== 0 || charge?.amountCents !== quote.amountDueTodayCents
-      || quote.currency !== currency || quote.chargeDimensions || quote.unitCount > 1) {
-      throw new Error('An order requires one-time items payable today in the same currency.');
-    }
-  }
-  const amount = quotes.reduce((sum, quote) => sum + quote.amountDueTodayCents, 0n);
-  if (amount > 99_999_999n) throw new Error('This order exceeds the checkout amount limit.');
-  return { items, quotes, amount, currency };
-}
-
-/** Quote both the order and each item. A referral, if supplied, applies to the first selected offer. */
-export function priceAnOrder(input) {
-  const { quotes, amount, currency } = orderQuotes(input, buildCheckoutMaterialQuote);
+/** A cart's items priced by `quoteOne` (the single checkout's quote) and checked to share one checkout (read-data/cart-quote.ts). */
+function cartOf(input, quoteOne) {
+  const { quotes, totals } = quoteACart(offersOf(input), input, adjustmentsOf(input), quoteOne);
   return {
-    currency, amountDueTodayCents: String(amount),
+    quotes: quotes.map(serializeQuote),
+    totals: {
+      currency: totals.currency, paymentMode: totals.paymentMode, interval: totals.interval,
+      amountDueTodayCents: String(totals.amountDueTodayCents), recurringAmountCents: String(totals.recurringAmountCents),
+    },
+  };
+}
+
+/** What a cart's items cost together, as one checkout would take it: the totals and each item's own quote. */
+function cartMaterial({ quotes, totals }) {
+  return {
+    ...totals,
     lines: quotes.map(quote => ({
-      offerId: quote.offerId, offerLabel: quote.offerLabel, priceOptionId: quote.priceOptionId,
-      priceLabel: quote.priceLabel, amountDueTodayCents: String(quote.amountDueTodayCents),
+      offerId: quote.offerId, offerLabel: quote.offerLabel, priceOptionId: quote.priceOptionId, priceLabel: quote.priceLabel,
+      cadence: quote.cadence, paymentMode: quote.paymentMode,
+      amountDueTodayCents: quote.amountDueTodayCents, recurringAmountCents: quote.recurringAmountCents,
+      ...(quote.codeNotice ? { codeNotice: quote.codeNotice } : {}),
     })),
   };
 }
 
-/** Start one hosted charge with each independently priced item on its own line. Fulfillment follows the paid receipt. */
-export async function startAStripeOrder(input, context = {}) {
-  const { items, quotes, amount, currency } = orderQuotes(input, buildCheckoutQuote);
-  const reviewed = input.reviewedAmountsCents;
-  if (input.reviewedAmountCents !== String(amount) || input.reviewedCurrency !== currency
-    || !Array.isArray(reviewed) || reviewed.length !== quotes.length
-    || quotes.some((quote, index) => reviewed[index] !== String(quote.amountDueTodayCents))) {
-    throw new Error('The order price changed. Review the order again.');
-  }
-  const [first] = quotes;
-  const session = {
-    currency, payment_mode: 'payment',
-    client_reference_id: first.checkoutAttemptId, customer_email: first.customer?.email,
-    offer_id: first.offerId, price_option_id: first.priceOptionId,
-    cadence: 'one_time', validated_amount_cents: Number(amount),
-    order_lines: writeOrderLines(items),
-    success_url: input.success_url, cancel_url: input.cancel_url, metadata: input.metadata,
-    line_items: quotes.map(({ amountDueTodayCents, offerLabel }) => ({
-      amount_cents: Number(amountDueTodayCents),
-      product_name: offerLabel, billing_mode: 'one_time', quantity: 1,
-    })),
-  };
-  const idempotency_key = `checkout-order:create:${first.checkoutAttemptId}:${makeHashCodeHexFromJson(session)}`;
-  const made = await createHostedSession({ session, idempotency_key }, { send: sender(context, input) });
-  return { providerSessionId: made.provider_session_id, redirectUrl: made.url };
+/**
+ * What a buyer would pay for a cart: `items` ([{ offerId, priceOptionId, customerSelectedAmountCents? }], one to eight, each
+ * offer once), each priced as price-a-sale prices it, and what the one checkout takes: its mode, currency, the amount due
+ * today and what repeats on its one interval. A cart that cannot be one checkout is refused by name.
+ */
+export function priceACart(input) {
+  return cartMaterial(cartOf(input, buildCheckoutMaterialQuote));
+}
+
+/** The coupon a code of duration once is taken off the first invoice by (the same amount the quote took off), on the intent. */
+async function withFirstInvoiceCoupon(intent, send) {
+  const discount = intent.session.first_invoice_discount;
+  if (!discount) return intent;
+  const coupon = await call(send, 'operation:create-coupon', {
+    amount_off: discount.amount_cents,
+    currency: discount.currency,
+    duration: 'once',
+    metadata: { adjustment_id: discount.adjustment_id },
+  }, { idempotencyKey: `checkout-coupon:${discount.adjustment_id}:${discount.amount_cents}:${discount.currency}` });
+  return { ...intent, session: { ...intent.session, discounts: [{ coupon: coupon.id }] } };
+}
+
+/**
+ * Start ONE hosted Stripe Checkout Session for a whole cart (see priceACart for `items`), with the buyer's agreement in
+ * `consent`. A cart of one item is exactly startAStripeCheckout of that item. A cart of more is a payment when nothing
+ * repeats, else a subscription on the cart's one interval with the one-time items on its first invoice; every item keeps its
+ * single checkout's line (its provider price when the line is that price's amount). The session names every item, so the
+ * paid events grant each one (read-data/order-lines.mjs).
+ */
+export async function startAStripeCartCheckout(input, context = {}) {
+  const cart = cartOf(input, buildCheckoutQuote);
+  const send = sender(context, input);
+  const intent = await withFirstInvoiceCoupon(
+    cartSessionIntentFromQuotes(cart.quotes, cart.totals, { success_url: input.success_url, cancel_url: input.cancel_url }, input.metadata),
+    send,
+  );
+  const session = await createHostedSession(intent, { send });
+  return { ...cartMaterial(cart), providerSessionId: session.provider_session_id, redirectUrl: session.url };
 }
 
 /**
@@ -180,18 +178,9 @@ export async function startAStripeCheckout(input, context = {}) {
   const offers = offersOf(input);
   const adjustments = adjustmentsOf(input);
   const quote = serializeQuote(buildCheckoutQuote(offers, input, adjustments));
-  const intent = sessionIntentFromQuote(quote, { success_url: input.success_url, cancel_url: input.cancel_url }, input.metadata);
   const send = sender(context, input);
-  const discount = intent.session.first_invoice_discount;
-  const discounts = discount
-    ? [{ coupon: (await call(send, 'operation:create-coupon', {
-      amount_off: discount.amount_cents,
-      currency: discount.currency,
-      duration: 'once',
-      metadata: { adjustment_id: discount.adjustment_id },
-    }, { idempotencyKey: `checkout-coupon:${discount.adjustment_id}:${discount.amount_cents}:${discount.currency}` })).id }]
-    : undefined;
-  const session = await createHostedSession({ ...intent, session: { ...intent.session, discounts } }, { send });
+  const intent = await withFirstInvoiceCoupon(sessionIntentFromQuote(quote, { success_url: input.success_url, cancel_url: input.cancel_url }, input.metadata), send);
+  const session = await createHostedSession(intent, { send });
   return { ...checkoutMaterialFromQuote(quote), providerSessionId: session.provider_session_id, redirectUrl: session.url };
 }
 

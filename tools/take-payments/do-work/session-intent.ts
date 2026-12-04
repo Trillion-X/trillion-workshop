@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { CheckoutQuote } from '../read-data/checkout-quote.ts';
+import { writeOrderLines } from '../read-data/order-lines.mjs';
 
 // ============================================================================
 // PURPOSE
@@ -262,5 +263,57 @@ export function checkoutMaterialFromQuote(quote: SerializedQuote) {
     recurringAmountCents: text(quote.recurringAmountCents) || '0',
     trialDays: intOf(quote.trialDays),
     unitCount: intOf(quote.unitCount),
+  };
+}
+
+/** What a cart takes, written as text the way a serialized quote is (see cart-quote.ts CartTotals). */
+export type SerializedCartTotals = {
+  currency: string;
+  paymentMode: 'payment' | 'subscription';
+  interval: string | null;
+  amountDueTodayCents: string;
+  recurringAmountCents: string;
+};
+
+/**
+ * The ONE session a cart is paid in, from each item's own session intent (sessionIntentFromQuote, so every line is priced,
+ * named and given its provider price exactly as that item's single checkout gives it). A cart of one item IS its single
+ * checkout's intent. A cart of more is one session: a payment when nothing repeats, else a subscription on the cart's one
+ * interval whose one-time lines are taken on its first invoice. Its metadata names the first item as the single checkout
+ * does and every item in `order_lines`, which the paid events read back to grant each item (map-webhook-event.mjs).
+ * `totals` come from combineCartQuotes, which already refused what cannot share a checkout.
+ */
+export function cartSessionIntentFromQuotes(
+  quotes: readonly SerializedQuote[],
+  totals: SerializedCartTotals,
+  urls: Partial<ReturnUrls> | undefined,
+  metadata: unknown,
+) {
+  const intents = quotes.map((quote) => sessionIntentFromQuote(quote, urls, metadata));
+  if (intents.length === 1) return intents[0];
+  const sessions = intents.map((intent) => intent.session);
+  const [first] = sessions;
+  const subscription = totals.paymentMode === 'subscription';
+  const dueToday = intOf(totals.amountDueTodayCents);
+  return {
+    session: {
+      currency: first.currency,
+      payment_mode: totals.paymentMode,
+      interval: subscription ? totals.interval ?? undefined : undefined,
+      customer_email: first.customer_email,
+      client_reference_id: first.client_reference_id,
+      offer_id: first.offer_id,
+      price_option_id: first.price_option_id,
+      order_lines: writeOrderLines(quotes.map((quote) => ({ offer_id: text(quote.offerId), price_option_id: text(quote.priceOptionId) }))),
+      validated_amount_cents: dueToday,
+      initial_amount_cents: subscription ? dueToday : undefined,
+      cadence: subscription ? totals.interval ?? undefined : 'one_time',
+      metadata,
+      first_invoice_discount: sessions.find((session) => session.first_invoice_discount)?.first_invoice_discount,
+      success_url: first.success_url,
+      cancel_url: first.cancel_url,
+      line_items: sessions.flatMap((session) => session.line_items),
+    },
+    idempotency_key: `checkout-cart:create:${text(first.client_reference_id)}:${stableHash(intents.map((intent) => intent.idempotency_key))}`,
   };
 }

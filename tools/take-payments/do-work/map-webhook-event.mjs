@@ -31,7 +31,7 @@
 // already-verified event.
 
 import { readFileSync } from 'node:fs';
-import { settledOrderOf } from '../read-data/order-lines.mjs';
+import { invoicedOrderOf, settledOrderOf } from '../read-data/order-lines.mjs';
 
 function isRecord(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -145,8 +145,11 @@ export function mapStripeWebhookEvent(stripeEvent, eventMap, paymentIntent = nul
   if (!isRecord(stripeEvent) || typeof stripeEvent.type !== 'string') return null;
   const rule = ruleFor(eventMap, stripeEvent.type);
   if (!rule) return null; // unknown event type → ignored, never guessed
+  // The items one payment paid for, when it names more than one (a cart): from the completed checkout, or from a paid
+  // invoice of a cart that repeats, whichever of the payment's events arrives first.
   const isCheckout = stripeEvent.type === 'checkout.session.completed' || stripeEvent.type === 'checkout.session.async_payment_succeeded';
-  const orderLines = isCheckout ? settledOrderOf(stripeEvent.data?.object) : undefined;
+  const orderLines = isCheckout ? settledOrderOf(stripeEvent.data?.object)
+    : stripeEvent.type === 'invoice.paid' ? invoicedOrderOf(stripeEvent.data?.object) : undefined;
   if (orderLines === null) return null;
   if (skipWhenHolds(stripeEvent, rule.skip_when)) return null; // the one-time Checkout's PaymentIntent: its completed session is the payment
   if (invoiceNeedingPaymentIntent(stripeEvent) && !paymentIntent) {

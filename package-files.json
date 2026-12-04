@@ -15634,6 +15634,19 @@
     "src/platform-failures.json"
    ],
    "at": "/opt/parts/shared-code"
+  },
+  {
+   "package": "take-payments",
+   "paths": [
+    "read-data/cart-quote.ts",
+    "read-data/charge-dimensions.ts",
+    "read-data/checkout-quote.ts",
+    "read-data/read-code-adjustments.ts",
+    "read-data/suggestion-lists.mjs",
+    "read-data/unit-price-curve.ts",
+    "read-data/when-money-is-taken.ts"
+   ],
+   "at": "/opt/parts/take-payments"
   }
  ],
  "tool:draft-a-post": [
@@ -35275,6 +35288,19 @@
     "src/platform-failures.json"
    ],
    "at": "/opt/parts/shared-code"
+  },
+  {
+   "package": "take-payments",
+   "paths": [
+    "read-data/cart-quote.ts",
+    "read-data/charge-dimensions.ts",
+    "read-data/checkout-quote.ts",
+    "read-data/read-code-adjustments.ts",
+    "read-data/suggestion-lists.mjs",
+    "read-data/unit-price-curve.ts",
+    "read-data/when-money-is-taken.ts"
+   ],
+   "at": "/opt/parts/take-payments"
   }
  ],
  "tool:measure-graphics-on-the-person": [],
@@ -45911,6 +45937,19 @@
     "src/platform-failures.json"
    ],
    "at": "/opt/parts/shared-code"
+  },
+  {
+   "package": "take-payments",
+   "paths": [
+    "read-data/cart-quote.ts",
+    "read-data/charge-dimensions.ts",
+    "read-data/checkout-quote.ts",
+    "read-data/read-code-adjustments.ts",
+    "read-data/suggestion-lists.mjs",
+    "read-data/unit-price-curve.ts",
+    "read-data/when-money-is-taken.ts"
+   ],
+   "at": "/opt/parts/take-payments"
   }
  ],
  "tool:read-a-learners-done-lessons": [
@@ -71862,6 +71901,19 @@
     "src/platform-failures.json"
    ],
    "at": "/opt/parts/shared-code"
+  },
+  {
+   "package": "take-payments",
+   "paths": [
+    "read-data/cart-quote.ts",
+    "read-data/charge-dimensions.ts",
+    "read-data/checkout-quote.ts",
+    "read-data/read-code-adjustments.ts",
+    "read-data/suggestion-lists.mjs",
+    "read-data/unit-price-curve.ts",
+    "read-data/when-money-is-taken.ts"
+   ],
+   "at": "/opt/parts/take-payments"
   }
  ],
  "tool:walk-a-new-person-through-first-setup": [
