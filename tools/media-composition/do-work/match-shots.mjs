@@ -484,7 +484,8 @@ function rawFrameAt(segment, t, size) {
 }
 
 function rawFrameFilters(segment, size) {
-  return [...fitted(segment, size), 'setsar=1', 'scale=320:-2', 'format=rgb48le'];
+  const { region, measured } = fitted(segment, size);
+  return [...region, measured, 'setsar=1', 'format=rgb48le'];
 }
 
 function rawPicture(bytes) {
@@ -819,11 +820,24 @@ function quoted(path) {
   return /[:,;[\]=\\ ]/.test(path) ? `'${path}'` : path;
 }
 
+// how wide every measured picture is
+const MEASURED_WIDTH = 320;
+
+/** the height of a picture of `size` brought to MEASURED_WIDTH wide, as ffmpeg's scale=320:-2 makes it (to the nearest even line) */
+export function measuredHeight(size) {
+  return 2 * Math.round((MEASURED_WIDTH * size.height) / (2 * size.width));
+}
+
 /**
  * The picture a clip is fitted to the edit's size by, as video-compose renders it: its crop_rect (a 0..1 part of the source) first,
  * then stretched to the size, or (a `reframe` whose fill_mode is a colour) fitted inside it with bars of that colour, or (a reframe
  * with no fill_mode, or 'crop') the cover window of the reframe's aspect, at the middle of its track's centres when it follows a
  * track (a window that slides keeps the same look). A blurred fill is refused: its frame mixes two pictures this measure does not draw.
+ * {region, measured}: `region` cuts the shown part out of the recording at the recording's own pixels (crops are fractions of it);
+ * `measured` scales that part straight to the size it is measured at, MEASURED_WIDTH wide with the shape it has in the edit. The
+ * picture is never scaled up to the edit's size first: that only made pixels the measure then averaged away. Why (Dec 4 2026): a
+ * clip cropped or reframed for a 4K or tall frame was scaled up to the frame (a 9:16 window of a 16:9 recording to 2160 x 3840)
+ * and its look applied to every one of those pixels, before all of it came down to 320 px wide.
  */
 function fitted(segment, size) {
   // How the recording was encoded comes first, as it does in the render.
@@ -834,12 +848,12 @@ function fitted(segment, size) {
     parts.push(`crop=w=iw*${n(r.w)}:h=ih*${n(r.h)}:x=iw*${n(r.x)}:y=ih*${n(r.y)}`);
   }
   const fill = typeof segment.reframe?.fill_mode === 'string' ? segment.reframe.fill_mode.trim() : '';
-  if (!segment.reframe) return [...parts, `scale=${size.width}:${size.height}`];
+  const stretched = `scale=${MEASURED_WIDTH}:${measuredHeight(size)}`;
+  if (!segment.reframe) return { region: parts, measured: stretched };
   // a picture fitted inside the frame (bars of a colour, or a blurred copy of itself behind it): only the picture is measured,
   // at the size it is shown, so the bars' fill never moves the look (a blur fill was refused here, which pushed the cutter to
   // black bars that the grade then turned brown, Dec 2 2026)
-  if (fill && fill !== 'crop')
-    return [...parts, `scale=${size.width}:${size.height}:force_original_aspect_ratio=decrease`];
+  if (fill && fill !== 'crop') return { region: parts, measured: `scale=${MEASURED_WIDTH}:-2` };
   const aw = Number.isFinite(segment.reframe.aspect_w) ? segment.reframe.aspect_w : 9;
   const ah = Number.isFinite(segment.reframe.aspect_h) ? segment.reframe.aspect_h : 16;
   const track = Array.isArray(segment.reframe.track) ? segment.reframe.track : [];
@@ -848,7 +862,7 @@ function fitted(segment, size) {
     return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0.5;
   };
   parts.push(`crop=w=min(iw\\,ih*${aw}/${ah}):h=min(ih\\,iw*${ah}/${aw}):x=clip(${mid('cx').toFixed(4)}*iw-ow/2\\,0\\,iw-ow):y=clip(${mid('cy').toFixed(4)}*ih-oh/2\\,0\\,ih-oh)`);
-  return [...parts, `scale=${size.width}:${size.height}`];
+  return { region: parts, measured: stretched };
 }
 
 /** the frame at `t` of a source through a filter chain, 320 px wide, as {bytes, width, height} (rgb24) */
@@ -863,9 +877,12 @@ function frameAt(source, t, chain) {
   });
 }
 
-/** the pixels of the frame at `t` of a clip's source, fitted and graded as it is rendered */
+/** the pixels of the frame at `t` of a clip's source, fitted and graded as it is rendered: its look is applied to the shown part at
+ * the recording's own pixels (the render applies it at the frame's size, an enlargement of those same pixels), then the picture is
+ * brought to its measured size */
 function measuredFrame(segment, t, size) {
-  return frameAt(segment.source, t, [...fitted(segment, size), 'setsar=1', 'format=yuv420p', ...(segment.grade ? [segment.grade] : [])]);
+  const { region, measured } = fitted(segment, size);
+  return frameAt(segment.source, t, [...region, 'setsar=1', 'format=yuv420p', ...(segment.grade ? [segment.grade] : []), measured]);
 }
 
 /** the head boxes [[x0, y0, x1, y1]] (fractions of the picture, grown by a fifth each way) the person reader (DATA {argv}: a
