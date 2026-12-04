@@ -322,13 +322,23 @@ export function tasksIn(resource, store, { rules = RULES } = {}) {
   return recordsInTables(runSql, { rest: resource, rules });
 }
 
-export async function runTaskMove(resource, { tool, input = {}, key, read = {}, rules = RULES, reads = 5, waitSeconds = 10, guards = [], history = null }) {
-  const records = await readFor(resource, read, { rules });
-  const result = await toolResult(resource, tool, { ...input, records }, key, { reads, waitSeconds });
+export async function runTaskMove(resource, { tool, input = {}, key, read = {}, rules = RULES, reads = 5, waitSeconds = 10, guards = [], history = null, prepared = null, onPrepared = null }) {
+  // A caller recovering an uncertain take keeps this exact request in its existing receipt before sending it.
+  // Rereading records under the old engine key changes that request; replay the original records AND conditional
+  // write guards instead. The same write either was kept already or still has to satisfy its original conditions.
+  if (prepared) {
+    const { records, ...given } = prepared.input ?? {};
+    if (!key || prepared.key !== key || prepared.tool !== tool || !Array.isArray(records)
+      || !Array.isArray(prepared.guards) || !isDeepStrictEqual(given, input))
+      throw new Error('The kept task-move request does not name this exact tool, input and request key.');
+  }
+  const request = structuredClone(prepared ?? { tool, key, input: { ...input, records: await readFor(resource, read, { rules }) }, guards, history });
+  if (!prepared && onPrepared) await onPrepared(request);
+  const result = await toolResult(resource, tool, request.input, key, { reads, waitSeconds });
   const keep = Array.isArray(result?.keep) ? result.keep : [];
   if (!keep.length) return { result, kept: true };
   try {
-    await resource(RECORDS, 'records:write', { records: keep, ...(guards.length ? { guards } : {}), ...(history ? { history } : {}) }, key && `${key}:keep`);
+    await resource(RECORDS, 'records:write', { records: keep, ...(request.guards.length ? { guards: request.guards } : {}), ...(request.history ? { history: request.history } : {}) }, key && `${key}:keep`);
   } catch (error) {
     if (error?.code === 'original_command_conflict' || String(error?.message ?? '').includes('original_command_conflict')) return { result, kept: false, reason: 'changed' };
     throw error;

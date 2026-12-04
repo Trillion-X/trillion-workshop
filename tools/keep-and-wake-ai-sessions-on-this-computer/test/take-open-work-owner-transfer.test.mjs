@@ -28,7 +28,7 @@ const original = () => ({ status: 'In progress', title: 'Restore the original co
     rules: [{ id: 'outcome', path: 'ready', equals: [true] }, { id: 'install', path: 'installed', equals: [true] }] },
   evidence: 'The earlier read and its effect are already kept. Do not repeat them.' });
 
-async function fixture(t) {
+async function fixture(t, { immutableRuns = false } = {}) {
   const db = new PGlite();
   const folder = tempFolder(join(tmpdir(), 'inactive-owner-transfer-'));
   t.after(async () => { await db.close(); rmSync(folder, { recursive: true, force: true }); });
@@ -37,7 +37,8 @@ async function fixture(t) {
     details jsonb, plain_title text, made_at timestamptz, changed_at timestamptz, notes text);
     create table users (id text primary key, name text, kind text, can jsonb, live jsonb, details jsonb, moved_from jsonb);
     create table task_changes (id bigint generated always as identity primary key, task_id text, at timestamptz, kind text, status text, title text, superseded_because text);`);
-  let time = new Date(NOW), beforeGuard = null, lostKeepReply = false;
+  let time = new Date(NOW), beforeGuard = null, lostKeepReply = false, lostTakeReply = false;
+  const toolReplies = new Map();
   const sqls = [], moves = [], launches = [];
   const direct = recordsInTables(async (sql, params) => (await db.query(sql, params)).rows);
   const put = async (id, type, value, at = OLD) => {
@@ -69,8 +70,18 @@ async function fixture(t) {
       return { exit_code: 0, result: { rows } };
     }
     moves.push({ tool: input.tool, input: input.input, key });
-    try { return { exit_code: 0, result: await tools[input.tool]({ input: input.input, task: { request_key: key } }, { now: () => time }) }; }
-    catch (error) { return { state: 'failed', error: error.message }; }
+    const identity = JSON.stringify(input);
+    if (immutableRuns && toolReplies.has(key)) {
+      const prior = toolReplies.get(key);
+      if (prior.identity !== identity) throw new Error('This request key already names a run of another tool or input. Use a new request key.');
+      return structuredClone(prior.answer);
+    }
+    let answer;
+    try { answer = { exit_code: 0, result: await tools[input.tool]({ input: input.input, task: { request_key: key } }, { now: () => time }) }; }
+    catch (error) { answer = { state: 'failed', error: error.message }; }
+    if (immutableRuns) toolReplies.set(key, { identity, answer: structuredClone(answer) });
+    if (input.tool === settings.tasks.take_tool && lostTakeReply) { lostTakeReply = false; throw new Error('Reply lost after the immutable tool request was accepted.'); }
+    return answer;
   };
   const raw = Object.assign(async () => { throw new Error('No legacy task or messaging route is allowed.'); }, { resource });
   const currentCall = () => taskCaller(raw, settings, { now: () => time, computer: 'Fixture' });
@@ -92,12 +103,120 @@ async function fixture(t) {
     } });
   return { db, direct, settings, put, task, read, take, currentCall, moves, sqls, launches, move, pass, folder,
     now: () => time, advance: ms => { time = new Date(time.getTime() + ms); },
-    beforeGuard: action => { beforeGuard = action; }, loseReply: () => { lostKeepReply = true; } };
+    beforeGuard: action => { beforeGuard = action; }, loseReply: () => { lostKeepReply = true; },
+    loseTakeReply: () => { lostTakeReply = true; } };
 }
 
 const finishCheck = task => ({ target: task.acceptance.target, outcome: task.outcome, checked_at: NOW,
   evidence: [{ ref: CONSUMER, observation: 'The actual consumer ready value was independently read.' }],
   obligations: task.obligations.map(part => ({ ...part, evidence: [{ ref: CONSUMER, observation: 'The actual installed value was independently read.' }] })) });
+
+test('an uncertain take replays its kept request and old SQL guards after the original task changes', async t => {
+  const w = await fixture(t, { immutableRuns: true }), receipts = startedRecords(w.folder);
+  await w.put(ID, 'calendar-task', { ...original(), status: 'To do', taken_by: null, taken_at: null, assignees: [ME] });
+  w.loseTakeReply();
+  const first = await w.pass(() => assert.fail('an uncertain take cannot launch'));
+  assert.deepEqual(first.started, []);
+  const pending = receipts.one(ID);
+  assert.equal(pending.claim_pending, true);
+  w.advance(1000);
+  await w.put(ID, 'calendar-task', { ...await w.task(), title: 'The corrected original outcome' }, w.now().toISOString());
+  await recoverOwnedRuns({ settings: w.settings, call: w.currentCall(), now: w.now });
+  assert.equal(receipts.one(ID).claim_pending, false);
+  assert.equal(pending.claim_request.key, pending.request_key);
+  assert.equal(pending.claim_request.input.records[0].value.title, original().title);
+  assert.equal((await w.task()).title, 'The corrected original outcome');
+  assert.equal((await w.task()).status, 'To do', 'the old guarded proposal never replaces the new task');
+  const retries = w.moves.filter(move => move.key === pending.request_key);
+  assert.equal(retries.length, 2);
+  assert.deepEqual(retries[0].input, retries[1].input, 'the actual immutable engine request is identical');
+  const next = await w.pass(async () => {});
+  assert.deepEqual(next.started, [ID]);
+  await Promise.all(next.runs);
+  assert.notEqual(receipts.one(ID).request_key, pending.request_key);
+  assert.equal(receipts.history().some(receipt => receipt.request_key === pending.request_key && receipt.claim_request), true);
+});
+
+test('a take already applied before its reply was lost is recovered from its exact kept identity', async t => {
+  const w = await fixture(t, { immutableRuns: true }), receipts = startedRecords(w.folder);
+  w.loseReply();
+  const first = await w.pass(() => assert.fail('an uncertain write cannot launch'));
+  assert.deepEqual(first.started, []);
+  const pending = receipts.one(ID), taken = await w.task();
+  assert.equal(taken.take_request.key, `${pending.request_key}:take:${ID}`);
+  const before = w.moves.filter(move => move.tool === w.settings.tasks.take_tool).length;
+  await recoverOwnedRuns({ settings: w.settings, call: w.currentCall(), now: w.now });
+  assert.equal(w.moves.filter(move => move.tool === w.settings.tasks.take_tool).length, before, 'a current exact claim needs no conflicting tool replay');
+  assert.equal(receipts.one(ID).taken_at, taken.taken_at);
+  assert.equal(receipts.one(ID).claim_pending, false);
+  assert.equal(receipts.one(ID).release_pending, false);
+  assert.equal((await w.task()).status, 'To do');
+});
+
+const oversizedClaim = 'Trillion refused this call before it ran, so nothing happened: This request is larger than the engine door takes: at most 1114112 bytes in one request. Reference: fixture-request-refused.';
+const oldPending = () => ({ handoff_id: ID, agent_id: ME, mode: 'turn', started_at: OLD, ended_at: OLD,
+  request_key: 'legacy-pending-take', claim_pending: true, worker_finishes: true, executor_starts: 0, refused: oversizedClaim });
+
+test('the actual legacy pre-execution request refusal settles without replay and the same original can be taken', async t => {
+  const w = await fixture(t, { immutableRuns: true }), receipts = startedRecords(w.folder);
+  await w.put(ID, 'calendar-task', { ...original(), status: 'To do', taken_by: null, taken_at: null, assignees: [ME] });
+  receipts.claim(oldPending());
+  await recoverOwnedRuns({ settings: w.settings, call: w.currentCall(), now: w.now });
+  assert.equal(receipts.one(ID).claim_pending, false);
+  assert.equal(w.moves.length, 0, 'the refused operation is not sent again under a changed request');
+  const next = await w.pass(async () => {});
+  assert.deepEqual(next.started, [ID]);
+  await Promise.all(next.runs);
+  assert.notEqual(receipts.one(ID).request_key, 'legacy-pending-take');
+});
+
+test('legacy refusal recovery preserves another worker and a newer same-worker claim', async t => {
+  for (const actor of [OLD_OWNER, ME]) {
+    const w = await fixture(t, { immutableRuns: true }), receipts = startedRecords(w.folder);
+    const current = { ...original(), taken_by: actor, taken_at: NOW,
+      take_request: { key: `newer-request:take:${ID}`, taken_at: NOW } };
+    await w.put(ID, 'calendar-task', current);
+    receipts.claim(oldPending());
+    await recoverOwnedRuns({ settings: w.settings, call: w.currentCall(), now: w.now });
+    assert.equal(receipts.one(ID).claim_pending, false);
+    assert.deepEqual(await w.task(), current);
+    assert.equal(w.moves.length, 0, 'no release or claim is sent for another generation');
+  }
+});
+
+test('an uncertain legacy timeout followed by a key collision remains pending without invented certainty', async t => {
+  const w = await fixture(t), receipts = startedRecords(w.folder);
+  receipts.claim({ ...oldPending(), refused: 'The connection timed out before its answer arrived.' });
+  const call = w.currentCall(), logs = [];
+  const ambiguous = Object.assign(async (path, body) => {
+    if (path === '/handoffs/take') throw new Error('This request key already names a run of another tool or input. Use a new request key.');
+    return call(path, body);
+  }, { tasks: true });
+  await recoverOwnedRuns({ settings: w.settings, call: ambiguous, now: w.now, log: entry => logs.push(entry) });
+  assert.equal(receipts.one(ID).claim_pending, true);
+  assert.equal(receipts.one(ID).released_at, undefined);
+  assert.match(logs.find(entry => entry.did === 'claim recovery pending').error, /already names a run/);
+});
+
+test('a legacy refusal does not settle when the original task cannot be read', async t => {
+  const w = await fixture(t), receipts = startedRecords(w.folder);
+  receipts.claim(oldPending());
+  await w.db.query('delete from calendar_tasks where id = $1', [ID]);
+  await recoverOwnedRuns({ settings: w.settings, call: w.currentCall(), now: w.now });
+  assert.equal(receipts.one(ID).claim_pending, true);
+  assert.equal(w.moves.length, 0);
+});
+
+test('a retained prepared request also settles after a definite pre-execution size refusal', async t => {
+  const w = await fixture(t), receipts = startedRecords(w.folder);
+  const originalTask = await w.task();
+  receipts.claim({ ...oldPending(), claim_request: { tool: w.settings.tasks.take_tool, key: 'legacy-pending-take',
+    input: { as: ME, id: ID, records: [{ id: ID, type: 'calendar-task', value: originalTask }] }, guards: [], history: null } });
+  await recoverOwnedRuns({ settings: w.settings, call: w.currentCall(), now: w.now });
+  assert.equal(receipts.one(ID).claim_pending, false);
+  assert.deepEqual(await w.task(), originalTask);
+  assert.equal(w.moves.length, 0);
+});
 
 test('a stale cloud, recovery or coordinating AI is eligible on the same original outcome; unknown or live owners are not', async () => {
   const settings = { ...shared, tasks: { ...shared.tasks, recover_inactive_owners: { kinds: ['chat', 'cli'] } } };
