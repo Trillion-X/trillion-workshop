@@ -343,12 +343,12 @@
   white-space: normal;
 }
 
-/* An entry's title is at most two lines, then an ellipsis, so every row stays a small readable height. */
+/* An entry's title shows in full, wrapping onto as many lines as it needs: a clamped title cut words off the end
+   ("Part 1 - Finding the Biomechanically Perfect..." on ethosschooloftennis.com at 390 px, the design judge's
+   page-copy-cut-off rule, Dec 3 2026). The list scrolls, so a taller row costs nothing. */
 .itemCopy strong {
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  display: -webkit-box;
-  overflow: hidden;
+  display: block;
+  overflow-wrap: anywhere;
 }
 
 .itemCopy strong {
