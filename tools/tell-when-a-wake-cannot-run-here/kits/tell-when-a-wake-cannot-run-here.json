@@ -1,0 +1,55 @@
+{
+  "start_here": "Say to your AI: \"Every 10 minutes, check that each switched-on wake can run on my-laptop and that my-server answers as itself.\" Its kept workflow, workflow:tell-when-a-switched-on-wake-cannot-run-where-it-is, runs tool:tell-when-a-wake-cannot-run-here on each computer and keeps one finding row per wake that cannot run there and per computer that does not answer, closing each row once it holds again.",
+  "lists": [],
+  "no_lists_because": "The findings are rows of the calendar tasks table its input names, in the person's own database, reached through the held connection credential_name; the tool keeps no list of its own.",
+  "workflows": [
+    "workflow:tell-when-a-switched-on-wake-cannot-run-where-it-is"
+  ],
+  "tools": [
+    "tool:read-the-first-byte-of-a-share-link",
+    "tool:tell-when-a-wake-cannot-run-here",
+    "tool:your-files"
+  ],
+  "instructions": [
+    "1. Hold the findings store's connection under a name in your vault (for example findings-connection), in a database that keeps a calendar tasks table.",
+    "2. Switch on the kept workflow's wake on each computer that runs wakes, with that computer's input: here (its pin), others (the other computers' pins), owners (who each computer's findings go to, '*' for the rest), credential_name, findings {table, pursuit, placed_by} and time_zone.",
+    "3. Read the run's answer: under computers, this computer's cannot_run, not_listed and switch_not_standing, and each other computer's answered or its why; findings_opened and findings_closed name the rows it changed.",
+    "4. Open each finding row it placed, fix the wake or the computer it names, and the next look closes the row."
+  ],
+  "worked_examples": [
+    {
+      "title": "A switched-on wake whose tool does not run on this computer",
+      "ask": "Can all my switched-on wakes run on my-laptop?",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:tell-when-a-wake-cannot-run-here",
+            "input": {
+              "here": "my-laptop",
+              "others": [
+                "my-server"
+              ],
+              "owners": {
+                "*": "me"
+              },
+              "credential_name": "findings-connection",
+              "findings": {
+                "table": "public.calendar_tasks",
+                "pursuit": "example_pursuit",
+                "placed_by": "runs-here-alarm"
+              },
+              "time_zone": "America/Chicago"
+            }
+          }
+        }
+      },
+      "workflow": "workflow:tell-when-a-switched-on-wake-cannot-run-where-it-is",
+      "step": "look",
+      "given": "The wake nightly of tool:sort-my-photos is switched on on my-laptop, but that tool runs only on my-server; my-server answers the answer check as itself.",
+      "hands_back": "{\"here\": \"my-laptop\", \"computers\": {\"my-laptop\": {\"here\": true, \"answered\": true, \"cannot_run\": [{\"tool\": \"tool:sort-my-photos\", \"wakes\": [\"nightly\"]}], \"not_listed\": [], \"switch_not_standing\": []}, \"my-server\": {\"answered\": true}}, \"findings_opened\": [\"record:calendar-task:finding-runs-here-my-laptop-tool-sort-my-photos\"], \"findings_closed\": [], \"seconds\": 2.4}"
+    }
+  ]
+}
