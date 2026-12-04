@@ -494,6 +494,51 @@ def process_started(info):
     return started.strftime("%a %b %e %H:%M:%S %Y")
 
 
+def group_ancestors(pid, other_pids=()):
+    """The named process's ancestry within its group, plus explicitly named identities.
+
+    Reuse libproc's existing metadata and timestamp spelling. This is an observation, not a claim:
+    the admission owner still judges its token, group and ancestry. Every observed incarnation and
+    relation is checked again before answering; a race or incomplete chain refuses the whole read.
+    No whole-machine enumeration, command line, environment or signal is needed.
+    """
+    pid = positive_pid(str(pid))
+    rows = {}
+
+    def read(at):
+        info = process_info(at)
+        birth = [int(info.pbi_start_tvsec), int(info.pbi_start_tvusec)]
+        parent, group = int(info.pbi_ppid), int(info.pbi_pgid)
+        if int(info.pbi_pid) != at or not valid_birth(birth) or parent < 0 or group <= 0:
+            raise RuntimeError("kernel process ancestry is incomplete")
+        return {"pid": at, "parent": parent, "group": group,
+                "started": process_started(info).strip(), "birth": birth}
+
+    at, group = pid, None
+    # The caller's established ancestry limit; an exhausted bound is a refusal, never a partial answer.
+    for _ in range(256):
+        if at <= 0 or at in rows:
+            raise RuntimeError("kernel process ancestry is incomplete or cyclic")
+        row = read(at)
+        group = row["group"] if group is None else group
+        if row["group"] != group:
+            raise RuntimeError("kernel process ancestry changed group")
+        rows[at] = row
+        if at == group:
+            break
+        at = row["parent"]
+    else:
+        raise RuntimeError("kernel process ancestry exceeds its bound")
+    for value in other_pids:
+        at = positive_pid(str(value))
+        if at not in rows:
+            rows[at] = read(at)
+    for at, row in rows.items():
+        if read(at) != row:
+            raise RuntimeError("kernel process ancestry changed while being read")
+    return list(rows.values())
+
+
 def executable_path(pid):
     library = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
     proc_pidpath = library.proc_pidpath
@@ -602,10 +647,13 @@ def main(argv):
                 raise RuntimeError("kernel process relation unavailable")
             print(json.dumps({"parent": parent, "group": group}, separators=(",", ":")))
             return 0
+        if len(argv) >= 2 and argv[0] == "group-ancestors":
+            print(json.dumps(group_ancestors(positive_pid(argv[1]), argv[2:]), separators=(",", ":")))
+            return 0
         if len(argv) == 2 and argv[0] == "headless":
             print(json.dumps(headless_rows(argv[1]), separators=(",", ":")))
             return 0
-        return fail("usage: mac-process-inspection.py start PID | birth PID | session-baseline | session-members | session-absent | member | relation PID | headless BROWSER_NAME_REGEX")
+        return fail("usage: mac-process-inspection.py start PID | birth PID | session-baseline | session-members | session-absent | member | relation PID | group-ancestors PID [OTHER_PID ...] | headless BROWSER_NAME_REGEX")
     except (OSError, ValueError, OverflowError, RuntimeError, subprocess.SubprocessError) as error:
         status = fail(str(error))
         if diagnostic and type(error) is RuntimeError and hasattr(error, "inspection_details"):

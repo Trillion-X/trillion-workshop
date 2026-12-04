@@ -4,6 +4,61 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+test('group ancestry observations are scoped, preserve identities and refuse incomplete or racing chains', () => {
+  const reader = fileURLToPath(new URL('../read-data/mac-process-inspection.py', import.meta.url));
+  const script = String.raw`
+import importlib.util, sys, unittest
+from types import SimpleNamespace
+from unittest import mock
+spec = importlib.util.spec_from_file_location('process_observer', sys.argv[1])
+reader = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(reader)
+def info(pid, parent, group, birth=123):
+    return SimpleNamespace(pbi_pid=pid, pbi_ppid=parent, pbi_pgid=group,
+                           pbi_start_tvsec=1796346123, pbi_start_tvusec=birth)
+class Ancestry(unittest.TestCase):
+    def setUp(self):
+        self.rows = {21:info(21,20,20), 20:info(20,10,20), 10:info(10,1,10)}
+    def test_reads_only_chain_and_named_owner_twice(self):
+        with mock.patch.object(reader, 'process_info', side_effect=lambda pid:self.rows[pid]) as observed, \
+                mock.patch.object(reader, 'kernel_process_bytes', side_effect=AssertionError('no machine scan')):
+            rows=reader.group_ancestors(21, [10])
+        self.assertEqual([row['pid'] for row in rows], [21,20,10])
+        self.assertEqual([call.args[0] for call in observed.call_args_list], [21,20,10,21,20,10])
+        self.assertEqual(rows[0]['birth'], [1796346123,123])
+        self.assertEqual(rows[0]['started'], reader.process_started(self.rows[21]).strip())
+    def test_repeated_named_owner_is_not_read_as_another_chain(self):
+        with mock.patch.object(reader, 'process_info', side_effect=lambda pid:self.rows[pid]) as observed:
+            rows=reader.group_ancestors(21, [20,21,20])
+        self.assertEqual([row['pid'] for row in rows], [21,20])
+        self.assertEqual(observed.call_count,4)
+    def test_missing_group_cyclic_or_changed_group_refuses(self):
+        for rows in [{21:info(21,0,20)}, {21:info(21,22,20),22:info(22,21,20)},
+                     {21:info(21,22,20),22:info(22,20,99)}]:
+            with self.subTest(rows=rows), mock.patch.object(reader,'process_info',side_effect=lambda pid:rows[pid]):
+                with self.assertRaises(RuntimeError): reader.group_ancestors(21)
+    def test_reused_pid_changed_parent_and_changed_group_refuse(self):
+        for changed in [info(21,20,20,birth=124),info(21,19,20),info(21,20,99)]:
+            calls={}
+            def observed(pid):
+                calls[pid]=calls.get(pid,0)+1
+                return changed if pid==21 and calls[pid]>1 else self.rows[pid]
+            with self.subTest(changed=changed), mock.patch.object(reader,'process_info',side_effect=observed):
+                with self.assertRaises(RuntimeError): reader.group_ancestors(21,[10])
+    def test_unreadable_owner_or_incorrect_pid_refuses(self):
+        with mock.patch.object(reader,'process_info',side_effect=lambda pid:self.rows[pid]):
+            with self.assertRaises(KeyError): reader.group_ancestors(21,[999])
+        with mock.patch.object(reader,'process_info',return_value=info(99,20,20)):
+            with self.assertRaises(RuntimeError): reader.group_ancestors(21)
+    def test_existing_ancestry_bound_never_returns_a_partial_chain(self):
+        with mock.patch.object(reader,'process_info',side_effect=lambda pid:info(pid,pid-1,1)):
+            with self.assertRaises(RuntimeError): reader.group_ancestors(300)
+unittest.main(argv=['group-ancestry-observations'], verbosity=2)
+`;
+  const result = execFileSync('/usr/bin/python3', ['-I', '-S', '-B', '-c', script, reader], { encoding: 'utf8' });
+  assert.equal(result, '');
+});
+
 test('birth-qualified group observations preserve captured members and refuse unsupported or malformed layouts', () => {
   const reader = fileURLToPath(new URL('../read-data/mac-process-inspection.py', import.meta.url));
   const script = String.raw`

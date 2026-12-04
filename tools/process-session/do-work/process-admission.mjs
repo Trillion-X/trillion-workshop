@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 const GUARD = 'state.guard';
 const GUARD_STALE_MS = 5000;
@@ -12,9 +13,25 @@ const POLL_MS = 180;
 // so the timeout must outlast that. A timed-out probe reads as UNKNOWN_LIVE, which blocks admission: it must not fire on a slow answer.
 export const PROBE_OPTIONS = { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 20000, killSignal: 'SIGKILL' };
 export const UNKNOWN_LIVE = 'unverified-live-process';
-// This process's own start time cannot change while it runs, so it is asked of ps once: every acquire, guard entry and
-// own-ticket check asked again, and each ps costs seconds on a loaded computer. No in-process API reads a start time on macOS
-// (Node has none, and a direct sysctl call still needs a spawned interpreter), so ps stays the probe and gets the time it needs.
+const MAC_PROCESS_READER = fileURLToPath(new URL('../../running-programs/read-data/mac-process-inspection.py', import.meta.url));
+
+/** Reuse the registered kernel reader. The literal URL is also the ordinary tool copier's dependency declaration. */
+export function macProcessObservation(mode, pids, run = execFileSync) {
+  if (!['start', 'relation', 'group-ancestors'].includes(mode) || !Array.isArray(pids)
+    || !pids.length || pids.some(pid => !Number.isSafeInteger(pid) || pid <= 0)) throw new Error('Invalid process observation.');
+  return JSON.parse(run('/usr/bin/python3', ['-I', '-S', '-B', MAC_PROCESS_READER, mode, ...pids.map(String)], PROBE_OPTIONS));
+}
+
+export function processStart(pid, { platform = process.platform, run = execFileSync } = {}) {
+  try {
+    const value = platform === 'darwin' ? macProcessObservation('start', [pid], run)
+      : run('ps', ['-p', String(pid), '-o', 'lstart='], PROBE_OPTIONS);
+    return typeof value === 'string' && value.trim() ? value.trim() : UNKNOWN_LIVE;
+  } catch { return UNKNOWN_LIVE; }
+}
+
+// This process's own start time cannot change while it runs. Cache only its successful observation; foreign
+// identities are always read again. On macOS the existing kernel reader keeps the recorded ps-compatible spelling.
 let ownIdentity = null;
 export const identityOf = pid => {
   if (!Number.isInteger(pid) || pid <= 0) return null;
@@ -24,9 +41,7 @@ export const identityOf = pid => {
   } catch (error) {
     if (error.code !== 'EPERM') return null;
   }
-  let started;
-  try { started = execFileSync('ps', ['-p', String(pid), '-o', 'lstart='], PROBE_OPTIONS).trim() || UNKNOWN_LIVE; }
-  catch { started = UNKNOWN_LIVE; }
+  const started = processStart(pid);
   if (pid === process.pid && started !== UNKNOWN_LIVE) ownIdentity = started;
   return started;
 };
