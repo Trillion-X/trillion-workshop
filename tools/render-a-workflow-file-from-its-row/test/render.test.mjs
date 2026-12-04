@@ -81,6 +81,52 @@ test('a row whose records are null still names the tool its top step asks and th
   });
 });
 
+test('a rendered row grants the literal external tool its nested body asks through the door', () => {
+  const definition = {
+    ...stub.definition,
+    uses: [{ id: 'workflow:read-provider-receipt', steps: [{ id: 'read', kind: 'ask', config: {
+      name: 'tools:run', input: { address: 'https://api.video.example.com/mcp', tool: 'chat_get', input: { chat_id: 'fixture-chat' } },
+    } }] }],
+  };
+  const file = fileFromRow({ ...stub, definition, records: null });
+  assert.deepEqual(file.records[0].payload.records.runs, ['api.video.example.com/chat_get', 'tool:run-sql-in-my-database']);
+});
+
+test('derived door rights extend the owned declaration without losing its fields or changing the row', () => {
+  const definition = {
+    ...stub.definition,
+    uses: [{ id: 'workflow:keep-receipt', steps: [{ id: 'tell', kind: 'ask', config: {
+      name: 'wake:arrive', input: { kind: 'receipt-read' },
+    } }] }],
+  };
+  const records = {
+    runs: ['tool:owned-operation', 'tool:run-sql-in-my-database'],
+    rights: [{ at: '@own-records', id: 'receipt-read', operations: ['records:read'], reason: 'An explicit owner declaration' }],
+    owned_setting: 'kept',
+  };
+  const before = structuredClone(records);
+  const file = fileFromRow({ ...stub, definition, records });
+  assert.deepEqual(file.records[0].payload.records, {
+    runs: ['tool:owned-operation', 'tool:run-sql-in-my-database'],
+    rights: [{ at: '@own-records', id: 'receipt-read', operations: ['records:read', 'wake:arrive'], reason: 'An explicit owner declaration' }],
+    owned_setting: 'kept',
+  });
+  assert.deepEqual(records, before, 'rendering must not mutate the canonical row');
+});
+
+test('a dynamic provider address or tool is not turned into an invented permission', () => {
+  const dynamic = { $kind: 'binding', select: { from: 'input', path: 'provider' } };
+  const definition = {
+    ...stub.definition,
+    uses: [{ id: 'workflow:dynamic-provider', steps: [
+      { id: 'address', kind: 'ask', config: { name: 'tools:run', input: { address: dynamic, tool: 'chat_get' } } },
+      { id: 'tool', kind: 'ask', config: { name: 'tools:run', input: { address: 'https://api.video.example.com/mcp', tool: dynamic } } },
+    ] }],
+  };
+  const file = fileFromRow({ ...stub, definition, records: null });
+  assert.deepEqual(file.records[0].payload.records.runs, ['tool:run-sql-in-my-database']);
+});
+
 test('a regenerated kit may not drop a tool or workflow the row still uses, and reports the ones it drops', async () => {
   const { kitChanges } = await import('../read-data/render.mjs');
   const origin = { tools: ['tool:run-sql-in-my-database', 'tool:old-one'], workflows: ['workflow:a', 'workflow:gone'] };
