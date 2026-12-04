@@ -172,6 +172,13 @@ const served = run => async (args = {}, context = {}) => {
 
 const assigned = task => (Array.isArray(task.assignees) ? task.assignees : []);
 
+/** These existing explicit stop markers remain authoritative even when an old status or assignment says open. */
+export function taskHasStop(task) {
+  const stop = task?.user_stop;
+  return stop === true || Boolean(stop && typeof stop === 'object'
+    && (stop.requested === true || stop.no_automatic_resume === true)) || Boolean(task?.continuation?.cancelled);
+}
+
 // The actor a call says it acts for (`acting_for`, a record id), or null when it names none.
 const actingForOf = (input, rules) => (input?.acting_for === undefined || input.acting_for === null ? null : recordId(input.acting_for, 'acting_for', rules));
 
@@ -181,6 +188,7 @@ const actingForOf = (input, rules) => (input?.acting_for === undefined || input.
 // task shows both who did it and for whom. It is said the way `as` is: the caller's own word.
 export function signalsOf(task, as, now, rules = RULED, actingFor = null) {
   const signals = {
+    intentional_stop: taskHasStop(task),
     is_taker: task.taken_by === as,
     is_sender: task.sent_by === as,
     is_assignee: assigned(task).includes(as),
@@ -302,6 +310,17 @@ async function checkedConsumer(store, task, input, now, rules) {
   const findings = makeJudge(acceptance.rules)([item]);
   if (findings.length) throw new Error(`The requested outcome is not checked: ${JSON.stringify(findings)}`);
   return { ...input.check, checked_at: now.toISOString(), consumer: { ...acceptance.target, identity: makeHashCodeHexFromJson(observed) }, acceptance_identity: makeHashCodeHexFromJson(acceptance), taken_at: task.taken_at };
+}
+
+/** Observe progress against the unchanged saved consumer contract. This grants no completion or new rule: callers
+ * may retain which existing parts now pass, while finish still requires its full canonical check and ownership. */
+export function consumerProgress(task, observed) {
+  const acceptance = acceptanceOf(task.acceptance, task, RULED);
+  if (observed === null || observed === undefined) throw new Error('The requested consumer record is unavailable.');
+  const item = { value: observed };
+  return { acceptance_identity: makeHashCodeHexFromJson(acceptance),
+    consumer: { ...acceptance.target, identity: makeHashCodeHexFromJson(observed) },
+    met: acceptance.rules.filter(rule => ruleApplies(rule, item) && makeJudge([rule])([item]).length === 0).map(rule => rule.id) };
 }
 function timestamp(value, name) {
   if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT/.test(value) || !Number.isFinite(Date.parse(value))) throw new Error(`${name} must be an ISO timestamp.`);

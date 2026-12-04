@@ -66,7 +66,7 @@ import { accountWithWord, operationCaller } from './account-call.mjs';
 // The account as this computer's settings name it: the command's brand placeholder filled from the marks word the settings keep.
 export const accountOfSettings = settings => ({ ...accountWithWord(settings.account, settings.trillion_marks_as), vault: settings.vault });
 import { runTaskMove, stateOfWord, tasksIn, wordsOfStates } from '../../plan-tasks-and-todo-lists/run-a-task-move.mjs';
-import { requestedOutcome } from '../../plan-tasks-and-todo-lists/task-moves.mjs';
+import { consumerProgress, moveFor, requestedOutcome, seeWhoCanTakeWork, taskHasStop } from '../../plan-tasks-and-todo-lists/task-moves.mjs';
 import { answerIssue, uncheckable, UnsupportedSchema } from './answer-shape.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { acquireAiAuth, loginsOf, restingLogins } from './ai-auth.mjs';
@@ -150,6 +150,67 @@ export function liveActorChats(settings, ids, nowMs) {
   }
   return live;
 }
+
+/** The existing worker may continue the work of only the explicitly configured AI record kinds. An absent or
+ * unreadable heartbeat never proves disappearance. Liveness uses the same owner as see-who-can-take-work. */
+export function recoveryOwnerKinds(settings) {
+  const kinds = settings.tasks?.recover_inactive_owners?.kinds ?? [];
+  if (!Array.isArray(kinds) || kinds.some(kind => typeof kind !== 'string' || !kind.trim())) throw new Error('recover_inactive_owners.kinds must name the eligible AI record kinds.');
+  return [...new Set(kinds)];
+}
+
+export async function ownerLiveness(settings, records, now = new Date()) {
+  const kinds = recoveryOwnerKinds(settings);
+  const eligible = records.filter(record => record && kinds.includes(record.value?.kind));
+  const { who } = await seeWhoCanTakeWork({ input: { records: eligible } }, { now: () => now });
+  return new Map(who.map(owner => [owner.id, { ...owner, known: owner.seen_at !== null
+    && Array.isArray(owner.value?.can) && owner.value.can.length > 0
+    && (owner.value.live?.minutes === undefined || Number.isFinite(owner.value.live.minutes) && owner.value.live.minutes > 0) }]));
+}
+
+/** The actual holder, not merely an earlier assignee, must be inactive. The task's own recent persisted progress
+ * also keeps it with that holder. Waiting, explicit stops, unknown owners and human-answer steps remain closed.
+ * Canonical moveFor supplies the existing stale-take/assignee/continuation conditions; no new lease rule is invented. */
+export function recoveryFor(settings, task, owners, workerId, changedAt, now = new Date()) {
+  if (!recoveryOwnerKinds(settings).length || !task || taskHasStop(task) || !['open', 'taken'].includes(workerStateOf(task.status, settings))
+    || task.stuck || task.in_the_way || task.for && !['anyone', 'ai'].includes(task.for)) return null;
+  const assigned = task.assignees ?? [];
+  const taken = workerStateOf(task.status, settings) === 'taken';
+  const candidates = taken ? [task.taken_by] : assigned;
+  for (const id of candidates) {
+    const owner = owners.get(id);
+    if (!owner?.known || owner.live || id === workerId) continue;
+    const grace = owner.value.live?.minutes ?? taskRules.live_minutes_default;
+    const progressed = Date.parse(changedAt);
+    if (!Number.isFinite(progressed) || now.getTime() - progressed <= grace * 60_000) continue;
+    // A previous worker can have held a task acting for an assigned actor. That original delegation is kept;
+    // the successor still takes as itself and the canonical take records taken_for without changing assignees.
+    const actingFor = assigned.includes(id) ? id
+      : taken && typeof task.taken_for === 'string' && assigned.includes(task.taken_for) ? task.taken_for : null;
+    if (moveFor(task, 'take', workerId, now, undefined, actingFor).refused) continue;
+    return { owner: id, acting_for: actingFor, previous_taken_by: task.taken_by ?? null,
+      previous_taken_at: task.taken_at ?? null, owner_seen_at: owner.seen_at, changed_at: changedAt };
+  }
+  return null;
+}
+
+/** A worker's own canonical continuation retains its earlier delegation. The exact old take receipt and the
+ * task's retained take_request must agree; a new assignee, stop or unrelated newer take closes this route. */
+export function continuationFor(settings, task, record, workerId) {
+  if (!task || taskHasStop(task) || workerStateOf(task.status, settings) !== 'open' || task.stuck || task.in_the_way
+    || task.continuation?.owner !== workerId || !record || record.agent_id !== workerId) return null;
+  const old = record.claim_pending && record.continuing ? record.continuing : record;
+  const actor = task.released?.by ?? task.resumed?.by;
+  const key = `${old.request_key}:take:${task.id}`;
+  if (actor !== workerId || !Number.isFinite(Date.parse(old.taken_at)) || task.take_request?.key !== key
+    || task.take_request.taken_at !== old.taken_at) return null;
+  const assigned = task.assignees ?? [];
+  const actingFor = assigned.includes(workerId) || !assigned.length ? null
+    : typeof old.acting_for === 'string' && assigned.includes(old.acting_for) ? old.acting_for : undefined;
+  if (actingFor === undefined) return null;
+  return { request_key: old.request_key, taken_at: old.taken_at, acting_for: actingFor,
+    ...(record.worker_finishes ? { worker_finishes: true } : {}) };
+}
 // A task shape (take_unassigned_when, an acts_for row's when) as the tests a store filters by: a list of values is `in`, true
 // and false are `holds`.
 const shapeTests = (shape, setting) => Object.fromEntries(Object.entries(shape ?? {}).map(([path, wanted]) => {
@@ -194,7 +255,8 @@ export function hasHeadroom(measured, limits) {
   return measured.load_per_core < limits.most_load_per_core && measured.free_memory_bytes >= limits.least_free_memory_bytes;
 }
 
-const cannotFinishHere = read => (Array.isArray(read?.asks?.checks) && read.asks.checks.length ? 'the task names checks, which this computer does not evaluate'
+const cannotFinishHere = read => (taskHasStop(read) ? 'the original task is explicitly stopped'
+  : Array.isArray(read?.asks?.checks) && read.asks.checks.length ? 'the task names checks, which this computer does not evaluate'
   : Array.isArray(read?.obligations) && read.obligations.length ? 'the task names obligations that require their original consumer checks'
   : read?.asks?.submit ? uncheckable(read.asks.submit) : null);
 // What a step's AI works from, as its workflow gave it, for the task prompt: the step's own input (every asks field but do,
@@ -342,6 +404,7 @@ export async function preflightTrillion(settings, { launch = spawn, runtime = pr
 // Why a task cannot be taken now, or null when it can: held by another AI, waiting on other work, or something an AI
 // said stands in its way. Trillion's own waits (for a chat, for any AI to connect) are exactly what taking it ends.
 export function notTakeable(item, nowIso, trillion) {
+  if (taskHasStop(item)) return 'the original task is explicitly stopped';
   if (item.state === 'taken' && !(item.hold_until && item.hold_until <= nowIso)) return 'being worked on';
   if (item.state !== 'open' && item.state !== 'taken') return 'being worked on';
   if (item.next_step?.kind === 'dependency') return 'waits for other work';
@@ -646,14 +709,30 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
     // claim as already started, so 32 tasks waited behind it.
     if (started.has(item.handoff_id)) { leave('already started here'); continue; }
     const source_id = item.input?.arrived?.source_id;
-    const turn = turnOf(settings, item);
+    const recovery = item.task && !liveChats.has(item.recovery?.owner) ? item.recovery : null;
+    const continuing = item.task ? item.continuing : null;
+    const step = item.task && (String(item.handoff_id).startsWith(settings.tasks?.step_task_prefix ?? '\0')
+      || settings.tasks?.execution_context?.sources?.includes(item.told_as?.source));
+    const ownAnswerAcceptance = { outcome: requestedOutcome(item), target: { type: settings.tasks?.kind, id: item.handoff_id }, rules: [{ id: 'outcome', path: 'answer', required: true }] };
+    const original = item.task && !step && (Boolean(item.obligations?.length)
+      || Boolean(item.acceptance && !sameAcceptance(item.acceptance, ownAnswerAcceptance))
+      || Boolean((recovery || continuing?.worker_finishes) && !item.asks?.submit));
+    let turn = turnOf(settings, item);
+    if (!turn && original && (recovery || continuing)) {
+      const native = row => settings.chats.find(chat => (chat.ai ?? chat.id) === row.id
+        && chat.turn?.task_context === true && Array.isArray(chat.turn.start));
+      const capable = chosenAi(settings, now, row => runnable(row) && Boolean(native(row)));
+      const chat = capable && native(capable);
+      if (!chat) { leave('no configured native turn can continue this original task'); continue; }
+      turn = `${chat.source_prefix}${settings.turns.new_session}`;
+    }
     // A task names its assignees (record ids of anyone; none means anyone may take it). A chat's work names one AI in to_agent.
     // A task that names nobody is this worker's only when it fits a shape this computer declares (tasks.take_unassigned_when,
     // DATA; takesUnassigned); otherwise it is left, so only the tasks that name this worker's own id are taken. A turn that
     // names nobody is taken where its chat is (the session's own computer is its address), or, for a new chat, by whichever
     // computer takes it first.
-    if (item.task && item.assignees.length === 0 && !turn && !takesUnassigned(item, settings.tasks?.take_unassigned_when ?? [])) { leave('handed to nobody'); continue; }
-    const named = item.task ? item.assignees.length > 0 && !item.assignees.includes(agent_id) && !actedFor(settings, item, liveChats)
+    if (item.task && item.assignees.length === 0 && !turn && !recovery && !continuing && !takesUnassigned(item, settings.tasks?.take_unassigned_when ?? [])) { leave('handed to nobody'); continue; }
+    const named = item.task ? item.assignees.length > 0 && !item.assignees.includes(agent_id) && !recovery && !continuing && !actedFor(settings, item, liveChats)
       : Boolean(item.to_agent) && sourceOwners.get(source_id) !== item.to_agent;
     if (named) { leave(item.task && actedFor(settings, item) ? 'its chat is still live' : 'handed to a named agent'); continue; }
     // With a triage step (settings.triage, harness/triage-open-work.mjs), only work it sorted as real work is run.
@@ -667,6 +746,9 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
     if (turn) {
       // A turn: the person's words, as they are, to the chat its source names (turns, and the chat row's `turn` block).
       const chat = chatOf(settings, turn);
+      if (original && (!settings.tasks_store || !settings.tasks?.execution_context || chat?.row.turn?.task_context !== true)) {
+        leave('the native turn has no declared original-task admission'); continue;
+      }
       const fresh = Boolean(chat) && chat.session === settings.turns.new_session;
       // A chat whose row names no session file is found where its turn is handed: on this computer when the turn names it.
       const handedHere = item.assignees.includes(agent_id);
@@ -682,12 +764,15 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
       const words = [item.description, requestedOutcome(item)].find(said => typeof said === 'string' && said.trim());
       if (!words) { leave('the turn says nothing'); continue; }
       const session = fresh ? (chat.row.turn.session?.mint === 'uuid' ? randomUUID() : '') : chat.session;
-      const prompt = fill(settings.turns.prompt, { words });
+      const prompt = original ? fill(settings.prompts.original_task, { handoff_id: item.handoff_id, agent_id,
+        outcome: requestedOutcome(item), words, continuation: item.continuation ? JSON.stringify(item.continuation) : 'none',
+        finish_tool: settings.tasks.finish_tool, move_tool: settings.tasks.move_tool }) : fill(settings.turns.prompt, { words });
       job = { handoff_id: item.handoff_id, mode: 'turn', agent_id, source_id: turn, fresh, session, cwd: found?.cwd ?? home(settings.working_folder), prompt,
         // The AI the run is, for its login (ai_auth), rest and trouble: the `ais` row the chat row names (`ai`), else the
         // chat row's own id. Keyed by the chat row id, the always-on's Claude Code turn found no login ("Not logged in",
         // 4:58 AM CST Nov 22 2026): its logins are kept under the AI `claude`, its chat row is `claude-code`.
         command: command.map(part => fill(part, { session, prompt })), ai_id: chat.row.ai ?? chat.row.id, work_mcp: chat.row.work_mcp,
+        ...(original ? { worker_finishes: true } : {}),
         ...(typeof chat.row.turn.stdin === 'string' ? { stdin: fill(chat.row.turn.stdin, { session, prompt }) } : {}) };
     } else if (typeof source_id === 'string' && source_id) {
       const chat = chatOf(settings, source_id);
@@ -721,6 +806,8 @@ export function plan({ open, agents, settings, started, headroom, chats, agent_i
       job.job_contract = taskContract(item, settings);
       // The actor this computer takes it for: one of its assignees it acts for, when the task does not name this worker.
       if (item.assignees.length > 0 && !item.assignees.includes(agent_id)) job.acting_for = actedFor(settings, item, liveChats);
+      if (recovery) { job.recovery = recovery; job.acting_for = recovery.acting_for; }
+      if (continuing) { job.continuing = continuing; job.acting_for = continuing.acting_for; delete job.recovery; }
     }
     ready.push(job);
     if (job.mode === 'chat') busyChats.add(source_id);
@@ -766,6 +853,13 @@ export function startedRecords(folder) {
   };
   return {
     file: path,
+    one(id) {
+      const file = path(id);
+      try { accessSync(file); } catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+      const record = read(file.slice(dir.length + 1));
+      if (record.handoff_id !== id) throw new Error('The local task receipt names another task.');
+      return record;
+    },
     all() {
       const found = new Map();
       const names = readdirSync(dir);
@@ -941,6 +1035,7 @@ export async function finishFromAnswer(call, settings, { job, read, logPath, at 
 export async function finishWithAnswer(call, settings, { job, read, answer, evidence, at = new Date() }) {
   const words = settings.words;
   job.finish_pending = false;
+  if (taskHasStop(read)) return fill(words.answer_refused, { why: 'the original task is explicitly stopped' });
   if ((read?.obligations ?? []).length) return fill(words.answer_refused, { why: 'the task names obligations that require their original consumer checks' });
   const outcome = requestedOutcome(read);
   if (!outcome) return fill(words.answer_refused, { why: 'the task names no outcome to check against' });
@@ -956,7 +1051,7 @@ export async function finishWithAnswer(call, settings, { job, read, answer, evid
   } catch (error) {
     // The complete result is still on disk. A lost finish response must not release this exact claim and cause a new
     // AI to repeat the work; the ordinary recovery pass rereads the original task before retrying its completion.
-    job.finish_pending = error.refused !== true;
+    job.finish_pending = error.refused !== true && error.code !== 'tool_refused';
     return fill(words.answer_not_finished, { why: error?.message ?? String(error) });
   }
   return null;
@@ -1007,6 +1102,25 @@ function notAnAttempt(job, records) {
   records.update(job.handoff_id, { executor_starts: job.executor_starts });
 }
 
+// Only a newly satisfied unchanged consumer rule can earn a productive continuation, once per original rule.
+// Its proof is kept on the original task before the exact local receipt receives that allowance. Restart can
+// replay the task proof without granting it twice. A changed note, wait alone or stdout reply earns nothing.
+async function keepProductiveContinuation(call, settings, records, record, log) {
+  if (!call.tasks || !record.worker_finishes || record.code !== 0 || record.progress_reviewed) return record;
+  try {
+    const answer = await call('/handoffs/keep-progress', { handoff_id: record.handoff_id, agent_id: record.agent_id, taken_at: record.taken_at });
+    if (!answer || !Object.hasOwn(answer, 'progress')) throw new Error('The original consumer progress was not read.');
+    const progress = answer.progress;
+    const next = records.update(record.handoff_id, { progress_reviewed: true, progress_pending: false,
+      ...(progress ? { productive_continuation: progress, executor_starts: Math.max(0, (record.executor_starts ?? 0) - 1) } : {}) });
+    if (progress) log({ did: 'kept productive original continuation', handoff_id: record.handoff_id, met: progress.met });
+    return next;
+  } catch (error) {
+    log({ did: 'original consumer progress awaits readback', handoff_id: record.handoff_id, error: String(error?.message ?? error) });
+    return records.update(record.handoff_id, { progress_pending: true });
+  }
+}
+
 function endLogin(auth, job, log, records) {
   try { auth.done(); }
   catch (error) {
@@ -1020,12 +1134,15 @@ function endLogin(auth, job, log, records) {
 export async function recoverOwnedRuns({ settings, call, log = () => {}, now = () => new Date() }) {
   const records = startedRecords(home(settings.state_folder));
   const nowIso = now().toISOString();
+  for (const record of records.all().values()) {
+    if (record.ended_at) await keepProductiveContinuation(call, settings, records, record, log);
+  }
   // A transport loss may hide a still-running atomic take. Recover its original request key before deciding
   // whether this task was claimed; a fresh key could take it twice after a release or strand a late claim.
   for (const record of records.all().values()) {
     if (!record.claim_pending) continue;
     try {
-      const taken = await call('/handoffs/take', { agent_id: record.agent_id, handoff_id: record.handoff_id, request_key: record.request_key, ...(record.acting_for ? { acting_for: record.acting_for } : {}) });
+      const taken = await call('/handoffs/take', { agent_id: record.agent_id, handoff_id: record.handoff_id, request_key: record.request_key, ...(record.acting_for ? { acting_for: record.acting_for } : {}), ...(record.recovery ? { recovery: record.recovery } : {}), ...(record.continuing ? { continuing: record.continuing } : {}) });
       if (taken.handoff && typeof taken.handoff.taken_at !== 'string') throw new Error('The recovered claim names no original taken_at.');
       // Keep the answer to the original take before releasing it. If this coordinator also disappears, the next one
       // still has the exact claim timestamp rather than a pending-release receipt that lost its ownership fence.
@@ -1046,7 +1163,7 @@ export async function recoverOwnedRuns({ settings, call, log = () => {}, now = (
     // carries its own evidence; an unstructured chat reply additionally needs the kept successful exit. Old receipts
     // and unfinished chat text never acquire invented success, and the existing answer/consumer checks still apply.
     const claimedResult = record.mode === 'claim' && record.result_file === resultFileOf(settings, record.handoff_id);
-    const turn = record.mode === 'turn' && record.code === 0 && record.turn_context;
+    const turn = record.mode === 'turn' && !record.worker_finishes && record.code === 0 && record.turn_context;
     if (!call.tasks || !record.ended_at || record.released_at || !record.pid || (!claimedResult && !turn)
       || (!record.lost && !record.final_read_pending && !record.answer_pending && record.code !== 0)) continue;
     let read;
@@ -1069,7 +1186,7 @@ export async function recoverOwnedRuns({ settings, call, log = () => {}, now = (
         const finished = (await call('/handoffs/read', { handoff_id: record.handoff_id }))?.handoff;
         if (finished?.state !== 'finished') throw new Error('The original result has no accepted finish readback.');
         records.update(record.handoff_id, { answer_pending: false, final_read_pending: false,
-          release_pending: false, released_at: nowIso, finished_at: nowIso });
+          release_pending: false, released_at: nowIso, finished_at: nowIso, finalization_pending: false });
         log({ did: 'finished from kept result', handoff_id: record.handoff_id });
       } else records.update(record.handoff_id, { answer_pending: false, recovery_because: refusal,
         ...(job.check_refused ? { check_refused: job.check_refused } : {}) });
@@ -1080,9 +1197,19 @@ export async function recoverOwnedRuns({ settings, call, log = () => {}, now = (
   }
   for (const record of records.all().values()) {
     // Claims and turns are taken by this computer, so a lost or unreleased one is given back by it.
-    if (record.answer_pending || (!record.lost && !record.release_pending) || (record.released_at && !record.release_pending) || (record.mode !== 'claim' && record.mode !== 'turn')) continue;
+    // An ended receipt is itself a durable unfinished finalization: the coordinator may have stopped after keeping
+    // the exit but before setting a later release flag. Older receipts have no explicit finalization marker. Recover
+    // their exact claim too, after the kept-result and original-consumer checks above, before any backlog read.
+    const endedUnsettled = call.tasks && record.ended_at && !record.released_at && !record.finished_at
+      && typeof record.taken_at === 'string' && Number.isFinite(Date.parse(record.taken_at));
+    if (record.claim_pending || record.answer_pending || record.progress_pending
+      || (!record.lost && !record.release_pending && !endedUnsettled)
+      || (record.released_at && !record.release_pending) || (record.mode !== 'claim' && record.mode !== 'turn')) continue;
+    // Publish the exact unfinished recovery before the account call, including when a previous helper only kept
+    // ended_at. Losing this coordinator or the release response then leaves the same claim for the next pass.
+    records.update(record.handoff_id, { release_pending: true });
     if (await releaseHeld(call, settings, record, record.recovery_because)) {
-      records.update(record.handoff_id, { released_at: nowIso, release_pending: false, final_read_pending: false });
+      records.update(record.handoff_id, { released_at: nowIso, release_pending: false, final_read_pending: false, finalization_pending: false });
       log({ did: record.lost ? 'released lost run' : 'released pending run', handoff_id: record.handoff_id });
     } else records.update(record.handoff_id, { release_pending: true });
   }
@@ -1200,14 +1327,14 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
       }
       continue;
     }
-    if (record?.claim_pending || record?.release_pending || record?.answer_pending || !record?.ended_at || (!call.tasks && attempt >= retryAfterMinutes.length) || nowMs - Date.parse(record.ended_at) < retryAfterMinutes[Math.min(attempt, retryAfterMinutes.length - 1)] * 60_000) continue;
+    if (record?.claim_pending || record?.release_pending || record?.answer_pending || record?.progress_pending || !record?.ended_at || (!call.tasks && attempt >= retryAfterMinutes.length) || nowMs - Date.parse(record.ended_at) < retryAfterMinutes[Math.min(attempt, retryAfterMinutes.length - 1)] * 60_000) continue;
     if (record.parked && record.parked_move === item.last_move?.key) continue;
     executions.set(item.handoff_id, revised ? 0 : record.executor_starts ?? (record.pid ? attempt : 0));
     attempts.set(item.handoff_id, revised ? 1 : attempt + 1);
   }
   // Jobs stopped while the account was busy are released as soon as it answers again.
   for (const record of started.values()) {
-    if (!record.release_pending) continue;
+    if (!record.release_pending || record.claim_pending || record.answer_pending || record.progress_pending) continue;
     if (await releaseHeld(call, settings, record)) { records.update(record.handoff_id, { release_pending: false, released_at: nowIso }); log({ did: 'released', handoff_id: record.handoff_id }); }
   }
   const current = records.all();
@@ -1234,7 +1361,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     else if (runnable(row) && had) { trouble(id, null); programChanged = true; }
   }
   if (programChanged) await republish();
-  const liveChats = liveActorChats(settings, new Set(selected.flatMap(item => item.assignees ?? [])), now().getTime());
+  const liveChats = liveActorChats(settings, new Set(selected.flatMap(item => [...(item.assignees ?? []), ...(item.taken_by ? [item.taken_by] : [])])), now().getTime());
   const planned = plan({ open: selected, agents, settings, started: new Map([...current].filter(([id]) => !attempts.has(id))), headroom, chats, agent_id, computer, now: nowIso, triaged, runnable, liveChats });
   log({ did: 'planned', open: selected.length, headroom, starting: planned.start.map(job => job.handoff_id), left: planned.left });
   // A workflow step with no asks is left for its workflow's owner, and said once: its mark in the state folder's unasked/.
@@ -1273,7 +1400,8 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
   // rest (nothing says its budget is spent), and why is on the card (`what`, the words the card shows).
   const failedToStart = async (job, error, what = fill(settings.words.start_failed_trouble, { error: error?.message ?? error })) => {
     trouble(job.ai_id, what);
-    records.update(job.handoff_id, { ended_at: now().toISOString(), code: null, start_failed: what });
+    records.update(job.handoff_id, { ended_at: now().toISOString(), code: null, start_failed: what,
+      ...(call.tasks ? { finalization_pending: true } : {}) });
     const released = await releaseHeld(call, settings, job, fill(settings.words.released_start_failed, { ai: job.ai_id, error: error?.message ?? error }));
     if (!released) records.update(job.handoff_id, { release_pending: true });
     log({ did: 'AI could not start', ai: job.ai_id, handoff_id: job.handoff_id, error: String(error?.message ?? error), released });
@@ -1328,11 +1456,11 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     // goes stale (Nov 22 2026, 5:45 AM CST: one such login stayed locked with no run for its whole stale time).
     const actingFor = job.acting_for ?? null;
     const claimPending = call.tasks && (job.mode === 'claim' || job.mode === 'turn');
-    if (!records.claim({ handoff_id: job.handoff_id, mode: job.mode, source_id: job.fresh ? null : job.source_id ?? null, agent_id: job.agent_id, started_at: nowIso, attempt: attempts.get(job.handoff_id) ?? 1, request_key: randomUUID(), ...(claimPending ? { claim_pending: true } : {}), ...(actingFor ? { acting_for: actingFor } : {}), ...(job.job_contract ? { job_contract: job.job_contract } : {}), executor_starts: job.executor_starts })) { log({ did: 'already started here', handoff_id: job.handoff_id }); endLogin(auth, job, log, records); continue; }
+    if (!records.claim({ handoff_id: job.handoff_id, mode: job.mode, source_id: job.fresh ? null : job.source_id ?? null, agent_id: job.agent_id, started_at: nowIso, attempt: attempts.get(job.handoff_id) ?? 1, request_key: randomUUID(), ...(claimPending ? { claim_pending: true } : {}), ...(actingFor ? { acting_for: actingFor } : {}), ...(job.recovery ? { recovery: job.recovery } : {}), ...(job.continuing ? { continuing: job.continuing } : {}), ...(job.worker_finishes ? { worker_finishes: true } : {}), ...(job.job_contract ? { job_contract: job.job_contract } : {}), executor_starts: job.executor_starts })) { log({ did: 'already started here', handoff_id: job.handoff_id }); endLogin(auth, job, log, records); continue; }
     // A claim and a turn are taken by this computer before they run; a chat's handed work is taken by the chat itself.
     if (job.mode === 'claim' || job.mode === 'turn') {
       let taken;
-      try { taken = await call('/handoffs/take', { agent_id, handoff_id: job.handoff_id, ...(actingFor ? { acting_for: actingFor } : {}), ...(call.tasks ? { request_key: records.all().get(job.handoff_id).request_key } : {}) }); }
+      try { taken = await call('/handoffs/take', { agent_id, handoff_id: job.handoff_id, ...(actingFor ? { acting_for: actingFor } : {}), ...(job.recovery ? { recovery: job.recovery } : {}), ...(job.continuing ? { continuing: job.continuing } : {}), ...(call.tasks ? { request_key: records.all().get(job.handoff_id).request_key } : {}) }); }
       catch (error) {
         records.update(job.handoff_id, { ended_at: nowIso, refused: error.message, ...(call.tasks ? { claim_pending: !error.refused } : {}) });
         log({ did: 'not taken', handoff_id: job.handoff_id, note: error.message });
@@ -1348,9 +1476,13 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
         job.command = job.command.map(part => part.replaceAll(earlierPrompt, job.prompt));
         if (job.stdin !== undefined) job.stdin = job.stdin.replaceAll(earlierPrompt, job.prompt);
         const context = job.mode === 'claim' ? workflowContextOf(taken.handoff, settings) : null;
-        const receipt = records.update(job.handoff_id, { claim_pending: false, taken_at: job.taken_at, ...(context ? { workflow_context: context } : {}) });
-        if (context) job.execution_env = { [settings.tasks.execution_context.environment]: JSON.stringify({
-          protocol: context.protocol, receipt: records.file(job.handoff_id), request_key: receipt.request_key,
+        const original = job.worker_finishes && settings.tasks_store && settings.tasks.execution_context
+          ? { protocol: settings.tasks.execution_context.protocol, store: settings.tasks_store } : null;
+        const receipt = records.update(job.handoff_id, { claim_pending: false, taken_at: job.taken_at,
+          ...(context ? { workflow_context: context } : {}), ...(original ? { original_task_context: original } : {}) });
+        const admission = context ?? original;
+        if (admission) job.execution_env = { [settings.tasks.execution_context.environment]: JSON.stringify({
+          protocol: admission.protocol, receipt: records.file(job.handoff_id), request_key: receipt.request_key,
         }) };
       }
     }
@@ -1359,6 +1491,12 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     try { job.command = withWorkMcp(job, job.command, settings, folder); }
     catch (error) { endLogin(auth, job, log, records); runs.push(failedToStart(job, error)); continue; }
     if (call.tasks) { mkdirSync(join(folder, 'results'), { recursive: true }); try { unlinkSync(resultFileOf(settings, job.handoff_id)); } catch { /* none from an earlier run */ } }
+    if (call.tasks && job.worker_finishes) {
+      try {
+        const observed = await call('/handoffs/consumer-progress', { handoff_id: job.handoff_id, agent_id: job.agent_id, taken_at: job.taken_at });
+        records.update(job.handoff_id, { consumer_baseline: observed?.progress ?? null });
+      } catch (error) { log({ did: 'original consumer baseline unavailable', handoff_id: job.handoff_id, error: String(error?.message ?? error) }); }
+    }
     const out = openSync(logPath, 'a');
     // A turn's standard output is its reply (and, for a new chat, its session), kept apart from the log; its errors go to the log.
     const replyPath = job.mode === 'turn' ? join(folder, 'runs', `${encodeURIComponent(job.handoff_id)}.out`) : null;
@@ -1434,7 +1572,8 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
       clearInterval(watch);
       endLogin(auth, job, log, records);
       if (startError) return failedToStart(job, startError);
-      records.update(job.handoff_id, { ended_at: now().toISOString(), code, ...(stoppedBusy ? { stopped_busy: true } : {}), ...(stoppedTimeout ? { stopped_timeout: true } : {}) });
+      records.update(job.handoff_id, { ended_at: now().toISOString(), code, ...(call.tasks ? { finalization_pending: true } : {}),
+        ...(stoppedBusy ? { stopped_busy: true } : {}), ...(stoppedTimeout ? { stopped_timeout: true } : {}) });
       let said = '';
       try { said = tailOf(logPath, 20000); } catch { /* no words kept */ }
       // A turn's own words (its standard output) may be where it says it reached its limit.
@@ -1502,7 +1641,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
       // A task run is finished by this computer from the result file the run wrote, checked against the step's submit shape
       // (finishFromAnswer). The run never finishes its own task. A refusal gives the task back with its reason.
       let refusal = null;
-      if (call.tasks && code === 0 && read?.state === 'taken' && sameClaim(read, job)) {
+      if (call.tasks && !job.worker_finishes && code === 0 && read?.state === 'taken' && sameClaim(read, job)) {
         refusal = job.mode === 'turn'
           ? await finishTurn(call, settings, { job, read, out: readFileSync(replyPath, 'utf8'), outPath: replyPath, logPath, computer, at: now() })
           : await finishFromAnswer(call, settings, { job, read, logPath, at: now() });
@@ -1515,6 +1654,14 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
         if (refusal === null) read = (await call('/handoffs/read', { handoff_id: job.handoff_id }))?.handoff;
       }
       const finished = read?.state === 'finished';
+      if (call.tasks && job.worker_finishes && code === 0) {
+        const observed = await keepProductiveContinuation(call, settings, records, records.one(job.handoff_id), log);
+        job.executor_starts = observed.executor_starts;
+        if (observed.progress_pending) {
+          log({ did: 'original consumer continuation awaits readback', handoff_id: job.handoff_id });
+          return { handoff_id: job.handoff_id, code, finished: false, completion_pending: true };
+        }
+      }
       let released = false;
       if (!finished && read?.state === 'taken' && read.taken_by === job.agent_id) {
         released = await releaseHeld(call, settings, job, refusal ?? fill(settings.words.not_finished, { code, log: logPath, computer }));
@@ -1552,6 +1699,7 @@ export async function releaseHeld(call, settings, job, because = settings.words.
     if (call.tasks && (typeof job.taken_at !== 'string' || !Number.isFinite(Date.parse(job.taken_at)))) return false;
     const answer = await call('/handoffs/read', { handoff_id: job.handoff_id });
     const read = answer?.handoff;
+    if (taskHasStop(read)) return true;
     if (call.tasks) {
       if (!answer || !Object.hasOwn(answer, 'handoff')) return false;
       if (read === null) return true; // An explicit absent target, rather than an unavailable read.
@@ -1611,6 +1759,28 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
   const matching = store ? tasksThisWorkerMayTake(settings, [`ai:${takerCard(settings, computer).agent_id}`, workerId]) : null;
   const aiKind = store ? rules.store_ai_kind : rules.ai_kind;
   const kindOf = id => String(id).split(':')[0];
+  const ownerKinds = recoveryOwnerKinds(settings);
+  if (ownerKinds.length && !store) throw new Error('Inactive-owner transfer requires the existing task store conditional-write transport.');
+  let owners = new Map();
+  let ownersLoaded = false;
+  const loadOwners = async () => {
+    if (ownersLoaded || !ownerKinds.length) return owners;
+    const records = [];
+    for (const kind of ownerKinds) {
+      let after = null;
+      do {
+        const page = await operation('@own-records', 'records:list', { type: aiKind, where: { kind }, limit: taskRules.page_size, ...(after ? { after } : {}) });
+        if (!Array.isArray(page?.records)) throw new Error('The existing owner records were not read.');
+        records.push(...page.records.map(record => ({ id: record.id, type: aiKind, value: record.value })));
+        if (records.length > taskRules.most_people_read) throw new Error('The configured inactive-owner kinds exceed the existing bounded owner inventory.');
+        after = page.next ?? null;
+      } while (after);
+    }
+    owners = await ownerLiveness(settings, records, now()); ownersLoaded = true;
+    return owners;
+  };
+  const taskProgress = new Map();
+  const localReceipts = startedRecords(home(settings.state_folder));
   // The records a task tool names: the task itself, its continuation owner, its assignees, and the consumer a finish checks.
   const readsOf = input => ({ ids: [
     ...(input.id ? [{ type: rules.kind, id: input.id }] : []),
@@ -1620,7 +1790,17 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
   ] });
   // One task tool run over the records it names. `kept: false` means the account refused its write whole because the
   // task changed since it was read: nothing was written, and the caller reads again.
-  const act = (tool, input, key) => runTaskMove(operation, { tool, input, key, read: readsOf(input), reads: rules.task_reads, waitSeconds: rules.task_wait_seconds });
+  const act = async (tool, input, key, guards = [], history = null) => {
+    const action = tool === rules.take_tool ? 'take' : tool === rules.finish_tool ? 'finish' : input.action;
+    if (input.id && ['take', 'resume', 'finish'].includes(action)) {
+      const current = await operation('@own-records', 'records:read', { id: input.id, ...(store ? { with_metadata: true } : {}) });
+      const value = store ? current?.value : current;
+      if (taskHasStop(value)) throw Object.assign(new Error('The original task is explicitly stopped; a new assignment does not resume it.'), { refused: true });
+      if (store && value && !guards.some(guard => guard.id === input.id && guard.type === rules.kind)) guards = [...guards,
+        { id: input.id, type: rules.kind, value, ...(current.changed_at ? { changed_at: current.changed_at } : {}) }];
+    }
+    return runTaskMove(operation, { tool, input, key, read: readsOf(input), reads: rules.task_reads, waitSeconds: rules.task_wait_seconds, guards, history });
+  };
   const workerStateOfTask = task => workerStateOf(task?.status, settings);
   const shown = task => task ? { ...task, handoff_id: task.id, task: true, assignees: task.assignees ?? [],
     state: workerStateOfTask(task) === 'done' && task.check?.consumer?.identity && task.check.acceptance_identity && task.check.taken_at === task.taken_at ? 'finished' : workerStateOfTask(task),
@@ -1629,9 +1809,14 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
     hold_until: workerStateOfTask(task) === 'taken' ? now().toISOString() : null,
     next_step: Date.parse(task.continuation?.after) > now().getTime() ? { kind: 'dependency' } : null,
     input: task.input ?? {},
+    ...(ownerKinds.length ? { recovery: recoveryFor(settings, task, owners, workerId, taskProgress.get(task.id), now()) } : {}),
+    ...(store ? { continuing: continuationFor(settings, task, localReceipts.one(task.id), workerId) } : {}),
   } : null;
   const resumeDue = async task => {
-    const record = startedRecords(home(settings.state_folder)).all().get(task?.id);
+    if (taskHasStop(task)) return task;
+    const record = localReceipts.one(task?.id);
+    if (record && !record.ended_at || record?.progress_pending
+      || record?.worker_finishes && record.code === 0 && !record.progress_reviewed) return task;
     if ((record?.executor_starts ?? 0) >= rules.max_attempts && JSON.stringify(record.job_contract) === JSON.stringify(taskContract(shown(task), settings))) return task;
     if (workerStateOfTask(task) !== 'blocked' || task.continuation?.owner !== workerId || Date.parse(task.continuation.after) > now().getTime()) return task;
     const resumed = await act(rules.move_tool, { as: workerId, id: task.id, action: 'resume', because: rules.recovery_action });
@@ -1640,28 +1825,125 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
     return resumed.result.task;
   };
   const adapted = async (path, body = {}) => {
+    if (path === '/handoffs/consumer-progress' || path === '/handoffs/keep-progress') {
+      if (!store || body.agent_id !== workerId) return { progress: null };
+      const current = await operation('@own-records', 'records:read', { id: body.handoff_id, with_metadata: true });
+      if (!current?.value || taskHasStop(current.value) || !sameClaim(current.value, body)) return { progress: null };
+      const task = current.value;
+      const keeping = path === '/handoffs/keep-progress';
+      const receipt = localReceipts.one(body.handoff_id);
+      if (keeping && (workerStateOfTask(task) !== 'blocked' || task.continuation?.owner !== workerId
+        || !String(task.last_move?.key ?? '').endsWith(`:wait:${body.handoff_id}`)
+        || !receipt?.worker_finishes || receipt.code !== 0 || !sameClaim(task, receipt))) return { progress: null };
+      if (!keeping && workerStateOfTask(task) !== 'taken') return { progress: null };
+      const baseline = receipt?.consumer_baseline;
+      if (keeping && !baseline) return { progress: null };
+      const target = task.acceptance?.target;
+      if (!target?.id || !target.type) return { progress: null };
+      const consumer = await operation('@own-records', 'records:read', { id: target.id, with_metadata: true });
+      if (!consumer?.value) return { progress: null };
+      let observed;
+      try { observed = consumerProgress(task, consumer.value); } catch { return { progress: null }; }
+      if (!keeping) return { progress: observed };
+      if (observed.acceptance_identity !== baseline.acceptance_identity) return { progress: null };
+      const prior = task.continuation_progress?.acceptance_identity === observed.acceptance_identity ? task.continuation_progress : null;
+      const replay = prior?.observations?.find(one => one.taken_at === body.taken_at && one.request_key === receipt.request_key);
+      if (replay) return { progress: replay };
+      const earned = new Set([...(baseline.met ?? []), ...(prior?.achieved ?? [])]);
+      const met = observed.met.filter(id => !earned.has(id));
+      if (!met.length || observed.consumer.identity === baseline.consumer?.identity) return { progress: null };
+      const progress = { by: workerId, taken_at: body.taken_at, request_key: receipt.request_key,
+        checked_at: now().toISOString(), consumer: observed.consumer, met, before: baseline.consumer };
+      const checkpoint = { acceptance_identity: observed.acceptance_identity, achieved: [...new Set([...earned, ...met])],
+        observations: [...(prior?.observations ?? []), progress] };
+      await operation('@own-records', 'records:write', { records: [{ id: body.handoff_id, type: rules.kind,
+        value: { ...task, continuation_progress: checkpoint }, expected: { type: rules.kind, value: task } }],
+        guards: [{ id: body.handoff_id, type: rules.kind, value: task, changed_at: current.changed_at },
+          { id: target.id, type: target.type, value: consumer.value, ...(consumer.changed_at ? { changed_at: consumer.changed_at } : {}) }] });
+      return { progress };
+    }
     if (path === '/handoffs/open-page') {
       const cursor = body.after ? JSON.parse(body.after) : { state: 0, after: null };
       if (!Number.isInteger(cursor.state) || cursor.state < 0 || cursor.state >= openStates.length) throw new Error('The open-task cursor names no declared state.');
-      const page = await operation('@own-records', 'records:list', { type: rules.kind, where: { status: openStates[cursor.state] }, limit: 100, ...(matching ? { matching } : {}), ...(cursor.after ? { after: cursor.after } : {}) });
+      await loadOwners();
+      const inactive = [...owners.values()].filter(owner => owner.known && !owner.live).map(owner => owner.id);
+      const takeoverStates = wordsOfStates(taskRules.transitions.filter(edge => edge.action === 'take').map(edge => edge.from));
+      const selected = matching && [...matching, ...inactive.flatMap(id => [
+        { status: { in: takeoverStates }, taken_by: { in: [id] } },
+        { status: { in: takeoverStates }, assignees: { contains: [id] } },
+      ])];
+      const page = await operation('@own-records', 'records:list', { type: rules.kind, where: { status: openStates[cursor.state] }, limit: 100, ...(selected ? { matching: selected } : {}), ...(cursor.after ? { after: cursor.after } : {}) });
       if (!Array.isArray(page?.records)) throw new Error('The account did not return its task records.');
       const work = [];
-      for (const row of page.records) work.push(shown(await resumeDue({ id: row.id, ...row.value })));
+      for (const row of page.records) {
+        taskProgress.set(row.id, row.changed_at);
+        work.push(shown(await resumeDue({ id: row.id, ...row.value })));
+      }
       const next = page.next ? { state: cursor.state, after: page.next }
         : cursor.state + 1 < openStates.length ? { state: cursor.state + 1, after: null } : null;
       return { work: work.filter(Boolean), agents: [], next_after: next ? JSON.stringify(next) : null };
     }
     if (path === '/handoffs/read') {
-      const value = await operation('@own-records', 'records:read', { id: body.handoff_id });
+      const found = await operation('@own-records', 'records:read', { id: body.handoff_id, ...(ownerKinds.length ? { with_metadata: true } : {}) });
+      if (found === undefined || ownerKinds.length && found !== null && !Object.hasOwn(found, 'value')) throw new Error('The account did not return the task read.');
+      const value = ownerKinds.length ? found === null ? null : found.value : found;
+      if (ownerKinds.length && found) taskProgress.set(body.handoff_id, found.changed_at);
       if (value === undefined) throw new Error('The account did not return the task read.');
+      // Exact local receipt recovery remains independent of a backlog/owner listing failure.
+      if (ownerKinds.length && value && value.taken_by !== workerId && !(value.assignees ?? []).includes(workerId)) await loadOwners();
       return { handoff: value === null ? null : shown(await resumeDue({ id: body.handoff_id, ...value })) };
     }
     if (path === '/handoffs/take') {
       try {
-        const { result, kept } = await act(rules.take_tool, { as: body.agent_id, id: body.handoff_id, ...(body.acting_for ? { acting_for: body.acting_for } : {}) }, body.request_key);
+        let guards = [];
+        if ((body.recovery || body.continuing) && body.agent_id !== workerId) return { handoff: null, note: 'A successor must take as this actual existing worker.' };
+        if (body.recovery || body.continuing) {
+          if (!store || body.recovery && !ownerKinds.length) return { handoff: null, note: 'This computer has no inactive-owner responsibility route.' };
+          const current = await operation('@own-records', 'records:read', { id: body.handoff_id, with_metadata: true });
+          if (!current?.value) return { handoff: null, note: 'The original task is absent or unreadable.' };
+          const task = { id: body.handoff_id, ...current.value };
+          const replay = task.take_request;
+          const sameRequest = replay?.key === `${body.request_key}:take:${body.handoff_id}`
+            && replay.taken_at === task.taken_at && task.taken_by === body.agent_id && workerStateOfTask(task) === 'taken';
+          if (!sameRequest && body.continuing) {
+            const receipt = localReceipts.one(body.handoff_id);
+            const allowed = continuationFor(settings, task, receipt, workerId);
+            if (!allowed || JSON.stringify(allowed) !== JSON.stringify(body.continuing)
+              || allowed.acting_for !== (body.acting_for ?? null)) return { handoff: null, note: 'The original owned continuation or delegation changed before take.' };
+            guards = [{ id: body.handoff_id, type: rules.kind, value: current.value, changed_at: current.changed_at }];
+          } else if (!sameRequest) {
+            const ids = workerStateOfTask(task) === 'taken' ? [task.taken_by] : task.assignees ?? [];
+            const currentOwners = [];
+            for (const id of ids) {
+              if (typeof id !== 'string') continue;
+              const value = await operation('@own-records', 'records:read', { id });
+              if (value) currentOwners.push({ id, type: aiKind, value });
+            }
+            const currentLiveness = await ownerLiveness(settings, currentOwners, now());
+            const allowed = recoveryFor(settings, task, currentLiveness, workerId, current.changed_at, now());
+            if (!allowed || allowed.owner !== body.recovery.owner || allowed.acting_for !== (body.acting_for ?? null)
+              || allowed.previous_taken_by !== body.recovery.previous_taken_by || allowed.previous_taken_at !== body.recovery.previous_taken_at
+              || String(allowed.changed_at) !== String(body.recovery.changed_at)) return { handoff: null, note: 'The original owner, task progress or authority changed before transfer.' };
+            if (liveActorChats(settings, new Set([allowed.owner]), now().getTime()).has(allowed.owner)) return { handoff: null, note: 'The original native session is still making progress.' };
+            const owner = currentOwners.find(record => record.id === allowed.owner);
+            guards = [owner, { id: body.handoff_id, type: rules.kind, value: current.value, changed_at: current.changed_at }];
+          }
+        }
+        const history = guards.length && body.recovery ? { kind: 'take', by: workerId, canonical_tool: rules.take_tool,
+          request_key: body.request_key, reason: 'The recorded responsible AI expired; preserve its exact original work and claim during qualified responsibility transfer.', recovery: body.recovery } : null;
+        const { result, kept } = await act(rules.take_tool, { as: body.agent_id, id: body.handoff_id, ...(body.acting_for ? { acting_for: body.acting_for } : {}) }, body.request_key, guards, history);
         if (!Object.hasOwn(result, 'taken')) throw new Error('The shared take returned no claim result.');
         // Refused whole by the account's conditional write: nothing was taken, so the next pass reads the task again.
-        if (!kept) return { handoff: null, note: 'The task changed before it could be taken.' };
+        if (!kept) {
+          // A lost database reply may hide this exact original take. Its retained request identity, signature and
+          // timestamp distinguish an already-applied write from a different worker or a newer same-worker claim.
+          const current = await operation('@own-records', 'records:read', { id: body.handoff_id });
+          const expected = result.taken?.take_request;
+          if (expected && current?.take_request?.key === expected.key && current.take_request.signature === expected.signature
+            && current.take_request.taken_at === current.taken_at && current.taken_at === result.taken.taken_at
+            && current.taken_by === body.agent_id && workerStateOfTask(current) === 'taken') return { handoff: shown({ id: body.handoff_id, ...current }), note: 'The original take was already kept.' };
+          return { handoff: null, note: 'The task or its owner changed before it could be taken.' };
+        }
         return { handoff: shown(result.taken), note: result.reason };
       } catch (error) {
         // A declared rule refusal cannot have claimed the task. Transport loss and pending tasks remain uncertain.
@@ -1672,6 +1954,7 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
     if (path === '/handoffs/answer') {
       const before = await operation('@own-records', 'records:read', { id: body.handoff_id });
       if (!before) throw new Error('The task was not found to record its answer.');
+      if (taskHasStop(before)) throw Object.assign(new Error('The original task is explicitly stopped.'), { refused: true });
       // The final read may already be stale. Check the same original claim at this mutation's own read, then let
       // the conditional write refuse any replacement after it; no older run writes a newer claim's answer.
       if (workerStateOfTask(before) !== 'taken' || !sameClaim(before, body)) throw new Error('The task is not held by this exact run; its answer was not written.');

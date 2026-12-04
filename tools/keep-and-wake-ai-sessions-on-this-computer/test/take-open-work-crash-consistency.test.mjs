@@ -311,3 +311,190 @@ for (const accepted of [false, true]) test(`killing the recovery worker ${accept
   assert.equal(records.all().get(ID).released_at, NOW);
   assert.equal(JSON.parse(readFileSync(result, 'utf8')).result.answer, completed.answer.answer);
 });
+
+test('killing the actual coordinator after its child exit is kept still returns the exact claim before reading the backlog', async t => {
+  const { folder, records } = world(t);
+  const db = join(folder, 'original-task.json');
+  killed(folder, `
+    const database = ${JSON.stringify(db)};
+    const task = { handoff_id: id, task: true, state: 'open', status: 'To do', assignees: [${JSON.stringify(ME)}],
+      outcome: 'Keep the original outcome after a failed provider process.', input: {}, priority: 4,
+      asks: { submit: { type: 'object', required: ['answer'], properties: { answer: { type: 'string' } } } } };
+    fs.writeFileSync(database, JSON.stringify(task));
+    const call = Object.assign(async (path, body) => {
+      if (path === '/handoffs/open-page') return { work: [task], agents: [], next_after: null };
+      if (path === '/handoffs/take') {
+        Object.assign(task, { state: 'taken', status: 'In progress', taken_by: ${JSON.stringify(ME)}, taken_at: ${JSON.stringify(NOW)} });
+        fs.writeFileSync(database, JSON.stringify(task));
+      }
+      if (path === '/handoffs/release') throw new Error('The exit write should kill this coordinator first.');
+      return { handoff: task };
+    }, { tasks: true });
+    const settings = { ...settingsFile, state_folder: folder, use_ai: 'codex', ai_order: ['codex'],
+      ais: [{ id: 'codex', label: 'fixture', command: [process.execPath, '-e', 'process.exit(17)'] }],
+      work_mcp: null, triage: null, ai_auth: undefined, working_folder: folder };
+    const pass = await runPass({ settings, call, computer: 'Fixture', now: () => new Date(${JSON.stringify(NOW)}),
+      locate: () => process.execPath, measure: () => ({ load_per_core: 0, free_memory_bytes: Infinity }) });
+    await Promise.all(pass.runs);
+  `, `
+    const rename = fs.renameSync;
+    fs.renameSync = (...args) => {
+      rename(...args);
+      if (String(args[1]).endsWith(encodeURIComponent(id) + '.json')) {
+        const kept = JSON.parse(fs.readFileSync(args[1], 'utf8'));
+        if (kept.ended_at && kept.code === 17) process.kill(process.pid, 'SIGKILL');
+      }
+    };`);
+  const ended = records.one(ID);
+  assert.equal(ended.code, 17);
+  assert.equal(ended.executor_starts, 1);
+  assert.equal(ended.finalization_pending, true);
+  assert.equal(ended.release_pending, undefined, 'the coordinator stopped before its later release bookkeeping');
+  const calls = [];
+  const call = Object.assign(async (path, body) => {
+    calls.push(path);
+    assert.notEqual(path, '/handoffs/open-page', 'exact original responsibility is recovered before backlog reads');
+    assert.notEqual(path, '/handoffs/take', 'recovery never starts a replacement take');
+    const task = JSON.parse(readFileSync(db, 'utf8'));
+    if (path === '/handoffs/release') {
+      assert.equal(body.taken_at, ended.taken_at);
+      assert.equal(records.one(ID).release_pending, true, 'recovery intent is kept before its account effect');
+      task.state = 'open';
+      writeFileSync(db, JSON.stringify(task));
+    }
+    return { handoff: task };
+  }, { tasks: true });
+  await recoverOwnedRuns({ settings: { ...settingsFile, state_folder: folder }, call, now: () => new Date(NOW) });
+  assert.deepEqual(calls, ['/handoffs/read', '/handoffs/release']);
+  assert.equal(records.one(ID).released_at, NOW);
+  assert.equal(records.one(ID).executor_starts, 1, 'a process failure does not acquire another attempt allowance');
+  assert.equal(records.one(ID).finalization_pending, false);
+});
+
+test('an ended legacy timeout without recovery flags is reconciled without replacing its claim or attempt budget', async t => {
+  const { folder, records } = world(t);
+  records.claim({ ...original, mode: 'turn', pid: 2_000_000_000, ended_at: NOW, code: 143, stopped_timeout: true });
+  let releases = 0;
+  const call = Object.assign(async (path, body) => {
+    assert.notEqual(path, '/handoffs/take');
+    if (path === '/handoffs/release') { releases += 1; assert.equal(body.taken_at, original.taken_at); }
+    return { handoff: { state: releases ? 'open' : 'taken', taken_by: ME, taken_at: original.taken_at } };
+  }, { tasks: true });
+  await recoverOwnedRuns({ settings: { ...settingsFile, state_folder: folder }, call, now: () => new Date(NOW) });
+  assert.equal(releases, 1);
+  assert.equal(records.one(ID).released_at, NOW);
+  assert.equal(records.one(ID).executor_starts, original.executor_starts);
+  assert.equal(records.one(ID).request_key, original.request_key);
+});
+
+test('a second coordinator dying after accepted release leaves the original effect for readback, not another release', async t => {
+  const { folder, records } = world(t);
+  records.claim({ ...original, mode: 'turn', pid: 2_000_000_000, ended_at: NOW, code: 143, stopped_timeout: true });
+  const db = join(folder, 'original-task.json');
+  writeFileSync(db, JSON.stringify({ state: 'taken', taken_by: ME, taken_at: NOW, releases: 0 }));
+  killed(folder, `
+    const database = ${JSON.stringify(db)};
+    const call = Object.assign(async (path, body) => {
+      const task = JSON.parse(fs.readFileSync(database, 'utf8'));
+      if (path === '/handoffs/release') {
+        task.state = 'open'; task.releases += 1;
+        fs.writeFileSync(database, JSON.stringify(task));
+        process.kill(process.pid, 'SIGKILL');
+      }
+      return { handoff: task };
+    }, { tasks: true });
+    await recoverOwnedRuns({ settings: { ...settingsFile, state_folder: folder }, call, now: () => new Date(${JSON.stringify(NOW)}) });
+  `);
+  assert.equal(records.one(ID).release_pending, true);
+  const call = Object.assign(async path => {
+    assert.equal(path, '/handoffs/read');
+    return { handoff: JSON.parse(readFileSync(db, 'utf8')) };
+  }, { tasks: true });
+  await recoverOwnedRuns({ settings: { ...settingsFile, state_folder: folder }, call, now: () => new Date(NOW) });
+  assert.equal(JSON.parse(readFileSync(db, 'utf8')).releases, 1);
+  assert.equal(records.one(ID).released_at, NOW);
+  assert.equal(records.one(ID).executor_starts, original.executor_starts);
+});
+
+for (const changed of ['new claim', 'finished elsewhere', 'explicit stop']) test(`an ended original receipt cannot release work after ${changed}`, async t => {
+  const { folder, records } = world(t);
+  records.claim({ ...original, mode: 'turn', pid: 2_000_000_000, ended_at: NOW, code: 143 });
+  const task = { state: 'taken', taken_by: ME, taken_at: NOW,
+    ...(changed === 'new claim' ? { taken_at: '2026-12-04T07:21:00.000Z' } : {}),
+    ...(changed === 'finished elsewhere' ? { state: 'finished' } : {}),
+    ...(changed === 'explicit stop' ? { user_stop: { requested: true, no_automatic_resume: true } } : {}) };
+  const call = Object.assign(async path => { assert.equal(path, '/handoffs/read'); return { handoff: task }; }, { tasks: true });
+  await recoverOwnedRuns({ settings: { ...settingsFile, state_folder: folder }, call, now: () => new Date(NOW) });
+  assert.equal(records.one(ID).released_at, NOW, 'the old local responsibility is settled without mutating the current original');
+});
+
+test('an ended full-original task retains its claim while its accepted consumer progress is unreadable', async t => {
+  const { folder, records } = world(t);
+  records.claim({ ...original, mode: 'turn', pid: 2_000_000_000, worker_finishes: true,
+    ended_at: NOW, code: 0, release_pending: true });
+  const call = Object.assign(async path => {
+    assert.equal(path, '/handoffs/keep-progress', 'unknown original consumer evidence cannot release the claim');
+    throw new Error('The original consumer read is temporarily unavailable.');
+  }, { tasks: true });
+  await recoverOwnedRuns({ settings: { ...settingsFile, state_folder: folder }, call, now: () => new Date(NOW) });
+  assert.equal(records.one(ID).progress_pending, true);
+  assert.equal(records.one(ID).released_at, undefined);
+  assert.equal(records.one(ID).executor_starts, original.executor_starts);
+});
+
+test('a full pass cannot release unresolved original consumer progress after recovery and backlog reads', async t => {
+  const { folder, records } = world(t);
+  records.claim({ ...original, mode: 'turn', pid: 2_000_000_000, worker_finishes: true,
+    ended_at: NOW, code: 0, release_pending: true });
+  const calls = [];
+  const call = Object.assign(async path => {
+    calls.push(path);
+    if (path === '/handoffs/keep-progress') throw new Error('Original consumer read unavailable.');
+    if (path === '/handoffs/open-page') return { work: [], agents: [], next_after: null };
+    return { handoff: { state: 'taken', taken_by: ME, taken_at: NOW } };
+  }, { tasks: true });
+  const pass = await runPass({ settings: { ...settingsFile, state_folder: folder }, call,
+    computer: 'Fixture', now: () => new Date(NOW), locate: () => process.execPath,
+    measure: () => ({ load_per_core: 0, free_memory_bytes: Infinity }),
+    spawnRun: () => { throw new Error('Unresolved original progress may not start a replacement.'); } });
+  assert.deepEqual(pass.started, []);
+  assert.equal(calls.includes('/handoffs/read'), false);
+  assert.equal(calls.includes('/handoffs/release'), false);
+  assert.equal(records.one(ID).released_at, undefined);
+  assert.equal(records.one(ID).progress_pending, true);
+});
+
+test('a normal successful original turn retains its exact claim when consumer progress readback fails', async t => {
+  const { folder, records } = world(t);
+  let task = { handoff_id: ID, task: true, state: 'open', status: 'To do', assignees: [ME],
+    source: { kind: 'chat', ref: 'fixture:new' }, description: 'Finish the original outcome against its real consumer.',
+    outcome: 'The consumer satisfies the original obligation.', obligations: [{ id: 'verify', outcome: 'Verify the consumer.' }],
+    input: {}, priority: 4 };
+  const calls = [];
+  const call = Object.assign(async (path, body) => {
+    calls.push(path);
+    if (path === '/handoffs/open-page') return { work: [task], agents: [], next_after: null };
+    if (path === '/handoffs/take') task = { ...task, state: 'taken', status: 'In progress', taken_by: ME, taken_at: NOW };
+    if (path === '/handoffs/consumer-progress') return { progress: null };
+    if (path === '/handoffs/keep-progress') throw new Error('Original consumer readback temporarily unavailable.');
+    return { handoff: task };
+  }, { tasks: true });
+  const settings = { ...settingsFile, state_folder: folder, tasks_store: 'fixture-store', use_ai: 'codex', ai_order: ['codex'],
+    ais: [{ id: 'codex', label: 'fixture', command: [process.execPath, '-e', 'process.exit(0)'] }],
+    chats: [{ id: 'fixture', ai: 'codex', source_prefix: 'fixture:',
+      turn: { start: [process.execPath, '-e', 'process.exit(0)'], task_context: true } }],
+    work_mcp: null, triage: null, ai_auth: undefined, working_folder: folder };
+  const pass = await runPass({ settings, call, computer: 'Fixture', now: () => new Date(NOW),
+    locate: () => process.execPath, measure: () => ({ load_per_core: 0, free_memory_bytes: Infinity }) });
+  assert.deepEqual(pass.started, [ID]);
+  const [result] = await Promise.all(pass.runs);
+  assert.equal(result.completion_pending, true);
+  assert.equal(result.finished, false);
+  assert.equal(task.state, 'taken');
+  assert.equal(calls.includes('/handoffs/release'), false);
+  assert.equal(calls.includes('/handoffs/finish'), false);
+  assert.equal(records.one(ID).worker_finishes, true);
+  assert.equal(records.one(ID).progress_pending, true);
+  assert.equal(records.one(ID).taken_at, NOW);
+  assert.equal(records.one(ID).executor_starts, 1);
+});
