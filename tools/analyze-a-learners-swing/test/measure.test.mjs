@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { MeasureRefusal, costOf, measureSettingsOf, runStage, strongestStroke, withoutPaths } from '../do-work/measure.mjs';
+import { MeasureRefusal, callReadBytes, costOf, measureSettingsOf, probeAnUpload, runStage, strongestStroke, withoutPaths } from '../do-work/measure.mjs';
 
 const limiter = fileURLToPath(new URL('../do-work/stage-limits.py', import.meta.url));
 const python = spawnSync('python3', ['--version']).status === 0 ? 'python3' : null;
@@ -60,4 +60,55 @@ test('no answer carries the run\'s folder; the cost adds the stages', () => {
   assert.deepEqual(costOf([{ cpu_seconds: 1.5, wall_seconds: 2, peak_memory_bytes: 10 }, { cpu_seconds: 0.25, wall_seconds: 1, peak_memory_bytes: 30 }]),
     { stages: [{ cpu_seconds: 1.5, wall_seconds: 2, peak_memory_bytes: 10 }, { cpu_seconds: 0.25, wall_seconds: 1, peak_memory_bytes: 30 }],
       cpu_seconds: 1.75, wall_seconds: 3, peak_memory_bytes: 30, gpu_seconds: 0 });
+});
+
+// An upload-shaped call: the probe reads the recording through the call's own local Files stream, then says what the stream
+// holds for it, so the test sees the label the call read under and the allowance its release gave.
+const schoolSettings = readBytesMost => ({ measure: { stream_limits: { max_width: 1920, max_height: 1080, max_frames: 100, max_fps: 60, max_seconds: 60, probe_timeout_seconds: 30 },
+  stage_cpu_seconds_most: 20, stage_wall_seconds_most: 60, stage_memory_bytes_most: 2_000_000_000, read_bytes_most: readBytesMost,
+  pose_model: { identity: '1f:' + 'cd'.repeat(32), name: 'pose.onnx' }, pose_conf: 0.3, pose_iou: 0.5, stroke_min_speed: 1, stroke_min_arc: 1 } });
+const uploadIdentity = '1f:' + 'ab'.repeat(32);
+const readOf = size => async (identity, offset, length) => ({ total: size, bytes: Buffer.alloc(Math.max(0, Math.min(length, size - offset)), 1) });
+const probeThatReads = (wanted) => script('probe-reads-' + wanted + '.py', `import json, sys, urllib.request
+url = sys.argv[sys.argv.index('--media-url') + 1]
+base = url[:url.rindex('/') + 1]
+got = 0
+try:
+    while got < ${wanted}:
+        request = urllib.request.Request(url, headers={'Range': 'bytes=%d-%d' % (got, got + 65535)})
+        got += len(urllib.request.urlopen(request).read())
+except Exception as failure:
+    print(json.dumps({'error': 'read stopped: ' + str(failure)}))
+    sys.exit(1)
+callers = json.load(urllib.request.urlopen(base + 'status'))['callers']
+print(json.dumps({'result': {'read': got, 'callers': callers}}))
+`);
+
+test('a call is allowed what one analysis can need: each recording through twice at most, under the school\'s ceiling', () => {
+  const m = { read_bytes_most: 400_000_000 };
+  assert.equal(callReadBytes([100_000_000], m), 200_000_000);
+  assert.equal(callReadBytes([100_000_000, 150_000_000], m), 400_000_000, 'the school\'s ceiling holds');
+  assert.equal(callReadBytes([1_000, 2_000], m), 6_000);
+});
+
+test('an upload-shaped call reads under a release of its own sized to its recording, and the next call gets another', { skip: !python && 'python3 is missing' }, async () => {
+  const places = { probe: probeThatReads(300_000), limiter };
+  const seen = [];
+  for (let call = 0; call < 2; call += 1) {
+    const answer = await probeAnUpload(uploadIdentity, { read: readOf(1_000_000), settings: schoolSettings(400_000_000), places, python });
+    assert.equal(answer.byte_length, 1_000_000);
+    assert.ok(answer.read >= 300_000);
+    const labels = Object.keys(answer.callers);
+    assert.deepEqual(labels, ['swing-upload']);
+    assert.equal(answer.callers['swing-upload'].read_cap_bytes, 2_000_000, 'twice the recording\'s length');
+    seen.push(answer.callers['swing-upload'].read_budget);
+  }
+  // Each call's allowance starts whole: the second call's book never held the first one's reads.
+  assert.ok(seen.every(budget => budget.direct < 2_000_000));
+});
+
+test('a call whose reads pass its allowance stops by name and the learner is told in plain words', { skip: !python && 'python3 is missing' }, async () => {
+  const places = { probe: probeThatReads(900_000), limiter };
+  await assert.rejects(probeAnUpload(uploadIdentity, { read: readOf(1_000_000), settings: schoolSettings(200_000), places, python }),
+    error => error instanceof MeasureRefusal && /could not be read within this school's limits/.test(error.message));
 });

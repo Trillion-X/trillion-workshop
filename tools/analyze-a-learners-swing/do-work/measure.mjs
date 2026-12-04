@@ -29,6 +29,14 @@ const identityPattern = /^1f:[0-9a-f]{64}$/;
 const positive = value => typeof value === 'number' && Number.isFinite(value) && value > 0;
 // The most bytes one span of the model asks: the Files tool's own span bound (its `bounds` call answers span_most 32 MiB).
 const MODEL_SPAN_BYTES = 32 * 1024 * 1024;
+// The most bytes one call can need from the Files stream, and so its allowance: every recording it reads is read through once
+// (poses of the swing, poses of the reference; the upload probe reads the one upload), and the stream reads an open range
+// at most twice while it is short (live-namespace files-stream.mjs), so one recording costs at most 2 x its length. The
+// learner's upload is already at most most_input_bytes (swing.mjs), so a call's allowance is bound by that and the reference's
+// length; the school's own read_bytes_most stays the ceiling. Each call runs on a folder of its own, so its release (the
+// tool is the product's own lead, written when the call starts) and its allowance belong to that call alone.
+const STREAM_PASSES_MOST = 2;
+export const callReadBytes = (lengths, m) => Math.min(STREAM_PASSES_MOST * lengths.reduce((all, length) => all + length, 0), m.read_bytes_most);
 
 /**
  * The school's measurement settings (settings.swing_analysis.measure), checked: the stream limits pose_estimate_onnx.py takes,
@@ -139,8 +147,8 @@ export async function probeAnUpload(identity, { read, settings, places, env = pr
   if (!identityPattern.test(identity ?? '')) throw new Error('an upload is not named by its Files identity');
   const { total } = await read(identity, 0, 1);
   const folder = mkdtempSync(join(tmpdir(), 'upload-'));
-  const { server, route, releaseAll } = streamServer({ identities: [identity], read, caller: 'swing-upload', release: { lane: 'swing-upload', lead: 'analyze-a-learners-swing' },
-    read_cap_bytes: m.read_bytes_most, proxy_folder: folder, backfill: () => {} });
+  const { server, route, releaseAll } = streamServer({ identities: [identity], read, caller: 'swing-upload',
+    release: { lane: 'swing-upload', lead: 'analyze-a-learners-swing', cap_bytes: callReadBytes([total], m) }, proxy_folder: folder, backfill: () => {} });
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   try {
     const ran = await runStage('upload probe', [places.probe, '--media-url', `http://127.0.0.1:${server.address().port}${route}${identity}`,
@@ -179,8 +187,10 @@ export async function measureASwing({ swing, reference }, { read, keep, settings
       throw error;
     }
   };
+  const lengths = await Promise.all([swing, reference].map(async side => (await read(side.identity, 0, 1)).total));
   const { server, route, releaseAll } = streamServer({
-    identities: [swing.identity, reference.identity], read, caller: 'swing-analysis', release: { lane: 'swing-analysis', lead: 'analyze-a-learners-swing' }, read_cap_bytes: m.read_bytes_most,
+    identities: [swing.identity, reference.identity], read, caller: 'swing-analysis',
+    release: { lane: 'swing-analysis', lead: 'analyze-a-learners-swing', cap_bytes: callReadBytes(lengths, m) },
     proxy_folder: folder, backfill: () => {},
   });
   await new Promise(done => server.listen(0, '127.0.0.1', done));
