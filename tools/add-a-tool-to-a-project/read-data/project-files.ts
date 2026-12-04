@@ -200,7 +200,9 @@ export function projectModule(file: string, bytes: Buffer, own: OwnPlace, copies
  *  starts with it and a slash; only the specifier's characters change (invariant 3). A file that is not code, or not text,
  *  is returned as it is. */
 export function renameRequests(file: string, bytes: Buffer, renames: Array<[string, string]>): Buffer {
-  const names = [...new Map(renames.map(([from, to]) => [from.replace(/\/\*$/u, ''), to.replace(/\/\*$/u, '')])).entries()];
+  // A more specific alias wins over a containing one, irrespective of settings insertion order.
+  const names = [...new Map(renames.map(([from, to]) => [from.replace(/\/\*$/u, ''), to.replace(/\/\*$/u, '')])).entries()]
+    .sort(([a], [b]) => b.length - a.length || (a < b ? -1 : a > b ? 1 : 0));
   if (!isCode(file) || bytes.includes(0) || !names.length) return bytes;
   const text = bytes.toString('utf8');
   if (!Buffer.from(text).equals(bytes) || !names.some(([from]) => text.includes(from))) return bytes;

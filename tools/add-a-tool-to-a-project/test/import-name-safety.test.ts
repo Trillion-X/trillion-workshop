@@ -96,6 +96,17 @@ test('a wrong source digest refuses the whole migration before deleting the old 
   assert.deepEqual(snapshot(f.project), before);
 });
 
+test('overlapping aliases use the longest matching name in customer-owned imports', async () => {
+  const source = makeRepo({ ...standInTool('a'), ...standInTool('b') });
+  const registry = makeRegistry(source.repo, source.commit, ['a', 'b']);
+  const project = emptyProject();
+  for (const tool of ['a', 'b']) assert.deepEqual((await add({ project, tool, from: registry, record_at: 'kept', prepare: false })).refused, []);
+  writeFileSync(join(project, 'tsconfig.json'), json({ compilerOptions: { paths: { 'old/*': ['./kept/a/*'], 'old/sub/*': ['./kept/b/*'] } } }));
+  writeFileSync(join(project, 'app.mjs'), "import 'old/sub/do-work/x.mjs';\nimport 'old/do-work/x.mjs';\n");
+  await writeImportNames(project, 'kept', [source.repo]);
+  assert.equal(readFileSync(join(project, 'app.mjs'), 'utf8'), "import 'kept/b/do-work/x.mjs';\nimport 'kept/a/do-work/x.mjs';\n");
+});
+
 test('an ambiguous inverse alias cannot manufacture an edited copy baseline', async () => {
   const f = await oldProject();
   writeFileSync(join(f.project, page), `${readFileSync(join(f.project, page), 'utf8')}export const local = 1;\n`);

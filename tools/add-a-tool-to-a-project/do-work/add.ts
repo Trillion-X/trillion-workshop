@@ -63,7 +63,7 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fileDigest, identityOfDigests } from '../../content-identity/read-data/manifest.mjs';
@@ -136,6 +136,27 @@ function unedited(folder: string, line: ToolRecord): boolean {
     return stat.isFile() && (line.executable_files === undefined || Boolean(stat.mode & 0o111) === line.executable_files.includes(path)) &&
       fileDigest(readFileSync(at)) === (line.projected_files?.[path] ?? digest);
   });
+}
+
+/** Only for rollback of a fresh, not-yet-prepared copy: no later file, directory, link, mode or byte change may be lost. */
+function unchangedFreshFolder(folder: string, line: ToolRecord): boolean {
+  const files = new Set(Object.keys(line.files ?? {}));
+  const directories = new Set<string>();
+  for (const file of files) {
+    const parts = file.split('/');
+    for (let count = 1; count < parts.length; count++) directories.add(parts.slice(0, count).join('/'));
+  }
+  let seen = 0;
+  const visit = (inside: string): boolean => readdirSync(join(folder, inside), { withFileTypes: true }).every(entry => {
+    const path = posix.join(inside, entry.name);
+    if (entry.isDirectory()) return directories.has(path) && visit(path);
+    if (!entry.isFile() || !files.has(path)) return false;
+    const file = join(folder, path);
+    seen++;
+    return fileDigest(readFileSync(file)) === (line.projected_files?.[path] ?? line.files![path])
+      && Boolean(lstatSync(file).mode & 0o111) === (line.executable_files ?? []).includes(path);
+  });
+  try { return lstatSync(folder).isDirectory() && visit('') && seen === files.size; } catch { return false; }
 }
 
 /** Writes fetched files under `into`, executable bits kept. */
@@ -302,6 +323,7 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
   const staging = join(recordFolder, `.adding-${process.pid}-${Date.now()}`);
   mkdirSync(staging);
   let placed = false;
+  let retainRecovery = false;
   try {
     const refused: Refusal[] = [];
     const already: string[] = [];
@@ -497,15 +519,28 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
     if (refused.length) return refusedOnly(refused, already);
     const next: RecordFile = { ...record, ...(registry && !record.registry ? { registry: registry.address } : {}), tools: { ...record.tools, ...lines } };
     try {
+      const moved: Member[] = [];
       writeProjectRecord(recordFolder, next, expected, () => {
         const taken = fresh.filter(member => lstatExists(join(project, member.at)));
         if (taken.length) throw new RecordChanged(`${taken.map(member => member.at).join(', ')} appeared in ${project} during this add.`);
         for (const member of fresh) {
           mkdirSync(dirname(join(project, member.at)), { recursive: true });
           renameSync(join(staging, 'tools', member.folder), join(project, member.at));
+          moved.push(member);
         }
-        placed = true;
+      }, () => {
+        const kept: string[] = [];
+        for (const member of moved.reverse()) {
+          const folder = join(project, member.at);
+          if (!unchangedFreshFolder(folder, lines[member.folder])) { kept.push(member.at); continue; }
+          try { renameSync(folder, join(staging, 'tools', member.folder)); } catch { kept.push(member.at); }
+        }
+        if (kept.length) {
+          retainRecovery = true;
+          throw new RecordChanged(`Add rollback preserved later changes in ${kept.join(', ')}; staged source remains in ${staging}.`);
+        }
       });
+      placed = true;
     } catch (error) {
       if (error instanceof RecordChanged) return refusedOnly([{ tool: input.tool, why: 'record-changed-meanwhile', said: error.message }], already);
       throw error;
@@ -530,8 +565,13 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
       import_names: await writeImportNames(project, recordAt, clones),
     };
   } finally {
-    rmSync(staging, { recursive: true, force: true });
-    if (madeRecordFolder && !placed) rmSync(recordFolder, { recursive: true, force: true });
+    if (!retainRecovery) rmSync(staging, { recursive: true, force: true });
+    if (madeRecordFolder && !placed && !retainRecovery) {
+      // An owner may have created a record or other files during our refused add. Remove only an empty folder.
+      try { rmdirSync(recordFolder); } catch (error) {
+        if (!['ENOENT', 'ENOTEMPTY', 'EEXIST'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
+      }
+    }
   }
 }
 
