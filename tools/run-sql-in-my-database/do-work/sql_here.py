@@ -1,0 +1,748 @@
+#!/usr/bin/env python3
+# tools/run-sql-in-my-database/do-work/sql_here.py
+"""tool:run-sql-in-my-database run on this computer, by a caller that has a shell here: the held connection is read from
+this computer's vault on a pipe and Postgres is opened here, with no engine in between (code on a computer runs directly;
+the engine is for callers without the code, Nov 26 2026). A connection this computer's vault does
+not hold, but whose vault row names a holder computer, is asked of that holder through its engine, whose tool and database
+permissions decide.
+
+    import sys; sys.path.insert(0, ".../tools/run-sql-in-my-database/do-work")
+    from sql_here import connect, rows, statement, HeldDatabaseError
+    conn = connect("NAME-connection")               # a held name
+    for row in rows(conn, "select ... where id = $1", [7]):   # each {column: value}; a read streams from a server-side cursor
+        ...
+
+    python3 -I sql_here.py NAME < script.sql        # the last statement's rows as JSON lines (one statement with no `;` streams)
+    python3 -I sql_here.py --request [REQUEST]      # REQUEST: the tool's own input, as JSON (argument or stdin)
+    python3 -I sql_here.py --answer [REQUEST]       # the same request, answered as one object: {"result": {...}} or {"error": ...}
+    python3 -I sql_here.py --lines                  # one REQUEST per stdin line, each answered as --answer on one line; one open
+                                                    # connection per held name for the whole input (a program's many small asks)
+
+A REQUEST names its database by `credential_name` (a held name) or `database` (its held name is DATABASE-connection), and is
+either one statement, `sql` with optional `params` ($1, $2 ... as Postgres numbers them), or a transaction, `statements` (each
+{sql, params}) with `then` "commit" or "rollback" (the default). A commit keeps nothing when one statement is refused; a
+rollback is a trial, each statement behind its own savepoint, so a refused one says its words and the rest still run.
+--request prints rows as JSON lines (`sql`), or one line per statement {statement, row_count, rows} or {statement, error}.
+--answer prints {"result": {columns, rows, row_count}} or {"result": {"statements": [...]}}, the shape the engine's run of the
+tool answers, so a program built on that answer changes only its command; it holds the whole answer, so a big read uses
+--request. A remote answer has the engine's size limit. Imported `connect` opens here and never forwards.
+
+Exit codes, so a caller tells absence from failure (Dec 3 2026, with lane-sql-direct for wf's database road):
+    0  answered;
+    1  the request or the database refused (its words);
+    3  not held: this computer's vault answered that it holds no such name, and no vault row names a holder computer;
+    4  could not ask: the vault could not be asked or did not give the value (the engine not running, no agent socket),
+       after reading again on each of `vault_read_waits_seconds`; a read failure, never a missing key.
+The first line of the words (stderr, or the `error` of --answer) begins "not held:" or "could not ask the vault:" for 3 and 4.
+
+Settings are this computer's, never a caller's input (a program named in an input would let a remote caller run any
+command, Dec 3 2026): SETTINGS_FILE holds `held_value_reader` (the vault's one reader, a JSON list: the program and its
+leading words; it answers `names` and `read NAME`), `engine_operation_command` (the words that run an engine operation,
+used only to ask a holder) and `direct_connections` (the defaults of read-data/sql-here.json, overridden key by key). The
+person or their AI keeps them with `sql_here.py --keep-settings '{...}'`, which takes only those keys.
+
+Why a server-side cursor: a read of any size is fetched in batches of BATCH rows, so neither this process nor the driver ever
+holds the whole result (measured Dec 3 2026: 150,000 rows, 95 MB, in 63 s with a 61 MB peak).
+
+Why the string never leaves (Nov 20 2026): twice in one night a lane printed a connection string, password included, into its
+transcript. Here the string lives only inside this process: it is read from the vault's reader on a pipe, handed to psycopg2,
+and every error is told by its kind with the string and its password cut out."""
+import atexit
+import fcntl
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+from urllib.parse import unquote, urlparse
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+DEFAULTS = os.path.join(HERE, "..", "read-data", "sql-here.json")
+SETTINGS_FILE = "~/.config/run-sql-in-my-database/settings.json"
+BATCH = 2000  # rows per fetch from a server-side cursor
+STREAMED_HEADS = ("select", "values", "table", "with", "(")  # what DECLARE ... CURSOR FOR takes
+NOT_HELD_EXIT = 3
+COULD_NOT_ASK_EXIT = 4
+READER_NOT_HELD_EXIT = 3  # a vault reader's exit when the vault answered that it does not hold the name
+# How a computer's vault reader (read-a-held-value) begins its line when it could not ask the vault at all.
+READER_COULD_NOT_ASK = "read-a-held-value:"
+
+
+class HeldDatabaseError(RuntimeError):
+    exit_code = 1
+
+
+class NotHeld(HeldDatabaseError):
+    """This computer's vault answered that it holds no such name."""
+    exit_code = NOT_HELD_EXIT
+    names = None  # the vault's names when they were just listed, so finding a holder does not list them again
+
+
+class CouldNotAsk(HeldDatabaseError):
+    """The vault could not be asked, or did not give a value it may hold: a read failure, never a missing key."""
+    exit_code = COULD_NOT_ASK_EXIT
+
+
+def _secrets_in(dsn):
+    found = {dsn}
+    try:
+        password = urlparse(dsn).password
+    except ValueError:
+        password = None
+    if password:
+        found |= {password, unquote(password)}
+    return [s for s in found if s]
+
+
+def _scrub(text, secrets):
+    for secret in sorted(secrets, key=len, reverse=True):
+        text = text.replace(secret, "[held]")
+    return text
+
+
+# ---- this computer's settings ------------------------------------------------------------------------------------------------
+
+def settings():
+    """read-data/sql-here.json's defaults, with this computer's SETTINGS_FILE over them (direct_connections key by key)."""
+    with open(DEFAULTS, encoding="utf-8") as handle:
+        merged = json.load(handle)
+    path = os.path.expanduser(SETTINGS_FILE)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            mine = json.load(handle)
+    except FileNotFoundError:
+        mine = {}
+    except ValueError as error:
+        raise HeldDatabaseError(f"this computer's settings {SETTINGS_FILE} are not JSON: {error}") from None
+    if not isinstance(mine, dict):
+        raise HeldDatabaseError(f"this computer's settings {SETTINGS_FILE} are not an object")
+    merged["direct_connections"] = {**merged["direct_connections"], **(mine.get("direct_connections") or {})}
+    for key in ("held_value_reader", "engine_operation_command"):
+        if key in mine:
+            merged[key] = mine[key]
+    return merged
+
+
+def rules():
+    return settings()["direct_connections"]
+
+
+def keep_settings(given):
+    """Keep GIVEN in this computer's SETTINGS_FILE in one write, over what it holds (direct_connections key by key), and
+    answer what the file then holds. Only the known keys, each of its own shape; nothing kept is a secret."""
+    if not isinstance(given, dict) or not given:
+        raise HeldDatabaseError("--keep-settings takes an object of settings")
+    with open(DEFAULTS, encoding="utf-8") as handle:
+        known = json.load(handle)["direct_connections"]
+    unknown = sorted(given.keys() - {"held_value_reader", "engine_operation_command", "direct_connections"})
+    unknown += sorted(f"direct_connections.{key}" for key in (given.get("direct_connections") or {}).keys() - known.keys())
+    if unknown:
+        raise HeldDatabaseError(f"not a setting of this tool: {', '.join(unknown)}")
+    for key in ("held_value_reader", "engine_operation_command"):
+        words = given.get(key, ["kept"])
+        if not isinstance(words, list) or not words or not all(isinstance(word, str) and word for word in words):
+            raise HeldDatabaseError(f"{key} is a JSON list: the program and its leading words")
+    if not isinstance(given.get("direct_connections", {}), dict):
+        raise HeldDatabaseError("direct_connections is an object")
+    path = os.path.expanduser(SETTINGS_FILE)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            kept = json.load(handle)
+    except FileNotFoundError:
+        kept = {}
+    kept = {**kept, **{key: value for key, value in given.items() if key != "direct_connections"},
+            "direct_connections": {**(kept.get("direct_connections") or {}), **(given.get("direct_connections") or {})}}
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    part = f"{path}.{os.getpid()}.part"
+    with open(os.open(part, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600), "w", encoding="utf-8") as handle:
+        json.dump(kept, handle, indent=2)
+    os.replace(part, path)
+    return kept
+
+
+def _words(key):
+    words = settings().get(key)
+    if not isinstance(words, list) or not words or not all(isinstance(word, str) and word for word in words):
+        raise HeldDatabaseError(f"this computer names no {key} in {SETTINGS_FILE} (a JSON list: the program and its leading words)")
+    return [os.path.expanduser(words[0])] + words[1:]
+
+
+def _reader(*words):
+    return subprocess.run(_words("held_value_reader") + list(words), capture_output=True)
+
+
+# ---- kept connections ----------------------------------------------------------------------------------------------------------
+# One process keeps its connections: close() hands a connection back, and the next connect() of the same held name and options
+# takes it again instead of opening another (an open from one computer to a far server cost about 3.4 s, Dec 3 2026). A
+# connection kept idle longer than keep_idle_seconds is shut. Every open connection of every process on this computer holds one
+# of most_from_this_computer slots (a lock on one slot file; the lock ends with the process), so the computer never takes more
+# than its share of the server's max_connections. A connect that times out, or that the server turns away because it is full,
+# is tried again connect_tries times with growing waits.
+
+_LOCK = threading.Lock()
+_IDLE = {}  # (held name, options) -> connections handed back by close(), newest last
+_KEPT_CLASS = None
+
+
+def _kept_class():
+    """psycopg2's connection, whose close() hands it back to this process instead of ending it (made once, on first use)."""
+    global _KEPT_CLASS
+    if _KEPT_CLASS is None:
+        import psycopg2.extensions as ext
+
+        class KeptConnection(ext.connection):
+            key = slot = timer = None
+
+            def close(self):
+                """Hand back to this process's kept connections, ending an open transaction; a connection whose session the
+                caller changed to autocommit, or that cannot be rolled back, is shut instead."""
+                if self.closed:
+                    return self.shut()
+                try:
+                    if self.info.transaction_status != ext.TRANSACTION_STATUS_IDLE:
+                        self.rollback()
+                    if self.autocommit or self.info.transaction_status != ext.TRANSACTION_STATUS_IDLE:
+                        return self.shut()
+                except Exception:  # a broken connection is never handed out again
+                    return self.shut()
+                _hand_back(self)
+
+            def shut(self):
+                """Close the socket and free its slot."""
+                if self.timer:
+                    self.timer.cancel()
+                if not self.closed:
+                    super().close()
+                if self.slot is not None:
+                    os.close(self.slot)
+                    self.slot = None
+
+            def __del__(self):  # a connection its caller dropped without close(): the driver ends the socket, this the slot
+                if self.slot is not None:
+                    os.close(self.slot)
+
+        _KEPT_CLASS = KeptConnection
+    return _KEPT_CLASS
+
+
+def _hand_back(conn):
+    with _LOCK:
+        _IDLE.setdefault(conn.key, []).append(conn)
+        conn.timer = threading.Timer(rules()["keep_idle_seconds"], _expire, (conn,))
+        conn.timer.daemon = True
+        conn.timer.start()
+
+
+def _expire(conn):
+    with _LOCK:
+        idle = _IDLE.get(conn.key, [])
+        if conn not in idle:
+            return
+        idle.remove(conn)
+    conn.shut()
+
+
+@atexit.register
+def _shut_every_kept():
+    with _LOCK:
+        idle = [conn for kept in _IDLE.values() for conn in kept]
+        _IDLE.clear()
+    for conn in idle:
+        conn.shut()
+
+
+def connect(name, **options):
+    """A psycopg2 connection opened with the held value NAME, or the one this process kept for NAME and the same options; errors
+    never carry the value. close() hands it back; it is shut after keep_idle_seconds unused. Raises NotHeld or CouldNotAsk
+    when the vault does not give the value."""
+    key = (name, json.dumps(options, sort_keys=True, default=str))
+    with _LOCK:
+        idle = _IDLE.get(key, [])
+        while idle:
+            conn = idle.pop()
+            conn.timer.cancel()
+            if not conn.closed:
+                return conn
+            conn.shut()
+    conn = _open(name, options)
+    conn.key = key
+    return conn
+
+
+def slots_in_use(given=None):
+    """How many of this computer's direct connection slots are held now (by any process)."""
+    given = given or rules()
+    folder, held = os.path.expanduser(given["slots"]), 0
+    for at in range(given["most_from_this_computer"]):
+        path = os.path.join(folder, f"slot-{at}")
+        if not os.path.exists(path):
+            continue
+        fd = os.open(path, os.O_RDWR)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            held += 1
+        finally:
+            os.close(fd)
+    return held
+
+
+def _take_slot(given):
+    """One of this computer's most_from_this_computer slots, as the descriptor holding its lock; waits up to slot_wait_seconds."""
+    folder, most = os.path.expanduser(given["slots"]), given["most_from_this_computer"]
+    os.makedirs(folder, exist_ok=True)
+    give_up = time.monotonic() + given["slot_wait_seconds"]
+    while True:
+        for turn in range(most):
+            fd = os.open(os.path.join(folder, f"slot-{(os.getpid() + turn) % most}"), os.O_CREAT | os.O_RDWR, 0o600)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return fd
+            except BlockingIOError:
+                os.close(fd)
+        if time.monotonic() >= give_up:
+            raise HeldDatabaseError(f"all {most} direct database connections of this computer stayed in use for "
+                                    f"{given['slot_wait_seconds']} s (direct_connections.most_from_this_computer)")
+        time.sleep(0.25)
+
+
+def _vault_names():
+    """The names this computer's vault holds (no value), or None when its reader could not list them."""
+    listing = _reader("names")
+    if listing.returncode:
+        return None
+    try:
+        return {json.loads(line)["name"] for line in listing.stdout.splitlines() if line.strip()}
+    except (UnicodeError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _read_value(name, given):
+    """NAME's value from this computer's vault. The reader's READER_NOT_HELD_EXIT is absence at once. Any other failed read is
+    not taken as absence: unless the reader said it could not ask at all, the vault's names are listed once, and a name they do
+    not hold is NotHeld (the caller may send the request to its holder); a name they hold, or a list that could not be read, is
+    read again after each of vault_read_waits_seconds, and still failing it is CouldNotAsk, never "no value".
+    Dec 3 2026: under load the reader once exited 1 for a connection held here, and the caller was told "the vault gave no
+    value", which sends a lane chasing a missing key; a second read gave it."""
+    waits = list(given["vault_read_waits_seconds"])
+    names, codes, said = False, [], ""
+    for attempt in range(len(waits) + 1):
+        read = _reader("read", name)
+        dsn = read.stdout.decode().strip()
+        if not read.returncode and dsn:
+            return dsn
+        codes.append(read.returncode)
+        if read.returncode == READER_NOT_HELD_EXIT:
+            raise NotHeld(f"not held: this computer's vault holds no {name}")
+        said = read.stderr.decode(errors="replace").strip() if isinstance(read.stderr, bytes) else ""
+        if names is False and not said.startswith(READER_COULD_NOT_ASK):
+            names = _vault_names()
+            if names is not None and name not in names:
+                absent = NotHeld(f"not held: this computer's vault holds no {name} (reader exit {read.returncode})")
+                absent.names = names
+                raise absent
+        if attempt < len(waits):
+            time.sleep(waits[attempt])
+    held = ("the vault holds it" if names else said.splitlines()[0][:300] if said.startswith(READER_COULD_NOT_ASK)
+            else "the vault's names could not be listed, so whether it is held here is unknown")
+    raise CouldNotAsk(f"could not ask the vault: its reader did not give {name} in {len(codes)} reads (exits {codes}); {held}: "
+                      "a read failure, not a missing key")
+
+
+def _open(name, options):
+    import certifi
+    import psycopg2
+
+    given = rules()
+    options.setdefault("sslrootcert", certifi.where())
+    options.setdefault("connect_timeout", 10)
+    options.setdefault("application_name", f"sql_here:{os.path.basename(sys.argv[0] or 'python')}"[:63])
+    # A transaction a caller leaves open holds back every row-change reader on the server (they read below the oldest open
+    # transaction): routing stalled from 7:29:55 AM CST Nov 20 2026 behind one idle transaction. The server ends one left idle
+    # for a minute, and ends a session left idle longer than server_idle_session_ms (a process that hangs).
+    options.setdefault("options", "-c idle_in_transaction_session_timeout=60000 "
+                                  f"-c idle_session_timeout={given['server_idle_session_ms']}")
+    dsn = _read_value(name, given)
+    secrets = _secrets_in(dsn)
+    try:
+        slot = _take_slot(given)
+        for attempt in range(given["connect_tries"]):
+            try:
+                conn = psycopg2.connect(dsn, connection_factory=_kept_class(), **options)
+                conn.slot = slot
+                return conn
+            except Exception as error:  # the driver's text can quote the string it was given
+                said = _scrub(str(error), secrets)
+                if attempt + 1 == given["connect_tries"] or not any(words in said for words in given["try_again_when"]):
+                    os.close(slot)
+                    raise HeldDatabaseError(f"could not open {name}: {type(error).__name__}: {said}") from None
+                time.sleep(given["first_wait_seconds"] * given["wait_factor"] ** attempt)
+    finally:
+        del dsn
+
+
+# ---- one statement in Postgres's numbered form ------------------------------------------------------------------------------
+
+_DOLLAR_TAG = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$")
+_NUMBER = re.compile(r"\$(\d+)")
+
+
+def _driver_form(sql):
+    """SQL with $1, $2 ... (Postgres's numbering) in psycopg2's form: each number outside quotes, comments and dollar-quoted
+    bodies becomes %s, every other % is doubled; returns (text, the 0-based parameter index of each %s in order)."""
+    out, order, i, n = [], [], 0, len(sql)
+
+    def code(text):
+        def number(found):
+            order.append(int(found.group(1)) - 1)
+            return "%s"
+        out.append(_NUMBER.sub(number, text.replace("%", "%%")))
+
+    start = 0
+    while i < n:
+        c = sql[i]
+        if c == "-" and sql.startswith("--", i):
+            end = sql.find("\n", i)
+            end = n if end < 0 else end
+        elif c == "/" and sql.startswith("/*", i):
+            depth, end = 0, i
+            while end < n:
+                if sql.startswith("/*", end):
+                    depth, end = depth + 1, end + 2
+                elif sql.startswith("*/", end):
+                    depth, end = depth - 1, end + 2
+                    if depth == 0:
+                        break
+                else:
+                    end += 1
+        elif c in "'\"":
+            backslashes = c == "'" and i > 0 and sql[i - 1] in "eE" and not (i > 1 and (sql[i - 2].isalnum() or sql[i - 2] in "_$"))
+            end = i + 1
+            while end < n:
+                if backslashes and sql[end] == "\\":
+                    end += 2
+                elif sql[end] == c:
+                    if sql.startswith(c + c, end):
+                        end += 2
+                    else:
+                        end += 1
+                        break
+                else:
+                    end += 1
+        elif c == "$" and _DOLLAR_TAG.match(sql, i) and not (i > 0 and (sql[i - 1].isalnum() or sql[i - 1] == "_")):
+            tag = _DOLLAR_TAG.match(sql, i).group(0)
+            close = sql.find(tag, i + len(tag))
+            end = n if close < 0 else close + len(tag)
+        else:
+            i += 1
+            continue
+        code(sql[start:i])
+        out.append(sql[i:end].replace("%", "%%"))
+        start = i = end
+    code(sql[start:])
+    return "".join(out), order
+
+
+def _arguments(params, order):
+    from psycopg2.extras import Json
+    values = [Json(value) if isinstance(value, dict) else value for value in (params or [])]
+    if order and max(order) >= len(values):
+        raise HeldDatabaseError(f"the statement names ${max(order) + 1} and {len(values)} params were given")
+    return [values[at] for at in order]
+
+
+def _head(sql):
+    bare = re.sub(r"^(?:\s+|--[^\n]*\n?|/\*.*?\*/)*", "", sql, flags=re.S)
+    return bare[:1] if bare.startswith("(") else bare.split(None, 1)[0].lower() if bare else ""
+
+
+def statement(conn, sql, params=None, batch=BATCH, stream=True):
+    """ONE statement run inside the connection's open transaction (the caller commits): (columns, its rows, cursor). columns
+    is None for a statement that answers no rows (cursor.rowcount says how many it touched). A read streams from a
+    server-side cursor BATCH rows at a time; Postgres itself refuses a cursor over a statement that writes (an INSERT inside
+    WITH, SELECT INTO), and that statement then runs on an ordinary cursor. stream=False (a caller that holds the whole
+    answer anyway) runs every statement on an ordinary cursor: one round trip, where the cursor's savepoint, declare, fetch
+    and close took about 1.9 s against 0.22 s a round trip to a far server (Dec 3 2026)."""
+    import psycopg2
+    text, order = _driver_form(sql)
+    arguments = _arguments(params, order)
+    if stream and _head(sql) in STREAMED_HEADS:
+        conn.cursor().execute("SAVEPOINT held_rows")
+        cursor = conn.cursor(name="held_rows")
+        cursor.itersize = batch
+        try:
+            cursor.execute(text, arguments)
+            first = cursor.fetchmany(batch)
+        except (psycopg2.errors.FeatureNotSupported, psycopg2.errors.SyntaxError):
+            conn.cursor().execute("ROLLBACK TO SAVEPOINT held_rows")
+        else:
+            return [c.name for c in cursor.description], _batches(cursor, first, batch), cursor
+    cursor = conn.cursor()
+    cursor.execute(text, arguments)
+    if cursor.description is None:
+        return None, iter(()), cursor
+    return [c.name for c in cursor.description], _batches(cursor, cursor.fetchmany(batch), batch), cursor
+
+
+def _batches(cursor, first, batch):
+    """Every row, BATCH at a time; the cursor is closed at the end (a server-side cursor's name is then free again)."""
+    while first:
+        yield from first
+        first = cursor.fetchmany(batch)
+    cursor.close()
+
+
+def rows(conn, sql, params=None, batch=BATCH):
+    """Rows of ONE statement, each {column: value}, streamed (see statement())."""
+    columns, found, _ = statement(conn, sql, params, batch)
+    for row in found:
+        yield dict(zip(columns, row))
+
+
+def _columns_and_rows(conn, sql, params):
+    columns, found, cursor = statement(conn, sql, params, stream=False)
+    if columns is None:
+        return [], [], cursor.rowcount
+    found = [dict(zip(columns, row)) for row in found]
+    return columns, found, len(found)
+
+
+# ---- a request ---------------------------------------------------------------------------------------------------------------
+
+def _line(value):
+    sys.stdout.write(json.dumps(value, default=str) + "\n")
+
+
+def _print(columns, found, cursor):
+    """JSON lines: each row, or {"row_count": N} for a statement that answers no rows."""
+    if columns is None:
+        _line({"row_count": cursor.rowcount})
+        return
+    for row in found:
+        _line(dict(zip(columns, row)))
+
+
+def held_name_of(request):
+    if request.get("credential_name"):
+        return request["credential_name"]
+    if request.get("database"):
+        return f"{request['database']}-connection"
+    raise HeldDatabaseError("the request names neither credential_name nor database")
+
+
+def _holder(name, names=None):
+    """The first computer of an explicit, remote-only vault row (the engine's rule for a row kept on other computers). `names`: the
+    vault's names when the caller has just listed them."""
+    placement = "secret-row-" + name
+    names = _vault_names() if names is None else names
+    if names is None or name in names or placement not in names:
+        return None
+    read = _reader("read", placement)
+    if read.returncode or not read.stdout.strip():
+        return None
+    try:
+        row = json.loads(read.stdout)
+    except (UnicodeError, ValueError):
+        raise HeldDatabaseError(f"the vault placement for {name} is unreadable") from None
+    copies = row.get("copies") if isinstance(row, dict) else None
+    if (not isinstance(copies, list) or not 1 <= len(copies) <= 16 or row.keys() != {"copies"}
+            or any(not isinstance(copy, str) or copy == "this-computer"
+                   or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,255}", copy) is None for copy in copies)):
+        raise HeldDatabaseError(f"the vault placement for {name} does not name only holder computers")
+    return copies[0]
+
+
+def ask_the_holder(request, pin, seconds):
+    """The holder computer PIN's engine runs tool:run-sql-in-my-database with REQUEST (on stdin, never argv): (answer, refusal)."""
+    payload = json.dumps({"tool": "tool:run-sql-in-my-database", "input": request}).encode()
+    done = subprocess.run(_words("engine_operation_command") + ["tools:run", "-", "--pin", pin, "--json", "--timeout", str(seconds)],
+                          input=payload, capture_output=True, timeout=seconds * 3)
+    answer = None
+    for text in (done.stdout.decode(errors="replace"), done.stderr.decode(errors="replace")):  # a refusal comes on stderr
+        start = text.find("{")
+        try:
+            answer = json.loads(text[start:]) if start >= 0 else None
+        except ValueError:
+            answer = None
+        if isinstance(answer, dict):
+            break
+    if not isinstance(answer, dict):
+        said = (done.stderr.decode(errors="replace") or done.stdout.decode(errors="replace")).strip()
+        return None, said[:400] or f"no answer (exit {done.returncode})"
+    if answer.get("code") or answer.get("error"):
+        return None, str(answer.get("message") or answer.get("error") or answer.get("code"))[:400]
+    return answer, None
+
+
+def _forward(request, name, problem, whole):
+    pin = _holder(name, problem.names)
+    if pin is None:
+        raise problem
+    unsupported = request.keys() - {"credential_name", "database", "sql", "params", "statements", "then"}
+    if unsupported:
+        raise HeldDatabaseError("only a SQL statement or an explicit transaction is asked of a holder computer")
+    payload = {key: value for key, value in request.items() if key not in {"credential_name", "database"}}
+    payload["credential_name"] = name
+    # No caller-selected pin or credential bytes go to the tool. Never tried again after a refusal or an interruption: a write
+    # may already have committed at the holder.
+    try:
+        answer, refusal = ask_the_holder(payload, pin, 300)
+    except subprocess.TimeoutExpired:
+        raise HeldDatabaseError(f"the SQL call for {name} on {pin} did not finish reporting an outcome") from None
+    if refusal:
+        raise HeldDatabaseError(f"{name} on {pin}: {refusal}")
+    result = answer.get("result") if isinstance(answer, dict) else None
+    if not isinstance(result, dict) or not isinstance(result.get("rows"), list):
+        raise HeldDatabaseError(f"the holder {pin} did not give a SQL answer for {name}")
+    if "statements" in request:
+        if whole:
+            _line({"result": {"statements": result["rows"]}})
+        else:
+            for one in result["rows"]:
+                _line(one)
+    elif whole:
+        _line({"result": result})
+    elif result["columns"]:
+        for row in result["rows"]:
+            _line(row)
+    else:
+        _line({"row_count": result["row_count"]})
+    return 0
+
+
+def run_request(request, whole):
+    """The tool's request, run here. `whole`: one answer object; else JSON lines as they come. The connection is this
+    process's kept one for the held name (close() hands it back)."""
+    import psycopg2
+    name = held_name_of(request)
+    try:
+        conn = connect(name)
+    except NotHeld as problem:
+        return _forward(request, name, problem, whole)
+    try:
+        if "statements" in request:
+            commit = request.get("then", "rollback") == "commit"
+            told = []
+            for at, one in enumerate(request["statements"]):
+                if not commit:
+                    conn.cursor().execute("SAVEPOINT held_statement")
+                try:
+                    columns, found, count = _columns_and_rows(conn, one["sql"], one.get("params"))
+                    said = {"statement": at, "columns": columns, "rows": found, "row_count": count}
+                except psycopg2.Error as error:
+                    said = {"statement": at, "error": str(error).strip()}
+                    if commit:
+                        conn.rollback()
+                        told.append(said)
+                        return _told_statements(told, whole, failed=True)
+                    conn.cursor().execute("ROLLBACK TO SAVEPOINT held_statement")
+                told.append(said)
+                if not whole:
+                    _line(said)
+            conn.commit() if commit else conn.rollback()
+            return _told_statements(told, whole, failed=False) if whole else 0
+        if whole:
+            columns, found, count = _columns_and_rows(conn, request["sql"], request.get("params"))
+            conn.commit()
+            _line({"result": {"columns": columns, "rows": found, "row_count": count}})
+            return 0
+        _print(*statement(conn, request["sql"], request.get("params")))
+        conn.commit()
+        return 0
+    finally:
+        conn.close()
+
+
+def _told_statements(told, whole, failed):
+    if whole:
+        _line({"error": told[-1]["error"], "result": {"statements": told}} if failed else {"result": {"statements": told}})
+    else:
+        _line(told[-1])
+    return 1 if failed else 0
+
+
+def _words_of(error):
+    """The first line of an error's words: NotHeld and CouldNotAsk begin with their own words, any other with its kind."""
+    if isinstance(error, (NotHeld, CouldNotAsk)):
+        return str(error).splitlines()[0]
+    return f"{type(error).__name__}: {error}".splitlines()[0]
+
+
+def run_lines(lines=None):
+    """--lines: one request per input line, each answered by one line as --answer answers it, on this process's kept connection
+    for each held name. A program that asks many small questions in one run opens the vault and the connection once: each
+    --answer process pays both again (about 3.4 s to open and 1.5 s a query to a far server, Dec 3 2026). A line that is not
+    held or could not be asked answers {"error", "exit": 3 | 4}."""
+    for raw in sys.stdin if lines is None else lines:
+        if not raw.strip():
+            continue
+        try:
+            run_request(json.loads(raw), whole=True)
+        except Exception as error:  # psycopg2's words name the statement, never the connection string
+            said = {"error": _words_of(error)}
+            if getattr(error, "exit_code", 1) != 1:
+                said["exit"] = error.exit_code
+            _line(said)
+        sys.stdout.flush()
+    return 0
+
+
+def run_script(name, script):
+    """The last statement's rows of a script as JSON lines, committed. A script of one statement (no `;` before its end)
+    streams; a longer one runs as Postgres runs a script (the simple query protocol) and its last rows are fetched in batches."""
+    one = script.strip().rstrip(";")
+    try:
+        conn = connect(name)
+    except NotHeld as problem:
+        return _forward({"sql": one}, name, problem, whole=False)
+    try:
+        if ";" not in one:
+            _print(*statement(conn, one))
+        else:
+            cursor = conn.cursor()
+            cursor.execute(script)
+            columns = [c.name for c in cursor.description] if cursor.description else None
+            _print(columns, _batches(cursor, cursor.fetchmany(BATCH), BATCH) if columns else iter(()), cursor)
+        conn.commit()
+    finally:
+        conn.close()
+    return 0
+
+
+USAGE = ("usage: sql_here.py NAME < script.sql | sql_here.py --request|--answer [REQUEST_JSON] | sql_here.py --lines | "
+         "sql_here.py --keep-settings SETTINGS_JSON")
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv == ["--lines"]:
+        return run_lines()
+    if len(argv) == 2 and argv[0] == "--keep-settings":
+        try:
+            _line(keep_settings(json.loads(argv[1])))
+            return 0
+        except (ValueError, HeldDatabaseError) as error:
+            sys.stderr.write(f"sql_here: {error}\n")
+            return 1
+    if not argv or argv[0] in ("-h", "--help") or len(argv) > 2 or (len(argv) == 2 and argv[0] not in ("--request", "--answer")) \
+            or (len(argv) == 1 and argv[0].startswith("-") and argv[0] not in ("--request", "--answer")):
+        sys.stderr.write(USAGE + "\n")
+        return 2
+    try:
+        if argv[0] in ("--request", "--answer"):
+            request = json.loads(argv[1] if len(argv) == 2 else sys.stdin.read())
+            return run_request(request, whole=argv[0] == "--answer")
+        return run_script(argv[0], sys.stdin.read())
+    except Exception as error:  # psycopg2's words name the statement, never the connection string
+        words = _words_of(error)
+        if argv[0] == "--answer":
+            _line({"error": words})
+        else:
+            sys.stderr.write(f"sql_here: {words}\n")
+        return getattr(error, "exit_code", 1)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

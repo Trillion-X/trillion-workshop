@@ -1,1 +1,7 @@
-{ "public": [] }
+{
+  "imported_by": [
+    "tools/measure-graphics-on-the-person",
+    "tools/decide-with-a-method"
+  ],
+  "public": ["do-work/sql_here.py"]
+}

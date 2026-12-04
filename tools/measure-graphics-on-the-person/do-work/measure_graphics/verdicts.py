@@ -1,15 +1,15 @@
-"""Writes one clip_quality_verdicts row per (files_identity, check_id) through the held database reader.
+"""Writes one clip_quality_verdicts row per (files_identity, check_id) through tool:run-sql-in-my-database run here.
 
-The connection string never leaves the held_database process (see its docstring); this module passes SQL on standard input
+The connection string never leaves the sql_here process (see its docstring); this module passes SQL on standard input
 and reads back the rows it wrote. Dollar quoting carries the JSON text, and the tag is checked not to occur inside it.
 """
 import json
 import os
 import subprocess
 
-# The held reader lives in the control-plane checkout; HELD_DATABASE_READER overrides where it is found.
-HELD_DATABASE = os.environ.get('HELD_DATABASE_READER') or os.path.join(
-    os.path.expanduser('~'), 'dev', 'ai-command-center', '.claude', 'hooks', 'lib', 'held_database.py')
+# tool:run-sql-in-my-database's own entry for a caller on this computer, beside this tool (the Workshop's tools/ or /opt).
+SQL_HERE = os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..', '..', 'run-sql-in-my-database', 'do-work',
+                        'sql_here.py')
 TABLE = 'clip_quality_verdicts'
 
 
@@ -35,14 +35,14 @@ def upsert_sql(row):
 
 def write_rows(connection, rows):
     sql = "SET statement_timeout = '60s';\n" + ''.join(upsert_sql(r) for r in rows)
-    done = subprocess.run(['python3', HELD_DATABASE, connection], input=sql, capture_output=True, text=True, timeout=180)
+    done = subprocess.run(['python3', SQL_HERE, connection], input=sql, capture_output=True, text=True, timeout=180)
     if done.returncode != 0:
         raise RuntimeError(f'verdict rows were not written: {done.stderr.strip()[:400]}')
     return len(rows)
 
 
 def read_rows(connection, sql):
-    done = subprocess.run(['python3', HELD_DATABASE, connection], input=sql, capture_output=True, text=True, timeout=180)
+    done = subprocess.run(['python3', SQL_HERE, connection], input=sql, capture_output=True, text=True, timeout=180)
     if done.returncode != 0:
         raise RuntimeError(f'query failed: {done.stderr.strip()[:400]}')
     return [json.loads(line) for line in done.stdout.splitlines() if line.strip().startswith('{')]

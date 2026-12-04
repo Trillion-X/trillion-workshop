@@ -31,11 +31,10 @@ test('a method shaped from its rows keeps its steps in order, each with the chec
 
 test('universal, read from the old decision store: its scope step holds the checks added for scope', t => {
   const python = process.env.HELD_DATABASE_PYTHON;
-  const lib = process.env.HELD_DATABASE_LIB;
   const connection = process.env.HELD_DATABASE_CONNECTION;
-  if (!python || !lib || !connection) return t.skip('set HELD_DATABASE_PYTHON, HELD_DATABASE_LIB and HELD_DATABASE_CONNECTION (the held connection name)');
+  if (!python || !connection) return t.skip('set HELD_DATABASE_PYTHON and HELD_DATABASE_CONNECTION (the held connection name)');
   // The checklist rows of a method are megabytes of checks: the child's output is not capped at spawnSync's default buffer.
-  const read = spawnSync(python, ['-I', HELPER, lib, connection, 'record:method:universal'], { encoding: 'utf8', timeout: 60000, maxBuffer: 1024 * 1024 * 1024 });
+  const read = spawnSync(python, ['-I', HELPER, connection, 'record:method:universal'], { encoding: 'utf8', timeout: 60000, maxBuffer: 1024 * 1024 * 1024 });
   if (read.status === 3) return t.skip(`held database unavailable: ${read.stderr.trim().split('\n').pop()}`);
   assert.equal(read.status, 0, read.stderr);
   const { method, checklist } = JSON.parse(read.stdout);

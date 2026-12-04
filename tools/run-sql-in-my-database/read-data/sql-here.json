@@ -1,0 +1,22 @@
+{
+  "_what": "Defaults for do-work/sql_here.py, the tool run on a computer by a caller with a shell there. A computer's own ~/.config/run-sql-in-my-database/settings.json names held_value_reader and engine_operation_command and may override any direct_connections key.",
+  "direct_connections": {
+    "most_from_this_computer": 48,
+    "slots": "~/.local/state/run-sql-in-my-database/slots",
+    "slot_wait_seconds": 8,
+    "keep_idle_seconds": 60,
+    "server_idle_session_ms": 600000,
+    "connect_tries": 3,
+    "vault_read_waits_seconds": [0.5, 1.5, 4],
+    "first_wait_seconds": 1,
+    "wait_factor": 3,
+    "try_again_when": [
+      "timeout expired",
+      "timed out",
+      "too many connections",
+      "remaining connection slots are reserved",
+      "the database system is starting up"
+    ],
+    "_why": "Dec 3 2026. The shared Postgres server took max_connections 140; at 6:20 AM CST 72 were in use, 38 of them one computer's engine sessions, and two connects timed out at about 6:15 AM CST. So: (1) one process keeps its connection per held name and options and hands it out again, never one per statement (an open to a far server cost about 3.4 s); a kept connection idle keep_idle_seconds is shut. (2) Every direct connection of every process on a computer holds one of most_from_this_computer slot locks (files under slots; a lock ends with its process, so a crash frees it), and a process waits up to slot_wait_seconds for one, then is refused by name. 48 is a third of 140: with that peak of 72 the server keeps 20 free for every other computer and the superuser reserve, and it is 3x one computer's direct use measured at 6:50 AM CST (14). It stops a runaway (a loop opening one connection per statement), never a normal burst. (3) A connect that times out or that the server turns away as full is tried connect_tries times, waiting first_wait_seconds times wait_factor to the try (1 s, 3 s). (4) The server ends a session idle server_idle_session_ms, so a hung process cannot hold a connection for ever. (5) A vault read that fails without the vault saying the name is absent is read again after each of vault_read_waits_seconds: under load a reader once failed for a name held there, and a second read gave it."
+  }
+}

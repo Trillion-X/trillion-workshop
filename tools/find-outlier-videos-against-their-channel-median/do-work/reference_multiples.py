@@ -83,7 +83,7 @@ def run_sql(store, sql, params):
         answer = json.loads(r.stdout[r.stdout.index("{"):])
     except ValueError:
         raise RuntimeError(f"store: no answer ({(r.stderr.strip().splitlines() or ['empty'])[-1][:200]})")
-    # the engine answers {exit_code, result}; a store that reads Postgres directly (held_database.py --answer) answers {result} or {error}
+    # the engine answers {exit_code, result}; a store that reads Postgres directly (run-sql's sql_here.py --answer) answers {result} or {error}
     if answer.get("exit_code", 0) != 0 or answer.get("error") or "result" not in answer:
         raise RuntimeError(f"store: {str(answer.get('error') or answer)[:300]}")
     return answer["result"].get("rows") or []
