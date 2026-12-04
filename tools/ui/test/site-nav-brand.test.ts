@@ -27,7 +27,7 @@ test('the nav folds under 1400px unless the page names a width: a short nav stay
 
 test('the nav\'s bar and actions read the site\'s tokens, and without them draw as they always did', async () => {
   const html = await renderAView(entry, { nav: { ...nav, actions: [{ label: 'Log in', href: '/in' }, { label: 'Go', href: '#p', primary: true }] }, icons: {} });
-  for (const token of ['--site-nav-bar-bg', '--site-nav-bar-border', '--site-nav-bar-radius', '--site-nav-bar-padding', '--site-nav-padding', '--site-nav-action-border', '--site-nav-action-radius', '--site-nav-action-height', '--site-nav-action-padding', '--site-nav-action-size', '--site-nav-action-weight', '--site-nav-primary-radius', '--site-nav-primary-weight']) assert.ok(html.includes(`var(${token},`), token);
+  for (const token of ['--site-nav-bar-bg', '--site-nav-bar-border', '--site-nav-island-bg', '--site-nav-island-border', '--site-nav-island-radius', '--site-nav-bar-padding', '--site-nav-padding', '--site-nav-action-border', '--site-nav-action-radius', '--site-nav-action-height', '--site-nav-action-padding', '--site-nav-action-size', '--site-nav-action-weight', '--site-nav-primary-radius', '--site-nav-primary-weight']) assert.ok(html.includes(`var(${token},`), token);
 });
 
 // The nav draws no button face of its own: its actions and its Menu toggle are the one Button, the call to action the
@@ -48,4 +48,18 @@ test('the open panel and the menu card fall back to the look\'s surface when the
   const fills = html.match(/background:var\(--ground-card, var\(--paper-tint[^;}]*/g) ?? [];
   assert.ok(fills.length >= 2, 'the panel and the menu card read a card fill');
   for (const fill of fills) assert.match(fill, /var\(--paper-tint, var\(--bg-surface, var\(--bg-primary\)\)\)/);
+});
+
+// Dec 4 2026: the bar's ground was painted on `.site-nav__bar`, which is only --site-nav-width wide, so at 1440 px
+// a site's dark bar floated in the middle of the page, short of both edges. The full-width nav paints the ground and
+// its bottom edge; the bar only centres its contents, and is painted only by the island tokens a look names.
+test('the full-width nav paints the bar\'s ground and bottom edge; the centred bar paints nothing unless a look names an island', async () => {
+  const { SITE_NAV_CSS } = await import('../show/site-nav/site-nav-look.mjs');
+  const rule = (selector: string) => SITE_NAV_CSS.match(new RegExp(`\\n${selector.replace('.', '\\.')}\\{([^}]*)\\}`))?.[1] ?? '';
+  assert.match(rule('.site-nav'), /background:var\(--site-nav-bar-bg,var\(--bg-primary\)\)/);
+  assert.match(rule('.site-nav'), /border-bottom:var\(--site-nav-bar-border,0\)/);
+  const bar = rule('.site-nav__bar');
+  assert.match(bar, /max-width:var\(--site-nav-width,1200px\)/);
+  assert.doesNotMatch(bar, /--site-nav-bar-(bg|border|radius)/);
+  assert.match(bar, /background:var\(--site-nav-island-bg,none\);border:var\(--site-nav-island-border,0\);border-radius:var\(--site-nav-island-radius,0\)/);
 });

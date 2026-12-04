@@ -56,3 +56,25 @@ test('a footer drawn in another look or with other markup fails, and a page with
 test('the same frame on every page passes', () => {
   assert.equal(judgeOneFrame(['/', '/a', '/b'].map(page => ({ page, width: 390, frame: frame() }))).ok, true);
 });
+
+// The defect a person found (Dec 4 2026): at 1440 px a site's dark nav bar was a 1360 px box in the middle of the
+// page, its background stopping 40 px short of each edge of the window.
+test('a nav whose painted ground stops short of either edge of the window fails, at every width it is read', () => {
+  const ground = over => ({ layer: 'nav', left: 0, right: 1440, rounded: false, window: 1440, ...over });
+  const { failures } = judgeOneNav([
+    { page: '/', width: 1440, nav: nav({ ground: ground({ layer: 'bar', left: 40, right: 1400 }) }) },
+    { page: '/', width: 1920, nav: nav({ ground: ground({ layer: 'bar', left: 280, right: 1640, window: 1920 }) }) },
+    { page: '/about', width: 1440, nav: nav({ ground: ground({ right: 1400 }) }) },
+  ]);
+  assert.deepEqual(failures.map(f => [f.probe, f.page, f.width]), [['nav-ground', '/', 1440], ['nav-ground', '/', 1920], ['nav-ground', '/about', 1440]]);
+  assert.match(failures[0].detail, /x=40 to x=1400 of a 1440 px window/);
+});
+
+test('a nav ground edge to edge, an unpainted nav and a rounded island the look asked for pass', () => {
+  const { ok } = judgeOneNav([
+    { page: '/', width: 1920, nav: nav({ ground: { layer: 'nav', left: 0, right: 1920, rounded: false, window: 1920 } }) },
+    { page: '/a', width: 1920, nav: nav({ ground: null }) },
+    { page: '/b', width: 1920, nav: nav({ ground: { layer: 'bar', left: 280, right: 1640, rounded: true, window: 1920 } }) },
+  ]);
+  assert.equal(ok, true);
+});

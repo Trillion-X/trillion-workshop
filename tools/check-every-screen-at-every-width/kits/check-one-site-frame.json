@@ -6,8 +6,8 @@
  "tools": ["tool:check-one-site-frame"],
  "instructions": [
   "1. Give origin (the site's address) and paths: every page of the site, read from the site's pages rows, the home page first.",
-  "2. Leave widths out for a desktop (1440) and a phone (390), or name the widths to check.",
-  "3. Read passed and each finding: its path, width and says name the page, the check (nav-height, nav-logo, nav-toggle, nav-markup, nav-moves, nav-missing, footer-look, footer-markup, footer-missing) and the page it differs from.",
+  "2. Leave widths out for a desktop (1440), a wide desktop (1920) and a phone (390), or name the widths to check.",
+  "3. Read passed and each finding: its path, width and says name the page, the check (nav-height, nav-logo, nav-toggle, nav-markup, nav-moves, nav-ground, nav-missing, footer-look, footer-markup, footer-missing) and the page it differs from.",
   "4. Fix a finding in the one nav and footer owner (ui/show/site-nav and ui/show/site-footer) or in the site's rows, never on one page, and run the check again."
  ],
  "worked_examples": [
