@@ -45,7 +45,7 @@
       "door": "claude-proxy",
       "path": "/v1/chat/completions",
       "api_shape": "chat",
-      "model": "claude-sonnet-5-5",
+      "model": "claude-sonnet-5-5", "reasoning_effort": "low",
       "timeout_seconds": 120,
       "key": {
         "descriptor": 4,
@@ -126,7 +126,7 @@
       }
     },
     "do-a-task-step": {
-      "most_tokens": 2000,
+      "most_tokens": 6000,
       "timeout_seconds": 180,
       "response_format": {
         "type": "json_object"
@@ -148,7 +148,7 @@
       }
     },
     "site-articles": {
-      "most_tokens": 6000,
+      "most_tokens": 16000,
       "timeout_seconds": 1500,
       "choose": {
         "kind": "ai",
