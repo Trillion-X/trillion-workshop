@@ -121,25 +121,49 @@ def reading(request, src_w, src_h):
     return request['video'], w, h, DETECT_SCALE
 
 
+def device_of(request):
+    """the device the detector runs on: the request's device, else this computer's GPU through Metal (mps) when torch has it,
+    else the CPU. Why (Dec 3 2026): on a short's 231 frames the CPU took 26.5 s and mps 9.2 s, and every box was the same to
+    0.1 px, so every pick was the same."""
+    if request.get('device'):
+        return request['device']
+    try:
+        import torch
+        return 'mps' if torch.backends.mps.is_available() else 'cpu'
+    except (ImportError, AttributeError):
+        return 'cpu'
+
+
 def measure(request):
+    import time
     from ultralytics import YOLO
+    began = time.monotonic()
     _guard_load()
+    waited = time.monotonic() - began
     src_w, src_h = source_size(request['video'])
     model = YOLO(request['model'])
+    device = device_of(request)
     video, w, h, scale = reading(request, src_w, src_h)
+    detecting, looped = 0.0, time.monotonic()
     shots = []
     for shot in request['shots']:
         duration = (shot['end'] - shot['start']) / shot.get('slow', 1)
         frames = []
         for index, frame in enumerate(_frames(video, shot['start'], duration, request['sample_fps'], w, h)):
+            t = time.monotonic()
             r = model.predict(frame, classes=[request['subject_class'], request['implement_class']], verbose=False,
-                              imgsz=request['imgsz'], conf=request['conf'])[0]
+                              imgsz=request['imgsz'], conf=request['conf'], device=device)[0]
+            detecting += time.monotonic() - t
             found = frame_boxes(r, request['subject_class'], request['implement_class'], request['conf'], scale,
                                 request['near_px'])
             frames.append({'t': round(index / request['sample_fps'], 3), 'box': found and found['extent'],
                            'subject': found and found['subject']})
         shots.append({'id': shot['id'], 'start': shot['start'], 'end': shot['end'], 'slow': shot.get('slow', 1), 'frames': frames})
-    out = {'video': request['video'], 'source': [src_w, src_h], 'sample_fps': request['sample_fps'], 'shots': shots}
+    # where the seconds went: waiting for a quieter Mac, reading pictures (the decode, between detections) and the detector
+    seconds = {'waited_for_load': round(waited, 2), 'reading': round(time.monotonic() - looped - detecting, 2),
+               'detecting': round(detecting, 2)}
+    out = {'video': request['video'], 'source': [src_w, src_h], 'sample_fps': request['sample_fps'], 'read': video,
+           'device': device, 'seconds': seconds, 'shots': shots}
     _write(os.path.join(request['out'], 'boxes.json'), out)
     return out
 
