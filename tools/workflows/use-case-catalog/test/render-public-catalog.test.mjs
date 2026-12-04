@@ -39,16 +39,21 @@ test('refuses a non-https origin', () => {
   assert.throws(() => renderPublicCatalog({ origin: 'http://x.example' }), /https/);
 });
 
-test('inputs leave as names and descriptions only, and each listing gets its own file', () => {
+test('inputs leave as names, plain kinds, needed and descriptions only, and each listing gets its own file', () => {
   const out = renderPublicCatalog({
     origin,
     workflows: [{ recipe: 'workflow:trace-to-first-principles', title: 'Trace', job: 'Traces it.', kind: 'workflow', public: true,
-      input_schema: { properties: { subject: { type: 'string', default: 'SECRET-DEFAULT', description: 'The feature to trace' } } },
+      input_schema: { required: ['subject'], properties: { subject: { type: 'string', default: 'SECRET-DEFAULT', description: 'The feature to trace' },
+        depth: { type: 'string', enum: ['SECRET-ENUM'], description: 'How deep' }, files: { type: 'array' }, store: { type: 'object' }, count: { type: 'integer' }, dry: { type: 'boolean' } } },
       steps: [{ title: 'Read the chain' }, { id: 'no-title' }] }],
   });
   const listing = JSON.parse(out.listings['workflow:trace-to-first-principles']);
   assert.equal(JSON.parse(out.catalog).items[0].id, 'workflow:trace-to-first-principles');
-  assert.deepEqual(listing.inputs, [{ name: 'subject', says: 'The feature to trace' }]);
+  assert.deepEqual(listing.inputs, [
+    { name: 'subject', kind: 'words', needed: true, says: 'The feature to trace' }, { name: 'depth', kind: 'one of', needed: false, says: 'How deep' },
+    { name: 'files', kind: 'list', needed: false, says: '' }, { name: 'store', kind: 'details', needed: false, says: '' },
+    { name: 'count', kind: 'number', needed: false, says: '' }, { name: 'dry', kind: 'yes or no', needed: false, says: '' }]);
+  assert.ok(!out.catalog.includes('SECRET-ENUM'));
   assert.deepEqual(listing.steps, ['Read the chain']);
   assert.equal(listing.id, 'workflow:trace-to-first-principles');
   assert.ok(!out.catalog.includes('SECRET-DEFAULT'));
