@@ -13,7 +13,7 @@ Wants=network-online.target
 # serves from. The stop sends SIGTERM to the
 # program alone (KillMode=mixed), which stops taking calls and finishes the ones it holds, for up to {stop_seconds} seconds.
 {credential_lines}
-Environment={environment}
+Environment={environment|systemd}
 Type=simple
 User={user}
 Group={group}
