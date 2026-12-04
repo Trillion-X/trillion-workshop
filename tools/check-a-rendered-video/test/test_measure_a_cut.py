@@ -448,6 +448,44 @@ class SpanPicture(unittest.TestCase):
         self.assertIn('limits needs clipped_share_max', result['checks'][0]['not_run'])
 
 
+class SpanPictureFill(unittest.TestCase):
+    """span_picture on a cut whose picture sits over a dark, textured fill (a dimmed blur copy is not a bar): with the cut's geometry
+    (each clip's box and its place on the spine) only the picture is measured; without it the fill pulls the median down"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        folder = Path(cls.tmp.name)
+        cls.cut = folder / 'fill.mp4'
+        graph = ('nullsrc=s=1080x1920:r=30:d=2.5,geq=lum=\'18+14*sin(X/9)*sin(Y/7)\':cb=128:cr=128[bg];'
+                 'color=c=0x939393:s=1080x608:r=30:d=2.5[pic];[bg][pic]overlay=0:656,format=yuv420p')
+        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-filter_complex', graph, '-c:v', 'libx264', '-preset', 'ultrafast',
+                        str(cls.cut)], check=True)
+        cls.folder = folder
+        cls.geometry = {'frame': {'width': 1080, 'height': 1920},
+                        'clips': [{'id': '00', 'output': {'x': 0, 'y': 656, 'w': 1080, 'h': 608}, 'at': 0.0, 'secs': 2.5}]}
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def measured(self, geometry):
+        req = self.folder / 'fill-request.json'
+        req.write_text(json.dumps({'cut': str(self.cut), 'timeline': [{'seg': 0, 'kind': 'teach', 'start': 0.0, 'dur': 2.5}], 'spec': SPEC,
+                                   'checks': [{'id': 'picture', 'measure': 'span_picture', 'at_most': 0, 'limits': {'row': 'colour.limits'}}],
+                                   'rows': {'colour': {'limits': {'median_L': [48, 72], 'clipped_share_max': 0.03, 'cast_max': 5}}},
+                                   **({'geometry': geometry} if geometry else {})}))
+        work = self.folder / ('with' if geometry else 'without')
+        work.mkdir(exist_ok=True)
+        return run(req, work)[1]['checks'][0]['detail']['spans'][0]
+
+    def test_the_picture_box_is_measured_not_its_fill(self):
+        alone = self.measured(self.geometry)
+        self.assertTrue(55 <= alone['median_L'] <= 66 and alone['outside'] == [], alone)
+        with_fill = self.measured(None)
+        self.assertLess(with_fill['median_L'], 40, f'without the geometry the fill counts as picture: {with_fill}')
+
+
 class SpanPictureFlat(SpanPicture):
     """the same cut held to the flat-picture limits: a flat grey has no spread and no colour, so both are named"""
 
