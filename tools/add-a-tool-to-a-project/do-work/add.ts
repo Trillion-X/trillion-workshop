@@ -79,7 +79,7 @@ const recordedAddress = (repo: string): string => {
   try { return addressOf(repo); } catch (error) { if (error instanceof BadFrom) return repo; throw error; }
 };
 
-export type Direct = { repo: string; path: string; commit: string };
+export type Direct = { repo: string; path: string; commit: string; paths?: string[] };
 export type AddInput = { project: string; tool: string; from?: string | Direct; as?: string; into?: string; record_at?: string; prepare?: boolean; clones?: string[] };
 export type Why = 'edited-copy' | 'other-version-present' | 'name-clash' | 'not-in-registry' | 'tool-not-found-at-commit'
   | 'identity-mismatch' | 'record-changed-meanwhile' | 'bad-from' | 'bad-card' | 'fetch-refused' | 'bad-place'
@@ -111,7 +111,7 @@ type Member = { folder: string; at: string; from: Exclude<FromWhere, 'made-here'
 const COMMIT = /^[0-9a-f]{40}$/;
 const sameFrom = (a: FromWhere | undefined, b: FromWhere): boolean => a !== undefined && canonicalJson(a) === canonicalJson(b);
 const sameDirectSource = (a: FromWhere | undefined, b: FromWhere): boolean =>
-  typeof a === 'object' && 'repo' in a && typeof b === 'object' && 'repo' in b && a.repo === b.repo && a.path === b.path;
+  typeof a === 'object' && 'repo' in a && typeof b === 'object' && 'repo' in b && a.repo === b.repo && a.path === b.path && canonicalJson(a.paths ?? null) === canonicalJson(b.paths ?? null);
 
 /** True when every file the record line names is on disk with the digest it names. */
 function unedited(folder: string, line: ToolRecord): boolean {
@@ -179,10 +179,14 @@ const lstatExists = (at: string): boolean => { try { lstatSync(at); return true;
 async function rootOf(input: AddInput, record: RecordFile, clones: string[]): Promise<{ registry: Registry | null; root: Wanted } | Refusal> {
   const folder = input.as ?? input.tool;
   if (input.from !== null && typeof input.from === 'object') {
-    const { repo, path, commit } = input.from;
+    const { repo, path, commit, paths } = input.from;
     if (typeof repo !== 'string' || !repo || !isInsidePath(path) || typeof commit !== 'string' || !COMMIT.test(commit)) {
       return { tool: input.tool, why: 'bad-from', said: 'A direct from is {repo, path, commit}: a repo, a path inside it and a full 40-hex commit.' };
     }
+    if (paths !== undefined && (!Array.isArray(paths) || paths.length === 0 || !paths.every(p => isInsidePath(p) && !p.includes('\0')) || new Set(paths).size !== paths.length)) {
+      return { tool: input.tool, why: 'bad-from', said: 'Direct paths must be distinct relative file paths inside the source folder.' };
+    }
+    const selection = paths === undefined ? {} : { paths: [...paths].sort() };
     // The record keeps an address every computer can reach (a local repo folder is recorded as its origin address); the
     // files are still read from the repo as given.
     let recorded: string;
@@ -190,7 +194,7 @@ async function rootOf(input: AddInput, record: RecordFile, clones: string[]): Pr
       if (error instanceof BadFrom) return { tool: input.tool, why: 'bad-from', said: error.message };
       throw error;
     }
-    return { registry: null, root: { folder, from: { repo: recorded, path, commit }, repo, path, commit, files_blake3: null } };
+    return { registry: null, root: { folder, from: { repo: recorded, path, commit, ...selection }, repo, path, commit, ...selection, files_blake3: null } };
   }
   const address = input.from ?? record.registry;
   if (typeof address !== 'string') return { tool: input.tool, why: 'bad-from', said: 'No from was given and the project record names no registry.' };

@@ -290,7 +290,8 @@ async function compareAll(project: string, recordAt: string, record: RecordFile,
         if (!pointer) { computed.push(refused('not-in-registry', `${line.from.registry} holds no tool ${line.from.tool}.`)); continue; }
         upstream = { repo: pointer.repo, path: pointer.path, commit: pointer.commit, ...(pointer.paths ? { paths: pointer.paths } : {}), files_blake3: pointer.files_blake3 };
       } else {
-        upstream = { repo: line.from.repo, path: line.from.path, commit: io.remoteHead(line.from.repo), files_blake3: null };
+        if (line.from.paths !== undefined && (!Array.isArray(line.from.paths) || line.from.paths.length === 0 || !line.from.paths.every(path => isInsidePath(path) && !path.includes('\0')) || new Set(line.from.paths).size !== line.from.paths.length)) throw new BadFrom('The direct copy has invalid selected paths');
+        upstream = { repo: line.from.repo, path: line.from.path, commit: io.remoteHead(line.from.repo), ...(line.from.paths ? { paths: line.from.paths } : {}), files_blake3: null };
       }
     } catch (error) {
       if (error instanceof BadFrom) {

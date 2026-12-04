@@ -164,3 +164,7 @@ reason; `edited-copy` also carries `diff`.
 | `read-data/card.ts` | `cardFacts`: `prepare` from the card |
 | `read-data/diff-text.ts` | `unifiedDiff` for the edited-copy refusal |
 | `test/*.test.ts` | `node --import ./test-helpers/own-tmpdir.mjs --test tools/add-a-tool-to-a-project/test/*.test.ts` |
+
+### Selecting an independently used part of a source folder
+
+A direct pointer may supply `paths`, just as a registry pointer can. The existing fetch and projection read only those exact files, discover their actual imports, and keep the selection in the ordinary copy record. Future three-way synchronization and reverse proposals honor the same boundary. This is useful when one source folder contains several entry points and a project uses only one: copying a generic client does not require copying unrelated runners or publishers from that folder. Missing selected files, duplicate paths, and paths outside the source folder are refused.
