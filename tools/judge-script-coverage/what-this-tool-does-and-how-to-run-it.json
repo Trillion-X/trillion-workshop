@@ -1,0 +1,33 @@
+{
+  "kind": "package-set-records",
+  "record_set": "judge-script-coverage-tool-rows",
+  "what_this_is": "The Workshop row for the judge-script-coverage folder: a program that matches each line of a script to the best take in the recordings made for it, measures the take, and says which lines are good, need filming again, or are missing.",
+  "records": [
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:judge-script-coverage",
+        "label": "Say which lines of my script I filmed well and which I must film again (runs on your computer)",
+        "job": "After filming for a script, tell me line by line which lines have a good take and give me the card of lines to film again",
+        "description": "Two modes. align matches each script line to the best window of words in the recordings and measures the take (words in order, dropped, added, restarts, fillers, longest pause, pace, sound and face when handed in); takes that pass every bar go to a delivery judge. verdicts folds the judge's verdicts in and writes the per-line rows and the re-record card.",
+        "status": "active",
+        "input_schema": {
+          "type": "object",
+          "required": ["mode"],
+          "properties": {
+            "mode": { "enum": ["align", "verdicts"] },
+            "lines": { "type": "array", "description": "align: [{id, text, say?}] in script order" },
+            "recordings": { "type": "array", "description": "align: [{identity, label?, words: [{text, start, end}]}]" },
+            "bars": { "type": "object" },
+            "rubric": { "type": ["string", "null"] },
+            "examples": { "type": "array" },
+            "sound": { "type": "object" },
+            "face": { "type": "object" },
+            "aligned": { "type": "object", "description": "verdicts: the align answer" },
+            "model": { "description": "verdicts: the judge's answer" }
+          }
+        }
+      }
+    }
+  ]
+}

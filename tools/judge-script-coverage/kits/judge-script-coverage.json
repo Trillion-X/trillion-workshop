@@ -1,0 +1,35 @@
+{
+  "drafted_from": "tool row in tools/judge-script-coverage/what-this-tool-does-and-how-to-run-it.json, do-work/judge_script_coverage.py and test/test_judge_script_coverage.py",
+  "start_here": "Say to your AI: \"I filmed for this script. Tell me which lines I said well and give me the card of lines to film again.\"",
+  "lists": [],
+  "no_lists_because": "The program keeps nothing: the script's lines and the recordings' timed words are handed in from the person's own rows, and the answer is returned to the caller.",
+  "workflows": [
+    "workflow:judge-script-coverage"
+  ],
+  "tools": [
+    "tool:judge-script-coverage"
+  ],
+  "instructions": [
+    "1. Run align with the script's lines in order and the recordings' timed words.",
+    "2. Have each line in judge_input judged for delivery against the person's rubric (one model call).",
+    "3. Run verdicts with the judge's answer. Never mark a line good without a verdict. The card is the redo and missing lines in script order."
+  ],
+  "worked_examples": [
+    {
+      "title": "A stumbled line is redo, a line nobody filmed is missing",
+      "ask": "I filmed for this script. Which lines do I film again?",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:list",
+          "input": {
+            "tool": "tool:judge-script-coverage"
+          }
+        }
+      },
+      "given": "Lines [{id: hook-2, text: \"I want you to pay attention to something other than the arm that's swinging the racket.\"}, {id: outro, text: \"...\"}] and a recording whose words say \"I want you to pay attention to the other than my arm that's creating movement\". Run: python3 -I tools/judge-script-coverage/do-work/judge_script_coverage.py < request.json",
+      "hands_back": "{\"rows\":[{\"id\":\"hook-2\",\"verdict\":\"redo\",\"why\":\"only 75% of the line's words are spoken in order; words dropped or changed: ...\"},{\"id\":\"outro\",\"verdict\":\"missing\",...}],...}"
+    }
+  ]
+}
