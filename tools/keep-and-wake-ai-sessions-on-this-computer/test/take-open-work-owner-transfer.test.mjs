@@ -287,6 +287,85 @@ test('the exact owned continuation retains delegation through release without ex
   assert.equal(continuationFor(w.settings, { id: ID, ...changed }, receipts.one(ID), ME), null);
 });
 
+for (const assigned of ['same-worker', 'delegated-actor']) {
+  test(`a legacy ${assigned} receipt reaches actual canonical completion when the runner upgrades to full-original mode`, async t => {
+    const w = await fixture(t), receipts = startedRecords(w.folder);
+    if (assigned === 'same-worker') await w.put(ID, 'calendar-task', { ...original(), status: 'To do', taken_by: null, taken_at: null, assignees: [ME] });
+    const call = w.currentCall(), item = await w.read(call);
+    const taken = await w.take(call, item, 'legacy-original-take');
+    const old = { handoff_id: ID, agent_id: ME, request_key: 'legacy-original-take', taken_at: taken.handoff.taken_at,
+      ...(assigned === 'delegated-actor' ? { acting_for: OLD_OWNER } : {}), mode: 'turn', started_at: OLD,
+      ended_at: OLD, released_at: OLD, executor_starts: 1, attempt: 1 };
+    receipts.claim(old);
+    await call('/handoffs/release', { handoff_id: ID, agent_id: ME, taken_at: taken.handoff.taken_at,
+      because: 'The earlier helper ended. Continue only the remaining original obligations.' });
+    const before = await w.task();
+    assert.equal((await w.read(w.currentCall())).continuing.worker_finishes, undefined);
+    let ran = 0;
+    const pass = await w.pass(async () => {
+      ran += 1;
+      const current = await w.task();
+      assert.equal(current.taken_by, ME);
+      assert.equal(current.taken_for ?? null, assigned === 'delegated-actor' ? OLD_OWNER : null);
+      const kept = receipts.one(ID);
+      assert.equal(kept.worker_finishes, true);
+      assert.equal(kept.executor_starts, 2, 'the local mode upgrade does not reset the execution budget');
+      await w.put(CONSUMER, 'user', { kind: 'consumer', ready: true, installed: true });
+      await w.move(w.settings.tasks.finish_tool, { id: ID, as: ME, taken_at: current.taken_at,
+        result: 'The existing original consumer is independently ready and installed.', check: finishCheck(current) }, 'accepted-upgraded-original');
+    });
+    assert.equal(pass.started.length, 1);
+    const [ended] = await Promise.all(pass.runs);
+    assert.equal(ended.finished, true);
+    assert.equal(ran, 1);
+    const done = await w.task();
+    assert.equal(done.status, 'Done');
+    for (const field of ['sent_by', 'assignees', 'outcome', 'obligations', 'acceptance']) assert.deepEqual(done[field], before[field]);
+    assert.ok(receipts.history().some(row => row.request_key === old.request_key && row.taken_at === old.taken_at));
+    assert.equal((await w.pass(() => assert.fail('an accepted original must not run again'))).started.length, 0);
+  });
+}
+
+test('a refused unstarted take preserves the exact delegated continuation for the next ordinary pass', async t => {
+  const w = await fixture(t), receipts = startedRecords(w.folder), call = w.currentCall();
+  const taken = await w.take(call, await w.read(call), 'legacy-delegated-take');
+  receipts.claim({ handoff_id: ID, agent_id: ME, request_key: 'legacy-delegated-take', taken_at: taken.handoff.taken_at,
+    acting_for: OLD_OWNER, mode: 'turn', started_at: OLD, ended_at: OLD, released_at: OLD, executor_starts: 1, attempt: 1 });
+  await call('/handoffs/release', { handoff_id: ID, agent_id: ME, taken_at: taken.handoff.taken_at, because: 'Continue the saved original work.' });
+  w.beforeGuard(async () => {
+    const current = await w.task();
+    await w.put(ID, 'calendar-task', { ...current, evidence: `${current.evidence} A concurrent factual note was kept.` }, NOW);
+  });
+  const refused = await w.pass(() => assert.fail('the changed task must refuse before starting a worker'));
+  assert.equal(refused.started.length, 0);
+  const receipt = receipts.one(ID);
+  assert.equal(receipt.claim_pending, false);
+  assert.equal(receipt.pid, undefined);
+  assert.equal(receipt.taken_at, undefined);
+  assert.equal(receipt.executor_starts, 1);
+  const kept = await w.read(w.currentCall());
+  assert.equal(kept.continuing.request_key, 'legacy-delegated-take');
+  assert.equal(kept.continuing.taken_at, taken.handoff.taken_at);
+  assert.equal(kept.continuing.acting_for, OLD_OWNER);
+  for (const changed of [{ assignees: ['person:other'] }, { user_stop: true }, { status: 'Done' },
+    { take_request: { ...(await w.task()).take_request, key: 'another-generation' } }]) {
+    assert.equal(continuationFor(w.settings, { id: ID, ...await w.task(), ...changed }, receipt, ME), null);
+  }
+  w.advance(1000);
+  const continued = await w.pass(async () => {
+    const current = await w.task();
+    assert.equal(current.taken_for, OLD_OWNER);
+    await w.put(CONSUMER, 'user', { kind: 'consumer', ready: true, installed: true });
+    await w.move(w.settings.tasks.finish_tool, { id: ID, as: ME, taken_at: current.taken_at,
+      result: 'The actual original consumer is ready after the safely refused take.', check: { ...finishCheck(current), checked_at: w.now().toISOString() } }, 'finish-after-safe-refusal');
+  });
+  assert.equal(continued.started.length, 1);
+  assert.equal((await Promise.all(continued.runs))[0].finished, true);
+  assert.equal((await w.task()).status, 'Done');
+  assert.equal(w.launches.length, 1);
+  assert.ok(receipts.history().some(row => row.refused && row.continuing?.request_key === 'legacy-delegated-take'));
+});
+
 test('a native reply alone never finishes a full original or substitutes a different acceptance', async t => {
   const w = await fixture(t);
   const pass = await w.pass(async () => {});

@@ -199,7 +199,9 @@ export function recoveryFor(settings, task, owners, workerId, changedAt, now = n
 export function continuationFor(settings, task, record, workerId) {
   if (!task || taskHasStop(task) || workerStateOf(task.status, settings) !== 'open' || task.stuck || task.in_the_way
     || task.continuation?.owner !== workerId || !record || record.agent_id !== workerId) return null;
-  const old = record.claim_pending && record.continuing ? record.continuing : record;
+  // A refused take publishes no new claim or worker. Retain its exact earlier continuation just as a pending take
+  // does; the task's kept take_request below still decides whether that original authority exists.
+  const old = record.continuing && !record.taken_at && !record.pid ? record.continuing : record;
   const actor = task.released?.by ?? task.resumed?.by;
   const key = `${old.request_key}:take:${task.id}`;
   if (actor !== workerId || !Number.isFinite(Date.parse(old.taken_at)) || task.take_request?.key !== key
@@ -1908,7 +1910,9 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
           if (!sameRequest && body.continuing) {
             const receipt = localReceipts.one(body.handoff_id);
             const allowed = continuationFor(settings, task, receipt, workerId);
-            if (!allowed || JSON.stringify(allowed) !== JSON.stringify(body.continuing)
+            // Executor mode is a local planning hint, not delegation authority. An upgraded full-original runner
+            // may add worker_finishes between listing and claim; only the exact prior take and actor are authority.
+            if (!allowed || ['request_key', 'taken_at', 'acting_for'].some(field => allowed[field] !== body.continuing[field])
               || allowed.acting_for !== (body.acting_for ?? null)) return { handoff: null, note: 'The original owned continuation or delegation changed before take.' };
             guards = [{ id: body.handoff_id, type: rules.kind, value: current.value, changed_at: current.changed_at }];
           } else if (!sameRequest) {
