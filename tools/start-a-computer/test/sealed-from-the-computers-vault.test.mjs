@@ -117,7 +117,7 @@ const computer = (live, code) => {
       return live[path];
     }
     if (command.startsWith('test -')) {
-      const path = command.match(/^test -[sxd] '([^']+)'/)?.[1];
+      const path = command.match(/^test -[sxde] '([^']+)'/)?.[1];
       if (path && live[path] === undefined) throw Object.assign(new Error('absent'), { code: 3 });
       return '';
     }
@@ -161,4 +161,40 @@ test('a vault that holds nothing for an absent file is refused by name before an
   const none = computer(liveOf(bare), 3);
   await assert.rejects(applyWhatItRuns(machine, bare, none.run, {}), /runs\.vault_read/);
   assert.ok(none.commands.every(({ command }) => !command.includes('systemd-creds')));
+});
+
+// Dec 4 2026: a login unit's vault value changed shape (another role) and the apply sealed it before its rollback began, so the
+// failing apply left the new seal behind and the one the unit had run on was gone. A seal is now replaced like a file.
+test('an apply that fails after sealing puts the earlier seal back from its copy, and drops the copy when it passes', async () => {
+  const runs = runsWith();
+  const file = unit.credentials[0].file;
+  const failing = computer({ ...liveOf(runs), [file]: 'the earlier seal' }, 3);
+  // The unit answers 500 after its restart on the new seal, so its boot check fails.
+  const run = async (m, command, input) => (command.includes('curl') ? (failing.commands.push({ command }), '500') : failing.run(m, command, input));
+  const failure = await applyWhatItRuns(machine, runs, run, {}, { wait: async () => {} }).then(() => null, error => error);
+  assert.ok(failure, 'the apply fails its boot check');
+  const at = text => failing.commands.findIndex(({ command }) => command.includes(text));
+  const copy = at(`cp -p '${file}' '${file}.bak-`), seal = at('systemd-creds encrypt'), back = at(`mv -f '${file}.bak-`);
+  assert.ok(copy >= 0 && seal > copy, 'the earlier seal is copied beside it before the new one is written');
+  assert.ok(back > seal, 'the copy is moved back over the seal once the apply failed');
+  assert.ok(failure.rolled_back.restored.includes(file));
+  assert.ok(failure.rolled_back.restarted.includes('example-site.service'), 'the unit restarts on the earlier seal');
+  assert.ok(failing.commands.every(({ command, input }) => !command.includes(VALUE) && !(input ?? '').includes(VALUE)));
+
+  const passing = computer({ ...liveOf(runs), [file]: 'the earlier seal' }, 3);
+  const answer = await applyWhatItRuns(machine, runs, passing.run, {});
+  assert.deepEqual(answer.sealed, ['door']);
+  const dropped = passing.commands.find(({ command, input }) => command.startsWith('while IFS= read -r p') && (input ?? '').includes(`${file}.bak-`));
+  assert.ok(dropped, 'the copy of the earlier seal is removed once the apply passed');
+});
+
+test('a seal the computer did not hold is removed when the apply fails', async () => {
+  const runs = runsWith();
+  const file = unit.credentials[0].file;
+  const failing = computer(liveOf(runs), 3);
+  const run = async (m, command, input) => (command.includes('curl') ? '500' : failing.run(m, command, input));
+  const failure = await applyWhatItRuns(machine, runs, run, {}, { wait: async () => {} }).then(() => null, error => error);
+  assert.ok(failure);
+  assert.ok(failure.rolled_back?.removed?.includes(file), `${failure.message} ${JSON.stringify(failure.rolled_back)}`);
+  assert.ok(failing.commands.every(({ command }) => !command.includes(`${file}.bak-`)), 'nothing to copy: there was no earlier seal');
 });

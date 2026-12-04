@@ -648,10 +648,6 @@ async function applyMarked(machine, given, run, held, deps, mark) {
   mark.touched = true;
   if (needsSetup) await run(machine, `sh -s -- ${q(JSON.stringify({ units: setUpUnits }))} ${q(JSON.stringify(machineData))}`, readFileSync(SETUP));
   await sealTheKeys(machine, keys, run);
-  for (const unit of missing) {
-    if (unit.on_computer) { await run(machine, onComputerSeal(readOf, unit)).catch(error => { throw error.code === 4 ? notOnComputer(unit) : error; }); continue; }
-    await run(machine, `install -d -m 0700 ${q(dirname(unit.secret_file))} && umask 077 && systemd-creds encrypt --name=${q(unit.secret_name)} - ${q(unit.secret_file)}`, held[unit.secret_vault_key]);
-  }
   // The builds a unit keeps no longer go before the next is built: the disk they held may be what a build needs.
   await dropSurplusBuilds(machine, surplus, run);
   // A unit behind its row's source commit is built there once set-up has made its user, builds folder and toolchain.
@@ -693,7 +689,21 @@ async function applyMarked(machine, given, run, held, deps, mark) {
   // failed its check stayed enabled with its files after the rollback and restarted about 55 times until 11:23).
   const backups = [], created = [], enabled = [];
   let switched = [], booted, linked = [], checked, computer, units, containersRestarted = [];
+  // A sealed credential is replaced like a file: the one the computer holds is copied beside it first and a new one is
+  // recorded as made, so an apply that fails from here on puts the earlier seal back (or removes the new one) with the files.
+  // Until Dec 4 2026 the seals were written before this rollback began, so a failing apply left the new seal behind: a login
+  // unit whose vault value had changed shape refused to run on it, and the seal it had run on was already gone.
+  const sealedBy = new Map(missing.map(secret => [secret.secret_file, secret.unit]));
   try {
+    for (const secret of missing) {
+      if (await absent(`test -e ${q(secret.secret_file)}`)) created.push(secret.secret_file);
+      else {
+        await run(machine, `cp -p ${q(secret.secret_file)} ${q(`${secret.secret_file}.bak-${stamp}`)}`);
+        backups.push({ path: secret.secret_file, backup: `${secret.secret_file}.bak-${stamp}` });
+      }
+      if (secret.on_computer) { await run(machine, onComputerSeal(readOf, secret)).catch(error => { throw error.code === 4 ? notOnComputer(secret) : error; }); continue; }
+      await run(machine, `install -d -m 0700 ${q(dirname(secret.secret_file))} && umask 077 && systemd-creds encrypt --name=${q(secret.secret_name)} - ${q(secret.secret_file)}`, held[secret.secret_vault_key]);
+    }
     for (const { path, text, binary, check, mode = '0644' } of writes.filter(({ path, check }) => !inOwned(path) || check)) {
       if (live[path] !== undefined && !inOwned(path)) {
         await run(machine, `cp -p ${q(path)} ${q(`${path}.bak-${stamp}`)}`);
@@ -807,7 +817,8 @@ async function applyMarked(machine, given, run, held, deps, mark) {
       booted.push(unit);
     }
   } catch (error) {
-    error.rolled_back = await putBackTheFiles(machine, run, backups, { unitsOf, slotted, writes, created, enabled, containerOf: unit => containerOfUnit(runs.units.find(given => given.unit === unit)) });
+    const unitsOfPut = path => (sealedBy.has(path) ? [sealedBy.get(path)] : unitsOf(path));
+    error.rolled_back = await putBackTheFiles(machine, run, backups, { unitsOf: unitsOfPut, slotted, writes, created, enabled, containerOf: unit => containerOfUnit(runs.units.find(given => given.unit === unit)) });
     // The computer is as it was only when a boot check failed (every command before it answered), the rollback did all it
     // tried, and the apply changed nothing a rollback does not undo: no slot switched or link moved, nothing removed or built.
     error.put_back = Boolean(error.apply_checked) && !error.rolled_back.failed && !switched.length && !linked.length &&
@@ -825,7 +836,8 @@ async function applyMarked(machine, given, run, held, deps, mark) {
  * unit is left to its own switch, which keeps the slot that ran), and a
  * restored file's `then` commands run once more. A job unit (a oneshot that does not stay active) is put back but not run again (`not_rerun`). A file the apply made new (`created`) has no previous bytes: it is removed,
  * after each unit the apply enabled for the first time (`enabled`) and each unit whose unit file it made is stopped (and the
- * enabled ones disabled), and a unit that reads a removed file restarts without it. What the apply removed, sealed or built is
+ * enabled ones disabled), and a unit that reads a removed file restarts without it. A sealed credential the apply replaced is put back the
+ * same way (its unit is restarted on it unless it is a job unit), and one it made new is removed. What the apply removed or built is
  * not undone here. Returns the paths put back and removed, the units stopped and restarted, and each step that could not be
  * done with why (a copy that could not move back is kept, and named, for whoever looks next). */
 export async function putBackTheFiles(machine, run, backups, { unitsOf, slotted, writes, created = [], enabled = [], containerOf = () => null }) {
