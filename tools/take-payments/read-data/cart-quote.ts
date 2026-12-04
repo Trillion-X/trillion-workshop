@@ -8,10 +8,12 @@
 // NON-NEGOTIABLE INVARIANTS
 //   1. Pure: items and quotes in, items and totals out; nothing is fetched, kept or sent.
 //   2. One checkout is either a payment (every item taken once) or a subscription (the repeating items, with any one-time
-//      items on its first invoice). The provider bills one subscription on one interval, so every repeating item repeats on
-//      the same one, and one checkout is paid in one currency. A cart that cannot be one checkout is refused by name.
+//      items on its first invoice). The provider bills one subscription on one interval after one trial, so every repeating
+//      item repeats on the same interval and starts after the same trial (none, or the same number of days; the one-time
+//      items are taken today either way), and one checkout is paid in one currency. A cart that cannot be one checkout is
+//      refused by name.
 //   3. A cart of one item is exactly the single checkout of that item: none of the rules below that exist only because items
-//      share a checkout apply to it (a trial, an installment count, a per-unit count stay the single checkout's own).
+//      share a checkout apply to it (an installment count, a per-unit count stay the single checkout's own).
 //   4. Each offer is in a cart once: one price for each different offer.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
@@ -28,6 +30,8 @@ export type CartTotals = {
   paymentMode: 'payment' | 'subscription';
   /** The interval every repeating item repeats on; null when nothing repeats. */
   interval: string | null;
+  /** The days every repeating item waits before its first charge; 0 when none waits. */
+  trialDays: number;
   amountDueTodayCents: bigint;
   recurringAmountCents: bigint;
 };
@@ -71,7 +75,6 @@ function assertShareable(quote: OptionQuote) {
   const name = quote.offerLabel;
   if (quote.paymentMode === 'free') throw new Error(`${name} takes no money, so it is not bought in a cart with other items.`);
   if (quote.paymentMode === 'installment') throw new Error(`${name} is paid in installments, so it is bought on its own.`);
-  if (quote.trialDays > 0) throw new Error(`${name} starts with a trial, so it is bought on its own.`);
   if (quote.unitCount > 1 || quote.chargeDimensions) throw new Error(`${name} is priced per unit, so it is bought on its own.`);
   if (quote.paymentMode === 'one_time') {
     const charges = quote.schedule?.charges ?? [];
@@ -92,6 +95,10 @@ export function combineCartQuotes(quotes: readonly OptionQuote[]): CartTotals {
   if (intervals.length > 1) {
     throw new Error(`Every repeating item in one checkout repeats on one interval: ${intervals.join(' and ')} cannot share a checkout.`);
   }
+  const trials = [...new Set(quotes.filter(repeats).map((quote) => quote.trialDays))];
+  if (trials.length > 1) {
+    throw new Error(`Every repeating item in one checkout starts after the same trial: ${trials.map((days) => `${days} days`).join(' and ')} cannot share a checkout.`);
+  }
   const onceCodes = quotes.filter((quote) => repeats(quote) && quote.appliedAdjustment?.duration === 'once');
   if (onceCodes.length > 1) throw new Error('A code that takes money off the first invoice applies to one item of a cart.');
   const amountDueTodayCents = quotes.reduce((sum, quote) => sum + quote.amountDueTodayCents, 0n);
@@ -100,6 +107,7 @@ export function combineCartQuotes(quotes: readonly OptionQuote[]): CartTotals {
     currency: first.currency,
     paymentMode: intervals.length > 0 ? 'subscription' : 'payment',
     interval: intervals[0] ?? null,
+    trialDays: trials[0] ?? 0,
     amountDueTodayCents,
     recurringAmountCents: quotes.reduce((sum, quote) => sum + quote.recurringAmountCents, 0n),
   };

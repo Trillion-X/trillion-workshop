@@ -41,8 +41,10 @@ function linesOfReceipt(metadata) {
   }
 }
 
-/** The exact total a receipt's metadata says was checked before it was sent, or null when it names none. */
+/** The exact total a receipt's metadata says was checked before it was sent: 0 when it names none (a cart whose repeating
+ *  items all start after a trial and that holds nothing taken today), null when what it names is not a total. */
 function checkedTotalOf(metadata) {
+  if (metadata.validated_amount_cents === undefined) return 0;
   const expected = Number(metadata.validated_amount_cents);
   return Number.isSafeInteger(expected) && expected > 0 ? expected : null;
 }
@@ -57,9 +59,10 @@ export function settledOrderOf(session) {
   if (!metadata || !Object.hasOwn(metadata, ORDER_LINES_KEY)) return undefined;
   const paidBy = session.mode === 'payment' ? /^pi_[A-Za-z0-9_]+$/.test(session.payment_intent ?? '')
     : session.mode === 'subscription' && /^sub_[A-Za-z0-9_]+$/.test(session.subscription ?? '');
-  if (!paidBy || session.payment_status !== 'paid') return null;
   const expected = checkedTotalOf(metadata);
-  if (expected === null || expected !== session.amount_total || metadata.order_currency !== session.currency) return null;
+  if (!paidBy || expected === null || expected !== session.amount_total || metadata.order_currency !== session.currency) return null;
+  // Money taken today is paid; a subscription cart that takes nothing today (every item after its trial) owes nothing yet.
+  if (session.payment_status !== (expected > 0 ? 'paid' : 'no_payment_required') || (expected === 0 && session.mode !== 'subscription')) return null;
   return linesOfReceipt(metadata);
 }
 

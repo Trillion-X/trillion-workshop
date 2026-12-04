@@ -17,8 +17,8 @@ const cart = {
     { id: 'lesson', name: 'Private lesson', option: 'One lesson', price: '$150', remove: { label: 'Remove lesson', items: [forehand] } },
   ],
   choices: [
-    { id: 'bundle', label: 'Upgrade', name: 'All three programs', price: '$299', cadence: '/month', take: { label: 'Switch to all three', items: [{ offerId: 'offer:bundle', priceOptionId: 'price:bundle:monthly' }, lesson] } },
-    { id: 'coach', label: 'Add-on', name: 'AI coach', price: '$49', cadence: '/month', take: { label: 'Add the AI coach', items: [forehand, lesson, { offerId: 'offer:coach', priceOptionId: 'price:coach:monthly' }] } },
+    { id: 'bundle', sentence: 'Want every stroke? Switch to all three programs for $299 a month.', take: { label: 'Switch to all three', items: [{ offerId: 'offer:bundle', priceOptionId: 'price:bundle:monthly' }, lesson] } },
+    { id: 'coach', sentence: 'Keep your coach after the free year for $49 a month.', take: { label: 'Add the AI coach', items: [forehand, lesson, { offerId: 'offer:coach', priceOptionId: 'price:coach:monthly' }] } },
   ],
   confirm: { action: '/start-checkout', label: 'Continue to payment', items: [forehand, lesson], hiddenFields: { 'consent.billing': 'yes', 'consent.legal': 'yes' } },
   attempt: { id_field: 'checkoutAttemptId', started_field: 'checkoutStartedAt', origin_field: 'origin' },
@@ -27,10 +27,11 @@ const cart = {
 
 test('lines, choices and totals in the page words, in order', async () => {
   const html = await renderAView(file, cart);
-  for (const word of ['Your cart', 'Change anything before you pay.', 'In your cart', 'Forehand', 'Monthly', '$249', '/month', 'Private lesson', 'Make it better', 'Upgrade', 'All three programs', 'Switch to all three', 'Add-on', 'Add the AI coach', 'Due today', '$399', 'Then $249 every month', 'Continue to payment', 'Back to plans']) assert.ok(html.includes(word), word);
+  for (const word of ['Your cart', 'Change anything before you pay.', 'In your cart', 'Forehand', 'Monthly', '$249', '/month', 'Private lesson', 'Make it better', 'Want every stroke? Switch to all three programs for $299 a month.', 'Switch to all three', 'Keep your coach after the free year for $49 a month.', 'Add the AI coach', 'Due today', '$399', 'Then $249 every month', 'Continue to payment', 'Back to plans']) assert.ok(html.includes(word), word);
   assert.match(html, /<h1[^>]*>Your cart/);
   assert.ok(html.indexOf('data-cart-line="forehand"') < html.indexOf('data-cart-line="lesson"'));
   assert.ok(html.indexOf('data-cart-choice="bundle"') < html.indexOf('data-cart-choice="coach"'));
+  assert.doesNotMatch(html, /data-cart-choice-label/);
 });
 
 test('one post carries the items, the agreement and empty attempt fields; each change is a get form with the cart it makes', async () => {

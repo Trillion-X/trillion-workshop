@@ -11,6 +11,8 @@
 //      (tools/funnels-and-offers/read-data/cart.mjs readACart); this draws what it is given, in the order given.
 //   2. No typed words or prices here: every heading, name, price, cadence, label and the words of each button are the page's
 //      own, passed in. Nothing branches on a relation or on whether a choice swaps or adds; each choice says its own words.
+//      A choice is one full sentence and its button, never a small label line over a title (the copy rules): the sentence
+//      says what it is, why it is offered and what it costs, filled in by the page from its words row and the reader's lines.
 //   3. Every change is a plain form, no callback: a choice or a removal sends the cart it makes (`items`) to the cart page
 //      (`change`, method get), which reads the cart again. The confirm posts the cart's items (cart-fields.ts:
 //      items.<n>.offerId, items.<n>.priceOptionId, items.<n>.customerSelectedAmountCents) with the page's own fields (its
@@ -45,8 +47,9 @@ export type CartChange = { label: string; items: readonly CartFieldItem[] };
 /** One line of the cart, in the page's words. `remove` takes it out. */
 export type CartLine = { id: string; name: string; option?: string; price: string; cadence?: string; detail?: string; remove?: CartChange };
 
-/** One choice that changes the cart: `label` says why it is shown (the page's words for its relation), `take` makes it. */
-export type CartChoice = { id: string; label?: string; name: string; option?: string; price?: string; cadence?: string; detail?: string; take: CartChange };
+/** One choice that changes the cart: `sentence` says it whole, in the page's words (what it is, why, and its price, such as
+ *  "Want just the forehand? Switch to The Forehand Program for $249 a month."), and `take` makes it. */
+export type CartChoice = { id: string; sentence: string; take: CartChange };
 
 export type CartProps = {
   heading: string;
@@ -84,11 +87,11 @@ function Change({ to, change, variant }: { to: string; change: CartChange; varia
   );
 }
 
-/** The price of a line or a choice: the amount, then what it is per. */
+/** The price of a line: the amount, then what it is per. Under the name on a phone, beside it from `sm` up. */
 function Price({ price, cadence }: { price?: string; cadence?: string }) {
   if (!price) return null;
   return (
-    <Text as="p" variant="heading-lg" tabular className="text-end">
+    <Text as="p" variant="heading-lg" tabular className="text-pretty sm:text-end">
       {price}
       {cadence ? <Text as="span" color="muted">{cadence}</Text> : null}
     </Text>
@@ -114,14 +117,14 @@ export function View({ heading, lead, linesHeading, choicesHeading, dueHeading, 
             <Text as="h2" variant="heading-xl" id={linesId}>{linesHeading}</Text>
             <Text as="ul" className="m-0 grid list-none gap-4 p-0" role="list">
               {lines.map(line => (
-                <Text as="li" key={line.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1" data-cart-line={line.id}>
+                <Text as="li" key={line.id} className="grid min-w-0 items-start gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto]" data-cart-line={line.id}>
                   <Text as="div" className="grid min-w-0 gap-1">
                     <Text as="h3" variant="heading-lg" className="break-words">{line.name}</Text>
                     {line.option ? <Text as="p" color="muted">{line.option}</Text> : null}
                     {line.detail ? <Text as="p" color="muted">{line.detail}</Text> : null}
                   </Text>
                   <Price price={line.price} cadence={line.cadence} />
-                  {line.remove ? <Text as="div" className="col-start-2 justify-self-end"><Change to={change} change={line.remove} variant="plain" /></Text> : null}
+                  {line.remove ? <Text as="div" className="justify-self-start sm:col-start-2 sm:justify-self-end"><Change to={change} change={line.remove} variant="plain" /></Text> : null}
                 </Text>
               ))}
             </Text>
@@ -147,14 +150,8 @@ export function View({ heading, lead, linesHeading, choicesHeading, dueHeading, 
           <Text as="ul" className="m-0 grid list-none p-0" role="list">
             {choices.map(choice => (
               <Text as="li" key={choice.id} className="grid items-center gap-x-4 gap-y-2 border-t border-border py-4 first:border-t-0 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto]" data-cart-choice={choice.id}>
-                <Text as="div" className="grid min-w-0 gap-1">
-                  {choice.label ? <Text as="p" variant="caption" weight="medium" color="muted" data-cart-choice-label>{choice.label}</Text> : null}
-                  <Text as="h3" variant="heading-lg">{choice.name}</Text>
-                  {choice.option ? <Text as="p" color="muted">{choice.option}</Text> : null}
-                  {choice.detail ? <Text as="p" color="muted">{choice.detail}</Text> : null}
-                </Text>
-                <Text as="div" className="flex flex-nowrap items-center justify-between gap-3 sm:justify-end">
-                  <Price price={choice.price} cadence={choice.cadence} />
+                <Text as="p" className="min-w-0 text-pretty">{choice.sentence}</Text>
+                <Text as="div" className="justify-self-start sm:justify-self-end">
                   <Change to={change} change={choice.take} variant="secondary" />
                 </Text>
               </Text>
