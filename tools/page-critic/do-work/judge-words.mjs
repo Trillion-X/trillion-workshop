@@ -50,7 +50,9 @@ export function measuredCalibration(rule) {
   const cases = Array.isArray(rule.calibration) ? rule.calibration : [];
   if (!cases.length) return { passed: false, why: `rule ${rule.id} has no known cases` };
   if (!cases.some(one => one.expect) || !cases.some(one => !one.expect)) return { passed: false, why: `rule ${rule.id} needs known cases that fail and cases that pass` };
-  const wrong = cases.filter(one => measuredFails(rule, one.values) !== one.expect);
+  // A comparison this file cannot make (an op it does not know) is a rule refused, never a run that stops for every rule.
+  let wrong;
+  try { wrong = cases.filter(one => measuredFails(rule, one.values) !== one.expect); } catch (error) { return { passed: false, why: `rule ${rule.id}: ${error.message}` }; }
   return { passed: !wrong.length, correct: cases.length - wrong.length, of: cases.length, why: wrong.length ? `rule ${rule.id} got ${wrong.length} of ${cases.length} known cases wrong` : null };
 }
 

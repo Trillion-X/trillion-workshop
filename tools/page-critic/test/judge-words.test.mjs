@@ -19,6 +19,7 @@ const LABEL = { id: 'label', reads: LINES, state: '{text}', says: 'label', fails
 const MODEL = { id: 'model', reads: LINES, state: '{text}', says: 'x', question: 'Was the thing introduced?' };
 const WRONG = { ...NAME, id: 'wrong', calibration: [{ values: { text: 'with me' }, expect: true }, { values: { text: 'with Dana' }, expect: false }] };
 const BOXES = { id: 'boxes', reads: { kind: 'boxes' }, fails_when: [{ value: 'a', op: 'lt', than: 1 }] };
+const UNKNOWN_OP = { ...NAME, id: 'unknown-op', fails_when: [{ value: 'text', op: 'sounds_like', than: 'x' }] };
 
 test('words that break a measured text rule are findings at write time, and kept words are not', () => {
   const report = judgeWords({ lines: ['Included: Storage for your files.', 'Two 1-hour calls a month with Dana.', 'and the same AIs on your phone', 'I keep every file you give me.'], rubrics: [COLON, NAME, JOINING] });
@@ -28,13 +29,14 @@ test('words that break a measured text rule are findings at write time, and kept
 });
 
 test('a rule that needs the rendered page or a model is named, never passed; a miscalibrated rule is refused', () => {
-  const report = judgeWords({ lines: ['with Dana'], rubrics: [LABEL, MODEL, WRONG, BOXES] });
+  const report = judgeWords({ lines: ['with Dana'], rubrics: [LABEL, MODEL, WRONG, BOXES, UNKNOWN_OP] });
   assert.deepEqual(report.findings, []);
   assert.deepEqual(report.verdicts, []);
   assert.deepEqual(report.needs_the_page.map(entry => entry.rubric), ['label', 'boxes']);
   assert.match(report.needs_the_page[0].why, /next_to_heading/);
   assert.deepEqual(report.needs_a_model.map(entry => entry.rubric), ['model']);
-  assert.deepEqual(report.refused.map(entry => entry.rubric), ['wrong']);
+  assert.deepEqual(report.refused.map(entry => entry.rubric), ['wrong', 'unknown-op']);
+  assert.match(report.refused[1].why, /fails_when op must be one of/);
 });
 
 test('a line carries the words its writer says were shown before it', () => {
