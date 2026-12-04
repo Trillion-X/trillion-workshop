@@ -28,9 +28,12 @@ A refused input is answered as `refused: {said}`.
 
 It runs as the person (`use-this-computer-as-you`). A step reaches what they can: their git login (the fetch), their programs (`npm`, `docker`, a browser) and the Docker daemon's socket. That reach is the person's own, so the engine hands this tool no held key. The steps come from the checked commit itself, never from the caller: a `steps` input is refused by name (Dec 3 2026: a program named in a tool's input would let a remote caller run any command as the person). Committing the steps file is the person's word on what runs; their grant of `use-this-computer-as-you` is the right to run it.
 
+The card declares `network_egress: true` and omits `invoke.may_reach` to retain that granted native network. An empty `may_reach` list would install an empty managed proxy allowlist and refuse HTTPS Git fetches before the committed checks start. This uses the existing native-computer grant; it does not change the runtime's network policy.
+
 ## Source and checks
 
 `do-work/check-a-commit.mjs` uses Node's own `child_process` and the system git, with no package. `test/check-a-commit.test.mjs` checks a made-up project (a local bare repository). Its cases:
+- the card's granted native network and committed-only steps contract;
 - the commit's steps that pass and leave a picture in `{out}`;
 - read_back;
 - ordinary nested files and empty directories, cyclic and broken links, links outside the output folder, file links whose target has a different size, and an output folder replaced by a link;

@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkACommit, filled } from '../do-work/check-a-commit.mjs';
@@ -33,6 +33,18 @@ function project(prefix = 'check-a-commit-') {
 const node = script => ['node', '-e', script];
 const STEPS = 'checks/steps.json';
 const run = (p, commit, more = {}) => checkACommit({ repo: p.origin, commit, clone_folder: p.clone, out_folder: p.out, steps_file: STEPS, ...more });
+
+test('the native card preserves the granted network and takes steps only from the commit', () => {
+  const card = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8'));
+  const tool = card.records.find(record => record.payload.id === 'tool:check-a-commit-in-a-clean-checkout').payload;
+  assert.equal(tool.invoke.kind, 'computer');
+  assert.deepEqual(tool.invoke.capabilities, ['use-this-computer-as-you']);
+  assert.equal(tool.needs.network_egress, true);
+  assert.equal(Object.hasOwn(tool.invoke, 'may_reach'), false, 'an empty managed proxy allowlist refuses the native Git fetch before any committed check can run');
+  assert.ok(tool.input_schema.required.includes('steps_file'));
+  assert.equal(Object.hasOwn(tool.input_schema.properties, 'steps'), false);
+  assert.equal(tool.input_schema.additionalProperties, false);
+});
 
 test('each step the commit lists runs in a clean checkout of exactly the commit, and what it leaves in {out} is handed back', async () => {
   const p = project();
