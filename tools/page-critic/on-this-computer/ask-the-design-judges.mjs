@@ -84,6 +84,119 @@ async function missingContext(page, rule) {
   return evaluate(page, inPage('return args.filter(selector => !firstShown([selector]));', selectors));
 }
 
+// A visible border box is not a pointer target: ::before/::after may enlarge it, while clipping or another
+// control may remove part of it. Chromium owns both the pseudo-element geometry and hit testing. Ask it for
+// those observations instead of reconstructing CSS layout. W3C's size condition is a solid axis-aligned square,
+// not the bounding box of an arbitrary shape: https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.
+// The rule requests its minimum in DATA. A successful reading witnesses that square at CSS-pixel centres and
+// just inside its boundary. A bounding region too small proves a failure; a larger region without a witnessed
+// square is unknown. In particular, failed samples never become a claim that no other square can fit.
+async function controlHitAreas(page, reads) {
+  const minimum = reads.minimum_hit_size;
+  if (!Number.isFinite(minimum) || minimum <= 0) throw new Error('minimum_hit_size must be a positive CSS-pixel size');
+  const group = 'page-critic-control-hit-areas';
+  await page.send('DOM.enable');
+  const readings = [], notRead = [];
+  try {
+    const listed = await page.send('Runtime.evaluate', { objectGroup: group, returnByValue: false,
+      expression: inPage("return allShown(args.controls).filter(control => getComputedStyle(control).display !== 'inline');", reads) });
+    if (listed.exceptionDetails) throw new Error(listed.exceptionDetails.text);
+    const { result: properties } = await page.send('Runtime.getProperties', { objectId: listed.result.objectId, ownProperties: true });
+    for (const property of properties.filter(one => /^\d+$/.test(one.name))) {
+      const objectId = property.value.objectId;
+      await page.send('Runtime.callFunctionOn', { objectId, functionDeclaration: "function () { this.scrollIntoView({block:'center',inline:'center',behavior:'instant'}); }" });
+      const { node } = await page.send('DOM.describeNode', { objectId, depth: -1, pierce: true });
+      const pseudoBoxes = [];
+      let hasShadowContent = false;
+      const pending = [node];
+      while (pending.length) {
+        const owner = pending.pop();
+        if (owner.shadowRoots?.length) hasShadowContent = true;
+        pending.push(...owner.children ?? []);
+        for (const pseudo of owner.pseudoElements ?? []) {
+          if (!['before', 'after'].includes(pseudo.pseudoType)) continue;
+          const { object } = await page.send('DOM.resolveNode', { backendNodeId: owner.backendNodeId, objectGroup: group });
+          const style = await page.send('Runtime.callFunctionOn', { objectId: object.objectId, returnByValue: true,
+            arguments: [{ value: '::' + pseudo.pseudoType }],
+            functionDeclaration: "function (pseudo) { const s=getComputedStyle(this,pseudo); return s.display !== 'none' && s.visibility !== 'hidden' && s.pointerEvents !== 'none'; }" });
+          if (!style.result.value) continue;
+          const { model } = await page.send('DOM.getBoxModel', { backendNodeId: pseudo.backendNodeId });
+          pseudoBoxes.push(model.border);
+        }
+      }
+      const observed = await page.send('Runtime.callFunctionOn', { objectId, returnByValue: true,
+        functionDeclaration: observeControlHitArea.toString(), arguments: [{ value: minimum }, { value: pseudoBoxes }, { value: hasShadowContent }] });
+      if (observed.exceptionDetails) throw new Error(observed.exceptionDetails.exception?.description ?? observed.exceptionDetails.text);
+      const reading = observed.result.value;
+      if (reading.unknown) notRead.push({ where: reading.text, why: reading.unknown });
+      else readings.push({ values: reading, where: reading.text });
+    }
+  } finally {
+    await page.send('Runtime.releaseObjectGroup', { objectGroup: group });
+  }
+  return { readings, not_read: notRead, why: 'no shown control the selectors name' };
+}
+
+// This function runs inside the actual page with this bound to the selected control. It performs no click or
+// page action. The small grid is requested only for a size rule, and stops as soon as a minimum square is seen.
+function observeControlHitArea(minimum, pseudoBoxes, hasShadowContent) {
+  const control = this;
+  const visible = control.getBoundingClientRect();
+  const text = (control.innerText || control.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (hasShadowContent) return { text, unknown: 'shadow content may extend the pointer target; this reader has no complete target geometry for it' };
+  const bounds = rect => ({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom });
+  const boxes = [bounds(visible), ...[...control.querySelectorAll('*')].filter(element => getComputedStyle(element).pointerEvents !== 'none').flatMap(element => [...element.getClientRects()].map(bounds)),
+    ...pseudoBoxes.map(quad => ({ left: Math.min(quad[0], quad[2], quad[4], quad[6]), right: Math.max(quad[0], quad[2], quad[4], quad[6]),
+      top: Math.min(quad[1], quad[3], quad[5], quad[7]), bottom: Math.max(quad[1], quad[3], quad[5], quad[7]) }))];
+  if (boxes.some(box => Object.values(box).some(value => !Number.isFinite(value)))) return { text, unknown: 'the browser did not provide finite target geometry' };
+  const ancestors = [];
+  for (let ancestor = control.parentElement; ancestor; ancestor = ancestor.parentElement) ancestors.push(ancestor);
+  const clips = [{ left: 0, top: 0, right: innerWidth, bottom: innerHeight }];
+  // clientWidth/clientLeft are local coordinates. Under a transform they cannot be used as screen coordinates;
+  // retain the larger possible region and let the actual hit test answer or remain unknown.
+  if ([control, ...ancestors].every(element => getComputedStyle(element).transform === 'none')) {
+    for (const ancestor of ancestors) {
+      const style = getComputedStyle(ancestor), rect = ancestor.getBoundingClientRect();
+      const clip = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
+      if (style.overflowX !== 'visible') { clip.left = rect.left + ancestor.clientLeft; clip.right = clip.left + ancestor.clientWidth; }
+      if (style.overflowY !== 'visible') { clip.top = rect.top + ancestor.clientTop; clip.bottom = clip.top + ancestor.clientHeight; }
+      clips.push(clip);
+    }
+  }
+  const clipped = boxes.map(box => clips.reduce((at, clip) => ({ left: Math.max(at.left, clip.left), right: Math.min(at.right, clip.right),
+    top: Math.max(at.top, clip.top), bottom: Math.min(at.bottom, clip.bottom) }), box)).filter(box => box.right > box.left && box.bottom > box.top);
+  const possible = clipped.length ? { left: Math.min(...clipped.map(box => box.left)), top: Math.min(...clipped.map(box => box.top)),
+    right: Math.max(...clipped.map(box => box.right)), bottom: Math.max(...clipped.map(box => box.bottom)) } : { left: 0, top: 0, right: 0, bottom: 0 };
+  const width = possible.right - possible.left, height = possible.bottom - possible.top;
+  const base = { text, visible_width: visible.width, visible_height: visible.height, minimum_hit_size: minimum };
+  if (width < minimum || height < minimum) return { ...base, width, height, smaller: Math.min(width, height), size_read_as: 'upper bound on the available target' };
+  const hit = (x, y) => {
+    const element = document.elementFromPoint(x, y);
+    if (!element || !control.contains(element)) return false;
+    for (let child = element; child && child !== control; child = child.parentElement) {
+      if (child.matches('a[href],button,input,select,textarea,[role="button"],[role="link"]')) return false;
+    }
+    return true;
+  };
+  const inset = Math.min(1 / 64, minimum / 4);
+  const offsets = [inset, ...Array.from({ length: Math.ceil(minimum) }, (_, index) => index + 0.5).filter(value => value < minimum - inset), minimum - inset];
+  const seen = new Set();
+  for (const box of [...clipped, possible]) {
+    if (box.right - box.left < minimum || box.bottom - box.top < minimum) continue;
+    const starts = [[(box.left + box.right - minimum) / 2, (box.top + box.bottom - minimum) / 2],
+      [box.left, box.top], [box.right - minimum, box.top], [box.left, box.bottom - minimum], [box.right - minimum, box.bottom - minimum]];
+    for (const [left, top] of starts) {
+      const key = `${left},${top}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (offsets.every(y => offsets.every(x => hit(left + x, top + y)))) {
+        return { ...base, width: minimum, height: minimum, smaller: minimum, size_read_as: 'observed minimum hit square', hit_square: { left, top, size: minimum }, hit_sample_spacing: 1 };
+      }
+    }
+  }
+  return { text, unknown: `the potential target is large enough, but no ${minimum}px hit square was observed; clipping, occlusion or a nonrectangular target needs review` };
+}
+
 // Each reader answers a list of readings ({ values } fills the rubric's state template) or [] with why nothing was read.
 const READERS = {
   // Two named blocks' edges, like a wide picture above and the text column under it. reads: { boxes: { name: [selectors] } }
@@ -185,8 +298,10 @@ const READERS = {
     return { readings: [{ values: { opened: 'opened', opened_after_ms: openedAfter, transition: card.transition, animation: card.animation, after_move: stillOpen ? 'still open' : 'closed' }, where: 'trigger' }] };
   },
 
-  // Each pressable control's own box. reads: { controls: [selectors] }
+  // Each pressable control's own box. A size rule may additionally request an observed hit square with
+  // minimum_hit_size. The minimum belongs to the rule's DATA; labels and other rules need no hit-test work.
   async controls(page, reads) {
+    if (reads.minimum_hit_size !== undefined) return controlHitAreas(page, reads);
     // A link set inside a sentence (display inline) is exempt from the size rule (WCAG 2.5.8, its inline exception).
     const read = await evaluate(page, inPage(`return allShown(args.controls).filter(control => getComputedStyle(control).display !== 'inline').map(control => { const at = box(control); return { text: (words(control) || control.getAttribute('aria-label') || '').slice(0, 40), width: at.width, height: at.height, smaller: Math.min(at.width, at.height) }; });`, reads));
     if (!read.length) return { readings: [], why: 'no shown control the selectors name' };
@@ -422,9 +537,10 @@ export async function askTheDesignJudges({ url, rubrics, providers, widths, reme
           report.not_read.push({ rubric: rubric.id, width: width.id, color_scheme: scheme, why: String(error?.message ?? error).slice(0, 200) });
           continue;
         }
+        for (const missing of read.not_read ?? []) report.not_read.push({ rubric: rubric.id, width: width.id, color_scheme: scheme, ...missing });
         // A rule about a part many pages do not have (a list of cards, a pricing row) says so with reads.none_means_not_applicable:
         // finding none of it is then not applicable, never unknown and never a pass.
-        if (!read.readings.length) { (rubric.reads.none_means_not_applicable ? report.not_applicable : report.not_read).push({ rubric: rubric.id, width: width.id, color_scheme: scheme, why: read.why }); continue; }
+        if (!read.readings.length) { if (!read.not_read?.length) (rubric.reads.none_means_not_applicable ? report.not_applicable : report.not_read).push({ rubric: rubric.id, width: width.id, color_scheme: scheme, why: read.why }); continue; }
         // A judge answers one short concept; a reading the rubric does not ask about (reads.ask_only_when names
         // the values it must have, like { count: 1 }) is never sent to it.
         const asked = read.readings.filter(reading => Object.entries(rubric.reads.ask_only_when ?? {}).every(([name, value]) => reading.values[name] === value));
