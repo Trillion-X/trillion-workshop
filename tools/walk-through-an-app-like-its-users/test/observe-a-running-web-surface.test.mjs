@@ -27,7 +27,14 @@ function fakePage(behaviour = {}) {
   }
 }
 
-const fakeChromium = page => ({ launch: async () => ({ newPage: async () => page, close: async () => {} }) })
+// A stand-in Playwright browser type: its browser says it disconnected when closed, as a real one does, so the browser admission
+// tools/headless-browser/launch.mjs takes for it is given back.
+const fakeChromium = page => ({
+  launch: async () => {
+    let disconnected = () => {}
+    return { newPage: async () => page, once: (event, listener) => { if (event === 'disconnected') disconnected = listener }, close: async () => disconnected() }
+  },
+})
 
 test('a step label is never used as an accessible name', () => {
   const page = fakePage()

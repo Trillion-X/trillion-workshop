@@ -8,6 +8,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { chromium } from 'playwright';
+import { launchChromium } from '../../headless-browser/launch.mjs';
 import { currentContainerBaseResult } from './run-provider-deploy.mjs';
 import { inspectCurrentContainerImage } from '../../write-a-sales-page/packages/hosted-public-app/processes/flatten-current-container-base.mjs';
 
@@ -180,7 +181,7 @@ async function captureWithObscura({ url, host, expectedTitle, outputDirectory },
   obscura?.stderr.on('data', (part) => { log += part.toString(); });
   let browser;
   try {
-    if (useCompatibleBrowser) browser = await chromium.launch({ headless: true,
+    if (useCompatibleBrowser) browser = await launchChromium({ type: chromium, headless: true,
       args: [`--host-resolver-rules=MAP ${host} 127.0.0.1`, '--no-proxy-server'] });
     else {
       await waitForServer(`http://127.0.0.1:${port}/json/version`, obscura, 10_000);

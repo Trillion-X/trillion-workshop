@@ -5,16 +5,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { transform } from 'esbuild';
+import { launchChromium } from '../../../test-helpers/chromium.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
 const source = await readFile(new URL('../show/screen-ready.ts', import.meta.url), 'utf8');
 const { code } = await transform(source, { loader: 'ts', format: 'esm' });
 const bundle = `window.__ready = (() => { ${code.replace(/^export /gm, '')}; return { paneReadyState, watchScreenReady }; })();`;
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchChromium({ headless: true });
 const page = await browser.newPage();
 await page.setContent('<!doctype html><body></body>');
 await page.addScriptTag({ content: bundle });

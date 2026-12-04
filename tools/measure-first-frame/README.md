@@ -30,6 +30,6 @@ The address is never answered (a share's key is in it); the answer names its hos
 
 ## Dependencies
 
-**Depends on:** `playwright-core`, `tools/headless-browser/quiet-switches.json` (the switches every Chromium starts with), a Chromium or Chrome on the computer. No download at run time.
+**Depends on:** `playwright-core`, `tools/headless-browser/launch.mjs` (the computer's browser admission and the quiet switches every Chromium starts with), a Chromium or Chrome on the computer. No download at run time.
 
 **Not here:** the byte route a share is read from (tools/live-namespace `serve-shares`), the Finder-folder first-frame timing (the files core), and a run against the person's real store, which needs a shared file and a computer that serves it.

@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {chromium} from 'playwright';
+import {launchChromium} from '../../../../test-helpers/chromium.mjs';
 
 // The consuming workspace supplies its address and open-editor adapter. No app
 // identity, recording path, or customer data belongs to this shared check.
 test('installed timeline previews held trims, persists timed edits and stacks picture above sound', {skip:!process.env.EDITOR_URL},async t=>{
  const dir=process.env.EDITOR_EVIDENCE_DIR;if(!dir)throw Error('Supply an evidence directory.');fs.mkdirSync(dir,{recursive:true});
- const browser=await chromium.launch(),context=await browser.newContext({viewport:{width:1440,height:1100},recordVideo:{dir}}),page=await context.newPage();t.after(async()=>{await page.screenshot({path:path.join(dir,'last-state.png')}).catch(()=>{});await context.close();await browser.close();});
+ const browser=await launchChromium(),context=await browser.newContext({viewport:{width:1440,height:1100},recordVideo:{dir}}),page=await context.newPage();t.after(async()=>{await page.screenshot({path:path.join(dir,'last-state.png')}).catch(()=>{});await context.close();await browser.close();});
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.goto(process.env.EDITOR_URL);
  const adapter=process.env.EDITOR_ADAPTER,method=process.env.EDITOR_OPEN_METHOD,id=process.env.EDITOR_DRAFT_ID;

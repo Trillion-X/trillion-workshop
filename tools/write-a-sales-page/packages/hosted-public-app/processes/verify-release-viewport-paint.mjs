@@ -313,8 +313,9 @@ async function openBrowserProxy({ port, host, refused }) {
 // never open a browser. Where Playwright is not installed the paint check fails,
 // so the release is refused rather than passed.
 async function runChromium({ url, waitMs, memberReadiness }) {
-  const { chromium } = await import('playwright');
-  const browser = await chromium.launch({ headless: true });
+  // Through the computer's browser admission and quiet switches; launch.mjs imports Playwright only when it starts a browser.
+  const { launchChromium } = await import('../../../../headless-browser/launch.mjs');
+  const browser = await launchChromium({ headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     await confineTrialPage(page, url);

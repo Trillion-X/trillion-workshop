@@ -5,17 +5,15 @@
 // hand, and the slot shown is the one asked for. Runs the real code in Chromium.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { launchChromium } from '../../../test-helpers/chromium.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
 const entry = fileURLToPath(new URL('./pane-slots.entry.tsx', import.meta.url));
 const copy = async name => (await build({ entryPoints: [entry], bundle: true, format: 'iife', globalName: name, write: false, jsx: 'transform', define: { 'process.env.NODE_ENV': '"production"' } })).outputFiles[0].text;
 
 test('two copies of the shared mount share one pane through its slots, with no error', async () => {
-  const browser = await chromium.launch({ headless: true });
+  const browser = await launchChromium({ headless: true });
   try {
     const page = await browser.newPage();
     const errors = [];

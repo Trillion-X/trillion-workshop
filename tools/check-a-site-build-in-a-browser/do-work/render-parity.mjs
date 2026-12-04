@@ -225,8 +225,10 @@ if (process.argv[1] && startedAsThisProgram()) {
   const { chromium } = require('playwright');
   const [oldUrl, newUrl, out, widthsText] = process.argv.slice(2);
   // CHROMIUM_ARGS (space-separated) are the browser args of the NEW page only, e.g. --host-resolver-rules="MAP name 127.0.0.1".
-  const browser = await chromium.launch();
-  const newBrowser = process.env.CHROMIUM_ARGS ? await chromium.launch({ args: process.env.CHROMIUM_ARGS.split(/\s+(?=--)/).filter(Boolean) }) : browser;
+  // Both browsers take the computer's browser admission (tools/headless-browser/launch.mjs); one process shares one claim.
+  const { launchChromium } = await import('../../headless-browser/launch.mjs');
+  const browser = await launchChromium({ type: chromium });
+  const newBrowser = process.env.CHROMIUM_ARGS ? await launchChromium({ type: chromium, args: process.env.CHROMIUM_ARGS.split(/\s+(?=--)/).filter(Boolean) }) : browser;
   const opener = url => async page => { await page.goto(url, { waitUntil: 'load', timeout: 60000 }); };
   const result = await compareRenders({ browser, newBrowser, old: opener(oldUrl), now: opener(newUrl), widths: (widthsText ?? '1280,390').split(',').map(Number), shots: out });
   await browser.close();

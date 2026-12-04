@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { launchChromium } from '../../../../../test-helpers/chromium.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const folder = tempFolder(join(tmpdir(), 'screen-runner-'));
@@ -58,7 +58,7 @@ const callArgs = { method: 'records:list', request_key: 'k', input: {} };
 const RUN = 'do_one_thing_in_my_account';
 
 test('code paints while it is typed, runs once whole, and its press runs through the door as the person', async () => {
-  const browser = await chromium.launch();
+  const browser = await launchChromium();
   try {
     const one = await app(browser, words, params => ({ structuredContent: { id: params.arguments.input.id }, content: [] }));
     await one.say('ui/notifications/tool-input-partial', { arguments: { ...callArgs, screen: screen.slice(0, 30) } });
@@ -80,7 +80,7 @@ test('code paints while it is typed, runs once whole, and its press runs through
 });
 
 test('a request of the page\'s own that the app refuses is said on the screen, never dropped', async () => {
-  const browser = await chromium.launch();
+  const browser = await launchChromium();
   try {
     const keepWords = { ...words, keep: { method: 'tools:run', input: { sql: 'insert', params: ['{id}'] } } };
     const refused = await app(browser, keepWords, () => ({ isError: true, content: [{ type: 'text', text: 'The person has not allowed this.' }] }));
@@ -93,7 +93,7 @@ test('a request of the page\'s own that the app refuses is said on the screen, n
 });
 
 test('a run the door refuses is said on the screen and still rejects to the code, and names only its method', async () => {
-  const browser = await chromium.launch();
+  const browser = await launchChromium();
   try {
     const refused = await app(browser, words, () => ({ isError: true, content: [{ type: 'text', text: 'No owner here answers this.' }] }));
     const code = '<button id="b">Load</button><p id="n">waiting</p><script>document.getElementById("b").onclick = () => door.run("tools:list", {}).catch(() => { document.getElementById("n").textContent = "handled"; });</script>';
@@ -109,7 +109,7 @@ test('a run the door refuses is said on the screen and still rejects to the code
 });
 
 test('a call with no code opens the kept screen; with none kept, the answer is text', async () => {
-  const browser = await chromium.launch();
+  const browser = await launchChromium();
   try {
     const kept = await app(browser, words, params => params.arguments.input.sql ? { structuredContent: { rows: [{ code: '<p id="k">kept one</p>', made_by: 'ai:chat' }] }, content: [] } : { structuredContent: {}, content: [] });
     await kept.say('ui/notifications/tool-input', { arguments: callArgs });
@@ -129,7 +129,7 @@ const sharedScreen = '<button id="read">Read dinner</button><p id="result"></p><
 const reads = async app => (await app.calls()).filter(call => call.arguments.method === 'records:read');
 
 test('shared HTML paints inert prefixes and runs its inline head and body scripts once when whole', async () => {
-  const browser = await chromium.launch();
+  const browser = await launchChromium();
   try {
     const shared = await app(browser, { ...words, chat_maker: 'shared:chat' });
     const prefix = '<!doctype html><html><head><script>window.dinnerLabel = "Rice";</script></head><body><p id="preview">First part</p>';
@@ -163,7 +163,7 @@ async function openShared(browser, ownerWords = words) {
 }
 
 test('shared content needs consent from its host for the exact read and receives the result', async () => {
-  const browser = await chromium.launch();
+  const browser = await launchChromium();
   try {
     const { shared, runner, child, approval } = await openShared(browser, { ...words, css: ':root{--bg-primary:rgb(1, 2, 3)}' });
     assert.deepEqual(await reads(shared), []);
@@ -183,7 +183,7 @@ test('shared content needs consent from its host for the exact read and receives
 });
 
 test('replacing a shared screen cancels its pending read and an owned screen still paints directly', async () => {
-  const browser = await chromium.launch();
+  const browser = await launchChromium();
   try {
     const { shared, runner, approval } = await openShared(browser);
     await shared.say('ui/notifications/tool-input', { arguments: { ...callArgs, screen: '<p id="replacement">New screen</p>' } });
@@ -195,7 +195,7 @@ test('replacing a shared screen cancels its pending read and an owned screen sti
 });
 
 test('a thrown script says so with a fix', async () => {
-  const browser = await chromium.launch();
+  const browser = await launchChromium();
   try {
     const broken = await app(browser, words);
     await broken.say('ui/notifications/tool-input', { arguments: { ...callArgs, screen: '<script>nothere()</script>' } });
@@ -206,7 +206,7 @@ test('a thrown script says so with a fix', async () => {
 });
 
 test('a show tool\'s call hands the screen the answer it carries, and the page wears the owner\'s look', async () => {
-  const browser = await chromium.launch();
+  const browser = await launchChromium();
   try {
     const shown = await app(browser, { ...words, css: ':root{--bg-primary:rgb(1, 2, 3)}' });
     await shown.say('ui/notifications/tool-input', { arguments: { method: 'tools:list', answer: { tools: ['a', 'b'] }, screen: '<p id="n"></p><script>door.onAnswer(a => { document.getElementById("n").textContent = a.tools.length; });</script>' } });
@@ -218,7 +218,7 @@ test('a show tool\'s call hands the screen the answer it carries, and the page w
 });
 
 test('in an app that holds the call before the page starts (ChatGPT: window.openai), the screen still paints', async () => {
-  const browser = await chromium.launch();
+  const browser = await launchChromium();
   try {
     const tab = await browser.newPage();
     const errors = [];
@@ -234,7 +234,7 @@ test('in an app that holds the call before the page starts (ChatGPT: window.open
 });
 
 test('a show tool\'s answer is kept when ChatGPT hands its one-line result as the output', async () => {
-  const browser = await chromium.launch();
+  const browser = await launchChromium();
   try {
     const tab = await browser.newPage();
     const html = page(words).replace('<head>', `<head><script>window.openai = { toolInput: { answer: { tools: ['a', 'b', 'c'] }, screen: '<p id="n"></p><script>door.onAnswer(a => { document.getElementById("n").textContent = a.tools.length; });<\\/script>' }, toolOutput: { text: 'Shown to the person.' } };</script>`);
@@ -247,7 +247,7 @@ test('a show tool\'s answer is kept when ChatGPT hands its one-line result as th
 });
 
 test('a screen taller than its frame scrolls inside it, tells its whole height on each change, and offers to be seen whole', async () => {
-  const browser = await chromium.launch();
+  const browser = await launchChromium();
   try {
     const tall = await app(browser, words);
     const rows = '<div id="rows"></div><script>const r = document.getElementById("rows"); for (let i = 0; i < 5; i++) r.insertAdjacentHTML("beforeend", "<p style=\\"height:100px;margin:0\\">row</p>"); setTimeout(() => { for (let i = 0; i < 20; i++) r.insertAdjacentHTML("beforeend", "<p style=\\"height:100px;margin:0\\">later</p>"); }, 200);</script>';
@@ -269,7 +269,7 @@ test('a screen taller than its frame scrolls inside it, tells its whole height o
 });
 
 test('a press on the screen is said in the conversation as the person, so the AI hears what was picked', async () => {
-  const browser = await chromium.launch();
+  const browser = await launchChromium();
   try {
     const picked = await app(browser, words);
     await picked.say('ui/notifications/tool-input', { arguments: { ...callArgs, screen: '<button id="b">Find decisions</button><script>document.getElementById("b").onclick = () => door.tell("I picked: Find decisions");</script>' } });
@@ -282,7 +282,7 @@ test('a press on the screen is said in the conversation as the person, so the AI
 });
 
 test('opened as a page, the answer in the address fragment is shown as text', async () => {
-  const browser = await chromium.launch();
+  const browser = await launchChromium();
   try {
     const html = page({ ...words, fragment_answer: 'v' });
     const tab = await browser.newPage();

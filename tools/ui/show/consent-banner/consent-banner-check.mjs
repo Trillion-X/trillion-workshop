@@ -4,9 +4,10 @@
 // Chromium and page at the viewport it names. A site imports this to check its own page the same way the part's tests do.
 //   import { withConsentPage } from 'trillion-workshop/tools/ui/show/consent-banner/consent-banner-check.mjs';
 //   await withConsentPage({ viewport: { width: 390, height: 844 } }, async (page) => { ... });
-// Never connectOverCDP: each call launches its own headless Chromium and closes it when the run ends.
+// Never connectOverCDP: each call launches its own headless Chromium through the computer's browser admission
+// (tools/headless-browser/launch.mjs) and closes it when the run ends.
 import { createServer } from 'node:http';
-import { chromium } from 'playwright';
+import { launchChromium } from '../../../headless-browser/launch.mjs';
 import { consentBannerScript, consentBannerStyle, consentDefaultScript } from './consent-banner.mjs';
 
 export const SAMPLE_CONSENT = {
@@ -31,7 +32,7 @@ export async function withConsentPage({ viewport, consent = SAMPLE_CONSENT, html
     res.end(html);
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const browser = await chromium.launch({ headless: true });
+  const browser = await launchChromium({ headless: true });
   try {
     const page = await browser.newPage({ viewport });
     await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: 'load' });

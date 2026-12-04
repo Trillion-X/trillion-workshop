@@ -302,7 +302,10 @@ export class BrowserPool {
    */
   async walkPage(provider, url, dump, steps) {
     const { chromium } = await import('playwright-core');
-    const browser = await chromium.launch({
+    // Through the computer's browser admission and quiet switches (tools/headless-browser/launch.mjs), like every local browser.
+    const { launchChromium } = await import('../../../../headless-browser/launch.mjs');
+    const browser = await launchChromium({
+      type: chromium,
       executablePath: await resolveProviderExecutable(provider),
       headless: true,
     });

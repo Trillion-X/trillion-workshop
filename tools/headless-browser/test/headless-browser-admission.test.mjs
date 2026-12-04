@@ -6,7 +6,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { ADMISSION, createBrowserAdmissionQueue, legacyHeadlessRoots, namedHolderError, outsideBrowserBlocks, parseLegacyHeadlessRoots, processListDenied } from '../admission.mjs';
+import { ADMISSION, createBrowserAdmissionQueue, legacyHeadlessRoots, namedHolderError, outsideBrowserBlocks, parseLegacyHeadlessRoots, processListDenied, sharedPerProcess } from '../admission.mjs';
 
 async function queueFixture() {
   const root = tempFolder(join(tmpdir(), 'trillion-browser-admission-'));
@@ -387,4 +387,38 @@ test('a browser wait that runs out names the outside browser that holds it: pid,
   assert.match(namedHolderError(timeout, { unreadable: 'EPERM' }).message, /process list could not be read \(EPERM\)/);
   const other = new Error('something else');
   assert.equal(namedHolderError(other, []), other, 'an error that is not a timeout is passed on as it is');
+});
+
+test('a process that holds the claim shares it with its next browser, and the claim goes back when the last one closes', async () => {
+  const root = tempFolder(join(tmpdir(), 'browser-admission-shared-'));
+  try {
+    const queue = createBrowserAdmissionQueue(root);
+    let asked = 0;
+    const acquire = sharedPerProcess(options => { asked += 1; return queue.acquire(options); });
+    // Two browsers of one process at once (a parity check's old and new page): one claim, never a wait on itself.
+    const [first, second] = await Promise.all([acquire({ timeoutMs: 3000 }), acquire({ timeoutMs: 3000 })]);
+    assert.equal(asked, 1, 'the second browser joined the claim the process already held');
+    // Another process's queue (here a second ticket on the same root) still waits while any of them is open.
+    await first();
+    await first();
+    await assert.rejects(queue.acquire({ timeoutMs: 300 }), /Timed out/, 'one browser of the process is still open');
+    await second();
+    const next = await queue.acquire({ timeoutMs: 3000 });
+    await next();
+    // A later browser of the process takes a new claim.
+    const again = await acquire({ timeoutMs: 3000 });
+    assert.equal(asked, 2);
+    await again();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('a claim that could not be taken is not shared: the next browser asks the queue again', async () => {
+  let asked = 0;
+  const acquire = sharedPerProcess(async () => { asked += 1; if (asked === 1) throw new Error('Timed out after 1 ms waiting for the local browser.'); return async () => {}; });
+  await assert.rejects(acquire(), /Timed out/);
+  const release = await acquire();
+  assert.equal(asked, 2);
+  await release();
 });

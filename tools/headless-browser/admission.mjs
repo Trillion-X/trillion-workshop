@@ -141,12 +141,42 @@ async function acquireNamed(options) {
   catch (error) { throw namedHolderError(error); }
 }
 
+/** One claim per process. The queue admits processes, not browsers: a process that holds the claim and starts another browser
+ *  (a parity check that opens the old page and the new page in two browsers at once, a test file whose cases overlap) shares the
+ *  claim it already holds instead of queueing behind itself, which waited until the queue's timeout. The first acquire's options
+ *  (priority, timeout) take the claim; the claim goes back to the queue when the last of its holders releases it. */
+export function sharedPerProcess(acquire) {
+  let shared = null;
+  return async (options = {}) => {
+    if (!shared) {
+      const entry = { claim: acquire(options), holders: 0 };
+      entry.claim.catch(() => { if (shared === entry) shared = null; });
+      shared = entry;
+    }
+    const entry = shared;
+    entry.holders += 1;
+    let release;
+    try { release = await entry.claim; } catch (error) { entry.holders -= 1; throw error; }
+    let released = false;
+    return async () => {
+      if (released) return;
+      released = true;
+      entry.holders -= 1;
+      if (entry.holders > 0) return;
+      if (shared === entry) shared = null;
+      await release();
+    };
+  };
+}
+
+const acquireShared = sharedPerProcess(acquireNamed);
+
 export async function withBrowserAdmission(work, options = {}) {
-  const release = await acquireNamed(options);
+  const release = await acquireShared(options);
   try { return await work(); }
   finally { await release(); }
 }
 
 export async function acquireBrowserAdmission(options = {}) {
-  return acquireNamed(options);
+  return acquireShared(options);
 }

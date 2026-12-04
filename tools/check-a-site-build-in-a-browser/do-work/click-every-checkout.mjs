@@ -27,6 +27,7 @@
 import { readFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { launchChromium } from '../../headless-browser/launch.mjs';
 
 const here = new URL('.', import.meta.url);
 
@@ -78,7 +79,7 @@ async function run() {
   mkdirSync(named.out, { recursive: true });
   const site = new URL(named.site);
   const form = settings.form_selector;
-  const browser = await chromium.launch();
+  const browser = await launchChromium({ type: chromium });
   const rows = [];
   const seen = new Set();
   const viewport = settings.viewport;

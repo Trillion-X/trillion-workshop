@@ -28,6 +28,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
+import { launchChromium } from '../../headless-browser/launch.mjs';
 
 /** What a step can DO. Adding a verb is an entry here, never a branch below. */
 export const ACTIONS = {
@@ -128,7 +129,7 @@ export function locate(page, step) {
 }
 
 export async function observe(plan, { chromium }) {
-  const browser = await chromium.launch()
+  const browser = await launchChromium({ type: chromium })
   const page = await browser.newPage({ viewport: plan.viewport || { width: 1440, height: 960 } })
   const page_errors = []
   page.on('pageerror', error => page_errors.push(String(error.message)))

@@ -1,8 +1,16 @@
 // Every Chromium a script or test starts on this computer uses the shared
 // admission queue and the quiet switches so it cannot prompt for keychain use.
+// This is the one place a Playwright browser is launched (test/every-browser-launch-is-quiet.test.mjs refuses a launch anywhere
+// else): a browser started outside admission is an outside browser to every admitted one, which then waits up to
+// admission.json's outside_browser_wait_minutes (Dec 3 2026: the design judges' browsers held a site release's share
+// cards 10 minutes, twice).
+//   launchChromium({ type?, admission?, ...playwright launch options })
+//   launchPersistentChromium(profile, { type?, admission?, ...options })
+// `type` is the Playwright browser type to start when the caller resolves Playwright itself (playwright-core, a site build's own
+// copy); without it Playwright's chromium is imported when the first browser starts, so a program that never opens one never
+// loads Playwright.
 import { accessSync, constants, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
 import { acquireBrowserAdmission } from './admission.mjs';
 
 export const quietSwitches = JSON.parse(readFileSync(new URL('./quiet-switches.json', import.meta.url), 'utf8')).switches;
@@ -19,11 +27,12 @@ export function proxied(options = {}, env = process.env) {
 }
 
 async function launchWithAdmission(start, options, closeEvent) {
-  const { admission: requestedAdmission, ...playwrightOptions } = options ?? {};
+  const { admission: requestedAdmission, type, ...playwrightOptions } = options ?? {};
   const guardPriority = Number(process.env.TRILLION_BROWSER_ADMISSION_PRIORITY ?? 0);
   const release = await acquireBrowserAdmission({ priority: guardPriority, ...requestedAdmission });
   try {
-    const opened = await start(quiet(proxied(playwrightOptions)));
+    const browserType = type ?? (await import('playwright')).chromium;
+    const opened = await start(browserType, quiet(proxied(playwrightOptions)));
     let released = false;
     const finish = () => {
       if (released) return;
@@ -38,7 +47,6 @@ async function launchWithAdmission(start, options, closeEvent) {
   }
 }
 
-/** chromium.launch with quiet switches and exclusive local-browser admission. */
 /**
  * The executable a run's fetched program is found by: the first file named `name` on PATH that can be run, or undefined.
  * The engine puts a fetched program's folder on the run's PATH, so a row that fetches a headless shell finds it here.
@@ -55,8 +63,9 @@ export function onThisPath(name, path = process.env.PATH ?? '') {
   return undefined;
 }
 
-export const launchChromium = (options = {}) => launchWithAdmission(settings => chromium.launch(settings), options, 'disconnected');
+/** chromium.launch with quiet switches and exclusive local-browser admission. */
+export const launchChromium = (options = {}) => launchWithAdmission((type, settings) => type.launch(settings), options, 'disconnected');
 
 /** chromium.launchPersistentContext with quiet switches and exclusive local-browser admission. */
 export const launchPersistentChromium = (profile, options = {}) =>
-  launchWithAdmission(settings => chromium.launchPersistentContext(profile, settings), options, 'close');
+  launchWithAdmission((type, settings) => type.launchPersistentContext(profile, settings), options, 'close');

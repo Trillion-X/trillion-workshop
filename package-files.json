@@ -35334,6 +35334,31 @@
    "at": "/opt/walk-through-an-app-like-its-users"
   },
   {
+   "package": "headless-browser",
+   "paths": [
+    "admission.json",
+    "admission.mjs",
+    "launch.mjs",
+    "quiet-switches.json"
+   ],
+   "at": "/opt/headless-browser"
+  },
+  {
+   "package": "process-session",
+   "paths": [
+    "do-work/computer-cache-folder.mjs",
+    "do-work/process-admission.mjs"
+   ],
+   "at": "/opt/process-session"
+  },
+  {
+   "package": "running-programs",
+   "paths": [
+    "read-data/mac-process-inspection.py"
+   ],
+   "at": "/opt/running-programs"
+  },
+  {
    "packages": [
     "node_modules/playwright"
    ],
@@ -36403,6 +36428,36 @@
     "quiet-switches.json"
    ],
    "at": "/opt/headless-browser"
+  },
+  {
+   "package": "headless-browser",
+   "paths": [
+    "admission.json",
+    "admission.mjs",
+    "launch.mjs"
+   ],
+   "at": "/opt/headless-browser"
+  },
+  {
+   "package": "process-session",
+   "paths": [
+    "do-work/computer-cache-folder.mjs",
+    "do-work/process-admission.mjs"
+   ],
+   "at": "/opt/process-session"
+  },
+  {
+   "package": "running-programs",
+   "paths": [
+    "read-data/mac-process-inspection.py"
+   ],
+   "at": "/opt/running-programs"
+  },
+  {
+   "packages": [
+    "node_modules/playwright"
+   ],
+   "at": "/opt/node_modules/playwright"
   },
   {
    "packages": [
@@ -54897,6 +54952,31 @@
     "do-work"
    ],
    "at": "/opt/walk-through-an-app-like-its-users"
+  },
+  {
+   "package": "headless-browser",
+   "paths": [
+    "admission.json",
+    "admission.mjs",
+    "launch.mjs",
+    "quiet-switches.json"
+   ],
+   "at": "/opt/headless-browser"
+  },
+  {
+   "package": "process-session",
+   "paths": [
+    "do-work/computer-cache-folder.mjs",
+    "do-work/process-admission.mjs"
+   ],
+   "at": "/opt/process-session"
+  },
+  {
+   "package": "running-programs",
+   "paths": [
+    "read-data/mac-process-inspection.py"
+   ],
+   "at": "/opt/running-programs"
   },
   {
    "packages": [
@@ -73450,6 +73530,31 @@
     "do-work"
    ],
    "at": "/opt/walk-through-an-app-like-its-users"
+  },
+  {
+   "package": "headless-browser",
+   "paths": [
+    "admission.json",
+    "admission.mjs",
+    "launch.mjs",
+    "quiet-switches.json"
+   ],
+   "at": "/opt/headless-browser"
+  },
+  {
+   "package": "process-session",
+   "paths": [
+    "do-work/computer-cache-folder.mjs",
+    "do-work/process-admission.mjs"
+   ],
+   "at": "/opt/process-session"
+  },
+  {
+   "package": "running-programs",
+   "paths": [
+    "read-data/mac-process-inspection.py"
+   ],
+   "at": "/opt/running-programs"
   },
   {
    "packages": [

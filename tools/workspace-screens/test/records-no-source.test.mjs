@@ -10,7 +10,7 @@ import { homedir, tmpdir } from 'node:os';
 import { extname, join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { chromium } from 'playwright';
+import { launchChromium } from '../../../test-helpers/chromium.mjs';
 import { buildPage } from '../web/examples/standalone-workspace/build.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -30,7 +30,7 @@ test('with no source mounted, a records read fails in plain words and nothing le
   const cache = join(homedir(), 'Library/Caches/ms-playwright');
   const shell = readdirSync(cache).filter(name => name.startsWith('chromium_headless_shell-1243')).sort().at(-1);
   const folder = readdirSync(join(cache, shell)).find(name => name.startsWith('chrome-headless-shell-'));
-  const browser = await chromium.launch({ headless: true, executablePath: join(cache, shell, folder, 'chrome-headless-shell') });
+  const browser = await launchChromium({ headless: true, executablePath: join(cache, shell, folder, 'chrome-headless-shell') });
   const page = await browser.newPage();
   const outside = [];
   const pageErrors = [];

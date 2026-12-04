@@ -22,10 +22,10 @@ import { realpathSync } from 'node:fs';
 import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
+import { launchChromium } from '../../headless-browser/launch.mjs';
 import { deliveredBytes, shapeResult } from './shape-the-result.mjs';
 
 const DATA = JSON.parse(readFileSync(new URL('../read-data/measure-first-frame.json', import.meta.url), 'utf8'));
-const QUIET = JSON.parse(readFileSync(new URL('../../headless-browser/quiet-switches.json', import.meta.url), 'utf8')).switches;
 
 export class MeasureProblem extends Error {}
 
@@ -137,8 +137,8 @@ async function visit(context, options) {
 export async function measureFirstFrame(input, { launch } = {}) {
   const options = checkInput(input ?? {});
   const executable = findBrowser(options.browserPath);
-  const start = launch ?? ((path, args) => chromium.launch({ executablePath: path, args }));
-  const browser = await start(executable, [...QUIET, '--autoplay-policy=no-user-gesture-required']);
+  const start = launch ?? ((path, args) => launchChromium({ type: chromium, executablePath: path, args }));
+  const browser = await start(executable, ['--autoplay-policy=no-user-gesture-required']);
   try {
     const samples = [];
     for (let at = 0; at < options.samples; at += 1) {
