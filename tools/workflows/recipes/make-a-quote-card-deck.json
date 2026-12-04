@@ -68,6 +68,15 @@
       "folder": {
        "type": "string",
        "description": "An absolute folder for the drawn pages and pages.pdf, the deck as one file to send or print"
+      },
+      "only_cards": {
+       "type": "array",
+       "uniqueItems": true,
+       "items": {
+        "type": "string",
+        "minLength": 1
+       },
+       "description": "Optional exact existing card IDs to draw. This narrows the stored verified cards and still respects sample_only; it neither creates images nor grants publishing rights."
       }
      }
     },
@@ -211,7 +220,7 @@
            "path": "store.credential_name"
           }
          },
-         "sql": "insert into card_decks (id, title, subtitle, curated_by, about, layout) values ($1, $2, $3, $4, $5, $6::jsonb) on conflict (id) do update set title = excluded.title, subtitle = excluded.subtitle, curated_by = excluded.curated_by, about = excluded.about, layout = excluded.layout, changed_at = now()",
+         "sql": "insert into card_decks (id, title, subtitle, curated_by, about, layout) values ($1, coalesce($2, $1), $3, $4, $5, case when jsonb_typeof(nullif($6::text, '')::jsonb) = 'object' then $6::jsonb else '{}'::jsonb end) on conflict (id) do update set title = coalesce($2, card_decks.title), subtitle = coalesce($3, card_decks.subtitle), curated_by = coalesce($4, card_decks.curated_by), about = coalesce($5, card_decks.about), layout = case when jsonb_typeof(nullif($6::text, '')::jsonb) = 'object' then card_decks.layout || $6::jsonb else card_decks.layout end, changed_at = now()",
          "params": [
           {
            "$kind": "binding",
@@ -283,7 +292,7 @@
            "path": "store.credential_name"
           }
          },
-         "sql": "insert into card_sections (id, deck_id, position, title) select $1 || ':section:' || lower(regexp_replace(t, '[^A-Za-z0-9]+', '-', 'g')), $1, n, t from jsonb_array_elements_text($2::jsonb) with ordinality as s(t, n) on conflict (id) do update set position = excluded.position, title = excluded.title",
+         "sql": "insert into card_sections (id, deck_id, position, title) select $1 || ':section:' || lower(regexp_replace(t, '[^A-Za-z0-9]+', '-', 'g')), $1, n, t from jsonb_array_elements_text(case when jsonb_typeof($2::jsonb) = 'array' then $2::jsonb else '[]'::jsonb end) with ordinality as s(t, n) on conflict (id) do update set position = excluded.position, title = excluded.title",
          "params": [
           {
            "$kind": "binding",
@@ -512,7 +521,7 @@
            "path": "store.credential_name"
           }
          },
-         "sql": "with used as (select s.*, dense_rank() over (order by s.position) as nth from card_sections s where s.deck_id = $1 and exists (select 1 from cards c where c.section_id = s.id and (c.source->>'verified')::boolean and (c.in_sample or not $2::boolean))), picked as (select c.* from cards c join used u on u.id = c.section_id where (c.source->>'verified')::boolean and (c.in_sample or not $2::boolean)), srcs as (select title, (row_number() over (order by title) - 1) / 3 as chunk from (select distinct source->>'title' as title from picked) t), pages as (select 0::numeric as o, d.title || E'\\n' || coalesce(d.subtitle, d.title) || E'\\n- Curated by ' || d.curated_by as body from card_decks d where d.id = $1 union all select 1, 'Contents' || E'\\n' || string_agg('- ' || title, E'\\n' order by position) from used union all select 10 + u.nth * 1000, 'Section ' || u.nth || E'\\n- ' || u.title from used u union all select 10 + u.nth * 1000 + c.position, c.speaker || E'\\n- ' || c.words from picked c join used u on u.id = c.section_id union all select 1e9 + chunk, 'Sources' || E'\\n' || string_agg('- ' || title, E'\\n' order by title) from srcs group by chunk) select string_agg('PAGE ' || n || E'\\n' || body, E'\\n' order by o) as text from (select o, body, row_number() over (order by o) as n from pages) p",
+         "sql": "with used as (select s.*, dense_rank() over (order by s.position) as nth from card_sections s where s.deck_id = $1 and exists (select 1 from cards c where c.section_id = s.id and (c.source->>'verified')::boolean and (c.in_sample or not $2::boolean) and (jsonb_typeof($3::jsonb) is distinct from 'array' or c.id in (select jsonb_array_elements_text($3::jsonb))))), picked as (select c.* from cards c join used u on u.id = c.section_id where (c.source->>'verified')::boolean and (c.in_sample or not $2::boolean) and (jsonb_typeof($3::jsonb) is distinct from 'array' or c.id in (select jsonb_array_elements_text($3::jsonb)))), srcs as (select title, (row_number() over (order by title) - 1) / 3 as chunk from (select distinct source->>'title' as title from picked) t), pages as (select 0::numeric as o, '' as kind, d.title || E'\\n' || coalesce(d.subtitle, d.title) || E'\\n- Curated by ' || d.curated_by as body from card_decks d where d.id = $1 union all select 1, '', 'Contents' || E'\\n' || string_agg('- ' || title, E'\\n' order by position) from used union all select 10 + u.nth * 1000, '', 'Section ' || u.nth || E'\\n- ' || u.title from used u union all select 10 + u.nth * 1000 + c.position, 'card', c.speaker || E'\\n- ' || c.words || coalesce(E'\\n~ ' || (c.scene->>'file'), '') from picked c join used u on u.id = c.section_id union all select 1e9 + chunk, '', 'Sources' || E'\\n' || string_agg('- ' || title, E'\\n' order by title) from srcs group by chunk) select string_agg('PAGE ' || n || coalesce(' ' || nullif(kind, ''), '') || E'\\n' || body, E'\\n' order by o) as text, (select layout from card_decks where id = $1) as layout from (select o, kind, body, row_number() over (order by o) as n from pages) p",
          "params": [
           {
            "$kind": "binding",
@@ -527,6 +536,21 @@
             "from": "input",
             "path": "sample_only"
            }
+          },
+          {
+           "$kind": "binding",
+           "select": {
+            "from": "input",
+            "path": "only_cards"
+           },
+           "transform": [
+            {
+             "args": {
+              "format": "json"
+             },
+             "op": "op:core.stringify"
+            }
+           ]
           }
          ]
         },
@@ -552,8 +576,9 @@
          "layout": {
           "$kind": "binding",
           "select": {
-           "from": "input",
-           "path": "deck.layout"
+           "from": "steps",
+           "path": "output.rows.0.layout",
+           "key": "write-pages"
           }
          },
          "folder": {

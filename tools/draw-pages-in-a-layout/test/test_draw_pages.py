@@ -2,6 +2,7 @@
 the drawn words are only the judged words, and a missing Chromium is refused in words
 (run: python3 test/test_draw_pages.py). Needs Pillow and a headless Chromium (CHROME, Playwright's cache, or PATH)."""
 import html
+import base64
 import importlib.util
 import json
 import os
@@ -13,7 +14,7 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TOOL = os.path.join(HERE, '..', 'do-work', 'draw_pages.py')
+TOOL = os.environ.get('DRAW_PAGES_TOOL', os.path.join(HERE, '..', 'do-work', 'draw_pages.py'))
 
 spec = importlib.util.spec_from_file_location('draw_pages', TOOL)
 draw_pages = importlib.util.module_from_spec(spec)
@@ -52,6 +53,17 @@ Reset between points
 - Walk to the back line
 - Say one word to yourself
 """
+
+CARD_CSS = """*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:#f7eedd;color:#17150f;font-family:Arial,sans-serif}
+.p.card{display:flex;flex-direction:column;padding:80px 76px 64px;background:#f7eedd}
+.card h2{font-size:24px;line-height:1.2;margin:0 0 26px}
+.card ul{list-style:none;padding:0;margin:0}
+.card li{font-weight:700;line-height:1.05}
+.card .i{display:block;flex:1 1 0;min-height:250px;width:100%;margin-top:30px;object-fit:contain;object-position:left bottom}"""
+CARD_LAYOUT = {'width': 825, 'height': 1125, 'css': CARD_CSS,
+               'fit': [{'kind': 'card', 'selector': 'li', 'min_px': 40, 'max_px': 124}],
+               'print': {'size_in': [2.5, 3.5], 'bleed_in': 0.125, 'dpi': 300}}
 
 
 def run_tool(request):
@@ -161,6 +173,53 @@ class Drawing(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn('CHROME is set to', answer['error'])
 
+    def test_cards_keep_their_images_fit_separately_and_print_at_the_declared_physical_size(self):
+        image_path = self.folder('saved-scene.png')
+        Image.new('RGB', (800, 400), '#285d50').save(image_path)
+        short = 'Keep your eyes on the ball.'
+        long = ' '.join(['Take one steady breath and choose the next point.'] * 3)
+        pages = f'PAGE 1 card\nFirst player\n- {short}\n~ {image_path}\nPAGE 2 card\nSecond player\n- {long}\n~ {image_path}'
+        code, answer, run = run_tool({'pages': pages, 'folder': self.folder('cards'), 'layout': CARD_LAYOUT, 'pdf': True})
+        self.assertEqual(code, 0, run.stderr)
+        sizes = []
+        for number, path in enumerate(answer['files'], 1):
+            with Image.open(path) as picture:
+                self.assertEqual(picture.size, (825, 1125))
+                self.assertLess(picture.getpixel((200, 900))[0], 100, 'the saved green scene is actually drawn')
+            with open(self.folder(f'cards/{number:02d}.html'), encoding='utf-8') as handle:
+                markup = handle.read()
+            self.assertIn('class="p card"', markup)
+            self.assertIn('data:image/png;base64,', markup)
+            self.assertNotIn('<script>', markup, 'the final font sizes are frozen, not rerun by a reader')
+            sizes.append(int(re.search(r'font-size:\s*(\d+)px', markup.split('</style>', 1)[1]).group(1)))
+        self.assertEqual(sizes[0], 124)
+        self.assertTrue(40 <= sizes[1] < sizes[0], sizes)
+        with open(answer['pdf'], 'rb') as handle:
+            data = handle.read()
+        self.assertEqual(len(re.findall(rb'/Type\s*/Page[^s]', data)), 2)
+        boxes = {tuple(round(float(n)) for n in box.split()) for box in re.findall(rb'/MediaBox\s*\[([^\]]+)\]', data)}
+        self.assertEqual(boxes, {(0, 0, 198, 270)})
+        with open(self.folder('cards/pages.html'), encoding='utf-8') as handle:
+            markup = handle.read()
+        self.assertIn(short, markup)
+        self.assertIn(long, markup)
+        self.assertIn('data-page="1"', markup)
+        self.assertIn('data-page="2"', markup)
+
+    def test_a_card_that_cannot_fit_at_the_declared_minimum_is_refused_without_files(self):
+        words = ' '.join(['Every word remains visible.'] * 80)
+        code, answer, _ = run_tool({'pages': f'PAGE 1 card\nPlayer\n- {words}', 'folder': self.folder('no-fit'), 'layout': CARD_LAYOUT})
+        self.assertEqual(code, 1)
+        self.assertIn('does not fit at the minimum font size', answer['error'])
+        self.assertFalse(os.path.exists(self.folder('no-fit')))
+
+    def test_a_font_fit_selector_without_a_target_is_refused(self):
+        layout = {**CARD_LAYOUT, 'fit': [{'kind': 'card', 'selector': '.missing', 'min_px': 40, 'max_px': 124}]}
+        code, answer, _ = run_tool({'pages': 'PAGE 1 card\nPlayer\n- Stay calm.', 'folder': self.folder('no-target'), 'layout': layout})
+        self.assertEqual(code, 1)
+        self.assertIn('matches no text', answer['error'])
+        self.assertFalse(os.path.exists(self.folder('no-target')))
+
 
 class Refusals(unittest.TestCase):
     def test_the_text_must_start_at_page_one(self):
@@ -181,6 +240,63 @@ class Refusals(unittest.TestCase):
 
     def test_title_marks_are_drawn_inside_mark_and_text_is_escaped(self):
         self.assertEqual(draw_pages.title_html('A <b>*big* & bold*'), 'A &lt;b&gt;<mark>big</mark> &amp; bold*')
+
+    def test_typed_first_card_keeps_speaker_as_a_heading_and_keeps_its_quote(self):
+        page = draw_pages.parse_pages('PAGE 1 card\nPlayer & coach\n- A <deliberate> point.')[0]
+        self.assertIsNone(page['title'])
+        self.assertEqual(page['kind'], 'card')
+        self.assertEqual(page['blocks'], [{'h2': 'Player & coach'}, {'ul': ['A <deliberate> point.']}])
+
+    def test_an_image_requires_an_explicit_local_path(self):
+        with self.assertRaisesRegex(draw_pages.Refusal, 'absolute local file path'):
+            draw_pages.parse_pages('PAGE 1 card\nPlayer\n- A point.\n~ https://example.test/scene.jpg')
+
+    def test_print_pixels_include_the_declared_bleed(self):
+        value = draw_pages.print_of(CARD_LAYOUT, 825, 1125)
+        self.assertEqual(value['full_size_in'], [2.75, 3.75])
+        self.assertEqual(value['dpi'], 300)
+        with self.assertRaisesRegex(draw_pages.Refusal, 'must match'):
+            draw_pages.print_of(CARD_LAYOUT, 1080, 1350)
+
+    def test_a_fit_rule_cannot_invert_or_escape_its_bounds(self):
+        for rule in [{'kind': 'card', 'selector': 'li', 'min_px': 40, 'max_px': 39},
+                     {'kind': 'card', 'selector': 'li{}', 'min_px': 40, 'max_px': 124}]:
+            with self.assertRaises(draw_pages.Refusal):
+                draw_pages.fit_of({'fit': [rule]})
+
+    def test_inline_and_file_how_inputs_reach_the_same_native_page_validation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            value = request('PAGE 2\nTitle\n- One point.', os.path.join(folder, 'output'))
+            path = os.path.join(folder, 'request.json')
+            with open(path, 'w', encoding='utf-8') as handle:
+                json.dump(value, handle)
+            answers = []
+            for args, stdin in [([path], None), ([], json.dumps(value)), ([], json.dumps({'request': path}))]:
+                run = subprocess.run([sys.executable, TOOL, *args], input=stdin, capture_output=True, text=True, timeout=15)
+                self.assertEqual(run.returncode, 1, run.stderr)
+                answers.append(json.loads(run.stdout.strip().splitlines()[-1]))
+            self.assertEqual(answers[0], answers[1])
+            self.assertEqual(answers[1], answers[2])
+            self.assertIn('pages are numbered 1, 2, 3 in order', answers[0]['error'])
+            self.assertFalse(os.path.exists(os.path.join(folder, 'output')))
+
+
+@unittest.skipUnless(PILLOW, 'needs Pillow')
+class SavedImages(unittest.TestCase):
+    def test_the_exact_saved_bytes_are_embedded_and_missing_images_are_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'scene.png')
+            Image.new('RGB', (50, 30), '#285d50').save(path)
+            with open(path, 'rb') as handle:
+                saved = handle.read()
+            pages = draw_pages.parse_pages(f'PAGE 1 card\nPlayer\n- A point.\n~ {path}')
+            draw_pages.keep_images(pages)
+            block = pages[0]['blocks'][-1]
+            self.assertEqual(base64.b64decode(block['data_uri'].split(',', 1)[1]), saved)
+            os.unlink(path)
+            self.assertIn('data:image/png;base64,', draw_pages.page_body(pages[0]))
+            with self.assertRaisesRegex(draw_pages.Refusal, 'image could not be read'):
+                draw_pages.keep_images(draw_pages.parse_pages(f'PAGE 1 card\nPlayer\n- A point.\n~ {path}'))
 
 
 if __name__ == '__main__':

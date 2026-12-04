@@ -15,46 +15,165 @@
     "id": "tool:draw-pages-in-a-layout",
     "label": "Draw a deck's pages as JPEGs from the judged text, in a layout (runs on your computer)",
     "status": "active",
-    "job": "Draw each page of a carousel as a 1080x1350 JPEG from exactly the words that were judged, in the layout my format row gives",
-    "description": "Takes the judged page text in its line form (PAGE n, a title on page 1, headings and bullets) and a layout (CSS as data, with its width and height). Each page is written as NN.html, NN.png and NN.jpg in the folder given. A line that is not a title, a heading or a bullet is refused by name, and a page whose words run past the page is refused with how many pixels over it is. The tool adds no words, no footer and no brand: every word drawn is a word of the input.",
+    "job": "Draw each judged page at its stored pixel size, with its saved images, font-fit bounds and physical print size",
+    "description": "Draws the exact judged words and explicitly named local PNG/JPEG/WebP images. PAGE n may name a kind such as card; ~ /absolute/path names its saved image. The caller supplies the layout CSS, pixel size, optional font-fit rules and print size with bleed and DPI. The native Python command accepts the workflow input as JSON on stdin or the existing request-file form. It writes HTML, PNG and JPEG pages and an optional PDF, and refuses missing images or content that cannot fit without dropping words.",
     "input_schema": {
      "type": "object",
-     "required": [
-      "request"
-     ],
+     "additionalProperties": false,
      "properties": {
       "request": {
        "type": "string",
-       "description": "A JSON file on the person's computer holding the request, put where {request} is in the command: pages (the judged line form, a string), layout {css, width?, height?} (the CSS from the person's format row; width and height default to 1080 and 1350), and folder (an absolute path, made when missing)."
+       "minLength": 1,
+       "description": "Legacy JSON request file on this computer; give this alone, or the inline pages/layout/folder fields."
+      },
+      "pages": {
+       "type": "string",
+       "minLength": 1,
+       "description": "The exact judged line form: PAGE n [kind], title on an untyped first page, headings, - bullets, and ~ absolute local image paths."
+      },
+      "layout": {
+       "type": "object",
+       "required": [
+        "css"
+       ],
+       "properties": {
+        "css": {
+         "type": "string"
+        },
+        "width": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "height": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "fit": {
+         "type": "array",
+         "maxItems": 16,
+         "items": {
+          "type": "object",
+          "required": [
+           "kind",
+           "selector",
+           "min_px",
+           "max_px"
+          ],
+          "properties": {
+           "kind": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+           },
+           "selector": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+           },
+           "min_px": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+           },
+           "max_px": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+           }
+          }
+         }
+        },
+        "print": {
+         "type": "object",
+         "required": [
+          "size_in",
+          "dpi"
+         ],
+         "properties": {
+          "size_in": {
+           "type": "array",
+           "minItems": 2,
+           "maxItems": 2,
+           "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+           }
+          },
+          "bleed_in": {
+           "type": "number",
+           "minimum": 0
+          },
+          "dpi": {
+           "type": "number",
+           "exclusiveMinimum": 0
+          }
+         }
+        }
+       }
+      },
+      "folder": {
+       "type": "string",
+       "pattern": "^/",
+       "description": "Private output folder on this computer. Drawing does not publish or send it."
+      },
+      "pdf": {
+       "type": "boolean"
       }
-     }
+     },
+     "oneOf": [
+      {
+       "required": [
+        "request"
+       ],
+       "maxProperties": 1
+      },
+      {
+       "required": [
+        "pages",
+        "layout",
+        "folder"
+       ],
+       "not": {
+        "required": [
+         "request"
+        ]
+       }
+      }
+     ]
     },
     "output_schema": {
      "type": "object",
-     "description": "The last line: {\"result\": {\"files\": [absolute NN.jpg paths in page order], \"pages\": N}} or {\"error\": what to change}.",
+     "description": "The actual native command result, never the engine HOW hand-back: {files:[absolute JPEG paths],pages:N,pdf?:absolute PDF path}, or {error:why}.",
      "properties": {
-      "result": {
-       "type": "object",
-       "properties": {
-        "files": {
-         "type": "array",
-         "items": {
-          "type": "string"
-         }
-        },
-        "pages": {
-         "type": "integer"
-        }
-       },
+      "files": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "pages": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "pdf": {
+       "type": "string"
+      },
+      "error": {
+       "type": "string"
+      }
+     },
+     "oneOf": [
+      {
        "required": [
         "files",
         "pages"
        ]
       },
-      "error": {
-       "type": "string"
+      {
+       "required": [
+        "error"
+       ]
       }
-     }
+     ]
     },
     "invoke": {
      "kind": "on-your-computer",
@@ -63,14 +182,13 @@
       "python3 -m pip install -U pillow",
       "install a headless Chromium (chrome-headless-shell, for example npx playwright install chromium-headless-shell) or set CHROME to one"
      ],
-     "run": "python3 tools/draw-pages-in-a-layout/do-work/draw_pages.py {request}",
+     "run": "python3 tools/draw-pages-in-a-layout/do-work/draw_pages.py",
      "needs": [
       "python",
       "chromium"
      ],
-     "say": "This runs on the person's own computer, from the root of the Workshop checkout. Read the person's judged page text and their format row's layout CSS, put them in the request with an absolute folder, pass the request's path as {request}, then name the JPEG files written or say what the error asks to change. Do not add words the judged text does not hold. If you cannot run commands, give them these steps."
+     "say": "This is the existing native Python renderer, run from the Workshop checkout. Hand the exact input as JSON on standard input. It accepts inline pages/layout/folder/pdf or the legacy {request: file} input; a request-file argument also still works. Read the saved image paths and verify their recorded identities before drawing. Preserve the judged words, scene bytes, layout, font-fit bounds and print metadata. Return the real command result only after the images and PDF have been checked; the engine HOW answer is an instruction, not a completed drawing. Keep the output private unless the person separately authorized publishing or sending. If a workflow is waiting for this native step, answer that same step with the checked result through its existing answer-back path."
     },
-    "result_selector": "$.result",
     "licence_class": "licence:maker-own",
     "placements": [
      "placement:your-computer"
