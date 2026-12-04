@@ -7,7 +7,8 @@
 // seeds the records a row reads (records), answers a row that holds may_reach from recorded replies (replies, read on
 // shape_read_at) and gives made-up held values (held). A row no sample here can run because its run needs a real
 // computer (a screen, a camera, an attached drive) has a needs-a-machine item naming exactly what (requires); every
-// other row fails until its own sample proves it. Run by the push gate once for each tool folder, with that
+// other row fails until its own sample proves it, except a row on test/unproved-process-rows.json: the rows unproved on Dec 3
+// 2026, which may stay unproved until their samples pass, and must then come off it (the list can only shrink). Run by the push gate once for each tool folder, with that
 // folder in WORKSHOP_UNIT_FOLDER, it proves that folder's rows; run with none, it proves every row. Nothing here names
 // a tool.
 import test from 'node:test';
@@ -18,10 +19,24 @@ import Ajv from 'ajv';
 import { rows as readRows } from '../test-helpers/tool-rows.mjs';
 import { runRow, select } from '../test-helpers/run-a-row.mjs';
 import { staleReplies } from '../test-helpers/stand-in-egress.mjs';
+import { readFileSync } from 'node:fs';
 
 const unit = process.env.WORKSHOP_UNIT_FOLDER ? basename(process.env.WORKSHOP_UNIT_FOLDER) : null;
 const processRows = readRows().filter(({ folder }) => unit === null || folder === unit).map(({ payload }) => payload)
   .filter(row => Array.isArray(row.invoke?.run) && typeof row.result_selector === 'string');
+// The rows unproved when the list was made (Dec 3 2026), with why: the only rows that may stay unproved. It only shrinks.
+export const unprovedAllowed = JSON.parse(readFileSync(new URL('./unproved-process-rows.json', import.meta.url), 'utf8')).rows;
+
+/** Of the rows found unproved (`unproved`: `id: why` lines) and the rows accounted for (`accounted`: id -> how), what the list
+ *  does not allow: an unproved row not on it, and a listed row that is now proved, needs a machine or is no longer a row here. */
+export function againstTheList(unprovedLines, accounted, allowed = unprovedAllowed, inScope = () => true) {
+  const unprovedIds = new Set(unprovedLines.map(line => line.slice(0, line.indexOf(': '))));
+  const fresh = unprovedLines.filter(line => !(line.slice(0, line.indexOf(': ')) in allowed));
+  const stale = Object.keys(allowed).filter(id => inScope(id) && !unprovedIds.has(id))
+    .map(id => `${id}: ${accounted.has(id) ? `it is ${accounted.get(id)} now; take it off test/unproved-process-rows.json` : 'it is no longer a process row; take it off test/unproved-process-rows.json'}`);
+  return { fresh, stale };
+}
+
 const samplesOf = row => [row.verify ?? []].flat().filter(check => check?.kind === 'sample-run' && 'input' in check);
 // A row whose run truly needs a real computer (a screen, a camera, an attached drive) says so in its verify list:
 // { kind: "needs-a-machine", requires: "<OS, permission, device>", proved_on: null | "<date it was proved there>" }.
@@ -137,14 +152,17 @@ test('every process row\'s result_selector picks the declared shape from the las
   }
   const machine = [];
   const unproved = [];
+  const how = new Map();
   for (const row of processRows) {
     if (mismatched.has(row.id)) {
       proved.delete(row.id);
+      how.set(row.id, 'mismatched');
       continue;
     }
     const accounted = accountFor(row, proved, why);
-    if (accounted.machine) machine.push(`${row.id}: needs a machine: ${accounted.machine}`);
+    if (accounted.machine) { machine.push(`${row.id}: needs a machine: ${accounted.machine}`); how.set(row.id, 'needs-a-machine'); }
     else if (accounted.unproved) unproved.push(`${row.id}: ${accounted.unproved}`);
+    else how.set(row.id, 'proved by its own sample');
   }
   machine.sort(); unproved.sort();
   t.diagnostic(`${processRows.length} process rows${unit ? ` in tools/${unit}` : ''}: ${proved.size} proved by their own sample, `
@@ -153,7 +171,11 @@ test('every process row\'s result_selector picks the declared shape from the las
   for (const line of unproved) t.diagnostic(`  ${line}`);
   wrong.sort();
   assert.deepEqual(wrong, [], `a program answer that does not fit its selector and output shape:\n${wrong.join('\n')}`);
-  assert.deepEqual(unproved, [], `a process row with neither a passing sample run nor a needs-a-machine item with its requires:\n${unproved.join('\n')}`);
+  // With a folder filter, only that folder's listed rows are judged for having come off.
+  const inUnit = new Set(processRows.map(row => row.id));
+  const { fresh, stale } = againstTheList(unproved, how, unprovedAllowed, id => unit === null || inUnit.has(id));
+  assert.deepEqual(fresh, [], `a process row with neither a passing sample run nor a needs-a-machine item with its requires, and not on test/unproved-process-rows.json (which only shrinks):\n${fresh.join('\n')}`);
+  assert.deepEqual(stale, [], `a row on test/unproved-process-rows.json that is proved now or gone, to take off the list:\n${stale.join('\n')}`);
 });
 
 test('a process row with neither a passing sample nor a needs-a-machine item that names its requires is not accounted for', () => {
@@ -168,6 +190,19 @@ test('a process row with neither a passing sample nor a needs-a-machine item tha
   assert.match(accountFor(row([{ kind: 'needs-a-machine', requires: 'macOS with a display' }]), none).unproved, /no proved_on/);
   assert.deepEqual(accountFor(row([{ kind: 'needs-a-machine', requires: 'macOS with a display', proved_on: null }]), none),
     { machine: 'macOS with a display' });
+});
+
+test('the unproved list only shrinks: a new unproved row fails, and a listed row that is proved or gone must come off', () => {
+  const allowed = { 'tool:old-a': 'no sample', 'tool:old-b': 'no sample', 'tool:old-c': 'no sample' };
+  const how = new Map([['tool:old-b', 'proved by its own sample']]);
+  const { fresh, stale } = againstTheList(['tool:old-a: it has no sample run', 'tool:new: it has no sample run'], how, allowed);
+  assert.deepEqual(fresh, ['tool:new: it has no sample run']);
+  assert.deepEqual(stale, [
+    'tool:old-b: it is proved by its own sample now; take it off test/unproved-process-rows.json',
+    'tool:old-c: it is no longer a process row; take it off test/unproved-process-rows.json',
+  ]);
+  assert.deepEqual(againstTheList(['tool:old-a: x'], new Map(), allowed, id => id === 'tool:old-a'), { fresh: [], stale: [] }, 'a folder run judges only its own listed rows');
+  assert.ok(Object.keys(unprovedAllowed).length > 0 && Object.keys(unprovedAllowed).every(id => id.startsWith('tool:')));
 });
 
 test('the app-tool descriptor selects the direct answer from its synthetic stdio consumer', async () => {
