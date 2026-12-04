@@ -48,6 +48,14 @@ const SETTINGS = JSON.parse(readFileSync(new URL('../read-data/settings.json', i
 const q = text => `'${String(text).replace(/'/g, `'\\''`)}'`;
 
 const CONTAINER = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
+/** The `then` of every row file that names `then_when_units`, for each file whose patterns match a unit in `started`. */
+export function thensForStartedUnits(runs, started) {
+  const matches = (pattern, unit) => new RegExp(`^${String(pattern).split('*').map(part => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`).test(unit);
+  return (runs.units ?? []).flatMap(unit => unit.files ?? [])
+    .filter(file => file.then && (file.then_when_units ?? []).some(pattern => started.some(unit => matches(pattern, unit))))
+    .flatMap(file => file.then);
+}
+
 /** The container whose program reads a unit's files, when the unit names one (`ready_in_container`: the container's name, or
  * {compose_project, service} to find it by its compose labels, which outlive a recreated container): the shell words that
  * restart it (a stopped one stays stopped, as systemd's try-restart) and that pass once it answers healthy (running, for one
@@ -806,8 +814,12 @@ async function applyMarked(machine, given, run, held, deps, mark) {
       if (container) { await run(machine, container.restart); containersRestarted.push(unit); }
     }
     // A file that names commands to run once it changed (`then`: a server's reload of its site file, the meeting point's user
-    // and its ssh server's reload) runs them, each once, in order, once every unit it may send to has started.
-    const thens = [...new Map(writes.flatMap(({ then }) => then ?? []).map(argv => [JSON.stringify(argv), argv])).values()];
+    // and its ssh server's reload) runs them, each once, in order, once every unit it may send to has started. A file that
+    // also names `then_when_units` (unit name patterns, `*` any run of characters) runs its `then` when this apply starts a
+    // unit that matches one, changed or not: a policy over what those units make (Dec 4 2026: the server's connection-limits
+    // file ran only when its own text changed, so four logins made by new units stayed without a connection limit).
+    const thens = [...new Map([...writes.flatMap(({ then }) => then ?? []), ...thensForStartedUnits(runs, units)]
+      .map(argv => [JSON.stringify(argv), argv])).values()];
     for (const argv of thens) await run(machine, argv.map(q).join(' '));
     computer = deps.computer ?? machine.address; checked = [];
     for (const unit of units) {
