@@ -484,7 +484,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/notice-when-something-shows-up",
-        "commit": "c0b753431d87929fa51273ca2ecd5b84ddd2059a"
+        "commit": "2ce24ba050007fb5361f46bcfc2f50fb062b0e82"
       },
       "synced": true,
       "projection": {
@@ -494,8 +494,8 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/notice-when-something-shows-up"
       },
-      "copied_at_commit": "c0b753431d87929fa51273ca2ecd5b84ddd2059a",
-      "copied_at_files_blake3": "fd95251daaae006936958677fcb2d7de880c6eb04c234186194e6b6373418544",
+      "copied_at_commit": "2ce24ba050007fb5361f46bcfc2f50fb062b0e82",
+      "copied_at_files_blake3": "6ba8431c1582b11cb663260b1237e84fc6ce5d29f4c3e8dd0c7bf5e5c2c966a6",
       "files": {
         "README.md": "70173c5c183480d5d23d061af473b676eda8219ca664e983c7f04062a33651f4",
         "do-work/README.md": "a9370f7b049eb640c578ac5367d541ff3ceb0a3e9c793a5ab01f58c58e8214d6",
@@ -517,7 +517,7 @@
         "do-work/mechanisms/postgres-scoped-replication.mjs": "14d7f6a2413aca3155e8e7a00f69c0bf07f4d4d93556ba22de6cfc77bf9eacf6",
         "do-work/mechanisms/repository-main-line.mjs": "efa44dc609b87bd7123e2c38f949cdc427b1501e047298f5c46ff45abeac825a",
         "do-work/mechanisms/row-changes.mjs": "beb37fdb629144b00fdf600f285653ade3f9e103bc40d45dd5c9cd59a7a2aa85",
-        "do-work/mechanisms/service-lists.mjs": "eae66d0304c3afb3260ab9249f206b6546c5c57471ecf0f3302b6213512ed2af",
+        "do-work/mechanisms/service-lists.mjs": "fb5a7c7dc8dc387d11322d5ed17235f9d69725dc293f8b25f0844877db7fa37a",
         "do-work/mechanisms/signed-service-calls.mjs": "356d1d31842234d1f579907357fb04e0f07d51d5b74e2b49842ddaa13c6be89a",
         "do-work/mechanisms/signing-rules.json": "adcc2ecb7362a6f976473b917944a6c4f0f7120d0467ebf7856f99ddfe15527a",
         "do-work/mechanisms/source-rows.mjs": "e9fa650971bf30e6add9e7ee833d040035235f8a51df958a79b2d303691ea95a",
@@ -576,6 +576,7 @@
         "tests/service-list-request-timeout.test.mjs": "c420b62ecce4c95c62f59727280420676a3697f01dea6031a1b10d111243d82e",
         "tests/service-lists-print-rule.test.mjs": "5395edd440e3e1184ed111b25fd2e6a7a370f9bfe596fab3547d322b31f137e1",
         "tests/service-lists-restart-waits.test.mjs": "2fb645ce64db0b4187c0e3904115a710ae0b3c579dccb48b76018df87855b2bd",
+        "tests/service-lists-sitemap.test.mjs": "3cccdd4952326ff8f049bf726da1b1c93cf8fec0b60ea685f426ffaacdb8c947",
         "tests/service-lists.test.mjs": "d0c07624597611378597955b597b9ce0d778f8c56840dfa12be4792a3948210c",
         "tests/signed-service-calls.test.mjs": "fc0eaef91ac84044a33406f7cfaa690390ef4fcd7a17dc1f33f07c86cfcb62e2",
         "tests/signed-webhook-receiver.test.mjs": "804ac4dd374be60c5f9a579a61a8cfc33e48549a7a4c30dc57263ebb2a2037e8",
