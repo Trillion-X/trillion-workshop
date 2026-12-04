@@ -52,3 +52,11 @@ test('the missing recipe module that broke the deployed tool is a real startup f
   assert.equal(failed.last.code, 'ERR_MODULE_NOT_FOUND');
   assert.match(failed.last.error, /recipe-definition\.mjs/);
 });
+
+
+test('a copied runner carries the exact program and external package needed outside Workshop', () => {
+  const pins = JSON.parse(readFileSync(new URL('../../../pinned-files.json', import.meta.url)));
+  assert.deepEqual(row.invoke.programs.node, pins.programs.node);
+  assert.deepEqual(row.invoke.packages['node_modules/@noble/hashes'], pins.packages['node_modules/@noble/hashes']);
+  assert.ok(row.invoke.files.package_files.some(item => item.packages?.includes('node_modules/@noble/hashes')));
+});
