@@ -305,7 +305,12 @@ const taskRules = JSON.parse(readFileSync(new URL('../../plan-tasks-and-todo-lis
 const workerStateOf = (status, settings) => settings.tasks.worker_states[stateOfWord(status)];
 // The taking order reads priority as a number: the declared words, most urgent highest. The person's own words start at
 // from_person (src/inbound-words.json), above every task word, so a task is never taken as the person's own words.
-const priorityNumber = word => taskRules.priorities.length - taskRules.priorities.indexOf(word ?? taskRules.default_priority);
+const priorityNumber = word => {
+  const index = taskRules.priorities.indexOf(word);
+  // Old rows may hold numeric priorities or unrecognized words. They have no declared calendar priority;
+  // use the owner's default instead of turning indexOf's -1 into urgency above every declared word.
+  return taskRules.priorities.length - (index < 0 ? taskRules.priorities.indexOf(taskRules.default_priority) : index);
+};
 const PROGRAM_NAME = /^[A-Za-z0-9._+-]+$/;
 const resolvedPrograms = new Map();
 const isRunnableFile = path => { try { accessSync(path, constants.X_OK); return statSync(path).isFile(); } catch { return false; } };
