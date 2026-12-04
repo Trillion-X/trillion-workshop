@@ -1224,7 +1224,7 @@
         "status": "active",
         "label": "Hear the words of a video or recording at a link",
         "job": "Get the words said in a video or recording at a link, from its captions or heard on my own computer",
-        "description": "Reads the publisher’s full transcript first using the provider routes in read-data/published-transcripts.json. That branch uses no yt-dlp, media download, Python, ffmpeg or speech model. If no matching published text exists, the same call runs the pinned caption-reader variant of tool:hear-a-link-with-a-link-reader. Only confirmed absence of captions selects its personal-model variant, using the existing record-and-hear target under computer.start-a-program. The result is complete text and timed segments; temporary source media is removed after extraction and no user original is changed. Denials and throttles remain errors.",
+        "description": "Reads a publisher transcript first, then portable captions. A URL-only request uses no personal program or model grant. To allow speech recognition when neither text source exists, give execution: personal-model with model_path and the existing record-and-hear target at computer.start-a-program; the engine selects computer admission before the global router starts the request. Both modes prefer published text and captions, preserve access denials, return complete words and timed segments, and remove their temporary media without changing originals.",
         "input_schema": {
           "type": "object",
           "required": [
@@ -1275,7 +1275,7 @@
               "required": [
                 "start-a-program"
               ],
-              "description": "Only needed after both published text and captions are absent: the existing record-and-hear target for the person’s speech programs and model folder. The engine checks owner authority and the actual target paths.",
+              "description": "Required up front for execution: personal-model: the existing record-and-hear target for the person’s speech programs and model folder. The engine checks this scope before any process starts. Portable published-text and caption requests need no personal target.",
               "properties": {
                 "start-a-program": {
                   "type": "object",
@@ -1316,6 +1316,403 @@
                   }
                 }
               }
+            },
+            "execution": {
+              "type": "string",
+              "enum": [
+                "portable",
+                "personal-model"
+              ],
+              "description": "Omit for published transcripts and captions, which run without personal program access. Choose personal-model with model_path and the record-and-hear target to allow audio transcription on an eligible computer; this choice is resolved before any process starts."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "url",
+            "text",
+            "segments",
+            "source"
+          ],
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "duration_seconds": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "text": {
+              "type": "string"
+            },
+            "segments": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "number"
+                  },
+                  "end": {
+                    "type": "number"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "language": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "heard_whole": {
+              "type": "boolean"
+            },
+            "source": {
+              "enum": [
+                "captions",
+                "heard"
+              ]
+            },
+            "produced_by": {
+              "type": "string"
+            },
+            "transcript_url": {
+              "type": "string",
+              "description": "The publisher’s transcript page when the direct route supplied the words."
+            },
+            "timing": {
+              "type": "string",
+              "description": "How cue end times were obtained when the publisher provides cue starts only."
+            }
+          }
+        },
+        "result_selector": "$.result",
+        "needs": {
+          "expected_seconds": 900,
+          "network_egress": true,
+          "memory_mb": 128
+        },
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:small-container",
+          "placement:your-computer"
+        ],
+        "maker": "maker:audio-transcription",
+        "provenance": {
+          "source": "The existing invoke_with/listed_input owner supplies the portable default to tool:hear-a-link-by-source, whose by_input execution variant is resolved before kind admission. The same hear-a-link.mjs function owns both routes."
+        },
+        "invoke_with": "tool:hear-a-link-by-source",
+        "listed_input": {
+          "execution": "portable"
+        }
+      }
+    },
+    {
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/account-dashboard",
+          "trillion-workshop/account-session",
+          "trillion-workshop/addressed-marks",
+          "trillion-workshop/agents-hub",
+          "trillion-workshop/ai-execution-history",
+          "trillion-workshop/ai-guided-work",
+          "trillion-workshop/ai-memory",
+          "trillion-workshop/ai-records-producer",
+          "trillion-workshop/ai-tool-catalog",
+          "trillion-workshop/ambience",
+          "trillion-workshop/arrange-screens-in-panes",
+          "trillion-workshop/ask-a-small-model-for-a-verdict",
+          "trillion-workshop/away-summary",
+          "trillion-workshop/background-runner-control",
+          "trillion-workshop/bring-in-new-items-from-this-computer",
+          "trillion-workshop/browse-and-upload-my-files",
+          "trillion-workshop/browse-inspiration-clips",
+          "trillion-workshop/browse-public-page",
+          "trillion-workshop/build-a-screen-from-patches",
+          "trillion-workshop/build-engine-modules-for-web-hosts",
+          "trillion-workshop/calibrate-a-camera-frame",
+          "trillion-workshop/chat",
+          "trillion-workshop/check-a-packages-declared-permissions",
+          "trillion-workshop/check-against-a-persons-rules-and-verdicts",
+          "trillion-workshop/check-bundle-package-boundaries",
+          "trillion-workshop/check-consent-to-an-introduction",
+          "trillion-workshop/choose-and-publish-screen-looks",
+          "trillion-workshop/command-palette",
+          "trillion-workshop/compare-each-device-copy-with-the-store-and-settle-conflicts",
+          "trillion-workshop/composition-scene-renderer",
+          "trillion-workshop/computer-programs",
+          "trillion-workshop/connect-a-service-and-seal-its-key",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/content-media-evidence",
+          "trillion-workshop/conversations",
+          "trillion-workshop/copy-a-site",
+          "trillion-workshop/decide-when-things-show",
+          "trillion-workshop/decide-with-a-method",
+          "trillion-workshop/delight-moments",
+          "trillion-workshop/describe-the-workshop",
+          "trillion-workshop/documents",
+          "trillion-workshop/documents-as-list-rows",
+          "trillion-workshop/draw-lists-on-a-canvas",
+          "trillion-workshop/draw-the-apps-icon-in-every-size-from",
+          "trillion-workshop/drive-the-screen",
+          "trillion-workshop/edit-a-document-together",
+          "trillion-workshop/edit-a-site-visually",
+          "trillion-workshop/feel",
+          "trillion-workshop/file-content-renderer",
+          "trillion-workshop/fill-a-list-from-a-feed",
+          "trillion-workshop/find-anything-from-one-box",
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/founder-growth-engine-screens",
+          "trillion-workshop/funnel-offer-graph",
+          "trillion-workshop/funnels-screen",
+          "trillion-workshop/graph-canvas",
+          "trillion-workshop/guided-overlay",
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/hand-work-to-ais",
+          "trillion-workshop/headless-browser",
+          "trillion-workshop/hold-one-thing-until-done",
+          "trillion-workshop/http-client",
+          "trillion-workshop/introduce-two-people",
+          "trillion-workshop/judge-words",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/keep-lists-of-rows",
+          "trillion-workshop/keep-records-only-my-devices-can-read",
+          "trillion-workshop/know-the-projects-on-this-computer",
+          "trillion-workshop/know-who-is-in-this",
+          "trillion-workshop/learn-a-workflow-from-a-job",
+          "trillion-workshop/learn-from-everyones-results",
+          "trillion-workshop/leave-a-makers-private-starting-values-out",
+          "trillion-workshop/lessons-and-learning-paths",
+          "trillion-workshop/let-someone-look-at-my-account-read",
+          "trillion-workshop/list-tools-for-an-ai",
+          "trillion-workshop/listen-for-a-while",
+          "trillion-workshop/live-namespace",
+          "trillion-workshop/local-files",
+          "trillion-workshop/look-at-screen",
+          "trillion-workshop/make-a-video-playable-at-ingest",
+          "trillion-workshop/make-screen-layouts-and-controls",
+          "trillion-workshop/make-things-feel-good",
+          "trillion-workshop/marketplace-defaults",
+          "trillion-workshop/media-composition",
+          "trillion-workshop/media-identity",
+          "trillion-workshop/media-playback",
+          "trillion-workshop/messages-screen",
+          "trillion-workshop/model-response",
+          "trillion-workshop/models-on-this-computer",
+          "trillion-workshop/move-records-through-declared-states",
+          "trillion-workshop/native-space-source-release",
+          "trillion-workshop/network-people",
+          "trillion-workshop/operation-records",
+          "trillion-workshop/organize-my-files",
+          "trillion-workshop/organize-the-sidebar",
+          "trillion-workshop/outside-conversations",
+          "trillion-workshop/paid-access",
+          "trillion-workshop/pair-unknown-senders",
+          "trillion-workshop/permission-lease",
+          "trillion-workshop/person-list",
+          "trillion-workshop/pick-a-screen-as-you-type",
+          "trillion-workshop/pick-where-one-piece-of-work-runs-the-device",
+          "trillion-workshop/pin-files-by-content",
+          "trillion-workshop/plan-tasks-and-todo-lists",
+          "trillion-workshop/process-session",
+          "trillion-workshop/query-and-change-list-rows",
+          "trillion-workshop/quote-untrusted-words",
+          "trillion-workshop/read-and-write-mail",
+          "trillion-workshop/recently-deleted-and-storage",
+          "trillion-workshop/record-audio",
+          "trillion-workshop/record-graph",
+          "trillion-workshop/record-log",
+          "trillion-workshop/record-video",
+          "trillion-workshop/record-video-with-teleprompter",
+          "trillion-workshop/record-voice-and-meetings",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/require-that-a-workflow-steps-ai-answer-comes",
+          "trillion-workshop/review-what-a-list-says",
+          "trillion-workshop/run-a-workflow-definition-on-the-workflow-engine-in-one-call",
+          "trillion-workshop/run-experiments",
+          "trillion-workshop/run-on-a-persons-computer",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/run-tools-in-my-signed-in-browser",
+          "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/screen-arrangement",
+          "trillion-workshop/screen-look",
+          "trillion-workshop/screen-looks",
+          "trillion-workshop/screen-ready-records",
+          "trillion-workshop/screen-recording",
+          "trillion-workshop/sealed-records",
+          "trillion-workshop/see-a-pursuit-through-the-lens",
+          "trillion-workshop/see-what-is-being-worked-on",
+          "trillion-workshop/see-what-my-ais-did",
+          "trillion-workshop/selected-agent",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/send-to-trillion-from-my-browser",
+          "trillion-workshop/serialized-content",
+          "trillion-workshop/set-storage-release-rules",
+          "trillion-workshop/set-up-my-account",
+          "trillion-workshop/set-up-my-devices-and-cameras",
+          "trillion-workshop/settings",
+          "trillion-workshop/settle-amounts-and-reconcile",
+          "trillion-workshop/shared-code",
+          "trillion-workshop/show-any-file-as-itself",
+          "trillion-workshop/show-each-setup-step-with-the-real-things-found",
+          "trillion-workshop/show-ideas-as-records",
+          "trillion-workshop/show-one-shelf-of-everything-a-person-or-their-ai-can",
+          "trillion-workshop/sidebar",
+          "trillion-workshop/slot-table",
+          "trillion-workshop/social-posts",
+          "trillion-workshop/start-from-any-landing-page",
+          "trillion-workshop/starting-set",
+          "trillion-workshop/stream-an-answer-in-keyed-parts",
+          "trillion-workshop/take-pictures-out-of-a-zip-archive",
+          "trillion-workshop/tell-one-person-something-through-every-way-they",
+          "trillion-workshop/tell-the-person-something-on-all-of-their-own-phones-computers",
+          "trillion-workshop/tours-screen",
+          "trillion-workshop/transcript-reader",
+          "trillion-workshop/turn-a-list-column-that-holds-names-into",
+          "trillion-workshop/turn-frames-into-slides",
+          "trillion-workshop/tweak-live-controls",
+          "trillion-workshop/ui",
+          "trillion-workshop/view-as",
+          "trillion-workshop/walk-a-new-person-through-first-setup",
+          "trillion-workshop/walk-nested-input-within-limits",
+          "trillion-workshop/watch-my-sources",
+          "trillion-workshop/what-is-waiting-on-me",
+          "trillion-workshop/where-a-person-stands",
+          "trillion-workshop/who-does-each-step",
+          "trillion-workshop/work-map",
+          "trillion-workshop/workflow-canvas",
+          "trillion-workshop/workflow-interruptions",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-pieces",
+          "trillion-workshop/workspace-screens",
+          "trillion-workshop/write-a-job-done-in-several-steps-have",
+          "trillion-workshop/write-a-post-for-each-place"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:hear-a-link-by-source",
+        "status": "active",
+        "label": "Read or hear a link using its selected execution mode",
+        "job": "Execute the source-selection route used by tool:hear-a-link after its default or explicit mode has been selected",
+        "description": "The adopted execution owner of tool:hear-a-link. Its portable variant needs only a public URL. Its personal-model variant declares the existing start-a-program capability before anything starts, so a global call can be declined by an ineligible computer and reach a capable one. Both variants execute the same publisher-transcript, caption, and scoped-model route; a portable run never attempts personal hearing on the wrong host.",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "url",
+            "execution"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "url": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000,
+              "description": "The link to a video or a recording",
+              "x-free-text-because": "A web address."
+            },
+            "languages": {
+              "type": "string",
+              "maxLength": 80,
+              "description": "Caption language preference (default en.*,en); the direct publisher route uses the first explicit language, then the link reader can try the stated list."
+            },
+            "model_path": {
+              "type": "string",
+              "maxLength": 400,
+              "description": "The ggml Whisper model file on this computer, in the models folder the person granted",
+              "x-free-text-because": "A file path on this computer."
+            },
+            "whisper_cli": {
+              "type": "string",
+              "maxLength": 400,
+              "description": "Optional explicit Whisper executable; when hearing is needed, it must match computer.start-a-program.whisper and otherwise defaults to that granted path.",
+              "x-free-text-because": "A file path on this computer.",
+              "x-not-a-program-because": "The engine starts only executables in the granted computer.start-a-program record-and-hear target; this field is bound to that target before any hearing process starts."
+            },
+            "ffmpeg": {
+              "type": "string",
+              "maxLength": 400,
+              "description": "Optional explicit FFmpeg executable; when hearing is needed, it must match computer.start-a-program.program and otherwise defaults to that granted path.",
+              "x-free-text-because": "A file path on this computer.",
+              "x-not-a-program-because": "The engine starts only executables in the granted computer.start-a-program record-and-hear target; this field is bound to that target before any hearing process starts."
+            },
+            "language": {
+              "type": "string",
+              "maxLength": 12,
+              "description": "The language spoken, when known (for example en)"
+            },
+            "computer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "start-a-program"
+              ],
+              "description": "Required up front for execution: personal-model: the existing record-and-hear target for the person’s speech programs and model folder. The engine checks this scope before any process starts. Portable published-text and caption requests need no personal target.",
+              "properties": {
+                "start-a-program": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "program_kind",
+                    "program",
+                    "whisper",
+                    "models"
+                  ],
+                  "properties": {
+                    "program_kind": {
+                      "const": "record-and-hear"
+                    },
+                    "program": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400,
+                      "description": "The absolute ffmpeg program path of the existing target.",
+                      "x-free-text-because": "An exact path in the existing scoped computer capability target.",
+                      "x-not-a-program-because": "The engine starts only executables in the granted computer.start-a-program record-and-hear target; this field is bound to that target before any hearing process starts."
+                    },
+                    "whisper": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400,
+                      "description": "The absolute Whisper CLI program path of the existing target.",
+                      "x-free-text-because": "An exact path in the existing scoped computer capability target.",
+                      "x-not-a-program-because": "The engine starts only executables in the granted computer.start-a-program record-and-hear target; this field is bound to that target before any hearing process starts."
+                    },
+                    "models": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400,
+                      "description": "The absolute model folder of the existing target; model_path must be inside it.",
+                      "x-free-text-because": "An exact path in the existing scoped computer capability target."
+                    }
+                  }
+                }
+              }
+            },
+            "execution": {
+              "type": "string",
+              "enum": [
+                "portable",
+                "personal-model"
+              ],
+              "description": "Omit for published transcripts and captions, which run without personal program access. Choose personal-model with model_path and the record-and-hear target to allow audio transcription on an eligible computer; this choice is resolved before any process starts."
+            },
+            "row": {
+              "type": "string",
+              "const": "tool:hear-a-link",
+              "description": "The public item id added by the engine invoke_with owner."
             }
           }
         },
@@ -1524,6 +1921,18 @@
                 ]
               }
             ]
+          },
+          "by_input": {
+            "input": "execution",
+            "variants": {
+              "portable": {},
+              "personal-model": {
+                "kind": "computer",
+                "capabilities": [
+                  "start-a-program"
+                ]
+              }
+            }
           }
         },
         "result_selector": "$.result",
@@ -1531,7 +1940,8 @@
           {
             "kind": "sample-run",
             "input": {
-              "url": "https://www.ted.com/talks/a_sample_talk"
+              "url": "https://www.ted.com/talks/a_sample_talk",
+              "execution": "portable"
             },
             "shape_read_at": "2026-12-04",
             "replies": [
@@ -1551,7 +1961,8 @@
           {
             "kind": "sample-run",
             "input": {
-              "url": "https://videos.example.com/watch?v=sample"
+              "url": "https://videos.example.com/watch?v=sample",
+              "execution": "portable"
             },
             "tool_runs": {
               "tool:hear-a-link-with-a-link-reader": {
@@ -1580,11 +1991,12 @@
         },
         "licence_class": "licence:maker-own",
         "placements": [
-          "placement:small-container"
+          "placement:small-container",
+          "placement:your-computer"
         ],
         "maker": "maker:audio-transcription",
         "provenance": {
-          "source": "audio-transcription/read-data/hear-a-link.mjs routes the existing hear-here.mjs implementation; published-transcripts.json records the publisher response shape."
+          "source": "Existing engine invoke_with/listed_input plus by_input owners, evaluated before kind admission; audio-transcription/read-data/hear-a-link.mjs remains the one source-routing function."
         }
       }
     },
@@ -1827,7 +2239,7 @@
               "required": [
                 "start-a-program"
               ],
-              "description": "Only needed after both published text and captions are absent: the existing record-and-hear target for the person’s speech programs and model folder. The engine checks owner authority and the actual target paths.",
+              "description": "Required up front for execution: personal-model: the existing record-and-hear target for the person’s speech programs and model folder. The engine checks this scope before any process starts. Portable published-text and caption requests need no personal target.",
               "properties": {
                 "start-a-program": {
                   "type": "object",

@@ -92,8 +92,8 @@ def measure_windows(reader, source, windows, work):
     recording's copy for the movement reader when the stream keeps one (the boxes are in the original's pixels either way)"""
     shots = [{'id': f'w{k:02d}', 'start': a, 'end': b} for k, (a, b) in enumerate(windows.values())]
     read = read_for(source, MOVEMENT_READER)
-    out = ftm.measure({**{k: reader[k] for k in READER_KEYS}, 'video': source, **({'read': read} if read else {}), 'shots': shots,
-                       'out': str(work)})
+    out = ftm.measure({**{k: reader[k] for k in READER_KEYS}, 'video': source, **({'read': read} if read else {}),
+                       **({'device': reader['device']} if reader.get('device') else {}), 'shots': shots, 'out': str(work)})
     return {part: shot['frames'] for part, shot in zip(windows, out['shots'])}
 
 

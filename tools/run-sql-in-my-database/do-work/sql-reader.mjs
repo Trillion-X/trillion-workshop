@@ -4,54 +4,62 @@
 // directly; the engine runs tool:run-sql-in-my-database only for a caller without the code (Dec 3 2026: SQL from a computer sent
 // door -> gateway -> remote engine -> session -> node -> Postgres gave replies too large, broken paging and used-up slots).
 //
-// The local SQL reader is a setting of the computer, never a tool's input: the environment variable SQL_READER_COMMAND holds it
-// as a JSON list (the program and its arguments). A program named in a tool's input would let a remote caller make the engine
-// run any command where the tool runs (Dec 3 2026), so an input that names one (sql_reader) is refused by name. The reader takes
-// this tool's own request on standard input ({ credential_name | database, sql, params } or { statements, then }) and prints
-// one object, { result } or { error }, the answer the engine gives a call of this tool. SQL_READER_READS_ONLY=1 says the reader
-// only reads: a tool sends its writes through its engine road then. Without SQL_READER_COMMAND a tool keeps its engine road.
-// SQL_READER_LINES=1 says the reader answers one request per input line (sql_here.py --lines): it is started once for a run
+// The local SQL reader is a setting of the computer, never a tool's input. The one place a computer names it is this tool's
+// own computer settings file (read-data/sql-here.json `settings_file`, kept with sql_here.py --keep-settings): `local_reader`,
+// a JSON list, the program and its leading words (Dec 3 2026, team-lead: one setting, one road; the environment variables
+// that named it before are gone, so no step has to be passed one). A computer with no settings file keeps its engine road; a
+// settings file that names no local_reader is refused by name. A program named in a tool's input would let a remote caller
+// make the engine run any command where the tool runs (Dec 3 2026), so an input that names one (sql_reader) is refused by
+// name. The reader answers one request per input line (sql_here.py --lines), this tool's own request ({ credential_name |
+// database, sql, params } or { statements, then }) in, one object, { result } or { error }, out. It is started once for a run
 // and kept, each request one line on its standard input and each answer one line back, in order, so its connection is opened
 // once. A kept reader answers one call at a time in the order asked; one that ends fails every call still waiting, and the next
 // call starts it again; it never keeps the run's process alive while no call waits. Why (Dec 3 2026, 8:05 PM CST): a library's
 // vocabulary read made 15 calls; started once per call, each paid the program's start, the vault read and a new TLS
 // connection, 2.2 to 8.2 s a call and 76 s in all on a loaded computer.
-//     sqlReader(env) -> argv | null
+//     sqlReader() -> argv | null
 //     askTheReader(argv, request) -> { exit_code: 0, result } | { exit_code: 1, error }
 //     keptReader(argv) -> request => the same answer, from one reader process kept for the run
-//     throughTheReader(run, env) -> run, with every call of tool:run-sql-in-my-database answered by the reader
+//     throughTheReader(run) -> run, with every call of tool:run-sql-in-my-database answered by the reader
 //     refuseAProgramInTheInput(input) -> throws when the input names a program
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
 const SQL_TOOL = 'tool:run-sql-in-my-database';
 const PROGRAM_INPUTS = ['sql_reader'];
 
-/** The reader's argv from SQL_READER_COMMAND, or null when this computer names none. */
-export function sqlReader(env = process.env) {
-  const given = env.SQL_READER_COMMAND;
-  if (!given) return null;
-  let reader;
-  try { reader = JSON.parse(given); } catch { reader = null; }
-  if (!Array.isArray(reader) || !reader.length || !reader.every(part => typeof part === 'string' && part)) {
-    throw new Error('SQL_READER_COMMAND must be a JSON list: the program and its arguments');
-  }
-  return reader;
+/** This computer's settings file of the run-sql tool (read-data/sql-here.json `settings_file`). */
+export function settingsPath() {
+  const { settings_file: file } = JSON.parse(readFileSync(fileURLToPath(new URL('../read-data/sql-here.json', import.meta.url)), 'utf8'));
+  return file.replace(/^~(?=\/|$)/, homedir());
 }
 
-/** Whether the reader only reads (SQL_READER_READS_ONLY=1). */
-export const readerReadsOnly = (env = process.env) => env.SQL_READER_READS_ONLY === '1';
+/** The local reader's argv from this computer's run-sql settings, or null when this computer keeps no settings file. */
+export function sqlReader() {
+  const path = settingsPath();
+  let kept;
+  try { kept = JSON.parse(readFileSync(path, 'utf8')); } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw new Error(`this computer's run-sql settings ${path} are not JSON`);
+  }
+  const reader = kept?.local_reader;
+  if (!Array.isArray(reader) || !reader.length || !reader.every(part => typeof part === 'string' && part)) {
+    throw new Error(`this computer's run-sql settings (${path}) name no local_reader: a JSON list, the program and its leading `
+      + 'words (keep it with sql_here.py --keep-settings)');
+  }
+  return [reader[0].replace(/^~(?=\/|$)/, homedir()), ...reader.slice(1)];
+}
 
 /** A tool's input never names a program: refused by name. */
 export function refuseAProgramInTheInput(input) {
   const named = PROGRAM_INPUTS.filter(key => input && typeof input === 'object' && key in input);
   if (named.length) {
     throw new Error(`${named.join(', ')} is not an input: a program is never named in a tool's input (a remote caller could run any `
-      + 'command); this computer names its SQL reader in SQL_READER_COMMAND');
+      + 'command); this computer names its local SQL reader in its run-sql settings (local_reader)');
   }
 }
-
-/** Whether the reader answers one request per line on one kept process (SQL_READER_LINES=1). */
-export const readerLines = (env = process.env) => env.SQL_READER_LINES === '1';
 
 /** The engine run's answer from the reader's one object: { exit_code: 0, result } or { exit_code: 1, error }. */
 function answerOf(text, said) {
@@ -80,7 +88,7 @@ export function askTheReader(reader, request) {
   });
 }
 
-/** One reader process kept for the run, answering one request per line in the order asked (SQL_READER_LINES=1). */
+/** One reader process kept for the run, answering one request per line in the order asked. */
 export function keptReader([program, ...rest]) {
   let child = null, buffered = '', said = '';
   const waiting = [];
@@ -122,9 +130,9 @@ export function keptReader([program, ...rest]) {
 }
 
 /** `run(args, { tool, input })` with every call of the SQL tool answered by this computer's reader; unchanged without one. */
-export function throughTheReader(run, env = process.env) {
-  const reader = sqlReader(env);
+export function throughTheReader(run) {
+  const reader = sqlReader();
   if (!reader) return run;
-  const ask = readerLines(env) ? keptReader(reader) : request => askTheReader(reader, request);
+  const ask = keptReader(reader);
   return async (args, call) => (call?.tool === SQL_TOOL ? ask(call.input) : run(args, call));
 }

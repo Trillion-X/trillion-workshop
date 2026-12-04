@@ -1,7 +1,10 @@
 """backfill-who-is-in-this.py on a made-up store: the table names come only from the request, only timed transcripts are
 used, a recording already done is skipped, and what is written is the facts on the recording's row and each stretch's speaker."""
+import contextlib
 import importlib.util
 import json
+import os
+import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,6 +20,17 @@ REQUEST = {"database": "owner_db", "pin": "p", "engine": ["engine", "op"], "cli"
 IDENTITY = "1f:" + "b" * 64
 
 
+@contextlib.contextmanager
+def local_reader(module, reader):
+    """This computer's run-sql settings naming READER as local_reader (None: no settings file), in a folder of the test's own."""
+    path = os.path.join(tempfile.mkdtemp(prefix="run-sql-settings-"), "settings.json")
+    if reader is not None:
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump({"local_reader": reader}, handle)
+    with patch.object(module, "settings_path", return_value=path):
+        yield
+
+
 class Backfill(unittest.TestCase):
     def test_local_sql_uses_the_given_reader_for_queries_and_commits(self):
         reader = ["local-sql", "--answer"]
@@ -27,7 +41,7 @@ class Backfill(unittest.TestCase):
         ]
         with patch.object(backfill.subprocess, "run", side_effect=[
             SimpleNamespace(stdout=json.dumps(outcome), returncode=0) for outcome in outcomes
-        ]) as child, patch.dict(backfill.os.environ, {"SQL_READER_COMMAND": json.dumps(reader)}):
+        ]) as child, local_reader(backfill.sql_reader, reader):
             run = backfill.sql_runner(request)
             self.assertEqual(run("SELECT $1", [7]), [{"n": 7}])
             self.assertEqual(run(None, statements=[{"sql": "UPDATE t SET n = $1", "params": [7]}], commit=True),
@@ -41,7 +55,7 @@ class Backfill(unittest.TestCase):
     def test_local_reader_failure_stops_the_write(self):
         refused = SimpleNamespace(stdout='{"error":"transaction refused"}', returncode=1)
         with patch.object(backfill.subprocess, "run", return_value=refused) as child, \
-                patch.dict(backfill.os.environ, {"SQL_READER_COMMAND": '["local-sql", "--answer"]'}):
+                local_reader(backfill.sql_reader, ["local-sql", "--answer"]):
             request = REQUEST
             with self.assertRaisesRegex(RuntimeError, "transaction refused"):
                 backfill.sql_runner(request)(None, statements=[{"sql": "UPDATE t SET n = 7"}], commit=True)
@@ -55,8 +69,7 @@ class Backfill(unittest.TestCase):
 
     def test_a_caller_without_the_local_opener_keeps_its_pinned_engine(self):
         answer = SimpleNamespace(stdout='{"result":{"rows":[{"n":7}]}}', returncode=0)
-        with patch.object(backfill.subprocess, "run", return_value=answer) as child, patch.dict(backfill.os.environ, {}):
-            backfill.os.environ.pop("SQL_READER_COMMAND", None)
+        with patch.object(backfill.subprocess, "run", return_value=answer) as child, local_reader(backfill.sql_reader, None):
             self.assertEqual(backfill.sql_runner(REQUEST)("SELECT 7"), [{"n": 7}])
         self.assertEqual(child.call_args.args[0][-2:], ["--pin", REQUEST["pin"]])
 

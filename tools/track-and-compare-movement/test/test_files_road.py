@@ -14,6 +14,24 @@ DO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "do-work")
 sys.path.insert(0, DO)
 import files_road  # noqa: E402
 
+
+# This computer's own run-sql settings never reach these tests: each reads as a computer with no settings file (the engine
+# road), unless a test names its own.
+_NO_SETTINGS = None
+
+
+def setUpModule():
+    global _NO_SETTINGS
+    from unittest import mock as _mock
+    _NO_SETTINGS = _mock.patch.object(files_road.sql_reader, "settings_path",
+                                      return_value=os.path.join(tempfile.mkdtemp(prefix="no-run-sql-settings-"), "settings.json"))
+    _NO_SETTINGS.start()
+
+
+def tearDownModule():
+    _NO_SETTINGS.stop()
+
+
 STAND_IN = r'''
 import json, os, subprocess, sys
 store = os.environ["FAKE_FILES"]
@@ -207,7 +225,10 @@ class ALocalCopyByIdentity(unittest.TestCase):
             return [{"identity": self.identity, "name": "yolo11n.pt"}]
         self.mf.run_sql = run_sql
         try:
-            with mock.patch.dict(os.environ, {"SQL_READER_COMMAND": '["local-reader", "--answer"]'}):
+            path = os.path.join(tempfile.mkdtemp(prefix="run-sql-settings-"), "settings.json")
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump({"local_reader": ["local-reader", "--answer"]}, handle)
+            with mock.patch.object(files_road.sql_reader, "settings_path", return_value=path):
                 path, identity = files_road.local_copy({"row": "model_weight:yolo11n", "owner": "a_pursuit"}, root=self.root,
                                                        shell="the-installed-command")
         finally:

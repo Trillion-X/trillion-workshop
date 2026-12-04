@@ -1104,6 +1104,10 @@ def build(req, plan_file, make=True):
     shown_windows = shown_picture_windows(clips, sizes, rules, lay.get('shown_over', {}))
     # the colour target and the recordings graded before they came here, from the owner's rows (colour.py), never a hand list
     tone, graded, tone_why = colour.of_cut(req, p.plan, {c: p.source(c) for c in srcs})
+    # how each recording's picture is encoded (its things row's colour fact): a log recording is decoded by its own gamut
+    encodings, tone_why['encodings'] = colour.encodings_of(req, {c: p.source(c) for c in srcs})
+    by_source = {srcs[k]: e for k, e in encodings.items()}
+    clips = [{**c, **by_source[c['source']]} if c.get('shot_match') and c.get('source') in by_source else c for c in clips]
     clips = matched_shots(req, clips, ident, work, rules, {srcs[c] for c in graded}, tone, tone_why)
     took('match_shots')
     read_stills(clips, stills, work, rules, store)

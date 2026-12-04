@@ -6,9 +6,11 @@
   "workflows": [],
   "tools": [
     "tool:hear-a-link",
+    "tool:hear-a-link-by-source",
     "tool:hear-a-link-with-a-link-reader"
   ],
   "instructions": [
+    "Start through tool:hear-a-link. For automatic global computer selection with a personal model, name execution: personal-model and the existing record-and-hear scope on that public call before it starts; the portable default does not attempt personal escalation on an arbitrary host.",
     "1. The tool:hear-a-link router calls this operation only after the direct publisher transcript route has no matching text.",
     "2. The captions variant uses only declared pinned companion programs, with no personal computer grant or model preflight. Confirmed absence is returned as needs_hearing with reason no_matching_captions; a denied or failed caption request remains an error.",
     "3. The router selects personal-model only after that absence. Supply model_path inside the models folder of the existing computer.start-a-program record-and-hear target. The granted program is ffmpeg and whisper is the speech executable; the engine checks these targets before any process starts.",

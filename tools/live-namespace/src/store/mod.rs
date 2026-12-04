@@ -33,9 +33,10 @@
 //   scopes changed after a number in that order, and `wait_for_order` holds a caller until a change after a number commits or its time
 //   ends. A commit in this process wakes the waiters at once; on Postgres a commit in any process does too (`NOTIFY`, heard by the
 //   connection `hearing` gives the store). A SQLite file is one run's own, so only its own commits wake it.
-// - A declared total is counted by the database from its rows, and the store keeps the count with the marks it was counted at (its
-//   table's newest `changed` or its scope's stamp, and the newest tombstone's). `totals` reads the marks in one statement and counts
-//   again only a total whose marks moved, so a count is never stale and an unchanged store costs a few index steps, not every row.
+// - A declared total is kept by this process as a tally: its rows are read once, the first time it is asked for, and after that
+//   only the rows and tombstones whose `changed` is past the newest it folded in (`Tally`, `fold_total`). `totals` reads the marks
+//   (its table's newest `changed` or its scope's stamp, and the newest tombstone's) in one statement and folds only a total whose
+//   marks moved, so a count is never stale and a store with few changes costs a few index steps, not every row.
 //
 // - Every transaction is bounded on the database itself (src/store/link.rs `begin_text`), so one whose caller stopped lets go of
 //   its rows and of the order row on its own.
@@ -59,6 +60,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::{
     cell::RefCell,
+    collections::HashMap,
     fmt,
     sync::{
         atomic::{AtomicUsize, Ordering as AtomicOrdering},
@@ -446,18 +448,79 @@ pub struct SqlStore {
     dialect: Dialect,
     place: String,
     signal: Arc<Signal>,
-    counted: Arc<Mutex<Vec<Option<Counted>>>>,
+    counted: Arc<Mutex<Vec<Option<Tally>>>>,
 }
 
-/// One declared total as this process last counted it (`totals`), with the marks it was counted at: the newest change order of
-/// the rows it counts (its table's newest `changed`, or its scope's stamp) and the newest tombstone's (`ns_gone`). On every change
-/// those rows can have, one of the two moves to a number it never held before (a new or changed row takes the newest order, a
-/// removal leaves a tombstone with it, a scope's stamp only grows), so equal marks mean the same rows and the count is answered
-/// again without reading them.
+/// One declared total as this process keeps it: the count and sum of every group, and each counted row's own part of them (a row's
+/// group and sum, under a 128-bit BLAKE3 of its scope and id), so a changed or removed row is taken out exactly as it was put in.
+/// The rows are read from the table once, when the total is first asked for; after that only the rows whose `changed` is past the
+/// newest this tally folded in (the table's `<table>_changed` index) and the tombstones past the newest it folded in
+/// (`ns_gone_changed`) are read, whatever the table holds. `marks` are what `total_marks` said when the tally was last made
+/// current: the newest change order of the rows it counts (its table's newest `changed`, or its scope's stamp) and the newest
+/// tombstone's. Equal marks mean no change, and the tally is answered as it is. Each change a row can have moves one of the two
+/// to a number it never held before (a new or changed row takes the newest order, a removal leaves a tombstone with it, a scope's
+/// stamp only grows), and a removal and a return of one row never both stand (a return takes its tombstone away).
 #[derive(Clone)]
-struct Counted {
+struct Tally {
     marks: (i64, i64),
-    rows: Vec<Total>,
+    rows_seen: i64,
+    gone_seen: i64,
+    parts: HashMap<u128, (usize, i64)>,
+    groups: Vec<Option<String>>,
+    sums: Vec<(i64, i64)>,
+}
+
+impl Tally {
+    /// A tally with no rows, to be folded from the first row on and from the tombstones after `gone_mark` (a row gone before the
+    /// marks were read is not in the table, so its tombstone adds nothing to read).
+    fn starting_after(gone_mark: i64) -> Self {
+        Self { marks: (-1, -1), rows_seen: 0, gone_seen: gone_mark, parts: HashMap::new(), groups: Vec::new(), sums: Vec::new() }
+    }
+
+    fn key(scope: &str, id: &str) -> u128 {
+        let hash = content_crypto::advanced::blake3::hash(format!("{scope}\0{id}").as_bytes());
+        let mut first = [0u8; 16];
+        first.copy_from_slice(&hash.as_bytes()[..16]);
+        u128::from_be_bytes(first)
+    }
+
+    /// The row `key` now counts as `part` (its group and sum), or counts no more (`None`): its earlier part, if it had one, is taken
+    /// out first.
+    fn set(&mut self, key: u128, part: Option<(Option<String>, i64)>) {
+        if let Some((group, sum)) = self.parts.remove(&key) {
+            self.sums[group].0 -= 1;
+            self.sums[group].1 -= sum;
+        }
+        let Some((group, sum)) = part else { return };
+        let at = match self.groups.iter().position(|held| *held == group) {
+            Some(at) => at,
+            None => {
+                self.groups.push(group);
+                self.sums.push((0, 0));
+                self.groups.len() - 1
+            }
+        };
+        self.sums[at].0 += 1;
+        self.sums[at].1 += sum;
+        self.parts.insert(key, (at, sum));
+    }
+
+    /// The tally as the declared total's rows: a group a row counts in, in group order; a total with no group is one row, whatever
+    /// it counts.
+    fn rows(&self, declared: &DeclaredTotal) -> Vec<Total> {
+        let mut rows: Vec<Total> = self
+            .groups
+            .iter()
+            .zip(&self.sums)
+            .filter(|(_, (count, _))| *count > 0)
+            .map(|(group, (count, sum))| Total { total: declared.total.clone(), group: group.clone(), count: *count, sum: *sum })
+            .collect();
+        rows.sort_by(|a, b| a.group.cmp(&b.group));
+        if declared.group.is_none() && rows.is_empty() {
+            rows.push(Total { total: declared.total.clone(), group: None, count: 0, sum: 0 });
+        }
+        rows
+    }
 }
 
 /// The connections of one store.
@@ -924,37 +987,87 @@ impl SqlStore {
         Ok((marks[0], marks[1..].to_vec()))
     }
 
-    /// One declared total counted from its rows: a table's rows of its kind grouped and summed by the database, or a scope's rows
-    /// of its kind read and summed here.
-    fn count_total(&self, link: &mut Link, declared: &DeclaredTotal) -> Result<Vec<Total>, Error> {
-        let mut totals = Vec::new();
-        match (&declared.table, &declared.scope) {
-            (Some(table), _) => {
-                let sum = declared.sum.as_deref().map_or("CAST(0 AS BIGINT)".to_owned(), |column| format!("CAST(COALESCE(SUM(\"{column}\"), 0) AS BIGINT)"));
-                let (select, group) = match declared.group.as_deref() {
-                    Some(group) => (format!("\"{group}\", COUNT(*), {sum}"), format!(" GROUP BY \"{group}\" ORDER BY \"{group}\"")),
-                    None => (format!("NULL, COUNT(*), {sum}"), String::new()),
-                };
-                let rows = link.query(&format!("SELECT {select} FROM {table} WHERE \"kind\" = ?{group}"), &[Cell::text(&declared.kind)])?;
-                for cells in rows {
-                    totals.push(Total { total: declared.total.clone(), group: cells[0].as_text(), count: cells[1].as_int().unwrap_or(0), sum: cells[2].as_int().unwrap_or(0) });
+    /// Makes `tally` current for one declared total: reads the rows changed after the newest it folded in, a page at a time in change
+    /// order (every row of a table, or of a scope, the first time), and the tombstones after the newest it folded in, and sets each
+    /// row's part (a row of another kind than the total counts, or a tombstone, takes its part out). No row is read twice.
+    fn fold_total(link: &mut Link, total: &DeclaredTotal, tally: &mut Tally) -> Result<(), Error> {
+        const PAGE: i64 = 5_000;
+        let counts = |kind: Option<String>, group: Option<String>, sum: i64| (kind.as_deref() == Some(total.kind.as_str())).then_some((group, sum));
+        loop {
+            let (rows, last) = match (&total.table, &total.scope) {
+                (Some(table), _) => {
+                    let group = total.group.as_deref().map_or("NULL".to_owned(), |column| format!("\"{column}\""));
+                    let sum = total.sum.as_deref().map_or("CAST(0 AS BIGINT)".to_owned(), |column| format!("COALESCE(\"{column}\", 0)"));
+                    let asked = link.query(
+                        &format!("SELECT scope, id, changed, \"kind\", {group}, {sum} FROM {table} WHERE changed > ? ORDER BY changed LIMIT ?"),
+                        &[Cell::int(tally.rows_seen), Cell::int(PAGE)],
+                    )?;
+                    let last = asked.last().and_then(|cells| cells[2].as_int());
+                    let parts = asked
+                        .iter()
+                        .map(|cells| {
+                            let (scope, id) = (cells[0].as_text().unwrap_or_default(), cells[1].as_text().unwrap_or_default());
+                            (Tally::key(&scope, &id), counts(cells[3].as_text(), cells[4].as_text(), cells[5].as_int().unwrap_or(0)))
+                        })
+                        .collect::<Vec<_>>();
+                    (parts, last)
                 }
-            }
-            (None, Some(scope)) => {
-                let rows = self.read_rows(link, scope, "", &[])?;
-                let (mut count, mut sum) = (0i64, 0i64);
-                for (record, _, _) in rows {
-                    if record.value.get("kind").and_then(Value::as_str) != Some(declared.kind.as_str()) {
-                        continue;
+                (None, Some(scope)) => {
+                    let asked = link.query(
+                        &format!("SELECT id, value, changed FROM {} WHERE scope = ? AND changed > ? ORDER BY changed LIMIT ?", declared().generic),
+                        &[Cell::text(scope), Cell::int(tally.rows_seen), Cell::int(PAGE)],
+                    )?;
+                    let last = asked.last().and_then(|cells| cells[2].as_int());
+                    let mut parts = Vec::with_capacity(asked.len());
+                    for cells in &asked {
+                        let value: Value = serde_json::from_str(&cells[1].as_text().ok_or(crate::cause!(Error::Unavailable))?).map_err(unavailable)?;
+                        let kind = value.get("kind").and_then(Value::as_str).map(str::to_owned);
+                        let sum = total.sum.as_deref().and_then(|field| value.get(field)).and_then(Value::as_i64).unwrap_or(0);
+                        parts.push((Tally::key(scope, &cells[0].as_text().unwrap_or_default()), counts(kind, None, sum)));
                     }
-                    count += 1;
-                    sum += declared.sum.as_deref().and_then(|field| record.value.get(field)).and_then(Value::as_i64).unwrap_or(0);
+                    (parts, last)
                 }
-                totals.push(Total { total: declared.total.clone(), group: None, count, sum });
+                (None, None) => return Err(crate::cause!(Error::Unavailable)),
+            };
+            let full = rows.len() as i64 == PAGE;
+            for (key, part) in rows {
+                tally.set(key, part);
             }
-            (None, None) => return Err(crate::cause!(Error::Unavailable)),
+            if let Some(last) = last {
+                tally.rows_seen = last;
+            }
+            if !full {
+                break;
+            }
         }
-        Ok(totals)
+        loop {
+            let mut params = vec![Cell::int(tally.gone_seen)];
+            let in_scope = match &total.scope {
+                Some(scope) => {
+                    params.push(Cell::text(scope));
+                    " AND scope = ?"
+                }
+                None => "",
+            };
+            params.push(Cell::int(PAGE));
+            let asked = link.query(&format!("SELECT scope, id, changed FROM ns_gone WHERE changed > ?{in_scope} ORDER BY changed LIMIT ?"), &params)?;
+            for cells in &asked {
+                let (scope, id) = (cells[0].as_text().unwrap_or_default(), cells[1].as_text().unwrap_or_default());
+                let ours = match &total.table {
+                    Some(table) => Self::table_of(&scope).is_some_and(|held| held.table == *table),
+                    None => true,
+                };
+                if ours {
+                    tally.set(Tally::key(&scope, &id), None);
+                }
+            }
+            if let Some(last) = asked.last().and_then(|cells| cells[2].as_int()) {
+                tally.gone_seen = last;
+            }
+            if (asked.len() as i64) < PAGE {
+                return Ok(());
+            }
+        }
     }
 
     fn table_of(scope: &str) -> Option<&'static DeclaredTable> {
@@ -1390,8 +1503,9 @@ impl Rows for SqlStore {
         Self::stamp_in(&mut *self.link()?, scope)
     }
 
-    /// Every declared total, each counted from its rows only when its marks moved since this process last counted it
-    /// (`total_marks`, one statement of index steps); otherwise the count it holds is the count the rows give.
+    /// Every declared total, each made current only when its marks moved since this process last made it so (`total_marks`, one
+    /// statement of index steps): the first time its rows are read once, after that only the rows and tombstones changed since
+    /// (`fold_total`), so a count is never stale and a store with few changes costs a few index steps, not every row.
     fn totals(&self) -> Result<Vec<Total>, Error> {
         let mut link = self.link()?;
         let (gone, marks) = Self::total_marks(&mut link)?;
@@ -1400,9 +1514,12 @@ impl Rows for SqlStore {
         for ((declared, mark), held) in declared().totals.iter().zip(marks).zip(counted.iter_mut()) {
             let marks = (mark, gone);
             if held.as_ref().is_none_or(|held| held.marks != marks) {
-                *held = Some(Counted { marks, rows: self.count_total(&mut link, declared)? });
+                let mut tally = held.take().unwrap_or_else(|| Tally::starting_after(gone));
+                Self::fold_total(&mut link, declared, &mut tally)?;
+                tally.marks = marks;
+                *held = Some(tally);
             }
-            totals.extend(held.as_ref().map(|held| held.rows.clone()).unwrap_or_default());
+            totals.extend(held.as_ref().map(|held| held.rows(declared)).unwrap_or_default());
         }
         Ok(totals)
     }
@@ -1848,7 +1965,7 @@ mod tests {
 
     /// A total no change moved is answered again without reading its rows (Dec 1 2026: every usage flush counted all 704k chunk
     /// rows, 115k file rows and 121k name rows of the person's database, about 260M rows read a day); a change from another
-    /// process, a removal and an upload's step each count it again.
+    /// process, a removal and an upload's step each fold in only that change, never the rows that did not move.
     #[test]
     fn a_total_is_counted_again_only_when_its_rows_changed() {
         let folder = tempfile::tempdir().unwrap();
@@ -1864,12 +1981,115 @@ mod tests {
         Link::sqlite(&path).unwrap().execute("UPDATE ns_chunk SET byte_length = 999", &[]).unwrap();
         assert_eq!(total(&asked, "namespace-chunk/all"), [(1, 40)]);
         put(&other, "@namespace/chunks", "c2", 0, "c", chunk(2, "b2")).unwrap();
-        assert_eq!(total(&asked, "namespace-chunk/all"), [(2, 1001)], "a new row from another process counts the rows again");
+        assert_eq!(total(&asked, "namespace-chunk/all"), [(2, 42)], "a new row from another process is folded in; the row changed behind the store's back is not read again");
         remove(&other, "@namespace/chunks", "c2", 1, "d").unwrap();
-        assert_eq!(total(&asked, "namespace-chunk/all"), [(1, 999)], "a removal (a tombstone) counts the rows again");
+        assert_eq!(total(&asked, "namespace-chunk/all"), [(1, 40)], "a removal (a tombstone) takes the row's own part out");
         assert_eq!(total(&asked, "namespace-upload/all"), [(1, 7)]);
         put(&other, "@namespace/uploads", "up:1", 1, "e", json!({"kind": "namespace-upload", "byte_length": 9})).unwrap();
         assert_eq!(total(&asked, "namespace-upload/all"), [(1, 9)], "a changed row of a counted scope moves its stamp");
+    }
+
+    /// The store a test runs on, and a way to open it again as a restarted process would (a new store on the same rows, holding no
+    /// tally): Postgres schema of its own, or a SQLite file kept as long as the returned folder.
+    fn reopenable() -> (Box<dyn Fn() -> SqlStore>, Option<tempfile::TempDir>) {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        if let Ok(connection) = std::env::var("NAMESPACE_POSTGRES_TEST_CONNECTION") {
+            let schema = format!("r{}_{}", std::process::id(), NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+            Link::postgres(&connection).unwrap().batch(&format!("CREATE SCHEMA {schema}")).unwrap();
+            let joiner = if connection.contains('?') { '&' } else { '?' };
+            let address = format!("{connection}{joiner}options=-c%20search_path%3D{schema}");
+            return (Box::new(move || SqlStore::postgres(&address).unwrap()), None);
+        }
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("names.sqlite");
+        (Box::new(move || SqlStore::open(Link::sqlite(&path).unwrap()).unwrap()), Some(folder))
+    }
+
+    /// Every declared total counted again from all its rows, the way the totals were counted before they were kept: the oracle the
+    /// kept totals are held to.
+    fn recounted(store: &SqlStore) -> Vec<(String, Option<String>, i64, i64)> {
+        let mut link = store.link().unwrap();
+        let mut all = Vec::new();
+        for total in &declared().totals {
+            let sum = total.sum.as_deref().map_or("CAST(0 AS BIGINT)".to_owned(), |column| format!("CAST(COALESCE(SUM(\"{column}\"), 0) AS BIGINT)"));
+            match (&total.table, &total.scope) {
+                (Some(table), _) => {
+                    let (select, group) = match total.group.as_deref() {
+                        Some(group) => (format!("\"{group}\", COUNT(*), {sum}"), format!(" GROUP BY \"{group}\" ORDER BY \"{group}\"")),
+                        None => (format!("NULL, COUNT(*), {sum}"), String::new()),
+                    };
+                    for cells in link.query(&format!("SELECT {select} FROM {table} WHERE \"kind\" = ?{group}"), &[Cell::text(&total.kind)]).unwrap() {
+                        all.push((total.total.clone(), cells[0].as_text(), cells[1].as_int().unwrap_or(0), cells[2].as_int().unwrap_or(0)));
+                    }
+                }
+                (None, Some(scope)) => {
+                    let (mut count, mut bytes) = (0i64, 0i64);
+                    for cells in link.query(&format!("SELECT value FROM {} WHERE scope = ?", declared().generic), &[Cell::text(scope)]).unwrap() {
+                        let value: Value = serde_json::from_str(&cells[0].as_text().unwrap()).unwrap();
+                        if value.get("kind").and_then(Value::as_str) == Some(total.kind.as_str()) {
+                            count += 1;
+                            bytes += total.sum.as_deref().and_then(|field| value.get(field)).and_then(Value::as_i64).unwrap_or(0);
+                        }
+                    }
+                    all.push((total.total.clone(), None, count, bytes));
+                }
+                (None, None) => unreachable!("tables.json declares each total a table or a scope"),
+            }
+        }
+        all
+    }
+
+    fn kept(store: &SqlStore) -> Vec<(String, Option<String>, i64, i64)> {
+        store.totals().unwrap().into_iter().map(|row| (row.total, row.group, row.count, row.sum)).collect()
+    }
+
+    /// The kept totals equal a full recount after adds, changes (a size, a group, a kind), removals, more rows than one page, a
+    /// restart and further changes from a store that did not restart (Dec 3 2026: counting every row of the three biggest tables
+    /// again whenever any row moved was the largest reader of the person's database).
+    #[test]
+    fn the_kept_totals_equal_a_full_recount_after_adds_changes_removals_and_a_restart() {
+        let (open, _folder) = reopenable();
+        let store = open();
+        let file = |origin: &str, bytes: i64| json!({"kind": "namespace-file", "origin": origin, "byte_length": bytes});
+        let name = |kind: &str, bytes: i64| json!({"kind": kind, "name": "n", "byte_length": bytes});
+        let same = |store: &SqlStore, what: &str| assert_eq!(kept(store), recounted(store), "{what}");
+
+        same(&store, "no rows");
+        put(&store, "@namespace/files", "1f:1", 0, "a", file("b2", 100)).unwrap();
+        put(&store, "@namespace/files", "1f:2", 0, "b", file("b2", 1)).unwrap();
+        put(&store, "@namespace/files", "1f:3", 0, "c", file("r2", 12)).unwrap();
+        put(&store, "@namespace/names/", "/a", 0, "d", name("namespace-name", 7)).unwrap();
+        put(&store, "@namespace/names/", "/b", 0, "e", name("namespace-name", 8)).unwrap();
+        put(&store, "@namespace/uploads", "up:1", 0, "f", json!({"kind": "namespace-upload", "byte_length": 50})).unwrap();
+        same(&store, "after adds");
+
+        let many: Vec<(String, String, Value)> = (0..5_300).map(|at| ("@namespace/chunks".to_owned(), format!("c{at:05}"), chunk(at % 7 + 1, "b2"))).collect();
+        store.add_new(&many, "bulk").unwrap();
+        same(&store, "after more rows than one page");
+        assert_eq!(kept(&store).iter().find(|row| row.0 == "namespace-chunk/all").map(|row| row.2), Some(5_300));
+
+        put(&store, "@namespace/files", "1f:1", 1, "g", file("r2", 999)).unwrap();
+        put(&store, "@namespace/names/", "/a", 1, "h", name("namespace-set-aside", 7)).unwrap();
+        put(&store, "@namespace/chunks", "c00001", 1, "i", chunk(1_000, "b2")).unwrap();
+        put(&store, "@namespace/uploads", "up:1", 1, "j", json!({"kind": "namespace-upload", "byte_length": 70})).unwrap();
+        same(&store, "after a size, a group and a kind changed");
+
+        remove(&store, "@namespace/files", "1f:2", 1, "k").unwrap();
+        remove(&store, "@namespace/names/", "/b", 1, "l").unwrap();
+        remove(&store, "@namespace/chunks", "c00002", 1, "m").unwrap();
+        remove(&store, "@namespace/uploads", "up:1", 2, "n").unwrap();
+        same(&store, "after removals");
+
+        let restarted = open();
+        same(&restarted, "after a restart");
+        put(&restarted, "@namespace/chunks", "zz", 0, "o", chunk(9, "b2")).unwrap();
+        remove(&restarted, "@namespace/chunks", "c00003", 1, "p").unwrap();
+        put(&restarted, "@namespace/uploads", "up:2", 0, "q", json!({"kind": "namespace-upload", "byte_length": 3})).unwrap();
+        same(&restarted, "after changes by the restarted store");
+        same(&store, "the first store, folding in what the restarted one changed");
+        put(&store, "@namespace/files", "1f:4", 0, "r", file("b2", 5)).unwrap();
+        same(&restarted, "the restarted store, folding in what the first one changed");
+        same(&store, "the first store, after its own add");
     }
 
     #[test]

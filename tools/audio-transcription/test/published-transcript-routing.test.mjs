@@ -149,11 +149,19 @@ test('private sources and input-selected programs are refused before the routing
 test('the shipped entry point has no native program preflight and grants only its declared fallback', () => {
   const rows = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url))).records.map(row => row.payload);
   const main = rows.find(row => row.id === 'tool:hear-a-link');
+  const router = rows.find(row => row.id === main.invoke_with);
   const native = rows.find(row => row.id === 'tool:hear-a-link-with-a-link-reader');
-  assert.equal(main.invoke.kind, 'container');
-  assert.equal(main.invoke.programs, undefined);
-  assert.deepEqual(main.invoke.records, { fd: 3, runs: [native.id] });
-  assert.equal(main.invoke.files.rights, undefined);
+  assert.ok(router, 'the public alias adopts an actual same-source execution owner');
+  assert.equal(main.invoke, undefined, 'the alias does not duplicate the execution owner');
+  assert.deepEqual(main.listed_input, { execution: 'portable' });
+  assert.equal(router.invoke_with, undefined, 'the engine refuses alias chains');
+  assert.equal(router.invoke.kind, 'container');
+  assert.equal(router.invoke.programs, undefined);
+  assert.deepEqual(router.invoke.records, { fd: 3, runs: [native.id] });
+  assert.equal(router.invoke.files.rights, undefined);
+  assert.equal(router.invoke.by_input.input, 'execution');
+  assert.deepEqual(router.invoke.by_input.variants.portable, {});
+  assert.deepEqual(router.invoke.by_input.variants['personal-model'], { kind: 'computer', capabilities: ['start-a-program'] });
   assert.ok(native.invoke.programs['yt-dlp']);
   assert.equal(native.invoke.public_read, true, 'public captions and audio keep the runtime public-address egress grant');
   assert.deepEqual(native.invoke.may_reach, []);

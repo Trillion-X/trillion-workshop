@@ -21,7 +21,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { building, startBuildIfMoved, waitForABuild, waitWhileBuilding } from './build-the-placed-program.mjs';
 import { AudioOnlyRefused, audioOnly, indexOf, keyframesOf, readsFor } from './audio-only.mjs';
-import { callerReadBudget, reserveCallerRead } from './caller-read-budget.mjs';
+import { callerReadBudget, noLimitBytes, proxyFolder, releaseOf, releaseOnStart, reserveCallerRead } from './caller-read-budget.mjs';
 
 // How often a direct reader tells its Files program, by caller, the bytes it read and handed on since it last told (`delivered`).
 const deliveredEveryMilliseconds = 5_000;
@@ -238,16 +238,24 @@ export async function followThePlace(environment = process.env) {
 export const directSettings = fileURLToPath(new URL('../on-a-computer/send-files-settings.json', import.meta.url));
 
 /**
- * Which road this computer reads Files on: `direct` when the program and this computer's vault reader are here, else `engine`.
- * `FILES_ROAD=engine` (or `direct`) chooses; `FILES_PROGRAM` names another program; `FILES_VAULT_READER` names the vault reader
- * (`<reader> read NAME` writes NAME's value on stdout, for a pipe only); `FILES_STATE` the run's own folder.
+ * Which road this computer reads Files on, from one declared setting: `FILES_VAULT_READER` names this computer's vault reader
+ * (`<reader> read NAME` writes NAME's value on stdout, for a pipe only), and with it and the Files program here the road is
+ * `direct`; `FILES_ROAD=engine` chooses the engine's road. Anything else is refused by name: an unset FILES_VAULT_READER, or
+ * one or a program (`FILES_PROGRAM`, else this place's build) that is not on this computer. `FILES_STATE` is the run's own
+ * folder.
+ * Why (Dec 3 2026, finding direct-road-default-when-the-reader-is-here-2026-12-03): a job that did not set the reader fell
+ * silently onto the engine's road and read 2 GB through it with the reader right here. One setting, no default, no silent road.
  */
 export function roadOf(environment = process.env) {
   const program = environment.FILES_PROGRAM || currentProgram;
   const reader = environment.FILES_VAULT_READER || '';
   const state = environment.FILES_STATE || join(environment.XDG_STATE_HOME || join(homedir(), '.local', 'state'), 'live-namespace', 'reads');
-  const here = Boolean(reader) && existsSync(program) && existsSync(reader);
-  const road = environment.FILES_ROAD === 'engine' ? 'engine' : environment.FILES_ROAD === 'direct' || here ? 'direct' : 'engine';
+  const settings = environment.FILES_SETTINGS || directSettings;
+  if (environment.FILES_ROAD === 'engine') return { road: 'engine', program, reader, state, settings };
+  if (!reader) throw new Error('FILES_VAULT_READER names no vault reader: set it to this computer\'s held-value reader for the direct road, or FILES_ROAD=engine for the engine\'s road');
+  if (!existsSync(reader)) throw new Error(`FILES_VAULT_READER names ${reader}, which is not on this computer; set FILES_ROAD=engine for the engine's road`);
+  if (!existsSync(program) && environment.FILES_ROAD !== 'direct') throw new Error(`the Files program ${program} is not on this computer (FILES_PROGRAM, else this place's build); set FILES_ROAD=engine for the engine's road`);
+  const road = 'direct';
   return { road, program, reader, state, settings: environment.FILES_SETTINGS || directSettings };
 }
 
@@ -564,9 +572,7 @@ function requestedRange(header, size) {
 // Smaller copies of a recording's picture for readers that need less than the original (proxies.json; make-proxies.mjs makes
 // them): what each reader needs and which copies there are is DATA.
 export const proxies = JSON.parse(readFileSync(new URL('./proxies.json', import.meta.url), 'utf8'));
-/** The folder where the recordings asked for a copy they do not have yet are noted (wanted.jsonl) and the copies are made. */
-export const proxyFolder = (environment = process.env) =>
-  environment.FILES_PROXY_STATE || join(homedir(), '.local', 'state', 'live-namespace', 'proxies');
+export { proxyFolder };
 
 /** Copy bytes committed to the caller's release, including any in-flight copy reservation. */
 export const drainSpentBy = (folder, who) => callerReadBudget(folder, who).copies;
@@ -597,7 +603,7 @@ function startBackfill(folder) {
   drain.unref();
 }
 
-export function streamServer({ identities, read, waitSeconds = retrySeconds, caller, read_cap_bytes: capOfNamed, read_caps = {}, hold,
+export function streamServer({ identities, read, waitSeconds = retrySeconds, caller, read_cap_bytes: capOfNamed, read_caps = {}, release, hold,
   proxy_folder: proxiesAt = proxyFolder(), backfill = startBackfill, range_log: rangeLog = process.env.FILES_STREAM_LOG || null,
   proxy_look_again_ms: lookAgainMs = proxyLookAgainMs }) {
   // Bytes by who asked: `served` handed to a caller, `read` fetched from Files for it (on the direct road, the byte store's own
@@ -637,25 +643,43 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
   }
   const caps = new Map(), spent = new Set();
   const capOf = who => caps.get(who);
+  // A label is read only when a lead has released it (caller-read-budget.mjs `releaseCaller`): its release states the cap, and what
+  // a caller states (`?read_cap_bytes=`, `read_caps`, `read_cap_bytes`) only lowers it. A label with no release has no entry in `caps`.
   function stateCap(who, bytes) {
-    const cap = Number(bytes);
-    if (!Number.isSafeInteger(cap) || cap < 0) return;
+    const release = releaseOf(proxiesAt, who);
+    if (!release) return;
+    const stated = Number(bytes);
+    const cap = Number.isSafeInteger(stated) && stated >= 0 ? Math.min(stated, release.cap_bytes) : release.cap_bytes;
     const current = caps.get(who);
     if (current !== undefined && current <= cap) return;
     reserveCallerRead(proxiesAt, who, 0, { cap });
     caps.set(who, callerReadBudget(proxiesAt, who).cap);
   }
+  const isReleased = who => {
+    if (!caps.has(who)) stateCap(who);
+    return caps.has(who);
+  };
+  // A program that starts its own labels releases them here, as the lead of its own work: `release` is {lane, lead, cap_bytes?,
+  // labels?} (labels: the stream's own caller and `read_caps`, unless it names them). A lane or tool that did not start the
+  // stream cannot: its label is released by a lead (`releaseCaller`).
+  if (release) {
+    for (const label of release.labels ?? [named, ...Object.keys(read_caps)]) {
+      releaseOnStart(proxiesAt, { label: String(label).slice(0, 80), cap_bytes: release.cap_bytes ?? noLimitBytes, lane: release.lane, lead: release.lead });
+    }
+  }
   stateCap(named, capOfNamed ?? process.env.FILES_READ_CAP_BYTES);
   for (const [who, bytes] of Object.entries(read_caps)) stateCap(String(who).slice(0, 80), bytes);
+  const notReleased = who => Object.assign(new Error('caller_not_released: no lead has released the caller ' + who),
+    { code: 'caller_not_released', permanent: true });
   const capReached = who => Object.assign(new Error('read_cap_reached: the caller ' + who + ' has read ' +
     (meter.get(who)?.read_bytes ?? 0) + ' of its ' + capOf(who) + ' bytes'), { code: 'read_cap_reached', permanent: true });
   // Commit every requested byte before opening the range. A failed attempt can have read bytes that never reached this
   // socket, so the reservation is kept, and a retry commits its own bytes. A speculative refusal leaves the caller open.
   function spend(who, length, { ahead = false } = {}) {
+    if (!isReleased(who)) throw notReleased(who);
     const recorded = callerReadBudget(proxiesAt, who).cap;
     if (recorded !== null) stateCap(who, recorded);
     const cap = capOf(who);
-    if (cap === undefined) return true;
     if (!spent.has(who) && reserveCallerRead(proxiesAt, who, length, { cap })) return true;
     if (ahead) return false;
     spent.add(who);
@@ -713,7 +737,7 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
           mkdirSync(proxiesAt, { recursive: true });
           if (worthACopy(record.identity, kind.name, who, reader)) {
             appendFileSync(join(proxiesAt, 'wanted.jsonl'), JSON.stringify({ identity: record.identity, kind: kind.name, caller: who, reader: reader ?? null,
-              ...(capOf(who) === undefined ? {} : { read_cap_bytes: capOf(who) }), at: new Date().toISOString() }) + '\n');
+              read_cap_bytes: capOf(who), at: new Date().toISOString() }) + '\n');
             backfill(proxiesAt);
           }
           return null;
@@ -1066,12 +1090,18 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
     const [asked, query = ''] = (request.url ?? '').split('?', 2);
     const words = new URLSearchParams(query);
     const who = (words.get('caller') || named).slice(0, 80);
+    const reported = asked.startsWith(route + 'status/');
+    // A label no lead has released is refused before any byte is read.
+    if (!reported && !isReleased(who)) {
+      response.writeHead(403, { 'content-type': 'application/json', 'x-files-refusal': 'caller_not_released' }).end(JSON.stringify({
+        code: 'caller_not_released', caller: who }));
+      return;
+    }
     if (words.has('read_cap_bytes')) stateCap(who, words.get('read_cap_bytes'));
     if (words.get('hold') === '1') holding.add(who);
     // `<identity>/audio`: the recording's sound alone, as an MP4 of its sound track (audio-only.mjs).
     const sound = asked.endsWith('/audio');
     const path = sound ? asked.slice(0, -'/audio'.length) : asked;
-    const reported = path.startsWith(route + 'status/');
     const id = path.slice(route.length + (reported ? 'status/'.length : 0));
     let record = path.startsWith(route) && records.get(id);
     if (!record && path.startsWith(route) && !reported && !identityPattern.test(id) &&

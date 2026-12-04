@@ -110,6 +110,36 @@ class KeepingSettings(WithSettings):
             self.assertEqual(handle.read(), before)
 
 
+class TheOneReaderSetting(WithSettings):
+    """sql_reader.py reads the local reader only from this computer's run-sql settings: never the environment."""
+
+    def setUp(self):
+        super().setUp()
+        import sql_reader
+        self.sql_reader = sql_reader
+        self.real_path = sql_reader.settings_path()
+        patched = mock.patch.object(sql_reader, "settings_path", return_value=self.settings_path)
+        patched.start()
+        self.addCleanup(patched.stop)
+
+    def test_the_settings_local_reader_is_the_reader_and_the_environment_is_not_read(self):
+        sql_here.keep_settings({"local_reader": ["/usr/bin/python3", "-I", "/x/sql_here.py", "--lines"]})
+        with mock.patch.dict(os.environ, {"SQL_READER_COMMAND": '["/bin/sh"]'}):
+            self.assertEqual(self.sql_reader.sql_reader(), ["/usr/bin/python3", "-I", "/x/sql_here.py", "--lines"])
+        self.assertTrue(self.sql_reader.reader_lines())
+
+    def test_no_settings_file_keeps_the_engine_road_and_a_file_naming_none_is_refused_by_name(self):
+        with self.assertRaisesRegex(ValueError, "name no local_reader"):
+            self.sql_reader.sql_reader()
+        os.remove(self.settings_path)
+        self.assertIsNone(self.sql_reader.sql_reader())
+
+    def test_the_path_is_the_one_read_data_names(self):
+        with open(os.path.join(DO_WORK, "..", "read-data", "sql-here.json"), encoding="utf-8") as handle:
+            named = json.load(handle)["settings_file"]
+        self.assertEqual(self.real_path, os.path.expanduser(named), "sql_reader.py reads the file read-data names")
+
+
 class DriverForm(unittest.TestCase):
     def test_numbers_become_placeholders_in_order(self):
         self.assertEqual(sql_here._driver_form("select $2, $1, $2"), ("select %s, %s, %s", [1, 0, 1]))

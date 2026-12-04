@@ -322,6 +322,25 @@ class TestReading(unittest.TestCase):
         self.assertEqual(found['subject'], [400.0, 200.0, 800.0, 1000.0])
 
 
+class TestDevice(unittest.TestCase):
+    def test_the_requests_device_wins(self):
+        self.assertEqual(ftm.device_of({'device': 'cpu'}), 'cpu')
+
+    def test_else_metal_when_torch_has_it_else_the_cpu(self):
+        import types
+        saved = sys.modules.get('torch')
+        for has, want in ((True, 'mps'), (False, 'cpu')):
+            sys.modules['torch'] = types.SimpleNamespace(backends=types.SimpleNamespace(
+                mps=types.SimpleNamespace(is_available=lambda has=has: has)))
+            self.assertEqual(ftm.device_of({}), want)
+        sys.modules['torch'] = types.SimpleNamespace()
+        self.assertEqual(ftm.device_of({}), 'cpu')
+        if saved is None:
+            del sys.modules['torch']
+        else:
+            sys.modules['torch'] = saved
+
+
 if __name__ == '__main__':
     unittest.main()
 

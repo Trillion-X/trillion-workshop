@@ -125,8 +125,6 @@ export function refreshRecoveryArchive(currentArchiveBytes, currentPageRecordsBy
         ? { image_url: sourceArticle.image_url } : {}),
       ...(typeof sourceArticle.meta_description === 'string'
         ? { discovery_description: sourceArticle.meta_description } : {}),
-      ...(typeof sourceArticle.eyebrow === 'string'
-        ? { discovery_eyebrow: sourceArticle.eyebrow } : {}),
     };
   });
   const currentNonArticles = source.records.filter((record) => record?.kind === 'public-sales-page'

@@ -102,7 +102,6 @@ export function decodeDestinationDescriptor(raw) {
     subjectRef: text(raw.subject_ref) ?? text(raw.subjectRef),
     projectionRef: text(raw.projection_ref) ?? text(raw.projectionRef),
     progressionRef: text(raw.progression_ref) ?? text(raw.progressionRef),
-    kicker: text(raw.kicker),
     statement,
     subtitle: text(raw.subtitle),
     sections,

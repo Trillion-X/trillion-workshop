@@ -35,6 +35,7 @@
 
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -113,7 +114,9 @@ async function road(model, input) {
 // nothing the call carries names a program, a tree, a port or a held key: the local doors' ports come from the computer's sealed
 // declaration (an app's Contents/Resources/computer-reader.json under /Applications, or the file COMPUTER_READER names), the held keys' names
 // and descriptors from the road tool's own row, and each key's value from the computer's vault reader, the one program the setting
-// VAULT_READER names, by name, written to that descriptor only. With no VAULT_READER the call is refused by that name; nothing is searched for.
+// the computer's settings name (`held_value_reader` in the settings file of tools/run-sql-in-my-database, the one declared place: a JSON list, the
+// program and its leading words), by name, written to that descriptor only. With no held_value_reader there the call is refused by that name;
+// no environment variable (HOME included) is read and nothing is searched for.
 const tree = fileURLToPath(new URL('../../', import.meta.url));
 function computerPorts(environment = process.env) {
   const files = environment.COMPUTER_READER ? [environment.COMPUTER_READER]
@@ -133,14 +136,20 @@ function heldKeys() {
     return (row?.payload?.invoke?.key ?? []).map(key => ({ name: key.secret_name, fd: key.fd }));
   } catch { return []; }
 }
-function vaultReader(environment = process.env) {
-  const named = environment.VAULT_READER;
-  if (!named || !existsSync(named)) throw new Error(named ? `VAULT_READER names ${named}, which is not on this computer: name the vault reader.` : 'VAULT_READER is not set: name the vault reader (the program that answers `read NAME` with a held value) to reach a route that needs a held key.');
-  return named;
+const SETTINGS_FILE = '.config/run-sql-in-my-database/settings.json';
+// The OS account's own home (its passwd entry), never $HOME: a step's run folder may set HOME to anything.
+export function vaultReader(home = userInfo().homedir) {
+  const file = join(home, SETTINGS_FILE);
+  let words;
+  try { words = JSON.parse(readFileSync(file, 'utf8')).held_value_reader; } catch { words = undefined; }
+  if (!Array.isArray(words) || !words.length || !words.every(word => typeof word === 'string' && word)) {
+    throw new Error(`held_value_reader is not set in ${file}: name the vault reader (a JSON list: the program and its leading words; it answers \`read NAME\` with a held value) to reach a route that needs a held key.`);
+  }
+  return words;
 }
 function heldValue(name) {
-  const reader = vaultReader();
-  const value = execFileSync(reader, ['read', name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const [program, ...head] = vaultReader();
+  const value = execFileSync(program, [...head, 'read', name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   if (!value) throw new Error(`The held key ${name} could not be read (the vault gave no value).`);
   return value;
 }

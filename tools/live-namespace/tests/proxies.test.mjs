@@ -11,6 +11,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { kindFor, needOf, proxies, streamServer } from '../do-work/files-stream.mjs';
 import { drain, groupFrames, makeProxy, wantedOf } from '../do-work/make-proxies.mjs';
+import { noLimitBytes } from '../do-work/caller-read-budget.mjs';
+import { released } from './released-callers.mjs';
 
 const ffmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
 const words = query => new URLSearchParams(query);
@@ -51,6 +53,7 @@ test('a kept copy is served under the original address to a reader it meets; fac
   const now = { height: kind.height, group_seconds: kind.group_seconds, crf: kind.crf, preset: kind.preset };
   const results = new Map([[o + ' proxy-540p', { identity: c, ...now }]]);
   const folder = mkdtempSync(join(tmpdir(), 'proxies-'));
+  released(['unnamed', 'nxn'], { folder });
   const asked = [];
   const { server, route } = streamServer({ identities: [o, x], read: files(new Map([[o, original], [c, copy], [x, other]]), results),
     waitSeconds: 5, proxy_folder: folder, backfill: at => asked.push(at) });
@@ -70,7 +73,7 @@ test('a kept copy is served under the original address to a reader it meets; fac
     const miss = await fetch(base + x + '?for=framing&caller=nxn');
     assert.equal(miss.headers.get('x-files-served'), 'original');
     assert.equal((await miss.arrayBuffer()).byteLength, other.length);
-    assert.deepEqual(wantedOf(folder), [{ identity: x, kind: '540p', caller: 'nxn' }]);
+    assert.deepEqual(wantedOf(folder), [{ identity: x, kind: '540p', caller: 'nxn', read_cap_bytes: noLimitBytes }]);
     assert.deepEqual(asked, [folder]);
     // A copy made with other settings than its kind's now is not served: the original, and the copy noted to be made again.
     results.set(x + ' proxy-540p', { identity: c, ...now, group_seconds: 0.2 });
@@ -97,8 +100,10 @@ test('a recording with no copy is looked up again: a copy kept while the stream 
   const [o, c] = [original, copy].map(identityOf);
   const results = new Map();
   const kind = proxies.kinds[0];
+  const again = mkdtempSync(join(tmpdir(), 'proxies-again-'));
+  released(['unnamed'], { folder: again });
   const { server, route } = streamServer({ identities: [o], read: files(new Map([[o, original], [c, copy]]), results), waitSeconds: 5,
-    proxy_folder: mkdtempSync(join(tmpdir(), 'proxies-again-')), backfill: () => {}, proxy_look_again_ms: 200 });
+    proxy_folder: again, backfill: () => {}, proxy_look_again_ms: 200 });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const address = 'http://127.0.0.1:' + server.address().port + route + o + '?for=ties';
   try {
@@ -183,3 +188,17 @@ test('a copy keeps the original frame rate, a key frame every group_seconds of i
       keepFile: async path => { const bytes = readFileSync(path); return { identity: identityOf(bytes), name: '/2026-12-01/IMG_0001.540p.mp4', bytes: bytes.length }; } });
     assert.ok(again.read_bytes >= source.length && results.get(identity + ' proxy-540p').group_seconds === proxies.kinds[0].group_seconds);
   });
+
+test('the backfill holds a copy asked for under a label no lead released, and makes it once the label is released', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'proxies-unreleased-'));
+  const a = '1f:' + 'a'.repeat(64);
+  appendFileSync(join(folder, 'wanted.jsonl'), JSON.stringify({ identity: a, kind: '540p', caller: 'invented', read_cap_bytes: 1000, at: new Date().toISOString() }) + '\n');
+  const read = { call: async () => ({ byte_length: 40 }) };
+  const made = [];
+  const make = async ({ identity }) => { made.push(identity); return { value: {}, read_bytes: 40 }; };
+  await drain({ folder, read, budget: 1000, today: () => '2026-12-02', make });
+  assert.deepEqual(made, []);
+  released(['invented'], { folder, cap_bytes: 1000 });
+  await drain({ folder, read, budget: 1000, today: () => '2026-12-02', make });
+  assert.deepEqual(made, [a]);
+});

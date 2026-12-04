@@ -10,6 +10,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { streamServer } from '../do-work/files-stream.mjs';
 import { indexOf, keyframesOf } from '../do-work/audio-only.mjs';
+import { released } from './released-callers.mjs';
+released(['unnamed']);
 
 const ffmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
 const folder = ffmpeg ? mkdtempSync(join(tmpdir(), 'keyframe-reads-')) : null;

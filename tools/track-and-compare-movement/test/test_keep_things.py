@@ -40,6 +40,7 @@ class KeepThings(unittest.TestCase):
         thing = got["things"][0]
         self.assertEqual((thing["owner"], thing["kind"], thing["state"]), ("school", "comparison_clip", "working"))
         self.assertEqual(thing["id"], "thing:school:comparison_clip:" + "e" * 16)
+        self.assertEqual(thing["identity"], "1f:" + "e" * 64)   # workflow:keep-many-things refuses a named item without it
         self.assertEqual(thing["name"], "/Library/ada-vs-bo.9x16.mp4")
         facts = thing["facts"]
         self.assertEqual(facts["group"], "ada-lane-vs-bo-reyes-forehand-back")

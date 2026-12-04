@@ -55,3 +55,18 @@ class Scale(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Placed(unittest.TestCase):
+    def test_each_clip_carries_its_place_on_the_spine_from_the_frames_before_it(self):
+        edit = {'encode': {'fps': '30/1'}, 'spine': {'segments': [
+            {'id': '00', 'source': URL, 'frames': 60, 'reframe': {'fill_mode': 'blur'}},
+            {'id': '00b', 'kind': 'card', 'frames': 15},
+            {'id': '01', 'source': URL, 'frames': 45}]}}
+        g = G.geometry(edit, FRAME, probe=lambda s: {'width': 1920, 'height': 1080, 'mbps': 50.0})
+        self.assertEqual([(c['id'], c['at'], c['secs']) for c in g['clips']], [('00', 0.0, 2.0), ('01', 2.5, 1.5)])
+
+    def test_a_segment_without_frames_leaves_the_rest_unplaced(self):
+        edit = {'encode': {'fps': 30}, 'spine': {'segments': [{'id': '00', 'source': URL}, {'id': '01', 'source': URL, 'frames': 30}]}}
+        g = G.geometry(edit, FRAME, probe=lambda s: {'width': 1920, 'height': 1080, 'mbps': 50.0})
+        self.assertTrue(all('at' not in c for c in g['clips']), g['clips'])

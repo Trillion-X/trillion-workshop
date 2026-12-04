@@ -1265,9 +1265,8 @@ transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
 .page-card--preview:hover{transform:none;box-shadow:none;border-color:var(--page-line-strong)}
 .page-card--preview .page-image{width:100%;max-height:13rem;object-fit:cover;border-radius:0;background:var(--page-tint)}
 .page-card--preview .page-card-link{padding:0}
-.page-card--preview .page-card-heading{margin:1rem 1.1rem .35rem;font-family:var(--page-font);font-size:1.0625rem;font-weight:600;line-height:1.35;
-display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.page-card--preview .page-card-body{margin:0 1.1rem;font-size:.875rem;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.page-card--preview .page-card-heading{margin:1rem 1.1rem .35rem;font-family:var(--page-font);font-size:1.0625rem;font-weight:600;line-height:1.35}
+.page-card--preview .page-card-body{margin:0 1.1rem;font-size:.875rem;line-height:1.5}
 .page-card--preview .page-card-detail{margin:.5rem 1.1rem 0;padding-top:.5rem;font-size:.8125rem;color:var(--page-soft)}
 .page-card--preview .page-card-link>:last-child,.page-card--preview>:last-child{margin-bottom:1.1rem}
 @media(prefers-reduced-motion:reduce){.page-card,.page-chip{transition:none}.page-card:hover{transform:none}}

@@ -904,6 +904,10 @@ function buildClip(segment) {
   // chain is order-sensitive so the walk sits in the band; fully-computed fragments are zero-placeholder
   // template nodes (resolveTemplateEffect returns them unchanged). Byte-identical: append order preserved.
   const geomEffects = [];
+  // a clip fitted over a blur fill is graded inside the fit, on the picture and on its fill alike, and not again after: the fill is
+  // a darkened copy of the GRADED picture. Graded after the fit, a log recording's fill was darkened in its log code values and
+  // decoded to near black (Dec 3 2026, short ep1 v20: fill L* 3 around a picture at 57)
+  let gradedInFit = false;
   if (segment.crop) {
     const { w, h, x, y } = segment.crop;
     geomEffects.push({ template: `crop=${w}:${h}:${x}:${y}` });
@@ -955,10 +959,12 @@ function buildClip(segment) {
       const sigma = Number.isFinite(r.fill_blur) && r.fill_blur > 0 ? r.fill_blur : 20;
       // fill_dim (0..1, optional): the blurred copy darkened by this factor, as the split layout's blur fill does (fitOf: dim)
       const dimOf = (d) => (Number.isFinite(d) && d >= 0 && d < 1 ? `,colorchannelmixer=rr=${round3(d)}:gg=${round3(d)}:bb=${round3(d)}` : '');
+      const gradeHere = typeof segment.grade === 'string' && segment.grade.trim() && !segment.grade_lut_ref ? `,${segment.grade.trim()}` : '';
+      gradedInFit = Boolean(gradeHere);
       // split the source: one copy COVERS the canvas + heavy blur (the fill background), the other
       // CONTAINS (fits inside, sharp) and overlays centered. A single self-contained filtergraph;
       // the following comma-chained filters (VF_NORM etc.) continue from the overlay output.
-      geomEffects.push({ template: `split=2[bgsrc][fgsrc];[bgsrc]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},gblur=sigma=${round3(sigma)}${dimOf(r.fill_dim)}[bg];[fgsrc]scale=${W}:${H}:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2${OVERLAY_FMT}` });
+      geomEffects.push({ template: `split=2[bgsrc][fgsrc];[bgsrc]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H}${gradeHere},gblur=sigma=${round3(sigma)}${dimOf(r.fill_dim)}[bg];[fgsrc]scale=${W}:${H}:force_original_aspect_ratio=decrease${gradeHere}[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2${OVERLAY_FMT}` });
     } else if (fillMode && fillMode !== 'crop') {
       geomEffects.push({ template: `scale=${W}:${H}:force_original_aspect_ratio=decrease${SCALE_FLAGS},pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=${fillMode}` });
     } else {
@@ -1080,7 +1086,7 @@ function buildClip(segment) {
     const transfer = computeColorTransfer(channelStats(segment.source, { ss: segment.in }), channelStats(segment.colour_match.reference, { ss: segment.colour_match.at }));
     colorEffects.push({ template: colorMatchFilter(transfer) });
   }
-  if (typeof segment.grade === 'string' && segment.grade.trim()) {
+  if (typeof segment.grade === 'string' && segment.grade.trim() && !gradedInFit) {
     // An opaque look IS a `template` effect: it resolves through the registry ${var} seam. A `${LUT}`
     // placeholder + a `grade_lut_ref` stored-bytes address resolves to the shipped .cube at render time
     // (BRTK3002-clean); any other ${...} the look declares is left intact.

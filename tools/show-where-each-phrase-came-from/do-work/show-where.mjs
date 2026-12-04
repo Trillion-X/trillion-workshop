@@ -10,7 +10,7 @@
 //   credential_name  the held name of the database connection (a login that may read)
 //
 // Key Concepts: the door client is use-your-tools-from-a-shell's engineClient; opWhole answers a tool run whole, as make-a-login does.
-// Run as a program on a computer whose SQL_READER_COMMAND names its local SQL reader, the read goes to that reader
+// Run as a program on a computer whose run-sql settings name its local SQL reader (local_reader), the read goes to that reader
 // (run-sql-in-my-database/do-work/sql-reader.mjs) and no door is asked; without it the door runs the SQL tool (a remote caller).
 import { realpathSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';

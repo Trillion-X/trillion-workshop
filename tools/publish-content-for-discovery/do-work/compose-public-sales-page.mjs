@@ -135,7 +135,6 @@ export function composePublicSalesPageCandidate({ snapshot, composition, destina
     meta_description: excerpt,
     brand_label: composition.brand_label,
     ...(clean(composition.brand_logo) ? { brand_logo: clean(composition.brand_logo) } : {}),
-    eyebrow: composition.eyebrow,
     palette: composition.palette,
     layout: composition.layout,
     navigation: composition.navigation,

@@ -10,7 +10,7 @@ import { hearALink } from '../read-data/hear-a-link.mjs';
 import { hearLinkCaptions, hearLinkWithPersonalModel } from '../read-data/hear-here.mjs';
 
 const url = 'https://videos.example.com/a-talk';
-const input = () => ({ url, model_path: '/models/tiny.bin', computer: { 'start-a-program': {
+const input = () => ({ url, execution: 'personal-model', model_path: '/models/tiny.bin', computer: { 'start-a-program': {
   program_kind: 'record-and-hear', program: '/programs/ffmpeg', whisper: '/programs/whisper-cli', models: '/models',
 } } });
 const absent = { url, needs_hearing: true, reason: 'no_matching_captions' };
@@ -70,6 +70,15 @@ test('confirmed caption absence alone selects the personal-model variant of the 
     run: async () => { started++; return absent; },
   }, { readPublished: async () => null }), /outside the granted/);
   assert.equal(started, 1, 'no personal process was dispatched');
+});
+
+test('portable absence never escalates to a personal process on the computer that answered the caption request', async () => {
+  for (const execution of [undefined, 'portable']) {
+    let started = 0;
+    await assert.rejects(hearALink({ ...input(), execution }, { run: async () => { started++; return absent; } },
+      { readPublished: async () => null }), /execution: "personal-model"/);
+    assert.equal(started, 1, 'the caller must select computer admission before any personal process starts');
+  }
 });
 
 test('caption denials and throttles never become absence or dispatch a personal process', async () => {

@@ -196,3 +196,21 @@ test('HEVC Main 10 preserves a graded ramp through a dissolve and video overlay'
     '-vf', 'crop=2:2:4:4', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-');
   assert.ok(patch[0] > 180 && patch[1] < 60 && patch[2] < 60, 'the overlay actually contributes red pixels');
 });
+
+test('a graded clip over a blur fill: the fill is a darkened copy of the GRADED picture, not the grade of a darkened source', () => {
+  // a grade that sends everything under 0.3 to black (as an S-Log3 decode does to codes under its black): graded after the dim, a
+  // mid-grey source's fill went to black (short ep1 v20, Dec 3 2026: fill L* 3 around a picture at 57)
+  const folder = resolve(tempFolder('blur-graded-'));
+  mkdirSync(join(folder, 'w'), { recursive: true });
+  const src = join(folder, 'grey.mp4');
+  execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x808080:size=320x180:rate=30:duration=1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', src]);
+  const edl = { encode: { width: 180, height: 320, fps: '30' }, spine: { segments: [{ id: 'a', kind: 'clip', source: src, in: 0, out: 0.5, frames: 15,
+    reframe: { fill_mode: 'blur', fill_blur: 20, fill_dim: 0.45 }, grade: 'format=gbrp16le,curves=all=0/0 0.3/0 1/1' }] } };
+  const out = join(folder, 'out.mp4');
+  const ok = spawnSync('node', [RENDER, '--edl', JSON.stringify(edl), '--output', out, '--workdir', join(folder, 'w')], { encoding: 'utf8' });
+  assert.equal(ok.status, 0, ok.stderr.slice(-800));
+  const mean = (crop) => { const px = execFileSync('ffmpeg', ['-v', 'error', '-i', out, '-frames:v', '1', '-vf', `${crop},format=gray`, '-f', 'rawvideo', '-']); return px.reduce((a, b) => a + b, 0) / px.length; };
+  const picture = mean('crop=180:60:0:130'), fill = mean('crop=180:60:0:0');
+  assert.ok(picture > 25, `the picture is graded (${picture})`);
+  assert.ok(fill > picture * 0.3 && fill < picture * 0.7, `the fill is the graded picture darkened by 0.45 (fill ${fill}, picture ${picture})`);
+});

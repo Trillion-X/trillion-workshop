@@ -115,7 +115,10 @@ const COPY_KEPT = `<!doctype html><html><head><title>Copy kept</title><style>
   <li><a class="card" href="/item/b"><img src="${PICTURE}" alt=""><span class="title">Serve course</span><span>A harder serve that lands more often.</span></a></li></ul>
   <p><a href="/pay">Pay $1,999 once and keep every course for life.</a></p>
   <div class="prices"><div class="price">Forehand $249</div><div class="price">Serve $249</div><div class="price">Backhand $249</div><div class="price">All $299</div></div>
+  <div><h3><span>Your plan</span> <span>Forehand course</span></h3></div><h2>Every lesson stays yours</h2>
 </main></body></html>`;
+// The words inside a heading (its spans) are heading words: a rule that leaves headings out leaves them out too, so the
+// "Your plan" beside "Forehand course" in one h3 of the kept page, right above an h2, is not a label line.
 const LINES = { kind: 'text-lines', scopes: ['main'], skip_inside: [], headings: 'h1, h2, h3', heading_scale: 1.2, include_headings: false, most_words: 30, joining_words: ['or', 'and', 'but'], most: 200 };
 const COPY_RULES = [
   { id: 'label', reads: { ...LINES, skip_tags: ['li', 'a', 'button'] }, state: '{text} {next_to_heading}', says: '{text} is a label line',

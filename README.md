@@ -31,7 +31,7 @@ Each tool is one folder: its code, the rows that tell Trillion what it does and 
 ## The tools
 
 <!-- tool-catalogue:start -->
-Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1779 tools in 415 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
+Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1780 tools in 415 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
 
 | Folder | Tools |
 |---|---|
@@ -45,7 +45,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `ask-a-small-model-for-a-verdict` | `tool:answer-a-checks-questions-with-a-model-on-this-computer`, `tool:answer-questions-about-a-state`, `tool:ask-a-small-model-for-a-verdict`, `tool:calibrate-a-checks-questions-on-lines-i-ruled-on`, `tool:find-where-the-line-should-go`, `tool:fit-pass-and-fail-lines`, `tool:get-the-judges-ready`, `tool:recognise-a-repeat`, `tool:route-to-the-owner-that-answers`, `tool:see-which-models-can-judge`, `tool:tell-it-when-it-was-wrong` |
 | `ask-questions-sort-answers-follow-up` | `tool:answer-a-form-question`, `tool:check-form-answers`, `tool:keep-a-form-sitting`, `tool:make-quiz-questions`, `tool:read-a-form-page`, `tool:read-a-form-sittings-result`, `tool:read-answer-progress`, `tool:read-form-results`, `tool:read-latest-answers-as-lines`, `tool:read-where-a-form-sitting-is`, `tool:save-a-form`, `tool:score-answers-and-pick-segment`, `tool:start-a-form-sitting`, `tool:submit-form-answers` |
 | `assemble-a-plan-into-a-cut` | `tool:apply-new-titles-to-my-plans`, `tool:assemble-a-plan-into-a-cut`, `tool:regroup-a-plans-segments`, `tool:string-my-cuts-into-one-reel`, `tool:trim-the-tics-that-end-my-lines`, `tool:voice-the-lines-of-my-plans` |
-| `audio-transcription` | `tool:hear-a-link`, `tool:hear-a-link-with-a-link-reader`, `tool:hear-a-recording`, `tool:keep-transcript`, `tool:move-word-starts-to-where-the-voice-starts`, `tool:read-transcript-files-and-captions-into-timed-words`, `tool:time-words-in-a-recording`, `tool:transcribe-an-owners-recordings`, `tool:transcribe-audio-and-repair-whisper-loops`, `tool:transcribe-file` |
+| `audio-transcription` | `tool:hear-a-link`, `tool:hear-a-link-by-source`, `tool:hear-a-link-with-a-link-reader`, `tool:hear-a-recording`, `tool:keep-transcript`, `tool:move-word-starts-to-where-the-voice-starts`, `tool:read-transcript-files-and-captions-into-timed-words`, `tool:time-words-in-a-recording`, `tool:transcribe-an-owners-recordings`, `tool:transcribe-audio-and-repair-whisper-loops`, `tool:transcribe-file` |
 | `benchmark-small-local-models` | `tool:check-takes-are-complete-with-a-small-local-model`, `tool:fill-a-scripts-blanks-with-small-local-models`, `tool:label-video-frames-with-small-local-models`, `tool:rank-candidate-clips-for-a-slot-with-small-local-models`, `tool:rank-my-titles-with-a-small-local-model`, `tool:sample-shots-and-frames-from-my-format-library`, `tool:score-small-model-labels-against-my-labels`, `tool:time-a-small-local-decider` |
 | `better-auth` | `tool:run-better-auth-sign-in` |
 | `better-auth-official` | `tool:run-official-better-auth` |

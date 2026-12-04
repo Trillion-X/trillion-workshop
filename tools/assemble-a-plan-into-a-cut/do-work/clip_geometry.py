@@ -12,6 +12,7 @@ segment of the edit.json:
   scale       the output box's width over the crop's, and the taller of the two ratios when a plain scale stretches the picture
   zoom        the segment's ken_burns zoom (the larger of zoom_from and zoom_to), else 1
   effective_scale  scale x zoom: how many output pixels one source pixel is spread over (above 1 the picture is enlarged: soft)
+  at, secs    where the clip sits on the spine, in seconds, from the frames of every spine segment before it (when every one gives frames)
 The geometry follows the renderer's own order (media-composition video-compose.mjs): crop, crop_rect, reframe (a colour or blur fill_mode
 contains; any other, or none, covers the frame at the given aspect), then the frame's scale; ken_burns zooms into the result.
 
@@ -92,8 +93,35 @@ def geometry(edit, frame, probe=picture_facts, rebase=None):
     sources = sorted({address(s) for s in segments})
     with ThreadPoolExecutor(max_workers=8) as pool:
         facts = dict(zip(sources, pool.map(probe, sources)))
-    return {'frame': {'width': frame['width'], 'height': frame['height']},
-            'clips': [row(s, facts[address(s)], frame) for s in segments]}
+    # each clip's place on the spine (at, secs: seconds), from the frames the edit gives every spine segment in order, so a check
+    # reading the cut at a time knows which picture box it is looking at (Dec 3 2026: the piece measure read a dimmed blur fill
+    # as picture, median L* 29 against the picture's 57)
+    fps = fps_of(edit)
+    placed, at = {}, 0.0
+    for s in edit['spine']['segments']:
+        secs = float(s['frames']) / fps if fps and isinstance(s.get('frames'), (int, float)) else None
+        placed[id(s)] = (round(at, 4), round(secs, 4)) if secs is not None else (None, None)
+        at = at + secs if secs is not None else float('nan')
+    rows = []
+    for s in segments:
+        r = row(s, facts[address(s)], frame)
+        start, secs = placed[id(s)]
+        if start is not None and start == start:
+            r['at'], r['secs'] = start, secs
+        rows.append(r)
+    return {'frame': {'width': frame['width'], 'height': frame['height']}, 'clips': rows}
+
+
+def fps_of(edit):
+    """the edit's frame rate as a number ('30/1', '30000/1001' or 30), else None"""
+    v = (edit.get('encode') or {}).get('fps')
+    try:
+        if isinstance(v, str) and '/' in v:
+            a, b = v.split('/', 1)
+            return float(a) / float(b)
+        return float(v) if v else None
+    except (TypeError, ValueError, ZeroDivisionError):
+        return None
 
 
 def main(argv):

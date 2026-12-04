@@ -61,18 +61,20 @@ test('the row is a computer tool that names its own do-work and the door client,
   assert.equal(row.invoke.packages, undefined);
 });
 
-test('on a computer whose SQL_READER_COMMAND names a reader, the program reads through it and asks no door', async () => {
+test('on a computer whose run-sql settings name a local_reader, the program reads through it and asks no door', async () => {
   const { execFileSync } = await import('node:child_process');
-  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { mkdirSync, mkdtempSync, writeFileSync } = await import('node:fs');
   const { join } = await import('node:path');
   const { tmpdir } = await import('node:os');
   const folder = mkdtempSync(join(tmpdir(), 'show-where-reader-'));
   const reader = join(folder, 'reader.mjs');
   writeFileSync(reader, `let s='';process.stdin.on('data',c=>s+=c).on('end',()=>{const r=JSON.parse(s);` +
     `process.stdout.write(JSON.stringify({result:{columns:['piece_id'],rows:[{piece_id:r.params[0],seen:r.credential_name}],row_count:1}}))})`);
+  mkdirSync(join(folder, '.config', 'run-sql-in-my-database'), { recursive: true });
+  writeFileSync(join(folder, '.config', 'run-sql-in-my-database', 'settings.json'), JSON.stringify({ local_reader: [process.execPath, reader] }));
   const program = new URL('../do-work/show-where.mjs', import.meta.url).pathname;
   const out = execFileSync(process.execPath, [program],
-    { input: JSON.stringify(good), env: { PATH: process.env.PATH, SQL_READER_COMMAND: JSON.stringify([process.execPath, reader]) }, encoding: 'utf8' });
+    { input: JSON.stringify(good), env: { PATH: process.env.PATH, HOME: folder }, encoding: 'utf8' });
   const answer = JSON.parse(out);
   assert.equal(answer.piece_id, 'example-piece');
   assert.deepEqual(answer.rows, [{ piece_id: 'example-piece', seen: 'my-database-connection' }]);

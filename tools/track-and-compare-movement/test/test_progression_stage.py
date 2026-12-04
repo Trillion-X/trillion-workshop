@@ -325,6 +325,7 @@ class ProgressionStage(unittest.TestCase):
         self.assertRegex(kept[0][1], r"^/\d{4}-\d{2}-\d{2}/[^/]+\.mp4$")   # /{day}/{file name}, no folders
         thing = got["things"][0]
         self.assertEqual((thing["kind"], thing["owner"], thing["facts"]["run"]), ("progression_video", "owner-a", "run-1"))
+        self.assertEqual(thing["identity"], "1f:" + "c" * 64)        # keep-many-things refuses a named item without it
         self.assertEqual([s["date"] for s in thing["facts"]["swings"]], got["dates"])
         self.assertEqual(m.read(got["record"])["kept"]["identity"], "1f:" + "c" * 64)
 

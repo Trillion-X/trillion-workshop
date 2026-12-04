@@ -3,7 +3,7 @@
 
 Reads one JSON object on stdin:
   database       the owner's database
-  (setting)      this computer's SQL_READER_COMMAND names its local SQL reader (run-sql-in-my-database/do-work/sql_reader.py):
+  (setting)      this computer's run-sql settings name its local SQL reader (local_reader) (run-sql-in-my-database/do-work/sql_reader.py):
                  the SQL request on stdin, one object with result.rows (one statement), result.statements (transaction), or
                  error. It is never a request field: a request naming sql_reader is refused (a remote caller could run any command).
   engine         when no local reader is set, the argv that runs one engine operation, for example [<command>, <verb>]

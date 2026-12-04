@@ -3707,6 +3707,7 @@
    "package": "run-sql-in-my-database",
    "paths": [
     "read-data/role-recipes.json",
+    "read-data/sql-here.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
    ],
@@ -22606,7 +22607,7 @@
    "at": "/opt/node_modules/@noble/hashes"
   }
  ],
- "tool:hear-a-link": [
+ "tool:hear-a-link-by-source": [
   {
    "package": "audio-transcription",
    "paths": [
@@ -26537,6 +26538,7 @@
    "package": "run-sql-in-my-database",
    "paths": [
     "read-data/role-recipes.json",
+    "read-data/sql-here.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
    ],
@@ -26950,6 +26952,7 @@
    "package": "run-sql-in-my-database",
    "paths": [
     "read-data/role-recipes.json",
+    "read-data/sql-here.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
    ],
@@ -27922,6 +27925,7 @@
    "package": "run-sql-in-my-database",
    "paths": [
     "read-data/role-recipes.json",
+    "read-data/sql-here.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
    ],
@@ -30443,6 +30447,7 @@
    "package": "run-sql-in-my-database",
    "paths": [
     "read-data/role-recipes.json",
+    "read-data/sql-here.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
    ],
@@ -44472,6 +44477,7 @@
    "paths": [
     "package.json",
     "read-data/role-recipes.json",
+    "read-data/sql-here.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
    ],
@@ -48538,6 +48544,7 @@
    "package": "run-sql-in-my-database",
    "paths": [
     "read-data/role-recipes.json",
+    "read-data/sql-here.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
    ],
@@ -60751,6 +60758,7 @@
    "package": "run-sql-in-my-database",
    "paths": [
     "read-data/role-recipes.json",
+    "read-data/sql-here.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
    ],
@@ -61096,6 +61104,7 @@
    "paths": [
     "package.json",
     "read-data/role-recipes.json",
+    "read-data/sql-here.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
    ],
@@ -67615,7 +67624,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/sql-reader.mjs"
+    "do-work/sql-reader.mjs",
+    "read-data/sql-here.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   },
@@ -71671,6 +71681,7 @@
    "package": "run-sql-in-my-database",
    "paths": [
     "read-data/role-recipes.json",
+    "read-data/sql-here.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
    ],
@@ -72741,6 +72752,7 @@
    "paths": [
     "package.json",
     "read-data/role-recipes.json",
+    "read-data/sql-here.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
    ],
@@ -73775,6 +73787,7 @@
    "package": "run-sql-in-my-database",
    "paths": [
     "read-data/role-recipes.json",
+    "read-data/sql-here.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
    ],

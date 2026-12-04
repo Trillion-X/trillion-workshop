@@ -640,6 +640,33 @@ def picture_stats(url, frames, limits=None, person_reader=None, work=None):
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
+def picture_boxes(geometry):
+    """[(at, end, (x0, y0, x1, y1) as fractions of the frame)] of each clip whose picture is smaller than the frame and whose place
+    on the spine geometry.json gives (clip_geometry.py at, secs); [] without geometry"""
+    if not geometry:
+        return []
+    g = loaded(geometry, 'geometry') if isinstance(geometry, str) else geometry
+    W, H = float(g['frame']['width']), float(g['frame']['height'])
+    out = []
+    for r in g.get('clips', []):
+        o = r.get('output') or {}
+        if r.get('at') is None or not r.get('secs') or (o.get('w', W) >= W - 1 and o.get('h', H) >= H - 1):
+            continue
+        out.append((float(r['at']), float(r['at']) + float(r['secs']),
+                    (o['x'] / W, o['y'] / H, (o['x'] + o['w']) / W, (o['y'] + o['h']) / H)))
+    return out
+
+
+def outside_picture(placed, t):
+    """the masks (fractions of the frame) that cover everything outside the picture box of the clip shown at t: its bars or fill are
+    not the picture. Why (Dec 3 2026, short ep1 v20): a recording fitted over a dimmed blur fill was measured with its fill, median
+    L* 28.5-31.5 and white 80.5-82, while its picture alone read 57 and 85.9; the grade step measures the picture alone."""
+    for a, b, (x0, y0, x1, y1) in placed:
+        if a <= t < b:
+            return [m for m in ([0, 0, 1, y0], [0, y1, 1, 1], [0, y0, x0, y1], [x1, y0, 1, y1]) if m[2] > m[0] and m[3] > m[1]]
+    return []
+
+
 def span_picture(c, cut, ctx):
     """(count of timeline segments whose picture is outside the limits, detail with every segment's numbers)"""
     if not ctx['timeline']:
@@ -653,12 +680,14 @@ def span_picture(c, cut, ctx):
         raise Refused('limits name skin_hue: the check needs person_reader {argv} to find the faces the skin is read on')
     samples, edge = int(c.get('samples', 3)), float(c.get('edge_s', 0.2))
     width, height = cut.probe()['width'], cut.probe()['height']
+    placed = picture_boxes(ctx.get('geometry'))
     spans = []
     for s in ctx['timeline']:
         a, b = float(s['start']), float(s['start']) + float(s['dur'])
         inner = (a + edge, b - edge) if b - a > 2 * edge else ((a + b) / 2, (a + b) / 2)
         times = [inner[0] + (inner[1] - inner[0]) * k / max(1, samples - 1) for k in range(samples)] if samples > 1 else [(a + b) / 2]
-        got = picture_stats(cut.url, [{'at': round(t, 3), 'mask': overlay_masks(ctx['events'], boxes, t, width, height)} for t in times],
+        got = picture_stats(cut.url, [{'at': round(t, 3), 'mask': overlay_masks(ctx['events'], boxes, t, width, height) + outside_picture(placed, t)}
+                                      for t in times],
                             lim, reader, Path(cut.work) / f"heads-{s.get('seg')}")
         st = got['stats']
         skin, foliage = st.get('skin') or {}, st.get('foliage') or {}

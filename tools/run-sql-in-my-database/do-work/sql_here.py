@@ -37,8 +37,10 @@ exit 3 means absent: no other failure is a reason to list the vault's names. The
 Settings are this computer's, never a caller's input (a program named in an input would let a remote caller run any
 command, Dec 3 2026): SETTINGS_FILE holds `held_value_reader` (the vault's one reader, a JSON list: the program and its
 leading words; it answers `names` and `read NAME`), `engine_operation_command` (the words that run an engine operation,
-used only to ask a holder) and `direct_connections` (the defaults of read-data/sql-here.json, overridden key by key). The
-person or their AI keeps them with `sql_here.py --keep-settings '{...}'`, which takes only those keys.
+used only to ask a holder), `local_reader` (what other tools run to reach this entry, ending in --lines; read by
+sql_reader.py and sql-reader.mjs) and `direct_connections` (the defaults of read-data/sql-here.json, overridden key by key).
+The person or their AI keeps them with `sql_here.py --keep-settings '{...}'`, which takes only those keys. The file's path is
+read-data/sql-here.json `settings_file`.
 
 Why a server-side cursor: a read of any size is fetched in batches of BATCH rows, so neither this process nor the driver ever
 holds the whole result (measured Dec 3 2026: 150,000 rows, 95 MB, in 63 s with a 61 MB peak).
@@ -59,7 +61,8 @@ from urllib.parse import unquote, urlparse
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 DEFAULTS = os.path.join(HERE, "..", "read-data", "sql-here.json")
-SETTINGS_FILE = "~/.config/run-sql-in-my-database/settings.json"
+with open(DEFAULTS, encoding="utf-8") as _defaults:
+    SETTINGS_FILE = json.load(_defaults)["settings_file"]  # this computer's own settings of this tool
 BATCH = 2000  # rows per fetch from a server-side cursor
 STREAMED_HEADS = ("select", "values", "table", "with", "(")  # what DECLARE ... CURSOR FOR takes
 NOT_HELD_EXIT = 3
@@ -132,11 +135,11 @@ def keep_settings(given):
         raise HeldDatabaseError("--keep-settings takes an object of settings")
     with open(DEFAULTS, encoding="utf-8") as handle:
         known = json.load(handle)["direct_connections"]
-    unknown = sorted(given.keys() - {"held_value_reader", "engine_operation_command", "direct_connections"})
+    unknown = sorted(given.keys() - {"held_value_reader", "engine_operation_command", "local_reader", "direct_connections"})
     unknown += sorted(f"direct_connections.{key}" for key in (given.get("direct_connections") or {}).keys() - known.keys())
     if unknown:
         raise HeldDatabaseError(f"not a setting of this tool: {', '.join(unknown)}")
-    for key in ("held_value_reader", "engine_operation_command"):
+    for key in ("held_value_reader", "engine_operation_command", "local_reader"):
         words = given.get(key, ["kept"])
         if not isinstance(words, list) or not words or not all(isinstance(word, str) and word for word in words):
             raise HeldDatabaseError(f"{key} is a JSON list: the program and its leading words")

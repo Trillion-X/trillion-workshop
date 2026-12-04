@@ -10,6 +10,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boundedSharedReader, roadOf, startDirect, startShared, streamServer, streamVersion } from '../do-work/files-stream.mjs';
+import { releaseCaller, releaseOf } from '../do-work/caller-read-budget.mjs';
+import { book, released } from './released-callers.mjs';
+
+released(['unnamed', 'lane-a', 'lane-b', 'capped', 'other', 'cutter', 'pose', 'describe']);
 
 const identity = '1f:' + 'ab'.repeat(32);
 const size = 37 * 1024 * 1024 + 12345;
@@ -133,13 +137,16 @@ test('an identity of the wrong shape is refused and one not served is not found'
   assert.throws(() => streamServer({ identities: ['/Recordings/a.mp4'], read }), /must match/);
 });
 
-test('the direct road is chosen only when the program and a vault reader are here, and FILES_ROAD chooses', () => {
+test('the direct road needs FILES_VAULT_READER and the program here; only FILES_ROAD=engine chooses the engine, anything else is refused by name', () => {
   const here = process.execPath;
   assert.equal(roadOf({ FILES_PROGRAM: here, FILES_VAULT_READER: here }).road, 'direct');
-  assert.equal(roadOf({ FILES_PROGRAM: here }).road, 'engine', 'no vault reader named');
-  assert.equal(roadOf({ FILES_PROGRAM: '/no/such/program', FILES_VAULT_READER: here }).road, 'engine', 'no program here');
   assert.equal(roadOf({ FILES_PROGRAM: here, FILES_VAULT_READER: here, FILES_ROAD: 'engine' }).road, 'engine');
-  assert.match(roadOf({ HOME: '/h', XDG_STATE_HOME: '/s' }).state, /^\/s\/live-namespace\/reads$/);
+  assert.equal(roadOf({ FILES_ROAD: 'engine' }).road, 'engine', 'the engine road needs no reader');
+  assert.throws(() => roadOf({ FILES_PROGRAM: here }), /FILES_VAULT_READER names no vault reader.*FILES_ROAD=engine/, 'no silent engine road when the reader is unset');
+  assert.throws(() => roadOf({ FILES_PROGRAM: here, FILES_VAULT_READER: '/no/such/reader' }), /FILES_VAULT_READER names \/no\/such\/reader, which is not on this computer/);
+  assert.throws(() => roadOf({ FILES_PROGRAM: '/no/such/program', FILES_VAULT_READER: here }), /the Files program \/no\/such\/program is not on this computer/);
+  assert.equal(roadOf({ FILES_PROGRAM: '/no/such/program', FILES_VAULT_READER: here, FILES_ROAD: 'direct' }).road, 'direct', 'FILES_ROAD=direct waits for the build');
+  assert.match(roadOf({ HOME: '/h', XDG_STATE_HOME: '/s', FILES_ROAD: 'engine' }).state, /^\/s\/live-namespace\/reads$/);
 });
 
 test('many readers at once read each byte from Files once: read is within 5% of what was served', async () => {
@@ -599,4 +606,105 @@ test('each request is logged when it ends: who, which recording, the range, byte
     server.closeAllConnections();
     server.close();
   }
+});
+
+test('a caller label no lead has released is refused by name before any byte is read', async () => {
+  const { read, calls } = reader();
+  await serving(read, async base => {
+    for (const address of [base + identity + '?caller=invented', base + identity + '?caller=invented&read_cap_bytes=99999999']) {
+      const refused = await fetch(address, { headers: { range: 'bytes=0-99' } });
+      assert.equal(refused.status, 403);
+      assert.equal(refused.headers.get('x-files-refusal'), 'caller_not_released');
+      assert.deepEqual(await refused.json(), { code: 'caller_not_released', caller: 'invented' });
+    }
+    assert.equal(calls.length, 0, 'no Files read was asked');
+    assert.equal(releaseOf(book, 'invented'), null, 'asking does not release');
+    assert.equal((await (await fetch(base + 'status')).json()).callers.invented, undefined);
+  });
+});
+
+test('a released label reads up to the cap its release states, and a cap on the address only lowers it', async () => {
+  const { read } = reader();
+  const cap = 2 * 1024 * 1024;
+  releaseCaller(book, { label: 'released-lane', cap_bytes: cap, lane: 'lane-colour-grade', lead: 'the-editing-lead' });
+  releaseCaller(book, { label: 'lowered-lane', cap_bytes: cap, lane: 'lane-cut', lead: 'the-editing-lead' });
+  await serving(read, async base => {
+    assert.equal((await get(base + identity + '?caller=released-lane', 'bytes=0-99999')).status, 206);
+    // A higher cap on the address is not taken: the long read ends where the release's cap is.
+    const long = await fetch(base + identity + '?caller=released-lane&read_cap_bytes=' + 50 * cap, { headers: { range: 'bytes=0-' } })
+      .then(response => response.arrayBuffer()).then(() => 'whole', () => 'ended early');
+    assert.equal(long, 'ended early');
+    const lane = (await (await fetch(base + 'status')).json()).callers['released-lane'];
+    assert.ok(lane.read_bytes <= cap && lane.read_cap_reached, JSON.stringify(lane));
+    assert.equal(lane.read_cap_bytes, cap);
+    assert.equal((await fetch(base + identity + '?caller=released-lane', { headers: { range: 'bytes=0-9' } })).status, 403);
+    // A lower cap on the address is taken.
+    await get(base + identity + '?caller=lowered-lane&read_cap_bytes=' + cap / 2, 'bytes=0-99');
+    assert.equal((await (await fetch(base + 'status')).json()).callers['lowered-lane'].read_cap_bytes, cap / 2);
+  });
+});
+
+test('a release is written once, never re-opened, and refuses a missing field', () => {
+  const whole = { label: 'once-only', cap_bytes: 1000, lane: 'lane-x', lead: 'lead-y' };
+  assert.deepEqual({ ...releaseCaller(book, whole) }, { ...whole, released_at: releaseOf(book, 'once-only').released_at });
+  assert.throws(() => releaseCaller(book, { ...whole, cap_bytes: 9999, lane: 'lane-z' }), { code: 'caller_already_released' });
+  assert.equal(releaseOf(book, 'once-only').cap_bytes, 1000);
+  for (const field of Object.keys(whole)) {
+    const { [field]: _left, ...missing } = whole;
+    assert.throws(() => releaseCaller(book, { ...(field === 'label' ? {} : { label: 'missing-' + field }), ...missing }), { code: 'release_missing_field' }, field);
+    assert.equal(releaseOf(book, 'missing-' + field), null);
+  }
+  assert.throws(() => releaseCaller(book, { ...whole, label: 'x'.repeat(81) }), { code: 'release_missing_field' });
+  assert.throws(() => releaseCaller(book, { ...whole, label: 'negative', cap_bytes: -1 }), { code: 'release_missing_field' });
+  // The book itself keeps a release as written, even to a program that opens it directly.
+  const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+  const db = new DatabaseSync(join(book, 'caller-read-budget.sqlite'));
+  assert.throws(() => db.prepare("UPDATE releases SET cap_bytes = 5 WHERE label = 'once-only'").run(), /never re-opened/);
+  assert.throws(() => db.prepare("DELETE FROM releases WHERE label = 'once-only'").run(), /never re-opened/);
+  db.close();
+});
+
+test('a lead releases a label from the command line; a repeat or a missing field exits with the refusal', () => {
+  const program = fileURLToPath(new URL('../do-work/caller-read-budget.mjs', import.meta.url));
+  const folder = mkdtempSync(join(tmpdir(), 'release-cli-'));
+  const run = json => spawnSync(process.execPath, [program, 'release', json, folder], { encoding: 'utf8' });
+  const refused = json => JSON.parse(run(json).stderr.split('\n').find(line => line.startsWith('{')));
+  const first = run('{"label":"cli-lane","cap_bytes":300000000,"lane":"lane-colour-grade","lead":"the-editing-lead"}');
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(JSON.parse(first.stdout).cap_bytes, 300000000);
+  assert.equal(refused('{"label":"cli-lane","cap_bytes":1,"lane":"a","lead":"b"}').code, 'caller_already_released');
+  assert.equal(refused('{"label":"cli-two","cap_bytes":1,"lane":"a"}').code, 'release_missing_field');
+  assert.equal(run('{"label":"cli-two","cap_bytes":1,"lane":"a"}').status, 1);
+});
+
+test('the internal callers release their own labels when they start the stream, and read; a restart keeps the release it has', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'internal-callers-'));
+  const options = { identities: [identity], read: reader().read, waitSeconds: 5, proxy_folder: folder };
+  // make-proxies (preview drain), transcribe-an-owners-recordings (one label per lane) and track-and-compare-movement (its own label).
+  const started = [
+    { caller: 'make-proxies', release: { lane: 'preview-drain', lead: 'make-proxies' }, labels: ['make-proxies'] },
+    { caller: 'transcribe-1', release: { lane: 'transcription', lead: 'transcribe-an-owners-recordings', labels: ['transcribe-1', 'transcribe-2'] },
+      read_caps: { 'transcribe-1': 4 * 1024 * 1024, 'transcribe-2': 4 * 1024 * 1024 }, labels: ['transcribe-1', 'transcribe-2'] },
+    { caller: 'track-and-compare-movement', release: { lane: 'movement-compare', lead: 'track-and-compare-movement' }, read_cap_bytes: 3 * 1024 * 1024,
+      labels: ['track-and-compare-movement'] },
+  ];
+  for (const { labels, ...one } of started) {
+    for (let again = 0; again < 2; again += 1) {
+      const { server, route } = streamServer({ ...options, ...one });
+      await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+      try {
+        for (const label of labels) {
+          assert.equal((await get('http://127.0.0.1:' + server.address().port + route + identity + '?caller=' + label, 'bytes=0-4999')).status, 206, label);
+          assert.equal(releaseOf(folder, label).lead, one.release.lead);
+        }
+      } finally { server.closeAllConnections(); server.close(); }
+    }
+  }
+  assert.equal(releaseOf(folder, 'transcribe-2').lane, 'transcription');
+  // A label those programs did not release is still refused.
+  const { server, route } = streamServer({ ...options, caller: 'make-proxies', release: { lane: 'preview-drain', lead: 'make-proxies' } });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    assert.equal((await fetch('http://127.0.0.1:' + server.address().port + route + identity + '?caller=transcribe-9', { headers: { range: 'bytes=0-9' } })).status, 403);
+  } finally { server.closeAllConnections(); server.close(); }
 });

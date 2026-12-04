@@ -21,6 +21,8 @@
 //   1a. Measured first, model second: a rubric with fails_when is decided by its comparison of the readings, never a
 //      model (widths, colours against the look's tokens, control sizes, focus rings, hover-card timing); a rubric with
 //      a question is asked of a small model only for what cannot be measured (motion feel, whether an accent is meant).
+//   1b. A model rule asks the providers its own row names (rubric.providers), else the request's; a line is asked of a
+//      rule once a run, however many widths and colour schemes show it.
 //   2. A rubric whose judge (or whose comparison) did not get every one of its known cases right gives no verdict: it is listed under refused with the
 //      reason, never as a pass.
 //   3. An optional rule applies only when all of the component selectors in its applies_when_present list are shown.
@@ -252,7 +254,7 @@ const READERS = {
         if (hiddenLabel(element)) continue;
         const before = trail.slice(-args.before_words).join(' ');
         trail.push(...[...element.childNodes].filter(node => node.nodeType === 3).map(node => node.textContent).join(' ').trim().split(/\\s+/).filter(Boolean));
-        if ((!args.include_headings && element.matches(args.headings)) || (skip && element.closest(skip)) || (args.skip_tags ?? []).includes(element.tagName.toLowerCase())) continue;
+        if ((!args.include_headings && element.closest(args.headings)) || (skip && element.closest(skip)) || (args.skip_tags ?? []).includes(element.tagName.toLowerCase())) continue;
         const text = words(element); if (!text) continue;
         const style = getComputedStyle(element);
         const values = lineValues(text, args.joining_words);
@@ -363,6 +365,7 @@ export async function askTheDesignJudges({ url, rubrics, providers, widths, reme
   const report = { url, findings: [], verdicts: [], calibration: [], not_applicable: [], not_read: [], refused: [], answered: [], timings: [] };
   const refused = new Set();
   const calibrated = new Set();
+  const answers = new Map();
   for (const width of widths) {
     const widthStarted = performance.now();
     const scheme = width.color_scheme ?? null;
@@ -433,7 +436,11 @@ export async function askTheDesignJudges({ url, rubrics, providers, widths, reme
           } else {
             let verdict;
             try {
-              verdict = await judgeContent({ rubric, content: state, providers, passes: rubric.passes ?? 1, remember });
+              // A rule row may name where its own model answers (its providers); the request's providers serve the rest.
+              // One line asked of one rule is asked once a run, whatever width or colour scheme showed it.
+              const asked = `${rubric.id}\n${state}`;
+              if (!answers.has(asked)) answers.set(asked, judgeContent({ rubric, content: state, providers: rubric.providers ?? providers, passes: rubric.passes ?? 1, remember }));
+              verdict = await answers.get(asked);
             } catch (error) {
               report.refused.push({ rubric: rubric.id, why: String(error?.message ?? error).slice(0, 400) });
               refused.add(rubric.id);

@@ -1406,7 +1406,7 @@ def keep_progression(job, out, made, p):
     owner = job.get("thing_owner")
     if owner:
         things.append({"owner": owner, "kind": "progression_video", "id": f"thing:{owner}:progression_video:{ident[3:19]}",
-                       "name": name, "title": f"Progression video {os.path.basename(out)}", "state": "working",
+                       "name": name, "identity": ident, "title": f"Progression video {os.path.basename(out)}", "state": "working",
                        "made_by": "workflow:make-matched-movement-clips",
                        "facts": {"made_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
                                  "file_name": os.path.basename(out), "seconds": made["seconds"], "size": made["size"],
@@ -1592,7 +1592,7 @@ def keep(job):
         if not owner:
             continue
         things.append({"owner": owner, "kind": "comparison_clip", "id": f"thing:{owner}:comparison_clip:{ident[3:19]}",
-                       "name": name, "title": f"Comparison clip {os.path.basename(name)}", "state": "working",
+                       "name": name, "identity": ident, "title": f"Comparison clip {os.path.basename(name)}", "state": "working",
                        "made_by": "workflow:make-matched-movement-clips",
                        # made_at is when the clip was rendered (a clip kept later keeps its render day); a clip an
                        # earlier run made, with no recorded render time, takes its file's time

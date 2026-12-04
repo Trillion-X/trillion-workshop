@@ -1,18 +1,20 @@
 {
-  "drafted_from": "tools/audio-transcription/read-data/hear-a-link.mjs, read-published-transcript.mjs, hear-here.mjs and their executed tests",
+  "drafted_from": "The public invoke_with/listed_input descriptor, adopted hear-a-link-by-source execution owner, read-data/hear-a-link.mjs, and executed package/routing tests.",
   "start_here": "Say to your AI: \"Get the words and times from this public talk: https://www.ted.com/talks/a_sample_talk.\" It runs tool:hear-a-link; a publisher transcript needs no native program or video download.",
   "lists": [],
   "no_lists_because": "It keeps no list of its own: it reads one link and answers its words; nothing is kept, not a list row and not a file.",
   "workflows": [],
   "tools": [
     "tool:hear-a-link",
+    "tool:hear-a-link-by-source",
     "tool:hear-a-link-with-a-link-reader"
   ],
   "instructions": [
     "1. Give the public recording URL to tool:hear-a-link. A configured publisher transcript is read directly before native programs are considered.",
     "2. Add language or languages when a particular translation is needed. The result identifies its language and the transcript page that supplied it.",
-    "3. If published text is absent, the same call first reads captions using pinned programs in a container. Only confirmed caption absence uses model_path and the existing record-and-hear target at computer.start-a-program; its program, whisper and models paths define the scope.",
-    "4. Use the returned text and timed segments. Tool-owned media, partial downloads and intermediates are removed after extraction or failure; user originals are never removed. Use a separate media-ingest operation when the source recording itself is a required output."
+    "3. A URL-only request uses portable published text and captions without a personal grant. To allow hearing when neither exists, call the same tool with execution: personal-model, model_path and the existing record-and-hear target at computer.start-a-program. Its program, whisper and models paths define the scope. The execution choice is resolved before any process starts, so the normal global route can reach a capable computer; no pin is required.",
+    "4. A portable request that finds no words names the explicit personal-model mode needed for the next call. Do not retry that portable request with only a model path: select the mode and its existing scoped target together. Both modes still use publisher text or captions when available.",
+    "5. Use the returned text and timed segments. Tool-owned media, partial downloads and intermediates are removed after extraction or failure; user originals are never removed. Use a separate media-ingest operation when the source recording itself is a required output."
   ],
   "worked_examples": [
     {
