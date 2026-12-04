@@ -7,7 +7,7 @@
 // Every name is invented. The test is skipped, said so in its name, on a computer without Docker or the postgres:17-alpine image.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -25,7 +25,7 @@ const sqlIn = (database, text) => { const done = docker(['exec', '-i', container
 const shims = mkdtempSync(join(tmpdir(), 'set-up-postgres-role-shims-'));
 const creds = mkdtempSync(join(tmpdir(), 'set-up-postgres-role-creds-'));
 mkdirSync(shims, { recursive: true });
-writeFileSync(join(shims, 'psql'), `#!/bin/sh\nexec docker exec -i -e PG_ROLE -e PG_PASSWORD -e PG_DATABASE -e PG_MAKES_ROLES -e PG_MAKES_DATABASES -e PG_ACTS_AS -e PG_ROLE_SETTINGS -e PG_RETIRES -e PG_TAKER -e PG_TAKES_FROM -e PG_MEMBER_OF -e PG_IN -e PG_LAST ${container} psql -U postgres "$@"\n`);
+writeFileSync(join(shims, 'psql'), `#!/bin/sh\nexec docker exec -i -e PG_ROLE -e PG_PASSWORD -e PG_DATABASE -e PG_MAKES_ROLES -e PG_MAKES_DATABASES -e PG_ACTS_AS -e PG_ROLE_SETTINGS -e PG_RETIRES -e PG_TAKER -e PG_TAKES_FROM -e PG_MEMBER_OF -e PG_CUTS_OFF -e PG_IN -e PG_LAST ${container} psql -U postgres "$@"\n`);
 chmodSync(join(shims, 'psql'), 0o755);
 
 const run = (database, actsAs, retires = '') => {
@@ -231,4 +231,74 @@ test('set-up-postgres-role makes the login a member of each PG_MEMBER_OF role, a
   const again = runWith('bridge_login', 'bridge_rows', { PG_MEMBER_OF: 'new_home' });
   assert.equal(again.status, 0, again.stderr);
   assert.equal(membership(), 'new_home inherit=t set=t');
+});
+
+// PG_CUTS_OFF (Dec 4 2026): once a merged company's callers have moved to its own roles, the other company's roles must lose every
+// road into its database: membership in the owner, rights on the database and on what is in it, and the settings of logins that
+// acted as them there. A role that still reaches the database another way is refused, and a lock held too long fails a take.
+test('set-up-postgres-role cuts roles off from the database, removes the settings of logins that lost it, and refuses a cut that leaves a road', { skip: haveDocker ? false : `needs Docker with ${image}` }, async (t) => {
+  for (let tries = 0; tries < 40 && docker(['inspect', container]).status === 0; tries++) await new Promise(done => setTimeout(done, 250));
+  assert.equal(docker(['run', '-d', '--rm', '--name', container, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', image]).status, 0);
+  t.after(() => docker(['kill', container]));
+  for (let tries = 0; tries < 60 && docker(['exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres']).status !== 0; tries++) await new Promise(done => setTimeout(done, 500));
+  sql(`CREATE ROLE pursuit_owner LOGIN; CREATE ROLE other_company LOGIN; CREATE ROLE other_login LOGIN; CREATE ROLE direct_member LOGIN;
+       CREATE ROLE own_login LOGIN; CREATE ROLE middle; CREATE ROLE sneaky LOGIN; CREATE ROLE holds_a_table LOGIN;
+       CREATE DATABASE pursuit_rows OWNER pursuit_owner; CREATE DATABASE other_company_rows OWNER other_company;
+       REVOKE ALL ON DATABASE pursuit_rows FROM PUBLIC; REVOKE ALL ON DATABASE other_company_rows FROM PUBLIC;
+       GRANT pursuit_owner TO other_company WITH INHERIT TRUE, SET TRUE; GRANT pursuit_owner TO direct_member WITH INHERIT TRUE, SET TRUE;
+       GRANT pursuit_owner TO own_login WITH INHERIT TRUE, SET TRUE; GRANT other_company TO other_login WITH INHERIT TRUE, SET TRUE;
+       GRANT pursuit_owner TO middle; GRANT middle TO sneaky; GRANT CONNECT ON DATABASE pursuit_rows TO other_company;
+       ALTER ROLE other_login IN DATABASE pursuit_rows SET role = 'other_company'; ALTER ROLE other_login IN DATABASE other_company_rows SET role = 'other_company';
+       ALTER ROLE own_login IN DATABASE pursuit_rows SET role = 'pursuit_owner'; ALTER DATABASE pursuit_rows SET jit = off;`);
+  sqlAt('pursuit_rows', `SET ROLE pursuit_owner; CREATE TABLE public.things (id int, words text); CREATE SCHEMA kept; CREATE SEQUENCE public.counter;
+    CREATE FUNCTION public.answer() RETURNS int LANGUAGE sql AS 'SELECT 42'; RESET ROLE;
+    GRANT SELECT, UPDATE ON public.things TO other_company; GRANT SELECT (words) ON public.things TO direct_member; GRANT USAGE ON SCHEMA kept TO other_company;
+    GRANT USAGE ON SEQUENCE public.counter TO other_company; GRANT EXECUTE ON FUNCTION public.answer() TO direct_member;
+    CREATE TABLE public.not_theirs (id int); ALTER TABLE public.not_theirs OWNER TO holds_a_table; GRANT pursuit_owner TO holds_a_table;`);
+  const state = () => [
+    sql(`SELECT coalesce(string_agg(m, ',' ORDER BY m), '') FROM (SELECT format('%s>%s', pg_get_userbyid(member), pg_get_userbyid(roleid)) AS m FROM pg_auth_members WHERE pg_get_userbyid(member) NOT LIKE 'pg\\_%') AS x`),
+    sql(`SELECT coalesce(string_agg(r, ',' ORDER BY r), '') FROM (SELECT format('%s@%s:%s', coalesce(pg_get_userbyid(nullif(setrole, 0)), 'ALL'), (SELECT datname FROM pg_database WHERE oid = setdatabase), array_to_string(setconfig, ';')) AS r FROM pg_db_role_setting) AS x`),
+    sql(`SELECT string_agg(format('%s:%s', datname, datacl), ',' ORDER BY datname) FROM pg_database WHERE datname LIKE '%_rows'`),
+    sqlAt('pursuit_rows', `SELECT concat_ws('|', (SELECT string_agg(format('%s:%s', relname, relacl), ',' ORDER BY relname) FROM pg_class WHERE relnamespace = 'public'::regnamespace),
+      (SELECT string_agg(attacl::text, ',') FROM pg_attribute WHERE attrelid = 'public.things'::regclass AND attacl IS NOT NULL), (SELECT nspacl::text FROM pg_namespace WHERE nspname = 'kept'), (SELECT proacl::text FROM pg_proc WHERE proname = 'answer'))`),
+  ].join('\n');
+  const connects = (role, database) => sql(`SELECT has_database_privilege('${role}', '${database}', 'CONNECT')`);
+  const before = state();
+
+  for (const [cut, why] of [['pursuit_owner', 'is the role that owns database pursuit_rows'], ['postgres', 'is a superuser'], ['holds_a_table', 'which owns something in database pursuit_rows'], ['sneaky', 'can still connect to database pursuit_rows by another road']]) {
+    const refused = runWith('pursuit_owner', 'pursuit_rows', { PG_CUTS_OFF: `other_company,${cut}` });
+    assert.equal(refused.status, 3, refused.stderr);
+    assert.match(refused.stderr, new RegExp(why));
+    assert.equal(state(), before, `a refusal for ${cut} changes nothing`);
+  }
+  const itself = runWith('other_login', 'pursuit_rows', { PG_ACTS_AS: 'pursuit_owner', PG_CUTS_OFF: 'other_login' });
+  assert.equal(itself.status, 3, itself.stderr);
+  assert.match(itself.stderr, /PG_CUTS_OFF names other_login, which is this login itself/);
+
+  // A long query holding a lock on a table PG_TAKES_FROM must move makes the run fail within its lock wait, changing nothing.
+  const holder = spawn('docker', ['exec', '-i', container, 'psql', '-U', 'postgres', '-X', '-q', '-d', 'pursuit_rows'], { stdio: ['pipe', 'ignore', 'ignore'] });
+  holder.stdin.write(`BEGIN; LOCK TABLE public.not_theirs IN ACCESS EXCLUSIVE MODE; SELECT pg_sleep(30);\n`);
+  for (let tries = 0; tries < 40 && sql(`SELECT count(*) FROM pg_locks WHERE mode = 'AccessExclusiveLock' AND relation IS NOT NULL AND granted AND pid <> pg_backend_pid()`) === '0'; tries++) await new Promise(done => setTimeout(done, 250));
+  const started = Date.now();
+  const waited = runWith('pursuit_owner', 'pursuit_rows', { PG_TAKES_FROM: 'holds_a_table' });
+  assert.notEqual(waited.status, 0, 'a lock held longer than the wait fails the run');
+  assert.match(waited.stderr, /lock timeout/);
+  assert.ok(Date.now() - started < 20000, 'the run gives up within its lock wait');
+  holder.kill(); sql(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'pursuit_rows' AND pid <> pg_backend_pid()`);
+  assert.equal(state(), before, 'a lock wait that ends changes nothing');
+  assert.equal(sqlAt('pursuit_rows', `SELECT pg_get_userbyid(relowner) FROM pg_class WHERE relname = 'not_theirs'`), 'holds_a_table', 'the table stays with its owner');
+
+  const cut = runWith('pursuit_owner', 'pursuit_rows', { PG_CUTS_OFF: 'other_company,direct_member,no_such_role' });
+  assert.equal(cut.status, 0, cut.stderr);
+  for (const role of ['other_company', 'direct_member', 'other_login']) assert.equal(connects(role, 'pursuit_rows'), 'f', `${role} can no longer connect`);
+  assert.equal(connects('own_login', 'pursuit_rows'), 't', 'a login of the database\'s own owner still connects');
+  assert.equal(connects('other_login', 'other_company_rows'), 't', 'the other company keeps its own database');
+  const [members, settings, databases, inside] = state().split('\n');
+  assert.equal(members, 'holds_a_table>pursuit_owner,middle>pursuit_owner,other_login>other_company,own_login>pursuit_owner,sneaky>middle');
+  assert.equal(settings, 'ALL@pursuit_rows:jit=off,other_login@other_company_rows:role=other_company,own_login@pursuit_rows:role=pursuit_owner', 'only the setting of the login that lost the database is removed');
+  assert.equal(databases, 'other_company_rows:{other_company=CTc/other_company},pursuit_rows:{pursuit_owner=CTc/pursuit_owner}', 'only the owner keeps a right on the database; the other company keeps its own');
+  assert.doesNotMatch(inside, /other_company=|direct_member=/, 'no right inside the database is left to a cut role');
+  const again = runWith('pursuit_owner', 'pursuit_rows', { PG_CUTS_OFF: 'other_company,direct_member' });
+  assert.equal(again.status, 0, again.stderr);
+  assert.equal(state(), [members, settings, databases, inside].join('\n'), 'a second run changes nothing');
 });

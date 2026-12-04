@@ -44,6 +44,16 @@
 # PG_MEMBER_OF=ROLE[,ROLE...] (commas, no space) makes the login a member of each ROLE that inherits it and may SET it, and sets
 # nothing else, so a role whose objects move to another keeps its rights on them while its callers move (a bridge). It refuses,
 # changing nothing, a ROLE that is the login itself or does not exist.
+# PG_CUTS_OFF=ROLE[,ROLE...] (commas, no space) closes DATABASE to each ROLE, after PG_TAKES_FROM, so a bridge ends when its callers
+# have moved. In one transaction in DATABASE: the role that owns DATABASE is taken back from each ROLE, each ROLE's rights on
+# DATABASE and on the tables, columns, sequences, schemas, routines and types in it are revoked, and every setting kept in
+# DATABASE for a role that could connect to it before and cannot now (a login that acted as a cut-off role there) is removed.
+# It refuses, changing nothing, a ROLE that is the owning role, the login itself or a superuser, a ROLE that owns anything in
+# DATABASE, and a cut that leaves a ROLE still able to connect to DATABASE by another road (naming the road is the caller's
+# job). A ROLE that does not exist is passed over, so a second run changes nothing. Why (Dec 4 2026): a merged company's
+# databases kept the other company's roles as members after their owner moved, so the other company could still read and write them.
+# PG_TAKES_FROM and PG_CUTS_OFF wait at most 5 seconds for each lock (lock_timeout), so a long query on a live database fails the
+# run, which changes nothing and can run again, instead of queueing every other session behind the change.
 set -eu
 url=$(cat "$CREDENTIALS_DIRECTORY/$SECRET_NAME")
 rest=${url#*://}
@@ -61,8 +71,9 @@ PG_ROLE_SETTINGS=${PG_ROLE_SETTINGS:-}
 PG_RETIRES=${PG_RETIRES:-}
 PG_TAKES_FROM=${PG_TAKES_FROM:-}
 PG_MEMBER_OF=${PG_MEMBER_OF:-}
+PG_CUTS_OFF=${PG_CUTS_OFF:-}
 PG_TAKER=${PG_ACTS_AS:-$PG_ROLE}
-export PG_ROLE PG_PASSWORD PG_DATABASE PG_MAKES_ROLES PG_MAKES_DATABASES PG_ACTS_AS PG_ROLE_SETTINGS PG_RETIRES PG_TAKER PG_TAKES_FROM PG_MEMBER_OF
+export PG_ROLE PG_PASSWORD PG_DATABASE PG_MAKES_ROLES PG_MAKES_DATABASES PG_ACTS_AS PG_ROLE_SETTINGS PG_RETIRES PG_TAKER PG_TAKES_FROM PG_MEMBER_OF PG_CUTS_OFF
 psql -X -q -v ON_ERROR_STOP=1 -d postgres -f - <<'SQL'
 \getenv role PG_ROLE
 \getenv password PG_PASSWORD
@@ -152,6 +163,7 @@ SELECT format('DO $refuse$ BEGIN RAISE EXCEPTION %L; END $refuse$', format('Refu
 SELECT format('DO $refuse$ BEGIN RAISE EXCEPTION %L; END $refuse$', format('Refused: PG_TAKES_FROM would give database %s to role %s, which does not exist. Nothing was changed.', :'database', :'taker')) WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'taker') \gexec
 \connect :"database"
 BEGIN;
+SET LOCAL lock_timeout = '5s';
 SELECT EXISTS (SELECT FROM pg_roles WHERE rolname = :'old') AS old_exists \gset
 \if :old_exists
 CREATE TEMP TABLE owned_elsewhere ON COMMIT DROP AS SELECT 'DATABASE' AS kind, datname AS name FROM pg_database WHERE datdba = (SELECT oid FROM pg_roles WHERE rolname = :'old') AND datname <> :'database'
@@ -163,6 +175,31 @@ SELECT format('REASSIGN OWNED BY %I TO %I', :'old', :'taker') \gexec
 SELECT format('ALTER %s %I OWNER TO %I', kind, name, :'old') FROM owned_elsewhere \gexec
 \endif
 SELECT format('ALTER DATABASE %I OWNER TO %I', :'database', :'taker') \gexec
+COMMIT;
+SQL
+fi
+if [ -n "$PG_CUTS_OFF" ]; then
+  psql -X -q -v ON_ERROR_STOP=1 -d postgres -f - <<'SQL'
+\getenv role PG_ROLE
+\getenv taker PG_TAKER
+\getenv cuts PG_CUTS_OFF
+\getenv database PG_DATABASE
+SELECT format('DO $refuse$ BEGIN RAISE EXCEPTION %L; END $refuse$', format('Refused: PG_CUTS_OFF names %s, which %s. Nothing was changed.', cut, CASE WHEN cut = :'taker' THEN 'is the role that owns database ' || :'database' WHEN cut = :'role' THEN 'is this login itself' ELSE 'is a superuser' END)) FROM string_to_table(:'cuts', ',') AS cut WHERE cut = :'taker' OR cut = :'role' OR EXISTS (SELECT FROM pg_roles WHERE rolname = cut AND rolsuper) \gexec
+\connect :"database"
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+CREATE TEMP TABLE cut_off ON COMMIT DROP AS SELECT r.oid, r.rolname FROM string_to_table(:'cuts', ',') AS cut JOIN pg_roles r ON r.rolname = cut;
+SELECT format('DO $refuse$ BEGIN RAISE EXCEPTION %L; END $refuse$', format('Refused: PG_CUTS_OFF names %s, which owns something in database %s. Give it to the database''s owner first (PG_TAKES_FROM). Nothing was changed.', o.rolname, :'database')) FROM cut_off o WHERE EXISTS (SELECT FROM pg_shdepend s WHERE s.refclassid = 'pg_authid'::regclass AND s.refobjid = o.oid AND s.deptype = 'o' AND s.dbid = (SELECT oid FROM pg_database WHERE datname = current_database())) OR EXISTS (SELECT FROM pg_database WHERE datname = current_database() AND datdba = o.oid) \gexec
+CREATE TEMP TABLE could_connect ON COMMIT DROP AS SELECT d.setrole AS oid FROM pg_db_role_setting d WHERE d.setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database()) AND d.setrole <> 0 AND has_database_privilege(d.setrole, current_database(), 'CONNECT');
+SELECT format('REVOKE %I FROM %I', :'taker', o.rolname) FROM cut_off o WHERE EXISTS (SELECT FROM pg_auth_members am WHERE am.member = o.oid AND am.roleid = (SELECT oid FROM pg_roles WHERE rolname = :'taker')) \gexec
+SELECT format('REVOKE ALL ON DATABASE %I FROM %I', :'database', o.rolname) FROM cut_off o \gexec
+SELECT format('REVOKE %s ON %s %s FROM %I', a.privilege_type, CASE WHEN c.relkind = 'S' THEN 'SEQUENCE' ELSE 'TABLE' END, c.oid::regclass, o.rolname) FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) AS a JOIN cut_off o ON o.oid = a.grantee \gexec
+SELECT format('REVOKE %s (%I) ON TABLE %s FROM %I', a.privilege_type, t.attname, t.attrelid::regclass, o.rolname) FROM pg_attribute t CROSS JOIN LATERAL aclexplode(t.attacl) AS a JOIN cut_off o ON o.oid = a.grantee WHERE NOT t.attisdropped \gexec
+SELECT format('REVOKE %s ON SCHEMA %I FROM %I', a.privilege_type, n.nspname, o.rolname) FROM pg_namespace n CROSS JOIN LATERAL aclexplode(n.nspacl) AS a JOIN cut_off o ON o.oid = a.grantee \gexec
+SELECT format('REVOKE %s ON ROUTINE %s FROM %I', a.privilege_type, p.oid::regprocedure, o.rolname) FROM pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) AS a JOIN cut_off o ON o.oid = a.grantee \gexec
+SELECT format('REVOKE %s ON TYPE %s FROM %I', a.privilege_type, t.oid::regtype, o.rolname) FROM pg_type t CROSS JOIN LATERAL aclexplode(t.typacl) AS a JOIN cut_off o ON o.oid = a.grantee \gexec
+SELECT format('DO $refuse$ BEGIN RAISE EXCEPTION %L; END $refuse$', format('Refused: after PG_CUTS_OFF, role %s can still connect to database %s by another road (a membership or a right it holds elsewhere). Nothing was changed.', o.rolname, :'database')) FROM cut_off o WHERE has_database_privilege(o.oid, current_database(), 'CONNECT') \gexec
+SELECT format('ALTER ROLE %I IN DATABASE %I RESET ALL', pg_get_userbyid(c.oid), :'database') FROM could_connect c WHERE NOT has_database_privilege(c.oid, current_database(), 'CONNECT') \gexec
 COMMIT;
 SQL
 fi
