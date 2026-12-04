@@ -56,7 +56,9 @@ export const PROTOCOLS = {
     chat: '/api/chat',
     // keep_alive holds the model in memory between questions; the server's default unloads it after five idle
     // minutes, and the next question then waits for a cold load that a short caller deadline cannot outlast.
-    body: ({model, system, content, schema, keepAlive}) => ({model, stream: false, format: schema,
+    // temperature 0: a judge gives one answer to one question, so calibration measures the answer it will give later.
+    // Ollama's default (0.8) samples, and the same model passed a rule's cases once and missed one the next time.
+    body: ({model, system, content, schema, keepAlive}) => ({model, stream: false, format: schema, options: {temperature: 0},
       ...(keepAlive ? {keep_alive: keepAlive} : {}),
       messages: [{role: 'system', content: system}, {role: 'user', content}]}),
     text: body => body?.message?.content,

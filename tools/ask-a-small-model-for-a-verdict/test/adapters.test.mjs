@@ -148,6 +148,8 @@ test('an ollama row that names keep_alive has it sent with every question, so th
     return {json: async () => ({message: {content: '{"answer": true}'}})}
   })
   assert.equal(sent.keep_alive, '30m')
+  // A judge answers the same question the same way: ollama is asked at temperature 0, never its sampling default.
+  assert.deepEqual(sent.options, {temperature: 0})
   const [plain] = await localCandidates({endpoint: 'http://x', timeout_seconds: 3, protocol: 'ollama'}, async () => ({models: [{name: 'a-model', size: 1}]}))
   assert.equal(plain.reach.keepAlive, undefined)
 })
