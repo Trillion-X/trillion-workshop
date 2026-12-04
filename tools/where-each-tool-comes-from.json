@@ -883,8 +883,19 @@
         "path": "tools/tell-when-a-wake-cannot-run-here"
       },
       "copied_at_commit": "41ebfc603f02a0c32c918ad015d6b947bf77d175",
-      "copied_at_files_blake3": "6e46dd10defc9b56c29a6ec56b508c21f54c08192194e4df25bf36f0c9c3c279",
-      "files": {},
+      "copied_at_files_blake3": "83927f4cdb22152c9cb24813d7a41354d293873e0f95f4d245ceace646a6df65",
+      "files": {
+        "README.md": "f5bae2de3c71f3b422079f3ff9ecbd34e1a21e56840d56358cb1b63d6ca1f219",
+        "do-work/first-byte.mjs": "6eb990755162e98668386102661b49b32f911bbd557d0d16805b5e248d1d0569",
+        "do-work/redact.mjs": "203875cd4d179f6219729c5fd0a35ef5fad23876ed89380d80b4964b1fc563f4",
+        "do-work/tell.mjs": "8310454745c405b9754d1d05ec6c347ae829d6f701107680c48dbc6d1af97e2f",
+        "part.json": "662691283ac3d879b332ac724c449a4a23ce5371febc7777542c2b1312d850f8",
+        "read-data/settings.json": "d09d663e11eb0be8e91f328c061045da32a2a3bba64987c00d0ff1bd34297b0f",
+        "test/made-up.mjs": "6d4b1196f7764723980b482372d543b2cd13f2d3b008c13e885136260b9d9a99",
+        "test/share-route.test.mjs": "eed576452e6a8f600ef3abaa848edcdfbc79a203455647f4c5dc40436429fcdc",
+        "test/tell.test.mjs": "a22465098e11fc1442900bd6aeb3283fe3fe6218e53fb51375ad1408496f282a",
+        "what-this-tool-does-and-how-to-run-it.json": "673a7fd37a3da0391cad44c8fd318f688a363d3e5db54e1f9dbcc1f10532dfff"
+      },
       "needs_tools": [],
       "executable_files": []
     },
