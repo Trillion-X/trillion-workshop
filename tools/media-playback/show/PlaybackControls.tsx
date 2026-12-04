@@ -45,7 +45,7 @@ type LookClasses = {
 
 const LOOKS: Record<PlaybackControlsLook, LookClasses> = {
   'over-picture': {
-    button: 'rounded-md border-0 bg-transparent p-1.5 text-white shadow-none outline-none ring-0 transition-colors hover:bg-white/10 hover:text-white sm:p-2',
+    button: 'inline-flex items-center justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-md border-0 bg-transparent p-1.5 text-white shadow-none outline-none ring-0 transition-colors hover:bg-white/10 hover:text-white sm:p-2',
     buttonOn: 'bg-white/20',
     icon: 'h-5 w-5 sm:h-6 sm:w-6',
     time: 'text-xs text-white tabular-nums sm:text-sm',
@@ -61,7 +61,7 @@ const LOOKS: Record<PlaybackControlsLook, LookClasses> = {
     speedRange: 'bg-white/20 [&::-webkit-slider-thumb]:bg-white',
   },
   sound: {
-    button: 'rounded-full border-0 bg-transparent p-1.5 text-muted-foreground shadow-none outline-none ring-0 transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
+    button: 'inline-flex items-center justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-full border-0 bg-transparent p-1.5 text-muted-foreground shadow-none outline-none ring-0 transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
     buttonOn: 'bg-accent text-foreground',
     icon: 'h-4 w-4',
     time: 'text-xs tabular-nums text-muted-foreground',
@@ -202,7 +202,7 @@ function Slider({ ariaLabel, className, look, onChange, peaks, value, valueText 
       aria-valuemin={0}
       aria-valuenow={Math.round(boundedValue)}
       aria-valuetext={valueText}
-      className={classNames('relative flex w-full cursor-pointer touch-none select-none items-center group', hasWave ? 'h-10' : 'h-4', className)}
+      className={classNames('relative flex w-full cursor-pointer touch-none select-none items-center group', hasWave ? 'h-10 pointer-coarse:h-11' : 'h-4 pointer-coarse:h-11', className)}
       data-playback-seek-wave={hasWave ? 'true' : undefined}
       onClick={stopControlEvent}
       onKeyDown={handleKeyDown}
@@ -460,7 +460,7 @@ export function PlaybackControls({
               {visibleSpeedOptions.map((speed) => (
                 <button
                   className={classNames(
-                    'w-32 rounded-lg border-none px-3 py-1.5 text-left text-sm font-medium shadow-none outline-none ring-0 transition-colors',
+                    'w-32 pointer-coarse:min-h-11 rounded-lg border-none px-3 py-1.5 text-left text-sm font-medium shadow-none outline-none ring-0 transition-colors',
                     look.speedOption,
                     playbackSpeed === speed ? look.speedOptionOn : look.speedOptionOff,
                   )}
