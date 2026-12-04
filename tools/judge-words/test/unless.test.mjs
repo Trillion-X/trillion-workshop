@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { judge, makeJudge, ruleApplies } from '../do-work/judge-words.mjs';
 import { withSpokenOrigins } from '../../check-against-a-persons-rules-and-verdicts/do-work/spoken-origins.mjs';
-import { check } from '../../check-against-a-persons-rules-and-verdicts/do-work/rules-and-verdicts.mjs';
+import { check, compileVerdictRules } from '../../check-against-a-persons-rules-and-verdicts/do-work/rules-and-verdicts.mjs';
 
 const writing = { id: 'fixture-writing', words: ['zorblax'], says: 'Do not add this word.',
   unless: { path: 'origin', where: 'recorded' } };
@@ -84,4 +84,36 @@ test('a rule without unless still rejects a mechanical fault in verified recorde
     { id: 'fixture-mechanical', pattern: 'cut-off-', says: 'Keep a complete word.' }]).results[0];
   assert.equal(result.verdict, 'fail');
   assert.deepEqual(result.breaks.map(finding => finding.rule), ['fixture-mechanical']);
+});
+
+const document = rows => compileVerdictRules({ rows, fold: { lowercase: true, collapse_space: true },
+  stage: { default: 'final' }, stance_rule: 'fixture-stance', novel: { rule: 'fixture-novel', says: 'No owner rule applies.' },
+  agree_clears: { rules: [] } });
+
+test('verdict-document rows retain origin facts for applicability and the actual predicate', () => {
+  const mechanical = { id: 'fixture-mechanical', pattern: 'cut-off-', says: 'Keep a complete word.' };
+  const verdictRules = document([{ ...writing, unless: { path: 'origin', where: 'own-words' } }, mechanical]);
+  const sourced = withSpokenOrigins([{ text, kind: 'line' }],
+    [{ clip: 'fixture-take', from: 1, to: 5, text, speaker_verified: true }], { fold: verdictRules.doc.fold });
+  assert.equal(check(sourced, [mechanical], { verdictRules }).results[0].verdict, 'pass');
+  for (const facts of [undefined, {}, { origin: 'unverified-speaker' }, { origin: 'added-words' }]) {
+    const result = check([{ text, kind: 'line', facts }], [mechanical], { verdictRules }).results[0];
+    assert.equal(result.verdict, 'fail');
+    assert.ok(result.breaks.some(finding => finding.rule === writing.id));
+  }
+});
+
+test('verdict reading rows skip only proven excluded facts and remain unsettled without evidence', () => {
+  const mechanical = { id: 'fixture-mechanical', pattern: 'cut-off-', says: 'Keep a complete word.' };
+  const reading = { id: 'fixture-reading', unless: { path: 'origin', where: 'own-words' },
+    ask: { question: 'Did the new wording change the register?', options: ['yes', 'no'], fail: 'yes', per: 'unit' } };
+  const verdictRules = document([mechanical, reading]);
+  const own = check([{ text, kind: 'line', facts: { origin: 'own-words' } }], [mechanical], { verdictRules });
+  assert.equal(own.results[0].verdict, 'pass');
+  assert.equal(own.questions.length, 0);
+  for (const facts of [undefined, { origin: 'unverified-speaker' }]) {
+    const result = check([{ text, kind: 'line', facts }], [mechanical], { verdictRules });
+    assert.equal(result.results[0].verdict, 'uncertain');
+    assert.equal(result.questions.length, 1);
+  }
 });

@@ -73,8 +73,10 @@ export function compileVerdictRules(doc) {
   return { doc, tests, parts, reading, byId: new Map(tests.map(row => [row.id, row])), judge: makeJudge(tests), fold: foldWith(doc.fold) };
 }
 
-// Whether a row is for a unit: judge-words ruleApplies on the unit as judge-words reads it (its kind, and `when` over its view).
-const isFor = (row, unit) => ruleApplies(row, { kind: unit.kind, text: unit.text, ...(unit.view !== undefined ? { value: unit.view } : {}) });
+// A document row uses the same facts as a generic row. JSON views retain their existing part-row selection;
+// positive and negative applicability on text read its caller-verified facts through the one shared predicate.
+const isFor = (row, unit) => ruleApplies(row, { kind: unit.kind, text: unit.text,
+  value: unit.view !== undefined ? unit.view : factsOf(unit) });
 
 /** The rows of the person's document that are for a unit ({ text, kind, view? }) and state a test or read a part. */
 export const rulesFor = (compiled, unit) => [...compiled.tests, ...compiled.parts].filter(row => isFor(row, unit));
@@ -158,7 +160,8 @@ export function verdictFindings(unit, { compiled, stands = [], stage = compiled.
   const overrides = row => row.at && stand?.at && row.at > stand.at;
   if (stand?.stance === 'agree' && !rulesFor(compiled, unit).some(overrides)) return { decided: 'pass', findings: [], reading };
   const byRef = new Map(stands.filter(kept => kept.stance).map(kept => [kept.artifact, kept]));
-  const item = unit.view !== undefined ? { value: unit.view, kind: unit.kind } : { text: unit.text, kind: unit.kind };
+  const item = unit.view !== undefined ? { value: unit.view, kind: unit.kind }
+    : { text: unit.text, kind: unit.kind, value: factsOf(unit) };
   const reported = new Set();   // one finding a row: the first piece it found
   for (const finding of compiled.judge([item])) {
     const row = compiled.byId.get(finding.rule);
