@@ -21,6 +21,9 @@ import { fill } from './fill-fields.mjs';
 import { keyState, keyDifferences, sealTheKeys, removeThePlainKeys } from './keep-the-key-sealed.mjs';
 import { surplusBuilds, surplusDifferences, dropSurplusBuilds } from './keep-recent-builds.mjs';
 import { readAll, writeAll } from './files-in-one-go.mjs';
+import { checkSiteReleases, GIT_ADDRESS, runHere } from './check-a-sites-release.mjs';
+import { sqlReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
+import { readerAsk } from '../../page-critic/on-this-computer/gate-page-words.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { readFileSync, readdirSync, realpathSync, statSync, createReadStream } from 'node:fs';
 import { isAbsolute, dirname, relative, resolve as resolvePath } from 'node:path';
@@ -322,7 +325,7 @@ export function sourceOf(unit) {
     if (!/^current[A-Za-z0-9_-]*$/.test(current)) throw refused(`${where}: the build link a unit runs is current, or current- and a slot's name.`);
     return { user: unit.user, builds: unit.builds, commit: source.commit, program: unit.program, current, prebuilt: source.prebuilt.blake3 };
   }
-  if (typeof source.repository !== 'string' || !/^(https:\/\/|ssh:\/\/|[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:)\S+$/.test(source.repository)) throw refused(`${where} needs repository, the git address the computer fetches the commit from.`);
+  if (typeof source.repository !== 'string' || !GIT_ADDRESS.test(source.repository)) throw refused(`${where} needs repository, the git address the computer fetches the commit from.`);
   if (!Array.isArray(source.build) || !source.build.length || typeof source.output !== 'string') throw refused(`${where} needs build (an argv) and output (the file the build makes).`);
   if (source.credential !== undefined && (typeof source.credential !== 'string' || !Array.isArray(source.host_keys) || !source.host_keys.length)) throw refused(`${where} credential is the vault name of an SSH key, and needs host_keys: the known_hosts lines of the repository's host.`);
   const program = unit.program, current = unit.current ?? 'current';
@@ -978,16 +981,17 @@ export async function rentAMachine(request, { machineToken, nameToken, fetchImpl
 
 /** Rent (or adopt) the request's machine and apply its computer row to it: set-up, the units' source builds, the files the row
  * renders and the restarts, then the row's health page (`runs.health`) asked through its public name. */
-export async function startAComputer(request, { machineToken, nameToken, held = {}, fetchImpl = fetch, wait = pause, tries = 48, run = onMachine } = {}) {
+export async function startAComputer(request, { machineToken, nameToken, held = {}, fetchImpl = fetch, wait = pause, tries = 48, run = onMachine, ask = null, here = runHere } = {}) {
   if (Object.hasOwn(request, 'scope')) throw refused('engine scope is not supported by start; use the row apply owner.');
   const runs = runsOf(request);
+  const sites = await checkBeforeAnyWrite(request, { held, ask, here });
   const rented = await rentAMachine(request, { machineToken, nameToken, fetchImpl, wait, run });
   if (rented.lease.state === 'waiting') return rented;
   const { machine, price, arch, lease, host_name } = rented;
   const applied = await applyWhatItRuns(machine, runs, run, held, { pages: readPages(request), wait, computer: request.machine.name });
   await capTheJournal(machine, run);
   const status = await healthStatus(machine, {}, host_name, { ...healthOf(runs.health), where: 'public' }, { fetchImpl, wait, tries, run });
-  return { lease, host_name, arch, price, applied, health_status: status };
+  return { lease, host_name, arch, price, applied: sites.length ? { ...applied, sites_checked: sites } : applied, health_status: status };
 }
 
 /** A unit's verdict from its `systemctl show` values: an alert when it is not active, or has restarted past the budget
@@ -1068,6 +1072,23 @@ export function checkPagesFollowCommit(request) {
       if (!target.includes(commit)) throw refused(`${host} pages: ${link} points at ${target}, not ${name}'s source.commit ${commit}. Apply refused before any write.`);
     }
   }
+}
+
+/** What every apply and start checks before it touches a computer: each unit's pages follow its commit (checkPagesFollowCommit),
+ * and each unit that serves a site serves a release whose source passes that site's rules (check-a-sites-release.mjs). Answers
+ * the facts each site check read; a refusal stops the run before any write. */
+async function checkBeforeAnyWrite(request, { held, ask, here }) {
+  checkPagesFollowCommit(request);
+  return checkSiteReleases(runsOf(request), { held, ask, here });
+}
+
+/** The SQL a site check reads its row and rules with: this computer's SQL reader (the local_reader of tools/run-sql-in-my-database's
+ * computer settings), asked only when a unit serves a site; null when none does or the computer names no reader, which refuses a
+ * site unit's apply. */
+function siteAsk(runs) {
+  if (!runs.units.some(unit => unit.serves_site !== undefined)) return null;
+  const reader = sqlReader();
+  return reader ? readerAsk(reader) : null;
 }
 
 /** Apply a computer's row to the computer the request names (`machine.address`, `ssh`), already running: the same
@@ -1270,11 +1291,12 @@ function checkOrdinaryApplyFields(request) {
   if (Object.keys(request).some(key => !['machine', 'ssh', 'computer_row', 'pages_folder', 'engine_call'].includes(key))) throw refused('unknown apply request field.');
 }
 
-export async function applyAComputerRow(request, { held = {}, run = onMachine, fetchImpl = fetch, wait = pause } = {}) {
+export async function applyAComputerRow(request, { held = {}, run = onMachine, fetchImpl = fetch, wait = pause, ask = null, here = runHere } = {}) {
   if (Object.hasOwn(request, 'scope')) return applyScopedEngine(request, run, wait);
   checkOrdinaryApplyFields(request);
-  checkPagesFollowCommit(request);
-  const applied = await applyWhatItRuns({ ssh: request.ssh, address: request.machine.address }, runsOf(request), run, held, { pages: readPages(request), computer: request.machine.name });
+  const sites = await checkBeforeAnyWrite(request, { held, ask, here });
+  const unitsApplied = await applyWhatItRuns({ ssh: request.ssh, address: request.machine.address }, runsOf(request), run, held, { pages: readPages(request), computer: request.machine.name });
+  const applied = sites.length ? { ...unitsApplied, sites_checked: sites } : unitsApplied;
   try {
     const names = await keepTheNames(request, { held, fetchImpl, apply: true });
     return names.length ? { ...applied, names } : applied;
@@ -1557,7 +1579,7 @@ if (startedAsThisProgram()) {
       const named = !scoped && (request.computer_row?.runs?.names ?? []).length > 0;
       if (scoped && operation === 'plan') throw refused('a plan is made for an ordinary apply: an engine scope has its own preflight.');
       const held = !scoped && ((operation !== 'differences' && runs.units.some(needsHeld)) || named) ? heldValues(await pipe(5)) : {};
-      const answer = operation === 'apply' ? await applyAComputerRow(request, { held }) : operation === 'plan' ? await computerRowPlan(request, { held }) : await computerRowDifferences(request, { held });
+      const answer = operation === 'apply' ? await applyAComputerRow(request, { held, ask: scoped ? null : siteAsk(runs) }) : operation === 'plan' ? await computerRowPlan(request, { held }) : await computerRowDifferences(request, { held });
       process.stdout.write(`${JSON.stringify(operation === 'apply' ? computerRowApplyReceipt(answer) : answer)}\n`);
       process.exit(operation === 'apply' ? computerRowApplyExit(answer) : 0);
     }
@@ -1569,7 +1591,7 @@ if (startedAsThisProgram()) {
     const tokens = { machineToken: needsMachine ? await pipe(3) : '', nameToken: needsName ? await pipe(4) : '', held: (startRuns?.units ?? []).some(needsHeld) ? heldValues(await pipe(5)) : {} };
     const answer = operation === 'price' ? await priceOfAComputer(json(first), tokens)
       : operation === 'rent' ? await rentAMachine(json(first), tokens).then(({ lease, host_name, arch, price, line, terms_url }) => ({ lease, host_name, arch, price, terms_url, ...(line && { line }) }))
-      : operation === 'start' ? await startAComputer(json(first), tokens)
+      : operation === 'start' ? await startAComputer(json(first), { ...tokens, ask: siteAsk(startRuns) })
       : operation === 'status' ? await computerStatus(resolvePath(first), tokens)
         : operation === 'unit' ? await unitStatus(resolvePath(first), json(second))
           : await removeAComputer(resolvePath(first), tokens);

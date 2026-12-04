@@ -18,6 +18,10 @@
   },
   "ssh_reuse_path": "/tmp/start-a-computer-%C",
   "ssh_reuse_seconds": 60,
+  "site_release_checks": {
+    "_what": "Where the computer running an apply fetches a site's release and its source commit before any write (do-work/check-a-sites-release.mjs): a folder of this name inside that computer's cache folder, as tools/process-session computerCacheFolder names it. Each check makes its own folder there and removes it when the check ends.",
+    "scratch_folder": "start-a-computer-site-releases"
+  },
   "unit_restarts": {
     "budget": 5
   },

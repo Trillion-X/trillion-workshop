@@ -7,12 +7,21 @@ the repository whose source is read:
 ```
 node tools/screen-look/do-work/check-one-look.mjs --root REPOSITORY --count
 node tools/screen-look/do-work/check-one-look.mjs --root REPOSITORY --text tools/ui/show/Probe.tsx
+node tools/screen-look/do-work/check-one-look.mjs --root REPOSITORY --scan-root src --scan-root worker --count
 ```
+
+`--scan-root FOLDER` (once per folder) names the repository's folders that hold
+what it draws, in place of the rules' `roots`. Where a site keeps its pages is a
+fact of that site's own row (`site_page_sets.one_look_roots`), read by
+`tools/start-a-computer` before it serves a site's release; the rules, their file
+patterns and their kept rows stay this checker's. A repository whose pages live
+outside the rules' roots (such as `public/` or `data/`) is not scanned at all
+without it: such a run reports 0 findings having read 0 files.
 
 The text mode reads stdin and reports repository-relative findings on stderr,
 with exit1 for a rule finding and exit2 for unavailable or invalid input. The
-root-bound API exports `findingsInText(file, text)`, `lookFiles(root)` and
-`oneLookFindings(files, root)`, plus `runOneLookCli(argv, defaultRoot)` for a thin
+root-bound API exports `findingsInText(file, text, roots?)`, `lookFiles(root, roots?)`,
+`oneLookFindings(files, root, roots?)` and `scanRoots(roots)`, plus `runOneLookCli(argv, defaultRoot)` for a thin
 consumer facade. All37 historical rule semantics and all legacy roots remain;
 the current `tools/` and `web/` layouts are also judged. Exact kept values still
 refuse new literals, and stale kept rows/values still produce findings. No

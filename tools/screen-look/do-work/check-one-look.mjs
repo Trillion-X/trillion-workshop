@@ -6,6 +6,9 @@
 //   the highlight line along the top, the shadow) and no card wears a coloured bar down its left side. This reads every
 //   source file under the roots in the owner's ../one-look-rules.json and refuses any line that breaks a rule there.
 //   --root REPOSITORY selects the source repository; the rules always belong to this checker, not its caller.
+//   --scan-root FOLDER (once per folder) names the repository's folders that hold what it draws, in place of the rules'
+//   roots: where a site keeps its pages is a fact of that site's own row (site_page_sets.one_look_roots), never of
+//   this checker. The rules, their file patterns and their kept rows stay this checker's.
 //     node scripts/check-one-look.mjs                 checks every file
 //     node scripts/check-one-look.mjs <path> [...]    checks only these files (scripts/commit-paths.sh runs this on
 //                                                     every commit with the paths it commits; the AI edit guard runs
@@ -315,17 +318,27 @@ function* sourceFiles(dir) {
   }
 }
 
-const judged = file => FILE.test(file) && !SKIP.test(file) && RULES.roots.some(root => file.startsWith(`${root}/`));
+const judged = (file, roots) => FILE.test(file) && !SKIP.test(file) && roots.some(root => file.startsWith(`${root}/`));
 
-/** Every file the rules judge, relative to the repository. */
-export function lookFiles(repositoryRoot = ROOT) {
-  return RULES.roots.flatMap(root => [...sourceFiles(join(repositoryRoot, root))]).map(path => relative(repositoryRoot, path)).filter(judged);
+/** The folders a check scans: the rules' roots, or the ones the caller names (a site row's one_look_roots), each a folder
+ *  of the repository named without a leading or trailing /, . or .. part. */
+export function scanRoots(roots = RULES.roots) {
+  if (!Array.isArray(roots) || !roots.length || !roots.every(root => typeof root === 'string' && /^[A-Za-z0-9_@-][A-Za-z0-9_.@-]*(?:\/[A-Za-z0-9_@-][A-Za-z0-9_.@-]*)*$/.test(root))) {
+    throw new Error('scan roots are a list of the repository\'s folders, each named without a leading or trailing /, . or ..');
+  }
+  return roots;
+}
+
+/** Every file the rules judge under the scan roots, relative to the repository. */
+export function lookFiles(repositoryRoot = ROOT, roots = RULES.roots) {
+  const scanned = scanRoots(roots);
+  return scanned.flatMap(root => [...sourceFiles(join(repositoryRoot, root))]).map(path => relative(repositoryRoot, path)).filter(file => judged(file, scanned));
 }
 
 /** What the rules find in one file's text (repository-relative `file`): [{ file, line, rule, says, text, kept }]. A file
- *  the rules do not judge has none. */
-export function findingsInText(file, text) {
-  if (!judged(file)) return [];
+ *  the rules do not judge under the scan roots has none. */
+export function findingsInText(file, text, roots = RULES.roots) {
+  if (!judged(file, scanRoots(roots))) return [];
   return RULES.rules.filter(rule => rule.languages.includes(language(file)) && inScope(rule, file)).flatMap(rule => READ[rule.kind](rule, text).map(({ line, value }) => ({
     file, line, rule: rule.id, says: rule.says, text: lineText(text, line), value, kept: keptFor(file, rule.id, value),
   })));
@@ -341,15 +354,16 @@ const inScope = (rule, file) => {
 /** The kept row that excuses this finding: one for the file and rule, and when it lists `values`, one listing this literal. */
 const keptFor = (file, rule, value) => RULES.kept.find(row => row.file === file && row.rule === rule && (!row.values || (value !== undefined && row.values.includes(value))));
 
-/** Findings in these files (repository-relative): [{ file, line, rule, says, text }] outside the kept rows. */
-export function oneLookFindings(files, repositoryRoot = ROOT) {
-  files ??= lookFiles(repositoryRoot);
+/** Findings in these files (repository-relative) under the scan roots: [{ file, line, rule, says, text }] outside the kept rows. */
+export function oneLookFindings(files, repositoryRoot = ROOT, roots = RULES.roots) {
+  const scanned = scanRoots(roots);
+  files ??= lookFiles(repositoryRoot, scanned);
   const found = [];
   const broken = new Set();
   for (const file of files) {
     const path = join(repositoryRoot, file);
-    if (!judged(file) || !existsSync(path)) continue;
-    for (const finding of findingsInText(file, readFileSync(path, 'utf8'))) {
+    if (!judged(file, scanned) || !existsSync(path)) continue;
+    for (const finding of findingsInText(file, readFileSync(path, 'utf8'), scanned)) {
       if (finding.kept) { broken.add(`${file} ${finding.rule}`); if (finding.value !== undefined) broken.add(`${file} ${finding.rule} ${finding.value}`); }
       else found.push(finding);
     }
@@ -375,6 +389,13 @@ export function runOneLookCli(argv = process.argv.slice(2), defaultRoot = ROOT) 
     args.splice(rootAt, 2);
   }
   if (args.includes('--root')) throw new Error('--root may be supplied only once');
+  const named = [];
+  for (let at = args.indexOf('--scan-root'); at >= 0; at = args.indexOf('--scan-root')) {
+    if (!args[at + 1] || args[at + 1].startsWith('--')) throw new Error('--scan-root requires a folder of the repository');
+    named.push(args[at + 1]);
+    args.splice(at, 2);
+  }
+  const roots = scanRoots(named.length ? named : RULES.roots);
   repositoryRoot = resolve(repositoryRoot);
   if (!existsSync(repositoryRoot) || !statSync(repositoryRoot).isDirectory()) throw new Error('--root must be an existing directory');
   const fileAtRoot = path => {
@@ -387,7 +408,7 @@ export function runOneLookCli(argv = process.argv.slice(2), defaultRoot = ROOT) 
   if (args[0] === '--text') {
     if (args.length !== 2) throw new Error('--text requires exactly one source path');
     const file = fileAtRoot(args[1]);
-    const found = findingsInText(file, readFileSync(0, 'utf8')).filter(finding => !finding.kept);
+    const found = findingsInText(file, readFileSync(0, 'utf8'), roots).filter(finding => !finding.kept);
     for (const finding of found) console.error(`${finding.file}:${finding.line}: ${finding.rule}: ${finding.text}`);
     for (const [rule, words] of new Map(found.map(finding => [finding.rule, finding.says]))) console.error(`\n${rule}: ${words}`);
     return found.length ? 1 : 0;
@@ -395,7 +416,7 @@ export function runOneLookCli(argv = process.argv.slice(2), defaultRoot = ROOT) 
   if (args.some(arg => arg.startsWith('-') && arg !== '--count')) throw new Error('unknown one-look option');
   const count = args.includes('--count');
   const given = args.filter(arg => arg !== '--count').map(fileAtRoot);
-  const found = oneLookFindings(given.length ? given : lookFiles(repositoryRoot), repositoryRoot);
+  const found = oneLookFindings(given.length ? given : lookFiles(repositoryRoot, roots), repositoryRoot, roots);
   if (count) {
     const by = {};
     for (const finding of found) by[finding.rule] = (by[finding.rule] ?? 0) + 1;

@@ -122,3 +122,30 @@ test('explicit scan root includes all source files and stale kept values remain 
     assert.ok(found.every(finding => !finding.file.startsWith('/')));
   } finally { rmSync(fixture, { recursive: true, force: true }); }
 });
+
+test('scan roots a caller names (a site row\'s one_look_roots) replace the rules\' roots while the rules stay the checker\'s', () => {
+  const fixture = tempFolder(join(tmpdir(), 'one-look-scan-roots-'));
+  const content = {
+    'pages/home.mjs': "export const home = { eyebrow: 'New' };",
+    'server/answer.mjs': '.label{text-transform:uppercase}',
+    'src/probe.mjs': "const eyebrow = 'judged only under the rules\\' roots';",
+  };
+  for (const [path, text] of Object.entries(content)) {
+    mkdirSync(join(fixture, path, '..'), { recursive: true });
+    writeFileSync(join(fixture, path), text);
+  }
+  assert.deepEqual(lookFiles(fixture), ['src/probe.mjs']);
+  assert.deepEqual(lookFiles(fixture, ['pages', 'server']).sort(), ['pages/home.mjs', 'server/answer.mjs']);
+  assert.deepEqual(oneLookFindings(undefined, fixture, ['pages', 'server']).map(finding => `${finding.file} ${finding.rule}`).sort(), ['pages/home.mjs no-eyebrow', 'server/answer.mjs label-keeps-its-case']);
+  assert.deepEqual(findingsInText('pages/home.mjs', content['pages/home.mjs']), []);
+  assert.deepEqual(findingsInText('pages/home.mjs', content['pages/home.mjs'], ['pages']).map(finding => finding.rule), ['no-eyebrow']);
+  for (const roots of [[], ['/pages'], ['../pages'], ['pages/'], ['./pages'], 'pages']) assert.throws(() => lookFiles(fixture, roots), /scan roots are a list of the repository's folders/, JSON.stringify(roots));
+  const scanned = spawnSync(process.execPath, [checker, '--root', fixture, '--scan-root', 'pages', '--scan-root', 'server', '--count'], { encoding: 'utf8' });
+  assert.equal(scanned.status, 1, scanned.stderr);
+  assert.deepEqual(JSON.parse(scanned.stdout), { findings: 2, by_rule: { 'no-eyebrow': 1, 'label-keeps-its-case': 1 } });
+  for (const args of [['--scan-root'], ['--scan-root', '../outside']]) {
+    const refused = spawnSync(process.execPath, [checker, '--root', fixture, ...args], { encoding: 'utf8' });
+    assert.equal(refused.status, 2, JSON.stringify(args) + ': ' + refused.stderr);
+    assert.match(refused.stderr, /one-look:/);
+  }
+});
