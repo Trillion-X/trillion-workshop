@@ -10,7 +10,9 @@
 //   1. Pure drawing: which lines, choices and totals there are is the cart reader's
 //      (tools/funnels-and-offers/read-data/cart.mjs readACart); this draws what it is given, in the order given.
 //   2. No typed words or prices here: every heading, name, price, cadence, label and the words of each button are the page's
-//      own, passed in. Nothing branches on a relation or on whether a choice swaps or adds; each choice says its own words.
+//      own, passed in. A line's name is its offer row's label as the cart reader gives it. The choices carry no heading
+//      unless the page supplies one (`choicesHeading`): each choice's sentence already says what it is. Nothing branches
+//      on a relation or on whether a choice swaps or adds; each choice says its own words.
 //      A choice is one full sentence and its button, never a small label line over a title (the copy rules): the sentence
 //      says what it is, why it is offered and what it costs, filled in by the page from its words row and the reader's lines.
 //   3. Every change is a plain form, no callback: a choice or a removal sends the cart it makes (`items`) to the cart page
@@ -49,14 +51,15 @@ export type CartChange = { label: string; items: readonly CartFieldItem[] };
 export type CartLine = { id: string; name: string; option?: string; price: string; cadence?: string; detail?: string; remove?: CartChange };
 
 /** One choice that changes the cart: `sentence` says it whole, in the page's words (what it is, why, and its price, such as
- *  "Want just the forehand? Switch to The Forehand Program for $249 a month."), and `take` makes it. */
+ *  "Want just the forehand? Switch to The Forehand Membership for $249 a month."), and `take` makes it. */
 export type CartChoice = { id: string; sentence: string; take: CartChange };
 
 export type CartProps = {
   heading: string;
   lead?: string;
   linesHeading: string;
-  choicesHeading: string;
+  /** The words over the choices, only when the page supplies them; with none the choices stand as their own sentences. */
+  choicesHeading?: string;
   /** The words over the amount due today, such as "Due today". */
   dueHeading: string;
   /** The amount due today, as written. */
@@ -147,8 +150,8 @@ export function View({ heading, lead, linesHeading, choicesHeading, dueHeading, 
         </Text>
       )}
       {choices.length > 0 ? (
-        <Card as="section" aria-labelledby={choicesId} layout="stack" padding="lg" data-cart-choices>
-          <Text as="h2" variant="heading-xl" id={choicesId}>{choicesHeading}</Text>
+        <Card as="section" aria-labelledby={choicesHeading ? choicesId : undefined} layout="stack" padding="lg" data-cart-choices>
+          {choicesHeading ? <Text as="h2" variant="heading-xl" id={choicesId}>{choicesHeading}</Text> : null}
           <Text as="ul" className="m-0 grid list-none p-0" role="list">
             {choices.map(choice => (
               <Text as="li" key={choice.id} className="grid items-center gap-x-4 gap-y-2 border-t border-border py-4 first:border-t-0 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto]" data-cart-choice={choice.id}>

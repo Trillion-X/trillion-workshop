@@ -10,7 +10,7 @@ const file = new URL('../show/pricing/Cart.tsx', import.meta.url).pathname;
 const forehand = { offerId: 'offer:forehand', priceOptionId: 'price:fh:monthly' };
 const lesson = { offerId: 'offer:lesson', priceOptionId: 'price:lesson:once' };
 const cart = {
-  heading: 'Your cart', lead: 'Change anything before you pay.', linesHeading: 'In your cart', choicesHeading: 'Make it better',
+  heading: 'Your cart', lead: 'Change anything before you pay.', linesHeading: 'In your cart',
   dueHeading: 'Due today', due: '$399', repeat: 'Then $249 every month', empty: 'Your cart is empty.', change: '/cart',
   lines: [
     { id: 'forehand', name: 'Forehand', option: 'Monthly', price: '$249', cadence: '/month', remove: { label: 'Remove Forehand', items: [lesson] } },
@@ -27,11 +27,20 @@ const cart = {
 
 test('lines, choices and totals in the page words, in order', async () => {
   const html = await renderAView(file, cart);
-  for (const word of ['Your cart', 'Change anything before you pay.', 'In your cart', 'Forehand', 'Monthly', '$249', '/month', 'Private lesson', 'Make it better', 'Want every stroke? Switch to all three programs for $299 a month.', 'Switch to all three', 'Keep your coach after the free year for $49 a month.', 'Add the AI coach', 'Due today', '$399', 'Then $249 every month', 'Continue to payment', 'Back to plans']) assert.ok(html.includes(word), word);
+  for (const word of ['Your cart', 'Change anything before you pay.', 'In your cart', 'Forehand', 'Monthly', '$249', '/month', 'Private lesson', 'Want every stroke? Switch to all three programs for $299 a month.', 'Switch to all three', 'Keep your coach after the free year for $49 a month.', 'Add the AI coach', 'Due today', '$399', 'Then $249 every month', 'Continue to payment', 'Back to plans']) assert.ok(html.includes(word), word);
   assert.match(html, /<h1[^>]*>Your cart/);
   assert.ok(html.indexOf('data-cart-line="forehand"') < html.indexOf('data-cart-line="lesson"'));
   assert.ok(html.indexOf('data-cart-choice="bundle"') < html.indexOf('data-cart-choice="coach"'));
   assert.doesNotMatch(html, /data-cart-choice-label/);
+});
+
+test('the choices carry no heading of their own; a heading the page supplies is drawn over them', async () => {
+  const bare = await renderAView(file, cart);
+  const choices = bare.slice(bare.indexOf('data-cart-choices'));
+  assert.doesNotMatch(choices.slice(0, choices.indexOf('data-cart-choice=')), /<h2/);
+  assert.doesNotMatch(bare, /<section[^>]*aria-labelledby[^>]*data-cart-choices/);
+  const named = await renderAView(file, { ...cart, choicesHeading: 'Add to your plan' });
+  assert.match(named, /aria-labelledby="([^"]+)"[^>]*data-cart-choices[^>]*>(?:(?!<\/section>)[\s\S])*<h2[^>]*id="\1"[^>]*>Add to your plan</);
 });
 
 test('one post carries the items, the agreement and empty attempt fields; each change is a get form with the cart it makes', async () => {
@@ -50,7 +59,7 @@ test('one post carries the items, the agreement and empty attempt fields; each c
 test('an empty cart has no post, and a refused cart shows its reason, its lines and choices, and no post', async () => {
   const none = await renderAView(file, { ...cart, lines: [], choices: [] });
   assert.match(none, /Your cart is empty\./);
-  assert.doesNotMatch(none, /method="post"|Continue to payment|Make it better/);
+  assert.doesNotMatch(none, /method="post"|Continue to payment|data-cart-choices/);
   const refused = await renderAView(file, { ...cart, confirm: undefined, error: 'These cannot be paid together.' });
   assert.match(refused, /role="alert"[^>]*>These cannot be paid together\./);
   assert.doesNotMatch(refused, /method="post"/);
