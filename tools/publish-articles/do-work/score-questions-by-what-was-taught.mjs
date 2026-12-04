@@ -15,7 +15,8 @@
 //   map names the lesson passages index. COMPUTER: where that database is reached. LESSONS_INDEX: the id of the owner's
 //   semantic-index-descriptor row over their lesson passages (only its hits count). CLI: the command the person
 //   installed, the one that runs run-a-tool (the search reaches the owner's database through it). LESSONS_DATABASE: the
-//   database that keeps the lesson passages' vectors; given, every question is embedded in one batch first and each
+//   database that keeps the lesson passages' vectors; PASSAGES_KEPT (default 6) is how many passages at or above the floor each
+//   row keeps, best first, so a caller that sets aside the passages a live article already cites still has some left; given, every question is embedded in one batch first and each
 //   search asks only that database for only that index (one SQL call per search instead of the map read plus every
 //   owner database). FLOOR defaults to 0.45 (a nonsense
 //   question's best lesson passage was 0.144 on Dec 2 2026); KEEP defaults to 5.
@@ -32,9 +33,10 @@ import searchSettings from '../../search-everything-with-one-question/read-data/
 import { embedTexts } from '../../search-everything-with-one-question/meaning/read-data/kept-vectors.mjs';
 
 const LIMIT_MS = 90_000;
-const [, , shortlistText, mapIn, computer, lessonsIndex, cli, floorText, keepText, lessonsDatabase] = process.argv;
+const [, , shortlistText, mapIn, computer, lessonsIndex, cli, floorText, keepText, lessonsDatabase, passagesKeptText] = process.argv;
 const floor = Number(floorText ?? 0.45);
 const keep = Number(keepText ?? 5);
+const passagesKept = Number(passagesKeptText ?? 6);
 const started = Date.now();
 
 const likeToRegExp = pattern => new RegExp(`^${String(pattern).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.')}$`, 's');
@@ -86,7 +88,7 @@ shortlist.forEach((row, i) => {
   const repeated = passages.slice(0, 3).filter(p => cited.has(p.id));
   if (repeated.length >= 2) return dropped.push({ id: row.id, theme: row.theme, reason: `a published article was already written from ${repeated.length} of its 3 best passages`, passages: repeated.map(p => p.id) });
   const { cited_passages, ...kept } = row;
-  rows.push({ ...kept, said: Number(best.toFixed(3)), passages: passages.slice(0, 6), lessons: [...new Set(passages.slice(0, 3).map(p => p.title))] });
+  rows.push({ ...kept, said: Number(best.toFixed(3)), passages: passages.filter(p => p.score >= floor).slice(0, passagesKept), lessons: [...new Set(passages.slice(0, 3).map(p => p.title))] });
 });
 // One question per theme, best meaning first, then the rank's own score.
 rows.sort((a, b) => b.said - a.said || Number(b.score ?? 0) - Number(a.score ?? 0));
