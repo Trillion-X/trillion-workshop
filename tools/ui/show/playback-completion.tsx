@@ -42,7 +42,7 @@ export function PlaybackCompletion({onReplay, steps, title = 'Finished', visible
       onClick={given ? select(given.onSelect) : undefined} onPointerDown={stop}>
       <Container as="span" layout="vertical" gap="none" className={look.actionContent}>
         <Container as="span" layout="horizontal" gap="sm" className={look.actionLabel}><Icon className={look.icon} aria-hidden="true" />{words[place]}</Container>
-        {given ? <Container as="span" layout="flow" gap="none" className={look.detail}>{given.label}</Container> : null}
+        {given ? <Container as="span" layout="flow" gap="none" overflow="hidden" className={look.detail}>{given.label}</Container> : null}
       </Container>
     </Button>
   );
