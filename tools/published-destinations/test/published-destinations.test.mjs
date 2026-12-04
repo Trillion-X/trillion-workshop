@@ -13,7 +13,6 @@ import {
 const descriptor = {
   kind: 'destination-descriptor',
   ref: 'destination:bakery',
-  kicker: 'Bakery',
   statement: 'A statement.',
   subtitle: 'A subtitle.',
   subject_ref: 'subject:bakery',

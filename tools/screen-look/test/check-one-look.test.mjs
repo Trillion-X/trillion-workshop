@@ -17,7 +17,7 @@ const cli = (args, input = '') => spawnSync(process.execPath, [checker, '--root'
 test('all37 original rule semantics remain identical apart from source path relocation', () => {
   const semantic = RULES.rules.map(rule => Object.fromEntries(Object.entries(rule).filter(([key]) => !['files', 'files_also', 'not_files'].includes(key))));
   assert.equal(semantic.length, 37);
-  assert.equal(makeHashCodeHexFromJson(semantic), '1f:a2d7a467f7dad316bcdf5bba11283d49578b585bc6bee761a39b996b56874b83');
+  assert.equal(makeHashCodeHexFromJson(semantic), '1f:662e7308af1681321b70f8357de375ed91b42cb2173879b2bb32fdbd22883faf');
   for (const scope of ['tools', 'web', 'parts', 'src', 'computer', 'extension', 'ios', 'macos', 'records']) assert.ok(RULES.roots.includes(scope), scope);
 });
 
@@ -30,6 +30,7 @@ test('current and legacy source paths preserve the refused and accepted look pro
     ['show/probe.css', ".task-check[data-slot='checkbox']{margin-top:.3rem}", ".task-check[data-slot='checkbox']{margin-top:0}", 'check-offset-not-from-look'],
     ['show/probe.css', '.retry-button{background:var(--color-primary);color:#fff}', '.retry-button{background:var(--button-primary-bg);box-shadow:var(--button-highlight),var(--button-shadow)}', 'raw-coloured-button'],
     ['show/probe.css', '.section-label{font-size:11px;text-transform:uppercase;letter-spacing:.08em}', '.section-label{font-size:var(--font-size-caption)}', 'label-keeps-its-case'],
+    ['show/probe.css', '.hero-kicker{font-size:var(--font-size-caption)}', '.hero-title{font-size:var(--font-size-caption)}', 'no-eyebrow'],
   ];
   for (const prefix of ['tools/screen-look/', 'web/parts/screen-look/', 'parts/screen-look/']) {
     for (const [file, off, on, rule] of cases) {

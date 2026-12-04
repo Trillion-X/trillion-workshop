@@ -10,7 +10,7 @@
 // this view only dispatches by address and reads the result address.
 //
 // Reference-Grounded Screen Contract (Mobbin: ABY Journal "ABY Noticed…", Tolan
-// "Personality Reading", Alma): eyebrow → statement title → prose synthesis card
+// "Personality Reading", Alma): statement title → prose synthesis card
 // reflecting the person's own words → subtle source grounding → one Synthesize
 // action. States: empty / ready / thinking / done / error. Composed only from
 // packages/ui primitives (zero inline styling, L065/L066).
@@ -40,7 +40,6 @@ export interface SynthesisConfig {
   /** Which producer definition to dispatch (default: the generic producer). */
   definitionId?: string;
   outputKind?: string;
-  eyebrow?: string;
   title?: string;
   actionLabel?: string;
   /** Stable per-surface key so surfaces sharing one sequence (e.g. Convictions /
@@ -65,7 +64,6 @@ export function SynthesisView(config: SynthesisConfig = {}) {
     wrapPrefix = 'You are a warm, insightful coach. Below are a person’s own answers. In 2–3 short paragraphs, reflect the through-line back to them in second person, grounded in their own words. Be specific and human, not generic. Their answers:',
     definitionId = DEFAULT_DEFINITION,
     outputKind = 'message',
-    eyebrow = 'What we heard',
     title = 'Your synthesis',
     actionLabel = 'Synthesize',
     resultKey,
@@ -214,7 +212,7 @@ export function SynthesisView(config: SynthesisConfig = {}) {
     // on the right. marginX=auto balances the margins on wide screens (readable line
     // length preserved — full-bleed prose is a typography regression, not the goal).
     <Container padding="lg" maxWidth="3xl" marginX="auto" gap="lg">
-      <StatementHeader kicker={eyebrow} statement={title} subtitle={grounding} />
+      <StatementHeader statement={title} subtitle={grounding} />
 
       {phase === 'done' ? (
         // Inner content card = `nested` (glass-nested), not `surface`: it sits on the

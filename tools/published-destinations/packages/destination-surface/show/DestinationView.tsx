@@ -49,7 +49,6 @@ export function DestinationSurface({ descriptor, registry, burstKey, onRetry }: 
       {burstKey ? <Text variant="caption" color="accent" aria-live="polite">Progress updated.</Text> : null}
       <Container as="section" gap="lg" padding="xl" maxWidth="5xl" width="full" centered>
         <StatementHeader
-          kicker={descriptor.kicker}
           statement={descriptor.statement}
           subtitle={descriptor.subtitle}
         />

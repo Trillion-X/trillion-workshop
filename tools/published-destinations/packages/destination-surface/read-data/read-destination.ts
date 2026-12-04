@@ -51,7 +51,6 @@ export interface DestinationDescriptor {
   subjectRef?: string;
   projectionRef?: string;
   progressionRef?: string;
-  kicker?: string;
   statement: string;
   subtitle?: string;
   sections: DestinationSection[];
@@ -158,7 +157,6 @@ export function decodeDestinationDescriptor(raw: unknown): DestinationDescriptor
     subjectRef: text(raw.subject_ref) ?? text(raw.subjectRef),
     projectionRef: text(raw.projection_ref) ?? text(raw.projectionRef),
     progressionRef: text(raw.progression_ref) ?? text(raw.progressionRef),
-    kicker: text(raw.kicker),
     statement,
     subtitle: text(raw.subtitle),
     sections,

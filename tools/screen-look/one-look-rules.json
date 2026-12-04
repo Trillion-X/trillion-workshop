@@ -291,8 +291,8 @@
         "json",
         "swift"
       ],
-      "pattern": "[Ee]yebrow|EYEBROW",
-      "says": "No eyebrow: a small line above a heading only restates or labels it. Say it in the heading, or leave it out; a component never offers an eyebrow slot and DATA never carries one."
+      "pattern": "[Ee]yebrow|EYEBROW|[Kk]icker|KICKER",
+      "says": "No eyebrow or kicker: a small line above a heading only restates or labels it. Say it in the heading, or leave it out; a component never offers an eyebrow or kicker slot and DATA never carries one."
     },
     {
       "id": "values-through-the-value-view",

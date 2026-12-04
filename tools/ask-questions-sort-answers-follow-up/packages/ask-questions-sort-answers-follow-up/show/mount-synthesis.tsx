@@ -28,7 +28,6 @@ function SynthesisMaterial({ props }: { props: Record<string, unknown> }) {
             wrapPrefix={str(surfaceInput.wrap_prefix)}
             definitionId={str(surfaceInput.definition_id)}
             outputKind={str(surfaceInput.output_kind)}
-            eyebrow={str(surfaceInput.eyebrow)}
             title={str(surfaceInput.title)}
             actionLabel={str(surfaceInput.action_label)}
             resultKey={str(surfaceInput.result_key)}
