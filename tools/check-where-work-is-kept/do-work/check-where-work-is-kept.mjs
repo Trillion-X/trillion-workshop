@@ -11,7 +11,11 @@
 //
 //   { source_repositories: ["owner/name", ...],   a checkout whose origin names one of these holds source
 //     source_checkouts: [{ path, name }],         a checkout with no origin, named by its folder, holds source too
-//     scratch: ".git/scratch",                    the one place under a checkout's .git an AI may write
+//     declared_roots: { repository, path, field },  the one declaration of this computer's source repositories, read at
+//                                                  that repository's HEAD: a checkout whose folder holds one of its
+//                                                  rows' path_contains holds source (declaredRoots below)
+//     scratch_ledger: { repository, path },        the scratch ledger, read at that repository's HEAD: a write into
+//                                                  any root it lets take new scratch passes (scratchRoots below)
 //     new_files_refused: [{ why, pattern, except?, list? }],   a NEW file in a checkout whose path matches is refused
 //     list_copies: [{ folder, list }],            folders the list-copy sync writes; an AI writing there is refused
 //     list_copy_sync: "regular expression",       a Bash command matching it is the sync itself and passes whole
@@ -22,9 +26,10 @@
 //                    pass_answers: [...], lists_by_answer?: { answer: list id }, most_paths? },
 //     says?: "the sentence a refusal ends with" }
 //
-// A path is placed in this order: under /dev it writes nothing kept and is not judged; in a checkout whose origin is
-// a declared source repository it passes when tracked, when it is the checkout's scratch, or when it is new, not
-// ignored and matches no `new_files_refused` row; in a `list_copies` folder it is refused naming that list; in a
+// A path is placed in this order: under /dev it writes nothing kept and is not judged; inside a scratch root the
+// scratch ledger lets take new scratch it passes; in a checkout whose origin is a declared source repository, or whose
+// folder a declared_roots row names, it passes
+// when tracked, or when it is new, not ignored and matches no `new_files_refused` row; in a `list_copies` folder it is refused naming that list; in a
 // `refused_places` place (the longest matching place wins) it is refused naming its list. Any other path (and any
 // path a command names with a variable this file cannot read) is unplaced: the classifier model is asked, through
 // tools/ask-a-small-model-for-a-verdict (`ask`), with a timeout. A model that fails, times out or is not configured
@@ -327,9 +332,45 @@ function declared(origin, rules) {
 // A checkout with no origin that the rules name by its folder (`source_checkouts`: [{ path, name }], `~` the home
 // folder): the name it is placed under, or undefined.
 const realOr = (path) => { try { return realpathSync(path); } catch { return path; } };
-function declaredCheckout(checkout, rules, home) {
+function declaredCheckout(checkout, rules, home, roots = []) {
   const real = realOr(checkout);
-  return (rules.source_checkouts ?? []).find((row) => realOr(String(row.path).replace(/^~(?=\/|$)/, home)) === real)?.name;
+  const named = (rules.source_checkouts ?? []).find((row) => realOr(String(row.path).replace(/^~(?=\/|$)/, home)) === real)?.name;
+  if (named) return named;
+  const folder = `${real}/`;
+  return roots.find(({ contains }) => folder.includes(contains))?.name;
+}
+
+// A file of a repository as its HEAD holds it (`where`: { repository, path }, `~` the home folder), parsed as JSON, so
+// an edit on disk changes nothing until it is committed. Returns { value } or { error } naming `what`.
+function jsonAtHead(where, home, what) {
+  const repository = String(where.repository ?? '').replace(/^~(?=\/|$)/, home);
+  const shown = spawnSync('git', ['-C', repository, 'show', `HEAD:${where.path}`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (shown.status !== 0) return { error: `${what} ${where.path} in ${repository} could not be read at HEAD: ${(shown.stderr || '').trim() || `exit ${shown.status}`}` };
+  try {
+    return { value: JSON.parse(shown.stdout) };
+  } catch (error) {
+    return { error: `${what} ${where.path} in ${repository} is not JSON: ${error.message}` };
+  }
+}
+
+// The source repository roots this computer declares, from the one declaration (`rules.declared_roots`: { repository,
+// path, field }, field a dotted path to an array of rows { path_contains }), read at HEAD: the same rows the
+// work-location guard reads, so a repository declared there is a source repository here with no second list to keep.
+// Returns { roots: [{ contains, name }], error? }: rules naming no declaration have no declared roots.
+export function declaredRoots(rules, home = homedir()) {
+  const where = rules.declared_roots;
+  if (!where) return { roots: [] };
+  const read = jsonAtHead(where, home, 'the declared repository roots');
+  if (read.error) return { roots: [], error: read.error };
+  const rows = String(where.field ?? '').split('.').filter(Boolean).reduce((at, key) => at?.[key], read.value);
+  if (!Array.isArray(rows)) return { roots: [], error: `the declared repository roots ${where.path} hold no array at ${where.field}` };
+  const roots = [];
+  for (const row of rows) {
+    const contains = typeof row?.path_contains === 'string' ? row.path_contains : '';
+    // A row names a folder only when it is one whole folder name between slashes; anything wider would declare too much.
+    if (/^\/[^*]*[^/*]\/$/.test(contains)) roots.push({ contains, name: contains.split('/').filter(Boolean).pop() });
+  }
+  return { roots };
 }
 
 const segments = (path) => path.split('/').filter(Boolean);
@@ -354,17 +395,55 @@ function placeOf(text, home) {
   return segments(text.replace(/^~(?=\/|$)/, home).replace(/^\$\{?HOME\}?/, home));
 }
 
+// The scratch roots that take new scratch, from the one scratch ledger (`rules.scratch_ledger`: { repository, path },
+// `~` the home folder), read as that repository's HEAD holds it, so an edit on disk changes nothing until committed.
+// The ledger's rows are { repo, paths, accepts_new?, is_repository? } (repo relative to the home folder; the first
+// path takes new scratch unless accepts_new is false, the others only drain) or { system_path, accepts_new? } (takes
+// new scratch only when accepts_new is true): the reading .claude/hooks/lib/scratch_ledger.py `load` makes of the same
+// file. Returns { roots: [{ root, name }], error? }: rules naming no ledger have no scratch roots.
+export function scratchRoots(rules, home = homedir()) {
+  const ledger = rules.scratch_ledger;
+  if (!ledger) return { roots: [] };
+  const read = jsonAtHead(ledger, home, 'the scratch ledger');
+  if (read.error) return { roots: [], error: read.error };
+  const rows = read.value?.roots;
+  const roots = [];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (typeof row?.system_path === 'string') {
+      if (row.accepts_new === true) roots.push({ root: realOfWritten(normalize(row.system_path)), name: row.system_path });
+    } else if (typeof row?.repo === 'string' && Array.isArray(row.paths) && row.paths.length && row.accepts_new !== false) {
+      roots.push({ root: realOfWritten(normalize(join(home, row.repo, row.paths[0]))), name: `${row.repo}/${row.paths[0]}` });
+    }
+  }
+  return { roots };
+}
+
+// The path with every folder that exists resolved through its links (a root or a written path may not exist yet), so a
+// write under a linked folder is placed where it lands.
+function realOfWritten(path) {
+  let at = path;
+  const rest = [];
+  while (!existsSync(at)) {
+    const up = dirname(at);
+    if (up === at) return path;
+    rest.unshift(basename(at));
+    at = up;
+  }
+  return join(realOr(at), ...rest);
+}
+
 // { verdict: 'pass' | 'refuse' | 'unplaced' | 'not-kept', why, list?, checkout?, repository? }
-export function placePath(path, rules, { home = homedir() } = {}) {
+export function placePath(path, rules, { home = homedir(), scratch = scratchRoots(rules, home).roots, roots = declaredRoots(rules, home).roots } = {}) {
   if (path === '/dev' || path.startsWith('/dev/')) return { verdict: 'not-kept', why: 'a device, which keeps nothing' };
+  const real = realOfWritten(path);
+  const inScratch = scratch.find(({ root }) => real === root || real.startsWith(`${root}/`));
+  if (inScratch) return { verdict: 'pass', why: `the scratch root ${inScratch.name}, which the scratch ledger declares` };
   const checkout = checkoutOf(path);
   if (checkout) {
-    const repository = declared(originOf(checkout), rules) ?? declaredCheckout(checkout, rules, home);
+    const repository = declared(originOf(checkout), rules) ?? declaredCheckout(checkout, rules, home, roots);
     if (repository) {
       const relative = path === checkout ? '' : path.slice(checkout.length + 1);
-      const scratch = (rules.scratch ?? '.git/scratch').replace(/\/$/, '');
-      if (relative === scratch || relative.startsWith(`${scratch}/`)) return { verdict: 'pass', why: `${repository}'s scratch`, checkout, repository };
-      if (relative === '.git' || relative.startsWith('.git/')) return { verdict: 'unplaced', why: `inside ${repository}'s .git but not its scratch`, checkout, repository };
+      if (relative === '.git' || relative.startsWith('.git/')) return { verdict: 'unplaced', why: `inside ${repository}'s .git but in no scratch root the scratch ledger declares`, checkout, repository };
       if (!relative) return { verdict: 'pass', why: `${repository}'s checkout`, checkout, repository };
       if (spawnSync('git', ['-C', checkout, 'ls-files', '--error-unmatch', '--', relative], { stdio: 'ignore' }).status === 0) {
         return { verdict: 'pass', why: `${repository}'s tracked source`, checkout, repository };
@@ -462,8 +541,12 @@ export async function judgeCall({ call, root, rules, home = homedir(), ask = ask
   const refused = [];
   const warnings = [];
   const unplaced = [];
+  const scratch = found.length ? scratchRoots(rules, home) : { roots: [] };
+  if (scratch.error) warnings.push(`${scratch.error}; no path was passed as scratch`);
+  const roots = found.length ? declaredRoots(rules, home) : { roots: [] };
+  if (roots.error) warnings.push(`${roots.error}; no checkout was placed by it`);
   for (const one of found) {
-    const place = one.unreadable ? { verdict: 'unplaced', why: 'it names a value only the shell knows' } : placePath(one.path, rules, { home });
+    const place = one.unreadable ? { verdict: 'unplaced', why: 'it names a value only the shell knows' } : placePath(one.path, rules, { home, scratch: scratch.roots, roots: roots.roots });
     if (place.verdict === 'not-kept') continue;
     if (place.verdict === 'pass') passed.push({ path: one.path, how: one.how, why: place.why });
     else if (place.verdict === 'refuse') refused.push({ path: one.path, how: one.how, why: place.why, ...keepInstead(one.path, place.list, rules) });
@@ -500,7 +583,8 @@ export function refusalWords(result, rules) {
     if (one.keep) lines.push(`    Keep it in ${one.list} instead, as the person's own row: ${JSON.stringify(one.keep)}`);
     else lines.push('    Keep it in the person\'s Trillion list for it (the rules name no list for this place).');
   }
-  lines.push(rules.says ?? 'A file write passes only for a declared source repository\'s source, that repository\'s .git/scratch, or a list copy the list-copy sync makes.');
+  lines.push(rules.says ?? 'A file write passes only for a declared source repository\'s source, a scratch root the scratch ledger declares, or a list copy the list-copy sync makes.');
+  for (const warning of result.warnings) lines.push(`Also: ${warning}.`);
   return `${lines.join('\n')}\n`;
 }
 
