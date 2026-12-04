@@ -13,11 +13,12 @@
 //   1. Access is the host's: the card asks `answer_path?passage=<id>` (same origin, the person's cookie) and draws only what
 //      the answer holds. A video address is only ever in an answer for a person the host has let watch it; this part never
 //      builds or guesses one.
-//   2. Every answer plays only `media`, the host's own address for the video, whatever holds its bytes (the host's server
+//   2. A preview plays only `media`, the host's own address for the video, whatever holds its bytes (the host's server
 //      asks show-any-file-as-itself/do-work/play-a-video-from-its-sources.mjs, which reads the video's row's sources): for
-//      access 'full' it answers every byte, for 'preview' only the preview's seconds, refusing every byte after them. No
-//      video host's embed, page or id is ever drawn here (a host's id opens the whole video on its own site, Dec 3 2026). An
-//      answer with no `media` has no player: a preview without it is drawn locked from the start.
+//      access 'full' it answers every byte, for 'preview' only the preview's seconds, refusing every byte after them. A
+//      preview never draws a video host's embed, page or id (a host's id opens the whole video on its own site, Dec 3 2026);
+//      only access 'full' with no `media` plays the answer's `embed` in the host's own player. A preview with no `media` has
+//      no player: it is drawn locked from the start (the still, then what comes next).
 //      With `media`, the clear picture plays for `preview_seconds` (the answer's, from the host's row, never a number here);
 //      the lock (blur over the look's slow motion time, then the panel rising in) is drawn when the player's time passes
 //      start + preview_seconds, when it ends, or when the host refuses the next bytes. What the person sees is the lock; what
@@ -58,6 +59,9 @@ export type CitedVideoAnswer = {
   /** The host's address for the video, served by range: the whole recording for access 'full', only the preview's bytes for
    *  'preview' (the host's server refuses the rest). Played in a video element. */
   media?: string | null;
+  /** The video host's own player address, given only with access 'full' when the host serves no bytes for it (a member's
+   *  lesson kept only on a video host). Never drawn for a preview. */
+  embed?: string | null;
   /** Starting point inside media when the host serves a separate excerpt. start_s stays the time in the original lesson. */
   media_start_s?: number;
   sign_in?: string | null; sign_up?: string | null; plans?: CitedVideoPlan[]; words: CitedVideoWords;
@@ -111,6 +115,16 @@ function MediaPlayer({ answer, onLocked }: { answer: CitedVideoAnswer; onLocked:
   );
 }
 
+// The whole video in its host's own player, for a member when the host serves no bytes for it (the answer's embed).
+function EmbedPlayer({ title, embed }: { title: string; embed: string }) {
+  return (
+    <Text as="span" className="source-citation__player">
+      <iframe className="source-citation__preview" title={title} src={`${embed}${embed.includes('?') ? '&' : '?'}autoplay=1&playsinline=1`}
+        allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+    </Text>
+  );
+}
+
 /** The card's inside once the answer is here: the picture and play, the player, and after a preview what comes next. */
 export function CitedVideoBody({ answer }: { answer: CitedVideoAnswer }) {
   const [playing, setPlaying] = useState(false);
@@ -119,12 +133,13 @@ export function CitedVideoBody({ answer }: { answer: CitedVideoAnswer }) {
   const { words } = answer;
   const full = answer.access === 'full';
   const media = answer.media ?? null;
-  const playable = Boolean(media);
+  const embed = full && !media && answer.embed ? answer.embed : null;
+  const playable = Boolean(media || embed);
   // A preview with no media is locked from the start; one with media is locked once its player has run out.
   const locked = !full && (!media || ended);
   return (
     <>
-      {playing && media ? <MediaPlayer answer={answer} onLocked={onLocked} /> : answer.still || playable ? (
+      {playing && media ? <MediaPlayer answer={answer} onLocked={onLocked} /> : playing && embed ? <EmbedPlayer title={answer.title} embed={embed} /> : answer.still || playable ? (
         <Text as="span" className={`source-citation__still${locked ? ' source-citation__still--locked' : ''}`} data-locked={locked ? 'true' : undefined}>
           {answer.still ? <Text as="img" className="source-citation__thumbnail" src={answer.still} alt="" loading="lazy" /> : null}
           <Text as="span" className="source-citation__time">{clock(answer.start_s)}</Text>
