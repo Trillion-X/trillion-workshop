@@ -133,13 +133,16 @@ test('an identity of the wrong shape is refused and one not served is not found'
   assert.throws(() => streamServer({ identities: ['/Recordings/a.mp4'], read }), /must match/);
 });
 
-test('the direct road is chosen only when the program and a vault reader are here, and FILES_ROAD chooses', () => {
+test('the direct road needs FILES_VAULT_READER and the program here; only FILES_ROAD=engine chooses the engine, anything else is refused by name', () => {
   const here = process.execPath;
   assert.equal(roadOf({ FILES_PROGRAM: here, FILES_VAULT_READER: here }).road, 'direct');
-  assert.equal(roadOf({ FILES_PROGRAM: here }).road, 'engine', 'no vault reader named');
-  assert.equal(roadOf({ FILES_PROGRAM: '/no/such/program', FILES_VAULT_READER: here }).road, 'engine', 'no program here');
   assert.equal(roadOf({ FILES_PROGRAM: here, FILES_VAULT_READER: here, FILES_ROAD: 'engine' }).road, 'engine');
-  assert.match(roadOf({ HOME: '/h', XDG_STATE_HOME: '/s' }).state, /^\/s\/live-namespace\/reads$/);
+  assert.equal(roadOf({ FILES_ROAD: 'engine' }).road, 'engine', 'the engine road needs no reader');
+  assert.throws(() => roadOf({ FILES_PROGRAM: here }), /FILES_VAULT_READER names no vault reader.*FILES_ROAD=engine/, 'no silent engine road when the reader is unset');
+  assert.throws(() => roadOf({ FILES_PROGRAM: here, FILES_VAULT_READER: '/no/such/reader' }), /FILES_VAULT_READER names \/no\/such\/reader, which is not on this computer/);
+  assert.throws(() => roadOf({ FILES_PROGRAM: '/no/such/program', FILES_VAULT_READER: here }), /the Files program \/no\/such\/program is not on this computer/);
+  assert.equal(roadOf({ FILES_PROGRAM: '/no/such/program', FILES_VAULT_READER: here, FILES_ROAD: 'direct' }).road, 'direct', 'FILES_ROAD=direct waits for the build');
+  assert.match(roadOf({ HOME: '/h', XDG_STATE_HOME: '/s', FILES_ROAD: 'engine' }).state, /^\/s\/live-namespace\/reads$/);
 });
 
 test('many readers at once read each byte from Files once: read is within 5% of what was served', async () => {

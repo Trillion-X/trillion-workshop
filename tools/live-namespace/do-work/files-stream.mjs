@@ -238,16 +238,24 @@ export async function followThePlace(environment = process.env) {
 export const directSettings = fileURLToPath(new URL('../on-a-computer/send-files-settings.json', import.meta.url));
 
 /**
- * Which road this computer reads Files on: `direct` when the program and this computer's vault reader are here, else `engine`.
- * `FILES_ROAD=engine` (or `direct`) chooses; `FILES_PROGRAM` names another program; `FILES_VAULT_READER` names the vault reader
- * (`<reader> read NAME` writes NAME's value on stdout, for a pipe only); `FILES_STATE` the run's own folder.
+ * Which road this computer reads Files on, from one declared setting: `FILES_VAULT_READER` names this computer's vault reader
+ * (`<reader> read NAME` writes NAME's value on stdout, for a pipe only), and with it and the Files program here the road is
+ * `direct`; `FILES_ROAD=engine` chooses the engine's road. Anything else is refused by name: an unset FILES_VAULT_READER, or
+ * one or a program (`FILES_PROGRAM`, else this place's build) that is not on this computer. `FILES_STATE` is the run's own
+ * folder.
+ * Why (Dec 3 2026, finding direct-road-default-when-the-reader-is-here-2026-12-03): a job that did not set the reader fell
+ * silently onto the engine's road and read 2 GB through it with the reader right here. One setting, no default, no silent road.
  */
 export function roadOf(environment = process.env) {
   const program = environment.FILES_PROGRAM || currentProgram;
   const reader = environment.FILES_VAULT_READER || '';
   const state = environment.FILES_STATE || join(environment.XDG_STATE_HOME || join(homedir(), '.local', 'state'), 'live-namespace', 'reads');
-  const here = Boolean(reader) && existsSync(program) && existsSync(reader);
-  const road = environment.FILES_ROAD === 'engine' ? 'engine' : environment.FILES_ROAD === 'direct' || here ? 'direct' : 'engine';
+  const settings = environment.FILES_SETTINGS || directSettings;
+  if (environment.FILES_ROAD === 'engine') return { road: 'engine', program, reader, state, settings };
+  if (!reader) throw new Error('FILES_VAULT_READER names no vault reader: set it to this computer\'s held-value reader for the direct road, or FILES_ROAD=engine for the engine\'s road');
+  if (!existsSync(reader)) throw new Error(`FILES_VAULT_READER names ${reader}, which is not on this computer; set FILES_ROAD=engine for the engine's road`);
+  if (!existsSync(program) && environment.FILES_ROAD !== 'direct') throw new Error(`the Files program ${program} is not on this computer (FILES_PROGRAM, else this place's build); set FILES_ROAD=engine for the engine's road`);
+  const road = 'direct';
   return { road, program, reader, state, settings: environment.FILES_SETTINGS || directSettings };
 }
 
