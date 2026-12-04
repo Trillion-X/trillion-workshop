@@ -171,6 +171,8 @@ source destination. A dismissal event, stale head, fork or ordinary review suppl
 
 ## Keeping every copy in step after a landing (tool:keep-tool-copies-in-step)
 
+The follower uses the person's existing `use-this-computer-as-you` grant to read the configured Git repositories and invoke their landing owner. Its card leaves `may_reach` unspecified so that native grant can supply network access; an explicit empty list installs a deny-all proxy and makes even an authorized Git fetch fail with CONNECT 403. The separate offer tool still uses its selected Git vault credential and that credential's host fence. This does not authorize proposals beyond the follower's configured `copies` or change any landing permission.
+
 `do-work/follow.ts` (its own card record, `tool:keep-tool-copies-in-step`) is what `workflow:keep-tool-copies-in-step`
 runs on every landing in a repository that keeps tool copies. Given the landed remote and commit, the copies (each
 repository with the checkout its landing owner lands in) and the landing command:

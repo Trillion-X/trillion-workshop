@@ -751,7 +751,6 @@
             "use-this-computer-as-you"
           ],
           "workdir": "/opt/offer-changes-between-a-copied-tool-and-its-source",
-          "may_reach": [],
           "stdout": "json",
           "run": [
             "node",
