@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { computerCacheFolder } from './computer-cache-folder.mjs';
-import { createProcessAdmissionQueue, identityOf, PROBE_OPTIONS, sameLiveProcess, UNKNOWN_LIVE } from './process-admission.mjs';
+import { createProcessAdmissionQueue, identityOf, macProcessObservation, PROBE_OPTIONS, sameLiveProcess, UNKNOWN_LIVE } from './process-admission.mjs';
 import { groupCleanupError, runOwnedProcess } from './run-owned-process.mjs';
 
 export const HEAVY_WORK_CLAIM = 'TRILLION_HEAVY_WORK_CLAIM';
@@ -15,10 +15,12 @@ export function heavyWorkOwnerIsLive(owner, inspect = identityOf) {
   return groupsOf(owner).some(group => sameLiveProcess({ pid: group.group_id, process_started: group.group_started }, inspect));
 }
 
-export function inspectProcessRelation(pid, run = execFileSync) {
+export function inspectProcessRelation(pid, run = execFileSync, platform = process.platform) {
   if (!Number.isSafeInteger(pid) || pid <= 0) return null;
   try {
-    const [parent, group] = run('ps', ['-p', String(pid), '-o', 'ppid=,pgid='], PROBE_OPTIONS).trim().split(/\s+/).map(Number);
+    const observed = platform === 'darwin' ? macProcessObservation('relation', [pid], run) : null;
+    const [parent, group] = platform === 'darwin' ? [observed?.parent, observed?.group]
+      : run('ps', ['-p', String(pid), '-o', 'ppid=,pgid='], PROBE_OPTIONS).trim().split(/\s+/).map(Number);
     return Number.isSafeInteger(parent) && parent >= 0 && Number.isSafeInteger(group) && group > 0 ? { parent, group } : null;
   } catch { return null; }
 }
@@ -32,11 +34,24 @@ function readClaim(env) {
   } catch { return null; }
 }
 
-/** Every process's parent, group and start time from one ps, or null when ps did not answer. One check asks about the
- *  owner, the group and each ancestor: one ps each cost seconds on a loaded computer, one ps for all of them does not. */
-export function processSnapshot(run = execFileSync) {
+/** Read the owner and the current group's ancestry in one kernel-reader invocation on macOS. Other platforms retain
+ *  their existing ps reading. Failed, partial or malformed observations never supply an admission proof. */
+export function processSnapshot(run = execFileSync, { platform = process.platform, pid = process.pid, ownerPid = pid } = {}) {
   const rows = new Map();
   try {
+    if (platform === 'darwin') {
+      const observed = macProcessObservation('group-ancestors', [pid, ownerPid], run);
+      if (!Array.isArray(observed) || !observed.length) return null;
+      for (const row of observed) {
+        if (!row || !Number.isSafeInteger(row.pid) || row.pid <= 0 || rows.has(row.pid)
+          || !Number.isSafeInteger(row.parent) || row.parent < 0 || !Number.isSafeInteger(row.group) || row.group <= 0
+          || typeof row.started !== 'string' || !row.started.trim() || row.started === UNKNOWN_LIVE
+          || !Array.isArray(row.birth) || row.birth.length !== 2 || !Number.isSafeInteger(row.birth[0]) || row.birth[0] <= 0
+          || !Number.isSafeInteger(row.birth[1]) || row.birth[1] < 0 || row.birth[1] >= 1000000) return null;
+        rows.set(row.pid, { parent: row.parent, group: row.group, started: row.started.trim() });
+      }
+      return rows.has(pid) && rows.has(ownerPid) ? rows : null;
+    }
     for (const line of run('ps', ['-A', '-o', 'pid=,ppid=,pgid=,lstart='], PROBE_OPTIONS).split('\n')) {
       const found = line.trim().match(/^(\d+)\s+(\d+)\s+(\d+)\s+(.+)$/);
       if (found) rows.set(Number(found[1]), { parent: Number(found[2]), group: Number(found[3]), started: found[4].trim() });
@@ -51,7 +66,7 @@ export function verifiedHeavyWorkClaim(owner, { env = process.env, pid = process
   if (!claim || !owner || owner.token !== claim.token || owner.pid !== claim.pid || owner.process_started !== claim.process_started) return null;
   if (inspect === identityOf && relation === inspectProcessRelation) {
     // The live probes: read every process once and answer from that one reading.
-    const snapshot = processSnapshot();
+    const snapshot = processSnapshot(execFileSync, { pid, ownerPid: owner.pid });
     if (snapshot) {
       inspect = at => snapshot.get(at)?.started ?? null;
       relation = at => { const row = snapshot.get(at); return row ? { parent: row.parent, group: row.group } : null; };
