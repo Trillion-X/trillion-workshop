@@ -16,7 +16,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { liveTrees } from '../do-work/move-a-workshop-place.mjs';
+import { liveTrees, moversRunning } from '../do-work/move-a-workshop-place.mjs';
 import { fileURLToPath } from 'node:url';
 
 const PROGRAM = fileURLToPath(new URL('../do-work/move-a-workshop-place.mjs', import.meta.url));
@@ -205,7 +205,7 @@ test('the first move puts a folder there, and a folder that is no checkout is se
 });
 
 test('a refused keeping, a checkout that does not import and a changed checkout leave the place as it was', () => {
-  const { commits, broken, run, moved, place, tree, says, calls, done } = computer();
+  const { source, repo, git, commits, broken, run, moved, place, tree, says, calls, done } = computer();
   try {
     const [one, two, three] = commits;
     assert.equal(moved(one).kept.commit, one);
@@ -213,6 +213,7 @@ test('a refused keeping, a checkout that does not import and a changed checkout 
     assert.equal(other.status, 1);
     assert.match(other.stderr, /the engine kept commit f{40}, not /);
     assert.equal(says(), 'one\n', 'the place does not move when the keeping is refused');
+    assert.ok(!existsSync(`${place}.next-${two}`), 'a refused keeping takes its public-path folder down');
     const unsealed = run(two, { mode: 'unsealed' });
     assert.equal(unsealed.status, 1);
     assert.match(unsealed.stderr, /unsealed, so it holds no value/);
@@ -228,7 +229,21 @@ test('a refused keeping, a checkout that does not import and a changed checkout 
     const changed = run(two);
     assert.equal(changed.status, 1);
     assert.match(changed.stderr, /has changes and is not one commit's tree/);
+    // A commit whose public-path folder fails its run check: refused, and its PLACE.next-<commit> goes with the refusal.
+    git(source, 'checkout', '-q', three, '--', CHECK);
+    writeFileSync(join(source, RUN), GUARDED.replace("'run: ' + said", "'run: goodbye'"));
+    git(source, 'commit', '-q', '-am', 'says goodbye');
+    const goodbye = git(source, 'rev-parse', 'HEAD');
+    const quiet = run(goodbye);
+    assert.equal(quiet.status, 1);
+    assert.match(quiet.stderr, /did not say "run: hello"/);
+    assert.ok(!existsSync(`${place}.next-${goodbye}`), 'the refused folder is taken down');
+    assert.ok(!git(repo, 'worktree', 'list').includes(`.next-${goodbye}`), 'and git names it no more');
+    assert.equal(says(), 'one\n');
+    // A PLACE.next-* another run left behind goes with the next move.
+    execFileSync('git', ['-C', repo, 'worktree', 'add', '-q', '--detach', `${place}.next-${two}`, two]);
     assert.equal(moved(three).kept.commit, three);
+    assert.ok(!existsSync(`${place}.next-${two}`), 'a left PLACE.next-* goes with the next move');
     assert.equal(says(), 'three\n');
     assert.ok(place);
   } finally {
@@ -433,6 +448,73 @@ test('a folder set to go that is no longer its commit is kept and named, and the
   } finally {
     done();
   }
+});
+
+test('a Python run from a tree or the place leaves both whole: no folder of a tree can be written', () => {
+  const { home, source, git, moved, tree, place, done } = computer();
+  try {
+    // A commit with a Python module, run the way a lane runs one: python3 with bytecode writing on (no -B).
+    writeFileSync(join(source, CHECK), `import { hello } from ${JSON.stringify('greet')};\nexport const said = hello();\n`);
+    writeFileSync(join(source, 'tools/say/do-work/greet.py'), 'WORDS = "hi"\n');
+    writeFileSync(join(source, 'tools/say/do-work/run_greet.py'), 'import greet\nprint(greet.WORDS)\n');
+    git(source, 'add', '-A');
+    git(source, 'commit', '-q', '-m', 'a python module');
+    const five = git(source, 'rev-parse', 'HEAD');
+    moved(five);
+    for (const folder of [tree(five), place]) {
+      const ran = spawnSync('python3', [join(folder, 'tools/say/do-work/run_greet.py')], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: home } });
+      assert.equal(ran.stdout, 'hi\n', ran.stderr);
+      assert.ok(!existsSync(join(folder, 'tools/say/do-work/__pycache__')), `no bytecode was written into ${folder}`);
+      assert.equal(git(folder, 'status', '--porcelain', '--ignored=matching', '--', 'tools/say/do-work'), '', 'the folder is still its commit');
+    }
+  } finally {
+    done();
+  }
+});
+
+test('a second mover for the same pin is refused by name, whoever started either, and moves when the first is gone', () => {
+  const { home, commits, run, moved, says, calls, done } = computer();
+  try {
+    const [one, two] = commits;
+    moved(one);
+    // Another run of the program for the same pin, started from a shell (a hand run): it holds the place while it lives.
+    const folder = join(home, 'a-hand-run');
+    mkdirSync(folder);
+    const other = join(folder, 'move-a-workshop-place.mjs');
+    writeFileSync(other, 'setTimeout(() => {}, 60_000);\n');
+    const hand = spawn('/bin/sh', ['-c', `exec node ${other} --command engine-cli --pin test-pin --commit ${two}`], { stdio: 'ignore' });
+    try {
+      for (let tries = 0; tries < 100 && !moversRunning('test-pin').length; tries += 1) spawnSync('sleep', ['0.1']);
+      const before = calls().length;
+      const second = run(two);
+      assert.equal(second.status, 4, second.stderr);
+      assert.deepEqual(JSON.parse(second.stdout).a_mover_is_running, { pid: hand.pid, target: two });
+      assert.match(second.stderr, /a mover for test-pin is running \(pid \d+, moving to [0-9a-f]{40}\)/);
+      assert.equal(says(), 'one\n', 'the place stays');
+      assert.equal(calls().length, before, 'nothing was kept');
+      assert.deepEqual(moversRunning('another-pin'), [], 'a mover of another computer holds nothing');
+    } finally {
+      hand.kill();
+    }
+    for (let tries = 0; tries < 100 && moversRunning('test-pin').length; tries += 1) spawnSync('sleep', ['0.1']);
+    assert.equal(moved(two).commit, two, 'with the first mover gone, the move goes');
+  } finally {
+    done();
+  }
+});
+
+test('only node running the mover program counts as a mover; a shell or caller naming it does not', () => {
+  const listed = stdout => ({ status: 0, stdout });
+  const pin = 'f596';
+  const lines = [
+    `11 /bin/zsh -c node /p/move-a-workshop-place.mjs --pin ${pin} --commit ${'a'.repeat(40)}`,
+    `12 /opt/homebrew/bin/node /p/tools/start-a-computer/do-work/move-a-workshop-place.mjs --command engine-cli --pin ${pin} --commit ${'b'.repeat(40)}`,
+    `13 python3 -I move_places_after_a_landing.py {"pin":"${pin}"} node move-a-workshop-place.mjs --pin ${pin}`,
+    `14 node /p/move-a-workshop-place.mjs --pin ${pin}x --commit ${'c'.repeat(40)}`,
+    `${process.pid} node /p/move-a-workshop-place.mjs --pin ${pin} --commit ${'d'.repeat(40)}`,
+  ].join('\n');
+  assert.deepEqual(moversRunning(pin, listed(lines)), [{ pid: 12, target: 'b'.repeat(40) }]);
+  assert.throws(() => moversRunning(pin, { status: 1, stdout: '' }), /cannot be ruled out/);
 });
 
 test('only a whole list of absolute tree paths from wf counts as an answer', () => {
