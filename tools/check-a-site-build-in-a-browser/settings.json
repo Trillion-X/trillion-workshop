@@ -66,5 +66,33 @@
     "fewer_parts": "it shows {count} {part} where the live page shows {live_count} (refused under {min_parts_to_live} of live's)",
     "summary_parts": "{count}/{live_count} {part}"
   },
-  "candidate_error_header": "x-site-check-candidate-unreachable"
+  "candidate_error_header": "x-site-check-candidate-unreachable",
+  "checkout": {
+    "_what": "What do-work/click-every-checkout.mjs presses and when it refuses a press. form_selector names a checkout form (its action); card_xpath climbs from a form to the card that holds its plan choice; plan_selector names each plan of that card; offer_field and option_field are the hidden fields read into the result; submit_selector is the button pressed; payment_hosts are the hosts of the payment page (a press that ends there passed); form_error_query is the query a site's form answer carries when a start failed; amount_pattern finds a written amount on the payment page; max_steps is how many pages between the press and paying (a cart) are confirmed before giving up; words are the reasons a press is refused, each with its {fields}.",
+    "form_selector": "form[action*=\"checkout\"], form[action*=\"cart\"]",
+    "card_xpath": "ancestor::article[1]",
+    "plan_selector": "[role=\"radio\"]",
+    "offer_field": "input[name=\"offerId\"], input[name=\"items.0.offerId\"]",
+    "option_field": "input[name=\"priceOptionId\"], input[name=\"items.0.priceOptionId\"]",
+    "submit_selector": "button[type=\"submit\"], button:not([type])",
+    "payment_hosts": [
+      "checkout.stripe.com"
+    ],
+    "form_error_query": "form_error",
+    "amount_pattern": "\\$[\\d,]+\\.\\d\\d",
+    "max_steps": 3,
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "navigation_timeout_ms": 60000,
+    "settle_ms": 1500,
+    "words": {
+      "did_not_finish": "the press did not finish: {error}",
+      "no_landing": "the press went nowhere",
+      "form_error": "the site answered the press with form_error {status}",
+      "not_payment": "the press ended at {host}{path}, not the payment page",
+      "no_amount": "the payment page shows no amount"
+    }
+  }
 }
