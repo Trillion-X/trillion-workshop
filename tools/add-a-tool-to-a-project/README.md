@@ -110,9 +110,20 @@ A record line (keyed by the folder's name):
    (`read-data/import-names.mjs` `importMapOf`). The add writes them into the project's `tsconfig.json` at its top
    (`settingsWithImportMap`): every `paths` entry that points at a recorded copy, under whatever name, is replaced by the
    map, and every other entry stays, so nothing is pasted by hand and no old name stays as an alias. Then
-   `writeImportNames` writes every request of a copy under another name by the map's name: a copy's rewritten files
-   (`projected_files`) again from their source bytes by `projectModule`, keeping the line true, and the project's own code
-   by `renameRequests`; a copy file edited by hand is left and named in `import_names.left`. The `names` verb
+   `writeImportNames` writes every request of a copy under another name by the map's name. For a copied file, it first
+   verifies the source bytes at the recorded repository and commit, reproduces the recorded baseline, and proves that
+   the old-to-new import-name replacements produce `projectModule`'s new baseline. It then applies those same parsed
+   replacements to the customer's current file. Other customer edits remain intact and remain different from the source
+   baseline; `projected_files` records only the new baseline. Customer-created files, including ones inside copied
+   folders, use the same `renameRequests` parser. A wrong, unavailable or ambiguous baseline refuses the entire names
+   step before removing any old aliases; a source repository must actually hold the recorded commit and matching files.
+
+   Fetching, parsing and preparing the replacement bytes finish before placement. The existing copy-record lock and
+   compare-and-set serialize cooperating copier operations, and the observed file list, bytes and modes are checked
+   again before replacement. If a file or final record rename fails, this operation restores its earlier replacements
+   under that lock. An arbitrary editor does not take that lock: rollback preserves a later edit instead of overwriting
+   it, reports the failure and retains the original bytes in the named recovery folder. This does not claim a filesystem
+   transaction against arbitrary editors. A successful repeated names step makes no changes. The `names` verb
    (`node do-work/add.ts names GRANTED-FOLDER < {"project", "clones"?}`) does only this, once, for a project whose code
    still names its copies otherwise. A bundler (Next.js,
    tsc) resolves a copy anywhere through them. Node itself resolves a bare import only through a package's `exports`,
