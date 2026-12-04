@@ -49,6 +49,9 @@
 //      left for a later landing.
 //   6. A new line is only ever added by a landing that published its folder in the landed copy's list, and only to a copy that
 //      already takes that list's tools; its first landing changes the record alone, through the same landing command.
+//   7. `copies` is also the write authorization boundary. Tracking an outside upstream permits comparison, but no
+//      automatic proposal is created there unless the caller named that repository. An authorized proposal targets the
+//      configured source copy's branch rather than an assumed main.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { spawn, spawnSync } from 'node:child_process';
@@ -339,9 +342,13 @@ export async function follow(input: FollowInput): Promise<FollowResult> {
     }
   }
 
-  // 2. Upstream: the landed copy's own edits of the folders this landing changed, offered to each folder's source.
+  // 2. Upstream: the landed copy's edits, offered only to sources the caller explicitly authorized among copies.
   const record = recordOf(landedCopy)?.record;
-  const own = record ? Object.entries(record.tools).filter(([, line]) => sourceOf(line) && inside(line.at, changed)).map(([name]) => name).sort() : [];
+  const authorizedSource = (line: ToolRecord) => {
+    const source = sourceOf(line);
+    return source ? input.copies.find(copy => remoteOf(copy.repo) === remoteOf(source.repo)) : undefined;
+  };
+  const own = record ? Object.entries(record.tools).filter(([, line]) => authorizedSource(line) && inside(line.at, changed)).map(([name]) => name).sort() : [];
   if (record && own.length) {
     const at = { state, repo: landedCopy.repo, branch: landedCopy.branch ?? 'main' };
     const planned = await plan({ ...at, only: own });
@@ -355,8 +362,9 @@ export async function follow(input: FollowInput): Promise<FollowResult> {
       const paths = Object.entries(found.files).filter(([, verdict]) => PROJECT_EDITS.has(verdict)).map(([path]) => path).sort();
       if (!paths.length) continue;
       const source = sourceOf(record.tools[tool])!;
+      const sourceCopy = authorizedSource(record.tools[tool])!;
       const proposal: ProposalResult = await propose({ ...at, tool, project_commit: planned.project_tip!,
-        source_repo: source.repo, source_branch: 'main', paths });
+        source_repo: source.repo, source_branch: sourceCopy.branch ?? 'main', paths });
       if (proposal.state === 'proposed') result.offers.push({ repo: proposal.repo, branch: proposal.branch, commit: proposal.commit, tools: [tool], from: 'proposal' });
       else if (proposal.state === 'conflict') {
         for (const path of proposal.paths) result.conflicts.push({ repo: source.repo, tool, path, diff: `${landedCopy.repo} changed ${path} of ${tool}, and the source's own change of it does not merge with it.` });

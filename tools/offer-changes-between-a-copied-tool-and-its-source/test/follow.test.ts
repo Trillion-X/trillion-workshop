@@ -194,3 +194,32 @@ test('a tool the source newly publishes arrives in the copy as a new line, then 
   assert.match(git(workshop.bare, 'show', `${tip}:tools-files.txt`), /tools\/new-screen\/show\/card\.mjs/u);
   assert.equal(git(workshop.bare, 'log', '-1', '--format=%s', `${tip}^`), `${fresh}: copied from ${source.bare.replace(/\.git$/u, '')}, which publishes it from ${landed}`);
 });
+
+test('an edit in a configured copy never creates an upstream offer outside the authorized copies', async () => {
+  const { source, workshop, state, settings } = copies();
+  const landed = commitUpstream(workshop, { [path]: inCopy(raw).replace('"Open"', '"Customer edit"') });
+  const before = git(source.bare, 'for-each-ref', '--format=%(refname) %(objectname)');
+  const done = await follow({ state, ...settings, copies: settings.copies.filter(copy => copy.repo === workshop.bare), landed: { remote: workshop.bare, commit: landed } });
+  assert.deepEqual(done.offers, []);
+  assert.deepEqual(done.landed, []);
+  assert.deepEqual(done.refused, []);
+  assert.equal(git(source.bare, 'for-each-ref', '--format=%(refname) %(objectname)'), before, 'no unsolicited proposal ref');
+});
+
+test('an authorized upstream proposal uses the branch the caller configured', async () => {
+  const { source, workshop, state, settings } = copies();
+  git(source.work, 'checkout', '-qb', 'reviewed');
+  writeFileSync(join(source.work, 'branch.txt'), 'the explicitly configured source branch\n');
+  git(source.work, 'add', 'branch.txt');
+  git(source.work, '-c', 'user.name=Example', '-c', 'user.email=maker@example.com', 'commit', '-qm', 'reviewed branch');
+  git(source.work, 'push', '-q', 'upstream', 'HEAD:refs/heads/reviewed');
+  const reviewed = git(source.bare, 'rev-parse', 'reviewed');
+  const main = git(source.bare, 'rev-parse', 'main');
+  const landed = commitUpstream(workshop, { [path]: inCopy(raw).replace('"Open"', '"Customer edit"') });
+  const configured = settings.copies.map(copy => copy.repo === source.bare ? { ...copy, branch: 'reviewed' } : copy);
+  const done = await follow({ state, ...settings, copies: configured, land: [process.execPath, '-e', 'process.exit(31)'], landed: { remote: workshop.bare, commit: landed } });
+  assert.equal(done.offers.length, 1);
+  assert.equal(git(source.bare, 'rev-parse', `${done.offers[0].commit}^`), reviewed);
+  assert.equal(git(source.bare, 'rev-parse', 'main'), main);
+  assert.equal(git(source.bare, 'rev-parse', 'reviewed'), reviewed, 'the failed landing owner moves no branch');
+});
