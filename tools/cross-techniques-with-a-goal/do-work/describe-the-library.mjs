@@ -20,6 +20,7 @@
 //      `needs` overwrote 23 content_formats rows' own words in their text column `needs`.
 //   3. The vocabulary is the person's (its terms carry their meaning vectors): rows in their database (vocabulary-rows.mjs,
 //      new terms added insert-only after the settle), or a file saved after the settle.
+//   4b. describe.max_rows caps a run: the rest come back in not_described as deferred, never as an error.
 //   4. No source, table, person or model is named here: they are the caller's.
 //   5. A description is a kept fact keyed by the row's id, the BLAKE3 of the words it was made from (wordsKey) and the describer's
 //      version (library-reading.json describer_version), kept on the row as crossing_stamp { words, describer, at }. A row whose
@@ -95,8 +96,15 @@ export async function stampRows(rows, { read, write }) {
 }
 
 export async function describeRows({ sources, describe }, { read, write, propose = null, settle = null, cacheFolder = null }) {
-  const todo = sources.flatMap(({ source, rows }) => rows.map(item => ({ source, ...item })));
-  if (!todo.length) return { described: [], not_described: [], written: {}, admitted: [] };
+  const all = sources.flatMap(({ source, rows }) => rows.map(item => ({ source, ...item })));
+  // describe.max_rows caps one run: the first rows by id are described, the rest are handed back as deferred (not described, and
+  // not an error), so a piece goes on with the rows already described and a describe wake takes the others (Dec 3 2026: 252 rows
+  // took 27 minutes inside a piece's own path).
+  const cap = Number.isInteger(describe?.max_rows) && describe.max_rows >= 0 ? describe.max_rows : Infinity;
+  const ordered = [...all].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+  const todo = ordered.slice(0, cap);
+  const deferred = ordered.slice(cap).map(item => ({ id: item.id, why: `deferred: over this run's cap of ${cap} rows; the describe wake takes it` }));
+  if (!todo.length) return { described: [], not_described: deferred, written: {}, admitted: [], deferred: deferred.length };
   if (!propose || !settle) {
     if (!describe?.vocabulary?.database && (!describe?.vocabulary_file || !existsSync(describe.vocabulary_file))) throw new Error('describe.vocabulary is { database } (the person\'s crossing vocabulary rows), or describe.vocabulary_file a file of it with its meaning vectors.');
     if (!describe?.models?.writing || !describe?.models?.meaning) throw new Error('describe.models are { writing, meaning }: the chat model that writes the fields and the embedding model the vocabulary was made with.');
@@ -110,7 +118,7 @@ export async function describeRows({ sources, describe }, { read, write, propose
   const proposeRows = propose ?? makeProposer({ lexicon, conventions, write: writeModel, embed });
   const settleRows = settle ?? makeSettler({ lexicon, conventions, embed, judge: askingJudge(writeModel, conventions) });
   const proposed = await proposeRows(todo.map(item => ({ ...item.row, id: item.id })), { concurrency: describe?.concurrency ?? 4 });
-  const notDescribed = (proposed.unread ?? []).map(id => ({ id: String(id?.id ?? id), why: 'the writer did not read it' }));
+  const notDescribed = [...deferred, ...(proposed.unread ?? []).map(id => ({ id: String(id?.id ?? id), why: 'the writer did not read it' }))];
   const settled = await settleRows(proposed.proposed.filter(item => item.proposed).map(({ row, proposed: answer }) => ({ id: String(row.id), proposed: answer })));
   let termsAdded = 0;
   if (rows) termsAdded = await keepNewTerms(lexicon, known, { ...rows, run: describe.run ?? null, madeBy: describe.made_by ?? 'tool:cross-the-library-with-goals' }, { write });
@@ -130,5 +138,5 @@ export async function describeRows({ sources, describe }, { read, write, propose
     const { source, idField, rawId, row } = byId.get(item.id);
     return { ...item, source, idField, rawId, stamp: stampOf(row) };
   })), { read, write });
-  return { described, not_described: notDescribed, written, admitted: settled.admitted ?? [], terms_added: termsAdded };
+  return { described, not_described: notDescribed, written, admitted: settled.admitted ?? [], terms_added: termsAdded, deferred: deferred.length };
 }
