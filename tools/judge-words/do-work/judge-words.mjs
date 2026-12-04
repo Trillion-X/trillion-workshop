@@ -28,6 +28,9 @@
 //      `when` (one { path, where } or a list of them) chooses the items a rule is for by the same selection: the rule
 //      applies only to an item whose `value` holds, at every `when` path, a value equal to one of its `where` (a plan
 //      whose format field is one format). An item with no `value` meets no `when`.
+//      `unless` has the same selection shape and excludes an item only when every condition matches. Missing
+//      evidence never matches `unless`, so a row still applies to an untagged item. The caller owns and verifies
+//      the facts it supplies; this judge does not authenticate a source or infer one from the words.
 //   7. A rule may name tests from TESTS below over the pieces it selects; each says what must hold, and its finding
 //      says what was found instead. A rule without a test flags every piece it selects. A value test that selects
 //      nothing is a finding: nothing passes on silence.
@@ -351,7 +354,8 @@ function compile(rule) {
   }
   if (rule.across !== undefined && typeof rule.across !== 'boolean') throw new Error(`Rule ${rule.id} across must be true or false.`);
   if (rule.weight !== undefined && !(isNumber(rule.weight) && rule.weight >= 0)) throw new Error(`Rule ${rule.id} weight must be a number of at least 0.`);
-  whenOf(rule);
+  conditionsOf(rule, 'when');
+  conditionsOf(rule, 'unless');
   const wanted = rule.where === undefined ? null : Array.isArray(rule.where) ? rule.where : [rule.where];
   if (rule.allow_exact !== undefined && !Array.isArray(rule.allow_exact)) throw new Error(`Rule ${rule.id} allow_exact must be a list of values.`);
   const allowedExactly = piece => (rule.allow_exact ?? []).some(one => same(one, piece.value));
@@ -379,14 +383,14 @@ function compile(rule) {
   };
 }
 
-// A rule's `when` as a list of { parts, wanted }; a `when` that is not one { path, where } or a nonempty list of them throws.
-function whenOf(rule) {
-  if (rule.when === undefined) return [];
-  const list = Array.isArray(rule.when) ? rule.when : [rule.when];
+// A row's positive or negative selection. Both use one { path, where } or a nonempty list whose conditions all match.
+function conditionsOf(rule, name) {
+  if (rule[name] === undefined) return [];
+  const list = Array.isArray(rule[name]) ? rule[name] : [rule[name]];
   if (!list.length || list.some(one => !one || typeof one !== 'object' || Array.isArray(one) || one.where === undefined)) {
-    throw new TypeError(`Rule ${rule.id} when must be one { path, where } or a nonempty list of them.`);
+    throw new TypeError(`Rule ${rule.id} ${name} must be one { path, where } or a nonempty list of them.`);
   }
-  return list.map(one => ({ parts: dotPath(one.path, `Rule ${rule.id} when path`), wanted: Array.isArray(one.where) ? one.where : [one.where] }));
+  return list.map(one => ({ parts: dotPath(one.path, `Rule ${rule.id} ${name} path`), wanted: Array.isArray(one.where) ? one.where : [one.where] }));
 }
 
 // A rule applies to an item when its `kinds` (if any) list the item's kind, its `when` (if any) holds in the item's
@@ -395,8 +399,11 @@ function whenOf(rule) {
 // An `evidence` rule reads a `value` as a `path` rule does.
 export function ruleApplies(rule, item) {
   if (Array.isArray(rule.kinds) && !rule.kinds.includes(item.kind)) return false;
-  if (!whenOf(rule).every(({ parts, wanted }) => item.value !== undefined
-    && valuesAt(item.value, parts).some(piece => wanted.some(one => same(one, piece.value))))) return false;
+  const matches = ({ parts, wanted }) => item.value !== undefined
+    && valuesAt(item.value, parts).some(piece => wanted.some(one => same(one, piece.value)));
+  if (!conditionsOf(rule, 'when').every(matches)) return false;
+  const unless = conditionsOf(rule, 'unless');
+  if (unless.length && unless.every(matches)) return false;
   const readsValue = rule.path !== undefined || rule.evidence !== undefined;
   if (readsValue ? item.value === undefined : item.value !== undefined && typeof item.text !== 'string') return false;
   if (Array.isArray(rule.fields) && rule.fields.length && !rule.fields.includes(item.field)) return false;

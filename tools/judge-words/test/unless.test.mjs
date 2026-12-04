@@ -1,0 +1,87 @@
+// A rule excludes only the facts its negative condition actually matches. All rows and words below are synthetic.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { judge, makeJudge, ruleApplies } from '../do-work/judge-words.mjs';
+import { withSpokenOrigins } from '../../check-against-a-persons-rules-and-verdicts/do-work/spoken-origins.mjs';
+import { check } from '../../check-against-a-persons-rules-and-verdicts/do-work/rules-and-verdicts.mjs';
+
+const writing = { id: 'fixture-writing', words: ['zorblax'], says: 'Do not add this word.',
+  unless: { path: 'origin', where: 'recorded' } };
+const text = 'We zorblax the notes.';
+
+test('unless leaves missing, different and unverified facts subject to the rule', () => {
+  const run = makeJudge([writing]);
+  for (const value of [undefined, {}, { origin: null }, { origin: 'added' }, { origin: 'unverified' }]) {
+    assert.equal(run([{ text, value }]).length, 1, JSON.stringify(value));
+  }
+  assert.equal(run([{ text, value: { origin: 'recorded' } }]).length, 0);
+  assert.equal(ruleApplies(writing, { text, value: { origin: 'recorded elsewhere' } }), true);
+});
+
+test('unless uses exact where values and all conditions must match', () => {
+  const row = { ...writing, unless: [{ path: 'origin', where: ['recorded', 'quoted'] }, { path: 'review.verified', where: true }] };
+  assert.equal(ruleApplies(row, { text, value: { origin: 'recorded', review: { verified: true } } }), false);
+  for (const value of [{ origin: 'recorded' }, { origin: 'recorded', review: { verified: false } }, { origin: 'added', review: { verified: true } }]) {
+    assert.equal(ruleApplies(row, { text, value }), true);
+  }
+});
+
+test('when and unless compose without changing the positive condition', () => {
+  const row = { ...writing, when: { path: 'channel', where: 'public' } };
+  assert.equal(ruleApplies(row, { text, value: { channel: 'public' } }), true);
+  assert.equal(ruleApplies(row, { text, value: { channel: 'public', origin: 'recorded' } }), false);
+  assert.equal(ruleApplies(row, { text, value: { channel: 'private' } }), false);
+  assert.equal(ruleApplies(row, { text }), false);
+});
+
+test('a malformed unless is refused at compilation, including with no input', () => {
+  for (const unless of [null, [], [{ path: 'origin' }], 'origin', { path: '', where: 'recorded' }]) {
+    assert.throws(() => makeJudge([{ ...writing, unless }]), /unless/);
+  }
+});
+
+test('excluding the only rule never turns uncovered input into a pass', () => {
+  assert.equal(judge({ items: [{ text, value: { origin: 'recorded' } }], rules: [writing] }).status, 'no-applicable-rule');
+  assert.equal(judge({ text, rules: [writing] }).status, 'failed');
+});
+
+test('across rules use only included items while retaining unknown-origin input', () => {
+  const row = { ...writing, across: true, count_at_most: 1 };
+  const items = [{ text, value: { origin: 'recorded' } }, { text }, { text, value: { origin: 'added' } }];
+  const findings = makeJudge([row])(items);
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].found, 2);
+});
+
+test('literal recording provenance can exclude a writing rule while generated, changed and unverified words still fail', () => {
+  const fold = { lowercase: true, collapse_space: true, strip_trailing: '[.!?]+' };
+  const spans = [{ clip: 'fixture-take', from: 1, to: 5, text, speaker_verified: true }];
+  const rules = [{ ...writing, unless: { path: 'origin', where: 'own-words' } },
+    { id: 'fixture-mechanical', pattern: 'cut-off-', says: 'Keep a complete word.' }];
+  const cases = [
+    [text, spans, 'own-words', 'pass'],
+    ['We zorblax the notes today.', spans, 'added-words', 'fail'],
+    ['They zorblax the notes.', spans, 'added-words', 'fail'],
+    [text, [{ ...spans[0], speaker_verified: false }], 'unverified-speaker', 'fail'],
+    [text, [], 'added-words', 'fail'],
+  ];
+  for (const [words, evidence, origin, verdict] of cases) {
+    const units = withSpokenOrigins([{ text: words, kind: 'line', facts: { origin: 'own-words' } }], evidence, { fold });
+    const result = check(units, rules).results[0];
+    assert.equal(result.facts.origin, origin);
+    assert.equal(result.verdict, verdict);
+    assert.deepEqual(result.waived, []);
+  }
+  assert.equal(check([{ text, kind: 'line' }], rules).results[0].verdict, 'fail');
+});
+
+test('a rule without unless still rejects a mechanical fault in verified recorded words', () => {
+  const words = 'We zorblax the cut-off-';
+  const units = withSpokenOrigins([{ text: words, kind: 'line' }],
+    [{ clip: 'fixture-take', from: 1, to: 5, text: words, speaker_verified: true }],
+    { fold: { lowercase: true, collapse_space: true } });
+  const result = check(units, [{ ...writing, unless: { path: 'origin', where: 'own-words' } },
+    { id: 'fixture-mechanical', pattern: 'cut-off-', says: 'Keep a complete word.' }]).results[0];
+  assert.equal(result.verdict, 'fail');
+  assert.deepEqual(result.breaks.map(finding => finding.rule), ['fixture-mechanical']);
+});
