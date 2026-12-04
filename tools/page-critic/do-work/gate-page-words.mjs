@@ -10,7 +10,8 @@
 //
 //   import { pageLines, gatePageWords, keepPageWords, siteRules } from '.../tools/page-critic/do-work/gate-page-words.mjs';
 //   pageLines(value) -> [{ text, tag?, inside?, before }]                 the lines a page shows for one written value
-//   gatePageWords({ rubrics, values }) -> { kept, says, findings, refused, left_for_the_page, lines, elapsed_ms }
+//   gatePageWords({ rubrics, values, given? }) -> { kept, says, findings, refused, left_for_the_page, lines, elapsed_ms }
+//     given: values a rule names in rule.given (like the buyer's words), as the rendered-page judge takes them
 //   siteRules({ store, site }, ask) -> { site, site_database, grade_rules_databases, rubrics }
 //   keepPageWords({ store, site, table, key, values }, ask) -> { kept, says, findings, ..., wrote: { key } | null }
 //   `store` is the account's own database that keeps its site_page_sets rows (as tool:check-a-sites-page-set reads them).
@@ -19,7 +20,10 @@
 // Non-negotiable invariants
 //   1. Fail closed. A write is kept only when the owner's rules were read, every measured word rule was trusted and
 //      decided, and none failed. A rule whose known cases its comparison gets wrong (refused) refuses the write, since
-//      the gate cannot vouch for the words; a site with no row, or rules that cannot be read, refuses the write.
+//      the gate cannot vouch for the words; a site with no row, or rules that cannot be read, refuses the write. A rule
+//      that needs the rendered page, a model, or values the writer did not hand in (rule.given) is listed under
+//      left_for_the_page for the rendered-page judge: it neither passes nor refuses the write (Dec 4 2026, 12:00 PM CST: a
+//      rule given the buyer's words, refused for lack of them, made the gate refuse every write of every site).
 //   2. Every written value is judged: there is no list of columns that skip the gate, so no words reach a page around
 //      it. Only a value that is an address alone (a link target, a path) is no shown words (ADDRESS).
 //   3. Which rules apply to a site is DATA: the site's site_page_sets row in its account's store lists the databases
@@ -102,11 +106,15 @@ export function pageLines(value) {
   });
 }
 
-export function gatePageWords({ rubrics, values }) {
+export function gatePageWords({ rubrics, values, given = {} }) {
   const started = performance.now();
   if (!Array.isArray(rubrics)) throw new Error('rubrics is required: the owner\'s grade_rule rows (their facts, with id)');
   const lines = pageLines(values);
-  const report = judgeWords({ lines, rubrics });
+  // A rule that names values its caller hands in (rule.given, like the buyer's words) is judged here only when the writer
+  // handed them in; otherwise it is left for the rendered-page judge, whose caller hands them in, and never passed.
+  const lacking = rule => Object.keys(rule.given ?? {}).filter(name => given[name] === undefined || given[name] === null);
+  const waiting = rubrics.filter(rule => lacking(rule).length);
+  const report = judgeWords({ lines, rubrics: rubrics.filter(rule => !lacking(rule).length), given });
   const says = [
     ...report.findings.map(finding => finding.says),
     ...report.refused.map(rule => `The rule ${rule.rubric} cannot judge words until its known cases pass (${rule.why}); repair its row.`),
@@ -117,7 +125,8 @@ export function gatePageWords({ rubrics, values }) {
     findings: report.findings.map(({ rubric, line, says: words }) => ({ rubric, line: lines[line].text, says: words })),
     refused: report.refused,
     decided_by: report.calibration.filter(rule => rule.passed).map(rule => rule.rubric),
-    left_for_the_page: [...report.needs_the_page, ...report.needs_a_model.map(rule => ({ ...rule, needs: 'a model' }))],
+    left_for_the_page: [...report.needs_the_page, ...report.needs_a_model.map(rule => ({ ...rule, needs: 'a model' })),
+      ...waiting.map(rule => ({ rubric: rule.id, needs: `given ${lacking(rule).join(', ')}` }))],
     lines: lines.length,
     elapsed_ms: Math.round((performance.now() - started) * 100) / 100,
   };

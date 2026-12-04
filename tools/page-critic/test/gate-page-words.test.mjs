@@ -38,6 +38,23 @@ test('kept words pass, and rules that need the rendered page or a model are left
   assert.ok(report.decided_by.includes('grade_rule:page-copy-voice-em-dash'));
 });
 
+test('a rule given values its writer did not hand in is left for the page, never passed and never a refusal of every write', () => {
+  const claim = { id: 'grade_rule:claim-uses-buyer-words', reads: { kind: 'text-lines', include_headings: true }, state: '{text}', says: '"{text}" uses none of the buyer words',
+    given: { buyer_words: { derive: 'lower-case-words' } },
+    fails_when: [{ value: 'text', op: 'contains_none_of', than_value: 'buyer_words' }],
+    calibration: [{ values: { text: 'Unlock elastic recoil', buyer_words: ['power', 'forehand'] }, expect: true }, { values: { text: 'More power in your forehand', buyer_words: ['power', 'forehand'] }, expect: false }] };
+  const rubrics = [...RUBRICS, claim];
+  const unhanded = gatePageWords({ rubrics, values: { body: 'Unlock elastic recoil.' } });
+  assert.equal(unhanded.kept, true);
+  assert.deepEqual(unhanded.refused, []);
+  assert.deepEqual(unhanded.left_for_the_page.filter(rule => rule.rubric === claim.id), [{ rubric: claim.id, needs: 'given buyer_words' }]);
+  assert.ok(!unhanded.decided_by.includes(claim.id));
+  const handed = gatePageWords({ rubrics, values: { body: 'Unlock elastic recoil.' }, given: { buyer_words: ['power', 'forehand'] } });
+  assert.equal(handed.kept, false);
+  assert.deepEqual(refusedBy(handed), ['claim-uses-buyer-words']);
+  assert.ok(gatePageWords({ rubrics, values: { body: 'More power in your forehand.' }, given: { buyer_words: ['Power', 'forehand'] } }).kept, 'given words are lower-cased as the rule derives them');
+});
+
 test('a rule whose known cases its comparison misses refuses every write: the gate cannot vouch for the words', () => {
   const broken = { ...RUBRICS.find(rule => rule.id.endsWith('em-dash')), calibration: [{ values: { text: 'a — b' }, expect: false }, { values: { text: 'a b' }, expect: true }] };
   const report = gatePageWords({ rubrics: [broken], values: { body: 'I keep every file you give me.' } });
