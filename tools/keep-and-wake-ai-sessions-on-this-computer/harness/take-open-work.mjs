@@ -1475,6 +1475,21 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
       if (!taken.handoff) { records.update(job.handoff_id, { ended_at: nowIso, refused: taken.note ?? 'not taken', ...(call.tasks ? { claim_pending: false } : {}) }); log({ did: 'not taken', handoff_id: job.handoff_id, note: taken.note }); endLogin(auth, job, log, records); continue; }
       if (call.tasks) {
         job.taken_at = taken.handoff.taken_at;
+        // The shared take may legitimately return a newer original than this pass planned. Never launch the old
+        // prompt/admission with its newer claim: keep the exact fence, return it through the existing owner route,
+        // and let a later pass plan the current outcome, obligations and acceptance. Formatting is not a revision.
+        if (job.worker_finishes && job.job_contract
+          && JSON.stringify(canonical(job.job_contract)) !== JSON.stringify(canonical(taskContract(taken.handoff, settings)))) {
+          const because = 'The original task contract changed between planning and its accepted claim; read and plan the current original before execution.';
+          records.update(job.handoff_id, { claim_pending: false, taken_at: job.taken_at, ended_at: now().toISOString(),
+            refused: because, release_pending: true, finalization_pending: true });
+          const released = await releaseHeld(call, settings, job, because);
+          if (released) records.update(job.handoff_id, { released_at: now().toISOString(), release_pending: false, finalization_pending: false });
+          endLogin(auth, job, log, records);
+          log({ did: 'original changed before execution', handoff_id: job.handoff_id, released });
+          runs.push(Promise.resolve({ handoff_id: job.handoff_id, code: null, finished: false, started: false, released }));
+          continue;
+        }
         const earlierPrompt = job.prompt;
         job.prompt = fill(job.prompt, { taken_at: job.taken_at });
         // The planner had already filled the command. Bind the actual claim in both transports, not only job.prompt.

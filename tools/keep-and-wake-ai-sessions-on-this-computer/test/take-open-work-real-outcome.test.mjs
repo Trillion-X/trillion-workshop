@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
-import { finishTurn, finishWithAnswer, plan, recoverOwnedRuns, startedRecords } from '../harness/take-open-work.mjs';
+import { finishTurn, finishWithAnswer, plan, recoverOwnedRuns, runPass, startedRecords } from '../harness/take-open-work.mjs';
 import shared from '../harness/take-open-work.json' with { type: 'json' };
 
 const NOW = '2026-12-04T14:00:00.000Z';
@@ -133,4 +133,63 @@ test('recovery of an old successful reply-only receipt preserves the result and 
   assert.equal(readFileSync(out, 'utf8'), REPLY);
   assert.equal(records.one(ID).executor_starts, 1);
   assert.deepEqual(state.acceptance, answerAcceptance());
+});
+
+async function changedBeforeTake(t, changed, { loseRelease = false } = {}) {
+  const folder = tempFolder(join(tmpdir(), 'original-contract-before-take-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const agent = 'ai:take-open-work-fixture';
+  const configured = { ...settings, state_folder: folder };
+  const listed = task({ assignees: [agent] });
+  let state = { ...listed }, spawns = 0;
+  const calls = [];
+  const call = Object.assign(async (path, input) => {
+    calls.push({ path, input });
+    if (path === '/handoffs/open-page') return { work: [listed], agents: [], next_after: null };
+    if (path === '/handoffs/take') state = { ...state, ...changed, state: 'taken', taken_by: agent, taken_at: NOW };
+    if (path === '/handoffs/release') {
+      assert.equal(input.taken_at, NOW);
+      if (loseRelease) { loseRelease = false; throw new Error('temporary release transport failure'); }
+      state.state = 'open';
+    }
+    return { handoff: structuredClone(state) };
+  }, { tasks: true });
+  const pass = await runPass({ settings: configured, call, computer: 'Fixture', now: () => new Date(NOW),
+    locate: name => '/fixture/' + name, measure: () => ({ load_per_core: 0, free_memory_bytes: Infinity }),
+    spawnRun: () => { spawns += 1; throw new Error('A stale planned contract must not execute.'); } });
+  await Promise.all(pass.runs);
+  return { configured, call, calls, state, spawns, records: startedRecords(folder) };
+}
+
+test('an obligation or acceptance added before the accepted claim prevents stale original execution', async t => {
+  assert.ok(shared.tasks.revision_fields.includes('obligations'));
+  assert.ok(shared.tasks.revision_fields.includes('acceptance'));
+  for (const changed of [
+    { obligations: [{ id: 'actual-install', outcome: 'Verify the running installation' }] },
+    { acceptance: { outcome: OUTCOME, target: { type: 'user', id: 'user:consumer' }, rules: [{ path: 'installed', equals: [true] }] } },
+    { description: 'Preserve the new original instructions before executing.' },
+  ]) {
+    const w = await changedBeforeTake(t, changed);
+    assert.equal(w.spawns, 0);
+    assert.equal(w.state.state, 'open');
+    for (const [key, value] of Object.entries(changed)) assert.deepEqual(w.state[key], value);
+    assert.equal(w.records.one(ID).taken_at, NOW);
+    assert.equal(w.records.one(ID).executor_starts, 0);
+    assert.equal(w.calls.some(row => ['/handoffs/answer', '/handoffs/plan', '/handoffs/finish'].includes(row.path)), false);
+  }
+});
+
+test('a lost release after detecting the newer contract retains the original claim for normal recovery', async t => {
+  const obligations = [{ id: 'actual-consumer', outcome: 'Verify the required consumer' }];
+  const w = await changedBeforeTake(t, { obligations }, { loseRelease: true });
+  assert.equal(w.spawns, 0);
+  assert.equal(w.state.state, 'taken');
+  assert.equal(w.records.one(ID).release_pending, true);
+  const request = w.records.one(ID).request_key;
+  await recoverOwnedRuns({ settings: w.configured, call: w.call, now: () => new Date(NOW) });
+  assert.equal(w.state.state, 'open');
+  assert.deepEqual(w.state.obligations, obligations);
+  assert.equal(w.records.one(ID).request_key, request);
+  assert.equal(w.records.one(ID).executor_starts, 0);
+  assert.equal(w.calls.filter(row => row.path === '/handoffs/take').length, 1);
 });
