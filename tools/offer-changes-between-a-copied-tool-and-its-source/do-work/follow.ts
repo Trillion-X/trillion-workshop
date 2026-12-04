@@ -17,7 +17,11 @@
 //   `conflicts` with each file's diff, for the caller to raise to the copy's owner. A refused landing is answered under
 //   `refused` with the landing command's words.
 //
-//   node do-work/follow.ts STATE-FOLDER < {"landed": {"remote", "commit"}, "copies": [{"repo", "checkout"}], "land": [ARGV...]}
+//   A copy may name files it makes from its own tree (`made`: each a `path` and the `run` command, one word per item, of the
+//   copy's own program): its landing then also carries each such file as that program makes it for the landed tree, so a file
+//   that follows the tools (the Workshop's package-files.json: the files each tool row is laid out with) never arrives behind them.
+//
+//   node do-work/follow.ts STATE-FOLDER < {"landed": {"remote", "commit"}, "copies": [{"repo", "checkout", "made"?}], "land": [ARGV...]}
 //     prints one JSON answer; exits 0 when it answered (a conflict is an answer), 2 when it could not run
 //
 // NON-NEGOTIABLE INVARIANTS
@@ -34,16 +38,22 @@
 //      advance landed once holding every branch's lines. Nothing is exported or copied. This tool never pushes a main branch, never forces, and never writes
 //      in a checkout's working tree.
 //   4. The landing command is the caller's DATA (the workflow row that wakes this tool), never built from a landing's words.
+//   5. A made file is the copy's own program's answer, run from an export of the commit the landing would make (its parent plus
+//      every landed change) with `--repo CHECKOUT --base PARENT --ref COMMIT` after its `run` words, and landed in the same landing.
+//      A program that fails lands nothing for that copy: its words are the refusal. No made file is ever written by hand or
+//      left for a later landing.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RECORD_FILE, type RecordFile, type ToolRecord } from '../../add-a-tool-to-a-project/read-data/record.ts';
 import { apply, plan, propose, recordBytes, type ApplyResult, type ProposalResult } from './sync.ts';
 
-export type Copy = { repo: string; checkout: string; branch?: string };
+/** A file a copy makes from its own tree: its path and the copy's program that prints it (one word per item). */
+export type Made = { path: string; run: string[] };
+export type Copy = { repo: string; checkout: string; branch?: string; made?: Made[] };
 export type FollowInput = { state: string; landed: { remote: string; commit: string }; copies: Copy[]; land: string[]; lane?: string };
 type Offer = { repo: string; branch: string; commit: string; tools: string[]; from: 'upstream' | 'proposal' };
 type Landed = Offer & { landed: string };
@@ -67,13 +77,13 @@ const PROJECT_EDITS = new Set(['project-only', 'deleted-project', 'renamed-proje
 export const remoteOf = (address: string): string =>
   address.trim().replace(/^[a-z]+:\/\//u, '').replace(/^[^@/]+@/u, '').replace(/^([^/:]+):/u, '$1/').replace(/\.git$/u, '').replace(/\/+$/u, '');
 
-function git(dir: string, args: string[], input?: Buffer): Buffer {
-  const done = spawnSync('git', ['-C', dir, ...args], { input, maxBuffer: 1 << 30, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+function git(dir: string, args: string[], input?: Buffer, env: Record<string, string> = {}): Buffer {
+  const done = spawnSync('git', ['-C', dir, ...args], { input, maxBuffer: 1 << 30, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...env } });
   if (done.error) throw done.error;
   if (done.status !== 0) throw new Error(`git ${args[0]} in ${dir} refused: ${done.stderr.toString('utf8').trim()}`);
   return done.stdout;
 }
-const text = (dir: string, args: string[]) => git(dir, args).toString('utf8').trim();
+const text = (dir: string, args: string[], env: Record<string, string> = {}) => git(dir, args, undefined, env).toString('utf8').trim();
 
 /** The copy's record as its main holds it now (fetched into its checkout's remote-tracking ref, never its working tree). */
 function recordOf(copy: Copy): RecordFile | null {
@@ -115,7 +125,43 @@ function landing(command: string, args: string[]): Promise<{ status: number | nu
   });
 }
 
-type Change = { blob: string } | { removed: true };
+type Change = { blob: string; mode: string } | { removed: true };
+
+/** Each made file of `copy` as its own program makes it for the commit this landing would make: `parent` with `changes`,
+ *  built in git objects only (a private index under `scratch`) and exported under `scratch` for the program to run from.
+ *  A made file the landing changes is added to `changes`; a program that fails is answered with its words. */
+function makeFiles(copy: Copy, parent: string, changes: Map<string, Change>, scratch: string): { said: string } | null {
+  const made = copy.made ?? [];
+  if (!made.length) return null;
+  const index = { GIT_INDEX_FILE: join(scratch, `index-${parent}`) };
+  git(copy.checkout, ['read-tree', parent], undefined, index);
+  for (const [path, change] of changes) {
+    if ('removed' in change) git(copy.checkout, ['update-index', '--force-remove', '--', path], undefined, index);
+    else git(copy.checkout, ['update-index', '--add', '--cacheinfo', `${change.mode},${change.blob},${path}`], undefined, index);
+  }
+  const tree = text(copy.checkout, ['write-tree'], index);
+  const commit = git(copy.checkout, ['commit-tree', tree, '-p', parent, '-m', 'the commit this landing makes'], undefined,
+    { GIT_AUTHOR_NAME: 'keep-tool-copies-in-step', GIT_AUTHOR_EMAIL: 'keep-tool-copies-in-step@localhost',
+      GIT_COMMITTER_NAME: 'keep-tool-copies-in-step', GIT_COMMITTER_EMAIL: 'keep-tool-copies-in-step@localhost' }).toString('utf8').trim();
+  const treeAt = mkdtempSync(join(scratch, 'tree-'));
+  try {
+    const exported = spawnSync('sh', ['-c', 'git -C "$1" archive "$2" | tar -x -C "$3"', 'export', copy.checkout, commit, treeAt], { stdio: ['ignore', 'ignore', 'pipe'] });
+    if (exported.status !== 0) return { said: `the commit ${commit} could not be exported: ${exported.stderr.toString('utf8').trim()}` };
+    if (existsSync(join(copy.checkout, 'node_modules')) && !existsSync(join(treeAt, 'node_modules'))) symlinkSync(join(copy.checkout, 'node_modules'), join(treeAt, 'node_modules'));
+    for (const { path, run } of made) {
+      const [command, ...words] = run;
+      const ran = spawnSync(command, [...words, '--repo', copy.checkout, '--base', parent, '--ref', commit],
+        { cwd: treeAt, maxBuffer: 1 << 30, timeout: LANDING_MS, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+      if (ran.status !== 0 || ran.error) return { said: `${path} could not be made for ${copy.repo} (${run.join(' ')}): ${(ran.stderr?.toString('utf8') || String(ran.error ?? ran.status)).trim().slice(-2000)}` };
+      const blob = git(copy.checkout, ['hash-object', '-w', '--stdin'], ran.stdout).toString('utf8').trim();
+      const held = spawnSync('git', ['-C', copy.checkout, 'rev-parse', '-q', '--verify', `${parent}:${path}`], { encoding: 'utf8' }).stdout.trim();
+      if (blob !== held) changes.set(path, { blob, mode: '100644' });
+    }
+    return null;
+  } finally {
+    rmSync(treeAt, { recursive: true, force: true });
+  }
+}
 
 /** Lands every review branch made for one copy on the same main commit, together, in one landing of the copy's landing
  *  command: each branch commit's changed files as its blobs, made from that main commit (--base). Branches of different
@@ -130,7 +176,8 @@ async function landTogether(input: FollowInput, copy: Copy, offers: Offer[], par
     for (let at = 0; at < rows.length; at += 2) {
       const path = rows[at + 1];
       if (path === RECORD_FILE || path.endsWith(`/${RECORD_FILE}`)) { records.set(path, [...(records.get(path) ?? []), { commit: offer.commit }]); continue; }
-      const change: Change = rows[at] === 'D' ? { removed: true } : { blob: text(copy.checkout, ['rev-parse', `${offer.commit}:${path}`]) };
+      const [mode, , blob] = rows[at] === 'D' ? [] : text(copy.checkout, ['ls-tree', offer.commit, '--', path]).split(/\s+/u);
+      const change: Change = rows[at] === 'D' ? { removed: true } : { blob, mode };
       const before = changes.get(path);
       if (before && JSON.stringify(before) !== JSON.stringify(change)) return { said: `${path} is changed differently by two offers to ${copy.repo}; each waits on its branch.` };
       changes.set(path, change);
@@ -149,8 +196,10 @@ async function landTogether(input: FollowInput, copy: Copy, offers: Offer[], par
       }
     }
     const blob = git(copy.checkout, ['hash-object', '-w', '--stdin'], recordBytes(mkdtempSync(join(scratch, 'record-')), { ...record, tools })).toString('utf8').trim();
-    changes.set(path, { blob });
+    changes.set(path, { blob, mode: '100644' });
   }
+  const unmade = makeFiles(copy, parent, changes, scratch);
+  if (unmade) return unmade;
   const edits: string[] = [];
   const removed: string[] = [];
   const kept: string[] = [];
@@ -176,6 +225,8 @@ async function landTogether(input: FollowInput, copy: Copy, offers: Offer[], par
 export async function follow(input: FollowInput): Promise<FollowResult> {
   if (!input?.landed || typeof input.landed.remote !== 'string' || !COMMIT.test(input.landed.commit ?? '')) throw new Error('landed names the remote and the full commit that landed.');
   if (!Array.isArray(input.copies) || !input.copies.every(copy => typeof copy?.repo === 'string' && typeof copy.checkout === 'string')) throw new Error('copies names each copy repository and its checkout.');
+  if (!input.copies.every(copy => copy.made === undefined || (Array.isArray(copy.made) && copy.made.every(one => typeof one?.path === 'string' && one.path
+    && Array.isArray(one.run) && one.run.length > 0 && one.run.every(word => typeof word === 'string' && word))))) throw new Error('a copy\'s made names each file\'s path and the run command that prints it, one word per item.');
   if (!Array.isArray(input.land) || !input.land.length || !input.land.every(word => typeof word === 'string' && word)) throw new Error('land is the landing command, one word per item.');
   const result: FollowResult = { landed_copy: null, offers: [], landed: [], conflicts: [], refused: [], unchanged: [] };
   const landedCopy = input.copies.find(copy => remoteOf(copy.repo) === remoteOf(input.landed.remote));
