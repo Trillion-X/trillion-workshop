@@ -27,7 +27,7 @@ implementation, over SQLite (a file of the person's own) or Postgres (the person
 | `Rows::count_under` | `(prefix) -> Vec<(scope, count)>` | How many rows each scope under a prefix holds, counted by the database from its key when asked (a kind's results: its index rows) |
 | `Rows::held_record_with_version` | `(scope, id) -> (version, Option<Record>)` | The version a change must name, tombstones included |
 | `Rows::stamp` | `(scope) -> i64` | How many changes the scope has had |
-| `Rows::totals` | `() -> Vec<Total>` | The declared totals: files by store, names, chunks and uploads, with their bytes; each counted from its rows only when its marks moved |
+| `Rows::totals` | `() -> Vec<Total>` | The declared totals: files by store, names, chunks and uploads, with their bytes; a table's are the rows the database keeps (`ns_totals`), the uploads' are folded from what changed |
 | `Rows::search` | `(&[word], hits) -> Vec<Record>` | File rows whose names together hold every word (candidates; `account_files/words.rs` decides) |
 | `Rows::order` | `() -> i64` | The last number of the store's one change order (`ns_order`); every change takes the next inside its own transaction |
 | `Rows::changes` | `(&[prefix], after, limit) -> Page<Changed, i64>` | The rows and tombstones of some scopes whose last change is after a number, in change order; a cursor never expires |
@@ -53,11 +53,13 @@ implementation, over SQLite (a file of the person's own) or Postgres (the person
   is a conflict, so the caller reads again; a commit is `OutcomeUnknown` only when no answer came for it.
 - A change that would leave the row as it is writes nothing.
 - Ids are compared as bytes in both databases (`COLLATE "C"` in Postgres), so a walk by cursor is the same everywhere.
-- Word search is asked of the database when it is called. Totals are counted by the database too, and a store keeps each count with
-  the marks it was counted at: its table's newest `changed` (or its scope's stamp) and the newest tombstone's `changed`, read together in
-  one statement of index steps on every `totals` call. Every change moves one of them to a number it never held, so a count is read
-  again from its rows only after its rows changed, from any process, and is never stale (Dec 1 2026: the usage flush every 5 minutes
-  counted every chunk, file and name row, about 260M rows read a day of the person's database).
+- Word search is asked of the database when it is called. The totals of a table (files by store, names, chunks, with their bytes) are
+  kept by the database: triggers on each counted table (`ns_totals_v1_*`, made once per database by `keep_table_totals`, which holds the
+  tables against writers while it counts what is there) add every add, change and removal to the `ns_totals` rows in the same
+  transaction, whoever makes it, so `totals` reads a few rows and no program counts one (Dec 4 2026: each program that started read
+  about a million rows, and the first call of one over the Mac's link waited more than the 30 s a call is given). The total of the
+  uploads, a scope of JSON values, is kept by the process as a tally of the rows and tombstones changed since it last looked, found by
+  the scope's stamp and the newest tombstone's `changed`.
 - Every change takes the next number of one change order for the whole store (`ns_order`, its row locked to the commit, so changes commit
   in their order) and the row or its tombstone keeps it as `changed`; `changes` walks it after a cursor. The number is taken in the
   change's last round trip, with its writes (which name it as `(SELECT last FROM ns_order WHERE one = 1) - n`) and its commit, so the
