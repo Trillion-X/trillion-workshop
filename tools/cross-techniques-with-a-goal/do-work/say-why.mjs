@@ -28,10 +28,48 @@ import { admit, boundFields, findTerm, nearest, termKey, withoutProvisional } fr
 import { NotJson, sameMeaning } from './meaning.mjs';
 
 const clip = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
-// Words a person reads: strings, or lists of them; a web address is a pointer, not words, so it is left out.
-const isWords = value => typeof value === 'string' && !/^https?:\/\//.test(value.trim());
-const wordsOf = value => (Array.isArray(value) ? value.filter(isWords).join(', ') : isWords(value) ? value : '');
+// Source words may be kept as a structured value or as that value's JSON text. Read both the same way, preserving
+// field names and scalar facts; a web address is still only a pointer. The same first/skip rules apply inside a value.
+// Depth, visited nodes and output characters are bounded, including for a cyclic object supplied by a local caller.
+const isWords = value => typeof value === 'string' && !/^https?:\/\//i.test(value.trim());
+const orderedKeys = (value, reading) => [...reading.first.filter(key => Object.hasOwn(value, key)),
+  ...Object.keys(value).filter(key => !reading.first.includes(key))].filter(key => !reading.skip.includes(key));
+function wordsOf(value, reading, state, depth = 0, ancestors = new Set()) {
+  if (++state.nodes > state.maxNodes || depth > state.maxDepth || value === null || value === undefined) return '';
+  if (typeof value === 'string') {
+    if (!isWords(value)) return '';
+    const text = value.trim();
+    if (/^[\[{]/.test(text)) {
+      try {
+        const parsed = JSON.parse(text);
+        if (parsed && typeof parsed === 'object') return wordsOf(parsed, reading, state, depth + 1, ancestors);
+      } catch { /* A source's malformed JSON is still its own words. */ }
+    }
+    return clip(text, reading.max_chars);
+  }
+  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : '';
+  if (typeof value === 'boolean') return String(value);
+  if (typeof value !== 'object' || ancestors.has(value)) return '';
+  ancestors.add(value);
+  const parts = [];
+  let length = 0;
+  for (const key of Array.isArray(value) ? value.keys() : orderedKeys(value, reading)) {
+    if (state.nodes >= state.maxNodes || length >= reading.max_chars) break;
+    const words = wordsOf(value[key], reading, state, depth + 1, ancestors);
+    if (!words) continue;
+    const part = Array.isArray(value) ? words : `${key}: ${words}`;
+    parts.push(part);
+    length += part.length + 2;
+  }
+  ancestors.delete(value);
+  return clip(parts.join(', '), reading.max_chars);
+}
 const unique = list => [...new Set(list)];
+
+/** Bounded readable words from one source field, whether it holds plain text or structured content. */
+export function sourceText(value, reading) {
+  return wordsOf(value, reading, { nodes: 0, maxNodes: reading.max_nodes ?? 512, maxDepth: reading.max_depth ?? 8 });
+}
 
 // The conventions for one person's rows: their row shape comes with the request (`reading` fields laid over the
 // generic ones, `carry` replacing the generic list), so nothing about any person's records is shipped here.
@@ -41,11 +79,20 @@ export function forRows(conventions, request) {
   return { ...conventions, reading: { ...conventions.reading, ...request.reading }, carry: request.carry ?? conventions.carry };
 }
 
-// The words of a source row the writer reads: the `first` fields in order, then every other string field not skipped.
+// The words of a source row the writer reads: the `first` fields in order, then every other source field not skipped.
 export function rowText(row, reading) {
-  const named = [...reading.first, ...Object.keys(row).filter(key => !reading.first.includes(key) && !reading.skip.includes(key))];
-  const parts = named.map(key => [key, clip(wordsOf(row[key]).trim(), reading.max_chars)]).filter(([, words]) => words);
-  return clip(parts.map(([key, words]) => `${key}: ${words}`).join(' | '), reading.row_max_chars);
+  const state = { nodes: 0, maxNodes: reading.max_nodes ?? 512, maxDepth: reading.max_depth ?? 8 };
+  const parts = [];
+  let length = 0;
+  for (const key of orderedKeys(row, reading)) {
+    if (state.nodes >= state.maxNodes || length >= reading.row_max_chars) break;
+    const words = wordsOf(row[key], reading, state);
+    if (!words) continue;
+    const part = `${key}: ${words}`;
+    parts.push(part);
+    length += part.length + 3;
+  }
+  return clip(parts.join(' | '), reading.row_max_chars);
 }
 
 const termSchema = { type: 'object', additionalProperties: false, required: ['term', 'says'], properties: { term: { type: 'string' }, says: { type: 'string' } } };
