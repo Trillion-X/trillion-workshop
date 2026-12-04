@@ -1,5 +1,5 @@
 {
-  "start_here": "Say to your AI: \"Check this commit of my site on my computer the way I would: install, type check, test, build, make its image and take its pictures.\" It runs tool:check-a-commit-in-a-clean-checkout with those steps and tells you which step failed, if any, and where the pictures are.",
+  "start_here": "Say to your AI: \"Check this commit of my site on my computer the way I would: install, type check, test, build, make its image and take its pictures.\" It runs tool:check-a-commit-in-a-clean-checkout with the steps your commit lists and tells you which step failed, if any, and where the pictures are.",
   "lists": [],
   "no_lists_because": "It keeps nothing but its clone and the folder of what the steps made; the workflow that runs it keeps the run.",
   "workflows": [],
@@ -9,8 +9,8 @@
   ],
   "instructions": [
     "1. Pick an empty folder for the clone and a folder for what the checks make (pictures).",
-    "2. Write the steps as your project runs them, each { id, run: [program, ...arguments] }: such as npm ci, npm run typecheck, npm test, npm run build, docker build -t site:check-{short} ., and your own picture script with OUT={out}.",
-    "3. Call tools:run with tool tool:check-a-commit-in-a-clean-checkout and input {repo, commit, clone_folder, out_folder, steps}.",
+    "2. Commit a steps file in your project, such as checks/before-going-live.json: { \"steps\": [{ id, run: [program, ...arguments] }] }, the steps as your project runs them: npm ci, npm run typecheck, npm test, npm run build, docker build -t site:check-{short} ., and your own picture script with OUT={out}. The commit says how it is checked.",
+    "3. Call tools:run with tool tool:check-a-commit-in-a-clean-checkout and input {repo, commit, clone_folder, out_folder, steps_file}.",
     "4. Read ok, failed_step and each step's last_lines; files lists every picture with its path."
   ],
   "worked_examples": [
@@ -29,30 +29,7 @@
               "commit": "9f2c1e7a5b3d4c6e8f0a1b2c3d4e5f6a7b8c9d0e",
               "clone_folder": "/Users/you/site-check/clone",
               "out_folder": "/Users/you/site-check/out",
-              "steps": [
-                {
-                  "id": "install",
-                  "run": [
-                    "npm",
-                    "ci"
-                  ]
-                },
-                {
-                  "id": "tests",
-                  "run": [
-                    "npm",
-                    "test"
-                  ]
-                },
-                {
-                  "id": "build",
-                  "run": [
-                    "npm",
-                    "run",
-                    "build"
-                  ]
-                }
-              ]
+              "steps_file": "checks/before-going-live.json"
             }
           }
         }

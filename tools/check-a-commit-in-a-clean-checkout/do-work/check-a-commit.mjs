@@ -1,13 +1,15 @@
 // tools/check-a-commit-in-a-clean-checkout/do-work/check-a-commit.mjs  (stdin: the input)
 //
 // Checks one commit of a project the way its author would on this computer: a clean checkout of exactly that commit, then each
-// of the steps the caller lists (install, type check, tests, build, image, pictures), one after another in that checkout, until
-// one fails. It runs as the person (use-this-computer-as-you), so a step reaches what they can: their git login, their
+// of the steps that commit's own steps file lists (install, type check, tests, build, image, pictures), one after another in that
+// checkout, until one fails. The caller names only the commit and the file in it (steps_file, a path inside the repository); the
+// commit says how it is checked. A caller never hands the programs to run: `steps` in the input is refused by name, since a
+// program named in a tool's input would let a remote caller run any command as the person (Dec 3 2026). It runs as the person (use-this-computer-as-you), so a step reaches what they can: their git login, their
 // programs, the Docker daemon. Because of that it is handed no held key.
 //
 // The clone is one bare repository in clone_folder, fetched from repo at the commit each run; the checkout is a worktree of it,
-// beside the clone, made fresh for the commit (an older checkout of this tool is removed first, so only one stays). Each step
-// is { id, run: [program, ...arguments], env?, seconds? }: its words may name {checkout}, {commit}, {short} (its first 12
+// beside the clone, made fresh for the commit (an older checkout of this tool is removed first, so only one stays). The steps
+// file is JSON, { steps: [...] }, read from that checkout; each step is { id, run: [program, ...arguments], env?, seconds? }: its words may name {checkout}, {commit}, {short} (its first 12
 // characters) and {out}, a new folder in out_folder for what the steps make (pictures), named for the commit and the time.
 // It answers each step's exit code, seconds and last lines, ok (every step ended 0), and every file left in {out}. read_back
 // names files whose content the caller needs in the run itself ({ name, path, as: json | text }, the path may name the same
@@ -21,6 +23,7 @@ import { text } from 'node:stream/consumers';
 const COMMIT = /^[0-9a-f]{40}$/;
 const REPO = /^https:\/\/[a-z0-9.-]+(?:\/[A-Za-z0-9_.-]+)+\.git$/;
 const FOLDER = /^(?:\/[^\/\0\n]+)+$/;
+const STEPS_FILE = /^(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.json$/;
 const STEP_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const ENV_NAME = /^[A-Z_][A-Z0-9_]{0,63}$/;
 const LAST_LINES = 20;
@@ -29,7 +32,7 @@ const READ_BACK_BYTES = 4 * 1024 * 1024;
 
 export class Refused extends Error {}
 
-/** The input as given, checked: { repo, commit, clone_folder, out_folder, steps }, or a Refused naming the field to fix. */
+/** The input as given, checked: { repo, commit, clone_folder, out_folder, steps_file }, or a Refused naming the field to fix. */
 export function checkedInput(input) {
   if (!input || typeof input !== 'object') throw new Refused('The input is missing.');
   if (typeof input.repo !== 'string' || !(REPO.test(input.repo) || FOLDER.test(input.repo)) || input.repo.includes('..')) throw new Refused('repo was refused: give an https repository address ending in .git or an absolute local repository folder.');
@@ -37,14 +40,9 @@ export function checkedInput(input) {
   for (const key of ['clone_folder', 'out_folder']) {
     if (typeof input[key] !== 'string' || !FOLDER.test(input[key]) || input[key].split('/').includes('..')) throw new Refused(`${key} was refused: give an absolute folder.`);
   }
-  if (!Array.isArray(input.steps) || input.steps.length === 0) throw new Refused('steps was refused: give at least one step { id, run }.');
-  const ids = new Set();
-  for (const step of input.steps) {
-    if (!step || typeof step.id !== 'string' || !STEP_ID.test(step.id) || ids.has(step.id)) throw new Refused('Each step needs its own id (lowercase letters, digits and dashes).');
-    ids.add(step.id);
-    if (!Array.isArray(step.run) || step.run.length === 0 || step.run.some(word => typeof word !== 'string' || word.includes('\0'))) throw new Refused(`Step ${step.id}: run is a list of words, the program first.`);
-    if (step.env !== undefined && (typeof step.env !== 'object' || Object.entries(step.env).some(([name, value]) => !ENV_NAME.test(name) || typeof value !== 'string'))) throw new Refused(`Step ${step.id}: env maps NAMES to words.`);
-    if (step.seconds !== undefined && !(Number.isSafeInteger(step.seconds) && step.seconds > 0 && step.seconds <= 14400)) throw new Refused(`Step ${step.id}: seconds is a whole number from 1 to 14400.`);
+  if (input.steps !== undefined) throw new Refused('steps is not an input: the commit says how it is checked; name its steps file in steps_file (a program is never named in a tool\'s input).');
+  if (typeof input.steps_file !== 'string' || !STEPS_FILE.test(input.steps_file) || input.steps_file.split('/').some(part => part === '..' || part === '.')) {
+    throw new Refused('steps_file was refused: give the path of a .json file inside the repository, such as checks/before-going-live.json.');
   }
   if (input.read_back !== undefined) {
     if (!Array.isArray(input.read_back)) throw new Refused('read_back was refused: give a list of { name, path, as }.');
@@ -57,6 +55,31 @@ export function checkedInput(input) {
     }
   }
   return input;
+}
+
+/** A steps file's steps, checked: each { id, run, env?, seconds? }, or a Refused naming the step to fix. */
+export function checkedSteps(steps, file) {
+  if (!Array.isArray(steps) || steps.length === 0) throw new Refused(`${file} lists no steps: give { "steps": [{ "id", "run" }, ...] }.`);
+  const ids = new Set();
+  for (const step of steps) {
+    if (!step || typeof step.id !== 'string' || !STEP_ID.test(step.id) || ids.has(step.id)) throw new Refused('Each step needs its own id (lowercase letters, digits and dashes).');
+    ids.add(step.id);
+    if (!Array.isArray(step.run) || step.run.length === 0 || step.run.some(word => typeof word !== 'string' || word.includes('\0'))) throw new Refused(`Step ${step.id}: run is a list of words, the program first.`);
+    if (step.env !== undefined && (typeof step.env !== 'object' || Object.entries(step.env).some(([name, value]) => !ENV_NAME.test(name) || typeof value !== 'string'))) throw new Refused(`Step ${step.id}: env maps NAMES to words.`);
+    if (step.seconds !== undefined && !(Number.isSafeInteger(step.seconds) && step.seconds > 0 && step.seconds <= 14400)) throw new Refused(`Step ${step.id}: seconds is a whole number from 1 to 14400.`);
+  }
+  return steps;
+}
+
+/** The commit's own steps, from steps_file inside its checkout (a link out of the checkout is refused). */
+export function stepsOf(checkout, file) {
+  const path = join(checkout, file);
+  if (!existsSync(path)) throw new Refused(`steps_file ${file} is not in the commit: the commit says how it is checked, so commit that file.`);
+  const real = realpathSync(path);
+  if (!real.startsWith(`${realpathSync(checkout)}/`)) throw new Refused(`steps_file ${file} leads out of the checkout.`);
+  let given;
+  try { given = JSON.parse(readFileSync(real, 'utf8')); } catch { throw new Refused(`steps_file ${file} is not JSON.`); }
+  return checkedSteps(given?.steps, file);
 }
 
 /** A step's words with {checkout}, {commit}, {short} and {out} filled in. */
@@ -119,7 +142,7 @@ const filesIn = (folder, top = folder) => readdirSync(folder).flatMap(name => {
   return statSync(path).isDirectory() ? filesIn(path, top) : [{ path, bytes: statSync(path).size, name: relative(top, path) }];
 });
 
-/** Checks the commit: { commit, checkout, out, ok, steps, files } or { refused: { said } }. */
+/** Checks the commit by its own steps file: { commit, checkout, out, ok, steps, files } or { refused: { said } }. */
 export async function checkACommit(input, { now = () => Date.now() } = {}) {
   try {
     const checked = checkedInput(input);
@@ -127,14 +150,15 @@ export async function checkACommit(input, { now = () => Date.now() } = {}) {
     const stamp = new Date(now()).toISOString().replaceAll(':', '-').replace(/\.\d+Z$/, 'Z');
     const out = join(checked.out_folder, `${checked.commit.slice(0, 12)}-${stamp}`);
     mkdirSync(out, { recursive: true });
+    const listed = stepsOf(checkout, checked.steps_file);
     const places = { checkout, commit: checked.commit, short: checked.commit.slice(0, 12), out };
     const steps = [];
-    for (const step of checked.steps) {
+    for (const step of listed) {
       const done = await runStep(step, places);
       steps.push(done);
       if (done.exit !== 0) break;
     }
-    const ok = steps.length === checked.steps.length && steps.every(step => step.exit === 0);
+    const ok = steps.length === listed.length && steps.every(step => step.exit === 0);
     const read = Object.fromEntries((checked.read_back ?? []).map(({ name, path, as }) => {
       const file = filled(path, places);
       if (!existsSync(file) || statSync(file).size > READ_BACK_BYTES) return [name, null];
