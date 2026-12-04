@@ -95,3 +95,18 @@ test('the command line plans a unit given on standard input', () => {
   assert.match(planned.definition, /example\.unit/);
   assert.ok(planned.load.length > 0);
 });
+
+test('a unit that names no command only keeps its files: no init row, nothing loaded, removed with them', t => {
+  const dir = tempFolder(join(tmpdir(), 'init-files-only-')); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const unit = { label: 'keep-spotlight-out.of-work', scope: 'user', files: [{ path: `${dir}/work/.metadata_never_index`, text: '', mode: '0644' }] };
+  const calls = [];
+  assert.deepEqual(planUnit(unit, { have: { platform: 'made-up' } }), { init: null, files: [{ path: `${dir}/work/.metadata_never_index`, mode: '0644', text: '' }] });
+  assert.equal(existsSync(`${dir}/work/.metadata_never_index`), false);
+  const done = installUnit(unit, { have: { platform: 'made-up' }, run: (...call) => calls.push(call) });
+  assert.deepEqual(done, { init: null, files: [`${dir}/work/.metadata_never_index`] });
+  assert.equal(readFileSync(`${dir}/work/.metadata_never_index`, 'utf8'), '');
+  assert.deepEqual(calls, []);
+  removeUnit(unit, { have: { platform: 'made-up' }, run: (...call) => calls.push(call) });
+  assert.equal(existsSync(`${dir}/work/.metadata_never_index`), false);
+  assert.throws(() => installUnit({ label: 'Bad', scope: 'user', files: [] }), /label/);
+});
