@@ -1,0 +1,13 @@
+{
+  "steps": [
+    {
+      "id": "url-handoff-tests",
+      "run": [
+        "node",
+        "--test",
+        "tools/open-a-prompt-in-a-local-ai-app/test/open-in-ai.test.mjs"
+      ],
+      "seconds": 60
+    }
+  ]
+}

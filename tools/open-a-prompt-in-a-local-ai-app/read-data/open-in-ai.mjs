@@ -12,7 +12,8 @@
 //      row's opener as one argument; an argv launch runs the row's list as it is, the prompt standing for one argument.
 //   3. A folder is used only when the person names one that exists (a real directory, resolved); the app's own config
 //      is never read or written.
-//   4. The outcome is typed: launched, app_missing or refused. The prompt is never echoed or kept; only its length.
+//   4. The outcome is typed: launched, app_missing or refused. A URL opener must exit successfully before the handoff
+//      is reported. An argv row reports that its app process started. The prompt is never echoed or kept; only its length.
 //   5. `dry_run` builds the launch and returns it without running it.
 import { spawn } from 'node:child_process';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
@@ -60,7 +61,12 @@ export async function openInAi(input = {}, { spawnImpl = spawn, home = homedir()
     await new Promise((resolve, reject) => {
       const child = spawnImpl(launch.command, launch.args, { ...(launch.cwd ? { cwd: launch.cwd } : {}), stdio: 'ignore', detached: true });
       child.once('error', reject);
-      child.once('spawn', () => { child.unref?.(); resolve(); });
+      if (row.launch.kind === 'url') {
+        child.once('exit', (code, signal) => {
+          if (code === 0 && !signal) resolve();
+          else reject(new Error(signal ? `The opener ended on ${signal}.` : `The opener exited with status ${code ?? 'unknown'}.`));
+        });
+      } else child.once('spawn', () => { child.unref?.(); resolve(); });
     });
   } catch (error) { return refused(fill(rules.words.launch_failed, { label: row.label, error: String(error?.code ?? error?.message ?? error).slice(0, 80) }), { app: row.id }); }
   return { outcome: 'launched', ...shown, said: fill(rules.words.launched, { label: row.label }) };
