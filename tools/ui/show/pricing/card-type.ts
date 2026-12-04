@@ -34,3 +34,24 @@ export const centsOf = (typed: string): number | null => {
   const text = typed.trim().replace(/^[^\d.]+/, '').replace(/,/g, '');
   return /^\d+(\.\d{1,2})?$/.test(text) ? Math.round(Number(text) * 100) : null;
 };
+
+// A card in a row of five (`compact`): about 240 px wide, so the name, price and lines are set smaller than on a one-card page,
+// and the card fills its cell instead of the 460 px of CARD_FRAME. Same family, same ink; only the sizes change.
+export const CARD_NAME_COMPACT = { ...CARD_NAME, fontSize: 'clamp(1.25rem,1.6vw,1.5rem)', letterSpacing: '-.025em', lineHeight: 1.15 } as const;
+export const CARD_PRICE_COMPACT = { ...CARD_PRICE, fontSize: 'clamp(2rem,2.4vw,2.35rem)', letterSpacing: '-.035em' } as const;
+export const CARD_CADENCE_COMPACT = { ...CARD_CADENCE, fontSize: '.85rem', marginLeft: 4 } as const;
+export const CARD_FEATURE_COMPACT = { ...CARD_FEATURE, fontSize: '.95rem', lineHeight: 1.4 } as const;
+export const CARD_NOTE_COMPACT = { ...CARD_NOTE, fontSize: '.95rem', margin: '.5rem 0', padding: '10px 12px' } as const;
+const FRAME_COMPACT = { padding: '20px 16px 18px', width: '100%' } as const;
+
+/** The highlighted card (the bundle): ink for a line and a deeper lift, on a solid surface. Black and white looks stay black and white;
+ *  the emphasis is the line and the badge, never a new colour. */
+const FRAME_HIGHLIGHT = { background: '#fff', border: '2px solid #0f172a', boxShadow: '0 24px 60px -20px rgba(15,23,42,.45)', position: 'relative' } as const;
+/** The badge on the top edge of the highlighted card: ink pill, white words, centred on the edge. */
+export const CARD_BADGE = { background: '#0f172a', borderRadius: 999, color: '#fff', fontSize: '.75rem', fontWeight: 700, left: '50%', letterSpacing: '.06em', lineHeight: 1, padding: '7px 12px', position: 'absolute', textTransform: 'uppercase', top: 0, transform: 'translate(-50%, -50%)', whiteSpace: 'nowrap' } as const;
+/** The saving line under a price: ink, heavier than the note, no box. */
+export const CARD_SAVING = { color: '#0f172a', fontSize: '.95rem', fontWeight: 700, letterSpacing: '-.01em', lineHeight: 1.3, margin: 0 } as const;
+
+/** The surface of a card: its own frame when `framed`, smaller type and a full-width cell when `compact`, ink line when `highlighted`. */
+export const cardSurface = ({ framed, compact, highlighted }: { framed?: boolean; compact?: boolean; highlighted?: boolean }) =>
+  framed || highlighted ? { ...CARD_FRAME, ...(compact ? FRAME_COMPACT : {}), ...(highlighted ? FRAME_HIGHLIGHT : {}) } : undefined;

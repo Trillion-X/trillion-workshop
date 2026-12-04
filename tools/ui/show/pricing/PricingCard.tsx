@@ -21,7 +21,21 @@
 //      fields and `more` are the card's while it is chosen; the card's own are used when there are no plans. Changing the
 //      plan clears an amount picked for the plan before.
 //   3. A feature's pictures are the shared ShowcaseStrip's; a feature with none draws its line alone.
-//   4. Built from shared parts (Text, Container, Button, SegmentedControl, ShowcaseStrip); no raw HTML, no inline styling.
+//   4. Built from shared parts (Text, Container, Button, SegmentedControl, ShowcaseStrip); no raw HTML, no inline styling beyond the
+//      card's own type and surface (card-type.ts).
+//   5. A card may stand out and say what it saves: `highlight` ({ badge }) draws the ink line, the lift and the badge; `saving` (the
+//      card's, or a plan's own) is one line under the price. Both are the page's words, filled in by the page from its words row and
+//      from `tools/funnels-and-offers/read-data/bundle-savings.mjs`; nothing is worded or computed here. `compact` sets the card for a
+//      row of five (PricingRow): smaller type, the full width of its cell.
+//
+// DESIGN SOURCES (pull-ui-components-from-design-sources order)
+//   21st.dev: component 25362 "Pricing Plan Card" (highlighted ring, "Most Popular" badge), 26141 "Pricing Card" (Popular badge on
+//   the plan's head), 26895 "Two-Plan Pricing Cards" (the lead plan marked on its top edge).
+//   Mobbin: sections 623b2b4a-9071-4717-ae9b-8ea2494df43f (Dovetail, five plans in one row, "Most popular" tab on the third),
+//   5293703c-2885-41ed-b31c-9fffb91c047d (Mural, four plans in a row, the lead one ringed with a small tag), d4ee35d5-a643-491f-b4a4-6814416ca90d
+//   (Sprout Social, four plans, the lead one raised with a label above).
+//   Construct Design: `plan-cards` (the chosen plan ringed, with a tab on its top edge), `plan-picker` (a saving drawn beside the price).
+//   Hallmark pricing references: not opened (the design-source catalog's Hallmark rows were not searched in this lane).
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import React, { useState } from 'react';
@@ -32,7 +46,7 @@ import { Container } from '../container/index.ts';
 import { Form } from '../form/Form.tsx';
 import { SegmentedControl } from '../segmented-control/SegmentedControl.tsx';
 import { ShowcaseStrip, Text } from '../marketing-page/MarketingPagePrimitives.tsx';
-import { CARD_CADENCE, CARD_FEATURE, CARD_FIELD_BOX, CARD_FIELD_TEXT, CARD_FRAME, CARD_HEAD, CARD_LINE, CARD_NAME, CARD_NOTE, CARD_PRICE, centsOf } from './card-type.ts';
+import { CARD_BADGE, CARD_CADENCE, CARD_CADENCE_COMPACT, CARD_FEATURE, CARD_FEATURE_COMPACT, CARD_FIELD_BOX, CARD_FIELD_TEXT, CARD_HEAD, CARD_LINE, CARD_NAME, CARD_NAME_COMPACT, CARD_NOTE, CARD_NOTE_COMPACT, CARD_PRICE, CARD_PRICE_COMPACT, CARD_SAVING, cardSurface, centsOf } from './card-type.ts';
 
 export type PricingFeature = {
   id: string;
@@ -67,6 +81,8 @@ export type PricingPlan = {
   price: string;
   cadence?: string;
   note?: string;
+  /** What choosing this price saves, as the page's words row has it filled in (such as "Save 59%"); none draws no line. */
+  saving?: string;
   cta?: { label: string; href?: string };
   hiddenFields?: Readonly<Record<string, string>>;
   more?: PricingMore;
@@ -82,6 +98,13 @@ export type PricingAttempt = { id_field: string; started_field: string; /** The 
 export type PricingCardProps = {
   /** The card draws its own surface (see CARD_FRAME) instead of sitting on the page's card. */
   framed?: boolean;
+  /** The card stands out from the row: an ink line, a deeper lift and a badge on its top edge, the badge's words the page's own
+   *  (such as "Most popular"). Draws its own surface, as `framed` does. */
+  highlight?: { badge: string };
+  /** Smaller type and a full-width cell, for a card in a row of five (see PricingRow). */
+  compact?: boolean;
+  /** What the card's price saves, as the page's words row has it filled in (such as "Save 59%"); none draws no line. A plan's own `saving` replaces it. */
+  saving?: string;
   /** The fields the post carries its attempt in (see PricingAttempt); none when the page that receives the post asks for none. */
   attempt?: PricingAttempt;
   /** The amounts a buyer may pay instead of the price shown (see invariant 1). */
@@ -126,13 +149,13 @@ function Cta({ cta, onCheckout, pending, posts }: Pick<PricingCardProps, 'cta' |
 }
 
 export function View(props: PricingCardProps) {
-  const { id, name, amounts, features = [], onCheckout, action, pending, error, footnote, attempt, framed, plans, repeatCta = features.length > 2 } = props;
+  const { id, name, amounts, features = [], onCheckout, action, pending, error, footnote, attempt, framed, plans, highlight, compact, repeatCta = features.length > 2 } = props;
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<{ cents: number; label: string } | null>(null);
   const [typed, setTyped] = useState<string | null>(null);
   const [planId, setPlanId] = useState(plans?.options[0]?.id ?? null);
   const plan = plans?.options.find(option => option.id === planId) ?? null;
-  const { price: given, cadence, note, hiddenFields: fields, more } = plan ?? props;
+  const { price: given, cadence, note, saving, hiddenFields: fields, more } = plan ?? props;
   const ctaGiven = plan?.cta ?? props.cta;
   const choosePlan = (value: string) => { setPlanId(value); setOpen(false); setPicked(null); setTyped(null); };
   const typedCents = typed === null ? null : centsOf(typed);
@@ -157,18 +180,19 @@ export function View(props: PricingCardProps) {
   const body = (
     <>
       <Text as="div" className={CARD_HEAD}>
-        <Text as="h3" style={CARD_NAME}>{name}</Text>
+        <Text as="h3" style={compact ? CARD_NAME_COMPACT : CARD_NAME}>{name}</Text>
         {plans && plan ? (
           <SegmentedControl ariaLabel={plans.label} value={plan.id} onValueChange={choosePlan} className="justify-self-start" items={plans.options.map(option => ({ id: option.id, label: option.label }))} />
         ) : null}
         {price ? (
-          <Text as="p" style={CARD_PRICE}>
+          <Text as="p" style={compact ? CARD_PRICE_COMPACT : CARD_PRICE}>
             {price}
-            {cadence ? <Text as="span" style={CARD_CADENCE}>{cadence}</Text> : null}
+            {cadence ? <Text as="span" style={compact ? CARD_CADENCE_COMPACT : CARD_CADENCE}>{cadence}</Text> : null}
           </Text>
         ) : null}
+        {saving ? <Text as="p" style={CARD_SAVING} data-pricing-saving>{saving}</Text> : null}
       </Text>
-      {note ? <Text as="p" style={CARD_NOTE}>{note}</Text> : null}
+      {note ? <Text as="p" style={compact ? CARD_NOTE_COMPACT : CARD_NOTE}>{note}</Text> : null}
       {amounts ?? null}
       <Text as="div" className="grid gap-3" data-pricing-buy>
         {more ? (
@@ -209,7 +233,7 @@ export function View(props: PricingCardProps) {
         <Text as="ul" className="m-0 grid list-none gap-0 p-0" aria-label={`${name} includes`}>
           {features.map(feature => (
             <Text as="li" key={feature.id} className="grid gap-[14px] border-t border-[rgba(15,23,42,.09)] py-[18px] first:border-t-0 first:pt-1" data-feature={feature.id}>
-              <Text as="p" style={CARD_FEATURE} className="flex items-start gap-3"><Text as="span" aria-hidden="true" className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[#0f172a] text-white"><Check size={14} strokeWidth={3} /></Text>{feature.label}</Text>
+              <Text as="p" style={compact ? CARD_FEATURE_COMPACT : CARD_FEATURE} className="flex items-start gap-3"><Text as="span" aria-hidden="true" className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[#0f172a] text-white"><Check size={14} strokeWidth={3} /></Text>{feature.label}</Text>
               {feature.showcase?.length ? <ShowcaseStrip ariaLabel={`${feature.label} showcase`} items={feature.showcase} /> : null}
             </Text>
           ))}
@@ -220,7 +244,8 @@ export function View(props: PricingCardProps) {
     </>
   );
   return (
-    <Text as="article" className="grid gap-4" style={framed ? CARD_FRAME : undefined} data-offer-card={id}>
+    <Text as="article" className="grid content-start gap-4" style={cardSurface({ framed, compact, highlighted: highlight !== undefined })} data-offer-card={id} data-highlighted={highlight ? '' : undefined}>
+      {highlight ? <Text as="span" style={CARD_BADGE} data-pricing-badge>{highlight.badge}</Text> : null}
       {posts ? <Form method="post" action={action} hiddenFields={hiddenFields} onSubmit={attempt ? stamp : undefined} className="grid gap-4">{body}</Form> : body}
     </Text>
   );

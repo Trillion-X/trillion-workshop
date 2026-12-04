@@ -22,7 +22,7 @@ import { Input } from '../coss/ui/input.tsx';
 import { Button } from '../button/Button.tsx';
 import { Form } from '../form/Form.tsx';
 import { Text } from '../text/Text.tsx';
-import { CARD_FIELD, CARD_FIELD_BOX, CARD_FIELD_TEXT, CARD_FOOT, CARD_FRAME, CARD_HEAD, CARD_LABEL, CARD_NAME, CARD_NOTE } from './card-type.ts';
+import { CARD_FIELD, CARD_FIELD_BOX, CARD_FIELD_TEXT, CARD_FOOT, CARD_HEAD, CARD_LABEL, CARD_NAME, CARD_NAME_COMPACT, CARD_NOTE, CARD_NOTE_COMPACT, cardSurface } from './card-type.ts';
 import { Labelled } from '../../../ask-questions-sort-answers-follow-up/show/FormSteps.tsx';
 
 export type ContactField = { name: string; label: string; type?: 'text' | 'email'; required?: boolean; value?: string };
@@ -30,6 +30,8 @@ export type ContactField = { name: string; label: string; type?: 'text' | 'email
 export type ContactCardProps = {
   /** The card draws its own surface (see CARD_FRAME) instead of sitting on the page's card. */
   framed?: boolean;
+  /** Smaller type and the full width of its cell, to stand beside compact price cards in a PricingRow. */
+  compact?: boolean;
   /** The face of the send button: the strong action (default) or the second choice beside it (secondary). */
   buttonVariant?: 'primary' | 'secondary';
   title: string;
@@ -49,15 +51,15 @@ export type ContactCardProps = {
   onSubmit?: (values: Record<string, string>) => void;
 };
 
-export function View({ framed, buttonVariant = 'primary', title, lead, fields, button, note, error = '', sending = false, action, hiddenFields, onChange, onSubmit }: ContactCardProps) {
+export function View({ framed, compact, buttonVariant = 'primary', title, lead, fields, button, note, error = '', sending = false, action, hiddenFields, onChange, onSubmit }: ContactCardProps) {
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     onSubmit?.(Object.fromEntries(fields.map(field => [field.name, field.value ?? ''])));
   };
   return (
-    <Text as="article" className="coss-ui grid gap-4" style={framed ? CARD_FRAME : undefined} data-contact-card>
-      <Text as="div" className={CARD_HEAD}><Text as="h3" style={CARD_NAME}>{title}</Text></Text>
-      {lead ? <Text as="p" style={CARD_NOTE}>{lead}</Text> : null}
+    <Text as="article" className="coss-ui grid gap-4" style={cardSurface({ framed, compact })} data-contact-card>
+      <Text as="div" className={CARD_HEAD}><Text as="h3" style={compact ? CARD_NAME_COMPACT : CARD_NAME}>{title}</Text></Text>
+      {lead ? <Text as="p" style={compact ? CARD_NOTE_COMPACT : CARD_NOTE}>{lead}</Text> : null}
       <Form {...(action === undefined ? { onSubmit: submit } : { method: 'post', action, hiddenFields })} className="mt-2 grid gap-3">
         {fields.map(field => (
           <Labelled key={field.name} label={field.label} labelStyle={CARD_LABEL} fieldStyle={CARD_FIELD}>
