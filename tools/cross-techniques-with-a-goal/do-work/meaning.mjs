@@ -14,8 +14,9 @@
 //      environment variable, an argument, a file or a log, and never travels in a request (Dec 2 2026: a key read
 //      from an environment variable is refused by name). A writing model may name `body`, more request fields
 //      its server reads (for example `{ chat_template_kwargs: { enable_thinking: false } }`).
-//      A model may instead be named by a job: `{ job, model?, dims, forms }` (no url). The call then goes to tool:ask-a-model's own code on
-//      this computer (run directly from this tree), or through the engine for a caller without the code (`engine`),
+//      A model may instead be named by a job: `{ job, model?, dims, forms }` (no url). The call then runs tool:ask-a-model's own code on
+//      this computer, directly, from this folder's own tree and no other (a program, a tree, a port or a held key's name is never in
+//      a call's input: they come from this computer, see `askOnce`),
 //      the one road (its chooser weighs the answerer rows; a limit or a refusal moves to the next), so the recipe names the job and
 //      no model or address; `model` then only names which vectors these are (a vector is compared only with one of the same model).
 //      Every call, by door or by road, has a time limit (`timeout_ms`) and one more try.
@@ -32,7 +33,9 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
-import { execFile, execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -83,14 +86,14 @@ async function post(model, path, body) {
 }
 
 // A model named by a job (no url) is reached through tool:ask-a-model, the one road: the chooser weighs the answerer rows, a limit or a
-// refusal moves to the next, and the run names a job, never a model or an address. One call is one `run-a-tool tool:ask-a-model` of the engine program the caller names (model.engine, an argv head: the engine is data); it has a
+// refusal moves to the next, and the run names a job, never a model or an address. One call runs the road tool directly (askOnce); it has a
 // time limit (model.timeout_ms, default 180 s) and is asked once more when it timed out or the road says it may be asked again.
 async function road(model, input) {
   const limit = Number.isInteger(model.timeout_ms) && model.timeout_ms > 0 ? model.timeout_ms : 180_000;
   const ask = { job: model.job, ...input };
   let last;
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const out = await askOnce(model, ask, limit);
+    const out = await askOnce(ask, limit);
     if (out.timedOut) { last = new Error(`The road did not answer in ${limit} ms.`); continue; }
     const at = out.stdout.indexOf('{');
     let answered;
@@ -105,21 +108,54 @@ async function road(model, input) {
   }
   throw last;
 }
-// The code is on this computer, so it runs here, directly, from the same tree: this folder's neighbour tools/models-on-this-computer
-// (model.tree names another tree). The computer's local doors come as model.ports (door name -> port) and a held key as model.keys
-// ([{ name, fd }], the descriptor the tool reads it on), read by name through key_reader and written to that descriptor only. A caller
-// without the code names `engine` instead (the argv head of a program that runs a tool by its id) and the engine runs it.
-function askOnce(model, ask, limit) {
-  if (Array.isArray(model.engine) && model.engine.length) {
-    const [program, ...head] = model.engine;
-    return new Promise(resolve => execFile(program, [...head, 'run-a-tool', 'tool:ask-a-model', JSON.stringify(ask)],
-      { encoding: 'utf8', timeout: limit, maxBuffer: 256 * 1024 * 1024 }, (error, stdout, stderr) => resolve({ error, stdout, stderr, timedOut: Boolean(error?.killed) })));
+// The code is on this computer, so it runs here, directly, from this folder's own tree: the neighbour tools/models-on-this-computer and
+// tools/workflows, and no other tree. A program is never a call's input (a remote caller could make the engine run any command), so
+// nothing the call carries names a program, a tree, a port or a held key: the local doors' ports come from the computer's sealed
+// declaration (an app's Contents/Resources/computer-reader.json under /Applications, or the file COMPUTER_READER names), the held keys' names
+// and descriptors from the road tool's own row, and each key's value from the computer's vault reader (VAULT_READER, else the
+// read-a-held-value.sh in a scripts folder of a repository under ~/dev), by name, written to that descriptor only.
+const tree = fileURLToPath(new URL('../../', import.meta.url));
+function computerPorts(environment = process.env) {
+  const files = environment.COMPUTER_READER ? [environment.COMPUTER_READER]
+    : (existsSync('/Applications') ? readdirSync('/Applications').filter(name => name.endsWith('.app')).map(name => join('/Applications', name, 'Contents/Resources/computer-reader.json')) : []);
+  for (const file of files) {
+    try {
+      const ports = JSON.parse(readFileSync(file, 'utf8')).local_runtime?.computer?.report?.local_ports;
+      if (ports && typeof ports === 'object') return ports;
+    } catch { /* not this app's declaration */ }
   }
-  const tree = model.tree ?? fileURLToPath(new URL('../../', import.meta.url));
-  const keys = Array.isArray(model.keys) ? model.keys : [];
-  const fds = keys.map(key => key.fd);
+  return {};
+}
+function heldKeys() {
+  try {
+    const records = JSON.parse(readFileSync(join(tree, 'models-on-this-computer/what-this-tool-does-and-how-to-run-it.json'), 'utf8')).records;
+    const row = records.find(record => record.payload?.id === 'tool:ask-a-model');
+    return (row?.payload?.invoke?.key ?? []).map(key => ({ name: key.secret_name, fd: key.fd }));
+  } catch { return []; }
+}
+function vaultReader(environment = process.env) {
+  const named = environment.VAULT_READER || environment.FILES_VAULT_READER;
+  if (named && existsSync(named)) return named;
+  const dev = join(homedir(), 'dev');
+  try {
+    for (const entry of readdirSync(dev)) {
+      const file = join(dev, entry, 'scripts', 'read-a-held-value.sh');
+      if (existsSync(file)) return file;
+    }
+  } catch { /* no repository folder here */ }
+  return null;
+}
+function heldValue(name) {
+  const reader = vaultReader();
+  if (!reader) throw new Error(`No vault reader is on this computer to read the held key ${name}.`);
+  const value = execFileSync(reader, ['read', name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  if (!value) throw new Error(`The held key ${name} could not be read (the vault gave no value).`);
+  return value;
+}
+function askOnce(ask, limit) {
+  const keys = heldKeys();
   const stdio = ['pipe', 'pipe', 'pipe'];
-  for (let fd = 3; fd <= Math.max(2, ...fds); fd += 1) stdio[fd] = fds.includes(fd) ? 'pipe' : 'ignore';
+  for (let fd = 3; fd <= Math.max(2, ...keys.map(key => key.fd)); fd += 1) stdio[fd] = keys.some(key => key.fd === fd) ? 'pipe' : 'ignore';
   return new Promise(resolve => {
     let child, stdout = '', stderr = '', timedOut = false;
     try { child = spawn(process.execPath, [join(tree, 'workflows/do-work/run-a-function.mjs'), join(tree, 'models-on-this-computer/read-data/models-on-this-computer.mjs'), 'ask'], { stdio }); } catch (error) { return resolve({ error, stdout, stderr }); }
@@ -129,12 +165,11 @@ function askOnce(model, ask, limit) {
     child.on('error', error => { clearTimeout(timer); resolve({ error, stdout, stderr, timedOut }); });
     child.on('close', () => { clearTimeout(timer); resolve({ stdout, stderr, timedOut }); });
     for (const key of keys) {
-      const value = keyOf({ url: model.job, key_name: key.name, key_reader: model.key_reader });
       child.stdio[key.fd].on('error', () => {});
-      child.stdio[key.fd].end(value);
+      try { child.stdio[key.fd].end(heldValue(key.name)); } catch (error) { child.stdio[key.fd].end(); stderr += String(error.message); }
     }
     child.stdin.on('error', () => {});
-    child.stdin.end(JSON.stringify({ input: ask, local_ports: model.ports ?? {} }));
+    child.stdin.end(JSON.stringify({ input: ask, local_ports: computerPorts() }));
   });
 }
 const viaRoad = model => !model.url && Boolean(model.job);
