@@ -39,3 +39,12 @@ test('the boundary probe detects the original managed import graph', () => {
   assert.notEqual(run.status, 0);
   assert.match(run.stderr, /Managed service dependency:/);
 });
+
+test('a supplied invocation may bind its method and input without becoming an actor prompt', async () => {
+  const {recipeProblems} = await import(pure);
+  const name={$kind:'binding',select:{from:'input',path:'call.method'}};
+  const input={$kind:'binding',select:{from:'input',path:'call.input'}};
+  const recipe=input=>({id:'workflow:supplied-call',job:'Run a supplied invocation',definition:{steps:[{id:'call',kind:'ask',config:{name,input}}],edges:[]}});
+  assert.deepEqual(recipeProblems(recipe(input)), []);
+  assert.match(recipeProblems(recipe({})).join('\n'), /must say what is done/);
+});

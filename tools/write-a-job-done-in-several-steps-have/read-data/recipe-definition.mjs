@@ -82,7 +82,8 @@ function definitionProblems(definition) {
     ids.add(step.id);
     if (step.kind === 'ask' && !named(step.config?.name)) problems.push(`${name}.config.name must say who answers: a tool id, or a binding such as the run's own actor ${JSON.stringify(RUN_ACTOR)}.`);
     if (step.kind === 'ask') problems.push(...pinProblems(step.config?.context?.pinned, `${name}.config.context.pinned`));
-    if (step.kind === 'ask' && !toolNamed(step.config?.name) && !(nonempty(step.config.input?.do) && object(step.config.input?.submit) && step.config.input.submit.type === 'object')) problems.push(`${name}.config.input must say what is done (do) and the shape it hands back (submit, a JSON Schema with "type": "object").`);
+    // A supplied call can bind both its method and input; the execution owner checks their resolved values.
+    if (step.kind === 'ask' && !toolNamed(step.config?.name) && !(object(step.config?.name) && step.config.name.$kind === 'binding' && object(step.config.input) && step.config.input.$kind === 'binding') && !(nonempty(step.config.input?.do) && object(step.config.input?.submit) && step.config.input.submit.type === 'object')) problems.push(`${name}.config.input must say what is done (do) and the shape it hands back (submit, a JSON Schema with "type": "object").`);
     if (step.kind === 'variants') problems.push(...variantStepProblems(step, name, { earlier: ids }));
     if (step.kind === 'check') problems.push(`${name} is a check step, which the engine no longer has: put the rules in a step's \`checks\`, or judge them with a \`return\` step and an \`on_result\` edge to a \`fail\` step.`);
   });
