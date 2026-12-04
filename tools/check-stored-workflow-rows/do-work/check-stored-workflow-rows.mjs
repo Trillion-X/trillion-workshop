@@ -158,15 +158,15 @@ export async function checkStoredRows(input, home = undefined) {
     const given = operationCommand(home);
     const command = [programPath(given[0]), ...given.slice(1)];
     if (!Array.isArray(input.computers) || !input.computers.length) throw new Error('computers names at least one {pin}');
+    const readWidth = Number.isInteger(input.width) && input.width > 0 ? input.width : 6;
     ({ places, unread } = await listPlaces({ command, computers: input.computers, only: input.connections ?? null,
-      roads: keptRoads({ keep, hours: input.roads_kept_hours, computers: input.computers }) }));
+      roads: keptRoads({ keep, hours: input.roads_kept_hours, computers: input.computers }), width: readWidth }));
     if (!input.roads_kept_hours) keepRoads({ keep, places });
-    if (input.save_triggers) saved = await saveRefusals({ command, places });
-    for (const place of places) {
-      for (const row of await definitionsOf({ command, place, keep })) {
-        rows.push({ place: place.place, recipe: row.recipe, md5: row.md5, definition: parsed(row.text) });
-      }
-    }
+    if (input.save_triggers) saved = await saveRefusals({ command, places, width: readWidth });
+    const read = await eachAtMost(places, readWidth, place => definitionsOf({ command, place, keep }));
+    places.forEach((place, at) => {
+      for (const row of read[at]) rows.push({ place: place.place, recipe: row.recipe, md5: row.md5, definition: parsed(row.text) });
+    });
     if (input.switch_inputs) {
       const switched = await switchDefinitions({ command, computers: input.computers });
       rows.push(...switched.rows);

@@ -434,3 +434,28 @@ test('an input that names the op command is refused by name before anything runs
   await assert.rejects(checkStoredRows({ command: ['/bin/sh', '-c', 'anything'], computers: [{ pin: 'mac' }], judge_with: [], keep_folder: '/nonexistent' }),
     /command is not an input/);
 });
+
+// Dec 4 2026: the agency rows database was listed as two places, one reached from the Mac across the internet and one
+// from Elestio's engine on its own network; every row was saved and fetched twice, and the Mac's road took 57 s a chunk.
+test('two roads to one database of one server are one place, read by the quickest road; a road that cannot read the identifier is told apart by its address', async () => {
+  const world = join(keep, 'two-roads-world.json');
+  const log = join(keep, 'two-roads-calls.jsonl');
+  writeFileSync(world, JSON.stringify({
+    computers: { mac: ['db-connection', 'other-connection'], server: ['db-connection'] },
+    roads: { 'mac/db-connection': 'one/db', 'server/db-connection': 'one/db', 'mac/other-connection': 'one/db' },
+    addresses: { 'mac/db-connection': '203.0.113.7/32', 'server/db-connection': '10.0.0.1/32', 'mac/other-connection': '198.51.100.9/32' },
+    no_server: ['mac/other-connection'],
+    slow: { 'mac/db-connection': 400 },
+    databases: { 'one/db': { rows: [{ recipe: 'workflow:fixed', text: JSON.stringify(V17) }] } },
+  }));
+  process.env.FAKE_OP_WORLD = world;
+  process.env.FAKE_OP_LOG = log;
+  const { places, unread } = await listPlaces({ command: OP, computers: [{ pin: 'mac' }, { pin: 'server' }] });
+  assert.deepEqual(unread, []);
+  const one = places.filter(place => place.place.endsWith('/db') && place.roads.length === 2);
+  assert.equal(one.length, 1, JSON.stringify(places));
+  assert.equal(one[0].place, '10.0.0.1/32:5432/db', 'the quickest road names the place');
+  assert.deepEqual(one[0].roads[0], { pin: 'server', credential: 'db-connection' });
+  assert.equal(one[0].rows.length, 1);
+  assert.equal(places.length, 2, 'the road with no identifier is its own place, by its address');
+});

@@ -91,6 +91,10 @@ export async function connectionsOf({ command, pin }) {
 }
 
 const WHERE = 'select inet_server_addr()::text as address, inet_server_port() as port, current_database() as database';
+// Which server a road reaches, whatever address it reaches it by: the cluster's own identifier. Two roads to one database
+// (the Mac across the internet, Elestio's engine on its own network) are one place, listed, saved and fetched once. Asked
+// last, so a login that may not read it still lists; such a road is told apart by its address only.
+const SERVER = 'select system_identifier::text as server from pg_control_system()';
 // One keyset page of the listing: the rows after $1 (null: from the start) in recipe order, as many as fit $2 bytes at what
 // each costs (the first row always, whatever it costs), and whether rows follow. A row's `wire` is what its definition takes
 // as a JSON string: the bytes its fetch will carry.
@@ -123,8 +127,9 @@ async function restOfListing({ command, road, first }) {
 
 /** Every place the roads reach, with its rows listed (recipe, md5, bytes): {places, unread}. The roads are every connection
  *  each computer holds (or only those in `only`), unless `roads` names them ([{pin, credential}]: the road of each place that
- *  held rows at a full listing, kept by the caller). They are read `width` at once. A place takes its rows from the first
- *  road that could list them (one login may not read the table another can); that road is first in its `roads`. */
+ *  held rows at a full listing, kept by the caller). They are read `width` at once. A place is one database of one server
+ *  (its system identifier), however many roads reach it; it takes its rows from the quickest road that could list them (one
+ *  login may not read the table another can), and that road is first in its `roads`. */
 export async function listPlaces({ command, computers, only = null, roads = null, width = 8 }) {
   const unread = [];
   let pairs = roads;
@@ -137,26 +142,41 @@ export async function listPlaces({ command, computers, only = null, roads = null
     }
   }
   const read = await eachAtMost(pairs, width, async road => {
-    try { return { road, answers: await readSql({ command, ...road, statements: [{ sql: WHERE, params: [] }, { sql: LIST_PAGE, params: [null, REPLY_BYTES] }] }) }; }
-    catch (error) { return { road, said: error.message }; }
+    const started = Date.now();
+    try {
+      const answers = await readSql({ command, ...road, statements: [{ sql: WHERE, params: [] }, { sql: LIST_PAGE, params: [null, REPLY_BYTES] }, { sql: SERVER, params: [] }] });
+      return { road, answers, ms: Date.now() - started };
+    } catch (error) { return { road, said: error.message }; }
   });
+  // The quickest road to a place reads it and names it: Dec 4 2026, one database reached from the Mac took 57 s for each chunk of
+  // saves that took 4 s on the road beside it, and the two roads were two places, so every row was saved and fetched twice.
+  // Places keep the order their first road has; a place's other roads follow its reading road in that order too.
   const places = new Map();
-  for (const { road, answers, said } of read) {
-    const [where, page] = answers ?? [];
+  for (const { road, answers, said, ms } of read) {
+    const [where, page, server] = answers ?? [];
     if (said || where.error) { unread.push({ ...road, said: said ?? where.error }); continue; }
     const { address, port, database } = where.rows[0];
-    const key = `${address ?? 'local'}:${port ?? ''}/${database}`;
-    if (!places.has(key)) places.set(key, { place: key, database, roads: [] });
+    const label = `${address ?? 'local'}:${port ?? ''}/${database}`;
+    const key = server && !server.error && server.rows[0]?.server ? `${server.rows[0].server}/${database}` : label;
+    if (!places.has(key)) places.set(key, { place: label, database, roads: [] });
     const place = places.get(key);
-    if (!page.error && !place.rows) {
-      place.rows = await restOfListing({ command, road, first: page.rows });
+    place.roads.push(road);
+    if (page.error) { if (!place.listing) place.no_rows ??= page.error; continue; }
+    // A later road reads the place only when it answered in under half the time: roads about as quick keep their order.
+    if (!place.listing || ms * 2 < place.listing.ms) {
+      place.listing = { road, first: page.rows, ms };
+      place.place = label;
       delete place.no_rows;
-      place.roads.unshift(road);
-    } else {
-      place.roads.push(road);
-      if (page.error && !place.rows) place.no_rows ??= page.error;
     }
   }
+  for (const place of places.values()) {
+    if (place.listing) place.roads = [place.listing.road, ...place.roads.filter(road => road !== place.listing.road)];
+  }
+  // The rest of each listing, places `width` at once.
+  await eachAtMost([...places.values()].filter(place => place.listing), width, async place => {
+    place.rows = await restOfListing({ command, road: place.listing.road, first: place.listing.first });
+    delete place.listing;
+  });
   return { places: [...places.values()], unread };
 }
 

@@ -8,6 +8,8 @@
 //    save_refuses: {recipe: words} (what its save-time triggers say to that row saved as a new one, named save-check/ + recipe)
 //    switches: {PIN: [wake]} answers wake:list {inputs: true, after?} two wakes a page, `next` the index after the page
 //    (an input that does not ask for inputs is refused); a database
+//    addresses: {"PIN/NAME": address} the address a road reaches its server by (default the server's name); no_server: ["PIN/NAME" whose
+//    login may not read the server's identifier]; slow: {"PIN/NAME": ms} a road that answers that much later;
 //    reply_limit: the most bytes one statement's rows may take as JSON (a statement over it is answered {error: 'reply_too_large'})
 //    and keeps nothing of an insert (every call ends in a rollback); a row's then_text is what it holds once it has been listed (a row changed while it is read)
 // Each SQL statement is recognised by its first words, as read-stored-rows.mjs sends them; every call is appended to the log
@@ -39,8 +41,11 @@ if (method === 'wake:list') {
     say({ exit_code: 1, error: database?.refused ?? `no held connection ${name}` });
   } else {
     const [server, db] = where.split('/');
+    const slow = (world.slow ?? {})[`${pin}/${name}`];
+    if (slow) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, slow);
     const rows = input.input.statements.map(({ sql, params }) => {
-      if (sql.startsWith('select inet_server_addr()')) return { rows: [{ address: server, port: 5432, database: db }] };
+      if (sql.startsWith('select inet_server_addr()')) return { rows: [{ address: (world.addresses ?? {})[`${pin}/${name}`] ?? server, port: 5432, database: db }] };
+      if (sql.startsWith('select system_identifier')) return (world.no_server ?? []).includes(`${pin}/${name}`) ? { error: 'permission denied for function pg_control_system' } : { rows: [{ server: `id-${server}` }] };
       if (database.no_table) return { error: 'relation "workflow_recipes" does not exist' };
       if ((world.limited ?? []).includes(`${pin}/${name}`)) return { error: 'permission denied for table workflow_recipes' };
       if (sql.startsWith('insert into workflow_recipes')) {
