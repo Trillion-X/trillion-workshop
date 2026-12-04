@@ -195,6 +195,31 @@ else { process.stdout.write('login line\\n' + JSON.stringify({ result: { rows: A
   assert.equal(directSql(run, null), run, 'with no reader the command road is unchanged');
 });
 
+test('with sql_reader lines the reader is started once, answers each call in order, and a reader that ends fails only the calls it left', async () => {
+  const { directSql } = await import('../do-work/direct-sql.mjs');
+  const reader = path.join(folder, 'line-reader.mjs');
+  writeFileSync(reader, `import readline from 'node:readline';
+for await (const line of readline.createInterface({ input: process.stdin })) {
+  const given = JSON.parse(line);
+  if (given.sql === 'END') process.exit(3);
+  if (given.sql === 'REFUSE') { process.stdout.write(JSON.stringify({ error: 'refused' }) + '\\n'); continue; }
+  setTimeout(() => {}, 0);
+  process.stdout.write(JSON.stringify({ result: { rows: [{ pid: process.pid, sql: given.sql, pad: 'p'.repeat(given.pad ?? 0) }] } }) + '\\n');
+}`);
+  const run = directSql(async () => { throw new Error('no command call is expected'); }, { argv: [process.execPath, reader], lines: true });
+  const ask = sql => run([], { tool: 'tool:run-sql-in-my-database', input: { database: 'owner_db', sql } });
+  const answers = await Promise.all(['a', 'b', 'c'].map(ask));
+  assert.deepEqual(answers.map(answer => answer.result.rows[0].sql), ['a', 'b', 'c'], 'each answer is its own call\'s, in order');
+  assert.equal(new Set(answers.map(answer => answer.result.rows[0].pid)).size, 1, 'one reader for every call');
+  const big = await run([], { tool: 'tool:run-sql-in-my-database', input: { database: 'owner_db', sql: 'big', pad: 3_000_000 } });
+  assert.equal(big.result.rows[0].pad.length, 3_000_000, 'a 3 MB answer line comes whole');
+  assert.deepEqual(await ask('REFUSE'), { error: 'refused' }, 'a refusal is the reader\'s answer, and the reader goes on');
+  await assert.rejects(ask('END'), /ended before it answered: exit 3/);
+  const again = await ask('d');
+  assert.notEqual(again.result.rows[0].pid, answers[0].result.rows[0].pid, 'the next call starts the reader again');
+  assert.throws(() => directSql(run, { argv: [] , lines: true }), /sql_reader is/);
+});
+
 test('a write of more than 200 statements goes 200 at a time, each batch committed, in order', async () => {
   const calls = [];
   const run = async (_args, input) => {
