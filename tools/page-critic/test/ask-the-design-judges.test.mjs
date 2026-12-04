@@ -338,9 +338,9 @@ test('a rule given values by its caller is refused when they are not handed in, 
   }
 });
 
-test('a heading whose words sit in several inner blocks is read as one whole line, never as its pieces', { timeout: 600000 }, async () => {
+test('a heading whose words sit in several inner blocks is read as one whole line, never as its pieces; a card-like button keeps its lines', { timeout: 600000 }, async () => {
   const page = `<!doctype html><html><head><title>Split headline</title></head><body><main><h1><div>Get more power from your forehand, <span style="color:#008652">effortlessly.</span></div></h1>
-    <p>Stop tweaking your wrist every time you play.</p><button>Book a call</button></main></body></html>`;
+    <p>Stop tweaking your wrist every time you play.</p><button>Book a call</button><button><div>Lens 2 - Sensitivity</div><div>3 minutes</div></button></main></body></html>`;
   const server = createServer((request, response) => { response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); response.end(page); });
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   const lines = { id: 'lines', reads: { kind: 'text-lines', scopes: ['main'], skip_inside: [], headings: 'h1, h2', heading_scale: 100, include_headings: true, most_words: 40, joining_words: [], most: 50 },
@@ -348,7 +348,8 @@ test('a heading whose words sit in several inner blocks is read as one whole lin
     calibration: [{ values: { in_tag: 'never' }, expect: true }, { values: { in_tag: 'h1' }, expect: false }] };
   try {
     const report = await askTheDesignJudges({ url: `http://127.0.0.1:${server.address().port}/`, rubrics: [lines], widths: [{ id: 'desktop', width: 1440, height: 900 }], settle_ms: 200, browser: chromium.executablePath() });
-    assert.deepEqual(report.verdicts.map(verdict => verdict.state), ['h1: Get more power from your forehand, effortlessly.', 'p: Stop tweaking your wrist every time you play.', 'button: Book a call']);
+    assert.deepEqual(report.verdicts.map(verdict => verdict.state), ['h1: Get more power from your forehand, effortlessly.', 'p: Stop tweaking your wrist every time you play.', 'button: Book a call', 'div: Lens 2 - Sensitivity', 'div: 3 minutes'],
+      'a one-line button is one line; a button laid out as a card keeps its lines');
   } finally {
     server.close();
   }

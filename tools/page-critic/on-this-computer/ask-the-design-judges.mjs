@@ -386,9 +386,11 @@ const READERS = {
         const before = trail.slice(-args.before_words).join(' ');
         trail.push(...[...element.childNodes].filter(node => node.nodeType === 3).map(node => node.textContent).join(' ').trim().split(/\\s+/).filter(Boolean));
         if ((!args.include_headings && element.closest(args.headings)) || (skip && element.closest(skip)) || (args.skip_tags ?? []).includes(element.tagName.toLowerCase())) continue;
-        // A heading or a button is read as one line, its whole words, however many inner blocks draw them (a headline with one
-        // highlighted word is one claim, not two); in_tag names the heading or button, else the element's own tag.
-        const whole = element.closest('h1, h2, h3, h4, h5, h6, button');
+        // A heading, or a button drawn as one line of words, is read as one line, its whole words, however many inner blocks
+        // draw them (a headline with one highlighted word is one claim, not two); a button laid out as a card of several lines
+        // keeps its lines. in_tag names the heading or button, else the element's own tag.
+        const label = element.closest('button');
+        const whole = element.closest('h1, h2, h3, h4, h5, h6') ?? (label && !/\\n/.test((label.innerText || '').trim()) ? label : null);
         if (whole && spoken.has(whole)) continue;
         if (whole) spoken.add(whole);
         const unit = whole ?? element;
