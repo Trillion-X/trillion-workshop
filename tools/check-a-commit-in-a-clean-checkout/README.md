@@ -14,7 +14,7 @@ The repository may be an HTTPS address ending in `.git` or an absolute path to a
 | Checkout | `git worktree add --detach <clone_folder>/checkouts/<commit> <commit>`, made fresh each run. Any older checkout this tool made is removed first (`git worktree remove --force`), so one stays. |
 | Steps | `steps_file` is the path of a JSON file inside the repository, `{ "steps": [...] }`, read from the checkout of the commit (a file that is missing, is not JSON, leads out of the checkout or lists no steps refuses the run). Each `{ id, run: [program, ...arguments], env?, seconds? }` runs in the checkout, in order, with the person's environment plus its `env`. A step's words may name `{checkout}`, `{commit}`, `{short}` (the first 12 characters) and `{out}`. A step past its `seconds` (1800 unless given) is stopped with its process group. The first step that ends with anything but 0 is the last step run. |
 | Read back | `read_back: [{ name, path, as: json \| text }]`: files the run itself needs (a step's own result file, a rules file), read after the steps and answered under `read.<name>`; a path may start with `{checkout}` or `{out}`; a file that is not there, or is over 4 MB, is `null`. |
-| Out | `{out}` is a new folder in `out_folder` named for the commit and the time (`<short>-<UTC time>`), for what the steps make. Every file left in it is handed back with its path and bytes. |
+| Out | `{out}` is a new folder in `out_folder` named for the commit and the time (`<short>-<UTC time>`), for what the steps make. Every file left in it is handed back with its path, relative name and bytes. A symbolic link is listed once as `kind: "symlink"`, with its literal `target` and the link's own byte size; its target is never traversed or counted. This includes broken links, cycles and links outside the output folder. If a step replaces `{out}` itself with a link, that entry is named `.`. |
 
 It answers:
 - `ok`: every step ended 0;
@@ -28,11 +28,15 @@ A refused input is answered as `refused: {said}`.
 
 It runs as the person (`use-this-computer-as-you`). A step reaches what they can: their git login (the fetch), their programs (`npm`, `docker`, a browser) and the Docker daemon's socket. That reach is the person's own, so the engine hands this tool no held key. The steps come from the checked commit itself, never from the caller: a `steps` input is refused by name (Dec 3 2026: a program named in a tool's input would let a remote caller run any command as the person). Committing the steps file is the person's word on what runs; their grant of `use-this-computer-as-you` is the right to run it.
 
+The card declares `network_egress: true` and omits `invoke.may_reach` to retain that granted native network. An empty `may_reach` list would install an empty managed proxy allowlist and refuse HTTPS Git fetches before the committed checks start. This uses the existing native-computer grant; it does not change the runtime's network policy.
+
 ## Source and checks
 
 `do-work/check-a-commit.mjs` uses Node's own `child_process` and the system git, with no package. `test/check-a-commit.test.mjs` checks a made-up project (a local bare repository). Its cases:
+- the card's granted native network and committed-only steps contract;
 - the commit's steps that pass and leave a picture in `{out}`;
 - read_back;
+- ordinary nested files and empty directories, cyclic and broken links, links outside the output folder, file links whose target has a different size, and an output folder replaced by a link;
 - a failing step that stops the rest;
 - a step past its seconds;
 - a second commit that replaces the first checkout and runs its own steps;

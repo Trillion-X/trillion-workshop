@@ -1,0 +1,15 @@
+{
+  "steps": [
+    {
+      "id": "check-output-files",
+      "run": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "--test-reporter-destination={out}/check-output-files.tap",
+        "tools/check-a-commit-in-a-clean-checkout/test/check-a-commit.test.mjs"
+      ],
+      "seconds": 120
+    }
+  ]
+}

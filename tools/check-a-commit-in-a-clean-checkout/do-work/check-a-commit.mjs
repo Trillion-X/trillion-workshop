@@ -15,7 +15,7 @@
 // names files whose content the caller needs in the run itself ({ name, path, as: json | text }, the path may name the same
 // places): each is read after the steps and answered under read.<name> (null when the file is not there), at most 4 MB each.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { text } from 'node:stream/consumers';
@@ -137,10 +137,14 @@ function runStep(step, places) {
   });
 }
 
-const filesIn = (folder, top = folder) => readdirSync(folder).flatMap(name => {
-  const path = join(folder, name);
-  return statSync(path).isDirectory() ? filesIn(path, top) : [{ path, bytes: statSync(path).size, name: relative(top, path) }];
-});
+// The output owns each entry, not what a symbolic link points at. lstat also works for broken links and leaves
+// cycles untraversed. A link's bytes are its own stored target length; target is the literal link, never its content.
+const filesIn = (path, top = path) => {
+  const stat = lstatSync(path);
+  if (stat.isDirectory()) return readdirSync(path).flatMap(name => filesIn(join(path, name), top));
+  return [{ path, bytes: stat.size, name: relative(top, path) || '.',
+    ...(stat.isSymbolicLink() ? { kind: 'symlink', target: readlinkSync(path) } : {}) }];
+};
 
 /** Checks the commit by its own steps file: { commit, checkout, out, ok, steps, files } or { refused: { said } }. */
 export async function checkACommit(input, { now = () => Date.now() } = {}) {
