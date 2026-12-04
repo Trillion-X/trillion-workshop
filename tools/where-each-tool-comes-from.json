@@ -440,7 +440,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/merge-changes-from-branches",
-        "commit": "41ebfc603f02a0c32c918ad015d6b947bf77d175"
+        "commit": "ecf9b197f2f4657ff4c3d9e9454542e29dd062ab"
       },
       "synced": true,
       "projection": {
@@ -450,8 +450,8 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/merge-changes-from-branches"
       },
-      "copied_at_commit": "41ebfc603f02a0c32c918ad015d6b947bf77d175",
-      "copied_at_files_blake3": "e705380a00467222b296a9c79c2be7e851a6973f6376ec8626cad99dd72c807d",
+      "copied_at_commit": "ecf9b197f2f4657ff4c3d9e9454542e29dd062ab",
+      "copied_at_files_blake3": "3b3c164c838ba94ad38afbc0a1041f6f085209e4ee1d323533abf6565aeea8b7",
       "files": {
         "README.md": "a9e05bb63d457bf3c7d7aa59e9fe48f4a42ed62c0b1f3337122e4008b7eeb4f1",
         "do-work/merge.ts": "09df6898f9ac48a5a267f48e99aea069d95e276028d9fab293411d8c7283b3b4",
@@ -459,15 +459,17 @@
         "moved-from.json": "786974792e35eb46486ffdf585f82c4ecd7a1600c3f586e1b1eb9d967fac081b",
         "read-data/golden-cases.json": "2b15f22e06094e92c3766b8794d0722c7cd33a0e050d5dac5c9c01a8935d5396",
         "read-data/history.ts": "5acfad9d3fc2bf5a0e4f65888ad89ce2a03c6b322ad2c7c931b823cc75f01d24",
-        "read-data/merge-text.ts": "98692cd43f22fdb1bff69a6b51a8965e8d5669f8e92d38a7cb137a002a86a08f",
+        "read-data/merge-text.ts": "dba24da774c218ea02e219024e03ed592d6ffeed3234cdf09cddddf1cba88cee",
         "read-data/names.json": "f4ce51afd9b529a0218dca1b8bd09a5cdba003f1a56e4b94ec95c776dcb8a255",
         "read-data/three-way.ts": "81300be8d9a552e9c2bd14ecc1367e71de4cd2fa2ed769e96bf2f527ced842b0",
         "read-data/units.ts": "a3a2be167a7bd4e04c6e183cd30dab6a24ebb649af52d9af89879c909ebc2c0b",
         "read-data/ways.ts": "6715c5972492e46a671080c14863abf88f900fe9997f020988afa23cad1adc23",
+        "test/already-applied.test.ts": "872a21d65cc393068f8e2d2978314c339c58f80cfdca4c9ba17d3c2c8e8b3825",
         "test/contention.test.mjs": "c68aa1be2c9f6c587162e084c41b4ec84a444c20d2e29ab82b0611091be840a9",
         "test/database.ts": "29a20bd37cb0af92dbfc51a68eaaa241bbf4eac53d15e07caf282d8b6169a92b",
         "test/golden.test.ts": "ce542629153bf4505a76003e82d824be7927f7b62b4331ed57b5c74ba8b561c2",
         "test/merge-base.test.ts": "87ae48af631a59dedaa26caacc4429c013412f3377c2bfd0c47607c96aa9fba9",
+        "test/merge-text.test.ts": "13d2cc3bdf1403d4e84faad389ee279ee32e74b20cb1fbb0f4b4f23241c4c93a",
         "test/operations.test.ts": "473ff728c51dfbc29807f2a71853799bb81098f409da32a4d56beb70affcc0cb",
         "test/owner-database.sql": "a4d694cf0d0e8c73a313900edbe0ebbafb58c2468f79c4d66dd5e997617f7920",
         "test/sql-reader.test.ts": "cee14a403c9b823e976eea39046efc120a1505008a2b779b663d10446da7c2fb",
