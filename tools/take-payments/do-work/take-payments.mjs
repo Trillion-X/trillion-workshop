@@ -190,16 +190,21 @@ export async function startAStripeCheckout(input, context = {}) {
  * malformed, and refuses the answer when Stripe did not book the credit asked for.
  */
 export async function giveACustomerCredit(input, context = {}) {
-  const { customer, amount_cents: amount, currency, description, idempotency_key: key } = input ?? {};
+  const { customer, amount_cents: amount, currency, description, idempotency_key: key, metadata } = input ?? {};
   if (typeof customer !== 'string' || !customer.trim()) throw new Error('customer names the Stripe customer the credit is for.');
   if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('amount_cents must be a whole number of cents above 0.');
   if (typeof currency !== 'string' || !/^[a-z]{3}$/i.test(currency)) throw new Error('currency must be a three-letter code.');
   if (typeof description !== 'string' || !description.trim() || description.length > 350) throw new Error('description says what the credit is for, in up to 350 characters.');
   if (typeof key !== 'string' || !key.trim() || key.length > 255) throw new Error('idempotency_key is required, up to 255 characters, so a repeated ask makes one credit.');
+  if (metadata !== undefined && (metadata === null || typeof metadata !== 'object' || Array.isArray(metadata) || Object.keys(metadata).length > 50 ||
+    Object.entries(metadata).some(([name, value]) => !name || name.length > 40 || /[\[\]]/.test(name) || typeof value !== 'string' || value.length > 500))) {
+    throw new Error('metadata is up to 50 named text values (names up to 40 characters without brackets; values up to 500).');
+  }
   const booked = await call(sender(context, input), 'operation:create-customer-balance-transaction', {
     amount: -amount,
     currency: currency.toLowerCase(),
     description: description.trim(),
+    ...(metadata === undefined ? {} : { metadata }),
   }, { ref: customer.trim(), idempotencyKey: key.trim() });
   if (booked.amount !== -amount) throw new Error(`Stripe booked ${booked.amount} for this credit, not ${-amount}.`);
   return { balance_transaction: booked.id, customer: customer.trim(), credit_cents: amount, currency: booked.currency, ending_balance: booked.ending_balance };

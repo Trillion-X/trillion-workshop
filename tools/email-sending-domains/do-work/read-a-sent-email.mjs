@@ -31,6 +31,7 @@ export async function readSentEmail({ key, email_id, fetchImpl = fetch }) {
     subject: String(email?.subject ?? ''),
     created_at: String(email?.created_at ?? ''),
     last_event: String(email?.last_event ?? 'unknown'),
+    ...(Array.isArray(email?.tags) ? { tags: email.tags.map(tag => ({ name: String(tag?.name ?? ''), value: String(tag?.value ?? '') })) } : {}),
   };
 }
 

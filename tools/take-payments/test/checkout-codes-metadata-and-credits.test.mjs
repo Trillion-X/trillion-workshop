@@ -161,3 +161,14 @@ test('a customer credit refuses an answer that books another amount, and a malfo
   }
   assert.equal(refused.sent.length, 0);
 });
+
+test('a credit retains its caller receipt identity and rejects malformed metadata before sending', async () => {
+  const f = stripe({ '/v1/customers/cus_123/balance_transactions': { id: 'cbtxn_1', amount: -2500, currency: 'usd', ending_balance: -2500 } });
+  const request = { customer: 'cus_123', amount_cents: 2500, currency: 'usd', description: 'Credit', idempotency_key: 'kept-credit-1' };
+  await giveACustomerCredit({ ...request, metadata: { delivery_key: 'kept-credit-1' } }, f.context);
+  assert.equal(formOf(f.sent[0]).get('metadata[delivery_key]'), 'kept-credit-1');
+  for (const metadata of [null, [], { x: 123 }, { 'x[y]': 'z' }, { x: 'z'.repeat(501) }]) {
+    await assert.rejects(giveACustomerCredit({ ...request, metadata }, f.context), /metadata/);
+  }
+  assert.equal(f.sent.length, 1);
+});

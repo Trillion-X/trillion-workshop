@@ -38,6 +38,15 @@ test('an id that is not letters, digits and dashes is refused before anything is
   await assert.rejects(readSentEmail({ key: canary, email_id: '../api-keys', fetchImpl: () => assert.fail('nothing is asked') }), /letters, digits and dashes only/);
 });
 
+test('a stable receipt tag is retained for reconciliation without returning the message body', async () => {
+  const receipt = await readSentEmail({ key: canary, email_id: id, fetchImpl: answering(200, {
+    id, tags: [{ name: 'delivery', value: 'kept-mail-1' }], text: 'private body', html: '<p>private</p>',
+  }) });
+  assert.deepEqual(receipt.tags, [{ name: 'delivery', value: 'kept-mail-1' }]);
+  assert.equal('text' in receipt, false);
+  assert.equal('html' in receipt, false);
+});
+
 test('a refused or missing key, or an unknown email, says what to do, without the key', async () => {
   await assert.rejects(readSentEmail({ key: canary, email_id: id, fetchImpl: answering(401, {}) }), error => /Connect the account again/.test(error.message) && !error.message.includes(canary));
   await assert.rejects(readSentEmail({ key: canary, email_id: id, fetchImpl: answering(404, {}) }), /has no email/);

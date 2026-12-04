@@ -45,6 +45,8 @@ async function sendViaResend(input, env = process.env) {
       if (input.reply_to) {
         body.reply_to = input.reply_to;
       }
+      // Stable caller-owned tags survive a lost send response and let a read of the provider settle the original send.
+      if (Array.isArray(input.tags) && input.tags.length > 0) body.tags = input.tags;
       // Bounded custom headers (In-Reply-To, References, List-Unsubscribe) and the caller's idempotency key,
       // merged in from the single-recipient email sender this adapter replaced.
       if (input.headers && Object.keys(input.headers).length > 0) {
@@ -63,7 +65,8 @@ async function sendViaResend(input, env = process.env) {
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers,
-        body: JSON.stringify(body)
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(20000)
       });
 
       const responseBody = await response.text();

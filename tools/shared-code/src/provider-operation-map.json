@@ -411,6 +411,14 @@
       "object_ref_key": null
     },
     {
+      "operation_id": "operation:list-customer-balance-transactions",
+      "comment": "Reads a customer's immutable balance transaction history so an interrupted credit can be settled from its own metadata without giving another credit.",
+      "method": "GET",
+      "endpoint": "https://api.stripe.com/v1/customers/{provider_object_ref}/balance_transactions",
+      "subject_key": "operation_subject",
+      "object_ref_key": "provider_object_ref"
+    },
+    {
       "operation_id": "operation:create-customer-balance-transaction",
       "comment": "Adds to or takes from a customer's balance; a negative amount is a credit Stripe takes off the customer's next invoices by itself.",
       "method": "POST",

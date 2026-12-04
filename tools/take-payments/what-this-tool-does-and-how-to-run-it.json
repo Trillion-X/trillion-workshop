@@ -2685,6 +2685,13 @@
               "minLength": 1,
               "maxLength": 255
             },
+            "metadata": {
+              "type": "object",
+              "maxProperties": 50,
+              "propertyNames": { "minLength": 1, "maxLength": 40, "pattern": "^[^\\[\\]]+$" },
+              "additionalProperties": { "type": "string", "maxLength": 500 },
+              "description": "Stable receipt identity for reconciling an interrupted credit from the customer balance history."
+            },
             "secret_name": {
               "type": "string",
               "pattern": "^[A-Za-z0-9._-]{1,128}$",
