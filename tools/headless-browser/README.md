@@ -41,6 +41,8 @@ its files beside theirs at `/opt/headless-browser`.
 
 ## Invariants
 
+An explicit browser path and a program found on the declared PATH do not require an operating-system user entry. A home lookup is made only when a `~/` place is reached. If that user entry is absent, home places are skipped and absolute places are still checked; no home folder or permission is invented. Other user lookup errors retain their original refusal.
+
 - Every Chromium starts with the quiet switches first.
 - However the calling run ends, the browser process ends with it and its throwaway profile folder is removed.
 - How many browsers run at once on one computer is the runner's decision; this library opens one browser per call

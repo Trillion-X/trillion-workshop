@@ -75,9 +75,21 @@ function expand(place, home) {
  * The browser program to start. A path (any name with a folder in it) is used as given; a bare name such as
  * `chromium`, or none, is looked for in browser-places.json on this computer (a program the row declares and the engine fetches is found first, on PATH).
  */
-export function browserExecutable(executable, home = userInfo().homedir) {
+export function browserExecutable(executable, home) {
   if (executable && executable.includes('/')) return executable;
   for (const place of places) {
+    // Only a place under ~ needs a user entry. Container runs can have a declared
+    // browser on PATH without a passwd entry; that browser needs no home lookup.
+    if (place.startsWith('~/')) {
+      if (home === undefined) {
+        try { home = userInfo().homedir; }
+        catch (error) {
+          if (error?.code !== 'ENOENT' && error?.info?.code !== 'ENOENT') throw error;
+          home = null;
+        }
+      }
+      if (home === null) continue;
+    }
     for (const path of expand(place, home)) {
       try { if (existsSync(path)) { accessSync(path, constants.X_OK); return path; } } catch { /* not runnable */ }
     }
