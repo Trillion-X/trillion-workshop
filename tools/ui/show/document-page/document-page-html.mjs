@@ -877,6 +877,7 @@ const DOCUMENT_CSS = `
 .doc-filter:hover{border-color:var(--words-secondary, var(--grey-strong))}
 .doc-filter[aria-current]{background:var(--button-bg);border-color:var(--button-bg);color:var(--button-text)}
 .doc-filter-count{font-size:13px;opacity:.65}
+.doc-filter[aria-current] .doc-filter-count{opacity:1}
 .doc-cards{list-style:none;margin:0;padding:0;display:grid;gap:40px 28px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
 .doc-card{min-width:0}
 .doc-card-link{display:grid;gap:8px;color:var(--words-primary, var(--ink));text-decoration:none}
