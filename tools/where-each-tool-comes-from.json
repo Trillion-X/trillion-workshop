@@ -6,7 +6,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/add-a-tool-to-a-project",
-        "commit": "9d62a27f4b086519cff98cb5fc7659d8a82e1890"
+        "commit": "a40616b85eacdb9a0778aa646ae4fccc614e7513"
       },
       "synced": true,
       "projection": {
@@ -16,8 +16,8 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/add-a-tool-to-a-project"
       },
-      "copied_at_commit": "9d62a27f4b086519cff98cb5fc7659d8a82e1890",
-      "copied_at_files_blake3": "56c57d45939066d9dc5db9eeb4b9275dad2965de7de739cdad034972f36b62fe",
+      "copied_at_commit": "a40616b85eacdb9a0778aa646ae4fccc614e7513",
+      "copied_at_files_blake3": "441292b9464adffd78c7f2ac951e81200a6a4460f819ffcfc6859712b85727cc",
       "files": {
         "README.md": "6836c7214463dcbd39febe2ed67fccf21435d770dce0e0f4b39b73445f0e157a",
         "do-work/add.ts": "5c68379ba371585d0d57d02289cd858b559c1394e2d29556703498bc72919336",
@@ -32,7 +32,7 @@
         "read-data/git-with-ssh.mjs": "4a4c0ddc57dcec1bc1bcb9794c65377c54741ca1c76a43a6d6185c59be8ba62a",
         "read-data/import-names.mjs": "d9300ac735f61f65a9395c5504ddd54e1461c9780b77546f8b93f7516fd812de",
         "read-data/project-files.ts": "01d829f4ff69f857cf5dc3de84c8e4707a73e35b937bcae6cdf99e17e9916370",
-        "read-data/record.ts": "fc32b7b184344bf487def4cc1f0b49a3d6c90ae87bfafd16caee266bf4f5e328",
+        "read-data/record.ts": "c773f6c105a76910957bc43c9142d76eb5903d1887cc56db918d6c93be8b614f",
         "read-data/register-resolve-hook.mjs": "2c1062761957c7c0b25b7045e360c4567857eba0c2130ac3943057d7d3cc98bc",
         "read-data/registry.ts": "ba70a018f92f0fb138c74eda9c121d84a674cb6e8792654fd25d547238054245",
         "read-data/resolve-hook.mjs": "7308f97666119db43c99bd2ce18a4fe027e346d09cfc9a6f66f360e9dbf440b0",
