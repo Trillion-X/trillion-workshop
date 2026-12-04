@@ -872,7 +872,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/tell-when-a-wake-cannot-run-here",
-        "commit": "41ebfc603f02a0c32c918ad015d6b947bf77d175"
+        "commit": "dcdf51672937b3ed4ca4a6ac8843c00eb2ce64f0"
       },
       "synced": true,
       "projection": {
@@ -882,9 +882,20 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/tell-when-a-wake-cannot-run-here"
       },
-      "copied_at_commit": "41ebfc603f02a0c32c918ad015d6b947bf77d175",
-      "copied_at_files_blake3": "6e46dd10defc9b56c29a6ec56b508c21f54c08192194e4df25bf36f0c9c3c279",
-      "files": {},
+      "copied_at_commit": "dcdf51672937b3ed4ca4a6ac8843c00eb2ce64f0",
+      "copied_at_files_blake3": "f4eb93ee0336137e133ac5acaed77ca67cf6b2cf9854f64651c77450646cb8f5",
+      "files": {
+        "README.md": "e84c34fdd48a93a393b26fffa4543f0d16a8541082c5cb1fed79742fb9deafba",
+        "do-work/first-byte.mjs": "f69883f3401e3cb4857005766a70798dcf964ce2dd2004c1f0d5d4cbae6808bc",
+        "do-work/redact.mjs": "203875cd4d179f6219729c5fd0a35ef5fad23876ed89380d80b4964b1fc563f4",
+        "do-work/tell.mjs": "e70ab406905dd34a79ba809465e3527209f7ae0ffee010cb68d8223fefc6c576",
+        "part.json": "662691283ac3d879b332ac724c449a4a23ce5371febc7777542c2b1312d850f8",
+        "read-data/settings.json": "d09d663e11eb0be8e91f328c061045da32a2a3bba64987c00d0ff1bd34297b0f",
+        "test/made-up.mjs": "81ce166ddfc6aed8357e8035eec779b2b172d5827291f1ef8e782e24d4899c4a",
+        "test/share-route.test.mjs": "480821407e8d04e6d9801e8bdd25d45b4c54d18115e2e0b1d39ac0e9bbbd832e",
+        "test/tell.test.mjs": "e4a3411036d9d57fe4ad85b1040429c3d17b9a37a1e4080bb8794817bb025a2d",
+        "what-this-tool-does-and-how-to-run-it.json": "d14f7da50b9a71564be0975912910e9be5a7a9c88591e46f365483480da23420"
+      },
       "needs_tools": [],
       "executable_files": []
     },

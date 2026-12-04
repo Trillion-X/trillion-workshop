@@ -1,0 +1,563 @@
+{
+  "kind": "tool-cards",
+  "record_set": "tell-when-a-wake-cannot-run-here",
+  "what_this_is": "The runs-here alarm as an engine tool: run as the tool step of a kept workflow on each computer, it keeps a finding for each switched-on wake that starts no run where it is (its tool cannot run there, or its switch no longer stands), and for each other computer that does not answer as itself. Its keyless sibling tool:read-the-first-byte-of-a-share-link reads one share link's first byte for it.",
+  "records": [
+    {
+      "id": "package::tell-when-a-wake-cannot-run-here::tool::tell-when-a-wake-cannot-run-here",
+      "address": "package::tell-when-a-wake-cannot-run-here::tool::tell-when-a-wake-cannot-run-here",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:tell-when-a-wake-cannot-run-here",
+        "label": "Tell when a switched-on wake's tool cannot run on this computer",
+        "job": "On the computer whose engine runs it, find each switched-on wake that starts no run there (its tool cannot run there, or its switch no longer stands) and each of the person's other computers that does not answer as itself, and keep each as a finding row given to that computer's owner; close each finding once it no longer holds. It also looks at this computer's own share route when given a probe file.",
+        "description": "One run asks its own engine, on the run's door, for the switched-on wakes that start no run on this computer (wake:list {cannot_run_here: true}, every page: names only; a tool that does not run here, a tool no row lists, marked not_listed and said, never a finding, and a switch that no longer stands on what its card declares now, marked switch_not_standing). It asks each computer in others whether it answers as itself with the answer check: tools:list with exactly the engine's answer-check input (trillion-rust src/secrets/run_route.json answer_check), pinned to it. The engine sends a woken run's answer check through the meeting point by the run's route, the meeting point passes it to exactly that computer as a call, and that computer checks the route against its own names before it answers; the check runs no tool, so a computer that serves no tools answers it at once, and a computer the meeting point does not carry, one that does not answer and one that answers as another all come back refused with the refuser's words. Then, in one transaction on the findings table the input names (through the held connection credential_name), it opens one finding per tool that cannot run here, one per switched-on wake here whose switch does not stand (<computer>-<tool>-<wake>-switch-not-standing) and one per other computer that did not answer (<computer>-unreachable), each given to that computer's owner (owners, '*' for any other) and reopened when it happens again, and closes this check's open findings that no longer hold: this computer's own once its list was read (never its own -unreachable, which only another computer can judge), and another computer's -unreachable once it answered. A run whose own list is refused (the right below not granted, a wake not switched on by the account's own person) keeps that as <computer>-cannot-read-its-wakes. Its run needs a wake switched on by the account's own person: run it as the tool step of a kept workflow whose wake is switched on, one wake per computer, each with its own here and others; the kept workflow workflow:tell-when-a-switched-on-wake-cannot-run-where-it-is declares the every-10-minutes look on its row. This card's own wake, look-when-workshop-main-moves, is switched on per computer with that computer's input (here, others, owners, credential_name, findings, time_zone, and why): it hears the noticer's repository-main-line fact (where workshop-main-line), told when Workshop main moves, so a card change is looked at at once; no fact is told when a place moves, so a place move is seen at the next 10-minute look. When the input names share_probe, the run also looks at its own computer's share route: it makes a 120-second share of that file through tool:your-files (share_file on the run's door, so the link is one this computer's Files session made), reads Range: bytes=0-0 from the link through tool:read-the-first-byte-of-a-share-link, and always takes the share back (stop_share). A status other than 206, a share that is not made, or a route that does not answer opens <computer>-share-route, given to the computer's owner and closed once the route answers 206; each engine runs the tool for itself, so a run looks only at its own computer's route. This run holds the findings store's connection and a process that holds a value reaches only the hosts every value it holds may go to, so it reaches no share host itself: the first-byte read is the keyless sibling's, a public reader that names no host. No output of the run (answer, refusal words, stderr, a thrown error, a finding's text) carries a share link's key.",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "listed_on": "2026-12-04T03:30:00Z",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "here",
+            "others",
+            "owners",
+            "credential_name",
+            "findings",
+            "time_zone"
+          ],
+          "properties": {
+            "here": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "description": "This computer's pin, as its findings name it (the computer the kept workflow's wake entry runs on)."
+            },
+            "others": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,128}$"
+              },
+              "description": "The pins of the person's other computers that run wakes; each is asked to answer as itself."
+            },
+            "owners": {
+              "type": "object",
+              "required": [
+                "*"
+              ],
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Who each computer's findings are given to, by pin; '*' for any computer not named."
+            },
+            "credential_name": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The held name of the findings store's database connection, handed to the run on descriptor 4."
+            },
+            "findings": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "table",
+                "pursuit",
+                "placed_by"
+              ],
+              "properties": {
+                "table": {
+                  "type": "string",
+                  "pattern": "^[a-z_][a-z0-9_]{0,62}(\\.[a-z_][a-z0-9_]{0,62})?$",
+                  "description": "The calendar tasks table the findings are rows of."
+                },
+                "pursuit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "placed_by": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Who placed the findings: the rows this check reopens and closes are only those it placed."
+                }
+              }
+            },
+            "time_zone": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The person's zone (IANA), for the times written in each finding."
+            },
+            "why": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Why this look ran (every 10 minutes when left out)."
+            },
+            "share_probe": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The name or identity of a small file kept in Files (its share_file name_or_identity). When given, the run makes a 120-second share of it through this computer's own Files session, reads its first byte from the share route and takes the share back; without it the share route is not looked at. It is the person's DATA, never the tool's."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "here",
+            "computers",
+            "findings_opened",
+            "findings_closed",
+            "seconds"
+          ],
+          "properties": {
+            "here": {
+              "type": "string"
+            },
+            "computers": {
+              "type": "object",
+              "description": "By pin: this computer {here, answered, cannot_run: [{tool, wakes}], not_listed: [{tool, wakes}], switch_not_standing: [{tool, wake}]} or {here, answered: false, refused, words}; each other {answered} or {answered: false, why, words}. This computer also {share_route: {status: 206 | another status | null, words?}} when the input named a share_probe."
+            },
+            "findings_opened": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "findings_closed": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "seconds": {
+              "type": "number"
+            }
+          }
+        },
+        "invoke": {
+          "kind": "container",
+          "may_reach": [],
+          "workdir": "/opt/tell-when-a-wake-cannot-run-here",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/tell-when-a-wake-cannot-run-here/do-work/tell.mjs"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "records": {
+            "fd": 3,
+            "rights": [
+              {
+                "at": "@own-records",
+                "id": "wakes-that-cannot-run",
+                "operations": [
+                  "wake:list"
+                ]
+              }
+            ],
+            "runs": [
+              "tool:your-files",
+              "tool:read-the-first-byte-of-a-share-link"
+            ]
+          },
+          "key": [
+            {
+              "secret_name_from_input": "credential_name",
+              "fd": 4
+            }
+          ],
+          "files": {
+            "package_files": [
+              {
+                "package": "tell-when-a-wake-cannot-run-here",
+                "paths": [
+                  "do-work",
+                  "read-data"
+                ],
+                "at": "/opt/tell-when-a-wake-cannot-run-here"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "do-work/through-the-run-proxy.mjs"
+                ],
+                "at": "/opt/run-sql-in-my-database"
+              },
+              {
+                "packages": [
+                  "pg"
+                ],
+                "at": "/opt/node_modules/pg"
+              },
+              {
+                "packages": [
+                  "pg-connection-string"
+                ],
+                "at": "/opt/node_modules/pg-connection-string"
+              },
+              {
+                "packages": [
+                  "pg-pool"
+                ],
+                "at": "/opt/node_modules/pg-pool"
+              },
+              {
+                "packages": [
+                  "pg-protocol"
+                ],
+                "at": "/opt/node_modules/pg-protocol"
+              },
+              {
+                "packages": [
+                  "pg-types"
+                ],
+                "at": "/opt/node_modules/pg-types"
+              },
+              {
+                "packages": [
+                  "pg-int8"
+                ],
+                "at": "/opt/node_modules/pg-int8"
+              },
+              {
+                "packages": [
+                  "postgres-array"
+                ],
+                "at": "/opt/node_modules/postgres-array"
+              },
+              {
+                "packages": [
+                  "postgres-bytea"
+                ],
+                "at": "/opt/node_modules/postgres-bytea"
+              },
+              {
+                "packages": [
+                  "postgres-date"
+                ],
+                "at": "/opt/node_modules/postgres-date"
+              },
+              {
+                "packages": [
+                  "postgres-interval"
+                ],
+                "at": "/opt/node_modules/postgres-interval"
+              },
+              {
+                "packages": [
+                  "xtend"
+                ],
+                "at": "/opt/node_modules/xtend"
+              },
+              {
+                "packages": [
+                  "pgpass"
+                ],
+                "at": "/opt/node_modules/pgpass"
+              },
+              {
+                "packages": [
+                  "split2"
+                ],
+                "at": "/opt/node_modules/split2"
+              }
+            ]
+          },
+          "packages": {
+            "pg": {
+              "version": "8.23.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg/-/pg-8.23.1.tgz",
+                  "blake3": "d9fa473dbb66d6ebb3f9ed639504645825d90f0e581940545e394b97d540b827",
+                  "checked_against": "https://registry.npmjs.org/pg/8.23.1"
+                }
+              }
+            },
+            "pg-connection-string": {
+              "version": "2.14.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-connection-string/-/pg-connection-string-2.14.1.tgz",
+                  "blake3": "3ebf322e73fbb3789b12506529485c3d34d2e0b496fa8b57ae0237dbfd605965",
+                  "checked_against": "https://registry.npmjs.org/pg-connection-string/2.14.1"
+                }
+              }
+            },
+            "pg-pool": {
+              "version": "3.14.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-pool/-/pg-pool-3.14.0.tgz",
+                  "blake3": "936d28ee7461005bc3b8fdb2003e6333a7079d654e21fa3f83fb85f1fe08cd1e",
+                  "checked_against": "https://registry.npmjs.org/pg-pool/3.14.0"
+                }
+              }
+            },
+            "pg-protocol": {
+              "version": "1.16.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-protocol/-/pg-protocol-1.16.1.tgz",
+                  "blake3": "3604bc8340c62cb2451d63bf49496831fcf157a0da3c759f3794f64223a4bbb4",
+                  "checked_against": "https://registry.npmjs.org/pg-protocol/1.16.1"
+                }
+              }
+            },
+            "pg-types": {
+              "version": "2.2.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-types/-/pg-types-2.2.0.tgz",
+                  "blake3": "6c9524b7c592b94d3aad0399acf47ddf22c1eb53a24b9ae3ab14d4180a572945",
+                  "checked_against": "https://registry.npmjs.org/pg-types/2.2.0"
+                }
+              }
+            },
+            "pg-int8": {
+              "version": "1.0.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pg-int8/-/pg-int8-1.0.1.tgz",
+                  "blake3": "8f4971d42324eae73a49354f8e120dce0a6a95e159316a753558fc4644512efa",
+                  "checked_against": "https://registry.npmjs.org/pg-int8/1.0.1"
+                }
+              }
+            },
+            "postgres-array": {
+              "version": "2.0.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-array/-/postgres-array-2.0.0.tgz",
+                  "blake3": "71fc338a8920999897cbaf581dc843d4ff3a910fe478f863b12c8a5da3dc0836",
+                  "checked_against": "https://registry.npmjs.org/postgres-array/2.0.0"
+                }
+              }
+            },
+            "postgres-bytea": {
+              "version": "1.0.1",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-bytea/-/postgres-bytea-1.0.1.tgz",
+                  "blake3": "d1b058156ca51001e64ebe0efea72ef9befe365ba66b4731f5b591052f060553",
+                  "checked_against": "https://registry.npmjs.org/postgres-bytea/1.0.1"
+                }
+              }
+            },
+            "postgres-date": {
+              "version": "1.0.7",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-date/-/postgres-date-1.0.7.tgz",
+                  "blake3": "005396786ab1c87c62c9f2422040e90711000bdf26d3d673e1073b9972e1a079",
+                  "checked_against": "https://registry.npmjs.org/postgres-date/1.0.7"
+                }
+              }
+            },
+            "postgres-interval": {
+              "version": "1.2.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/postgres-interval/-/postgres-interval-1.2.0.tgz",
+                  "blake3": "24a6078fab15e22e6ffc864acab92746d6bfcb0ee9569b0c2bed3d1fc12856f2",
+                  "checked_against": "https://registry.npmjs.org/postgres-interval/1.2.0"
+                }
+              }
+            },
+            "xtend": {
+              "version": "4.0.2",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/xtend/-/xtend-4.0.2.tgz",
+                  "blake3": "3ac366571ec5d13e6beb846cd1eeb69193d47d833a19f6cada5ccdd0fcb0a8be",
+                  "checked_against": "https://registry.npmjs.org/xtend/4.0.2"
+                }
+              }
+            },
+            "pgpass": {
+              "version": "1.0.5",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/pgpass/-/pgpass-1.0.5.tgz",
+                  "blake3": "d0f6f693abc27625c5ef62c1e75aa91cf0cf2769f74908bbdc541f748ad67a2d",
+                  "checked_against": "https://registry.npmjs.org/pgpass/1.0.5"
+                }
+              }
+            },
+            "split2": {
+              "version": "4.2.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/split2/-/split2-4.2.0.tgz",
+                  "blake3": "5e0899c8843b75de6d7326c029931a636b3d19e854d05e53967ffde6d6b92005",
+                  "checked_against": "https://registry.npmjs.org/split2/4.2.0"
+                }
+              }
+            }
+          }
+        },
+        "needs": {
+          "expected_seconds": 30,
+          "memory_mb": 128
+        },
+        "result_selector": "$",
+        "provenance": {
+          "source": "ai-command-center .claude/hooks/lib/runs_here_alarm.py (the Mac launchd alarm of Dec 3 2026): its finding rows, ids, reopen and close, now one run on each computer's own engine; the pg packages and the run-sql proxy as keep-journey-steps-from-kept-rows pins them; the share-route look and redaction as the Mac script keeps them (bfa018fe11)"
+        },
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "an engine with wake:list cannot_run_here naming switches that do not stand and a run route's answer check (trillion-rust), this row placed on every computer named, the run's route keys between them, and the findings store's held connection",
+            "proved_on": null
+          }
+        ],
+        "wakes": [
+          {
+            "id": "look-when-workshop-main-moves",
+            "needs_input": [
+              "here",
+              "others",
+              "owners",
+              "credential_name",
+              "findings",
+              "time_zone"
+            ],
+            "on": {
+              "fact": {
+                "from": [
+                  "run"
+                ],
+                "kind": "something-changed",
+                "match": {
+                  "where": "workshop-main-line"
+                }
+              }
+            },
+            "budget": {
+              "steps": 1,
+              "wall_ms": 600000
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "package::tell-when-a-wake-cannot-run-here::tool::read-the-first-byte-of-a-share-link",
+      "address": "package::tell-when-a-wake-cannot-run-here::tool::read-the-first-byte-of-a-share-link",
+      "path": [
+        "current-item",
+        "published-record"
+      ],
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "id": "tool:read-the-first-byte-of-a-share-link",
+        "label": "Read the first byte of a share link",
+        "job": "Ask one share link for its first byte (Range: bytes=0-0) and answer the HTTP status the share route gives.",
+        "description": "Sends one GET with Range: bytes=0-0 to the share link in the input and answers {status}: 206 when the share route serves a byte range, another status when it does not, or {status: null, words} when nothing answered. It holds no value and names no host: as a keyless public reader (invoke.public_read) it reaches the public address of the link it is given, and the link is one the person's own Files made (share_file on the caller's door), so the share host is the person's own, read at run time and never written in this card. A run of tool:tell-when-a-wake-cannot-run-here, which holds the findings store's connection and so can reach no host, asks it through its own door (invoke.records.runs). The link carries its key: nothing this tool answers or prints carries it (/share/<id>/<key> and shr_... are replaced by <key>).",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "listed_on": "2026-12-04T07:00:00Z",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "url"
+          ],
+          "properties": {
+            "url": {
+              "type": "string",
+              "pattern": "^https://[^/?#]+/share/",
+              "description": "The share link to read: a link the person's Files made (share_file), on whatever share host the person's Files uses."
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "words": {
+              "type": "string"
+            }
+          }
+        },
+        "invoke": {
+          "kind": "container",
+          "may_reach": [],
+          "workdir": "/opt/tell-when-a-wake-cannot-run-here",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/tell-when-a-wake-cannot-run-here/do-work/first-byte.mjs"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "tell-when-a-wake-cannot-run-here",
+                "paths": [
+                  "do-work",
+                  "read-data"
+                ],
+                "at": "/opt/tell-when-a-wake-cannot-run-here"
+              }
+            ]
+          },
+          "public_read": true
+        },
+        "needs": {
+          "expected_seconds": 5,
+          "memory_mb": 64
+        },
+        "result_selector": "$",
+        "provenance": {
+          "source": "ai-command-center .claude/hooks/lib/runs_here_alarm.py `first_byte` (the Mac launchd alarm): the share route's answer to Range: bytes=0-0"
+        },
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "an engine that runs a keyless container row with public_read and reaches the link's host through its proxy",
+            "proved_on": null
+          }
+        ]
+      }
+    }
+  ]
+}

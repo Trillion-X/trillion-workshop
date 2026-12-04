@@ -1,0 +1,43 @@
+{
+  "_what": "How one run of tool:tell-when-a-wake-cannot-run-here (do-work/tell.mjs) reads its own engine, reaches the person's other computers and keeps its findings. Nothing here names a computer, an owner or a store: those are the person's DATA and come in the run's input (the kept workflow's wake input and step input).",
+  "page_limit": 500,
+  "page_limit_why": "The most wakes one wake:list page names (trillion-rust native_entry/computer.rs MOST_LISTED, 500): fewer pages, and the engine still cuts a page at LISTED_PAGE_BYTES.",
+  "most_pages": 64,
+  "most_pages_why": "A list longer than 64 pages of 500 is far past the wake book's own bound (wake.json max_wakes, 1024), so a door that keeps answering `next` is a broken door: the list is said as not read, never looped on.",
+  "door_timeout_ms": 30000,
+  "door_timeout_ms_why": "The longest one call to the run's own door (wake:list) may take before it is said as not answered. The door answers its own book in milliseconds; 30 s is the noticer's bound for the same door (notice-when-something-shows-up/do-work/door-call.json).",
+  "answer_check": {
+    "limit": 1,
+    "fields": [
+      "id"
+    ]
+  },
+  "answer_check_why": "The input of the answer check, exactly as the engine takes it (trillion-rust src/secrets/run_route.json `answer_check.input`): the one tools:list a woken run may send pinned to another computer of its account. It runs no tool and reads no vault value, so a computer that serves no tools answers it at once; any other input pinned there is refused at the run's own door.",
+  "answer_check_timeout_ms": 40000,
+  "answer_check_timeout_ms_why": "The longest the run waits for the answer check pinned to another computer. The engine gives the check's route run_route.json `answer_check.wait_ms` (30 s) and then answers with its own words; 10 s more lets those words, not this run's timeout, be what the finding says.",
+  "statement_timeout_ms": 20000,
+  "finding_id_start": "record:calendar-task:finding-runs-here-",
+  "finding_id_start_why": "The finding ids ai-command-center .claude/hooks/lib/runs_here_alarm.py kept, so the rows it opened are the rows this run reopens and closes: <start><computer>-<tool>, <start><computer>-unreachable.",
+  "unreachable": "unreachable",
+  "cannot_read_its_wakes": "cannot-read-its-wakes",
+  "cannot_read_its_wakes_why": "A run whose own door refuses wake:list (no right granted, a wake not switched on by the account's own person, an engine older than cannot_run_here) can say nothing of its own computer; a finding of its own says so, so the check never goes quiet. A tool's part of an id always starts with `tool-`, so neither word can be a tool's.",
+  "switch_not_standing": "switch-not-standing",
+  "switch_not_standing_why": "The last part of the finding id of a switched-on wake whose switch does not stand: <start><computer>-<tool>-<wake>-switch-not-standing, as runs_here_alarm.py kept it.",
+  "share_route": "share-route",
+  "share_route_why": "The last part of the finding id of a share route that does not give its first byte: <start><computer>-share-route, as runs_here_alarm.py kept it.",
+  "files_tool": "tool:your-files",
+  "files_tool_why": "The tool whose own session makes and takes back the probe share (invoke.records.runs on the card): the share is made through THIS computer's Files session, so a link this computer made is what is looked at.",
+  "first_byte_tool": "tool:read-the-first-byte-of-a-share-link",
+  "first_byte_tool_why": "The keyless sibling of this tool that reads the share route. This run holds the findings store's connection, and a process that holds a value reaches only the hosts every value it holds may go to (trillion-rust network.rs HostLimit::Keys), so it could reach no share host; the sibling holds no value and its card names the share host alone (invoke.may_reach).",
+  "share_seconds": 120,
+  "share_seconds_why": "How long the probe share lives: the script's 120 s. It is stopped as soon as the look has read it.",
+  "share_call_timeout_ms": 30000,
+  "share_call_timeout_ms_why": "The longest one share_file or stop_share call on the run's own door may take before it is said as not made.",
+  "first_byte_timeout_ms": 20000,
+  "first_byte_timeout_ms_why": "The longest the share route may take to answer the range request (the sibling tool's own bound).",
+  "first_byte_call_timeout_ms": 40000,
+  "first_byte_call_timeout_ms_why": "The longest the run waits for the sibling tool's answer: its own bound and 20 s for the engine to start and answer it.",
+  "first_byte_range": "bytes=0-0",
+  "share_key_pattern": "(/share/[0-9a-f]+/)[^\\s\"'\\\\]+|\\bshr_[A-Za-z0-9_-]+",
+  "share_key_pattern_why": "A share link's key as it appears in text: a share URL `/share/<id>/<key>` or a bare `shr_...` key. Either opens the shared file for whoever holds it, so redact.mjs takes every one out of every output of both tools (Dec 4 2026, 12:50 AM CST: a hand test of the Mac look printed two probe links with their keys)."
+}
