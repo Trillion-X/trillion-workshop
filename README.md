@@ -31,7 +31,7 @@ Each tool is one folder: its code, the rows that tell Trillion what it does and 
 ## The tools
 
 <!-- tool-catalogue:start -->
-Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1780 tools in 415 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
+Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `node test-helpers/write-tool-catalogue.mjs`; do not edit it by hand. 1781 tools in 415 folders. A tool's job, inputs, outputs and sample run are in its row. `test/tool-catalogue-is-current.test.mjs` fails when this table is stale.
 
 | Folder | Tools |
 |---|---|
@@ -263,7 +263,7 @@ Generated from each folder's `what-this-tool-does-and-how-to-run-it.json` by `no
 | `notice-what-needs-attention` | `tool:notice-what-needs-attention` |
 | `notice-when-something-shows-up` | `tool:notice-drives-on-this-mac`, `tool:notice-messages-on-this-mac`, `tool:notice-phones-on-this-mac`, `tool:notice-when-something-shows-up`, `tool:read-a-page-of-messages-on-this-mac`, `tool:send-signed-test-calls` |
 | `notifications` | `tool:choose-my-notification-choice`, `tool:my-browser-push-application-key`, `tool:my-notification-choice`, `tool:my-notification-devices`, `tool:my-notification-events`, `tool:record-a-notification`, `tool:register-my-live-activity`, `tool:register-my-notification-device`, `tool:remove-my-notification-device`, `tool:send-live-activity-update`, `tool:send-notification-to-my-devices` |
-| `offer-changes-between-a-copied-tool-and-its-source` | `tool:offer-changes-between-a-copied-tool-and-its-source` |
+| `offer-changes-between-a-copied-tool-and-its-source` | `tool:keep-tool-copies-in-step`, `tool:offer-changes-between-a-copied-tool-and-its-source` |
 | `office-files` | `tool:change-cells-or-words-in-an-office-file`, `tool:describe-a-presentation-runtime`, `tool:edit-a-presentations-text`, `tool:read-an-office-file` |
 | `open-a-meeting-link` | `tool:open-meeting-link`, `tool:read-meeting-link` |
 | `open-a-prompt-in-a-local-ai-app` | `tool:open-in-ai` |

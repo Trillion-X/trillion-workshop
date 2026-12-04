@@ -52,6 +52,7 @@ import atexit
 import fcntl
 import json
 import os
+import pwd
 import re
 import subprocess
 import sys
@@ -103,11 +104,20 @@ def _scrub(text, secrets):
 
 # ---- this computer's settings ------------------------------------------------------------------------------------------------
 
+def in_account_home(path):
+    """PATH with a leading ~ read as the OS account's own home (its passwd entry), never $HOME: a run the engine wakes sets HOME
+    to its own run folder, where this computer's settings are not (Dec 4 2026, team-lead's ruling: one settings file, found
+    from the account's home, for every reader)."""
+    if path == "~" or path.startswith("~/"):
+        return pwd.getpwuid(os.getuid()).pw_dir + path[1:]
+    return path
+
+
 def settings():
     """read-data/sql-here.json's defaults, with this computer's SETTINGS_FILE over them (direct_connections key by key)."""
     with open(DEFAULTS, encoding="utf-8") as handle:
         merged = json.load(handle)
-    path = os.path.expanduser(SETTINGS_FILE)
+    path = in_account_home(SETTINGS_FILE)
     try:
         with open(path, encoding="utf-8") as handle:
             mine = json.load(handle)
@@ -145,7 +155,7 @@ def keep_settings(given):
             raise HeldDatabaseError(f"{key} is a JSON list: the program and its leading words")
     if not isinstance(given.get("direct_connections", {}), dict):
         raise HeldDatabaseError("direct_connections is an object")
-    path = os.path.expanduser(SETTINGS_FILE)
+    path = in_account_home(SETTINGS_FILE)
     try:
         with open(path, encoding="utf-8") as handle:
             kept = json.load(handle)
@@ -165,7 +175,7 @@ def _words(key):
     words = settings().get(key)
     if not isinstance(words, list) or not words or not all(isinstance(word, str) and word for word in words):
         raise HeldDatabaseError(f"this computer names no {key} in {SETTINGS_FILE} (a JSON list: the program and its leading words)")
-    return [os.path.expanduser(words[0])] + words[1:]
+    return [in_account_home(words[0])] + words[1:]
 
 
 def _reader(*words):
@@ -273,7 +283,7 @@ def connect(name, **options):
 def slots_in_use(given=None):
     """How many of this computer's direct connection slots are held now (by any process)."""
     given = given or rules()
-    folder, held = os.path.expanduser(given["slots"]), 0
+    folder, held = in_account_home(given["slots"]), 0
     for at in range(given["most_from_this_computer"]):
         path = os.path.join(folder, f"slot-{at}")
         if not os.path.exists(path):
@@ -290,7 +300,7 @@ def slots_in_use(given=None):
 
 def _take_slot(given):
     """One of this computer's most_from_this_computer slots, as the descriptor holding its lock; waits up to slot_wait_seconds."""
-    folder, most = os.path.expanduser(given["slots"]), given["most_from_this_computer"]
+    folder, most = in_account_home(given["slots"]), given["most_from_this_computer"]
     os.makedirs(folder, exist_ok=True)
     give_up = time.monotonic() + given["slot_wait_seconds"]
     while True:

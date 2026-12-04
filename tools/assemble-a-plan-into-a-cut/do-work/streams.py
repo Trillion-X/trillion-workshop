@@ -43,7 +43,11 @@ def urls_for(req, identities):
                 raise Refused(f'the Files stream needs node and {RUNNER} (the Workshop tool live-namespace, beside this tool in tools/)')
             argv = [node, str(RUNNER)]
         shell = shutil.which(spec['shell']) if spec.get('shell') else None
-        options = {'identities': list(wanted), 'waitSeconds': req.get('stream_retry_s', 300), **(spec.get('options') or {})}
+        named = spec.get('options') or {}
+        # a label is a lead's to release: a request that names none is refused, never given one of this tool's own
+        if not named.get('caller'):
+            raise Refused('caller_not_named: files_stream.options.caller is needed; a lead releases the label it reads under')
+        options = {'identities': list(wanted), 'waitSeconds': req.get('stream_retry_s', 300), **named}
         if shell and 'cli' not in options:
             options.update(cli=os.path.realpath(shell), invoked=os.path.basename(shell))
         process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)

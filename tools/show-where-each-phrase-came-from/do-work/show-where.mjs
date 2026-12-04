@@ -47,11 +47,11 @@ export async function showWhere({ input, runTool }) {
 /** Runs one tool on this computer's own door and answers its whole answer. */
 const runToolOn = client => (tool, input) => opWhole(client, null, 'tools:run', { tool, input }, { requestKey: randomUUID(), route: {} });
 
-async function main(stdin = process.stdin, print = line => process.stdout.write(`${line}\n`)) {
+export async function main(stdin = process.stdin, print = line => process.stdout.write(`${line}\n`), home = undefined) {
   const chunks = [];
   for await (const chunk of stdin) chunks.push(Buffer.from(chunk));
   const input = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
-  const reader = sqlReader();
+  const reader = sqlReader(home);
   if (reader) {
     print(JSON.stringify(await showWhere({ input, runTool: (_tool, request) => askTheReader(reader, request) })));
     return;

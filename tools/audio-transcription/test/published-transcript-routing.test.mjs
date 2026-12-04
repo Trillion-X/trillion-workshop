@@ -156,6 +156,9 @@ test('the shipped entry point has no native program preflight and grants only it
   assert.deepEqual(main.listed_input, { execution: 'portable' });
   assert.equal(router.invoke_with, undefined, 'the engine refuses alias chains');
   assert.equal(router.invoke.kind, 'container');
+  const providers = JSON.parse(readFileSync(new URL('../read-data/published-transcripts.json', import.meta.url))).providers;
+  assert.deepEqual(router.invoke.may_reach, [...new Set(providers.map(provider => new URL(provider.origin).hostname))]);
+  assert.notEqual(router.invoke.public_read, true, 'named publisher hosts and public_read are mutually exclusive in the run proxy');
   assert.equal(router.invoke.programs, undefined);
   assert.deepEqual(router.invoke.records, { fd: 3, runs: [native.id] });
   assert.equal(router.invoke.files.rights, undefined);

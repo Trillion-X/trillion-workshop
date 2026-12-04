@@ -3,7 +3,7 @@
 //
 // What an AI keeps goes into the person's Trillion lists, never onto disk. This judges one tool call before it runs:
 // it finds every path the call would write (a Write or Edit's file_path; in a Bash command each redirect target and
-// what tee, cp, mv, install, ln, mkdir, touch, dd, curl, wget, mktemp, tar, unzip and git archive write), places
+// what every command in do-work/commands-that-write.json writes by argument), places
 // each one, and passes or refuses the call. A refusal names, for each refused path, the list to keep it in and the
 // exact row that keeps it there, as the person's own row.
 //
@@ -38,7 +38,7 @@
 // on stderr (a model that failed, rules that could not be read). The second is the Workshop tool: { result } on the
 // last line, a refusal being a result like any other.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, normalize, resolve } from 'node:path';
 import { text } from 'node:stream/consumers';
@@ -162,104 +162,141 @@ function simpleCommands(command) {
   return list;
 }
 
-const OPTION_TAKES_VALUE = {
-  cp: ['-S', '--suffix'], mv: ['-S', '--suffix'], install: ['-m', '--mode', '-o', '--owner', '-g', '--group', '-S', '--suffix'],
-  ln: ['-S', '--suffix'], mkdir: ['-m', '--mode', '--context'], touch: ['-r', '--reference', '-d', '--date', '-t'],
-  tee: [], unzip: ['-x', '-P'],
-};
+// How each command says where it writes: do-work/commands-that-write.json, one row per command, read once. No command
+// has a branch here: a command that writes and has no row is a missing row.
+const COMMANDS = JSON.parse(readFileSync(join(HERE, 'commands-that-write.json'), 'utf8'));
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 
-function plainArguments(args, name) {
-  const takes = OPTION_TAKES_VALUE[name] ?? [];
-  const out = [];
+// One command's arguments read against its row: { present: Set of options given, values: { option: [token] },
+// operands: [token] }. A short option may be one letter of a cluster (-xzf); the first letter that takes a value ends
+// the cluster, its value attached (-ofile) or the next word. A long option takes its value as --name=value or the
+// next word. `--` ends the options.
+function readArguments(args, withValue) {
+  const present = new Set();
+  const values = {};
+  const operands = [];
+  const keep = (option, token) => { present.add(option); if (token) (values[option] ??= []).push(token); };
   let options = true;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
-    if (options && arg.text === '--') { options = false; continue; }
-    if (options && arg.text.startsWith('-') && arg.text !== '-') { if (takes.includes(arg.text)) i += 1; continue; }
-    out.push(arg);
-  }
-  return out;
-}
-
-function valueOf(args, shorts, longs) {
-  for (let i = 0; i < args.length; i += 1) {
-    const arg = args[i].text;
-    for (const long of longs) {
-      if (arg === long) return args[i + 1];
-      if (arg.startsWith(`${long}=`)) return { ...args[i], text: arg.slice(long.length + 1) };
+    const word = arg.text;
+    if (!options || word === '-' || !word.startsWith('-') || arg.dynamic) { operands.push(arg); continue; }
+    if (word === '--') { options = false; continue; }
+    if (word.startsWith('--')) {
+      const at = word.indexOf('=');
+      const option = at < 0 ? word : word.slice(0, at);
+      if (at >= 0) keep(option, { ...arg, text: word.slice(at + 1) });
+      else if (withValue.includes(option)) keep(option, args[(i += 1)]);
+      else keep(option);
+      continue;
     }
-    if (/^-[A-Za-z]/.test(arg) && !arg.startsWith('--')) {
-      for (let c = 1; c < arg.length; c += 1) {
-        if (shorts.includes(arg[c])) return c === arg.length - 1 ? args[i + 1] : { ...args[i], text: arg.slice(c + 1) };
-      }
+    for (let c = 1; c < word.length; c += 1) {
+      const option = `-${word[c]}`;
+      if (!withValue.includes(option)) { keep(option); continue; }
+      keep(option, c < word.length - 1 ? { ...arg, text: word.slice(c + 1) } : args[(i += 1)]);
+      break;
     }
   }
-  return undefined;
+  return { present, values, operands };
 }
 
-const WRAPPERS = new Set(['sudo', 'env', 'nohup', 'time', 'command', 'exec', 'nice', 'stdbuf', 'timeout']);
+// The row for a command line's words, and the words after the command (and its subcommand): { row, args, cwd } or null.
+// `cwd` is the value of the row's cwd_option (git -C), when given.
+function rowFor(words) {
+  const name = basename(words[0].text);
+  for (const row of COMMANDS.commands) {
+    if (!row.names.includes(name)) continue;
+    if (!row.subcommand) return { row, args: words.slice(1), cwd: null };
+    let i = 1;
+    let cwd = null;
+    const global = row.global_options_with_value ?? [];
+    while (i < words.length && words[i].text.startsWith('-')) {
+      const word = words[i].text;
+      if (global.includes(word)) { if (word === row.cwd_option) cwd = words[i + 1] ?? null; i += 2; } else i += 1;
+    }
+    if (row.subcommand.every((part, at) => words[i + at]?.text === part)) return { row, args: words.slice(i + row.subcommand.length), cwd };
+  }
+  return null;
+}
 
-// What one simple command writes: [{ word, how }] where word is a token ({ text, dynamic }) or a made one.
+const fileName = (text, strip) => {
+  const name = basename(String(text).split(/[?#]/)[0].replace(/\/+$/, ''));
+  return strip && name.endsWith(strip) ? name.slice(0, -strip.length) : name;
+};
+
+// What one simple command writes: [{ word, how, cwd }] where word is a token ({ text, dynamic }) or a made one and cwd
+// (a token or null) is where its relative path starts, when the command moves it.
 function writesOf(simple) {
   const found = simple.redirects.filter((one) => one.target && /^(?:[0-9]*>|&>|[0-9]*<>)/.test(one.op))
-    .map((one) => ({ word: one.target, how: `redirect ${one.op}` }));
-  let words = simple.words.filter((one, at, all) => !(/^[A-Za-z_][A-Za-z0-9_]*=/.test(one.text) && all.slice(0, at).every((w) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(w.text))));
-  while (words.length && WRAPPERS.has(basename(words[0].text))) {
-    const wrapper = basename(words[0].text);
+    .map((one) => ({ word: one.target, how: `redirect ${one.op}`, cwd: null }));
+  let words = simple.words.filter((one, at, all) => !(ASSIGNMENT.test(one.text) && all.slice(0, at).every((w) => ASSIGNMENT.test(w.text))));
+  const skip = new RegExp(COMMANDS.wrappers.skip_words_matching);
+  const wrapperOf = (word) => (word && Object.hasOwn(COMMANDS.wrappers.options_with_value, basename(word.text))
+    ? COMMANDS.wrappers.options_with_value[basename(word.text)] : null);
+  for (let wrapper = wrapperOf(words[0]); wrapper; wrapper = wrapperOf(words[0])) {
     words = words.slice(1);
-    while (words.length && (words[0].text.startsWith('-') || /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0].text) || (wrapper === 'timeout' && /^[0-9.]+[smhd]?$/.test(words[0].text)))) words = words.slice(1);
+    while (words.length && skip.test(words[0].text)) words = words.slice(wrapper.includes(words[0].text) ? 2 : 1);
   }
   if (!words.length) return found;
-  const name = basename(words[0].text);
-  const args = words.slice(1);
-  const made = (text, dynamic = false) => ({ text, dynamic });
-  const add = (word, how) => { if (word) found.push({ word, how }); };
-  if (name === 'tee') plainArguments(args, name).forEach((one) => add(one, 'tee'));
-  else if (['cp', 'mv', 'install', 'ln'].includes(name)) {
-    const target = valueOf(args, ['t'], ['--target-directory']);
-    const plain = plainArguments(args, name).filter((one) => one !== target);
-    if (name === 'install' && args.some((one) => one.text === '-d' || one.text === '--directory')) plain.forEach((one) => add(one, name));
-    else if (target) add(target, name);
-    else if (plain.length >= 2) add(plain.at(-1), name);
-  } else if (name === 'mkdir' || name === 'touch') plainArguments(args, name).forEach((one) => add(one, name));
-  else if (name === 'dd') args.filter((one) => one.text.startsWith('of=')).forEach((one) => add({ ...one, text: one.text.slice(3) }, 'dd of='));
-  else if (name === 'curl') {
-    const folder = valueOf(args, [], ['--output-dir']);
-    const output = valueOf(args, ['o'], ['--output']);
-    const prefix = (word) => (folder && !isAbsolute(word.text) ? { text: `${folder.text}/${word.text}`, dynamic: folder.dynamic || word.dynamic } : word);
-    if (output) add(prefix(output), 'curl -o');
-    const remoteName = args.some((one) => one.text === '--remote-name' || one.text === '--remote-name-all' || (/^-[A-Za-z]+$/.test(one.text) && one.text.includes('O')));
-    if (remoteName) {
-      const url = args.find((one) => /^[a-z]+:\/\//i.test(one.text));
-      add(prefix(made(basename((url?.text ?? 'download').split(/[?#]/)[0]) || 'index.html', url?.dynamic)), 'curl -O');
+  const match = rowFor(words);
+  if (!match) return found;
+  const { row, cwd } = match;
+  let args = match.args;
+  if (row.bundled_first_word && /^[A-Za-z]+$/.test(args[0]?.text ?? '')) args = [{ ...args[0], text: `-${args[0].text}` }, ...args.slice(1)];
+  const read = readArguments(args, row.options_with_value ?? []);
+  const operands = read.operands;
+  const elsewhere = (one) => row.local_only && !one.dynamic && /^[^/]*:/.test(one.text); // host:path names another computer
+  const any = (names) => (names ?? []).some((name) => read.present.has(name));
+  const first = (names) => (names ?? []).map((name) => read.values[name]?.[0]).find(Boolean);
+  const how = [words[0].text, ...(row.subcommand ?? [])].map((part) => basename(part)).join(' ');
+  for (const spec of row.writes) {
+    if (spec.when && !any(spec.when)) continue;
+    if (spec.unless && any(spec.unless)) continue;
+    if (spec.min_operands !== undefined && operands.length < spec.min_operands) continue;
+    if (spec.max_operands !== undefined && operands.length > spec.max_operands) continue;
+    let made = [];
+    if (spec.option) made = spec.option.flatMap((name) => read.values[name] ?? []);
+    else if (spec.key) made = operands.filter((one) => one.text.startsWith(`${spec.key}=`)).map((one) => ({ ...one, text: one.text.slice(spec.key.length + 1) }));
+    else if (spec.operands === 'all') made = operands.slice(spec.skip_operands ?? 0);
+    else if (spec.operands === 'last') made = operands.slice(-1);
+    else if (Number.isInteger(spec.operands)) made = operands.slice(spec.operands, spec.operands + 1);
+    else if (spec.operand_name !== undefined) made = operands.slice(spec.operand_name, spec.operand_name + 1).map((one) => ({ ...one, text: fileName(one.text, spec.strip_suffix) }));
+    else if (spec.url_name) {
+      const url = operands.find((one) => /^[a-z]+:\/\//i.test(one.text));
+      made = [{ text: (url && fileName(url.text)) || 'index.html', dynamic: url?.dynamic ?? false }];
+    } else if (spec.literal !== undefined) made = [{ text: spec.literal, dynamic: false }];
+    const under = first(spec.under_option);
+    for (const one of made) {
+      if (!one || COMMANDS.not_a_path.includes(one.text) || elsewhere(one)) continue;
+      let word = spec.append ? { ...one, text: `${one.text.replace(/\/$/, '')}${spec.append}` } : one;
+      if (under && !isAbsolute(word.text) && !word.text.startsWith('~')) word = { text: `${under.text.replace(/\/$/, '')}/${word.text}`, dynamic: under.dynamic || word.dynamic };
+      found.push({ word, how, cwd });
     }
-  } else if (name === 'wget') {
-    const output = valueOf(args, ['O'], ['--output-document']);
-    const folder = valueOf(args, ['P'], ['--directory-prefix']);
-    if (output && output.text !== '-') add(output, 'wget -O');
-    else if (!output) {
-      const url = args.find((one) => /^[a-z]+:\/\//i.test(one.text));
-      const file = basename((url?.text ?? 'index.html').split(/[?#]/)[0]) || 'index.html';
-      add(folder ? { text: `${folder.text}/${file}`, dynamic: folder.dynamic } : made(file, url?.dynamic), 'wget');
+  }
+  return found;
+}
+
+// The bodies of the command substitutions a shell would run: $( ... ) (nested parentheses kept) and `...`, outside single
+// quotes. A quoted argument that only mentions one ('... `cpio -p dir` ...') runs nothing.
+function substitutions(source) {
+  const found = [];
+  let doubled = false; // inside "...", where a ' is only a letter and $( ) and ` ` still run
+  for (let at = 0; at < source.length; at += 1) {
+    const ch = source[at];
+    if (ch === '\\') { at += 1; continue; }
+    if (ch === '"') { doubled = !doubled; continue; }
+    if (ch === "'" && !doubled) { const end = source.indexOf("'", at + 1); at = end < 0 ? source.length : end; continue; }
+    if (ch === '`') { const end = source.indexOf('`', at + 1); found.push(source.slice(at + 1, end < 0 ? source.length : end)); at = end < 0 ? source.length : end; continue; }
+    if (ch === '$' && source[at + 1] === '(') {
+      let depth = 0;
+      let end = at + 1;
+      for (; end < source.length; end += 1) {
+        if (source[end] === '(') depth += 1;
+        else if (source[end] === ')' && (depth -= 1) === 0) break;
+      }
+      found.push(source.slice(at + 2, end));
+      at = end;
     }
-  } else if (name === 'mktemp') {
-    const folder = valueOf(args, ['p'], ['--tmpdir']);
-    const tmp = folder ? folder.text : (process.env.TMPDIR || '/tmp');
-    add({ text: `${tmp.replace(/\/$/, '')}/tmp.XXXXXXXXXX`, dynamic: folder?.dynamic ?? false }, 'mktemp');
-  } else if (name === 'tar' || name === 'bsdtar' || name === 'gtar') {
-    const first = args[0]?.text ?? '';
-    const cluster = first.startsWith('-') ? first.slice(1) : first;
-    const extract = args.some((one) => one.text === '--extract' || one.text === '--get' || (/^-[A-Za-z]+$/.test(one.text) && one.text.includes('x'))) || (/^[A-Za-z]+$/.test(first) && cluster.includes('x'));
-    const create = args.some((one) => one.text === '--create' || (/^-[A-Za-z]+$/.test(one.text) && one.text.includes('c'))) || (/^[A-Za-z]+$/.test(first) && cluster.includes('c'));
-    if (extract) add(valueOf(args, ['C'], ['--directory']) ?? made('.'), 'tar -x');
-    else if (create) {
-      const file = valueOf(args, ['f'], ['--file']) ?? (/^[A-Za-z]+$/.test(first) && cluster.includes('f') ? args[1] : undefined);
-      if (file && file.text !== '-') add(file, 'tar -c');
-    }
-  } else if (name === 'unzip') add(valueOf(args, ['d'], []) ?? made('.'), 'unzip');
-  else if (name === 'git' && args[0]?.text === 'archive') {
-    const output = valueOf(args.slice(1), ['o'], ['--output']);
-    if (output) add(output, 'git archive -o');
   }
   return found;
 }
@@ -280,9 +317,9 @@ export function writtenPaths(call, { cwd, home = homedir() } = {}) {
     return typeof path === 'string' && path ? [{ path: absolute(path), how: tool }] : [];
   }
   const out = [];
-  // What a command substitution runs writes too: `f=$(mktemp)` makes a file.
-  for (const inner of withoutHeredocBodies(input.command ?? '').matchAll(/\$\(([^()]*(?:\([^()]*\)[^()]*)*)\)|`([^`]*)`/g)) {
-    out.push(...writtenPaths({ tool_name: 'Bash', tool_input: { command: inner[1] ?? inner[2] } }, { cwd, home }));
+  // What a command substitution runs writes too: `f=$(mktemp)` makes a file. Text in single quotes is not run.
+  for (const inner of substitutions(withoutHeredocBodies(input.command ?? ''))) {
+    out.push(...writtenPaths({ tool_name: 'Bash', tool_input: { command: inner } }, { cwd, home }));
   }
   let here = cwd;
   for (const simple of simpleCommands(input.command ?? '')) {
@@ -293,9 +330,10 @@ export function writtenPaths(call, { cwd, home = homedir() } = {}) {
       else if (!to) here = home;
       continue;
     }
-    for (const { word, how } of writesOf(simple)) {
-      if (word.dynamic) out.push({ path: word.text, how, unreadable: true });
-      else out.push({ path: normalize(resolve(here, expandKnown(word.text, home, here))), how });
+    for (const { word, how, cwd: moved } of writesOf(simple)) {
+      if (word.dynamic || moved?.dynamic) { out.push({ path: word.text, how, unreadable: true }); continue; }
+      const start = moved ? normalize(resolve(here, expandKnown(moved.text, home, here))) : here;
+      out.push({ path: normalize(resolve(start, expandKnown(word.text, home, start))), how });
     }
   }
   return out;

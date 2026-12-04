@@ -95,6 +95,16 @@ export function releaseCaller(folder, release = {}) {
   return releaseOf(folder, label);
 }
 
+/** A run's own release at its start: the label is `prefix-run` (a recipe step's `files_read` states prefix and cap_bytes), the lane is
+ * the recipe, and the lead is the run's started_by (verified by the engine that started it). Once per run: a restart is a new run
+ * with a new label, and a second release of the label is refused. */
+export function releaseForARun(folder, { prefix, run, cap_bytes: capBytes, recipe, started_by: startedBy } = {}) {
+  for (const [field, value] of Object.entries({ prefix, run, recipe, started_by: startedBy })) {
+    if (typeof value !== 'string' || value.trim() === '') throw refusal('release_missing_field', field + ' is needed');
+  }
+  return releaseCaller(folder, { label: prefix + '-' + run, cap_bytes: capBytes, lane: recipe, lead: startedBy });
+}
+
 /** What an internal program states where it starts its own caller label: the release when the label has none (a restart keeps
  * the one it has), and never a change to it. `lead` names the program that starts, `capBytes` is its allowance. */
 export function releaseOnStart(folder, release) {
@@ -108,7 +118,9 @@ export function callerReadBudget(folder, caller) {
   return row || { cap: null, direct: 0, copies: legacyDrainBytes(folder, caller) };
 }
 
-/** Reserve a caller's maximum before starting a source read. The same atomic update admits foreground ranges and the
+/** A cap states what may still be read, so it never reads below what was already spent: a cap lowered after spending leaves the label
+ * with nothing more to read, and `cap` stays what the book can honour (lane-colour-grade showed 598 MB spent against 300 MB, Dec 4 2026).
+ * Reserve a caller's maximum before starting a source read. The same atomic update admits foreground ranges and the
  * detached preview drain. The settlement can return any bytes known not to have been requested. A crashed reader leaves
  * its reservation charged so it cannot spend the same release twice when restarted. Keep one caller label per release. */
 export function reserveCallerRead(folder, caller, bytes, { cap = null, copy = false } = {}) {
@@ -117,7 +129,8 @@ export function reserveCallerRead(folder, caller, bytes, { cap = null, copy = fa
   // Before any byte: a label no lead has released reads nothing. Its release states the cap; a stated cap only lowers it.
   const release = releaseOf(folder, caller);
   if (!release) throw refusal('caller_not_released', 'no lead has released the caller ' + caller);
-  db.prepare(`INSERT INTO callers VALUES (?, ?, 0, ?) ON CONFLICT (caller) DO UPDATE SET cap = min(coalesce(cap, excluded.cap), excluded.cap)`
+  db.prepare(`INSERT INTO callers VALUES (?, ?, 0, ?) ON CONFLICT (caller) DO UPDATE SET
+    cap = max(min(coalesce(cap, excluded.cap), excluded.cap), direct + copies)`
   ).run(caller, cap === null ? release.cap_bytes : Math.min(cap, release.cap_bytes), legacyDrainBytes(folder, caller));
   const field = copy ? 'copies' : 'direct';
   const granted = db.prepare(`UPDATE callers SET ${field} = ${field} + ? WHERE caller = ?
@@ -132,13 +145,16 @@ export function reserveCallerRead(folder, caller, bytes, { cap = null, copy = fa
   };
 }
 
-/** `node caller-read-budget.mjs release '{"label":..,"cap_bytes":..,"lane":..,"lead":..}' [proxy folder]` writes one release. */
+/** `node caller-read-budget.mjs release '{"label":..,"cap_bytes":..,"lane":..,"lead":..}' [proxy folder]` writes one release;
+ * `release-run '{"prefix":..,"run":..,"cap_bytes":..,"recipe":..,"started_by":..}'` writes a run's own at its start. */
 const isProgram = () => { try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } };
 if (isProgram()) {
   const [verb, json, folder] = process.argv.slice(2);
   try {
-    if (verb !== 'release' || !json) throw refusal('release_missing_field', 'usage: release \'{"label","cap_bytes","lane","lead"}\' [proxy folder]');
-    console.log(JSON.stringify(releaseCaller(folder ?? proxyFolder(), JSON.parse(json))));
+    if (!['release', 'release-run'].includes(verb) || !json) {
+      throw refusal('release_missing_field', 'usage: release \'{"label","cap_bytes","lane","lead"}\' | release-run \'{"prefix","run","cap_bytes","recipe","started_by"}\' [proxy folder]');
+    }
+    console.log(JSON.stringify((verb === 'release' ? releaseCaller : releaseForARun)(folder ?? proxyFolder(), JSON.parse(json))));
   } catch (failure) {
     console.error(JSON.stringify({ code: failure.code ?? 'release_refused', message: failure.message }));
     process.exitCode = 1;

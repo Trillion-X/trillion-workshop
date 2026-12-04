@@ -4342,6 +4342,7 @@
     "do-work/caller-read-budget.mjs",
     "do-work/files-stream.mjs",
     "do-work/proxies.json",
+    "do-work/vault-reader.mjs",
     "on-a-computer/send-files-settings.json"
    ],
    "at": "/opt/live-namespace"
@@ -9185,6 +9186,7 @@
   {
    "package": "live-namespace",
    "paths": [
+    "do-work/vault-reader.mjs",
     "on-a-computer/send-files-settings.json"
    ],
    "at": "/opt/live-namespace"
@@ -27387,6 +27389,7 @@
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
+    "read-data/identity.mjs",
     "read-data/manifest.mjs"
    ],
    "at": "/opt/content-identity"
@@ -27785,6 +27788,116 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  }
+ ],
+ "tool:keep-tool-copies-in-step": [
+  {
+   "packages": [
+    "ssh2"
+   ],
+   "at": "/opt/node_modules/ssh2"
+  },
+  {
+   "packages": [
+    "asn1"
+   ],
+   "at": "/opt/node_modules/asn1"
+  },
+  {
+   "packages": [
+    "safer-buffer"
+   ],
+   "at": "/opt/node_modules/safer-buffer"
+  },
+  {
+   "packages": [
+    "bcrypt-pbkdf"
+   ],
+   "at": "/opt/node_modules/bcrypt-pbkdf"
+  },
+  {
+   "packages": [
+    "tweetnacl"
+   ],
+   "at": "/opt/node_modules/tweetnacl"
+  },
+  {
+   "package": "offer-changes-between-a-copied-tool-and-its-source",
+   "paths": [
+    "do-work",
+    "read-data"
+   ],
+   "at": "/opt/offer-changes-between-a-copied-tool-and-its-source"
+  },
+  {
+   "package": "add-a-tool-to-a-project",
+   "paths": [
+    "do-work",
+    "read-data"
+   ],
+   "at": "/opt/add-a-tool-to-a-project"
+  },
+  {
+   "package": "notice-when-something-shows-up",
+   "paths": [
+    "read-data/workshop-projection.mjs"
+   ],
+   "at": "/opt/notice-when-something-shows-up"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "move-code-between-trees",
+   "paths": [
+    "index.js",
+    "read-data/check-move.mjs",
+    "read-data/check-receipts.mjs",
+    "read-data/code-tree.mjs",
+    "read-data/imports.mjs",
+    "read-data/settle-receipts.mjs",
+    "read-data/swap-calls.mjs"
+   ],
+   "at": "/opt/move-code-between-trees"
+  },
+  {
+   "packages": [
+    "node_modules/@babel/parser"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "lib"
+   ],
+   "at": "/opt/node_modules/@babel/parser"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "merge-changes-from-branches",
+   "paths": [
+    "read-data/merge-text.ts",
+    "read-data/three-way.ts"
+   ],
+   "at": "/opt/merge-changes-from-branches"
   }
  ],
  "tool:keep-transcript": [
@@ -29112,6 +29225,7 @@
     "do-work/caller-read-budget.mjs",
     "do-work/files-stream.mjs",
     "do-work/proxies.json",
+    "do-work/vault-reader.mjs",
     "on-a-computer/send-files-settings.json"
    ],
    "at": "/opt/live-namespace"
@@ -36302,6 +36416,7 @@
   {
    "package": "live-namespace",
    "paths": [
+    "do-work/vault-reader.mjs",
     "on-a-computer/send-files-settings.json"
    ],
    "at": "/opt/live-namespace"

@@ -20,6 +20,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { building, startBuildIfMoved, waitForABuild, waitWhileBuilding } from './build-the-placed-program.mjs';
+import { readOne, settingsFile, vaultReader } from './vault-reader.mjs';
 import { AudioOnlyRefused, audioOnly, indexOf, keyframesOf, readsFor } from './audio-only.mjs';
 import { callerReadBudget, noLimitBytes, proxyFolder, releaseOf, releaseOnStart, reserveCallerRead } from './caller-read-budget.mjs';
 
@@ -93,6 +94,11 @@ const audioOpenDoublingMs = 100;
 // counts as at most groupMostBytes (a recording with key frames far apart still earns the rest).
 const keyframeLeadBytes = 4 * 1024 * 1024;
 const groupMostBytes = 256 * 1024 * 1024;
+// What a seek to a key frame reads first (or its group, when that is less); after it the request earns more only by taking it: each
+// piece is as long as what the request has taken, then read-ahead follows what it takes. A single-frame decode takes 1 to 4 MiB; a
+// sequential decode ramps to the full window. Why (Dec 3 2026, 11:12 PM CST): every seek asked its whole group (up to 256 MB) as
+// 3 runs of 32 MiB at once, so one frame cost 40 to 100 MB (21 colour frames about 600 MB; four landmark seeks used a 500 MB cap).
+const seekFirstBytes = 1024 * 1024;
 const retrySeconds = 300;
 // One attempt is given up only when no byte has come for this long, not when a slow but moving range passes a fixed total.
 // Dec 1 2026, 9:50 PM CST: a 25 s cap on the whole attempt was met twice in a row, then the third attempt answered: 61 s. A call
@@ -238,25 +244,22 @@ export async function followThePlace(environment = process.env) {
 export const directSettings = fileURLToPath(new URL('../on-a-computer/send-files-settings.json', import.meta.url));
 
 /**
- * Which road this computer reads Files on, from one declared setting: `FILES_VAULT_READER` names this computer's vault reader
- * (`<reader> read NAME` writes NAME's value on stdout, for a pipe only), and with it and the Files program here the road is
- * `direct`; `FILES_ROAD=engine` chooses the engine's road. Anything else is refused by name: an unset FILES_VAULT_READER, or
- * one or a program (`FILES_PROGRAM`, else this place's build) that is not on this computer. `FILES_STATE` is the run's own
- * folder.
+ * Which road this computer reads Files on, from one declared setting: this computer's vault reader, `held_value_reader` in the
+ * run-sql tool's settings file in the OS account's own home (vault-reader.mjs). With it the road is `direct`, and the Files program
+ * (`FILES_PROGRAM`, else this place's build) must be here; with no settings file the road is the engine's. A settings file that
+ * names no reader, or a reader with no program here, is refused by name. `FILES_STATE` is the run's own folder.
  * Why (Dec 3 2026, finding direct-road-default-when-the-reader-is-here-2026-12-03): a job that did not set the reader fell
- * silently onto the engine's road and read 2 GB through it with the reader right here. One setting, no default, no silent road.
+ * silently onto the engine's road and read 2 GB through it with the reader right here. Dec 4 2026: the reader was an environment
+ * variable (FILES_VAULT_READER) no step carries, so every run without it refused; the computer's one setting names it now.
  */
-export function roadOf(environment = process.env) {
+export function roadOf(environment = process.env, home = undefined) {
   const program = environment.FILES_PROGRAM || currentProgram;
-  const reader = environment.FILES_VAULT_READER || '';
   const state = environment.FILES_STATE || join(environment.XDG_STATE_HOME || join(homedir(), '.local', 'state'), 'live-namespace', 'reads');
   const settings = environment.FILES_SETTINGS || directSettings;
-  if (environment.FILES_ROAD === 'engine') return { road: 'engine', program, reader, state, settings };
-  if (!reader) throw new Error('FILES_VAULT_READER names no vault reader: set it to this computer\'s held-value reader for the direct road, or FILES_ROAD=engine for the engine\'s road');
-  if (!existsSync(reader)) throw new Error(`FILES_VAULT_READER names ${reader}, which is not on this computer; set FILES_ROAD=engine for the engine's road`);
-  if (!existsSync(program) && environment.FILES_ROAD !== 'direct') throw new Error(`the Files program ${program} is not on this computer (FILES_PROGRAM, else this place's build); set FILES_ROAD=engine for the engine's road`);
-  const road = 'direct';
-  return { road, program, reader, state, settings: environment.FILES_SETTINGS || directSettings };
+  const reader = vaultReader(home);
+  if (!reader) return { road: 'engine', program, reader, state, settings };
+  if (!existsSync(program)) throw new Error(`the Files program ${program} is not on this computer (FILES_PROGRAM, else this place's build), and ${settingsFile(home)} names this computer's vault reader for the direct road`);
+  return { road: 'direct', program, reader, state, settings };
 }
 
 /**
@@ -350,9 +353,7 @@ async function startDirectOnce({ program, reader, state, settings }, { idleSecon
   });
   const readers = attached.map(field => {
     const name = field.service + '-' + field.field;
-    const one = spawn(reader, ['read', name], { stdio: ['ignore', 'pipe', 'ignore'] });
-    one.on('exit', code => { if (code) process.stderr.write('the vault reader gave no value for ' + name + ' (exit ' + code + ')\n'); });
-    return one;
+    return readOne(reader, name, spawn);
   });
   // A shared run (`idleSeconds`) is started on its own: it outlives this process, holds no stdin of it, and writes to its log.
   const run = spawn(program, ['serve-reads', '--state', state, '--settings', settings, '--stream-version', String(streamVersion),
@@ -471,7 +472,7 @@ export function boundedSharedReader(reserveSpan, road, environment) {
 
 /** The reader of this computer's road: direct when the program is here, the engine's door otherwise. */
 export async function readerFor({ cli = existsSync(shellModule) ? shellModule : undefined, invoked } = {}, environment = process.env) {
-  if (environment.FILES_VAULT_READER && environment.FILES_ROAD !== 'engine') await followThePlace(environment);
+  if (vaultReader()) await followThePlace(environment);
   const road = roadOf(environment);
   if (road.road === 'direct') {
     try {
@@ -485,7 +486,7 @@ export async function readerFor({ cli = existsSync(shellModule) ? shellModule : 
       }), { road: 'direct' });
     } catch (error) {
       // A program here that can not start (an older build without serve-reads, no vault answer) leaves the engine's road.
-      if (environment.FILES_ROAD === 'direct' || !cli) throw error;
+      if (!cli) throw error;
       process.stderr.write('files-stream: the direct road did not start (' + error.message + '); reading through the engine\n');
     }
   }
@@ -1232,18 +1233,13 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
           if (held && offset >= held.at && offset < held.at + held.bytes.length) {
             data = held.bytes;
             from = held.at;
-          } else if (group !== null && offset < group && groupBytes <= blockBytes && !cache.has(key) && !inFlight.has(key)) {
-            // A seek to a key frame whose group of pictures is no longer than a block (a smaller copy's: about 50 to 150 KB): the
-            // group's own bytes are read, not the blocks it lies in, which cost two whole blocks when it crossed a block's end
-            // (Dec 3 2026: 20 seeks in a 195 MB copy read 4 MiB each for under 1.3 MB served).
-            ({ at: from, bytes: data } = await exact(record, offset, Math.min(group, end + 1) - offset, who));
-          } else if (cache.has(key) || inFlight.has(key) || useful >= blockEnd - start + 1 || (open && taken >= 2 * blockBytes) ||
-              (group !== null && offset < group)) {
-            // An open range looks ahead half of what it has taken: one that stops at any point has fetched at most half again. In a
-            // seek's group of pictures, the whole group is looked ahead at once.
-            const inGroup = group !== null && offset < group;
-            ahead(record, start, inGroup ? Math.min(end, group - 1) : end, asked,
-              !open || inGroup ? Infinity : Math.floor(Math.max(0, taken - groupBytes) / blockBytes / 2), who);
+          } else if (group !== null && offset < group && taken < seekFirstBytes && !cache.has(key) && !inFlight.has(key)) {
+            // A seek to a key frame: its first bytes only (the group's own bytes when the group is shorter, as a smaller copy's is:
+            // 50 to 150 KB, so a seek costs its group, not two blocks); the rest is earned by what the decoder takes (below).
+            ({ at: from, bytes: data } = await exact(record, offset, Math.min(group - offset, seekFirstBytes, end + 1 - offset), who));
+          } else if (cache.has(key) || inFlight.has(key) || useful >= blockEnd - start + 1 || (open && taken >= 2 * blockBytes)) {
+            // An open range looks ahead half of what it has taken: one that stops at any point has fetched at most half again.
+            ahead(record, start, end, asked, !open ? Infinity : Math.floor(taken / blockBytes / 2), who);
             data = await block(record, start, who);
             from = start;
             if (asked.delete(key)) waiting.delete(key);

@@ -1793,7 +1793,6 @@
           "may_reach": [
             "www.ted.com"
           ],
-          "public_read": true,
           "workdir": "/opt/audio-transcription",
           "stdout": "json",
           "run": [
@@ -3830,7 +3829,7 @@
             "node",
             "python with mlx_whisper and the model",
             "ffmpeg",
-            "this computer's direct Files road (FILES_PROGRAM, FILES_VAULT_READER)",
+            "this computer's direct Files road (FILES_PROGRAM, and held_value_reader in its run-sql settings)",
             "the installed command, for the owner database"
           ],
           "say": "Write one JSON request with cli, state, jobs and keep (the owner's own column names), then run it; a stopped run goes on from state/done.jsonl."

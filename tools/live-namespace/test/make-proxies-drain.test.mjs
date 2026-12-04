@@ -34,10 +34,10 @@ test('a failed make goes to failed.jsonl, never to done.jsonl, and the next drai
 });
 
 test('no vault reader named: the keep step refuses before any work, and a drain over it fails the recording instead of finishing it', async () => {
-  await assert.rejects(keepByTheSendRoad('/nonexistent/copy.mp4', '/nonexistent', {}), /FILES_VAULT_READER names no vault reader/);
+  await assert.rejects(keepByTheSendRoad('/nonexistent/copy.mp4', '/nonexistent', {}, '/nonexistent-home'), /keeps no run-sql settings file \/nonexistent-home\/.config\/run-sql-in-my-database\/settings.json/);
   const a = one('d');
   const folder = folderWith([a]);
-  const make = async () => { try { await keepByTheSendRoad('/nonexistent/copy.mp4', folder, {}); } catch (error) { return { error: error.message, read_bytes: 0 }; } };
+  const make = async () => { try { await keepByTheSendRoad('/nonexistent/copy.mp4', folder, {}, '/nonexistent-home'); } catch (error) { return { error: error.message, read_bytes: 0 }; } };
   await drain({ folder, read, budget: 1000, make });
   assert.equal(lines(join(folder, 'done.jsonl')).length, 0);
   assert.equal(lines(join(folder, 'failed.jsonl')).length, 1);

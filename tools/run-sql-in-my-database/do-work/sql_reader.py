@@ -13,6 +13,7 @@ A program named in a tool's input would let a remote caller make the engine run 
 2026), so an input that names one (sql_reader) is refused by name: refuse_a_program_in_the_input(request)."""
 import json
 import os
+import pwd
 
 PROGRAM_INPUTS = ("sql_reader",)
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -22,10 +23,19 @@ class ProgramInInput(ValueError):
     pass
 
 
+def in_account_home(path):
+    """PATH with a leading ~ read as the OS account's own home (its passwd entry), never $HOME: a run the engine wakes sets HOME
+    to its own run folder, where this computer's settings are not (Dec 4 2026, team-lead's ruling: one settings file, found
+    from the account's home, for every reader)."""
+    if path == "~" or path.startswith("~/"):
+        return pwd.getpwuid(os.getuid()).pw_dir + path[1:]
+    return path
+
+
 def settings_path():
-    """This computer's settings file of the run-sql tool (read-data/sql-here.json `settings_file`)."""
+    """This computer's settings file of the run-sql tool (read-data/sql-here.json `settings_file`), in the OS account's home."""
     with open(os.path.join(HERE, "..", "read-data", "sql-here.json"), encoding="utf-8") as handle:
-        return os.path.expanduser(json.load(handle)["settings_file"])
+        return in_account_home(json.load(handle)["settings_file"])
 
 
 def sql_reader():
@@ -42,7 +52,7 @@ def sql_reader():
     if not isinstance(reader, list) or not reader or not all(isinstance(part, str) and part for part in reader):
         raise ValueError(f"this computer's run-sql settings ({path}) name no local_reader: a JSON list, the program and its "
                          "leading words (keep it with sql_here.py --keep-settings)")
-    return [os.path.expanduser(reader[0])] + reader[1:]
+    return [in_account_home(reader[0])] + reader[1:]
 
 
 def reader_lines():

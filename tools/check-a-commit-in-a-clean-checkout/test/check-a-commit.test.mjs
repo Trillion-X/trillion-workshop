@@ -24,13 +24,14 @@ function project() {
 
 const node = script => ['node', '-e', script];
 
-test('the shipped row lets its GitHub checkout reach the upstream through the engine proxy', () => {
+test('the shipped native row preserves the network its existing computer capability grants', () => {
   const rows = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8'));
   const row = rows.records.find(record => record.payload.id === 'tool:check-a-commit-in-a-clean-checkout').payload;
-  const upstream = new URL('https://github.com/Trillion-X/trillion-workshop.git');
   assert.equal(row.needs.network_egress, true);
-  assert.ok(row.invoke.may_reach.includes(upstream.hostname), 'git fetch needs its upstream host declared; otherwise CONNECT is refused before GitHub sees it');
-  assert.notEqual(row.invoke.public_read, true, 'checking a GitHub commit does not require opening every public host');
+  assert.equal(row.invoke.kind, 'computer');
+  assert.deepEqual(row.invoke.capabilities, ['use-this-computer-as-you']);
+  assert.equal(Object.hasOwn(row.invoke, 'may_reach'), false, 'a proxy override would narrow the native network already granted to this checkout and its checks');
+  assert.notEqual(row.invoke.public_read, true, "the existing computer capability supplies this native run's network");
 });
 
 test('each step runs in a clean checkout of exactly the commit, and what it leaves in {out} is handed back', async () => {

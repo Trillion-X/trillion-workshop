@@ -11,6 +11,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { alignedSoundOfAVideo } from '../do-work/aligned-sound-of-a-video.mjs';
 import { streamServer } from '../../live-namespace/do-work/files-stream.mjs';
+import { released } from '../../live-namespace/tests/released-callers.mjs';
+
+released(['unnamed', 't']);
 
 let ffmpeg = true;
 try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); } catch { ffmpeg = false; }

@@ -75,7 +75,9 @@ test('the step reaches a model only through tool:ask-a-model', () => {
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { transcribeRecordings } from '../batch/transcribe-an-owners-recordings.mjs';
+import { transcribeRecordings as transcribeWithDeps } from '../batch/transcribe-an-owners-recordings.mjs';
+// No run-sql settings of this computer reach the run: a home of the test's own, with none.
+const transcribeRecordings = (input, deps = {}) => transcribeWithDeps(input, { home: mkdtempSync(join(tmpdir(), 'no-run-sql-settings-')), ...deps });
 
 test('the batch judges each recording, writes the kind with its keep in one transaction, and keeps passages only for a listed kind', async () => {
   const state = mkdtempSync(join(tmpdir(), 'content-kind-'));

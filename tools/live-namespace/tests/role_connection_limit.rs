@@ -201,7 +201,7 @@ fn forty_writers(store: &Arc<SqlStore>, from: usize) -> ((usize, usize, usize), 
 }
 
 #[test]
-fn a_store_holds_no_more_than_its_logins_limit_less_the_room_left_for_others() {
+fn a_store_holds_no_more_than_its_declared_cap_whatever_its_logins_limit() {
     let _alone = alone();
     let (connection, role) = capped_login(6);
     let store = Arc::new(SqlStore::postgres(&connection).unwrap());
@@ -222,7 +222,8 @@ fn a_store_holds_no_more_than_its_logins_limit_less_the_room_left_for_others() {
     watcher.join().unwrap();
     eprintln!("measured login limit 6 writers=40 ms={} answers={answers:?} most_sessions={}", took.as_millis(), most.load(Ordering::SeqCst));
     assert_eq!(answers, (40, 0, 0), "every writer is kept");
-    assert!(most.load(Ordering::SeqCst) <= 2, "6 less the 4 left for the login's other programs");
+    // links.json most_connections (3) is the store's own cap; the login's limit is the database's and is never read here.
+    assert!(most.load(Ordering::SeqCst) <= 3, "the store holds at most its 3 connections beside nothing else");
 }
 
 #[test]

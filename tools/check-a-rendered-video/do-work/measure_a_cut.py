@@ -10,7 +10,8 @@ usage: measure_a_cut.py --request REQUEST.json      (or the request as one JSON 
 The request:
   cut          the made video: a path, an http(s) URL, or a Files identity 1f:<64 hex> (read as byte ranges through the Workshop tool
                live-namespace's files-stream.mjs beside this tool, or the request's files_stream {"argv": [...], "options": {...},
-               "env": {...}}: env names the stream's program and vault reader, e.g. FILES_PROGRAM and FILES_VAULT_READER, never a key)
+               "env": {...}}: env names the stream's program, e.g. FILES_PROGRAM, never a key; its vault reader is the computer's run-sql
+               settings' held_value_reader)
   timeline     the cutter's timeline.json (a path or the list): [{seg, kind, text, start, dur}], seconds in the cut
   spec         the overlay spec the cutter wrote (a path or the object): {events: [{type, id, at, out, pos, height, bottom, times, group}]}
   word_timer   {model?, sound_floor_db?, python?}: the cut is always word-timed here, by the Workshop tool audio-transcription's
@@ -253,12 +254,16 @@ class Cut:
 
     def open_stream(self, identity):
         spec = self.req.get('files_stream') or {}
+        # a label is a lead's to release: a request that names none is refused, never given one of this tool's own
+        if not (spec.get('options') or {}).get('caller'):
+            raise Refused('caller_not_named: files_stream.options.caller is needed; a lead releases the label it reads under')
         argv = [str(a) for a in spec['argv']] if spec.get('argv') else [shutil.which('node') or 'node', str(STREAM)]
         if not spec.get('argv') and not STREAM.is_file():
             raise Refused(f'a Files identity is read through {STREAM} (the Workshop tool live-namespace, beside this tool)')
         env = {**os.environ, **{str(k): str(v) for k, v in (spec.get('env') or {}).items()}}
         self.stream = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env)
-        self.stream.stdin.write(json.dumps({'identities': [identity], **(spec.get('options') or {})}) + '\n')
+        named = spec.get('options') or {}
+        self.stream.stdin.write(json.dumps({'identities': [identity], **named}) + '\n')
         self.stream.stdin.flush()
         answer = self.stream.stdout.readline().strip() if select.select([self.stream.stdout], [], [], 45)[0] else ''
         if not answer.startswith('http://127.0.0.1:'):

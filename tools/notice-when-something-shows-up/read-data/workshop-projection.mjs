@@ -14,7 +14,12 @@ const escaped = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  *  (`publishes`). The push gate and the Workshop's build read the
  *  same list, so a new published tool is one entry, never code. */
 export function loadPublished(file = publishedFile) {
-  const list = JSON.parse(readFileSync(file, 'utf8'));
+  return checkPublished(JSON.parse(readFileSync(file, 'utf8')));
+}
+
+/** The list of published tools as a source commit holds it (read from a git object by a sync of a copy), checked as
+ *  loadPublished checks the file beside this script. */
+export function checkPublished(list) {
   const words = value => Array.isArray(value) && value.every(word => typeof word === 'string' && word);
   const folders = Array.isArray(list.tools) ? list.tools.map(tool => tool?.folder) : [];
   if (typeof list.projection !== 'string' || !words(list.kinds) || !list.kinds.every(kind => /^\.[a-z0-9]+$/.test(kind)) ||
@@ -53,7 +58,7 @@ function dependencies({ repository, revision, package: packageName, paths, test_
   return { runtime: new Set(paths), test: declared, mounts };
 }
 
-function projectFile(path, source, { runtime, test, mounts }, distribution, published) {
+function projectFile(path, source, { runtime, test, mounts }, distribution, published, entry = published.tools.find(tool => tool.folder === distribution)) {
   const allowed = published.test_folders.includes(path.split('/')[0]) ? test : runtime;
   const folder = posix.dirname(posix.join(distribution, path));
   function relativeToFile(specifier) {
@@ -66,7 +71,7 @@ function projectFile(path, source, { runtime, test, mounts }, distribution, publ
     const relative = posix.relative(folder, specifier);
     return relative.startsWith('.') ? relative : './' + relative;
   }
-  const rewrites = published.tools.find(tool => tool.folder === distribution)?.rewrites ?? [];
+  const rewrites = entry?.rewrites ?? [];
   return rewrites.reduce((text, { from, to }) => text.replace(new RegExp(`(\\bfrom\\s+)(['"])${escaped(from)}\\2`, 'g'),
     (_, prefix, quote) => prefix + quote + relativeToFile(to) + quote), source)
     .replace(externalAsset, (_, quote, target) =>
@@ -76,10 +81,12 @@ function projectFile(path, source, { runtime, test, mounts }, distribution, publ
 }
 
 /** `distribution` is the tool's folder in the Workshop (tools/<tool>); `published` is the list of published tools as the
- *  engine commit holds it (the push gate reads it from a git object; a run in a checkout reads the file beside it). */
-export function projectSourceFile(path, source, manifest, distribution, published = loadPublished()) {
+ *  engine commit holds it (a sync reads it from a git object; a run in a checkout reads the file beside it); `folder` is the
+ *  tool's entry in it, when its copy lives at another place than its entry's name. */
+export function projectSourceFile(path, source, manifest, distribution, published = loadPublished(), folder = distribution) {
   if (!asPath(path)) throw new Error('Invalid package-relative source path: ' + path);
-  return projectFile(path, source, dependencies(manifest), distribution, published);
+  return projectFile(path, source, dependencies(manifest), distribution, published,
+    published.tools.find(tool => tool.folder === folder));
 }
 
 function filesUnder(root, omitRoot = new Set()) {
@@ -98,22 +105,44 @@ function filesUnder(root, omitRoot = new Set()) {
   return files;
 }
 
-export function projectPackage(sourceFolder, published = loadPublished()) {
-  const declared = dependencies(JSON.parse(readFileSync(join(sourceFolder, manifestFile), 'utf8')));
-  const distribution = posix.join('tools', basename(resolve(sourceFolder)));
+/** The Workshop files of one published tool. `files` maps each path of the source folder (relative to it) to its bytes,
+ *  `folder` is the tool's entry in `published` (tools/<tool>) and `distribution` the folder its copy lives at (the same name
+ *  in the Workshop; a copy kept elsewhere names its own place, which every request is made relative to). Source-only
+ *  folders stay behind (unless the entry `publishes` them), the import manifest stays behind, each file of a projected kind
+ *  has its Workshop requests written relative to its place, and each of the entry's `copies` is the bytes of its `from`. */
+export function projectFolder(files, folder, published, distribution = folder) {
+  // A folder the list does not name has no rewrites, copies or published source-only folders of its own.
+  const entry = published.tools.find(tool => tool.folder === folder) ?? { folder };
+  const manifest = files.get(manifestFile);
+  if (!manifest) throw new Error(folder + ' holds no ' + manifestFile + '.');
+  const declared = dependencies(JSON.parse(manifest.toString('utf8')));
   const projected = new RegExp(`(${published.kinds.map(escaped).join('|')})$`);
   // A tool's `publishes` names source-only folders it publishes as they are: a folder a tool brought from the Workshop
   // (browse-and-upload-my-files/crates, which the Workshop builds) is its own source, not an engine crate.
-  const own = new Set(published.tools.find(tool => tool.folder === distribution)?.publishes ?? []);
-  const files = filesUnder(sourceFolder, new Set([manifestFile, ...published.source_only.filter(name => !own.has(name))]));
-  for (const [path, content] of files) {
-    if (projected.test(path)) files.set(path, Buffer.from(projectFile(path, content.toString('utf8'), declared, distribution, published)));
+  const own = new Set(entry.publishes ?? []);
+  const behind = new Set([manifestFile, ...published.source_only.filter(name => !own.has(name))]);
+  const result = new Map();
+  for (const [path, content] of [...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    if (behind.has(path.split('/')[0]) || path.split('/').some(part => notSource.has(part))) continue;
+    result.set(path, projected.test(path)
+      ? Buffer.from(projectFile(path, content.toString('utf8'), declared, distribution, published, entry)) : content);
   }
-  for (const { from, to } of published.tools.find(tool => tool.folder === distribution)?.copies ?? []) {
-    if (files.has(to)) throw new Error('A copy would replace a source file of the same path: ' + to);
-    files.set(to, readFileSync(join(sourceFolder, from)));
+  for (const { from, to } of entry.copies ?? []) {
+    if (result.has(to)) throw new Error('A copy would replace a source file of the same path: ' + to);
+    const bytes = files.get(from);
+    if (!bytes) throw new Error(folder + ' copies ' + from + ', which it does not hold.');
+    result.set(to, bytes);
   }
-  return files;
+  return result;
+}
+
+export function projectPackage(sourceFolder, published = loadPublished()) {
+  const folder = posix.join('tools', basename(resolve(sourceFolder)));
+  const entry = published.tools.find(tool => tool.folder === folder);
+  // A checkout's source-only folders (an engine crate and its build output) are never read; a copy's `from` is read alone.
+  const files = filesUnder(sourceFolder, new Set(published.source_only.filter(name => !(entry?.publishes ?? []).includes(name))));
+  for (const { from } of entry?.copies ?? []) files.set(from, readFileSync(join(sourceFolder, from)));
+  return projectFolder(files, folder, published);
 }
 
 export function checkDistribution(sourceFolder, distributionFolder) {

@@ -17,28 +17,32 @@
 // call starts it again; it never keeps the run's process alive while no call waits. Why (Dec 3 2026, 8:05 PM CST): a library's
 // vocabulary read made 15 calls; started once per call, each paid the program's start, the vault read and a new TLS
 // connection, 2.2 to 8.2 s a call and 76 s in all on a loaded computer.
-//     sqlReader() -> argv | null
+//     sqlReader(home?) -> argv | null
 //     askTheReader(argv, request) -> { exit_code: 0, result } | { exit_code: 1, error }
 //     keptReader(argv) -> request => the same answer, from one reader process kept for the run
-//     throughTheReader(run) -> run, with every call of tool:run-sql-in-my-database answered by the reader
+//     throughTheReader(run, home?) -> run, with every call of tool:run-sql-in-my-database answered by the reader
 //     refuseAProgramInTheInput(input) -> throws when the input names a program
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { userInfo } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const SQL_TOOL = 'tool:run-sql-in-my-database';
 const PROGRAM_INPUTS = ['sql_reader'];
 
-/** This computer's settings file of the run-sql tool (read-data/sql-here.json `settings_file`). */
-export function settingsPath() {
+/** The OS account's own home (its passwd entry), never $HOME: a run the engine wakes sets HOME to its own run folder, where this
+ *  computer's settings are not (Dec 4 2026). A caller's tests give a home of their own. */
+const accountHome = () => userInfo().homedir;
+
+/** This computer's settings file of the run-sql tool (read-data/sql-here.json `settings_file`), in `home`. */
+export function settingsPath(home = accountHome()) {
   const { settings_file: file } = JSON.parse(readFileSync(fileURLToPath(new URL('../read-data/sql-here.json', import.meta.url)), 'utf8'));
-  return file.replace(/^~(?=\/|$)/, homedir());
+  return file.replace(/^~(?=\/|$)/, home);
 }
 
 /** The local reader's argv from this computer's run-sql settings, or null when this computer keeps no settings file. */
-export function sqlReader() {
-  const path = settingsPath();
+export function sqlReader(home = accountHome()) {
+  const path = settingsPath(home);
   let kept;
   try { kept = JSON.parse(readFileSync(path, 'utf8')); } catch (error) {
     if (error.code === 'ENOENT') return null;
@@ -49,7 +53,7 @@ export function sqlReader() {
     throw new Error(`this computer's run-sql settings (${path}) name no local_reader: a JSON list, the program and its leading `
       + 'words (keep it with sql_here.py --keep-settings)');
   }
-  return [reader[0].replace(/^~(?=\/|$)/, homedir()), ...reader.slice(1)];
+  return [reader[0].replace(/^~(?=\/|$)/, home), ...reader.slice(1)];
 }
 
 /** A tool's input never names a program: refused by name. */
@@ -130,8 +134,8 @@ export function keptReader([program, ...rest]) {
 }
 
 /** `run(args, { tool, input })` with every call of the SQL tool answered by this computer's reader; unchanged without one. */
-export function throughTheReader(run) {
-  const reader = sqlReader();
+export function throughTheReader(run, home = accountHome()) {
+  const reader = sqlReader(home);
   if (!reader) return run;
   const ask = keptReader(reader);
   return async (args, call) => (call?.tool === SQL_TOOL ? ask(call.input) : run(args, call));

@@ -171,7 +171,7 @@ impl fmt::Display for Error {
         match self {
             Self::Conflict(_) => f.write_str("record version or request identity conflicts"),
             Self::Invalid(message, _) => f.write_str(message),
-            Self::Unavailable(_) => f.write_str("record supply unavailable"),
+            Self::Unavailable(cause) => write!(f, "record supply unavailable: {} ({}:{})", cause.condition(), cause.file(), cause.line()),
             Self::OutcomeUnknown(_) => f.write_str("record outcome unknown; retain original request key"),
         }
     }
@@ -542,8 +542,8 @@ enum Links {
 ///
 /// So a call takes the connection used last that is free, and opens one more only when every one is busy: as many as the calls
 /// that come together, never a number set ahead. A connection given back waits for the next call; one unused for
-/// src/store/links.json `idle_seconds` is closed, all but the one used last, which stays so the next call does not wait for a
-/// connection to open (TCP, TLS and the login: about 1 s from this Mac).
+/// src/store/links.json `idle_seconds` is closed, every one (Dec 3 2026: a connection kept for good by each process of a login, with
+/// the burst ones, took 21 of its 24), so the next call after a quiet time opens one (TCP, TLS and the login: about 1 s from this Mac).
 ///
 /// At most `most` are open at once (src/store/links.json `most_connections`): a call that finds them all held waits for one given
 /// back, and a database with no room for this login's next connection (SQLSTATE 53300: the role's CONNECTION LIMIT, or the
@@ -559,9 +559,8 @@ struct Pool {
     returned: Condvar,
     /// How long a free connection stays open unused, all but the last one given back.
     idle: Duration,
-    /// The most connections open at once: links.json `most_connections`, lowered at the store's first open to the login's own
-    /// limit less `connections_left_for_others` (`room_from_the_login`).
-    most: AtomicUsize,
+    /// The most connections open at once: links.json `most_connections`.
+    most: usize,
     /// The longest a call waits for a connection.
     wait: Duration,
     /// How many connections the store opened in its life (its tests count them).
@@ -598,7 +597,7 @@ impl Pool {
             held: Mutex::default(),
             returned: Condvar::new(),
             idle,
-            most: AtomicUsize::new(settings.most_connections.max(1)),
+            most: settings.most_connections.max(1),
             wait: Duration::from_secs(settings.connect_wait_seconds),
             opened: AtomicUsize::new(0),
         }
@@ -614,7 +613,7 @@ impl Pool {
                 return Ok(free.link);
             }
             let mut ask_again = until;
-            if held.open < self.most.load(AtomicOrdering::Relaxed) {
+            if held.open < self.most {
                 held.open += 1;
                 drop(held);
                 match Link::postgres_or_full(&self.connection) {
@@ -643,21 +642,6 @@ impl Pool {
         }
     }
 
-    /// Hold the calls' connections inside the login's own limit (the role's CONNECTION LIMIT, which Elestio's row sets per login:
-    /// 24 for each Mac login since Dec 2 2026), leaving `connections_left_for_others` of it for the login's other programs (the
-    /// shared reader, send-files runs, a run still draining after a restart), each with its listener. The number is the
-    /// database's, read once at the first open; a login with no limit (-1) keeps links.json `most_connections`.
-    fn room_from_the_login(&self, link: &mut Link) -> Result<(), Error> {
-        let rows = link.query("SELECT rolconnlimit::bigint FROM pg_roles WHERE rolname = current_user", &[])?;
-        if let Some(Cell::Int(Some(limit))) = rows.first().and_then(|row| row.first()) {
-            if *limit >= 0 {
-                let room = usize::try_from(*limit).unwrap_or(0).saturating_sub(link::settings().connections_left_for_others).max(1);
-                self.most.fetch_min(room, AtomicOrdering::Relaxed);
-            }
-        }
-        Ok(())
-    }
-
     /// The listening connection (`hearing`), one more beside the calls' connections and not counted in `most`.
     fn open_listener(&self) -> Result<Link, Error> {
         let link = Link::postgres(&self.connection)?;
@@ -681,14 +665,12 @@ impl Pool {
         self.returned.notify_one();
     }
 
-    /// Close every free connection unused for `idle`, all but the one given back last. The closing happens after the list is let
-    /// go, so no call waits on it.
+    /// Close every free connection unused for `idle`. The closing happens after the list is let go, so no call waits on it.
     fn close_idle(&self) {
         let closing: Vec<Free> = match self.held.lock() {
             Ok(mut held) => {
                 let now = Instant::now();
-                let keep_last = held.free.len().saturating_sub(1);
-                let stale = held.free[..keep_last].iter().take_while(|free| now.duration_since(free.since) >= self.idle).count();
+                let stale = held.free.iter().take_while(|free| now.duration_since(free.since) >= self.idle).count();
                 held.open -= stale;
                 held.free.drain(..stale).collect()
             }
@@ -838,8 +820,7 @@ impl SqlStore {
 
     fn postgres_idle(connection: &str, idle: Duration) -> Result<Self, Error> {
         let pool = Arc::new(Pool::new(connection, idle));
-        let mut first = pool.take()?;
-        pool.room_from_the_login(&mut first)?;
+        let first = pool.take()?;
         let place = first.place().to_owned();
         pool.give_back(first);
         Pool::keep_closing_idle(&pool)?;
@@ -1760,11 +1741,12 @@ mod tests {
         }
     }
 
-    /// Many calls one after another reuse one connection; calls that come together open one each, never a number set ahead; once
-    /// they are done the unused ones close, all but the one used last, and the next calls reuse it (Dec 1 2026: every store held a
-    /// fixed 6, a send-files run 24, from start to end, and this Mac's programs held 47 idle sessions of the database's 100).
+    /// Many calls one after another reuse one connection; calls that come together open one each, up to `most_connections`, and
+    /// the rest wait their turn; once they are done every unused connection closes, the last too (Dec 1 2026: every store held a
+    /// fixed 6, a send-files run 24, from start to end, and this Mac's programs held 47 idle sessions of the database's 100; Dec 3
+    /// 2026: each process kept its last connection for good, and one login held 21 of its 24).
     #[test]
-    fn a_postgres_store_opens_a_connection_a_call_at_once_and_closes_the_unused() {
+    fn a_postgres_store_opens_a_connection_a_call_at_once_up_to_its_cap_and_closes_every_unused_one() {
         let mut database = postgresql_embedded::blocking::PostgreSQL::new(postgresql_embedded::Settings { timeout: None, ..Default::default() });
         database.setup().unwrap();
         database.start().unwrap();
@@ -1774,6 +1756,8 @@ mod tests {
         let store = SqlStore::postgres_idle(&connection, idle).unwrap().hearing().unwrap();
         let Links::Opened(pool) = store.links.as_ref() else { panic!("a Postgres store opens its connections itself") };
         let opened = || pool.opened.load(AtomicOrdering::Relaxed);
+        let cap = link::settings().most_connections;
+        assert_eq!(cap, 3, "links.json holds a store to 3 connections");
         // The listener opens its connection on its own thread, after the store is ready.
         let until = Instant::now() + Duration::from_secs(10);
         while opened() < 2 && Instant::now() < until {
@@ -1788,20 +1772,21 @@ mod tests {
         assert_eq!(opened(), 2, "400 calls one after another open no connection");
         assert_eq!(sessions(&connection), 2);
 
-        let calls = 8;
-        let held: Vec<Taken<'_>> = (0..calls).map(|_| store.link().unwrap()).collect();
-        assert_eq!(opened(), 1 + calls, "calls that come together open one each beside the one that was free");
-        assert_eq!(sessions(&connection), 1 + calls as i64);
+        let held: Vec<Taken<'_>> = (0..cap).map(|_| store.link().unwrap()).collect();
+        assert_eq!(opened(), 1 + cap, "calls that come together open one each beside the one that was free");
+        assert_eq!(sessions(&connection), 1 + cap as i64);
         drop(held);
         std::thread::sleep(idle * 3);
-        assert_eq!(sessions_become(&connection, 2), 2, "the unused ones close, all but the one used last, and the listener stays");
-        assert_eq!(pool.held.lock().unwrap().free.len(), 1);
+        assert_eq!(sessions_become(&connection, 1), 1, "every unused connection closes, the last too, and only the listener stays");
+        let now = pool.held.lock().unwrap();
+        assert_eq!((now.free.len(), now.open), (0, 0));
+        drop(now);
 
         let before = opened();
         for at in 0..50 {
             store.get("@namespace/names/a/", &format!("x{at}")).unwrap();
         }
-        assert_eq!(opened(), before, "the one kept answers the next calls");
+        assert_eq!(opened(), before + 1, "the next calls open one connection and reuse it");
 
         let mut open = store.link().unwrap();
         open.begin().unwrap();
@@ -1809,6 +1794,55 @@ mod tests {
         assert_eq!(sessions_become(&connection, 1), 1, "a connection given back inside a transaction is closed, never handed on");
         drop(store);
         let _ = database.stop();
+    }
+
+    /// 30 reads at once, each holding its connection a moment, never hold more than the cap: the database counts at most the cap
+    /// of sessions of this program (and the listener's), every read is answered, and none is refused while it waits its turn
+    /// (Dec 3 2026: share links answered 503 while a login held 21 of its 24 connections).
+    #[test]
+    fn thirty_reads_at_once_stay_inside_the_connection_cap() {
+        let mut database = postgresql_embedded::blocking::PostgreSQL::new(postgresql_embedded::Settings { timeout: None, ..Default::default() });
+        database.setup().unwrap();
+        database.start().unwrap();
+        let settings = database.settings();
+        let connection = format!("postgresql://{}:{}@127.0.0.1:{}/postgres?sslmode=disable", settings.username, settings.password, settings.port);
+        let store = SqlStore::postgres(&connection).unwrap().hearing().unwrap();
+        let cap = link::settings().most_connections as i64;
+        put(&store, "@namespace/names/a/", "x", 0, "k", json!({"name": "/a/x"})).unwrap();
+        let until = Instant::now() + Duration::from_secs(10);
+        let mut peak = 0;
+        let answered = AtomicUsize::new(0);
+        std::thread::scope(|scope| {
+            for _ in 0..30 {
+                scope.spawn(|| {
+                    let mut link = store.link().unwrap();
+                    link.query("SELECT CAST(1 AS BIGINT) FROM pg_sleep(0.2)", &[]).unwrap();
+                    drop(link);
+                    assert!(store.get("@namespace/names/a/", "x").unwrap().record.is_some());
+                    answered.fetch_add(1, AtomicOrdering::Relaxed);
+                });
+            }
+            while answered.load(AtomicOrdering::Relaxed) < 30 && Instant::now() < until {
+                peak = peak.max(sessions(&connection));
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        });
+        assert_eq!(answered.load(AtomicOrdering::Relaxed), 30, "every read is answered");
+        assert!(peak >= cap, "the burst did use the cap (saw {peak})");
+        assert!(peak <= cap + 1, "the database never counted more than the cap and the listener (saw {peak})");
+        drop(store);
+        let _ = database.stop();
+    }
+
+    /// A refusal because the store could not be reached says why in its own words, so a caller (a send-files read back) names the
+    /// fault, not only "record supply unavailable" (Dec 3 2026: the same words for a full pool, a refused connection and a statement
+    /// past its bound).
+    #[test]
+    fn an_unavailable_refusal_names_its_reason() {
+        let why = "postgres every one of this store's 3 connections stayed held 20 s";
+        let error = Error::Unavailable(crate::refusal_cause::Cause::__caller_detail(module_path!(), why.to_owned()));
+        let shown = error.to_string();
+        assert!(shown.starts_with(&format!("record supply unavailable: {why} (")) && shown.contains("store/mod.rs:"), "{shown}");
     }
 
     #[test]

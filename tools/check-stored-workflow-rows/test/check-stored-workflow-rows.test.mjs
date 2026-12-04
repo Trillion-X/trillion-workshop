@@ -14,13 +14,26 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { checkStoredRows } from '../do-work/check-stored-workflow-rows.mjs';
+import { checkStoredRows as checkWithHome, operationCommand } from '../do-work/check-stored-workflow-rows.mjs';
 import { definitionsOf, listPlaces, operation } from '../do-work/read-stored-rows.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-// This computer's command that runs op, as the computer's setting names it (never an input).
-const OP = [process.execPath, join(here, 'fake-op.mjs')];
-process.env.ENGINE_OPERATION_COMMAND = JSON.stringify(OP);
+// This computer's command that runs one engine operation, as its run-sql settings name it (engine_operation_command; never an
+// input, never an environment variable), in a home of the test's own.
+const OP = [process.execPath, join(here, 'fake-op.mjs'), 'run-an-engine-operation'];
+const HOME = mkdtempSync(join(tmpdir(), 'stored-rows-home-'));
+mkdirSync(join(HOME, '.config', 'run-sql-in-my-database'), { recursive: true });
+writeFileSync(join(HOME, '.config', 'run-sql-in-my-database', 'settings.json'), JSON.stringify({ engine_operation_command: OP }));
+const checkStoredRows = input => checkWithHome(input, HOME);
+
+test('the op command is the run-sql settings\' engine_operation_command; no setting is refused by name, and the old variable names nothing', () => {
+  assert.deepEqual(operationCommand(HOME), OP);
+  const none = mkdtempSync(join(tmpdir(), 'stored-rows-none-'));
+  process.env.ENGINE_OPERATION_COMMAND = JSON.stringify(OP);
+  try {
+    assert.throws(() => operationCommand(none), /name no engine_operation_command/);
+  } finally { delete process.env.ENGINE_OPERATION_COMMAND; }
+});
 const repo = execFileSync('git', ['-C', here, 'rev-parse', '--show-toplevel']).toString().trim();
 const NOW = '0c993e81f396675212097f6a733242d9517e8808';
 const BEFORE_LOCALS = 'd6fab9c1caf6eb74246b48f31792c5b9affb6b4e';

@@ -65,6 +65,12 @@
 // (the engine would stop that switch standing until someone switches it on again with the new input, which this program cannot
 // know). The cards are read from the repository's objects (--repo, or --cards-repo for a server move). After the move the list
 // is read again, and the summary's `switches_fell` names every switch that stood before and stands no longer.
+//
+// One mover per computer: a run that finds another run of this program for the same --pin on this computer is refused before
+// it reads or lays out anything, with exit 4 and `{ refused, a_mover_is_running: { pid, target } }` on stdout, whoever started
+// either run (a workflow, a person, a shell). The list of running processes is the lock: it cannot be left behind by a run that
+// died, and two runs that start in the same instant each see the other and both stop, so two never move one place together
+// (Dec 4 2026, 12:24 AM CST: a hand run and the place workflow's run moved the Mac's place at the same time).
 // Prints one JSON summary: { commit, place, kept: <the engine's answer without approvals_kept>, modules?: {identity, home,
 // made}, placed?: {folder, was}, removed: [folders] }.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -261,8 +267,12 @@ function layOut(repo, folder, commit, move, modules, pagesFrom) {
     }
     git(repo, ['worktree', 'add', '-q', '--detach', folder, commit], { move });
   }
+  // Read-only from the moment it exists: a Python run from a tree that may write writes __pycache__ into it, and the tree
+  // is then no commit's whole tree (Dec 3 2026: 8 __pycache__ folders in tree 78a813fed, one in the place, each failing a move).
+  writable(folder, false);
   whole(folder, commit);
   const install = installed(folder, modules);
+  // Writable only while this program links the packages and prepares the tool-owned pages, then read-only again.
   writable(folder, true);
   try {
     linkModules(folder, install.home);
@@ -436,6 +446,20 @@ function checkoutOf(repo, folder) {
   }
 }
 
+/** Take a laid-out checkout of `repo` down: the generated pages its receipt names, its package links, then git's removal. A
+ * removal that fails leaves the folder read-only again, never writable and half taken apart, and throws. */
+function takeDown(repo, folder, move) {
+  writable(folder, true);
+  try {
+    for (const path of pageFolders(folder)) rmSync(join(folder, path), { recursive: true, force: true });
+    for (const link of moduleLinks(folder)) if (lstatSync(join(folder, link), { throwIfNoEntry: false })?.isSymbolicLink()) unlinkSync(join(folder, link));
+    git(repo, ['worktree', 'remove', folder], { move });
+  } catch (error) {
+    if (existsSync(folder)) writable(folder, false);
+    throw error;
+  }
+}
+
 /** The linked checkouts of `repo` inside `parent`, by their folder. */
 function linkedCheckouts(repo, parent) {
   const real = realpathSync(parent);
@@ -466,8 +490,26 @@ function switchesAfter(options, standing) {
   return standing.filter(wake => !still.has(`${wake.tool} ${wake.id}`)).map(({ tool, id }) => ({ tool, wake: id }));
 }
 
+/**
+ * Other runs of this program for PIN on this computer, from command lines (`ps -axww -o pid=,args=`): a process whose program is
+ * node and whose first argument is a move-a-workshop-place.mjs, with `--pin PIN`. A shell or a caller whose own command line
+ * only names the program is not a mover. Answers [{ pid, target }], or throws when the process list cannot be read.
+ */
+export function moversRunning(pin, listed = spawnSync('ps', ['-axww', '-o', 'pid=,args='], { encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 })) {
+  if (listed.error || listed.status !== 0) throw refused(`ps gave no list of running programs, so another mover of this place cannot be ruled out: ${listed.error?.message ?? listed.status}`);
+  return String(listed.stdout).split('\n').map(line => line.trim().split(/\s+/)).filter(([pid, program, file, ...rest]) =>
+    Number(pid) !== process.pid && /^node(\.exe)?$/.test(program?.split('/').pop() ?? '') && file?.split('/').pop() === 'move-a-workshop-place.mjs' &&
+    rest.some((word, index) => word === '--pin' && rest[index + 1] === pin))
+    .map(([pid, , , ...rest]) => ({ pid: Number(pid), target: rest[rest.indexOf('--commit') + 1] ?? null }));
+}
+
 export function move(options) {
   const { commit, repo, trees, place, modules, checkImport, checkRun, checkSays, wf, at, moveVariable: move } = options;
+  const [running] = moversRunning(options.pin);
+  if (running) {
+    throw Object.assign(refused(`a mover for ${options.pin} is running (pid ${running.pid}, moving to ${running.target}); this run moves nothing`),
+      { exit: 4, a_mover_is_running: running });
+  }
   if (at !== undefined) {
     const standing = switchesBefore(options);
     const kept = { at };
@@ -488,10 +530,23 @@ export function move(options) {
   importCheck(tree, checkImport);
   // 2. Prepare and check the public path's tree before switching the engine to the new tree.
   const next = `${placed}.next-${commit}`;
-  layOut(repo, next, commit, move, installs, tree);
-  checks(next);
-  const standing = switchesBefore(options);
-  const kept = keep(options, { home: `${trees}/${commit}` });
+  // Whatever refuses the move before the swap takes the public-path folder down with it.
+  let standing, kept;
+  try {
+    layOut(repo, next, commit, move, installs, tree);
+    checks(next);
+    standing = switchesBefore(options);
+    kept = keep(options, { home: `${trees}/${commit}` });
+  } catch (error) {
+    if (checkoutOf(repo, next)) {
+      try {
+        takeDown(repo, next, move);
+      } catch (left) {
+        error.message = `${error.message} (${next} stayed: ${left.message.split('\n')[0]})`;
+      }
+    }
+    throw error;
+  }
   // 3. One step of the file system trades the names; the folder that was the place keeps a name of its own.
   let was = null;
   if (facts) {
@@ -532,11 +587,12 @@ export function move(options) {
       (summary.kept_not_whole ??= []).push({ folder: old, why: error.message.split('\n')[0] });
       return;
     }
-    writable(old, true);
-    // The receipt names the generated folders this checkout owns.
-    for (const path of pageFolders(old)) rmSync(join(old, path), { recursive: true, force: true });
-    for (const link of moduleLinks(old)) if (lstatSync(join(old, link), { throwIfNoEntry: false })?.isSymbolicLink()) unlinkSync(join(old, link));
-    git(repo, ['worktree', 'remove', old], { move });
+    try {
+      takeDown(repo, old, move);
+    } catch (error) {
+      (summary.kept_not_whole ??= []).push({ folder: old, why: `its removal failed: ${error.message.split('\n')[0]}` });
+      return;
+    }
     summary.removed.push(old);
   };
   if (kept.before) {
@@ -548,8 +604,9 @@ export function move(options) {
       for (const old of linkedCheckouts(repo, parent)) if (!stay.has(old)) removeCheckout(old);
     }
   }
-  const prefix = `${placed.split(sep).pop()}.was-`;
-  const olds = linkedCheckouts(repo, dirname(placed)).filter(folder => folder.split(sep).pop().startsWith(prefix) && folder !== real(was ?? ''));
+  const prefixes = ['was', 'next'].map(kind => `${placed.split(sep).pop()}.${kind}-`);
+  const olds = linkedCheckouts(repo, dirname(placed))
+    .filter(folder => prefixes.some(prefix => folder.split(sep).pop().startsWith(prefix)) && folder !== real(was ?? ''));
   for (const old of olds) removeCheckout(old);
   const linked = new Set(git(repo, ['worktree', 'list', '--porcelain']).split('\n').filter(line => line.startsWith('worktree '))
     .map(line => line.slice('worktree '.length)).filter(folder => existsSync(folder))
@@ -569,6 +626,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   } catch (error) {
     process.stderr.write(`move-a-workshop-place: ${error.refused ? error.message : `${error.message.split('\n')[0]} ${error.stderr || ''}`}\n`);
     if (error.switches_would_fall) process.stdout.write(`${JSON.stringify({ refused: error.message, switches_would_fall: error.switches_would_fall })}\n`);
+    if (error.a_mover_is_running) process.stdout.write(`${JSON.stringify({ refused: error.message, a_mover_is_running: error.a_mover_is_running })}\n`);
     process.exit(error.exit ?? 1);
   }
 }

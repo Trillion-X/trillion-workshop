@@ -9,12 +9,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { crossTheLibrary, crossingRow, READING, readRows, sourceRows, writeRows } from '../do-work/cross-the-library.mjs';
+import { crossTheLibrary as crossWithDeps, crossingRow, READING, readRows, sourceRows, writeRows } from '../do-work/cross-the-library.mjs';
 import { stampOf } from '../do-work/describe-the-library.mjs';
 
-// This computer's own run-sql settings never reach these tests: HOME is a folder of the test's own, with no settings file
-// (the engine road), unless a test names its own local_reader.
-process.env.HOME = mkdtempSync(path.join(os.tmpdir(), 'no-run-sql-settings-'));
+// This computer's own run-sql settings never reach these tests: each call is given a home of the test's own (deps.home), with
+// no settings file (the engine road), unless a test names its own local_reader. HOME is never read for them.
+const noSettings = mkdtempSync(path.join(os.tmpdir(), 'no-run-sql-settings-'));
+const crossTheLibrary = (input, deps = {}) => crossWithDeps(input, { home: noSettings, ...deps });
 
 const folder = mkdtempSync(path.join(os.tmpdir(), 'cross-the-library-'));
 test.after(() => rmSync(folder, { recursive: true, force: true }));
@@ -177,12 +178,11 @@ test('a source is read page by page, only the fields it needs, every row once', 
   assert.ok(asked.every(sql => !sql.includes('to_jsonb(t) AS row')), 'no page reads whole rows');
 });
 
-// This computer's run-sql settings, made in a HOME of the test's own (the one place a computer names its local SQL reader).
+// This computer's run-sql settings, made in a home of the test's own (the one place a computer names its local SQL reader).
 function readerSettings(reader) {
   const home = mkdtempSync(path.join(os.tmpdir(), 'reader-home-'));
   mkdirSync(path.join(home, '.config', 'run-sql-in-my-database'), { recursive: true });
   if (reader !== undefined) writeFileSync(path.join(home, '.config', 'run-sql-in-my-database', 'settings.json'), JSON.stringify(reader));
-  process.env.HOME = home;
   return home;
 }
 
@@ -195,11 +195,10 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
   if (given.statements) { process.stdout.write(JSON.stringify({ result: { rows: [], saw: given } }) + '\\n'); continue; }
   process.stdout.write(JSON.stringify({ result: { rows: Array.from({ length: 3000 }, (_, at) => ({ id: at, pad: 'p'.repeat(1000), sql: given.sql, database: given.database })) } }) + '\\n');
 }`);
-  const home = process.env.HOME;
-  try {
-    readerSettings({ local_reader: [process.execPath, reader] });
+  {
+    const home = readerSettings({ local_reader: [process.execPath, reader] });
     const viaCommand = [];
-    const run = throughTheReader(async (args, input) => { viaCommand.push([args, input]); return { result: { text: 'model' } }; });
+    const run = throughTheReader(async (args, input) => { viaCommand.push([args, input]); return { result: { text: 'model' } }; }, home);
     const rows = await readRows({ database: 'owner_db', sql: 'SELECT 1' }, run);
     assert.equal(rows.length, 3000, 'a 3 MB reply is not refused');
     assert.equal(rows[0].database, 'owner_db');
@@ -209,11 +208,9 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
     assert.equal(wrote.saw.statements.length, 1);
     assert.deepEqual(await run(['run-a-tool', 'tool:ask-a-model', '-'], { messages: [] }), { result: { text: 'model' } });
     assert.equal(viaCommand.length, 1, 'only the model call went through the command');
-    readerSettings({ held_value_reader: ['x'] });
-    assert.throws(() => throughTheReader(run), /name no local_reader/);
-    readerSettings(undefined);
-    assert.equal(throughTheReader(run), run, 'with no settings file the command road is unchanged');
-  } finally { process.env.HOME = home; }
+    assert.throws(() => throughTheReader(run, readerSettings({ held_value_reader: ['x'] })), /name no local_reader/);
+    assert.equal(throughTheReader(run, readerSettings(undefined)), run, 'with no settings file the command road is unchanged');
+  }
 });
 
 test('an input that names a program is refused before anything runs', async () => {
@@ -232,10 +229,7 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
   if (given.sql === 'REFUSE') { process.stdout.write(JSON.stringify({ error: 'refused' }) + '\\n'); continue; }
   process.stdout.write(JSON.stringify({ result: { rows: [{ pid: process.pid, sql: given.sql, pad: 'p'.repeat(given.pad ?? 0) }] } }) + '\\n');
 }`);
-  const home = process.env.HOME;
-  readerSettings({ local_reader: [process.execPath, reader] });
-  const run = throughTheReader(async () => { throw new Error('no command call is expected'); });
-  process.env.HOME = home;
+  const run = throughTheReader(async () => { throw new Error('no command call is expected'); }, readerSettings({ local_reader: [process.execPath, reader] }));
   const ask = sql => run([], { tool: 'tool:run-sql-in-my-database', input: { database: 'owner_db', sql } });
   const answers = await Promise.all(['a', 'b', 'c'].map(ask));
   assert.deepEqual(answers.map(answer => answer.result.rows[0].sql), ['a', 'b', 'c'], 'each answer is its own call\'s, in order');

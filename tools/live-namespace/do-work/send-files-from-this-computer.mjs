@@ -14,14 +14,16 @@
  *   - The program's stdout (one answer line per file) and stderr (totals) pass through unchanged.
  *
  * Usage
- *   node send-files-from-this-computer.mjs --reader <program> --program <live-namespace> --state <folder>
+ *   node send-files-from-this-computer.mjs --program <live-namespace> --state <folder>
  *        --list <file.jsonl> [--settings <file>] [--in-flight N] [--batch N] [--priority interactive|bulk]
  *   --list - keeps the program running and passes this process's stdin to it: one list line in, one answer line out.
- *   <program> is this computer's vault reader: `<program> read NAME` writes NAME's value on stdout.
+ *   The vault reader is this computer's one setting, held_value_reader in the run-sql tool's settings file (vault-reader.mjs):
+ *   `<reader> read NAME` writes NAME's value on stdout. No reader is ever an argument.
  */
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { readOne, settingsFile, vaultReader } from './vault-reader.mjs';
 
 function argsOf(argv) {
   const flags = {};
@@ -42,14 +44,13 @@ export function descriptorsOf(settings) {
 }
 
 const flags = argsOf(process.argv.slice(2));
-for (const needed of ['reader', 'program', 'state', 'list']) if (!flags[needed]) throw new Error('Give --' + needed);
+if (flags.reader !== undefined) throw new Error('--reader is not taken: this computer names its vault reader in ' + settingsFile() + ' (held_value_reader)');
+for (const needed of ['program', 'state', 'list']) if (!flags[needed]) throw new Error('Give --' + needed);
+const words = vaultReader();
+if (!words) throw new Error('this computer keeps no run-sql settings file ' + settingsFile() + ', so it names no vault reader and nothing can be sent');
 const settingsFile = flags.settings ?? fileURLToPath(new URL('../on-a-computer/send-files-settings.json', import.meta.url));
 const fields = descriptorsOf(JSON.parse(await readFile(settingsFile, 'utf8')));
-const readers = fields.map(({ name }) => {
-  const reader = spawn(flags.reader, ['read', name], { stdio: ['ignore', 'pipe', 'ignore'] });
-  reader.on('exit', code => { if (code) process.stderr.write(`the vault reader gave no value for ${name} (exit ${code})\n`); });
-  return reader;
-});
+const readers = fields.map(({ name }) => readOne(words, name, spawn));
 const args = ['send-files', '--state', flags.state, '--settings', settingsFile, '--list', flags.list];
 if (flags['in-flight']) args.push('--in-flight', flags['in-flight']);
 if (flags.batch) args.push('--batch', flags.batch);

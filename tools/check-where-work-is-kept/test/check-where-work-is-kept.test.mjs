@@ -122,6 +122,90 @@ test('a Bash command is read for every way it writes: redirects, tee, cp, mv, mk
   assert.deepEqual(paths('echo "a > b"'), []);
 });
 
+test('every command that writes by argument is read from the one table: the exact paths each writes', () => {
+  const paths = (command) => writtenPaths(bash(command), { cwd: '/w', home: '/h' }).map((one) => one.path);
+  const cases = [
+    ['find . | cpio -pdmu /h/copy', ['/h/copy']],
+    ['cpio -idv < a.cpio', ['/w']],
+    ['cpio -i -D /h/out < a.cpio', ['/h/out']],
+    ['cpio --extract --directory=/h/out < a.cpio', ['/h/out']],
+    ['find . | cpio -o -O /h/a.cpio', ['/h/a.cpio']],
+    ['find . | cpio -o > /h/b.cpio', ['/h/b.cpio']],
+    ['tar xzf a.tgz', ['/w']],
+    ['tar -xzf a.tgz -C /h/x', ['/h/x']],
+    ['tar --extract --file=a.tar --directory /h/y', ['/h/y']],
+    ['tar -czf /h/a.tgz src', ['/h/a.tgz']],
+    ['tar cf /h/b.tar src', ['/h/b.tar']],
+    ['tar -cf - src', []],
+    ['tar -tf a.tar', []],
+    ['rsync -a --exclude=.git src/ /h/dest', ['/h/dest']],
+    ['rsync -av -e ssh src/ host:/srv/dest', []],
+    ['rsync -a host:/srv/x /h/pulled --log-file=/h/rsync.log', ['/h/pulled', '/h/rsync.log']],
+    ['scp host:/a.txt /h/a.txt', ['/h/a.txt']],
+    ['install -m 644 a /h/bin/a', ['/h/bin/a']],
+    ['install -d /h/d1 /h/d2', ['/h/d1', '/h/d2']],
+    ['install -t /h/bin a b', ['/h/bin']],
+    ['cp -t /h/t a b', ['/h/t']],
+    ['ln -s /a/b /h/link', ['/h/link']],
+    ['dd if=/dev/zero of=/h/z bs=1', ['/h/z']],
+    ['ditto src /h/ditto-copy', ['/h/ditto-copy']],
+    ['unzip a.zip -d /h/unz', ['/h/unz']],
+    ['unzip a.zip', ['/w']],
+    ['unzip -l a.zip', []],
+    ['truncate -s 0 /h/t.log', ['/h/t.log']],
+    ['git clone https://example.test/o/repo.git', ['/w/repo']],
+    ['git clone --depth 1 -b main https://example.test/o/repo.git /h/clone', ['/h/clone']],
+    ['git -C /h/base clone /w/src inner', ['/h/base/inner']],
+    ['git worktree add -b x /h/wt main', ['/h/wt']],
+    ['git init /h/new', ['/h/new']],
+    ['git archive -o /h/a.tar HEAD', ['/h/a.tar']],
+    ['git status', []],
+    ['wget -O - https://example.test/x', []],
+    ['wget -P /h/dl https://example.test/f.tgz', ['/h/dl/f.tgz']],
+    ['curl -sSL --output-dir /h/o -O https://example.test/f.zip', ['/h/o/f.zip']],
+    ['curl -c /h/jar -o out.json https://example.test/', ['/w/out.json', '/h/jar']],
+    ['mktemp -d /h/tmp.XXXX', ['/h/tmp.XXXX']],
+    ['mktemp -p /h/t', ['/h/t/tmp.XXXXXXXXXX']],
+    ['sudo -u x timeout 10 cp a /h/c', ['/h/c']],
+    ['env A=1 B=2 rsync -a src/ /h/e', ['/h/e']],
+    ['env -i PATH=/bin cp a /h/f', ['/h/f']],
+    ['nice -n 5 tee /h/g', ['/h/g']],
+    ['toString /h/x', []],
+    ["wf answer R step '{\"answer\":\"`find . | cpio -pdmu ~/elsewhere` was refused\"}'", []],
+    ['echo "it\'s $(cpio -pdmu /h/sub)"', ['/h/sub']],
+    ['x=`tar -xf a.tar -C /h/bt`', ['/h/bt']],
+  ];
+  for (const [command, expected] of cases) assert.deepEqual(paths(command), expected, command);
+});
+
+test('each command that writes by argument is refused outside every place and passes into a declared scratch', async (t) => {
+  const { home, root } = world(t);
+  const scratch = join(root, '.git', 'scratch');
+  const commands = [
+    (to) => `find . | cpio -pdmu ${to}`,
+    (to) => `cpio -i -D ${to} < a.cpio`,
+    (to) => `tar -xzf a.tgz -C ${to}`,
+    (to) => `tar -czf ${to}/a.tgz src`,
+    (to) => `rsync -a src/ ${to}`,
+    (to) => `install -d ${to}`,
+    (to) => `dd if=/dev/zero of=${to}/z bs=1`,
+    (to) => `ditto src ${to}`,
+    (to) => `unzip a.zip -d ${to}`,
+    (to) => `git clone https://example.test/o/repo.git ${to}`,
+    (to) => `git worktree add ${to} main`,
+    (to) => `scp host:/a.txt ${to}`,
+    (to) => `truncate -s 0 ${to}/t.log`,
+  ];
+  for (const command of commands) {
+    const refused = await judgeCall({ call: bash(command(join(home, 'kept-here'))), root, rules: RULES, home });
+    assert.equal(refused.valid, false, command(join(home, 'kept-here')));
+    assert.match(refused.refused[0].why, /home folder/);
+    const passed = await judgeCall({ call: bash(command(join(scratch, 'run'))), root, rules: RULES, home });
+    assert.equal(passed.valid, true, command(join(scratch, 'run')));
+    assert.deepEqual(passed.warnings, [], command(join(scratch, 'run')));
+  }
+});
+
 test('an unplaced path goes to the classifier: its answer decides, and a failure passes with a warning', async (t) => {
   const { home, root } = world(t);
   const classifier = { rubric: { id: 'made-up' }, timeout_seconds: 5, pass_answers: ['source'], lists_by_answer: { note: 'list:notes' } };

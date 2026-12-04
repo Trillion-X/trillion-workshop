@@ -27,8 +27,8 @@
 //   input: { cli, computer, state,          (this computer's run-sql settings' local_reader, when named, reads and writes the SQL here)
 //            jobs: [{ identity, name, owner_db, owner? }], keep: { <owner_db>: KEEP }, videos_at_once?,
 //            read_budget_bytes?, hard_read_budget?, caller? (each lane reads as <caller>-<n>), largest_sound_bytes? (the stream's per-lane hard cap is the
-//            budget plus this), keep_sound?: { made_by, run?, sample_rate?, smaller_than? } (the send road's program and vault
-//            reader come from FILES_PROGRAM and FILES_VAULT_READER), python?, model? }
+//            budget plus this), keep_sound?: { made_by, run?, sample_rate?, smaller_than? } (the send road's program comes from
+//            FILES_PROGRAM, its vault reader from this computer's run-sql settings, held_value_reader), python?, model? }
 //   KEEP: { entry?: { table, id, label, media, extra }, segment: { table, id, text, start, end, ref?, media?, title?, source?, words?,
 //           unit: 's' | 'ms', fixed?: { column: value } }, replace_where?: { column: value } }
 import { execFile, spawn } from 'node:child_process';
@@ -150,7 +150,7 @@ export async function transcribeRecordings(input, deps = {}) {
     if (hardBudget) spent.bytes += span.bytes.length;
     return span;
   }, { call: (...args) => reader.call(...args), counted: (...args) => reader.counted?.(...args) });
-  const requestSql = sqlReader() && throughTheReader(null);
+  const requestSql = sqlReader(deps.home) && throughTheReader(null, deps.home);
   const doorSql = async input => {
     const child = run(cli, ['run-a-tool', SQL_TOOL, '-', ...(computer ? ['--pin', computer] : [])], { maxBuffer: 1 << 26 });
     child.child.stdin.on('error', () => {});
@@ -221,7 +221,7 @@ export async function transcribeRecordings(input, deps = {}) {
     writeFileSync(`${folder}/list.jsonl`, `${JSON.stringify({ path: link, identity, bytes })}\n`);
     const sender = fileURLToPath(new URL('../../live-namespace/do-work/send-files-from-this-computer.mjs', import.meta.url));
     try {
-      const { stdout } = await run(process.execPath, [sender, '--reader', process.env.FILES_VAULT_READER, '--program', process.env.FILES_PROGRAM,
+      const { stdout } = await run(process.execPath, [sender, '--program', process.env.FILES_PROGRAM,
         '--state', `${state}/send-files`, '--list', `${folder}/list.jsonl`, '--priority', 'bulk'], { maxBuffer: 1 << 24, timeout: 900000 });
       for (const line of stdout.split('\n').filter(l => l.startsWith('{'))) {
         const answer = JSON.parse(line);

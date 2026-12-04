@@ -113,7 +113,6 @@
             },
             "tool": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "The recorded copy to propose edits from." },
             "project_commit": { "type": "string", "pattern": "^[0-9a-f]{40}$", "description": "The exact project revision whose edits were selected." },
-            "projection_base": { "type": "string", "pattern": "^[0-9a-f]{40}$", "description": "For a published copy without a shopping receipt, the committed projection on the project main branch from which the approved draft took its tool files." },
             "source_repo": { "type": "string", "minLength": 1, "description": "The source repository allowed to receive selected edits." },
             "source_branch": { "type": "string", "minLength": 1, "description": "The source branch whose tip is used as the proposal parent." },
             "git_credential_name": {
@@ -587,6 +586,330 @@
             "kind": "needs-a-machine",
             "requires": "the system git, the tool's kept folder written, and the network to the project's git host and the sources' (or local bare repositories standing in for them)",
             "proved_on": "2026-11-28"
+          }
+        ]
+      }
+    },
+    {
+      "payload": {
+        "kind": "ai-tool-descriptor",
+        "status": "active",
+        "licence_class": "licence:maker-own",
+        "maker": "maker:offer-changes-between-a-copied-tool-and-its-source",
+        "id": "tool:keep-tool-copies-in-step",
+        "placements": [
+          "placement:your-computer"
+        ],
+        "needs": {
+          "expected_seconds": 120,
+          "network_egress": true
+        },
+        "label": "Keep my tool copies in step after a landing",
+        "job": "After one landing in any copy of a tool, offer the change to every other copy its record lines name, land each clean offer on that copy's main through its own landing command, and answer each conflict with its diff",
+        "description": "Give landed: the remote (host and path, as a landing result names it, e.g. github.com/OWNER/NAME) and the full commit that landed there; copies: each repository that keeps tool copies in step (repo, its address; checkout, the folder its landing owner lands in; branch, main when not given); land: the landing command, one word per item (it is called with --repo CHECKOUT --lane LANE --base PARENT --message-file FILE, --edit PATH=COMMAND for each changed file (the command prints the branch commit's blob of it), --remove PATH for each removed file, then each changed path, and must say `landed SHA`); lane names the landings (keep-tool-copies-in-step when not given). The sync rules are each copy's where-each-tool-comes-from.json lines. Downstream: each other copy whose lines take a folder the landing changed from the landed copy (or whose published copy's list of published tools changed) is planned and applied by tool:offer-changes-between-a-copied-tool-and-its-source, so each change waits on a sync/upstream branch. Upstream: each line of the landed copy whose folder the landing changed and whose copy holds edits of its own is proposed to its source, a sync/proposal branch there. Each branch made is then landed on its copy's main through land, each changed file as the branch commit's blob made from its parent, so the copy's own push gates (its tests and the engine's card check) review it and a file main changed meanwhile is refused, never overwritten. A conflict makes no branch and lands nothing: it is answered under conflicts with each file's diff. A refused landing is answered under refused with the landing command's words. A landing that only advanced a record changes no tool folder and offers nothing, so a round trip ends.",
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "landed",
+            "copies",
+            "land"
+          ],
+          "properties": {
+            "landed": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "remote",
+                "commit"
+              ],
+              "properties": {
+                "remote": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The landed repository, as its landing result names it (github.com/OWNER/NAME) or by its address."
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$",
+                  "description": "The commit that landed on its main."
+                }
+              }
+            },
+            "copies": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "repo",
+                  "checkout"
+                ],
+                "properties": {
+                  "repo": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "checkout": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "branch": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            "land": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "lane": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$"
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "landed_copy",
+            "offers",
+            "landed",
+            "conflicts",
+            "refused",
+            "unchanged"
+          ],
+          "properties": {
+            "landed_copy": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "offers": {
+              "type": "array"
+            },
+            "landed": {
+              "type": "array"
+            },
+            "conflicts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "repo",
+                  "tool",
+                  "path",
+                  "diff"
+                ]
+              }
+            },
+            "refused": {
+              "type": "array"
+            },
+            "unchanged": {
+              "type": "array"
+            }
+          }
+        },
+        "invoke": {
+          "kind": "computer",
+          "max_run_ms": 14400000,
+          "capabilities": [
+            "use-this-computer-as-you"
+          ],
+          "workdir": "/opt/offer-changes-between-a-copied-tool-and-its-source",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/offer-changes-between-a-copied-tool-and-its-source/do-work/follow.ts",
+            {
+              "fill": {
+                "from": "task",
+                "field": "kept_folder"
+              }
+            }
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "kept_folder": true,
+          "packages": {
+            "ssh2": {
+              "version": "1.17.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/ssh2/-/ssh2-1.17.0.tgz",
+                  "blake3": "2ba17c207796a550735db2f6ba97e4b5c22f1e5e0665dcd366111fc0ad2fe0a3",
+                  "checked_against": "https://registry.npmjs.org/ssh2/1.17.0"
+                }
+              }
+            },
+            "asn1": {
+              "version": "0.2.6",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/asn1/-/asn1-0.2.6.tgz",
+                  "blake3": "bf6658bd1308566ad90de5052aa23bab921327da18925d266787b58012409631",
+                  "checked_against": "https://registry.npmjs.org/asn1/0.2.6"
+                }
+              }
+            },
+            "safer-buffer": {
+              "version": "2.1.2",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/safer-buffer/-/safer-buffer-2.1.2.tgz",
+                  "blake3": "9a48faf0230607125a4ad9946abe870cfbf969cf472cdcecb5f05b32d40129d0",
+                  "checked_against": "https://registry.npmjs.org/safer-buffer/2.1.2"
+                }
+              }
+            },
+            "bcrypt-pbkdf": {
+              "version": "1.0.2",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/bcrypt-pbkdf/-/bcrypt-pbkdf-1.0.2.tgz",
+                  "blake3": "2969bdf6cca4adb960fd6fff1f475b766aef0d25c841aa98e499e3247b58c997",
+                  "checked_against": "https://registry.npmjs.org/bcrypt-pbkdf/1.0.2"
+                }
+              }
+            },
+            "tweetnacl": {
+              "version": "0.14.5",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/tweetnacl/-/tweetnacl-0.14.5.tgz",
+                  "blake3": "65b74adca1e9a49a8f6e9f2abbbac2ad3c5150404d695468ec677bae9a49f453",
+                  "checked_against": "https://registry.npmjs.org/tweetnacl/0.14.5"
+                }
+              }
+            }
+          },
+          "files": {
+            "package_files": [
+              {
+                "packages": [
+                  "ssh2"
+                ],
+                "at": "/opt/node_modules/ssh2"
+              },
+              {
+                "packages": [
+                  "asn1"
+                ],
+                "at": "/opt/node_modules/asn1"
+              },
+              {
+                "packages": [
+                  "safer-buffer"
+                ],
+                "at": "/opt/node_modules/safer-buffer"
+              },
+              {
+                "packages": [
+                  "bcrypt-pbkdf"
+                ],
+                "at": "/opt/node_modules/bcrypt-pbkdf"
+              },
+              {
+                "packages": [
+                  "tweetnacl"
+                ],
+                "at": "/opt/node_modules/tweetnacl"
+              },
+              {
+                "package": "offer-changes-between-a-copied-tool-and-its-source",
+                "paths": [
+                  "do-work",
+                  "read-data"
+                ],
+                "at": "/opt/offer-changes-between-a-copied-tool-and-its-source"
+              },
+              {
+                "package": "add-a-tool-to-a-project",
+                "paths": [
+                  "do-work",
+                  "read-data"
+                ],
+                "at": "/opt/add-a-tool-to-a-project"
+              },
+              {
+                "package": "notice-when-something-shows-up",
+                "paths": [
+                  "read-data/workshop-projection.mjs"
+                ],
+                "at": "/opt/notice-when-something-shows-up"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "package": "move-code-between-trees",
+                "paths": [
+                  "index.js",
+                  "read-data/check-move.mjs",
+                  "read-data/check-receipts.mjs",
+                  "read-data/code-tree.mjs",
+                  "read-data/imports.mjs",
+                  "read-data/settle-receipts.mjs",
+                  "read-data/swap-calls.mjs"
+                ],
+                "at": "/opt/move-code-between-trees"
+              },
+              {
+                "packages": [
+                  "node_modules/@babel/parser"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "lib"
+                ],
+                "at": "/opt/node_modules/@babel/parser"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              }
+            ]
+          }
+        },
+        "verify": [
+          {
+            "kind": "needs-a-machine",
+            "requires": "the system git and tar, the tool's kept folder written, each copy's checkout and its landing command on this computer, and the network to the copies' git hosts",
+            "proved_on": "2026-12-03"
           }
         ]
       }

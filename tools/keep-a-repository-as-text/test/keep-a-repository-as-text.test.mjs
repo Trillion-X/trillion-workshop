@@ -49,6 +49,7 @@ test('the public repository reader declares public network reads without a held 
     .map(record => record.payload).find(tool => tool.id === 'tool:keep-a-repository-as-text');
   assert.equal(row.needs.network_egress, true);
   assert.equal(row.invoke.public_read, true);
+  assert.deepEqual(row.invoke.may_reach, [], 'the process activates its public-address proxy without naming a conflicting host restriction');
   assert.equal(row.invoke.key, undefined);
 });
 

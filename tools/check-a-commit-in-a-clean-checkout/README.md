@@ -26,7 +26,7 @@ A refused input is answered as `refused: {said}`.
 
 It runs as the person (`use-this-computer-as-you`), using their git login, programs (`npm`, `docker`, a browser) and Docker daemon's socket. The engine hands this tool no held key. The steps come from the person's own workflow row.
 
-Network access still follows the tool row's declared hosts and the engine's public-address checks. The shipped row declares `github.com` so its HTTPS GitHub fetch can pass through the engine proxy. A computer capability and `needs.network_egress: true` do not grant a host by themselves. Other upstream or dependency hosts must be declared by the installing tool owner before a workflow that needs them can run; the tool never removes proxy settings or opens arbitrary public hosts to make a failed fetch pass.
+The admitted native capability includes the person's own network. This row therefore omits `may_reach` and `public_read`, preserving that capability without adding a run proxy. In the engine, even an empty `may_reach` list starts a proxy; without named hosts or `public_read`, that proxy refuses every host. The check program preserves any proxy settings already supplied by its environment, and its existing capability still receives no held key.
 
 ## Source and checks
 
@@ -36,6 +36,6 @@ Network access still follows the tool row's declared hosts and the engine's publ
 - a step past its seconds;
 - a second commit that replaces the first checkout;
 - refused inputs.
-- the shipped row's GitHub network declaration, which a local bare-repository test does not exercise.
+- the shipped row's native capability and absence of a conflicting network override, which a local bare-repository test does not exercise.
 
 Run `node --test tools/check-a-commit-in-a-clean-checkout/test/check-a-commit.test.mjs`.

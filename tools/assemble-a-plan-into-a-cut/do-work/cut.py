@@ -981,7 +981,12 @@ def segment_store(req, work):
         return None
     keep = [str(a) for a in fill(req['keep']['argv'], {'path': '{path}', 'role': 'intermediate', 'slug': 'piece',
                                                         **scratch.made_by_run(req)})]
-    stream = {'call': [shell, 'run-an-engine-operation'], 'stream_caller': os.environ.get('FILES_CALLER') or 'cutter'}
+    # the label is the one the cut's caller names (files_stream.options.caller, else the FILES_CALLER it runs with): the cut is
+    # refused without one, and a lead releases it; this tool has none of its own
+    caller = ((req.get('files_stream') or {}).get('options') or {}).get('caller') or os.environ.get('FILES_CALLER')
+    if not caller:
+        raise Refused('caller_not_named: files_stream.options.caller (or FILES_CALLER) is needed; a lead releases the label the cut reads under')
+    stream = {'call': [shell, 'run-an-engine-operation'], 'stream_caller': caller}
     runner = (req.get('files_stream') or {}).get('argv') or []
     if len(runner) == 2 and os.path.basename(str(runner[0])) == 'node':
         # the same reader the request names for the recordings (a counted wrapper sees this stream open and close too)

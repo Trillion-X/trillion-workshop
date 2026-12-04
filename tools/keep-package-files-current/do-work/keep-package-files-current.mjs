@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { git, gitPathIn } from '../../keep-the-shared-checkout-current/do-work/git-in-a-declared-folder.mjs';
 import { duplicateLayouts } from '../../workflows/do-work/pin-a-commit-by-its-files.mjs';
+import { canonicalJson } from '../../content-identity/read-data/identity.mjs';
 
 export const PACKAGE_FILES = 'package-files.json';
 const LANE = 'keep-package-files-current';
@@ -30,7 +31,9 @@ const OWNERS = join(homedir(), 'dev', 'ai-command-center', '.claude', 'hooks');
 const JUDGE = join(OWNERS, 'gate_chain_body.py');
 const LEASE = join(OWNERS, 'lib', 'landing_lease.py');
 const PYTHON = '/usr/bin/python3';
-const itemKey = item => JSON.stringify(item);
+// Object key order is formatting, not a different layout. Preserve each original item;
+// the shared canonical identity only decides whether an equal item is already present.
+const itemKey = canonicalJson;
 
 // Under the lease: origin is checked unchanged, then the commit is pushed with the lease held (the pre-push gates see
 // LANDING_LEASE_HELD=1). Prints one verdict line: LANDED, MOVED, REFUSED or PUSHED-NOT-ANCESTOR.
