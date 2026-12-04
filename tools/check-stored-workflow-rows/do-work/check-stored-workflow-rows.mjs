@@ -35,6 +35,9 @@
 //                 "output...."}) against the output_schema of the card of the tool that step asks, read from each judge_with
 //                 Workshop commit's own cards (every judge_with entry then names its Workshop commit) (check-answer-paths.mjs). A read the card does not hold fails under the label "the step
 //                 answer paths" (with " at LABEL" when judge_with names more than one).
+//   step_order    optional: true also judges that every step reading another step's answer (a binding {from: "steps", key})
+//                 comes after it by edges (check-step-order.mjs). A read of a step nothing orders before the reader fails under the
+//                 label "the step order". Needs no Workshop commit.
 //   switch_inputs optional: true also reads, on each computer, the definitions switched-on wakes carry in their switch input
 //                 (wake:list {inputs: true}), and judges them as rows of the place `switch:PIN`, named `TOOL WAKE`. Needs
 //                 computers.
@@ -60,6 +63,7 @@ import { join } from 'node:path';
 import { BuildPending, eachAtMost, judgeRow, keepFile, programPath, readyWf } from './check-with-the-engine.mjs';
 import { definitionsOf, listPlaces, switchDefinitions } from './read-stored-rows.mjs';
 import { PATHS_LABEL, answerShapes, pathRefusals } from './check-answer-paths.mjs';
+import { ORDER_LABEL, orderRefusals } from './check-step-order.mjs';
 import { SAVE_LABEL, refusalKey, saveRefusals } from './check-save-triggers.mjs';
 
 const parsed = text => { try { return JSON.parse(text); } catch { return text; } };
@@ -189,6 +193,14 @@ export async function checkStoredRows(input) {
         for (const label of labels) answer.fails[label] = refusals;
       });
     }
+  }
+  if (input.step_order) {
+    rows.forEach((row, index) => {
+      const refusals = orderRefusals({ recipe: row.recipe, definition: row.definition });
+      if (!refusals.length) return;
+      answers[index].pass = false;
+      (answers[index].fails ??= {})[ORDER_LABEL] = refusals;
+    });
   }
   const failing = answers.filter(answer => !answer.pass);
   return {

@@ -397,3 +397,19 @@ test('every answer stays under the reply limit: a long listing in keyset pages, 
   assert.ok(calls.filter(call => sql(call).startsWith('with r as')).length >= 3, 'the listing is read in pages');
   assert.ok(calls.filter(call => sql(call).startsWith('select substr')).length >= 2 * 4, 'a definition over the budget is read in slices');
 });
+
+const read = key => ({ $kind: 'binding', select: { from: 'steps', key, path: 'output' } });
+const reading = edges => ({ steps: [step('a'), step('b'), { id: 'c', kind: 'return', config: { value: read('b') } }], edges });
+
+wfTest('step order: a read of a step nothing orders before the reader fails under its own label, naming both steps', async () => {
+  const answer = await checkStoredRows({ judge_with: [{ label: 'now', wf: WF, repo, commit: full(NOW) }], keep_folder: keep, step_order: true, rows: [
+    { place: 'unordered', recipe: 'workflow:r', definition: reading([edge('a', 'b'), edge('a', 'c')]) },
+    { place: 'chain', recipe: 'workflow:r', definition: reading([edge('a', 'b'), edge('b', 'c')]) },
+  ] });
+  assert.deepEqual(answer.failing.map(row => row.place), ['unordered']);
+  assert.deepEqual(answer.failing[0].fails, { 'the step order': [{ workflow: 'workflow:r',
+    said: "step 'c' reads steps.b, and no chain of edges puts 'b' before it: they may run in either order" }] });
+  const without = await checkStoredRows({ judge_with: [{ label: 'now', wf: WF, repo, commit: full(NOW) }], keep_folder: keep, rows: [
+    { place: 'unordered', recipe: 'workflow:r', definition: reading([edge('a', 'b'), edge('a', 'c')]) }] });
+  assert.equal(without.failing.length, 0, 'the judge runs only when asked for');
+});
