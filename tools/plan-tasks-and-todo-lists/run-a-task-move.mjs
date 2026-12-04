@@ -16,6 +16,7 @@
 //   { types: [type] }                 every record of these types (whoever may take work, as the caller's settings name them)
 // The bounds are the rows' own: at most `most` records are handed in (task-moves.json most_tasks_read).
 import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 
 const RULES = JSON.parse(readFileSync(new URL('./task-moves.json', import.meta.url), 'utf8'));
 const RECORDS = '@own-records';
@@ -201,17 +202,43 @@ export function recordsInTables(runSql, { rest, rules = RULES } = {}) {
         if (value === null) {
           rows = await runSql(`delete from ${table.table} where id = $1::text and ${keptObject(table)} = $2::jsonb returning id`, [id, was]);
         } else {
-          const row = rowOf(table, value);
-          const params = [id, was, ...columns.map(column => cell(table, column, row[column]))];
-          const stamp = table.changed_at ? `, ${named(table.changed_at)} = now()` : '';
+          // A claim changes a few fields even when its original keeps substantial evidence. Send the complete
+          // expected value once; change only differing cells under that same whole-row equality. This is a wire
+          // representation optimization, not a smaller authority check or a replacement for Files references.
+          const row = JSON.parse(JSON.stringify(rowOf(table, value))), before = JSON.parse(was);
+          const params = [id, was], assignments = [];
+          const equal = isDeepStrictEqual;
+          for (const column of columns) {
+            if (equal(row[column], before[column])) continue;
+            if (column === table.rest) {
+              const removed = Object.keys(before[column]).filter(key => !Object.hasOwn(row[column], key));
+              const changed = Object.fromEntries(Object.entries(row[column])
+                .filter(([key, next]) => !Object.hasOwn(before[column], key) || !equal(next, before[column][key])));
+              let expression = `coalesce(${column}, '{}'::jsonb)`;
+              if (removed.length) { params.push(JSON.stringify(removed)); expression = `(${expression} - array(select jsonb_array_elements_text($${params.length}::jsonb)))`; }
+              if (Object.keys(changed).length) { params.push(JSON.stringify(changed)); expression = `(${expression} || $${params.length}::jsonb)`; }
+              assignments.push(`${column} = ${expression}`);
+            } else {
+              params.push(cell(table, column, row[column]));
+              assignments.push(`${column} = ${cast(table, column, params.length)}`);
+            }
+          }
+          if (table.changed_at) assignments.push(`${named(table.changed_at)} = now()`);
+          if (!assignments.length) assignments.push('id = id');
           const orderedGuards = [...guards].sort((a, b) => `${a.type}:${a.id}`.localeCompare(`${b.type}:${b.id}`));
           const originalGuard = history ? orderedGuards.findIndex(guard => guard.id === id && guard.type === type) : -1;
           if (history && (!table.history || originalGuard < 0)) throw new Error('guarded history needs the original task guard and its existing history table.');
           const protectedRows = orderedGuards.map((guard, index) => {
             if (typeof guard.id !== 'string' || !guard.id || !guard.value || typeof guard.value !== 'object') throw new Error('a record guard needs its exact existing id, type and value.');
             const owner = tableOf(guard.type);
-            params.push(guard.id, JSON.stringify(rowOf(owner, guard.value)));
-            const guardId = params.length - 1, guardValue = params.length;
+            const guardRow = JSON.stringify(rowOf(owner, guard.value));
+            let guardId, guardValue;
+            if (guard.id === id && guard.type === type && equal(JSON.parse(guardRow), before)) {
+              guardId = 1; guardValue = 2;
+            } else {
+              params.push(guard.id, guardRow);
+              guardId = params.length - 1; guardValue = params.length;
+            }
             let progress = '';
             if (Object.hasOwn(guard, 'changed_at')) {
               if (!owner.changed_at || !Number.isFinite(Date.parse(guard.changed_at))) throw new Error('a progress guard needs its original recorded timestamp.');
@@ -226,7 +253,7 @@ export function recordsInTables(runSql, { rest, rules = RULES } = {}) {
           });
           const prefix = protectedRows.length ? `with ${protectedRows.join(', ')} ` : '';
           const checked = guards.map((_, index) => ` and exists (select 1 from guard_${index})`).join('');
-          const update = `update ${table.table} set ${columns.map((column, at) => `${column} = ${cast(table, column, at + 3)}`).join(', ')}${stamp} where id = $1::text and ${keptObject(table)} = $2::jsonb${checked} returning id`;
+          const update = `update ${table.table} set ${assignments.join(', ')} where id = $1::text and ${keptObject(table)} = $2::jsonb${checked} returning id`;
           if (history) {
             const kept = table.history;
             params.push(JSON.stringify(history));
