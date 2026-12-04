@@ -14,6 +14,11 @@
 //      environment variable, an argument, a file or a log, and never travels in a request (Dec 2 2026: a key read
 //      from an environment variable is refused by name). A writing model may name `body`, more request fields
 //      its server reads (for example `{ chat_template_kwargs: { enable_thinking: false } }`).
+//      A model may instead be named by a job: `{ job, model?, dims, forms }` (no url). The call then goes to tool:ask-a-model's own code on
+//      this computer (run directly from this tree), or through the engine for a caller without the code (`engine`),
+//      the one road (its chooser weighs the answerer rows; a limit or a refusal moves to the next), so the recipe names the job and
+//      no model or address; `model` then only names which vectors these are (a vector is compared only with one of the same model).
+//      Every call, by door or by road, has a time limit (`timeout_ms`) and one more try.
 //   2. Every vector leaves `embedder` cut to `dims` (Matryoshka models keep meaning in their leading dimensions) and
 //      scaled to unit length, so `cosine` of two of them is their dot product. Vectors made by different models, dims
 //      or forms are never compared: `sameMeaning` says whether two vector owners match.
@@ -27,7 +32,9 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const trimSlash = url => url.replace(/\/+$/, '');
 
@@ -75,6 +82,63 @@ async function post(model, path, body) {
   throw last;
 }
 
+// A model named by a job (no url) is reached through tool:ask-a-model, the one road: the chooser weighs the answerer rows, a limit or a
+// refusal moves to the next, and the run names a job, never a model or an address. One call is one `run-a-tool tool:ask-a-model` of the engine program the caller names (model.engine, an argv head: the engine is data); it has a
+// time limit (model.timeout_ms, default 180 s) and is asked once more when it timed out or the road says it may be asked again.
+async function road(model, input) {
+  const limit = Number.isInteger(model.timeout_ms) && model.timeout_ms > 0 ? model.timeout_ms : 180_000;
+  const ask = { job: model.job, ...input };
+  let last;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const out = await askOnce(model, ask, limit);
+    if (out.timedOut) { last = new Error(`The road did not answer in ${limit} ms.`); continue; }
+    const at = out.stdout.indexOf('{');
+    let answered;
+    try { answered = JSON.parse(out.stdout.slice(at)); } catch { throw new Error(`The road (tool:ask-a-model) answered nothing readable: ${(out.stderr || out.stdout || String(out.error)).slice(0, 300)}`); }
+    const result = answered.result ?? answered;
+    if (result.error || answered.exit_code) {
+      last = new Error(`The road did not answer: ${String(result.error ?? answered.error ?? 'refused').slice(0, 300)}`);
+      if (result.retryable) continue;
+      throw last;
+    }
+    return result;
+  }
+  throw last;
+}
+// The code is on this computer, so it runs here, directly, from the same tree: this folder's neighbour tools/models-on-this-computer
+// (model.tree names another tree). The computer's local doors come as model.ports (door name -> port) and a held key as model.keys
+// ([{ name, fd }], the descriptor the tool reads it on), read by name through key_reader and written to that descriptor only. A caller
+// without the code names `engine` instead (the argv head of a program that runs a tool by its id) and the engine runs it.
+function askOnce(model, ask, limit) {
+  if (Array.isArray(model.engine) && model.engine.length) {
+    const [program, ...head] = model.engine;
+    return new Promise(resolve => execFile(program, [...head, 'run-a-tool', 'tool:ask-a-model', JSON.stringify(ask)],
+      { encoding: 'utf8', timeout: limit, maxBuffer: 256 * 1024 * 1024 }, (error, stdout, stderr) => resolve({ error, stdout, stderr, timedOut: Boolean(error?.killed) })));
+  }
+  const tree = model.tree ?? fileURLToPath(new URL('../../', import.meta.url));
+  const keys = Array.isArray(model.keys) ? model.keys : [];
+  const fds = keys.map(key => key.fd);
+  const stdio = ['pipe', 'pipe', 'pipe'];
+  for (let fd = 3; fd <= Math.max(2, ...fds); fd += 1) stdio[fd] = fds.includes(fd) ? 'pipe' : 'ignore';
+  return new Promise(resolve => {
+    let child, stdout = '', stderr = '', timedOut = false;
+    try { child = spawn(process.execPath, [join(tree, 'workflows/do-work/run-a-function.mjs'), join(tree, 'models-on-this-computer/read-data/models-on-this-computer.mjs'), 'ask'], { stdio }); } catch (error) { return resolve({ error, stdout, stderr }); }
+    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, limit);
+    child.stdout.on('data', chunk => { stdout += chunk; });
+    child.stderr.on('data', chunk => { stderr += chunk; });
+    child.on('error', error => { clearTimeout(timer); resolve({ error, stdout, stderr, timedOut }); });
+    child.on('close', () => { clearTimeout(timer); resolve({ stdout, stderr, timedOut }); });
+    for (const key of keys) {
+      const value = keyOf({ url: model.job, key_name: key.name, key_reader: model.key_reader });
+      child.stdio[key.fd].on('error', () => {});
+      child.stdio[key.fd].end(value);
+    }
+    child.stdin.on('error', () => {});
+    child.stdin.end(JSON.stringify({ input: ask, local_ports: model.ports ?? {} }));
+  });
+}
+const viaRoad = model => !model.url && Boolean(model.job);
+
 export const fill = (form, slots) => form.replace(/\{(\w+)\}/g, (_, name) => slots[name] ?? 'none');
 
 export const unit = (vector, dims = vector.length) => {
@@ -104,8 +168,8 @@ export const sameMeaning = (one, other) => Boolean(one && other) && one.model ==
 // (meaning) -> { meaning: { model, dims }, texts: async (texts, form, slots?) -> unit vectors }. `form` is a key of
 // meaning.forms; each text fills {text}, and slots[i] fills the other slots of text i.
 export function embedder(meaning) {
-  if (!meaning?.url || !meaning?.model || !meaning?.dims || !meaning?.forms) {
-    throw new Error('meaning needs { url, model, dims, forms: { query, document } }: the embedding model and how it reads a query and a document.');
+  if (!((meaning?.url && meaning?.model) || meaning?.job) || !meaning?.dims || !meaning?.forms) {
+    throw new Error('meaning needs { job | url and model, dims, forms: { query, document } }: the embedding job (or model) and how it reads a query and a document.');
   }
   const batch = meaning.batch ?? 64;
   return { meaning: meaningOf(meaning), texts: async (texts, form, slots = []) => {
@@ -114,6 +178,12 @@ export function embedder(meaning) {
     const wrapped = texts.map((text, index) => fill(template, { ...(slots[index] ?? {}), text }));
     const vectors = [];
     for (let start = 0; start < wrapped.length; start += batch) {
+      if (viaRoad(meaning)) {
+        const answer = await road(meaning, { texts: wrapped.slice(start, start + batch) });
+        if (!Array.isArray(answer.vectors)) throw new Error('The road answered no vectors.');
+        vectors.push(...answer.vectors.map(vector => unit(vector, meaning.dims)));
+        continue;
+      }
       const answer = await post(meaning, '/embeddings', { model: meaning.model, input: wrapped.slice(start, start + batch) });
       const data = [...answer.data].sort((a, b) => a.index - b.index);
       vectors.push(...data.map(item => unit(item.embedding, meaning.dims)));
@@ -132,7 +202,21 @@ export class NotJson extends Error {}
 // `fallback` (optional, the same call shape) is asked once when the direct door timed out or could not be reached: the person's
 // chooser of models (tool:ask-a-model) instead of a second try at the same door.
 export function writer(writing, fallback = null) {
-  if (!writing?.url || !writing?.model) throw new Error('writing needs { url, model }: the chat model that writes the JSON.');
+  if (!((writing?.url && writing?.model) || writing?.job)) throw new Error('writing needs { job } (the road\'s job that writes the JSON) or { url, model }.');
+  if (viaRoad(writing)) return async ({ system, examples = [], user, schema }) => {
+    const answer = await road(writing, {
+      temperature: 0,
+      ...(writing.seed === null ? {} : { seed: writing.seed ?? 7 }),
+      messages: [
+        { role: 'system', content: `${system}\n\nAnswer with one JSON object that follows this JSON Schema, and nothing else:\n${JSON.stringify(schema)}` },
+        ...examples.flatMap(example => [{ role: 'user', content: said(example.user) }, { role: 'assistant', content: said(example.answer) }]),
+        { role: 'user', content: said(user) },
+      ],
+    });
+    const text = answer.choices?.[0]?.message?.content ?? '';
+    const bare = text.replace(/<think>[\s\S]*?<\/think>/g, '');
+    try { return JSON.parse(bare.slice(bare.indexOf('{'), bare.lastIndexOf('}') + 1)); } catch { throw new NotJson(`${answer.model ?? writing.job} answered text that is not JSON: ${text.slice(0, 300)}`); }
+  };
   return async (call) => {
     try { return await direct(call); } catch (error) {
       if (!fallback || error instanceof NotJson || !/did not answer|Could not reach/.test(error.message)) throw error;
