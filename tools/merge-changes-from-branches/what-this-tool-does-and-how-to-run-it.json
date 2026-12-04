@@ -250,6 +250,18 @@
         },
         "invoke": {
           "kind": "container",
+          "programs": {
+            "git": {
+              "search": "git",
+              "search_path": [
+                "/Library/Developer/CommandLineTools/usr/bin",
+                "/Applications/Xcode.app/Contents/Developer/usr/bin",
+                "/opt/homebrew/bin",
+                "/usr/local/bin",
+                "/usr/bin"
+              ]
+            }
+          },
           "workdir": "/opt/merge-changes-from-branches",
           "may_reach": [],
           "stdout": "json",
