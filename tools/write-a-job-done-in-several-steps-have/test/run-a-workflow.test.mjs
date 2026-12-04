@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { runAsTheTool, runAWorkflow, runWorkflow } from '../read-data/run-a-workflow.mjs';
 import { kitProblems } from '../../workflows/read-data/kit-problems.mjs';
-import { RUN_ACTOR } from '../read-data/workflows.mjs';
+import { RUN_ACTOR } from '../read-data/recipe-definition.mjs';
 
 const json = value => JSON.stringify(value);
 const row = {
@@ -223,7 +223,7 @@ test('(z) a tool ask runs through the host, keyed by step and what it asks; othe
 test('a recipe holding its own definition keeps the definitions it uses, so its loops and actions find them', async () => {
   const child = { id: 'workflow:made-up-child', name: 'Child', kind: 'workflow', is_active: true, version: 1, edges: [],
     steps: [{ id: 'say', kind: 'ask', config: { name: 'person', input: {}, context: { step_id: 'say' } } }] };
-  const { definitionOf } = await import('../read-data/workflows.mjs');
+  const { definitionOf } = await import('../read-data/recipe-definition.mjs');
   const made = definitionOf({ id: 'workflow:made-up-parent', label: 'Parent', definition: { id: 'workflow:made-up-parent', version: 1, steps: [], edges: [], uses: [child] } });
   assert.deepEqual(made.uses, [child]);
 });
