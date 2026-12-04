@@ -85,7 +85,8 @@
        {
         "package": "say-what-the-menu-bar-mark-shows",
         "paths": [
-         "do-work"
+         "do-work",
+         "show"
         ],
         "at": "/opt/say-what-the-menu-bar-mark-shows"
        }
@@ -101,6 +102,10 @@
       "fill": {
        "from": "input"
       }
+     },
+     "pages": {
+      "package": "say-what-the-menu-bar-mark-shows",
+      "folder": "show"
      }
     },
     "needs": {
