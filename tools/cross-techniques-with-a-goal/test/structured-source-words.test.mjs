@@ -77,7 +77,7 @@ test('source text is retained while derived crossing columns are excluded by the
   assert.doesNotMatch(rowText({ reference: { kind: 'Original video' }, crossing_stamp: { words: 'leaked stamp' }, proposed: { description: 'old proposal' } }, reading), /leaked stamp|old proposal/);
 });
 
-test('the library describer hands structured source content to the writer, removes old inferences, and preserves the original stamp inputs', async () => {
+test('the library describer reads structured sources, excludes old inferences, preserves stamps, and rechecks source ownership after the model call', async () => {
   const original = { format_id: 'format:video', reference: { kind: 'A landscape video episode', frame: { width: 1920, height: 1080 } },
     mechanism: ['stale reading inference'], operates_on: ['reading tolerance'], needs: [{ says: 'long text' }],
     produces: ['a text is read'], from_medium: 'written format', crossing_stamp: { words: 'old', describer: 'old' } };
@@ -87,7 +87,12 @@ test('the library describer hands structured source content to the writer, remov
   const answer = await describeRows({ sources: [{ source: { database: 'owner_db', table: 'formats' }, rows: [{
     id: 'owner_db.formats:format:video', rawId: 'format:video', idField: 'format_id', row: original,
   }] }], describe: { max_rows: 1 } }, {
-    read: async ({ sql }) => { assert.match(sql, /information_schema.columns/); columnReads++; return [{ c: 'format_id', t: 'text' }, { c: 'reference', t: 'jsonb' }, ...fields.map(c => ({ c, t: 'jsonb' }))]; },
+    read: async ({ sql }) => {
+      assert.match(sql, /information_schema.columns/);
+      columnReads++;
+      // Another writer changes this column into original source TEXT while the model is answering.
+      return [{ c: 'format_id', t: 'text' }, { c: 'reference', t: 'jsonb' }, ...fields.map(c => ({ c, t: columnReads > 1 && c === 'mechanism' ? 'text' : 'jsonb' }))];
+    },
     write: async request => { writes.push(request); return {}; },
     propose: async rows => { shown.push(...rows); return { proposed: rows.map(row => ({ row, proposed: {} })), unread: [] }; },
     settle: async rows => ({ rows: rows.map(row => ({ id: row.id, mechanism: ['visual proof'], operates_on: ['understanding'], needs: [], produces: ['the movement is understood'], from_medium: 'video' })), waiting: [], admitted: [] }),
@@ -99,8 +104,10 @@ test('the library describer hands structured source content to the writer, remov
   assert.doesNotMatch(rowText(shown[0], reading), /reading inference|long text|written format/);
   assert.deepEqual(original, untouched);
   assert.equal(wordsKey(original), key);
-  assert.equal(columnReads, 1, 'source column metadata is reused for the write');
+  assert.equal(columnReads, 2, 'source column types are read again before writing after the model call');
   assert.equal(answer.described.length, 1);
   assert.equal(writes.length, 1);
+  assert.match(writes[0].statements.at(-1).sql, /SET crossing_mechanism =/);
+  assert.doesNotMatch(writes[0].statements.at(-1).sql, /SET mechanism =/);
   assert.equal(JSON.parse(writes[0].statements.at(-1).params[5]).words, key);
 });
