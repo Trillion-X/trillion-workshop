@@ -18,12 +18,13 @@ const articleSite = (row = published, options = {}) => site({
 });
 const pageOf = async (handler, path) => (await handler.handle(new Request(`https://example.test${path}`))).text();
 
-test('a sized nav image wears the same class and dimensions as the React site nav, while a mark without dimensions keeps its face', async () => {
+test('a nav image wears the same class as the React site nav: at its row size, and with no size at the look\'s brand height, never a fixed width', async () => {
   const image = { name: 'Example', image: '/mark.png' };
   const explicit = await pageOf(site({ header: { brand: { ...image, width: 44, height: 44 } } }), '/articles');
   assert.match(explicit, /<img class="site-nav__brand-image" src="\/mark\.png" alt="Example" width="44" height="44"\/>/);
   const fallback = await pageOf(site({ header: { brand: image } }), '/articles');
-  assert.match(fallback, /<img class="site-nav__brand-mark" src="\/mark\.png"/);
+  assert.match(fallback, /<img class="site-nav__brand-image" src="\/mark\.png" alt="Example"\/>/);
+  assert.doesNotMatch(fallback, /site-nav__brand-mark|width:10\.5rem/);
 });
 
 test('document nav uses shared Button faces when the document carries the face sheet', async () => {

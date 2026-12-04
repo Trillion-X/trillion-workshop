@@ -83,8 +83,10 @@ type ButtonSize = OwnSize | keyof typeof NAMES_FROM_OTHER_KITS.size;
 
 const ownVariant = (name: ButtonVariant | null | undefined): OwnVariant | undefined =>
   name == null ? undefined : (NAMES_FROM_OTHER_KITS.variant as Record<string, OwnVariant>)[name] ?? (name as OwnVariant);
-const ownSize = (name: ButtonSize | null | undefined): OwnSize | undefined =>
-  name == null ? undefined : (NAMES_FROM_OTHER_KITS.size as Record<string, OwnSize>)[name] ?? (name as OwnSize);
+// `null` is a caller's "no size" (the face takes the size of the words around it, as buttonClass({ size: null }) draws it on a
+// server-sent page); only a size left out takes the default.
+const ownSize = (name: ButtonSize | null | undefined): OwnSize | null | undefined =>
+  name == null ? name : (NAMES_FROM_OTHER_KITS.size as Record<string, OwnSize>)[name] ?? (name as OwnSize);
 
 interface ButtonProps
   extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'color'>,

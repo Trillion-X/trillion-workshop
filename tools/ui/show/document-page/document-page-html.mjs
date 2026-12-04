@@ -33,7 +33,7 @@ import { escapeHtml } from '../server-rendered-page/escape-html.mjs';
 import { safeHref } from '../server-rendered-page/safe-href.mjs';
 import { buttonClass } from '../button/button-variants.mjs';
 import { SHARE_ROW_CSS, SHARE_ROW_SCRIPT, shareRowHtml } from '../share-row/share-row-html.mjs';
-import { SITE_NAV_CSS, SITE_NAV_SCRIPT, siteNavEntries } from '../site-nav/site-nav-look.mjs';
+import { SITE_NAV_CSS, SITE_NAV_SCRIPT, siteNavBrand, siteNavEntries } from '../site-nav/site-nav-look.mjs';
 import { SITE_FOOTER_CSS, siteFooterEntries } from '../site-footer/site-footer-look.mjs';
 import { LAYER_DIAGRAM_CSS, layerDiagramHtml } from '../layer-diagram/layer-diagram.mjs';
 import { graphDocumentHtml } from '../layer-diagram/graph-contract.mjs';
@@ -580,10 +580,17 @@ function iconSvg(nodes, className, size = 18) {
 
 const CHEVRON = [['path', { d: 'm6 9 6 6 6-6' }]];
 
+// A brand image's width and height when its row gives both; none otherwise, so the look's brand height draws it.
+function brandSize(brand) {
+  const width = Number(brand?.width);
+  const height = Number(brand?.height);
+  return width > 0 && height > 0 ? ` width=${JSON.stringify(String(width))} height=${JSON.stringify(String(height))}` : '';
+}
+
 function brandHtml(brand, className, markClass) {
   const wordmark = !safeHref(brand?.image) && brand?.text_style === 'wordmark' ? ' data-brand-text="wordmark"' : '';
   const mark = safeHref(brand?.image)
-    ? `<img class="${markClass}" src="${escapeHtml(brand.image)}" alt="${escapeHtml(brand.alt ?? brand.name ?? '')}" width="${Number(brand?.width) || 120}" height="${Number(brand?.height) || 28}"/>`
+    ? `<img class="${markClass}" src="${escapeHtml(brand.image)}" alt="${escapeHtml(brand.alt ?? brand.name ?? '')}"${brandSize(brand)}/>`
     : escapeHtml(brand?.name ?? '');
   return `<a class="${className}"${wordmark} href="${escapeHtml(safeHref(brand?.href) ?? '/')}">${mark}</a>`;
 }
@@ -637,11 +644,12 @@ function headerHtml(header) {
       + `<nav class="site-nav__panel" id="site-nav-panel" aria-label="${escapeHtml(entries.label)}"><ul class="site-nav__list">${items}</ul>`
       + (actions ? `<div class="site-nav__actions">${actions}</div>` : '') + '</nav>'
     : '';
-  const brand = header?.brand;
-  const dimensions = [Number(brand?.width), Number(brand?.height)];
-  const imageClass = dimensions.every(value => Number.isFinite(value) && value > 0)
-    ? 'site-nav__brand-image'
-    : 'site-nav__brand-mark';
+  // The brand, read by siteNavBrand (the one reading SiteNav.tsx draws from): an image at its row's size, else at the look's
+  // brand height (no width of the nav's choosing); a name otherwise.
+  const mark = siteNavBrand(header?.brand);
+  const brand = { name: mark.name, href: mark.href, text_style: mark.wordmark ? 'wordmark' : null,
+    ...(mark.image ? { image: mark.image.src, alt: mark.image.alt, width: mark.image.width, height: mark.image.height } : {}) };
+  const imageClass = 'site-nav__brand-image';
   return `<header class="site-nav" data-site-nav><div class="site-nav__bar">${brandHtml(brand, 'site-nav__brand', imageClass)}${panel}</div></header>`;
 }
 

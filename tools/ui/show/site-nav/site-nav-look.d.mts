@@ -5,6 +5,8 @@ export interface SiteNavFeature { id: string; name: string; line: string; icon: 
 export interface SiteNavMenuEntry { id: string; label: string; menu: { heading: string | null; items: SiteNavFeature[]; footer: { label: string; line: string; href: string } | null } }
 export interface SiteNavAction { label: string; href: string; primary: boolean }
 export function siteNavEntries(nav: unknown): { label: string; items: (SiteNavLink | SiteNavMenuEntry)[]; actions: SiteNavAction[] };
+export interface SiteNavBrand { href: string; name: string; image: { src: string; alt: string; width: number | null; height: number | null } | null; wordmark: boolean }
+export function siteNavBrand(brand: unknown): SiteNavBrand;
 export function siteNavItems(nav: unknown): { label: string; href: string | null }[];
 export const SITE_NAV_CSS: string;
 export const SITE_NAV_SCRIPT: string;

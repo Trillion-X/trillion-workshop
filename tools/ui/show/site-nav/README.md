@@ -18,6 +18,7 @@ The server-sent renderer is `headerHtml` in `../document-page/document-page-html
 |---|---|---|
 | nav DATA | `{ label, items: [{ label, href } \| { label, menu: { heading, items: [{ id, name, line, icon, href, preview: { src, alt, width, height } }], footer: { label, line, href } } }], actions: [{ label, href, primary }] }` | An entry with `menu` opens a menu of feature rows with an icon and one plain line; rows with a `preview` also show a picture beside the list; `footer` is the menu's closing link (e.g. all new features). `primary: true` marks the call to action. |
 | `siteNavEntries(nav)` | nav -> `{ label, items, actions }` | Drops rows missing a name or address; gives each menu its element id |
+| `siteNavBrand(brand)` | `{ name, href, image \| src, alt, width, height, text_style }` -> `{ href, name, image: { src, alt, width, height } \| null, wordmark }` | The one reading of the brand both renderers draw: an image at its row's width and height, or with no size at the look's `--site-nav-brand-height` (44px when the look names none) |
 | `siteNavItems(nav)` | nav -> `[{ label, href }]` | Menu button (href `null`), its features, its footer, links, actions, in reading order |
 | `SiteNav` | `{ nav, icons: { name: [[shape, attributes]] }, brand?, brand_image?: { src, alt, width, height }, toggleLabel?, foldBelow? }` | React navbar; `brand_image` is the brand as plain data, so a page row (JSON only) can give it |
 | `siteNavHover(item, api, delays?)` | element, `{ isOpen, isSoft, show, hide }` -> `{ cancel, destroy }` | Mouse hover for one menu item: opens softly after 120 ms of rest, closes a softly opened menu 180 ms after the pointer leaves, and keeps waiting while the pointer is inside the triangle from where it left to the card's top edge. Whole in itself, so the script can carry its source. |
@@ -28,6 +29,9 @@ Icons travel as shape rows (the Lucide icon-node form, resolved from each row's 
 A text brand marked `data-brand-text="wordmark"` uses the shared display font at weight 600 and 24px. The document renderer selects it only for `header.brand.text_style: "wordmark"`; existing text and image brands keep their appearance.
 
 ## Invariants
+
+- One nav, two renderers, one markup: `SiteNav.tsx` and document-page's header write the same elements, classes, marks and sizes from the same rows (`../../test/site-nav-one-markup.test.ts` fails on any difference). The brand is `siteNavBrand` for both; there is no fixed brand width, so no page draws its logo at a size of its own.
+- The nav stays at the top of the window on every page (`position: sticky; top: 0`), on its own ground (`--site-nav-bg`, else the page's ground), with no transition or animation on the nav or its bar: nothing hides it on scroll and nothing slides it back. A section a link jumps to stops below the stuck nav (`--site-nav-room`).
 
 - No item kinds in code: a new link, feature, preview or action is a DATA row.
 - No button face of its own in React: an action or the Menu toggle is the one Button, painted by the worn look. The `.site-nav__action` rules and the unmarked `.site-nav__toggle` rule paint only the server-sent page's plain links (`../document-page`), which run no React.

@@ -31,6 +31,12 @@
 //   6. The script only flips `aria-expanded` on buttons that name what they open (`aria-controls`);
 //      the CSS draws the open state from that attribute, so a page without the script still opens
 //      its menus on hover and focus, and shows the whole nav on a narrow screen.
+//   7. The nav stays put at the top of the window on every page (position:sticky, top 0) with no transition or animation
+//      on the nav or its bar: nothing hides it on scroll and nothing slides it back. Its ground is --site-nav-bg, else the
+//      page's ground, so words never show through it. A section a link jumps to stops below it (--site-nav-room, the
+//      stuck nav's height with room to spare), for a browser's own jump and for SiteNav's glide alike.
+//   8. The brand is read once (`siteNavBrand`) for both renderers: an image at its row's own size, or, with no size, at the
+//      look's --site-nav-brand-height. There is no fixed brand width, so no page can draw the logo at a size of its own.
 
 function text(value) {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
@@ -48,6 +54,27 @@ function feature(row) {
     ? { src: row.preview.src, alt: text(row.preview.alt) ?? '', width: Number(row.preview.width) || 1280, height: Number(row.preview.height) || 800 }
     : null;
   return { id: text(row?.id) ?? name, name, line: text(row?.line) ?? '', icon: text(row?.icon), href, preview };
+}
+
+/**
+ * The brand at the nav's start, read once for both renderers: brand: { name, href, image | src, alt, width, height,
+ * text_style }. An image is drawn at the row's own width and height; an image with no size is drawn at the look's brand
+ * height (--site-nav-brand-height) with its width following, never at a width of the nav's choosing. A text brand marked
+ * text_style 'wordmark' wears the display font.
+ * -> { href, name, image: { src, alt, width, height } | null, wordmark }
+ */
+export function siteNavBrand(brand) {
+  const src = text(brand?.src) ?? text(brand?.image);
+  const width = Number(brand?.width);
+  const height = Number(brand?.height);
+  const sized = Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0;
+  const name = text(brand?.name) ?? '';
+  return {
+    href: text(brand?.href) ?? '/',
+    name,
+    image: src ? { src, alt: text(brand?.alt) ?? name, width: sized ? width : null, height: sized ? height : null } : null,
+    wordmark: !src && brand?.text_style === 'wordmark',
+  };
 }
 
 /**
@@ -91,13 +118,15 @@ export function siteNavItems(nav) {
 }
 
 export const SITE_NAV_CSS = `
-.site-nav{position:relative;z-index:40;width:100%;box-sizing:border-box;font-family:inherit;padding:var(--site-nav-padding,0)}
+.site-nav{position:sticky;top:0;z-index:40;width:100%;box-sizing:border-box;font-family:inherit;padding:var(--site-nav-padding,0);background:var(--site-nav-bg,var(--ground-page,var(--bg-primary,transparent)));transition:none;animation:none}
 .site-nav *{box-sizing:border-box}
-.site-nav__bar{position:relative;max-width:var(--site-nav-width,1200px);margin:0 auto;padding:var(--site-nav-bar-padding,18px 24px);display:flex;align-items:center;gap:28px;background:var(--site-nav-bar-bg,none);border:var(--site-nav-bar-border,0);border-radius:var(--site-nav-bar-radius,0)}
+html:has(.site-nav){scroll-padding-top:var(--site-nav-room,96px)}
+:where(html:has(.site-nav) [id]){scroll-margin-top:var(--site-nav-room,96px)}
+.site-nav__bar{position:relative;max-width:var(--site-nav-width,1200px);margin:0 auto;padding:var(--site-nav-bar-padding,18px 24px);display:flex;align-items:center;gap:28px;background:var(--site-nav-bar-bg,none);border:var(--site-nav-bar-border,0);border-radius:var(--site-nav-bar-radius,0);transition:none}
 .site-nav__brand{display:inline-flex;align-items:center;flex:0 0 auto;min-width:0;color:var(--words-primary, var(--ink));text-decoration:none;font-weight:600}
 .site-nav__brand[data-brand-text="wordmark"]{font:600 24px/1.3 var(--font-display,Georgia,serif)}
-.site-nav__brand-mark{display:block;width:10.5rem;max-width:100%;height:auto}
-.site-nav__brand-image{display:block;max-width:100%}
+.site-nav__brand-image{display:block;max-width:100%;height:auto}
+.site-nav__brand-image:not([width]){height:var(--site-nav-brand-height,44px);width:auto}
 .site-nav__panel{flex:1 1 auto;display:flex;align-items:center;justify-content:space-between;gap:24px}
 .site-nav__list{list-style:none;margin:0;padding:0;display:flex;flex:1 1 auto;align-items:center;justify-content:var(--site-nav-links-align,start);gap:24px}
 .site-nav__item{position:static;margin:0}

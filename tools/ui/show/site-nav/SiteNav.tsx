@@ -18,7 +18,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../button/Button';
-import { SITE_NAV_CSS, siteNavEntries, siteNavHover } from './site-nav-look.mjs';
+import { SITE_NAV_CSS, siteNavBrand, siteNavEntries, siteNavHover } from './site-nav-look.mjs';
 
 // A shape row as JSON gives it ([element, attributes]); IconShapes draws only rows that really have that form.
 type IconNode = readonly (string | Readonly<Record<string, string>>)[];
@@ -33,7 +33,7 @@ export interface SiteNavProps {
   /** The brand mark, linking home. Left out when `brand_image` gives it. */
   readonly brand?: ReactNode;
   /** The brand mark as plain data (a page row can only give JSON): drawn at its own width and height, linking home. */
-  readonly brand_image?: { readonly src: string; readonly alt: string; readonly width: number; readonly height: number };
+  readonly brand_image?: { readonly src: string; readonly alt: string; readonly width?: number; readonly height?: number; readonly href?: string };
   readonly toggleLabel?: string;
   /** The width (px) under which the nav folds behind the Menu button: 1400 when left out, as every server-sent page folds. A
    *  page whose nav is short (a few links and two actions) names a smaller width so they stay on the bar. */
@@ -43,11 +43,12 @@ export interface SiteNavProps {
 const ICON_SHAPES = new Set(['path', 'circle', 'rect', 'line', 'polyline', 'polygon', 'ellipse']);
 const CHEVRON: readonly IconNode[] = [['path', { d: 'm6 9 6 6 6-6' }]];
 
-function IconShapes({ nodes, className }: { nodes: readonly IconNode[] | undefined; className: string }) {
+// Drawn at the same width and height the server-sent page writes (`iconSvg` in document-page), so both navs are one markup.
+function IconShapes({ nodes, className, size = 18 }: { nodes: readonly IconNode[] | undefined; className: string; size?: number }) {
   const shapes = (nodes ?? []).filter(isShapeRow).filter(([shape]) => ICON_SHAPES.has(shape));
   if (!shapes.length) return null;
   return (
-    <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg className={className} xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {shapes.map(([Shape, attributes], index) => {
         const { key: _key, ...rest } = attributes;
         return <Shape key={index} {...rest} />;
@@ -135,7 +136,7 @@ function FeatureMenu({ entry, icons, open, soft, onOpen, onClose, onPin }: {
         }}
       >
         {entry.label}
-        <IconShapes nodes={CHEVRON} className="site-nav__chevron" />
+        <IconShapes nodes={CHEVRON} className="site-nav__chevron" size={12} />
       </Button>
       <div className="site-nav__menu" id={entry.id}>
         <div className="site-nav__menu-card">
@@ -182,8 +183,12 @@ const sectionOf = (href: string): HTMLElement | null => {
   if (url.origin !== window.location.origin || url.pathname !== window.location.pathname || !url.hash) return null;
   return document.getElementById(decodeURIComponent(url.hash.slice(1)));
 };
-// The section's top on the page, less any scroll margin it asks for.
-const topOf = (section: HTMLElement) => section.getBoundingClientRect().top + window.scrollY - Number.parseFloat(getComputedStyle(section).scrollMarginTop || '0');
+// The section's top on the page, less the room it asks for: its scroll margin, or the nav stuck at the window's top when
+// that is taller, so the section never lands under the nav.
+const topOf = (section: HTMLElement) => {
+  const nav = document.querySelector('[data-site-nav]')?.getBoundingClientRect().height ?? 0;
+  return section.getBoundingClientRect().top + window.scrollY - Math.max(nav, Number.parseFloat(getComputedStyle(section).scrollMarginTop || '0'));
+};
 
 function useSectionLinks() {
   useEffect(() => {
@@ -248,12 +253,13 @@ export function SiteNav({ nav, icons, brand, brand_image, toggleLabel = 'Menu', 
   useSectionLinks();
 
   const hasPanel = entries.items.length > 0 || entries.actions.length > 0;
+  const mark = siteNavBrand(brand_image);
   return (
     <header className="site-nav" data-site-nav="" data-nav-ready="" ref={rootRef}>
       <style>{fold === 1400 ? SITE_NAV_CSS : SITE_NAV_CSS.replaceAll('(max-width:1400px)', `(max-width:${fold}px)`)}</style>
       <div className="site-nav__bar">
-        <a className="site-nav__brand" href="/">
-          {brand_image ? <img className="site-nav__brand-image" src={brand_image.src} alt={brand_image.alt} width={brand_image.width} height={brand_image.height} /> : brand}
+        <a className="site-nav__brand" href={mark.href}>
+          {mark.image ? <img className="site-nav__brand-image" src={mark.image.src} alt={mark.image.alt} width={mark.image.width ?? undefined} height={mark.image.height ?? undefined} /> : brand}
         </a>
         {hasPanel ? (
           <>
