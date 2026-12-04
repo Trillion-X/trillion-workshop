@@ -106,11 +106,13 @@ test('Linux answers an actual sample without loading a Darwin library and keeps 
     assert.ok(answer[key] === null || Number.isInteger(answer[key]) && answer[key] >= 0);
   }
   assert.ok(answer.memory_total_bytes === null || answer.memory_available_bytes === null || answer.memory_available_bytes <= answer.memory_total_bytes);
+  assert.ok(answer.cpu_busy_pct === null || answer.cpu_busy_pct >= 0 && answer.cpu_busy_pct <= 100);
 });
 
 test('Linux process sampling handles process names, exits, reused ids and missing measurements without leaking handles', () => {
   const checked = spawnSync('python3', ['-I', '-c', `
 import importlib.util, os, pathlib, sys, tempfile
+from unittest.mock import patch
 spec = importlib.util.spec_from_file_location('load_sampler', sys.argv[1])
 sampler = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sampler)
@@ -125,6 +127,13 @@ with tempfile.TemporaryDirectory() as temporary:
     (root / str(pid + 1)).mkdir()  # Exited before its stat was read.
     (root / str(pid + 2)).mkdir()
     (root / str(pid + 2) / 'stat').write_text('incomplete')
+    with patch('builtins.open', side_effect=PermissionError(13, 'Permission denied')):
+        try:
+            sampler.linux_cpu_times(temporary)
+        except PermissionError:
+            pass
+        else:
+            raise AssertionError('Unreadable process files must not appear as an empty measurement')
     before = sampler.linux_cpu_times(temporary)
     assert before == {pid: ('worker ) with spaces', 20, 100)}, before
     assert sampler.ranked_cpu_names(before, {pid: ('another', 1000, 101)}) == []
@@ -136,6 +145,15 @@ with tempfile.TemporaryDirectory() as temporary:
     assert sampler.linux_memory(temporary) == {'memory_total_bytes': 8192000, 'memory_available_bytes': None}
     (root / 'meminfo').write_text('MemTotal: 8000 kB\\nMemAvailable: 5000 kB\\n')
     assert sampler.linux_memory(temporary) == {'memory_total_bytes': 8192000, 'memory_available_bytes': 5120000}
+    (root / 'stat').write_text('cpu 10 20 30 40 50 60 70 80 90 100\\n')
+    assert sampler.linux_cpu_total(temporary) == (360, 90)  # Guest fields are not counted twice.
+    assert sampler.cpu_busy_pct((360, 90), (460, 115)) == 75.0
+    assert sampler.cpu_busy_pct(None, (460, 115)) is None
+    assert sampler.cpu_busy_pct((360, 90), (360, 90)) is None
+    assert sampler.cpu_busy_pct((360, 90), (460, 89)) is None
+    assert sampler.cpu_busy_pct((360, 90), (460, 191)) is None
+    (root / 'stat').write_text('incomplete')
+    assert sampler.linux_cpu_total(temporary) is None
     if os.path.isdir('/proc/self/fd'):
         count = len(os.listdir('/proc/self/fd'))
         for unused in range(100):
@@ -148,6 +166,26 @@ with tempfile.TemporaryDirectory() as temporary:
         pass
     else:
         raise AssertionError('An unreadable process table must not report an empty successful sample')
+`, program], { encoding: 'utf8', timeout: 10_000 });
+  assert.equal(checked.status, 0, checked.stdout + checked.stderr);
+});
+
+
+test('denied Linux process accounting stays explicitly unavailable while aggregate measurements still answer', { skip: !onLinux && 'Linux only' }, () => {
+  const checked = spawnSync('python3', ['-I', '-c', `
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location('load_sampler', sys.argv[1])
+sampler = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sampler)
+def denied():
+    raise PermissionError(13, 'Permission denied')
+sampler.linux_cpu_times = denied
+sampler.SAMPLE_SECONDS = 0.02
+answer = sampler.sample_cpu()
+assert answer['top_cpu_names'] is None
+assert 'Permission denied' in answer['top_cpu_names_unavailable']
+assert 'cpu_busy_pct' in answer
+assert answer['cpu_busy_pct'] is None or 0 <= answer['cpu_busy_pct'] <= 100
 `, program], { encoding: 'utf8', timeout: 10_000 });
   assert.equal(checked.status, 0, checked.stdout + checked.stderr);
 });
