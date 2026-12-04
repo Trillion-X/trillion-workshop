@@ -3,16 +3,19 @@
   "lists": [],
   "no_lists_because": "This tool reads the project from a clone it keeps in its own kept folder and pushes only sync/upstream branches to the project's repository; it reads and keeps no list rows.",
   "workflows": [
-    "workflow:offer-changes-between-a-copied-tool-and-its-source"
+    "workflow:offer-changes-between-a-copied-tool-and-its-source",
+    "workflow:keep-tool-copies-in-step"
   ],
   "tools": [
     "tool:offer-changes-between-a-copied-tool-and-its-source",
+    "tool:keep-tool-copies-in-step",
     "tool:add-a-tool-to-a-project"
   ],
   "instructions": [
     "1. Ask your AI to run tool:offer-changes-between-a-copied-tool-and-its-source with {\"op\":\"plan\",\"repo\":\"<your project's repository address>\"}. It fetches the project's main into its own clone; read each tool's state and its files' verdicts. Nothing is pushed.",
     "2. Run it with {\"op\":\"apply\",\"repo\":\"<the same address>\",\"plan\":<plan's answer>}. Read waiting (each upstream change on its branch sync/upstream/<tool>/<upstream commit>, created when this run made it, would_open while no GitHub key is held), project_only (your edits, which stay where they are), conflicts (each with its diff: settle those by hand), forked and refused.",
-    "3. Review and merge each sync/upstream branch yourself, as any change; the tool never merges, never moves main and pushes no other ref."
+    "3. Review and merge each sync/upstream branch yourself, as any change; the tool never merges, never moves main and pushes no other ref.",
+    "4. To keep several copies in step with no hand review, run workflow:keep-tool-copies-in-step on each landing: tool:keep-tool-copies-in-step offers the landed change to every copy its records name, and lands each clean offer through that copy's own landing command, where its push gates review it; a conflict lands nothing and is raised to the copy's owner."
   ],
   "worked_examples": [
     {
