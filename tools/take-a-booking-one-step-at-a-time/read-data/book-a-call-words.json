@@ -1,0 +1,6 @@
+{
+  "_what": "Every word the Book a call page module draws itself (show/book-a-call.tsx); the booking's own words are BookingPage's, given by the site's book.page step and the host's answer.",
+  "loading": "Opening the booking",
+  "failed": "The booking could not be opened right now.",
+  "retry": "Try again"
+}

@@ -1,9 +1,9 @@
 // tools/ui/show/shown-tab/shown-tab.ts
 //
 // PURPOSE
-//   The id of the tab a person is looking at in the workspace (the active tab of the focused pane). The workspace's
-//   arrangement publishes it; the sidebar reads it so the row of the open screen is the one highlighted. A tab's id is
-//   its screen's row id, so the sidebar matches it directly.
+//   The row of the screen a person is looking at in the workspace (the active tab of the focused pane): the placeable-surface
+//   row its tab was opened from, or the tab's own id for a tab opened from no row. The workspace's arrangement publishes it;
+//   the sidebar reads it so the row of the open screen is the one highlighted, and the members page names it in its address.
 //
 // NON-NEGOTIABLE INVARIANTS
 //   1. One value for the whole page: a publish replaces the last, and every reader sees the same id.

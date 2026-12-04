@@ -2,6 +2,12 @@
  "kind": "tool-rows",
  "record_set": "take-a-booking-one-step-at-a-time-tool-rows",
  "what_this_is": "The Workshop rows for the tools in tools/take-a-booking-one-step-at-a-time: the booking page a person is taken through one step at a time.",
+ "invoke": {
+  "pages": {
+   "package": "take-a-booking-one-step-at-a-time",
+   "folder": "show"
+  }
+ },
  "records": [
   {
    "payload": {

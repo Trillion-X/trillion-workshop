@@ -16,6 +16,7 @@ The one-question-at-a-time path of a page that asks a form: the steps the page n
 |------|---------|
 | `read-data/booking-steps.mjs` | `stepsOf`, `nextStepOf`, `askedStep`, `lastStepReachedOf`, `checkAnswer`. Pure; no I/O. |
 | `test/booking-steps.test.mjs` | Step order, the next and drop-off steps, each answer's accept and refuse cases. |
+| `show/book-a-call.tsx` | This tool's Book a call page module, served at `/pages/tool:take-a-booking-one-step-at-a-time/built/book-a-call.mjs` (the card's `invoke.pages`) and loaded by a host's page with the screens tool's `loadScreen`. It is the booking page (the answer's `page`) for a person the host signed in, read from the site's `book.page` step (its questions and its own words) and opened at once with the answer's `email` (BookingPage `email`). Answers that are all held go straight to the times; anyone else starts at the first question not answered. |
 | `show/hold-slot.ts` | `holdSlot`, `withoutSlot`: the time chosen is the step that waits for the server's fact; says it is held, or not and in the tool's words, and the times still open. |
 | `test/optimistic-booking.test.ts` | The form handed over when the email opens a booking, answers that name their question (in order, once, refused out of order), and the time taken since the times were read. |
 

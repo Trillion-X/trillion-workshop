@@ -101,3 +101,14 @@ test('a payment that failed says payment due', () => {
   const plan = section(billingGuide({ plan: MEMBERSHIP, otherPlans: [], page: { ...PAGE, status: 'past_due' }, canJoin: true }), 'plan')?.rows?.[0];
   assert.deepEqual(plan?.status, { label: words.status_past_due, tone: 'bad' });
 });
+
+test('every price is its own row, two prices of one offer apart, and the held price is marked with no Join', () => {
+  const lifetime = { id: 'offer:membership', label: 'Membership', price_text: '$999 once, for life', price_option_id: 'price:membership:lifetime' };
+  const held = { id: 'offer:membership', label: 'Membership', price_text: '$99 /month', current: true as const };
+  const plans = section(billingGuide({ plan: MEMBERSHIP, otherPlans: [held, lifetime], page: null, canJoin: true }), 'plans');
+  assert.equal(plans?.heading, words.plans_heading_held);
+  assert.deepEqual(plans?.rows?.map(row => row.id), ['plan:offer:membership:current', 'plan:offer:membership:price:membership:lifetime']);
+  assert.deepEqual(plans?.rows?.[0].status, { label: words.status_current, tone: 'good' });
+  assert.equal(plans?.rows?.[0].actions, undefined);
+  assert.deepEqual(plans?.rows?.[1].actions?.[0].send, { path: JOIN_PLAN, body: { offer_id: 'offer:membership', price_option_id: 'price:membership:lifetime' } });
+});

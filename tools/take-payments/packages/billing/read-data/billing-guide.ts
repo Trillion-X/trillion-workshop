@@ -2,8 +2,8 @@
 //
 // PURPOSE
 //   The billing screen of one signed-in person as one guide description (tools/ui/show/coss/guide.tsx draws it): the plan
-//   they are on with its price, status and renewal or end date; the card that pays it; its receipts; the other plans, each
-//   with a Join; and cancelling. This is the first platform repository's Billing and Plan screens' shape (src/billing-screen.mjs,
+//   they are on with its price, status and renewal or end date; the card that pays it; its receipts; every price they can
+//   choose (one row each, the one they hold marked and every other one with a Join); and cancelling. This is the first platform repository's Billing and Plan screens' shape (src/billing-screen.mjs,
 //   src/account-screens.mjs planOffers): a builder that turns what was read into words and rows, and the shared guide that
 //   draws them. Every word is in billing-guide-words.json.
 //
@@ -34,12 +34,14 @@ export interface HeldPlan {
   price_text: string | null;
 }
 
-/** A plan the person could move to, with its price, the price option a Join buys (none: the plan shows no Join), and, for a
- *  price the buyer may choose, the amount a Join pays (its listed price). */
+/** One price the person can choose: its offer (`id`, the offer a Join buys) and label, its price words, the price option a Join
+ *  buys (none: no Join), and, for a price the buyer may choose, the amount a Join pays (its listed price). The price the person
+ *  holds now is `current`: it is marked and has no Join. Two prices of one offer share the offer's id. */
 export interface OtherPlan {
   id: string;
   label: string;
   price_text: string;
+  current?: true;
   price_option_id?: string;
   selected_amount_cents?: number;
 }
@@ -166,10 +168,11 @@ function receiptsSection(page: BillingPage): GuideSection | null {
 function plansSection({ plan, otherPlans, page, canJoin }: BillingGuideInput): GuideSection | null {
   if (!otherPlans.length) return null;
   return {
-    id: 'plans', heading: page || plan.paid ? words.plans_heading : words.plans_heading_free, body: canJoin ? words.plans_body : undefined,
+    id: 'plans', heading: otherPlans.some(other => other.current) ? words.plans_heading_held : page || plan.paid ? words.plans_heading : words.plans_heading_free, body: canJoin ? words.plans_body : undefined,
     rows: otherPlans.map(other => ({
-      id: `plan:${other.id}`, title: other.label, detail: other.price_text,
-      ...(canJoin && other.price_option_id ? { actions: [{ label: words.join, tone: 'primary', busy_label: words.joining, send: { path: JOIN_PLAN, body: { offer_id: other.id, price_option_id: other.price_option_id, ...(other.selected_amount_cents === undefined ? {} : { selected_amount_cents: other.selected_amount_cents }) } } }] } : {}),
+      id: `plan:${other.id}:${other.current ? 'current' : other.price_option_id ?? other.price_text}`, title: other.label, detail: other.price_text,
+      ...(other.current ? { status: { label: words.status_current, tone: 'good' } } : {}),
+      ...(canJoin && !other.current && other.price_option_id ? { actions: [{ label: words.join, tone: 'primary', busy_label: words.joining, send: { path: JOIN_PLAN, body: { offer_id: other.id, price_option_id: other.price_option_id, ...(other.selected_amount_cents === undefined ? {} : { selected_amount_cents: other.selected_amount_cents }) } } }] } : {}),
     })),
   };
 }

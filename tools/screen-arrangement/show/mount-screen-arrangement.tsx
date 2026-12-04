@@ -249,13 +249,17 @@ function ScreenArrangementRoot({ applicationRef, persistence, initialLayoutState
   );
 }
 
-// Publishes the tab the person is looking at (the active tab of the focused pane, ui/show/shown-tab) so the sidebar
-// highlights that screen's row. Only this top-level arrangement publishes; a screen's own nested arrangement does not.
+// Publishes the row of the screen the person is looking at (the active tab of the focused pane, ui/show/shown-tab): the
+// placeable-surface row the tab was opened from, which a tab keeps in its metadata while its own id is a tab id; a tab opened
+// from no row is published by its tab id. The sidebar highlights that row and the members page's address names it. Only this
+// top-level arrangement publishes; a screen's own nested arrangement does not.
 function ShownTabPublisher(): null {
   const layoutState = React.useContext(LayoutStateContext);
   const focused = layoutState.focusedContainerId ? layoutState.containers[layoutState.focusedContainerId] : undefined;
   const tabId = focused ? layoutState.tabGroups[focused.groupId]?.activeTabId ?? null : null;
-  React.useEffect(() => { publishShownTab(tabId); }, [tabId]);
+  const rowId = tabId ? layoutState.tabs[tabId]?.metadata?.placeable_surface_id : undefined;
+  const shown = typeof rowId === 'string' && rowId ? rowId : tabId;
+  React.useEffect(() => { publishShownTab(shown); }, [shown]);
   // Leaving the workspace shows no tab: the sidebar must not keep one highlighted.
   React.useEffect(() => () => publishShownTab(null), []);
   return null;

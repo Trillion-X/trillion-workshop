@@ -44,6 +44,10 @@
 //   7. A booking the same email already has in progress, which the routes' start answers as `resumable` ({ attemptId, next, slot }),
 //      is offered first: resume it, drawn at its own step with its progress, or start a new one. A start that answers no
 //      `resumable` goes straight on, as before.
+//   8. A host whose person is already signed in gives `email` (their proven address, e.g. a members app): the booking opens with
+//      it as soon as the screen mounts, with no welcome and no email step, and a booking in progress is taken up where it
+//      stands without asking. So a person whose answers are all held goes straight to the times, and anyone else starts at the
+//      first question they have not answered.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import React, { useEffect, useRef, useState } from 'react';
@@ -81,6 +85,8 @@ export type BookingPageProps = {
   continue_href?: string | null;
   /** Let this host's confirmation screen call book.cancel. The host provides its own words. */
   cancel_booking?: boolean;
+  /** The signed-in person's email (invariant 8): the booking opens with it at once; none draws the welcome and asks for it. */
+  email?: string | null;
 };
 
 const WORDS: BookingWords = {
@@ -150,7 +156,7 @@ function When({ slot, timezone, to }: { slot: Slot; timezone: string; to: string
   );
 }
 
-export function View({ page, title, timezone, duration_minutes, questions, words: given, api_base = '/target', after_href = null, continue_href = null, cancel_booking = false }: BookingPageProps) {
+export function View({ page, title, timezone, duration_minutes, questions, words: given, api_base = '/target', after_href = null, continue_href = null, cancel_booking = false, email = null }: BookingPageProps) {
   const words = { ...WORDS, ...given };
   const [screen, setScreen] = useState<Screen>({ kind: 'welcome' });
   const canCancel = cancel_booking && [words.cancel_booking, words.cancel_title, words.cancel_lead, words.keep_booking, words.cancelled_title].every(Boolean);
@@ -216,14 +222,20 @@ export function View({ page, title, timezone, duration_minutes, questions, words
       review: () => showReview(),
     },
   });
-  const startWith = async (email: string, fresh = false) => {
-    const started = await call<Started>(api_base, 'book.start', words.failed, fresh ? { page, email, fresh: true } : { page, email });
+  const startWith = async (address: string, fresh = false) => {
+    const started = await call<Started>(api_base, 'book.start', words.failed, fresh ? { page, email: address, fresh: true } : { page, email: address });
+    // A signed-in person's booking in progress is taken up without asking (invariant 8).
+    if (started.resumable && email) {
+      startedWith.current = address;
+      await resume(started.resumable);
+      return;
+    }
     if (started.resumable) {
-      setScreen({ kind: 'resume', email, found: started.resumable });
+      setScreen({ kind: 'resume', email: address, found: started.resumable });
       return;
     }
     attempt.current = started.attemptId ?? '';
-    startedWith.current = email;
+    startedWith.current = address;
     reach(EMAIL);
     asking.begin(started.form);
     await asking.goTo(started.next ?? null);
@@ -231,7 +243,7 @@ export function View({ page, title, timezone, duration_minutes, questions, words
   // The booking in progress taken up at its own step: the time it chose, or the step it is waiting at.
   const resume = async (found: Resumable) => {
     attempt.current = found.attemptId;
-    startedWith.current = screen.kind === 'resume' ? screen.email : '';
+    if (screen.kind === 'resume') startedWith.current = screen.email;
     asking.begin(null);
     asking.remember(found.answered ?? []);
     reach(EMAIL);
@@ -242,8 +254,19 @@ export function View({ page, title, timezone, duration_minutes, questions, words
   // The step a screen stands at, by the steps' order: the email, each question, the time, the confirm.
   const placeOf = (next: Next) => next.kind === 'question' ? questionStep(next.position) : next.kind === 'slot' ? TIME : next.kind === 'confirm' ? CONFIRM : EMAIL;
 
+  // A signed-in person's email opens the booking at once (invariant 8); a refusal is shown on the email step beside it.
+  useEffect(() => {
+    if (!email) return;
+    setValue(email);
+    setGivenEmail(email);
+    void run(async () => {
+      try { await startWith(email); } catch (caught) { setScreen({ kind: 'email' }); throw caught; }
+    });
+    // Opened once per email the host gives: the screen mounts with it.
+  }, [email]);
   // An email the visitor already gave is kept to open the booking with from the welcome (invariant 1).
   useEffect(() => {
+    if (email) return;
     const given = (new URLSearchParams(window.location.search).get('email') ?? '').trim();
     if (given === '') return;
     setValue(given);
@@ -273,9 +296,11 @@ export function View({ page, title, timezone, duration_minutes, questions, words
   const back = () => {
     asking.stopEditing();
     setError('');
+    // A signed-in person's email is never asked (invariant 8): before the first question is the welcome.
+    const beforeQuestions: Screen = email ? { kind: 'welcome' } : { kind: 'email' };
     if (screen.kind === 'email') setScreen({ kind: 'welcome' });
-    else if (screen.kind === 'question') { if (!asking.back(screen.next.position ?? 0)) setScreen({ kind: 'email' }); }
-    else if (screen.kind === 'review') { const last = asking.answered().pop(); if (last?.next.question) asking.showQuestion(last.next.question.questionId); else setScreen({ kind: 'email' }); }
+    else if (screen.kind === 'question') { if (!asking.back(screen.next.position ?? 0)) setScreen(beforeQuestions); }
+    else if (screen.kind === 'review') { const last = asking.answered().pop(); if (last?.next.question) asking.showQuestion(last.next.question.questionId); else setScreen(beforeQuestions); }
     else if (screen.kind === 'time') showReview();
   };
   // A piece pressed: any step reached, forward only as far as the furthest (invariant 5b).
