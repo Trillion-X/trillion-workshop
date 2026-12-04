@@ -229,6 +229,19 @@ class MeasureACut(unittest.TestCase):
         self.assertEqual(c['detail']['problems'][0]['at'], 0.4)
         self.assertIn("'alpha'", c['detail']['problems'][0]['problem'])
 
+    def test_a_word_is_heard_where_the_edit_read_its_edges_over_its_own_line(self):
+        # Dec 3 2026: the measure held every word to the cut-wide room line while the cutter read each word's edges over its span's
+        # own line, so a soft onset the cutter had found was "not heard" once room was laid under the pauses
+        checks = [{'id': 'captions', 'measure': 'caption_sync', 'at_most': 0}]
+        for line, expected in ((-200.0, True), (-3.0, False)):
+            with self.subTest(line_db=line):
+                words = [dict(w, line_db=line) for w in WORDS['words']]
+                code, r = run(self.request(checks, cut_words=words), self.folder / f'wl-{expected}')
+                c = r['checks'][0]
+                self.assertEqual((code, c['passed']), (0, expected), c['detail'])
+                if not expected:
+                    self.assertIn('is not heard there', c['detail']['problems'][0]['problem'])
+
     def test_captions_are_held_to_the_edits_own_word_times_and_two_reads_give_one_verdict(self):
         edit_words = WORDS['words']
         checks = [{'id': 'captions', 'measure': 'caption_sync', 'at_most': 0}]

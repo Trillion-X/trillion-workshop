@@ -132,7 +132,7 @@ def take_by_sound(take, words, rules):
     lo, hi = au['piece_gain_db']
     gain = min(hi, max(lo, au['piece_lufs'] - lufs)) if lufs is not None else 0.0
     line, _ = wordtime.edge_line(levels, step, words, floor - gain)
-    return wordtime.sound_bounds(words, levels, step, line)
+    return [{**w, 'line_db': round(line + gain, 2)} for w in wordtime.sound_bounds(words, levels, step, line)]
 
 
 def take_words(take, timer):
@@ -249,7 +249,9 @@ class Plan:
         edged = wordtime.sound_bounds([words[i] for i in inside], levels, step, line, offset=a)
         out = list(words)
         for i, w in zip(inside, edged):
-            out[i] = w
+            # the level the word's edges were read over, in the cut's own dB (the span at piece gain): the edit's word list carries it so
+            # the checks hear the word where the edit did
+            out[i] = {**w, 'line_db': round(line + gain, 2)}
         for want in ('captions', 'breath'):
             self._heard[(span_key(s), want)] = out
         return self._heard[key]
@@ -1162,11 +1164,13 @@ def build(req, plan_file, make=True):
                 ts = next(x for x in lay['timeline'] if x['seg'] == i)
                 placed[-1]['no_mouth_on_screen'] = [ts['over_at']]
             span_placed[i] = placed[-1]
-            said += [{'text': w['text'], 'start': round(t_start + w['start'] - a, 3), 'end': round(t_start + w['end'] - a, 3)} for w in words]
+            said += [{'text': w['text'], 'start': round(t_start + w['start'] - a, 3), 'end': round(t_start + w['end'] - a, 3),
+                      **({'line_db': w['line_db']} if 'line_db' in w else {})} for w in words]
         else:
             take = lay['takes'][s['text']]
             heard = take_by_sound(take, take_words(take, p.req['voice'].get('word_timer')), rules)
-            line = [{'text': w['text'], 'start': round(t_start + w['start'], 3), 'end': round(t_start + w['end'], 3)} for w in heard]
+            line = [{'text': w['text'], 'start': round(t_start + w['start'], 3), 'end': round(t_start + w['end'], 3),
+                     **({'line_db': w['line_db']} if 'line_db' in w else {})} for w in heard]
             said += line
             asked += line
             o = lay['over'].get(i)
@@ -1699,6 +1703,7 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
     coverage = sorted([r for r in records if not spans[r[-1]].get('converted_voice')] + cards, key=lambda item: item[0])
     spec = rules['audio']['room_bed']
     room, samples, donor = [], {}, None
+    levels = room_levels(p, lay, spans, rules)  # {span: its room at piece gain}, and the cut's room each recording is brought to
 
     def nearest(at, preferred):
         order = sorted(records, key=lambda record: (record[-1] != preferred, min(abs(at - record[0]), abs(at - record[1]))))
@@ -1712,7 +1717,7 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
             return order[0][-1], True
         raise Refused(f'{p.slug}: no audible, word-free recorded room is available for the gap at {at:.3f} s')
 
-    def place(sample, a, b, head, tail):
+    def place(sample, a, b, head, tail, lift_db=None):
         nonlocal donor
         i, selected = sample
         span = lay['segs'][i]
@@ -1720,7 +1725,7 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
         duration = b - a
         level = source['level']
         gain = None
-        if selected:
+        if selected or lift_db is not None:
             if donor is None:
                 donor = selected_room_donor(p, lay, spec, rules)
             source = donor
@@ -1734,6 +1739,10 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
             target = rules['audio'].get('room_floor_db')
             if target is None:
                 target = round(detail['room_tone_db'] + sound['gain'], 3)
+            if levels['cut'] is not None:
+                target = levels['cut']  # every bed is at the cut's room, so the rooms of different recordings meet at it
+            if lift_db is not None:
+                target = lift_db  # the room this bed adds under a span whose own is quieter than the cut's
             lo, hi = level['gain_db']
             gain = round(min(hi, max(lo, target - donor['source_room_db'])), 3)
             ambient = {'identity': donor['identity'], 'in': start_in, 'out': end_in}
@@ -1752,6 +1761,12 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
             bed['ambient_from'] = ambient
         room.append(bed)
 
+    # a recorded span whose own room is quieter than the cut's gets a bed under it that brings it up by the difference, never more
+    # than the cap, so a join between two recordings has the same room on both sides
+    for start, stop, fade_in, fade_out, i in records:
+        lift = levels['lift'].get(i)
+        if lift is not None and not spans[i].get('converted_voice'):
+            place((i, True), max(0, start), stop, fade_in, fade_out, lift_db=lift)
     previous = (0, 0, 0, 0, None)
     for upcoming in coverage + [(end, end, 0, 0, None)]:
         left, right = previous[1], upcoming[0]
@@ -1771,6 +1786,37 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
         if upcoming[1] > previous[1]:
             previous = upcoming
     return room
+
+
+def room_levels(p, lay, spans, rules):
+    """{'cut': the room level (dB at piece gain) every bed is laid at, 'lift': {span: the dB of room a bed adds under it}} from the
+    rooms of the recorded spans the cut plays (room_and_quiet.room_line outside their words, at piece gain). The cut's room is the
+    loudest span's room, brought no further than audio.room_bed.level.cap_db above the quietest span's, so a recording quieter
+    than the cut's is lifted by a bed to it (or by the cap) and a join between two recordings has about the same room on both
+    sides. {'cut': None, 'lift': {}} when audio.room_bed.level is off or fewer than two recordings have a measurable room."""
+    spec = (rules['audio']['room_bed'] or {}).get('level')
+    if not spec:
+        return {'cut': None, 'lift': {}}
+    own = {}
+    for i, x in spans.items():
+        seg = lay['segs'][i]
+        if x.get('converted_voice') or seg.get('clip') not in lay['srcs']:
+            continue
+        snd = p.span_sound(seg, rules, lay['srcs'][seg['clip']])
+        spoken = [(w['start'], w['end']) for w in edged_words(p, seg, rules, lay['srcs'], 'breath')]
+        tone = room_and_quiet.room_line(snd['l10'], snd['s10'], spoken, offset=snd['a'])[1]['room_tone_db']
+        if tone > -120:
+            own[i] = tone + snd['gain']
+    if len(own) < 2:
+        return {'cut': None, 'lift': {}}
+    cut_room = min(max(own.values()), min(own.values()) + spec['cap_db'])
+    lift = {}
+    for i, level in own.items():
+        gap = cut_room - level
+        if gap >= spec['tolerance_db']:
+            added = 10 * math.log10(10 ** (cut_room / 10) - 10 ** (level / 10))
+            lift[i] = round(added, 3)
+    return {'cut': round(cut_room, 3), 'lift': lift}
 
 
 def wordless_level(level, au):
