@@ -178,8 +178,8 @@
       ]
     },
     "check-words-against-copy-rules": {
-      "_what": "Read every line a page shows against the person's copywriting rules (the whole rules file is in the ask) and answer each line that fails with the rule's own words and a better line: long input and a table out, so the large model through codex-lb.",
-      "most_tokens": 6000,
+      "_what": "Read every line a page shows against the person's copywriting rules (the whole rules file is in the ask) and answer each line that fails with the rule's own words and a better line: long input and a table out, so the large model through codex-lb. Its answer is the table of every failing line: the cap is sized to that table plus the model's hidden reasoning, which counts against it (Dec 4 2026: at 6000 a site's deploy-road check of a 102K-token ask came back empty, finish_reason length, three runs in a row).",
+      "most_tokens": 32000,
       "timeout_seconds": 600,
       "choose": {
         "kind": "ai",
