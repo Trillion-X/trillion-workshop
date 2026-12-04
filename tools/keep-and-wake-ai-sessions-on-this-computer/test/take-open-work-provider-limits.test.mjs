@@ -22,7 +22,8 @@ const settings = { ...settingsFile, use_ai: 'codex', ai_order: ['codex'], ais: s
   working_folder: '/work', triage: undefined, work_mcp: undefined };
 const ME = 'ai:take-open-work-fixture';
 const task = (id, ref = 'codex:new') => ({ handoff_id: id, task: true, state: 'open', status: 'To do', assignees: [ME],
-  priority: 'medium', sent_at: NOW, sent_by: 'ai:coordinator', input: {}, description: 'Continue the authorized job.',
+  priority: 'medium', sent_at: NOW, sent_by: 'ai:coordinator', input: {}, description: 'Return the requested reply.',
+  asks: { submit: { type: 'object', required: ['reply'], properties: { reply: { type: 'string' } } } },
   source: { kind: 'chat', ref }, handed_at: NOW, hold_until: null });
 const planning = { agents: [], settings, started: new Map(), headroom: { load_per_core: 0, free_memory_bytes: Infinity },
   chats: new Map(), agent_id: ME, computer: 'Fixture', now: NOW };

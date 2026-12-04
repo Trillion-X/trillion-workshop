@@ -1,6 +1,6 @@
 // Turns (harness/take-open-work.mjs, take-open-work.json `turns` and each chat row's `turn`): a task whose source names a
-// chat carries the person's words, as they are, to that chat's AI on the computer that holds it, and the AI's reply is the
-// task's result. A new chat is started on request. No AI is named in the program: every case below is read from the rows.
+// chat carries the person's words to that chat's AI on the computer that holds it. These answer-only fixtures declare
+// the requested reply shape explicitly; a chat address alone never makes a real outcome complete.
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,8 +16,9 @@ const MEASURED = { load_per_core: 0, free_memory_bytes: Infinity };
 const NOW = '2026-11-21T11:00:00.000Z';
 const settings = { ...settingsFile, headroom: OPEN, use_ai: 'claude', working_folder: '/work', triage: undefined, work_mcp: undefined };
 const ME = 'ai:take-open-work-server';
+const REPLY = { type: 'object', required: ['reply'], properties: { reply: { type: 'string', minLength: 1 } } };
 const task = (id, ref, extra = {}) => ({ handoff_id: id, task: true, state: 'open', status: 'To do', assignees: [], priority: 'medium',
-  sent_at: NOW, sent_by: 'person:someone', input: {}, description: 'hello there', source: { kind: 'chat', ref }, handed_at: NOW, hold_until: null, ...extra });
+  sent_at: NOW, sent_by: 'person:someone', input: {}, asks: { submit: REPLY }, description: 'hello there', source: { kind: 'chat', ref }, handed_at: NOW, hold_until: null, ...extra });
 const base = { agents: [], settings, started: new Map(), headroom: MEASURED, chats: new Map(), agent_id: ME, computer: 'server', now: NOW };
 const here = (ref, extra = {}) => new Map([[ref, { cwd: '/home/j/project', idle: false, quiet: true, bytes: 100, ...extra }]]);
 const rowOf = id => settings.chats.find(row => row.id === id);
@@ -96,7 +97,7 @@ test('finishTurn writes the exact reply with where to continue, and refuses a ru
   const call = async (path, body) => { calls.push({ path, body }); return {}; };
   const job = { handoff_id: 't1', agent_id: ME, taken_at: NOW, source_id: 'codex:new', fresh: true, session: '' };
   const out = '{"type":"thread.started","thread_id":"th-7"}\n{"type":"item.completed","item":{"type":"agent_message","text":"Hi there"}}\n';
-  const read = { description: 'hello', outcome: undefined, title: 'hello', obligations: [] };
+  const read = { description: 'hello', outcome: undefined, title: 'hello', obligations: [], asks: { submit: REPLY } };
   assert.equal(await finishTurn(call, settings, { job, read, out, outPath: '/o', logPath: '/l', computer: 'server', at: new Date(NOW) }), null);
   const finishes = () => calls.filter(entry => entry.path === '/handoffs/finish');
   assert.deepEqual(calls.map(entry => entry.path), ['/handoffs/answer', '/handoffs/plan', '/handoffs/finish'], 'answer, acceptance, then finish');
