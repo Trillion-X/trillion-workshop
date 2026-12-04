@@ -355,7 +355,7 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
           throw error;
         }
         // Needs are what the copy's runtime files import: a test file is never a need.
-        const reachedFolders = foldersReached(fetched.files.filter(([path]) => !isTestFile(path)), wanted.path);
+        const reachedFolders = foldersReached(fetched.files.filter(([path]) => !isTestFile(path)), wanted.path, fetched.imports);
         for (const folder of reachedFolders) sourceOf.set(needName(folder), folder);
         const reached = toolsImported(registry, wanted, reachedFolders);
         if ('why' in reached) { refused.push(reached); continue; }
@@ -412,7 +412,7 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
         const kept = holds.get(`${member.source.repo}\n${member.source.path}`)!;
         for (const [file, bytes] of member.fetched!.files) {
           if (!kept.has(file) || !isTestFile(file)) continue;
-          const why = testReach(file, bytes, member.source.path, kept, everything.get(member.folder)!, folder => holds.get(`${member.source.repo}\n${folder}`) ?? null);
+          const why = testReach(file, bytes, member.source.path, kept, everything.get(member.folder)!, folder => holds.get(`${member.source.repo}\n${folder}`) ?? null, member.fetched!.imports);
           if (why === null) continue;
           kept.delete(file);
           testsLeftOut.push({ tool: member.folder, file, import: why });
@@ -428,13 +428,13 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
       // add can still verify its source without mistaking omitted tests for a changed version.
       member.source_files_blake3 = member.files_blake3;
       member.files_blake3 = identityOfDigests(digests);
-      member.fetched = { files, digests, files_blake3: member.files_blake3 };
+      member.fetched = { ...member.fetched!, files, digests, files_blake3: member.files_blake3 };
     }
     testsLeftOut.sort((a, b) => a.tool.localeCompare(b.tool) || a.file.localeCompare(b.file));
     for (const member of fresh) {
       const places = [...known].filter(([, item]) => item.source.repo === member.source.repo)
         .map(([name, item]) => ({ name, at: item.at, source: item.source.path }));
-      const missing = missingTargets(member.fetched!.files, member.source.path, folder => holds.get(`${member.source.repo}\n${folder}`) ?? null);
+      const missing = missingTargets(member.fetched!.files, member.source.path, folder => holds.get(`${member.source.repo}\n${folder}`) ?? null, member.fetched!.imports);
       if (missing.length) {
         refused.push({ tool: member.folder, why: 'import-target-missing', missing_files: missing.map(one => one.target),
           said: `${missing.length === 1 ? '1 request' : `${missing.length} requests`} of ${member.folder} name a file its tool's copy does not hold (first: ${missing[0].file} imports ${missing[0].request}, which is ${missing[0].target}); nothing was written.` });
@@ -531,11 +531,12 @@ export async function writeImportNames(project: string, recordAt: string, clones
         if (!projected.length || !line.source || !line.copied_at_commit || !line.files) continue;
         const key = `${line.source.repo}\n${line.copied_at_commit}`;
         if (!commits.has(key)) commits.set(key, new FetchedCommit(staging, line.source.repo, line.copied_at_commit, commits.size, clones));
-        for (const [path, raw] of commits.get(key)!.folder(line.source.path, projected).files) {
+        const fetched = commits.get(key)!.folder(line.source.path, projected);
+        for (const [path, raw] of fetched.files) {
           const file = join(project, line.at, path);
           const now = lstatExists(file) ? readFileSync(file) : null;
           if (fileDigest(raw) !== line.files[path] || now === null || fileDigest(now) !== line.projected_files![path]) { left.push(`${line.at}/${path}`); continue; }
-          const next = projectModule(path, raw, { source: line.source.path, at: line.at, root }, places).bytes;
+          const next = projectModule(path, raw, { source: line.source.path, at: line.at, root }, places, fetched.imports).bytes;
           if (next.equals(now)) continue;
           writeFileSync(file, next);
           renamed.push(`${line.at}/${path}`);

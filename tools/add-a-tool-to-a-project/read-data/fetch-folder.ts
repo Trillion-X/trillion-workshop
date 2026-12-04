@@ -25,14 +25,16 @@
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, join, posix } from 'node:path';
 import { tarFiles, fileDigest, identityOfDigests } from '../../content-identity/read-data/manifest.mjs';
-import { isInsidePath, type Hex64 } from './registry.ts';
+import { isInsidePath, TOOL_NAME, type Hex64 } from './registry.ts';
 import { gitEnv, runGit } from './git-access.ts';
 import { isLooseFile } from './project-files.ts';
+import { importRootOf, placeOf, recordPlaceIn, RECORD_FILE } from './record.ts';
 
 export type FileMap = Record<string, Hex64>;
-export type Fetched = { files: Array<[string, Buffer, boolean]>; digests: FileMap; files_blake3: Hex64 };
+export type SourceImports = Record<string, string>;
+export type Fetched = { files: Array<[string, Buffer, boolean]>; digests: FileMap; files_blake3: Hex64; imports?: SourceImports };
 
 /** Refused because the folder (or one of its named paths) is not in the commit. */
 export class NotAtCommit extends Error {}
@@ -66,6 +68,7 @@ export class FetchedCommit {
   /** The local clone whose objects were borrowed, or null when the commit came over the network. */
   readonly clone: string | null = null;
   private fetched = false;
+  private sourceImports: SourceImports | undefined;
   constructor(scratch: string, repo: string, commit: string, index: number, clones: string[] = []) {
     this.dir = join(scratch, `commit-${index}`);
     this.commit = commit;
@@ -96,11 +99,36 @@ export class FetchedCommit {
   /** The regular files of `path` at the commit (only `paths` of it, when given), their digests and the folder identity.
    *  Read from a borrowed clone that lacks some contents, the commit is fetched once and the folder is read again. */
   folder(path: string, paths?: string[]): Fetched {
-    try { return this.read(path, paths); } catch (error) {
+    const read = () => ({ ...this.read(path, paths), imports: this.imports() });
+    try { return read(); } catch (error) {
       if (this.fetched || !(error instanceof GitRefused)) throw error;
       this.fetch();
-      return this.read(path, paths);
+      return read();
     }
+  }
+
+  /** A source may itself be an ordinary project copy. Its record, at this same commit, is the authority for its import
+   * names; neither a registry name nor a tools-folder convention is inferred. Read it once per fetched commit. */
+  private imports(): SourceImports {
+    if (this.sourceImports !== undefined) return this.sourceImports;
+    const paths = run(this.dir, ['ls-tree', '-r', '--name-only', this.commit]).toString('utf8').split('\n');
+    const at = recordPlaceIn(paths);
+    if (at === null) return this.sourceImports = {};
+    const record = JSON.parse(this.read(posix.join(at || '.', RECORD_FILE)).files[0][1].toString('utf8'));
+    if (!record || !record.tools || typeof record.tools !== 'object' || Array.isArray(record.tools)) {
+      throw new NotAtCommit(`The source copy record at ${this.commit} has no tools object.`);
+    }
+    const root = importRootOf(at);
+    const imports: SourceImports = {};
+    for (const [name, line] of Object.entries(record.tools) as Array<[string, { at?: unknown }]>) {
+      if (!TOOL_NAME.test(name) || !line || typeof line !== 'object') {
+        throw new NotAtCommit(`The source copy record at ${this.commit} names an invalid copy.`);
+      }
+      const place = placeOf(line.at, 'source copy');
+      if (!place) throw new NotAtCommit(`The source copy ${name} has no folder at ${this.commit}.`);
+      imports[`${root}${name}`] = place;
+    }
+    return this.sourceImports = imports;
   }
 
   private read(path: string, paths?: string[]): Fetched {
