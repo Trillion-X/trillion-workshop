@@ -65,7 +65,7 @@ import { fileDigest, identityOfDigests } from '../../content-identity/read-data/
 import { canonicalJson } from '../../content-identity/read-data/identity.mjs';
 import { BadFrom, TOOL_NAME, isInsidePath, isReachableAddress, readRegistry, type Hex64, type Registry } from '../../add-a-tool-to-a-project/read-data/registry.ts';
 import { FetchedCommit, GitRefused, NotAtCommit, type Fetched, type FileMap } from '../../add-a-tool-to-a-project/read-data/fetch-folder.ts';
-import { BadPlace, RECORD_FILE, importRootOf, placeOf, readProjectRecord, recordPlaceIn, renamesOf, writeProjectRecord, type RecordFile, type ToolRecord } from '../../add-a-tool-to-a-project/read-data/record.ts';
+import { BadPlace, RECORD_FILE, importRootOf, moduleRequestsOf, placeOf, readProjectRecord, recordPlaceIn, renamesOf, writeProjectRecord, type RecordFile, type ToolRecord } from '../../add-a-tool-to-a-project/read-data/record.ts';
 import { add, projectInGrant } from '../../add-a-tool-to-a-project/do-work/add.ts';
 import { gitEnv, runGit, withGitAccess } from '../../add-a-tool-to-a-project/read-data/git-access.ts';
 import { isCode, isRelative, replaceRequests, requestsIn, resolveRequest } from '../../move-code-between-trees/read-data/imports.mjs';
@@ -262,6 +262,7 @@ function reachableTests(fetched: Fetched, source: string, held: (folder: string)
 async function compareAll(project: string, recordAt: string, record: RecordFile, only: string[] | undefined, io: Io, scratch: string): Promise<Computed[]> {
   const registries = new Map<string, Promise<Registry>>();
   const root = importRootOf(recordAt);
+  const moduleRequests = moduleRequestsOf(record);
   // Every registry the record names, read once: where each line's pointer names its source now places its copy (invariant 10).
   const readNow = new Map<string, Registry | null>();
   for (const line of Object.values(record.tools)) {
@@ -348,7 +349,7 @@ async function compareAll(project: string, recordAt: string, record: RecordFile,
       const position = 'repo' in otherLine.from ? otherLine.from : readNow.get(otherLine.from.registry)?.tools[otherLine.from.tool];
       return position?.repo === upstream.repo ? [{ name: other, at: otherLine.at, source: position.path }] : [];
     });
-    const own = { at: line.at, source: upstream.path, root };
+    const own = { at: line.at, source: upstream.path, root, module_requests: moduleRequests };
     const holds = new Map(copies.map(copy => [copy.source, new Set(Object.keys(record.tools[copy.name]?.files ?? {}))]));
     // A test file comes in only when everything it imports is in the project, as tool:add-a-tool-to-a-project brings one
     // (project-files.ts invariant 2b, testReach): a sync brings what an add of this version brings, so a test that imports a
@@ -406,7 +407,7 @@ async function compareAll(project: string, recordAt: string, record: RecordFile,
         for (const [path, raw, mode] of old.files) {
           if (fileDigest(raw) !== line.files[path] || mode !== baseModes.has(path)) continue;
           const bytes = line.projected_files?.[path] ?
-            projectModule(path, raw, { source: originalSource.path, at: line.at, root }, copies, old.imports).bytes : raw;
+            projectModule(path, raw, { source: originalSource.path, at: line.at, root, module_requests: moduleRequests }, copies, old.imports).bytes : raw;
           if (fileDigest(bytes) === baseContent[path]) baseBytes.set(path, bytes);
         }
       } catch (error) {
@@ -987,7 +988,7 @@ export async function propose(input: ProposalInput, io: Io = realIo(input.clones
     const changes = new Map<string, ProjectFile | undefined>();
     const conflicts: string[] = [];
     const importRoot = importRootOf(recordAt);
-    const own = { source: origin.path, at: line.at, root: importRoot };
+    const own = { source: origin.path, at: line.at, root: importRoot, module_requests: moduleRequestsOf(record) };
     const unsupported = [...specialPaths(dir, tip, line.at), ...specialPaths(source.dir, parent, origin.path),
       ...specialPaths(recordedSource.dir, line.copied_at_commit!, origin.path)];
     // The copy's words for a source file's bytes: the source's projection for a published copy, else the add tool's requests

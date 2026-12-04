@@ -67,7 +67,7 @@ import { canonicalJson } from '../../content-identity/read-data/identity.mjs';
 import { BadFrom, TOOL_NAME, addressOf, isInsidePath, isSourcePath, isReachableAddress, readRegistry, type Hex64, type Registry } from '../read-data/registry.ts';
 import { FetchedCommit, GitRefused, NotAtCommit, type Fetched } from '../read-data/fetch-folder.ts';
 import { BadCard, cardFacts } from '../read-data/card.ts';
-import { BadPlace, RecordChanged, importMapOf, importRootOf, placeOf, readProjectRecord, recordPlace, renamesOf, settingsWithImportMap, writeProjectRecord, type FromWhere, type RecordFile, type ToolRecord } from '../read-data/record.ts';
+import { BadPlace, RecordChanged, importMapOf, importRootOf, moduleRequestsOf, placeOf, readProjectRecord, recordPlace, renamesOf, settingsWithImportMap, writeProjectRecord, type FromWhere, type ModuleRequests, type RecordFile, type ToolRecord } from '../read-data/record.ts';
 import { unifiedDiff } from '../read-data/diff-text.ts';
 import { foldersReached, isTestFile, missingTargets, needName, projectCopy, projectModule, renameRequests, testReach } from '../read-data/project-files.ts';
 import { gitEnv, runGit } from '../read-data/git-access.ts';
@@ -80,7 +80,7 @@ const recordedAddress = (repo: string): string => {
 };
 
 export type Direct = { repo: string; path: string; commit: string; paths?: string[] };
-export type AddInput = { project: string; tool: string; from?: string | Direct; as?: string; into?: string; record_at?: string; prepare?: boolean; clones?: string[] };
+export type AddInput = { project: string; tool: string; from?: string | Direct; as?: string; into?: string; record_at?: string; module_requests?: ModuleRequests; prepare?: boolean; clones?: string[] };
 export type Why = 'edited-copy' | 'other-version-present' | 'name-clash' | 'not-in-registry' | 'tool-not-found-at-commit'
   | 'identity-mismatch' | 'record-changed-meanwhile' | 'bad-from' | 'bad-card' | 'fetch-refused' | 'bad-place'
   | 'import-reaches-no-copy' | 'import-target-missing';
@@ -259,7 +259,20 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
     throw error;
   }
   const recordFolder = join(project, recordAt);
-  const { expected, record } = readProjectRecord(recordFolder);
+  let held: ReturnType<typeof readProjectRecord>;
+  try { held = readProjectRecord(recordFolder); } catch (error) {
+    if (error instanceof BadPlace) return refusedOnly([{ tool: input.tool, why: 'bad-place', said: error.message }]);
+    throw error;
+  }
+  if (input.module_requests !== undefined && input.module_requests !== 'names' && input.module_requests !== 'relative') {
+    return refusedOnly([{ tool: input.tool, why: 'bad-place', said: 'module_requests is names or relative.' }]);
+  }
+  const { expected } = held;
+  if (expected !== 'absent' && input.module_requests !== undefined && input.module_requests !== moduleRequestsOf(held.record)) {
+    return refusedOnly([{ tool: input.tool, why: 'bad-place', said: `The project already records ${moduleRequestsOf(held.record)} module_requests; changing the projection requires a reviewed migration, not another add.` }]);
+  }
+  const record: RecordFile = { ...held.record, ...(input.module_requests !== undefined ? { module_requests: input.module_requests } : {}) };
+  const moduleRequests = moduleRequestsOf(record);
   for (const [name, line] of Object.entries(record.tools)) {
     try { placeOf(line.at, `The record line ${name}'s at`); } catch (error) {
       if (error instanceof BadPlace) return refusedOnly([{ tool: name, why: 'bad-place', said: `${error.message} Every line names where its copy lives.` }]);
@@ -449,7 +462,7 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
           said: `${missing.length === 1 ? '1 request' : `${missing.length} requests`} of ${member.folder} name a file its tool's copy does not hold (first: ${missing[0].file} imports ${missing[0].request}, which is ${missing[0].target}); nothing was written.` });
         continue;
       }
-      const copy = projectCopy(member.fetched!, { source: member.source.path, at: member.at, root: importRootOf(recordAt) }, places);
+      const copy = projectCopy(member.fetched!, { source: member.source.path, at: member.at, root: importRootOf(recordAt), module_requests: moduleRequests }, places);
       if (copy.unplaced.length) {
         for (const missing of [...new Set(copy.unplaced.map(one => one.missing_tool))].sort()) {
           const reaching = copy.unplaced.filter(one => one.missing_tool === missing);
@@ -464,7 +477,8 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
         closure_blake3: closureOf(member.folder), needs_tools: member.needs, files: member.fetched!.digests,
         ...(isReachableAddress(member.source.repo) ? { source: member.source } : {}),
         executable_files: copy.files.filter(([, , executable]) => executable).map(([path]) => path).sort(),
-        ...(Object.keys(copy.projected).length ? { projected_files: copy.projected } : {}) };
+        ...(Object.keys(copy.projected).length ? { projected_files: copy.projected } : {}),
+        ...(moduleRequests === 'relative' ? { module_requests: moduleRequests } : {}) };
     }
     if (refused.length) return refusedOnly(refused, already);
     const next: RecordFile = { ...record, ...(registry && !record.registry ? { registry: registry.address } : {}), tools: { ...record.tools, ...lines } };
@@ -522,6 +536,7 @@ export async function writeImportNames(project: string, recordAt: string, clones
   const text = readFileSync(settingsFile, 'utf8');
   const recordFolder = join(project, recordAt);
   const { expected, record } = readProjectRecord(recordFolder);
+  const moduleRequests = moduleRequestsOf(record);
   const written = settingsWithImportMap(text, record, recordAt);
   if (written === null) return { settings: null, renamed: [], left: [] };
   const renames = renamesOf(text, record, recordAt);
@@ -545,7 +560,7 @@ export async function writeImportNames(project: string, recordAt: string, clones
           const file = join(project, line.at, path);
           const now = lstatExists(file) ? readFileSync(file) : null;
           if (fileDigest(raw) !== line.files[path] || now === null || fileDigest(now) !== line.projected_files![path]) { left.push(`${line.at}/${path}`); continue; }
-          const next = projectModule(path, raw, { source: line.source.path, at: line.at, root }, places, fetched.imports).bytes;
+          const next = projectModule(path, raw, { source: line.source.path, at: line.at, root, module_requests: moduleRequests }, places, fetched.imports).bytes;
           if (next.equals(now)) continue;
           writeFileSync(file, next);
           renamed.push(`${line.at}/${path}`);
