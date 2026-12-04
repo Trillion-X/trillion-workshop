@@ -229,11 +229,55 @@ export const hueGap = (a, b) => ((((a - b) % 360) + 540) % 360) - 180;
  * all the way (moving only the part beyond it would leave a blown clip at the tolerance's edge) */
 const beyond = (x, tolerance) => (Math.abs(x) > tolerance ? x : 0);
 
+// each floor of a format's limits and the measure it reads
+const FLOORS = { chroma_min: st => st.chroma, white_L_min: st => st.white_L, std_L_min: st => (Array.isArray(st.std) ? st.std[0] : st.std_L) };
+
+/** the floors of a format's limits a measure is under: chroma_min, white_L_min, std_L_min */
+export function floorsMissed(st, limits = {}) {
+  return Object.keys(FLOORS).filter(k => Number.isFinite(limits[k]) && Number.isFinite(FLOORS[k](st)) && FLOORS[k](st) < limits[k]);
+}
+
+/** a move solved again toward the floors of the format's limits from what it gave (`measure`: a move to its measured stats):
+ * saturation for chroma_min, spread for white_L_min, each step at most 2x (saturation) or 1.5x (spread), at most 4 steps, a
+ * step kept only when it clips no more than clipped_share_max (or no more than before) and lifts no blacks past black_L_max */
+export function towardFloors(move, after, measure, r) {
+  const lim = r.limits ?? {};
+  const clipMost = lim.clipped_share_max ?? r.clipped_share_max;
+  for (let k = 0; k < 4; k += 1) {
+    const missed = floorsMissed(after, lim);
+    if (!missed.length) break;
+    const tried = { ...move, identity: false };
+    if (missed.includes('chroma_min')) tried.saturation = (move.saturation ?? 1) * Math.min(2, (lim.chroma_min * 1.03) / Math.max(after.chroma, 1e-6));
+    // the spread answers both the white point and a flat picture: the larger of the two it needs
+    // dull whites are lifted by a spread above the pivot only (the blacks stay where they are: a spread around the pivot took one
+    // recording's black point from L* 15.5 to 2, Dec 4 2026); a flat picture by the whole spread
+    if (missed.includes('white_L_min')) {
+      const pivot = move.pivot_L + move.shift_L;
+      tried.ratio_hi_L = (move.ratio_hi_L ?? 1) * Math.min(1.5, Math.max(1.02, (lim.white_L_min + 1 - pivot) / Math.max(after.white_L - pivot, 1)));
+    }
+    if (missed.includes('std_L_min')) tried.ratio_L = move.ratio_L * Math.min(1.5, Math.max(1.02, (lim.std_L_min * 1.03) / Math.max(FLOORS.std_L_min(after), 1e-6)));
+    const got = measure(tried);
+    const clips = Number.isFinite(clipMost) && got.clipped_share > clipMost && got.clipped_share > after.clipped_share;
+    const lifts = Number.isFinite(lim.black_L_max) && got.black_L > lim.black_L_max && got.black_L > after.black_L;
+    if (clips || lifts) {
+      move = { ...move, why: [...move.why, `under the format's ${missed.join(' and ')}: more would ${clips ? `clip ${round(got.clipped_share * 100, 1)}% (limit ${round(clipMost * 100, 1)}%)` : `lift the blacks to L* ${got.black_L}`}`] };
+      break;
+    }
+    const said = [];
+    if (tried.saturation !== move.saturation) said.push(`chroma ${round(after.chroma, 1)} under the format's ${lim.chroma_min}: a* and b* scaled ${round(tried.saturation, 3)}`);
+    if (tried.ratio_hi_L !== move.ratio_hi_L) said.push(`white point L* ${round(after.white_L, 1)} under the format's ${lim.white_L_min}: spread above L* ${round(move.pivot_L + move.shift_L, 1)} scaled ${round(tried.ratio_hi_L, 3)}`);
+    if (tried.ratio_L !== move.ratio_L) said.push(`L* spread ${round(FLOORS.std_L_min(after), 1)} under the format's ${lim.std_L_min}: spread scaled ${round(tried.ratio_L, 3)}`);
+    move = { ...tried, why: [...move.why.filter(w => !said.some(x => w.split(' ')[0] === x.split(' ')[0])), ...said] };
+    after = got;
+  }
+  return { move, after };
+}
+
 /**
  * How a clip with measure `stats` moves toward `target` {median_L, std_L?, cast?: [a, b], white_L?}: each measure outside
  * `tolerance` {median_L, std_L, cast} is moved to the target, each inside it is left alone. {shift_L, ratio_L, pivot_L, white_L (null: no roll-off), da, db, identity, why}.
  */
-export function moveOf(stats, target, { tolerance = defaults.tolerance, clipped_share_max = defaults.clipped_share_max } = {}) {
+export function moveOf(stats, target, { tolerance = defaults.tolerance, clipped_share_max = defaults.clipped_share_max, chroma_min } = {}) {
   const tol = { ...defaults.tolerance, ...tolerance };
   const why = [];
   const shiftL = beyond(target.median_L - stats.median_L, tol.median_L);
@@ -250,7 +294,9 @@ export function moveOf(stats, target, { tolerance = defaults.tolerance, clipped_
   if (cast[0] || cast[1]) why.push(`neutral cast a* ${round(stats.cast[0], 1)} b* ${round(stats.cast[1], 1)} against ${target.cast.join(', ')} (tolerance ${tol.cast})`);
   let saturation = 1;
   if (Number.isFinite(target.chroma) && Number.isFinite(stats.chroma) && beyond(target.chroma - stats.chroma, tol.chroma)) {
-    saturation = Math.min(1.6, Math.max(0.7, target.chroma / Math.max(stats.chroma, 1e-6)));
+    // at most 1.6x, or what reaching the format's chroma_min needs (the move phase measures the result and checks its clipping)
+    const most = Math.max(1.6, Number.isFinite(chroma_min) ? chroma_min / Math.max(stats.chroma, 1e-6) : 0);
+    saturation = Math.min(most, Math.max(0.7, target.chroma / Math.max(stats.chroma, 1e-6)));
     why.push(`chroma ${round(stats.chroma, 1)} against ${target.chroma} (tolerance ${tol.chroma}): a* and b* scaled ${round(saturation, 3)}`);
   }
   const identity = !shiftL && ratio === 1 && !blown && !cast[0] && !cast[1] && saturation === 1;
@@ -282,9 +328,12 @@ export function moved([L, a, b], move, strength = 1) {
   const target = move.pivot_L + move.shift_L;
   let L1 = midtoneCurve(L, move.pivot_L, target);
   L1 = target + (L1 - target) * move.ratio_L;
+  // `ratio_hi_L`: a spread above the pivot only, which lifts dull whites without pressing the blacks down (towardFloors)
+  const hi = Number.isFinite(move.ratio_hi_L) ? move.ratio_hi_L : 1;
+  if (hi !== 1 && L1 > target) L1 = target + (L1 - target) * hi;
   if (move.white_L !== null && move.white_L !== undefined) {
     // a soft shoulder: from the knee up, what reached 100 is brought under white_L, the rest in proportion
-    const top = target + (100 - target) * move.ratio_L;
+    const top = target + (100 - target) * move.ratio_L * hi;
     const knee = Math.min(move.white_L - 10, top - 1);
     if (top > move.white_L && L1 > knee) L1 = knee + ((L1 - knee) * (move.white_L - knee)) / (top - knee);
   }
@@ -570,9 +619,20 @@ function gradeFrames(raws, chain, atOnce, batch) {
  * tolerance or 4 rounds pass. The sample frames are read once. {offsets, stats, frames (rgb24 after offsets and look), tries,
  * file (the offset .cube)}.
  */
+/** a clip's own look (its grade chain), or null */
+const lookOf = segment => (typeof segment.grade === 'string' && segment.grade.trim() ? segment.grade : null);
+/** the transfers this program decodes to scene light (`decoded`): a recording whose transfer FACT is one of them is decoded by its
+ * own curve and gamut whether or not it has a look, because how a picture was encoded is physics and a look is taste (Dec 4 2026:
+ * about 440 S-Log3 recordings had no look a rule gave them, and so went undecoded, flat and grey) */
+export const DECODED_TRANSFERS = new Set(['s-log3']);
+const logByFact = segment => DECODED_TRANSFERS.has(segment.transfer);
+/** a clip takes the correction before its look (and the decode) when it has a look, or its recording is log by its fact */
+export const fitsBeforeLook = segment => Boolean(lookOf(segment)) || logByFact(segment);
+
 async function beforeLook(segment, times, size, target, tolerance, folder, id, atOnce = 8, reader = null, limits = null) {
   const tol = { ...defaults.tolerance, ...tolerance };
-  const headChain = [...encodedAs(segment), 'format=yuv420p', segment.grade];
+  const look = lookOf(segment);
+  const headChain = [...encodedAs(segment), 'format=yuv420p', look].filter(Boolean);
   const wantHeads = reader && Number.isFinite(target.skin_hue);
   const { pictures: raws, read: fittedSamples, heads: headPictures } = await rawPictures(segment, times, size, atOnce, null,
     wantHeads ? { shown: headChain, raw: ['format=rgb48le'] } : null);
@@ -587,7 +647,7 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
   const heads = wantHeads
     ? (await inTurns(times.map((t, k) => () => headsAt(segment.source, t, headChain, reader, folder, `${id}-head-${k}`,
       ['format=rgb48le'], headPictures?.[k])), atOnce)).flat() : [];
-  const batch = batchableLook(segment.grade);
+  const batch = !look || batchableLook(look);
   // With pointwise filters, the head's crop can be read once and reused in each try.
   const headRaws = batch ? await inTurns(heads.map(head => () => headPixels(head, [], 'rgb48le')), atOnce) : [];
   const file = join(folder, `${id}.before-look.cube`);
@@ -597,7 +657,7 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
   const through = async offsets => {
     tries += 1;
     writeFileSync(file, cube(offsets));
-    const chain = [`lut3d=file=${quoted(file)}`, segment.grade];
+    const chain = [`lut3d=file=${quoted(file)}`, look].filter(Boolean);
     const [frames, crops] = await Promise.all([
       gradeFrames(raws, chain, atOnce, batch),
       batch ? throughChainAll(headRaws, chain) : inTurns(heads.map(head => () => headPixels(head, chain)), atOnce),
@@ -607,6 +667,12 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
   };
   const clampAll = o => o.map((v, c) => (c === 3 ? Math.max(-4, Math.min(4, v)) : Math.max(-0.35, Math.min(0.35, v))));
   const gap = (st, read, want) => { const y = read(st); return y === null ? Infinity : Math.abs(y - want); };
+  // the fit never takes colour away: a state whose chroma is under the chroma the picture had through its look (decoded or not)
+  // before any offset is not taken (Dec 4 2026: a fit's exposure and white balance took a span from chroma 7.1 to 5.0, and the move
+  // after could not bring it back to the format's 10). Exposure the fit gives up is moved after the look instead.
+  let chromaFloor = -Infinity;
+  const keepsChroma = st => !(Number.isFinite(st.chroma) && st.chroma < chromaFloor - 0.05);
+  const closer = (a, b, read, want) => keepsChroma(a.stats) && gap(a.stats, read, want) < gap(b.stats, read, want);
   // one measure toward its target by moving the offsets along `dir` from the state `now`, secant steps; the closest state wins
   const along = async (now, dir, read, want, within) => {
     let y0 = read(now.stats);
@@ -620,21 +686,22 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
       y1 = read(at.stats);
     }
     for (let k = 0; k < 5; k += 1) {
-      if (gap(at.stats, read, want) < gap(best.stats, read, want)) best = at;
+      if (closer(at, best, read, want)) best = at;
       if (y1 === null || Math.abs(y1 - want) <= within || y1 === y0) break;
       const x2 = x1 + Math.max(-0.08, Math.min(0.08, ((want - y1) * (x1 - x0)) / (y1 - y0)));
       [x0, y0, x1] = [x1, y1, x2];
       at = await through(clampAll(now.offsets.map((v, c) => v + dir[c] * x1)));
       y1 = read(at.stats);
     }
-    return gap(at.stats, read, want) < gap(best.stats, read, want) ? at : best;
+    return closer(at, best, read, want) ? at : best;
   };
   const castOf = c => st => (st.cast ? st.cast[c] : null);
   const hasCast = Array.isArray(target.cast);
   // exposure: a common offset in the recording's code values, or (decoded) a gain in stops of its scene light
   const exposure = () => (decode ? [0, 0, 0, 10] : [1, 1, 1, 0]);
   const toMedian = st => st.median_L;
-  let now = await along(await through([0, 0, 0, 0]), exposure(), toMedian, target.median_L, tol.median_L / 2);
+  let start = await through([0, 0, 0, 0]);
+  let now = await along(start, exposure(), toMedian, target.median_L, tol.median_L / 2);
   if (transfer === 's-log3' && !segment.grade_encoding) {
     // An undeclared look is tried decoded and not, each exposed to the target; the one whose TONE is nearer the format's look is kept (a look that already
     // decodes the recording, a conversion LUT, would be decoded twice: measured, that loses and the recording goes as it came).
@@ -643,12 +710,17 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
     const tone = limits ? { black_L_max: limits.black_L_max, std_L_min: limits.std_L_min, chroma_min: limits.chroma_min, white_L_min: limits.white_L_min, clipped_share_max: limits.clipped_share_max } : null;
     const gapOf = (v, want, t) => (Number.isFinite(v) && Number.isFinite(want) ? ((v - want) / t) ** 2 : 0);
     const score = st => (tone ? 100 * outsideLimits(st, tone).length : 0) + gapOf(st.chroma, target.chroma, tol.chroma ?? 6) + gapOf(st.std[0], target.std_L, tol.std_L ?? 4);
-    const plain = now;
+    const plain = now, plainStart = start;
     decode = { transfer, gamut: segment.gamut ?? 's-gamut3.cine', range: segment.range === 'pc' ? 'pc' : 'tv' };
-    const log = await along(await through([0, 0, 0, 0]), exposure(), toMedian, target.median_L, tol.median_L / 2);
-    if (score(log.stats) < score(plain.stats)) now = log;
-    else decode = null;
+    const logStart = await through([0, 0, 0, 0]);
+    const log = await along(logStart, exposure(), toMedian, target.median_L, tol.median_L / 2);
+    // a recording log by its transfer FACT is always decoded; one read as log from its code values only when that is nearer
+    if (logByFact(segment) || score(log.stats) < score(plain.stats)) [now, start] = [log, logStart];
+    else [decode, start] = [null, plainStart];
+    if (decode) await through(now.offsets);   // the cube file holds the state kept
   }
+  chromaFloor = start.stats.chroma;
+  if (!keepsChroma(now.stats)) now = await along(start, exposure(), toMedian, target.median_L, tol.median_L / 2);
   // the white balance answers to everything the target names at once, each in units of its own tolerance: the whites' cast,
   // the skin's hue and the foliage's hue (a whites-only balance left the foliage yellow-green, Dec 2 2026)
   // a part the picture held at the start and loses under a try (its whites, skin or foliage no longer read as such) counts as
@@ -692,7 +764,7 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
       let improved = false;
       for (let half = 0; half < 2 && !improved; half += 1, step = step.map(v => v / 2)) {
         const at = await through(clampAll(best.offsets.map((v, c) => v + axes[0][c] * step[0] + axes[1][c] * step[1])));
-        if (miss(at.stats) < miss(best.stats) && keepsInside(at.stats)) { best = at; improved = true; }
+        if (miss(at.stats) < miss(best.stats) && keepsInside(at.stats) && keepsChroma(at.stats)) { best = at; improved = true; }
       }
       if (!improved) break;
     }
@@ -717,7 +789,8 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
 /** a span's own sample frames through a before-look cube and its look: {stats, frames} (rgb24) */
 async function throughFile(segment, times, size, file, atOnce = 8, fittedSamples = null) {
   const { pictures: raws } = await rawPictures(segment, times, size, atOnce, fittedSamples);
-  const frames = await gradeFrames(raws, [`lut3d=file=${quoted(file)}`, segment.grade], atOnce, batchableLook(segment.grade));
+  const look = lookOf(segment);
+  const frames = await gradeFrames(raws, [`lut3d=file=${quoted(file)}`, look].filter(Boolean), atOnce, !look || batchableLook(look));
   return { stats: pictureStats(frames), frames };
 }
 
@@ -961,7 +1034,7 @@ export async function matchShots(edl, folder, rules = {}) {
     for (const [, measured] of groups) {
       for (const [id, { stats, graded }] of measured) {
         const segment = segments.find(x => x.id === id);
-        if (graded || !segment.grade || moveOf(stats, r.target, { tolerance: r.tolerance, clipped_share_max: r.clipped_share_max }).identity) continue;
+        if (graded || !fitsBeforeLook(segment) || moveOf(stats, r.target, { tolerance: r.tolerance, clipped_share_max: r.clipped_share_max }).identity) continue;
         const recording = recordingOf(segment);
         if (!plans.has(recording)) {
           const spans = [...measured.keys()].map(k => segments.find(x => x.id === k)).filter(x => recordingOf(x) === recording);
@@ -1022,7 +1095,7 @@ export async function matchShots(edl, folder, rules = {}) {
       const segment = segments.find(x => x.id === id);
       let move = graded
         ? { identity: true, why: ['graded at its source (shot_match.graded): measured, not moved'] }
-        : moveOf(stats, target, { tolerance: r.tolerance, clipped_share_max: r.clipped_share_max });
+        : moveOf(stats, target, { tolerance: r.tolerance, clipped_share_max: r.clipped_share_max, chroma_min: r.limits?.chroma_min });
       moves[id] = { group, target_from: r.target ? 'target' : 'pooled', measured: summary(stats),
         ...(segment.grade_encoding ? { look_conversion: segment.grade_encoding } : {}) };
       // left alone is still measured: a recording graded before it came that is off the format's look is a finding against its
@@ -1032,7 +1105,7 @@ export async function matchShots(edl, folder, rules = {}) {
         if (off.length) moves[id].finding = { against: 'the recording\'s maker (graded before the cut)', outside: off };
       }
       let after = stats, frames = read, by = 'measured', pre = null, keptAfter = null, spanKey = null;
-      if (!move.identity && r.target && segment.grade && r.before_look !== false) {
+      if (!move.identity && r.target && fitsBeforeLook(segment) && r.before_look !== false) {
         // a clip with a look of its own (a log recording's conversion) is corrected BEFORE its look: offsets in the source's
         // code values, found by measuring through the look, so the look shapes contrast and colour from a right exposure
         const { by: fittedBy, fit, key: fitKey } = fits.get(recordingOf(segment));
@@ -1045,17 +1118,30 @@ export async function matchShots(edl, folder, rules = {}) {
         keptAfter = own.after ?? null;
         spanKey = fitKey && segment.shot_match?.before_key ? [fitKey, segment.shot_match.before_key] : null;
         // the white balance was settled before the look against whites, skin and foliage together: not moved again here
-        move = moveOf(after, { ...target, cast: undefined }, { tolerance: r.tolerance, clipped_share_max: r.clipped_share_max });
+        move = moveOf(after, { ...target, cast: undefined }, { tolerance: r.tolerance, clipped_share_max: r.clipped_share_max, chroma_min: r.limits?.chroma_min });
       }
       moves[id].move = Object.fromEntries(Object.entries(move).map(([k, v]) => [k, typeof v === 'number' ? round(v) : v]));
+      if (move.identity && !graded && r.limits && floorsMissed(after, r.limits).length) {
+        move = { shift_L: 0, ratio_L: 1, pivot_L: after.median_L, white_L: null, da: 0, db: 0, saturation: 1, identity: false,
+          why: [`within the target's tolerance but under the format's ${floorsMissed(after, r.limits).join(' and ')}`] };
+        keptAfter = null;
+      }
       if (!move.identity && keptAfter) {
         // the measure after this move, kept with the fit it was measured on (the move follows from the fit and the target alone)
         after = keptAfter;
         by = 'measured (kept)';
       } else if (!move.identity) {
         // measured again after the move: on the frames already read, else predicted from the kept measure
-        after = frames ? pictureStats(frames.map(f => gradedFrame(f, move, r.strength))) : predicted(after, move, r.strength);
+        const before = after;
+        const measure = m => (frames ? pictureStats(frames.map(f => gradedFrame(f, m, r.strength))) : predicted(before, m, r.strength));
+        after = measure(move);
         by = frames ? 'measured' : 'predicted from the kept measure';
+        // still under a floor of the format's limits: the move is solved again from what it gave, chroma_min by its saturation
+        // (the move fades saturation toward black and white, so 1.6x on paper gave far less) and white_L_min by its spread (whites
+        // left dull, Dec 4 2026: three recordings at L* 77.5 to 80.5 against 83.5), while the picture clips no more than the format
+        // allows and its blacks are not lifted past black_L_max
+        ({ move, after } = towardFloors(move, after, measure, r));
+        moves[id].move = Object.fromEntries(Object.entries(move).map(([k, v]) => [k, typeof v === 'number' ? round(v) : v]));
       }
       if (spanKey && measuredBefore[spanKey[0]]?.spans?.[spanKey[1]] && !move.identity) measuredBefore[spanKey[0]].spans[spanKey[1]].after = after;
       if (pre || !move.identity) {
