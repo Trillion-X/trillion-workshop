@@ -13,7 +13,9 @@
 // This file reads no vault and names no vendor or host: any server that speaks the Postgres wire protocol answers it.
 // One statement per call is the protocol's rule, not ours: every statement goes through the extended query protocol (the
 // unnamed statement), which the server refuses when the text holds more than one command. What a login may do is that
-// login's rule in the database (a SELECT-only role cannot write); nothing here checks it, wraps it or adds a flag.
+// login's rule in the database (a SELECT-only role cannot write); nothing here checks it, wraps it or adds a flag. The one
+// exception is page words: in a database that declares them, a write runs in a transaction that refuses a changed declared
+// row (refuseChangedPageWords below), so they are saved only by tool:keep-page-words after its gate.
 //
 // A third shape runs several statements in one transaction that ends in a rollback unless it says commit ({ statements:
 // [{ sql, params }], then }): a commit fails the run at the first statement the database refuses and keeps nothing; a rollback
@@ -66,6 +68,7 @@ const MIN_PASSWORD_LENGTH = 43;
 const VERIFIER = /^SCRAM-SHA-256\$(\d+):[A-Za-z0-9+/]+={0,2}\$[A-Za-z0-9+/]{43}=:[A-Za-z0-9+/]{43}=$/;
 const RECIPES = JSON.parse(readFileSync(new URL('../read-data/role-recipes.json', import.meta.url), 'utf8')).recipes;
 const TIME_LIMITS = JSON.parse(readFileSync(new URL('../read-data/time-limits.json', import.meta.url), 'utf8'));
+const DOOR = JSON.parse(readFileSync(new URL('../read-data/page-words-door.json', import.meta.url), 'utf8'));
 const ROW = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8')).records
   .map(record => record.payload).find(payload => payload?.id === 'tool:run-sql-in-my-database');
 
@@ -89,6 +92,58 @@ export const runOne = async (client, text, values = []) => {
   const result = await client.query({ text, values, queryMode: 'extended' });
   return { columns: result.fields.map(field => field.name), rows: result.rows, row_count: result.rowCount ?? result.rows.length };
 };
+
+// Page words are written only by tool:keep-page-words, which judges them against the site's grade rules before it saves them
+// (Dec 3 2026: words that break the owner's grade rules are never saved, for any site). A database declares the tables and
+// columns its pages show in public.page_words_places (read-data/page-words-places.sql); a transaction of this tool that
+// changed a declared row, its own or behind a savepoint, is rolled back with words naming that tool. The SQL is
+// read-data/page-words-door.json's, the same text sql_here.py's commit reads on a computer with a shell. Every road that can
+// write is checked: one statement (runOneKeepingPageWords), statements under then commit, and a step's writes with or without
+// a use. A statement under a use (runUnderTicket) is not: its login is the database's reader (the row's -reader-connection),
+// which may only read under the row rules, so it cannot change a row. A role recipe writes roles and grants, never rows.
+const DOOR_NAME = new RegExp(DOOR.identifier);
+const doorName = name => {
+  if (typeof name !== 'string' || !DOOR_NAME.test(name)) throw new Error(`page_words_places names ${JSON.stringify(name)}, which is not a table name`);
+  return `"${name}"`;
+};
+
+// Inside an open transaction: refuses (throws) when it changed a declared page-words row. A transaction that wrote nothing,
+// or a database that declares nothing, costs the one query.
+export async function refuseChangedPageWords(client) {
+  const { rows: [state] } = await runOne(client, DOOR.wrote_and_declared);
+  if (!state.wrote || !state.declared) return;
+  const changed = [];
+  for (const place of (await runOne(client, DOOR.changed_places)).rows) {
+    const rows = DOOR.changed_rows.replace('{columns}', '1').replace('{table}', doorName(place.table_name));
+    if ((await runOne(client, `SELECT EXISTS (${rows}) AS changed`)).rows[0].changed) changed.push(`${state.database}.${place.table_name}`);
+  }
+  if (changed.length) {
+    throw refusal(`${changed.join(', ')} ${changed.length > 1 ? 'hold' : 'holds'} page words: write them with tool:keep-page-words, which judges them against the site's grade rules before it saves them. Nothing was kept (rolled back).`, 403);
+  }
+}
+
+// The first word of a statement, after any leading comments, in lowercase.
+const headOf = sql => {
+  const bare = sql.replace(/^(?:\s+|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*/, '');
+  return bare.startsWith('(') ? '(' : (bare.split(/\s/, 1)[0] ?? '').toLowerCase();
+};
+
+// One statement on a connection with no transaction open. A write (DOOR.writes_in_one_transaction) in a database that declares
+// page words runs inside BEGIN, the changed-rows check and COMMIT; every other statement, and every statement in a database
+// that declares none, runs as written (VACUUM and concurrent DDL need no transaction around them).
+export async function runOneKeepingPageWords(client, sql, params = []) {
+  if (!DOOR.writes_in_one_transaction.includes(headOf(sql)) || !(await runOne(client, DOOR.declared)).rows[0].declared) return runOne(client, sql, params);
+  await runOne(client, 'BEGIN');
+  try {
+    const answer = await runOne(client, sql, params);
+    await refuseChangedPageWords(client);
+    await runOne(client, 'COMMIT');
+    return answer;
+  } catch (error) {
+    await runOne(client, 'ROLLBACK').catch(() => {});
+    throw error;
+  }
+}
 
 // The use a step declares for its statement ({ purpose, surface }, text): absent means no use is bound.
 // The descriptor supplies the trusted task cause. The database owner chooses
@@ -156,6 +211,7 @@ const runInOneTransaction = async (client, shape, ticket, cause) => {
         rows.push({ statement, error: error.message });
       }
     }
+    if (shape.then === 'commit') await refuseChangedPageWords(client);
     await runOne(client, shape.then === 'commit' ? 'COMMIT' : 'ROLLBACK');
     return { columns: ['statement', 'columns', 'rows', 'row_count', 'error'], rows, row_count: rows.length, then: shape.then, refused: rows.filter(row => row.error !== undefined).length };
   } catch (error) {
@@ -481,7 +537,7 @@ export async function runSql({ connection, roleConnection = '', ticket = '', hel
       // The client belongs to this call and is closed below. Give this connection a
       // cause so ordinary single statements still support VACUUM and concurrent DDL.
       if (cause) await keepCause(client, cause, false);
-      return await runOne(client, shape.sql, shape.params);
+      return await runOneKeepingPageWords(client, shape.sql, shape.params);
     }
     return await runRecipe(client, shape, connection, roleConnection, heldValue);
   } finally {
@@ -512,11 +568,12 @@ async function onOneConnection({ connection, ticket = '', use, statement_timeout
   const close = () => closing ??= client.end().catch(() => {});
   const run = async () => {
     const query = (sql, params = []) => runOne(client, sql, params);
-    if (writes && !used) return work(query);
+    if (writes && !used) return work((sql, params = []) => runOneKeepingPageWords(client, sql, params));
     await runOne(client, used ? 'BEGIN' : 'BEGIN READ ONLY');
     try {
       if (used) await runOne(client, 'SELECT * FROM use_binding.claim_use($1)', [ticket]);
       const result = await work(query);
+      if (writes) await refuseChangedPageWords(client);
       await runOne(client, 'COMMIT');
       return result;
     } catch (error) {

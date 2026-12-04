@@ -1015,7 +1015,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   },
@@ -1280,7 +1281,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   },
@@ -3691,6 +3693,7 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
+    "read-data/page-words-door.json",
     "read-data/role-recipes.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
@@ -7647,7 +7650,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   },
@@ -8780,7 +8784,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   }
@@ -11805,7 +11810,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   },
@@ -14149,6 +14155,7 @@
    "paths": [
     "do-work/run-sql.mjs",
     "do-work/through-the-run-proxy.mjs",
+    "read-data/page-words-door.json",
     "read-data/role-recipes.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
@@ -20907,7 +20914,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   },
@@ -21913,7 +21921,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   }
@@ -24840,7 +24849,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   },
@@ -25127,7 +25137,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   },
@@ -25340,7 +25351,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   },
@@ -26014,7 +26026,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   },
@@ -26317,6 +26330,7 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
+    "read-data/page-words-door.json",
     "read-data/role-recipes.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
@@ -26727,6 +26741,7 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
+    "read-data/page-words-door.json",
     "read-data/role-recipes.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
@@ -27937,6 +27952,7 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
+    "read-data/page-words-door.json",
     "read-data/role-recipes.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
@@ -30490,6 +30506,7 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
+    "read-data/page-words-door.json",
     "read-data/role-recipes.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
@@ -31293,6 +31310,7 @@
     "do-work/run-sql.mjs",
     "do-work/serve-a-read.ts",
     "do-work/through-the-run-proxy.mjs",
+    "read-data/page-words-door.json",
     "read-data/role-recipes.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
@@ -35450,7 +35468,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   }
@@ -42279,7 +42298,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   }
@@ -42412,7 +42432,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   }
@@ -42498,6 +42519,7 @@
     "do-work/run-sql.mjs",
     "do-work/serve-a-read.ts",
     "do-work/through-the-run-proxy.mjs",
+    "read-data/page-words-door.json",
     "read-data/role-recipes.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
@@ -44583,6 +44605,7 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
+    "read-data/page-words-door.json",
     "read-data/role-recipes.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
@@ -46175,7 +46198,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   }
@@ -46363,7 +46387,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   },
@@ -46657,7 +46682,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   }
@@ -46940,7 +46966,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   }
@@ -47120,7 +47147,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   },
@@ -47347,7 +47375,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   }
@@ -47478,7 +47507,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   }
@@ -48154,7 +48184,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   }
@@ -48310,7 +48341,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   }
@@ -48648,6 +48680,7 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
+    "read-data/page-words-door.json",
     "read-data/role-recipes.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
@@ -51308,7 +51341,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   }
@@ -52397,7 +52431,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   }
@@ -54128,7 +54163,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   }
@@ -54258,7 +54294,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   }
@@ -54389,7 +54426,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   }
@@ -54624,7 +54662,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   },
@@ -54762,7 +54801,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   }
@@ -55306,7 +55346,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   },
@@ -60665,6 +60706,7 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
+    "read-data/page-words-door.json",
     "read-data/role-recipes.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
@@ -61008,6 +61050,7 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
+    "read-data/page-words-door.json",
     "read-data/role-recipes.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
@@ -67332,6 +67375,7 @@
     "do-work/run-sql.mjs",
     "do-work/serve-a-read.ts",
     "do-work/through-the-run-proxy.mjs",
+    "read-data/page-words-door.json",
     "read-data/role-recipes.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
@@ -68225,7 +68269,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   },
@@ -68645,7 +68690,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   },
@@ -68849,7 +68895,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   },
@@ -71461,6 +71508,7 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
+    "read-data/page-words-door.json",
     "read-data/role-recipes.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
@@ -72586,6 +72634,7 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
+    "read-data/page-words-door.json",
     "read-data/role-recipes.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
@@ -73598,6 +73647,7 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
+    "read-data/page-words-door.json",
     "read-data/role-recipes.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
@@ -74299,7 +74349,8 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
-    "do-work/serve-sql-calls.mjs"
+    "do-work/serve-sql-calls.mjs",
+    "read-data/page-words-door.json"
    ],
    "at": "/opt/run-sql-in-my-database"
   },
@@ -74593,6 +74644,7 @@
     "do-work/run-sql.mjs",
     "do-work/serve-a-read.ts",
     "do-work/through-the-run-proxy.mjs",
+    "read-data/page-words-door.json",
     "read-data/role-recipes.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"

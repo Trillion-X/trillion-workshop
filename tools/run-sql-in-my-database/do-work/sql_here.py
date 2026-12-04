@@ -42,6 +42,17 @@ sql_reader.py and sql-reader.mjs) and `direct_connections` (the defaults of read
 The person or their AI keeps them with `sql_here.py --keep-settings '{...}'`, which takes only those keys. The file's path is
 read-data/sql-here.json `settings_file`.
 
+Page words are judged before a commit keeps them (Dec 3 2026: words that break the owner's grade rules are never saved, for
+any site, without wiring per site). A database that holds page words declares them in public.page_words_places
+(read-data/page-words-places.sql). Every connection this file opens commits through KeptConnection.commit(): a transaction
+that changed a declared column's row, its own or behind a savepoint, is judged by tool:page-critic's gate
+(../page-critic/on-this-computer/gate-page-words.mjs, judge-only) with the grade rules the site's site_page_sets row names,
+and words that fail, or that cannot be judged (no store row, no node, a declaration that cannot be read), roll the whole
+transaction back with the gate's words (exit 1). In such a database autocommit and a statement that ends the transaction
+itself (COMMIT in a script) are refused, since either would keep words around commit(). The SQL is read-data/
+page-words-door.json's, which the engine's run (run-sql.mjs) reads too. A write to a database that declares nothing costs
+one query at commit (wrote_and_declared); a transaction that never began costs none.
+
 Why a server-side cursor: a read of any size is fetched in batches of BATCH rows, so neither this process nor the driver ever
 holds the whole result (measured Dec 3 2026: 150,000 rows, 95 MB, in 63 s with a 61 MB peak).
 
@@ -203,6 +214,61 @@ def _kept_class():
 
         class KeptConnection(ext.connection):
             key = slot = timer = None
+            judging = False  # True while this connection's own commit reads what it changed: no commit inside it judges again
+
+            def commit(self):
+                """Commit, after the page words this transaction changed (the declared columns of a database's
+                page_words_places) pass the site's grade rules. Words that fail, or that cannot be judged, roll the
+                transaction back and raise HeldDatabaseError with the gate's words: nothing is kept."""
+                self._judge_page_words()
+                return super().commit()
+
+            def tpc_prepare(self):
+                self._judge_page_words()
+                return super().tpc_prepare()
+
+            def tpc_commit(self, *xid):
+                if not xid:  # one phase: tpc_prepare did not run, so its words were not judged
+                    self._judge_page_words()
+                return super().tpc_commit(*xid)
+
+            def _judge_page_words(self):
+                if self.closed or self.judging or self.info.transaction_status != ext.TRANSACTION_STATUS_INTRANS:
+                    return
+                self.judging = True
+                try:
+                    refused = _page_words_refused(self)
+                except Exception as error:  # fail closed: words that cannot be judged are not kept
+                    refused = f"page words could not be judged, so nothing is kept (rolled back): {_words_of(error)}"
+                finally:
+                    self.judging = False
+                if refused:
+                    try:
+                        self.rollback()
+                    finally:
+                        raise HeldDatabaseError(refused)
+
+            @property
+            def autocommit(self):
+                return ext.connection.autocommit.__get__(self)
+
+            @autocommit.setter
+            def autocommit(self, value):
+                if value:
+                    _refuse_where_page_words(self, "a session in autocommit")
+                ext.connection.autocommit.__set__(self, value)
+
+            def set_session(self, *args, **kwargs):
+                if kwargs.get("autocommit") or (len(args) > 3 and args[3]):
+                    _refuse_where_page_words(self, "a session in autocommit")
+                return super().set_session(*args, **kwargs)
+
+            def cursor(self, name=None, cursor_factory=None, scrollable=None, withhold=False):
+                """A cursor of any factory, gated: a statement that ends the transaction itself (COMMIT in a script) is
+                refused in a database that holds page words, since it would keep them around commit()."""
+                given = {"name": name, "scrollable": scrollable, "withhold": withhold or None}
+                return super().cursor(cursor_factory=_gated_cursor(cursor_factory or self.cursor_factory or ext.cursor),
+                                      **{key: value for key, value in given.items() if value is not None})
 
             def close(self):
                 """Hand back to this process's kept connections, ending an open transaction; a connection whose session the
@@ -234,6 +300,160 @@ def _kept_class():
 
         _KEPT_CLASS = KeptConnection
     return _KEPT_CLASS
+
+
+# ---- page words: judged before a commit keeps them ----------------------------------------------------------------------------
+# A database that keeps page words says where in public.page_words_places (read-data/page-words-places.sql). A commit that
+# changed a declared row is judged by tool:page-critic's gate (on-this-computer/gate-page-words.mjs, judge-only: the rules are
+# read here, on this file's own connections) against the site's grade rules, and kept only when no rule fails. The SQL is
+# read-data/page-words-door.json's, the same text the engine's run (run-sql.mjs) reads.
+
+DOOR_FILE = os.path.join(HERE, "..", "read-data", "page-words-door.json")
+GATE = os.path.join(HERE, "..", "..", "page-critic", "on-this-computer", "gate-page-words.mjs")
+JUDGE_SECONDS = 60
+_DOOR = None
+_GATED = {}
+
+
+def door():
+    global _DOOR
+    if _DOOR is None:
+        with open(DOOR_FILE, encoding="utf-8") as handle:
+            _DOOR = json.load(handle)
+    return _DOOR
+
+
+def _quoted(name):
+    if not isinstance(name, str) or re.fullmatch(door()["identifier"], name) is None:
+        raise HeldDatabaseError(f"page_words_places names {name!r}, which is not a table or column name")
+    return f'"{name}"'
+
+
+def _read(conn, sql, params=None):
+    """Rows of one statement as {column: value}, on a plain cursor (never the gated one: these are the door's own reads)."""
+    import psycopg2.extensions as ext
+    text, order = _driver_form(sql)
+    cursor = ext.cursor(conn)
+    try:
+        cursor.execute(text, _arguments(params, order))
+        return [dict(zip([c.name for c in cursor.description], row)) for row in cursor.fetchall()]
+    finally:
+        cursor.close()
+
+
+def _holds_page_words(conn):
+    """Whether CONN's database declares page words (a page_words_places table with a row)."""
+    return _read(conn, door()["declared"])[0]["declared"] and _read(conn, door()["holds_page_words"])[0]["holds"]
+
+
+def _refuse_where_page_words(conn, how):
+    """Refuse HOW (a road that keeps writes without commit()) in a database that holds page words; any open transaction is
+    left as it was. A database that cannot be asked is refused too (fail closed)."""
+    import psycopg2.extensions as ext
+    idle = conn.info.transaction_status == ext.TRANSACTION_STATUS_IDLE
+    try:
+        holds = _holds_page_words(conn)
+    except Exception as error:
+        holds, why = True, f"whether it holds page words could not be read ({_words_of(error)})"
+    else:
+        why = "it holds page words (public.page_words_places)"
+    finally:
+        if idle and not conn.closed:
+            conn.rollback()
+    if holds:
+        raise HeldDatabaseError(f"{conn.info.dbname}: {how} would keep writes unjudged, and {why}: write in a transaction "
+                                "that commit() ends, which judges the page words against the site's grade rules")
+
+
+def _gated_cursor(factory):
+    """FACTORY (a psycopg2 cursor class) whose execute refuses a statement that ends the transaction itself where page words
+    are held; made once per factory."""
+    if getattr(factory, "gated", False):
+        return factory
+    if factory not in _GATED:
+        def gate(cursor, query):
+            text = query.as_string(cursor.connection) if hasattr(query, "as_string") else query
+            text = text.decode() if isinstance(text, bytes) else text
+            if not cursor.connection.judging and _ends_a_transaction(text):
+                _refuse_where_page_words(cursor.connection, "a statement that ends the transaction itself")
+
+        def execute(self, query, vars=None):
+            gate(self, query)
+            return factory.execute(self, query, vars)
+
+        def executemany(self, query, vars_list):
+            gate(self, query)
+            return factory.executemany(self, query, vars_list)
+        _GATED[factory] = type(f"Gated{factory.__name__}", (factory,), {"gated": True, "execute": execute, "executemany": executemany})
+    return _GATED[factory]
+
+
+def _site_rules(store, site):
+    """The grade_rule rows that judge SITE's words: its row in STORE names their databases; their union, a later database's
+    rule replacing an earlier one with the same id (as tool:page-critic's siteRules reads them)."""
+    conn = connect(f"{store}-connection")
+    try:
+        found = _read(conn, door()["site_rules_databases"], [site])
+    finally:
+        conn.close()
+    if not found:
+        raise HeldDatabaseError(f"{site} has no site_page_sets row in {store}, so its words cannot be judged")
+    databases = [name for name in found[0]["grade_rules_databases"] or [] if name]
+    if not databases:
+        raise HeldDatabaseError(f"{site}'s row in {store} names no grade_rules_databases, so its words cannot be judged")
+    by_id = {}
+    for database in databases:
+        conn = connect(f"{database}-connection")
+        try:
+            for rule in _read(conn, door()["grade_rules"]):
+                facts = json.loads(rule["facts"]) if isinstance(rule["facts"], str) else rule["facts"]
+                by_id[rule["id"]] = {**(facts or {}), "id": rule["id"], "kept_in": database}
+        finally:
+            conn.close()
+    return list(by_id.values())
+
+
+def _judge(rubrics, values):
+    """The page-critic gate's answer for VALUES under RUBRICS (its judge-only mode): {kept, says, ...}."""
+    import shutil
+    node = shutil.which("node")
+    if node is None:
+        raise HeldDatabaseError("no node on this computer's PATH runs the page-words gate")
+    request = json.dumps({"rubrics": rubrics, "values": values}, default=str).encode()
+    done = subprocess.run([node, os.path.realpath(GATE)], input=request, capture_output=True, timeout=JUDGE_SECONDS)
+    try:
+        answer = json.loads(done.stdout)
+    except ValueError:
+        answer = None
+    if done.returncode not in (0, 2) or not isinstance(answer, dict) or answer.get("kept") is not (done.returncode == 0):
+        said = done.stderr.decode(errors="replace").strip().splitlines()
+        raise HeldDatabaseError(f"the page-words gate gave no answer (exit {done.returncode}){': ' + said[-1][:300] if said else ''}")
+    return answer
+
+
+def _page_words_refused(conn):
+    """The words that refuse CONN's open transaction, or None when it may be kept: it wrote nothing, its database declares no
+    page words, it changed no declared row, or every changed row's declared columns pass the site's grade rules."""
+    wrote = _read(conn, door()["wrote_and_declared"])[0]
+    if not (wrote["wrote"] and wrote["declared"]):
+        return None
+    refused, rules_of = [], {}
+    for place in _read(conn, door()["changed_places"]):
+        table = place["table_name"]
+        columns = ", ".join(f"w.{_quoted(column)}" for column in place["columns"])
+        sql = door()["changed_rows"].replace("{columns}", columns).replace("{table}", _quoted(table))
+        changed = _read(conn, sql)
+        if not changed:
+            continue
+        key = (place["sites_store"], place["site"])
+        if key not in rules_of:
+            rules_of[key] = _site_rules(*key)
+        answer = _judge(rules_of[key], changed)
+        if not answer["kept"]:
+            refused.append(f"{conn.info.dbname}.{table}: {' '.join(answer['says'])}")
+    if not refused:
+        return None
+    return "page words refused by the site's grade rules, so nothing is kept (rolled back): " + " | ".join(refused)
 
 
 def _hand_back(conn):
@@ -380,18 +600,10 @@ _DOLLAR_TAG = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$")
 _NUMBER = re.compile(r"\$(\d+)")
 
 
-def _driver_form(sql):
-    """SQL with $1, $2 ... (Postgres's numbering) in psycopg2's form: each number outside quotes, comments and dollar-quoted
-    bodies becomes %s, every other % is doubled; returns (text, the 0-based parameter index of each %s in order)."""
-    out, order, i, n = [], [], 0, len(sql)
-
-    def code(text):
-        def number(found):
-            order.append(int(found.group(1)) - 1)
-            return "%s"
-        out.append(_NUMBER.sub(number, text.replace("%", "%%")))
-
-    start = 0
+def _spans(sql):
+    """SQL as (code, text) pieces in order: code is False for a quoted string, a quoted name, a comment or a dollar-quoted body,
+    whose words are never SQL's own, and True for everything between them."""
+    i, n, start = 0, len(sql), 0
     while i < n:
         c = sql[i]
         if c == "-" and sql.startswith("--", i):
@@ -429,11 +641,31 @@ def _driver_form(sql):
         else:
             i += 1
             continue
-        code(sql[start:i])
-        out.append(sql[i:end].replace("%", "%%"))
+        yield True, sql[start:i]
+        yield False, sql[i:end]
         start = i = end
-    code(sql[start:])
+    yield True, sql[start:]
+
+
+def _driver_form(sql):
+    """SQL with $1, $2 ... (Postgres's numbering) in psycopg2's form: each number outside quotes, comments and dollar-quoted
+    bodies becomes %s, every other % is doubled; returns (text, the 0-based parameter index of each %s in order)."""
+    out, order = [], []
+
+    def number(found):
+        order.append(int(found.group(1)) - 1)
+        return "%s"
+
+    for code, text in _spans(sql):
+        out.append(_NUMBER.sub(number, text.replace("%", "%%")) if code else text.replace("%", "%%"))
     return "".join(out), order
+
+
+def _ends_a_transaction(sql):
+    """Whether any statement of SQL (one or a script) ends the open transaction as it is written (COMMIT, END, PREPARE
+    TRANSACTION), so a cursor would keep its writes around the connection's commit()."""
+    code = "".join(text if is_code else " " for is_code, text in _spans(sql))
+    return any(re.match(r"\s*(commit|end)\b|\s*prepare\s+transaction\b", one, re.I) for one in code.split(";"))
 
 
 def _arguments(params, order):

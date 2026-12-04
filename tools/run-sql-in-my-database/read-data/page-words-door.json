@@ -1,0 +1,25 @@
+{
+  "what_this_is": "The SQL both doors of this tool read to find page words a transaction changed (do-work/sql_here.py on this computer, do-work/run-sql.mjs in the engine's run). A database declares where its page words live in public.page_words_places (read-data/page-words-places.sql). Each door fills {table} with the quoted table name and {columns} with each declared column as w.\"name\" (or 1 to ask only whether a row changed), after checking each name against identifier.",
+  "identifier": "^[a-z_][a-z0-9_]*$",
+  "declared": "SELECT pg_catalog.to_regclass('public.page_words_places') IS NOT NULL AS declared",
+  "wrote_and_declared": "SELECT pg_catalog.pg_current_xact_id_if_assigned() IS NOT NULL AS wrote, pg_catalog.to_regclass('public.page_words_places') IS NOT NULL AS declared, pg_catalog.current_database() AS database",
+  "holds_page_words": "SELECT EXISTS (SELECT FROM public.page_words_places) AS holds",
+  "changed_places": "SELECT p.table_name, p.columns, p.site, p.sites_store FROM public.page_words_places AS p LEFT JOIN pg_catalog.pg_stat_xact_user_tables AS s ON s.relid = pg_catalog.to_regclass(pg_catalog.format('public.%I', p.table_name)) WHERE NOT pg_catalog.current_setting('track_counts')::boolean OR s.relid IS NULL OR s.n_tup_ins + s.n_tup_upd > 0 ORDER BY p.table_name",
+  "changed_rows": "SELECT {columns} FROM public.{table} AS w, (SELECT pg_catalog.pg_current_xact_id()::text::bigint AS top) AS ours, LATERAL (SELECT ours.top + ((w.xmin::text::bigint - ours.top % 4294967296) % 4294967296 + 4294967296) % 4294967296 AS xid) AS written WHERE CASE WHEN w.xmin::text::bigint >= 3 AND written.xid < ours.top + 2147483648 THEN pg_catalog.pg_xact_status(written.xid::text::xid8) = 'in progress' ELSE false END",
+  "site_rules_databases": "SELECT grade_rules_databases FROM public.site_page_sets WHERE site = $1",
+  "grade_rules": "SELECT id, facts FROM public.things WHERE kind = 'grade_rule' ORDER BY id",
+  "writes_in_one_transaction": [
+    "insert",
+    "update",
+    "merge",
+    "with",
+    "copy",
+    "do",
+    "call"
+  ],
+  "_why": {
+    "changed_places": "pg_stat_xact_user_tables counts the rows inserted or updated per table that this backend has not yet reported, which holds every row this transaction (with its savepoints) wrote and may hold a recent earlier transaction's: so only a declared table written lately is read, never one less. With track_counts off, or a declared table missing, every declared table is read (fail closed).",
+    "changed_rows": "A row this transaction wrote and keeps, its own or behind a savepoint, is a visible row whose writer is still in progress: another transaction's in-progress rows are not visible, and its committed rows are 'committed'. (A released savepoint's xid lock is gone from pg_locks, so locks cannot name its rows; a snapshot's xmax is the last completed id plus one, which can be this transaction's own id, so it is no bound either.) xmin is 32 bits: it is widened to 64 against this transaction's own id (pg_current_xact_id(); every savepoint's id is later), so wraparound needs no other case, and only an id in this transaction's forward half (below its id plus 2^31) is asked, since every id it holds is there and every live older id is behind it. The special ids below 3 are never asked. A frozen row whose raw 32-bit xmin is 2^31 or more ids old can widen to an id not yet given; pg_xact_status then fails, and the commit is refused, never passed.",
+    "writes_in_one_transaction": "In the engine's run a single statement runs without a transaction (VACUUM, concurrent DDL). In a database that declares page words, a statement whose first word is one of these runs inside BEGIN, the changed-rows check and COMMIT instead; every other statement keeps its own road."
+  }
+}
