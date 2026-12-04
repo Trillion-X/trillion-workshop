@@ -10,11 +10,14 @@
 //   credential_name  the held name of the database connection (a login that may read)
 //
 // Key Concepts: the door client is use-your-tools-from-a-shell's engineClient; opWhole answers a tool run whole, as make-a-login does.
+// Run as a program on a computer whose SQL_READER_COMMAND names its local SQL reader, the read goes to that reader
+// (run-sql-in-my-database/do-work/sql-reader.mjs) and no door is asked; without it the door runs the SQL tool (a remote caller).
 import { realpathSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { credentialFor, doorFor, speakAsInstalledSite, engineClient, opWhole, CommandError } from '../../use-your-tools-from-a-shell/do-work/command.mjs';
+import { askTheReader, sqlReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
 
 const say = (message, status) => new CommandError(message, { status });
 
@@ -48,6 +51,11 @@ async function main(stdin = process.stdin, print = line => process.stdout.write(
   const chunks = [];
   for await (const chunk of stdin) chunks.push(Buffer.from(chunk));
   const input = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+  const reader = sqlReader();
+  if (reader) {
+    print(JSON.stringify(await showWhere({ input, runTool: (_tool, request) => askTheReader(reader, request) })));
+    return;
+  }
   speakAsInstalledSite();
   const credential = await credentialFor();
   const client = engineClient({ door: doorFor({ credential }), credential });

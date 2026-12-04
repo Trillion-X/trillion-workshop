@@ -200,9 +200,15 @@ test('a configured native SQL reader takes both lookup and keep without calling 
       return { total: length, bytes: Buffer.alloc(length) };
     };
     read.call = async op => op === 'find_file' ? { byte_length: 20 } : { results: [] };
-    const answer = await transcribeRecordings({ cli: '/missing-door', state, keep: { a_db: ROWS },
-      jobs: [{ identity: ID(1), name: '/d/a.MP4', owner_db: 'a_db' }], sql_reader: { argv: [process.execPath, '-e', command, calls] } },
-    { read, skipEmbed: true, makeSound: async () => { throw new Error('kept sound was ignored'); }, hear: async () => ({ segments: [], seconds: 0 }) });
+    process.env.SQL_READER_COMMAND = JSON.stringify([process.execPath, '-e', command, calls]);
+    let answer;
+    try {
+      answer = await transcribeRecordings({ cli: '/missing-door', state, keep: { a_db: ROWS },
+        jobs: [{ identity: ID(1), name: '/d/a.MP4', owner_db: 'a_db' }] },
+      { read, skipEmbed: true, makeSound: async () => { throw new Error('kept sound was ignored'); }, hear: async () => ({ segments: [], seconds: 0 }) });
+    } finally { delete process.env.SQL_READER_COMMAND; }
+    await assert.rejects(transcribeRecordings({ cli: 'x', state, keep: {}, jobs: [], sql_reader: { argv: ['/bin/sh'] } }, { read }),
+      /sql_reader is not an input/);
     const [lookup, keep] = readFileSync(calls, 'utf8').trim().split('\n').map(JSON.parse);
     assert.equal(answer.done, 1);
     assert.deepEqual([lookup.database, lookup.then, keep.database, keep.then], ['a_db', 'rollback', 'a_db', 'commit']);

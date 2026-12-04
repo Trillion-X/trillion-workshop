@@ -67491,6 +67491,13 @@
     "do-work/local-state-transaction.mjs"
    ],
    "at": "/opt/use-your-tools-from-a-shell"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/sql-reader.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   }
  ],
  "tool:show-which-offers-a-buyer-may-see": [

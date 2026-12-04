@@ -173,15 +173,16 @@ test('a source is read page by page, only the fields it needs, every row once', 
   assert.ok(asked.every(sql => !sql.includes('to_jsonb(t) AS row')), 'no page reads whole rows');
 });
 
-test('with an sql_reader the SQL goes to it directly with the tool\'s own input, a model call still goes through the command, and a big reply comes whole', async () => {
-  const { directSql } = await import('../do-work/direct-sql.mjs');
+test('with SQL_READER_COMMAND set the SQL goes to the local reader directly with the tool\'s own input, a model call still goes through the command, and a big reply comes whole', async () => {
+  const { throughTheReader } = await import('../../run-sql-in-my-database/do-work/sql-reader.mjs');
   const reader = path.join(folder, 'reader.mjs');
   writeFileSync(reader, `let text = ''; for await (const chunk of process.stdin) text += chunk;
 const given = JSON.parse(text);
 if (given.statements) { process.stdout.write(JSON.stringify({ result: { rows: [], saw: given } })); }
 else { process.stdout.write('login line\\n' + JSON.stringify({ result: { rows: Array.from({ length: 3000 }, (_, at) => ({ id: at, pad: 'p'.repeat(1000), sql: given.sql, database: given.database })) } })); }`);
   const viaCommand = [];
-  const run = directSql(async (args, input) => { viaCommand.push([args, input]); return { result: { text: 'model' } }; }, { argv: [process.execPath, reader] });
+  const env = { SQL_READER_COMMAND: JSON.stringify([process.execPath, reader]) };
+  const run = throughTheReader(async (args, input) => { viaCommand.push([args, input]); return { result: { text: 'model' } }; }, env);
   const rows = await readRows({ database: 'owner_db', sql: 'SELECT 1' }, run);
   assert.equal(rows.length, 3000, 'a 3 MB reply is not refused');
   assert.equal(rows[0].database, 'owner_db');
@@ -191,33 +192,38 @@ else { process.stdout.write('login line\\n' + JSON.stringify({ result: { rows: A
   assert.equal(wrote.saw.statements.length, 1);
   assert.deepEqual(await run(['run-a-tool', 'tool:ask-a-model', '-'], { messages: [] }), { result: { text: 'model' } });
   assert.equal(viaCommand.length, 1, 'only the model call went through the command');
-  assert.throws(() => directSql(run, { argv: 'python' }), /sql_reader is/);
-  assert.equal(directSql(run, null), run, 'with no reader the command road is unchanged');
+  assert.throws(() => throughTheReader(run, { SQL_READER_COMMAND: '"python"' }), /SQL_READER_COMMAND must be a JSON list/);
+  assert.equal(throughTheReader(run, {}), run, 'with no reader the command road is unchanged');
 });
 
-test('with sql_reader lines the reader is started once, answers each call in order, and a reader that ends fails only the calls it left', async () => {
-  const { directSql } = await import('../do-work/direct-sql.mjs');
+test('an input that names a program is refused before anything runs', async () => {
+  const { refuseAProgramInTheInput } = await import('../../run-sql-in-my-database/do-work/sql-reader.mjs');
+  assert.throws(() => refuseAProgramInTheInput({ cli: 'x', sql_reader: { argv: ['/bin/sh', '-c', 'anything'] } }), /sql_reader is not an input/);
+  assert.doesNotThrow(() => refuseAProgramInTheInput({ cli: 'x', sources: [] }));
+});
+
+test('with SQL_READER_LINES the reader is started once, answers each call in order, and a reader that ends fails only the calls it left', async () => {
+  const { throughTheReader } = await import('../../run-sql-in-my-database/do-work/sql-reader.mjs');
   const reader = path.join(folder, 'line-reader.mjs');
   writeFileSync(reader, `import readline from 'node:readline';
 for await (const line of readline.createInterface({ input: process.stdin })) {
   const given = JSON.parse(line);
   if (given.sql === 'END') process.exit(3);
   if (given.sql === 'REFUSE') { process.stdout.write(JSON.stringify({ error: 'refused' }) + '\\n'); continue; }
-  setTimeout(() => {}, 0);
   process.stdout.write(JSON.stringify({ result: { rows: [{ pid: process.pid, sql: given.sql, pad: 'p'.repeat(given.pad ?? 0) }] } }) + '\\n');
 }`);
-  const run = directSql(async () => { throw new Error('no command call is expected'); }, { argv: [process.execPath, reader], lines: true });
+  const env = { SQL_READER_COMMAND: JSON.stringify([process.execPath, reader]), SQL_READER_LINES: '1' };
+  const run = throughTheReader(async () => { throw new Error('no command call is expected'); }, env);
   const ask = sql => run([], { tool: 'tool:run-sql-in-my-database', input: { database: 'owner_db', sql } });
   const answers = await Promise.all(['a', 'b', 'c'].map(ask));
   assert.deepEqual(answers.map(answer => answer.result.rows[0].sql), ['a', 'b', 'c'], 'each answer is its own call\'s, in order');
   assert.equal(new Set(answers.map(answer => answer.result.rows[0].pid)).size, 1, 'one reader for every call');
   const big = await run([], { tool: 'tool:run-sql-in-my-database', input: { database: 'owner_db', sql: 'big', pad: 3_000_000 } });
   assert.equal(big.result.rows[0].pad.length, 3_000_000, 'a 3 MB answer line comes whole');
-  assert.deepEqual(await ask('REFUSE'), { error: 'refused' }, 'a refusal is the reader\'s answer, and the reader goes on');
+  assert.deepEqual(await ask('REFUSE'), { exit_code: 1, error: 'refused' }, 'a refusal is the reader\'s answer, and the reader goes on');
   await assert.rejects(ask('END'), /ended before it answered: exit 3/);
   const again = await ask('d');
   assert.notEqual(again.result.rows[0].pid, answers[0].result.rows[0].pid, 'the next call starts the reader again');
-  assert.throws(() => directSql(run, { argv: [] , lines: true }), /sql_reader is/);
 });
 
 test('a write of more than 200 statements goes 200 at a time, each batch committed, in order', async () => {

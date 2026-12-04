@@ -24,7 +24,7 @@
 //   node transcribe-an-owners-recordings.mjs < input.json      (prints one JSON line: counts and seconds)
 // Workflow handback wraps the same input as { request: path } on stdin.
 // It lives in batch/, not do-work/, so the rows that pack do-work/ do not carry its reach into Files and the search tool.
-//   input: { cli, computer, sql_reader?: { argv: [program, ...arguments] }, state,
+//   input: { cli, computer, state,          (this computer's SQL_READER_COMMAND, when set, reads and writes the SQL here)
 //            jobs: [{ identity, name, owner_db, owner? }], keep: { <owner_db>: KEEP }, videos_at_once?,
 //            read_budget_bytes?, hard_read_budget?, caller? (each lane reads as <caller>-<n>), largest_sound_bytes? (the stream's per-lane hard cap is the
 //            budget plus this), keep_sound?: { made_by, run?, sample_rate?, smaller_than? } (the send road's program and vault
@@ -39,6 +39,7 @@ import { createInterface } from 'node:readline';
 import { askThroughTheEngine, contentKindOf, contentKindStatement } from './content-kind.mjs';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { refuseAProgramInTheInput, sqlReader, throughTheReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
 
 const run = promisify(execFile);
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -113,6 +114,7 @@ export const compactArgs = (wav, out, rate) => ['-v', 'error', '-y', '-i', wav, 
 export const TOOL_PYTHON = join(homedir(), '.local', 'share', 'tool-environments', 'audio-transcription', 'bin', 'python');
 
 export async function transcribeRecordings(input, deps = {}) {
+  refuseAProgramInTheInput(input);
   const { jobs, keep, state, computer, cli, videos_at_once: atOnce = 4, read_budget_bytes: budget = Infinity, keep_sound: keepSound,
     python = TOOL_PYTHON, model = 'auto', content_kind: contentKind } = input;
   const ask = deps.ask ?? (contentKind ? askThroughTheEngine({ cli, computer: contentKind.ask_computer, run }) : null);
@@ -148,8 +150,7 @@ export async function transcribeRecordings(input, deps = {}) {
     if (hardBudget) spent.bytes += span.bytes.length;
     return span;
   }, { call: (...args) => reader.call(...args), counted: (...args) => reader.counted?.(...args) });
-  const directSql = input.sql_reader && (await import('../../cross-techniques-with-a-goal/do-work/direct-sql.mjs')).directSql;
-  const requestSql = directSql && directSql(null, input.sql_reader);
+  const requestSql = sqlReader() && throughTheReader(null);
   const doorSql = async input => {
     const child = run(cli, ['run-a-tool', SQL_TOOL, '-', ...(computer ? ['--pin', computer] : [])], { maxBuffer: 1 << 26 });
     child.child.stdin.on('error', () => {});

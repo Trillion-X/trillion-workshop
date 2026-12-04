@@ -3,10 +3,11 @@
 
 Reads one JSON object on stdin:
   database       the owner's database
-  sql_reader     {argv: [program, ...arguments]} for the caller's local SQL opener. It reads the SQL request on stdin and
-                 prints one object with result.rows (one statement), result.statements (transaction), or error.
-  engine         when no local opener is given, the argv that runs one engine operation, for example [<command>, <verb>]
-  pin            when no local opener is given, the computer that runs the SQL tool
+  (setting)      this computer's SQL_READER_COMMAND names its local SQL reader (run-sql-in-my-database/do-work/sql_reader.py):
+                 the SQL request on stdin, one object with result.rows (one statement), result.statements (transaction), or
+                 error. It is never a request field: a request naming sql_reader is refused (a remote caller could run any command).
+  engine         when no local reader is set, the argv that runs one engine operation, for example [<command>, <verb>]
+  pin            when no local reader is set, the computer that runs the SQL tool
   cli            the engine command's path, passed on to who-in-recording.py
   tables         { entries, segments, things }: the owner's tables for transcript entries (id, label, media_ref = the recording's
                  identity), their timed stretches (id, transcript_ref, start_ms, end_ms, text, speaker) and the recordings'
@@ -27,15 +28,13 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "run-sql-in-my-database", "do-work"))
+import sql_reader  # noqa: E402
 
 
 def sql_runner(request):
-    reader = None
-    if "sql_reader" in request:
-        specification = request["sql_reader"]
-        reader = specification.get("argv") if isinstance(specification, dict) else None
-        if not isinstance(reader, list) or not reader or not all(isinstance(part, str) for part in reader) or not reader[0]:
-            raise ValueError("sql_reader must give argv with a program and optional arguments")
+    sql_reader.refuse_a_program_in_the_input(request)
+    reader = sql_reader.sql_reader()
 
     def run(sql, params=None, statements=None, commit=False):
         body = {"database": request["database"]}
