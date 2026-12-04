@@ -4,7 +4,7 @@ PURPOSE
   Answer one workflow step that asks for a judgment or a piece of writing, by asking a model through tool:ask-a-model's job
   row (the row chooses the answerer and moves on at a refusal or a limit), so the step needs no hand. The answer is
   taken only when it is whole and shaped: the model finished by itself (finish_reason stop, a cut answer is refused by name),
-  it is one JSON object, it holds every field the step's `submit` requires, and any field a caller names in
+  it is one JSON object, it fits the step's whole `submit` schema (required fields, and every nested shape it declares), and any field a caller names in
   `must_be_copied_from` holds only values copied from the data the model was given. Anything else exits 1 with the reason.
 
 USE
@@ -131,6 +131,16 @@ def main():
     missing = [name for name in submit.get("required", []) if name not in result]
     if missing:
         fail("the model's answer lacks the required fields: " + ", ".join(missing))
+    # The whole schema is the contract, not only its top-level required list: a nested shape the step declares (a list's items,
+    # their required fields, a list's length) is held too, so a program that reads the answer next never meets another shape.
+    try:
+        from jsonschema import Draft7Validator
+    except ImportError:
+        fail("the answer's shape cannot be checked: the jsonschema module is missing")
+    broken = sorted(Draft7Validator(submit).iter_errors(result), key=lambda e: [str(x) for x in e.absolute_path])
+    if broken:
+        fail("the model's answer does not fit the declared shape: " + "; ".join(
+            "/".join(str(x) for x in e.absolute_path) + ": " + e.message[:120] for e in broken[:5]))
     for rule in config.get("must_be_copied_from", []):
         allowed = set(map(str, values_at(data, rule["from"])))
         for found in values_at(result, rule["field"]):

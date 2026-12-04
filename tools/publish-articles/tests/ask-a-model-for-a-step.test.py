@@ -56,6 +56,23 @@ class Step(unittest.TestCase):
         self.assertEqual(bad[0], 1)
         self.assertIn("not copied from the data", bad[2])
 
+    ARTICLE = {"type": "object", "required": ["sections", "short_version", "sources"], "properties": {
+        "sections": {"type": "array", "items": {"type": "object", "required": ["heading", "paragraphs"], "properties": {"heading": {"type": "string"}, "paragraphs": {"type": "array", "minItems": 1}}}},
+        "short_version": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "object", "required": ["text"]}},
+        "sources": {"type": "array", "items": {"type": "object", "required": ["n", "title", "label", "href", "passage"]}}}}
+
+    def test_a_nested_shape_the_step_declares_is_held_and_refused_by_path(self):
+        wrong = {"short_version": [], "sections": [{"heading": "h", "level": 2, "body": "words"}], "sources": [{"passage": "p@1"}]}
+        code, _, err = self.run_with(json.dumps(wrong), submit=self.ARTICLE)
+        self.assertEqual(code, 1)
+        self.assertIn("does not fit the declared shape", err)
+        self.assertIn("sections/0", err)
+        right = {"sections": [{"heading": "h", "paragraphs": [{"text": "words"}]}], "short_version": [{"text": "a"}, {"text": "b"}, {"text": "c"}],
+                 "sources": [{"n": 1, "title": "t", "label": "l", "href": "/h", "passage": "p@1"}]}
+        self.assertEqual(self.run_with(json.dumps(right), submit=self.ARTICLE)[0], 0)
+        short = dict(right, short_version=[{"text": "a"}])
+        self.assertEqual(self.run_with(json.dumps(short), submit=self.ARTICLE)[0], 1)
+
     def test_a_null_for_a_nullable_field_passes_the_copy_check(self):
         rule = {"must_be_copied_from": [{"field": "course_slug", "from": "library.passages.*.id"}]}
         self.assertEqual(self.run_with('{"slug": "a", "picture": "x", "course_slug": null}', extra=rule, data={"passages": [{"id": "p"}]})[0], 0)
