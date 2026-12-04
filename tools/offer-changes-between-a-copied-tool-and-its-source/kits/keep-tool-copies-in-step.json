@@ -1,0 +1,56 @@
+{
+  "start_here": "Say to your AI: \"Keep my tool copies in step.\" Then every landing in one of your copies is offered to each other copy its records name and landed there through that copy's own landing command, where its own checks review it; a conflict lands nothing and reaches you as a finding.",
+  "lists": [],
+  "no_lists_because": "This tool reads each copy's where-each-tool-comes-from.json from its repository and lands through each copy's own landing command; it keeps no list rows. The workflow that runs it writes a conflict as a finding row in your own database.",
+  "workflows": [
+    "workflow:keep-tool-copies-in-step"
+  ],
+  "tools": [
+    "tool:keep-tool-copies-in-step",
+    "tool:offer-changes-between-a-copied-tool-and-its-source"
+  ],
+  "instructions": [
+    "1. Give each copy a record: tool:add-a-tool-to-a-project writes where-each-tool-comes-from.json lines; a copy its source publishes through its own projection names projection: {list} on its line.",
+    "2. Name your copies once on the workflow's wake: each repository, the checkout its landing owner lands in, and the landing command (one word per item).",
+    "3. Each landing then runs tool:keep-tool-copies-in-step: it offers the change to every copy whose lines take a folder the landing changed, proposes the landed copy's own edits to their sources, and lands each clean branch through the copy's landing command, whose push gates run the copy's tests and the engine's card check.",
+    "4. Read landed (each branch with the commit that landed it), conflicts (each file with its diff; nothing landed) and refused (the landing command's words)."
+  ],
+  "worked_examples": [
+    {
+      "title": "One edit landed in the engine reaches the Workshop copy",
+      "ask": "I landed a change to a tool in my engine repository; bring it to every copy.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:keep-tool-copies-in-step",
+            "input": {
+              "landed": {
+                "remote": "github.com/OWNER/ENGINE",
+                "commit": "<the landed commit>"
+              },
+              "copies": [
+                {
+                  "repo": "https://github.com/OWNER/ENGINE.git",
+                  "checkout": "/path/to/engine"
+                },
+                {
+                  "repo": "https://github.com/OWNER/WORKSHOP.git",
+                  "checkout": "/path/to/workshop"
+                }
+              ],
+              "land": [
+                "python3",
+                "/path/to/land_paths.py"
+              ]
+            }
+          }
+        }
+      },
+      "given": "The Workshop's record line for screens names projection {list: tools/published-tools.json} and the engine as its source; the landing changed tools/screens/show/card.mjs in the engine.",
+      "hands_back": "{\"landed_copy\": \"https://github.com/OWNER/ENGINE.git\", \"offers\": [{\"repo\": \"https://github.com/OWNER/WORKSHOP.git\", \"branch\": \"sync/upstream/screens/<the landed commit>\", \"from\": \"upstream\"}], \"landed\": [{\"repo\": \"https://github.com/OWNER/WORKSHOP.git\", \"landed\": \"<the Workshop main commit>\"}], \"conflicts\": [], \"refused\": [], \"unchanged\": []}"
+    }
+  ]
+}

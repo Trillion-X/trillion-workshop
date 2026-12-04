@@ -52,6 +52,10 @@
 //      repository holding the same files changes no file and no name, and a refused tool blocks no other. A project whose
 //      TypeScript settings still name its copies otherwise is refused whole (names-not-written) until the add tool's
 //      `names` step writes them once: a sync never mixes two names for one copy.
+//  11. A published copy (a line naming `projection`) is compared in the copy's words written by its source's own
+//      projection (workshop.mjs projectFolder, this tool's copy of it, never code read from the source), with the source's
+//      list of published tools read at each commit; its `files` are the projected files. Its edits go back through
+//      `propose` with the projection's rewrites taken out. Invariant 9's rewrite is never applied to it.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -68,7 +72,7 @@ import { isCode, isRelative, requestsIn, resolveRequest } from '../../move-code-
 import { classifyTool, type Rename, type ToolVerdict, type Verdict } from '../read-data/classify.ts';
 import { mergeText, threeWayDiff } from '../read-data/merge-text.ts';
 import { githubReviewedSelection, type ReviewedGitHubPolicy } from '../read-data/github-reviewed-edit.ts';
-import { loadPublished, projectSourceFile } from '../../notice-when-something-shows-up/read-data/workshop-projection.mjs';
+import { checkPublished, projectFolder, projectSourceFile } from '../../notice-when-something-shows-up/read-data/workshop-projection.mjs';
 import { isTestFile, missingTargets, projectCopy, projectModule, type CopyPlace } from '../../add-a-tool-to-a-project/read-data/project-files.ts';
 
 export type ToolState = ToolVerdict | 'forked' | 'skipped' | 'refused' | 'local-edit';
@@ -92,7 +96,6 @@ type ShareRule = {
 };
 export type ProposalInput = ProjectInput & ShareRule & {
   project_commit: string;
-  projection_base?: string;
   clones?: string[];
 };
 type ApplyInput = ProjectInput & { plan: PlanResult; clones?: string[]; share?: ShareRule[]; take_upstream?: ConflictFiles };
@@ -206,6 +209,36 @@ const digestsOf = (files: Map<string, ProjectFile>): FileMap =>
   Object.fromEntries([...files].map(([path, file]) => [path, withMode(fileDigest(file.bytes), file.executable)]));
 const fileMapOf = (files: Fetched['files']): Map<string, ProjectFile> => new Map(files.map(([path, bytes, executable]) => [path, { bytes, executable }]));
 
+type Published = ReturnType<typeof checkPublished>;
+type CommitReader = ReturnType<Io['fetchCommit']>;
+
+/** Refused because the source's list of published tools at a commit does not publish the line's folder. */
+class NotPublished extends Error {}
+
+/** The source's list of published tools as `at` holds it at `list` (a file of the source repository). */
+function publishedAt(at: CommitReader, list: string): Published {
+  const [[, bytes]] = at.folder(list).files;
+  return checkPublished(JSON.parse(bytes.toString('utf8')));
+}
+
+/** A published copy's files at one source commit: the source folder `path` as `at` holds it, written by the source's own
+ *  projection for the copy's place `distribution` (workshop.mjs projectFolder), each projected file keeping its source file's
+ *  mode (a `copies` file its `from`'s). `paths`, when given, keeps only those projected files. */
+function publishedCopy(at: CommitReader, path: string, list: string, distribution: string, paths?: string[]): Fetched {
+  const published = publishedAt(at, list);
+  const entry = published.tools.find(tool => tool.folder === path);
+  if (!entry) throw new NotPublished(`${list} at ${at.commit} does not publish ${path}.`);
+  const source = at.folder(path);
+  const modes = new Map(source.files.map(([file, , executable]) => [file, executable]));
+  for (const { from, to } of entry.copies ?? []) modes.set(to, modes.get(from) ?? false);
+  const projected = projectFolder(new Map(source.files.map(([file, bytes]) => [file, bytes])), path, published, distribution) as Map<string, Buffer>;
+  const wanted = paths ? new Set(paths) : null;
+  const files: Fetched['files'] = [...projected].filter(([file]) => !wanted || wanted.has(file))
+    .map(([file, bytes]) => [file, bytes, modes.get(file) ?? false]);
+  const digests: FileMap = Object.fromEntries(files.map(([file, bytes]) => [file, fileDigest(bytes)]));
+  return { files, digests, files_blake3: identityOfDigests(digests) };
+}
+
 /** Compares every tool the record names (only those in `only`, when given). Shared by plan and apply. */
 async function compareAll(project: string, recordAt: string, record: RecordFile, only: string[] | undefined, io: Io, scratch: string): Promise<Computed[]> {
   const registries = new Map<string, Promise<Registry>>();
@@ -279,10 +312,10 @@ async function compareAll(project: string, recordAt: string, record: RecordFile,
     let commitDir: string;
     try {
       const at = fetchAt(upstream.repo, upstream.commit);
-      fetched = at.folder(upstream.path, upstream.paths);
+      fetched = line.projection ? publishedCopy(at, upstream.path, line.projection.list, line.at) : at.folder(upstream.path, upstream.paths);
       commitDir = at.dir;
     } catch (error) {
-      if (error instanceof GitRefused || error instanceof NotAtCommit) { computed.push(refused('fetch-refused', error.message)); continue; }
+      if (error instanceof GitRefused || error instanceof NotAtCommit || error instanceof NotPublished) { computed.push(refused('fetch-refused', error.message)); continue; }
       throw error;
     }
     if (upstream.files_blake3 !== null && fetched.files_blake3 !== upstream.files_blake3) {
@@ -296,13 +329,15 @@ async function compareAll(project: string, recordAt: string, record: RecordFile,
       return position?.repo === upstream.repo ? [{ name: other, at: otherLine.at, source: position.path }] : [];
     });
     const own = { at: line.at, source: upstream.path, root };
-    const placed = projectCopy(fetched, own, copies);
+    // A published copy is already in its place's words (the source's projection wrote every request): it is taken as it is
+    // and needs no other copy.
+    const placed = line.projection ? { files: fetched.files, projected: {}, reached: [], unplaced: [] } : projectCopy(fetched, own, copies);
     // Only runtime files make needs, as tool:add-a-tool-to-a-project counts them (project-files.ts isTestFile): a test that
     // imports another tool never makes that tool a need of the line, so a root tool's test (content-identity's, which
     // compares with workflows) does not pull a whole tree of tools into every copy that needs the root.
-    const needs = projectCopy({ ...fetched, files: fetched.files.filter(([path]) => !isTestFile(path)) }, own, copies).reached;
+    const needs = line.projection ? [] : projectCopy({ ...fetched, files: fetched.files.filter(([path]) => !isTestFile(path)) }, own, copies).reached;
     const holds = new Map(copies.map(copy => [copy.source, new Set(Object.keys(record.tools[copy.name]?.files ?? {}))]));
-    const missing = missingTargets(fetched.files, upstream.path, folder => holds.get(folder) ?? null);
+    const missing = line.projection ? [] : missingTargets(fetched.files, upstream.path, folder => holds.get(folder) ?? null);
     if (missing.length) {
       computed.push(refused('import-target-missing', `${upstream.path} at ${upstream.commit} names ${missing.map(one => one.target).join(', ')}, which its tool's copy does not hold (first: ${missing[0].file} imports ${missing[0].request}); nothing is brought for ${name}.`));
       continue;
@@ -340,7 +375,9 @@ async function compareAll(project: string, recordAt: string, record: RecordFile,
     const baseBytes = new Map<string, Buffer>();
     if (needBase.length) {
       try {
-        const old = fetchAt(originalSource.repo, line.copied_at_commit).folder(originalSource.path, needBase);
+        const then = fetchAt(originalSource.repo, line.copied_at_commit);
+        const old = line.projection ? publishedCopy(then, originalSource.path, line.projection.list, line.at, needBase)
+          : then.folder(originalSource.path, needBase);
         // A base whose bytes are not what the record names is no base: those files stay conflicts.
         for (const [path, raw, mode] of old.files) {
           if (fileDigest(raw) !== line.files[path] || mode !== baseModes.has(path)) continue;
@@ -349,7 +386,7 @@ async function compareAll(project: string, recordAt: string, record: RecordFile,
           if (fileDigest(bytes) === baseContent[path]) baseBytes.set(path, bytes);
         }
       } catch (error) {
-        if (!(error instanceof GitRefused || error instanceof NotAtCommit)) throw error;
+        if (!(error instanceof GitRefused || error instanceof NotAtCommit || error instanceof NotPublished)) throw error;
       }
     }
     const merged = new Map<string, ProjectFile>();
@@ -592,7 +629,7 @@ function openProject(input: ProjectInput, scratch: string): { dir: string; tip: 
 }
 
 /** The record text the add tool's writeProjectRecord writes for `record`, written into a fresh folder of the run's own. */
-function recordBytes(scratch: string, record: RecordFile): Buffer {
+export function recordBytes(scratch: string, record: RecordFile): Buffer {
   const folder = mkdtempSync(join(scratch, 'record-'));
   writeProjectRecord(folder, record, readProjectRecord(folder).expected, () => {});
   return readFileSync(join(folder, RECORD_FILE));
@@ -877,102 +914,6 @@ function validShare(rule: ShareRule | undefined | null): rule is ShareRule {
     Array.isArray(rule.paths) && rule.paths.length > 0 && rule.paths.every(path => isInsidePath(path) && !path.includes('\0'));
 }
 
-function projectionHistory(scratch: string, name: string, repo: string, branches: string[]): string {
-  const dir = join(scratch, name);
-  mkdirSync(dir);
-  git(dir, ['init', '-q']);
-  git(dir, ['remote', 'add', '--', 'origin', repo]);
-  const refs = branches.map(branch => {
-    const ref = `refs/heads/${branch}`;
-    git(dir, ['check-ref-format', ref]);
-    return `${ref}:refs/remotes/origin/${branch}`;
-  });
-  git(dir, ['-c', 'protocol.version=2', 'fetch', '-q', '--no-tags', '--filter=blob:none', 'origin', ...refs]);
-  return dir;
-}
-
-function projectionAncestor(dir: string, older: string, newer: string): boolean {
-  return runGit(['-C', dir, 'merge-base', '--is-ancestor', older, newer], { env: gitEnv() }).status === 0;
-}
-
-function projectedGitFile(dir: string, commit: string, path: string): ProjectFile | undefined {
-  const row = git(dir, ['--literal-pathspecs', 'ls-tree', '-z', commit, '--', path]);
-  if (!row) return undefined;
-  const [mode, kind, object] = row.split(' ', 3);
-  if (kind !== 'blob' || (mode !== '100644' && mode !== '100755')) throw new GitRefused(`Not a regular projected file: ${path}`);
-  const blob = object.split('\t', 1)[0];
-  return { bytes: gitBytes(dir, ['cat-file', 'blob', blob]), executable: mode === '100755' };
-}
-
-/** A projected copy has no shopping receipt. The projection commit and its trailer identify the first two trees. */
-function proposeProjected(input: ProposalInput, scratch: string, paths: string[]): ProposalResult {
-  const base = input.projection_base!;
-  if (!COMMIT.test(base) || !input.branch || input.branch === 'main') {
-    return { state: 'refused', said: 'Name a published projection commit and the separate reviewed draft branch.' };
-  }
-  const workshop = projectionHistory(scratch, 'project', input.repo, ['main', input.branch]);
-  const tip = git(workshop, ['rev-parse', `refs/remotes/origin/${input.branch}`]);
-  if (tip !== input.project_commit) return { state: 'refused', said: 'The project branch moved. Review the new commit before proposing.' };
-  const folder = `tools/${input.tool}`;
-  if (!projectionAncestor(workshop, base, 'refs/remotes/origin/main') || !projectionAncestor(workshop, base, tip)) {
-    return { state: 'refused', said: 'The approved base must be the kept projection on the published branch and in the reviewed draft.' };
-  }
-  const reviewBase = git(workshop, ['merge-base', 'refs/remotes/origin/main', tip]);
-  const sourceBase = git(workshop, ['show', '-s', '--format=%(trailers:key=Projection-Source,valueonly)', base]);
-  const owners = git(workshop, ['show', '-s', '--format=%(trailers:key=Projection-Tool,valueonly)', base]).split('\n');
-  if (!COMMIT.test(sourceBase) || !owners.includes(folder)) {
-    return { state: 'refused', said: 'The approved base names no exact source projection for this tool.' };
-  }
-  const source = projectionHistory(scratch, 'source', input.source_repo, [input.source_branch]);
-  const parent = git(source, ['rev-parse', `refs/remotes/origin/${input.source_branch}`]);
-  if (!projectionAncestor(source, sourceBase, parent)) {
-    return { state: 'refused', said: 'The projection source commit is not in the named source branch.' };
-  }
-  const readSource = (commit: string, path: string) => gitBytes(source, ['show', `${commit}:${path}`]);
-  const metadata = join(scratch, 'published-tools.json');
-  writeFileSync(metadata, readSource(sourceBase, 'tools/published-tools.json'));
-  const published = loadPublished(metadata);
-  const owner = published.tools.find(tool => tool.folder === folder);
-  if (!owner) return { state: 'refused', said: 'The source revision does not publish this tool.' };
-  const manifest = JSON.parse(readSource(sourceBase, `${folder}/workshop-imports.json`).toString('utf8'));
-  const unsupported = [...specialPaths(workshop, base, folder), ...specialPaths(workshop, reviewBase, folder),
-    ...specialPaths(workshop, tip, folder),
-    ...specialPaths(source, sourceBase, folder), ...specialPaths(source, parent, folder)];
-  const changes = new Map<string, ProjectFile | undefined>();
-  const conflicts = [];
-  for (const path of paths) {
-    if (path === 'workshop-imports.json' || published.source_only.includes(path.split('/')[0])
-      || owner.copies?.some(copy => copy.to === path)
-      || unsupported.some(other => !other || other === path || path.startsWith(other + '/') || other.startsWith(path + '/'))) {
-      conflicts.push(path);
-      continue;
-    }
-    const full = `${folder}/${path}`;
-    const original = projectedGitFile(source, sourceBase, full);
-    const baseCopy = projectedGitFile(workshop, base, full);
-    const reviewedBefore = projectedGitFile(workshop, reviewBase, full);
-    const draft = projectedGitFile(workshop, tip, full);
-    const projectBytes = (bytes: Buffer) => published.kinds.some(kind => path.endsWith(kind))
-      ? Buffer.from(projectSourceFile(path, bytes.toString('utf8'), manifest, folder, published)) : bytes;
-    const projection = original ? { ...original, bytes: projectBytes(original.bytes) } : undefined;
-    if (!sameFile(projection, baseCopy) || !sameFile(baseCopy, reviewedBefore)) { conflicts.push(path); continue; }
-    let intent = draft;
-    if (original && projection && draft && !original.bytes.equals(projection.bytes)) {
-      const restored = mergeText(draft.bytes, projection.bytes, original.bytes, path);
-      if (!restored.ok) { conflicts.push(path); continue; }
-      intent = { ...draft, bytes: Buffer.from(restored.bytes) };
-    }
-    if (intent && draft && !projectBytes(intent.bytes).equals(draft.bytes)) { conflicts.push(path); continue; }
-    const current = projectedGitFile(source, parent, full);
-    const rebased = rebasedFile(intent, original, current, path);
-    if (rebased === false) conflicts.push(path);
-    else if (!sameFile(rebased, current)) changes.set(path, rebased);
-  }
-  if (conflicts.length) return { state: 'conflict', paths: conflicts };
-  if (!changes.size) return { state: 'unchanged' };
-  return publishProposal(source, input.source_repo, folder, parent, changes, scratch);
-}
-
 /** Offer explicitly selected project edits back to the verified source for review. */
 export async function propose(input: ProposalInput, io: Io = realIo(input.clones)): Promise<ProposalResult> {
   const { tool, source_repo: repo, source_branch: branch, paths } = input;
@@ -981,7 +922,6 @@ export async function propose(input: ProposalInput, io: Io = realIo(input.clones
   }
   const selected = [...new Set(paths)].sort();
   return withScratch(input.state, async scratch => {
-    if (input.projection_base !== undefined) return proposeProjected(input, scratch, selected);
     const { dir, recordAt, tip } = openProject(input, scratch);
     if (tip !== input.project_commit) return { state: 'refused', said: 'The project branch moved. Review the new commit before proposing.' };
     const { record } = readProjectRecord(join(dir, recordAt));
@@ -999,8 +939,19 @@ export async function propose(input: ProposalInput, io: Io = realIo(input.clones
       return { state: 'refused', said: 'Every proposed path must belong to the current source selection.' };
     }
     const proposalScratch = mkdtempSync(join(scratch, 'source-'));
-    const basePaths = selected.filter(path => Object.hasOwn(baseDigests, path));
     const recordedSource = io.fetchCommit(proposalScratch, repo, line.copied_at_commit!, 0);
+    // A published copy's files are the source's projection: a file the projection makes from another (an entry's `copies`)
+    // or a source-only folder has no source file of its own path to carry an edit to, so it stays for review.
+    let published: { list: Published; manifest: unknown; made: Set<string> } | null = null;
+    if (line.projection) {
+      const list = publishedAt(recordedSource, line.projection.list);
+      const entry = list.tools.find(tool => tool.folder === origin.path);
+      const [[, manifest]] = recordedSource.folder(`${origin.path}/workshop-imports.json`).files;
+      published = { list, manifest: JSON.parse(manifest.toString('utf8')),
+        made: new Set([...(entry?.copies ?? []).map(copy => copy.to), 'workshop-imports.json']) };
+    }
+    const carried = (path: string) => !published || (!published.made.has(path) && !published.list.source_only.includes(path.split('/')[0]));
+    const basePaths = selected.filter(path => Object.hasOwn(baseDigests, path) && carried(path));
     const original = basePaths.length ? fileMapOf(recordedSource.folder(origin.path, basePaths).files) : new Map<string, ProjectFile>();
     const ref = `refs/heads/${branch}`;
     git(null, ['check-ref-format', ref]);
@@ -1014,28 +965,38 @@ export async function propose(input: ProposalInput, io: Io = realIo(input.clones
     const own = { source: origin.path, at: line.at, root: importRoot };
     const unsupported = [...specialPaths(dir, tip, line.at), ...specialPaths(source.dir, parent, origin.path),
       ...specialPaths(recordedSource.dir, line.copied_at_commit!, origin.path)];
+    // The copy's words for a source file's bytes: the source's projection for a published copy, else the add tool's requests
+    // by import name (null when the file's words are the source's own).
+    const placedAs = (path: string, bytes: Buffer): Buffer | null => {
+      if (published) {
+        return published.list.kinds.some(kind => path.endsWith(kind))
+          ? Buffer.from(projectSourceFile(path, bytes.toString('utf8'), published.manifest, line.at, published.list, origin.path)) : null;
+      }
+      return line.projected_files?.[path] ? projectModule(path, bytes, own, one.copies!).bytes : null;
+    };
     for (const path of selected) {
-      if (unsupported.some(other => !other || other === path || path.startsWith(other + '/') || other.startsWith(path + '/'))) {
+      if (!carried(path) || unsupported.some(other => !other || other === path || path.startsWith(other + '/') || other.startsWith(path + '/'))) {
         conflicts.push(path);
         continue;
       }
       const raw = original.get(path);
       const local = one.project.get(path);
       const head = current.get(path);
-      if (raw && fileDigest(raw.bytes) !== baseDigests[path]) {
+      const projected = raw ? placedAs(path, raw.bytes) : null;
+      // A published copy records the projected files it started from; any other copy, the source files.
+      if (raw && fileDigest(published ? projected ?? raw.bytes : raw.bytes) !== baseDigests[path]) {
         conflicts.push(path);
         continue;
       }
       let intent = local;
-      if (raw && line.projected_files?.[path]) {
-        const projected = projectModule(path, raw.bytes, own, one.copies!).bytes;
-        if (fileDigest(projected) !== line.projected_files[path]) { conflicts.push(path); continue; }
+      if (raw && projected && !projected.equals(raw.bytes)) {
+        if (fileDigest(projected) !== (published ? baseDigests[path] : line.projected_files![path])) { conflicts.push(path); continue; }
         if (local) {
           const stripped = local.bytes.equals(projected) ? { ok: true as const, bytes: raw.bytes }
             : mergeText(local.bytes, projected, raw.bytes, path);
           if (!stripped.ok) { conflicts.push(path); continue; }
           const bytes = Buffer.from(stripped.bytes);
-          if (!projectModule(path, bytes, own, one.copies!).bytes.equals(local.bytes)) { conflicts.push(path); continue; }
+          if (!placedAs(path, bytes)!.equals(local.bytes)) { conflicts.push(path); continue; }
           intent = { bytes, executable: local.executable };
         }
       }
@@ -1112,7 +1073,7 @@ async function main(): Promise<void> {
     if (input.op === 'plan') return plan({ ...where, only: input.only, fact: input.fact, clones, add_dependencies: input.add_dependencies });
     if (input.op === 'apply') return apply({ ...where, plan: input.plan as PlanResult, clones, share: input.share, take_upstream: input.take_upstream });
     if (input.op === 'propose') return propose({ ...where, tool: input.tool!, project_commit: input.project_commit!,
-      source_repo: input.source_repo!, source_branch: input.source_branch!, paths: input.paths!, projection_base: input.projection_base, clones });
+      source_repo: input.source_repo!, source_branch: input.source_branch!, paths: input.paths!, clones });
     if (input.op === 'propose-github-review') {
       const policy = input.github_review_policy;
       const selection = githubReviewedSelection(input.fact, policy);

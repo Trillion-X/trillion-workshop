@@ -590,7 +590,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/offer-changes-between-a-copied-tool-and-its-source",
-        "commit": "9d62a27f4b086519cff98cb5fc7659d8a82e1890"
+        "commit": "30f25edee80fb9212c06dd4a20c622e7025da091"
       },
       "synced": true,
       "projection": {
@@ -600,29 +600,32 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/offer-changes-between-a-copied-tool-and-its-source"
       },
-      "copied_at_commit": "9d62a27f4b086519cff98cb5fc7659d8a82e1890",
-      "copied_at_files_blake3": "2aac1bde18d1ec4cd18da37842f6cd6cf75c7eabd1b6450c7dc7d67909e4f4db",
+      "copied_at_commit": "30f25edee80fb9212c06dd4a20c622e7025da091",
+      "copied_at_files_blake3": "1dd989219ff4f3bcee0e2264d9d12ccb8c07170465b32f446460374d9d4aee21",
       "files": {
-        "README.md": "2c4eb27f5245bedffdddfd58ede16ccd612841b3baa6ad57b8eeef90143e9bc4",
-        "do-work/sync.ts": "e153e211b8dbcd99da3093a79af15d45b428be78365d50378e843624ff7edaed",
-        "kits/offer-changes-between-a-copied-tool-and-its-source.json": "361f22fef0d9493adcb6f6d3ce292a3b3919d83e386c1d65de5e56c468fb81e1",
+        "README.md": "a48e397e5673d5834a1732e72890a254a2a3c727c0e796eacf96c8dc07e2f828",
+        "do-work/follow.ts": "3817c60af7b4093a79b39092d6466c646b4a56d3a1270bbf360fe60d0d75decb",
+        "do-work/sync.ts": "add8b334220ffb4fbbd38d532a537b5336a9a4959b16dcfa83b5fca70282903c",
+        "kits/keep-tool-copies-in-step.json": "c449f56428ef563eb270b8075772fd2f24e387f556762b487431d7b0e638c54f",
+        "kits/offer-changes-between-a-copied-tool-and-its-source.json": "1f41f1b10f3743c47f207bae3461876d07a72e1d0d7fd2348a580284436c9893",
         "moved-from.json": "8fa9a6782e672f5e37f862245d8ad919de212af310572ca558a972d7ead4e4e7",
         "read-data/classify.ts": "bd839fc592c43808e63f64dba19e1e398d42766c86b605e2936c453bca478bfb",
-        "read-data/github-reviewed-edit.ts": "c8232088af7f4122c591d30c3e3e99098dd0696fa60a1298468bbab41dd3aac4",
+        "read-data/github-reviewed-edit.ts": "e71debb20a8c3307237f53e3a63004af435e1784660948b300e05fbee7ae7444",
         "read-data/merge-text.ts": "e1b2ca2dff540c216075f251ef090d662a39fdc20fae0d9716a1fd1dd787854f",
         "test/add-dependency.test.ts": "c49282a289b2fd58489aa6541dd272071ff2bab04926f1f86db1b66031359977",
         "test/branch.test.ts": "05accd81c94e08763964c338e4b4d17e453b2d50dd1796bd2590b6eace55ff0b",
         "test/classify.test.ts": "2dd3f61481db1e9214f0ad36e49f3c0761c9743d5dbac814d237dfe0bc835b07",
         "test/closure-and-local-edit.test.ts": "cf498ad81252cae003578e676ed6169e086fd1d69aa478b94407835714e048fd",
         "test/fixtures.ts": "d17794f7bb7978ae501c30649a1839aae70e4c99159fbfc42fb6e33e7c6e5bf0",
+        "test/follow.test.ts": "b7e8f9bd70485283e9ba789299263dd2a90b88fb91744b1e8a40804fbb467a52",
         "test/git-access.test.ts": "dbea52d91287ff2e200b278aab2ee730510b6211a4c44ebccb91877b02115031",
         "test/golden.test.ts": "861d549fa0abf431ae55334cab984a59c928895af2b6ca52bfc8ef3c44c0feb1",
         "test/project-layout.test.ts": "e61a1304e5f495bd5998d055f268ec0a10e097aa8a8b55b54017b6650fcb6980",
-        "test/projected-copy.test.ts": "fe1823873c8a309bd32a4e77b2fabce1679a31977f65a93b549f3608dd8acb8f",
+        "test/projected-copy.test.ts": "b960de9b8855db9cb36c48ed818fbd669068999e52c3ccacae759daeed60381c",
         "test/propose.test.ts": "7bd98bac6743058815271da946c138cdbb4264eed7a7f0b86d0a39475e9ac9ef",
         "test/refuse.test.ts": "232c87b9c14e6aa2aefcab54cc5715fd52ab799861dd72aae38614e05491abf5",
         "test/source-moved.test.ts": "4b4bbd35bf867373c3e9a8b7c598ed41a8fecf22a7b71f2aa8fecb785f76094e",
-        "what-this-tool-does-and-how-to-run-it.json": "c691457528a3baecfd7777a522bfad97af0a43d1f95c2c6ef0d0290881f77901"
+        "what-this-tool-does-and-how-to-run-it.json": "42853cdf5b46f352e80876d50cf243354f8cbd8a7184e503c6f784490aa5f780"
       },
       "needs_tools": [],
       "executable_files": []
