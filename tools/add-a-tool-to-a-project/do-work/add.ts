@@ -64,7 +64,7 @@ import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fileDigest, identityOfDigests } from '../../content-identity/read-data/manifest.mjs';
 import { canonicalJson } from '../../content-identity/read-data/identity.mjs';
-import { BadFrom, TOOL_NAME, addressOf, isInsidePath, isReachableAddress, readRegistry, type Hex64, type Registry } from '../read-data/registry.ts';
+import { BadFrom, TOOL_NAME, addressOf, isInsidePath, isSourcePath, isReachableAddress, readRegistry, type Hex64, type Registry } from '../read-data/registry.ts';
 import { FetchedCommit, GitRefused, NotAtCommit, type Fetched } from '../read-data/fetch-folder.ts';
 import { BadCard, cardFacts } from '../read-data/card.ts';
 import { BadPlace, RecordChanged, importMapOf, importRootOf, placeOf, readProjectRecord, recordPlace, renamesOf, settingsWithImportMap, writeProjectRecord, type FromWhere, type RecordFile, type ToolRecord } from '../read-data/record.ts';
@@ -180,8 +180,8 @@ async function rootOf(input: AddInput, record: RecordFile, clones: string[]): Pr
   const folder = input.as ?? input.tool;
   if (input.from !== null && typeof input.from === 'object') {
     const { repo, path, commit, paths } = input.from;
-    if (typeof repo !== 'string' || !repo || !isInsidePath(path) || typeof commit !== 'string' || !COMMIT.test(commit)) {
-      return { tool: input.tool, why: 'bad-from', said: 'A direct from is {repo, path, commit}: a repo, a path inside it and a full 40-hex commit.' };
+    if (typeof repo !== 'string' || !repo || !isSourcePath(path) || typeof commit !== 'string' || !COMMIT.test(commit)) {
+      return { tool: input.tool, why: 'bad-from', said: 'A direct from is {repo, path, commit}: a repo, a path inside it (or . for its root) and a full 40-hex commit.' };
     }
     if (paths !== undefined && (!Array.isArray(paths) || paths.length === 0 || !paths.every(p => isInsidePath(p) && !p.includes('\0')) || new Set(paths).size !== paths.length)) {
       return { tool: input.tool, why: 'bad-from', said: 'Direct paths must be distinct relative file paths inside the source folder.' };
@@ -620,4 +620,5 @@ async function main(): Promise<void> {
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch(error => { process.stdout.write(`${JSON.stringify({ error: String(error?.message ?? error) })}\n`); process.exitCode = 2; });
 }
+
 

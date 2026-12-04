@@ -10,7 +10,8 @@
 // NON-NEGOTIABLE INVARIANTS
 //   1. Only a full 40-hex commit is a pointer's commit (a branch or a short name moves; a pointer must not).
 //   2. `files_blake3` is bare 64 hex: the manifest identity of tools/content-identity/read-data/manifest.mjs.
-//   3. A folder path or a `paths` entry never climbs (`..`), never starts at the root and never names an empty part.
+//   3. A source folder may be `.` for the repository root. Other source paths and every selected file path never climb
+//      (`..`), start at the filesystem root or name an empty or `.` part. The source-root exception never names a file.
 //   4. A registry that is not this shape is refused whole (`BadFrom`): nothing is read from half a registry.
 //   5. A registry's `address` (what a project record keeps) is an address every computer can reach, never a file path:
 //      a registry read from a local folder or file is recorded as that folder's git `origin` address (`addressOf`), and
@@ -50,6 +51,9 @@ export function isInsidePath(path: unknown): path is string {
   return path.split('/').every(part => part !== '' && part !== '.' && part !== '..');
 }
 
+/** A source folder inside its repository, including the repository itself. This is not a selected file or destination. */
+export const isSourcePath = (path: unknown): path is string => path === '.' || isInsidePath(path);
+
 /** The pointer's shape, checked; a wrong pointer throws BadFrom naming the field. */
 export function checkPointer(name: string, value: unknown): Pointer {
   const bad = (why: string): never => { throw new BadFrom(`The pointer ${JSON.stringify(name)} ${why}.`); };
@@ -57,7 +61,7 @@ export function checkPointer(name: string, value: unknown): Pointer {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) bad('is not an object');
   const p = value as Record<string, unknown>;
   if (typeof p.repo !== 'string' || p.repo.length === 0) bad('names no repo');
-  if (!isInsidePath(p.path)) bad('has a path that is empty, climbs out with .., or starts at the root');
+  if (!isSourcePath(p.path)) bad('has a path that is empty, climbs out with .., or starts at the filesystem root');
   if (typeof p.commit !== 'string' || !COMMIT.test(p.commit)) bad('has a commit that is not a full 40-hex commit');
   if (typeof p.files_blake3 !== 'string' || !HEX64.test(p.files_blake3)) bad('has a files_blake3 that is not 64 hex');
   if (typeof p.what_it_does !== 'string') bad('says no what_it_does');
@@ -164,3 +168,4 @@ export async function readRegistry(from: string, clones: string[] = []): Promise
   for (const [name, value] of Object.entries(tools as Record<string, unknown>)) checked[name] = checkPointer(name, value);
   return { address, tools: checked };
 }
+
