@@ -1,6 +1,6 @@
 // tools/render-a-workflow-file-from-its-row/read-data/render.mjs
 //
-// A workflow's file under tools/workflows/recipes is rendered from its workflow_recipes row, never written by hand. This
+// A published workflow file is rendered from the row its publisher supplies, never written by hand. This
 // module is the one place that makes the file from a row, and the one place that checks an existing file against its row.
 // A row is read through tool:run-sql-in-my-database; this module takes its values as plain objects.
 //
@@ -12,7 +12,7 @@
 
 import { inputsChecked, unresolvedInputBindings } from './input-bindings.mjs';
 import { recordsOf as derivedRecordsOf, withDerivedWakes } from '../../workflows/read-data/derived-records.mjs';
-import { RUN_ACTOR } from '../../write-a-job-done-in-several-steps-have/read-data/workflows.mjs';
+import { RUN_ACTOR } from '../../write-a-job-done-in-several-steps-have/read-data/recipe-definition.mjs';
 import DECLARATION from '../../workflows/read-data/wake-declaration-keys.json' with { type: 'json' };
 
 const WAKE_KEYS = new Set(DECLARATION.keys);
