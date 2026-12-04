@@ -99,7 +99,7 @@ def read(path, empty):
 
 
 def analyse(request, measure, keyframes, stream):
-    identity, prints = request["identity"], request["prints_dir"]
+    identity, prints = request["identity"], request.get("prints_dir") or os.path.expanduser("~/.local/share/people-prints")
     os.makedirs(prints, mode=0o700, exist_ok=True)
     every, limit = float(request.get("face_every", 30)), float(request.get("max_seconds", 3600))
     info, duration = stream.info(identity, keyframes)

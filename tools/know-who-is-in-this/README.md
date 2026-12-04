@@ -45,6 +45,10 @@ Tells who is in a recording or a picture, from voices and faces the person enrol
 
 One model for each job, so a print has one source. Voice: wespeaker ResNet34 against CAM++ (3D-Speaker), on 18 speaker voices from 17 real phone clips (9 of the owner, 9 of others, split by a wespeaker reference voice, so the margin favours wespeaker a little): same-person cosine 0.83 mean, 0.70 lowest, other people 0.50 highest for wespeaker (d' 6.4); 0.83, 0.74 and 0.59 for CAM++ (d' 5.4). The order held on two solo clips (0.85 against 0.82). Face: ArcFace against SFace on 78 faces from the same clips and 93 consented photos: ArcFace's lowest same-person score 0.23 against 0.24 highest for others (faces under 40 px), SFace's lowest -0.01 against 0.45; on the 93 photos ArcFace separated the owner (lowest 0.50) from every other cluster (highest 0.14). The wider tool image of CAM++, YuNet and SFace (tools/media-composition) is still the blurring tool's own; this tool does not use it.
 
+## Where prints live
+
+Prints live only in ~/.local/share/people-prints (folder 0700, files 0600) on the computer that made them, and never leave it. A request may name another private folder with prints_dir; without it that folder is used. The person rows in the owner database (kind person) hold the name, consent words and source clips, never the numbers, and point to the computer and folder.
+
 ## Turned faces are nobody
 
 A face turned down, up or away is named nobody: `who_is_in.facing` reads the five landmarks (eye-to-mouth height 0.85-1.6 eye widths, nose 0.40-0.60 of the way down, nose off-centre at most 0.5 eye widths; `face_height_between`, `nose_between`, `turned_at_most` in `FACE_RULES`). Such a face is answered `Someone (turned away)` with `turned: true`, takes no `face-N` number, and is never compared with a print. Measured on 4 s keyframes of one phone clip and a second clip: the owner's facing faces passed, and the other man's head-down and side-on frames were refused, so a wrong name from a bad angle cannot happen; some good faces at the edge are lost as unknown, by design.

@@ -80,7 +80,7 @@ def one(run, request, identity):
     segments = [{"id": r["id"], "start": int(r["start_ms"]) / 1000, "end": int(r["end_ms"]) / 1000, "text": r["text"]} for r in rows if int(r["end_ms"]) > int(r["start_ms"])]
     began = time.time()
     ran = subprocess.run([sys.executable, os.path.join(HERE, "who-in-recording.py")], capture_output=True, text=True,
-                         input=json.dumps({"identity": identity, "segments": segments, "prints_dir": request["prints_dir"], "face_every": request.get("face_every", 30),
+                         input=json.dumps({"identity": identity, "segments": segments, "prints_dir": request.get("prints_dir") or os.path.expanduser("~/.local/share/people-prints"), "face_every": request.get("face_every", 30),
                                            "max_seconds": request.get("max_seconds", 1800), "caller": "who-backfill", "cli": request.get("cli")}))
     line = [l for l in ran.stdout.splitlines() if l.startswith("{")]
     if not line:
