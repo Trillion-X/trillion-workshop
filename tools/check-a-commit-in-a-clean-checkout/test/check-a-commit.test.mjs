@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkACommit, filled } from '../do-work/check-a-commit.mjs';
@@ -23,6 +23,15 @@ function project() {
 }
 
 const node = script => ['node', '-e', script];
+
+test('the shipped row lets its GitHub checkout reach the upstream through the engine proxy', () => {
+  const rows = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8'));
+  const row = rows.records.find(record => record.payload.id === 'tool:check-a-commit-in-a-clean-checkout').payload;
+  const upstream = new URL('https://github.com/Trillion-X/trillion-workshop.git');
+  assert.equal(row.needs.network_egress, true);
+  assert.ok(row.invoke.may_reach.includes(upstream.hostname), 'git fetch needs its upstream host declared; otherwise CONNECT is refused before GitHub sees it');
+  assert.notEqual(row.invoke.public_read, true, 'checking a GitHub commit does not require opening every public host');
+});
 
 test('each step runs in a clean checkout of exactly the commit, and what it leaves in {out} is handed back', async () => {
   const p = project();

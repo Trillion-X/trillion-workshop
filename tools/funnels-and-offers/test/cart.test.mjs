@@ -38,7 +38,7 @@ test('lines and totals come from the rows, each line with the cart without it', 
     ['Private lesson', 'One lesson', 'one_time', '15000', null],
   ]);
   assert.deepEqual(cart.lines[0].without, [{ offerId: 'offer:lesson', priceOptionId: 'price:lesson:once' }]);
-  assert.deepEqual(cart.totals, { currency: 'usd', payment_mode: 'subscription', interval: 'month', amount_due_today_cents: '39900', recurring_amount_cents: '24900' });
+  assert.deepEqual(cart.totals, { currency: 'usd', payment_mode: 'subscription', interval: 'month', trial_days: 0, amount_due_today_cents: '39900', recurring_amount_cents: '24900' });
 });
 
 test('swap and add come only from in_cart; a link without it is not a cart choice', () => {
@@ -104,4 +104,20 @@ test('mixed intervals, an offer not for sale, an unknown price and a doubled off
   assert.match(read([forehandMonthly, forehandMonthly]).refused, /each offer once/);
   assert.deepEqual(read([]), { lines: [], choices: [], totals: null, refused: null });
   assert.match(readACart().refused, /between one and/);
+});
+
+test('an add-on whose access a monthly plan includes is never offered beside it, and is offered beside the lifetime that gives it only for a year', () => {
+  const rows = [
+    { id: 'offer:program', label: 'Program', access_refs: ['access:program', 'access:coach'],
+      price_options: [monthly('price:program:monthly', 24900), { ...once('price:program:lifetime', 199900), access_lasts_days: { 'access:coach': 365 } }],
+      leads_to: [link('offer:coach', 'add-on', 'add', 'price:coach:after-a-free-year')] },
+    { id: 'offer:coach', label: 'Coach', access_refs: ['access:coach'],
+      price_options: [{ ...monthly('price:coach:after-a-free-year', 4900), label: 'Free for your first year, then monthly', trial_days: 365 }] },
+  ];
+  assert.deepEqual(readACart({ offers: rows, items: [{ offerId: 'offer:program', priceOptionId: 'price:program:monthly' }] }).choices, []);
+  const lifetime = readACart({ offers: rows, items: [{ offerId: 'offer:program', priceOptionId: 'price:program:lifetime' }] });
+  assert.equal(lifetime.choices.length, 1);
+  const [coach] = lifetime.choices;
+  assert.deepEqual([coach.in_cart, coach.offer_id, coach.amount_due_today_cents, coach.repeats], ['add', 'offer:coach', '0', { interval: 'month', amount_cents: '4900' }]);
+  assert.deepEqual(coach.totals, { currency: 'usd', payment_mode: 'subscription', interval: 'month', trial_days: 365, amount_due_today_cents: '199900', recurring_amount_cents: '4900' });
 });

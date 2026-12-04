@@ -36,6 +36,25 @@ class RoomBridge(unittest.TestCase):
                 with self.assertRaisesRegex(cut.Refused, 'overlaps a saved word or its guard'):
                     cut.selected_room_donor(plan, lay, spec)
 
+    def test_recordings_with_different_rooms_are_brought_to_the_cuts_room_within_the_cap(self):
+        def sound(room_db):
+            return {'a': 0.0, 'gain': 0.0, 'l10': [room_db] * 200, 's10': 0.01}
+        sounds = {'quiet': sound(-60.0), 'mid': sound(-55.0), 'loud': sound(-40.0)}
+        plan = SimpleNamespace(slug='rooms', span_sound=lambda seg, rules, src: sounds[seg['clip']], clip_words=lambda clip: [])
+        cut.edged_words, real = (lambda p, seg, rules, srcs, purpose: []), cut.edged_words
+        try:
+            lay = {'segs': [{'clip': 'quiet'}, {'clip': 'mid'}, {'clip': 'loud'}, {'clip': 'quiet'}], 'srcs': {c: c for c in sounds}}
+            spans = {0: {}, 1: {}, 2: {}, 3: {'converted_voice': True}}
+            rules = {'audio': {'room_bed': {'level': {'cap_db': 8, 'tolerance_db': 1.0}}}}
+            out = cut.room_levels(plan, lay, spans, rules)
+            self.assertEqual(out['cut'], -52.0, 'the loudest room, no more than the cap above the quietest')
+            self.assertEqual(sorted(out['lift']), [0, 1], 'the quietest two are lifted; the loud one and the re-voiced span are not')
+            self.assertAlmostEqual(10 * __import__('math').log10(10 ** (-60 / 10) + 10 ** (out['lift'][0] / 10)), -52.0, delta=0.01)
+            rules['audio']['room_bed']['level'] = None
+            self.assertEqual(cut.room_levels(plan, lay, spans, rules), {'cut': None, 'lift': {}}, 'off')
+        finally:
+            cut.edged_words = real
+
     def test_a_donor_is_found_before_the_first_word_when_none_is_named_and_refused_when_there_is_no_room(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

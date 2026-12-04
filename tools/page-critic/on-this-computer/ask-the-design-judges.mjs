@@ -37,6 +37,7 @@ import { openBrowser } from '../../headless-browser/devtools.mjs';
 import { judgeContent } from '../../ask-a-small-model-for-a-verdict/do-work/judge-content.mjs';
 import { rememberedIn } from '../../ask-a-small-model-for-a-verdict/do-work/ask-for-a-verdict.mjs';
 import { readHeldSessions, sessionFor } from '../../check-every-screen-at-every-width/held-session.mjs';
+import { measuredFails, measuredCalibration, lineValues } from '../do-work/judge-words.mjs';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const fill = (template, values) => String(template).replace(/\{(\w+)\}/g, (whole, name) => (values[name] === undefined ? whole : String(values[name])));
@@ -53,7 +54,18 @@ const IN_PAGE = String.raw`
   const box = element => { const b = element.getBoundingClientRect(); return { left: Math.round(b.left), right: Math.round(b.right), width: Math.round(b.width), top: Math.round(b.top + scrollY), height: Math.round(b.height), middle_x: Math.round(b.left + b.width / 2), middle_y: Math.round(b.top + b.height / 2) }; };
   const firstShown = selectors => { for (const selector of selectors) for (const element of document.querySelectorAll(selector)) if (shown(element)) return element; return null; };
   const allShown = selectors => [...new Set(selectors.flatMap(selector => [...document.querySelectorAll(selector)]))].filter(shown);
-  const words = element => (element.innerText || element.textContent || '').trim().replace(/\s+/g, ' ');
+  // Words drawn in a box of a pixel or two are for screen readers only (a visually hidden label), not shown copy, so
+  // the shown words of an element leave out every such descendant (a plan line's "Included:" said to a screen reader).
+  const hiddenLabel = element => { const b = element.getBoundingClientRect(); return b.width <= 2 || b.height <= 2; };
+  const words = element => {
+    let text = element.innerText || element.textContent || '';
+    for (const inner of element.querySelectorAll('*')) {
+      if (!hiddenLabel(inner) || (inner.parentElement !== element && hiddenLabel(inner.parentElement))) continue;
+      const said = inner.innerText || inner.textContent || '';
+      if (said.trim()) text = text.replace(said, ' ');
+    }
+    return text.trim().replace(/\s+/g, ' ');
+  };
   // A scope is where to look, not a thing to see: an app's main can be a box of no height whose children are drawn.
   const inScopes = selectors => [...new Set(selectors.flatMap(selector => [...document.querySelectorAll(selector)]))];
 `;
@@ -230,24 +242,26 @@ const READERS = {
         }
         return 'none';
       };
+      // The words shown before each line, in page order, so a judge can tell whether a thing the line names was introduced.
+      const trail = [];
+      const lineValues = ${lineValues.toString()};
       for (const scope of inScopes(args.scopes)) for (const element of scope.querySelectorAll('*')) {
-        if (seen.has(element) || !shown(element) || (!args.include_headings && element.matches(args.headings)) || (skip && element.closest(skip)) || (args.skip_tags ?? []).includes(element.tagName.toLowerCase())) continue;
+        if (seen.has(element) || !shown(element)) continue;
         if (![...element.childNodes].some(node => node.nodeType === 3 && node.textContent.trim())) continue;
         seen.add(element);
-        // Words drawn in a box of a pixel or two are for screen readers only (a visually hidden label), not shown copy.
-        const drawnBox = element.getBoundingClientRect(); if (drawnBox.width <= 2 || drawnBox.height <= 2) continue;
+        if (hiddenLabel(element)) continue;
+        const before = trail.slice(-args.before_words).join(' ');
+        trail.push(...[...element.childNodes].filter(node => node.nodeType === 3).map(node => node.textContent).join(' ').trim().split(/\\s+/).filter(Boolean));
+        if ((!args.include_headings && element.matches(args.headings)) || (skip && element.closest(skip)) || (args.skip_tags ?? []).includes(element.tagName.toLowerCase())) continue;
         const text = words(element); if (!text) continue;
         const style = getComputedStyle(element);
-        const count = text.split(' ').length;
+        const values = lineValues(text, args.joining_words);
         const cut = (style.overflow !== 'visible' || style.textOverflow === 'ellipsis' || style.webkitLineClamp !== 'none') && (element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1);
-        out.push({ text: text.slice(0, 200), words: count, tag: element.tagName.toLowerCase(),
-          sentence: /[.!?]["'”)]?$/.test(text) && count >= 4,
-          next_to_heading: near(element), uppercase: style.textTransform === 'uppercase' || (text === text.toUpperCase() && /[A-Z]/.test(text) && count > 1),
-          clipped: cut, ends_with_ellipsis: /(…|\\.\\.\\.)$/.test(text),
-          opens_with_joining_word: new RegExp('^(' + args.joining_words.join('|') + ')\\\\b', 'i').test(text) });
+        out.push({ ...values, tag: element.tagName.toLowerCase(), before, next_to_heading: near(element),
+          capitals: values.capitals || /^upper/.test(style.textTransform), clipped: cut });
         if (out.length >= args.most) break;
       }
-      return out;`, reads));
+      return out;`, { before_words: 60, ...reads }));
     const lines = read.filter(line => line.words <= reads.most_words);
     if (!lines.length) return { readings: [], why: 'no shown words inside the scopes' };
     return { readings: lines.map(line => ({ values: line, where: line.text.slice(0, 60) })) };
@@ -313,69 +327,66 @@ const READERS = {
   },
 };
 
-// The page is opened once per width and read only after the browser says it has loaded, then left to settle.
+// The page is opened once per width and read only after the browser says it has loaded, then left to settle. A width
+// with color_scheme is read with the browser saying that scheme is preferred (prefers-color-scheme), so a page is judged
+// in its light and its dark look. Answers how the page answered: { status } (HTTP), or { failed } when it did not load.
 async function openAt(page, url, width, settleMs, cookies) {
   await page.send('Emulation.setDeviceMetricsOverride', { width: width.width, height: width.height, deviceScaleFactor: 1, mobile: width.width < 600 });
+  if (width.color_scheme) await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: width.color_scheme }] });
   // A signed-in page gets its own origin's held cookies before it is opened; they are never printed or returned.
   if (cookies) {
     await page.send('Network.enable');
     await page.send('Network.setCookies', { cookies: cookies.map(({ name, value, domain, path, secure, httpOnly, expires }) => ({ name, value, url: domain ? undefined : new URL(url).origin, domain, path: path ?? '/', secure, httpOnly, ...(expires > 0 ? { expires } : {}) })) });
   }
   const loaded = new Promise(done => page.on(({ method }) => { if (method === 'Page.loadEventFired') done(); }));
-  await page.send('Page.navigate', { url });
+  const { errorText } = await page.send('Page.navigate', { url });
+  if (errorText) return { failed: errorText };
   await Promise.race([loaded, wait(settleMs * 20)]);
   await wait(settleMs);
+  return { status: await evaluate(page, `performance.getEntriesByType('navigation')[0]?.responseStatus ?? null`) };
 }
 
-// A measured rule is decided by numbers, never a model: fails_when is a list of comparisons that must all hold, each
-// { value, op, than } (a literal) or { value, op, than_value } (another reading value). ops: lt, gt, eq, ne, not_in.
-// fails_when is one list of comparisons that must all hold, or a list of such lists of which any one holding fails.
-// matches tests a reading's text against a regular expression (than, with flags, default case-insensitive).
-const OPS = {
-  lt: (a, b) => a < b, gt: (a, b) => a > b, eq: (a, b) => a === b, ne: (a, b) => a !== b,
-  not_in: (a, b) => Array.isArray(b) && !b.includes(a),
-  matches: (a, b, flags) => typeof a === 'string' && new RegExp(b, flags ?? 'iu').test(a),
-};
-const groupsOf = rule => (Array.isArray(rule.fails_when[0]) ? rule.fails_when : [rule.fails_when]);
-function measuredFails(rule, values) {
-  return groupsOf(rule).some(group => group.every(({ value, op, than, than_value: thanValue, flags }) => {
-    if (!OPS[op]) throw new Error(`fails_when op must be one of ${Object.keys(OPS).join(', ')}`);
-    return OPS[op](values[value], thanValue === undefined ? than : values[thanValue], flags);
-  }));
-}
-// A measured rule is trusted only when its comparison gives every one of its known cases ({ values, expect: fails? }) right.
-function measuredCalibration(rule) {
-  const cases = Array.isArray(rule.calibration) ? rule.calibration : [];
-  if (!cases.length) return { passed: false, why: `rule ${rule.id} has no known cases` };
-  if (!cases.some(one => one.expect) || !cases.some(one => !one.expect)) return { passed: false, why: `rule ${rule.id} needs known cases that fail and cases that pass` };
-  const wrong = cases.filter(one => measuredFails(rule, one.values) !== one.expect);
-  return { passed: !wrong.length, correct: cases.length - wrong.length, of: cases.length, why: wrong.length ? `rule ${rule.id} got ${wrong.length} of ${cases.length} known cases wrong` : null };
-}
+// How a measured rule decides (fails_when and its known cases) has one home: ../do-work/judge-words.mjs, which the
+// writers of page words also call before they accept words.
 
 export async function askTheDesignJudges({ url, rubrics, providers, widths, remember_file: rememberFile, settle_ms: settleMs = 1500, browser, sign_in: signIn, open_by: openBy }) {
   if (typeof url !== 'string' || !/^https?:\/\//.test(url)) throw new Error('url is required: the page to judge, like https://example.com/');
   if (!Array.isArray(rubrics) || !rubrics.length) throw new Error('rubrics is required: the grade_rule rows (their facts) to ask');
-  if (!Array.isArray(widths) || !widths.length) throw new Error('widths is required: [{ id, width, height }], the window sizes to read the page at');
+  if (!Array.isArray(widths) || !widths.length) throw new Error('widths is required: [{ id, width, height, color_scheme? }], the window sizes to read the page at');
+  if (widths.some(width => width.color_scheme !== undefined && !['light', 'dark'].includes(width.color_scheme))) throw new Error('a width\'s color_scheme is light or dark');
+  const started = performance.now();
   if (openBy !== undefined && (typeof openBy?.text !== 'string' || !openBy.text || !Array.isArray(openBy.within) || !openBy.within.length)) throw new Error('open_by is { text, within: [selectors] }: the navigation control to press before reading');
   if (signIn !== undefined && (signIn?.kind !== 'held-session' || ![undefined, 0, 4].includes(signIn.descriptor))) throw new Error('sign_in is { kind: "held-session", descriptor?: 4 or 0 }: where the proof session is mounted');
   // The page's origin's cookies, read once from the held proof session (check-every-screen-at-every-width/held-session.mjs).
   const cookies = signIn ? sessionFor(await readHeldSessions({ fd: signIn.descriptor ?? 4 }), url) : null;
   const remember = rememberedIn(rememberFile);
-  const report = { url, findings: [], verdicts: [], calibration: [], not_applicable: [], not_read: [], refused: [] };
+  const report = { url, findings: [], verdicts: [], calibration: [], not_applicable: [], not_read: [], refused: [], answered: [], timings: [] };
   const refused = new Set();
   const calibrated = new Set();
   for (const width of widths) {
+    const widthStarted = performance.now();
+    const scheme = width.color_scheme ?? null;
     const page = await openBrowser(browser || process.env.BROWSER_EXECUTABLE || 'chromium', width);
     try {
       await page.send('Page.enable');
-      await openAt(page, url, width, settleMs, cookies);
+      const answered = await openAt(page, url, width, settleMs, cookies);
+      report.answered.push({ width: width.id, color_scheme: scheme, ...answered });
+      // A page that did not load, or answered an error (a 404, a 500), has nothing of its own to judge: every rule is
+      // unknown there, never a pass, and the answer is the finding the caller acts on.
+      if (answered.failed || answered.status >= 400) {
+        const why = answered.failed ? `the page did not load: ${answered.failed}` : `the page answered HTTP ${answered.status}`;
+        for (const rubric of rubrics) if (!rubric.widths || rubric.widths.includes(width.id)) report.not_read.push({ rubric: rubric.id, width: width.id, color_scheme: scheme, why });
+        continue;
+      }
+      // Rules that name the same reader with the same reads share one reading of the page.
+      const readings = new Map();
       // A screen with no address of its own (an app's tab) is reached by pressing its one navigation control, named by
       // its words inside the given containers; a control that is not there is a refusal for every rule, never a pass.
       if (openBy) {
         const pressed = await evaluate(page, inPage(`const control = allShown(args.within.map(selector => selector + ' a, ' + selector + ' button')).find(element => words(element) === args.text); if (control) control.click(); return Boolean(control);`, openBy));
         if (!pressed) {
           // At a width where the control is folded away the screen cannot be reached: every rule is unknown there.
-          for (const rubric of rubrics) if (!rubric.widths || rubric.widths.includes(width.id)) report.not_read.push({ rubric: rubric.id, width: width.id, why: `open_by: no shown control "${openBy.text}" inside ${openBy.within.join(', ')}` });
+          for (const rubric of rubrics) if (!rubric.widths || rubric.widths.includes(width.id)) report.not_read.push({ rubric: rubric.id, width: width.id, color_scheme: scheme, why: `open_by: no shown control "${openBy.text}" inside ${openBy.within.join(', ')}` });
           continue;
         }
         await wait(settleMs * 2);
@@ -398,17 +409,19 @@ export async function askTheDesignJudges({ url, rubrics, providers, widths, reme
         try {
           const missing = await missingContext(page, rubric);
           if (missing.length) {
-            report.not_applicable.push({ rubric: rubric.id, width: width.id, why: `no shown component for ${missing.join(', ')}` });
+            report.not_applicable.push({ rubric: rubric.id, width: width.id, color_scheme: scheme, why: `no shown component for ${missing.join(', ')}` });
             continue;
           }
-          read = await reader(page, rubric.reads, width, url);
+          const key = `${rubric.reads.kind} ${JSON.stringify(rubric.reads)}`;
+          if (!readings.has(key)) readings.set(key, reader(page, rubric.reads, width, url));
+          read = await readings.get(key);
         } catch (error) {
-          report.not_read.push({ rubric: rubric.id, width: width.id, why: String(error?.message ?? error).slice(0, 200) });
+          report.not_read.push({ rubric: rubric.id, width: width.id, color_scheme: scheme, why: String(error?.message ?? error).slice(0, 200) });
           continue;
         }
         // A rule about a part many pages do not have (a list of cards, a pricing row) says so with reads.none_means_not_applicable:
         // finding none of it is then not applicable, never unknown and never a pass.
-        if (!read.readings.length) { (rubric.reads.none_means_not_applicable ? report.not_applicable : report.not_read).push({ rubric: rubric.id, width: width.id, why: read.why }); continue; }
+        if (!read.readings.length) { (rubric.reads.none_means_not_applicable ? report.not_applicable : report.not_read).push({ rubric: rubric.id, width: width.id, color_scheme: scheme, why: read.why }); continue; }
         // A judge answers one short concept; a reading the rubric does not ask about (reads.ask_only_when names
         // the values it must have, like { count: 1 }) is never sent to it.
         const asked = read.readings.filter(reading => Object.entries(rubric.reads.ask_only_when ?? {}).every(([name, value]) => reading.values[name] === value));
@@ -416,7 +429,7 @@ export async function askTheDesignJudges({ url, rubrics, providers, widths, reme
           const state = fill(rubric.state, reading.values);
           let row;
           if (measured) {
-            row = { rubric: rubric.id, width: width.id, state, decided_by: 'measured', accepted: !measuredFails(rubric, reading.values) };
+            row = { rubric: rubric.id, width: width.id, color_scheme: scheme, state, decided_by: 'measured', accepted: !measuredFails(rubric, reading.values) };
           } else {
             let verdict;
             try {
@@ -426,7 +439,7 @@ export async function askTheDesignJudges({ url, rubrics, providers, widths, reme
               refused.add(rubric.id);
               break;
             }
-            row = { rubric: rubric.id, width: width.id, state, decided_by: verdict.answered_by ?? 'model', answer: verdict.answer, confidence: verdict.confidence ?? null, band: verdict.band ?? null, accepted: verdict.accepted };
+            row = { rubric: rubric.id, width: width.id, color_scheme: scheme, state, decided_by: verdict.answered_by ?? 'model', answer: verdict.answer, confidence: verdict.confidence ?? null, band: verdict.band ?? null, accepted: verdict.accepted };
           }
           report.verdicts.push(row);
           if (!row.accepted) report.findings.push({ ...row, says: fill(rubric.says, reading.values), where: reading.where });
@@ -434,8 +447,10 @@ export async function askTheDesignJudges({ url, rubrics, providers, widths, reme
       }
     } finally {
       page.close();
+      report.timings.push({ width: width.id, color_scheme: scheme, ms: Math.round(performance.now() - widthStarted) });
     }
   }
+  report.elapsed_ms = Math.round(performance.now() - started);
   report.said = report.findings.length
     ? `${report.findings.length} design finding(s) on ${url}; ${report.refused.length} judge(s) refused, ${report.not_read.length} reading(s) not made.`
     : `No design finding on ${url}; ${report.refused.length} judge(s) refused, ${report.not_read.length} reading(s) not made.`;

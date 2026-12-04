@@ -13,11 +13,12 @@
 //   1. Access is the host's: the card asks `answer_path?passage=<id>` (same origin, the person's cookie) and draws only what
 //      the answer holds. A video address is only ever in an answer for a person the host has let watch it; this part never
 //      builds or guesses one.
-//   2. Every answer plays only `media`, the host's own address for the video, whatever holds its bytes (the host's server
+//   2. A preview plays only `media`, the host's own address for the video, whatever holds its bytes (the host's server
 //      asks show-any-file-as-itself/do-work/play-a-video-from-its-sources.mjs, which reads the video's row's sources): for
-//      access 'full' it answers every byte, for 'preview' only the preview's seconds, refusing every byte after them. No
-//      video host's embed, page or id is ever drawn here (a host's id opens the whole video on its own site, Dec 3 2026). An
-//      answer with no `media` has no player: a preview without it is drawn locked from the start.
+//      access 'full' it answers every byte, for 'preview' only the preview's seconds, refusing every byte after them. A
+//      preview never draws a video host's embed, page or id (a host's id opens the whole video on its own site, Dec 3 2026);
+//      only access 'full' with no `media` plays the answer's `embed` in the host's own player. A preview with no `media` has
+//      no player: it is drawn locked from the start (the still, then what comes next).
 //      With `media`, the clear picture plays for `preview_seconds` (the answer's, from the host's row, never a number here);
 //      the lock (blur over the look's slow motion time, then the panel rising in) is drawn when the player's time passes
 //      start + preview_seconds, when it ends, or when the host refuses the next bytes. What the person sees is the lock; what
@@ -58,6 +59,9 @@ export type CitedVideoAnswer = {
   /** The host's address for the video, served by range: the whole recording for access 'full', only the preview's bytes for
    *  'preview' (the host's server refuses the rest). Played in a video element. */
   media?: string | null;
+  /** The video host's own player address, given only with access 'full' when the host serves no bytes for it (a member's
+   *  lesson kept only on a video host). Never drawn for a preview. */
+  embed?: string | null;
   /** Starting point inside media when the host serves a separate excerpt. start_s stays the time in the original lesson. */
   media_start_s?: number;
   sign_in?: string | null; sign_up?: string | null; plans?: CitedVideoPlan[]; words: CitedVideoWords;
@@ -111,6 +115,16 @@ function MediaPlayer({ answer, onLocked }: { answer: CitedVideoAnswer; onLocked:
   );
 }
 
+// The whole video in its host's own player, for a member when the host serves no bytes for it (the answer's embed).
+function EmbedPlayer({ title, embed }: { title: string; embed: string }) {
+  return (
+    <Text as="span" className="source-citation__player">
+      <iframe className="source-citation__preview" title={title} src={`${embed}${embed.includes('?') ? '&' : '?'}autoplay=1&playsinline=1`}
+        allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+    </Text>
+  );
+}
+
 /** The card's inside once the answer is here: the picture and play, the player, and after a preview what comes next. */
 export function CitedVideoBody({ answer }: { answer: CitedVideoAnswer }) {
   const [playing, setPlaying] = useState(false);
@@ -119,12 +133,13 @@ export function CitedVideoBody({ answer }: { answer: CitedVideoAnswer }) {
   const { words } = answer;
   const full = answer.access === 'full';
   const media = answer.media ?? null;
-  const playable = Boolean(media);
+  const embed = full && !media && answer.embed ? answer.embed : null;
+  const playable = Boolean(media || embed);
   // A preview with no media is locked from the start; one with media is locked once its player has run out.
   const locked = !full && (!media || ended);
   return (
     <>
-      {playing && media ? <MediaPlayer answer={answer} onLocked={onLocked} /> : answer.still || playable ? (
+      {playing && media ? <MediaPlayer answer={answer} onLocked={onLocked} /> : playing && embed ? <EmbedPlayer title={answer.title} embed={embed} /> : answer.still || playable ? (
         <Text as="span" className={`source-citation__still${locked ? ' source-citation__still--locked' : ''}`} data-locked={locked ? 'true' : undefined}>
           {answer.still ? <Text as="img" className="source-citation__thumbnail" src={answer.still} alt="" loading="lazy" /> : null}
           <Text as="span" className="source-citation__time">{clock(answer.start_s)}</Text>
@@ -146,7 +161,7 @@ export function CitedVideoBody({ answer }: { answer: CitedVideoAnswer }) {
           ) : null}
           {answer.plans?.length ? (
             <Text as="span" className="source-citation__plans">
-              <Text as="span" className="source-citation__label">{words.plans_title}</Text>
+              <Text as="span" className="source-citation__note">{words.plans_title}</Text>
               {answer.plans.map(plan => (
                 <Button key={`${plan.label}:${plan.price_text}`} href={plan.href} variant="secondary" size="sm" wrap className="source-citation__plan">
                   {`${plan.label} · ${plan.price_text}`}
@@ -156,9 +171,9 @@ export function CitedVideoBody({ answer }: { answer: CitedVideoAnswer }) {
           ) : null}
         </Text>
       ) : (
-        <Text as="span" className="source-citation__preview-note">{full ? words.full_note : words.preview_note}</Text>
+        <Text as="span" className="source-citation__note">{full ? words.full_note : words.preview_note}</Text>
       )}
-      {answer.course ? <Text as="span" className="source-citation__label">{answer.course}</Text> : null}
+      {answer.course ? <Text as="span" className="source-citation__note">{answer.course}</Text> : null}
       <Text as="strong" className="source-citation__title">{answer.title}</Text>
       {answer.excerpt ? <Text as="span" className="source-citation__excerpt">{`“${answer.excerpt}”`}</Text> : null}
     </>
@@ -177,7 +192,7 @@ export function CitedVideo({ passage, answer_path, label, footnote = false, titl
   };
 
   return (
-    <ThingLinkCard key={passage} href={href ?? `#${id}`} label={label} footnote={footnote}
+    <ThingLinkCard key={passage} cacheKey={`${answer_path}?passage=${passage}`} href={href ?? `#${id}`} label={label} footnote={footnote}
       title={title} excerpt={excerpt} activateOnClick load={load} closeLabel={answer => answer.words.close}
       closeDelay={answer => answer.close_delay_ms ?? 300}>
       {answer => <CitedVideoBody answer={answer} />}
@@ -196,7 +211,7 @@ export const SOURCE_CITATION_CSS = `
 .source-citation__trigger--mark { display: inline; height: auto; min-height: 0; padding: 0 .1em; font-size: .8em; color: var(--accent-primary); }
 .source-citation__positioner { z-index: var(--layer-floating-panel, 60); }
 .source-citation__positioner[data-preview-loading] { visibility: hidden; }
-.source-citation__panel { width: min(360px, calc(100vw - 32px)); max-height: min(var(--available-height), calc(100dvh - 32px)); overflow: auto; text-align: left; font-size: .9rem; line-height: 1.45; transform-origin: var(--transform-origin); border-radius: var(--radius-card); background: var(--bg-surface, var(--surface-base)); box-shadow: var(--elevation-3); animation: source-citation-in var(--motion-base) var(--ease-enter) both; }
+.source-citation__panel { width: min(360px, calc(100vw - 32px)); max-height: min(var(--available-height), calc(100dvh - 32px)); overflow: auto; text-align: left; font-size: .9rem; line-height: 1.45; transform-origin: var(--transform-origin); border-radius: var(--radius-card); background: linear-gradient(var(--glass-bg-primary), var(--glass-bg-primary)), var(--surface-base); box-shadow: var(--elevation-3); animation: source-citation-in var(--motion-base) var(--ease-enter) both; }
 .source-citation__panel[data-ending-style] { animation: source-citation-out var(--motion-fast) var(--ease-exit) both; pointer-events: none; }
 .source-citation__card { position: relative; display: flex; flex-direction: column; gap: 7px; padding: 12px; border: 1px solid var(--border-primary); border-radius: var(--radius-card); color: var(--text-primary); }
 .source-citation__card > * { animation: source-citation-rise var(--motion-base) var(--ease-enter) both; }
@@ -224,10 +239,10 @@ export const SOURCE_CITATION_CSS = `
 .source-citation__locked-title { font-size: .98rem; }
 .source-citation__actions, .source-citation__plans { display: flex; flex-wrap: wrap; gap: 8px; }
 .source-citation__plans { flex-direction: column; align-items: stretch; }
-.source-citation__preview-note { color: var(--text-secondary); font-size: .74rem; font-weight: 600; }
-.source-citation__label { color: var(--accent-primary); font-size: .74rem; font-weight: 700; }
 .source-citation__title { font-size: 1rem; line-height: 1.28; }
 .source-citation__excerpt { color: var(--text-secondary); }
+.source-citation__note { color: var(--text-secondary); }
+.source-citation__rows { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 @keyframes source-citation-in { from { opacity: 0; transform: translateY(6px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes source-citation-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(4px) scale(.98); } }
 @keyframes source-citation-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }

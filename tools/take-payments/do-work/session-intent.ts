@@ -271,6 +271,7 @@ export type SerializedCartTotals = {
   currency: string;
   paymentMode: 'payment' | 'subscription';
   interval: string | null;
+  trialDays: number;
   amountDueTodayCents: string;
   recurringAmountCents: string;
 };
@@ -279,7 +280,8 @@ export type SerializedCartTotals = {
  * The ONE session a cart is paid in, from each item's own session intent (sessionIntentFromQuote, so every line is priced,
  * named and given its provider price exactly as that item's single checkout gives it). A cart of one item IS its single
  * checkout's intent. A cart of more is one session: a payment when nothing repeats, else a subscription on the cart's one
- * interval whose one-time lines are taken on its first invoice. Its metadata names the first item as the single checkout
+ * interval (after the cart's one trial, when its repeating items have one) whose one-time lines are taken on its first
+ * invoice, today. Its metadata names the first item as the single checkout
  * does and every item in `order_lines`, which the paid events read back to grant each item (map-webhook-event.mjs).
  * `totals` come from combineCartQuotes, which already refused what cannot share a checkout.
  */
@@ -306,7 +308,8 @@ export function cartSessionIntentFromQuotes(
       price_option_id: first.price_option_id,
       order_lines: writeOrderLines(quotes.map((quote) => ({ offer_id: text(quote.offerId), price_option_id: text(quote.priceOptionId) }))),
       validated_amount_cents: dueToday,
-      initial_amount_cents: subscription ? dueToday : undefined,
+      initial_amount_cents: subscription && dueToday > 0 ? dueToday : undefined,
+      trial_days: subscription && totals.trialDays > 0 ? totals.trialDays : undefined,
       cadence: subscription ? totals.interval ?? undefined : 'one_time',
       metadata,
       first_invoice_discount: sessions.find((session) => session.first_invoice_discount)?.first_invoice_discount,

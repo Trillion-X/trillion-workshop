@@ -1,37 +1,39 @@
 {
-  "drafted_from": "tools/audio-transcription/what-this-tool-does-and-how-to-run-it.json, read-data/hear-here.mjs, test/hear-a-link.test.mjs",
-  "start_here": "Say to your AI: \"Get the words said in the video at https://videos.example.com/watch?v=sample, from its captions if it has them.\" It runs tool:hear-a-link and hands back the title, the text and timed segments.",
+  "drafted_from": "tools/audio-transcription/read-data/hear-a-link.mjs, read-published-transcript.mjs, hear-here.mjs and their executed tests",
+  "start_here": "Say to your AI: \"Get the words and times from this public talk: https://www.ted.com/talks/a_sample_talk.\" It runs tool:hear-a-link; a publisher transcript needs no native program or video download.",
   "lists": [],
   "no_lists_because": "It keeps no list of its own: it reads one link and answers its words; nothing is kept, not a list row and not a file.",
   "workflows": [],
   "tools": [
-    "tool:hear-a-link"
+    "tool:hear-a-link",
+    "tool:hear-a-link-with-a-link-reader"
   ],
   "instructions": [
-    "1. Install a link reader such as yt-dlp on your computer; for pages with no captions also keep whisper-cli, ffmpeg and a ggml Whisper model file.",
-    "2. Say \"Get the words of the video at <link>\", and give the link as url (add model_path for a page that has no captions).",
-    "3. The AI runs tool:hear-a-link with {url}; the page's own captions win, otherwise its sound is fetched and heard here and answered; nothing is kept.",
-    "4. Read what comes back: url, title, duration_seconds, text, segments, language, source (captions or heard). A link with no words fails and says why."
+    "1. Give the public recording URL to tool:hear-a-link. A configured publisher transcript is read directly before native programs are considered.",
+    "2. Add language or languages when a particular translation is needed. The result identifies its language and the transcript page that supplied it.",
+    "3. If published text is absent, the same call first reads captions using pinned programs in a container. Only confirmed caption absence uses model_path and the existing record-and-hear target at computer.start-a-program; its program, whisper and models paths define the scope.",
+    "4. Use the returned text and timed segments. Tool-owned media, partial downloads and intermediates are removed after extraction or failure; user originals are never removed. Use a separate media-ingest operation when the source recording itself is a required output."
   ],
   "worked_examples": [
     {
-      "title": "A link with captions is answered from its captions without hearing the sound",
-      "ask": "Get the words said in the video at https://videos.example.com/watch?v=sample.",
+      "title": "A publisher transcript is returned without any media download",
+      "ask": "Get the words in https://www.ted.com/talks/a_sample_talk.",
       "mcp": {
-        "server": "{cli}",
+        "server": "Trillion",
         "tool": "do_one_thing_in_my_account",
         "input": {
           "method": "tools:run",
+          "request_key": "sample-published-transcript",
           "input": {
             "tool": "tool:hear-a-link",
             "input": {
-              "url": "https://videos.example.com/watch?v=sample"
+              "url": "https://www.ted.com/talks/a_sample_talk"
             }
           }
         }
       },
-      "given": "From the sample-run in tools/audio-transcription/what-this-tool-does-and-how-to-run-it.json and tools/audio-transcription/test/hear-a-link.test.mjs (a page with captions answers its captions without fetching the sound): the stand-in link reader reports title Sample garden talk, duration 12.5 and writes a two-cue captions.en.vtt. The answer was worked out from read-data/hear-here.mjs (hearALink, captionWords), not run here.",
-      "hands_back": "{\"url\":\"https://videos.example.com/watch?v=sample\",\"title\":\"Sample garden talk\",\"duration_seconds\":12.5,\"text\":\"Welcome to the sample garden talk. Today we plant tomatoes.\",\"segments\":[{\"start\":0,\"end\":2.5,\"text\":\"Welcome to the sample garden talk.\"},{\"start\":2.5,\"end\":5,\"text\":\"Today we plant tomatoes.\"}],\"language\":\"en\",\"heard_whole\":true,\"source\":\"captions\",\"produced_by\":\"captions on the page, read on this computer\"}"
+      "given": "The synthetic publisher page in the row sample has the same embedded transcript structure read from the live publisher. published-transcript-routing.test.mjs executes this branch and fails if it requests the native fallback.",
+      "hands_back": "{\"url\": \"https://www.ted.com/talks/a_sample_talk\", \"title\": \"Sample garden talk\", \"duration_seconds\": 5, \"text\": \"Welcome to the sample garden talk. Today we plant tomatoes.\", \"segments\": [{\"start\": 0, \"end\": 2.5, \"text\": \"Welcome to the sample garden talk.\"}, {\"start\": 2.5, \"end\": 5, \"text\": \"Today we plant tomatoes.\"}], \"language\": \"en\", \"source\": \"captions\", \"heard_whole\": true, \"produced_by\": \"the publisher's transcript page\", \"transcript_url\": \"https://www.ted.com/talks/a_sample_talk/transcript?language=en\", \"timing\": \"publisher cue starts; ends use the next cue start\"}"
     }
   ]
 }

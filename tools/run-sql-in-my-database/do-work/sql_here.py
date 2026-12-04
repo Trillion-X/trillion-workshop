@@ -27,13 +27,12 @@ rollback is a trial, each statement behind its own savepoint, so a refused one s
 tool answers, so a program built on that answer changes only its command; it holds the whole answer, so a big read uses
 --request. A remote answer has the engine's size limit. Imported `connect` opens here and never forwards.
 
-Exit codes, so a caller tells absence from failure (Dec 3 2026, with lane-sql-direct for wf's database road):
-    0  answered;
-    1  the request or the database refused (its words);
-    3  not held: this computer's vault answered that it holds no such name, and no vault row names a holder computer;
-    4  could not ask: the vault could not be asked or did not give the value (the engine not running, no agent socket),
-       after reading again on each of `vault_read_waits_seconds`; a read failure, never a missing key.
-The first line of the words (stderr, or the `error` of --answer) begins "not held:" or "could not ask the vault:" for 3 and 4.
+Exit codes, one contract with the vault's reader and wf (Dec 3 2026, settled by team-lead with lane-sql-direct and the vault
+owner): 0 answered; 1 the request or the database refused the SQL (its words); 3 not held: the vault's reader exited 3 (the
+vault holds no such name) and no vault row (secret-row-NAME) names a holder computer; 2 could not ask the vault: every other
+failed read, read again after each of `vault_read_waits_seconds`, a read failure and never "not held". Only the reader's own
+exit 3 means absent: no other failure is a reason to list the vault's names. The first line of the words (stderr, or the
+`error` of --answer) begins "not held:" or "could not ask the vault:" for 3 and 2.
 
 Settings are this computer's, never a caller's input (a program named in an input would let a remote caller run any
 command, Dec 3 2026): SETTINGS_FILE holds `held_value_reader` (the vault's one reader, a JSON list: the program and its
@@ -64,10 +63,8 @@ SETTINGS_FILE = "~/.config/run-sql-in-my-database/settings.json"
 BATCH = 2000  # rows per fetch from a server-side cursor
 STREAMED_HEADS = ("select", "values", "table", "with", "(")  # what DECLARE ... CURSOR FOR takes
 NOT_HELD_EXIT = 3
-COULD_NOT_ASK_EXIT = 4
+COULD_NOT_ASK_EXIT = 2
 READER_NOT_HELD_EXIT = 3  # a vault reader's exit when the vault answered that it does not hold the name
-# How a computer's vault reader (read-a-held-value) begins its line when it could not ask the vault at all.
-READER_COULD_NOT_ASK = "read-a-held-value:"
 
 
 class HeldDatabaseError(RuntimeError):
@@ -77,7 +74,6 @@ class HeldDatabaseError(RuntimeError):
 class NotHeld(HeldDatabaseError):
     """This computer's vault answered that it holds no such name."""
     exit_code = NOT_HELD_EXIT
-    names = None  # the vault's names when they were just listed, so finding a holder does not list them again
 
 
 class CouldNotAsk(HeldDatabaseError):
@@ -308,46 +304,28 @@ def _take_slot(given):
         time.sleep(0.25)
 
 
-def _vault_names():
-    """The names this computer's vault holds (no value), or None when its reader could not list them."""
-    listing = _reader("names")
-    if listing.returncode:
-        return None
-    try:
-        return {json.loads(line)["name"] for line in listing.stdout.splitlines() if line.strip()}
-    except (UnicodeError, ValueError, KeyError, TypeError):
-        return None
-
-
 def _read_value(name, given):
-    """NAME's value from this computer's vault. The reader's READER_NOT_HELD_EXIT is absence at once. Any other failed read is
-    not taken as absence: unless the reader said it could not ask at all, the vault's names are listed once, and a name they do
-    not hold is NotHeld (the caller may send the request to its holder); a name they hold, or a list that could not be read, is
-    read again after each of vault_read_waits_seconds, and still failing it is CouldNotAsk, never "no value".
-    Dec 3 2026: under load the reader once exited 1 for a connection held here, and the caller was told "the vault gave no
-    value", which sends a lane chasing a missing key; a second read gave it."""
+    """NAME's value from this computer's vault. The reader's READER_NOT_HELD_EXIT (3) is absence at once; any other failed read
+    is read again after each of vault_read_waits_seconds and, still failing, is CouldNotAsk with the reader's own words: a read
+    failure, never "not held" and never a reason to list the vault's names. Dec 3 2026: under load the reader once failed for
+    a connection held here and the caller was told "no value", which sends a lane chasing a missing key; a second read gave
+    it. And a names listing failed under load (exit 2) while the read said 3, which made a name held elsewhere look held
+    nowhere: so nothing here lists names."""
     waits = list(given["vault_read_waits_seconds"])
-    names, codes, said = False, [], ""
+    codes, said = [], ""
     for attempt in range(len(waits) + 1):
         read = _reader("read", name)
         dsn = read.stdout.decode().strip()
         if not read.returncode and dsn:
             return dsn
-        codes.append(read.returncode)
         if read.returncode == READER_NOT_HELD_EXIT:
             raise NotHeld(f"not held: this computer's vault holds no {name}")
+        codes.append(read.returncode)
         said = read.stderr.decode(errors="replace").strip() if isinstance(read.stderr, bytes) else ""
-        if names is False and not said.startswith(READER_COULD_NOT_ASK):
-            names = _vault_names()
-            if names is not None and name not in names:
-                absent = NotHeld(f"not held: this computer's vault holds no {name} (reader exit {read.returncode})")
-                absent.names = names
-                raise absent
         if attempt < len(waits):
             time.sleep(waits[attempt])
-    held = ("the vault holds it" if names else said.splitlines()[0][:300] if said.startswith(READER_COULD_NOT_ASK)
-            else "the vault's names could not be listed, so whether it is held here is unknown")
-    raise CouldNotAsk(f"could not ask the vault: its reader did not give {name} in {len(codes)} reads (exits {codes}); {held}: "
+    words = said.splitlines()[0][:300] if said else "the reader said nothing"
+    raise CouldNotAsk(f"could not ask the vault: its reader did not give {name} in {len(codes)} reads (exits {codes}); {words}: "
                       "a read failure, not a missing key")
 
 
@@ -532,26 +510,37 @@ def held_name_of(request):
     raise HeldDatabaseError("the request names neither credential_name nor database")
 
 
-def _holder(name, names=None):
-    """The first computer of an explicit, remote-only vault row (the engine's rule for a row kept on other computers). `names`: the
-    vault's names when the caller has just listed them."""
+def _holder(name):
+    """The first other computer an explicit vault row names for NAME (secret-row-NAME, {"copies": [...]}, the engine's rule for a
+    row kept on other computers), for a NAME this computer's vault does not hold. None when the vault holds no such row (its
+    reader exits 3); a row that cannot be read is CouldNotAsk. "this-computer" in the copies is passed over: this computer's
+    vault has just said it does not hold the name."""
     placement = "secret-row-" + name
-    names = _vault_names() if names is None else names
-    if names is None or name in names or placement not in names:
-        return None
-    read = _reader("read", placement)
-    if read.returncode or not read.stdout.strip():
-        return None
+    given = rules()
+    for attempt in range(len(given["vault_read_waits_seconds"]) + 1):
+        read = _reader("read", placement)
+        if read.returncode == READER_NOT_HELD_EXIT:
+            return None
+        if not read.returncode and read.stdout.strip():
+            break
+        if attempt < len(given["vault_read_waits_seconds"]):
+            time.sleep(given["vault_read_waits_seconds"][attempt])
+    else:
+        said = read.stderr.decode(errors="replace").strip().splitlines()[:1] if isinstance(read.stderr, bytes) else []
+        raise CouldNotAsk(f"could not ask the vault: its reader did not give the placement row of {name} (exit {read.returncode})"
+                          + (f"; {said[0][:300]}" if said else ""))
     try:
         row = json.loads(read.stdout)
     except (UnicodeError, ValueError):
         raise HeldDatabaseError(f"the vault placement for {name} is unreadable") from None
     copies = row.get("copies") if isinstance(row, dict) else None
     if (not isinstance(copies, list) or not 1 <= len(copies) <= 16 or row.keys() != {"copies"}
-            or any(not isinstance(copy, str) or copy == "this-computer"
-                   or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,255}", copy) is None for copy in copies)):
+            or any(not isinstance(copy, str) or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,255}", copy) is None for copy in copies)):
         raise HeldDatabaseError(f"the vault placement for {name} does not name only holder computers")
-    return copies[0]
+    others = [copy for copy in copies if copy != "this-computer"]
+    if not others:
+        raise HeldDatabaseError(f"the vault placement for {name} names only this computer, whose vault holds no {name}")
+    return others[0]
 
 
 def ask_the_holder(request, pin, seconds):
@@ -577,7 +566,7 @@ def ask_the_holder(request, pin, seconds):
 
 
 def _forward(request, name, problem, whole):
-    pin = _holder(name, problem.names)
+    pin = _holder(name)
     if pin is None:
         raise problem
     unsupported = request.keys() - {"credential_name", "database", "sql", "params", "statements", "then"}
@@ -674,7 +663,7 @@ def run_lines(lines=None):
     """--lines: one request per input line, each answered by one line as --answer answers it, on this process's kept connection
     for each held name. A program that asks many small questions in one run opens the vault and the connection once: each
     --answer process pays both again (about 3.4 s to open and 1.5 s a query to a far server, Dec 3 2026). A line that is not
-    held or could not be asked answers {"error", "exit": 3 | 4}."""
+    held or could not be asked answers {"error", "exit": 3 | 2}."""
     for raw in sys.stdin if lines is None else lines:
         if not raw.strip():
             continue
@@ -729,7 +718,7 @@ def main(argv=None):
     if not argv or argv[0] in ("-h", "--help") or len(argv) > 2 or (len(argv) == 2 and argv[0] not in ("--request", "--answer")) \
             or (len(argv) == 1 and argv[0].startswith("-") and argv[0] not in ("--request", "--answer")):
         sys.stderr.write(USAGE + "\n")
-        return 2
+        return 1
     try:
         if argv[0] in ("--request", "--answer"):
             request = json.loads(argv[1] if len(argv) == 2 else sys.stdin.read())

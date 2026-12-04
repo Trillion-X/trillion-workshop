@@ -87,8 +87,7 @@ export function View({ intro, introHighlight, tabs, entries, selectedTab, select
             {chosen ? <Text as="div" aria-hidden="true" className={styles.previewShade} /> : null}
             {chosen ? (
               <Text as="div" className={styles.previewCopy}>
-                <Text as="strong">{chosen.title}</Text>
-                {chosen.duration ? <Text as="small">{chosen.duration}</Text> : null}
+                <Text as="strong">{chosen.duration ? `${chosen.title}, ${chosen.duration}` : chosen.title}</Text>
               </Text>
             ) : null}
           </Text>

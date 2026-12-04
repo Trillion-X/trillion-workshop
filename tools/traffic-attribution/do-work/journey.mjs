@@ -104,6 +104,22 @@ export function visitStep({ url, refererHeader, visitor = null }) {
 }
 
 /**
+ * The visit step of one page view a person's browser told the site about (the beacon script, which says page_view and never
+ * runs under an automated browser): a tracked view is its visit step as above, and an untracked view is still a visit,
+ * kept with its landing path and the referring host, so a site can count every view and work out its sign-up rate. A page
+ * read by a server, a watch or a crawler never runs the script, so it stays no visit (visitStep). A page check keeps nothing.
+ * The visitor is whatever the caller read with consent (visitorOf): null without it.
+ */
+export function pageViewStep({ url, refererHeader, visitor = null }) {
+  const source = sourceOf(url, refererHeader);
+  if (Object.keys(source).length > 0) return visitStep({ url, refererHeader, visitor });
+  let address;
+  try { address = new URL(url, 'https://site.invalid'); } catch { return null; }
+  const host = hostOf(refererHeader);
+  return stepOf({ visitor, step: 'visit', source: { landing_path: address.pathname, ...(host ? { referrer_host: host } : {}) }, joined_by: visitor ? 'cookie' : null });
+}
+
+/**
  * Writes one step. A step with a ref already kept is not inserted again, but a field the kept step still lacks (email_key,
  * visitor, touch_id, offer_id, a source key) is filled from this one: a step kept from an incomplete source row joins its
  * person once the source is fixed. A value already set is never overwritten, and at and step never change. A ref in
@@ -191,7 +207,8 @@ export async function goRedirect(query, touchId, { visitor, cookieHeader, refere
 
 /**
  * The beacon a static page posts its own address to (read-data/journey.json beacon): keeps the visit of an address on the
- * site's own origin and answers 204. A foreign origin, an unreadable or oversized body, or a failed write keeps nothing and
+ * site's own origin and answers 204. A body that says page_view (the beacon script's) keeps every view (pageViewStep); one that
+ * does not keeps only a tracked view. A foreign origin, an unreadable or oversized body, or a failed write keeps nothing and
  * still answers 204. Without consent the visit keeps its touch id only.
  */
 export async function visitBeacon(query, { cookieHeader, body, siteOrigin, refererHeader, cookie = settings.cookie, consentCookieName, consent = consentGrantedOf(cookieHeader, consentCookieName) } = {}) {
@@ -199,8 +216,11 @@ export async function visitBeacon(query, { cookieHeader, body, siteOrigin, refer
   const none = { status: 204, setCookie: null };
   if (typeof body !== 'string' || Buffer.byteLength(body) > settings.beacon.max_bytes) return none;
   let address;
+  let pageView = false;
   try {
-    const href = JSON.parse(body).href;
+    const told = JSON.parse(body);
+    const href = told.href;
+    pageView = told.page_view === true;
     if (typeof href !== 'string') return none;
     address = new URL(href, siteOrigin);
     if (address.origin !== new URL(siteOrigin).origin) return none;
@@ -209,7 +229,7 @@ export async function visitBeacon(query, { cookieHeader, body, siteOrigin, refer
   }
   if (isCheckSource(sourceOf(`${address.pathname}${address.search}`, refererHeader))) return none;
   const minted = visitorOf(cookieHeader, cookie, { consentCookieName, consent });
-  const step = visitStep({ url: `${address.pathname}${address.search}`, refererHeader, visitor: minted.visitor });
+  const step = (pageView ? pageViewStep : visitStep)({ url: `${address.pathname}${address.search}`, refererHeader, visitor: minted.visitor });
   if (step) {
     try { await keepStep(query, step); } catch {
       // best effort, as the /go/ click

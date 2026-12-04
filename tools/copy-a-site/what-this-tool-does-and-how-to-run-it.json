@@ -333,12 +333,30 @@
          "executable": "chrome-headless-shell-mac-arm64/chrome-headless-shell",
          "checked_against": "https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"
         },
+        "macos-x86_64": {
+         "url": "https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/mac-x64/chrome-headless-shell-mac-x64.zip",
+         "version": "153.0.8010.12",
+         "archive": "zip",
+         "blake3": "2b023aea50846c38f28fe52bf70cf67703bb7a71483c39bf48f9db226b716a04",
+         "bytes": 104060463,
+         "executable": "chrome-headless-shell-mac-x64/chrome-headless-shell",
+         "checked_against": "https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"
+        },
         "linux-x86_64": {
          "url": "https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/linux64/chrome-headless-shell-linux64.zip",
          "version": "153.0.8010.12",
          "archive": "zip",
          "blake3": "abccf17437cf7bd491fa423539d416a14ef08a4624215341684bdc3aefc72a47",
          "executable": "chrome-headless-shell-linux64/chrome-headless-shell",
+         "checked_against": "https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"
+        },
+        "linux-aarch64": {
+         "url": "https://storage.googleapis.com/chrome-for-testing-public/153.0.8010.12/linux-arm64/chrome-headless-shell-linux-arm64.zip",
+         "version": "153.0.8010.12",
+         "archive": "zip",
+         "blake3": "02725326f0f74537a48fa53a489b3bb1012846a33c51c43dfa079a56369e234b",
+         "bytes": 120278638,
+         "executable": "chrome-headless-shell-linux-arm64/chrome-headless-shell",
          "checked_against": "https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json"
         }
        }

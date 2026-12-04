@@ -1,6 +1,6 @@
-// One player for a video by its sources (do-work/play-a-video-from-its-sources.mjs): the host prefers Files, reads a hosted
-// video only when no Files source is held, answers a viewer without access only the compact preview's bytes, and refuses a row
-// with no source it can read. A recording made here with ffmpeg is served by a stand-in store that answers ranges (as a Files
+// One player for a video by its sources (do-work/play-a-video-from-its-sources.mjs): the row's own order decides which source
+// plays (the first that answers), a viewer without access gets only the window's bytes (the compact preview of a recording, or
+// a kept window whole), a member may get the host's embed when no bytes answer, and a row with nothing that answers is refused. A recording made here with ffmpeg is served by a stand-in store that answers ranges (as a Files
 // share link does), and ffprobe reads what the player is given.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,12 +11,11 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
-import { NoPlayableSource, chosenSource, plainAddress, sourcesOf, videoSources } from '../do-work/play-a-video-from-its-sources.mjs';
+import { NoPlayableSource, sourcesOf, videoSources } from '../do-work/play-a-video-from-its-sources.mjs';
 
 const ffmpeg = spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0;
 const skip = !ffmpeg && 'ffmpeg is not here';
 const folder = ffmpeg ? tempFolder(join(tmpdir(), 'video-sources-')) : null;
-const ORDER = ['files', 'url', 'vimeo', 'youtube'];
 
 function recording() {
   const file = join(folder, 'lesson.mp4');
@@ -46,85 +45,95 @@ async function store(bytes) {
 
 const bodyOf = async answer => Buffer.from(await new Response(answer.body).arrayBuffer());
 
-test('sources are read from the row as {kind, ref}; anything else is left out', () => {
+test('sources are read from the row as {kind, ref}, in its order; anything else is left out', () => {
   assert.deepEqual(sourcesOf([{ kind: 'files', ref: '1f:ab' }, { kind: 'youtube' }, null, 'x', { kind: '', ref: 'a' }, { kind: 'url', ref: 'https://a', extra: 1 }]),
     [{ kind: 'files', ref: '1f:ab' }, { kind: 'url', ref: 'https://a' }]);
   assert.deepEqual(sourcesOf(null), []);
   assert.deepEqual(sourcesOf('https://youtu.be/abc'), []);
 });
 
-test('the host order chooses: Files before a hosted video, whatever order the row lists them in; a kind with no address is skipped', () => {
-  const addresses = { files: async () => ({}), youtube: async () => ({}) };
-  assert.deepEqual(chosenSource([{ kind: 'youtube', ref: 'abcdefghijk' }, { kind: 'files', ref: '1f:aa' }], addresses, ORDER), { kind: 'files', ref: '1f:aa' });
-  assert.deepEqual(chosenSource([{ kind: 'youtube', ref: 'abcdefghijk' }], addresses, ORDER), { kind: 'youtube', ref: 'abcdefghijk' });
-  assert.equal(chosenSource([{ kind: 'vimeo', ref: '123' }], addresses, ORDER), null);
+test('nothing answers: no bytes, no media; an embed only for a member, never for a preview', async () => {
+  const videos = videoSources({ addresses: { youtube: async () => null }, embeds: { youtube: (ref, from) => `https://embed.example/${ref}?start=${from}` } });
+  const sources = [{ kind: 'youtube', ref: 'abcdefghijk' }];
+  assert.deepEqual(await videos.playable({ sources, access: 'preview', from: 20, seconds: 15 }), {});
+  assert.deepEqual(await videos.playable({ sources, access: 'full', from: 20, seconds: 15 }), { embed: 'https://embed.example/abcdefghijk?start=20' });
+  assert.deepEqual(await videos.playable({ sources: [{ kind: 'vimeo', ref: '1' }], access: 'full', from: 0, seconds: 15 }), {});
+  await assert.rejects(videos.answer({ sources, access: 'preview', from: 20, seconds: 15 }), NoPlayableSource);
+  await assert.rejects(videos.answer({ sources: [], access: 'full', from: 0, seconds: 15 }), NoPlayableSource);
 });
 
-test('a url source must be https', async () => {
-  await assert.rejects(plainAddress('http://a/b.mp4'), NoPlayableSource);
-  assert.deepEqual(await plainAddress('https://a/b.mp4'), { address: 'https://a/b.mp4', expires_at: null });
-});
-
-test('a row with no readable source is refused by name', { skip }, async () => {
-  const videos = videoSources({ addresses: { files: async () => ({ address: 'http://127.0.0.1:9/x' }) }, order: ORDER });
-  await assert.rejects(videos.answer({ sources: [{ kind: 'vimeo', ref: '1' }], access: 'full', from: 0, seconds: 15 }), NoPlayableSource);
-  await assert.rejects(videos.answer({ sources: [], access: 'preview', from: 0, seconds: 15 }), NoPlayableSource);
-});
-
-test('Files is read, the hosted video is never asked; full access answers every byte, a preview only the compact window', { skip }, async () => {
+test('the row\'s order decides: the first source that answers plays, whichever kind it is', { skip }, async () => {
   const bytes = recording();
   const files = await store(bytes);
-  const hostedAsked = [];
+  const asked = [];
   try {
-    const videos = videoSources({
-      addresses: { files: async ref => ({ address: `${files.base}/${ref}` }), youtube: async ref => { hostedAsked.push(ref); return { address: `${files.base}/hosted` }; } },
-      order: ORDER,
-    });
-    const sources = [{ kind: 'youtube', ref: 'abcdefghijk' }, { kind: 'files', ref: 'f1' }];
-    const full = await videos.answer({ sources, access: 'full', from: 20, seconds: 15, range: 'bytes=0-' });
-    assert.equal(full.status, 206);
-    assert.equal(full.headers['content-range'], `bytes 0-${bytes.length - 1}/${bytes.length}`);
-    assert.ok((await bodyOf(full)).equals(bytes), 'full access is the recording itself');
-    assert.deepEqual(await videos.start({ sources, access: 'full', from: 20, seconds: 15 }), { media_start_s: 20 });
-
-    const preview = await videos.answer({ sources, access: 'preview', from: 20, seconds: 15, range: 'bytes=0-' });
-    assert.equal(preview.status, 206);
-    const total = Number(/\/(\d+)$/.exec(preview.headers['content-range'])[1]);
-    assert.ok(total < bytes.length * 0.4, `the preview is ${total} of ${bytes.length} bytes`);
-    const kept = join(folder, 'preview.mp4');
-    writeFileSync(kept, await bodyOf(preview));
-    const seconds = Number(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', kept]).stdout.toString());
-    assert.ok(seconds > 14 && seconds < 16.5, `the preview plays ${seconds} s`);
-    const { media_start_s } = await videos.start({ sources, access: 'preview', from: 20, seconds: 15 });
-    assert.ok(media_start_s >= 0 && media_start_s < 2, `the player starts at ${media_start_s} s of the preview`);
-    const past = await videos.answer({ sources, access: 'preview', from: 20, seconds: 15, range: `bytes=${total}-` });
-    assert.equal(past.status, 416, 'no byte past the preview');
-    assert.deepEqual(hostedAsked, [], 'the hosted video is never asked when Files holds the recording');
+    const addresses = {
+      files: async ref => { asked.push(`files:${ref}`); return { address: `${files.base}/${ref}` }; },
+      youtube: async (ref, play) => { asked.push(`youtube:${ref}:${play.from}:${play.seconds}`); return ref === 'kept' ? { address: `${files.base}/w-${ref}`, window: { start_s: 20 } } : null; },
+    };
+    const videos = videoSources({ addresses });
+    const keptFirst = [{ kind: 'youtube', ref: 'kept' }, { kind: 'files', ref: 'f1' }];
+    assert.deepEqual(await videos.playable({ sources: keptFirst, access: 'preview', from: 23, seconds: 32 }), { media: true, media_start_s: 3 });
+    assert.deepEqual(asked, ['youtube:kept:23:32'], 'the files source after it is never asked');
+    asked.length = 0;
+    const filesFirst = [{ kind: 'files', ref: 'f1' }, { kind: 'youtube', ref: 'kept' }];
+    const play = await videos.playable({ sources: filesFirst, access: 'preview', from: 23, seconds: 8 });
+    assert.equal(play.media, true);
+    assert.deepEqual(asked, ['files:f1']);
+    asked.length = 0;
+    const missingWindow = [{ kind: 'youtube', ref: 'none' }, { kind: 'files', ref: 'f1' }];
+    assert.equal((await videos.playable({ sources: missingWindow, access: 'preview', from: 23, seconds: 8 })).media, true);
+    assert.deepEqual(asked, ['youtube:none:23:8', 'files:f1'], 'a source that does not answer passes to the next on the row');
+    const window = await videos.answer({ sources: keptFirst, access: 'preview', from: 23, seconds: 32, range: 'bytes=0-' });
+    assert.equal(window.headers['content-range'], `bytes 0-${bytes.length - 1}/${bytes.length}`, 'a kept window is served whole');
+    await bodyOf(window);
   } finally {
     await files.close();
   }
 });
 
-test('a hosted-only video is read through its address; an address that expires is asked for again, the index is kept', { skip }, async () => {
+test('a recording: full access answers every byte; a preview only the compact window of the asked length, 416 past it', { skip }, async () => {
+  const bytes = recording();
+  const files = await store(bytes);
+  try {
+    const videos = videoSources({ addresses: { files: async ref => ({ address: `${files.base}/${ref}` }) } });
+    const sources = [{ kind: 'files', ref: 'f1' }];
+    const full = await videos.answer({ sources, access: 'full', from: 20, seconds: 15, range: 'bytes=0-' });
+    assert.equal(full.status, 206);
+    assert.ok((await bodyOf(full)).equals(bytes), 'full access is the recording itself');
+    assert.deepEqual(await videos.playable({ sources, access: 'full', from: 20, seconds: 15 }), { media: true, media_start_s: 20 });
+    for (const seconds of [8, 15, 32]) {
+      const preview = await videos.answer({ sources, access: 'preview', from: 20, seconds, range: 'bytes=0-' });
+      assert.equal(preview.status, 206);
+      const total = Number(/\/(\d+)$/.exec(preview.headers['content-range'])[1]);
+      const kept = join(folder, `preview-${seconds}.mp4`);
+      writeFileSync(kept, await bodyOf(preview));
+      const played = Number(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', kept]).stdout.toString());
+      assert.ok(played > seconds - 1 && played < seconds + 1.5, `a ${seconds} s preview plays ${played} s`);
+      assert.equal((await videos.answer({ sources, access: 'preview', from: 20, seconds, range: `bytes=${total}-` })).status, 416, 'no byte past the preview');
+    }
+  } finally {
+    await files.close();
+  }
+});
+
+test('an address that expires is asked for again; the index is kept', { skip }, async () => {
   const bytes = recording();
   const host = await store(bytes);
   let clock = 1_000_000;
   const asked = [];
   try {
     const videos = videoSources({
-      addresses: { youtube: async ref => { asked.push(ref); return { address: `${host.base}/v${asked.length}`, expires_at: clock + 600_000 }; } },
-      order: ORDER, now: () => clock,
+      addresses: { url: async ref => { asked.push(ref); return { address: `${host.base}/v${asked.length}`, expires_at: clock + 600_000 }; } },
+      now: () => clock,
     });
-    const sources = [{ kind: 'youtube', ref: 'abcdefghijk' }];
-    const first = await videos.answer({ sources, access: 'preview', from: 5, seconds: 15, range: 'bytes=0-99' });
-    assert.equal(first.status, 206);
-    await bodyOf(first);
+    const sources = [{ kind: 'url', ref: 'https://store.example/a.mp4' }];
     await bodyOf(await videos.answer({ sources, access: 'preview', from: 5, seconds: 15, range: 'bytes=0-99' }));
-    assert.equal(asked.length, 1, 'one address while it is fresh');
+    await bodyOf(await videos.answer({ sources, access: 'preview', from: 5, seconds: 15, range: 'bytes=0-99' }));
+    assert.equal(asked.length, 2, 'the address function is asked each time; the same address keeps its reads');
     clock += 400_000;
     await bodyOf(await videos.answer({ sources, access: 'preview', from: 5, seconds: 15, range: 'bytes=0-' }));
-    assert.equal(asked.length, 2, 'asked again inside the margin before it expires');
-    const read = host.asked.get('/v2') ?? [];
+    const read = host.asked.get('/v3') ?? [];
     assert.ok(read.length > 0, 'the preview\'s samples are read from the new address');
     assert.ok(read.every(range => !/^bytes=0-/.test(range ?? '')), `the index is kept, not read again (${read.join(', ')})`);
   } finally {

@@ -172,3 +172,50 @@ test('a model rule with no model on offer is refused, never a pass', { timeout: 
   assert.deepEqual(report.findings, []);
   assert.equal(report.refused[0].rubric, 'accent');
 });
+
+// What a screen reader alone is told (a visually hidden "Included:" before a plan line) is not shown copy; the words
+// shown before a line are carried with it; a link painted off brand only in the dark look is found only in dark; a page
+// that answers 404 has every rule unknown there, never a pass and never a finding.
+const SCHEMES = `<!doctype html><html><head><title>Schemes</title><style>
+  :root { --accent-primary: #008652; } body { margin: 0; font: 16px/1.5 system-ui; } a { color: #008652; }
+  @media (prefers-color-scheme: dark) { a { color: #6c4cf4; } }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style></head><body><main><h1>Plans</h1><p>Every plan keeps your files.</p>
+  <ul><li><span><span class="sr">Included: </span>Storage for your files</span></li></ul>
+  <p>Point it at the folder once, and read the <a href="/x">guide</a>.</p></main></body></html>`;
+
+async function judgedSchemes(path, rubrics, widths) {
+  const server = createServer((request, response) => { response.writeHead(request.url === '/gone' ? 404 : 200, { 'content-type': 'text/html; charset=utf-8' }); response.end(SCHEMES); });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  try {
+    return await askTheDesignJudges({ url: `http://127.0.0.1:${server.address().port}${path}`, rubrics, widths, settle_ms: 200, browser: chromium.executablePath() });
+  } finally {
+    server.close();
+  }
+}
+const LIGHT_AND_DARK = [{ id: 'desktop', width: 1280, height: 900, color_scheme: 'light' }, { id: 'desktop', width: 1280, height: 900, color_scheme: 'dark' }];
+const COLOUR = RULES.find(rule => rule.id === 'colour');
+const SCHEME_RULES = [
+  { ...COLOUR, reads: { ...COLOUR.reads, links: ['main a'] } },
+  { id: 'voice', reads: { ...LINES, skip_tags: [] }, state: '{text}', says: '{text} has a colon reveal', fails_when: COPY_RULES.find(rule => rule.id === 'voice').fails_when, calibration: COPY_RULES.find(rule => rule.id === 'voice').calibration },
+  { id: 'before', reads: { ...LINES, skip_tags: [] }, state: '{text} AFTER {before}', says: '{text}', fails_when: [{ value: 'text', op: 'matches', than: 'folder' }],
+    calibration: [{ values: { text: 'the folder' }, expect: true }, { values: { text: 'a plan' }, expect: false }] },
+];
+
+test('a hidden screen-reader label is not copy, a line carries the words before it, a dark-only defect is found only in dark', { timeout: 120000 }, async () => {
+  const report = await judgedSchemes('/', SCHEME_RULES, LIGHT_AND_DARK);
+  assert.deepEqual(report.findings.filter(finding => finding.rubric === 'voice'), []);
+  assert.deepEqual(report.findings.filter(finding => finding.rubric === 'colour').map(finding => finding.color_scheme), ['dark']);
+  const folder = report.findings.find(finding => finding.rubric === 'before' && finding.color_scheme === 'light');
+  assert.match(folder.state, /AFTER Plans Every plan keeps your files\. Storage for your files$/);
+  assert.deepEqual(report.answered.map(one => one.status), [200, 200]);
+  assert.deepEqual(report.timings.map(one => one.color_scheme), ['light', 'dark']);
+});
+
+test('a page that answers 404 has every rule unknown there, never a pass or a finding', { timeout: 120000 }, async () => {
+  const report = await judgedSchemes('/gone', SCHEME_RULES, [LIGHT_AND_DARK[0]]);
+  assert.deepEqual(report.findings, []);
+  assert.deepEqual(report.verdicts, []);
+  assert.deepEqual(report.not_read.map(entry => [entry.rubric, entry.why]), SCHEME_RULES.map(rule => [rule.id, 'the page answered HTTP 404']));
+  assert.deepEqual(report.answered, [{ width: 'desktop', color_scheme: 'light', status: 404 }]);
+});

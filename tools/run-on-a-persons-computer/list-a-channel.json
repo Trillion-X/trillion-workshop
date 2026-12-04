@@ -19,6 +19,19 @@
         "yt-dlp",
         "--version"
       ],
+      "environment_arguments": [
+        {
+          "_why": "The bundled certifi store ignores an explicitly configured host CA. This yt-dlp compatibility mode uses the system trust paths when the host declares them; certificate verification remains enabled.",
+          "when_any": [
+            "SSL_CERT_FILE",
+            "SSL_CERT_DIR"
+          ],
+          "arguments": [
+            "--compat-options",
+            "no-certifi"
+          ]
+        }
+      ],
       "info": [
         "yt-dlp",
         "--no-update",

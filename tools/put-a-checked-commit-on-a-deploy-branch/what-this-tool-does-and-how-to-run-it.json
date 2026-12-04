@@ -183,7 +183,7 @@
             "use-git-in-a-folder"
           ],
           "workdir": "/opt/put-a-checked-commit-on-a-deploy-branch",
-          "may_reach": [],
+          "may_reach": ["github.com"],
           "key": [
             {
               "secret_name_from_input": "git_credential_name",

@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { PreviewCard } from '@base-ui/react/preview-card';
 import { Button } from '../button/Button.tsx';
 import { CloseButton } from '../button/CloseButton.tsx';
 import { Text } from '../text/Text.tsx';
 
 type ThingLinkCardProps<Answer> = {
+  /** What names this card's answer: two links with the same key share one request for the life of the page. */
+  cacheKey: string;
   href: string;
   label: string;
   footnote?: boolean;
@@ -20,9 +22,14 @@ type ThingLinkCardProps<Answer> = {
   children: (answer: Answer) => React.ReactNode;
 };
 
-/** A link's preview shell. The installed PreviewCard owns safePolygon, placement, focus and dismissal. */
+// Every answer asked for on this page, by its key: the first request is the only one, and its answer serves every later
+// opening of every link that names the same thing. A request that fails is forgotten, so the next opening asks again.
+const answers = new Map<string, Promise<unknown>>();
+
+/** A link's preview shell. The installed PreviewCard owns safePolygon, placement, focus and dismissal. The answer is asked
+ *  for as soon as a pointer arrives on the link or the link is focused, so it is usually here before the open delay ends. */
 export function ThingLinkCard<Answer>({
-  href, label, footnote, title, excerpt, trigger: givenTrigger, activateOnClick, load, closeLabel, closeDelay, children,
+  cacheKey, href, label, footnote, title, excerpt, trigger: givenTrigger, activateOnClick, load, closeLabel, closeDelay, children,
 }: ThingLinkCardProps<Answer>) {
   const id = useId();
   const trigger = useRef<HTMLElement | null>(null);
@@ -38,7 +45,13 @@ export function ThingLinkCard<Answer>({
 
   const read = () => {
     if (!received.current) {
-      received.current = load().then(value => {
+      let asked = answers.get(cacheKey) as Promise<Answer | null> | undefined;
+      if (!asked) {
+        asked = load();
+        answers.set(cacheKey, asked);
+        asked.catch(() => answers.delete(cacheKey));
+      }
+      received.current = asked.then(value => {
         setAnswer(value);
         return value;
       }).catch(() => {
@@ -48,6 +61,19 @@ export function ThingLinkCard<Answer>({
     }
     return received.current;
   };
+
+  // The answer is asked for the moment a pointer arrives on the link or the link takes focus, while the open delay runs.
+  // These listen on the link itself (not as props), so the PreviewCard's own hover and focus handlers stay its own.
+  const readRef = useRef(read);
+  readRef.current = read;
+  useEffect(() => {
+    const link = trigger.current;
+    if (!link) return;
+    const ask = () => { void readRef.current(); };
+    link.addEventListener('pointerenter', ask);
+    link.addEventListener('focusin', ask);
+    return () => { link.removeEventListener('pointerenter', ask); link.removeEventListener('focusin', ask); };
+  }, []);
 
   const close = (restoreFocus = false) => {
     pinned.current = false;
@@ -92,7 +118,7 @@ export function ThingLinkCard<Answer>({
         data-link-preview=""
         data-source-citation={activateOnClick ? '' : undefined}
         onBlur={() => { suppressFocus.current = false; }}
-        onPointerDown={event => { pointerType.current = event.pointerType; }}
+        onPointerDown={event => { pointerType.current = event.pointerType; void read(); }}
         onKeyDown={event => {
           if (event.key === 'Tab' && !event.shiftKey && open && answer && panel.current) {
             event.preventDefault();

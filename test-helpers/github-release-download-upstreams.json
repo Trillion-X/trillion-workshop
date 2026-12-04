@@ -3,11 +3,23 @@
     "third_party_github_release_downloads": [
       {
         "repository": "astral-sh/python-build-standalone",
-        "reason": "Astral publishes the pinned standalone CPython build and its release checksum at this upstream.",
+        "reason": "This independent upstream publishes the shared program archives and checksums pinned in pinned-files.json; this file uses those exact checked releases.",
         "urls": [
           "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS",
           "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-unknown-linux-gnu-install_only.tar.gz",
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-apple-darwin-install_only.tar.gz",
           "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz"
+        ]
+      },
+      {
+        "repository": "yt-dlp/yt-dlp",
+        "reason": "This independent upstream publishes the shared program archives and checksums pinned in pinned-files.json; this file uses those exact checked releases.",
+        "urls": [
+          "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS",
+          "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux.zip",
+          "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux_aarch64.zip",
+          "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_macos.zip"
         ]
       }
     ]
@@ -27,9 +39,11 @@
     "third_party_github_release_downloads": [
       {
         "repository": "yt-dlp/yt-dlp",
-        "reason": "The yt-dlp project publishes the macOS build (yt-dlp_macos.zip) and its release checksums at this upstream; the comment readers pin that build.",
+        "reason": "This independent upstream publishes the shared program archives and checksums pinned in pinned-files.json; this file uses those exact checked releases.",
         "urls": [
           "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS",
+          "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux.zip",
+          "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux_aarch64.zip",
           "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_macos.zip"
         ]
       }
@@ -39,12 +53,82 @@
     "third_party_github_release_downloads": [
       {
         "repository": "yt-dlp/yt-dlp",
-        "reason": "The yt-dlp project publishes the macOS universal and Linux builds and their release checksums at this upstream. The channel and captions reader pins those builds.",
+        "reason": "This independent upstream publishes the shared program archives and checksums pinned in pinned-files.json; this file uses those exact checked releases.",
         "urls": [
           "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS",
           "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux.zip",
           "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux_aarch64.zip",
           "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_macos.zip"
+        ]
+      }
+    ]
+  },
+  "tools/analyze-a-learners-swing/what-this-tool-does-and-how-to-run-it.json": {
+    "third_party_github_release_downloads": [
+      {
+        "repository": "astral-sh/python-build-standalone",
+        "reason": "This independent upstream publishes the shared program archives and checksums pinned in pinned-files.json; this file uses those exact checked releases.",
+        "urls": [
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS",
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-unknown-linux-gnu-install_only.tar.gz",
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-apple-darwin-install_only.tar.gz",
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz"
+        ]
+      }
+    ]
+  },
+  "tools/answer-questions-about-many-states/what-this-tool-does-and-how-to-run-it.json": {
+    "third_party_github_release_downloads": [
+      {
+        "repository": "astral-sh/python-build-standalone",
+        "reason": "This independent upstream publishes the shared program archives and checksums pinned in pinned-files.json; this file uses those exact checked releases.",
+        "urls": [
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS",
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-unknown-linux-gnu-install_only.tar.gz",
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-apple-darwin-install_only.tar.gz",
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz"
+        ]
+      }
+    ]
+  },
+  "tools/audio-transcription/what-this-tool-does-and-how-to-run-it.json": {
+    "third_party_github_release_downloads": [
+      {
+        "repository": "astral-sh/python-build-standalone",
+        "reason": "This independent upstream publishes the shared program archives and checksums pinned in pinned-files.json; this file uses those exact checked releases.",
+        "urls": [
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS",
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-unknown-linux-gnu-install_only.tar.gz",
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-apple-darwin-install_only.tar.gz",
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz"
+        ]
+      },
+      {
+        "repository": "yt-dlp/yt-dlp",
+        "reason": "This independent upstream publishes the shared program archives and checksums pinned in pinned-files.json; this file uses those exact checked releases.",
+        "urls": [
+          "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS",
+          "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux.zip",
+          "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux_aarch64.zip",
+          "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_macos.zip"
+        ]
+      }
+    ]
+  },
+  "tools/classify-file-names-with-kept-rules/what-this-tool-does-and-how-to-run-it.json": {
+    "third_party_github_release_downloads": [
+      {
+        "repository": "astral-sh/python-build-standalone",
+        "reason": "This independent upstream publishes the shared program archives and checksums pinned in pinned-files.json; this file uses those exact checked releases.",
+        "urls": [
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS",
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-unknown-linux-gnu-install_only.tar.gz",
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-apple-darwin-install_only.tar.gz",
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz"
         ]
       }
     ]

@@ -10,7 +10,7 @@ Pulls one outside git repository onto the person's computer as ONE text bundle, 
 
 The bundle is named `<owner>__<repo>@<commit>.txt` for GitHub, and `<host>__<owner>__<repo>@<commit>.txt` for other hosts. Its identity is the content-identity owner's `1f:<64 hex>` form (`tools/content-identity/read-data/identity.mjs`), not a bare SHA-256.
 
-How git is kept from running the repository's code: `git init --template=` makes an empty repository, `core.hooksPath=/dev/null` turns hooks off, global and system git config are pointed at nothing, LFS smudge and filters are off, and only the newest commit (depth 1) is fetched. Submodules are not fetched.
+How git is kept from running the repository's code: `git init --template=` makes an empty repository, `core.hooksPath=/dev/null` turns hooks off, global and system git config are pointed at nothing, LFS smudge and filters are off, and only the newest commit (depth 1) is fetched. Submodules are not fetched. The public reader row declares `public_read: true` because its input may name any public Git host. Git keeps the engine-provided proxy variables, so its requests still pass through the engine's public-address checks; ambient Git configuration and credentials remain excluded.
 
 Run local tests: `node --test tools/keep-a-repository-as-text/test/keep-a-repository-as-text.test.mjs`. The live test is skipped unless explicitly enabled. Local tests need no network access and do not change saved repository bundles.
 

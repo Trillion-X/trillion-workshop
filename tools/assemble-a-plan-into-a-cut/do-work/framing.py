@@ -23,7 +23,7 @@ with the request's movement_reader over it: {model, subject_class, implement_cla
 moving clip's window. A model given as its kept row ({"row": "model_weight:<slug>", "owner": "<pursuit>"}) or {"identity", "name"}
 is read from a local copy kept once by identity (track-and-compare-movement files_road.local_copy, fetched from Files through the
 request's files_stream.shell only when no copy with those bytes is here), and the kept facts are keyed by that identity; a path
-is used as given, read through the Files stream as byte ranges,
+is used as given, read through the Files stream as byte ranges (from the recording's copy for the framing road when one is kept),
 and kept as the fact movement_boxes by the recording's identity (kept_facts.py), so a window is measured once ever. A held frame
 takes the framing of the span its shot is matched to (its shot_match like), else its own frame is measured.
 
@@ -73,12 +73,27 @@ def with_fit(clips, rules):
     return [{**c, 'reframe': dict(fit)} if c.get('reframe') == FIT else c for c in clips]
 READER_KEYS = ('model', 'subject_class', 'implement_class', 'imgsz', 'conf', 'near_px', 'sample_fps')
 SAME_SHAPE = 0.01   # a window whose width over height is within 1 % of the frame's fills it
+# The label the movement measure gives the Files stream (live-namespace proxies.json readers): the stream serves the recording's
+# smallest kept copy that the reader's row allows, else the original, and a recording with no copy is queued for one (the row's
+# read_again.queue_for names this road). Why (Dec 3 2026): a short's movement measure decoded every frame of its 120 fps
+# 10-bit recording to sample 6 a second, 190 of its 200 s; the detector reads it at 960 x 540.
+MOVEMENT_READER = 'framing'
+
+
+def read_for(source, reader):
+    """the address a reader is served through (the stream's ?for=), or None for a source the stream does not serve"""
+    if not isinstance(source, str) or not source.startswith('http://127.0.0.1:'):
+        return None
+    return f"{source}{'&' if '?' in source else '?'}for={reader}"
 
 
 def measure_windows(reader, source, windows, work):
-    """{part: frames} of the framing tool's measure over each window (part: (start, end)) of one source"""
+    """{part: frames} of the framing tool's measure over each window (part: (start, end)) of one source, decoded from the
+    recording's copy for the movement reader when the stream keeps one (the boxes are in the original's pixels either way)"""
     shots = [{'id': f'w{k:02d}', 'start': a, 'end': b} for k, (a, b) in enumerate(windows.values())]
-    out = ftm.measure({**{k: reader[k] for k in READER_KEYS}, 'video': source, 'shots': shots, 'out': str(work)})
+    read = read_for(source, MOVEMENT_READER)
+    out = ftm.measure({**{k: reader[k] for k in READER_KEYS}, 'video': source, **({'read': read} if read else {}), 'shots': shots,
+                       'out': str(work)})
     return {part: shot['frames'] for part, shot in zip(windows, out['shots'])}
 
 
@@ -315,7 +330,8 @@ def frame_clips(p, clips, ident, req, rules, work, probe=clip_geometry.picture_f
     for c in clips:
         if wide(c) and window_of(c):
             jobs.setdefault(c['source'], {})[part_of(window_of(c)[0], window_of(c)[1] - window_of(c)[0])] = window_of(c)
-    kept = Kept(facts_of(req), 'movement_boxes', {**{k: reader[k] for k in READER_KEYS}, **({'model': model_identity} if model_identity else {})},
+    kept = Kept(facts_of(req), 'movement_boxes', {**{k: reader[k] for k in READER_KEYS}, **({'model': model_identity} if model_identity else {}),
+                                                  'read': MOVEMENT_READER},
                 [ident.get(s) for s in jobs])
     frames, measured = {}, []
     for source, windows in jobs.items():

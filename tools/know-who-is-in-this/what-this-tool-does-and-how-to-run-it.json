@@ -630,13 +630,31 @@
          "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip.sha256"
         },
         "macos-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffmpeg.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "73596614137da19a30661845f44f3329df54fa4e5bf1ba1ee3060bf0fd530b70",
+         "bytes": 33816391,
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffmpeg.zip.sha256"
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffmpeg.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "540eb26b7b7989b0dc0f1bbe18b580ad4ff652c502c7ed2348771c5bd90457a6",
+         "bytes": 33326445,
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffmpeg.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "1747a8434d955ae328a2ec9ffa99e01f7bb9f8513b0a8aa232a86da09877c25c",
+         "bytes": 28753826,
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffmpeg.zip.sha256"
         }
        },
        "search": "ffmpeg",
@@ -657,13 +675,31 @@
          "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip.sha256"
         },
         "macos-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffprobe.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "eba34866f98456f53c31ebbb3066d6dc651dd4c70b3adbee0a1f57bd50ad58dc",
+         "bytes": 33719233,
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffprobe.zip.sha256"
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffprobe.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "2b7f5ab6ef1f356a1d9ddbd84ad8d0aa1e02b4e5ea4078dc30d0322e0cb80591",
+         "bytes": 33223234,
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffprobe.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "5dc5a99b659e9b7e08033cca14bc6bdfad4472aa11fb8294dee04192c8f58610",
+         "bytes": 28655683,
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffprobe.zip.sha256"
         }
        },
        "search": "ffprobe",
@@ -1203,13 +1239,31 @@
          "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip.sha256"
         },
         "macos-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffmpeg.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "73596614137da19a30661845f44f3329df54fa4e5bf1ba1ee3060bf0fd530b70",
+         "bytes": 33816391,
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffmpeg.zip.sha256"
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffmpeg.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "540eb26b7b7989b0dc0f1bbe18b580ad4ff652c502c7ed2348771c5bd90457a6",
+         "bytes": 33326445,
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffmpeg.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "1747a8434d955ae328a2ec9ffa99e01f7bb9f8513b0a8aa232a86da09877c25c",
+         "bytes": 28753826,
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffmpeg.zip.sha256"
         }
        },
        "search": "ffmpeg",
@@ -1230,13 +1284,31 @@
          "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip.sha256"
         },
         "macos-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffprobe.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "eba34866f98456f53c31ebbb3066d6dc651dd4c70b3adbee0a1f57bd50ad58dc",
+         "bytes": 33719233,
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffprobe.zip.sha256"
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffprobe.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "2b7f5ab6ef1f356a1d9ddbd84ad8d0aa1e02b4e5ea4078dc30d0322e0cb80591",
+         "bytes": 33223234,
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffprobe.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "5dc5a99b659e9b7e08033cca14bc6bdfad4472aa11fb8294dee04192c8f58610",
+         "bytes": 28655683,
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffprobe.zip.sha256"
         }
        },
        "search": "ffprobe",
@@ -1680,13 +1752,31 @@
          "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip.sha256"
         },
         "macos-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffmpeg.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "73596614137da19a30661845f44f3329df54fa4e5bf1ba1ee3060bf0fd530b70",
+         "bytes": 33816391,
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffmpeg.zip.sha256"
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffmpeg.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "540eb26b7b7989b0dc0f1bbe18b580ad4ff652c502c7ed2348771c5bd90457a6",
+         "bytes": 33326445,
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffmpeg.zip.sha256"
         },
         "linux-aarch64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffmpeg.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "1747a8434d955ae328a2ec9ffa99e01f7bb9f8513b0a8aa232a86da09877c25c",
+         "bytes": 28753826,
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffmpeg.zip.sha256"
         }
        },
        "search": "ffmpeg",
@@ -1707,13 +1797,31 @@
          "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip.sha256"
         },
         "macos-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffprobe.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "eba34866f98456f53c31ebbb3066d6dc651dd4c70b3adbee0a1f57bd50ad58dc",
+         "bytes": 33719233,
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffprobe.zip.sha256"
         },
         "linux-x86_64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffprobe.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "2b7f5ab6ef1f356a1d9ddbd84ad8d0aa1e02b4e5ea4078dc30d0322e0cb80591",
+         "bytes": 33223234,
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffprobe.zip.sha256"
         },
         "linux-aarch64": {
-         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffprobe.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "5dc5a99b659e9b7e08033cca14bc6bdfad4472aa11fb8294dee04192c8f58610",
+         "bytes": 28655683,
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffprobe.zip.sha256"
         }
        },
        "search": "ffprobe",

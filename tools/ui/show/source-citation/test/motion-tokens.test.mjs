@@ -24,7 +24,8 @@ test('every animation and transition names look variables for its time and curve
 });
 
 test('the one linear curve is the preview clock and nothing else', () => {
-  const lines = css.split('\n').filter(line => /\blinear\b/.test(line));
+  // A linear-gradient is a fill, not a curve: only a timing word `linear` counts.
+  const lines = css.split('\n').filter(line => /\blinear\b(?!-gradient)/.test(line));
   assert.ok(lines.every(line => line.includes('progress')));
 });
 

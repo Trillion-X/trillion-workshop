@@ -1968,6 +1968,23 @@
    "at": "/opt/tweak-live-controls"
   },
   {
+   "package": "say-why-a-call-failed",
+   "paths": [
+    "failure.mjs"
+   ],
+   "at": "/opt/say-why-a-call-failed"
+  },
+  {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/failure.mjs",
+    "web/src/failure-codes.json",
+    "web/src/platform-failures.json",
+    "web/src/effect-outcomes.json"
+   ],
+   "at": "/opt/workspace-screens"
+  },
+  {
    "package": "workflows",
    "paths": [
     "do-work/run-a-function.mjs"
@@ -2023,23 +2040,6 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
-  },
-  {
-   "package": "say-why-a-call-failed",
-   "paths": [
-    "failure.mjs"
-   ],
-   "at": "/opt/say-why-a-call-failed"
-  },
-  {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/failure.mjs",
-    "web/src/failure-codes.json",
-    "web/src/platform-failures.json",
-    "web/src/effect-outcomes.json"
-   ],
-   "at": "/opt/workspace-screens"
   }
  ],
  "tool:answer-the-decisions-route": [
@@ -2880,6 +2880,13 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "audio-transcription",
+   "paths": [
+    "read-data/run-link-fetcher.mjs"
+   ],
+   "at": "/opt/audio-transcription"
+  },
+  {
    "package": "browse-and-upload-my-files",
    "paths": [
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
@@ -3337,6 +3344,7 @@
     "do-work/measure-loudness.mjs",
     "do-work/pick-poster-frame.mjs",
     "do-work/place-captions.mjs",
+    "do-work/recording-colour.mjs",
     "do-work/resolve-render-dimensions.mjs",
     "do-work/retime-to-fit.mjs",
     "do-work/segment-person-matte.py",
@@ -3681,6 +3689,13 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -3718,13 +3733,6 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
-  },
-  {
-   "package": "composio-connection",
-   "paths": [
-    "read-data/composio-call.mjs"
-   ],
-   "at": "/opt/composio-connection"
   }
  ],
  "tool:approve-words-to-show": [
@@ -4433,6 +4441,7 @@
    "at": "/opt/workflows"
   }
  ],
+ "tool:ask-the-design-judges-about-a-page": [],
  "tool:ask-the-proof-accounts-for-sign-in-codes": [
   {
    "package": "check-every-screen-at-every-width",
@@ -4549,6 +4558,7 @@
    "paths": [
     "do-work/audio_transcription.py",
     "do-work/process-scripts/transcribe-audio.py",
+    "do-work/transcribe_mlx.py",
     "do-work/whisper_here.py",
     "hearing/lib/hearing/__init__.py",
     "hearing/lib/hearing/common.py",
@@ -4570,12 +4580,15 @@
     "hearing/lib/hearing/job/review_state.py",
     "hearing/lib/hearing/launcher.py",
     "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/mirror.py",
     "hearing/lib/hearing/platform.py",
     "hearing/lib/hearing/review_mode.py",
     "read-data/hear-here.mjs",
     "read-data/hear-link-flow.mjs",
     "read-data/hear-with-programs.mjs",
+    "read-data/personal-hearing.mjs",
     "read-data/read-link-captions.mjs",
+    "read-data/run-link-fetcher.mjs",
     "read-data/transcript_reports.py",
     "read-data/whisper_loops.py"
    ],
@@ -4604,14 +4617,6 @@
     "read-data/who_is_in.py"
    ],
    "at": "/opt/know-who-is-in-this"
-  },
-  {
-   "package": "media-composition",
-   "paths": [
-    "do-work/blur-faces-not-agreed.py",
-    "do-work/find-recurring-voices.py"
-   ],
-   "at": "/opt/media-composition"
   },
   {
    "package": "records-door",
@@ -4666,24 +4671,6 @@
     "sympy"
    ],
    "at": "/opt/know-who-is-in-this/do-work"
-  },
-  {
-   "packages": [
-    "blake3",
-    "coloredlogs",
-    "flatbuffers",
-    "humanfriendly",
-    "kaldi-native-fbank",
-    "mpmath",
-    "numpy",
-    "onnxruntime",
-    "packaging",
-    "pillow",
-    "protobuf",
-    "sympy",
-    "webrtcvad-wheels"
-   ],
-   "at": "/opt/media-composition/do-work"
   }
  ],
  "tool:assemble-a-plan-into-a-cut": [],
@@ -6492,6 +6479,7 @@
    "paths": [
     "do-work/audio_transcription.py",
     "do-work/process-scripts/transcribe-audio.py",
+    "do-work/transcribe_mlx.py",
     "do-work/whisper_here.py",
     "hearing/lib/hearing/__init__.py",
     "hearing/lib/hearing/common.py",
@@ -6513,12 +6501,15 @@
     "hearing/lib/hearing/job/review_state.py",
     "hearing/lib/hearing/launcher.py",
     "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/mirror.py",
     "hearing/lib/hearing/platform.py",
     "hearing/lib/hearing/review_mode.py",
     "read-data/hear-here.mjs",
     "read-data/hear-link-flow.mjs",
     "read-data/hear-with-programs.mjs",
+    "read-data/personal-hearing.mjs",
     "read-data/read-link-captions.mjs",
+    "read-data/run-link-fetcher.mjs",
     "read-data/transcript_reports.py",
     "read-data/whisper_loops.py"
    ],
@@ -6547,14 +6538,6 @@
     "read-data/who_is_in.py"
    ],
    "at": "/opt/know-who-is-in-this"
-  },
-  {
-   "package": "media-composition",
-   "paths": [
-    "do-work/blur-faces-not-agreed.py",
-    "do-work/find-recurring-voices.py"
-   ],
-   "at": "/opt/media-composition"
   },
   {
    "package": "records-door",
@@ -6609,24 +6592,6 @@
     "sympy"
    ],
    "at": "/opt/know-who-is-in-this/do-work"
-  },
-  {
-   "packages": [
-    "blake3",
-    "coloredlogs",
-    "flatbuffers",
-    "humanfriendly",
-    "kaldi-native-fbank",
-    "mpmath",
-    "numpy",
-    "onnxruntime",
-    "packaging",
-    "pillow",
-    "protobuf",
-    "sympy",
-    "webrtcvad-wheels"
-   ],
-   "at": "/opt/media-composition/do-work"
   }
  ],
  "tool:capture-dedupe": [
@@ -8333,6 +8298,13 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -8361,13 +8333,6 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
-  },
-  {
-   "package": "composio-connection",
-   "paths": [
-    "read-data/composio-call.mjs"
-   ],
-   "at": "/opt/composio-connection"
   }
  ],
  "tool:check-a-presentation-plans-readiness": [
@@ -9628,6 +9593,15 @@
    "at": "/opt/check-a-rendered-video"
   },
   {
+   "package": "audio-transcription",
+   "paths": [
+    "do-work/tool_python.py",
+    "do-work/whisper_here.py",
+    "hearing"
+   ],
+   "at": "/opt/audio-transcription"
+  },
+  {
    "package": "assemble-a-plan-into-a-cut",
    "paths": [
     "read-data/spans.py"
@@ -9704,29 +9678,6 @@
   {
    "packages": [
     "blake3",
-    "numpy"
-   ],
-   "at": "/opt/check-a-rendered-video/do-work/rendercheck"
-  },
-  {
-   "packages": [
-    "numpy",
-    "pillow"
-   ],
-   "at": "/opt/check-a-rendered-video/do-work/rendercheck/checks"
-  },
-  {
-   "package": "audio-transcription",
-   "paths": [
-    "do-work/tool_python.py",
-    "do-work/whisper_here.py",
-    "hearing"
-   ],
-   "at": "/opt/audio-transcription"
-  },
-  {
-   "packages": [
-    "blake3",
     "coloredlogs",
     "flatbuffers",
     "humanfriendly",
@@ -9738,6 +9689,20 @@
     "sympy"
    ],
    "at": "/opt/audio-transcription/hearing/lib/hearing/footage"
+  },
+  {
+   "packages": [
+    "blake3",
+    "numpy"
+   ],
+   "at": "/opt/check-a-rendered-video/do-work/rendercheck"
+  },
+  {
+   "packages": [
+    "numpy",
+    "pillow"
+   ],
+   "at": "/opt/check-a-rendered-video/do-work/rendercheck/checks"
   }
  ],
  "tool:check-every-claim-against-its-facts-and-sources": [],
@@ -11852,6 +11817,7 @@
    "at": "/opt/node_modules/@noble/hashes"
   }
  ],
+ "tool:choose-a-tool-for-a-step": [],
  "tool:choose-configurations": [
   {
    "package": "form-groups-and-matches",
@@ -11935,7 +11901,6 @@
    "package": "show-any-file-as-itself",
    "paths": [
     "do-work",
-    "read-data/preview-window.mjs",
     "show/classify-file-content.ts"
    ],
    "at": "/opt/show-any-file-as-itself"
@@ -11972,6 +11937,13 @@
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
+  },
+  {
+   "package": "show-any-file-as-itself",
+   "paths": [
+    "read-data/preview-window.mjs"
+   ],
+   "at": "/opt/show-any-file-as-itself"
   },
   {
    "package": "workflows",
@@ -15371,6 +15343,13 @@
    "at": "/opt/run-work-later-or-on-a-repeat"
   },
   {
+   "package": "say-why-a-call-failed",
+   "paths": [
+    "failure.mjs"
+   ],
+   "at": "/opt/say-why-a-call-failed"
+  },
+  {
    "package": "shared-code",
    "paths": [
     "src/effect-outcomes.json",
@@ -15385,16 +15364,6 @@
     "src/workflow-step-versions.mjs"
    ],
    "at": "/opt/shared-code"
-  },
-  {
-   "package": "tweak-live-controls",
-   "paths": [
-    "effect-outcomes.json",
-    "failure-codes.json",
-    "failure.mjs",
-    "platform-failures.json"
-   ],
-   "at": "/opt/tweak-live-controls"
   },
   {
    "package": "ui",
@@ -15425,6 +15394,16 @@
    "at": "/opt/workflows"
   },
   {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/effect-outcomes.json",
+    "web/src/failure-codes.json",
+    "web/src/failure.mjs",
+    "web/src/platform-failures.json"
+   ],
+   "at": "/opt/workspace-screens"
+  },
+  {
    "package": "write-a-job-done-in-several-steps-have",
    "paths": [
     "read-data/variant-results.json",
@@ -15444,23 +15423,6 @@
     "node_modules/tldts-core"
    ],
    "at": "/opt/node_modules/tldts-core"
-  },
-  {
-   "package": "say-why-a-call-failed",
-   "paths": [
-    "failure.mjs"
-   ],
-   "at": "/opt/say-why-a-call-failed"
-  },
-  {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/failure.mjs",
-    "web/src/failure-codes.json",
-    "web/src/platform-failures.json",
-    "web/src/effect-outcomes.json"
-   ],
-   "at": "/opt/workspace-screens"
   }
  ],
  "tool:deploy-the-files-front": [
@@ -16243,6 +16205,13 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -16271,13 +16240,6 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
-  },
-  {
-   "package": "composio-connection",
-   "paths": [
-    "read-data/composio-call.mjs"
-   ],
-   "at": "/opt/composio-connection"
   }
  ],
  "tool:draw-pages-in-a-layout": [],
@@ -17038,7 +17000,6 @@
    "paths": [
     "do-work/enrol-a-print.py",
     "do-work/find-faces.py",
-    "do-work/arcface.py",
     "do-work/measure.py",
     "do-work/who-is-in-this.py",
     "read-data"
@@ -17165,6 +17126,7 @@
     "hearing/lib/hearing/job/review_state.py",
     "hearing/lib/hearing/launcher.py",
     "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/mirror.py",
     "hearing/lib/hearing/platform.py",
     "hearing/lib/hearing/review_mode.py"
    ],
@@ -17190,6 +17152,13 @@
     "read-data/speak.mjs"
    ],
    "at": "/opt/generate-speech"
+  },
+  {
+   "package": "know-who-is-in-this",
+   "paths": [
+    "do-work/arcface.py"
+   ],
+   "at": "/opt/know-who-is-in-this"
   },
   {
    "package": "track-and-compare-movement",
@@ -18640,7 +18609,6 @@
    "paths": [
     "do-work/enrol-a-print.py",
     "do-work/find-faces.py",
-    "do-work/arcface.py",
     "do-work/measure.py",
     "do-work/who-is-in-this.py",
     "read-data"
@@ -18767,6 +18735,7 @@
     "hearing/lib/hearing/job/review_state.py",
     "hearing/lib/hearing/launcher.py",
     "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/mirror.py",
     "hearing/lib/hearing/platform.py",
     "hearing/lib/hearing/review_mode.py"
    ],
@@ -18792,6 +18761,13 @@
     "read-data/speak.mjs"
    ],
    "at": "/opt/generate-speech"
+  },
+  {
+   "package": "know-who-is-in-this",
+   "paths": [
+    "do-work/arcface.py"
+   ],
+   "at": "/opt/know-who-is-in-this"
   },
   {
    "package": "track-and-compare-movement",
@@ -22632,6 +22608,113 @@
  ],
  "tool:hear-a-link": [
   {
+   "package": "audio-transcription",
+   "paths": [
+    "read-data/hear-a-link.mjs",
+    "read-data/read-published-transcript.mjs",
+    "read-data/published-transcripts.json",
+    "read-data/personal-hearing.mjs"
+   ],
+   "at": "/opt/audio-transcription"
+  },
+  {
+   "package": "http-client",
+   "paths": [
+    "do-work/node-public-fetch.mjs",
+    "do-work/resolved-address.mjs",
+    "do-work/resolved-address.json",
+    "do-work/same-origin.mjs"
+   ],
+   "at": "/opt/http-client"
+  },
+  {
+   "package": "refuse-requests-to-private-addresses",
+   "paths": [
+    "public-address.mjs",
+    "public-address.json"
+   ],
+   "at": "/opt/refuse-requests-to-private-addresses"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "do-work/run-a-function.mjs",
+    "read-data/host-actions.mjs",
+    "read-data/whole-file.mjs",
+    "read-data/large-file.json"
+   ],
+   "at": "/opt/workflows"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/identity.mjs",
+    "read-data/blake3.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/raw-pieces.mjs",
+    "read-data/large-file.json"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-retry.mjs",
+    "do-work/send-window.mjs",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "packages": [
+    "node_modules/tldts"
+   ],
+   "at": "/opt/node_modules/tldts",
+   "paths": [
+    "."
+   ]
+  },
+  {
+   "packages": [
+    "node_modules/tldts-core"
+   ],
+   "at": "/opt/node_modules/tldts-core",
+   "paths": [
+    "."
+   ]
+  }
+ ],
+ "tool:hear-a-link-with-a-link-reader": [
+  {
    "package": "run-on-a-persons-computer",
    "paths": [
     "confined-run.mjs",
@@ -22643,7 +22726,14 @@
    "package": "audio-transcription",
    "paths": [
     "do-work",
-    "read-data"
+    "read-data/hear-here.mjs",
+    "read-data/hear-a-link.json",
+    "read-data/hear-link-flow.mjs",
+    "read-data/read-link-captions.mjs",
+    "read-data/run-link-fetcher.mjs",
+    "read-data/personal-hearing.mjs",
+    "read-data/transcript_reports.py",
+    "read-data/whisper_loops.py"
    ],
    "at": "/opt/audio-transcription"
   },
@@ -22701,6 +22791,7 @@
     "hearing/lib/hearing/job/review_state.py",
     "hearing/lib/hearing/launcher.py",
     "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/mirror.py",
     "hearing/lib/hearing/platform.py",
     "hearing/lib/hearing/review_mode.py",
     "show/AudioTranscriptionPanel.tsx",
@@ -22836,6 +22927,7 @@
     "hearing/lib/hearing/job/review_state.py",
     "hearing/lib/hearing/launcher.py",
     "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/mirror.py",
     "hearing/lib/hearing/platform.py",
     "hearing/lib/hearing/review_mode.py",
     "show/AudioTranscriptionPanel.tsx",
@@ -22869,6 +22961,16 @@
    "at": "/opt/content-media-evidence"
   },
   {
+   "package": "http-client",
+   "paths": [
+    "do-work/node-public-fetch.mjs",
+    "do-work/resolved-address.json",
+    "do-work/resolved-address.mjs",
+    "do-work/same-origin.mjs"
+   ],
+   "at": "/opt/http-client"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -22877,12 +22979,39 @@
    "at": "/opt/records-door"
   },
   {
+   "package": "refuse-requests-to-private-addresses",
+   "paths": [
+    "public-address.json",
+    "public-address.mjs"
+   ],
+   "at": "/opt/refuse-requests-to-private-addresses"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
    "package": "workflows",
    "paths": [
     "read-data/large-file.json",
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "packages": [
+    "node_modules/tldts"
+   ],
+   "at": "/opt/node_modules/tldts"
+  },
+  {
+   "packages": [
+    "node_modules/tldts-core"
+   ],
+   "at": "/opt/node_modules/tldts-core"
   },
   {
    "packages": [
@@ -23082,6 +23211,7 @@
     "hearing/lib/hearing/job/review_state.py",
     "hearing/lib/hearing/launcher.py",
     "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/mirror.py",
     "hearing/lib/hearing/platform.py",
     "hearing/lib/hearing/review_mode.py",
     "show/AudioTranscriptionPanel.tsx",
@@ -23111,12 +23241,37 @@
    "at": "/opt/generate-speech"
   },
   {
+   "package": "http-client",
+   "paths": [
+    "do-work/node-public-fetch.mjs",
+    "do-work/resolved-address.json",
+    "do-work/resolved-address.mjs",
+    "do-work/same-origin.mjs"
+   ],
+   "at": "/opt/http-client"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
+  },
+  {
+   "package": "refuse-requests-to-private-addresses",
+   "paths": [
+    "public-address.json",
+    "public-address.mjs"
+   ],
+   "at": "/opt/refuse-requests-to-private-addresses"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   },
   {
    "package": "track-and-compare-movement",
@@ -23133,6 +23288,18 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "packages": [
+    "node_modules/tldts"
+   ],
+   "at": "/opt/node_modules/tldts"
+  },
+  {
+   "packages": [
+    "node_modules/tldts-core"
+   ],
+   "at": "/opt/node_modules/tldts-core"
   },
   {
    "packages": [
@@ -23166,19 +23333,8 @@
   },
   {
    "packages": [
-    "blake3",
-    "coloredlogs",
-    "flatbuffers",
-    "humanfriendly",
-    "kaldi-native-fbank",
-    "mpmath",
     "numpy",
-    "onnxruntime",
-    "packaging",
-    "pillow",
-    "protobuf",
-    "sympy",
-    "webrtcvad-wheels"
+    "pillow"
    ],
    "at": "/opt/media-composition/do-work"
   }
@@ -23365,6 +23521,7 @@
     "hearing/lib/hearing/job/review_state.py",
     "hearing/lib/hearing/launcher.py",
     "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/mirror.py",
     "hearing/lib/hearing/platform.py",
     "hearing/lib/hearing/review_mode.py",
     "show/AudioTranscriptionPanel.tsx",
@@ -23394,12 +23551,37 @@
    "at": "/opt/generate-speech"
   },
   {
+   "package": "http-client",
+   "paths": [
+    "do-work/node-public-fetch.mjs",
+    "do-work/resolved-address.json",
+    "do-work/resolved-address.mjs",
+    "do-work/same-origin.mjs"
+   ],
+   "at": "/opt/http-client"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
+  },
+  {
+   "package": "refuse-requests-to-private-addresses",
+   "paths": [
+    "public-address.json",
+    "public-address.mjs"
+   ],
+   "at": "/opt/refuse-requests-to-private-addresses"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   },
   {
    "package": "track-and-compare-movement",
@@ -23416,6 +23598,18 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "packages": [
+    "node_modules/tldts"
+   ],
+   "at": "/opt/node_modules/tldts"
+  },
+  {
+   "packages": [
+    "node_modules/tldts-core"
+   ],
+   "at": "/opt/node_modules/tldts-core"
   },
   {
    "packages": [
@@ -23449,19 +23643,8 @@
   },
   {
    "packages": [
-    "blake3",
-    "coloredlogs",
-    "flatbuffers",
-    "humanfriendly",
-    "kaldi-native-fbank",
-    "mpmath",
     "numpy",
-    "onnxruntime",
-    "packaging",
-    "pillow",
-    "protobuf",
-    "sympy",
-    "webrtcvad-wheels"
+    "pillow"
    ],
    "at": "/opt/media-composition/do-work"
   }
@@ -26387,6 +26570,13 @@
  ],
  "tool:keep-channels-latest-videos-and-captions": [
   {
+   "package": "audio-transcription",
+   "paths": [
+    "read-data/run-link-fetcher.mjs"
+   ],
+   "at": "/opt/audio-transcription"
+  },
+  {
    "package": "research-a-creator-or-topic",
    "paths": [
     "do-work/harvest-channels.mjs",
@@ -26686,6 +26876,7 @@
    "paths": [
     "do-work/audio_transcription.py",
     "do-work/process-scripts/transcribe-audio.py",
+    "do-work/transcribe_mlx.py",
     "do-work/whisper_here.py",
     "hearing/lib/hearing/__init__.py",
     "hearing/lib/hearing/common.py",
@@ -26707,12 +26898,15 @@
     "hearing/lib/hearing/job/review_state.py",
     "hearing/lib/hearing/launcher.py",
     "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/mirror.py",
     "hearing/lib/hearing/platform.py",
     "hearing/lib/hearing/review_mode.py",
     "read-data/hear-here.mjs",
     "read-data/hear-link-flow.mjs",
     "read-data/hear-with-programs.mjs",
+    "read-data/personal-hearing.mjs",
     "read-data/read-link-captions.mjs",
+    "read-data/run-link-fetcher.mjs",
     "read-data/transcript_reports.py",
     "read-data/whisper_loops.py"
    ],
@@ -26744,14 +26938,6 @@
     "read-data/who_is_in.py"
    ],
    "at": "/opt/know-who-is-in-this"
-  },
-  {
-   "package": "media-composition",
-   "paths": [
-    "do-work/blur-faces-not-agreed.py",
-    "do-work/find-recurring-voices.py"
-   ],
-   "at": "/opt/media-composition"
   },
   {
    "package": "run-on-a-persons-computer",
@@ -26807,24 +26993,6 @@
     "sympy"
    ],
    "at": "/opt/know-who-is-in-this/do-work"
-  },
-  {
-   "packages": [
-    "blake3",
-    "coloredlogs",
-    "flatbuffers",
-    "humanfriendly",
-    "kaldi-native-fbank",
-    "mpmath",
-    "numpy",
-    "onnxruntime",
-    "packaging",
-    "pillow",
-    "protobuf",
-    "sympy",
-    "webrtcvad-wheels"
-   ],
-   "at": "/opt/media-composition/do-work"
   }
  ],
  "tool:keep-journey-steps-from-kept-rows": [
@@ -27188,6 +27356,13 @@
     "utils.js"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "audio-transcription",
+   "paths": [
+    "read-data/run-link-fetcher.mjs"
+   ],
+   "at": "/opt/audio-transcription"
   }
  ],
  "tool:keep-package-files-current": [
@@ -30466,6 +30641,13 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -30494,13 +30676,6 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
-  },
-  {
-   "package": "composio-connection",
-   "paths": [
-    "read-data/composio-call.mjs"
-   ],
-   "at": "/opt/composio-connection"
   }
  ],
  "tool:list-posts-by-status": [
@@ -30527,6 +30702,13 @@
     "send-settings.json"
    ],
    "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
   },
   {
    "package": "content-identity",
@@ -30571,13 +30753,6 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
-  },
-  {
-   "package": "composio-connection",
-   "paths": [
-    "read-data/composio-call.mjs"
-   ],
-   "at": "/opt/composio-connection"
   }
  ],
  "tool:list-public-prediction-markets": [
@@ -32143,6 +32318,7 @@
     "hearing/lib/hearing/job/review_state.py",
     "hearing/lib/hearing/launcher.py",
     "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/mirror.py",
     "hearing/lib/hearing/platform.py",
     "hearing/lib/hearing/review_mode.py",
     "show/AudioTranscriptionPanel.tsx",
@@ -32172,12 +32348,37 @@
    "at": "/opt/generate-speech"
   },
   {
+   "package": "http-client",
+   "paths": [
+    "do-work/node-public-fetch.mjs",
+    "do-work/resolved-address.json",
+    "do-work/resolved-address.mjs",
+    "do-work/same-origin.mjs"
+   ],
+   "at": "/opt/http-client"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
     "read-data/raw-pieces.mjs"
    ],
    "at": "/opt/records-door"
+  },
+  {
+   "package": "refuse-requests-to-private-addresses",
+   "paths": [
+    "public-address.json",
+    "public-address.mjs"
+   ],
+   "at": "/opt/refuse-requests-to-private-addresses"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   },
   {
    "package": "track-and-compare-movement",
@@ -32194,6 +32395,18 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "packages": [
+    "node_modules/tldts"
+   ],
+   "at": "/opt/node_modules/tldts"
+  },
+  {
+   "packages": [
+    "node_modules/tldts-core"
+   ],
+   "at": "/opt/node_modules/tldts-core"
   },
   {
    "packages": [
@@ -32227,19 +32440,8 @@
   },
   {
    "packages": [
-    "blake3",
-    "coloredlogs",
-    "flatbuffers",
-    "humanfriendly",
-    "kaldi-native-fbank",
-    "mpmath",
     "numpy",
-    "onnxruntime",
-    "packaging",
-    "pillow",
-    "protobuf",
-    "sympy",
-    "webrtcvad-wheels"
+    "pillow"
    ],
    "at": "/opt/media-composition/do-work"
   }
@@ -32819,6 +33021,7 @@
     "hearing/lib/hearing/job/review_state.py",
     "hearing/lib/hearing/launcher.py",
     "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/mirror.py",
     "hearing/lib/hearing/platform.py",
     "hearing/lib/hearing/review_mode.py"
    ],
@@ -37967,6 +38170,7 @@
    "paths": [
     "do-work/audio_transcription.py",
     "do-work/process-scripts/transcribe-audio.py",
+    "do-work/transcribe_mlx.py",
     "do-work/whisper_here.py",
     "hearing/lib/hearing/__init__.py",
     "hearing/lib/hearing/common.py",
@@ -37988,12 +38192,15 @@
     "hearing/lib/hearing/job/review_state.py",
     "hearing/lib/hearing/launcher.py",
     "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/mirror.py",
     "hearing/lib/hearing/platform.py",
     "hearing/lib/hearing/review_mode.py",
     "read-data/hear-here.mjs",
     "read-data/hear-link-flow.mjs",
     "read-data/hear-with-programs.mjs",
+    "read-data/personal-hearing.mjs",
     "read-data/read-link-captions.mjs",
+    "read-data/run-link-fetcher.mjs",
     "read-data/transcript_reports.py",
     "read-data/whisper_loops.py"
    ],
@@ -38022,14 +38229,6 @@
     "read-data/who_is_in.py"
    ],
    "at": "/opt/know-who-is-in-this"
-  },
-  {
-   "package": "media-composition",
-   "paths": [
-    "do-work/blur-faces-not-agreed.py",
-    "do-work/find-recurring-voices.py"
-   ],
-   "at": "/opt/media-composition"
   },
   {
    "package": "records-door",
@@ -38084,24 +38283,6 @@
     "sympy"
    ],
    "at": "/opt/know-who-is-in-this/do-work"
-  },
-  {
-   "packages": [
-    "blake3",
-    "coloredlogs",
-    "flatbuffers",
-    "humanfriendly",
-    "kaldi-native-fbank",
-    "mpmath",
-    "numpy",
-    "onnxruntime",
-    "packaging",
-    "pillow",
-    "protobuf",
-    "sympy",
-    "webrtcvad-wheels"
-   ],
-   "at": "/opt/media-composition/do-work"
   }
  ],
  "tool:name-a-voice": [
@@ -38653,7 +38834,8 @@
    "paths": [
     "do-work/tell-the-engine.mjs",
     "do-work/emit-arrival-fact.mjs",
-    "do-work/mechanisms/filesystem-volume-attachment.mjs"
+    "do-work/mechanisms/filesystem-volume-attachment.mjs",
+    "do-work/mechanisms/change-fields.mjs"
    ],
    "at": "/opt/notice-when-something-shows-up"
   },
@@ -38696,7 +38878,8 @@
    "paths": [
     "do-work/tell-the-engine.mjs",
     "do-work/emit-arrival-fact.mjs",
-    "do-work/mechanisms/imessage-chat-database.mjs"
+    "do-work/mechanisms/imessage-chat-database.mjs",
+    "do-work/mechanisms/change-fields.mjs"
    ],
    "at": "/opt/notice-when-something-shows-up"
   },
@@ -38746,7 +38929,8 @@
    "paths": [
     "do-work/tell-the-engine.mjs",
     "do-work/emit-arrival-fact.mjs",
-    "do-work/mechanisms/usb-device-attachment.mjs"
+    "do-work/mechanisms/usb-device-attachment.mjs",
+    "do-work/mechanisms/change-fields.mjs"
    ],
    "at": "/opt/notice-when-something-shows-up"
   },
@@ -39702,67 +39886,66 @@
  ],
  "tool:offer-changes-between-a-copied-tool-and-its-source": [
   {
-   "at": "/opt/node_modules/ssh2",
    "packages": [
     "ssh2"
-   ]
+   ],
+   "at": "/opt/node_modules/ssh2"
   },
   {
-   "at": "/opt/node_modules/asn1",
    "packages": [
     "asn1"
-   ]
+   ],
+   "at": "/opt/node_modules/asn1"
   },
   {
-   "at": "/opt/node_modules/safer-buffer",
    "packages": [
     "safer-buffer"
-   ]
+   ],
+   "at": "/opt/node_modules/safer-buffer"
   },
   {
-   "at": "/opt/node_modules/bcrypt-pbkdf",
    "packages": [
     "bcrypt-pbkdf"
-   ]
+   ],
+   "at": "/opt/node_modules/bcrypt-pbkdf"
   },
   {
-   "at": "/opt/node_modules/tweetnacl",
    "packages": [
     "tweetnacl"
-   ]
+   ],
+   "at": "/opt/node_modules/tweetnacl"
   },
   {
-   "at": "/opt/offer-changes-between-a-copied-tool-and-its-source",
    "package": "offer-changes-between-a-copied-tool-and-its-source",
    "paths": [
     "do-work",
     "read-data"
-   ]
+   ],
+   "at": "/opt/offer-changes-between-a-copied-tool-and-its-source"
   },
   {
-   "at": "/opt/add-a-tool-to-a-project",
    "package": "add-a-tool-to-a-project",
    "paths": [
     "do-work",
     "read-data"
-   ]
+   ],
+   "at": "/opt/add-a-tool-to-a-project"
   },
   {
-   "at": "/opt/notice-when-something-shows-up",
    "package": "notice-when-something-shows-up",
    "paths": [
     "read-data/workshop-projection.mjs"
-   ]
+   ],
+   "at": "/opt/notice-when-something-shows-up"
   },
   {
-   "at": "/opt/content-identity",
    "package": "content-identity",
    "paths": [
     "read-data"
-   ]
+   ],
+   "at": "/opt/content-identity"
   },
   {
-   "at": "/opt/move-code-between-trees",
    "package": "move-code-between-trees",
    "paths": [
     "index.js",
@@ -39772,10 +39955,10 @@
     "read-data/imports.mjs",
     "read-data/settle-receipts.mjs",
     "read-data/swap-calls.mjs"
-   ]
+   ],
+   "at": "/opt/move-code-between-trees"
   },
   {
-   "at": "/opt/node_modules/@babel/parser",
    "packages": [
     "node_modules/@babel/parser"
    ],
@@ -39783,10 +39966,10 @@
     "LICENSE",
     "package.json",
     "lib"
-   ]
+   ],
+   "at": "/opt/node_modules/@babel/parser"
   },
   {
-   "at": "/opt/node_modules/@noble/hashes",
    "packages": [
     "node_modules/@noble/hashes"
    ],
@@ -39799,7 +39982,8 @@
     "_md.js",
     "_u64.js",
     "utils.js"
-   ]
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
   },
   {
    "package": "merge-changes-from-branches",
@@ -42844,6 +43028,13 @@
    "at": "/opt/run-work-later-or-on-a-repeat"
   },
   {
+   "package": "say-why-a-call-failed",
+   "paths": [
+    "failure.mjs"
+   ],
+   "at": "/opt/say-why-a-call-failed"
+  },
+  {
    "package": "shared-code",
    "paths": [
     "src/effect-outcomes.json",
@@ -42858,16 +43049,6 @@
     "src/workflow-step-versions.mjs"
    ],
    "at": "/opt/shared-code"
-  },
-  {
-   "package": "tweak-live-controls",
-   "paths": [
-    "effect-outcomes.json",
-    "failure-codes.json",
-    "failure.mjs",
-    "platform-failures.json"
-   ],
-   "at": "/opt/tweak-live-controls"
   },
   {
    "package": "ui",
@@ -42898,6 +43079,16 @@
    "at": "/opt/workflows"
   },
   {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/effect-outcomes.json",
+    "web/src/failure-codes.json",
+    "web/src/failure.mjs",
+    "web/src/platform-failures.json"
+   ],
+   "at": "/opt/workspace-screens"
+  },
+  {
    "package": "write-a-job-done-in-several-steps-have",
    "paths": [
     "read-data/variant-results.json",
@@ -42917,23 +43108,6 @@
     "node_modules/tldts-core"
    ],
    "at": "/opt/node_modules/tldts-core"
-  },
-  {
-   "package": "say-why-a-call-failed",
-   "paths": [
-    "failure.mjs"
-   ],
-   "at": "/opt/say-why-a-call-failed"
-  },
-  {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/failure.mjs",
-    "web/src/failure-codes.json",
-    "web/src/platform-failures.json",
-    "web/src/effect-outcomes.json"
-   ],
-   "at": "/opt/workspace-screens"
   }
  ],
  "tool:plan-the-address-a-live-camera-streams-to": [
@@ -44111,6 +44285,13 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -44139,13 +44320,6 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
-  },
-  {
-   "package": "composio-connection",
-   "paths": [
-    "read-data/composio-call.mjs"
-   ],
-   "at": "/opt/composio-connection"
   }
  ],
  "tool:publish-tool": [
@@ -44288,13 +44462,15 @@
   {
    "package": "content-identity",
    "paths": [
-    "read-data/blake3.mjs"
+    "read-data/blake3.mjs",
+    "read-data/manifest.mjs"
    ],
    "at": "/opt/content-identity"
   },
   {
    "package": "run-sql-in-my-database",
    "paths": [
+    "package.json",
     "read-data/role-recipes.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
@@ -47726,7 +47902,8 @@
    "package": "notice-when-something-shows-up",
    "paths": [
     "do-work/read-a-page-of-messages.mjs",
-    "do-work/mechanisms/imessage-chat-database.mjs"
+    "do-work/mechanisms/imessage-chat-database.mjs",
+    "do-work/mechanisms/change-fields.mjs"
    ],
    "at": "/opt/notice-when-something-shows-up"
   },
@@ -48152,6 +48329,13 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -48180,13 +48364,6 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
-  },
-  {
-   "package": "composio-connection",
-   "paths": [
-    "read-data/composio-call.mjs"
-   ],
-   "at": "/opt/composio-connection"
   }
  ],
  "tool:read-a-tool-setting": [],
@@ -48699,6 +48876,13 @@
    "at": "/opt/run-work-later-or-on-a-repeat"
   },
   {
+   "package": "say-why-a-call-failed",
+   "paths": [
+    "failure.mjs"
+   ],
+   "at": "/opt/say-why-a-call-failed"
+  },
+  {
    "package": "shared-code",
    "paths": [
     "src/effect-outcomes.json",
@@ -48713,16 +48897,6 @@
     "src/workflow-step-versions.mjs"
    ],
    "at": "/opt/shared-code"
-  },
-  {
-   "package": "tweak-live-controls",
-   "paths": [
-    "effect-outcomes.json",
-    "failure-codes.json",
-    "failure.mjs",
-    "platform-failures.json"
-   ],
-   "at": "/opt/tweak-live-controls"
   },
   {
    "package": "ui",
@@ -48753,6 +48927,16 @@
    "at": "/opt/workflows"
   },
   {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/effect-outcomes.json",
+    "web/src/failure-codes.json",
+    "web/src/failure.mjs",
+    "web/src/platform-failures.json"
+   ],
+   "at": "/opt/workspace-screens"
+  },
+  {
    "package": "write-a-job-done-in-several-steps-have",
    "paths": [
     "read-data/variant-results.json",
@@ -48760,23 +48944,6 @@
     "read-data/workflows.mjs"
    ],
    "at": "/opt/write-a-job-done-in-several-steps-have"
-  },
-  {
-   "package": "say-why-a-call-failed",
-   "paths": [
-    "failure.mjs"
-   ],
-   "at": "/opt/say-why-a-call-failed"
-  },
-  {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/failure.mjs",
-    "web/src/failure-codes.json",
-    "web/src/platform-failures.json",
-    "web/src/effect-outcomes.json"
-   ],
-   "at": "/opt/workspace-screens"
   }
  ],
  "tool:read-ai-setups": [
@@ -49734,6 +49901,13 @@
    "at": "/opt/run-work-later-or-on-a-repeat"
   },
   {
+   "package": "say-why-a-call-failed",
+   "paths": [
+    "failure.mjs"
+   ],
+   "at": "/opt/say-why-a-call-failed"
+  },
+  {
    "package": "shared-code",
    "paths": [
     "src/effect-outcomes.json",
@@ -49748,16 +49922,6 @@
     "src/workflow-step-versions.mjs"
    ],
    "at": "/opt/shared-code"
-  },
-  {
-   "package": "tweak-live-controls",
-   "paths": [
-    "effect-outcomes.json",
-    "failure-codes.json",
-    "failure.mjs",
-    "platform-failures.json"
-   ],
-   "at": "/opt/tweak-live-controls"
   },
   {
    "package": "ui",
@@ -49788,6 +49952,16 @@
    "at": "/opt/workflows"
   },
   {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/effect-outcomes.json",
+    "web/src/failure-codes.json",
+    "web/src/failure.mjs",
+    "web/src/platform-failures.json"
+   ],
+   "at": "/opt/workspace-screens"
+  },
+  {
    "package": "write-a-job-done-in-several-steps-have",
    "paths": [
     "read-data/variant-results.json",
@@ -49807,23 +49981,6 @@
     "node_modules/tldts-core"
    ],
    "at": "/opt/node_modules/tldts-core"
-  },
-  {
-   "package": "say-why-a-call-failed",
-   "paths": [
-    "failure.mjs"
-   ],
-   "at": "/opt/say-why-a-call-failed"
-  },
-  {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/failure.mjs",
-    "web/src/failure-codes.json",
-    "web/src/platform-failures.json",
-    "web/src/effect-outcomes.json"
-   ],
-   "at": "/opt/workspace-screens"
   }
  ],
  "tool:read-documents-as-list-rows": [
@@ -50684,6 +50841,13 @@
    "at": "/opt/run-work-later-or-on-a-repeat"
   },
   {
+   "package": "say-why-a-call-failed",
+   "paths": [
+    "failure.mjs"
+   ],
+   "at": "/opt/say-why-a-call-failed"
+  },
+  {
    "package": "shared-code",
    "paths": [
     "src/effect-outcomes.json",
@@ -50698,16 +50862,6 @@
     "src/workflow-step-versions.mjs"
    ],
    "at": "/opt/shared-code"
-  },
-  {
-   "package": "tweak-live-controls",
-   "paths": [
-    "effect-outcomes.json",
-    "failure-codes.json",
-    "failure.mjs",
-    "platform-failures.json"
-   ],
-   "at": "/opt/tweak-live-controls"
   },
   {
    "package": "ui",
@@ -50738,6 +50892,16 @@
    "at": "/opt/workflows"
   },
   {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/effect-outcomes.json",
+    "web/src/failure-codes.json",
+    "web/src/failure.mjs",
+    "web/src/platform-failures.json"
+   ],
+   "at": "/opt/workspace-screens"
+  },
+  {
    "package": "write-a-job-done-in-several-steps-have",
    "paths": [
     "read-data/variant-results.json",
@@ -50745,23 +50909,6 @@
     "read-data/workflows.mjs"
    ],
    "at": "/opt/write-a-job-done-in-several-steps-have"
-  },
-  {
-   "package": "say-why-a-call-failed",
-   "paths": [
-    "failure.mjs"
-   ],
-   "at": "/opt/say-why-a-call-failed"
-  },
-  {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/failure.mjs",
-    "web/src/failure-codes.json",
-    "web/src/platform-failures.json",
-    "web/src/effect-outcomes.json"
-   ],
-   "at": "/opt/workspace-screens"
   }
  ],
  "tool:read-live-matches": [
@@ -51833,6 +51980,13 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -51861,13 +52015,6 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
-  },
-  {
-   "package": "composio-connection",
-   "paths": [
-    "read-data/composio-call.mjs"
-   ],
-   "at": "/opt/composio-connection"
   }
  ],
  "tool:read-prediction-market-order-book": [
@@ -51958,6 +52105,13 @@
   }
  ],
  "tool:read-public-web-page": [
+  {
+   "package": "audio-transcription",
+   "paths": [
+    "read-data/run-link-fetcher.mjs"
+   ],
+   "at": "/opt/audio-transcription"
+  },
   {
    "package": "browse-public-page",
    "paths": [
@@ -53304,6 +53458,13 @@
    "at": "/opt/run-work-later-or-on-a-repeat"
   },
   {
+   "package": "say-why-a-call-failed",
+   "paths": [
+    "failure.mjs"
+   ],
+   "at": "/opt/say-why-a-call-failed"
+  },
+  {
    "package": "shared-code",
    "paths": [
     "src/effect-outcomes.json",
@@ -53318,16 +53479,6 @@
     "src/workflow-step-versions.mjs"
    ],
    "at": "/opt/shared-code"
-  },
-  {
-   "package": "tweak-live-controls",
-   "paths": [
-    "effect-outcomes.json",
-    "failure-codes.json",
-    "failure.mjs",
-    "platform-failures.json"
-   ],
-   "at": "/opt/tweak-live-controls"
   },
   {
    "package": "ui",
@@ -53358,6 +53509,16 @@
    "at": "/opt/workflows"
   },
   {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/effect-outcomes.json",
+    "web/src/failure-codes.json",
+    "web/src/failure.mjs",
+    "web/src/platform-failures.json"
+   ],
+   "at": "/opt/workspace-screens"
+  },
+  {
    "package": "write-a-job-done-in-several-steps-have",
    "paths": [
     "read-data/variant-results.json",
@@ -53377,23 +53538,6 @@
     "node_modules/tldts-core"
    ],
    "at": "/opt/node_modules/tldts-core"
-  },
-  {
-   "package": "say-why-a-call-failed",
-   "paths": [
-    "failure.mjs"
-   ],
-   "at": "/opt/say-why-a-call-failed"
-  },
-  {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/failure.mjs",
-    "web/src/failure-codes.json",
-    "web/src/platform-failures.json",
-    "web/src/effect-outcomes.json"
-   ],
-   "at": "/opt/workspace-screens"
   }
  ],
  "tool:read-source-health": [
@@ -60072,6 +60216,23 @@
    "at": "/opt/tweak-live-controls"
   },
   {
+   "package": "say-why-a-call-failed",
+   "paths": [
+    "failure.mjs"
+   ],
+   "at": "/opt/say-why-a-call-failed"
+  },
+  {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/failure.mjs",
+    "web/src/failure-codes.json",
+    "web/src/platform-failures.json",
+    "web/src/effect-outcomes.json"
+   ],
+   "at": "/opt/workspace-screens"
+  },
+  {
    "package": "ui",
    "paths": [
     "read-data/declared-selector.ts"
@@ -60178,23 +60339,6 @@
     "read-data/kept-piped-values.mjs"
    ],
    "at": "/opt/workflows"
-  },
-  {
-   "package": "say-why-a-call-failed",
-   "paths": [
-    "failure.mjs"
-   ],
-   "at": "/opt/say-why-a-call-failed"
-  },
-  {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/failure.mjs",
-    "web/src/failure-codes.json",
-    "web/src/platform-failures.json",
-    "web/src/effect-outcomes.json"
-   ],
-   "at": "/opt/workspace-screens"
   }
  ],
  "tool:sales-contracts": [
@@ -60935,7 +61079,8 @@
   {
    "package": "content-identity",
    "paths": [
-    "read-data/blake3.mjs"
+    "read-data/blake3.mjs",
+    "read-data/manifest.mjs"
    ],
    "at": "/opt/content-identity"
   },
@@ -60949,6 +61094,7 @@
   {
    "package": "run-sql-in-my-database",
    "paths": [
+    "package.json",
     "read-data/role-recipes.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
@@ -62681,6 +62827,13 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -62709,13 +62862,6 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
-  },
-  {
-   "package": "composio-connection",
-   "paths": [
-    "read-data/composio-call.mjs"
-   ],
-   "at": "/opt/composio-connection"
   }
  ],
  "tool:see-if-my-copies-are-in-step": [
@@ -63938,6 +64084,7 @@
    "at": "/opt/keep-secrets-out-of-answers"
   }
  ],
+ "tool:send-a-local-file-to-files": [],
  "tool:send-a-mail-draft": [
   {
    "package": "read-and-write-mail",
@@ -64155,6 +64302,13 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
+  },
+  {
    "package": "browse-and-upload-my-files",
    "paths": [
     "built-stored-bytes/content-chunks/content_chunks_bg.wasm"
@@ -64184,13 +64338,6 @@
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
-  },
-  {
-   "package": "composio-connection",
-   "paths": [
-    "read-data/composio-call.mjs"
-   ],
-   "at": "/opt/composio-connection"
   }
  ],
  "tool:send-a-reply-on-instagram": [
@@ -65126,6 +65273,13 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -65154,13 +65308,6 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
-  },
-  {
-   "package": "composio-connection",
-   "paths": [
-    "read-data/composio-call.mjs"
-   ],
-   "at": "/opt/composio-connection"
   }
  ],
  "tool:set-deleted-files-keep-for": [
@@ -65445,6 +65592,13 @@
    "at": "/opt/run-work-later-or-on-a-repeat"
   },
   {
+   "package": "say-why-a-call-failed",
+   "paths": [
+    "failure.mjs"
+   ],
+   "at": "/opt/say-why-a-call-failed"
+  },
+  {
    "package": "shared-code",
    "paths": [
     "src/effect-outcomes.json",
@@ -65459,16 +65613,6 @@
     "src/workflow-step-versions.mjs"
    ],
    "at": "/opt/shared-code"
-  },
-  {
-   "package": "tweak-live-controls",
-   "paths": [
-    "effect-outcomes.json",
-    "failure-codes.json",
-    "failure.mjs",
-    "platform-failures.json"
-   ],
-   "at": "/opt/tweak-live-controls"
   },
   {
    "package": "ui",
@@ -65499,6 +65643,16 @@
    "at": "/opt/workflows"
   },
   {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/effect-outcomes.json",
+    "web/src/failure-codes.json",
+    "web/src/failure.mjs",
+    "web/src/platform-failures.json"
+   ],
+   "at": "/opt/workspace-screens"
+  },
+  {
    "package": "write-a-job-done-in-several-steps-have",
    "paths": [
     "read-data/variant-results.json",
@@ -65518,23 +65672,6 @@
     "node_modules/tldts-core"
    ],
    "at": "/opt/node_modules/tldts-core"
-  },
-  {
-   "package": "say-why-a-call-failed",
-   "paths": [
-    "failure.mjs"
-   ],
-   "at": "/opt/say-why-a-call-failed"
-  },
-  {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/failure.mjs",
-    "web/src/failure-codes.json",
-    "web/src/platform-failures.json",
-    "web/src/effect-outcomes.json"
-   ],
-   "at": "/opt/workspace-screens"
   }
  ],
  "tool:set-fields-by-rules": [
@@ -65882,6 +66019,13 @@
    "at": "/opt/run-work-later-or-on-a-repeat"
   },
   {
+   "package": "say-why-a-call-failed",
+   "paths": [
+    "failure.mjs"
+   ],
+   "at": "/opt/say-why-a-call-failed"
+  },
+  {
    "package": "shared-code",
    "paths": [
     "src/effect-outcomes.json",
@@ -65896,16 +66040,6 @@
     "src/workflow-step-versions.mjs"
    ],
    "at": "/opt/shared-code"
-  },
-  {
-   "package": "tweak-live-controls",
-   "paths": [
-    "effect-outcomes.json",
-    "failure-codes.json",
-    "failure.mjs",
-    "platform-failures.json"
-   ],
-   "at": "/opt/tweak-live-controls"
   },
   {
    "package": "ui",
@@ -65936,6 +66070,16 @@
    "at": "/opt/workflows"
   },
   {
+   "package": "workspace-screens",
+   "paths": [
+    "web/src/effect-outcomes.json",
+    "web/src/failure-codes.json",
+    "web/src/failure.mjs",
+    "web/src/platform-failures.json"
+   ],
+   "at": "/opt/workspace-screens"
+  },
+  {
    "package": "write-a-job-done-in-several-steps-have",
    "paths": [
     "read-data/variant-results.json",
@@ -65955,23 +66099,6 @@
     "node_modules/tldts-core"
    ],
    "at": "/opt/node_modules/tldts-core"
-  },
-  {
-   "package": "say-why-a-call-failed",
-   "paths": [
-    "failure.mjs"
-   ],
-   "at": "/opt/say-why-a-call-failed"
-  },
-  {
-   "package": "workspace-screens",
-   "paths": [
-    "web/src/failure.mjs",
-    "web/src/failure-codes.json",
-    "web/src/platform-failures.json",
-    "web/src/effect-outcomes.json"
-   ],
-   "at": "/opt/workspace-screens"
   }
  ],
  "tool:set-up-account-hooks-in-an-ai-app-on-this-computer": [],
@@ -67484,6 +67611,13 @@
     "node_modules/@noble/hashes"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/sql-reader.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
   },
   {
    "package": "use-your-tools-from-a-shell",
@@ -70305,6 +70439,13 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
+  },
+  {
    "package": "content-identity",
    "paths": [
     "read-data/blake3.mjs",
@@ -70347,13 +70488,6 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
-  },
-  {
-   "package": "composio-connection",
-   "paths": [
-    "read-data/composio-call.mjs"
-   ],
-   "at": "/opt/composio-connection"
   }
  ],
  "tool:take-a-request": [
@@ -70986,6 +71120,13 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -71014,13 +71155,6 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
-  },
-  {
-   "package": "composio-connection",
-   "paths": [
-    "read-data/composio-call.mjs"
-   ],
-   "at": "/opt/composio-connection"
   }
  ],
  "tool:take-given-tasks-on-this-computer": [
@@ -71711,6 +71845,7 @@
     "hearing/lib/hearing/job/review_state.py",
     "hearing/lib/hearing/launcher.py",
     "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/mirror.py",
     "hearing/lib/hearing/platform.py",
     "hearing/lib/hearing/review_mode.py",
     "show/AudioTranscriptionPanel.tsx",
@@ -71744,6 +71879,16 @@
    "at": "/opt/content-media-evidence"
   },
   {
+   "package": "http-client",
+   "paths": [
+    "do-work/node-public-fetch.mjs",
+    "do-work/resolved-address.json",
+    "do-work/resolved-address.mjs",
+    "do-work/same-origin.mjs"
+   ],
+   "at": "/opt/http-client"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -71752,12 +71897,39 @@
    "at": "/opt/records-door"
   },
   {
+   "package": "refuse-requests-to-private-addresses",
+   "paths": [
+    "public-address.json",
+    "public-address.mjs"
+   ],
+   "at": "/opt/refuse-requests-to-private-addresses"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
    "package": "workflows",
    "paths": [
     "read-data/large-file.json",
     "read-data/whole-file.mjs"
    ],
    "at": "/opt/workflows"
+  },
+  {
+   "packages": [
+    "node_modules/tldts"
+   ],
+   "at": "/opt/node_modules/tldts"
+  },
+  {
+   "packages": [
+    "node_modules/tldts-core"
+   ],
+   "at": "/opt/node_modules/tldts-core"
   },
   {
    "packages": [
@@ -72559,13 +72731,15 @@
   {
    "package": "content-identity",
    "paths": [
-    "read-data/blake3.mjs"
+    "read-data/blake3.mjs",
+    "read-data/manifest.mjs"
    ],
    "at": "/opt/content-identity"
   },
   {
    "package": "run-sql-in-my-database",
    "paths": [
+    "package.json",
     "read-data/role-recipes.json",
     "read-data/time-limits.json",
     "what-this-tool-does-and-how-to-run-it.json"
@@ -72767,6 +72941,13 @@
    "at": "/opt/browse-and-upload-my-files"
   },
   {
+   "package": "composio-connection",
+   "paths": [
+    "read-data/composio-call.mjs"
+   ],
+   "at": "/opt/composio-connection"
+  },
+  {
    "package": "records-door",
    "paths": [
     "read-data/large-file.json",
@@ -72795,13 +72976,6 @@
     "node_modules/@opencoredev/social-sdk"
    ],
    "at": "/opt/node_modules/@opencoredev/social-sdk"
-  },
-  {
-   "package": "composio-connection",
-   "paths": [
-    "read-data/composio-call.mjs"
-   ],
-   "at": "/opt/composio-connection"
   }
  ],
  "tool:use-an-app-on-this-computer": [
@@ -73752,7 +73926,6 @@
    "paths": [
     "do-work/enrol-a-print.py",
     "do-work/find-faces.py",
-    "do-work/arcface.py",
     "do-work/measure.py",
     "do-work/who-is-in-this.py",
     "read-data"
@@ -73885,6 +74058,7 @@
     "hearing/lib/hearing/job/review_state.py",
     "hearing/lib/hearing/launcher.py",
     "hearing/lib/hearing/lazy.py",
+    "hearing/lib/hearing/mirror.py",
     "hearing/lib/hearing/platform.py",
     "hearing/lib/hearing/review_mode.py"
    ],
@@ -73910,6 +74084,13 @@
     "read-data/speak.mjs"
    ],
    "at": "/opt/generate-speech"
+  },
+  {
+   "package": "know-who-is-in-this",
+   "paths": [
+    "do-work/arcface.py"
+   ],
+   "at": "/opt/know-who-is-in-this"
   },
   {
    "package": "track-and-compare-movement",

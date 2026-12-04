@@ -66,3 +66,13 @@ A blank page is only as tall as the window (`scrollHeight` is never under the vi
 ## Dependencies
 
 **Depends on:** `tools/headless-browser/devtools.mjs`. **Depended on by:** nothing yet; a site deploy workflow calls it before its apply step.
+
+## Every checkout button reaches the payment page
+
+`do-work/click-every-checkout.mjs` presses every checkout button of each page in a real browser (Playwright, from the Workshop's own `package.json` or `PLAYWRIGHT_FROM`) and says whether each one ends on the payment page at an amount, never paying: every plan of a card with a plan choice is pressed, a page between the press and paying (a cart) is confirmed up to `checkout.max_steps`, a path that redirects is followed, and a path that ends on a page already checked counts once. What a checkout form is, the payment hosts and the words of each refusal are `settings.json` `checkout` rows. A gate step runs it on the Mac:
+
+```
+node tools/check-a-site-build-in-a-browser/do-work/click-every-checkout.mjs --site https://HOST --out DIR PATH...
+```
+
+One JSON line per press `{path, landed_from, form, plan, plan_label, offer, option, button, steps, landed, amounts, picture, refused, why}`, then `{clicked, reached_payment, failed}`. Exit 1 when any press is refused, 0 when none is, 2 when it could not run. `test/click-every-checkout.test.mjs` holds the verdict rules (payment host with an amount passes; a `form_error` answer, another page, no amount, no landing or a press that did not finish is refused by name).

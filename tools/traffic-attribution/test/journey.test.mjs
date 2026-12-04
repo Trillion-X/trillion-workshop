@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
-import { visitorOf, consentGrantedOf, sourceOf, visitStep, keepStep, goRedirect, visitBeacon, checkoutAttribution, bookedStep, bookingStepOf, leadStep, saleStepOf, emailKey, makeTouch } from '../do-work/journey.mjs';
+import { visitorOf, consentGrantedOf, sourceOf, visitStep, pageViewStep, keepStep, goRedirect, visitBeacon, checkoutAttribution, bookedStep, bookingStepOf, leadStep, saleStepOf, emailKey, makeTouch } from '../do-work/journey.mjs';
 import { makeATrackedLink } from '../do-work/make-a-tracked-link.mjs';
 import { funnelBySource } from '../do-work/show-funnel-by-source.mjs';
 
@@ -326,6 +326,26 @@ test('an untagged repeating watch keeps nothing: a page with no tracked source i
     assert.deepEqual(await visitBeacon(query, { ...N, body: JSON.stringify({ href: `${SITE}/status` }), siteOrigin: SITE, cookieHeader: '' }), { status: 204, setCookie: null });
   }
   assert.equal((await db.query('SELECT count(*)::int AS n FROM journey_steps')).rows[0].n, 0);
+});
+
+test('a page view the beacon script tells is a visit even with no tracked source, with no visitor unless consent was granted', async () => {
+  const { db, query } = await database();
+  const untracked = pageViewStep({ url: '/', refererHeader: 'https://www.google.com/', visitor: null });
+  assert.deepEqual([untracked.step, untracked.visitor, untracked.source], ['visit', null, { landing_path: '/', referrer_host: 'www.google.com' }]);
+  assert.equal(pageViewStep({ url: '/?utm_content=check', refererHeader: '', visitor: null }), null);
+  assert.equal(pageViewStep({ url: '/offer?utm_source=instagram', refererHeader: '', visitor: null }).source.utm_source, 'instagram');
+  const told = href => JSON.stringify({ href, page_view: true });
+  assert.deepEqual(await visitBeacon(query, { ...N, body: told(`${SITE}/`), siteOrigin: SITE, cookieHeader: '' }), { status: 204, setCookie: null });
+  const consented = await visitBeacon(query, { ...N, body: told(`${SITE}/courses`), siteOrigin: SITE, cookieHeader: 'site_consent=granted' });
+  assert.match(consented.setCookie, /^jv=/);
+  const rows = (await db.query("SELECT visitor, source->>'landing_path' AS path FROM journey_steps WHERE step = 'visit' ORDER BY id")).rows;
+  assert.deepEqual(rows.map(row => [row.visitor === null, row.path]), [[true, '/'], [false, '/courses']]);
+});
+
+test('the beacon script tells every view with page_view and posts nothing under an automated browser', () => {
+  const script = JSON.parse(readFileSync(resolve(import.meta.dirname, '../read-data/journey.json'), 'utf8')).beacon.script;
+  assert.match(script, /page_view:true/);
+  assert.match(script, /if\(navigator\.webdriver\)return;/);
 });
 
 test('every function that reads consent throws without the consent cookie name, and a malformed one', async () => {

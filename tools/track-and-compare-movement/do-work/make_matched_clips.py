@@ -1002,7 +1002,10 @@ def plan_pair(job, pair, base, media, steps, *, sync_method=None):
     T, R = by_key(job, "targets"), by_key(job, "references")
     t, r = T[pair["target"]], R[pair["reference"]]
     ensure_media(job, t), ensure_media(job, r)
-    contacts, sync_spec = sync_spec_of(job, pair, sync_method, clips=True)
+    # job.landmark_sheet false: the sync names no clip, so no landmark sheet is drawn from the recordings' pictures (a
+    # picture for a person to check, never an input to the sync); Dec 3 2026: one sheet's four seeks into a 4K original
+    # read 500 MB with the stream's read-ahead before the pair's render read anything
+    contacts, sync_spec = sync_spec_of(job, pair, sync_method, clips=job.get("landmark_sheet", True) is not False)
     steps["contact"] = contacts
     tc, rc = contacts["target"]["time"], contacts["reference"]["time"]
     with open(base + ".sync-spec.json", "w") as f:
@@ -1155,7 +1158,24 @@ def already_made(pair, base, fmt):
             "size": [fmt["width"], fmt["height"]], "layout": fmt["layout"], "steps": steps, "already": True}
 
 
+class NotEnough(ValueError):
+    """The batch holds no progression the job's rules allow (no passing pair, no showable swing, or a length outside
+    progression.seconds): the ordinary outcome of a search that has not found one yet."""
+
+
 def progression(job):
+    """The progression stage (see _progression). With progression.when_too_short "report", a batch that holds no allowed
+    progression answers {"rendered": false, "why"} instead of failing, so a search that runs again as footage arrives
+    ends each run cleanly until a sequence reaches the length rule (Dec 3 2026: the lead's "beats Sep 10" is 30 s)."""
+    try:
+        return _progression(job)
+    except NotEnough as short:
+        if ((job.get("progression") or {}).get("when_too_short")) == "report":
+            return {"rendered": False, "why": str(short)}
+        raise
+
+
+def _progression(job):
     """One video of a target's swings over time against ONE fixed reference swing: the reference on the top cell, the
     target's swings under it oldest first, each played as recorded with the reference phase-synced to it (render's own
     plan_pair), each a whole swing ("span": "swing"), and over each swing its date as a caption whose letters sit where
@@ -1193,7 +1213,7 @@ def progression(job):
     if require_same_angle:
         pairs = [pair for pair in pairs + match_result.get("same_angle_alternatives", []) if same_camera_angle(pair)]
         if not pairs:
-            raise ValueError("pairs.json has no match with a passing same-camera-angle scorecard")
+            raise NotEnough("pairs.json has no match with a passing same-camera-angle scorecard")
     T, R = by_key(job, "targets"), by_key(job, "references")
     by_identity = {c.get("identity"): k for side in (T, R) for k, c in side.items()}
 
@@ -1290,7 +1310,7 @@ def progression(job):
         for pair in dated:
             swings.setdefault((pair["reference"], pair["reference_window"]), []).append(pair)
         if not swings:
-            raise ValueError("pairs.json has no pair of a dated target")
+            raise NotEnough("pairs.json has no pair of a dated target")
         reach = {s: len({T[x["target"]]["date"] for x in found}) for s, found in swings.items()}
         swing, planned, dropped = None, [], []
         for s in sorted(swings, key=lambda s: (-reach[s], sum(map(dist, swings[s])) / len(swings[s]), s)):
@@ -1302,7 +1322,7 @@ def progression(job):
                 swing, planned, dropped = s, got, lost
     chosen = planned if p.get("targets") else fit(planned, int(p.get("count", 12)), p.get("seconds"), slow)
     if not chosen:
-        raise ValueError(f"no swing of a dated target syncs and frames with the reference swing {list(swing)}: {dropped[:3]}")
+        raise NotEnough(f"no swing of a dated target syncs and frames with the reference swing {list(swing)}: {dropped[:3]}")
 
     fps = 30
     label = p.get("label") or {}
@@ -1331,7 +1351,7 @@ def progression(job):
     if p.get("seconds"):
         least, most = map(float, p["seconds"])
         if not least <= seconds <= most:
-            raise ValueError(f"progression runs {seconds:.3f} s with {len(shown)} selected swings, outside {least:g}–{most:g} s")
+            raise NotEnough(f"progression runs {seconds:.3f} s with {len(shown)} selected swings, outside {least:g}–{most:g} s")
 
     hold_reference_crop(segments, read(kp_of(job, "references", swing[0]))["video"], width, height, layout)
     out = os.path.join(job["work"], "progression", name + ".mp4")
@@ -1361,10 +1381,44 @@ def progression(job):
         made["sync_method"] = sync_method
     if require_same_angle:
         made["same_camera_angle"] = True
+    kept = keep_progression(job, out, made, p) if p.get("keep") else None
+    if kept:
+        made["kept"] = kept["kept"]
     with open(out[:-4] + ".json", "w") as f:
         json.dump(made, f, indent=1)
     return {"file": out, "record": out[:-4] + ".json", "swings": len(shown), "seconds": made["seconds"],
-            "reference": made["reference"], "dates": [s["date"] for s in shown], "dropped": len(dropped)}
+            "reference": made["reference"], "dates": [s["date"] for s in shown], "dropped": len(dropped),
+            "rendered": True, **(kept or {})}
+
+
+def keep_progression(job, out, made, p):
+    """A made progression video kept in Files as /{the day it was made}/{its file name} (the Files naming rule of Dec 1
+    2026), and, when the job names its owner, one owner-thing item for workflow:keep-many-things (kind
+    progression_video) that names the run that made it. A video Files would not keep fails the stage."""
+    sys.path.insert(0, HERE)
+    import files_road
+    day = datetime.date.today().isoformat()
+    name = f"/{day}/{os.path.basename(out)}"
+    ident = files_road.keep(job["call"], out, name, "video/mp4")
+    if not ident:
+        raise RuntimeError(f"Files did not keep the progression video {name}")
+    things = []
+    owner = job.get("thing_owner")
+    if owner:
+        things.append({"owner": owner, "kind": "progression_video", "id": f"thing:{owner}:progression_video:{ident[3:19]}",
+                       "name": name, "title": f"Progression video {os.path.basename(out)}", "state": "working",
+                       "made_by": "workflow:make-matched-movement-clips",
+                       "facts": {"made_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+                                 "file_name": os.path.basename(out), "seconds": made["seconds"], "size": made["size"],
+                                 "movement": job.get("movement"), "reference_identity": made["reference"]["identity"],
+                                 "swings": [{"date": s["date"], "target_window": s["target_window"],
+                                             "target_identity": by_key(job, "targets")[s["target"]].get("identity")}
+                                            for s in made["swings"]],
+                                 "same_camera_angle": bool(p.get("same_camera_angle")),
+                                 "sync_method": p.get("sync_method"),
+                                 # the workflow run that made it: a render is accepted only when it names it
+                                 "run": job.get("run")}})
+    return {"kept": {"name": name, "identity": ident}, "things": things}
 
 
 def fit(planned, count, seconds, slow):
@@ -1721,7 +1775,7 @@ JOB_KEYS = JOB_REQUIRED | {
     "stroke_side_rules", "stroke_side_margin", "class_admit", "class_margin", "reference_classes",
     "contact_audio_lag_s", "contact_tolerance_s", "contact_parallel", "measure_parallel", "match_parallel", "contact_only_allowed", "text_in_picture", "ties", "code_commit", "run", "stream_media",
     "partner_choices", "partner_pool", "perceive_parallel", "perceive_bytes_in_flight_gb", "place_in", "progression",
-    "reference_max_seconds", "thing_owner", "files_direct", "stream_runner", "stream_caller", "stream_read_cap_bytes",
+    "reference_max_seconds", "landmark_sheet", "thing_owner", "files_direct", "stream_runner", "stream_caller", "stream_read_cap_bytes",
     "read_cap_gb", "picture_index", "stream_retry_s", "fetch_parallel", "backend", "target_names"}
 
 

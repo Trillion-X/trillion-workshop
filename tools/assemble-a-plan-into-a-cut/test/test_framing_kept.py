@@ -59,5 +59,27 @@ class KeptChoice(unittest.TestCase):
         self.assertGreater(len(self.drawn), drawn_first, 'a changed rule row is chosen again')
 
 
+class MovementRead(unittest.TestCase):
+    """the movement is measured from the stream's copy for the framing road, and a local file is read as given"""
+
+    def test_a_stream_address_asks_for_the_framing_copy(self):
+        self.assertEqual(framing.read_for('http://127.0.0.1:5/s/1f:ab', 'framing'), 'http://127.0.0.1:5/s/1f:ab?for=framing')
+        self.assertEqual(framing.read_for('http://127.0.0.1:5/s/1f:ab?caller=x', 'framing'),
+                         'http://127.0.0.1:5/s/1f:ab?caller=x&for=framing')
+        self.assertIsNone(framing.read_for('/a/local.mov', 'framing'))
+
+    def test_measure_windows_hands_the_copy_to_the_framing_tool(self):
+        asked = []
+        saved = framing.ftm.measure
+        framing.ftm.measure = lambda req: (asked.append(req), {'shots': [{'frames': []} for _ in req['shots']]})[1]
+        self.addCleanup(lambda: setattr(framing.ftm, 'measure', saved))
+        reader = {k: 1 for k in framing.READER_KEYS}
+        framing.measure_windows(reader, 'http://127.0.0.1:5/s/1f:ab', {'p': (0.0, 1.0)}, Path('w'))
+        framing.measure_windows(reader, '/a/local.mov', {'p': (0.0, 1.0)}, Path('w'))
+        self.assertEqual(asked[0]['read'], 'http://127.0.0.1:5/s/1f:ab?for=' + framing.MOVEMENT_READER)
+        self.assertEqual(asked[0]['video'], 'http://127.0.0.1:5/s/1f:ab')
+        self.assertNotIn('read', asked[1])
+
+
 if __name__ == '__main__':
     unittest.main()

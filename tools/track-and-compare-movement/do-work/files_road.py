@@ -10,7 +10,10 @@ Both go through tool:your-files (the run's own Files right), never around it:
 `call` is the caller's command that runs one engine operation up to its method, given in the job (for example the
 engine's command line with the computer that holds the Files right); this file names no command of its own.
 """
-import json, os, re, secrets, subprocess, tempfile, time
+import json, os, re, secrets, subprocess, sys, tempfile, time
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "run-sql-in-my-database", "do-work"))
+import sql_reader  # noqa: E402
 
 MAX_PIECE = 33554432
 
@@ -181,15 +184,22 @@ WORD = re.compile(r"^[a-z][a-z0-9_]*$")
 
 def row_file(shell, row, owner):
     """{"identity", "name"} of a kept thing's row: the owner's map (where_each_kind_lives in <owner>_for_who_runs_it) names the
-    database and table that hold the row's kind; the row's identity and its facts' file name are read there, through the
-    person's installed command (`shell`) with tool:run-sql-in-my-database."""
+    database and table that hold the row's kind; the row's identity and its facts' file name are read there. When this
+    computer's SQL_READER_COMMAND names its local SQL reader (run-sql-in-my-database/do-work/sql_reader.py: the request on
+    stdin, {"result"} or {"error"} on stdout) the SQL runs on this computer and no engine is asked (code on
+    this computer runs directly, Dec 3 2026); without it, through the person's installed command (`shell`) and the engine."""
     import measured_facts
     kind = str(row).split(":", 1)[0]
     if not WORD.match(str(owner or "")) or ":" not in str(row):
         raise ValueError(f"a kept row is named <kind>:<slug> with its owner; got row={row!r} owner={owner!r}")
-    if not shell:
-        raise ValueError(f"{row}: reading a kept row needs the person's installed command (files_stream.shell or --shell)")
-    ask = {"sql": [shell, "run-a-tool", "tool:run-sql-in-my-database", "-"], "database": f"{owner}_for_who_runs_it"}
+    reader = sql_reader.sql_reader()
+    if reader:
+        ask = {"sql": reader, "database": f"{owner}_for_who_runs_it", "direct": True}
+    elif shell:
+        ask = {"sql": [shell, "run-a-tool", "tool:run-sql-in-my-database", "-"], "database": f"{owner}_for_who_runs_it"}
+    else:
+        raise ValueError(f"{row}: reading a kept row needs a local SQL reader (SQL_READER_COMMAND) or the person's installed command "
+                         "(files_stream.shell or --shell)")
     where = measured_facts.run_sql(ask, "select s->>'database' as database, coalesce(s->>'schema', 'public') as schema, "
                                         "s->>'table' as tbl from public.where_each_kind_lives, jsonb_array_elements(sources) s "
                                         "where kind = $1 and s->>'table' is not null limit 1", [kind])

@@ -17,6 +17,7 @@ test('shared browser tool uses the bundled Node reader in the network-enabled co
   assert.ok(Array.isArray(row.invoke.may_reach));
   assert.deepEqual(row.invoke.run, ['/usr/local/bin/node', '/opt/browse-public-page/do-work/browse_public_page.mjs']);
   assert.deepEqual(row.invoke.files.package_files, [
+    { package: 'audio-transcription', paths: ['read-data/run-link-fetcher.mjs'], at: '/opt/audio-transcription' },
     { package: 'browse-public-page', paths: ['do-work/browse_public_page.mjs', 'do-work/page-facts.mjs', 'do-work/page-conventions.json', 'do-work/word-readers.json', 'do-work/walk-archive.mjs', 'do-work/archive-facts.mjs'], at: '/opt/browse-public-page' },
     { package: 'research-a-creator-or-topic', paths: ['do-work/harvest-channels.mjs', 'do-work/harvest-parts.mjs', 'do-work/harvest-settings.json', 'do-work/sources.mjs'], at: '/opt/research-a-creator-or-topic' },
   ]);

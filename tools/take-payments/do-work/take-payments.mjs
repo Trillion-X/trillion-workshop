@@ -109,7 +109,7 @@ function cartOf(input, quoteOne) {
   return {
     quotes: quotes.map(serializeQuote),
     totals: {
-      currency: totals.currency, paymentMode: totals.paymentMode, interval: totals.interval,
+      currency: totals.currency, paymentMode: totals.paymentMode, interval: totals.interval, trialDays: totals.trialDays,
       amountDueTodayCents: String(totals.amountDueTodayCents), recurringAmountCents: String(totals.recurringAmountCents),
     },
   };

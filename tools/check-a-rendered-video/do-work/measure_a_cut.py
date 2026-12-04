@@ -72,7 +72,9 @@ Measures (the field each reads):
   caption_sync         how many caption groups are out of step with the speech, for the events that follow speech: a group shows
                        from its first word's start to the next group's start (the last to out), so each group must start within
                        tolerance_s (default one frame) of its first word's start as heard in the cut, show until its last word
-                       ends, and no word heard between the event's first word and its out may fall where no group shows; every
+                       ends, and no word heard between the event's first word and its out may fall where no group shows; with cut_words,
+                       a word's sound must rise over the line the edit read its edges over (its line_db, line_slack_db dB of slack,
+                       default 2) within 0.1 s of its start, the span's own room line, one definition with the cutter's; every
                        problem is listed with its time
   inside_zone          every overlay box inside zone {left, top, right, bottom} (or a rect {x0, x1, y0, y1}); boxes {type: {left?, top?, right?, bottom?}} are
                        expressions over the event's fields (pos_x, pos_y and the event's own numbers); value is the count outside
@@ -156,7 +158,7 @@ FIELDS = {
     'room_join': ((), ('reach_s', 'room_tone', 'min_quiet_s')),
     'words_vs_script': ((), ('per_word', 'tics')),
     'overlay_seconds': ((), ('types', 'follows_speech')),
-    'caption_sync': ((), ('tolerance_s',)),
+    'caption_sync': ((), ('tolerance_s', 'line_slack_db')),
     'inside_zone': (('zone', 'boxes'), ()),
     'probe': (('field',), ()),
     'bars_where_fill_fits': ((), ('max_scale',)),
@@ -889,10 +891,16 @@ def measure(c, cut, ctx):
         line, _ = room_and_quiet.room_line([db for _, db in lv], LEVEL_FRAME_S, [(w['start'], w['end']) for w in heard], lv[0][0])
         t0 = lv[0][0]
 
-        def sounds_at(a):
-            """whether the cut's sound rises over its room line within 0.1 s from a (the word's sound is there)"""
+        heard_slack = c.get('line_slack_db', 2.0)
+
+        def sounds_at(word):
+            """whether the cut's sound rises over the line the edit read this word's edges over (cut_words' line_db: the span's own room
+            line at the cut's level, from one definition with the cutter's edges; heard_slack dB allows for the master's loudness
+            pass and the encode) within 0.1 s from its start; a word that carries no line is held to the cut's own room line"""
+            a = word['start']
+            at = word['line_db'] - heard_slack if word.get('line_db') is not None else line
             k0, k1 = max(0, int((a - t0) / LEVEL_FRAME_S)), int((a + 0.1 - t0) / LEVEL_FRAME_S) + 1
-            return any(db >= line for _, db in lv[k0:k1])
+            return any(db >= at for _, db in lv[k0:k1])
         problems, groups_seen = [], 0
         for e in events:
             t, ends = e['times'], e.get('ends') or []
@@ -905,7 +913,7 @@ def measure(c, cut, ctx):
                 said = [h for h in heard if bare(h.get('text', h.get('word', ''))) == bare(words[a]) and abs(h['start'] - t[a]) <= 0.5]
                 if said:
                     near = min(said, key=lambda h: abs(h['start'] - t[a]))
-                    if ctx.get('cut_words') and not sounds_at(near['start']):
+                    if ctx.get('cut_words') and not sounds_at(near):
                         problems.append({'group': name, 'at': round(near['start'], 3), 'problem': f"no sound in the cut where its first word "
                                          f"{words[a]!r} starts ({round(near['start'], 3)}): the word is not heard there"})
                     elif abs(near['start'] - w0) > tol:

@@ -122,7 +122,7 @@ test('a person the host lets watch gets a play link that plays the host\'s media
   await settle();
   const panel = marker.parentElement.find('source-citation__panel');
   assert.equal(panel.find('source-citation__locked'), null);
-  assert.equal(panel.find('source-citation__preview-note').textContent, 'The whole lesson');
+  assert.equal(panel.find('source-citation__note').textContent, 'The whole lesson');
   const play = panel.find('source-citation__play');
   assert.equal(play.textContent, 'Play');
   play.fire('click');
@@ -152,5 +152,5 @@ test('a member without access gets the plans; an address that is not this site o
   const panel = marker.parentElement.find('source-citation__panel');
   assert.equal(panel.find('source-citation__thumbnail'), null, 'an unsafe still is not drawn');
   assert.deepEqual(panel.all().filter((node) => node.className.split(' ').includes('source-citation__action')).map((node) => [node.textContent, node.href]), [['Membership · $99 /month', '/#pricing']]);
-  assert.equal(panel.find('source-citation__plans').find('source-citation__label').textContent, 'In these plans');
+  assert.equal(panel.find('source-citation__plans').find('source-citation__note').textContent, 'In these plans');
 });

@@ -39,8 +39,8 @@
   "beacon": {
     "path": "/journey/beacon",
     "max_bytes": 2048,
-    "script": "<script>(function(){var b=JSON.stringify({href:location.href});if(navigator.sendBeacon){navigator.sendBeacon('/journey/beacon',new Blob([b],{type:'application/json'}));}else{fetch('/journey/beacon',{method:'POST',body:b,keepalive:true,headers:{'content-type':'application/json'}});}})();</script>",
-    "_what": "A static page (served without the program) loads this script; it posts the page's own address to the beacon route, which keeps the visit. The route ignores foreign origins and bodies over max_bytes."
+    "script": "<script>(function(){if(navigator.webdriver)return;var b=JSON.stringify({href:location.href,page_view:true});if(navigator.sendBeacon){navigator.sendBeacon('/journey/beacon',new Blob([b],{type:'application/json'}));}else{fetch('/journey/beacon',{method:'POST',body:b,keepalive:true,headers:{'content-type':'application/json'}});}})();</script>",
+    "_what": "A static page (served without the program) loads this script; it posts the page's own address with page_view, so the beacon route keeps every view a person's browser makes, tracked or not (pageViewStep). An automated browser (navigator.webdriver) posts nothing, so the site's own checks are not counted. The route ignores foreign origins and bodies over max_bytes."
   },
   "_touch_param_what": "The URL parameter that carries the touch id from a /go/ redirect to the destination page.",
   "steps": {

@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 DO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "do-work")
 sys.path.insert(0, DO)
@@ -191,6 +192,28 @@ class ALocalCopyByIdentity(unittest.TestCase):
         files_road.local_copy(ref, shell="the-installed-command", root=self.root)
         self.assertEqual(len(self.fetched), 2)
         self.assertEqual(open(path, "rb").read(), self.bytes)
+
+    def test_a_row_is_read_through_the_computers_local_sql_reader(self):
+        seen = []
+        saved = self.mf.run_sql
+
+        def run_sql(facts, sql, params):
+            seen.append((facts["sql"], facts.get("direct")))
+            return saved_answers(sql, params)
+
+        def saved_answers(sql, params):
+            if "where_each_kind_lives" in sql:
+                return [{"database": "{owner}_for_who_runs_it", "schema": "public", "tbl": "things"}]
+            return [{"identity": self.identity, "name": "yolo11n.pt"}]
+        self.mf.run_sql = run_sql
+        try:
+            with mock.patch.dict(os.environ, {"SQL_READER_COMMAND": '["local-reader", "--answer"]'}):
+                path, identity = files_road.local_copy({"row": "model_weight:yolo11n", "owner": "a_pursuit"}, root=self.root,
+                                                       shell="the-installed-command")
+        finally:
+            self.mf.run_sql = saved
+        self.assertEqual(identity, self.identity)
+        self.assertEqual(seen, [(["local-reader", "--answer"], True)] * 2)
 
     def test_a_row_that_is_not_kept_or_named_wrong_is_refused_by_name(self):
         with self.assertRaisesRegex(ValueError, "no kept row"):

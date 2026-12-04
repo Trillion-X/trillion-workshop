@@ -177,7 +177,7 @@ test('refuses, before reaching Stripe, everything that cannot be one checkout', 
     [{ ...order, items: [items[0], pick('offer:tip', 'price:tip:once', { customerSelectedAmountCents: -1 })] }, /whole number of cents/],
     [{ ...order, offers: [offers[0], { ...offers[1], price_options: [{ ...lifetime('serve'), currency: 'eur' }] }] }, /one currency: usd and eur/],
     [{ ...order, items: [backhandMonthly, pick('offer:ai-coach', 'price:ai-coach:yearly')] }, /one interval: month and year/],
-    [{ ...order, items: [backhandMonthly, pick('offer:ai-coach', 'price:ai-coach:trial')] }, /starts with a trial/],
+    [{ ...order, items: [backhandMonthly, pick('offer:ai-coach', 'price:ai-coach:trial')] }, /same trial: 0 days and 7 days/],
     [{ ...order, items: [backhandMonthly, pick('offer:ai-coach', 'price:ai-coach:in-three')] }, /installments/],
     [{ ...order, metadata: { order_lines: 'edited' } }, /set by the checkout/],
   ];
@@ -334,4 +334,49 @@ test('a cart of the bundle monthly and an add-on grants every offer by its own o
   assert.deepEqual(access([paid, refundOf(29800)], 1, rows).held_access_refs, []);
   assert.deepEqual(access([paid, renewal, refundOf(29800)], 31, rows).held_access_refs, []);
   assert.deepEqual(access([paid, refundOf(4900)], 1, rows).held_access_refs, everything);
+});
+
+test('a lifetime item with an add-on free for its first year: one subscription after that trial, the lifetime taken today', async () => {
+  const yearFree = { id: 'price:ai-coach:after-a-free-year', label: 'Free for your first year, then monthly', amount_cents: 4900, currency: 'usd', payment_timing: 'subscription', interval: 'month', trial_days: 365 };
+  const rows = [...offers, { ...coach, price_options: [...coach.price_options, yearFree] }];
+  const cart = { ...shared, offers: rows, items: [
+    { offerId: 'offer:backhand', priceOptionId: 'price:backhand:lifetime' },
+    { offerId: 'offer:ai-coach', priceOptionId: 'price:ai-coach:after-a-free-year' },
+  ] };
+  const quote = priceACart(cart);
+  assert.deepEqual([quote.paymentMode, quote.interval, quote.trialDays, quote.amountDueTodayCents, quote.recurringAmountCents], ['subscription', 'month', 365, '199900', '4900']);
+  const { requests, send } = stand();
+  await startAStripeCartCheckout(cart, { send });
+  const form = formOf(requests[0]);
+  assert.equal(form.get('mode'), 'subscription');
+  assert.equal(form.get('subscription_data[trial_period_days]'), '365');
+  assert.equal(form.get('line_items[0][price_data][unit_amount]'), '199900');
+  assert.equal(form.get('line_items[0][price_data][recurring][interval]'), null);
+  assert.equal(form.get('line_items[1][price_data][unit_amount]'), '4900');
+  assert.equal(form.get('line_items[1][price_data][recurring][interval]'), 'month');
+  const metadata = metadataOf(form);
+  assert.equal(metadata.validated_amount_cents, '199900');
+  const session = { id: providerSession, created: paidAt, mode: 'subscription', payment_intent: null, invoice: 'in_nochargeyear001', subscription: subscriptionId,
+    status: 'complete', customer_details: { email }, payment_status: 'paid', amount_total: 199900, currency: 'usd', metadata };
+  const paid = mapped(eventOf(session), 'pi_nochargeyear001');
+  assert.deepEqual(paid.attributes.order_lines, cart.items.map(item => ({ offer_id: item.offerId, price_option_id: item.priceOptionId })));
+  assert.deepEqual(access([paid], 1, rows).held_access_refs, ['access:ai-coach', 'access:backhand', 'access:coach']);
+  const ended = mapped(eventOf({ id: subscriptionId, currency: 'usd', metadata: metadataOf(form, 'subscription_data[metadata]') }, 'customer.subscription.deleted', paidAt + 400 * 86400));
+  assert.deepEqual(access([paid, ended], 401, rows).held_access_refs, ['access:backhand']);
+});
+
+test('a repeating cart whose items all start after one trial owes nothing today and still names every item', async () => {
+  const afterAWeek = id => ({ id, label: 'After a free week', amount_cents: 4900, currency: 'usd', payment_timing: 'subscription', interval: 'month', trial_days: 7 });
+  const rows = [{ ...coach, price_options: [afterAWeek('price:ai-coach:week')] }, { ...lesson, price_options: [afterAWeek('price:lesson:week')] }];
+  const cart = { ...shared, offers: rows, items: [{ offerId: 'offer:ai-coach', priceOptionId: 'price:ai-coach:week' }, { offerId: 'offer:private-lesson', priceOptionId: 'price:lesson:week' }] };
+  const { requests, send } = stand();
+  await startAStripeCartCheckout(cart, { send });
+  const form = formOf(requests[0]);
+  const metadata = metadataOf(form);
+  assert.equal(form.get('subscription_data[trial_period_days]'), '7');
+  assert.equal(metadata.validated_amount_cents, undefined);
+  const session = { id: providerSession, created: paidAt, mode: 'subscription', payment_intent: null, invoice: null, subscription: subscriptionId,
+    status: 'complete', customer_details: { email }, payment_status: 'no_payment_required', amount_total: 0, currency: 'usd', metadata };
+  assert.equal(mapped(eventOf(session)).attributes.order_lines.length, 2);
+  assert.equal(mapped(eventOf({ ...session, payment_status: 'paid' })), null);
 });

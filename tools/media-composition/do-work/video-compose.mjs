@@ -207,7 +207,10 @@ const A = ['-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', enc.audio_bitrate 
 const SCALERS = ['bicubic', 'bilinear', 'lanczos', 'spline', 'area', 'neighbor'];
 if (enc.scaler !== undefined && !SCALERS.includes(enc.scaler)) throw new Error(`[video.compose] encode.scaler ${JSON.stringify(enc.scaler)} is not one of ${SCALERS.join(', ')}`);
 const SCALE_FLAGS = enc.scaler ? `:flags=${enc.scaler}` : '';
-const normOf = format => `scale=${W}:${H}${SCALE_FLAGS},setsar=1,fps=${FPS},format=${format}`;
+// the frame rate first: fps only keeps or drops whole frames by their times, and scale and setsar change no time, so the picture is
+// the same, and a recording shot faster than the cut is scaled only on the frames the cut keeps (a 120 fps recording in a 30 fps
+// cut was scaled four times over: 18 clip pieces of a 47.8 s short took 593 s of render, Dec 3 2026)
+const normOf = format => `fps=${FPS},scale=${W}:${H}${SCALE_FLAGS},setsar=1,format=${format}`;
 const VF_NORM = normOf(PICTURE_FMT);
 const SEGMENT_COLOUR = `scale=out_range=tv:out_color_matrix=bt709,format=${PICTURE_FMT},setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709`;
 

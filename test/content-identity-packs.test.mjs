@@ -16,9 +16,14 @@ for (const folder of folders) {
   for (const record of json(file).records ?? []) {
     const row = record.payload;
     const specs = [row?.invoke?.files?.package_files ?? []].flat();
+    // Pinned package entries are the runtime owner's current representation. Lay the declared package bytes, just as
+    // run-a-row does, while retaining support for a legacy module entry. A pin with no path subset lays the whole archive.
+    const dependencies = specs.flatMap(spec => spec.module === '@noble/hashes' ? [spec]
+      : (spec.packages ?? []).filter(name => name.replace(/^node_modules\//, '') === '@noble/hashes')
+        .map(name => ({ module: name.replace(/^node_modules\//, ''), paths: spec.paths ?? ['.'], at: spec.at })));
     for (const identity of specs.filter(spec => spec.package === 'content-identity'
       && spec.paths?.includes('read-data/identity.mjs'))) {
-      callers.push({ id: row.id, identity, dependencies: specs.filter(spec => spec.module === '@noble/hashes') });
+      callers.push({ id: row.id, identity, dependencies });
     }
   }
 }

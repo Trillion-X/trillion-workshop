@@ -6,7 +6,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/add-a-tool-to-a-project",
-        "commit": "9d62a27f4b086519cff98cb5fc7659d8a82e1890"
+        "commit": "a40616b85eacdb9a0778aa646ae4fccc614e7513"
       },
       "synced": true,
       "projection": {
@@ -16,8 +16,8 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/add-a-tool-to-a-project"
       },
-      "copied_at_commit": "9d62a27f4b086519cff98cb5fc7659d8a82e1890",
-      "copied_at_files_blake3": "56c57d45939066d9dc5db9eeb4b9275dad2965de7de739cdad034972f36b62fe",
+      "copied_at_commit": "a40616b85eacdb9a0778aa646ae4fccc614e7513",
+      "copied_at_files_blake3": "441292b9464adffd78c7f2ac951e81200a6a4460f819ffcfc6859712b85727cc",
       "files": {
         "README.md": "6836c7214463dcbd39febe2ed67fccf21435d770dce0e0f4b39b73445f0e157a",
         "do-work/add.ts": "5c68379ba371585d0d57d02289cd858b559c1394e2d29556703498bc72919336",
@@ -32,7 +32,7 @@
         "read-data/git-with-ssh.mjs": "4a4c0ddc57dcec1bc1bcb9794c65377c54741ca1c76a43a6d6185c59be8ba62a",
         "read-data/import-names.mjs": "d9300ac735f61f65a9395c5504ddd54e1461c9780b77546f8b93f7516fd812de",
         "read-data/project-files.ts": "01d829f4ff69f857cf5dc3de84c8e4707a73e35b937bcae6cdf99e17e9916370",
-        "read-data/record.ts": "fc32b7b184344bf487def4cc1f0b49a3d6c90ae87bfafd16caee266bf4f5e328",
+        "read-data/record.ts": "c773f6c105a76910957bc43c9142d76eb5903d1887cc56db918d6c93be8b614f",
         "read-data/register-resolve-hook.mjs": "2c1062761957c7c0b25b7045e360c4567857eba0c2130ac3943057d7d3cc98bc",
         "read-data/registry.ts": "ba70a018f92f0fb138c74eda9c121d84a674cb6e8792654fd25d547238054245",
         "read-data/resolve-hook.mjs": "7308f97666119db43c99bd2ce18a4fe027e346d09cfc9a6f66f360e9dbf440b0",
@@ -267,7 +267,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/live-namespace",
-        "commit": "40071a155ec00abb7af21ca8c4ce70cc81a13e36"
+        "commit": "a40616b85eacdb9a0778aa646ae4fccc614e7513"
       },
       "synced": true,
       "projection": {
@@ -277,8 +277,8 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/live-namespace"
       },
-      "copied_at_commit": "40071a155ec00abb7af21ca8c4ce70cc81a13e36",
-      "copied_at_files_blake3": "baf29beb765bf96ae48ba36eaa0127b60d56b267866f4bf74862462113ffb728",
+      "copied_at_commit": "a40616b85eacdb9a0778aa646ae4fccc614e7513",
+      "copied_at_files_blake3": "a42b703f87c248f36111204d5e3b033e6327448f304a5d793ab1f17a900d92d3",
       "files": {
         "Cargo.lock": "4e3437cf69c56c8b08a24559fa2ce5ec7e0d7785ac0cfdede88272349931ee3b",
         "Cargo.toml": "d4a25ec125009136bceb097111bd0a9c1b24ae6582cabfb45679c98ff3329c18",
@@ -296,7 +296,7 @@
         "do-work/build-the-placed-program.mjs": "62b24d40b0d44b30072388708e8f99063856d819221762ab6887af6a8a823e64",
         "do-work/caller-read-budget.mjs": "14e5cbc064e7094bfd6b2d1facc812e391c873a49bdf569b4cc59a55bbc494b2",
         "do-work/content-chunks-browser.mjs": "6a7672a67aaf73037d459eed3a6436ef46195c36fbaf922b57bd97b6a89aba65",
-        "do-work/files-stream.mjs": "f2002ec7cfea289d5a5868de5aba06297a3a39133bb48aad2d2d91b2a5b56cdd",
+        "do-work/files-stream.mjs": "09c462d6d2bfca5f3baf42793b8b472714a3ccaf92f2aa0e22c6768faa1e7592",
         "do-work/find-references-to-a-files-name.json": "c40c859b63ad4adf73cd0274f13ae2e8c5e8e01da2da52fee4754c0daf305bd5",
         "do-work/find-references-to-a-files-name.py": "5379791700a5ad7509c07fc3d7c699dd894c7e7e705508f9869a8e5eb8c506bd",
         "do-work/make-proxies.mjs": "4d67b12fc38b78b6570c1d8b94b20b4d7cc92fb99154bdc772ffed33d0ef14fe",
@@ -309,7 +309,7 @@
         "mcp-tools.json": "0ffa47d38b6dee03740d315b526f4112560c59898898eee2240de59f07c525d8",
         "moved-from.json": "148c183ad7ba9aea722566ac2e62779398482a4ad1748067d74c5bb4ebeb3e39",
         "on-a-computer/prepare-serve-shares.mjs": "0a1ff62b689e0fcecb90cea25e4820a4a4cd1d5f6a1b5a17a9e89400442b8b10",
-        "on-a-computer/send-files-settings.json": "9131eebe45cc58a76de4117703ed4064e9ee8bf27f40f75602c3193a0bc16fa7",
+        "on-a-computer/send-files-settings.json": "7a72948957241433aa19a88d5194e720413b974286737f9df469ec671b8cba5e",
         "on-a-computer/serve-shares.service": "fc111b5137fc1c248a7bdbb5beefc165ce2320fe4ae9f24492f45af812839803",
         "on-a-computer/share-page/assets/share-page.css": "73e87c8c499a36070806fb2a8495dffc8e7d9c63c9c091cdf37c3df7c960ffdf",
         "on-a-computer/share-page/assets/share-page.js": "3c6fa4d2528156be76226383c2e42e429d01785ac11a23959e87a5a999b9c679",
@@ -388,6 +388,8 @@
         "test/make-proxies-drain.test.mjs": "a23c5895bc8439054bf3cf471f1244e8c4d10365f9620544c489e5848e3d924f",
         "test/prepare-serve-shares.test.mjs": "ac9ec9231ccffc673d107d65935af0cdebabc1d9507f0ec8cecd0e95c705773d",
         "test/proxy-queue-rule.test.mjs": "0cbd7f86252e70093b6b5263fdf30e08a2d6fd5f65cb3297bb984863d6ebc0ed",
+        "test/send-files-put-places.test.mjs": "c4761e8049f226694b0f66c6d6430d63835faa2655d08054bd01f15f05ad0962",
+        "test/send-files-window.test.mjs": "cb0ba5e7b71af54b3975d73fa534e766491b8abbd2e2df78c259c26150b33b34",
         "test/share-page.test.mjs": "77ed25051504c069f75cc2f2867b54adf0c6221ae64633290a204216a6dc1529",
         "tests/account_files_block_copies.rs": "e69d7db0b1af51f92061845744264465bbc94fac133a5264b49247d5fc545e4a",
         "tests/account_files_common/mod.rs": "c7df4a6f642017181c2cb1ec3bcc534119ed59a1e3004ba62f6563228481ce43",

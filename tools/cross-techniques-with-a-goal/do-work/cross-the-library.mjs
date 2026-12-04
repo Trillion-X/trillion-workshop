@@ -5,7 +5,7 @@
 //   run what was written by hand each time (read every library source, shape the rows, load the vocabulary, cross each
 //   goal). One JSON request on standard input, { result } (or { error }) on the last line:
 //     { cli,                                                         the command the person installed (it names their door)
-//       sql_reader?: { argv },                                        the program that reads and writes their database directly on this computer (direct-sql.mjs); without it the SQL goes through `cli`
+//       (no program is ever an input: this computer's SQL_READER_COMMAND names its local SQL reader, run-sql-in-my-database's sql-reader.mjs; without it the SQL goes through `cli`
 //       sources: [{ database, schema?, table, where?, computer? }],   the library row of the person's where_each_kind_lives map
 //       map?: { database, pin? },                                     or: read the sources from that map row in this database
 //       goals: [{ id, goal, constraints? }],                          (none when list_only)
@@ -30,7 +30,7 @@
 //      query), the crossed rows by their content digest (BLAKE3 of the shaped rows and the vocabulary), and each crossing
 //      by the digest of those rows, its goal and its constraints: an unchanged source is not read again, the same library
 //      and goal cross once, and a changed row gives a new digest and a new crossing.
-//   4. The rows are read and written by the person's own SQL reader on this computer (input `sql_reader`, direct-sql.mjs: the code and
+//   4. The rows are read and written by the person's own SQL reader on this computer (the computer's SQL_READER_COMMAND, sql-reader.mjs: the code and
 //      the vault's reader are here, so no door is asked and no reply has a size limit), else through the person's own
 //      tool:run-sql-in-my-database (their installed command, input `cli`), never a login of this file's; the writer is the
 //      person's tool:ask-a-model. No key is read here.
@@ -43,9 +43,10 @@ import { fileURLToPath } from 'node:url';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
 import { crossTechniquesWithAGoal } from './cross.mjs';
 import { describeRows, isStale, stampOf, stampRows } from './describe-the-library.mjs';
-import { directSql } from './direct-sql.mjs';
+import { readerReadsOnly, refuseAProgramInTheInput, throughTheReader } from '../../run-sql-in-my-database/do-work/sql-reader.mjs';
 import { keepFile } from './keep-a-file.mjs';
 import { readVocabulary } from './vocabulary-rows.mjs';
+import { writer } from './meaning.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const json = file => JSON.parse(readFileSync(file, 'utf8'));
@@ -163,32 +164,13 @@ async function pages(source, where, { read, reading }) {
   }
 }
 
-/** tool:ask-a-model as cross.mjs's writer: one JSON object a call, asked again (up to 3 times) when the answer is not JSON. */
-export const askAModel = (model = {}, run) => async ({ system, examples = [], user, schema, name }) => {
-  const said = value => (typeof value === 'string' ? value : JSON.stringify(value));
-  const messages = [
-    { role: 'system', content: `${system}\nReply with only one JSON object that matches this JSON schema, no other text:\n${JSON.stringify(schema)}` },
-    ...examples.flatMap(example => [{ role: 'user', content: said(example.user) }, { role: 'assistant', content: said(example.answer) }]),
-    { role: 'user', content: said(user) },
-  ];
-  let why = 'no JSON';
-  for (let attempt = 0; attempt < 3; attempt++) {
-    // An answer the door lost (its outcome not known) or one that is not JSON is asked again: asking a model changes nothing.
-    try {
-      const answer = await run(['run-a-tool', 'tool:ask-a-model', '-'], { ...(model.job ? { job: model.job } : {}), messages });
-      const text = (answer.result ?? answer)?.choices?.[0]?.message?.content ?? '';
-      return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
-    } catch (error) { why = String(error?.message ?? error).slice(0, 200); }
-  }
-  throw new Error(`the model gave no JSON for ${name} (${why})`);
-};
-
 /** The whole tool (see Purpose). `deps` are seams for tests: read, write, now. */
 export async function crossTheLibrary(input, deps = {}) {
   const { goals, vocabulary_file: vocabularyFile, cache_folder: cacheFolder } = input ?? {};
   const listOnly = input?.list_only === true;
   const account = commandOf(input?.cli);
-  const run = directSql(account, input?.sql_reader);
+  refuseAProgramInTheInput(input);
+  const run = throughTheReader(account);
   const read = deps.read ?? (request => readRows(request, run));
   let sources = input?.sources;
   if (!sources && input?.map?.database) {
@@ -227,7 +209,7 @@ export async function crossTheLibrary(input, deps = {}) {
       const idField = idOf(row);
       return made.row && !row[READING.stamp_field] && idField ? [{ source: { ...sources[at], pin: pinOf(sources[at]) }, id: made.id, row, idField, rawId: row[idField] }] : [];
     }));
-    const write = deps.writeRows ?? (request => writeRows(request, input?.sql_reader?.read_only ? account : run));
+    const write = deps.writeRows ?? (request => writeRows(request, readerReadsOnly() ? account : run));
     const stamped = await stampRows(unstamped, { read, write });
     unstamped.forEach(item => { item.row[READING.stamp_field] = stampOf(item.row); });
     described = await describeRows({ sources: lacking, describe: input.describe }, { read, write, cacheFolder, ...(deps.describe ?? {}) });
@@ -253,7 +235,9 @@ export async function crossTheLibrary(input, deps = {}) {
   const rowsFile = path.join(cacheFolder, `rows-${rowsDigest.slice(3, 35)}.json`);
   if (!existsSync(rowsFile)) keep(rowsFile, { rows: crossed });
   if (listOnly) return { rows_digest: rowsDigest, rows_file: rowsFile, read: readCounts, crossed_rows: crossed.map(row => row.id), not_crossed: notCrossed, crossings: [], rows: listed, ...(described ? { described } : {}) };
-  const write = deps.write ?? askAModel(input.model ?? {}, run);
+  // The writer is the one road (meaning.mjs): the job names the answer's length and time (default cross-the-library-writing), and an answer cut by
+  // length or by the time limit says so in those words.
+  const write = deps.write ?? writer({ job: input.model?.job ?? 'cross-the-library-writing' });
   const now = deps.now ?? (() => Date.now());
   const crossings = await Promise.all(goals.map(async ({ id, goal, constraints = [] }) => {
     const key = digest({ rows: rowsDigest, goal, constraints, conventions: CONVENTIONS });

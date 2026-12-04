@@ -24,7 +24,9 @@ A refused input is answered as `refused: {said}`.
 
 ## Reach
 
-It runs as the person (`use-this-computer-as-you`). A step reaches what they can: their git login (the fetch), their programs (`npm`, `docker`, a browser) and the Docker daemon's socket. That reach is the person's own, so the engine hands this tool no held key. The steps come from the person's own workflow row.
+It runs as the person (`use-this-computer-as-you`), using their git login, programs (`npm`, `docker`, a browser) and Docker daemon's socket. The engine hands this tool no held key. The steps come from the person's own workflow row.
+
+Network access still follows the tool row's declared hosts and the engine's public-address checks. The shipped row declares `github.com` so its HTTPS GitHub fetch can pass through the engine proxy. A computer capability and `needs.network_egress: true` do not grant a host by themselves. Other upstream or dependency hosts must be declared by the installing tool owner before a workflow that needs them can run; the tool never removes proxy settings or opens arbitrary public hosts to make a failed fetch pass.
 
 ## Source and checks
 
@@ -34,5 +36,6 @@ It runs as the person (`use-this-computer-as-you`). A step reaches what they can
 - a step past its seconds;
 - a second commit that replaces the first checkout;
 - refused inputs.
+- the shipped row's GitHub network declaration, which a local bare-repository test does not exercise.
 
 Run `node --test tools/check-a-commit-in-a-clean-checkout/test/check-a-commit.test.mjs`.

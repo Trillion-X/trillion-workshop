@@ -252,6 +252,44 @@ def speakers_of(segments, answers, join_within_seconds=2.0, words=None):
              "text": t["text"]} for t in turns]
 
 
+def appearance_facts(result, made_by_run, at=None, models=None):
+    """The facts.who_is_in_this of a recording's row, from who-in-recording.py's answer. One builder, so the backfill and the
+    video step that reads each new recording write the same facts. `names` holds each enrolled person who was named (by voice
+    or by a facing face) once, then "Someone" once when any voice or face was found that no enrolled person was named for (an unknown
+    one, an unsure match, a face turned away): an unsure match or a turned-away face is never a name, and it is never the owner, so
+    owner_present is false unless the owner was named. `owner_present` is true when an enrolled person marked me is among them. `scores` is each name's
+    best score, `basis` says whether voice, face or both named them. No print's numbers are in it."""
+    people, best, basis = {}, {}, {}
+    for turn in result.get("turns") or []:
+        if turn.get("person"):
+            people.setdefault(turn["person"], {"name": turn["who"], "me": bool(turn.get("me"))})
+            if turn.get("score") is not None:
+                best[turn["person"]] = max(best.get(turn["person"], -1.0), turn["score"])
+            basis.setdefault(turn["person"], set()).add("voice")
+    for frame in result.get("face_keyframes") or []:
+        for face in frame.get("faces") or []:
+            if face.get("person"):
+                people.setdefault(face["person"], {"name": face["who"], "me": bool(face.get("me"))})
+                if face.get("score") is not None:
+                    best[face["person"]] = max(best.get(face["person"], -1.0), face["score"])
+                basis.setdefault(face["person"], set()).add("face")
+    named = [{"name": row["name"], "person": person, "me": row["me"], "best_score": round(best[person], 3) if person in best else None,
+              "basis": sorted(basis[person])} for person, row in people.items()]
+    someone = any(not t.get("person") and t.get("voice") for t in result.get("turns") or []) or any(
+        not f.get("person") for k in result.get("face_keyframes") or [] for f in k.get("faces") or [])
+    facts = {"names": [p["name"] for p in named] + (["Someone"] if someone else []),
+             "owner_present": any(p["me"] for p in named),
+             "scores": {p["name"]: p["best_score"] for p in named},
+             "basis": sorted({b for p in named for b in p["basis"]}),
+             "people": result.get("people") or [], "face_keyframes": result.get("face_keyframes") or [], "turns": result.get("turns") or [],
+             "coverage": result.get("coverage") or {}, "made_by_run": made_by_run}
+    if models:
+        facts["models"] = models
+    if at:
+        facts["at"] = at
+    return facts
+
+
 def facing(landmarks, rules=None):
     """True when the face looks at the camera, from its five landmarks (two eyes, nose, two mouth corners; ten numbers).
     A face turned down, up or away answers False: its print is not trustworthy, so it is named nobody. Measured on a phone

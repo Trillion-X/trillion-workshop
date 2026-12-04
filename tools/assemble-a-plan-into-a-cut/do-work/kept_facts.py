@@ -13,7 +13,8 @@ fingerprint, value, measured_by. Here
                the reader's command)
 Where the rows are: the request's `facts` when it gives one (an override); else the person's own map: the request's (or
 the plan's) `owner` names the pursuit, and the source of its where_each_kind_lives map whose table is recording_facts (of any
-kind) gives the database and table. The request names its local `sql_reader` or its account command (`files_stream.shell`).
+kind) gives the database and table. The computer's SQL_READER_COMMAND names its local SQL reader (never the request: a program
+in a request is refused, run-sql-in-my-database/do-work/sql_reader.py); else the account command (`files_stream.shell`).
 With neither, nothing is read or kept and every window is measured."""
 import json
 import os
@@ -24,6 +25,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import measured_facts  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'read-data'))
 from fill import Refused  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'run-sql-in-my-database', 'do-work'))
+import sql_reader  # noqa: E402
 
 COMMIT = None
 
@@ -41,18 +44,17 @@ FOUND = {}
 
 
 def sql_ask(req, database):
-    """The owner's SQL request road, with a local reader supplied as data where the connection is held."""
+    """The owner's SQL request road: this computer's local reader (SQL_READER_COMMAND, SQL_READER_LINES) where the
+    connection is held, reads and writes alike, else the account command."""
+    try:
+        sql_reader.refuse_a_program_in_the_input(req)
+        argv = sql_reader.sql_reader()
+    except ValueError as error:
+        raise Refused(str(error)) from None
     cli = (req.get('files_stream') or {}).get('shell')
     account = [cli, 'run-a-tool', 'tool:run-sql-in-my-database', '-'] if cli else None
-    reader = req.get('sql_reader')
-    if reader is not None:
-        argv = reader.get('argv') if isinstance(reader, dict) else None
-        if not isinstance(argv, list) or not argv or not all(isinstance(word, str) for word in argv) or not argv[0]:
-            raise Refused('sql_reader requires argv: [program, ...arguments]')
-        lines = reader.get('lines', False)
-        if not isinstance(lines, bool):
-            raise Refused('sql_reader.lines must be true or false')
-        return {'sql': argv, 'database': database, 'direct': True, 'lines': lines}
+    if argv:
+        return {'sql': argv, 'database': database, 'direct': True, 'lines': sql_reader.reader_lines()}
     if account:
         return {'sql': account, 'database': database}
     return None

@@ -107,20 +107,34 @@ def frame_boxes(result, subject_class, implement_class, conf, scale, near):
             'extent': [float(stacked[:, 0].min()), float(stacked[:, 1].min()), float(stacked[:, 2].max()), float(stacked[:, 3].max())]}
 
 
+def reading(request, src_w, src_h):
+    """What to decode and at what size. request['read'] (optional) is a smaller copy of the same recording on the same times;
+    the detector sees at most imgsz pixels, so a copy no larger than DETECT_SCALE of the source is read at its own size and the
+    boxes are put back in the source's pixels. Every frame of the original was decoded to sample 6 a second: 190 of a short's
+    200 s movement measure was outside any program (Dec 3 2026). With no copy, a copy of another shape, or a larger one,
+    nothing changes."""
+    w, h = int(src_w * DETECT_SCALE), int(src_h * DETECT_SCALE)
+    if request.get('read') and request['read'] != request['video']:
+        read_w, read_h = source_size(request['read'])
+        if read_w <= w and abs(read_w / read_h - src_w / src_h) < 0.01:
+            return request['read'], read_w, read_h, read_w / src_w
+    return request['video'], w, h, DETECT_SCALE
+
+
 def measure(request):
     from ultralytics import YOLO
     _guard_load()
     src_w, src_h = source_size(request['video'])
     model = YOLO(request['model'])
-    w, h = int(src_w * DETECT_SCALE), int(src_h * DETECT_SCALE)
+    video, w, h, scale = reading(request, src_w, src_h)
     shots = []
     for shot in request['shots']:
         duration = (shot['end'] - shot['start']) / shot.get('slow', 1)
         frames = []
-        for index, frame in enumerate(_frames(request['video'], shot['start'], duration, request['sample_fps'], w, h)):
+        for index, frame in enumerate(_frames(video, shot['start'], duration, request['sample_fps'], w, h)):
             r = model.predict(frame, classes=[request['subject_class'], request['implement_class']], verbose=False,
                               imgsz=request['imgsz'], conf=request['conf'])[0]
-            found = frame_boxes(r, request['subject_class'], request['implement_class'], request['conf'], DETECT_SCALE,
+            found = frame_boxes(r, request['subject_class'], request['implement_class'], request['conf'], scale,
                                 request['near_px'])
             frames.append({'t': round(index / request['sample_fps'], 3), 'box': found and found['extent'],
                            'subject': found and found['subject']})

@@ -1,10 +1,10 @@
 {
   "_what": "The learner home's words (web/learner-home-screen-mount.tsx). A row's surface_input.words replaces any of them; {name} and the other braces are filled from the home's own values.",
-  "greeting": "Welcome back, {name}",
-  "greeting_new": "Welcome, {name}",
+  "greeting": "Welcome back, {name}. Your place is kept.",
+  "greeting_new": "Welcome, {name}. Your first lesson is ready.",
   "title": "Continue learning",
   "title_new": "Start here",
-  "kicker_new": "Your first lesson",
+  "kicker_new": "Start with this lesson.",
   "lesson_of": "Lesson {number} of {of}",
   "percent_done": "{percent}% done",
   "resume": "Resume",

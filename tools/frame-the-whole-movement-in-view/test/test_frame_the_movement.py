@@ -275,6 +275,53 @@ class TestPick(unittest.TestCase):
         self.assertEqual([c['layout'] for c in candidates], ['fill', 'capped'])
 
 
+class TestReading(unittest.TestCase):
+    """measure decodes a smaller copy of the recording when one is given, and the boxes come back in the original's pixels"""
+
+    def setUp(self):
+        self.sizes = {'orig': (1920, 1080), 'copy540': (960, 540), 'copy720': (1280, 720), 'square': (540, 540)}
+        self.was = ftm.source_size
+        ftm.source_size = lambda v: self.sizes[v]
+
+    def tearDown(self):
+        ftm.source_size = self.was
+
+    def test_no_copy_reads_the_original_at_half(self):
+        self.assertEqual(ftm.reading({'video': 'orig'}, 1920, 1080), ('orig', 960, 540, ftm.DETECT_SCALE))
+
+    def test_a_copy_as_small_as_the_detect_size_is_read_at_its_own_size(self):
+        self.assertEqual(ftm.reading({'video': 'orig', 'read': 'copy540'}, 1920, 1080), ('copy540', 960, 540, 0.5))
+        self.assertEqual(ftm.reading({'video': 'orig', 'read': 'copy540'}, 3840, 2160), ('copy540', 960, 540, 0.25))
+
+    def test_a_larger_copy_or_one_of_another_shape_is_not_read(self):
+        self.assertEqual(ftm.reading({'video': 'orig', 'read': 'copy720'}, 1920, 1080)[0], 'orig')
+        self.assertEqual(ftm.reading({'video': 'orig', 'read': 'square'}, 1920, 1080)[0], 'orig')
+
+    def test_boxes_read_from_a_quarter_size_copy_are_in_source_pixels(self):
+        class Boxes:
+            def __init__(self, cls, xy):
+                import numpy as np
+                self.cls, self.xyxy = _T(np.array(cls, float)), _T(np.array(xy, float))
+
+            def __len__(self):
+                return len(self.cls.a)
+
+        class _T:
+            def __init__(self, a):
+                self.a = a
+
+            def cpu(self):
+                return self
+
+            def numpy(self):
+                return self.a
+
+        class R:
+            boxes = Boxes([0], [[100, 50, 200, 250]])
+        found = ftm.frame_boxes(R(), 0, 38, 0.2, 0.25, 400)
+        self.assertEqual(found['subject'], [400.0, 200.0, 800.0, 1000.0])
+
+
 if __name__ == '__main__':
     unittest.main()
 

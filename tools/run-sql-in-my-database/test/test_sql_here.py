@@ -100,12 +100,14 @@ class KeepingSettings(WithSettings):
         self.assertEqual(oct(os.stat(self.settings_path).st_mode & 0o777), "0o600")
 
     def test_an_unknown_or_misshapen_setting_is_refused_and_nothing_is_written(self):
-        before = open(self.settings_path, encoding="utf-8").read()
+        with open(self.settings_path, encoding="utf-8") as handle:
+            before = handle.read()
         for given in ({"sql_reader": ["sh"]}, {"direct_connections": {"most_from_this_mac": 9}}, {"held_value_reader": "sh -c x"},
                       {"engine_operation_command": []}, {"direct_connections": []}, {}, []):
             with self.subTest(given=given), self.assertRaises(sql_here.HeldDatabaseError):
                 sql_here.keep_settings(given)
-        self.assertEqual(open(self.settings_path, encoding="utf-8").read(), before)
+        with open(self.settings_path, encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), before)
 
 
 class DriverForm(unittest.TestCase):
@@ -145,39 +147,38 @@ class Holders(WithSettings):
     def test_only_explicit_remote_rows_route(self):
         for row in (b'{"copies":["this-computer"]}', b'{"copies":["secret://v/key"]}', b'{"copies":[]}',
                     b'{"copies":["-not-a-pin"]}', b'{"copies":["holder"],"mint":"secret://v/mint"}', b'[]', b'<bad>'):
-            with self.subTest(row=row), self.reader(self.names("secret-row-remote-connection"), done(row)):
+            with self.subTest(row=row), self.reader(done(row)):
                 with self.assertRaises(sql_here.HeldDatabaseError):
                     sql_here._holder("remote-connection")
 
-    def test_a_name_held_elsewhere_is_asked_of_its_holder_once(self):
-        data = {"rows": [{"value": 7}], "columns": ["value"], "row_count": 1}
-        placement = done(b'{"copies":["first-holder","second-holder"]}')
-        listing = self.names("other-connection", "secret-row-remote-connection")
-        with self.reader(done(code=1), listing, placement) as vault, \
-                mock.patch.object(sql_here, "ask_the_holder", return_value=({"result": data}, None)) as remote:
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out):
-                self.assertEqual(sql_here.run_request({"database": "remote", "sql": "SELECT $1", "params": [7]}, whole=True), 0)
-            self.assertEqual(json.loads(out.getvalue()), {"result": data})
-            self.assertEqual([call.args[-1] for call in vault.call_args_list],
-                             ["remote-connection", "names", "secret-row-remote-connection"])
-            remote.assert_called_once_with({"credential_name": "remote-connection", "sql": "SELECT $1", "params": [7]},
-                                           "first-holder", 300)
-        with self.reader(done(code=1), listing, placement), \
-                mock.patch.object(sql_here, "ask_the_holder", return_value=({"result": data}, None)):
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out):
-                self.assertEqual(sql_here.run_script("remote-connection", "SELECT 7;\n"), 0)
-            self.assertEqual(json.loads(out.getvalue()), {"value": 7})
+    def test_a_name_held_only_elsewhere_is_asked_of_its_holder_once_and_the_vault_names_are_never_listed(self):
+        """Dec 3 2026, 10:51 PM CST: school_for_who_runs_it-reader-connection is held only on the-holder-computer. The reader
+        said 3 for it, the names listing failed under load (exit 2), and an entry that asked the listing called it held
+        nowhere. Only the reader's exit 3 and the placement row decide; no listing is asked."""
+        name = "school_for_who_runs_it-reader-connection"
+        data = {"rows": [{"ok": 1}], "columns": ["ok"], "row_count": 1}
+        placement = done(b'{"copies":["this-computer","the-holder-computer"]}')
+        for form in ("answer", "script"):
+            with self.subTest(form=form), self.reader(done(code=3), placement) as vault, \
+                    mock.patch.object(sql_here, "ask_the_holder", return_value=({"result": data}, None)) as remote:
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    if form == "answer":
+                        self.assertEqual(sql_here.run_request({"credential_name": name, "sql": "select 1 as ok"}, whole=True), 0)
+                    else:
+                        self.assertEqual(sql_here.run_script(name, "select 1 as ok;\n"), 0)
+                self.assertEqual(json.loads(out.getvalue()), {"result": data} if form == "answer" else {"ok": 1})
+                self.assertEqual([call.args for call in vault.call_args_list], [("read", name), ("read", "secret-row-" + name)])
+                remote.assert_called_once_with({"credential_name": name, "sql": "select 1 as ok"}, "the-holder-computer", 300)
 
-    def test_the_readers_not_held_exit_is_absence_with_no_second_read(self):
-        data = {"rows": [], "columns": [], "row_count": 0}
-        with self.reader(done(code=3), self.names("secret-row-remote-connection"), done(b'{"copies":["holder"]}')) as vault, \
-                mock.patch.object(sql_here, "ask_the_holder", return_value=({"result": data}, None)):
-            with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(sql_here.run_request({"database": "remote", "sql": "SELECT 7"}, whole=True), 0)
-        self.assertEqual([call.args[-1] for call in vault.call_args_list],
-                         ["remote-connection", "names", "secret-row-remote-connection"])
+    def test_a_placement_row_that_cannot_be_read_is_could_not_ask_and_none_is_not_held(self):
+        with self.reader(done(code=3), *[done(code=2, err=b"read-a-held-value: the running engine did not answer\n")] * 4):
+            with self.assertRaises(sql_here.CouldNotAsk):
+                sql_here.run_request({"credential_name": "remote-connection", "sql": "select 1"}, whole=True)
+        with self.reader(done(code=3), done(code=3)), mock.patch.object(sql_here, "ask_the_holder") as remote:
+            with self.assertRaisesRegex(sql_here.NotHeld, "^not held:"):
+                sql_here.run_request({"credential_name": "remote-connection", "sql": "select 1"}, whole=True)
+            remote.assert_not_called()
 
     def test_an_interrupted_write_is_never_asked_again(self):
         with mock.patch.object(sql_here, "connect", side_effect=sql_here.NotHeld("not held: x")), \
@@ -196,30 +197,28 @@ class Holders(WithSettings):
 
 
 class AbsenceAndFailure(WithSettings):
-    def test_a_failed_read_of_a_held_name_is_read_again_and_then_could_not_ask(self):
-        for listing, said in ((self.names("local-connection"), "the vault holds it"),
-                              (done(code=1), "whether it is held here is unknown"),
-                              (done(b"<not names>"), "whether it is held here is unknown")):
-            with self.subTest(said=said), self.reader(done(code=1), listing, *[done(code=1)] * 3) as vault, \
+    def test_any_failed_read_but_3_is_read_again_and_then_could_not_ask_never_not_held(self):
+        for code, err in ((2, b"read-a-held-value: the engine is not running (no agent socket at /s)\n"), (2, b""), (1, b"")):
+            with self.subTest(code=code, err=err), self.reader(*[done(code=code, err=err)] * 4) as vault, \
                     mock.patch.object(sql_here, "ask_the_holder") as remote:
                 with self.assertRaises(sql_here.CouldNotAsk) as caught:
                     sql_here.run_request({"database": "local", "sql": "SELECT 1"}, whole=True)
                 words = str(caught.exception)
                 self.assertTrue(words.startswith("could not ask the vault:"), words)
                 self.assertIn("in 4 reads", words)
-                self.assertIn(said, words)
                 self.assertNotIn("no value", words)
-                self.assertEqual(vault.call_count, 5, "listed once, read four times")
+                self.assertNotIn("not held", words)
+                self.assertEqual([call.args for call in vault.call_args_list], [("read", "local-connection")] * 4, "no listing")
                 remote.assert_not_called()
 
     def test_a_held_value_whose_first_read_fails_is_read_again(self):
         import psycopg2
         opened = mock.Mock()
-        with self.reader(done(code=1), self.names("local-connection"), done(FAKE.encode())) as vault, \
+        with self.reader(done(code=2), done(FAKE.encode())) as vault, \
                 mock.patch.object(sql_here, "_take_slot", return_value=os.open(os.devnull, os.O_RDONLY)), \
                 mock.patch.object(psycopg2, "connect", return_value=opened) as connected:
             self.assertIs(sql_here._open("local-connection", {}), opened)
-        self.assertEqual([call.args[-1] for call in vault.call_args_list], ["local-connection", "names", "local-connection"])
+        self.assertEqual([call.args for call in vault.call_args_list], [("read", "local-connection")] * 2)
         self.assertEqual(connected.call_args.args[0], FAKE)
 
     def command(self, reader_body, *argv, stdin=""):
@@ -236,10 +235,11 @@ class AbsenceAndFailure(WithSettings):
                               env={**os.environ, "HOME": self.home}, timeout=60)
 
     NOT_HELD = "sys.exit(3)\n"
-    # A computer's reader (read-a-held-value) with the engine down: its own line on stderr, and the names listing fails the same way.
-    ENGINE_DOWN = "sys.stderr.write('read-a-held-value: the engine is not running (no agent socket at /nowhere)\\n'); sys.exit(1)\n"
-    # A reader that says nothing at all (the engine's own words sent to /dev/null): the read and the listing both fail.
-    SILENT_DOWN = "sys.exit(1)\n"
+    # A computer's reader (read-a-held-value) with the engine down: exit 2 and its own line on stderr; `names` is never asked.
+    ENGINE_DOWN = ("assert sys.argv[1] == 'read', 'names was asked'\n"
+                   "sys.stderr.write('read-a-held-value: the engine is not running (no agent socket at /nowhere)\\n'); sys.exit(2)\n")
+    # A reader that says nothing at all.
+    SILENT_DOWN = "sys.exit(2)\n"
 
     def test_not_held_exits_3_with_its_own_words_in_every_form(self):
         request = json.dumps({"credential_name": "nobody-connection", "sql": "select 1"})
@@ -253,25 +253,25 @@ class AbsenceAndFailure(WithSettings):
         self.assertEqual(lines.returncode, 0)
         self.assertEqual(json.loads(lines.stdout)["exit"], 3)
 
-    def test_the_engine_socket_down_exits_4_and_is_never_called_not_held(self):
+    def test_the_engine_socket_down_exits_2_and_is_never_called_not_held(self):
         request = json.dumps({"credential_name": "held-connection", "sql": "select 1"})
         for body in (self.ENGINE_DOWN, self.SILENT_DOWN):
             with self.subTest(body=body):
                 answer = self.command(body, "--answer", request)
-                self.assertEqual(answer.returncode, 4, answer.stdout + answer.stderr)
+                self.assertEqual(answer.returncode, 2, answer.stdout + answer.stderr)
                 words = json.loads(answer.stdout)["error"]
                 self.assertTrue(words.startswith("could not ask the vault:"), words)
                 self.assertIn("in 4 reads", words)
                 self.assertNotIn("not held", words)
                 script = self.command(body, "held-connection", stdin="select 1")
-                self.assertEqual(script.returncode, 4)
+                self.assertEqual(script.returncode, 2)
                 lines = self.command(body, "--lines", stdin=request + "\n")
-                self.assertEqual(json.loads(lines.stdout)["exit"], 4)
+                self.assertEqual(json.loads(lines.stdout)["exit"], 2)
 
     def test_the_command_refuses_a_wrong_call_before_it_opens_anything(self):
         for argv in ([], ["a", "b"], ["--nope", "{}"], ["--nope"], ["--keep-settings"]):
             refused = self.command(self.NOT_HELD, *argv)
-            self.assertEqual(refused.returncode, 2, argv)
+            self.assertEqual(refused.returncode, 1, argv)
             self.assertIn("usage", refused.stderr)
         named_nothing = self.command(self.NOT_HELD, "--answer", '{"sql": "select 1"}')
         self.assertEqual(named_nothing.returncode, 1)

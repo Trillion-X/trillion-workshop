@@ -794,13 +794,28 @@
                   "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
                 },
                 "macos-x86_64": {
-                  "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+                  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-apple-darwin-install_only.tar.gz",
+                  "version": "3.12.16",
+                  "blake3": "ca29c21d084a43a46005d91354927bf2b5618fc82f53ab5435b3f88eb801fc06",
+                  "bytes": 25078514,
+                  "executable": "bin/python3.12",
+                  "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
                 },
                 "linux-x86_64": {
-                  "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+                  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz",
+                  "version": "3.12.16",
+                  "blake3": "3e1c73bcd22f93f0ba3b0f54d176cc1a44998e82800576df0fc6b01da99d674d",
+                  "bytes": 68163679,
+                  "executable": "bin/python3.12",
+                  "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
                 },
                 "linux-aarch64": {
-                  "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+                  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-unknown-linux-gnu-install_only.tar.gz",
+                  "version": "3.12.16",
+                  "blake3": "e8f6368ea9b4c50353d9338d7963e39ae78cc298803ca556fa548c615b3f4bae",
+                  "bytes": 53264815,
+                  "executable": "bin/python3.12",
+                  "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
                 }
               },
               "search": "python3",
@@ -809,6 +824,9 @@
                 {
                   "from_program": "../lib/{executable_name}/site-packages"
                 }
+              ],
+              "runtime_programs": [
+                "../Resources/Python.app/Contents/MacOS/Python"
               ]
             },
             "ffmpeg": {
@@ -822,13 +840,31 @@
                   "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip.sha256"
                 },
                 "macos-x86_64": {
-                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                  "url": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffmpeg.zip",
+                  "version": "9.0.2",
+                  "archive": "zip",
+                  "blake3": "73596614137da19a30661845f44f3329df54fa4e5bf1ba1ee3060bf0fd530b70",
+                  "bytes": 33816391,
+                  "executable": "ffmpeg",
+                  "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffmpeg.zip.sha256"
                 },
                 "linux-x86_64": {
-                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                  "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffmpeg.zip",
+                  "version": "9.0.2",
+                  "archive": "zip",
+                  "blake3": "540eb26b7b7989b0dc0f1bbe18b580ad4ff652c502c7ed2348771c5bd90457a6",
+                  "bytes": 33326445,
+                  "executable": "ffmpeg",
+                  "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffmpeg.zip.sha256"
                 },
                 "linux-aarch64": {
-                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                  "url": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffmpeg.zip",
+                  "version": "9.0.2",
+                  "archive": "zip",
+                  "blake3": "1747a8434d955ae328a2ec9ffa99e01f7bb9f8513b0a8aa232a86da09877c25c",
+                  "bytes": 28753826,
+                  "executable": "ffmpeg",
+                  "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffmpeg.zip.sha256"
                 }
               },
               "search": "ffmpeg",
@@ -849,13 +885,31 @@
                   "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip.sha256"
                 },
                 "macos-x86_64": {
-                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                  "url": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffprobe.zip",
+                  "version": "9.0.2",
+                  "archive": "zip",
+                  "blake3": "eba34866f98456f53c31ebbb3066d6dc651dd4c70b3adbee0a1f57bd50ad58dc",
+                  "bytes": 33719233,
+                  "executable": "ffprobe",
+                  "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffprobe.zip.sha256"
                 },
                 "linux-x86_64": {
-                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                  "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffprobe.zip",
+                  "version": "9.0.2",
+                  "archive": "zip",
+                  "blake3": "2b7f5ab6ef1f356a1d9ddbd84ad8d0aa1e02b4e5ea4078dc30d0322e0cb80591",
+                  "bytes": 33223234,
+                  "executable": "ffprobe",
+                  "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffprobe.zip.sha256"
                 },
                 "linux-aarch64": {
-                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                  "url": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffprobe.zip",
+                  "version": "9.0.2",
+                  "archive": "zip",
+                  "blake3": "5dc5a99b659e9b7e08033cca14bc6bdfad4472aa11fb8294dee04192c8f58610",
+                  "bytes": 28655683,
+                  "executable": "ffprobe",
+                  "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffprobe.zip.sha256"
                 }
               },
               "search": "ffprobe",
@@ -1170,7 +1224,7 @@
         "status": "active",
         "label": "Hear the words of a video or recording at a link",
         "job": "Get the words said in a video or recording at a link, from its captions or heard on my own computer",
-        "description": "Reads the page at `url` with the link reader the person has (read-data/hear-a-link.json fetchers, such as yt-dlp; `link_reader` names its program). The page's own captions win when it has them; otherwise its sound is fetched and heard with the whisper-cli and ggml model the person granted. A link with no words always fails with why. The words are answered and nothing is kept: not on the computer, not in the person's files.",
+        "description": "Reads the publisher’s full transcript first using the provider routes in read-data/published-transcripts.json. That branch uses no yt-dlp, media download, Python, ffmpeg or speech model. If no matching published text exists, the same call runs the pinned caption-reader variant of tool:hear-a-link-with-a-link-reader. Only confirmed absence of captions selects its personal-model variant, using the existing record-and-hear target under computer.start-a-program. The result is complete text and timed segments; temporary source media is removed after extraction and no user original is changed. Denials and throttles remain errors.",
         "input_schema": {
           "type": "object",
           "required": [
@@ -1188,7 +1242,7 @@
             "languages": {
               "type": "string",
               "maxLength": 80,
-              "description": "Caption languages to ask for, in the link reader's words (default en.*,en)"
+              "description": "Caption language preference (default en.*,en); the direct publisher route uses the first explicit language, then the link reader can try the stated list."
             },
             "model_path": {
               "type": "string",
@@ -1199,19 +1253,69 @@
             "whisper_cli": {
               "type": "string",
               "maxLength": 400,
-              "description": "The whisper-cli program the person granted (default: the one on PATH)",
-              "x-free-text-because": "A file path on this computer."
+              "description": "Optional explicit Whisper executable; when hearing is needed, it must match computer.start-a-program.whisper and otherwise defaults to that granted path.",
+              "x-free-text-because": "A file path on this computer.",
+              "x-not-a-program-because": "The engine starts only executables in the granted computer.start-a-program record-and-hear target; this field is bound to that target before any hearing process starts."
             },
             "ffmpeg": {
               "type": "string",
               "maxLength": 400,
-              "description": "The ffmpeg program the person granted (default: the one on PATH)",
-              "x-free-text-because": "A file path on this computer."
+              "description": "Optional explicit FFmpeg executable; when hearing is needed, it must match computer.start-a-program.program and otherwise defaults to that granted path.",
+              "x-free-text-because": "A file path on this computer.",
+              "x-not-a-program-because": "The engine starts only executables in the granted computer.start-a-program record-and-hear target; this field is bound to that target before any hearing process starts."
             },
             "language": {
               "type": "string",
               "maxLength": 12,
               "description": "The language spoken, when known (for example en)"
+            },
+            "computer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "start-a-program"
+              ],
+              "description": "Only needed after both published text and captions are absent: the existing record-and-hear target for the person’s speech programs and model folder. The engine checks owner authority and the actual target paths.",
+              "properties": {
+                "start-a-program": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "program_kind",
+                    "program",
+                    "whisper",
+                    "models"
+                  ],
+                  "properties": {
+                    "program_kind": {
+                      "const": "record-and-hear"
+                    },
+                    "program": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400,
+                      "description": "The absolute ffmpeg program path of the existing target.",
+                      "x-free-text-because": "An exact path in the existing scoped computer capability target.",
+                      "x-not-a-program-because": "The engine starts only executables in the granted computer.start-a-program record-and-hear target; this field is bound to that target before any hearing process starts."
+                    },
+                    "whisper": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400,
+                      "description": "The absolute Whisper CLI program path of the existing target.",
+                      "x-free-text-because": "An exact path in the existing scoped computer capability target.",
+                      "x-not-a-program-because": "The engine starts only executables in the granted computer.start-a-program record-and-hear target; this field is bound to that target before any hearing process starts."
+                    },
+                    "models": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400,
+                      "description": "The absolute model folder of the existing target; model_path must be inside it.",
+                      "x-free-text-because": "An exact path in the existing scoped computer capability target."
+                    }
+                  }
+                }
+              }
             }
           }
         },
@@ -1276,14 +1380,605 @@
             },
             "produced_by": {
               "type": "string"
+            },
+            "transcript_url": {
+              "type": "string",
+              "description": "The publisher’s transcript page when the direct route supplied the words."
+            },
+            "timing": {
+              "type": "string",
+              "description": "How cue end times were obtained when the publisher provides cue starts only."
             }
           }
         },
         "invoke": {
-          "kind": "computer",
-          "capabilities": [
-            "start-a-program"
+          "kind": "container",
+          "may_reach": [
+            "www.ted.com"
           ],
+          "public_read": true,
+          "workdir": "/opt/audio-transcription",
+          "stdout": "json",
+          "run": [
+            "node",
+            "/opt/workflows/do-work/run-a-function.mjs",
+            "/opt/audio-transcription/read-data/hear-a-link.mjs",
+            "hearALink"
+          ],
+          "stdin": {
+            "fill": {
+              "from": "input"
+            }
+          },
+          "records": {
+            "fd": 3,
+            "runs": [
+              "tool:hear-a-link-with-a-link-reader"
+            ]
+          },
+          "files": {
+            "package_files": [
+              {
+                "package": "audio-transcription",
+                "paths": [
+                  "read-data/hear-a-link.mjs",
+                  "read-data/read-published-transcript.mjs",
+                  "read-data/published-transcripts.json",
+                  "read-data/personal-hearing.mjs"
+                ],
+                "at": "/opt/audio-transcription"
+              },
+              {
+                "package": "http-client",
+                "paths": [
+                  "do-work/node-public-fetch.mjs",
+                  "do-work/resolved-address.mjs",
+                  "do-work/resolved-address.json",
+                  "do-work/same-origin.mjs"
+                ],
+                "at": "/opt/http-client"
+              },
+              {
+                "package": "refuse-requests-to-private-addresses",
+                "paths": [
+                  "public-address.mjs",
+                  "public-address.json"
+                ],
+                "at": "/opt/refuse-requests-to-private-addresses"
+              },
+              {
+                "package": "run-sql-in-my-database",
+                "paths": [
+                  "do-work/through-the-run-proxy.mjs"
+                ],
+                "at": "/opt/run-sql-in-my-database"
+              },
+              {
+                "package": "workflows",
+                "paths": [
+                  "do-work/run-a-function.mjs",
+                  "read-data/host-actions.mjs",
+                  "read-data/whole-file.mjs",
+                  "read-data/large-file.json"
+                ],
+                "at": "/opt/workflows"
+              },
+              {
+                "package": "content-identity",
+                "paths": [
+                  "read-data/identity.mjs",
+                  "read-data/blake3.mjs"
+                ],
+                "at": "/opt/content-identity"
+              },
+              {
+                "package": "records-door",
+                "paths": [
+                  "read-data/raw-pieces.mjs",
+                  "read-data/large-file.json"
+                ],
+                "at": "/opt/records-door"
+              },
+              {
+                "package": "browse-and-upload-my-files",
+                "paths": [
+                  "do-work/send-a-file-to-a-namespace.mjs",
+                  "do-work/send-retry.mjs",
+                  "do-work/send-window.mjs",
+                  "send-settings.json"
+                ],
+                "at": "/opt/browse-and-upload-my-files"
+              },
+              {
+                "packages": [
+                  "node_modules/@noble/hashes"
+                ],
+                "paths": [
+                  "LICENSE",
+                  "package.json",
+                  "blake3.js",
+                  "blake2.js",
+                  "_blake.js",
+                  "_md.js",
+                  "_u64.js",
+                  "utils.js"
+                ],
+                "at": "/opt/node_modules/@noble/hashes"
+              },
+              {
+                "packages": [
+                  "node_modules/tldts"
+                ],
+                "at": "/opt/node_modules/tldts",
+                "paths": [
+                  "."
+                ]
+              },
+              {
+                "packages": [
+                  "node_modules/tldts-core"
+                ],
+                "at": "/opt/node_modules/tldts-core",
+                "paths": [
+                  "."
+                ]
+              }
+            ]
+          }
+        },
+        "result_selector": "$.result",
+        "verify": [
+          {
+            "kind": "sample-run",
+            "input": {
+              "url": "https://www.ted.com/talks/a_sample_talk"
+            },
+            "shape_read_at": "2026-12-04",
+            "replies": [
+              {
+                "request": {
+                  "method": "GET",
+                  "url": "https://www.ted.com/talks/a_sample_talk/transcript?language=en"
+                },
+                "status": 200,
+                "headers": {
+                  "content-type": "text/html"
+                },
+                "body": "<script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"videoData\":{\"id\":\"sample\",\"title\":\"Sample garden talk\",\"duration\":5},\"transcriptData\":{\"video\":{\"id\":\"sample\"},\"translation\":{\"language\":{\"internalLanguageCode\":\"en\"},\"paragraphs\":[{\"cues\":[{\"time\":0,\"text\":\"Welcome to the sample garden talk.\"},{\"time\":2500,\"text\":\"Today we plant tomatoes.\"}]}]}}}}}</script>"
+              }
+            ]
+          },
+          {
+            "kind": "sample-run",
+            "input": {
+              "url": "https://videos.example.com/watch?v=sample"
+            },
+            "tool_runs": {
+              "tool:hear-a-link-with-a-link-reader": {
+                "url": "https://videos.example.com/watch?v=sample",
+                "title": "Sample garden talk",
+                "text": "Welcome to the sample garden talk.",
+                "segments": [
+                  {
+                    "start": 0,
+                    "end": 2.5,
+                    "text": "Welcome to the sample garden talk."
+                  }
+                ],
+                "language": "en",
+                "heard_whole": true,
+                "source": "captions",
+                "produced_by": "captions on the page, read on this computer"
+              }
+            }
+          }
+        ],
+        "needs": {
+          "expected_seconds": 900,
+          "network_egress": true,
+          "memory_mb": 128
+        },
+        "licence_class": "licence:maker-own",
+        "placements": [
+          "placement:small-container"
+        ],
+        "maker": "maker:audio-transcription",
+        "provenance": {
+          "source": "audio-transcription/read-data/hear-a-link.mjs routes the existing hear-here.mjs implementation; published-transcripts.json records the publisher response shape."
+        }
+      }
+    },
+    {
+      "payload": {
+        "uses_tools": [
+          "trillion-workshop/account-dashboard",
+          "trillion-workshop/account-session",
+          "trillion-workshop/addressed-marks",
+          "trillion-workshop/agents-hub",
+          "trillion-workshop/ai-execution-history",
+          "trillion-workshop/ai-guided-work",
+          "trillion-workshop/ai-memory",
+          "trillion-workshop/ai-records-producer",
+          "trillion-workshop/ai-tool-catalog",
+          "trillion-workshop/ambience",
+          "trillion-workshop/arrange-screens-in-panes",
+          "trillion-workshop/ask-a-small-model-for-a-verdict",
+          "trillion-workshop/away-summary",
+          "trillion-workshop/background-runner-control",
+          "trillion-workshop/bring-in-new-items-from-this-computer",
+          "trillion-workshop/browse-and-upload-my-files",
+          "trillion-workshop/browse-inspiration-clips",
+          "trillion-workshop/browse-public-page",
+          "trillion-workshop/build-a-screen-from-patches",
+          "trillion-workshop/build-engine-modules-for-web-hosts",
+          "trillion-workshop/calibrate-a-camera-frame",
+          "trillion-workshop/chat",
+          "trillion-workshop/check-a-packages-declared-permissions",
+          "trillion-workshop/check-against-a-persons-rules-and-verdicts",
+          "trillion-workshop/check-bundle-package-boundaries",
+          "trillion-workshop/check-consent-to-an-introduction",
+          "trillion-workshop/choose-and-publish-screen-looks",
+          "trillion-workshop/command-palette",
+          "trillion-workshop/compare-each-device-copy-with-the-store-and-settle-conflicts",
+          "trillion-workshop/composition-scene-renderer",
+          "trillion-workshop/computer-programs",
+          "trillion-workshop/connect-a-service-and-seal-its-key",
+          "trillion-workshop/content-identity",
+          "trillion-workshop/content-media-evidence",
+          "trillion-workshop/conversations",
+          "trillion-workshop/copy-a-site",
+          "trillion-workshop/decide-when-things-show",
+          "trillion-workshop/decide-with-a-method",
+          "trillion-workshop/delight-moments",
+          "trillion-workshop/describe-the-workshop",
+          "trillion-workshop/documents",
+          "trillion-workshop/documents-as-list-rows",
+          "trillion-workshop/draw-lists-on-a-canvas",
+          "trillion-workshop/draw-the-apps-icon-in-every-size-from",
+          "trillion-workshop/drive-the-screen",
+          "trillion-workshop/edit-a-document-together",
+          "trillion-workshop/edit-a-site-visually",
+          "trillion-workshop/feel",
+          "trillion-workshop/file-content-renderer",
+          "trillion-workshop/fill-a-list-from-a-feed",
+          "trillion-workshop/find-anything-from-one-box",
+          "trillion-workshop/formula-engine",
+          "trillion-workshop/founder-growth-engine-screens",
+          "trillion-workshop/funnel-offer-graph",
+          "trillion-workshop/funnels-screen",
+          "trillion-workshop/graph-canvas",
+          "trillion-workshop/guided-overlay",
+          "trillion-workshop/hand-off-jobs-between-agents",
+          "trillion-workshop/hand-work-to-ais",
+          "trillion-workshop/headless-browser",
+          "trillion-workshop/hold-one-thing-until-done",
+          "trillion-workshop/http-client",
+          "trillion-workshop/introduce-two-people",
+          "trillion-workshop/judge-words",
+          "trillion-workshop/keep-and-wake-ai-sessions-on-this-computer",
+          "trillion-workshop/keep-lists-of-rows",
+          "trillion-workshop/keep-records-only-my-devices-can-read",
+          "trillion-workshop/know-the-projects-on-this-computer",
+          "trillion-workshop/know-who-is-in-this",
+          "trillion-workshop/learn-a-workflow-from-a-job",
+          "trillion-workshop/learn-from-everyones-results",
+          "trillion-workshop/leave-a-makers-private-starting-values-out",
+          "trillion-workshop/lessons-and-learning-paths",
+          "trillion-workshop/let-someone-look-at-my-account-read",
+          "trillion-workshop/list-tools-for-an-ai",
+          "trillion-workshop/listen-for-a-while",
+          "trillion-workshop/live-namespace",
+          "trillion-workshop/local-files",
+          "trillion-workshop/look-at-screen",
+          "trillion-workshop/make-a-video-playable-at-ingest",
+          "trillion-workshop/make-screen-layouts-and-controls",
+          "trillion-workshop/make-things-feel-good",
+          "trillion-workshop/marketplace-defaults",
+          "trillion-workshop/media-composition",
+          "trillion-workshop/media-identity",
+          "trillion-workshop/media-playback",
+          "trillion-workshop/messages-screen",
+          "trillion-workshop/model-response",
+          "trillion-workshop/models-on-this-computer",
+          "trillion-workshop/move-records-through-declared-states",
+          "trillion-workshop/native-space-source-release",
+          "trillion-workshop/network-people",
+          "trillion-workshop/operation-records",
+          "trillion-workshop/organize-my-files",
+          "trillion-workshop/organize-the-sidebar",
+          "trillion-workshop/outside-conversations",
+          "trillion-workshop/paid-access",
+          "trillion-workshop/pair-unknown-senders",
+          "trillion-workshop/permission-lease",
+          "trillion-workshop/person-list",
+          "trillion-workshop/pick-a-screen-as-you-type",
+          "trillion-workshop/pick-where-one-piece-of-work-runs-the-device",
+          "trillion-workshop/pin-files-by-content",
+          "trillion-workshop/plan-tasks-and-todo-lists",
+          "trillion-workshop/process-session",
+          "trillion-workshop/query-and-change-list-rows",
+          "trillion-workshop/quote-untrusted-words",
+          "trillion-workshop/read-and-write-mail",
+          "trillion-workshop/recently-deleted-and-storage",
+          "trillion-workshop/record-audio",
+          "trillion-workshop/record-graph",
+          "trillion-workshop/record-log",
+          "trillion-workshop/record-video",
+          "trillion-workshop/record-video-with-teleprompter",
+          "trillion-workshop/record-voice-and-meetings",
+          "trillion-workshop/records-door",
+          "trillion-workshop/refuse-requests-to-private-addresses",
+          "trillion-workshop/require-that-a-workflow-steps-ai-answer-comes",
+          "trillion-workshop/review-what-a-list-says",
+          "trillion-workshop/run-a-workflow-definition-on-the-workflow-engine-in-one-call",
+          "trillion-workshop/run-experiments",
+          "trillion-workshop/run-on-a-persons-computer",
+          "trillion-workshop/run-sql-in-my-database",
+          "trillion-workshop/run-tools-in-my-signed-in-browser",
+          "trillion-workshop/run-work-later-or-on-a-repeat",
+          "trillion-workshop/screen-arrangement",
+          "trillion-workshop/screen-look",
+          "trillion-workshop/screen-looks",
+          "trillion-workshop/screen-ready-records",
+          "trillion-workshop/screen-recording",
+          "trillion-workshop/sealed-records",
+          "trillion-workshop/see-a-pursuit-through-the-lens",
+          "trillion-workshop/see-what-is-being-worked-on",
+          "trillion-workshop/see-what-my-ais-did",
+          "trillion-workshop/selected-agent",
+          "trillion-workshop/send-requests-to-an-engine",
+          "trillion-workshop/send-to-trillion-from-my-browser",
+          "trillion-workshop/serialized-content",
+          "trillion-workshop/set-storage-release-rules",
+          "trillion-workshop/set-up-my-account",
+          "trillion-workshop/set-up-my-devices-and-cameras",
+          "trillion-workshop/settings",
+          "trillion-workshop/settle-amounts-and-reconcile",
+          "trillion-workshop/shared-code",
+          "trillion-workshop/show-any-file-as-itself",
+          "trillion-workshop/show-each-setup-step-with-the-real-things-found",
+          "trillion-workshop/show-ideas-as-records",
+          "trillion-workshop/show-one-shelf-of-everything-a-person-or-their-ai-can",
+          "trillion-workshop/sidebar",
+          "trillion-workshop/slot-table",
+          "trillion-workshop/social-posts",
+          "trillion-workshop/start-from-any-landing-page",
+          "trillion-workshop/starting-set",
+          "trillion-workshop/stream-an-answer-in-keyed-parts",
+          "trillion-workshop/take-pictures-out-of-a-zip-archive",
+          "trillion-workshop/tell-one-person-something-through-every-way-they",
+          "trillion-workshop/tell-the-person-something-on-all-of-their-own-phones-computers",
+          "trillion-workshop/tours-screen",
+          "trillion-workshop/transcript-reader",
+          "trillion-workshop/turn-a-list-column-that-holds-names-into",
+          "trillion-workshop/turn-frames-into-slides",
+          "trillion-workshop/tweak-live-controls",
+          "trillion-workshop/ui",
+          "trillion-workshop/view-as",
+          "trillion-workshop/walk-a-new-person-through-first-setup",
+          "trillion-workshop/walk-nested-input-within-limits",
+          "trillion-workshop/watch-my-sources",
+          "trillion-workshop/what-is-waiting-on-me",
+          "trillion-workshop/where-a-person-stands",
+          "trillion-workshop/who-does-each-step",
+          "trillion-workshop/work-map",
+          "trillion-workshop/workflow-canvas",
+          "trillion-workshop/workflow-interruptions",
+          "trillion-workshop/workflows",
+          "trillion-workshop/workspace-pieces",
+          "trillion-workshop/workspace-screens",
+          "trillion-workshop/write-a-job-done-in-several-steps-have",
+          "trillion-workshop/write-a-post-for-each-place"
+        ],
+        "kind": "ai-tool-descriptor",
+        "id": "tool:hear-a-link-with-a-link-reader",
+        "status": "active",
+        "label": "Read a link’s captions, then hear audio with a scoped personal model",
+        "job": "Read published captions with a link reader, or hear downloaded audio when no captions exist",
+        "description": "The same-ID fallback of tool:hear-a-link. The captions variant is a container operation using only pinned companion programs and public network access; it performs no personal-program or model preflight and downloads no media. It returns complete captions or a distinct needs_hearing/no_matching_captions outcome. The personal-model variant retains the computer boundary and the existing record-and-hear target. It binds Whisper and ffmpeg to that target, requires model_path inside its model folder, and transcribes downloaded audio. Every temporary download, partial file and intermediate is removed after complete words are assembled, including on failure. It never removes user originals or persists the source video.",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "url",
+            "execution"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "url": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000,
+              "description": "The link to a video or a recording",
+              "x-free-text-because": "A web address."
+            },
+            "languages": {
+              "type": "string",
+              "maxLength": 80,
+              "description": "Caption languages to ask for, in the link reader's words (default en.*,en)"
+            },
+            "model_path": {
+              "type": "string",
+              "maxLength": 400,
+              "description": "The ggml Whisper model file on this computer, in the models folder the person granted",
+              "x-free-text-because": "A file path on this computer."
+            },
+            "whisper_cli": {
+              "type": "string",
+              "maxLength": 400,
+              "description": "Optional explicit Whisper executable; when hearing is needed, it must match computer.start-a-program.whisper and otherwise defaults to that granted path.",
+              "x-free-text-because": "A file path on this computer.",
+              "x-not-a-program-because": "The engine starts only executables in the granted computer.start-a-program record-and-hear target; this field is bound to that target before any hearing process starts."
+            },
+            "ffmpeg": {
+              "type": "string",
+              "maxLength": 400,
+              "description": "Optional explicit FFmpeg executable; when hearing is needed, it must match computer.start-a-program.program and otherwise defaults to that granted path.",
+              "x-free-text-because": "A file path on this computer.",
+              "x-not-a-program-because": "The engine starts only executables in the granted computer.start-a-program record-and-hear target; this field is bound to that target before any hearing process starts."
+            },
+            "language": {
+              "type": "string",
+              "maxLength": 12,
+              "description": "The language spoken, when known (for example en)"
+            },
+            "computer": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "start-a-program"
+              ],
+              "description": "Only needed after both published text and captions are absent: the existing record-and-hear target for the person’s speech programs and model folder. The engine checks owner authority and the actual target paths.",
+              "properties": {
+                "start-a-program": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "program_kind",
+                    "program",
+                    "whisper",
+                    "models"
+                  ],
+                  "properties": {
+                    "program_kind": {
+                      "const": "record-and-hear"
+                    },
+                    "program": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400,
+                      "description": "The absolute ffmpeg program path of the existing target.",
+                      "x-free-text-because": "An exact path in the existing scoped computer capability target.",
+                      "x-not-a-program-because": "The engine starts only executables in the granted computer.start-a-program record-and-hear target; this field is bound to that target before any hearing process starts."
+                    },
+                    "whisper": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400,
+                      "description": "The absolute Whisper CLI program path of the existing target.",
+                      "x-free-text-because": "An exact path in the existing scoped computer capability target.",
+                      "x-not-a-program-because": "The engine starts only executables in the granted computer.start-a-program record-and-hear target; this field is bound to that target before any hearing process starts."
+                    },
+                    "models": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400,
+                      "description": "The absolute model folder of the existing target; model_path must be inside it.",
+                      "x-free-text-because": "An exact path in the existing scoped computer capability target."
+                    }
+                  }
+                }
+              }
+            },
+            "execution": {
+              "enum": [
+                "captions",
+                "personal-model"
+              ],
+              "description": "Chosen by tool:hear-a-link: captions first; personal-model only after confirmed caption absence."
+            }
+          }
+        },
+        "output_schema": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "url",
+                "text",
+                "segments",
+                "source"
+              ],
+              "properties": {
+                "url": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration_seconds": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                },
+                "segments": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "number"
+                      },
+                      "end": {
+                        "type": "number"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "language": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "heard_whole": {
+                  "type": "boolean"
+                },
+                "source": {
+                  "enum": [
+                    "captions",
+                    "heard"
+                  ]
+                },
+                "produced_by": {
+                  "type": "string"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "url",
+                "needs_hearing",
+                "reason"
+              ],
+              "properties": {
+                "url": {
+                  "type": "string"
+                },
+                "needs_hearing": {
+                  "const": true
+                },
+                "reason": {
+                  "const": "no_matching_captions"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "duration_seconds": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "invoke": {
+          "kind": "container",
           "workdir": "/opt/audio-transcription",
           "stdout": "json",
           "programs": {
@@ -1297,13 +1992,28 @@
                   "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
                 },
                 "macos-x86_64": {
-                  "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+                  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-apple-darwin-install_only.tar.gz",
+                  "version": "3.12.16",
+                  "blake3": "ca29c21d084a43a46005d91354927bf2b5618fc82f53ab5435b3f88eb801fc06",
+                  "bytes": 25078514,
+                  "executable": "bin/python3.12",
+                  "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
                 },
                 "linux-x86_64": {
-                  "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+                  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz",
+                  "version": "3.12.16",
+                  "blake3": "3e1c73bcd22f93f0ba3b0f54d176cc1a44998e82800576df0fc6b01da99d674d",
+                  "bytes": 68163679,
+                  "executable": "bin/python3.12",
+                  "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
                 },
                 "linux-aarch64": {
-                  "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+                  "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-unknown-linux-gnu-install_only.tar.gz",
+                  "version": "3.12.16",
+                  "blake3": "e8f6368ea9b4c50353d9338d7963e39ae78cc298803ca556fa548c615b3f4bae",
+                  "bytes": 53264815,
+                  "executable": "bin/python3.12",
+                  "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
                 }
               },
               "search": "python3",
@@ -1312,6 +2022,9 @@
                 {
                   "from_program": "../lib/{executable_name}/site-packages"
                 }
+              ],
+              "runtime_programs": [
+                "../Resources/Python.app/Contents/MacOS/Python"
               ]
             },
             "ffmpeg": {
@@ -1325,13 +2038,31 @@
                   "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip.sha256"
                 },
                 "macos-x86_64": {
-                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                  "url": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffmpeg.zip",
+                  "version": "9.0.2",
+                  "archive": "zip",
+                  "blake3": "73596614137da19a30661845f44f3329df54fa4e5bf1ba1ee3060bf0fd530b70",
+                  "bytes": 33816391,
+                  "executable": "ffmpeg",
+                  "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffmpeg.zip.sha256"
                 },
                 "linux-x86_64": {
-                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                  "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffmpeg.zip",
+                  "version": "9.0.2",
+                  "archive": "zip",
+                  "blake3": "540eb26b7b7989b0dc0f1bbe18b580ad4ff652c502c7ed2348771c5bd90457a6",
+                  "bytes": 33326445,
+                  "executable": "ffmpeg",
+                  "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffmpeg.zip.sha256"
                 },
                 "linux-aarch64": {
-                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                  "url": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffmpeg.zip",
+                  "version": "9.0.2",
+                  "archive": "zip",
+                  "blake3": "1747a8434d955ae328a2ec9ffa99e01f7bb9f8513b0a8aa232a86da09877c25c",
+                  "bytes": 28753826,
+                  "executable": "ffmpeg",
+                  "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffmpeg.zip.sha256"
                 }
               },
               "search": "ffmpeg",
@@ -1352,13 +2083,31 @@
                   "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip.sha256"
                 },
                 "macos-x86_64": {
-                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                  "url": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffprobe.zip",
+                  "version": "9.0.2",
+                  "archive": "zip",
+                  "blake3": "eba34866f98456f53c31ebbb3066d6dc651dd4c70b3adbee0a1f57bd50ad58dc",
+                  "bytes": 33719233,
+                  "executable": "ffprobe",
+                  "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1789931006_9.0.2/ffprobe.zip.sha256"
                 },
                 "linux-x86_64": {
-                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                  "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffprobe.zip",
+                  "version": "9.0.2",
+                  "archive": "zip",
+                  "blake3": "2b7f5ab6ef1f356a1d9ddbd84ad8d0aa1e02b4e5ea4078dc30d0322e0cb80591",
+                  "bytes": 33223234,
+                  "executable": "ffprobe",
+                  "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffprobe.zip.sha256"
                 },
                 "linux-aarch64": {
-                  "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+                  "url": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffprobe.zip",
+                  "version": "9.0.2",
+                  "archive": "zip",
+                  "blake3": "5dc5a99b659e9b7e08033cca14bc6bdfad4472aa11fb8294dee04192c8f58610",
+                  "bytes": 28655683,
+                  "executable": "ffprobe",
+                  "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/arm64/1789931697_9.0.2/ffprobe.zip.sha256"
                 }
               },
               "search": "ffprobe",
@@ -1367,13 +2116,57 @@
                 "/usr/local/bin",
                 "/opt/local/bin"
               ]
+            },
+            "yt-dlp": {
+              "fetch": {
+                "macos-aarch64": {
+                  "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_macos.zip",
+                  "archive": "zip",
+                  "version": "2026.11.23",
+                  "blake3": "348fb12061fa21f2fe8e89ccd19bd68af93df99c4bcf5ca33d77577c19c23540",
+                  "bytes": 54175412,
+                  "executable": "yt-dlp_macos",
+                  "checked_against": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS"
+                },
+                "macos-x86_64": {
+                  "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_macos.zip",
+                  "archive": "zip",
+                  "version": "2026.11.23",
+                  "blake3": "348fb12061fa21f2fe8e89ccd19bd68af93df99c4bcf5ca33d77577c19c23540",
+                  "bytes": 54175412,
+                  "executable": "yt-dlp_macos",
+                  "checked_against": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS"
+                },
+                "linux-x86_64": {
+                  "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux.zip",
+                  "archive": "zip",
+                  "version": "2026.11.23",
+                  "blake3": "be9412ea6e661cc0c1ba150e8e9491b07f379a5d83b67e7686cc24a573b3cb72",
+                  "bytes": 41243981,
+                  "executable": "yt-dlp_linux",
+                  "checked_against": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS"
+                },
+                "linux-aarch64": {
+                  "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp_linux_aarch64.zip",
+                  "archive": "zip",
+                  "version": "2026.11.23",
+                  "blake3": "23afb3c437eab3dce75a0933f46e1b504c1afbfd89bd530e3db4b92aa8fa5213",
+                  "bytes": 40843663,
+                  "executable": "yt-dlp_linux_aarch64",
+                  "checked_against": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/SHA2-256SUMS"
+                }
+              },
+              "search": "yt-dlp",
+              "runtime_read_dirs": [
+                "_internal"
+              ]
             }
           },
           "run": [
             "node",
             "/opt/workflows/do-work/run-a-function.mjs",
             "/opt/audio-transcription/read-data/hear-here.mjs",
-            "hearALink"
+            "hearLinkCaptions"
           ],
           "stdin": {
             "fill": {
@@ -1394,7 +2187,14 @@
                 "package": "audio-transcription",
                 "paths": [
                   "do-work",
-                  "read-data"
+                  "read-data/hear-here.mjs",
+                  "read-data/hear-a-link.json",
+                  "read-data/hear-link-flow.mjs",
+                  "read-data/read-link-captions.mjs",
+                  "read-data/run-link-fetcher.mjs",
+                  "read-data/personal-hearing.mjs",
+                  "read-data/transcript_reports.py",
+                  "read-data/whisper_loops.py"
                 ],
                 "at": "/opt/audio-transcription"
               },
@@ -1430,6 +2230,26 @@
                 "at": "/opt/node_modules/@noble/hashes"
               }
             ]
+          },
+          "may_reach": [],
+          "public_read": true,
+          "by_input": {
+            "input": "execution",
+            "variants": {
+              "captions": {},
+              "personal-model": {
+                "kind": "computer",
+                "capabilities": [
+                  "start-a-program"
+                ],
+                "run": [
+                  "node",
+                  "/opt/workflows/do-work/run-a-function.mjs",
+                  "/opt/audio-transcription/read-data/hear-here.mjs",
+                  "hearLinkWithPersonalModel"
+                ]
+              }
+            }
           }
         },
         "result_selector": "$.result",
@@ -1438,10 +2258,26 @@
             "kind": "sample-run",
             "input": {
               "url": "https://videos.example.com/watch?v=sample",
-              "link_reader": "yt-dlp"
+              "execution": "captions"
             },
             "stand_in_programs": {
               "yt-dlp": "if [ \"$1\" = \"--version\" ]; then echo \"test-reader 1\"; exit 0; fi\nfolder=\"\"; out=\"\"\nwhile [ $# -gt 0 ]; do [ \"$1\" = \"-o\" ] && out=\"$2\"; [ \"$1\" = \"--dump-single-json\" ] && info=1; shift; done\nif [ -n \"$info\" ]; then echo '{\"title\": \"Sample garden talk\", \"duration\": 12.5}'; exit 0; fi\nfolder=$(dirname \"$out\")\nprintf 'WEBVTT\\n\\n00:00:00.000 --> 00:00:02.500\\nWelcome to the sample garden talk.\\n\\n00:00:02.500 --> 00:00:05.000\\nToday we plant tomatoes.\\n' > \"$folder/captions.en.vtt\""
+            },
+            "laid_files": [
+              {
+                "path": "/opt/audio-transcription/read-data/hear-a-link.json",
+                "text": "{\"languages\":\"en.*,en\",\"most_minutes\":30,\"words\":{\"needs_url\":\"Send the link to a video or a recording as url.\",\"no_fetcher\":\"This computer has no program that reads video links (such as yt-dlp), so the words could not be read from {url}.\",\"no_hearing\":\"{url} has no captions, and no Whisper model was given (model_path), so its sound could not be turned into words.\",\"fetch_failed\":\"Could not read {url} on this computer: {error}\",\"stale_fetcher\":\"Could not read {url} on this computer: {error}. The page refused this computer's copy of {fetcher}; updating it often fixes this ({hint}).\",\"no_words\":\"{url} was read and heard whole on this computer, but nobody speaks in it, so it has no words.\",\"captions_by\":\"captions on the page, read on this computer\",\"needs_file\":\"Give `file`: the recording's name or identity in the person's files.\",\"needs_model\":\"Give model_path: the ggml Whisper model file on this computer.\",\"too_large\":\"{file} is {size} bytes, more than one run reads.\",\"heard_by\":\"whisper-cli on this computer\"},\"fetchers\":[{\"id\":\"yt-dlp\",\"label\":\"yt-dlp on this computer\",\"search_path\":[],\"check\":[\"yt-dlp\",\"--version\"],\"info\":[\"yt-dlp\",\"--no-update\",\"--no-warnings\",\"--js-runtimes\",\"node:{node}\",\"--skip-download\",\"--dump-single-json\",\"--no-playlist\",\"{url}\"],\"captions\":[\"yt-dlp\",\"--no-update\",\"--no-warnings\",\"--js-runtimes\",\"node:{node}\",\"--skip-download\",\"--no-playlist\",\"--write-subs\",\"--write-auto-subs\",\"--sub-format\",\"vtt/best\",\"--convert-subs\",\"vtt\",\"--sub-langs\",\"{languages}\",\"-o\",\"{folder}/captions.%(ext)s\",\"{url}\"],\"sound\":[\"yt-dlp\",\"--no-update\",\"--no-warnings\",\"--js-runtimes\",\"node:{node}\",\"--no-playlist\",\"-f\",\"bestaudio/best\",\"-x\",\"-o\",\"{folder}/sound.%(ext)s\",\"{url}\"],\"update_hint\":\"python3 -m pip install -U yt-dlp\"}],\"most_bytes\":536870912}"
+              }
+            ]
+          },
+          {
+            "kind": "sample-run",
+            "input": {
+              "url": "https://videos.example.com/watch?v=sample",
+              "execution": "captions"
+            },
+            "stand_in_programs": {
+              "yt-dlp": "if [ \"$1\" = \"--version\" ]; then echo \"test-reader 1\"; exit 0; fi\nwhile [ $# -gt 0 ]; do [ \"$1\" = \"--dump-single-json\" ] && info=1; shift; done\nif [ -n \"$info\" ]; then echo '{\"title\":\"Sample without captions\",\"duration\":5}'; fi\nexit 0"
             },
             "laid_files": [
               {
@@ -1458,6 +2294,7 @@
         },
         "licence_class": "licence:maker-own",
         "placements": [
+          "placement:small-container",
           "placement:your-computer"
         ],
         "maker": "maker:audio-transcription",
