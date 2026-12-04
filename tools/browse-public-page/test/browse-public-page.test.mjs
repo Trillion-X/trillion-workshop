@@ -16,8 +16,27 @@ test('shared browser tool uses the bundled Node reader in the network-enabled co
   assert.equal(row.result_selector, '$');
   assert.ok(Array.isArray(row.invoke.may_reach));
   assert.deepEqual(row.invoke.run, ['/usr/local/bin/node', '/opt/browse-public-page/do-work/browse_public_page.mjs']);
-  assert.deepEqual(row.invoke.files.package_files.paths, ['do-work/browse_public_page.mjs', 'do-work/page-facts.mjs', 'do-work/page-conventions.json', 'do-work/walk-archive.mjs', 'do-work/archive-facts.mjs']);
+  assert.deepEqual(row.invoke.files.package_files, [
+    { package: 'browse-public-page', paths: ['do-work/browse_public_page.mjs', 'do-work/page-facts.mjs', 'do-work/page-conventions.json', 'do-work/word-readers.json', 'do-work/walk-archive.mjs', 'do-work/archive-facts.mjs'], at: '/opt/browse-public-page' },
+    { package: 'research-a-creator-or-topic', paths: ['do-work/harvest-channels.mjs', 'do-work/harvest-parts.mjs', 'do-work/harvest-settings.json', 'do-work/sources.mjs'], at: '/opt/research-a-creator-or-topic' },
+  ]);
   assert.deepEqual(row.placements, ['placement:small-container']);
+});
+
+test('the web reader and comment harvester use the same verified yt-dlp pins on every supported computer', () => {
+  const reader = toolRecords.records.find(row => row.payload.id === 'tool:read-public-web-page').payload;
+  const research = JSON.parse(readFileSync(new URL('../../research-a-creator-or-topic/what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8'));
+  const harvester = research.records.find(row => row.payload.id === 'tool:keep-channels-latest-videos-and-captions').payload;
+  const program = reader.invoke.programs['yt-dlp'];
+  assert.deepEqual(program, harvester.invoke.programs['yt-dlp']);
+  for (const platform of ['macos-aarch64', 'macos-x86_64', 'linux-x86_64', 'linux-aarch64']) {
+    const pin = program.fetch[platform];
+    assert.ok(pin, platform);
+    assert.equal(pin.unverified, undefined, platform);
+    assert.match(pin.blake3, /^[a-f0-9]{64}$/, platform);
+    assert.ok(pin.bytes > 0, platform);
+    assert.ok(pin.executable && pin.checked_against, platform);
+  }
 });
 
 test('address checks refuse anything but a public web page address', () => {
