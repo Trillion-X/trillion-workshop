@@ -1,5 +1,8 @@
 // One semantic plan card for server pages and React hosts. The caller supplies
 // the offer facts; this part alone writes the plan's HTML.
+// The list is named "<plan> includes", so a line the plan has needs no word before it. A line the plan leaves out ends
+// with a sentence a screen reader says ("1x'er does not include this."), never a "Not included:" label: a label, a
+// colon, then the thing is a colon reveal, and the founder's copy laws refuse it on every site that draws this card.
 import { escapeHtml } from '../../../write-a-post-for-each-place/read-data/escape-html.mjs';
 import { buttonClass } from '../button/button-variants.mjs';
 
@@ -39,7 +42,7 @@ export function planCardContentsHtml(plan) {
     + (summary ? `<p class="trillion-plan-card__summary">${escapeHtml(summary)}</p>` : '')
     + '</div>'
     + (href && label ? `<a class="${actionClass(strong)}" data-button-face="${strong ? 'primary' : 'secondary'}" data-plan-action href="${escapeHtml(href)}">${escapeHtml(label)}${ARROW}</a>` : '')
-    + (features.length ? `<ul class="trillion-plan-card__features" aria-label="${escapeHtml(text(plan?.linesLabel) || `${name} includes`)}">${features.map(line => `<li data-included="${line.included}"><span class="trillion-plan-card__mark" aria-hidden="true">${line.included ? MARK.yes : MARK.no}</span><span><span class="trillion-plan-card__sr">${line.included ? 'Included: ' : 'Not included: '}</span>${escapeHtml(line.label)}${line.value && line.included ? `<strong class="trillion-plan-card__value">${escapeHtml(line.value)}</strong>` : ''}</span></li>`).join('')}</ul>` : '');
+    + (features.length ? `<ul class="trillion-plan-card__features" aria-label="${escapeHtml(text(plan?.linesLabel) || `${name} includes`)}">${features.map(line => `<li data-included="${line.included}"><span class="trillion-plan-card__mark" aria-hidden="true">${line.included ? MARK.yes : MARK.no}</span><span>${escapeHtml(line.label)}${line.value && line.included ? `<strong class="trillion-plan-card__value">${escapeHtml(line.value)}</strong>` : ''}${line.included ? '' : `<span class="trillion-plan-card__sr">${/[.!?]$/.test(line.label) ? ' ' : '. '}${escapeHtml(name)} does not include this.</span>`}</span></li>`).join('')}</ul>` : '');
 }
 
 export function planCardHtml(plan) {
