@@ -208,7 +208,8 @@
         "invoke": {
           "kind": "computer",
           "capabilities": [
-            "use-this-computer-as-you"
+            "use-this-computer-as-you",
+            "read-processes"
           ],
           "max_run_ms": 3600000,
           "workdir": "/opt/check-a-commit-in-a-clean-checkout",
