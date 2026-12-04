@@ -1,12 +1,11 @@
 // The record:hook-guard row that wires this judge, run by tools/check-every-tool-call `check_switches.py run` the way
-// a repository's hook starts it, against a made-up door: a Write to /tmp is refused in the judge's words (exit 2),
+// a repository's hook starts it, against a made-up list reader: a Write to /tmp is refused in the judge's words (exit 2),
 // a Write to the repository's source and an ordinary command pass in silence, and a judge that cannot run refuses
 // nothing (failure_policy is not "deny").
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -14,22 +13,15 @@ import { join, resolve } from 'node:path';
 const RUNNER = resolve(import.meta.dirname, '..', '..', 'check-every-tool-call', 'do-work', 'check_switches.py');
 const ROW = JSON.parse(readFileSync(resolve(import.meta.dirname, '..', 'read-data', 'hook-guard-row.json'), 'utf8'));
 
-async function door(t, records) {
-  const server = createServer((request, response) => {
-    response.writeHead(200, { 'content-type': 'application/json' });
-    response.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { structuredContent: { records, next: null } } }));
-  });
-  await new Promise((done) => server.listen(0, '127.0.0.1', done));
-  t.after(() => server.close());
-  return `http://127.0.0.1:${server.address().port}/mcp`;
-}
-
-function settings(t, url) {
+function settings(t, records) {
   const folder = tempFolder(join(tmpdir(), 'check-where-work-is-kept-settings-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
+  // The declared list reader: a made-up one that answers every page with these rows.
+  const page = join(folder, 'page.json');
+  writeFileSync(page, JSON.stringify({ records, next: null }));
   const file = join(folder, 'check-list.json');
   writeFileSync(file, JSON.stringify({
-    door: { url, address: '@own-records', method: 'records:list', key_from: { env: 'EXAMPLE_CHECK_LIST_KEY' }, page: 100, timeout_seconds: 5 },
+    rows_from: { command: [process.execPath, '-e', `process.stdout.write(require('fs').readFileSync(${JSON.stringify(page)}, 'utf8'))`], page: 100, timeout_seconds: 5 },
     types: [{ type: 'record:hook-guard', id_prefix: 'record:hook-guard:' }],
     field: 'on', off_value: 'Off', detail_fields: ['why_off'],
     snapshot: { file: 'check-switches.json', refresh_seconds: 60 },
@@ -41,7 +33,7 @@ function settings(t, url) {
 async function call(where, event, home) {
   const child = spawn('python3', [RUNNER, 'run', where.file], {
     env: { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== 'CLAUDE_PROJECT_DIR')),
-      HOME: home, CHECK_LIST_STATE: where.state, EXAMPLE_CHECK_LIST_KEY: 'made-up-key' },
+      HOME: home, CHECK_LIST_STATE: where.state },
   });
   let stdout = '';
   let stderr = '';
@@ -60,6 +52,15 @@ function checkout(t, home) {
   execFileSync('git', ['-C', root, 'remote', 'add', 'origin', 'https://github.com/Trillion-X/trillion-workshop.git']);
   writeFileSync(join(root, 'tools', 'reader.mjs'), 'x\n');
   execFileSync('git', ['-C', root, 'add', '.']);
+  // The scratch ledger the row names (~/control-plane scratch-roots.json), committed: the checkout's .git/scratch takes
+  // new scratch.
+  const plane = join(home, 'control-plane');
+  mkdirSync(plane, { recursive: true });
+  const git = (...args) => execFileSync('git', ['-C', plane, '-c', 'user.name=t', '-c', 'user.email=t@example.test', ...args], { stdio: 'pipe' });
+  git('init', '-q', '-b', 'main');
+  writeFileSync(join(plane, 'scratch-roots.json'), JSON.stringify({ roots: [{ repo: 'code/trillion-workshop', paths: ['.git/scratch'] }] }));
+  git('add', '.');
+  git('commit', '-q', '-m', 'ledger');
   return root;
 }
 
@@ -71,7 +72,7 @@ test('the hook-guard row given to the lead: a Write to /tmp is refused naming th
   const home = tempFolder(join(tmpdir(), 'check-where-work-is-kept-home-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const root = checkout(t, home);
-  const where = settings(t, await door(t, [ROW]));
+  const where = settings(t, [ROW]);
   const refused = await call(where, { cwd: root, tool_name: 'Write', tool_input: { file_path: '/tmp/plan.md', content: 'the plan' } }, home);
   assert.equal(refused.status, 2, refused.stderr);
   assert.match(refused.stderr, /never onto disk/);

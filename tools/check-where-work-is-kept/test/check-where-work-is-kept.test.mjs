@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,7 @@ const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'do-work', 'c
 // list names are made up for the test.
 const RULES = {
   source_repositories: ['example-owner/example-tools'],
-  scratch: '.git/scratch',
+  scratch_ledger: { repository: '~/ledger', path: 'scratch-roots.json' },
   new_files_refused: [{ why: 'Markdown note', pattern: '\\.md$', except: '(^|/)(README|CONTRIBUTING|CHANGELOG)\\.md$', list: 'list:notes' }],
   list_copies: [{ folder: '~/kept-lists/notes', list: 'list:notes' }],
   list_copy_sync: 'read-list-view\\.mjs[^\\n]*--refresh',
@@ -50,7 +50,30 @@ function world(t) {
   writeFileSync(join(root, 'src', 'reader.mjs'), 'x\n');
   writeFileSync(join(root, '.gitignore'), 'build/\n');
   git('add', '.');
-  return { home, root };
+  const other = join(home, 'code', 'other-site');
+  mkdirSync(other, { recursive: true });
+  execFileSync('git', ['-C', other, 'init', '-q', '-b', 'main']);
+  execFileSync('git', ['-C', other, 'remote', 'add', 'origin', 'git@example.test:someone/other-site.git']);
+  keepLedger(home, LEDGER);
+  return { home, root, other };
+}
+
+// The scratch ledger the rules name, committed in its own repository: one scratch root in the declared checkout, one in
+// a checkout no rule declares a source owner of, a root that only drains, and a system folder that only drains.
+const LEDGER = { roots: [
+  { repo: 'code/example-tools', paths: ['.git/scratch', '.local'] },
+  { repo: 'code/other-site', paths: ['.git/scratch'] },
+  { repo: 'old-junk', paths: ['.'], is_repository: false, accepts_new: false },
+  { system_path: '/private/tmp', accepts_new: false },
+] };
+
+function keepLedger(home, ledger, { commit = true } = {}) {
+  const repository = join(home, 'ledger');
+  mkdirSync(repository, { recursive: true });
+  const git = (...args) => execFileSync('git', ['-C', repository, '-c', 'user.name=t', '-c', 'user.email=t@example.test', ...args], { stdio: 'pipe' });
+  if (!existsSync(join(repository, '.git'))) git('init', '-q', '-b', 'main');
+  writeFileSync(join(repository, 'scratch-roots.json'), JSON.stringify(ledger));
+  if (commit) { git('add', '.'); git('commit', '-q', '-m', 'ledger'); }
 }
 
 const write = (file_path) => ({ tool_name: 'Write', tool_input: { file_path } });
@@ -96,6 +119,43 @@ test('the fixtures that refuse: /tmp, home, an orchestra folder, its data, Claud
     assert.equal(record.type, RULES.lists[list].type);
     assert.ok(record.id.startsWith(`${record.type}:`));
   }
+});
+
+test('the scratch ledger is the one list of scratch roots: a write into any root that takes new scratch passes, read at HEAD', async (t) => {
+  const { home, root, other } = world(t);
+  for (const call of [
+    write(join(other, '.git', 'scratch', 'austin-episodes', 'one_topic_check.py')),
+    bash(`mkdir -p ${other}/.git/scratch/blue-shirt/episodes && echo x > ${other}/.git/scratch/blue-shirt/episodes/a.json`),
+    { tool_name: 'Edit', tool_input: { file_path: join(other, '.git', 'scratch', 'austin-episodes', 'one_topic_check.py') } },
+    write(join(root, '.git', 'scratch', 'plan.json')),
+  ]) {
+    const result = await judgeCall({ call, root: other, rules: RULES, home });
+    assert.equal(result.valid, true, JSON.stringify(result));
+    assert.deepEqual(result.warnings, [], JSON.stringify(call));
+    assert.match(result.passed[0].why, /scratch ledger declares/);
+  }
+  const outside = [
+    [write(join(home, 'runs', 'r1', 'scratch', 'edit', 'cut.json')), /home folder/],
+    [write(join(home, 'old-junk', 'day', 'x.json')), /home folder/],
+    [write(join(other, 'src', 'page.tsx')), /home folder/],
+    [write('/tmp/x.json'), /temporary/],
+  ];
+  for (const [call, why] of outside) {
+    const result = await judgeCall({ call, root: other, rules: RULES, home });
+    assert.equal(result.valid, false, JSON.stringify(call));
+    assert.match(result.refused[0].why, why, JSON.stringify(call));
+  }
+  const notScratch = await judgeCall({ call: write(join(root, '.git', 'hooks', 'pre-commit')), root, rules: RULES, home });
+  assert.match(notScratch.warnings[0], /in no scratch root the scratch ledger declares/);
+  // A root written into the ledger on disk and not committed declares nothing.
+  keepLedger(home, { roots: [...LEDGER.roots, { repo: 'runs', paths: ['.'], is_repository: false }] }, { commit: false });
+  const uncommitted = await judgeCall({ call: write(join(home, 'runs', 'r1', 'x.json')), root, rules: RULES, home });
+  assert.equal(uncommitted.valid, false);
+  // A ledger that cannot be read passes nothing as scratch and says why.
+  const unread = await judgeCall({ call: write(join(other, '.git', 'scratch', 'a', 'x.py')), root: other,
+    rules: { ...RULES, scratch_ledger: { repository: '~/ledger', path: 'missing.json' } }, home });
+  assert.equal(unread.valid, false);
+  assert.match(unread.warnings[0], /scratch ledger missing\.json .* could not be read at HEAD/);
 });
 
 test('the refusal names the list and the exact row to keep, and the command line exits 2', (t) => {
