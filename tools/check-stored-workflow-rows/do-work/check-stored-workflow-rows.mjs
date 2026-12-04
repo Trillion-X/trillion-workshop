@@ -9,9 +9,12 @@
 //   node do-work/check-stored-workflow-rows.mjs < input.json     (prints one JSON answer)
 //
 // Input (one JSON object on standard input)
-//   (setting)     ENGINE_OPERATION_COMMAND, this computer's own command that runs `op` as a JSON list (its first word the
-//                 program, then its leading words): it holds the sign-in, so nothing here holds a key. Never an input: a
-//                 program is never named in a tool's input (Dec 3 2026), so an input naming `command` is refused by name.
+//   (setting)     engine_operation_command in this computer's run-sql settings file (tools/run-sql-in-my-database
+//                 read-data/sql-here.json `settings_file`, found in the OS account's own home, never $HOME): the command that
+//                 runs one engine operation as a JSON list, its program and leading words up to the operation's name (such as
+//                 [the person's command, run-an-engine-operation]). It holds the sign-in, so nothing here holds a key. Never an input: a
+//                 program is never named in a tool's input (Dec 3 2026), so an input naming `command` is refused by name; never
+//                 an environment variable either (Dec 4 2026: ENGINE_OPERATION_COMMAND reached no woken run).
 //   computers     [{pin}]: each computer whose held connections are read, met by its pin.
 //   judge_with    [{label, wf, repo?, commit | ref | place_folder?} | {label, unknown}]: each judge. `wf` is the engine that
 //                 judges: an absolute path to a wf program (a computer's placed wf), or {repo, commit | ref, build_script?} of
@@ -60,6 +63,7 @@
 // AI Assistant Directive: the documentation here is part of the design; keep it as detailed as the code.
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { BuildPending, eachAtMost, judgeRow, keepFile, programPath, readyWf } from './check-with-the-engine.mjs';
 import { definitionsOf, listPlaces, switchDefinitions } from './read-stored-rows.mjs';
@@ -97,19 +101,23 @@ function keptRoads({ keep, hours, computers }) {
 }
 
 /** The whole check, as the tool answers it. */
-/** This computer's command that runs `op`: ENGINE_OPERATION_COMMAND, a JSON list of words. */
-export function operationCommand(env = process.env) {
+/** The run-sql tool's computer settings file, in `home` (the OS account's own home by default). */
+const RUN_SQL_SETTINGS = '.config/run-sql-in-my-database/settings.json';
+
+/** This computer's command that runs one engine operation: engine_operation_command in its run-sql settings, a JSON list. */
+export function operationCommand(home = userInfo().homedir) {
+  const file = join(home, RUN_SQL_SETTINGS);
   let words;
-  try { words = JSON.parse(env.ENGINE_OPERATION_COMMAND ?? ''); } catch { words = null; }
+  try { words = JSON.parse(readFileSync(file, 'utf8')).engine_operation_command; } catch { words = null; }
   if (!Array.isArray(words) || !words.length || !words.every(word => typeof word === 'string' && word)) {
-    throw new Error('ENGINE_OPERATION_COMMAND names this computer\'s command that runs op, as a JSON list of words');
+    throw new Error(`this computer's run-sql settings (${file}) name no engine_operation_command: a JSON list, the program and its leading words up to the operation's name`);
   }
   return words;
 }
 
-export async function checkStoredRows(input) {
+export async function checkStoredRows(input, home = undefined) {
   if (input && typeof input === 'object' && 'command' in input) {
-    throw new Error('command is not an input: a program is never named in a tool\'s input; this computer names its op command in ENGINE_OPERATION_COMMAND');
+    throw new Error('command is not an input: a program is never named in a tool\'s input; this computer names its op command in its run-sql settings (engine_operation_command)');
   }
   const began = Date.now();
   const keep = input.keep_folder;
@@ -147,7 +155,7 @@ export async function checkStoredRows(input) {
     if (input.switch_inputs) throw new Error('switch_inputs reads the wakes of computers; it takes no rows');
     for (const row of input.rows) rows.push({ place: row.place ?? 'given', recipe: row.recipe, md5: null, definition: row.definition });
   } else {
-    const given = operationCommand();
+    const given = operationCommand(home);
     const command = [programPath(given[0]), ...given.slice(1)];
     if (!Array.isArray(input.computers) || !input.computers.length) throw new Error('computers names at least one {pin}');
     ({ places, unread } = await listPlaces({ command, computers: input.computers, only: input.connections ?? null,

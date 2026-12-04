@@ -1,6 +1,6 @@
 // tools/check-stored-workflow-rows/test/fake-op.mjs
 //
-// A stand-in for the person's command in the tests: `node fake-op.mjs op METHOD - --pin PIN --json`, the input on standard
+// A stand-in for the person's command in the tests: `node fake-op.mjs run-an-engine-operation METHOD - --pin PIN --json`, the input on standard
 // input. It answers secrets:names and tools:run of tool:run-sql-in-my-database from the world file FAKE_OP_WORLD names:
 //   {computers: {PIN: [connection names]}, roads: {"PIN/NAME": "server/database"}, databases: {"server/database":
 //    {rows: [{recipe, text, then_text?}]} | {no_table: true} | {refused: "words"}}, limited: ["PIN/NAME" whose login may not
