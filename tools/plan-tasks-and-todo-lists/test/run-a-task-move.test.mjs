@@ -91,3 +91,39 @@ test('named records are read by id, and a record that is not there is left out',
   const read = await readFor(account.resource, { ids: [{ type: 'calendar-task', id: 'record:calendar-task:a' }, { type: 'person', id: 'person:none' }] });
   assert.deepEqual(read.map(record => record.id), ['record:calendar-task:a']);
 });
+
+test('a kept request replays original records and write guards without rereading a changed input', async () => {
+  const account = fakeAccount([...PEOPLE, task('record:calendar-task:a', 'To do')]);
+  const read = { ids: [{ type: 'calendar-task', id: 'record:calendar-task:a' }] };
+  const guards = [{ id: 'record:calendar-task:a', type: 'calendar-task', value: account.kept.get('record:calendar-task:a').value, changed_at: '2026-12-04T10:00:00Z' }];
+  let prepared, callCount = 0, keptGuards;
+  const resource = async (...args) => {
+    if (args[1] === 'tools:run' && callCount++ === 0) throw new Error('The original reply is lost.');
+    if (args[1] === 'records:write') keptGuards = args[2].guards;
+    return account.resource(...args);
+  };
+  const options = { tool: 'tool:take-a-task', input: { as: 'ai:north', id: 'record:calendar-task:a' }, key: 'kept-take', read, guards };
+  await assert.rejects(runTaskMove(resource, { ...options, onPrepared: request => { prepared = request; } }), /reply is lost/);
+  assert.ok(prepared);
+  const replay = await runTaskMove(resource, { ...options, read: { ids: [{ id: 'not-read' }] }, guards: [], prepared });
+  assert.equal(replay.kept, true);
+  assert.deepEqual(keptGuards, guards);
+  assert.equal(account.kept.get('record:calendar-task:a').value.taken_by, 'ai:north');
+});
+
+test('a request cannot be sent unless its durable checkpoint succeeds', async () => {
+  const account = fakeAccount([task('record:calendar-task:a', 'To do')]);
+  await assert.rejects(runTaskMove(account.resource, { tool: 'tool:take-a-task', input: { as: 'ai:north' }, key: 'not-kept',
+    read: { tasks: { statuses: ['To do'] } }, onPrepared: () => { throw new Error('The receipt disk is full.'); } }), /receipt disk is full/);
+  assert.equal(account.seen.runs.length, 0);
+  assert.equal(account.seen.writes.length, 0);
+});
+
+test('a kept request refuses another key, actor, tool or malformed original records before dispatch', async () => {
+  const prepared = { tool: 'tool:take-a-task', key: 'original', input: { as: 'ai:north', id: 'record:calendar-task:a', records: [] }, guards: [], history: null };
+  for (const changed of [{ key: 'another' }, { tool: 'tool:finish-a-task' }, { input: { as: 'ai:east', id: 'record:calendar-task:a' } },
+    { prepared: { ...prepared, input: { ...prepared.input, records: null } } }, { prepared: { ...prepared, guards: null } }]) {
+    await assert.rejects(runTaskMove(async () => assert.fail('invalid recovery must not dispatch'), {
+      tool: prepared.tool, key: prepared.key, input: { as: 'ai:north', id: 'record:calendar-task:a' }, prepared, ...changed }), /kept task-move request/);
+  }
+});

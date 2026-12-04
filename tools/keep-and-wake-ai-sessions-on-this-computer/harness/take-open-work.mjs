@@ -1155,7 +1155,7 @@ export async function recoverOwnedRuns({ settings, call, log = () => {}, now = (
         release_pending: Boolean(taken.handoff), ...(taken.handoff ? { taken_at: taken.handoff.taken_at } : {}) });
       const released = !taken.handoff || await releaseHeld(call, settings, recovered);
       records.update(record.handoff_id, { claim_pending: false, ended_at: nowIso, release_pending: !released, ...(released ? { released_at: nowIso } : {}) });
-    } catch { log({ did: 'claim recovery pending', handoff_id: record.handoff_id }); }
+    } catch (error) { log({ did: 'claim recovery pending', handoff_id: record.handoff_id, error: String(error?.message ?? error) }); }
   }
   // Recover orphaned claims before listing the backlog: a large account may fail
   // that read while these dead runs still occupy every available slot.
@@ -1821,7 +1821,15 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
       if (store && value && !guards.some(guard => guard.id === input.id && guard.type === rules.kind)) guards = [...guards,
         { id: input.id, type: rules.kind, value, ...(current.changed_at ? { changed_at: current.changed_at } : {}) }];
     }
-    return runTaskMove(operation, { tool, input, key, read: readsOf(input), reads: rules.task_reads, waitSeconds: rules.task_wait_seconds, guards, history });
+    const receipt = tool === rules.take_tool && key && input.id ? localReceipts.one(input.id) : null;
+    const pending = receipt?.claim_pending && receipt.request_key === key && receipt.agent_id === input.as;
+    return runTaskMove(operation, { tool, input, key, read: readsOf(input), reads: rules.task_reads, waitSeconds: rules.task_wait_seconds, guards, history,
+      ...(pending ? { prepared: receipt.claim_request ?? null, onPrepared: request => {
+        const current = localReceipts.one(input.id);
+        if (!current?.claim_pending || current.request_key !== key || current.agent_id !== input.as)
+          throw new Error('The original pending claim changed before its request could be kept.');
+        localReceipts.update(input.id, { claim_request: request });
+      } } : {}) });
   };
   const workerStateOfTask = task => workerStateOf(task?.status, settings);
   const shown = task => task ? { ...task, handoff_id: task.id, task: true, assignees: task.assignees ?? [],
@@ -1918,8 +1926,25 @@ export function taskCaller(call, settings, { now = () => new Date(), computer = 
     if (path === '/handoffs/take') {
       try {
         let guards = [];
+        const receipt = localReceipts.one(body.handoff_id);
+        const pending = receipt?.claim_pending && receipt.request_key === body.request_key && receipt.agent_id === body.agent_id;
+        if (pending && (receipt.claim_request || receipt.ended_at)) {
+          const current = await operation('@own-records', 'records:read', { id: body.handoff_id });
+          if (!current || typeof current.status !== 'string') throw new Error('The original pending claim task was not read.');
+          const expected = `${body.request_key}:take:${body.handoff_id}`;
+          if (current.take_request?.key === expected && current.taken_by === body.agent_id
+            && workerStateOfTask(current) === 'taken' && typeof current.taken_at === 'string'
+            && Number.isFinite(Date.parse(current.taken_at)) && current.take_request.taken_at === current.taken_at)
+            return { handoff: shown({ id: body.handoff_id, ...current }), note: 'The exact original take is already kept.' };
+          // A recorded REQUEST-size rejection is definitive, including on older receipts without the request: the
+          // engine refused that operation before running it. It cannot become a late write. Do not generalize this
+          // to a timeout, unreadable task, or key collision: those leave the original outcome uncertain.
+          if (Number.isFinite(Date.parse(receipt.ended_at)) && typeof receipt.refused === 'string'
+            && /^Trillion refused this call before it ran, so nothing happened: This request is larger than the engine door takes:/.test(receipt.refused))
+            return { handoff: null, note: 'The original request was refused before execution; its retained receipt is settled.' };
+        }
         if ((body.recovery || body.continuing) && body.agent_id !== workerId) return { handoff: null, note: 'A successor must take as this actual existing worker.' };
-        if (body.recovery || body.continuing) {
+        if (!(pending && receipt.claim_request) && (body.recovery || body.continuing)) {
           if (!store || body.recovery && !ownerKinds.length) return { handoff: null, note: 'This computer has no inactive-owner responsibility route.' };
           const current = await operation('@own-records', 'records:read', { id: body.handoff_id, with_metadata: true });
           if (!current?.value) return { handoff: null, note: 'The original task is absent or unreadable.' };
