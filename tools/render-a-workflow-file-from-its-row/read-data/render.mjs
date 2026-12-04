@@ -11,7 +11,7 @@
 // "workflow:" and hold no colon, and the row must be complete enough for the recipe validator to accept it.
 
 import { inputsChecked, unresolvedInputBindings } from './input-bindings.mjs';
-import { withDerivedWakes } from '../../workflows/read-data/derived-records.mjs';
+import { recordsOf as derivedRecordsOf, withDerivedWakes } from '../../workflows/read-data/derived-records.mjs';
 import { RUN_ACTOR } from '../../write-a-job-done-in-several-steps-have/read-data/workflows.mjs';
 import DECLARATION from '../../workflows/read-data/wake-declaration-keys.json' with { type: 'json' };
 
@@ -40,13 +40,11 @@ function handAsks(definition) {
 // Rights::declared; the engine hands no host actions to a row that names none), so a row whose steps ask a tool but whose
 // records name none fails every woken run at its first ask: a-piece-to-run (workflow:run-one-piece) and at-its-time
 // (workflow:send-each-post-at-its-time) on the Mac, 9:4x PM CST Nov 21 2026, "This run was not handed its host actions".
-// The tools a definition asks (every ask step, at any depth: loops, actions and its uses, whose name is a tool id) are
-// what its runs start, so the file names them with the row's own, as DATA read from the steps. A step that tells a fact
-// (an ask of wake:arrive with a literal kind) needs the right to tell that kind at the run's own records, so it is named
-// the same way; a kind made at run time is the row's own to name.
+// The workflow owner's derived-records reader is the authority for declared asks, including literal tools:run calls
+// to an external provider inside a used body. Keep explicitly owned records beside those derived declarations: a render
+// must neither lose an owned right nor silently omit the provider a native step actually calls.
 const TOOL_ID_START = 'tool:';
 const TELL = 'wake:arrive';
-const OWN_RECORDS = '@own-records';
 const MOST_RUNS = 32; // the engine tool-runs.json runs.most: a row naming more is refused whole.
 
 export function toolsAsked(definition) {
@@ -77,13 +75,14 @@ export function kindsTold(definition) {
 
 function recordsOf(row, definition) {
   const own = isEmpty(row.records) ? {} : asObject(row.records);
-  const runs = [...new Set([...(Array.isArray(own.runs) ? own.runs : []), ...toolsAsked(definition)])].sort();
+  const derived = derivedRecordsOf({ id: row.recipe, definition }) ?? {};
+  const runs = [...new Set([...(Array.isArray(own.runs) ? own.runs : []), ...(derived.runs ?? [])])].sort();
   if (runs.length > MOST_RUNS) throw new Error(`${row.recipe}: its steps ask ${runs.length} tools; a row may name at most ${MOST_RUNS} in records.runs`);
   const rights = Array.isArray(own.rights) ? [...own.rights] : [];
-  for (const kind of kindsTold(definition)) {
-    if (!rights.some(right => right?.at === OWN_RECORDS && right?.id === kind && right?.operations?.includes(TELL))) {
-      rights.push({ at: OWN_RECORDS, id: kind, operations: [TELL] });
-    }
+  for (const right of derived.rights ?? []) {
+    const index = rights.findIndex(held => held?.at === right.at && held?.id === right.id);
+    if (index < 0) rights.push(right);
+    else rights[index] = { ...rights[index], operations: [...new Set([...(rights[index].operations ?? []), ...right.operations])] };
   }
   const records = { ...own, ...(rights.length ? { rights } : {}), ...(runs.length ? { runs } : {}) };
   return Object.keys(records).length ? records : null;
