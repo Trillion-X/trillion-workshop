@@ -167,15 +167,28 @@ function withLock<T>(folder: string, work: () => T): T {
 /**
  * Under the lock: checks the live record still has the identity `expected`, runs `place` (the folder moves), then writes
  * `record` over it by rename. Refused with RecordChanged, with nothing placed and nothing written, when the record moved.
+ * A caller replacing existing files can supply `undo`: a placement or record-rename failure calls it while the same
+ * lock is held. That caller must preserve later edits by non-cooperating writers instead of blindly restoring bytes.
  */
-export function writeProjectRecord(folder: string, record: RecordFile, expected: string, place: () => void): void {
+export function writeProjectRecord(folder: string, record: RecordFile, expected: string, place: () => void, undo?: () => void): void {
   moduleRequestsOf(record);
   withLock(folder, () => {
     const file = join(folder, RECORD_FILE);
-    if (identityOfText(liveText(file)) !== expected) throw new RecordChanged(`${file} changed after this add read it.`);
-    place();
+    const before = liveText(file);
+    if (identityOfText(before) !== expected) throw new RecordChanged(`${file} changed after this add read it.`);
+    const next = recordText(record);
     const temporary = join(folder, `${RECORD_FILE}.${process.pid}.tmp`);
-    writeFileSync(temporary, recordText(record));
-    renameSync(temporary, file);
+    // Prepare the record before placing any file. A full disk or serialization error cannot strand placed files.
+    if (next !== before) writeFileSync(temporary, next);
+    try {
+      place();
+      if (identityOfText(liveText(file)) !== expected) throw new RecordChanged(`${file} changed while this copy operation placed its files.`);
+      if (next !== before) renameSync(temporary, file);
+    } catch (error) {
+      try { undo?.(); } catch (rollback) { throw new AggregateError([error, rollback], 'The copy write failed; rollback preserved a later change.'); }
+      throw error;
+    } finally {
+      if (existsSync(temporary)) unlinkSync(temporary);
+    }
   });
 }

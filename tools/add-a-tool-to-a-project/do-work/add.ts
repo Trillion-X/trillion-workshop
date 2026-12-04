@@ -46,10 +46,14 @@
 //      none is refused bad-from), and each folder's locator is its `at`, relative to the project's top.
 //  11. After every add the project's import names are written (writeImportNames): the record's import map into the
 //      project's TypeScript settings (tsconfig.json at its top), and every request of a copy under another name by the
-//      map's name, with no old name kept as an alias. A copy's written files are written again from their source bytes by
-//      the one rule (projectModule), so a request the source itself spells by a bare name stays as the source has it, and
-//      the line stays true (projected_files is the new bytes'); the project's own code is written by renameRequests. A
-//      copy file edited by hand is left as it is and named in `left`.
+//      map's name, with no old name kept as an alias. A copy's baseline is reprojected from verified source bytes by the
+//      one rule (projectModule), so source requests retain that rule's meaning and projected_files names the new baseline;
+//      the project's own code is written by renameRequests. A
+//      customer's edits remain edits: the same parsed import-name replacement is applied to the customer's current
+//      bytes only after it reproduces the verified source baseline's new projection. An unavailable, wrong or ambiguous
+//      baseline refuses the whole names step, retaining the old aliases. Fetching, parsing and staging finish before
+//      placement; the existing record lock guards a recheck of the observed files and record. Failed placement rolls
+//      back this run's replacements without overwriting a later editor's change.
 //  10. Every copied file is written as it belongs in the project (read-data/project-files.ts projectModule): a request of
 //      another tool is written by its import name, so a copy works wherever each copy is placed. A copy whose file reaches a
 //      tool with no record line (in the record or in this add) is refused (import-reaches-no-copy, naming missing_tool) and
@@ -67,9 +71,10 @@ import { canonicalJson } from '../../content-identity/read-data/identity.mjs';
 import { BadFrom, TOOL_NAME, addressOf, isInsidePath, isSourcePath, isReachableAddress, readRegistry, type Hex64, type Registry } from '../read-data/registry.ts';
 import { FetchedCommit, GitRefused, NotAtCommit, type Fetched } from '../read-data/fetch-folder.ts';
 import { BadCard, cardFacts } from '../read-data/card.ts';
-import { BadPlace, RecordChanged, importMapOf, importRootOf, moduleRequestsOf, placeOf, readProjectRecord, recordPlace, renamesOf, settingsWithImportMap, writeProjectRecord, type FromWhere, type ModuleRequests, type RecordFile, type ToolRecord } from '../read-data/record.ts';
+import { BadPlace, RECORD_FILE, RecordChanged, importMapOf, importRootOf, moduleRequestsOf, placeOf, readProjectRecord, recordPlace, renamesOf, settingsWithImportMap, writeProjectRecord, type FromWhere, type ModuleRequests, type RecordFile, type ToolRecord } from '../read-data/record.ts';
 import { unifiedDiff } from '../read-data/diff-text.ts';
 import { foldersReached, isTestFile, missingTargets, needName, projectCopy, projectModule, renameRequests, testReach } from '../read-data/project-files.ts';
+import { isCode } from '../../move-code-between-trees/read-data/imports.mjs';
 import { gitEnv, runGit } from '../read-data/git-access.ts';
 
 /** The address a record keeps for a pointer's repository: as given when it is one every computer can reach, a local folder's git
@@ -100,6 +105,15 @@ export type AddOutput = { added: Added[]; already: string[]; refused: Refusal[];
 /** The settings file the import map was written into (null when the project has no tsconfig.json at its top, or it is not
  *  plain JSON) and the project files whose requests of a copy were written by a new name. */
 export type ImportNames = { settings: string | null; renamed: string[]; left: string[] };
+
+/** No names were installed: the old resolver remains usable until the named baseline or conflict is corrected. */
+export class ImportNamesRefused extends Error {
+  readonly left: string[];
+  constructor(left: string[], reason: string) {
+    super(`Import names were not written: ${reason} (${left.join(', ')}).`);
+    this.left = left;
+  }
+}
 
 // One folder of the set being added: where it comes from and, when it is new, its fetched files and card facts.
 type Wanted = { folder: string; from: Exclude<FromWhere, 'made-here'>; repo: string; path: string; commit: string;
@@ -524,15 +538,16 @@ export async function add(input: AddInput, { reuseHeldDependencies = false } = {
 /** The project's TypeScript settings, at its top. */
 const SETTINGS_FILE = 'tsconfig.json';
 
-/** Writes the project's import names (invariant 11): the record's import map into tsconfig.json at the project's top, and every
- *  request of a copy under another name (a name the settings sent to a copy's place before) by the map's name. A copy's
- *  written files (projected_files) are written again from their source bytes at copied_at_commit (read from a clone in
- *  `clones` that holds it, else fetched) by projectModule, and their digests in the line become the new bytes'; every other
- *  file git lists in the project (tracked, or new and not ignored) outside the copies is written by renameRequests. Nothing
- *  is written for a project with no settings file, or one that is not plain JSON. */
+/** Writes the project's import names (invariant 11). Source bytes and the recorded digest prove the old and new baseline;
+ *  renameRequests changes only import specifiers in the customer's current bytes, preserving their other edits. All
+ *  fetching and parsing precede placement. The existing record lock serializes cooperating copy operations; observed
+ *  files are checked again before replacement, and rollback refuses to overwrite a later arbitrary editor's bytes.
+ *  Nothing is written for a project with no settings file, or one that is not plain JSON. */
 export async function writeImportNames(project: string, recordAt: string, clones: string[] = []): Promise<ImportNames> {
   const settingsFile = join(project, SETTINGS_FILE);
   if (!existsSync(settingsFile)) return { settings: null, renamed: [], left: [] };
+  noLinkOnTheWay(project, placeOf(recordAt, 'record folder'));
+  if (!lstatSync(settingsFile).isFile()) throw new BadPlace(`${settingsFile} is not a regular file.`);
   const text = readFileSync(settingsFile, 'utf8');
   const recordFolder = join(project, recordAt);
   const { expected, record } = readProjectRecord(recordFolder);
@@ -540,52 +555,135 @@ export async function writeImportNames(project: string, recordAt: string, clones
   const written = settingsWithImportMap(text, record, recordAt);
   if (written === null) return { settings: null, renamed: [], left: [] };
   const renames = renamesOf(text, record, recordAt);
-  const renamed: string[] = [];
-  const left: string[] = [];
-  if (renames.length) {
-    const lines = Object.entries(record.tools);
-    const root = importRootOf(recordAt);
-    const places = lines.flatMap(([name, line]) => (line.source ? [{ name, at: line.at, source: line.source.path }] : []));
-    let recordChanged = false;
-    const staging = mkdtempSync(join(recordFolder, '.naming-'));
-    try {
+  if (!renames.length && written === text) return { settings: SETTINGS_FILE, renamed: [], left: [] };
+  type Observed = { bytes: Buffer; mode: number };
+  type Change = Observed & { path: string; next: Buffer; prepared?: string; backup?: string };
+  const observed = new Map<string, Observed>();
+  const changes = new Map<string, Change>();
+  observed.set(SETTINGS_FILE, { bytes: Buffer.from(text), mode: lstatSync(settingsFile).mode & 0o777 });
+  const observe = (path: string): Observed => {
+    if (observed.has(path)) return observed.get(path)!;
+    placeOf(path, 'file');
+    noLinkOnTheWay(project, posix.dirname(path));
+    const file = join(project, path);
+    if (!lstatExists(file) || !lstatSync(file).isFile()) throw new ImportNamesRefused([path], 'a recorded file is absent or is not a regular file');
+    const value = { bytes: readFileSync(file), mode: lstatSync(file).mode & 0o777 };
+    observed.set(path, value);
+    return value;
+  };
+  const change = (path: string, next: Buffer) => {
+    const before = observe(path);
+    if (!next.equals(before.bytes)) changes.set(path, { path, ...before, next });
+  };
+  const list = (): string[] => {
+    const result = runGit(['-C', project, 'ls-files', '-z', '-c', '-o', '--exclude-standard'], { env: gitEnv(), maxBuffer: 1 << 28 });
+    if (result.error || result.status !== 0) throw new Error(`git could not list the files of ${project}.`);
+    return [...new Set(result.stdout.toString('utf8').split('\0').filter(Boolean))].filter(path =>
+      !path.split('/').some(part => part.startsWith('.adding-') || part.startsWith('.naming-') || part === '.where-each-tool-comes-from.lock')
+      && !path.startsWith(posix.join(recordAt, `${RECORD_FILE}.`))).sort();
+  };
+  const listed = renames.length ? list() : null;
+  const staging = mkdtempSync(join(recordFolder, '.naming-'));
+  let retainRecovery = false;
+  try {
+    if (renames.length) {
+      const lines = Object.entries(record.tools);
+      const root = importRootOf(recordAt);
+      const places = lines.flatMap(([name, line]) => (line.source ? [{ name, at: placeOf(line.at, 'copy'), source: line.source.path }] : []));
+      const inverse = new Map<string, Set<string>>();
+      for (const [before, after] of renames) {
+        const name = after.replace(/\/\*$/u, '');
+        if (!inverse.has(name)) inverse.set(name, new Set());
+        inverse.get(name)!.add(before.replace(/\/\*$/u, ''));
+      }
+      const oldProjection = (path: string, next: Buffer): Buffer => {
+        const back: Array<[string, string]> = [];
+        for (const [name, old] of inverse) {
+          if (old.size !== 1 && renameRequests(path, next, [[name, '__ambiguous_old_name__']]) !== next) {
+            throw new ImportNamesRefused([path], 'the inverse alias map is ambiguous, so it cannot prove the old baseline');
+          }
+          if (old.size === 1) back.push([name, [...old][0]]);
+        }
+        return renameRequests(path, next, back);
+      };
       const commits = new Map<string, FetchedCommit>();
       for (const [, line] of lines) {
-        const projected = Object.keys(line.projected_files ?? {});
-        if (!projected.length || !line.source || !line.copied_at_commit || !line.files) continue;
+        const candidates = Object.keys(line.files ?? {}).filter(isCode).filter(path => {
+          const now = observe(posix.join(placeOf(line.at, 'copy'), placeOf(path, 'copied file'))).bytes;
+          // Relative-copy baselines do not use the project's aliases. Their unchanged requests need no source fetch.
+          return (moduleRequests === 'names' && line.projected_files?.[path] !== undefined) || renameRequests(path, now, renames) !== now;
+        });
+        if (!candidates.length) continue;
+        if (!line.source || !line.copied_at_commit || !line.files || line.projection) {
+          throw new ImportNamesRefused(candidates.map(path => `${line.at}/${path}`), 'the copy has no reproducible source baseline for this migration');
+        }
         const key = `${line.source.repo}\n${line.copied_at_commit}`;
         if (!commits.has(key)) commits.set(key, new FetchedCommit(staging, line.source.repo, line.copied_at_commit, commits.size, clones));
-        const fetched = commits.get(key)!.folder(line.source.path, projected);
+        const fetched = commits.get(key)!.folder(line.source.path, candidates);
         for (const [path, raw] of fetched.files) {
-          const file = join(project, line.at, path);
-          const now = lstatExists(file) ? readFileSync(file) : null;
-          if (fileDigest(raw) !== line.files[path] || now === null || fileDigest(now) !== line.projected_files![path]) { left.push(`${line.at}/${path}`); continue; }
-          const next = projectModule(path, raw, { source: line.source.path, at: line.at, root, module_requests: moduleRequests }, places, fetched.imports).bytes;
-          if (next.equals(now)) continue;
-          writeFileSync(file, next);
-          renamed.push(`${line.at}/${path}`);
-          line.projected_files = { ...line.projected_files, [path]: fileDigest(next) };
-          recordChanged = true;
+          const file = posix.join(line.at, path);
+          const now = observe(file).bytes;
+          if (fileDigest(raw) !== line.files[path]) throw new ImportNamesRefused([file], 'the fetched source bytes do not match the recorded baseline');
+          const projected = projectModule(path, raw, { source: line.source.path, at: line.at, root, module_requests: moduleRequests }, places, fetched.imports);
+          if (projected.unplaced.length) throw new ImportNamesRefused([file], 'the source projection reaches a tool the project does not hold');
+          const next = projected.bytes;
+          const baseline = line.projected_files?.[path] ?? line.files[path];
+          const old = [now, raw, next].find(bytes => fileDigest(bytes) === baseline) ?? oldProjection(path, next);
+          if (fileDigest(old) !== baseline || !renameRequests(path, old, renames).equals(next)) {
+            throw new ImportNamesRefused([file], 'the old baseline and the new source projection cannot be proved by these import-name replacements');
+          }
+          change(file, renameRequests(path, now, renames));
+          if (fileDigest(next) !== baseline) line.projected_files = { ...line.projected_files, [path]: fileDigest(next) };
         }
       }
-    } finally { rmSync(staging, { recursive: true, force: true }); }
-    const listed = runGit(['-C', project, 'ls-files', '-z', '-c', '-o', '--exclude-standard'], { env: gitEnv(), maxBuffer: 1 << 28 });
-    if (listed.error || listed.status !== 0) throw new Error(`git could not list the files of ${project}.`);
-    for (const path of [...new Set(listed.stdout.toString('utf8').split('\0').filter(Boolean))]) {
-      // A copy is written above; a folder an add is still staging in is no file of the project.
-      if (lines.some(([, line]) => path.startsWith(`${line.at}/`)) || path.split('/').some(part => part.startsWith('.adding-'))) continue;
-      const file = join(project, path);
-      if (!lstatExists(file) || !lstatSync(file).isFile()) continue;
-      const bytes = readFileSync(file);
-      const next = renameRequests(path, bytes, renames);
-      if (next === bytes) continue;
-      writeFileSync(file, next);
-      renamed.push(path);
+      for (const path of listed!) {
+        // Customer-created files inside a copied folder also belong to the customer and use the same resolver.
+        if (!isCode(path) || changes.has(path) || !lstatExists(join(project, path)) || !lstatSync(join(project, path)).isFile()) continue;
+        const bytes = observe(path).bytes;
+        change(path, renameRequests(path, bytes, renames));
+      }
     }
-    if (recordChanged) writeProjectRecord(recordFolder, record, expected, () => {});
+    change(SETTINGS_FILE, Buffer.from(written));
+    let index = 0;
+    for (const one of changes.values()) {
+      one.prepared = join(staging, `next-${index}`);
+      one.backup = join(staging, `before-${index++}`);
+      writeFileSync(one.prepared, one.next, { mode: one.mode });
+      chmodSync(one.prepared, one.mode);
+      writeFileSync(one.backup, one.bytes, { mode: one.mode });
+      chmodSync(one.backup, one.mode);
+    }
+    const matches = (path: string, bytes: Buffer, mode: number): boolean => {
+      try {
+        noLinkOnTheWay(project, posix.dirname(path));
+        const stat = lstatSync(join(project, path));
+        return stat.isFile() && (stat.mode & 0o777) === mode && readFileSync(join(project, path)).equals(bytes);
+      } catch { return false; }
+    };
+    const applied: Change[] = [];
+    writeProjectRecord(recordFolder, record, expected, () => {
+      if (listed && canonicalJson(list()) !== canonicalJson(listed)) throw new RecordChanged('The project file list changed during the import-name migration.');
+      for (const [path, before] of observed) if (!matches(path, before.bytes, before.mode)) throw new RecordChanged(`${path} changed during the import-name migration.`);
+      for (const one of changes.values()) {
+        if (!matches(one.path, one.bytes, one.mode)) throw new RecordChanged(`${one.path} changed before its import names were placed.`);
+        renameSync(one.prepared!, join(project, one.path));
+        applied.push(one);
+      }
+    }, () => {
+      const kept: string[] = [];
+      for (const one of applied.reverse()) {
+        if (!matches(one.path, one.next, one.mode)) { kept.push(one.path); continue; }
+        try { renameSync(one.backup!, join(project, one.path)); } catch { kept.push(one.path); }
+      }
+      if (kept.length) {
+        retainRecovery = true;
+        throw new RecordChanged(`Rollback preserved changed files ${kept.join(', ')}; original bytes remain in ${staging}.`);
+      }
+    });
+    return { settings: SETTINGS_FILE, renamed: [...changes.keys()].filter(path => path !== SETTINGS_FILE).sort(), left: [] };
+  } finally {
+    if (!retainRecovery) rmSync(staging, { recursive: true, force: true });
   }
-  if (written !== text) writeFileSync(settingsFile, written);
-  return { settings: SETTINGS_FILE, renamed: renamed.sort(), left: left.sort() };
 }
 
 function fetchRefusal(folder: string, error: unknown): Refusal {
