@@ -83,7 +83,11 @@
     "pick_places": "Pick where it goes: {places}.",
     "connect_places": "Pick where it goes: connect {platforms} in Connections, then choose it here.",
     "no_places": "Pick where it goes: connect a place to post in Connections.",
-    "file_not_checked": "Whether the {kind} is still in the person's files was not checked here; check it is before the post goes."
+    "file_not_checked": "Whether the {kind} is still in the person's files was not checked here; check it is before the post goes.",
+    "setting_wrong_type": "The {name} for {platform} must be a {kind}.",
+    "setting_not_allowed": "The {name} for {platform} must be {choices}.",
+    "setting_url": "The {name} for {platform} must use {protocols} with no username or password in the address.",
+    "setting_media_kind": "The {name} for {platform} applies only to {kinds} posts."
   },
   "first_contact": {
     "most": 20,

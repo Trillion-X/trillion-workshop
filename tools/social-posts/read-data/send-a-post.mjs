@@ -43,6 +43,8 @@ import { reachesSomeone, shaped } from './post-shape.mjs';
 import { relayNameOf, slugOf } from './place-variants.mjs';
 import { keepRows, recordsIn, valueAt, withKept } from './records-in.mjs';
 import { formatOf, publishByFormat } from './publish-by-format.mjs';
+import { settingProblems } from './post-ready.mjs';
+import { injectingSend as requestSettingSend } from './request-setting-send.mjs';
 
 // The publishers this tool carries, bound by the names place rows use (`adapter`). A place whose adapter is not here
 // is refused in plain words.
@@ -96,20 +98,7 @@ function signed(value, sign) {
 // A setting the place takes in a request of its own that the publisher does not carry (the place row's synthetic_disclosure.sent_in:
 // the address part of the request, and the path in its JSON body): the sender puts the value there as the request leaves, and a send
 // that never made that request says so rather than leave the place untold.
-export function injectingSend(send, { url_includes: urlIncludes, path_ends_with: pathEnds, body_path: path }, value, seen = { count: 0 }) {
-  const matches = url => (urlIncludes !== undefined ? String(url).includes(urlIncludes) : URL.canParse(String(url)) && new URL(String(url)).pathname.endsWith(pathEnds));
-  return async (url, init = {}) => {
-    if ((init.method ?? 'GET') === 'POST' && matches(url) && typeof init.body === 'string') {
-      const body = JSON.parse(init.body);
-      let at = body;
-      for (const key of path.slice(0, -1)) at = at[key] = object(at[key]) ? at[key] : {};
-      at[path.at(-1)] = value;
-      seen.count += 1;
-      return send(url, { ...init, body: JSON.stringify(body) });
-    }
-    return send(url, init);
-  };
-}
+export const injectingSend = (send, descriptor, value, seen) => requestSettingSend(send, descriptor, value, seen, { refusal: Refused });
 // An account a relay holds the sign-in of (a place row's relay, read-data/post-places.json `relays`): the account's own token is
 // never handed to this run, so the publisher's held values are this one word, and the relay sends each request for it. The word
 // is taken out of every request before the relay is asked; it never reaches the place or the relay.
@@ -444,6 +433,8 @@ export async function sendAPost(input = {}, { now = () => new Date(), send = fet
   const attempt = (earlier.attempt ?? 0) + (earlier.status && earlier.status !== 'not sent' ? 1 : 0);
   try {
     const asked = { ...(place.default_settings ?? {}), ...(post.settings_by_platform?.[place.platform] ?? {}) };
+    const invalidSettings = settingProblems({ place, chosen: asked, media_kind: post.media?.media_type?.split('/')[0] ?? null, settings });
+    if (invalidSettings.length) throw new Refused(invalidSettings.map(item => item.said).join(' '));
     const disclosure = place.synthetic_disclosure?.sent_in && asked[place.synthetic_disclosure.setting] !== undefined ? place.synthetic_disclosure : null;
     const injection = { count: 0 };
     // Settings the place takes in a request of its own (added_settings): each the post asks for is put in that request as it leaves.

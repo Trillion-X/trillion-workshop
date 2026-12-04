@@ -18,6 +18,7 @@
 //   that could not be compared. `ready` is true only with no problems. A post going nowhere yet is never ready: its
 //   check says to pick where it goes and lists what it can pick from (`pick_from`: connected accounts, places to connect).
 //
+import defaultSettings from './posts.json' with { type: 'json' };
 
 const fill = (words, values) => words.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
 const listed = items => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} or ${items.at(-1)}`);
@@ -37,6 +38,40 @@ export function mediaFacts(file, told = {}) {
   for (const key of ['duration_seconds', 'width', 'height']) if (Number.isFinite(told?.[key]) && told[key] > 0) facts[key] = told[key];
   if (facts.width && facts.height) facts.aspect = facts.width / facts.height;
   return facts;
+}
+
+const valueKind = value => Array.isArray(value) ? 'array' : value === null ? 'null' : typeof value;
+const sameValue = (left, right) => {
+  if (left === right) return true;
+  if (valueKind(left) !== valueKind(right) || !left || typeof left !== 'object') return false;
+  const keys = Object.keys(left);
+  return keys.length === Object.keys(right).length && keys.every(key => Object.hasOwn(right, key) && sameValue(left[key], right[key]));
+};
+
+/** The place's declared settings, checked both while drafting and immediately before sending. */
+export function settingProblems({ place, chosen = {}, media_kind: mediaKind = null, settings }) {
+  const problems = [];
+  const words = { ...defaultSettings.ready_words, ...settings.ready_words };
+  const problem = (check, key, values = {}) => problems.push({ check, said: fill(words[key], { platform: place?.label ?? 'this place', ...values }) });
+  for (const need of place?.format?.settings ?? []) {
+    const value = chosen[need.setting];
+    const text = typeof value === 'string' ? value.trim() : value;
+    if (text === undefined || text === null || text === '') {
+      if (need.needed) problem(need.setting, 'setting_missing', { name: need.name });
+      if (value === undefined || (!need.value_type && !need.one_of && !need.url_protocols)) continue;
+    }
+    if (Number.isFinite(need.max_characters) && characters(text) > need.max_characters) problem(need.setting, 'setting_too_long', { name: need.name, count: characters(text), max: need.max_characters });
+    const refused = [...(need.refuses_characters ?? '')].filter(character => String(text).includes(character));
+    if (refused.length) problem(need.setting, 'setting_refused_characters', { name: need.name, characters: listed(refused) });
+    if (need.value_type && valueKind(value) !== need.value_type) problem(need.setting, 'setting_wrong_type', { name: need.name, kind: need.value_type });
+    if (need.one_of && !need.one_of.some(allowed => sameValue(value, allowed))) problem(need.setting, 'setting_not_allowed', { name: need.name, choices: need.one_of.map(value => JSON.stringify(value)).join(' or ') });
+    if (need.url_protocols) {
+      const url = typeof value === 'string' && URL.canParse(value) ? new URL(value) : null;
+      if (!url || !need.url_protocols.includes(url.protocol) || (need.no_url_credentials && (url.username || url.password))) problem(need.setting, 'setting_url', { name: need.name, protocols: need.url_protocols.join(' or ') });
+    }
+    if (need.media_kinds && !need.media_kinds.includes(mediaKind)) problem(need.setting, 'setting_media_kind', { name: need.name, kinds: listed(need.media_kinds) });
+  }
+  return problems;
 }
 
 /**
@@ -87,17 +122,7 @@ export function readyFor({ place, account, words, chosen = {}, media, settings }
   const count = characters(words);
   if (Number.isFinite(max) && count > max) problem('words', 'too_many_characters', { count, max });
 
-  for (const need of format.settings ?? []) {
-    const value = chosen[need.setting];
-    const text = typeof value === 'string' ? value.trim() : value;
-    if (text === undefined || text === null || text === '') {
-      if (need.needed) problem(need.setting, 'setting_missing', { name: need.name });
-      continue;
-    }
-    if (Number.isFinite(need.max_characters) && characters(text) > need.max_characters) problem(need.setting, 'setting_too_long', { name: need.name, count: characters(text), max: need.max_characters });
-    const refused = [...(need.refuses_characters ?? '')].filter(character => String(text).includes(character));
-    if (refused.length) problem(need.setting, 'setting_refused_characters', { name: need.name, characters: listed(refused) });
-  }
+  problems.push(...settingProblems({ place, chosen, media_kind: kind, settings }));
 
   return {
     ready: problems.length === 0, problems, not_checked: notChecked,

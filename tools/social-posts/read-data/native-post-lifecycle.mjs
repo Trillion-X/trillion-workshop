@@ -57,7 +57,8 @@
 //   refuses the request before anything is sent.
 //
 
-import { mediaFacts, readyFor, readyOverall } from './post-ready.mjs';
+import { mediaFacts, readyFor, readyOverall, settingProblems } from './post-ready.mjs';
+import { injectingSend } from './request-setting-send.mjs';
 import { APPROVAL_FIELDS, shaped } from './post-shape.mjs';
 import { resolveCaptionStyle } from '#tools/media-composition/read-data/caption-styles.mjs';
 import { timeZoneName } from '#tools/run-work-later-or-on-a-repeat/do-work/timed-action.mjs';
@@ -164,7 +165,7 @@ export function makeSocialPosts({ eeaf, settings, places, placeSource=null, publ
   }
 
   // A publisher for one connection: its options filled, its fetch holding the person's values.
-  async function publisherFor(connection) {
+  async function publisherFor(connection, added = [], chosen = {}) {
     await refreshPlaces();
     const place = placeFor(connection.vendor);
     if (!place) throw new PostsError(`${connection.service ?? connection.vendor} is not a place Trillion posts to.`);
@@ -188,7 +189,8 @@ export function makeSocialPosts({ eeaf, settings, places, placeSource=null, publ
     const { publishers, sdk } = await publishing();
     const make = publishers[place.adapter];
     if (typeof make !== 'function') throw new PostsError(`Trillion cannot post to ${place.label} yet.`);
-    const publisher = make({ ...options, fetch: heldFetch({ standIns, hosts, send: (url, init) => send(url, init, connection) }) });
+    const withAdded = added.reduce((inner, item) => injectingSend(inner, item.sent_in, chosen[item.setting], item.seen, { refusal: PostsError }), (url, init) => send(url, init, connection));
+    const publisher = make({ ...options, fetch: heldFetch({ standIns, hosts, send: withAdded }) });
     return { place, social: sdk.createSocial({ backend: publisher }), account: sdk.connectedAccountRef({ backend: 'default', platform: place.platform, accountId }) };
   }
 
@@ -520,18 +522,25 @@ export function makeSocialPosts({ eeaf, settings, places, placeSource=null, publ
       // The attempt moves on after each send, so a later retry is a new request to the place.
       const attempt = (earlier.attempt ?? 0) + (earlier.status && earlier.status !== 'not sent' ? 1 : 0);
       try {
-        const { social, account } = await publisherFor(connection);
-        const media = await mediaFor(post, place);
         const chosen = { ...(place.default_settings ?? {}), ...(post.settings_by_platform?.[place.platform] ?? {}) };
+        const invalidSettings = settingProblems({ place, chosen, media_kind: post.media?.media_type?.split('/')[0] ?? null, settings });
+        if (invalidSettings.length) throw new PostsError(invalidSettings.map(item => item.said).join(' '));
+        const added = (place.added_settings ?? []).filter(item => chosen[item.setting] !== undefined).map(item => ({ ...item, seen: { count: 0 } }));
+        const { social, account } = await publisherFor(connection, added, chosen);
+        const media = await mediaFor(post, place);
+        const publisherSettings = Object.fromEntries(Object.entries(chosen).filter(([key]) => !added.some(item => item.setting === key)));
         // Recorded before the send: if the send is cut off, its outcome is not known and it is not resent by itself.
         deliveries[accountId] = { platform: place.platform, label: place.label, status: 'not known', attempt, error: fillWords(settings.not_known_words, { platform: place.label }) };
         save();
         const result = await social.posts.publish({
-          targets: [{ account, ...(Object.keys(chosen).length ? { options: chosen } : {}) }],
+          targets: [{ account, ...(Object.keys(publisherSettings).length ? { options: publisherSettings } : {}) }],
           content: { text: wordsOf(post, place, accountId), ...(media ? { media: [media] } : {}) },
           idempotencyKey: `${post.post_id}:${accountId}:${attempt}`,
         });
         deliveries[accountId] = fromOutcome(place, result.outcomes?.[0], { attempt });
+        for (const item of added) if (item.seen.count === 0 && deliveries[accountId].status === 'posted') {
+          deliveries[accountId] = { ...deliveries[accountId], status: 'not known', error: `${place.label} was posted but ${item.setting} was never sent in its request. Read the post there before anything else.` };
+        }
       } catch (error) {
         // Refused here before anything left (a missing value, a host a key may not go to): it failed. Anything else
         // after the send began may have reached the place, so it stays not known (invariant 4).
