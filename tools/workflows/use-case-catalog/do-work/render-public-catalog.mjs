@@ -10,14 +10,16 @@
 // INVARIANTS
 //   1. Only rows with public === true leave. A row without that flag is dropped before any field is read.
 //   2. Each kind has an allow list of fields. Nothing else is copied, so no private column can reach a file.
-//   2a. A workflow's summary is its buyer-facing card words (workflow_recipes.summary); job stays the engine's description.
+//   2a. A workflow's listing says what it does in the buyer's words only: its job is the row's summary (workflow_recipes.summary,
+//       written from the buyer's words), and it carries how many steps it has (step_count), never the row's own job,
+//       produces or step titles, which are written for the engine and drift. A public workflow with no summary is refused.
 //   3. Inputs leave as their name, a plain kind (words, list, one of, details, number, yes or no), whether the run needs
 //      it and its description: no defaults, enum values or values.
 //   4. Every output is checked for email addresses, phone numbers (an international +, a bracketed area code or
 //      three-three-four groups; a date is not one) and vault connection names (a store name such as
 //      sales_store-connection, which always has an underscore); a match refuses the render.
 const ALLOW = {
-  workflow: ['recipe', 'title', 'job', 'summary', 'produces', 'kind', 'about', 'inputs', 'steps'],
+  workflow: ['recipe', 'title', 'kind', 'about', 'inputs'],
   tool: ['id', 'title', 'job', 'shelf', 'marketplace', 'kind', 'about', 'inputs', 'steps'],
   use: ['id', 'title', 'job', 'shelf', 'marketplace', 'uses'],
 };
@@ -51,6 +53,11 @@ const inputsOf = schema => {
 const stepsOf = steps => (Array.isArray(steps) ? steps.map(step => step?.title).filter(title => typeof title === 'string' && title) : []);
 
 function shaped(row, kind) {
+  if (kind === 'workflow') {
+    if (typeof row.summary !== 'string' || !row.summary.trim()) throw new Error(`public catalog: ${row.recipe} has no summary, the buyer words its listing shows`);
+    const { recipe, title, ...rest } = pick(row, ALLOW.workflow);
+    return { recipe, title, job: row.summary, ...rest, inputs: inputsOf(row.input_schema), step_count: stepsOf(row.steps).length };
+  }
   const out = pick(row, ALLOW[kind]);
   if (kind !== 'use') {
     out.inputs = inputsOf(row.input_schema);
