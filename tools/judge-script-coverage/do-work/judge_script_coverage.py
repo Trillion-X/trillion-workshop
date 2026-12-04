@@ -58,11 +58,16 @@ def best_window(line_tokens, words, slack):
     n = len(line_tokens)
     best = (0.0, None)
     lo, hi = max(1, int(n * slack[0])), max(2, int(n * slack[1]) + 1)
+    vocab = set(line_tokens)
     for i in range(len(toks)):
+        if toks[i] not in vocab:      # a window starts on one of the line's own words
+            continue
         for size in range(lo, hi + 1):
             j = i + size
             if j > len(toks):
                 break
+            if toks[j - 1] not in vocab:   # and ends on one
+                continue
             m = difflib.SequenceMatcher(None, line_tokens, toks[i:j], autojunk=False)
             r = sum(b.size for b in m.get_matching_blocks()) / n
             if r > best[0] + 1e-9 or (abs(r - best[0]) < 1e-9 and best[1] and size < best[1][1] - best[1][0]):
