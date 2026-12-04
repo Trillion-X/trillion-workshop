@@ -337,8 +337,9 @@ export async function toolCall(client, tool, input, { idempotent = false, rules 
 /** The route a call of one Workshop tool is sent with: the `need` of the tool's run template (tools:list with `tool`, the
  *  row's invoke block as the engine gives it), passed through untouched. A need that names no door and no computer
  *  capability is no route (the same as none), so such a call is sent exactly as it was before routes existed. */
-export async function routeOf(client, tool, { rules = settings } = {}) {
-  const row = await client.op(null, rules.engine.tools_list, { tool }, { idempotent: true });
+export async function routeOf(client, tool, { rules = settings, pins = [] } = {}) {
+  // A copied tool may exist only on the selected computer; read its own declared need there too.
+  const row = await client.op(null, rules.engine.tools_list, { tool }, { idempotent: true, ...(pins.length ? { route: { pins } } : {}) });
   const need = row?.run?.need;
   const names = list => Array.isArray(list) && list.length > 0;
   return names(need?.local_doors) || names(need?.capabilities) ? { need } : {};
@@ -2563,7 +2564,7 @@ export async function main(argv, seams = {}) {
       const timeoutSeconds = flags.timeout === undefined ? undefined : timeoutOf(flags.timeout);
       const request = withUntil(engine.tools_run, { tool, input }, { requestKey, timeoutSeconds, state: context.state });
       return sendOnce((at, route) => opWhole(at, null, engine.tools_run, request, { requestKey, route, upload: uploadOf(flags.upload) }),
-        async (at, pins) => ({ ...await routeOf(at, tool), ...pins }));
+        async (at, pins) => ({ ...await routeOf(at, tool, { pins: pins.pins ?? [] }), ...pins }));
     }
     const method = opMethod(words[0]);
     const timeoutSeconds = flags.timeout === undefined ? undefined : timeoutOf(flags.timeout);
