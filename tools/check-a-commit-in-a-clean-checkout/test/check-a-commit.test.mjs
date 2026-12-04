@@ -67,6 +67,61 @@ test('read_back hands back the content of the files the caller names, null when 
   assert.match((await run(p, commit, { read_back: [{ name: 'x', path: 'rel.json', as: 'json' }] })).refused.said, /absolute path/);
 });
 
+test('ordinary nested output files keep their own byte sizes and relative names', async () => {
+  const p = project();
+  const commit = p.commit('nested output\n', [{ id: 'write', run: node("const fs=require('fs'); fs.mkdirSync(process.env.OUT+'/nested/empty',{recursive:true}); fs.writeFileSync(process.env.OUT+'/nested/page.txt','hello'); fs.writeFileSync(process.env.OUT+'/empty.txt','')"), env: { OUT: '{out}' } }]);
+  const got = await run(p, commit);
+  assert.equal(got.ok, true);
+  assert.deepEqual(got.files.map(({ name, bytes }) => ({ name, bytes })), [{ name: 'empty.txt', bytes: 0 }, { name: 'nested/page.txt', bytes: 5 }]);
+  assert.ok(got.files.every(file => file.kind === undefined && file.target === undefined));
+});
+
+test('a cyclic output symlink is reported once without traversing it', async () => {
+  const p = project();
+  const commit = p.commit('cyclic output\n', [{ id: 'link', run: node("require('fs').symlinkSync('.',process.env.OUT+'/cycle')"), env: { OUT: '{out}' } }]);
+  const got = await run(p, commit);
+  assert.equal(got.ok, true);
+  assert.deepEqual(got.files, [{ path: join(got.out, 'cycle'), bytes: 1, name: 'cycle', kind: 'symlink', target: '.' }]);
+});
+
+test('a broken output symlink remains a reviewable link instead of failing a finished check', async () => {
+  const p = project();
+  const commit = p.commit('broken output\n', [{ id: 'link', run: node("require('fs').symlinkSync('missing.txt',process.env.OUT+'/broken')"), env: { OUT: '{out}' } }]);
+  const got = await run(p, commit);
+  assert.equal(got.ok, true);
+  assert.deepEqual(got.files, [{ path: join(got.out, 'broken'), bytes: 11, name: 'broken', kind: 'symlink', target: 'missing.txt' }]);
+});
+
+test('an output link to another folder reports the link without reading or enumerating its target', async () => {
+  const p = project();
+  const outside = join(p.out, '..', 'outside');
+  mkdirSync(outside);
+  writeFileSync(join(outside, 'not-an-output.txt'), 'this belongs to the other folder');
+  const commit = p.commit('outside output\n', [{ id: 'link', run: node("require('fs').symlinkSync(process.env.OTHER,process.env.OUT+'/outside')"), env: { OUT: '{out}', OTHER: outside } }]);
+  const got = await run(p, commit);
+  assert.equal(got.ok, true);
+  assert.deepEqual(got.files, [{ path: join(got.out, 'outside'), bytes: Buffer.byteLength(outside), name: 'outside', kind: 'symlink', target: outside }]);
+});
+
+test('an output link to a file reports its own size and literal target, not the target file size', async () => {
+  const p = project();
+  const commit = p.commit('file output link\n', [{ id: 'link', run: node("const fs=require('fs'); fs.writeFileSync(process.env.OUT+'/page.txt','x'.repeat(1000)); fs.symlinkSync('page.txt',process.env.OUT+'/alias')"), env: { OUT: '{out}' } }]);
+  const got = await run(p, commit);
+  assert.equal(got.ok, true);
+  assert.deepEqual(got.files, [{ path: join(got.out, 'alias'), bytes: 8, name: 'alias', kind: 'symlink', target: 'page.txt' }, { path: join(got.out, 'page.txt'), bytes: 1000, name: 'page.txt' }]);
+});
+
+test('a step that replaces its output folder with a symlink does not make enumeration follow it', async () => {
+  const p = project();
+  const outside = join(p.out, '..', 'outside');
+  mkdirSync(outside);
+  writeFileSync(join(outside, 'not-an-output.txt'), 'this belongs to the other folder');
+  const commit = p.commit('replaced output folder\n', [{ id: 'link', run: node("const fs=require('fs'); fs.rmdirSync(process.env.OUT); fs.symlinkSync(process.env.OTHER,process.env.OUT)"), env: { OUT: '{out}', OTHER: outside } }]);
+  const got = await run(p, commit);
+  assert.equal(got.ok, true);
+  assert.deepEqual(got.files, [{ path: got.out, bytes: Buffer.byteLength(outside), name: '.', kind: 'symlink', target: outside }]);
+});
+
 test('a failing step stops the rest and is named', async () => {
   const p = project();
   const commit = p.commit('one\n', [{ id: 'tests', run: node("console.error('1 test failed'); process.exit(3)") }, { id: 'build', run: node('') }]);

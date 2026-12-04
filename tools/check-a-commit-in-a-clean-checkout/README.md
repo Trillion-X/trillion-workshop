@@ -14,7 +14,7 @@ The repository may be an HTTPS address ending in `.git` or an absolute path to a
 | Checkout | `git worktree add --detach <clone_folder>/checkouts/<commit> <commit>`, made fresh each run. Any older checkout this tool made is removed first (`git worktree remove --force`), so one stays. |
 | Steps | `steps_file` is the path of a JSON file inside the repository, `{ "steps": [...] }`, read from the checkout of the commit (a file that is missing, is not JSON, leads out of the checkout or lists no steps refuses the run). Each `{ id, run: [program, ...arguments], env?, seconds? }` runs in the checkout, in order, with the person's environment plus its `env`. A step's words may name `{checkout}`, `{commit}`, `{short}` (the first 12 characters) and `{out}`. A step past its `seconds` (1800 unless given) is stopped with its process group. The first step that ends with anything but 0 is the last step run. |
 | Read back | `read_back: [{ name, path, as: json \| text }]`: files the run itself needs (a step's own result file, a rules file), read after the steps and answered under `read.<name>`; a path may start with `{checkout}` or `{out}`; a file that is not there, or is over 4 MB, is `null`. |
-| Out | `{out}` is a new folder in `out_folder` named for the commit and the time (`<short>-<UTC time>`), for what the steps make. Every file left in it is handed back with its path and bytes. |
+| Out | `{out}` is a new folder in `out_folder` named for the commit and the time (`<short>-<UTC time>`), for what the steps make. Every file left in it is handed back with its path, relative name and bytes. A symbolic link is listed once as `kind: "symlink"`, with its literal `target` and the link's own byte size; its target is never traversed or counted. This includes broken links, cycles and links outside the output folder. If a step replaces `{out}` itself with a link, that entry is named `.`. |
 
 It answers:
 - `ok`: every step ended 0;
@@ -33,6 +33,7 @@ It runs as the person (`use-this-computer-as-you`). A step reaches what they can
 `do-work/check-a-commit.mjs` uses Node's own `child_process` and the system git, with no package. `test/check-a-commit.test.mjs` checks a made-up project (a local bare repository). Its cases:
 - the commit's steps that pass and leave a picture in `{out}`;
 - read_back;
+- ordinary nested files and empty directories, cyclic and broken links, links outside the output folder, file links whose target has a different size, and an output folder replaced by a link;
 - a failing step that stops the rest;
 - a step past its seconds;
 - a second commit that replaces the first checkout and runs its own steps;

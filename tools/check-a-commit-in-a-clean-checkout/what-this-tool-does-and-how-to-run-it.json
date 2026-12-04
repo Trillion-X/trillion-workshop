@@ -6,7 +6,7 @@
         "id": "tool:check-a-commit-in-a-clean-checkout",
         "label": "Check a commit in a clean checkout",
         "job": "check one commit of my project the way I would on this computer: a clean checkout of exactly that commit, then install, type check, test, build, make its image and take its pictures, stopping at the first step that fails",
-        "description": "Give the repository, the full commit id, a folder for its clone, a folder for what the steps make, and steps_file: the path of the steps file inside the repository. The commit says how it is checked: the steps come from that file in the checkout of exactly that commit, never from the caller (a steps input is refused by name, since a program named in an input would let a remote caller run any command as you). It keeps one bare clone in clone_folder, fetches the commit, and makes a fresh checkout of exactly that commit beside it (an older checkout it made is removed first, so one stays). Then it runs each step the file lists ({ \"steps\": [{ id, run: [program, ...arguments], env?, seconds? }] }), one after another in that checkout, until one ends with anything but 0; a step past its seconds (1800 unless given) is stopped. A step's words may name {checkout}, {commit}, {short} (the commit's first 12 characters) and {out}, a new folder in out_folder named for the commit and the time, for what the steps make (pictures). It runs as you (use-this-computer-as-you): a step reaches what you can, your git login, your programs and the Docker daemon, so it is handed no held key. It answers ok (every step ended 0), failed_step, each step's exit, seconds and last 20 lines, and every file left in {out} with its path and bytes; read_back names files whose content the run itself needs (a step's own results, a rules file): each is read after the steps and answered under read.<name>, null when it is not there or over 4 MB. A refused input is answered as refused: {said}.",
+        "description": "Give the repository, the full commit id, a folder for its clone, a folder for what the steps make, and steps_file: the path of the steps file inside the repository. The commit says how it is checked: the steps come from that file in the checkout of exactly that commit, never from the caller (a steps input is refused by name, since a program named in an input would let a remote caller run any command as you). It keeps one bare clone in clone_folder, fetches the commit, and makes a fresh checkout of exactly that commit beside it (an older checkout it made is removed first, so one stays). Then it runs each step the file lists ({ \"steps\": [{ id, run: [program, ...arguments], env?, seconds? }] }), one after another in that checkout, until one ends with anything but 0; a step past its seconds (1800 unless given) is stopped. A step's words may name {checkout}, {commit}, {short} (the commit's first 12 characters) and {out}, a new folder in out_folder named for the commit and the time, for what the steps make (pictures). It runs as you (use-this-computer-as-you): a step reaches what you can, your git login, your programs and the Docker daemon, so it is handed no held key. It answers ok (every step ended 0), failed_step, each step's exit, seconds and last 20 lines, and every file left in {out} with its path, relative name and bytes. Symbolic links are reported once as kind: symlink with their literal target and their own byte size, without traversing or counting the target; a link replacing {out} itself is named .; read_back names files whose content the run itself needs (a step's own results, a rules file): each is read after the steps and answered under read.<name>, null when it is not there or over 4 MB. A refused input is answered as refused: {said}.",
         "status": "active",
         "input_schema": {
           "type": "object",
@@ -149,7 +149,18 @@
                     "type": "string"
                   },
                   "bytes": {
-                    "type": "integer"
+                    "type": "integer",
+                    "description": "The entry's own byte size. For a symbolic link this is the size of its stored target, not the target file or directory."
+                  },
+                  "kind": {
+                    "enum": [
+                      "symlink"
+                    ],
+                    "description": "Present for a symbolic link, which is reported without following it."
+                  },
+                  "target": {
+                    "type": "string",
+                    "description": "For a symbolic link, the literal target stored in that link."
                   }
                 }
               }
