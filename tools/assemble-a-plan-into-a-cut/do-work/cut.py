@@ -1745,6 +1745,11 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
                 target = lift_db  # the room this bed adds under a span whose own is quieter than the cut's
             lo, hi = level['gain_db']
             gain = round(min(hi, max(lo, target - donor['source_room_db'])), 3)
+            # the bed as the room-join check will read it: this gain on the donor's room, its median level over 10 ms frames; the gain is
+            # trimmed by what the read misses the target by, so the cutter and the check have one definition of the bed's level
+            read = bed_read_db(donor, start_in, end_in, gain)
+            if read is not None:
+                gain = round(min(hi, max(lo, gain + target - read)), 3)
             ambient = {'identity': donor['identity'], 'in': start_in, 'out': end_in}
             named_source = donor['clip']
         else:
@@ -1786,6 +1791,20 @@ def bridge_room(p, lay, heard_from, spans, at_start, rules):
         if upcoming[1] > previous[1]:
             previous = upcoming
     return room
+
+
+def bed_read_db(donor, start_in, end_in, gain_db):
+    """the level (dB, the median of its 10 ms frames) of the donor's room stretch at gain_db, read the way the room-join check reads a
+    quiet stretch; None when it could not be read"""
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = Path(tmp) / 'bed.wav'
+        reply = subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-ss', str(start_in), '-t', str(round(min(0.6, end_in - start_in), 3)),
+                                '-i', donor['artifact'], '-vn', '-ac', '1', '-ar', '16000', '-af', f'volume={gain_db}dB', '-c:a', 'pcm_s16le', str(wav)],
+                               capture_output=True, text=True)
+        if reply.returncode or not wav.is_file():
+            return None
+        levels, _ = wordtime.levels_of(str(wav), 0.01)
+    return sorted(levels)[len(levels) // 2] if levels else None
 
 
 def room_levels(p, lay, spans, rules):
