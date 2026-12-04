@@ -14,8 +14,10 @@
 // NON-NEGOTIABLE INVARIANTS
 //   1. Access is the host's: the card asks `<answer path>?passage=<id>` (same origin, the person's cookie; the path is the
 //      script element's data-cited-path, else /target/cited-video) and draws only what the answer holds.
-//   2. An embed plays only for access 'full'. Any other answer is drawn locked from the start (the picture blurred, no
-//      play link) with the sign-in / make-an-account or plans the host gives; nothing here builds a video address.
+//   2. Only access 'full' plays, and it plays only the answer's `media`: the host's own address for the video, whatever holds
+//      its bytes (play-a-video-from-its-sources.mjs on the host's server). Any other answer is drawn locked from the start
+//      (the picture blurred, no play link) with the sign-in / make-an-account or plans the host gives; nothing here builds a
+//      video address, and no video host's embed or id is ever set.
 //   3. Every word comes from the answer's `words` or the marker's own words; every address from the answer is checked
 //      (same site, or https) before it is set; every word is set as text, never as markup.
 //   4. Nothing is fetched until a marker is first opened; the answer is asked once per passage (again only after a failure).
@@ -46,7 +48,7 @@ export const CITED_PASSAGE_CSS = `
 .source-citation__still--locked .source-citation__thumbnail{filter:blur(14px) brightness(.7)}
 .source-citation__time{position:absolute;right:8px;bottom:8px;padding:1px 6px;border-radius:6px;background:color-mix(in srgb, var(--ink) 78%, transparent);color:var(--surface-base);font-size:12px;font-variant-numeric:tabular-nums}
 .source-citation__play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-decoration:none}
-.source-citation__frame{display:block;width:100%;height:100%;border:0}
+.source-citation__preview{display:block;width:100%;height:100%;border:0}
 .source-citation__locked{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:10px;background:color-mix(in srgb, var(--accent-primary) 8%, var(--surface-base))}
 .source-citation__locked-title{font-size:16px}
 .source-citation__actions,.source-citation__plans{display:flex;flex-wrap:wrap;gap:8px}
@@ -90,13 +92,13 @@ const leave=(host,marker,next)=>{
 function draw(panel,answer){
 const w=answer.words||{};
 const full=answer.access==='full';
-const embed=full&&/^https:/.test(safe(answer.embed)||'')?answer.embed:null;
+const media=full&&safe(answer.media)?answer.media:null;
 const still=part('span','source-citation__still'+(full?'':' source-citation__still--locked'));
 if(!full)still.dataset.locked='true';
 if(safe(answer.still)){const img=part('img','source-citation__thumbnail');img.src=answer.still;img.alt='';img.loading='lazy';still.append(img);}
 still.append(part('span','source-citation__time',clock(Number(answer.start_s)||0)));
-if(embed){const play=link('source-citation__play',w.play||'',embed,'play');play.setAttribute('aria-label',(w.play||'')+': '+(answer.title||''));
-play.addEventListener('click',(e)=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();const box=part('span','source-citation__player');const frame=part('iframe','source-citation__frame');frame.title=answer.title||'';frame.src=embed+(embed.includes('?')?'&':'?')+'autoplay=1&playsinline=1';frame.allow='autoplay; encrypted-media; picture-in-picture';frame.allowFullscreen=true;box.append(frame);still.replaceWith(box);});
+if(media){const play=link('source-citation__play',w.play||'',media,'play');play.setAttribute('aria-label',(w.play||'')+': '+(answer.title||''));
+play.addEventListener('click',(e)=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();const box=part('span','source-citation__player');const video=part('video','source-citation__preview');video.setAttribute('aria-label',answer.title||'');video.src=media+'#t='+(Number(answer.media_start_s??answer.start_s)||0);video.controls=true;video.autoplay=true;video.playsInline=true;video.preload='auto';box.append(video);still.replaceWith(box);});
 still.append(play);}
 const parts=[still];
 if(full){parts.push(part('span','source-citation__preview-note',w.full_note||''));}

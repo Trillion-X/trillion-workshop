@@ -13,10 +13,11 @@
 //   1. Access is the host's: the card asks `answer_path?passage=<id>` (same origin, the person's cookie) and draws only what
 //      the answer holds. A video address is only ever in an answer for a person the host has let watch it; this part never
 //      builds or guesses one.
-//   2. An embed plays only for access 'full'. A 'preview' answer never puts an embed in a frame (a video host's id opens the
-//      whole video on its own site, whatever the embed's end says, Dec 3 2026): it plays only `media`, an address the host's
-//      server gates by byte range (show-any-file-as-itself/do-work/serve-a-preview-window.mjs), which answers the bytes of
-//      the preview's seconds and refuses every byte after them. A preview with no `media` is drawn locked from the start.
+//   2. Every answer plays only `media`, the host's own address for the video, whatever holds its bytes (the host's server
+//      asks show-any-file-as-itself/do-work/play-a-video-from-its-sources.mjs, which reads the video's row's sources): for
+//      access 'full' it answers every byte, for 'preview' only the preview's seconds, refusing every byte after them. No
+//      video host's embed, page or id is ever drawn here (a host's id opens the whole video on its own site, Dec 3 2026). An
+//      answer with no `media` has no player: a preview without it is drawn locked from the start.
 //      With `media`, the clear picture plays for `preview_seconds` (the answer's, from the host's row, never a number here);
 //      the lock (blur over the look's slow motion time, then the panel rising in) is drawn when the player's time passes
 //      start + preview_seconds, when it ends, or when the host refuses the next bytes. What the person sees is the lock; what
@@ -54,10 +55,8 @@ export type CitedVideoAnswer = {
   access: 'full' | 'preview'; preview_seconds: number;
   /** How long the pointer and focus must have been out of the card before it closes (milliseconds, the host's row). */
   close_delay_ms: number;
-  /** A player address (an embed) that plays from start_s; given only with access 'full'. */
-  embed?: string | null;
-  /** The recording's own address, served by range from start_s: the whole file for access 'full', only the preview's bytes
-   *  for 'preview' (the host's server refuses the rest). Played in a video element; preferred to `embed` when both are given. */
+  /** The host's address for the video, served by range: the whole recording for access 'full', only the preview's bytes for
+   *  'preview' (the host's server refuses the rest). Played in a video element. */
   media?: string | null;
   /** Starting point inside media when the host serves a separate excerpt. start_s stays the time in the original lesson. */
   media_start_s?: number;
@@ -112,17 +111,6 @@ function MediaPlayer({ answer, onLocked }: { answer: CitedVideoAnswer; onLocked:
   );
 }
 
-// The whole video, for a person the host lets watch it: the answer's embed, playing in the card from start_s.
-function Player({ answer }: { answer: CitedVideoAnswer & { embed: string } }) {
-  return (
-    <Text as="span" className="source-citation__player">
-      <iframe className="source-citation__frame" title={answer.title}
-        src={`${answer.embed}${answer.embed.includes('?') ? '&' : '?'}autoplay=1&playsinline=1`}
-        allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
-    </Text>
-  );
-}
-
 /** The card's inside once the answer is here: the picture and play, the player, and after a preview what comes next. */
 export function CitedVideoBody({ answer }: { answer: CitedVideoAnswer }) {
   const [playing, setPlaying] = useState(false);
@@ -130,14 +118,13 @@ export function CitedVideoBody({ answer }: { answer: CitedVideoAnswer }) {
   const onLocked = useCallback(() => setEnded(true), []);
   const { words } = answer;
   const full = answer.access === 'full';
-  const embed = full && answer.embed ? answer.embed : null;
   const media = answer.media ?? null;
-  const playable = Boolean(media || embed);
+  const playable = Boolean(media);
   // A preview with no media is locked from the start; one with media is locked once its player has run out.
   const locked = !full && (!media || ended);
   return (
     <>
-      {playing && media ? <MediaPlayer answer={answer} onLocked={onLocked} /> : playing && embed ? <Player answer={{ ...answer, embed }} /> : answer.still || playable ? (
+      {playing && media ? <MediaPlayer answer={answer} onLocked={onLocked} /> : answer.still || playable ? (
         <Text as="span" className={`source-citation__still${locked ? ' source-citation__still--locked' : ''}`} data-locked={locked ? 'true' : undefined}>
           {answer.still ? <Text as="img" className="source-citation__thumbnail" src={answer.still} alt="" loading="lazy" /> : null}
           <Text as="span" className="source-citation__time">{clock(answer.start_s)}</Text>
@@ -227,8 +214,8 @@ export const SOURCE_CITATION_CSS = `
 .source-citation__play:hover { scale: 1.06; }
 .source-citation__play:active { scale: .96; }
 .source-citation__player { position: relative; display: block; width: 100%; aspect-ratio: 16/9; overflow: hidden; border-radius: var(--radius-control, var(--radius-card)); background: var(--bg-primary, var(--surface-base)); }
-.source-citation__frame, .source-citation__preview { display: block; width: 100%; height: 100%; border: 0; transition: filter var(--motion-slow) var(--ease-enter); }
-.source-citation__player--locked .source-citation__frame, .source-citation__player--locked .source-citation__preview { filter: blur(8px) brightness(.7); pointer-events: none; }
+.source-citation__preview { display: block; width: 100%; height: 100%; border: 0; transition: filter var(--motion-slow) var(--ease-enter); }
+.source-citation__player--locked .source-citation__preview { filter: blur(8px) brightness(.7); pointer-events: none; }
 .source-citation__progress { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 3px; appearance: none; border: 0; background: transparent; accent-color: var(--accent-primary); pointer-events: none; }
 .source-citation__progress::-webkit-progress-bar { background: transparent; }
 .source-citation__progress::-webkit-progress-value { background: var(--accent-primary); transition: width var(--motion-base) linear; }

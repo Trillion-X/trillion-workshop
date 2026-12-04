@@ -1,7 +1,7 @@
 // tools/ui/test/document-page-cited-passage.test.mjs: a cited passage on a document page (document-page-html.mjs) and its
 // card without React (source-citation/cited-passage-card.mjs). A source link naming a `passage` is drawn as the passage's
 // marker, as is every link in the article's words to that source's anchor; only a page with a marker carries the card's look
-// and script; the card asks the host once per passage and draws a preview locked, never playing an embed for it.
+// and script; the card asks the host once per passage, draws a preview locked, and plays only the host's own media address.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { citedPassages, documentPageHtml, markdownHtml } from '../show/document-page/document-page-html.mjs';
@@ -114,9 +114,9 @@ test('a preview is drawn locked with its actions, no play and no player, even wh
   assert.equal(marker.parentElement.find('source-citation__panel'), null, 'leaving closes a card opened by hovering');
 });
 
-test('a person the host lets watch gets a play link that plays the embed in the card; the answer is asked once', async () => {
+test('a person the host lets watch gets a play link that plays the host\'s media address in the card, never an embed; the answer is asked once', async () => {
   const dom = page([{ passage: PASSAGE, words: 'points' }]);
-  run(dom, { access: 'full', title: 'Over-Rotation Error', start_s: 254, still: '/s', preview_seconds: 15, embed: 'https://www.youtube-nocookie.com/embed/abcdefghijk?start=254', sign_in: null, sign_up: null, plans: [], words: WORDS });
+  run(dom, { access: 'full', title: 'Over-Rotation Error', start_s: 254, still: '/s', preview_seconds: 15, media: '/target/video?passage=k', media_start_s: 254, embed: 'https://www.youtube-nocookie.com/embed/abcdefghijk?start=254', sign_in: null, sign_up: null, plans: [], words: WORDS });
   const [marker] = dom.links;
   assert.equal(marker.fire('click'), true, 'a tap is the card, not a jump');
   await settle();
@@ -126,8 +126,10 @@ test('a person the host lets watch gets a play link that plays the embed in the 
   const play = panel.find('source-citation__play');
   assert.equal(play.textContent, 'Play');
   play.fire('click');
-  const frame = panel.all().find((node) => node.tagName === 'IFRAME');
-  assert.equal(frame.src, 'https://www.youtube-nocookie.com/embed/abcdefghijk?start=254&autoplay=1&playsinline=1');
+  assert.equal(panel.all().some((node) => node.tagName === 'IFRAME'), false, 'no frame is drawn');
+  const video = panel.all().find((node) => node.tagName === 'VIDEO');
+  assert.equal(video.src, '/target/video?passage=k#t=254');
+  assert.equal(panel.all().some((node) => /youtube|abcdefghijk/.test(node.src ?? '') || /youtube|abcdefghijk/.test(node.href ?? '')), false, 'an embed in the answer is never set');
   marker.parentElement.fire('mouseleave');
   assert.ok(marker.parentElement.find('source-citation__panel'), 'a tapped card stays open when the pointer leaves');
   marker.fire('click');
