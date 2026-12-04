@@ -47,6 +47,10 @@ export type ToolRecord = {
   projected_files?: FileMap;
   /** Files executable in the source version. An empty list records that all files were non-executable. */
   executable_files?: string[];
+  /** A copy its source publishes through the source's own projection: `list` names the source repository's list of published
+   *  tools (tools/published-tools.json), whose entry for the source folder says how its files become this copy's
+   *  (notice-when-something-shows-up/source-projection/workshop.mjs projectFolder). `files` are then the projected files. */
+  projection?: { list: string };
 };
 export type RecordFile = { _what: string; registry?: string; tools: Record<string, ToolRecord>; [other: string]: unknown };
 export type ReadRecord = { expected: string; record: RecordFile };
