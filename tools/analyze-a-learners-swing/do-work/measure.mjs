@@ -139,7 +139,7 @@ export async function probeAnUpload(identity, { read, settings, places, env = pr
   if (!identityPattern.test(identity ?? '')) throw new Error('an upload is not named by its Files identity');
   const { total } = await read(identity, 0, 1);
   const folder = mkdtempSync(join(tmpdir(), 'upload-'));
-  const { server, route, releaseAll } = streamServer({ identities: [identity], read, caller: 'swing-upload',
+  const { server, route, releaseAll } = streamServer({ identities: [identity], read, caller: 'swing-upload', release: { lane: 'swing-upload', lead: 'analyze-a-learners-swing' },
     read_cap_bytes: m.read_bytes_most, proxy_folder: folder, backfill: () => {} });
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   try {
@@ -180,7 +180,7 @@ export async function measureASwing({ swing, reference }, { read, keep, settings
     }
   };
   const { server, route, releaseAll } = streamServer({
-    identities: [swing.identity, reference.identity], read, caller: 'swing-analysis', read_cap_bytes: m.read_bytes_most,
+    identities: [swing.identity, reference.identity], read, caller: 'swing-analysis', release: { lane: 'swing-analysis', lead: 'analyze-a-learners-swing' }, read_cap_bytes: m.read_bytes_most,
     proxy_folder: folder, backfill: () => {},
   });
   await new Promise(done => server.listen(0, '127.0.0.1', done));

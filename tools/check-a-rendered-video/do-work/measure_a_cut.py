@@ -258,7 +258,11 @@ class Cut:
             raise Refused(f'a Files identity is read through {STREAM} (the Workshop tool live-namespace, beside this tool)')
         env = {**os.environ, **{str(k): str(v) for k, v in (spec.get('env') or {}).items()}}
         self.stream = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env)
-        self.stream.stdin.write(json.dumps({'identities': [identity], **(spec.get('options') or {})}) + '\n')
+        named = spec.get('options') or {}
+        # a request that names no caller label reads under this tool's own, which this tool releases as its lead; a label the request
+        # names must already be released by a lead
+        own = {} if named.get('caller') else {'caller': 'check-a-rendered-video', 'release': {'lane': 'check', 'lead': 'check-a-rendered-video'}}
+        self.stream.stdin.write(json.dumps({'identities': [identity], **own, **named}) + '\n')
         self.stream.stdin.flush()
         answer = self.stream.stdout.readline().strip() if select.select([self.stream.stdout], [], [], 45)[0] else ''
         if not answer.startswith('http://127.0.0.1:'):

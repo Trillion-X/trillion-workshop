@@ -281,6 +281,8 @@ def files_stream(identities, options=None):
     process = subprocess.Popen(['node', runner], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     try:
         process.stdin.write(json.dumps({'identities': list(dict.fromkeys(identities)), 'caller': options.get('caller', 'measure-lip-sync'),
+                                        # the default label is this tool's own, which it releases as its lead; a label the caller names must already be released
+                                        **({} if options.get('caller') else {'release': {'lane': 'lip-sync', 'lead': 'measure-lip-sync'}}),
                                         'read_cap_bytes': int(options.get('read_cap_bytes', 150_000_000)),
                                         'waitSeconds': options.get('waitSeconds', 120)}) + '\n')
         process.stdin.flush()

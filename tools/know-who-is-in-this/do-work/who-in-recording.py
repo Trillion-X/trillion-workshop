@@ -46,7 +46,9 @@ class Stream:
             raise RuntimeError("Give cli: the engine command that opens the Files stream")
         self.process = subprocess.Popen(["node", runner], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
         self.process.stdin.write(json.dumps({"cli": os.path.realpath(cli), "invoked": os.path.basename(cli), "identities": [identity], "waitSeconds": 300,
-                                             "caller": caller, "read_cap_bytes": cap}) + "\n")
+                                             "caller": caller, "read_cap_bytes": cap,
+                                             # the default label is this tool's own, which it releases as its lead; a label the request names must already be released
+                                             **({"release": {"lane": "who-in-recording", "lead": "know-who-is-in-this"}} if caller == "who" else {})}) + "\n")
         self.process.stdin.flush()
         self.caller = caller
         if not select.select([self.process.stdout], [], [], 60)[0]:
