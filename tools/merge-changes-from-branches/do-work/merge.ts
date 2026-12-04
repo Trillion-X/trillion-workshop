@@ -32,6 +32,8 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { userInfo } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { CompiledRule, chooseRule, pathTokens, units, type Json, type Rule } from '../read-data/units.ts';
@@ -882,12 +884,11 @@ export async function runOp(ask: Ask, io: Io): Promise<Answer> {
 /**
  * The SQL road and tools through the engine, for a run where the code is. The command that runs one tool is the caller's
  * own: TOOL_CALL_COMMAND holds it as a JSON list (the program and its first words, before the tool id), the tool's input
- * goes on stdin, and its answer is printed as JSON holding `result`. No command is guessed. SQL_READER_COMMAND, when given,
- * is the caller's local SQL reader as a JSON list (tool:run-sql-in-my-database's request on stdin, its answer {"result"} or
- * {"error"} on stdout): the SQL then runs on this computer and
- * no engine is asked (code on this computer runs directly, Dec 3 2026); other tools still go through TOOL_CALL_COMMAND.
+ * goes on stdin, and its answer is printed as JSON holding `result`. No command is guessed. When this computer's run-sql settings
+ * name a local SQL reader (`localReader`), the SQL runs on this computer through it and no engine is asked (code on this computer
+ * runs directly, Dec 3 2026); other tools still go through TOOL_CALL_COMMAND.
  */
-export function engineIo(): Io {
+export function engineIo(home: string = userInfo().homedir): Io {
   const given = process.env.TOOL_CALL_COMMAND;
   const command: unknown = given ? JSON.parse(given) : null;
   if (!Array.isArray(command) || command.length === 0 || !command.every(word => typeof word === 'string' && word !== '')) {
@@ -901,16 +902,13 @@ export function engineIo(): Io {
     if (done.status !== 0 || start < 0) throw new Error(`${tool} failed: ${done.stderr.toString('utf8').trim() || text.trim()}`);
     return JSON.parse(text.slice(start)).result;
   };
-  const reader: unknown = process.env.SQL_READER_COMMAND ? JSON.parse(process.env.SQL_READER_COMMAND) : null;
-  if (reader !== null && (!Array.isArray(reader) || reader.length === 0 || !reader.every(word => typeof word === 'string' && word !== ''))) {
-    throw new Error('SQL_READER_COMMAND is the local SQL reader as a JSON list: the program and its arguments.');
-  }
+  const reader = localReader(home);
+  // The reader answers one request per line (sql_here.py --lines): {"result"} or {"error", "exit"} on one line.
   const read = (request: Json) => {
     const [readerProgram, ...readerWords] = reader as string[];
-    const done = spawnSync(readerProgram, readerWords, { input: JSON.stringify(request), maxBuffer: 1 << 28 });
-    const text = done.stdout.toString('utf8');
-    const start = text.indexOf('{');
-    const answer = start < 0 ? null : JSON.parse(text.slice(start)) as Row;
+    const done = spawnSync(readerProgram, readerWords, { input: JSON.stringify(request) + '\n', maxBuffer: 1 << 28 });
+    const line = done.stdout.toString('utf8').split('\n').find(text => text.trim().startsWith('{'));
+    const answer = line === undefined ? null : JSON.parse(line) as Row;
     if (done.status !== 0 || !answer || answer.error !== undefined) {
       throw new Error(`tool:run-sql-in-my-database failed: ${answer?.error ?? (done.stderr.toString('utf8').trim() || text.trim())}`);
     }
@@ -920,6 +918,32 @@ export function engineIo(): Io {
     sql: async request => (reader ? read(request as Json) : call('tool:run-sql-in-my-database', request as Json)),
     callTool: async (tool, input) => call(tool, input) as ToolAnswer,
   };
+}
+
+/** The run-sql tool's computer settings file, in the OS account's own home (its passwd entry), never $HOME: a run the engine
+ *  wakes sets HOME to its own run folder. */
+const RUN_SQL_SETTINGS = '.config/run-sql-in-my-database/settings.json';
+
+/**
+ * This computer's local SQL reader: `local_reader` in the run-sql tool's computer settings file, the one place a computer names
+ * it (Workshop tools/run-sql-in-my-database read-data/sql-here.json `settings_file`), a JSON list of the program and its leading
+ * words. Null when the computer keeps no settings file (the SQL goes through the engine); a file that names no local_reader is
+ * refused by name. Never an environment variable (Dec 4 2026: SQL_READER_COMMAND is gone, so no step has to carry it).
+ */
+export function localReader(home: string = userInfo().homedir): string[] | null {
+  const file = join(home, RUN_SQL_SETTINGS);
+  let kept: unknown;
+  try {
+    kept = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    if ((error as { code?: string }).code === 'ENOENT') return null;
+    throw new Error(`this computer's run-sql settings ${file} could not be read as JSON`);
+  }
+  const words = kept && typeof kept === 'object' ? (kept as Row).local_reader : undefined;
+  if (!Array.isArray(words) || words.length === 0 || !words.every(word => typeof word === 'string' && word !== '')) {
+    throw new Error(`this computer's run-sql settings (${file}) name no local_reader: a JSON list, the program and its leading words`);
+  }
+  return words as string[];
 }
 
 /** What a door module answers: the workflows tool's engine-door.mjs (readDoor reads fd 3, runTool calls a tool through it). */
