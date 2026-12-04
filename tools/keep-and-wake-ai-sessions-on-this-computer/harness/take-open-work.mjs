@@ -69,7 +69,7 @@ import { runTaskMove, stateOfWord, tasksIn, wordsOfStates } from '../../plan-tas
 import { consumerProgress, moveFor, requestedOutcome, seeWhoCanTakeWork, taskHasStop } from '../../plan-tasks-and-todo-lists/task-moves.mjs';
 import { answerIssue, uncheckable, UnsupportedSchema } from './answer-shape.mjs';
 import { makeHashCodeHexFromBytes } from '../../content-identity/read-data/identity.mjs';
-import { acquireAiAuth, loginsOf, restingLogins } from './ai-auth.mjs';
+import { acquireAiAuth, recoverAiAuth, loginsOf, restingLogins } from './ai-auth.mjs';
 
 const fill = (template, values) => String(template ?? '').replace(/\{(\w+)\}/g, (whole, name) => (Object.hasOwn(values, name) ? String(values[name]) : whole));
 // The value at a dotted path of a task ('told_as.source', 'asks.submit'), or undefined.
@@ -1124,7 +1124,11 @@ async function keepProductiveContinuation(call, settings, records, record, log) 
 }
 
 function endLogin(auth, job, log, records) {
-  try { auth.done(); }
+  try {
+    auth.done();
+    if (auth.receipt && records.one(job.handoff_id)?.auth_use?.run_id === auth.receipt.run_id)
+      records.update(job.handoff_id, { login_write_pending: false, login_finished: true });
+  }
   catch (error) {
     records.update(job.handoff_id, { login_write_pending: true });
     log({ did: 'login not written back', ai: job.ai_id, handoff_id: job.handoff_id, error: String(error?.message ?? error) });
@@ -1136,6 +1140,10 @@ function endLogin(auth, job, log, records) {
 export async function recoverOwnedRuns({ settings, call, log = () => {}, now = () => new Date() }) {
   const records = startedRecords(home(settings.state_folder));
   const nowIso = now().toISOString();
+  const loginUses = [...records.all().values()];
+  const recoveredLogins = recoverAiAuth({ folder: home(settings.state_folder), vault: settings.vault, records: loginUses, log });
+  for (const record of loginUses) if (recoveredLogins.includes(record.auth_use?.run_id))
+    records.update(record.handoff_id, { login_write_pending: false, login_finished: true });
   for (const record of records.all().values()) {
     if (record.ended_at) await keepProductiveContinuation(call, settings, records, record, log);
   }
@@ -1444,7 +1452,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     }
     // The AI's login (ai_auth) is taken before the claim, so a run that finds every login in use leaves the task untaken.
     let auth;
-    try { auth = acquireAiAuth(settings.ai_auth?.[job.ai_id], { folder, runId: randomUUID(), vault: settings.vault, staleMs: Number.isFinite(settings.run_timeout_minutes) && settings.run_timeout_minutes > 0 ? settings.run_timeout_minutes * 2 * 60000 : Infinity, resting: settings.resting, now: nowIso }); }
+    try { auth = acquireAiAuth(settings.ai_auth?.[job.ai_id], { folder, runId: randomUUID(), vault: settings.vault, resting: settings.resting, now: nowIso }); }
     catch (error) { log({ did: 'AI login unavailable', ai: job.ai_id, handoff_id: job.handoff_id, error: String(error?.message ?? error) }); continue; }
     if (!auth) {
       // Not taken: every login rests (it waits for the earliest reset) or every free one is held by another run.
@@ -1458,7 +1466,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     // goes stale (Nov 22 2026, 5:45 AM CST: one such login stayed locked with no run for its whole stale time).
     const actingFor = job.acting_for ?? null;
     const claimPending = call.tasks && (job.mode === 'claim' || job.mode === 'turn');
-    if (!records.claim({ handoff_id: job.handoff_id, mode: job.mode, source_id: job.fresh ? null : job.source_id ?? null, agent_id: job.agent_id, started_at: nowIso, attempt: attempts.get(job.handoff_id) ?? 1, request_key: randomUUID(), ...(claimPending ? { claim_pending: true } : {}), ...(actingFor ? { acting_for: actingFor } : {}), ...(job.recovery ? { recovery: job.recovery } : {}), ...(job.continuing ? { continuing: job.continuing } : {}), ...(job.worker_finishes ? { worker_finishes: true } : {}), ...(job.job_contract ? { job_contract: job.job_contract } : {}), executor_starts: job.executor_starts })) { log({ did: 'already started here', handoff_id: job.handoff_id }); endLogin(auth, job, log, records); continue; }
+    if (!records.claim({ handoff_id: job.handoff_id, mode: job.mode, source_id: job.fresh ? null : job.source_id ?? null, agent_id: job.agent_id, ...(auth.receipt ? { auth_use: auth.receipt } : {}), started_at: nowIso, attempt: attempts.get(job.handoff_id) ?? 1, request_key: randomUUID(), ...(claimPending ? { claim_pending: true } : {}), ...(actingFor ? { acting_for: actingFor } : {}), ...(job.recovery ? { recovery: job.recovery } : {}), ...(job.continuing ? { continuing: job.continuing } : {}), ...(job.worker_finishes ? { worker_finishes: true } : {}), ...(job.job_contract ? { job_contract: job.job_contract } : {}), executor_starts: job.executor_starts })) { log({ did: 'already started here', handoff_id: job.handoff_id }); endLogin(auth, job, log, records); continue; }
     // A claim and a turn are taken by this computer before they run; a chat's handed work is taken by the chat itself.
     if (job.mode === 'claim' || job.mode === 'turn') {
       let taken;
@@ -1515,6 +1523,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
         ...(call.tasks && job.mode === 'claim' ? { result_file: resultFileOf(settings, job.handoff_id) } : {}),
         ...(call.tasks && job.mode === 'turn' ? { turn_context: { source_id: job.source_id, fresh: job.fresh,
           session: job.session, out: replyPath, computer } } : {}) });
+      if (spawned.pid) auth.started?.(spawned.pid);
       startedKept = true;
     };
     try { child = spawnRun(program, job.command.slice(1), { cwd: job.cwd, env: executionEnv, stdio: [job.stdin === undefined ? 'ignore' : 'pipe', replyOut, out] }, keepStarted); } catch (error) {
