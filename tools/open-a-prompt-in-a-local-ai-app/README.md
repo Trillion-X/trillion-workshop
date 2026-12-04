@@ -2,6 +2,8 @@
 
 Opens one prompt in a local AI app the person already has (Claude Code, Codex, any app with a row), through a launcher the DATA allowlists. It runs on the person's own computer as a `computer` row. Nothing goes through a shell: a url row opens its URL with the prompt and folder percent-encoded, with the operating system's opener as one argument; an argv row runs its list as it is, `{prompt}` and `{folder}` standing for one whole argument. The prompt is never echoed or kept, only its length.
 
+For a URL row, `launched` means the operating system's opener exited successfully after accepting the handoff. A nonzero exit, termination signal or spawn failure returns `refused`. Starting the opener alone does not count as a successful handoff. An argv row still reports when its app process starts. These outcomes do not establish that an app displayed a window or that an AI accepted a task; those consumers need their own actual evidence.
+
 ## Files
 
 | File | Purpose |
@@ -9,7 +11,7 @@ Opens one prompt in a local AI app the person already has (Claude Code, Codex, a
 | `read-data/open-in-ai.mjs` | `openInAi(input, { spawnImpl?, home?, rules? })`: the tool, answering `launched`, `app_missing` or `refused`; `launchOf(row, { prompt, folder })`: the command a launch runs. The header states the invariants. |
 | `read-data/open-in-ai.json` | The apps (one row each; the rows are the allowlist), the opener, the longest prompt, and every word said. A new app is one more row. |
 | `what-this-tool-does-and-how-to-run-it.json` | `tool:open-in-ai`: a `computer` row with the `open-a-local-app` capability, run by `tools/workflows`'s `run-a-function.mjs`. |
-| `test/open-in-ai.test.mjs` | A url launch is one percent-encoded argument to the opener; an unknown, missing or badly asked app is typed and nothing runs; an argv row runs in the folder named; `dry_run` runs nothing; the row runs `openInAi`. |
+| `test/open-in-ai.test.mjs` | A url launch is one percent-encoded argument and waits for a successful opener exit; fake and real child processes cover nonzero exits, signals and spawn failure without exposing the prompt; an unknown, missing or badly asked app is typed and nothing runs; an argv row runs in the folder named; `dry_run` runs nothing; the row runs `openInAi`. |
 | `part.json` | Nothing here is imported by other code. |
 
 ## Input and answer
