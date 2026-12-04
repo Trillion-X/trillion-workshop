@@ -25,6 +25,11 @@ const RESOLVER = fileURLToPath(new URL('../do-work/workshop-tree.mjs', import.me
 // The made-up engine: keeps the last place in a file beside it, answers like account_sources.rs `set`.
 const ENGINE = `#!/bin/sh
 set -eu
+if [ "$1" = list-the-tool-wakes ]; then
+  echo "Answered. Pinned to computer test-pin."
+  if [ -n "\${WAKES:-}" ] && [ -f "$WAKES" ]; then cat "$WAKES"; else echo '{"wakes": []}'; fi
+  exit 0
+fi
 input=$3
 node -e '
 const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process");
@@ -39,6 +44,10 @@ fs.writeFileSync(state, JSON.stringify({ place: asked.place, packages: asked.pac
 const answer = { source: asked.source, place: asked.place, packages: asked.packages, changed: true, tools: 1, sealed: mode !== "unsealed",
   commit: mode === "other-commit" ? "f".repeat(40) : commit, approvals_kept: ["*"] };
 if (was && JSON.stringify(was.place) !== JSON.stringify(asked.place) && mode !== "no-before") answer.before = was;
+if (mode === "drops-switch" && process.env.WAKES) {
+  const listed = JSON.parse(fs.readFileSync(process.env.WAKES, "utf8"));
+  fs.writeFileSync(process.env.WAKES, JSON.stringify({ wakes: listed.wakes.map(wake => ({ ...wake, switch_stands: false })) }));
+}
 console.log("Answered. Pinned to computer test-pin.");
 console.log(JSON.stringify(answer, null, 2));
 ' "$input" "$ENGINE_STATE" "$HOME" "\${ENGINE_MODE:-}"
@@ -103,9 +112,10 @@ console.log(JSON.stringify({ owners: ['say'] }));`);
       return { summary: JSON.parse(execFileSync('node', [PROGRAM, '--command', 'engine-cli', '--pin', 'test-pin', '--commit', commit,
         '--repo', repository, '--trees', TREES, '--place', PLACE, '--modules', MODULES, '--check-import', CHECK,
         '--check-run', RUN, '--check-says', 'run: hello', '--move-variable', 'PLACE_PIN_MOVE', ...(wf ? ['--wf', wf] : [])],
-      { encoding: 'utf8', env: { ...env, ...(process.env.LIVE_TREES && { LIVE_TREES: process.env.LIVE_TREES }), ENGINE_MODE: mode ?? '' }, stdio: ['ignore', 'pipe', 'pipe'] })) };
+      { encoding: 'utf8', env: { ...env, ...(process.env.LIVE_TREES && { LIVE_TREES: process.env.LIVE_TREES }),
+        ...(process.env.WAKES && { WAKES: process.env.WAKES }), ENGINE_MODE: mode ?? '' }, stdio: ['ignore', 'pipe', 'pipe'] })) };
     } catch (error) {
-      return { status: error.status, stderr: String(error.stderr) };
+      return { status: error.status, stderr: String(error.stderr), stdout: String(error.stdout) };
     }
   };
   // A move that must succeed: its summary, or its words when it did not.
@@ -361,6 +371,66 @@ test('a folder a running process uses stays, and goes once that process is gone'
     assert.equal(fourth.kept_in_use, undefined);
   } finally {
     for (const stop of stops) stop();
+    done();
+  }
+});
+
+test('a move whose cards add a needs_input to a standing switch is refused by name; a switch that falls is named', () => {
+  const { home, source, git, commits, run, moved, says, calls, done } = computer();
+  try {
+    const [one] = commits;
+    const wakes = join(home, 'wakes.json');
+    const standing = needs => writeFileSync(wakes, JSON.stringify({ wakes: [
+      { tool: 'tool:say', id: 'said', switched_on: true, switch_stands: true, needs_input: needs },
+      { tool: 'tool:say', id: 'heard', switched_on: false, needs_input: [] },
+    ] }));
+    process.env.WAKES = wakes;
+    standing([]);
+    moved(one);
+    // A commit whose card adds this_computer to the wake `said`, which stands without it.
+    writeFileSync(join(source, CHECK), `import { hello } from ${JSON.stringify('greet')};\nexport const said = hello();\n`);
+    writeFileSync(join(source, 'tools/say/what-this-tool-does-and-how-to-run-it.json'), JSON.stringify({ records: [
+      { payload: { id: 'tool:say', wakes: [{ id: 'said', needs_input: ['this_computer'] }, { id: 'heard', needs_input: ['this_computer'] }] } }] }));
+    git(source, 'add', '-A');
+    git(source, 'commit', '-q', '-m', 'said needs this_computer');
+    const four = git(source, 'rev-parse', 'HEAD');
+    const before = calls().length;
+    const refusedMove = run(four);
+    assert.equal(refusedMove.status, 3, refusedMove.stderr);
+    assert.match(refusedMove.stderr, /would stop 1 standing switch\(es\): tool:say said needs this_computer/);
+    assert.deepEqual(JSON.parse(refusedMove.stdout).switches_would_fall, [{ tool: 'tool:say', wake: 'said', missing: ['this_computer'] }]);
+    assert.equal(says(), 'one\n', 'the place stays');
+    assert.equal(calls().length, before, 'nothing was kept');
+    // Switched on again with the new input: the move goes, and no switch fell.
+    standing(['this_computer']);
+    assert.deepEqual(moved(four).switches_fell, []);
+    // An engine whose keeping stops a switch: the summary names it.
+    const [, two] = commits;
+    assert.deepEqual(moved(two, { mode: 'drops-switch' }).switches_fell, [{ tool: 'tool:say', wake: 'said' }]);
+  } finally {
+    delete process.env.WAKES;
+    done();
+  }
+});
+
+test('a folder set to go that is no longer its commit is kept and named, and the move still succeeds', () => {
+  const { home, commits, moved, tree, says, done } = computer();
+  try {
+    const [one, two, three] = commits;
+    const wf = join(home, 'wf');
+    writeFileSync(wf, '#!/bin/sh\nprintf "[]\\n"\n', { mode: 0o755 });
+    moved(one);
+    moved(two, { wf });
+    // A Python run wrote its bytecode into tree one (its folder made writable for that, as an older layout left it).
+    execFileSync('chmod', ['u+w', join(tree(one), 'tools/say')]);
+    mkdirSync(join(tree(one), 'tools/say/__pycache__'));
+    writeFileSync(join(tree(one), 'tools/say/__pycache__/run.cpython-310.pyc'), 'bytecode');
+    const third = moved(three, { wf });
+    assert.equal(says(), 'three\n', 'the move finished');
+    assert.ok(existsSync(tree(one)) && !third.removed.includes(tree(one)));
+    assert.deepEqual(third.kept_not_whole?.map(entry => entry.folder), [tree(one)]);
+    assert.match(third.kept_not_whole[0].why, /__pycache__/);
+  } finally {
     done();
   }
 });
