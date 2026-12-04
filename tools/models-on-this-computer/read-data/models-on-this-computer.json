@@ -125,6 +125,18 @@
         "fit": []
       }
     },
+    "write-ideas": {
+      "_what": "The idea step of workflow:make-one-piece-of-content-from-audience-to-publish (idea#model): at least three ideas, each answering every purpose test by its id, then the chosen idea, its proof and shoot list, as one JSON object. The cap is sized to that object plus the model's hidden reasoning, as check-words-against-copy-rules is (Dec 4 2026: at do-a-task-step's 6000, run 1796410008 came back with finish_reason length at 6000 completion tokens and the JSON cut at char 7427, so idea#parse read nothing).",
+      "most_tokens": 16000,
+      "timeout_seconds": 600,
+      "response_format": {
+        "type": "json_object"
+      },
+      "choose": {
+        "kind": "ai",
+        "fit": []
+      }
+    },
     "do-a-task-step": {
       "most_tokens": 6000,
       "timeout_seconds": 180,
