@@ -45,20 +45,17 @@ When something is due belongs to timed-action alone (`tools/run-work-later-or-on
 - **A wake asks for its own schedule:** `{fact: {kind: due-time, from: [run], match: {schedule_id}, watch: {schedules: [<timed-action schedule>]}}}`. The engine never reads `watch`; it keeps and lists it (`wake:list`). The noticer's waiter (`from_wakes: {kind: due-time}`) reads the switched-on wakes that hear due-time, about once a minute (`look_again_seconds`), and watches what they ask. So each schedule lives once, on the row that wants it, and only schedules of wakes the person switched on are watched. Its row's right for due-time names both `wake:arrive` and `wake:list`.
 - **The budget stays the person's work.** A fact a run tells draws from the work ledger (trillion-rust tools/wake/src/wake.json `draws.facts`), as the time wakes it replaces did; what the computer or a sender tells stays within the inbound ledger.
 
-## Workshop publication
+## Workshop copies
 
-The local publication waiter follows `engine_tool_landing_changes`. Its facts
-name the landed engine commit, and the publication workflow passes that commit
-to the publisher. The publisher reads it from local Git objects and projects
-each affected published tool from the committed files. It uses `workshop.mjs`
-to write and check the copy before handing only the changed files to the
-Workshop landing queue. The queue worker owns the Git push and can finish after
-the publishing tool exits.
+The Workshop keeps a copy of this tool, written by `source-projection/workshop.mjs` (`projectFolder`) and recorded on its
+line of the Workshop's `tools/where-each-tool-comes-from.json`. workflow:keep-tool-copies-in-step keeps both copies in step
+on every landing, in either direction (tools/README.md, "How every copy stays in step").
 
-If the database name changes, update the existing waiter's held connection,
-the row-change router's definition reader, and the chosen workflow's reader
-and end recorder. The waiter tracks its source by name, so use the change log
-to replay any missed landings during the move.
+The landing waiter (wake keep-noticing-one-source/workshop-tool-publication) follows `engine_tool_landing_changes`, the
+row changes of `landing_results` in the pursuit's own database, and tells each one as a something-changed fact
+of place `landing_results`; workflow:keep-tool-copies-in-step fires on a landed row of a repository that keeps tool copies.
+If the database name changes, update the waiter's held connection, the row-change router's definition reader, and the
+workflow's `where` rule; the waiter tracks its source by name, so replay missed landings from the change log after a move.
 
 ## Key Functions (`do-work/emit-arrival-fact.mjs`)
 
