@@ -23,7 +23,7 @@ The owning tool keeps the boot module beside the saved spec and supplies its cat
 
 Choose the Screen Look in the host and load its module once as a shared part. A tool's own catalog can draw with the shared Card component. Labels and amounts use the host's `--font-primary` token.
 
-Open a saved screen by its own address when checking its look. The boot module supplied by `partsFor` must link the shared look even when the screen opens on its own. In the browser, check that the displayed text computes to `SF Pro Text` with the default Screen Look and that the shared module is fetched once when two screens are on one page.
+Open a saved screen by its own address when checking its look. `mountA2UIScreen` wears the host's Screen Look itself before it draws (`/pages/tool:screen-look/built/start-owned-screen-look.mjs`: the shared sheets, the fonts and the chosen look), unless the page already wears one; a host that serves no Screen Look there keeps the styles its boot module links. In the browser, check that the displayed text computes to `SF Pro Text` with the default Screen Look and that the shared module is fetched once when two screens are on one page.
 
 In a Node host, `acceptCustomScreen` receives the tool ID, path, maker and
 SHA-256 digest. Return true only for the file the project owner approved.
@@ -38,7 +38,7 @@ declaration and serves addresses on the local listener. For a saved spec in
 that host, add `boot` to its `invoke.pages.screens` entry and name a browser
 module relative to that tool’s declared page folder.
 
-Edit the source copy. The publication workflow uses the source repository's `tools/published-tools.json` to project changes and queue only the changed files. The receiving repository's landing receipt tells when the copy reaches main. The optional Rust library that serves those files on the Mac stays with its native host in `tools/screens/crates/local`. Project copies update through their registry receipts. Keep the approval next to the host that uses it so a project copy can set its own policy.
+Edit either copy, here or in the Workshop. On each landing, workflow:keep-tool-copies-in-step offers the change to the other copy (written through `tools/published-tools.json`'s projection) and lands it through that repository's landing queue; its landing receipt tells when the copy reaches main. The optional Rust library that serves those files on the Mac stays with its native host in `tools/screens/crates/local`. Project copies update through their registry receipts. Keep the approval next to the host that uses it so a project copy can set its own policy.
 
 The screen tool’s card serves `show/load-screen.mjs` at `/pages/tool:screens/load-screen.mjs`. The file is the shared browser loader. An app can link it at that address from any tool’s boot module.
 
