@@ -54,8 +54,8 @@ export const CITED_PASSAGE_CSS = `
 .source-citation__actions,.source-citation__plans{display:flex;flex-wrap:wrap;gap:8px}
 .source-citation__plans{flex-direction:column;align-items:stretch}
 .source-citation__action{text-decoration:none}
-.source-citation__preview-note{color:var(--words-secondary, var(--grey-strong));font-size:12px;font-weight:600}
-.source-citation__label{color:var(--accent-primary);font-size:12px;font-weight:700}
+.source-citation__note{color:var(--words-secondary, var(--grey-strong))}
+
 .source-citation__title{font-size:16px;line-height:1.28}
 .source-citation__excerpt{color:var(--words-secondary, var(--grey-strong))}
 @media (max-width:640px){.source-citation__panel{position:fixed;left:16px;right:16px;top:auto;bottom:16px;transform:none;width:auto}}`;
@@ -101,16 +101,16 @@ if(media){const play=link('source-citation__play',w.play||'',media,'play');play.
 play.addEventListener('click',(e)=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();const box=part('span','source-citation__player');const video=part('video','source-citation__preview');video.setAttribute('aria-label',answer.title||'');video.src=media+'#t='+(Number(answer.media_start_s??answer.start_s)||0);video.controls=true;video.autoplay=true;video.playsInline=true;video.preload='auto';box.append(video);still.replaceWith(box);});
 still.append(play);}
 const parts=[still];
-if(full){parts.push(part('span','source-citation__preview-note',w.full_note||''));}
+if(full){parts.push(part('span','source-citation__note',w.full_note||''));}
 else{const lock=part('span','source-citation__locked');lock.setAttribute('role','status');lock.append(part('strong','source-citation__locked-title',w.locked_title||''));
 const acts=part('span','source-citation__actions');
 if(safe(answer.sign_in))acts.append(link('source-citation__action',w.sign_in||'',answer.sign_in,'primary'));
 if(safe(answer.sign_up))acts.append(link('source-citation__action',w.sign_up||'',answer.sign_up,'secondary'));
 if(acts.childNodes.length)lock.append(acts);
 const plans=(Array.isArray(answer.plans)?answer.plans:[]).filter((p)=>p&&safe(p.href));
-if(plans.length){const box=part('span','source-citation__plans');box.append(part('span','source-citation__label',w.plans_title||''));for(const p of plans)box.append(link('source-citation__action',p.label+' \\u00b7 '+p.price_text,p.href,'secondary'));lock.append(box);}
+if(plans.length){const box=part('span','source-citation__plans');box.append(part('span','source-citation__note',w.plans_title||''));for(const p of plans)box.append(link('source-citation__action',p.label+' \\u00b7 '+p.price_text,p.href,'secondary'));lock.append(box);}
 parts.push(lock);}
-if(answer.course)parts.push(part('span','source-citation__label',answer.course));
+if(answer.course)parts.push(part('span','source-citation__note',answer.course));
 parts.push(part('strong','source-citation__title',answer.title||''));
 if(answer.excerpt)parts.push(part('span','source-citation__excerpt','\\u201c'+answer.excerpt+'\\u201d'));
 panel.replaceChildren(...parts);

@@ -146,7 +146,7 @@ export function CitedVideoBody({ answer }: { answer: CitedVideoAnswer }) {
           ) : null}
           {answer.plans?.length ? (
             <Text as="span" className="source-citation__plans">
-              <Text as="span" className="source-citation__label">{words.plans_title}</Text>
+              <Text as="span" className="source-citation__note">{words.plans_title}</Text>
               {answer.plans.map(plan => (
                 <Button key={`${plan.label}:${plan.price_text}`} href={plan.href} variant="secondary" size="sm" wrap className="source-citation__plan">
                   {`${plan.label} · ${plan.price_text}`}
@@ -156,9 +156,9 @@ export function CitedVideoBody({ answer }: { answer: CitedVideoAnswer }) {
           ) : null}
         </Text>
       ) : (
-        <Text as="span" className="source-citation__preview-note">{full ? words.full_note : words.preview_note}</Text>
+        <Text as="span" className="source-citation__note">{full ? words.full_note : words.preview_note}</Text>
       )}
-      {answer.course ? <Text as="span" className="source-citation__label">{answer.course}</Text> : null}
+      {answer.course ? <Text as="span" className="source-citation__note">{answer.course}</Text> : null}
       <Text as="strong" className="source-citation__title">{answer.title}</Text>
       {answer.excerpt ? <Text as="span" className="source-citation__excerpt">{`“${answer.excerpt}”`}</Text> : null}
     </>
@@ -177,7 +177,7 @@ export function CitedVideo({ passage, answer_path, label, footnote = false, titl
   };
 
   return (
-    <ThingLinkCard key={passage} href={href ?? `#${id}`} label={label} footnote={footnote}
+    <ThingLinkCard key={passage} cacheKey={`${answer_path}?passage=${passage}`} href={href ?? `#${id}`} label={label} footnote={footnote}
       title={title} excerpt={excerpt} activateOnClick load={load} closeLabel={answer => answer.words.close}
       closeDelay={answer => answer.close_delay_ms ?? 300}>
       {answer => <CitedVideoBody answer={answer} />}
@@ -196,7 +196,7 @@ export const SOURCE_CITATION_CSS = `
 .source-citation__trigger--mark { display: inline; height: auto; min-height: 0; padding: 0 .1em; font-size: .8em; color: var(--accent-primary); }
 .source-citation__positioner { z-index: var(--layer-floating-panel, 60); }
 .source-citation__positioner[data-preview-loading] { visibility: hidden; }
-.source-citation__panel { width: min(360px, calc(100vw - 32px)); max-height: min(var(--available-height), calc(100dvh - 32px)); overflow: auto; text-align: left; font-size: .9rem; line-height: 1.45; transform-origin: var(--transform-origin); border-radius: var(--radius-card); background: var(--bg-surface, var(--surface-base)); box-shadow: var(--elevation-3); animation: source-citation-in var(--motion-base) var(--ease-enter) both; }
+.source-citation__panel { width: min(360px, calc(100vw - 32px)); max-height: min(var(--available-height), calc(100dvh - 32px)); overflow: auto; text-align: left; font-size: .9rem; line-height: 1.45; transform-origin: var(--transform-origin); border-radius: var(--radius-card); background: linear-gradient(var(--glass-bg-primary), var(--glass-bg-primary)), var(--surface-base); box-shadow: var(--elevation-3); animation: source-citation-in var(--motion-base) var(--ease-enter) both; }
 .source-citation__panel[data-ending-style] { animation: source-citation-out var(--motion-fast) var(--ease-exit) both; pointer-events: none; }
 .source-citation__card { position: relative; display: flex; flex-direction: column; gap: 7px; padding: 12px; border: 1px solid var(--border-primary); border-radius: var(--radius-card); color: var(--text-primary); }
 .source-citation__card > * { animation: source-citation-rise var(--motion-base) var(--ease-enter) both; }
@@ -224,10 +224,10 @@ export const SOURCE_CITATION_CSS = `
 .source-citation__locked-title { font-size: .98rem; }
 .source-citation__actions, .source-citation__plans { display: flex; flex-wrap: wrap; gap: 8px; }
 .source-citation__plans { flex-direction: column; align-items: stretch; }
-.source-citation__preview-note { color: var(--text-secondary); font-size: .74rem; font-weight: 600; }
-.source-citation__label { color: var(--accent-primary); font-size: .74rem; font-weight: 700; }
 .source-citation__title { font-size: 1rem; line-height: 1.28; }
 .source-citation__excerpt { color: var(--text-secondary); }
+.source-citation__note { color: var(--text-secondary); }
+.source-citation__rows { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 @keyframes source-citation-in { from { opacity: 0; transform: translateY(6px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes source-citation-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(4px) scale(.98); } }
 @keyframes source-citation-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }

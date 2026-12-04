@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Button } from '../button/Button.tsx';
+import { Card } from '../card/Card.tsx';
 import { Text } from '../text/Text.tsx';
 import { CitedVideoBody, type CitedVideoAnswer } from './CitedVideo.tsx';
 import { ThingLinkCard } from './ThingLinkCard.tsx';
@@ -17,7 +18,9 @@ export type LinkPreviewAnswer =
       close: string;
       image?: string;
       description?: string;
-      facts?: string[];
+      /** One sentence the host writes from its rows (a price, a reading time), drawn as words under the description. */
+      note?: string;
+      /** Places inside the thing (a course's first lessons), drawn as the shared link card rows the article lists use. */
       links?: PreviewLink[];
       action?: PreviewLink;
     };
@@ -41,9 +44,15 @@ function Summary({ answer }: { answer: Extract<LinkPreviewAnswer, { view: 'summa
       </Text> : null}
       <Text as="strong" className="source-citation__title">{answer.title}</Text>
       {answer.description ? <Text as="span" className="source-citation__excerpt">{answer.description}</Text> : null}
-      {answer.facts?.map(fact => <Text as="span" key={fact} className="source-citation__label">{fact}</Text>)}
-      {answer.links?.length ? <Text as="span" className="source-citation__plans">
-        {answer.links.map(link => <Button href={link.href} key={link.href} variant="link">{link.label}</Button>)}
+      {answer.note ? <Text as="span" className="source-citation__note">{answer.note}</Text> : null}
+      {answer.links?.length ? <Text as="ul" className="source-citation__rows">
+        {answer.links.map(link => (
+          <Text as="li" key={link.href}>
+            <Card href={link.href} variant="surface" padding="sm" layout="stack" minWidth="0" interactive className="no-underline">
+              <Text as="span">{link.label}</Text>
+            </Card>
+          </Text>
+        ))}
       </Text> : null}
       {answer.action ? <Button href={answer.action.href} variant="primary" size="sm">{answer.action.label}</Button> : null}
     </>
@@ -62,7 +71,7 @@ export function ThingLink({ href, label, answerPath, passage, footnote, title, e
   };
 
   return (
-    <ThingLinkCard key={`${href}:${passage ?? ''}`} href={href} label={label} footnote={footnote}
+    <ThingLinkCard key={`${href}:${passage ?? ''}`} cacheKey={`${answerPath}?${href}:${passage ?? ''}`} href={href} label={label} footnote={footnote}
       title={title} excerpt={excerpt} trigger={trigger} activateOnClick={Boolean(passage)} load={load}
       closeLabel={answer => answer.view === 'video' ? answer.video.words.close : answer.close}
       closeDelay={answer => answer.view === 'video' ? answer.video.close_delay_ms ?? 300 : 300}>

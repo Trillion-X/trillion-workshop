@@ -39,19 +39,21 @@ test('the cited lesson card holds the diagonal pointer path, dismisses, and open
     bundle: true, write: false, platform: 'browser', jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' },
   });
   const page = '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<style>:root{--motion-base:100ms;--motion-fast:70ms;--ease-enter:ease;--ease-exit:ease;--accent-primary:#12654d;--bg-surface:#ebebeb}main{margin:60px;height:600px}</style>' +
+    '<style>:root{--motion-base:100ms;--motion-fast:70ms;--ease-enter:ease;--ease-exit:ease;--accent-primary:#12654d;--surface-base:#f5f5f4;--glass-bg-primary:rgba(0,0,0,.05)}main{margin:60px;height:600px}</style>' +
     '<main></main><script src="/bundle.js"></script>';
   const previews = {
-    '/courses/serve': { kind: 'program', title: 'Serve Mastery Program', facts: ['12 lessons', '$100 once'], links: [{ label: 'Ball toss', href: '/lessons/toss' }] },
-    '/articles/example': { kind: 'article', title: 'Example article', description: 'The first paragraph', facts: ['4 minutes'] },
-    '/offers/example': { kind: 'offer', title: 'Example offer', facts: ['$20 /month'] },
+    '/courses/serve': { kind: 'program', title: 'Serve Mastery Program', note: '$20 a month, or $100 for lifetime access', links: [{ label: 'Ball toss', href: '/lessons/toss' }] },
+    '/articles/example': { kind: 'article', title: 'Example article', description: 'The first paragraph', note: '4 minute read' },
+    '/offers/example': { kind: 'offer', title: 'Example offer', note: '$20 a month' },
   };
+  const asked = new Map();
   const server = createServer((req, res) => {
     if (req.url === '/bundle.js') return res.writeHead(200, { 'content-type': 'text/javascript' }).end(compiled.outputFiles[0].contents);
     if (req.url?.startsWith('/answer?')) return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(answer));
     if (req.url === '/gated-clip') return res.writeHead(404).end();
     if (req.url?.startsWith('/preview?')) {
       const href = new URL(req.url, 'http://localhost').searchParams.get('href');
+      asked.set(href, (asked.get(href) ?? 0) + 1);
       const value = previews[href];
       if (!value) return res.writeHead(404).end();
       return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
@@ -118,7 +120,10 @@ test('the cited lesson card holds the diagonal pointer path, dismisses, and open
       above: box.bottom <= still.getBoundingClientRect().top };
   })()`);
   assert.deepEqual(closer, { label: 'Close preview', icon: true, words: '', above: true });
-  assert.equal(await evaluate('getComputedStyle(document.querySelector("[role=dialog]")).backgroundColor'), 'rgb(235, 235, 235)');
+  // The card wears the article cards' surface (the look's glass fill) over the page's own ground, so it is never see-through.
+  const surface = await evaluate('(() => { const style = getComputedStyle(document.querySelector("[role=dialog]")); return { color: style.backgroundColor, image: style.backgroundImage }; })()');
+  assert.equal(surface.color, 'rgb(245, 245, 244)');
+  assert.ok(surface.image.startsWith('linear-gradient(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.05))'), surface.image);
   assert.ok(popup.top > link.bottom, 'the preview must have a gap between the trigger and card');
   for (let step = 1; step <= 10; step++) {
     await move(link.x + (play.x - link.x) * step / 10, link.y + (play.y - link.y) * step / 10);
@@ -162,9 +167,22 @@ test('the cited lesson card holds the diagonal pointer path, dismisses, and open
     await move(point.x, point.y);
     const hasText = `[...document.querySelectorAll('[role=dialog]')].some(panel => panel.textContent.includes(${JSON.stringify(expected.title)}))`;
     await until(hasText, `missing ${expected.kind} summary`);
+    // The host's sentence is drawn as words, never as a small label line; places inside it are the shared link card rows.
+    const drawn = await evaluate(`(() => {
+      const panel = [...document.querySelectorAll('[role=dialog]')].find(one => one.textContent.includes(${JSON.stringify(expected.title)}));
+      return { note: panel.querySelector('.source-citation__note')?.textContent ?? null, labels: panel.querySelectorAll('.source-citation__label').length,
+        rows: [...panel.querySelectorAll('.source-citation__rows li a')].map(row => [row.getAttribute('href'), row.classList.contains('glass-surface')]) };
+    })()`);
+    assert.deepEqual(drawn, { note: expected.note, labels: 0, rows: (expected.links ?? []).map(link => [link.href, true]) });
     await move(900, 600);
     await until(`!document.querySelector('[href="${href}"]').matches('[aria-expanded="true"]')`, 'summary did not dismiss');
   }
+  // One request per destination for the life of the page, however often its link is opened.
+  const again = await until(whoseBox('[href="/courses/serve"]'), 'summary trigger did not render');
+  await move(again.x, again.y);
+  await until(`document.querySelector('[href="/courses/serve"]').matches('[aria-expanded="true"]')`, 'the second opening did not open');
+  await move(900, 600);
+  assert.equal(asked.get('/courses/serve'), 1);
   const unlisted = await until(whoseBox('[href="/unlisted"]'), 'regular link did not render');
   await move(unlisted.x, unlisted.y);
   await sleep(400);
