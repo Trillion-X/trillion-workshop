@@ -170,6 +170,7 @@ class Plan:
         self.rows = pieces_of(self.plan, req['pieces'])
         self.folder = self.file.with_suffix('')
         self._words, self._heard, self._grades, self._sound = {}, {}, False, {}
+        self.rule_looks = {}  # {identity: {look, rule, grade} or None}: what the owner's grade rules gave each recording
         self.over_sound = {}  # {segment: True} for each voiced line said over a moving clip whose own sound plays
 
     def _clips(self):
@@ -203,7 +204,7 @@ class Plan:
         looks = self.req.get('looks') or {}
         name = (looks.get('by_clip') or {}).get(clip, looks.get('default'))
         if name is None:
-            return {}
+            return self.rule_look(clip) if not looks else {}
         if name not in looks.get('chains', {}):
             raise Refused(f'clip {clip} takes look {name}, which looks.chains does not hold')
         chain = looks['chains'][name]
@@ -217,6 +218,21 @@ class Plan:
         if grade:
             fields['grade'] = grade
         return fields
+
+    def rule_look(self, clip):
+        """the look the owner's grade rules give the clip's recording (colour.looks_of), when the request names no looks:
+        its grade, which the shot match fits before (a log recording is decoded before it). Dec 4 2026: a request with no
+        looks left every log recording undecoded and unlooked, and 41 of 75 clips of a long-form cut ended outside the
+        owner's colour limits (chroma 7.8 to 9.9 under 10)."""
+        try:
+            identity = self.source(clip)
+        except Refused:
+            return {}
+        if identity not in self.rule_looks:
+            found, _ = colour.looks_of(self.req, {clip: identity})
+            self.rule_looks[identity] = found.get(clip)
+        got = self.rule_looks[identity]
+        return {'grade': got['grade']} if got else {}
 
     def look(self, clip):
         return self.look_fields(clip).get('grade', '')
@@ -1113,6 +1129,8 @@ def build(req, plan_file, make=True):
     encodings, tone_why['encodings'] = colour.encodings_of(req, {c: p.source(c) for c in srcs})
     by_source = {srcs[k]: e for k, e in encodings.items()}
     clips = [{**c, **by_source[c['source']]} if c.get('shot_match') and c.get('source') in by_source else c for c in clips]
+    # the look each recording took from the owner's grade rules (Plan.rule_look), by identity, said beside the target
+    tone_why['rule_looks'] = {i: (found or {}).get('look') for i, found in p.rule_looks.items()}
     clips = matched_shots(req, clips, ident, work, rules, {srcs[c] for c in graded}, tone, tone_why)
     took('match_shots')
     read_stills(clips, stills, work, rules, store)

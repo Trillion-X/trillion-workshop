@@ -131,14 +131,21 @@ def looks_of(req, identities, run_sql=None):
     try:
         rules = run_sql(ask, "select id, facts->>'look' as look, facts->'fires_when' as fires_when from public.things "
                              "where kind = 'grade_rule' and facts ? 'look' order by id", [])
+        # one identity can have several rows (its recording's, and passages or notes made from it): the recording's facts are
+        # read with the others', its row (the one carrying the colour fact) first, so a later row never hides them
         records = run_sql(ask, "select identity, facts from public.things where identity in "
-                               "(select jsonb_array_elements_text($1::jsonb))", [json.dumps(sorted(set(identities.values())))])
+                               "(select jsonb_array_elements_text($1::jsonb)) order by identity, (facts ? 'colour') desc, id",
+                          [json.dumps(sorted(set(identities.values())))])
     except RuntimeError as e:
         return {}, f'the grade rules could not be read ({str(e)[:200]}): no look'
     if not rules:
         return {}, 'the owner keeps no grade rule: no look'
     load = lambda v: json.loads(v) if isinstance(v, str) else v  # noqa: E731
-    facts = {r['identity']: load(r.get('facts')) or {} for r in records}
+    facts = {}
+    for r in records:
+        held = facts.setdefault(r['identity'], {})
+        for k, v in (load(r.get('facts')) or {}).items():
+            held.setdefault(k, v)
     asked = {'rules': [{'id': r['id'], 'look': r['look'], 'fires_when': load(r.get('fires_when'))} for r in rules],
              'records': [{'key': clip, 'facts': facts[i]} for clip, i in identities.items() if i in facts]}
     import subprocess

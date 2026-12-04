@@ -98,12 +98,52 @@ class LooksOf(unittest.TestCase):
         self.assertEqual(found, {})
         self.assertIn("['codec']", why)
 
+    def test_a_recording_with_more_rows_than_its_own_is_read_by_its_own_facts(self):
+        def run_sql(ask, sql, params):
+            if "kind = 'grade_rule'" in sql:
+                return [rule('a', 'colour_look:ten', ['colour', 'raw', 'stream', 'codec'], 10)]
+            if "'colour_look'" in sql:
+                return [{'id': 'colour_look:ten', 'c': 'eq'}]
+            return [{'identity': IDS['C2979'], 'facts': LOG}, {'identity': IDS['C2979'], 'facts': {'passage': 'p3'}}]
+        found, _ = colour.looks_of(REQ, {'log': IDS['C2979']}, run_sql)
+        self.assertEqual(found['log']['look'], 'colour_look:ten')
+
     def test_a_request_with_its_own_looks_or_no_owner_reads_nothing(self):
         def never(*_):
             raise AssertionError('nothing is read')
         self.assertEqual(colour.looks_of({**REQ, 'looks': {'default': 'x'}}, {'log': IDS['C2979']}, never)[0], {})
         self.assertEqual(colour.looks_of({'files_stream': {'shell': 'x'}}, {'log': IDS['C2979']}, never)[0], {})
 
+
+
+class CutterLooks(unittest.TestCase):
+    """a cut whose request names no looks gives each recording the look of the owner's rules; a request's looks stay its own"""
+    def plan(self, req):
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'read-data'))
+        import cut
+        p = object.__new__(cut.Plan)
+        p.req, p.rule_looks = req, {}
+        p.source = lambda clip: {'log': IDS['C2979'], 'display': IDS['kept-look']}[clip]
+        return p
+
+    def test_no_looks_in_the_request_reads_the_rule_look_once_per_recording(self):
+        asked = []
+
+        def looks_of(req, ids, run_sql=None):
+            asked.append(dict(ids))
+            return ({c: {'look': 'colour_look:ten', 'rule': 'a', 'grade': 'eq=contrast=1.2'} for c, i in ids.items() if i == IDS['C2979']}, '')
+        real, colour.looks_of = colour.looks_of, looks_of
+        try:
+            p = self.plan(REQ)
+            self.assertEqual(p.look_fields('log'), {'grade': 'eq=contrast=1.2'})
+            self.assertEqual(p.look_fields('log'), {'grade': 'eq=contrast=1.2'})
+            self.assertEqual(p.look_fields('display'), {})
+            self.assertEqual(len(asked), 2)
+            p = self.plan({**REQ, 'looks': {'chains': {'x': [{'filter': 'eq', 'options': {'gamma': 1.1}}]}, 'by_clip': {'display': 'x'}}})
+            self.assertEqual(p.look_fields('log'), {})
+            self.assertEqual(len(asked), 2)
+        finally:
+            colour.looks_of = real
 
 if __name__ == '__main__':
     unittest.main()
