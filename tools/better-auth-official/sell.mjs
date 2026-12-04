@@ -136,7 +136,9 @@ export const creditTheFirstRenewal = (sell, client) => async event => {
   const [atSignup, renewal] = offer.schedule.charges;
   const credit = renewal.amount_cents - offer.schedule.repeat.amount_cents;
   if (credit !== -atSignup.amount_cents) throw new Error(`${offer.offer_id}: the schedule's credit is not the charge at signup`);
-  for await (const item of client.invoiceItems.list({ customer, pending: true, limit: 100 })) if (item.metadata?.[CREDIT_KEY] === session.id) return;
+  // A credit remains evidence after its invoice consumes it. Stripe can prune an API v1 idempotency key after 24 hours,
+  // so pending-only lookup would create a second credit on a later webhook replay. Read both pending and invoiced items.
+  for await (const item of client.invoiceItems.list({ customer, limit: 100 })) if (item.metadata?.[CREDIT_KEY] === session.id) return;
   await client.invoiceItems.create({
     customer, subscription, amount: credit, currency: 'usd',
     description: `${offer.offer_id}: the charge taken at signup, off the first month`,
