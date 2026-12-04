@@ -630,20 +630,22 @@
               {
                 "package": "workflows",
                 "paths": [
-                  "do-work/run-a-function.mjs",
-                  "read-data/host-actions.mjs",
-                  "read-data/whole-file.mjs",
-                  "read-data/large-file.json",
                   "ask-rights.json",
+                  "do-work/run-a-function.mjs",
                   "kit-observe.json",
                   "kit-template.json",
                   "kits",
+                  "read-data/ask-step-ids.mjs",
                   "read-data/check-bindings.mjs",
                   "read-data/draft-a-kit.mjs",
+                  "read-data/host-actions.mjs",
+                  "read-data/kept-piped-values.mjs",
                   "read-data/kit-for-a-run.mjs",
                   "read-data/kit-problems.mjs",
                   "read-data/kit-words.mjs",
+                  "read-data/large-file.json",
                   "read-data/recipe-rows.mjs",
+                  "read-data/whole-file.mjs",
                   "recipe-check-kinds.json"
                 ],
                 "at": "/opt/workflows"

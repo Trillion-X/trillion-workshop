@@ -115,11 +115,48 @@
         "list": "list:clip-checks",
         "row_type": "record:clip-check",
         "fields": [
-          "clip",
-          "longest_dead_air_s",
-          "stretches_over_threshold",
-          "threshold_s",
-          "flagged_by"
+          {
+            "id": "clip",
+            "kind": "text",
+            "label": "Clip",
+            "alike": [
+              "file",
+              "name"
+            ]
+          },
+          {
+            "id": "longest_dead_air_s",
+            "kind": "number",
+            "label": "Longest dead air (s)",
+            "alike": [
+              "longest pause",
+              "dead air"
+            ]
+          },
+          {
+            "id": "stretches_over_threshold",
+            "kind": "number",
+            "label": "Stretches over threshold",
+            "alike": [
+              "long gaps"
+            ]
+          },
+          {
+            "id": "threshold_s",
+            "kind": "number",
+            "label": "Threshold (s)",
+            "alike": [
+              "limit"
+            ]
+          },
+          {
+            "id": "flagged_by",
+            "kind": "text",
+            "label": "Flagged by",
+            "alike": [
+              "source"
+            ]
+          }
         ]
       },
       "rows": [

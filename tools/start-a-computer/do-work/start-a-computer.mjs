@@ -160,10 +160,14 @@ export async function runsState(machine, given, run = onMachine, { pages } = {})
     const now = (await run(machine, `stat -c %a ${q(path)}`)).trim().padStart(4, '0');
     if (now !== mode) { modesOff.add(path); found.push({ path, reason: `mode ${now}; the computer row says ${mode}` }); }
   }
+  // A drop-in the row declares is one of the unit's `drop_ins` or any file the row renders into the unit's drop-in folder (a unit's
+  // `files` can place one there; Dec 4 2026, a server's placed drop-in was reported as not in the row).
+  const declared = new Set(rendered.map(({ path }) => path));
   for (const unit of units) {
     const dir = `/etc/systemd/system/${unit.unit}.d`;
     const names = (await run(machine, `if [ -d ${q(dir)} ]; then ls -1 ${q(dir)}; fi`)).split('\n').filter(Boolean);
-    found.push(...names.filter(name => !(unit.drop_ins ?? []).map(dropInName).includes(name.replace(/\.conf$/, ''))).map(name => ({ path: `${dir}/${name}`, reason: 'not in the computer row' })));
+    found.push(...names.filter(name => !(unit.drop_ins ?? []).map(dropInName).includes(name.replace(/\.conf$/, '')) && !declared.has(`${dir}/${name}`))
+      .map(name => ({ path: `${dir}/${name}`, reason: 'not in the computer row' })));
   }
   // A unit that keeps its key sealed (`key_sealed_file`) is a difference while the computer lacks the sealed file or still holds the plain one.
   const keys = await keyState(machine, units, run);

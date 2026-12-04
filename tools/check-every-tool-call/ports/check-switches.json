@@ -34,7 +34,7 @@
   "the caller declares the existing authorized list owner's command; page requests use stdin, and the reader owns its database layout and credentials without exposing either in failure messages"
  ],
  "allowed_deltas": [
-  "a run verb (run_the_check_list): a session with no other copy of the rows reads them from the snapshot and runs the rows that name workshop_run, picked and answered by guard_rows.py",
+  "a run verb (run_the_check_list): runs the guards of the settings' guards_list (listed_guards), never guards read from rows, picked and answered by guard_rows.py",
   "the caller declares its existing authorized SQL/list reader as an argument list, directly or from an environment variable; the retired HTTP records route and keychain authentication are removed rather than retained as fallbacks",
   "the check rows (record:check, read with the door's where { kind: check }, kept as checks in the snapshot): run judges the call against the rows whose kinds name its unit kind (git-commit, git-push by the same command match a hook-guard row's acts_on uses, else tool-call) through check_rows.judge, the one judge"
  ],

@@ -1,7 +1,8 @@
 // tools/check-every-tool-call: `check_switches.py run` as a repository's hook starts it, against a made-up door here.
-// A door it cannot read is said on every call and refuses nothing; a row that applies runs, and its refusal refuses
-// the call in its own words (exit 2, the reason on standard error, as the dispatcher answers); a row for another
-// tool, another scope or an unmatched command does not run; a row marked Off still runs and the mark is said.
+// The guards come from the settings' guards lists, never from rows: a door it cannot read is said on every call and
+// the guards still run; a guard that applies runs, and its refusal refuses the call in its own words (exit 2, the
+// reason on standard error, as the dispatcher answers); a guard for another tool, another scope or an unmatched
+// command does not run; a guard whose row is marked Off still runs and the mark is said.
 import { tempFolder } from '../../../test-helpers/temp-folder.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,25 +15,31 @@ import { dirname, join, resolve } from 'node:path';
 const RUNNER = resolve(import.meta.dirname, '..', 'do-work', 'check_switches.py');
 const READER = resolve(import.meta.dirname, 'fixtures', 'read-list-page.py');
 
-function row(id, definition, value = {}) {
-  return { id: `record:example-check:${id}`, type: 'record:example-check', value: { full_definition: JSON.stringify({ id, ...definition }), ...value } };
+// A switch row of the check list: only its `on` and its details are read, for the guard of the same id.
+function row(id, value = {}) {
+  return { id: `record:example-check:${id}`, type: 'record:example-check', value };
 }
 
-const ROWS = [
-  row('refuses-a-commit', {
+const ROWS = [row('refuses-a-commit')];
+
+const GUARDS = [
+  {
+    id: 'refuses-a-commit',
     on: [{ harness: 'claude', event: 'PreToolUse', tools: 'Bash', scope: 'every-repository' }],
     acts_on: { tools: 'Bash', fields: ['command'], matches: '\\bgit\\b.*\\bcommit\\b' },
     workshop_run: ['sh', '-c', 'echo "refused {tool_input.command}"; exit 1'],
     failure_policy: 'deny',
-  }),
-  row('only-on-the-home-computer', {
+  },
+  {
+    id: 'only-on-the-home-computer',
     on: [{ harness: 'claude', event: 'PreToolUse', tools: 'Bash', scope: 'home-computer' }],
     workshop_run: ['sh', '-c', 'exit 1'],
-  }),
-  row('only-for-edits', {
+  },
+  {
+    id: 'only-for-edits',
     on: [{ harness: 'claude', event: 'PreToolUse', tools: 'Edit', scope: 'every-repository' }],
     workshop_run: ['sh', '-c', 'exit 1'],
-  }),
+  },
 ];
 
 // A door answering records:list the way the person's door does, one page, to a request with the right key.
@@ -54,13 +61,15 @@ async function door(t, { status = 200, key = 'made-up-key', records = ROWS } = {
 function settings(t, url, reader = { command: ['python3', '-I', READER, url, 'EXAMPLE_CHECK_LIST_KEY'] }, more = {}) {
   const folder = tempFolder(join(tmpdir(), 'check-every-tool-call-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const guards = join(folder, 'guards.json');
+  writeFileSync(guards, JSON.stringify({ guards: GUARDS }));
   const file = join(folder, 'check-list.json');
   writeFileSync(file, JSON.stringify({
     rows_from: { ...reader, page: 100, timeout_seconds: 5 },
     types: [{ type: 'record:example-check', id_prefix: 'record:example-check:' }],
     field: 'on', off_value: 'Off', detail_fields: ['why_off'],
     snapshot: { file: 'check-switches.json', refresh_seconds: 60 },
-    honour_off: false, harness: 'claude', scope: 'every-repository', ...more,
+    honour_off: false, harness: 'claude', scope: 'every-repository', guards_list: guards, ...more,
   }));
   return { file, state: join(folder, 'state'), folder };
 }
@@ -86,11 +95,15 @@ async function allowed(where, event, key, runner) {
   return answer;
 }
 
-test('with no declared reader the list is unreachable: said on the call, nothing refused', async (t) => {
+test('with no declared reader the list is unreachable: said on the call, and the listed guards still run', async (t) => {
   const where = settings(t, await door(t), { command_from: { env: 'UNSET_SYNTHETIC_LIST_READER' } });
-  const answer = await allowed(where, { tool_name: 'Bash', tool_input: { command: 'git commit -m x' } });
+  const answer = await allowed(where, { tool_name: 'Bash', tool_input: { command: 'ls' } });
   assert.match(answer.systemMessage, /^check list unreachable: no declared list reader/);
   assert.equal(answer.hookSpecificOutput, undefined);
+  const { status, stderr } = await call(where, { tool_name: 'Bash', tool_input: { command: 'git commit -m x' } });
+  assert.equal(status, 2, stderr);
+  assert.match(stderr, /^refused git commit -m x$/m);
+  assert.match(stderr, /check list unreachable: no declared list reader/);
 });
 
 test('an authorized reader that encounters 401 is said with its status on every call', async (t) => {
@@ -102,7 +115,7 @@ test('an authorized reader that encounters 401 is said with its status on every 
   }
 });
 
-test('a row that applies runs, and its refusal refuses the call in its own words', async (t) => {
+test('a guard that applies runs, and its refusal refuses the call in its own words', async (t) => {
   const where = settings(t, await door(t));
   const { status, stderr } = await call(where, { tool_name: 'Bash', tool_input: { command: 'git commit -m x' } }, 'made-up-key');
   assert.equal(status, 2);
@@ -110,34 +123,14 @@ test('a row that applies runs, and its refusal refuses the call in its own words
   assert.doesNotMatch(stderr, /unreachable/);
 });
 
-test('native and serialized definitions run despite malformed sibling definitions', async (t) => {
-  const native = JSON.parse(ROWS[0].value.full_definition);
-  native.id = 'native-definition';
-  native.acts_on.matches = 'native-fixture';
-  const records = [
-    row('a-malformed-definition', {}, { full_definition: '{' }),
-    row('b-non-object-definition', {}, { full_definition: '["invalid"]' }),
-    row('native-definition', {}, { full_definition: native }),
-    row('z-native-non-object', {}, { full_definition: ['invalid'] }),
-    ROWS[0],
-  ];
-  const where = settings(t, await door(t, { records }));
-  for (const command of ['native-fixture', 'git commit -m x']) {
-    const { status, stderr, answer } = await call(where, { tool_name: 'Bash', tool_input: { command } }, 'made-up-key');
-    assert.equal(status, 2, answer.systemMessage ?? stderr);
-    assert.ok(stderr.split('\n').includes(`refused ${command}`), stderr);
-    assert.doesNotMatch(stderr, /unreachable/);
-  }
-});
-
-test('rows for another scope, another tool or an unmatched command do not run', async (t) => {
+test('guards for another scope, another tool or an unmatched command do not run', async (t) => {
   const where = settings(t, await door(t));
   assert.deepEqual(await allowed(where, { tool_name: 'Bash', tool_input: { command: 'ls -la' } }, 'made-up-key'), {});
   assert.deepEqual(await allowed(where, { tool_name: 'Read', tool_input: { file_path: '/x' } }, 'made-up-key'), {});
 });
 
-test('a row marked Off still runs while Off is not honoured, and the mark is said', async (t) => {
-  const records = ROWS.map((one, i) => (i === 0 ? { ...one, value: { ...one.value, on: 'Off', why_off: 'made-up reason' } } : one));
+test('a guard whose row is marked Off still runs while Off is not honoured, and the mark is said', async (t) => {
+  const records = [row('refuses-a-commit', { on: 'Off', why_off: 'made-up reason' })];
   const where = settings(t, await door(t, { records }));
   const { status, stderr } = await call(where, { tool_name: 'Bash', tool_input: { command: 'git commit -m x' } }, 'made-up-key');
   assert.equal(status, 2);
@@ -148,24 +141,24 @@ test('a row marked Off still runs while Off is not honoured, and the mark is sai
 test('the authorized reader command can come from the environment, and an absent command stays unchecked', async (t) => {
   const url = await door(t);
   const where = settings(t, url, { command_from: { env: 'EXAMPLE_CHECK_LIST_READER' } });
-  const unnamed = await allowed(where, { tool_name: 'Bash', tool_input: { command: 'git commit -m x' } }, 'made-up-key');
+  const unnamed = await allowed(where, { tool_name: 'Bash', tool_input: { command: 'ls' } }, 'made-up-key');
   assert.match(unnamed.systemMessage, /^check list unreachable: no declared list reader/);
   const named = { ...where, state: `${where.state}-named` };
   process.env.EXAMPLE_CHECK_LIST_READER = JSON.stringify(['python3', '-I', READER, url, 'EXAMPLE_CHECK_LIST_KEY']);
   t.after(() => { delete process.env.EXAMPLE_CHECK_LIST_READER; });
-  const { status } = await call(named, { tool_name: 'Bash', tool_input: { command: 'git commit -m x' } }, 'made-up-key');
-  assert.equal(status, 2);
+  assert.deepEqual(await allowed(named, { tool_name: 'Bash', tool_input: { command: 'ls' } }, 'made-up-key'), {});
 });
 
-// The port-contract row as the person's check list holds it: the runner starts this Workshop's judge on the command.
-const PORT_ROW = row('feature-code-has-a-port-contract', {
+// The port-contract guard as this tool's own list holds it: the runner starts this Workshop's judge on the command.
+const PORT_GUARD = {
+  id: 'feature-code-has-a-port-contract',
   on: [{ harness: 'claude', event: 'PreToolUse', tools: 'Bash', scope: 'every-repository' }],
   acts_on: { tools: 'Bash', fields: ['command'], matches: '\\bgit\\b[^\\n]*\\b(commit|push)\\b' },
   workshop_run: ['node', '{tools}/check-a-port-against-its-source/do-work/check-a-repository-for-port-contracts.mjs',
     '--root', '{repository}', '--for-command', '{tool_input.command}'],
   failure_policy: 'deny',
   timeout_s: 120,
-});
+};
 
 function repository(t) {
   const root = tempFolder(join(tmpdir(), 'check-every-tool-call-repository-'));
@@ -184,8 +177,8 @@ function repository(t) {
   return { root, git, write };
 }
 
-test('the port-contract row refuses a commit of a feature file no contract claims, and lets other commits through', async (t) => {
-  const where = settings(t, await door(t, { records: [PORT_ROW] }));
+test('the port-contract guard refuses a commit of a feature file no contract claims, and lets other commits through', async (t) => {
+  const where = settings(t, await door(t, { records: [] }), undefined, { guards_list: listed(t, [PORT_GUARD]) });
   const { root, git, write } = repository(t);
   // Started through a link to this tool, as a computer's hooks reach the Workshop's export: {tools} is still found.
   const linked = tempFolder(join(tmpdir(), 'check-every-tool-call-link-'));
@@ -257,14 +250,6 @@ test('a listed guard runs where no list reader is declared: it refuses its call,
   const passed = await allowed(where, { tool_name: 'Bash', tool_input: { command: 'ls' } });
   assert.match(passed.systemMessage, /^check list unreachable: no declared list reader/);
   assert.equal(passed.hookSpecificOutput, undefined);
-});
-
-test('a listed guard replaces a row of the same id', async (t) => {
-  const where = settings(t, await door(t), undefined, { guards_list: listed(t, [LISTED]) });
-  const { status, stderr } = await call(where, { tool_name: 'Bash', tool_input: { command: 'git commit -m x' } }, 'made-up-key');
-  assert.equal(status, 2, stderr);
-  assert.match(stderr, /^listed refused git commit -m x$/m);
-  assert.doesNotMatch(stderr, /^refused git commit/m);
 });
 
 test('a guards list that cannot be read, or holds a guard with no workshop_run, is said and refuses nothing of its own', async (t) => {

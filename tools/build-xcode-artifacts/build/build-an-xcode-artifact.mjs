@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { constants } from 'node:fs';
 import { lstat, mkdir, open, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { requireHeavyWorkClaim, runHeavyProcess } from '../../process-session/do-work/heavy-work.mjs';
+import { hasHeavyWorkClaim, runHeavyProcess } from '../../process-session/do-work/heavy-work.mjs';
 
 const explicit = value => typeof value === 'string' && value.length > 0 && value.length <= 256 && !/^[ -]|[\r\n\0]/.test(value) && value.trim() === value;
 
@@ -65,13 +65,13 @@ async function runXcodeArtifact({ project, scheme, configuration, destination, w
   }
   if (await realpath(project) !== project || !(await lstat(project)).isDirectory()) throw new Error('The Xcode project must be a physical directory.');
   if (await realpath(dirname(work)) !== dirname(work)) throw new Error('The build output parent must be a physical directory.');
-  requireHeavyWorkClaim();
+  if (!hasHeavyWorkClaim()) throw new Error('An Xcode artifact build requires the current process to hold the build/test slot.');
   await mkdir(work, { mode: 0o700 });
   const { args, ...artifact } = outputOf(work, bundle);
   await runHeavyProcess('/usr/bin/xcodebuild', ['-project', project, '-scheme', scheme, '-configuration', configuration,
     '-destination', destination, '-derivedDataPath', join(work, 'derived'), '-jobs', String(jobs),
     '-disableAutomaticPackageResolution', '-skipPackageUpdates', 'CODE_SIGNING_ALLOWED=NO', 'CODE_SIGNING_REQUIRED=NO', ...args,
-  ], { timeoutMs, maxBytes: 8 * 1024 * 1024, requireInherited: true });
+  ], { timeoutMs, maxBytes: 8 * 1024 * 1024 });
   await requireXcodeBundleExecutable(artifact.path);
   return { ...artifact, signed: false, scheme, configuration, destination };
 }

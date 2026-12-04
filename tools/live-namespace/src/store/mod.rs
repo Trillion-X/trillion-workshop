@@ -537,6 +537,9 @@ impl Tally {
     }
 }
 
+/// How long the one-time install of the kept totals waits for the lock on the counted tables before it gives up (`keep_table_totals`).
+const INSTALL_LOCK_WAIT: Duration = Duration::from_secs(3);
+
 /// The connections of one store.
 enum Links {
     /// A SQLite file: its one connection, the file's one writer (a database in memory is that connection alone), each call in turn.
@@ -967,9 +970,12 @@ impl SqlStore {
     /// from a select, a hand fix). A program that starts reads those rows and counts nothing: until Dec 4 2026 each program that
     /// started read every row of `ns_file`, `ns_name` and `ns_chunk` (about a million), and the first call of one over this Mac's
     /// link to the database computer waited more than the 30 s a call through the rows session is given.
-    /// Installed once per database, in one transaction that holds the counted tables against writers while the rows are counted
-    /// (Postgres `SHARE ROW EXCLUSIVE`; a SQLite file has one writer): the triggers are there when it ends, and the totals are what
-    /// the rows say. The triggers carry a version in their names (`ns_totals_v1_`), so a change of what they keep is a new version
+    /// An ordinary start takes no lock: it asks the catalog (`pg_trigger`, no lock) whether the triggers are there and goes on.
+    /// Only when they are missing does the one-time install run, as a deliberate step: one transaction that holds the counted tables
+    /// against writers while the rows are counted (Postgres `SHARE ROW EXCLUSIVE`; a SQLite file has one writer), and gives up
+    /// after `INSTALL_LOCK_WAIT` rather than keep writers queued behind it; a program that gave up asks the catalog again (another
+    /// program may have installed them meanwhile) and else refuses to start, with the cause. The triggers are there when it ends,
+    /// and the totals are what the rows say. The triggers carry a version in their names (`ns_totals_v1_`), so a change of what they keep is a new version
     /// beside the old, never a replaced function another login owns.
     fn keep_table_totals(&self) -> Result<(), Error> {
         let counted: Vec<&DeclaredTotal> = declared().totals.iter().filter(|total| total.table.is_some()).collect();
@@ -988,19 +994,33 @@ impl SqlStore {
         if self.transaction(|tx| installed(tx))? {
             return Ok(());
         }
-        self.transaction(|tx| {
+        let installing = self.transaction(|tx| {
             if tx.dialect() == Dialect::Postgres {
                 let tables: Vec<&str> = counted.iter().filter_map(|total| total.table.as_deref()).collect();
-                tx.execute(&format!("LOCK TABLE {} IN SHARE ROW EXCLUSIVE MODE", tables.join(", ")), &[])?;
+                // Sent with the check that follows: the lock, the wait bound and the look at the catalog are one round trip.
+                tx.defer(&format!("SET LOCAL lock_timeout = '{}ms'", INSTALL_LOCK_WAIT.as_millis()), &[])?;
+                tx.defer(&format!("LOCK TABLE {} IN SHARE ROW EXCLUSIVE MODE", tables.join(", ")), &[])?;
             }
             if installed(tx)? {
                 return Ok(());
             }
-            for statement in Self::kept_totals_statements(tx.dialect(), &counted) {
-                tx.execute(&statement, &[])?;
+            // The statements go together, the last one awaited: about twenty statements are a few round trips over a far link, not
+            // twenty (each is 0.7 to 0.9 s from this Mac to the person's database), inside the transaction's bound.
+            let statements = Self::kept_totals_statements(tx.dialect(), &counted);
+            let last = statements.len().saturating_sub(1);
+            for (at, statement) in statements.iter().enumerate() {
+                if at < last {
+                    tx.defer(statement, &[])?;
+                } else {
+                    tx.execute(statement, &[])?;
+                }
             }
             Ok(())
-        })
+        });
+        match installing {
+            Err(_) if self.transaction(|tx| installed(tx))? => Ok(()),
+            other => other,
+        }
     }
 
     /// The statements that make the database keep the totals of `counted` (each declared with a table): its triggers and, last, the
@@ -2263,6 +2283,92 @@ mod tests {
         again.link().unwrap().execute(&format!("UPDATE {first} SET \"origin\" = 'moved', \"byte_length\" = \"byte_length\" + 1 WHERE id LIKE 'copy:1f:2%'"), &[]).unwrap();
         same_totals(&again, "after a statement that changes the group and the size of many rows");
         same_totals(&store, "the first program, which never counted a row itself");
+    }
+
+    /// A trigger that fails refuses the write with the store's own named reason (the statement, its table and the sqlstate), never a
+    /// raw SQL error or the trigger's text, and the rows of that statement are not kept; a store that is opened again, with the
+    /// triggers there, takes no lock and installs nothing.
+    #[test]
+    fn a_failing_trigger_refuses_the_write_with_a_named_reason_and_an_ordinary_start_installs_nothing() {
+        let (open, _folder) = reopenable();
+        let store = open();
+        put(&store, "@namespace/chunks", "ok", 0, "a", chunk(5, "b2")).unwrap();
+        if store.dialect == Dialect::Postgres {
+            store.link().unwrap().execute(
+                "CREATE OR REPLACE FUNCTION ns_totals_v1_ns_chunk_ins() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'secret totals text'; END $f$",
+                &[],
+            ).unwrap();
+        } else {
+            store.link().unwrap().execute("DROP TRIGGER ns_totals_v1_ns_chunk_0_ins", &[]).unwrap();
+            store.link().unwrap().execute(
+                "CREATE TRIGGER ns_totals_v1_ns_chunk_0_ins AFTER INSERT ON ns_chunk BEGIN SELECT RAISE(ABORT, 'secret totals text'); END",
+                &[],
+            ).unwrap();
+        }
+        let refused = put(&store, "@namespace/chunks", "bad", 0, "b", chunk(7, "b2")).unwrap_err();
+        let shown = format!("{refused} / {:?}", refused.cause());
+        assert!(!shown.contains("secret totals text") && !shown.contains("RAISE"), "no trigger text: {shown}");
+        assert!(shown.contains("ns_chunk"), "the table is named: {shown}");
+        if store.dialect == Dialect::Postgres {
+            assert!(shown.contains("sqlstate P0001"), "the sqlstate is named: {shown}");
+        }
+        assert!(store.get("@namespace/chunks", "bad").unwrap().record.is_none(), "the refused write kept nothing");
+        // An ordinary start asks the catalog and goes on: it does not replace what is installed (the broken function stays).
+        let again = open();
+        let still = put(&again, "@namespace/chunks", "bad2", 0, "c", chunk(7, "b2"));
+        assert!(still.is_err(), "the open did not install over the installed triggers");
+    }
+
+    /// Not run with the others (`cargo test --lib -- --ignored measure_the_install`, `NAMESPACE_POSTGRES_TEST_CONNECTION` set): the
+    /// one-time install on tables of the size of the person's (727,000 chunks, 143,000 files, 140,000 names), and how long a writer
+    /// that comes while it runs waits. Dec 4 2026, Postgres 17.4 on this Mac: see the commit that added it.
+    #[test]
+    #[ignore = "measures; needs a real Postgres and a few seconds"]
+    fn measure_the_install_on_tables_the_size_of_the_persons() {
+        let (open, _folder) = reopenable();
+        let store = open();
+        {
+            let mut link = store.link().unwrap();
+            link.execute("INSERT INTO ns_chunk (scope, id, version, \"kind\", \"origin\", \"byte_length\", extra, changed) SELECT '@namespace/chunks', '1f:' || md5(g::text) || md5((g + 1)::text), 1, CASE WHEN g % 50 = 0 THEN 'other' ELSE 'namespace-chunk' END, 'b2', 1000 + g % 9000, repeat('x', 200), g FROM generate_series(1, 727000) g", &[]).unwrap();
+            link.execute("INSERT INTO ns_file (scope, id, version, \"kind\", \"origin\", \"byte_length\", extra, changed) SELECT '@namespace/files', '1f:' || md5(g::text), 1, 'namespace-file', CASE WHEN g % 3 = 0 THEN 'r2' ELSE 'b2' END, 1000 + g % 90000, repeat('x', 200), g FROM generate_series(1, 143000) g", &[]).unwrap();
+            link.execute("INSERT INTO ns_name (scope, id, version, \"kind\", \"byte_length\", extra, changed) SELECT '@namespace/names/', '/' || md5(g::text), 1, 'namespace-name', 5, repeat('x', 200), g FROM generate_series(1, 140000) g", &[]).unwrap();
+            for table in ["ns_chunk", "ns_file", "ns_name"] {
+                for name in ["ins", "del", "upd"] {
+                    link.execute(&format!("DROP TRIGGER IF EXISTS ns_totals_v1_{table}_0_{name} ON {table}"), &[]).unwrap();
+                }
+            }
+            link.execute("DELETE FROM ns_totals", &[]).unwrap();
+        }
+        let writing = std::sync::atomic::AtomicBool::new(true);
+        let (installed_in, slowest) = std::thread::scope(|scope| {
+            let writer = scope.spawn(|| {
+                let mut slowest = Duration::ZERO;
+                let mut at = 0;
+                while writing.load(AtomicOrdering::Relaxed) {
+                    let began = Instant::now();
+                    put(&store, "@namespace/chunks", &format!("w{at}"), 0, &format!("w{at}"), chunk(3, "b2")).unwrap();
+                    slowest = slowest.max(began.elapsed());
+                    at += 1;
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                slowest
+            });
+            std::thread::sleep(Duration::from_millis(200));
+            let began = Instant::now();
+            let again = open();
+            let took = began.elapsed();
+            writing.store(false, AtomicOrdering::Relaxed);
+            let _ = &again;
+            (took, writer.join().unwrap())
+        });
+        eprintln!("measured install on 727k chunks, 143k files, 140k names: opened in {installed_in:?}; the slowest write meanwhile took {slowest:?}");
+        let began = Instant::now();
+        let again = open();
+        eprintln!("measured an ordinary start (catalog check only): opened in {:?}; totals read in {:?}", began.elapsed(), {
+            let read = Instant::now();
+            again.totals().unwrap();
+            read.elapsed()
+        });
     }
 
     fn same_totals(store: &SqlStore, what: &str) {

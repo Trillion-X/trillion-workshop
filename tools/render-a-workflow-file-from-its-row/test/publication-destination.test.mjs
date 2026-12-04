@@ -8,6 +8,8 @@ import {fileURLToPath} from 'node:url';
 import {fileFromRow} from '../read-data/render.mjs';
 const script=fileURLToPath(new URL('../read-data/run.mjs',import.meta.url));
 const stub=JSON.parse(readFileSync(new URL('./fixtures/stub-row.json',import.meta.url),'utf8'));
+stub.wakes=[];
+stub.definition.steps[0].config.input.database='example-owner';
 const publication={recipes:'the-publisher/recipes',kits:'the-publisher/kits'};
 function fixture(t) {
   const root=mkdtempSync(join(tmpdir(),'workflow-publication-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
