@@ -182,7 +182,25 @@ export async function chooseTheWorkflowsThatFire(input = {}) {
   // condition's weight (its measured share of runs that ended done, written by learn-and-prune; 1 before any run).
   const chain = new Set(within);
   const inside = matches.filter(({ workflow }) => chain.has(workflow)).map(({ workflow, part, item }) => ({ workflow, part, condition: item.label }));
-  const chosen = matches.filter(({ workflow }) => !chain.has(workflow)).map(({ workflow, label, part, item, from }) => {
+  // A condition that says `fold` (true, or { max_parts }) folds the parts it keeps for one workflow, one condition and one
+  // input into one choice, up to max_parts of them (else the input's max_rows, else all): the choice names every part it
+  // took in, as `folded`, and the next batch is the next choice. One run then does the work of a burst, never one run per
+  // change. Why (Dec 3 2026): a bulk insert of N library rows told N facts and would have started N runs of the describer.
+  const batches = new Map(), unfolded = [], batchOf = new Map();
+  for (const match of [...matches].sort((a, b) => a.part - b.part)) {
+    if (chain.has(match.workflow) || !match.item.fold) { unfolded.push(match); continue; }
+    const handed = { ...(parts[match.part].store ? { store: parts[match.part].store } : {}), ...(match.item.input ?? {}) };
+    const key = JSON.stringify([match.workflow, match.item.label, handed]);
+    const asked = match.item.fold?.max_parts ?? handed.max_rows;
+    const limit = Number.isInteger(asked) && asked > 0 ? asked : Infinity;
+    const list = batches.get(key) ?? [];
+    batches.set(key, list);
+    const last = list.at(-1);
+    if (last && last.parts.length < limit) last.parts.push(match.part);
+    else { const batch = { parts: [match.part] }; list.push(batch); batchOf.set(match, batch); unfolded.push(match); }
+  }
+  const chosen = unfolded.filter(({ workflow }) => !chain.has(workflow)).map(match => {
+    const { workflow, label, part, item, from } = match;
     const matched = metKeys(item.condition, parts[part], operators);
     const weight = typeof item.weight === 'number' ? item.weight : 1;
     const score = weight * matched.reduce((sum, key) => sum + Math.log(conditioned / (holders.get(key) ?? conditioned)), 0);
@@ -192,7 +210,8 @@ export async function chooseTheWorkflowsThatFire(input = {}) {
     // A part's store (a row change's {credential_name}, the database it changed in) goes on in the input, so a workflow it
     // starts reads that database; the condition's own input wins. Never the part's where: for a message fact it names a vault entry.
     const input = { ...(parts[part].store ? { store: parts[part].store } : {}), ...(item.input ?? {}) };
-    return { workflow, part, condition: item.label, input, installed: shipped.has(workflow), score: Number(score.toFixed(6)), ...why, ...(definition ? { definition } : {}), ...(keptIn ? { kept_in: keptIn } : {}), ...(carried[part] === undefined ? {} : { carry: carried[part] }) };
+    const folded = batchOf.get(match)?.parts;
+    return { workflow, part, condition: item.label, input, installed: shipped.has(workflow), score: Number(score.toFixed(6)), ...why, ...(folded?.length > 1 ? { folded } : {}), ...(definition ? { definition } : {}), ...(keptIn ? { kept_in: keptIn } : {}), ...(carried[part] === undefined ? {} : { carry: carried[part] }) };
   }).sort((a, b) => a.part - b.part || b.score - a.score || (a.workflow < b.workflow ? -1 : 1));
   // A condition that keeps more than half of the parts it is shown says nothing about which work a part is: it is named in
   // broad so learn-and-prune rewrites it around the one situation its workflow is for.
@@ -206,6 +225,7 @@ export async function chooseTheWorkflowsThatFire(input = {}) {
     .map(entry => ({ workflow: entry.workflow, condition: entry.condition, kept_parts: entry.parts.size, of: parts.length }));
   const rankOf = new Map();
   for (const item of chosen) { item.rank = (rankOf.get(item.part) ?? 0) + 1; rankOf.set(item.part, item.rank); }
+  for (const { folded } of chosen) for (const part of folded ?? []) if (!rankOf.has(part)) rankOf.set(part, 1);
   const lists = { unfinished, unconditioned, broad, unmatched_parts: parts.map((_, at) => at).filter(at => !rankOf.has(at)) };
   return {
     workflows: ids.length,
