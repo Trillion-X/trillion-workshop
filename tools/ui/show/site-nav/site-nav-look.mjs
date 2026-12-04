@@ -32,8 +32,9 @@
 //      the CSS draws the open state from that attribute, so a page without the script still opens
 //      its menus on hover and focus, and shows the whole nav on a narrow screen.
 //   7. The nav stays put at the top of the window on every page (position:sticky, top 0) with no transition or animation
-//      on the nav or its bar: nothing hides it on scroll and nothing slides it back. Its ground is --site-nav-bg, else the
-//      page's ground, so words never show through it. A section a link jumps to stops below it (--site-nav-room, the
+//      on the nav or its bar: nothing hides it on scroll and nothing slides it back. The bar is its own surface
+//      (--site-nav-bar-bg, else the page's ground --bg-primary); nothing is drawn below the bar, so no veil or fade smears
+//      over the page as it scrolls under. A section a link jumps to stops below it (--site-nav-room, the
 //      stuck nav's height with room to spare), for a browser's own jump and for SiteNav's glide alike.
 //   8. The brand is read once (`siteNavBrand`) for both renderers: an image at its row's own size, or, with no size, at the
 //      look's --site-nav-brand-height. There is no fixed brand width, so no page can draw the logo at a size of its own.
@@ -118,11 +119,11 @@ export function siteNavItems(nav) {
 }
 
 export const SITE_NAV_CSS = `
-.site-nav{position:sticky;top:0;z-index:40;width:100%;box-sizing:border-box;font-family:inherit;padding:var(--site-nav-padding,0);background:var(--site-nav-bg,var(--ground-page,var(--bg-primary,transparent)));transition:none;animation:none}
+.site-nav{position:sticky;top:0;z-index:40;isolation:isolate;width:100%;box-sizing:border-box;font-family:var(--font-body,inherit);padding:var(--site-nav-padding,0);transition:none;animation:none}
 .site-nav *{box-sizing:border-box}
 html:has(.site-nav){scroll-padding-top:var(--site-nav-room,96px)}
 :where(html:has(.site-nav) [id]){scroll-margin-top:var(--site-nav-room,96px)}
-.site-nav__bar{position:relative;max-width:var(--site-nav-width,1200px);margin:0 auto;padding:var(--site-nav-bar-padding,18px 24px);display:flex;align-items:center;gap:28px;background:var(--site-nav-bar-bg,none);border:var(--site-nav-bar-border,0);border-radius:var(--site-nav-bar-radius,0);transition:none}
+.site-nav__bar{position:relative;max-width:var(--site-nav-width,1200px);margin:0 auto;padding:var(--site-nav-bar-padding,18px 24px);display:flex;align-items:center;gap:28px;background:var(--site-nav-bar-bg,var(--bg-primary));border:var(--site-nav-bar-border,0);border-radius:var(--site-nav-bar-radius,0);transition:none}
 .site-nav__brand{display:inline-flex;align-items:center;flex:0 0 auto;min-width:0;color:var(--words-primary, var(--ink));text-decoration:none;font-weight:600}
 .site-nav__brand[data-brand-text="wordmark"]{font:600 24px/1.3 var(--font-display,Georgia,serif)}
 .site-nav__brand-image{display:block;max-width:100%;height:auto}

@@ -1,0 +1,35 @@
+{
+ "start_here": "Say to your AI: \"Check that every page of my site has the same nav and footer, on a phone and a desktop.\" It runs tool:check-one-site-frame with the site's address and its pages.",
+ "lists": [],
+ "no_lists_because": "It takes the site's address and pages in its input and answers its findings; it keeps nothing. A gate that keeps findings writes them as its own rows.",
+ "workflows": [],
+ "tools": ["tool:check-one-site-frame"],
+ "instructions": [
+  "1. Give origin (the site's address) and paths: every page of the site, read from the site's pages rows, the home page first.",
+  "2. Leave widths out for a desktop (1440) and a phone (390), or name the widths to check.",
+  "3. Read passed and each finding: its path, width and says name the page, the check (nav-height, nav-logo, nav-toggle, nav-markup, nav-moves, nav-missing, footer-look, footer-markup, footer-missing) and the page it differs from.",
+  "4. Fix a finding in the one nav and footer owner (ui/show/site-nav and ui/show/site-footer) or in the site's rows, never on one page, and run the check again."
+ ],
+ "worked_examples": [
+  {
+   "title": "Check the nav and footer on every page of a site",
+   "ask": "Check that every page of example.com has the same nav and footer on a phone and a desktop.",
+   "mcp": {
+    "server": "{cli}",
+    "tool": "do_one_thing_in_my_account",
+    "input": {
+     "method": "tools:run",
+     "input": {
+      "tool": "tool:check-one-site-frame",
+      "input": {
+       "origin": "https://example.com",
+       "paths": ["/", "/articles", "/about"]
+      }
+     }
+    }
+   },
+   "answer": "The articles page draws a larger logo and a taller nav than the home page.",
+   "hands_back": "{\"passed\":false,\"findings\":[{\"path\":\"/articles\",\"width\":1440,\"check\":\"nav-logo\",\"against\":\"/\",\"says\":\"nav-logo at 1440px on /articles against /: 168x168 against 44x44\"}]}"
+  }
+ ]
+}

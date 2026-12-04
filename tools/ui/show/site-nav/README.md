@@ -31,7 +31,7 @@ A text brand marked `data-brand-text="wordmark"` uses the shared display font at
 ## Invariants
 
 - One nav, two renderers, one markup: `SiteNav.tsx` and document-page's header write the same elements, classes, marks and sizes from the same rows (`../../test/site-nav-one-markup.test.ts` fails on any difference). The brand is `siteNavBrand` for both; there is no fixed brand width, so no page draws its logo at a size of its own.
-- The nav stays at the top of the window on every page (`position: sticky; top: 0`), on its own ground (`--site-nav-bg`, else the page's ground), with no transition or animation on the nav or its bar: nothing hides it on scroll and nothing slides it back. A section a link jumps to stops below the stuck nav (`--site-nav-room`).
+- The nav stays at the top of the window on every page (`position: sticky; top: 0`), with the bar as its own surface (`--site-nav-bar-bg`, else `--bg-primary`) and nothing drawn below the bar, with no transition or animation on the nav or its bar: nothing hides it on scroll and nothing slides it back. A section a link jumps to stops below the stuck nav (`--site-nav-room`).
 
 - No item kinds in code: a new link, feature, preview or action is a DATA row.
 - No button face of its own in React: an action or the Menu toggle is the one Button, painted by the worn look. The `.site-nav__action` rules and the unmarked `.site-nav__toggle` rule paint only the server-sent page's plain links (`../document-page`), which run no React.

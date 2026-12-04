@@ -10659,6 +10659,107 @@
    "at": "/opt/check-new-names"
   }
  ],
+ "tool:check-one-site-frame": [
+  {
+   "package": "check-every-screen-at-every-width",
+   "paths": [
+    "one-nav.mjs"
+   ],
+   "at": "/opt/check-every-screen-at-every-width"
+  },
+  {
+   "package": "headless-browser",
+   "paths": [
+    "launch.mjs",
+    "admission.mjs",
+    "admission.json",
+    "quiet-switches.json"
+   ],
+   "at": "/opt/headless-browser"
+  },
+  {
+   "package": "process-session",
+   "paths": [
+    "do-work/process-admission.mjs",
+    "do-work/computer-cache-folder.mjs"
+   ],
+   "at": "/opt/process-session"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "do-work/run-a-function.mjs",
+    "read-data/host-actions.mjs",
+    "read-data/whole-file.mjs",
+    "read-data/large-file.json"
+   ],
+   "at": "/opt/workflows"
+  },
+  {
+   "packages": [
+    "node_modules/playwright"
+   ],
+   "paths": [
+    "LICENSE",
+    "NOTICE",
+    "package.json",
+    "index.js",
+    "index.mjs",
+    "cli.js",
+    "lib"
+   ],
+   "at": "/opt/node_modules/playwright"
+  },
+  {
+   "packages": [
+    "node_modules/playwright-core"
+   ],
+   "paths": [
+    "LICENSE",
+    "NOTICE",
+    "package.json",
+    "index.js",
+    "index.mjs",
+    "cli.js",
+    "browsers.json",
+    "bin",
+    "lib"
+   ],
+   "at": "/opt/node_modules/playwright-core"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-retry.mjs",
+    "do-work/send-window.mjs",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/large-file.json",
+    "read-data/raw-pieces.mjs"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
  "tool:check-paper-orders-with-the-broker": [
   {
    "package": "trading",

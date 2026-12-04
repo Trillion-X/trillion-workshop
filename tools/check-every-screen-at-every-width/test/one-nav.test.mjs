@@ -31,3 +31,28 @@ test('pages are compared only with pages at the same width', () => {
   const { ok } = judgeOneNav([{ page: '/', width: 1440, nav: nav() }, { page: '/', width: 390, nav: nav({ height: 70, toggle: { width: 75, height: 42 } }) }]);
   assert.equal(ok, true);
 });
+
+import { judgeOneFrame } from '../one-nav.mjs';
+
+const frame = (over = {}) => ({
+  nav: nav(),
+  footer: { height: 534, look: ['ground rgb(17, 17, 17)', 'inner 1240', 'columns 170px 170px', 'heading 400 11px mono uppercase', 'link 400 13px'], markup: ['footer.site-footer__inner', 'a.site-footer__link /about'] },
+  ...over,
+});
+
+// The defect a person found (Dec 3 2026): one site's footer was drawn in a different style from another site's.
+test('a footer drawn in another look or with other markup fails, and a page with no footer fails', () => {
+  const plain = frame({ footer: { ...frame().footer, look: ['ground rgb(245, 245, 245)', ...frame().footer.look.slice(1)] } });
+  const fewer = frame({ footer: { ...frame().footer, markup: ['footer.site-footer__inner'] } });
+  const { failures } = judgeOneFrame([
+    { page: '/', width: 1440, frame: frame() },
+    { page: '/articles', width: 1440, frame: plain },
+    { page: '/about', width: 1440, frame: fewer },
+    { page: '/problems', width: 1440, frame: { nav: nav(), footer: null } },
+  ]);
+  assert.deepEqual(failures.map(f => [f.probe, f.page]), [['footer-look', '/articles'], ['footer-markup', '/about'], ['footer-missing', '/problems']]);
+});
+
+test('the same frame on every page passes', () => {
+  assert.equal(judgeOneFrame(['/', '/a', '/b'].map(page => ({ page, width: 390, frame: frame() }))).ok, true);
+});

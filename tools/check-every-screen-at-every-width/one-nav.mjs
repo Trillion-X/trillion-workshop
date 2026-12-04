@@ -1,105 +1,147 @@
 // tools/check-every-screen-at-every-width/one-nav.mjs
 //
-// One nav on every page: a site's top navigation is the same on every page of the site, at every width. `readNav` runs in
-// the page and reads the nav (`header.site-nav`, the shared site nav both renderers draw): its height, its logo's box, its
-// position and transition, the box of its Menu toggle, and its markup as a list of nav elements (tag, the site-nav classes,
-// the destination, the Button face). `judgeOneNav(pages)` holds every page to the first page read at the same width and
-// names each difference as a failure:
-//   - `nav-missing`   a page draws no site nav;
-//   - `nav-height`    the nav's height differs by more than `tolerance_px`;
-//   - `nav-logo`      the logo's width or height differs by more than `tolerance_px`;
-//   - `nav-toggle`    the Menu toggle's box differs (shown on one, hidden or another size on the other);
-//   - `nav-markup`    the nav's elements, classes, destinations or faces differ;
-//   - `nav-moves`     the nav is not fixed at the top (position other than sticky or fixed) or carries a transition or an
-//                     animation on itself, so it would slide when the reader scrolls.
-// It judges nothing else and passes nothing it did not read: a page with no measure is `nav-missing`.
+// One site frame on every page: a site's top navigation and its footer are the same on every page of the site, at every
+// width (the shared ui/show/site-nav and ui/show/site-footer, drawn from the site's rows). `readFrame` runs in the page and
+// reads both: the nav's height, its logo's box, its position and transition, the box of its Menu toggle and its markup; the
+// footer's height, ground, inner width, column grid, heading and link type and its markup. Markup is a list of the frame's
+// elements (tag, the site-nav / site-footer classes, the destination, the Button face). `judgeOneFrame(pages)` holds every
+// page to the first page read at the same width and names each difference as a failure:
+//   - `nav-missing` / `footer-missing`  a page draws no site nav / no site footer;
+//   - `nav-height`, `nav-logo`, `nav-toggle`, `nav-markup`  the nav differs in height, logo box, Menu toggle box or markup;
+//   - `nav-moves`   the nav is not fixed at the top (position other than sticky or fixed) or carries a transition or an
+//                   animation on itself, so it would slide when the reader scrolls;
+//   - `footer-look`, `footer-markup`  the footer differs in ground, width, grid or type, or in markup.
+// Boxes are compared within `tolerance_px` (1 by default). It judges nothing else and passes nothing it did not read.
+// `checkOneSiteFrame({ origin, paths, widths })` opens each path at each width and answers { passed, findings: [{ path,
+// width, says }] } (tool:check-one-site-frame); `node one-nav.mjs --origin URL PATH...` prints it and exits 1 on a finding.
 
 /** Runs inside the page (pass it to page.evaluate). Reads only. */
-export function readNav() {
-  const nav = document.querySelector('header.site-nav, [data-site-nav]');
-  if (!nav) return null;
+export function readFrame() {
   const box = element => {
     if (!element) return null;
     const rect = element.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0 ? { width: Math.round(rect.width), height: Math.round(rect.height) } : null;
   };
-  const style = getComputedStyle(nav);
-  const markup = [...nav.querySelectorAll('[class*="site-nav__"], [data-nav-item]')].map(element => {
-    const classes = [...element.classList].filter(name => name.startsWith('site-nav__')).sort().join(' ');
+  const markupOf = (root, prefix) => [...root.querySelectorAll(`[class*="${prefix}__"], [data-nav-item]`)].map(element => {
+    const classes = [...element.classList].filter(name => name.startsWith(`${prefix}__`)).sort().join(' ');
     const href = element.getAttribute('data-nav-item') ?? element.getAttribute('href') ?? '';
     const face = element.getAttribute('data-button-face') ?? '';
     return `${element.tagName.toLowerCase()}.${classes} ${href} ${face}`.trim();
   });
-  return {
-    height: box(nav)?.height ?? 0,
-    logo: box(nav.querySelector('.site-nav__brand img, .site-nav__brand svg')),
-    toggle: box(nav.querySelector('.site-nav__toggle')),
-    position: style.position,
-    moves: [style.transitionDuration, style.animationName].filter(value => value && value !== '0s' && value !== 'none').join(' '),
-    markup,
+  const type = element => {
+    if (!element) return null;
+    const style = getComputedStyle(element);
+    return `${style.fontWeight} ${style.fontSize}/${style.lineHeight} ${style.fontFamily.split(',')[0]} ${style.textTransform} ${style.color}`;
   };
+  const navElement = document.querySelector('header.site-nav, [data-site-nav]');
+  const nav = navElement ? (() => {
+    const style = getComputedStyle(navElement);
+    return {
+      height: box(navElement)?.height ?? 0,
+      logo: box(navElement.querySelector('.site-nav__brand img, .site-nav__brand svg')),
+      toggle: box(navElement.querySelector('.site-nav__toggle')),
+      position: style.position,
+      moves: [style.transitionDuration, style.animationName].filter(value => value && value !== '0s' && value !== 'none').join(' '),
+      markup: markupOf(navElement, 'site-nav'),
+    };
+  })() : null;
+  const footerElement = document.querySelector('footer.site-footer, [data-site-footer]');
+  const footer = footerElement ? (() => {
+    const inner = footerElement.querySelector('.site-footer__inner');
+    const columns = footerElement.querySelector('.site-footer__columns');
+    return {
+      height: box(footerElement)?.height ?? 0,
+      look: [
+        `ground ${getComputedStyle(footerElement).backgroundColor}`,
+        `inner ${box(inner)?.width ?? 'none'} ${inner ? getComputedStyle(inner).padding : ''}`,
+        `columns ${columns ? getComputedStyle(columns).gridTemplateColumns.replace(/\d+(\.\d+)?px/g, n => `${Math.round(parseFloat(n))}px`) : 'none'}`,
+        `heading ${type(footerElement.querySelector('.site-footer__heading'))}`,
+        `link ${type(footerElement.querySelector('.site-footer__link'))}`,
+      ],
+      markup: markupOf(footerElement, 'site-footer'),
+    };
+  })() : null;
+  return { nav, footer };
 }
 
 const near = (a, b, tolerance) => Math.abs(a - b) <= tolerance;
 const sameBox = (a, b, tolerance) => (!a && !b) || (a && b && near(a.width, b.width, tolerance) && near(a.height, b.height, tolerance));
 const said = value => (value ? `${value.width}x${value.height}` : 'none');
+const firstDifference = (one, two) => {
+  const at = one.findIndex((line, index) => line !== two[index]);
+  const index = at < 0 ? Math.min(one.length, two.length) : at;
+  return `item ${index + 1}: ${one[index] ?? 'none'} against ${two[index] ?? 'none'}`;
+};
 
 /**
- * pages: [{ page, width, nav }] (nav as readNav answers, or null); bar: { tolerance_px = 1 }.
+ * pages: [{ page, width, frame }] (frame as readFrame answers, or null); bar: { tolerance_px = 1 }.
  * -> { ok, failures: [{ probe, page, width, against, detail }] }
  */
-export function judgeOneNav(pages, bar = {}) {
+export function judgeOneFrame(pages, bar = {}) {
   const tolerance = Number.isFinite(bar.tolerance_px) ? bar.tolerance_px : 1;
   const failures = [];
   const first = new Map();
-  for (const { page, width, nav } of pages) {
+  for (const { page, width, frame } of pages) {
     const fail = (probe, detail, against = null) => failures.push({ probe, page, width, against, detail });
-    if (!nav) { fail('nav-missing', 'no header.site-nav on the page'); continue; }
-    if (!['sticky', 'fixed'].includes(nav.position) || nav.moves) fail('nav-moves', `position ${nav.position}${nav.moves ? `, moves ${nav.moves}` : ''}`);
+    const nav = frame?.nav ?? null;
+    const footer = frame?.footer ?? null;
+    if (!nav) fail('nav-missing', 'no site nav on the page');
+    if (!footer) fail('footer-missing', 'no site footer on the page');
+    if (nav && (!['sticky', 'fixed'].includes(nav.position) || nav.moves)) fail('nav-moves', `position ${nav.position}${nav.moves ? `, moves ${nav.moves}` : ''}`);
     const base = first.get(width);
-    if (!base) { first.set(width, { page, nav }); continue; }
+    if (!base) { first.set(width, { page, nav, footer }); continue; }
     const against = base.page;
-    if (!near(nav.height, base.nav.height, tolerance)) fail('nav-height', `${nav.height} px against ${base.nav.height} px`, against);
-    if (!sameBox(nav.logo, base.nav.logo, tolerance)) fail('nav-logo', `${said(nav.logo)} against ${said(base.nav.logo)}`, against);
-    if (!sameBox(nav.toggle, base.nav.toggle, tolerance)) fail('nav-toggle', `${said(nav.toggle)} against ${said(base.nav.toggle)}`, against);
-    const one = nav.markup.join('\n');
-    const two = base.nav.markup.join('\n');
-    if (one !== two) {
-      const at = nav.markup.findIndex((line, index) => line !== base.nav.markup[index]);
-      const index = at < 0 ? Math.min(nav.markup.length, base.nav.markup.length) : at;
-      fail('nav-markup', `element ${index + 1}: ${nav.markup[index] ?? 'none'} against ${base.nav.markup[index] ?? 'none'}`, against);
+    if (nav && base.nav) {
+      if (!near(nav.height, base.nav.height, tolerance)) fail('nav-height', `${nav.height} px against ${base.nav.height} px`, against);
+      if (!sameBox(nav.logo, base.nav.logo, tolerance)) fail('nav-logo', `${said(nav.logo)} against ${said(base.nav.logo)}`, against);
+      if (!sameBox(nav.toggle, base.nav.toggle, tolerance)) fail('nav-toggle', `${said(nav.toggle)} against ${said(base.nav.toggle)}`, against);
+      if (nav.markup.join('\n') !== base.nav.markup.join('\n')) fail('nav-markup', firstDifference(nav.markup, base.nav.markup), against);
+    }
+    if (footer && base.footer) {
+      if (footer.look.join('\n') !== base.footer.look.join('\n')) fail('footer-look', firstDifference(footer.look, base.footer.look), against);
+      if (footer.markup.join('\n') !== base.footer.markup.join('\n')) fail('footer-markup', firstDifference(footer.markup, base.footer.markup), against);
     }
   }
   return { ok: failures.length === 0, failures };
 }
 
-/** Opens each page at each width in a headless browser and judges them: { origin, pages, widths = [1440, 390] }. */
-export async function checkOneNav({ origin, pages, widths = [1440, 390], bar = {} }) {
-  const { chromium } = await import('playwright');
-  const browser = await chromium.launch();
+/** Opens each path at each width in a headless browser and judges the frame: { origin, paths, widths = [1440, 390] }. */
+export async function checkOneSiteFrame({ origin, paths, widths = [1440, 390], tolerance_px }) {
+  if (typeof origin !== 'string' || !/^https?:\/\//.test(origin)) throw new Error('checkOneSiteFrame: origin must be an http(s) address');
+  if (!Array.isArray(paths) || !paths.length || paths.some(path => typeof path !== 'string' || !path.startsWith('/'))) throw new Error('checkOneSiteFrame: paths must be site paths starting with /');
+  const { launchChromium, onThisPath } = await import('../headless-browser/launch.mjs');
+  const browser = await launchChromium({ headless: true, executablePath: onThisPath('chrome-headless-shell') });
   const read = [];
   try {
-    for (const width of widths) for (const page of pages) {
+    for (const width of widths) for (const path of paths) {
       const context = await browser.newContext({ viewport: { width, height: 900 } });
       const tab = await context.newPage();
-      await tab.goto(new URL(page, origin).href, { waitUntil: 'networkidle' });
-      read.push({ page, width, nav: await tab.evaluate(readNav) });
+      const answer = await tab.goto(new URL(path, origin).href, { waitUntil: 'networkidle' });
+      read.push({ page: path, width, status: answer?.status() ?? 0, frame: await tab.evaluate(readFrame) });
       await context.close();
     }
   } finally {
     await browser.close();
   }
-  return { ...judgeOneNav(read, bar), read };
+  const { ok, failures } = judgeOneFrame(read, { tolerance_px });
+  const findings = failures.map(({ probe, page, width, against, detail }) => ({
+    path: page, width, check: probe, against, says: `${probe} at ${width}px on ${page}${against ? ` against ${against}` : ''}: ${detail}`,
+  }));
+  return { passed: ok, findings, read: read.map(({ page, width, status, frame }) => ({ path: page, width, status, nav_height: frame?.nav?.height ?? null, logo: said(frame?.nav?.logo), footer_height: frame?.footer?.height ?? null })) };
 }
 
-// node one-nav.mjs --origin https://example.com /a /b /c   (exits 1 when any two pages' navs differ)
+// Kept names for callers of the nav-only check.
+export const readNav = () => readFrame().nav;
+export const judgeOneNav = (pages, bar) => judgeOneFrame(pages.map(({ page, width, nav }) => ({ page, width, frame: { nav, footer: { look: [], markup: [] } } })), bar);
+
+// node one-nav.mjs --origin https://example.com /a /b /c   (exits 1 when any two pages' frames differ)
 if (import.meta.main) {
   const args = process.argv.slice(2);
   const at = args.indexOf('--origin');
   const origin = at >= 0 ? args.splice(at, 2)[1] : null;
-  if (!origin || !args.length) { console.error('usage: node one-nav.mjs --origin URL PAGE...'); process.exit(2); }
-  const result = await checkOneNav({ origin, pages: args });
-  for (const { page, width, nav } of result.read) console.log(width, page, nav ? `${nav.height}px logo ${said(nav.logo)} toggle ${said(nav.toggle)} ${nav.position}` : 'no nav');
-  for (const failure of result.failures) console.log('FAIL', JSON.stringify(failure));
-  process.exit(result.ok ? 0 : 1);
+  if (!origin || !args.length) { console.error('usage: node one-nav.mjs --origin URL PATH...'); process.exit(2); }
+  const result = await checkOneSiteFrame({ origin, paths: args });
+  for (const row of result.read) console.log(JSON.stringify(row));
+  for (const finding of result.findings) console.log('FAIL', finding.says);
+  process.exit(result.passed ? 0 : 1);
 }

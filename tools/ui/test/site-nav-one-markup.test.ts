@@ -58,4 +58,6 @@ test('the nav stays at the top of the window with no animation, and no brand wid
   assert.match(rule, /animation:none/);
   assert.doesNotMatch(SITE_NAV_CSS, /brand-mark|\.site-nav__brand[^{]*\{[^}]*[;{]width:\d/);
   assert.doesNotMatch(SITE_NAV_CSS, /\.site-nav(__bar)?\{[^}]*transition:(?!none)/);
+  // No veil (Dec 3 2026: a fade drawn under the stuck bar smeared over the page as it scrolled): nothing is drawn below the bar.
+  assert.doesNotMatch(SITE_NAV_CSS, /\.site-nav::(before|after)|linear-gradient/);
 });

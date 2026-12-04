@@ -80,9 +80,9 @@ test('both footer drawers resolve the same typography and borders with their hos
           return [link.fontSize, link.color, legal.fontSize, legal.color, bar.borderTopWidth, bar.borderTopColor];
         }));
       }
-      assert.deepEqual(measurements, Array.from({ length: 2 }, () => [
-        '14px', 'rgb(68, 68, 68)', '13px', 'rgb(68, 68, 68)', '1px', 'rgb(187, 187, 187)',
-      ]), `${width}px`);
+      // One look for both drawers: the same type, the island's muted words and the same rule, whatever the host page wears.
+      assert.deepEqual(measurements[0], measurements[1], `${width}px`);
+      assert.deepEqual([measurements[0][0], measurements[0][2], measurements[0][4]], ['14px', '13px', '1px'], `${width}px`);
       await page.close();
     }
   } finally { await browser.close(); }
@@ -100,6 +100,10 @@ async function measure(width) {
         scrollWidth: document.documentElement.scrollWidth,
         columnLefts: [...new Set(columns.map(rect => Math.round(rect.left)))].length,
         columnTops: [...new Set(columns.map(rect => Math.round(rect.top)))].length,
+        laterTops: [...new Set(columns.slice(1).map(rect => Math.round(rect.top)))].length,
+        firstColumnTop: columns[0].top,
+        laterTop: columns[1]?.top,
+        brandTop: box(document.querySelector('.site-footer__brand')).top,
         brandRight: box(document.querySelector('.site-footer__brand')).right,
         firstColumnLeft: columns[0].left,
         barTop: box(document.querySelector('.site-footer__bar')).top,
@@ -118,10 +122,25 @@ test('at 390 wide the columns run two across and never push the page wider', asy
   assert.ok(m.barTop >= m.columnsBottom);
 });
 
-test('at 1440 wide the brand block sits beside three columns on one row, above the bottom bar', async () => {
+// The one footer look (Dec 3 2026): the first column's short links sit beside the brand block, and every
+// other column runs in one row under them, above the bottom bar.
+test('at 1440 wide the first column sits beside the brand block and the other columns run in one row under it, above the bottom bar', async () => {
   const m = await measure(1440);
-  assert.equal(m.columnLefts, 3);
-  assert.equal(m.columnTops, 1);
-  assert.ok(m.firstColumnLeft > m.brandRight, 'the columns are beside the brand block');
+  assert.ok(m.firstColumnLeft > m.brandRight, 'the first column is beside the brand block');
+  assert.ok(Math.abs(m.firstColumnTop - m.brandTop) < 4, 'on the brand block\'s row');
+  assert.equal(m.laterTops, 1, 'the other columns share one row');
+  assert.ok(m.laterTop > m.firstColumnTop, 'under the first column');
   assert.ok(m.barTop >= m.columnsBottom);
+});
+
+// A site with few columns under the short links (three or fewer) gives each of them two tracks, so long titles are not
+// squeezed into one narrow track; a site with many keeps one track each.
+test('at 1440 wide a few columns under the short links take two tracks each', async () => {
+  const browser = await launchChromium();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.setContent(`<style>body{margin:0;font-family:sans-serif}${SITE_FOOTER_CSS}</style>${footerOnly(documentBodyHtml({ footer }))}`);
+    const widths = await page.evaluate(() => [...document.querySelectorAll('.site-footer__column')].slice(1).map(c => c.getBoundingClientRect().width));
+    for (const width of widths) assert.ok(width > 300, `a column ${width}px wide`);
+  } finally { await browser.close(); }
 });
