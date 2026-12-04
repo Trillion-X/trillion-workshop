@@ -40,6 +40,8 @@ test('it opens the upload, then hands Composio the share as binary_body for the 
   assert.equal(s.sent[1].body.method, 'PUT');
   assert.deepEqual(s.sent[1].body.binary_body, { url: request.file.share_url, content_type: 'video/mp4' });
   assert.equal(s.sent[1].body.body, undefined);
+  assert.deepEqual(s.sent[0].body.parameters, [{ name: 'X-Upload-Content-Type', value: 'video/mp4', type: 'header' }], 'Composio reads a parameter\'s place as type (a 400 named payload.parameters.0.type when it was sent as in, Dec 3 7:05 PM CST)');
+  assert.deepEqual(s.sent[1].body.parameters, [{ name: 'Content-Type', value: 'video/mp4', type: 'header' }]);
   assert.ok(!JSON.stringify(answer).includes('made-up-session'), 'the upload address is never answered');
 });
 

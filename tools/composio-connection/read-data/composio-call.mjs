@@ -96,7 +96,7 @@ const PROXY = `https://${HOST}/api/v3/tools/execute/proxy`;
 /** `proxy({endpoint, method, body, parameters}, accountId)`: one request to the connected app's own API, sent by Composio with the
  *  account's held sign-in, for a field Composio's named tools do not carry (for example a post's trial settings). The endpoint is
  *  the app's own path or address; Composio adds the account's credentials. binary_body {url, content_type} has Composio fetch a
- *  file's share and send its bytes as the body. Resolves to the app's answer: its status, data and headers. */
+ *  file's share and send its bytes as the body. A parameter's place (query or header) may be given as `in`; Composio reads it as `type`. Resolves to the app's answer: its status, data and headers. */
 export function makeComposioProxy({ read = descriptor => readFileSync(descriptor, 'utf8'), send = fetch } = {}) {
   const headersOf = makeKeyHeaders(send);
   let key = null;
@@ -116,7 +116,7 @@ export function makeComposioProxy({ read = descriptor => readFileSync(descriptor
       method: 'POST',
       redirect: 'manual',
       headers: { ...await headersOf(held(), projectId), Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ endpoint, method, connected_account_id: accountId, ...(userId ? { user_id: userId } : {}), ...(body !== undefined ? { body } : {}), ...(binaryBody !== undefined ? { binary_body: binaryBody } : {}), ...(parameters ? { parameters } : {}) }),
+      body: JSON.stringify({ endpoint, method, connected_account_id: accountId, ...(userId ? { user_id: userId } : {}), ...(body !== undefined ? { body } : {}), ...(binaryBody !== undefined ? { binary_body: binaryBody } : {}), ...(parameters ? { parameters: parameters.map(({ in: where, type, ...rest }) => ({ ...rest, type: type ?? where })) } : {}) }),
     });
     const text = await reply.text();
     if (!reply.ok) throw new Refused(`Composio refused the ${method} to ${endpoint} (${reply.status}): ${text.replace(/\s+/g, ' ').trim().slice(0, SAID)}`);
