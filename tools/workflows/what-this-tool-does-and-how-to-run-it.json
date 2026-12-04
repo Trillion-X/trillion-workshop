@@ -2150,6 +2150,7 @@
         },
         "invoke": {
           "kind": "container",
+          "max_run_ms": 3600000,
           "stdout": "json",
           "run": [
             "wf",
