@@ -54,4 +54,4 @@ The record id is the list's `id_prefix` (default `<type>:`) and the file's name 
 
 **Depends on:** Node.js and git; for unplaced paths, `tools/ask-a-small-model-for-a-verdict` and a model the rules name.
 
-**Depended on by:** the person's `record:hook-guard` row, through `tools/check-every-tool-call`.
+**Depended on by:** `tools/check-every-tool-call`'s guards list (`read-data/guards.json`).

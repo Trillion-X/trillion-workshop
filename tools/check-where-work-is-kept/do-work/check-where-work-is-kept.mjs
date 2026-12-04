@@ -33,7 +33,7 @@
 //   node check-where-work-is-kept.mjs --root FOLDER [--file-path PATH] [--command COMMAND] --rules-json RULES
 //   node check-where-work-is-kept.mjs --root FOLDER --input-on-stdin < { rules, call: { tool_name, tool_input } }
 //
-// The first is what a record:hook-guard row runs (tools/check-every-tool-call fills {tool_input.file_path} and
+// The first is what tools/check-every-tool-call's listed guard runs (it fills {tool_input.file_path} and
 // {tool_input.command}): exit 0 passes in silence, 2 refuses with the plain words on stderr, 1 passes with a warning
 // on stderr (a model that failed, rules that could not be read). The second is the Workshop tool: { result } on the
 // last line, a refusal being a result like any other.

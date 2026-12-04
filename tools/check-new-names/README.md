@@ -27,7 +27,7 @@ A name is read as words: split at `-`, `_`, `.` and spaces and where lower case 
 
 ## Run by a check row
 
-The person's check list holds a row of type `record:hook-guard` whose `workshop_run` starts this tool for every `git commit` and `git push` an AI is about to run (`tools/check-every-tool-call` picks and runs it), with the rules inline:
+`tools/check-every-tool-call`'s own guards list (`read-data/guards.json`, guard `names-say-what-a-thing-is`) starts this tool for every `git commit` and `git push` an AI is about to run with the rules inline:
 
 ```json
 ["node", "{tools}/check-new-names/do-work/check-new-names.mjs", "--root", "{repository}", "--for-command", "{tool_input.command}", "--rules-json", "..."]

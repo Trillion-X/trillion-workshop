@@ -7,9 +7,10 @@ Purpose
     The dispatcher asks `switched_off(state, ids)` which of the chosen guard ids are marked Off before it runs them. The rows
     are read from a local snapshot so a tool call never waits for the list reader; `refresh(state)` rewrites the snapshot
     through the declared reader and runs detached (`python3 check_switches.py refresh <state folder>`), started by
-    `start_refresh_if_stale`. The snapshot also keeps every row's value (`rows`), so a session that has no other copy
-    of the rows can run them: `python3 check_switches.py run <settings file> < hook event`, which a repository's own
-    hook settings start for every tool call (`run_the_check_list`). The person's check rows (`record:check`, read with
+    `start_refresh_if_stale`. `python3 check_switches.py run <settings file> < hook event`, which a repository's own
+    hook settings start for every tool call (`run_the_check_list`), runs the guards of the settings' `guards_list`
+    (`listed_guards`), never guards read from rows, so every guard runs whether or not the list can be read. The
+    person's check rows (`record:check`, read with
     `where { kind: "check" }` and kept as `checks`) are judged on each call by the one judge through
     `check_rows.judge` (`judge_check_rows`): the rows whose `kinds` name the call's unit kind (`git-commit`, `git-push`,
     else `tool-call`).
@@ -21,8 +22,8 @@ Purpose
     A tool call reads the snapshot through its index (`<snapshot>.index.sqlite`), never the snapshot itself. The snapshot
     holds every row of every declared list type (116 MB, 47,881 rows on Dec 3 2026): parsing it whole cost each tool call
     about 2 s of CPU and 400-850 MB, twice per call (the dispatcher and `run`), across every session at once. The index
-    holds each Off mark keyed by guard id, and the rows `run` can act on (rows whose definition names `workshop_run`,
-    check rows that name `kinds`); `run` applies its own rules to those rows exactly as to the whole snapshot. `refresh`
+    holds each Off mark keyed by guard id, and the check rows `run` can act on (those that name `kinds`); `run` applies
+    its own rules to those rows exactly as to the whole snapshot. `refresh`
     writes it with the snapshot; the first reader that finds its recorded snapshot identity (inode, size, mtime) differs
     makes it again from the snapshot, one builder at a time (an flock beside it), and every other reader waits for that.
 
@@ -70,8 +71,8 @@ def snapshot_path(state, rules: dict) -> str:
 
 
 def _identity(status: os.stat_result) -> str:
-    """The snapshot file an index was made from, and the index's own table layout (`rows-and-checks-1`)."""
-    return "rows-and-checks-1:%d:%d:%d" % (status.st_ino, status.st_size, status.st_mtime_ns)
+    """The snapshot file an index was made from, and the index's own table layout (`off-and-checks-1`)."""
+    return "off-and-checks-1:%d:%d:%d" % (status.st_ino, status.st_size, status.st_mtime_ns)
 
 
 def write_index(path: str, snapshot: dict, identity: str) -> None:
@@ -83,8 +84,6 @@ def write_index(path: str, snapshot: dict, identity: str) -> None:
         os.remove(scratch)
     off = snapshot.get("off") or {}
     # Superset filters only: `run` applies its own rules to these rows exactly as it did to the whole snapshot.
-    rows = [(guard, value) for guard, value in (snapshot.get("rows") or {}).items()
-            if isinstance(value, dict) and "workshop_run" in json.dumps(value.get("full_definition"))]
     checks = [(row_id, value) for row_id, value in (snapshot.get("checks") or {}).items()
               if isinstance(value, dict) and isinstance(value.get("kinds"), list)]
     db = sqlite3.connect(scratch)
@@ -92,12 +91,10 @@ def write_index(path: str, snapshot: dict, identity: str) -> None:
         with db:
             db.executescript("CREATE TABLE identity(snapshot TEXT NOT NULL);"
                              "CREATE TABLE off(id TEXT PRIMARY KEY, mark TEXT NOT NULL);"
-                             "CREATE TABLE rows(id TEXT PRIMARY KEY, value TEXT NOT NULL);"
                              "CREATE TABLE checks(id TEXT PRIMARY KEY, value TEXT NOT NULL);")
             db.execute("INSERT INTO identity VALUES (?)", (identity,))
             if isinstance(off, dict):
                 db.executemany("INSERT INTO off VALUES (?, ?)", ((str(guard), json.dumps(mark)) for guard, mark in off.items()))
-            db.executemany("INSERT INTO rows VALUES (?, ?)", ((str(guard), json.dumps(value)) for guard, value in rows))
             db.executemany("INSERT INTO checks VALUES (?, ?)", ((str(row_id), json.dumps(value)) for row_id, value in checks))
     finally:
         db.close()
@@ -148,14 +145,14 @@ def open_index(state, rules: dict):
 
 
 def indexed_snapshot(state, rules: dict) -> dict:
-    """{"rows": {...}, "checks": {...}}: the snapshot's rows `run` can act on, read from its index; {} when there is no
-    readable snapshot."""
+    """{"checks": {...}}: the snapshot's check rows `run` can act on, read from its index; {} when there is no readable
+    snapshot."""
     db = open_index(state, rules)
     if db is None:
         return {}
     try:
         return {table: {row_id: json.loads(value) for row_id, value in db.execute("SELECT id, value FROM %s" % table)}
-                for table in ("rows", "checks")}
+                for table in ("checks",)}
     finally:
         db.close()
 
@@ -240,7 +237,7 @@ def list_page(rules: dict, kind: dict, after) -> dict:
 
 def read_rows(rules: dict) -> dict:
     """{snapshot key: {row id: (record id, value)}} for every row of every declared type, across every page. A type is
-    kept under its `into` (default "rows", the hook-guard rows) and read with its `where`, if it names one."""
+    kept under its `into` (default "rows", whose Off marks the dispatcher reads) and read with its `where`, if it names one."""
     rows = {}
     for kind in rules["types"]:
         into = rows.setdefault(kind.get("into", "rows"), {})
@@ -463,10 +460,9 @@ class GuardsListUnreadable(RuntimeError):
 
 
 def run_the_check_list(event: dict, settings_file: str) -> tuple[int, str, str]:
-    """(exit code, stdout, stderr) for one hook event: every guard of the settings' `guards_list` (`listed_guards`) and
-    every row that names `workshop_run`, a listed guard replacing a row of the same id, in the settings' one scope,
-    picked and answered by guard_rows.py as the dispatcher picks and answers its own rows. Listed guards run whether or
-    not the list can be read; a guards list that cannot be read is said as the list is. Placeholders in
+    """(exit code, stdout, stderr) for one hook event: every guard of the settings' `guards_list` (`listed_guards`), in
+    the settings' one scope, picked and answered by guard_rows.py as the dispatcher picks and answers its own rows. The
+    guards run whether or not the check list can be read; a guards list that cannot be read is said as the list is. Placeholders in
     `workshop_run`: {tools} the Workshop's tools folder, {repository} the session's project folder,
     {tool_input.<field>} one field of the call.
 
@@ -489,25 +485,11 @@ def run_the_check_list(event: dict, settings_file: str) -> tuple[int, str, str]:
     except OSError:
         pass
     taken = indexed_snapshot(state, rules)
-    by_id = {}
-    for guard, value in sorted((taken.get("rows") or {}).items()):
-        if not isinstance(value, dict):
-            continue
-        definition = value.get("full_definition")
-        if isinstance(definition, str):
-            try:
-                definition = json.loads(definition)
-            except ValueError:
-                continue
-        if isinstance(definition, dict) and definition.get("workshop_run"):
-            by_id[definition.get("id") or guard] = {**definition, "id": definition.get("id") or guard}
     try:
-        listed = listed_guards(rules)
+        guards = listed_guards(rules)
     except GuardsListUnreadable as error:
-        listed = error.guards
+        guards = error.guards
         why = "%s%s" % (why + "; " if why else "", error)
-    by_id.update((guard["id"], guard) for guard in listed)
-    guards = [by_id[guard] for guard in sorted(by_id)]
     project = os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or os.getcwd()
     tools = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
     tool_input = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}

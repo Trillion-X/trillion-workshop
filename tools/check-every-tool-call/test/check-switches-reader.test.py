@@ -95,14 +95,12 @@ class Index(unittest.TestCase):
             self.write({"off": {"g2": {"record": "record:hook-guard:g2"}}})
             self.assertEqual(check_switches.switched_off(self.state, ["g1", "g2"])[0], {"g2": {"record": "record:hook-guard:g2"}})
 
-    def test_the_index_keeps_every_row_run_can_act_on(self):
+    def test_the_index_keeps_every_check_row_run_can_act_on_and_no_guard_rows(self):
         definition = {"id": "w", "workshop_run": ["true"], "on": []}
-        rows = {"w": {"full_definition": json.dumps(definition)}, "x": {"full_definition": definition},
-                "plain": {"full_definition": {"id": "plain", "run": "true"}}, "broken": "not a row"}
+        rows = {"w": {"full_definition": json.dumps(definition)}, "broken": "not a row"}
         checks = {"c1": {"kinds": ["git-commit"]}, "c2": {"kind": "check"}, "c3": "not a row"}
         self.write({"off": {}, "rows": rows, "checks": checks})
-        self.assertEqual(check_switches.indexed_snapshot(self.state, self.RULES),
-                         {"rows": {"w": rows["w"], "x": rows["x"]}, "checks": {"c1": checks["c1"]}})
+        self.assertEqual(check_switches.indexed_snapshot(self.state, self.RULES), {"checks": {"c1": checks["c1"]}})
 
     def test_no_snapshot_or_an_unreadable_one_means_every_check_runs(self):
         with mock.patch.object(check_switches, "settings", return_value=self.RULES):
