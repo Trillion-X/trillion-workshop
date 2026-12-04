@@ -593,7 +593,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/offer-changes-between-a-copied-tool-and-its-source",
-        "commit": "b65d54d964823aa1e688f6ca6d7bca65009afb9d"
+        "commit": "41ebfc603f02a0c32c918ad015d6b947bf77d175"
       },
       "synced": true,
       "projection": {
@@ -603,11 +603,11 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/offer-changes-between-a-copied-tool-and-its-source"
       },
-      "copied_at_commit": "b65d54d964823aa1e688f6ca6d7bca65009afb9d",
-      "copied_at_files_blake3": "3a642b8e88175472d5ebc50b6076d441705e910627685c8f6a73b358718530e0",
+      "copied_at_commit": "41ebfc603f02a0c32c918ad015d6b947bf77d175",
+      "copied_at_files_blake3": "a0405aec49b2f47d7e7f553f1f8e08505e4c470455f27f7a9acd4e3020ea77e8",
       "files": {
-        "README.md": "052d7ea12a423adaa79192e0bce64a481819e6458e52c6929de9b2f084c0d4ae",
-        "do-work/follow.ts": "5330d3f132af1885a2b61f041e5eef8704dd01ac708b90f1da347d8ab3369ee1",
+        "README.md": "21777897e49b3b7240813191bd84891678b64fc5d9719e4fd15f9582ae00c4a1",
+        "do-work/follow.ts": "8a2e3dff4a8a6a00c7b32e974ec8d956d57da98e33362890ab49d7924a030e96",
         "do-work/sync.ts": "add8b334220ffb4fbbd38d532a537b5336a9a4959b16dcfa83b5fca70282903c",
         "kits/keep-tool-copies-in-step.json": "c449f56428ef563eb270b8075772fd2f24e387f556762b487431d7b0e638c54f",
         "kits/offer-changes-between-a-copied-tool-and-its-source.json": "1f41f1b10f3743c47f207bae3461876d07a72e1d0d7fd2348a580284436c9893",
@@ -620,7 +620,7 @@
         "test/classify.test.ts": "2dd3f61481db1e9214f0ad36e49f3c0761c9743d5dbac814d237dfe0bc835b07",
         "test/closure-and-local-edit.test.ts": "cf498ad81252cae003578e676ed6169e086fd1d69aa478b94407835714e048fd",
         "test/fixtures.ts": "d17794f7bb7978ae501c30649a1839aae70e4c99159fbfc42fb6e33e7c6e5bf0",
-        "test/follow.test.ts": "9687e8bb8d6d9226d3ca4858963f2b1da37a794a5c1aafd5f31ecf632c9c3afd",
+        "test/follow.test.ts": "4490efbbd41028d51194ed644169f166bd3e0290fdd59a29a4059185fb20aab2",
         "test/git-access.test.ts": "dbea52d91287ff2e200b278aab2ee730510b6211a4c44ebccb91877b02115031",
         "test/golden.test.ts": "861d549fa0abf431ae55334cab984a59c928895af2b6ca52bfc8ef3c44c0feb1",
         "test/project-layout.test.ts": "e61a1304e5f495bd5998d055f268ec0a10e097aa8a8b55b54017b6650fcb6980",
