@@ -11,7 +11,8 @@
 //   2. A model is only ever taken from `models`, the live lists the readers fetched (codex-lb /v1/models, the proxy
 //      /v1/models). A row whose models are not in the live list is skipped; no model name is typed here.
 //   3. A limit at or above the threshold (DATA `threshold_percent`), a `limited` state, or a cool-down still in force
-//      skips that account for this decision. An unknown reading is not a free pass: it is skipped too.
+//      skips that account for this decision. An unknown reading is not a free pass: it is skipped too, unless the row says
+//      `unmeasured` (no reader gives its provider's limits): then only a cool-down skips it.
 //   4. A reviewer (need.role 'reviewer') never takes the maker's provider while another has room, and never the maker's model.
 //   5. A row's optional prefer_below_percent is tried first; the threshold decides when every row is over its preference.
 //   6. Never raises for a normal miss: it returns { none } with words saying why, so the caller can wait or refuse.
@@ -46,9 +47,11 @@ export function chooseAnswerer(need = {}, { providers = [], limits = [], models 
         const limit = limits.find(item => item.provider === row.provider && item.account === account && item.window_name === (row.window_name ?? 'weekly'));
         const cooling = cooldowns.find(item => item.provider === row.provider && item.account === account && Date.parse(item.until) > at);
         if (cooling) { reasons.push(`${row.provider} ${account}: cooling until ${cooling.until}`); continue; }
-        if (!limit || limit.state === 'unknown' || limit.used_percent === null || limit.used_percent === undefined) { reasons.push(`${row.provider} ${account}: no reading`); continue; }
-        if (limit.state === 'limited' || Number(limit.used_percent) >= ceiling) { reasons.push(`${row.provider} ${account}: ${limit.used_percent}% used, at or over ${ceiling}%`); continue; }
-        const reason = `${row.id}: ${limit.used_percent}% used on ${account}`
+        // A row marked `unmeasured` is for a provider whose limits no reader gives: it is taken while it has not refused (its
+        // cool-down above), never counted as zero used. A row with a reader needs its reading.
+        if (!row.unmeasured && (!limit || limit.state === 'unknown' || limit.used_percent === null || limit.used_percent === undefined)) { reasons.push(`${row.provider} ${account}: no reading`); continue; }
+        if (!row.unmeasured && (limit.state === 'limited' || Number(limit.used_percent) >= ceiling)) { reasons.push(`${row.provider} ${account}: ${limit.used_percent}% used, at or over ${ceiling}%`); continue; }
+        const reason = `${row.id}: ${row.unmeasured ? `no limit measured on ${account}, taken until it refuses` : `${limit.used_percent}% used on ${account}`}`
           + (pass === 'threshold' && row.prefer_below_percent !== undefined ? ` (over its ${row.prefer_below_percent}% preference, taken because no other row has room under ${threshold_percent}%)` : '')
           + (reviewing && sameProvider(row) ? ` (reviewer: the maker's provider ${need.avoid.provider} was the only one with room, so another of its models answers)` : '');
         return { provider: row.provider, account, model: modelIds[0], why: reason };

@@ -371,6 +371,7 @@ test('the shipped settings name every job\'s models, every wired judge and every
   const chat = new Set(settings.chat.map(row => row.id));
   const embed = new Set(settings.embed.map(row => row.id));
   for (const [id, job] of Object.entries(settings.jobs)) {
+    if (job.choose) continue; // a job that chooses lists no model: the answerer rows are ranked
     // A job names chat rows or embedding rows, never both: vectors and words are not one answer.
     const kinds = new Set(job.models.map(model => chat.has(model) ? 'chat' : embed.has(model) ? 'embed' : 'none'));
     assert.ok(!kinds.has('none') && kinds.size === 1, `${id} names ${job.models.join(', ')}`);

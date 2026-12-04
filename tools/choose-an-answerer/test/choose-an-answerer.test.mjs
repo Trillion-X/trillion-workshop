@@ -76,3 +76,16 @@ test('a row under its preference is taken before a row with no preference', () =
   const pick = chooseAnswerer({ kind: 'ai', fit: ['text'] }, { providers: [codex, providers[1]], models, now, limits: [limit('codex-lb account 1', 20), limit('claude pool 1', 1)] });
   assert.equal(pick.provider, 'codex');
 });
+
+test('a row that says unmeasured is taken with no reading while it has not refused, and skipped while it cools; a row with a reader still needs its reading', () => {
+  const rows = [
+    { id: 'metered', provider: 'metered', kinds: ['ai'], models: ['m'], account_pool: ['a'], weight: 2 },
+    { id: 'unmetered', provider: 'unmetered', kinds: ['ai'], models: ['u'], account_pool: ['b'], weight: 1, unmeasured: true },
+  ];
+  const models = { metered: ['m'], unmetered: ['u'] };
+  const pick = chooseAnswerer({ kind: 'ai' }, { providers: rows, limits: [], models });
+  assert.equal(pick.provider, 'unmetered');
+  assert.match(pick.why, /no limit measured on b, taken until it refuses/);
+  const cooling = chooseAnswerer({ kind: 'ai' }, { providers: rows, limits: [], models, now: new Date('2026-12-04T00:00:00Z'), cooldowns: [{ provider: 'unmetered', account: 'b', until: '2026-12-05T00:00:00Z' }] });
+  assert.match(cooling.none, /unmetered b: cooling until/);
+});

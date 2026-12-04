@@ -37,7 +37,7 @@ test('no job names a local chat model but the ones left for the person, and a ge
       if (!row) continue; // an embed row
       assert.ok(!local(row) || known.has(id), `job ${name} names local chat row ${id}`);
     }
-    if ((job.models ?? []).includes('codex-lb-responses') && !['check-words-against-copy-rules', 'codex-lb-answer'].includes(name)) assert.ok(job.choose, `job ${name} goes to the answerers`);
+    if ((job.models ?? []).includes('codex-lb-responses') && name !== 'codex-lb-answer') assert.ok(job.choose, `job ${name} goes to the answerers`);
   }
 });
 

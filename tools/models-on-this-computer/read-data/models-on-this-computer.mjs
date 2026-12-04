@@ -183,17 +183,23 @@ export function chatReplyOf(reply, model) {
   return { model: reply?.model ?? model, choices: [{ message: { role: 'assistant', content: text }, finish_reason: reply?.status === 'completed' ? 'stop' : 'length' }], ...(usage ? { usage } : {}) };
 }
 
-// A chat row whose door wants a key names the descriptor the run hands it on (DATA `key_descriptor`; the run row's `key`
-// names the held secret and that descriptor). The key is read from the descriptor only when such a row is asked, and
-// goes only in the Authorization header: never in the body, the address, an error or the answer. A row whose descriptor
-// holds nothing is passed over in words and not rested, as a model that refused the ask.
-function keyHeaders(row) {
-  if (row.key_descriptor === undefined) return {};
-  let key = '';
-  try { key = readFileSync(`/dev/fd/${row.key_descriptor}`, 'utf8').trim(); } catch { /* no such descriptor: said below */ }
-  if (!key) throw Object.assign(new Error(`${row.id} has no key on its descriptor`), { said: 'has no key to ask with' });
-  return { authorization: `Bearer ${key}` };
+// A route whose door wants a key names it (DATA `key`: { descriptor, header, prefix }): the run's own `key` hands the held
+// secret on that descriptor, and the key goes only in that header, with that prefix, whatever the provider: never in the body,
+// the address, an error or the answer. It is read when such a route is first asked, and kept for the run. A route whose descriptor holds nothing is
+// passed over in words and not rested, as a model that refused the ask.
+const keysRead = new Map(); // a descriptor is a pipe: its key can be read once, then it is kept for this run's other asks
+function keyHeaders(route) {
+  if (!route.key) return {};
+  if (!keysRead.get(route.key.descriptor)) {
+    try { keysRead.set(route.key.descriptor, readFileSync(`/dev/fd/${route.key.descriptor}`, 'utf8').trim()); } catch { /* no such descriptor: said below */ }
+  }
+  const key = keysRead.get(route.key.descriptor);
+  if (!key) throw Object.assign(new Error(`${route.id} has no key on its descriptor`), { said: 'has no key to ask with' });
+  return { [route.key.header]: `${route.key.prefix ?? ''}${key}` };
 }
+
+/** A fetch that sends the route's key header with every request: how a door that lists its models only to a key is read. */
+const keyedFetch = (route, fetchImpl) => (url, options = {}) => fetchImpl(url, { ...options, headers: { ...options.headers, ...keyHeaders(route) } });
 
 /** One chat request to a row, in the row's own wire shape; the answer is always returned in the chat shape. */
 async function askChatShape(row, body, seconds, streamed) {
@@ -239,13 +245,15 @@ export async function chosenRow(job, settings, { now = new Date(), readers = LIM
   const answerers = settings.answerers;
   if (!job?.choose || !Array.isArray(answerers?.rows) || !answerers.rows.length) return { row: null, why: null };
   const limits = [], models = {}, cooldowns = [];
+  const chatOf = answerer => (settings.chat ?? []).find(item => item.id === answerer.chat);
   for (const [provider, source] of Object.entries(answerers.limits ?? {})) {
     if (!source?.url) continue;
+    const route = (settings.chat ?? []).find(item => item.id === source.via);
+    const reach = route?.key ? keyedFetch(route, fetchImpl) : fetchImpl;
     const read = readers[source.reader];
-    if (read) limits.push(...await read(source.url, { now, fetchImpl }).catch(() => []));
-    models[provider] = await modelsOf(source.url, { fetchImpl });
+    if (read) limits.push(...await read(source.url, { now, fetchImpl: reach }).catch(() => []));
+    models[provider] = await modelsOf(source.url, { fetchImpl: reach });
   }
-  const chatOf = answerer => (settings.chat ?? []).find(item => item.id === answerer.chat);
   for (const answerer of answerers.rows) {
     const chat = chatOf(answerer);
     if (!chat) continue;
@@ -253,10 +261,19 @@ export async function chosenRow(job, settings, { now = new Date(), readers = LIM
     const until = Math.max(0, ...rests.map(rest => rest.until));
     if (until) for (const account of answerer.account_pool ?? []) cooldowns.push({ provider: answerer.provider, account, until: new Date(until).toISOString() });
   }
-  const pick = chooseAnswerer({ kind: job.choose.kind, fit: job.choose.fit ?? [], ...(need ?? {}) }, { providers: answerers.rows, limits, models, cooldowns, now, threshold_percent: answerers.threshold_percent });
-  if (pick.none) return { row: null, why: pick.none };
-  const answerer = answerers.rows.find(row => row.provider === pick.provider && (row.models ?? []).includes(pick.model) && chatOf(row));
-  return answerer ? { row: { ...chatOf(answerer), model: pick.model }, why: pick.why } : { row: null, why: `${pick.provider} names no chat row` };
+  // Every answerer row that fits is picked in the chooser's order, one at a time with the picked row taken out, so a refusal
+  // (429, a limit, a timeout, no answer) moves to the next provider, whichever providers the rows name.
+  const ranked = [];
+  let remaining = answerers.rows;
+  while (remaining.length) {
+    const pick = chooseAnswerer({ kind: job.choose.kind, fit: job.choose.fit ?? [], ...(need ?? {}) }, { providers: remaining, limits, models, cooldowns, now, threshold_percent: answerers.threshold_percent });
+    if (pick.none) { if (!ranked.length) return { row: null, why: pick.none }; break; }
+    const answerer = remaining.find(row => row.provider === pick.provider && (row.models ?? []).includes(pick.model) && chatOf(row));
+    if (!answerer) { if (!ranked.length) return { row: null, why: `${pick.provider} names no chat row` }; break; }
+    ranked.push({ row: { ...chatOf(answerer), model: pick.model }, why: pick.why });
+    remaining = remaining.filter(row => row !== answerer);
+  }
+  return { row: ranked[0].row, why: ranked[0].why, rest: ranked.slice(1).map(item => item.row) };
 }
 
 /** A job that keeps its own system words and frame (DATA system, frame, context_lines, channels) is asked with { fill }: the
@@ -277,7 +294,7 @@ export function framed(input, settings) {
 /** { messages, tools?, max_tokens?, temperature? } or { job, fill } -> the chat reply (OpenAI shape, with model), { state,
  *  questions } -> the classifier's answers, or { texts } -> one vector per text ({ vectors, model, dimensions }); { error }
  *  when no model here answered. */
-export async function askLocal(handed, settings, { priority = 0 } = {}) {
+export async function askLocal(handed, settings, { priority = 0, ...choosing } = {}) {
   const input = framed(handed, settings);
   if (input.refused) return { error: input.refused };
   if (Array.isArray(input.messages)) {
@@ -288,11 +305,12 @@ export async function askLocal(handed, settings, { priority = 0 } = {}) {
       return reply;
     };
     const need = reviewerNeed(input, settings);
-    const named = Array.isArray(job.models) ? job.models.map(id => settings.chat.find(row => row.id === id)).filter(Boolean) : settings.chat;
+    const named = Array.isArray(job.models) ? job.models.map(id => settings.chat.find(row => row.id === id)).filter(Boolean) : job.choose ? [] : settings.chat;
     // A reviewer's own fallbacks put the maker's model last, so a local judge is another model whenever the job lists one.
     const listed = need?.avoid?.model ? [...named.filter(row => row.model !== need.avoid.model), ...named.filter(row => row.model === need.avoid.model)] : named;
-    const picked = await chosenRow(job, settings, { need });
-    const rows = picked.row ? [picked.row, ...listed.filter(row => row.id !== picked.row.id)] : listed;
+    const picked = await chosenRow(job, settings, { need, ...choosing });
+    const chosen = picked.row ? [picked.row, ...(picked.rest ?? [])] : [];
+    const rows = [...chosen, ...listed.filter(row => !chosen.some(item => item.id === row.id))];
     const failures = [];
     const found = await firstAnswer(rows, async row => checked(await askChatShape(row, {
       model: row.model, messages: input.messages, stream: false, ...(row.keep_alive ? { keep_alive: row.keep_alive } : {}),

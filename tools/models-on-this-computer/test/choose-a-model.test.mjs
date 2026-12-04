@@ -124,13 +124,13 @@ test('a job that does not say choose is asked exactly as before, with no chooser
 test('the shipped DATA: do-a-task-step chooses, each answerer row answers through a chat row, and each limits row names a known reader and door', () => {
   const settings = localModelSettings();
   assert.deepEqual(settings.jobs['do-a-task-step'].choose, { kind: 'ai', fit: [] });
-  assert.ok(settings.jobs['do-a-task-step'].models.length > 0, 'the local models stay as the fallback');
+  assert.equal(settings.jobs['do-a-task-step'].models, undefined, 'the job lists no model: the chooser ranks the answerer rows');
   for (const row of settings.answerers.rows) {
     assert.ok(settings.chat.some(chat => chat.id === row.chat), `${row.id} answers through a chat row`);
     assert.ok(settings.answerers.limits[row.provider], `${row.provider} has a limits row`);
   }
   for (const source of Object.values(settings.answerers.limits)) {
-    assert.equal(source.reader, 'codex-lb-accounts');
+    assert.ok(source.reader === undefined || source.reader === 'codex-lb-accounts', 'a limits source names a known reader, or none for a provider whose answerer row is unmeasured');
     assert.ok(settings.chat.some(chat => chat.door === source.door), `${source.door} is a door a chat row already uses`);
   }
   assert.ok(settings.answerers.threshold_percent < 85, 'unattended work stops before the chooser\'s default threshold, keeping a reserve');
