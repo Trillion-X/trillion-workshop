@@ -446,22 +446,58 @@ function rawPicture(bytes) {
 
 /** Read the exact sample pictures the current fit needs from the original recording. A same-chain sample already read for the
  * fit can also measure the individual span through its fit. Different crops, matrix, or picture dimensions keep separate keys. */
-async function rawPictures(segment, times, size, atOnce, kept = null) {
+async function rawPictures(segment, times, size, atOnce, kept = null, heads = null) {
   const filters = rawFrameFilters(segment, size);
   const key = t => JSON.stringify([segment.source, filters, t.toFixed(3)]);
   const missing = [...new Map(times.map(t => [key(t), t]))].filter(([k]) => !kept?.has(k));
   const read = new Map(kept);
-  if (missing.length) {
-    let pictures;
-    try {
-      pictures = (await selectedFrames(segment.source, missing.map(([, at]) => ({ at, filters, pixelFormat: 'rgb48le' })), { maxWindowsAtOnce: atOnce })).map(rawPicture);
-    } catch {
-      // A source the gathered reader cannot seek still takes the established individual-frame path.
-      pictures = await inTurns(missing.map(([, at]) => () => rawFrameAt(segment, at, size)), atOnce);
-    }
-    missing.forEach(([k], i) => read.set(k, pictures[i]));
+  // heads ({shown, raw}: the person reader's picture chain and the 16-bit one before the look): each time's two full-size
+  // pictures come from gathered reads, one read for each chain, run beside the fit frames' own. Each chain keeps its own read:
+  // a gathered read that splits one decode into branches of different chains changes how the decoder's pictures are converted
+  // (on b1's 10-bit 4:2:2 recording it moved the fit's own frames, and a shown picture by 41 dB on a test clip), so only
+  // pictures of one chain share a read. They were grabs of their own, each a 4K picture written as a PNG: on b1 and one more
+  // span of 4K log recordings, 30 such grabs took 610 of the fits' 775 ffmpeg seconds, 20-40 s each, and a 16-bit 4K PNG 21-24 s
+  // to write (Dec 3 2026). The 16-bit picture now stays in memory.
+  const big = heads ? bigSize(await sourceSize(segment.source)) : null;
+  const rawAsks = heads ? times.map(at => ({ at, filters: [...heads.raw, bigScale], pixelFormat: 'rgb48le' })) : [];
+  const shownAsks = heads ? times.map(at => ({ at, filters: [...heads.shown, bigScale, 'format=rgb24'], pixelFormat: 'rgb24' })) : [];
+  let headPictures = null;
+  const gathered = (asks, fallback) => (asks.length ? selectedFrames(segment.source, asks, { maxWindowsAtOnce: atOnce }).catch(() => fallback()) : []);
+  // A source the gathered reader cannot seek still takes the established individual-frame path (heads grab their own).
+  const [pictures, headRaw, shown] = await Promise.all([
+    gathered(missing.map(([, at]) => ({ at, filters, pixelFormat: 'rgb48le' })),
+      () => inTurns(missing.map(([, at]) => () => rawFrameAt(segment, at, size)), atOnce)),
+    gathered(rawAsks, () => null), gathered(shownAsks, () => null)]);
+  missing.forEach(([k], i) => read.set(k, pictures[i].width ? pictures[i] : rawPicture(pictures[i])));
+  if (big && headRaw?.length && shown?.length) {
+    const [w, h] = big;
+    headPictures = times.map((_, k) => ({ raw: { bytes: headRaw[k], width: w, height: h }, shown: { bytes: shown[k], width: w, height: h } }));
+    // a size that is not the one the scale makes (a source with non-square pixels) leaves each head to its own grabs
+    if (headPictures.some(x => x.raw.bytes.length !== w * h * 6 || x.shown.bytes.length !== w * h * 3)) headPictures = null;
   }
-  return { pictures: times.map(t => read.get(key(t))), read };
+  return { pictures: times.map(t => read.get(key(t))), read, heads: headPictures };
+}
+
+// a picture under 1920 px wide is read at twice its size for the person reader (headsAt); the same rule as a size here
+const bigScale = "scale='if(lt(iw,1920),iw*2,iw)':-2";
+function bigSize([w, h]) {
+  const W = w < 1920 ? w * 2 : w;
+  const H = 2 * Math.round((h * W) / w / 2);
+  return [W, H];
+}
+
+/** a source's displayed width and height (its first picture stream, rotation aside), read once a source */
+const sizes = new Map();
+function sourceSize(source) {
+  if (!sizes.has(source)) {
+    sizes.set(source, new Promise((resolve, reject) => execFile('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries',
+      'stream=width,height,sample_aspect_ratio', '-of', 'json', source], { maxBuffer: 1 << 20 }, (error, stdout) => {
+      if (error) return reject(new Error(`The size of ${source} could not be read: ${error.message.slice(-300)}`));
+      const st = JSON.parse(stdout).streams?.[0] ?? {};
+      resolve([st.width, st.height]);
+    })));
+  }
+  return sizes.get(source);
 }
 
 /**
@@ -536,7 +572,10 @@ function gradeFrames(raws, chain, atOnce, batch) {
  */
 async function beforeLook(segment, times, size, target, tolerance, folder, id, atOnce = 8, reader = null, limits = null) {
   const tol = { ...defaults.tolerance, ...tolerance };
-  const { pictures: raws, read: fittedSamples } = await rawPictures(segment, times, size, atOnce);
+  const headChain = [...encodedAs(segment), 'format=yuv420p', segment.grade];
+  const wantHeads = reader && Number.isFinite(target.skin_hue);
+  const { pictures: raws, read: fittedSamples, heads: headPictures } = await rawPictures(segment, times, size, atOnce, null,
+    wantHeads ? { shown: headChain, raw: ['format=rgb48le'] } : null);
   // a log recording is decoded before its look when its look does not decode it (Dec 3 2026: a 10-bit S-Log3 recording under
   // an eq punch-up made for display footage measured chroma 6, white L* 64.5 and yellow foliage, and offsets only lifted its
   // blacks). The segment's `transfer` ('s-log3' or 'display', a fact of its recording) decides; else its own code values do.
@@ -545,9 +584,9 @@ async function beforeLook(segment, times, size, target, tolerance, folder, id, a
   let decode = null;
   // the heads, found once on the recording's own full-size picture through its look (fitted into a tall frame a person in a wide
   // recording is too small for the reader); their skin is read from the picture before the look, through each try
-  const heads = reader && Number.isFinite(target.skin_hue)
-    ? (await inTurns(times.map((t, k) => () => headsAt(segment.source, t, [...encodedAs(segment), 'format=yuv420p', segment.grade], reader, folder, `${id}-head-${k}`,
-      ['format=rgb48le'])), atOnce)).flat() : [];
+  const heads = wantHeads
+    ? (await inTurns(times.map((t, k) => () => headsAt(segment.source, t, headChain, reader, folder, `${id}-head-${k}`,
+      ['format=rgb48le'], headPictures?.[k])), atOnce)).flat() : [];
   const batch = batchableLook(segment.grade);
   // With pointwise filters, the head's crop can be read once and reused in each try.
   const headRaws = batch ? await inTurns(heads.map(head => () => headPixels(head, [], 'rgb48le')), atOnce) : [];
@@ -759,7 +798,7 @@ function measuredFrame(segment, t, size) {
 /** the head boxes [[x0, y0, x1, y1]] (fractions of the picture, grown by a fifth each way) the person reader (DATA {argv}: a
  * command given picture files that prints " head x y w h" in pixels, origin top-left, per person) finds on the full-size frame
  * at t of a source through a chain; the picture is written into folder as <name>.png */
-export async function headsAt(source, t, chain, reader, folder, name, rawChain = null) {
+export async function headsAt(source, t, chain, reader, folder, name, rawChain = null, given = null) {
   mkdirSync(folder, { recursive: true });
   const png = join(folder, `${name}.png`), band = join(folder, `${name}.band.png`);
   // a second picture before the look (16-bit) when the skin is read through tries of a correction before it
@@ -767,10 +806,22 @@ export async function headsAt(source, t, chain, reader, folder, name, rawChain =
   // a picture under 1920 px wide is read at twice its size: in a wide recording fitted into a tall cut a head is about 15 px
   // wide, too small for the reader, which finds it at 26 px in the recording itself (Dec 2 2026)
   const big = "scale='if(lt(iw,1920),iw*2,iw)':-2";
-  const ff = (args, what) => new Promise((resolve, reject) => execFile('ffmpeg', ['-nostdin', '-v', 'error', '-y', ...args], { maxBuffer: 1 << 26, encoding: 'buffer' },
-    (error, stdout) => (error ? reject(new Error(`${what}: ${error.message.slice(-300)}`)) : resolve(stdout))));
-  if (raw) await ff(['-ss', t.toFixed(3), '-i', source, '-frames:v', '1', '-vf', [...rawChain, big].join(','), raw], `A picture before the look could not be made at ${t.toFixed(3)} s of ${source}`);
-  await ff(['-ss', t.toFixed(3), '-i', source, '-frames:v', '1', '-vf', [...chain, big, 'format=rgb24'].join(','), png], `A picture for the person reader could not be made at ${t.toFixed(3)} s of ${source}`);
+  const ff = (args, what, input = null) => new Promise((resolve, reject) => {
+    const child = execFile('ffmpeg', ['-nostdin', '-v', 'error', '-y', ...args], { maxBuffer: 1 << 26, encoding: 'buffer' },
+      (error, stdout) => (error ? reject(new Error(`${what}: ${error.message.slice(-300)}`)) : resolve(stdout)));
+    if (input) { child.stdin.on('error', () => {}); child.stdin.end(input); }
+  });
+  // given: the two pictures already read in gathered reads ({raw, shown}: {bytes, width, height}, rgb48le and rgb24). The
+  // 16-bit one stays in memory (a 4K 16-bit PNG took 21-24 s to write on a busy computer, Dec 3 2026); the shown one, which the
+  // person reader needs as a file, is written at the fastest PNG compression: the same pixels a grab of its own makes
+  const written = (picture, format, file) => ff(['-f', 'rawvideo', '-pix_fmt', format, '-s', `${picture.width}x${picture.height}`, '-i', '-', '-frames:v', '1',
+    '-compression_level', '1', file], `The picture at ${t.toFixed(3)} s of ${source} could not be written`, picture.bytes);
+  const inMemory = given?.raw ?? null;
+  if (raw && !inMemory) {
+    await ff(['-ss', t.toFixed(3), '-i', source, '-frames:v', '1', '-vf', [...rawChain, big].join(','), raw], `A picture before the look could not be made at ${t.toFixed(3)} s of ${source}`);
+  }
+  if (given?.shown) await written(given.shown, 'rgb24', png);
+  else await ff(['-ss', t.toFixed(3), '-i', source, '-frames:v', '1', '-vf', [...chain, big, 'format=rgb24'].join(','), png], `A picture for the person reader could not be made at ${t.toFixed(3)} s of ${source}`);
   const head = readFileSync(png).subarray(16, 24);
   const width = head.readUInt32BE(0), height = head.readUInt32BE(4);
   // the reader is given the picture inside its bars: on a tall frame that is mostly black bars it finds no one (Dec 2 2026)
@@ -784,18 +835,21 @@ export async function headsAt(source, t, chain, reader, folder, name, rawChain =
     (err, out) => (err ? reject(new Error(`The person reader failed on ${band}: ${err.message.slice(-300)}`)) : resolve(String(out)))));
   const boxes = [...stdout.matchAll(/head (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)/g)].map(m => m.slice(1).map(Number)).map(([x, y, w, h]) => [x + cut.x, y + cut.y, w, h]);
   return boxes.map(([x, y, w, h]) => [(x - w / 5) / width, (y - h / 5) / height, (x + w * 1.2) / width, (y + h * 1.2) / height])
-    .map(([x0, y0, x1, y1]) => [Math.max(0, x0), Math.max(0, y0), Math.min(1, x1), Math.min(1, y1)]).map(box => ({ box, png: raw ?? png, width, height }));
+    .map(([x0, y0, x1, y1]) => [Math.max(0, x0), Math.max(0, y0), Math.min(1, x1), Math.min(1, y1)]).map(box => ({ box, png: inMemory ? null : raw ?? png, raw: inMemory, width, height }));
 }
 
 /** the pixels of a head box of a full-size picture (headsAt), through a chain on this computer, as an rgb24 frame */
-function headPixels({ box: [x0, y0, x1, y1], png, width, height }, chain = [], pixels = 'rgb24') {
+function headPixels({ box: [x0, y0, x1, y1], png, raw = null, width, height }, chain = [], pixels = 'rgb24') {
   const w = Math.max(2, Math.round((x1 - x0) * width)), h = Math.max(2, Math.round((y1 - y0) * height));
   const crop = `crop=${w}:${h}:${Math.round(x0 * width)}:${Math.round(y0 * height)}`;
+  // raw: the picture's 16-bit pixels held in memory (a gathered read), else its PNG file
+  const input = raw ? ['-f', 'rawvideo', '-pix_fmt', 'rgb48le', '-s', `${raw.width}x${raw.height}`, '-i', '-'] : ['-i', png];
   return new Promise((resolve, reject) => {
-    execFile('ffmpeg', ['-nostdin', '-v', 'error', '-i', png, '-vf', [crop, ...chain, `format=${pixels}`].join(','), '-f', 'rawvideo', '-'],
+    const child = execFile('ffmpeg', ['-nostdin', '-v', 'error', ...input, '-vf', [crop, ...chain, `format=${pixels}`].join(','), '-f', 'rawvideo', '-'],
       { maxBuffer: 1 << 26, encoding: 'buffer' }, (error, stdout, stderr) => (error
-        ? reject(new Error(`A head could not be read from ${png}: ${String(stderr || error.message).slice(-300)}`))
+        ? reject(new Error(`A head could not be read from ${png ?? 'a held picture'}: ${String(stderr || error.message).slice(-300)}`))
         : resolve({ bytes: stdout, width: w, height: h })));
+    if (raw) { child.stdin.on('error', () => {}); child.stdin.end(raw.bytes); }
   });
 }
 
