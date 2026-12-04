@@ -1444,7 +1444,7 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     }
     // The AI's login (ai_auth) is taken before the claim, so a run that finds every login in use leaves the task untaken.
     let auth;
-    try { auth = acquireAiAuth(settings.ai_auth?.[job.ai_id], { folder, runId: randomUUID(), vault: settings.vault, staleMs: settings.run_timeout_minutes * 2 * 60000, resting: settings.resting, now: nowIso }); }
+    try { auth = acquireAiAuth(settings.ai_auth?.[job.ai_id], { folder, runId: randomUUID(), vault: settings.vault, staleMs: Number.isFinite(settings.run_timeout_minutes) && settings.run_timeout_minutes > 0 ? settings.run_timeout_minutes * 2 * 60000 : Infinity, resting: settings.resting, now: nowIso }); }
     catch (error) { log({ did: 'AI login unavailable', ai: job.ai_id, handoff_id: job.handoff_id, error: String(error?.message ?? error) }); continue; }
     if (!auth) {
       // Not taken: every login rests (it waits for the earliest reset) or every free one is held by another run.
@@ -1543,11 +1543,13 @@ export async function runPass({ settings, call, computer, log = () => {}, now = 
     let stoppedTimeout = false;
     let checking = false;
     let stoppedClaim = false;
-    const deadline = setTimeout(() => {
+    // Only a requested finite positive deadline ends useful work by time. The current-claim and stop watcher remains active.
+    const deadlineMinutes = settings.run_timeout_minutes;
+    const deadline = Number.isFinite(deadlineMinutes) && deadlineMinutes > 0 ? setTimeout(() => {
       stoppedTimeout = true;
       log({ did: 'stopped, AI run timed out', handoff_id: job.handoff_id, pid: child.pid });
       child.kill('SIGTERM');
-    }, (settings.run_timeout_minutes ?? 30) * 60_000);
+    }, deadlineMinutes * 60_000) : null;
     const watch = setInterval(async () => {
       if (checking) return;
       checking = true;
