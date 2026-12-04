@@ -1,8 +1,8 @@
-// mergeText (read-data/merge-text.ts) settles a region git stops on when one side already holds the other side's change and
-// more beside it on neighbouring lines, and stops only on a real disagreement: the same lines changed differently.
+// Git's conflict result is retained for overlapping edits. Text containment alone cannot prove that the edits have
+// the same intent, so these former heuristic cases require an explicit resolution.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changeAppearsIn, mergeText } from '../read-data/merge-text.ts';
+import { mergeText } from '../read-data/merge-text.ts';
 
 const bytes = (lines: string[]) => new Uint8Array(Buffer.from(`${lines.join('\n')}\n`));
 const text = (merged: ReturnType<typeof mergeText>) => (merged.ok ? Buffer.from(merged.bytes).toString('utf8') : null);
@@ -12,19 +12,19 @@ const base = ['import { a } from "./a";', 'const one = 1;', 'const two = 2;', 'e
 const copyEdit = ['import { a } from "./a";', 'const one = 1 + a;', 'const two = 2;', 'export { one, two };'];
 const sourceEdit = ['import { a } from "./a";', 'const one = 1 + a;', 'const three = 3;', 'const two = 2;', 'export { one, two };'];
 
-test('a side that already holds the other side\'s change and more beside it is taken, from either side', () => {
-  assert.equal(text(mergeText(bytes(copyEdit), bytes(base), bytes(sourceEdit))), `${sourceEdit.join('\n')}\n`);
-  assert.equal(text(mergeText(bytes(sourceEdit), bytes(base), bytes(copyEdit))), `${sourceEdit.join('\n')}\n`);
+test('a shared edit beside an overlapping insertion stays a conflict in either direction', () => {
+  assert.equal(mergeText(bytes(copyEdit), bytes(base), bytes(sourceEdit)).ok, false);
+  assert.equal(mergeText(bytes(sourceEdit), bytes(base), bytes(copyEdit)).ok, false);
 });
 
-test('a side that added its own lines inside the other side\'s rewritten block is taken', () => {
+test('an insertion inside an overlapping replacement stays a conflict', () => {
   // Dec 4 2026: merge-text.ts in the copy rewrote an exit check as a block; the source held that block with its own
   // lines added before the block's last line.
   const block = ['if (failed) {', '  report();', '  return conflict;', '}'];
   const ours = ['start();', ...block, 'end();'];
   const theirs = ['start();', ...block.slice(0, 2), '  const settled = settle();', '  if (settled) return settled;', ...block.slice(2), 'end();'];
   const old = ['start();', 'if (failed) return conflict;', 'end();'];
-  assert.equal(text(mergeText(bytes(ours), bytes(old), bytes(theirs))), `${theirs.join('\n')}\n`);
+  assert.equal(mergeText(bytes(ours), bytes(old), bytes(theirs)).ok, false);
 });
 
 test('the same line changed differently on each side stays a conflict with both diffs', () => {
@@ -39,7 +39,8 @@ test('a change held only in part by the other side, or a removal the other side 
   const both = ['import { a } from "./a";', 'const one = 1 + a;', 'const two = 2 + a;', 'export { one, two };'];
   const half = ['import { a } from "./a";', 'const one = 1 + a;', 'const two = 2;', 'const four = 4;', 'export { one, two };'];
   assert.equal(mergeText(bytes(both), bytes(base), bytes(half)).ok, false);
-  assert.equal(changeAppearsIn(base, ['import { a } from "./a";', 'export { one, two };'], base), false);
+  const deleted = ['import { a } from "./a";', 'export { one, two };'];
+  assert.equal(mergeText(bytes(deleted), bytes(base), bytes(copyEdit)).ok, false);
 });
 
 test('the proof (d) shape: one README line worded two ways stops, and lands once one side takes the other\'s words', () => {
