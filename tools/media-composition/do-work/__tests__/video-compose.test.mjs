@@ -375,3 +375,24 @@ test('RECURSION (L081): a rendered composition is itself a clip source of a new 
   }, 't5-recursion-outer');
   assert.ok(Math.abs(Number(probe(out, 'format=duration')) - 3) < 0.5, 'inner(2)/2 + tail(2) = 3s');
 });
+
+test('a still image overlay with fades shows inside its window (fade runs on the overlay timeline, not on frame 0)', () => {
+  const dark = join(work, 'dark.mp4');
+  ffmpeg(['-f', 'lavfi', '-i', 'color=black:s=320x180:r=24:d=4', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo',
+    '-t', '4', '-c:v', 'libx264', '-c:a', 'aac', dark]);
+  const png = join(work, 'white-still.png');
+  ffmpeg(['-f', 'lavfi', '-i', 'color=white:s=64x64', '-frames:v', '1', png]);
+  const { out } = compose({
+    base: { kind: 'video', artifact: dark },
+    spine: { segments: [{ id: 'A', kind: 'base_span', src_in: 0, src_out: 4 }] },
+    image_overlays: [{ image_path: png, start: 1, end: 3, width: 160, fade_in: 0.3, fade_out: 0.3 }],
+    encode: ENC,
+  }, 'still-fade');
+  const luma = (t) => Number(execFileSync('ffprobe', ['-v', 'error', '-f', 'lavfi',
+    '-i', `movie=${out},trim=start=${t}:duration=0.1,signalstats`,
+    '-show_entries', 'frame_tags=lavfi.signalstats.YAVG', '-of', 'csv=p=0'],
+    { encoding: 'utf8' }).trim().split('\n')[0]);
+  const before = luma(0.5), during = luma(2), after = luma(3.6);
+  assert.ok(during > before + 20, `the still shows at 2 s (luma ${during}) over the black before it (${before})`);
+  assert.ok(after < during - 20, `the still is gone after its window (luma ${after} at 3.6 s)`);
+});

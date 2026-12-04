@@ -2615,7 +2615,13 @@ if (imageOverlays.length > 0) {
   let cur = '0:v';
   imageOverlays.forEach((o, i) => {
     const src = typeof o.image_ref === 'string' ? materializeRef(o.image_ref) : o.image_path;
-    inputs.push('-i', src);
+    // A still is one frame at t=0: fed once, a fade from `start` on it never lifts its alpha (Dec 3 2026: a device frame
+    // with fade_in laid at 1-3 s never showed). It is looped at the render's frame rate for its window, so its fades and
+    // its enable gate run on the same timeline as the video. A .gif keeps its own frames.
+    if (!/\.gif(\?|$)/i.test(src)) {
+      const lastS = Number.isFinite(o.end) ? o.end : probeDuration(mixed);
+      inputs.push('-loop', '1', '-framerate', String(FPS), '-t', String(round3(lastS + 0.1)), '-i', src);
+    } else inputs.push('-i', src);
     const inIdx = i + 1;
     // pre-process the image: optional scale (width px or scale factor), rotate, opacity.
     const pre = [];
