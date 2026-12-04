@@ -40,9 +40,10 @@ export const MARKETING_PAGE_LAYOUT_CSS = `
   .bitfield-section-padding-compact { padding-bottom: 64px; padding-top: 64px; }
   .bitfield-section-padding-default { padding-bottom: 80px; padding-top: 80px; }
   .bitfield-section-padding-hero { padding-bottom: 96px; padding-top: 112px; }
-  /* The section right under a hero takes no top padding: the hero's own bottom padding is the gap, so a hero's lead and the
-     page's first words are never two paddings apart (192px of empty band under /compare's lead at 1440, Dec 3 2026). */
-  .bitfield-hero-section + .bitfield-section-shell { padding-top: 0; }
+  /* A section right under another section takes no top padding: the section above's bottom padding alone is the gap, so two
+     stacked sections are never two paddings apart (measured live at 1440, Dec 3 2026: 192px under /compare's hero, 227px
+     before its questions, 160px before a course page's other courses). A hero is a section too. */
+  .bitfield-section-shell + .bitfield-section-shell { padding-top: 0; }
   @media (min-width: 640px) {
     .bitfield-section-shell { padding-left: 24px; padding-right: 24px; }
   }

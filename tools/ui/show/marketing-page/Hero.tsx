@@ -40,7 +40,7 @@ const LEAD = { color: 'rgba(15,23,42,.74)', fontSize: 'clamp(1.12rem,2vw,1.55rem
 export function Hero({ heading, highlight, lead, lead_highlight, width, padding = 'hero', cta, note }: HeroProps) {
   const parts = lead && lead_highlight && lead.includes(lead_highlight) ? lead.split(lead_highlight) : null;
   return (
-    <SectionShell className="bitfield-hero-section" paddingY={padding} size="narrow" style={width ? { maxWidth: width } : undefined}>
+    <SectionShell paddingY={padding} size="narrow" style={width ? { maxWidth: width } : undefined}>
       <TextColumn align="center">
         <Text as="h1"><StatementText align="center" size="page" lines={statementLinesOf(heading, highlight)} /></Text>
         {lead ? <Text style={LEAD}>{parts ? <>{parts.slice(0, -1).map((part, index) => <React.Fragment key={index}>{part}<span style={{ color: '#008652' }}>{lead_highlight}</span></React.Fragment>)}{parts[parts.length - 1]}</> : lead}</Text> : null}
