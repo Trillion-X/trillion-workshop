@@ -75,10 +75,12 @@ export function descriptionInputRow(row, columns) {
   return Object.fromEntries(Object.entries(row).filter(([field]) => !derived.has(field)));
 }
 
-/** Written back source by source: the column types are read once per table; one statement per row, 200 to a call (writeRows).
+/** Written back source by source: the column types are read afresh once per table after the model call, so a schema change
+ *  while it was answering cannot let a derived value overwrite a new source column; one statement per row, 200 to a call (writeRows).
  *  items: [{ id, idField, rawId, fields | null, stamp }]; an item with no fields only gets its stamp. -> { <source>: n } */
-async function writeBack(groups, { read, write, columnsBySource = new Map() }) {
+async function writeBack(groups, { read, write }) {
   const written = {};
+  const columnsBySource = new Map();
   for (const [key, { source, items }] of groups) {
     const schema = source.schema ?? 'public';
     for (const part of [schema, source.table, ...items.map(item => item.idField)]) if (!IDENT.test(part)) throw new Error(`${part} is not a plain name`);
@@ -162,6 +164,6 @@ export async function describeRows({ sources, describe }, { read, write, propose
   const written = await writeBack(groupBySource(described.map(item => {
     const { source, idField, rawId, row } = byId.get(item.id);
     return { ...item, source, idField, rawId, stamp: stampOf(row) };
-  })), { read, write, columnsBySource });
+  })), { read, write });
   return { described, not_described: notDescribed, written, admitted: settled.admitted ?? [], terms_added: termsAdded, deferred: deferred.length };
 }
