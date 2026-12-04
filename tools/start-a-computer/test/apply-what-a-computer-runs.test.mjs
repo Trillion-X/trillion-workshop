@@ -1394,3 +1394,16 @@ test('a refusal before set-up changes nothing on the computer, and its receipt s
   assert.equal(late.machine_touched, true);
   assert.equal(computerRowApplyFailure(late, { ordinary: true }), undefined);
 });
+
+test('a drop-in the row places with a unit file counts as declared; only a drop-in nothing in the row names is a difference', async () => {
+  // Dec 4 2026: a server's drop-in, placed by the unit's own `files`, was reported as "not in the computer row" because only
+  // `drop_ins` were counted.
+  const dir = '/etc/systemd/system/example-place.service.d';
+  const placed = { path: `${dir}/store-on-loopback.conf`, text: '[Service]\nEnvironment=STORE=127.0.0.1\n' };
+  const withPlaced = { ...runs, units: [{ ...runs.units[0], files: [...(runs.units[0].files ?? []), placed] }] };
+  const live = Object.fromEntries(renderWhatItRuns(withPlaced).map(({ path, text }) => [path, text]));
+  const { run: base } = computer(live);
+  const run = async (target, command, input) => (command.startsWith(`if [ -d '${dir}' ]`)
+    ? 'nofile.conf\nstore-on-loopback.conf\nstray.conf\n' : base(target, command, input));
+  assert.deepEqual(await runsDifferences(machine, withPlaced, run), [{ path: `${dir}/stray.conf`, reason: 'not in the computer row' }]);
+});
