@@ -609,7 +609,7 @@
     "label": "Ask the design judges about a page",
     "status": "active",
     "job": "Judge one rendered public page against a person's design rules: measured rules decide by numbers, and a small calibrated model judges only what cannot be measured",
-    "description": "Opens the page (url) in a headless browser at each width given and applies each of the person's grade rules (their grade_rule rows: reads, state, says, and either fails_when or a question). A measured rule reads the rendered page (boxes, link colours against the page's own brand tokens, accent words in a title, navigation links and where they sit, control sizes, focus rings, a hover card followed by a pointer) and decides by its comparison. A model rule writes the reading as one short state and asks a small model one question through tool:ask-a-small-model-for-a-verdict. Every rule must get all of its known cases right before it may judge; one that does not is refused, and a reading that cannot be made is listed, never a pass. The page is only read.",
+    "description": "Opens the page (url) in a headless browser at each width given and applies each of the person's grade rules (their grade_rule rows: reads, state, says, and either fails_when or a question). A measured rule reads the rendered page (boxes, link colours against the page's own brand tokens, accent words in a title, navigation links and where they sit, control sizes, focus rings, a hover card followed by a pointer, every shown line of words with whether it is a label beside a heading, cut off or a whole sentence, lists of cards and whether each shows a picture its item has, and rows of priced cards) and decides by its comparison, which can also match the words against a person's voice-law patterns. A model rule writes the reading as one short state and asks a small model one question through tool:ask-a-small-model-for-a-verdict. Every rule must get all of its known cases right before it may judge; one that does not is refused, and a reading that cannot be made is listed, never a pass. The page is only read.",
     "input_schema": {
      "type": "object",
      "additionalProperties": false,
@@ -644,6 +644,14 @@
         "type": "object"
        },
        "description": "Window sizes to read the page at, like [{\"id\": \"phone\", \"width\": 390, \"height\": 844}]"
+      },
+      "sign_in": {
+       "type": "object",
+       "description": "{ \"kind\": \"held-session\", \"descriptor\": 4 or 0 }: read the page signed in, with its own origin's cookies from the proof session mounted on that descriptor (never in the input or the answer)"
+      },
+      "open_by": {
+       "type": "object",
+       "description": "{ \"text\", \"within\": [selectors] }: press the one navigation control with these words before reading, for an app screen that has no address of its own"
       },
       "remember_file": {
        "type": "string",

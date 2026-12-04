@@ -94,6 +94,76 @@ test('optional components establish when a rule applies without passing a missin
   assert.deepEqual(report.not_read.map(entry => entry.rubric), ['present-without-a-reading', 'invalid-applicability']);
 });
 
+// Copy and card pages: label lines beside a card title, a pay line that opens with "Or", an ellipsis, a list of cards
+// with no pictures whose items have pictures on their own pages, and a row of four priced cards that wraps.
+const PICTURE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+const ITEM = `<!doctype html><html><head><meta property="og:image" content="${PICTURE}"></head><body><main><h1>Item</h1></main></body></html>`;
+const COPY_BROKEN = `<!doctype html><html><head><title>Copy broken</title><style>
+  body { margin: 0; font: 16px/1.5 system-ui; } .card { display: block; width: 300px; } .card span { display: block; } .eyebrow { font-size: 12px; } .title { font-size: 20px; font-weight: 700; }
+  .prices { display: flex; flex-wrap: wrap; width: 900px; } .price { width: 400px; height: 200px; }
+</style></head><body><main>
+  <ul class="cards"><li><a class="card" href="/item/a"><span class="eyebrow">Technique</span><span class="title">Forehand course</span></a></li>
+  <li><a class="card" href="/item/b"><span class="title">Serve course</span><span class="eyebrow">18 lessons</span></a></li></ul>
+  <p>You get it with the membership, along with…</p><p><a href="/pay">Or pay $1,999 once for life</a></p>
+  <div class="prices"><div class="price">Forehand $249</div><div class="price">Serve $249</div><div class="price">Backhand $249</div><div class="price">All $299</div></div>
+</main></body></html>`;
+const COPY_KEPT = `<!doctype html><html><head><title>Copy kept</title><style>
+  body { margin: 0; font: 16px/1.5 system-ui; } .card { display: block; width: 300px; } .card span { display: block; } .title { font-size: 20px; font-weight: 700; }
+  .prices { display: flex; width: 1200px; } .price { width: 280px; height: 200px; } img { width: 40px; height: 30px; }
+</style></head><body><main>
+  <ul class="cards"><li><a class="card" href="/item/a"><img src="${PICTURE}" alt=""><span class="title">Forehand course</span><span>Your forehand, built from the arm's setup to the full stroke.</span></a></li>
+  <li><a class="card" href="/item/b"><img src="${PICTURE}" alt=""><span class="title">Serve course</span><span>A harder serve that lands more often.</span></a></li></ul>
+  <p><a href="/pay">Pay $1,999 once and keep every course for life.</a></p>
+  <div class="prices"><div class="price">Forehand $249</div><div class="price">Serve $249</div><div class="price">Backhand $249</div><div class="price">All $299</div></div>
+</main></body></html>`;
+const LINES = { kind: 'text-lines', scopes: ['main'], skip_inside: [], headings: 'h1, h2, h3', heading_scale: 1.2, include_headings: false, most_words: 30, joining_words: ['or', 'and', 'but'], most: 200 };
+const COPY_RULES = [
+  { id: 'label', reads: { ...LINES, skip_tags: ['li', 'a', 'button'] }, state: '{text} {next_to_heading}', says: '{text} is a label line',
+    fails_when: [[{ value: 'next_to_heading', op: 'ne', than: 'none' }, { value: 'sentence', op: 'eq', than: false }]],
+    calibration: [{ values: { next_to_heading: 'above a heading', sentence: false }, expect: true }, { values: { next_to_heading: 'below a heading', sentence: true }, expect: false }] },
+  { id: 'cut', reads: LINES, state: '{text}', says: '{text} is cut off',
+    fails_when: [[{ value: 'clipped', op: 'eq', than: true }], [{ value: 'ends_with_ellipsis', op: 'eq', than: true }], [{ value: 'opens_with_joining_word', op: 'eq', than: true }, { value: 'sentence', op: 'eq', than: false }]],
+    calibration: [{ values: { clipped: false, ends_with_ellipsis: false, opens_with_joining_word: true, sentence: false }, expect: true }, { values: { clipped: false, ends_with_ellipsis: false, opens_with_joining_word: false, sentence: true }, expect: false }] },
+  { id: 'cards', reads: { kind: 'card-pictures', lists: ['main ul'], cards: ':scope a[href]', pictures: 'img, video, picture', most_opened: 4, none_means_not_applicable: true }, state: '{bare} of {cards}', says: '{bare} bare cards',
+    fails_when: [{ value: 'bare', op: 'gt', than: 0 }, { value: 'items_pictured', op: 'gt', than: 0 }],
+    calibration: [{ values: { bare: 2, items_pictured: 2 }, expect: true }, { values: { bare: 0, items_pictured: 0 }, expect: false }] },
+  { id: 'prices', reads: { kind: 'price-rows', price: '[$]\\s?\\d', scopes: ['main'], side_by_side_share: 0.7, card_height: 120, most_groups: 5, none_means_not_applicable: true }, state: '{rows}', says: '{blocks} on {rows} rows',
+    fails_when: [{ value: 'rows', op: 'gt', than: 1 }],
+    calibration: [{ values: { rows: 2 }, expect: true }, { values: { rows: 1 }, expect: false }] },
+  { id: 'voice', reads: { ...LINES, include_headings: true }, state: '{text}', says: '{text} has a colon reveal',
+    fails_when: [{ value: 'text', op: 'matches', than: '(^|[.!?]\\s+)\\s*([^\\s:.!?]+\\s+){0,5}[^\\s:.!?]+:\\s+[^\\s"]' }],
+    calibration: [{ values: { text: 'The result: a serve that lands.' }, expect: true }, { values: { text: 'The toss decides where it lands.' }, expect: false }] },
+];
+
+async function judgedCopy(path, rubrics) {
+  const server = createServer((request, response) => { response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); response.end(request.url.startsWith('/item/') ? ITEM : request.url === '/kept' ? COPY_KEPT : COPY_BROKEN); });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  try {
+    return await askTheDesignJudges({ url: `http://127.0.0.1:${server.address().port}${path}`, rubrics, widths: WIDTHS, settle_ms: 200, browser: chromium.executablePath() });
+  } finally {
+    server.close();
+  }
+}
+
+test('label lines, cut-off copy, bare cards and a wrapping price row are findings, and the kept page has none', { timeout: 120000 }, async () => {
+  const broken = await judgedCopy('/broken', COPY_RULES);
+  const said = rule => broken.findings.filter(finding => finding.rubric === rule).map(finding => finding.state);
+  assert.deepEqual(said('label').sort(), ['18 lessons below a heading', 'Technique above a heading']);
+  assert.deepEqual(said('cut').sort(), ['Or pay $1,999 once for life', 'You get it with the membership, along with…']);
+  assert.deepEqual(said('cards'), ['2 of 2']);
+  assert.deepEqual(said('prices'), ['2']);
+  assert.deepEqual(said('voice'), []);
+  const kept = await judgedCopy('/kept', COPY_RULES);
+  assert.deepEqual(kept.findings, []);
+  assert.deepEqual(kept.refused, []);
+});
+
+test('a page with no card list and no price row is not applicable for those rules, never unknown', { timeout: 120000 }, async () => {
+  const report = await judged('/kept', COPY_RULES.filter(rule => ['cards', 'prices'].includes(rule.id)));
+  assert.deepEqual(report.not_applicable.map(entry => entry.rubric).sort(), ['cards', 'prices']);
+  assert.deepEqual(report.not_read, []);
+});
+
 test('a model rule with no model on offer is refused, never a pass', { timeout: 120000 }, async () => {
   const accent = { id: 'accent', reads: { kind: 'accent-words', titles: ['h1'] }, state: 'Page title: "{title}" Words in the accent colour: "{accent}".', says: 'accent {accent}',
     question: 'Which words did the designer put in the accent colour?', answer_shape: { kind: 'one-of', yes_when: ['last-word-only'], options: [{ name: 'the-point', description: 'the words that carry the point' }, { name: 'last-word-only', description: 'just the final word' }] },

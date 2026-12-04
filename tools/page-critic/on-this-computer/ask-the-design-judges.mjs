@@ -9,7 +9,9 @@
 //   tools/ask-a-small-model-for-a-verdict's judgeContent, which first scores the model on the rubric's own cases and
 //   refuses a model that misses one. It is the Workshop tool tool:ask-the-design-judges-about-a-page.
 //
-//   echo '{"url": "...", "rubrics": [...], "providers": [...], "remember_file": "..."}' | node on-this-computer/ask-the-design-judges.mjs
+//   echo '{"url": "...", "rubrics": [...], "providers": [...], "remember_file": "...", "open_by"?: {"text", "within"}}' | node on-this-computer/ask-the-design-judges.mjs
+//   signed in: <vault reader> read proof-sessions | node on-this-computer/ask-the-design-judges.mjs REQUEST.json
+//   with "sign_in": {"kind": "held-session", "descriptor": 0} in the request (the engine's signed-in row mounts it on 4 instead)
 //   prints one JSON line: { said, url, findings: [{ rubric, width, says, state, decided_by, answer?, confidence? }],
 //   verdicts: [...every asked state...], calibration: [{ rubric, decided_by, correct, of }], not_applicable: [{ rubric, width, why }], not_read: [{ rubric, width, why }], refused: [{ rubric, why }] }
 //
@@ -23,14 +25,18 @@
 //      reason, never as a pass.
 //   3. An optional rule applies only when all of the component selectors in its applies_when_present list are shown.
 //      If the rule applies, a reading that cannot be made is listed under not_read, never as a pass.
-//   4. The page is only read. The hover reader moves a pointer over the page; nothing is clicked, typed or sent.
+//   4. The page is only read. The hover reader moves a pointer over the page; nothing is typed or sent, and the only press is
+//      the one navigation control open_by names, to reach a screen that has no address of its own.
 //   5. However the run ends, the browser ends with it (tools/headless-browser/devtools.mjs).
+//   6. A signed-in page (sign_in: { kind: 'held-session' }) gets only its own origin's cookies from the proof session mounted on
+//      its descriptor (4, or 0 when a vault pipe feeds it); a cookie is never in the input, the answer or a log.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { readFileSync } from 'node:fs';
 import { openBrowser } from '../../headless-browser/devtools.mjs';
 import { judgeContent } from '../../ask-a-small-model-for-a-verdict/do-work/judge-content.mjs';
 import { rememberedIn } from '../../ask-a-small-model-for-a-verdict/do-work/ask-for-a-verdict.mjs';
+import { readHeldSessions, sessionFor } from '../../check-every-screen-at-every-width/held-session.mjs';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const fill = (template, values) => String(template).replace(/\{(\w+)\}/g, (whole, name) => (values[name] === undefined ? whole : String(values[name])));
@@ -48,6 +54,8 @@ const IN_PAGE = String.raw`
   const firstShown = selectors => { for (const selector of selectors) for (const element of document.querySelectorAll(selector)) if (shown(element)) return element; return null; };
   const allShown = selectors => [...new Set(selectors.flatMap(selector => [...document.querySelectorAll(selector)]))].filter(shown);
   const words = element => (element.innerText || element.textContent || '').trim().replace(/\s+/g, ' ');
+  // A scope is where to look, not a thing to see: an app's main can be a box of no height whose children are drawn.
+  const inScopes = selectors => [...new Set(selectors.flatMap(selector => [...document.querySelectorAll(selector)]))];
 `;
 const inPage = (body, args) => `(() => { ${IN_PAGE} const args = ${JSON.stringify(args)}; ${body} })()`;
 
@@ -201,11 +209,118 @@ const READERS = {
     if (!readings.length) return { readings: [], why: 'no shown control the selectors name' };
     return { readings };
   },
+
+  // Every shown piece of words inside the scopes: its text, how many words, whether it is a whole sentence, whether it
+  // sits right above or below a heading (a label line), whether its own box cuts it off, and whether it ends in an
+  // ellipsis or opens with a joining word. reads: { scopes: [selectors], skip_inside: [selectors], headings: selector,
+  // heading_scale, include_headings, skip_tags: [tag names never read as a line], most_words, joining_words: [words], most }
+  async 'text-lines'(page, reads) {
+    const read = await evaluate(page, inPage(`
+      const skip = args.skip_inside.join(', ');
+      const out = []; const seen = new Set();
+      // A heading is a heading element, or a block whose words are at least heading_scale times this line's size and bold.
+      const looksLikeHeading = (element, size) => { if (!element || !shown(element)) return false; if (element.matches(args.headings)) return true; const style = getComputedStyle(element); return Boolean(words(element)) && parseFloat(style.fontSize) >= args.heading_scale * size && Number(style.fontWeight) >= 600; };
+      const heading = (element, size) => element && (looksLikeHeading(element, size) || [...element.children].some(child => looksLikeHeading(child, size)));
+      const near = element => {
+        const size = parseFloat(getComputedStyle(element).fontSize);
+        for (let node = element, up = 0; node && up < 3; node = node.parentElement, up++) {
+          if (heading(node.previousElementSibling, size)) return 'below a heading';
+          if (heading(node.nextElementSibling, size)) return 'above a heading';
+          if (node.parentElement && node.parentElement.children.length > 3) break;
+        }
+        return 'none';
+      };
+      for (const scope of inScopes(args.scopes)) for (const element of scope.querySelectorAll('*')) {
+        if (seen.has(element) || !shown(element) || (!args.include_headings && element.matches(args.headings)) || (skip && element.closest(skip)) || (args.skip_tags ?? []).includes(element.tagName.toLowerCase())) continue;
+        if (![...element.childNodes].some(node => node.nodeType === 3 && node.textContent.trim())) continue;
+        seen.add(element);
+        // Words drawn in a box of a pixel or two are for screen readers only (a visually hidden label), not shown copy.
+        const drawnBox = element.getBoundingClientRect(); if (drawnBox.width <= 2 || drawnBox.height <= 2) continue;
+        const text = words(element); if (!text) continue;
+        const style = getComputedStyle(element);
+        const count = text.split(' ').length;
+        const cut = (style.overflow !== 'visible' || style.textOverflow === 'ellipsis' || style.webkitLineClamp !== 'none') && (element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1);
+        out.push({ text: text.slice(0, 200), words: count, tag: element.tagName.toLowerCase(),
+          sentence: /[.!?]["'”)]?$/.test(text) && count >= 4,
+          next_to_heading: near(element), uppercase: style.textTransform === 'uppercase' || (text === text.toUpperCase() && /[A-Z]/.test(text) && count > 1),
+          clipped: cut, ends_with_ellipsis: /(…|\\.\\.\\.)$/.test(text),
+          opens_with_joining_word: new RegExp('^(' + args.joining_words.join('|') + ')\\\\b', 'i').test(text) });
+        if (out.length >= args.most) break;
+      }
+      return out;`, reads));
+    const lines = read.filter(line => line.words <= reads.most_words);
+    if (!lines.length) return { readings: [], why: 'no shown words inside the scopes' };
+    return { readings: lines.map(line => ({ values: line, where: line.text.slice(0, 60) })) };
+  },
+
+  // Lists of cards (sibling links that each hold more than one line of words) and whether each card shows a picture;
+  // for a list whose cards are not all pictured, whether the pages the bare cards open have a picture of their own
+  // (og:image or a picture in their main). reads: { lists: [selectors], cards: selector, pictures: selector, most_opened }
+  async 'card-pictures'(page, reads, width, url) {
+    const lists = await evaluate(page, inPage(`
+      // A picture counts only when it has loaded and is drawn: a broken or empty picture is no picture.
+      const drawn = card => [...card.querySelectorAll(args.pictures)].some(picture => shown(picture) && (picture.tagName !== 'IMG' || (picture.complete && picture.naturalWidth > 0)))
+        || /url\\(/.test(getComputedStyle(card).backgroundImage);
+      const nameOf = list => (list.getAttribute('aria-label') || (list.previousElementSibling && list.previousElementSibling.matches('h1, h2, h3, h4') ? words(list.previousElementSibling) : '')
+        || words(list.closest('section')?.querySelector('h1, h2, h3, h4') ?? document.createElement('i'))).slice(0, 60);
+      const seenSets = new Set();
+      return allShown(args.lists).map(list => {
+        const cards = [...list.querySelectorAll(args.cards)].filter(shown).filter(card => (card.innerText || '').trim().split('\\n').filter(Boolean).length > 1);
+        const key = cards.map(card => card.href).sort().join(' ');
+        if (cards.length < 2 || seenSets.has(key)) return null;
+        seenSets.add(key);
+        return { name: nameOf(list), cards: cards.map(card => ({ text: words(card).slice(0, 60), href: card.href || '', pictured: drawn(card) })) };
+      }).filter(Boolean);`, reads));
+    if (!lists.length) return { readings: [], why: 'no shown list of two or more cards' };
+    const readings = [];
+    for (const list of lists) {
+      const bare = list.cards.filter(card => !card.pictured);
+      let itemsPictured = 0;
+      for (const card of bare.slice(0, reads.most_opened)) {
+        if (!card.href || new URL(card.href).origin !== new URL(url).origin) continue;
+        try {
+          const html = await (await fetch(card.href, { signal: AbortSignal.timeout(15000) })).text();
+          if (/<meta[^>]+property=["']og:image["'][^>]+content=["'][^"']+/i.test(html) || /<main[\s\S]*?<(img|video|picture)\b/i.test(html)) itemsPictured += 1;
+        } catch { /* a page that cannot be opened is not counted as pictured */ }
+      }
+      readings.push({ values: { list: list.name, cards: list.cards.length, pictured: list.cards.length - bare.length, bare: bare.length, items_pictured: itemsPictured, first_bare: bare[0]?.text ?? '' }, where: list.name || list.cards[0].text });
+    }
+    return { readings };
+  },
+
+  // Groups of sibling blocks that each show a price, and how many rows they fall into across the page.
+  // reads: { price: regex source, scopes: [selectors], side_by_side_share, card_height, most_groups }
+  async 'price-rows'(page, reads) {
+    const read = await evaluate(page, inPage(`
+      const price = new RegExp(args.price);
+      // Priced cards are sibling blocks meant to sit side by side: each narrower than side_by_side_share of the row's
+      // width and at least card_height px tall. A stack of full-width sections or of lines inside one card is no row.
+      const groups = [];
+      for (const scope of inScopes(args.scopes)) for (const parent of scope.querySelectorAll('*')) {
+        if (!shown(parent)) continue;
+        const width = parent.getBoundingClientRect().width;
+        const cards = [...parent.children].filter(shown).filter(child => price.test(words(child)))
+          .filter(child => { const b = child.getBoundingClientRect(); return b.width <= args.side_by_side_share * width && b.height >= args.card_height; });
+        if (cards.length >= 2) groups.push({ parent, cards });
+      }
+      // A group inside a card of another group is part of that card, not a row of its own.
+      const outer = groups.filter(group => !groups.some(other => other !== group && other.cards.some(card => card.contains(group.parent))));
+      return outer.slice(0, args.most_groups).map(({ cards }) => ({
+        blocks: cards.length, rows: new Set(cards.map(child => Math.round(child.getBoundingClientRect().top / 8))).size,
+        first: words(cards[0]).slice(0, 60) }));`, reads));
+    if (!read.length) return { readings: [], why: 'no group of two or more priced blocks' };
+    return { readings: read.map(group => ({ values: group, where: group.first })) };
+  },
 };
 
 // The page is opened once per width and read only after the browser says it has loaded, then left to settle.
-async function openAt(page, url, width, settleMs) {
+async function openAt(page, url, width, settleMs, cookies) {
   await page.send('Emulation.setDeviceMetricsOverride', { width: width.width, height: width.height, deviceScaleFactor: 1, mobile: width.width < 600 });
+  // A signed-in page gets its own origin's held cookies before it is opened; they are never printed or returned.
+  if (cookies) {
+    await page.send('Network.enable');
+    await page.send('Network.setCookies', { cookies: cookies.map(({ name, value, domain, path, secure, httpOnly, expires }) => ({ name, value, url: domain ? undefined : new URL(url).origin, domain, path: path ?? '/', secure, httpOnly, ...(expires > 0 ? { expires } : {}) })) });
+  }
   const loaded = new Promise(done => page.on(({ method }) => { if (method === 'Page.loadEventFired') done(); }));
   await page.send('Page.navigate', { url });
   await Promise.race([loaded, wait(settleMs * 20)]);
@@ -214,12 +329,19 @@ async function openAt(page, url, width, settleMs) {
 
 // A measured rule is decided by numbers, never a model: fails_when is a list of comparisons that must all hold, each
 // { value, op, than } (a literal) or { value, op, than_value } (another reading value). ops: lt, gt, eq, ne, not_in.
-const OPS = { lt: (a, b) => a < b, gt: (a, b) => a > b, eq: (a, b) => a === b, ne: (a, b) => a !== b, not_in: (a, b) => Array.isArray(b) && !b.includes(a) };
+// fails_when is one list of comparisons that must all hold, or a list of such lists of which any one holding fails.
+// matches tests a reading's text against a regular expression (than, with flags, default case-insensitive).
+const OPS = {
+  lt: (a, b) => a < b, gt: (a, b) => a > b, eq: (a, b) => a === b, ne: (a, b) => a !== b,
+  not_in: (a, b) => Array.isArray(b) && !b.includes(a),
+  matches: (a, b, flags) => typeof a === 'string' && new RegExp(b, flags ?? 'iu').test(a),
+};
+const groupsOf = rule => (Array.isArray(rule.fails_when[0]) ? rule.fails_when : [rule.fails_when]);
 function measuredFails(rule, values) {
-  return rule.fails_when.every(({ value, op, than, than_value: thanValue }) => {
+  return groupsOf(rule).some(group => group.every(({ value, op, than, than_value: thanValue, flags }) => {
     if (!OPS[op]) throw new Error(`fails_when op must be one of ${Object.keys(OPS).join(', ')}`);
-    return OPS[op](values[value], thanValue === undefined ? than : values[thanValue]);
-  });
+    return OPS[op](values[value], thanValue === undefined ? than : values[thanValue], flags);
+  }));
 }
 // A measured rule is trusted only when its comparison gives every one of its known cases ({ values, expect: fails? }) right.
 function measuredCalibration(rule) {
@@ -230,10 +352,14 @@ function measuredCalibration(rule) {
   return { passed: !wrong.length, correct: cases.length - wrong.length, of: cases.length, why: wrong.length ? `rule ${rule.id} got ${wrong.length} of ${cases.length} known cases wrong` : null };
 }
 
-export async function askTheDesignJudges({ url, rubrics, providers, widths, remember_file: rememberFile, settle_ms: settleMs = 1500, browser }) {
+export async function askTheDesignJudges({ url, rubrics, providers, widths, remember_file: rememberFile, settle_ms: settleMs = 1500, browser, sign_in: signIn, open_by: openBy }) {
   if (typeof url !== 'string' || !/^https?:\/\//.test(url)) throw new Error('url is required: the page to judge, like https://example.com/');
   if (!Array.isArray(rubrics) || !rubrics.length) throw new Error('rubrics is required: the grade_rule rows (their facts) to ask');
   if (!Array.isArray(widths) || !widths.length) throw new Error('widths is required: [{ id, width, height }], the window sizes to read the page at');
+  if (openBy !== undefined && (typeof openBy?.text !== 'string' || !openBy.text || !Array.isArray(openBy.within) || !openBy.within.length)) throw new Error('open_by is { text, within: [selectors] }: the navigation control to press before reading');
+  if (signIn !== undefined && (signIn?.kind !== 'held-session' || ![undefined, 0, 4].includes(signIn.descriptor))) throw new Error('sign_in is { kind: "held-session", descriptor?: 4 or 0 }: where the proof session is mounted');
+  // The page's origin's cookies, read once from the held proof session (check-every-screen-at-every-width/held-session.mjs).
+  const cookies = signIn ? sessionFor(await readHeldSessions({ fd: signIn.descriptor ?? 4 }), url) : null;
   const remember = rememberedIn(rememberFile);
   const report = { url, findings: [], verdicts: [], calibration: [], not_applicable: [], not_read: [], refused: [] };
   const refused = new Set();
@@ -242,7 +368,18 @@ export async function askTheDesignJudges({ url, rubrics, providers, widths, reme
     const page = await openBrowser(browser || process.env.BROWSER_EXECUTABLE || 'chromium', width);
     try {
       await page.send('Page.enable');
-      await openAt(page, url, width, settleMs);
+      await openAt(page, url, width, settleMs, cookies);
+      // A screen with no address of its own (an app's tab) is reached by pressing its one navigation control, named by
+      // its words inside the given containers; a control that is not there is a refusal for every rule, never a pass.
+      if (openBy) {
+        const pressed = await evaluate(page, inPage(`const control = allShown(args.within.map(selector => selector + ' a, ' + selector + ' button')).find(element => words(element) === args.text); if (control) control.click(); return Boolean(control);`, openBy));
+        if (!pressed) {
+          // At a width where the control is folded away the screen cannot be reached: every rule is unknown there.
+          for (const rubric of rubrics) if (!rubric.widths || rubric.widths.includes(width.id)) report.not_read.push({ rubric: rubric.id, width: width.id, why: `open_by: no shown control "${openBy.text}" inside ${openBy.within.join(', ')}` });
+          continue;
+        }
+        await wait(settleMs * 2);
+      }
       // The hover reader moves the pointer, so it reads after every other reader on the one opened page.
       const ordered = [...rubrics].sort((a, b) => Number(a.reads?.kind === 'hover-card') - Number(b.reads?.kind === 'hover-card'));
       for (const rubric of ordered) {
@@ -264,12 +401,14 @@ export async function askTheDesignJudges({ url, rubrics, providers, widths, reme
             report.not_applicable.push({ rubric: rubric.id, width: width.id, why: `no shown component for ${missing.join(', ')}` });
             continue;
           }
-          read = await reader(page, rubric.reads, width);
+          read = await reader(page, rubric.reads, width, url);
         } catch (error) {
           report.not_read.push({ rubric: rubric.id, width: width.id, why: String(error?.message ?? error).slice(0, 200) });
           continue;
         }
-        if (!read.readings.length) { report.not_read.push({ rubric: rubric.id, width: width.id, why: read.why }); continue; }
+        // A rule about a part many pages do not have (a list of cards, a pricing row) says so with reads.none_means_not_applicable:
+        // finding none of it is then not applicable, never unknown and never a pass.
+        if (!read.readings.length) { (rubric.reads.none_means_not_applicable ? report.not_applicable : report.not_read).push({ rubric: rubric.id, width: width.id, why: read.why }); continue; }
         // A judge answers one short concept; a reading the rubric does not ask about (reads.ask_only_when names
         // the values it must have, like { count: 1 }) is never sent to it.
         const asked = read.readings.filter(reading => Object.entries(rubric.reads.ask_only_when ?? {}).every(([name, value]) => reading.values[name] === value));
@@ -304,7 +443,8 @@ export async function askTheDesignJudges({ url, rubrics, providers, widths, reme
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
-  const input = JSON.parse(readFileSync(0, 'utf8'));
+  // The request comes from the file named first on the command line, else standard input (which then cannot carry a session).
+  const input = JSON.parse(readFileSync(process.argv[2] ?? 0, 'utf8'));
   try {
     process.stdout.write(`${JSON.stringify(await askTheDesignJudges(input))}\n`);
   } catch (error) {
