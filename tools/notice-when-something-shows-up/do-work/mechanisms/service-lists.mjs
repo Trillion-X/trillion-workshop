@@ -36,11 +36,14 @@
  *                         search engines), read as { urls: [{ loc, lastmod }] }; a sitemap index's child sitemaps are read
  *                         too, each one page of most_pages. So "a page of any site went live or changed" is one row per
  *                         site, with no call from the site's repository or release.
- *   shape               { items: "<path to the list>", place: "<path>" | { value }, key: "<path>" | [..],
+ *   shape               { items: "<path to the list>" | ["<path>", ..], place: "<path>" | { value }, key: "<path>" | [..],
  *                         at?: "<path>", at_unit?: "seconds" | "ms" | "iso", next?: "<path to the next page's url>",
  *                         kinds?: [{ change?: "added" | "changed" | "removed", has?: "<path>", lacks?: "<path>", kinds: [..] }],
  *                         carry?: ["<path>", ..] | { <name>: "<path>" | ["<path>", ..] },
  *                         print?: ["<path>", ..] }
+ *                       items: a list of paths reads each path's list and joins them in order. A path's `*` step goes
+ *                         into each member of a list and gathers what the rest of the path finds into one flat list:
+ *                         data.*.comments.data reads every post's comments as one list.
  *                       kinds: every rule whose change, has (a value is there) and lacks (no value is there) hold
  *                         adds its kinds; the fact's `kinds` is their list as JSON text, null when none holds.
  *                       carry: the values that make the fact's `after`, so a thing too large for one fact field still
@@ -97,7 +100,35 @@ export function at(value, path) {
     return undefined;
   }
   if (typeof path !== "string" || path === "") return value;
-  return path.split(".").reduce((current, step) => (current === null || current === undefined ? undefined : current[step]), value);
+  return walk(value, path.split("."));
+}
+
+/** One path's steps from `value`. A `*` step goes into each member of the list it stands on and gathers what the rest of
+ *  the path finds in each into one list (a list found past a further `*` is spread into it), so a list kept inside
+ *  another list (each post's comments, each comment's replies) is read as one flat list. A `*` on a non-list finds nothing. */
+function walk(value, steps) {
+  let current = value;
+  for (let index = 0; index < steps.length; index += 1) {
+    if (current === null || current === undefined) return undefined;
+    if (steps[index] !== "*") { current = current[steps[index]]; continue; }
+    if (!Array.isArray(current)) return undefined;
+    const rest = steps.slice(index + 1);
+    if (!rest.length) return current;
+    return current.flatMap((member) => {
+      const found = walk(member, rest);
+      if (found === undefined || found === null) return [];
+      return Array.isArray(found) ? found : [found];
+    });
+  }
+  return current;
+}
+
+/** The list a read answers at the row's `shape.items`: one path, or a list of paths whose lists are read in that order and
+ *  joined (each post's comments and each comment's replies are one list). Undefined when a path holds no list. */
+export function itemsAt(answer, items) {
+  if (!Array.isArray(items)) return at(answer, items);
+  const lists = items.map((path) => at(answer, path));
+  return lists.every(Array.isArray) ? lists.flat() : undefined;
 }
 
 const fingerprint = (item) => createHash("sha256").update(JSON.stringify(item)).digest("base64url").slice(0, 16);
@@ -145,7 +176,7 @@ async function readListFromTool(own, runTool) {
   if (typeof runTool !== "function") throw new Error("This run cannot run a reader tool: its carrier gave no runTool.");
   const answer = await runTool(name, input ?? {});
   if (answer?.error) throw new Error(`The reader tool ${name} answered an error: ${String(answer.error).slice(0, 300)}`);
-  const found = at(answer, own.shape.items);
+  const found = itemsAt(answer, own.shape.items);
   if (!Array.isArray(found)) throw new Error(`The reader tool ${name} answered no list at the row's items path.`);
   return { items: found, whole: own.list_is_whole };
 }
@@ -182,7 +213,7 @@ export async function readList(own, credential, fetchImpl = fetch, runTool = nul
     }
     if (!response.ok) throw new Error(`The service answered ${response.status} for its list.`);
     const answer = own.request.answer === "sitemap" ? sitemapOf(await response.text()) : await response.json();
-    const found = at(answer, own.shape.items);
+    const found = itemsAt(answer, own.shape.items);
     if (!Array.isArray(found)) throw new Error("The service's answer holds no list at the row's items path.");
     items.push(...found);
     // A sitemap index names child sitemaps: each is read as the next page.

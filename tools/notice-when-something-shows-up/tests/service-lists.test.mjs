@@ -3,7 +3,7 @@
 // and the credential goes only into the header the row names. Made-up rows.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compare, kindsOf, readList, readSettings, watchForTransitions } from '../do-work/mechanisms/service-lists.mjs';
+import { at, compare, itemsAt, kindsOf, readList, readSettings, watchForTransitions } from '../do-work/mechanisms/service-lists.mjs';
 
 const ROW = { where: 'my-bookings', request: { url: 'https://bookings.example.com/api/bookings', headers: { Authorization: 'Bearer {credential}' } },
   shape: { items: 'data', place: { value: 'booking' }, key: 'id', at: 'updated_at', at_unit: 'iso' }, list_is_whole: true, look_again_seconds: 3600 };
@@ -94,4 +94,49 @@ test('with print, a field that moves on every read does not tell a thing as chan
   assert.deepEqual(changes.map((one) => [one.detail.key, one.detail.change]).sort(), [['1', 'changed'], ['3', 'added']]);
   const whole = readSettings({ ...ROW, list_is_whole: false });
   assert.equal(compare({ own: whole, seen: compare({ own: whole, seen: {}, items: [post(1, 10)], whole: false }).now, items: [post(1, 11)], whole: false }).changes.length, 1, 'without print the whole thing is the fingerprint');
+});
+
+// A list kept inside another list (each Instagram post's comments, each comment's replies) is read as one flat list:
+// a path's `*` step gathers from each member, and `shape.items` may name several paths whose lists are joined.
+// Dec 4 2026: the keyword DM had to notice each new comment and reply as its own fact, and the account's answer holds
+// comments inside posts and replies inside comments.
+const NESTED = { result: { data: { data: [
+  { id: 'post-1', comments: { data: [
+    { id: 'c1', text: 'SWING', replies: { data: [{ id: 'r1', text: 'swing too' }, { id: 'r2', text: 'nice' }] } },
+    { id: 'c2', text: 'nice video' },
+  ] } },
+  { id: 'post-2' },
+  { id: 'post-3', comments: { data: [{ id: 'c3', text: 'Swing', replies: { data: [] } }] } },
+] } } };
+
+test('a * step reads a list inside a list as one flat list', () => {
+  assert.deepEqual(at(NESTED, 'result.data.data.*.comments.data').map((c) => c.id), ['c1', 'c2', 'c3']);
+  assert.deepEqual(at(NESTED, 'result.data.data.*.comments.data.*.replies.data').map((c) => c.id), ['r1', 'r2']);
+  assert.deepEqual(at(NESTED, 'result.data.data.*.id'), ['post-1', 'post-2', 'post-3']);
+});
+
+test('a * step on anything but a list finds nothing, and a plain path is read as before', () => {
+  assert.equal(at({ a: { b: 1 } }, 'a.*.b'), undefined);
+  assert.equal(at(NESTED, 'result.data.data.0.id'), 'post-1');
+  assert.equal(at({ a: null }, 'a.b'), undefined);
+  assert.equal(at({ a: 1 }, ['missing', 'a']), 1);
+});
+
+test('items given as several paths are read in order and joined', () => {
+  const items = itemsAt(NESTED, ['result.data.data.*.comments.data', 'result.data.data.*.comments.data.*.replies.data']);
+  assert.deepEqual(items.map((c) => c.id), ['c1', 'c2', 'c3', 'r1', 'r2']);
+  assert.equal(itemsAt(NESTED, ['result.data.data.*.comments.data', 'result.nothing']), undefined);
+});
+
+test('a reader tool answer with nested comments is told one change per new comment or reply', async () => {
+  const own = readSettings({ where: 'instagram', request: { tool: { name: 'tool:run-a-composio-action', input: {} } },
+    shape: { items: ['result.data.data.*.comments.data', 'result.data.data.*.comments.data.*.replies.data'],
+      place: { value: 'comment' }, key: 'id', print: ['id', 'text'] }, list_is_whole: false });
+  const { items } = await readList(own, null, undefined, async () => NESTED);
+  const first = compare({ own, seen: {}, items, whole: false });
+  assert.deepEqual(first.changes.map((c) => c.key).sort(), ['c1', 'c2', 'c3', 'r1', 'r2']);
+  const later = { result: { data: { data: [...NESTED.result.data.data, { id: 'post-4', comments: { data: [{ id: 'c4', text: 'SWING', replies: { data: [{ id: 'r4', text: 'me too swing' }] } }] } }] } } };
+  const { items: again } = await readList(own, null, undefined, async () => later);
+  const next = compare({ own, seen: first.now, items: again, whole: false });
+  assert.deepEqual(next.changes.map((c) => c.key).sort(), ['c4', 'r4']);
 });
