@@ -45,13 +45,13 @@
 
 /**
  * Build the video filter graph for a split.
- * @param {{count:number, layout?:string, weights?:number[], width:number, height:number, fps:string|number, speed?:number, sources?:SourceTransform[]}} spec
- * @typedef {{crop?:{w:number,h:number,x:number,y:number}, flip?:'h'|'v'|'hv', hold?:string, ramp?:string, smooth?:string, frames?:number, fit?:FitSpec, label?:LabelSpec}} SourceTransform
+ * @param {{count:number, layout?:string, weights?:number[], width:number, height:number, fps:string|number, speed?:number, sources?:SourceTransform[], pixelFormat?:string}} spec
+ * @typedef {{encoded?:string[], grade?:string, crop?:{w:number,h:number,x:number,y:number}, flip?:'h'|'v'|'hv', hold?:string, ramp?:string, smooth?:string, frames?:number, fit?:FitSpec, label?:LabelSpec}} SourceTransform
  * @typedef {{fill:'blur', cell:[number,number], inner:{w:number,h:number,x:number,y:number}, sigma?:number, dim?:number}} FitSpec
  * @typedef {{textfile:string, x?:number, y?:number, corner?:'tl'|'tr'|'bl'|'br', size?:number, color?:string, box?:boolean, box_color?:string, pad?:number}} LabelSpec
  * @returns {{ filter:string, videoLabel:string, cells:{w:number,h:number}[], cols?:number, rows?:number }}
  */
-export function buildSplitLayout({ count, layout = 'h', weights, width, height, fps, speed, sources }) {
+export function buildSplitLayout({ count, layout = 'h', weights, width, height, fps, speed, sources, pixelFormat = 'yuv420p' }) {
   if (!Number.isInteger(count) || count < 1) {
     throw new Error(`[split] needs at least one source (got ${count})`);
   }
@@ -59,7 +59,8 @@ export function buildSplitLayout({ count, layout = 'h', weights, width, height, 
     throw new Error(`[split] sources transform array must have one entry per source (${count})`);
   }
   const retime = typeof speed === 'number' && speed > 0 && speed !== 1;
-  const norm = `setsar=1,fps=${fps},format=yuv420p`;
+  const norm = `setsar=1,fps=${fps},format=${pixelFormat}`;
+  const overlayFormat = pixelFormat === 'yuv420p10le' ? ':format=yuv420p10' : '';
   const scaleLabel = (i) => `v${i}`;
   // Per-source chain for cell i scaled to (cw, ch). Order: crop (source px) → flip
   // (mirror, source px) → setpts (segment-uniform speed) → scale+norm → drawtext
@@ -69,7 +70,9 @@ export function buildSplitLayout({ count, layout = 'h', weights, width, height, 
   // universal spatial transform (any opposite-side comparison), identity when absent.
   const sourceChain = (i, cw, ch) => {
     const t = sources?.[i] ?? {};
-    const parts = [];
+    // How the recording was encoded (recording-colour.mjs encodedAs: its matrix fact) comes before anything reads it, as
+    // for a full-frame clip.
+    const parts = Array.isArray(t.encoded) ? [...t.encoded] : [];
     if (t.crop) {
       const { w, h, x, y } = t.crop;
       parts.push(`crop=${w}:${h}:${x}:${y}`);
@@ -87,12 +90,17 @@ export function buildSplitLayout({ count, layout = 'h', weights, width, height, 
     // `frames`: the cell's exact length; its last frame is held past its end and the compositor stops the output there.
     if (Number.isInteger(t.frames)) after.push(`tpad=stop_mode=clone:stop=${t.frames}`);
     if (t.label && t.label.textfile) after.push(drawtextFilter(t.label, ch));
-    if (!t.fit) return `[${i}:v]${[...parts, `scale=${cw}:${ch}`, ...after].join(',')}[${scaleLabel(i)}]`;
+    // `grade`: the cell's own grade (an ffmpeg filter chain, per pixel: match-shots' LUTs), as a full-frame clip's grade
+    // seam takes it. It is laid on at the cell's size, before the picture is normalized and before its label, so the label
+    // is never graded; a cell fitted over a blurred fill is graded before its fill is made, so fill and picture match.
+    const grade = typeof t.grade === 'string' && t.grade.trim() ? t.grade.trim() : null;
+    if (!t.fit) return `[${i}:v]${[...parts, `scale=${cw}:${ch}`, ...(grade ? [grade] : []), ...after].join(',')}[${scaleLabel(i)}]`;
     const { inner, sigma, dim } = fitOf(t.fit, cw, ch);
+    if (grade) parts.push(grade);
     return [`[${i}:v]${parts.join(',')},split[f${i}a][f${i}b]`,
       `[f${i}a]scale=${cw}:${ch}:force_original_aspect_ratio=increase,crop=${cw}:${ch},gblur=sigma=${sigma},colorchannelmixer=rr=${dim}:gg=${dim}:bb=${dim}[f${i}fill]`,
       `[f${i}b]scale=${inner.w}:${inner.h}[f${i}whole]`,
-      `[f${i}fill][f${i}whole]overlay=${inner.x}:${inner.y},${after.join(',')}[${scaleLabel(i)}]`].join(';');
+      `[f${i}fill][f${i}whole]overlay=${inner.x}:${inner.y}${overlayFormat},${after.join(',')}[${scaleLabel(i)}]`].join(';');
   };
 
   // A single-source "split" is a full-frame cell — no stack filter at all

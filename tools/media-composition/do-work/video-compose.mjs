@@ -2136,6 +2136,11 @@ function buildSplit(segment) {
     : null;
   const transforms = specs.map((s, i) => {
     const t = { crop: s.crop };
+    // each cell is read and graded as a full-frame clip of its recording would be: its matrix fact first (encodedAs),
+    // then its own `grade` (an ffmpeg chain, e.g. match-shots' LUTs); a cell with neither renders as before
+    const encoded = encodedAs(s);
+    if (encoded.length) t.encoded = encoded;
+    if (typeof s.grade === 'string' && s.grade.trim()) t.grade = s.grade.trim();
     if (s.flip) t.flip = s.flip;
     if (s.fit) t.fit = s.fit;     // the whole crop on a blurred fill of itself (split-layout checks its geometry)
     if (timing[i].hold) t.hold = timing[i].hold;
@@ -3118,7 +3123,7 @@ writeFileSync(args.get('result') ?? `${OUT}.result.json`, JSON.stringify(result)
 /**
  * Build the video filter graph for a split.
  * @param {{count:number, layout?:string, weights?:number[], width:number, height:number, fps:string|number, speed?:number, sources?:SourceTransform[], pixelFormat?:string}} spec
- * @typedef {{crop?:{w:number,h:number,x:number,y:number}, flip?:'h'|'v'|'hv', hold?:string, ramp?:string, smooth?:string, frames?:number, fit?:FitSpec, label?:LabelSpec}} SourceTransform
+ * @typedef {{encoded?:string[], grade?:string, crop?:{w:number,h:number,x:number,y:number}, flip?:'h'|'v'|'hv', hold?:string, ramp?:string, smooth?:string, frames?:number, fit?:FitSpec, label?:LabelSpec}} SourceTransform
  * @typedef {{fill:'blur', cell:[number,number], inner:{w:number,h:number,x:number,y:number}, sigma?:number, dim?:number}} FitSpec
  * @typedef {{textfile:string, x?:number, y?:number, corner?:'tl'|'tr'|'bl'|'br', size?:number, color?:string, box?:boolean, box_color?:string, pad?:number}} LabelSpec
  * @returns {{ filter:string, videoLabel:string, cells:{w:number,h:number}[], cols?:number, rows?:number }}
@@ -3142,7 +3147,9 @@ export function buildSplitLayout({ count, layout = 'h', weights, width, height, 
   // universal spatial transform (any opposite-side comparison), identity when absent.
   const sourceChain = (i, cw, ch) => {
     const t = sources?.[i] ?? {};
-    const parts = [];
+    // How the recording was encoded (recording-colour.mjs encodedAs: its matrix fact) comes before anything reads it, as
+    // for a full-frame clip.
+    const parts = Array.isArray(t.encoded) ? [...t.encoded] : [];
     if (t.crop) {
       const { w, h, x, y } = t.crop;
       parts.push(`crop=${w}:${h}:${x}:${y}`);
@@ -3160,8 +3167,13 @@ export function buildSplitLayout({ count, layout = 'h', weights, width, height, 
     // `frames`: the cell's exact length; its last frame is held past its end and the compositor stops the output there.
     if (Number.isInteger(t.frames)) after.push(`tpad=stop_mode=clone:stop=${t.frames}`);
     if (t.label && t.label.textfile) after.push(drawtextFilter(t.label, ch));
-    if (!t.fit) return `[${i}:v]${[...parts, `scale=${cw}:${ch}`, ...after].join(',')}[${scaleLabel(i)}]`;
+    // `grade`: the cell's own grade (an ffmpeg filter chain, per pixel: match-shots' LUTs), as a full-frame clip's grade
+    // seam takes it. It is laid on at the cell's size, before the picture is normalized and before its label, so the label
+    // is never graded; a cell fitted over a blurred fill is graded before its fill is made, so fill and picture match.
+    const grade = typeof t.grade === 'string' && t.grade.trim() ? t.grade.trim() : null;
+    if (!t.fit) return `[${i}:v]${[...parts, `scale=${cw}:${ch}`, ...(grade ? [grade] : []), ...after].join(',')}[${scaleLabel(i)}]`;
     const { inner, sigma, dim } = fitOf(t.fit, cw, ch);
+    if (grade) parts.push(grade);
     return [`[${i}:v]${parts.join(',')},split[f${i}a][f${i}b]`,
       `[f${i}a]scale=${cw}:${ch}:force_original_aspect_ratio=increase,crop=${cw}:${ch},gblur=sigma=${sigma},colorchannelmixer=rr=${dim}:gg=${dim}:bb=${dim}[f${i}fill]`,
       `[f${i}b]scale=${inner.w}:${inner.h}[f${i}whole]`,

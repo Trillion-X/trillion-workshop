@@ -2,12 +2,14 @@
   "formats": [
     {
       "id": "9x16",
+      "colour_format": "short-form",
       "width": 1080,
       "height": 1920,
       "layout": "v"
     },
     {
       "id": "16x9",
+      "colour_format": "long-form",
       "width": 1920,
       "height": 1080,
       "layout": "h"

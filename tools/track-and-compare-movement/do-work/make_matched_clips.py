@@ -65,6 +65,7 @@ import threading
 import time
 
 import files_stream
+import grade_cells
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PERCEPTION = os.path.join(HERE, "process-scripts", "perception")
@@ -1094,7 +1095,7 @@ def render(job):
     for pair in pairs:
         base = os.path.join(folder, clip_name(job, pair)[:-4])
         formats = [f["id"] for f in variants["formats"]]
-        if all(os.path.exists(f"{base}.{fid}.mp4") for fid in formats):
+        if all(os.path.exists(f"{base}.{fid}.mp4") and made_as_graded(job, base, fid) for fid in formats):
             made += [already_made(pair, base, fmt) for fmt in variants["formats"]]
             continue
         steps = {}
@@ -1119,7 +1120,15 @@ def render(job):
             format_started = time.monotonic()
             edit, out = f"{base}.edit.{fid}.json", f"{base}.{fid}.mp4"   # author_comparison_edl --variants names OUT.FORMAT.json
             framing, why = frame_edit(job, edit, f"{base}.{fid}.edit.json", variants.get("when_too_wide", "fit-blurred"))
-            why = why or render_edit(media, runtime_sources(job, read(f"{base}.{fid}.edit.json")), out)
+            graded = None
+            if not why:
+                edit_now = runtime_sources(job, read(f"{base}.{fid}.edit.json"))
+                try:
+                    edit_now, graded = grade_cells.grade(job, edit_now, cell_identities(job, read(f"{base}.{fid}.edit.json"), edit_now),
+                                                         grade_folder(base, fid), fmt.get("colour_format"))
+                except grade_cells.NotGraded as refused:
+                    why = f"grade: {refused}"
+            why = why or render_edit(media, edit_now, out)
             why = clean_sources(job, why)
             try:
                 check_stream(job, by_key(job, "targets")[pair["target"]], by_key(job, "references")[pair["reference"]])
@@ -1131,7 +1140,7 @@ def render(job):
                 failed.append({"pair": pair, "format": fid, "why": why, "framing": framing, "steps": steps})
                 continue
             entry = {"pair": pair, "file": out, "edit": f"{base}.{fid}.edit.json", "format": fid,
-                     "size": [fmt["width"], fmt["height"]], "layout": fmt["layout"], "steps": {**steps, "framing": framing},
+                     "size": [fmt["width"], fmt["height"]], "layout": fmt["layout"], "steps": {**steps, "framing": framing, "grade": graded},
                      "render_s": round(planned_s + time.monotonic() - format_started, 1),
                      "rendered_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
             with open(f"{base}.{fid}.made.json", "w") as f:   # a rerun reads this back instead of making the clip again
@@ -1140,6 +1149,32 @@ def render(job):
     with open(os.path.join(job["work"], "rendered.json"), "w") as f:
         json.dump({"made": made, "failed": failed}, f, indent=1)
     return {"made": len(made), "failed": len(failed), "first_failure": failed[0]["why"] if failed else None}
+
+
+def grade_folder(base, fid):
+    folder = f"{base}.{fid}.grade"
+    os.makedirs(folder, exist_ok=True)
+    return folder
+
+
+def cell_identities(job, framed, runtime):
+    """{cell source as the render reads it: Files identity} for every split cell, from the job's clips by their paths: the
+    framed edit names each clip by its path, the runtime edit (runtime_sources) by its stream address, cell for cell"""
+    by_path = {c["path"]: c["identity"] for side in ("targets", "references") for c in job.get(side) or [] if c.get("identity")}
+    found = {}
+    for (_, _, named), (_, _, read_as) in zip(grade_cells.cells_of(framed), grade_cells.cells_of(runtime)):
+        if named["source"] in by_path:
+            found[read_as["source"]] = by_path[named["source"]]
+    return found
+
+
+def made_as_graded(job, base, fid):
+    """a clip made before is reused only when it was made as this job grades: with the grade stage when the job names an
+    owner to grade from (its made record carries steps.grade), else either way. A clip from before the stage is made again."""
+    if not job.get("thing_owner") or job.get("grade") is False:
+        return True
+    kept = f"{base}.{fid}.made.json"
+    return os.path.exists(kept) and bool(((read(kept).get("steps") or {}).get("grade") or {}).get("graded"))
 
 
 def already_made(pair, base, fmt):
@@ -1776,7 +1811,7 @@ JOB_KEYS = JOB_REQUIRED | {
     "contact_audio_lag_s", "contact_tolerance_s", "contact_parallel", "measure_parallel", "match_parallel", "contact_only_allowed", "text_in_picture", "ties", "code_commit", "run", "stream_media",
     "partner_choices", "partner_pool", "perceive_parallel", "perceive_bytes_in_flight_gb", "place_in", "progression",
     "reference_max_seconds", "landmark_sheet", "thing_owner", "files_direct", "stream_runner", "stream_caller", "stream_read_cap_bytes",
-    "read_cap_gb", "picture_index", "stream_retry_s", "fetch_parallel", "backend", "target_names"}
+    "read_cap_gb", "picture_index", "stream_retry_s", "fetch_parallel", "backend", "target_names", "grade"}
 
 
 def job_spec(spec):

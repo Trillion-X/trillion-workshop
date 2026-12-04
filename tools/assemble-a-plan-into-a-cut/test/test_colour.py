@@ -60,6 +60,51 @@ class OfCut(unittest.TestCase):
         self.assertIn('could not be read', why['colour'])
 
 
+def rule(rule_id, look, codec_path, bits):
+    return {'id': rule_id, 'look': look, 'fires_when': {'condition': {
+        'tree': {'kind': 'group', 'combinator': 'and', 'negate': False, 'rules': [
+            {'kind': 'rule', 'field': 'codec', 'operator': 'equals', 'params': {'value': 'h264'}},
+            {'kind': 'rule', 'field': 'bits', 'operator': 'equals', 'params': {'value': bits}}]},
+        'fields': [{'id': 'codec', 'kind': 'fact', 'path': codec_path}, {'id': 'bits', 'kind': 'fact', 'path': ['colour', 'bits']}]}}}
+
+
+def rule_rows(rules, facts, chains):
+    def run_sql(ask, sql, params):
+        if "kind = 'grade_rule'" in sql:
+            return rules
+        if "kind = \n'colour_look'" in sql or "'colour_look'" in sql:
+            return [{'id': i, 'c': c} for i, c in chains.items()]
+        return [{'identity': i, 'facts': f} for i, f in facts.items()]
+    return run_sql
+
+
+LOG = {'colour': {'bits': 10, 'transfer': 's-log3', 'raw': {'stream': {'codec': 'h264'}}}}
+DISPLAY = {'colour': {'bits': 8, 'transfer': 'display', 'raw': {'stream': {'codec': 'h264'}}}}
+
+
+class LooksOf(unittest.TestCase):
+    def test_the_first_rule_that_holds_for_a_recordings_facts_gives_its_look_and_a_recording_none_holds_for_keeps_none(self):
+        rules = [rule('a-ten-bit', 'colour_look:ten', ['colour', 'raw', 'stream', 'codec'], 10),
+                 rule('b-also-ten-bit', 'colour_look:other', ['colour', 'raw', 'stream', 'codec'], 10)]
+        found, why = colour.looks_of(REQ, {'log': IDS['C2979'], 'display': IDS['kept-look']},
+                                     rule_rows(rules, {IDS['C2979']: LOG, IDS['kept-look']: DISPLAY},
+                                               {'colour_look:ten': 'eq=contrast=1.2', 'colour_look:other': 'eq=gamma=2'}))
+        self.assertEqual(found, {'log': {'look': 'colour_look:ten', 'rule': 'a-ten-bit', 'grade': 'eq=contrast=1.2'}})
+        self.assertIn('1 of 2', why)
+
+    def test_a_rule_whose_fields_no_recording_carries_fires_for_none_and_says_which_are_missing(self):
+        found, why = colour.looks_of(REQ, {'log': IDS['C2979']},
+                                     rule_rows([rule('a', 'colour_look:ten', ['codec'], 10)], {IDS['C2979']: LOG}, {'colour_look:ten': 'eq'}))
+        self.assertEqual(found, {})
+        self.assertIn("['codec']", why)
+
+    def test_a_request_with_its_own_looks_or_no_owner_reads_nothing(self):
+        def never(*_):
+            raise AssertionError('nothing is read')
+        self.assertEqual(colour.looks_of({**REQ, 'looks': {'default': 'x'}}, {'log': IDS['C2979']}, never)[0], {})
+        self.assertEqual(colour.looks_of({'files_stream': {'shell': 'x'}}, {'log': IDS['C2979']}, never)[0], {})
+
+
 if __name__ == '__main__':
     unittest.main()
 

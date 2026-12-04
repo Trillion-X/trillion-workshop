@@ -111,3 +111,54 @@ def encodings_of(req, identities, run_sql=None):
             by_identity[r['identity']] = {k: c[k] for k in ENCODING if c.get(k)}
     found = {clip: by_identity[i] for clip, i in identities.items() if i in by_identity}
     return found, f'{len(found)} of {len(identities)} recordings carry a colour fact'
+
+
+LOOKS_THAT_FIRE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'looks-that-fire.mjs')
+
+
+def looks_of(req, identities, run_sql=None):
+    """({clip: {look, rule, grade}} for each clip whose recording one of the owner's grade rules fires for, why). The owner's
+    things rows of kind grade_rule ({look, fires_when: {condition}}, in id order) are asked of each recording's own facts by
+    the formula engine (looks-that-fire.mjs); the first rule that holds names a colour_look row, whose ffmpeg_chain is the
+    clip's grade: the look the shot match fits before (a log recording is decoded before it) and moves after. A request's
+    own `looks` is the cut's (Plan.look_fields) and nothing is read here; a clip no rule fires for keeps no look."""
+    run_sql = run_sql or measured_facts.run_sql
+    if req.get('looks'):
+        return {}, 'the request names its own looks'
+    ask = _ask(req, owner_of(req))
+    if not ask or not identities:
+        return {}, 'no owner or command to read the grade rules with: no look'
+    try:
+        rules = run_sql(ask, "select id, facts->>'look' as look, facts->'fires_when' as fires_when from public.things "
+                             "where kind = 'grade_rule' and facts ? 'look' order by id", [])
+        records = run_sql(ask, "select identity, facts from public.things where identity in "
+                               "(select jsonb_array_elements_text($1::jsonb))", [json.dumps(sorted(set(identities.values())))])
+    except RuntimeError as e:
+        return {}, f'the grade rules could not be read ({str(e)[:200]}): no look'
+    if not rules:
+        return {}, 'the owner keeps no grade rule: no look'
+    load = lambda v: json.loads(v) if isinstance(v, str) else v  # noqa: E731
+    facts = {r['identity']: load(r.get('facts')) or {} for r in records}
+    asked = {'rules': [{'id': r['id'], 'look': r['look'], 'fires_when': load(r.get('fires_when'))} for r in rules],
+             'records': [{'key': clip, 'facts': facts[i]} for clip, i in identities.items() if i in facts]}
+    import subprocess
+    got = subprocess.run(['node', LOOKS_THAT_FIRE], input=json.dumps(asked), capture_output=True, text=True)
+    if got.returncode:
+        return {}, f'the grade rules could not be asked ({got.stderr.strip()[-300:]}): no look'
+    answer = json.loads(got.stdout)
+    fires = answer.get('fires') or {}
+    if not fires:
+        unread = answer.get('unread') or []
+        return {}, 'no grade rule fires for these recordings' + (
+            f" (missing on the recordings: {sorted({m for u in unread for m in u['missing']})})" if unread else '')
+    try:
+        chains = {r['id']: r['c'] for r in run_sql(ask, "select id, facts->>'ffmpeg_chain' as c from public.things where kind = "
+                                                         "'colour_look' and id in (select jsonb_array_elements_text($1::jsonb))",
+                                                    [json.dumps(sorted({f['look'] for f in fires.values()}))])}
+    except RuntimeError as e:
+        return {}, f'the looks could not be read ({str(e)[:200]}): no look'
+    found = {clip: {'look': f['look'], 'rule': f['rule'], 'grade': chains[f['look']]}
+             for clip, f in fires.items() if chains.get(f['look'])}
+    lost = sorted({f['look'] for f in fires.values() if not chains.get(f['look'])})
+    return found, f'{len(found)} of {len(identities)} recordings take a look from a grade rule' + (
+        f'; looks with no ffmpeg_chain row: {lost}' if lost else '')
