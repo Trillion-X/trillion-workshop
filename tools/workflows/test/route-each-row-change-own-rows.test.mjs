@@ -31,11 +31,13 @@ async function store(rows) {
 }
 
 // A door that answers tool:run-sql-in-my-database from the store named by credential_name (a store not in `stores`
-// fails as a call that ran), the chooser itself, and wake:arrive by keeping what was told.
-function door(stores, { wrappedChoice = false } = {}) {
-  const calls = [], told = [], chose = [];
+// fails as a call that ran), the chooser itself, tools:list for one tool as this computer has it (`here`: a tool named
+// false does not run here, one named 'unknown' is not listed here at all, every other runs here), and wake:arrive by
+// keeping what was told.
+function door(stores, { wrappedChoice = false, here = {} } = {}) {
+  const calls = [], told = [], chose = [], listed = [];
   return {
-    calls, told, chose,
+    calls, told, chose, listed,
     async run(name, input) {
       calls.push({ name, input });
       if (name === 'tool:choose-the-workflows-that-fire') { const answer = await chooseTheWorkflowsThatFire(input); chose.push(answer); return wrappedChoice ? { result: answer } : answer; }
@@ -47,7 +49,15 @@ function door(stores, { wrappedChoice = false } = {}) {
       const answer = await db.query(input.sql, params).catch(error => { throw Object.assign(new Error(error.message), { outcome: 'committed' }); });
       return { columns: answer.fields.map(field => field.name), rows: answer.rows, row_count: answer.rows.length };
     },
-    async operation(name, input) { told.push(input); return { result: { admitted: true } }; },
+    async operation(name, input) {
+      if (name === 'tools:list') {
+        listed.push(input.tool);
+        if (here[input.tool] === 'unknown') throw Object.assign(new Error(`tools_tool_unknown: no tool ${input.tool} here`), { outcome: 'committed' });
+        return { id: input.tool, runs_here: here[input.tool] !== false };
+      }
+      told.push(input);
+      return { result: { admitted: true } };
+    },
   };
 }
 
@@ -158,7 +168,7 @@ test('the read hands back every condition once per run, without its reasons, so 
   assert.equal(run.status, 'completed', run.error_message);
   assert.deepEqual(byKind(d, 'workflow-chosen-from-rows'), ['workflow:any-change'], 'a row with no definition of its own starts nothing from its row');
   const answers = d.calls.filter(call => call.name === 'tool:run-sql-in-my-database').length;
-  assert.equal(answers, 1, 'one conditions read: the started run reads its own row');
+  assert.equal(answers, 2, 'one conditions read, and one read of the started row for its first tool step (the run reads its own row again)');
 });
 
 // A pursuit can provide more readers, in priority order. A fact does not choose a reader.
@@ -243,7 +253,8 @@ test('the router selects a neutral reader from its owner setting, even when a fa
   assert.deepEqual(chooseCall.input.parts.map(({ carry: _, ...part }) => part), [{
     where: SHOP, place: 'payment_events', change: 'added', before: {}, after: { id: 'pay_1' }, kinds: ['proof'],
   }]);
-  assert.equal(observed.length, 1, 'the reader is never asked for the row: the started run reads it');
+  assert.equal(observed[1].id, id, 'the reader is asked for the chosen row, for its first tool step only');
+  assert.equal(observed.length, 2);
   assert.deepEqual(toldDatabases(d), [[id, 'catalog']]);
 });
 
@@ -271,4 +282,46 @@ test('the publication row starts once when the chooser answer is wrapped', async
   assert.equal(run.status, 'completed', run.error_message);
   assert.deepEqual(byKind(d, 'workflow-chosen-from-rows'), [publish]);
   assert.ok(!byKind(d, 'workflow-chosen').includes(publish));
+});
+
+// A row is started only by a router on a computer that can run it, and once: each computer's router asks tools:list
+// for the row's first tool step and tells nothing when it does not run there (Dec 3 2026: one landing fired
+// workflow:publish-engine-tools-to-the-workshop on the Mac and on Elestio, and Elestio's failed tools_tool_unknown);
+// where several can, tool:run-a-workflow's claim (recipe|fact id) lets one start.
+const PUBLISH = 'workflow:publish-engine-tools-to-the-workshop';
+const landed = when('main moved', [rule('place', 'is_any_of', ['repository_main_line'])]);
+const toolSteps = (...names) => ({ steps: names.map((name, n) => (name.startsWith('tool:') ? { id: `s${n}`, kind: 'ask', config: { name, input: {} } }
+  : { id: `s${n}`, kind: 'return', config: { value: name } })), edges: [] });
+const routeWhere = async (here, rows) => {
+  const d = door({ [HOME]: await store(rows) }, { here });
+  const run = await route(d, change('main-line', 'repository_main_line'));
+  assert.equal(run.status, 'completed', run.error_message);
+  return d;
+};
+
+test('the publish case: the computer that has the publish tool starts it, the one that does not tells nothing', async () => {
+  const rows = [[PUBLISH, [landed], toolSteps('tool:publish-engine-tools-to-the-workshop', 'tool:run-sql-in-my-database')]];
+  const mac = await routeWhere({}, rows);
+  assert.deepEqual(byKind(mac, 'workflow-chosen-from-rows'), [PUBLISH]);
+  assert.deepEqual(mac.listed, ['tool:publish-engine-tools-to-the-workshop'], 'its first tool step is the one asked');
+  const elestio = await routeWhere({ 'tool:publish-engine-tools-to-the-workshop': 'unknown' }, rows);
+  assert.deepEqual(byKind(elestio, 'workflow-chosen-from-rows'), [], 'unknown here: nothing told, the router run still completes');
+});
+
+test('five more shapes: listed but not runnable, no tool step, a later first tool, two rows of which one runs, and the same change told on two computers', async () => {
+  const one = [[PUBLISH, [landed], toolSteps('tool:publish-engine-tools-to-the-workshop')]];
+  assert.deepEqual(byKind(await routeWhere({ 'tool:publish-engine-tools-to-the-workshop': false }, one), 'workflow-chosen-from-rows'), [], 'listed, runs_here false');
+  const asksOnly = await routeWhere({}, [[PUBLISH, [landed], toolSteps('a person answers')]]);
+  assert.deepEqual(byKind(asksOnly, 'workflow-chosen-from-rows'), [PUBLISH], 'a row with no tool step runs anywhere');
+  assert.deepEqual(asksOnly.listed, [], 'and nothing is asked of tools:list');
+  const later = await routeWhere({ 'tool:mac-only': 'unknown' }, [[PUBLISH, [landed], toolSteps('first a value', 'tool:mac-only')]]);
+  assert.deepEqual(later.listed, ['tool:mac-only'], 'the first tool step, not the first step');
+  assert.deepEqual(byKind(later, 'workflow-chosen-from-rows'), []);
+  const OTHER = 'workflow:note-the-landing';
+  const both = await routeWhere({ 'tool:mac-only': 'unknown' }, [[PUBLISH, [landed], toolSteps('tool:mac-only')], [OTHER, [landed], toolSteps('tool:run-sql-in-my-database')]]);
+  assert.deepEqual(byKind(both, 'workflow-chosen-from-rows'), [OTHER], 'only the row that runs here is started here');
+  // Two computers that can both run it tell the same fact id: tool:run-a-workflow's claim (one-claim-per-due-occurrence) starts one.
+  const [a, b] = [await routeWhere({}, one), await routeWhere({}, one)];
+  const ids = d => d.told.filter(fact => fact.kind === 'workflow-chosen-from-rows').map(fact => fact.event_id);
+  assert.deepEqual(ids(a), ids(b), 'one change and one row make one fact id on every computer, the key its claim is held under');
 });
