@@ -75,7 +75,8 @@ export function compileVerdictRules(doc) {
 
 // A document row uses the same facts as a generic row. JSON views retain their existing part-row selection;
 // positive and negative applicability on text read its caller-verified facts through the one shared predicate.
-const isFor = (row, unit) => ruleApplies(row, { kind: unit.kind, text: unit.text,
+const isFor = (row, unit) => ruleApplies(row, { kind: unit.kind,
+  text: unit.view !== undefined && row.ask ? JSON.stringify(unit.view) : unit.text,
   value: unit.view !== undefined ? unit.view : factsOf(unit) });
 
 /** The rows of the person's document that are for a unit ({ text, kind, view? }) and state a test or read a part. */
@@ -262,7 +263,8 @@ export function check(units, rules, { answers = {}, stands = [], verdictRules = 
     breaks.push(...titled.filter(entry => entry.outcome === 'fail').map(entry => entry.finding));
     const exempt = verdict.decided === 'pass' ? verdictRules.doc.agree_clears.rules : [];
     if (exempt.length) breaks.splice(0, breaks.length, ...breaks.filter(finding => !exempt.includes(finding.rule)));
-    const verdictRows = unit.view !== undefined && verdictRules ? rulesFor(verdictRules, unit).map(row => row.id) : [];
+    const verdictRows = unit.view !== undefined && verdictRules
+      ? [...new Set([...rulesFor(verdictRules, unit), ...verdict.reading].map(row => row.id))] : [];
     // Findings the caller already has for this unit (a check that reads units in order, such as what the reader knows by now).
     const also = (unit.also_found ?? []).map(({ outcome, ...finding }) => ({ outcome, finding }));
     breaks.push(...also.filter(entry => entry.outcome === 'fail').map(entry => entry.finding));

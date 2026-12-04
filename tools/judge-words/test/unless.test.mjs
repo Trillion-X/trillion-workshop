@@ -117,3 +117,31 @@ test('verdict reading rows skip only proven excluded facts and remain unsettled 
     assert.equal(result.questions.length, 1);
   }
 });
+
+test('a JSON artifact keeps its explicit document reading rows, without passing uncalibrated or unanswered questions', () => {
+  const generic = { id: 'fixture-words', words: ['zorblax'], says: 'An ordinary word rule.' };
+  const row = { id: 'fixture-edit-reading', kinds: ['fixture-edit'],
+    when: { path: 'format.option', where: 'fixture-format' },
+    unless: { path: 'status', where: 'not-selected' },
+    says: 'Read the selected edit.',
+    ask: { question: 'Does the edit contradict its stated source?', options: ['yes', 'no'], fail: 'yes', per: 'unit',
+      calibration: { status: 'usable', t_pass: 0.2, t_fail: 0.8 } } };
+  const unit = { kind: 'fixture-edit', view: { format: { option: 'fixture-format' }, status: 'selected' } };
+  const verdictRules = document([row]);
+  const missing = check([unit], [generic], { verdictRules, stage: 'review' });
+  assert.equal(missing.questions.length, 1);
+  assert.equal(missing.questions[0].text, JSON.stringify(unit.view));
+  assert.equal(missing.results[0].verdict, 'uncertain');
+  assert.deepEqual(missing.results[0].applicable_rule_ids, [row.id]);
+  assert.ok(!missing.results[0].uncertain.some(f => f.rule === 'fixture-novel' || f.rule === 'no-applicable-rule'));
+  const id = missing.questions[0].id;
+  assert.equal(check([unit], [generic], { verdictRules, answers: { [id]: { yes: 0.1, no: 0.9 } } }).results[0].verdict, 'pass');
+  assert.equal(check([unit], [generic], { verdictRules, answers: { [id]: { yes: 0.9, no: 0.1 } } }).results[0].verdict, 'fail');
+  const unqualified = document([{ ...row, ask: { ...row.ask, calibration: { status: 'unseparable' } } }]);
+  assert.equal(check([unit], [generic], { verdictRules: unqualified, answers: { [id]: { yes: 0, no: 1 } } }).results[0].verdict, 'uncertain');
+  for (const view of [{ ...unit.view, status: 'not-selected' }, { format: { option: 'other-format' } }]) {
+    const excluded = check([{ ...unit, view }], [generic], { verdictRules, stage: 'review' });
+    assert.equal(excluded.questions.length, 0);
+    assert.equal(excluded.results[0].qualification, 'unqualified');
+  }
+});
