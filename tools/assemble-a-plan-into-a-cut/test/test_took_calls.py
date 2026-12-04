@@ -42,6 +42,36 @@ class TookCalls(unittest.TestCase):
             self.assertEqual(len(lines), 4)
             self.assertTrue(all(x['end'] >= x['start'] >= 0 for x in lines))
 
+    def test_each_stage_says_the_files_bytes_it_read_and_was_served(self):
+        # a stand-in for the streams' own counters: what the stream had read from Files and handed its readers so far
+        counters = iter([{'read': 100, 'served': 400}, {'read': 100, 'served': 400}, {'read': 350, 'served': 1400}])
+        saved_open, saved_read = cut.streams._open, cut.streams.read_so_far
+        cut.streams._open, cut.streams.read_so_far = {('1f:aa',): (None, 'http://127.0.0.1:1/')}, lambda: next(counters)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                took = cut.Took()
+                took.file = Path(tmp) / 'took.json'
+                took('lay_out')
+                took('people')
+                took('match_shots')
+                said = json.loads(took.file.read_text())
+        finally:
+            cut.streams._open, cut.streams.read_so_far = saved_open, saved_read
+        self.assertEqual(said['files_bytes_by_stage'], {'lay_out': {'read': 100, 'served': 400}, 'match_shots': {'read': 250, 'served': 1000}},
+                         'each stage its own bytes; a stage that read nothing is left out')
+
+    def test_without_a_stream_no_bytes_are_asked(self):
+        saved = cut.streams._open
+        cut.streams._open = {}
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                took = cut.Took()
+                took.file = Path(tmp) / 'took.json'
+                took('lay_out')
+                self.assertNotIn('files_bytes_by_stage', json.loads(took.file.read_text()))
+        finally:
+            cut.streams._open = saved
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1867,6 +1867,7 @@ class Took:
         self.seconds, self.t, self.file, self.more = {}, time.monotonic(), None, {}
         self.wall, self.calls = time.time(), {}
         self.started_wall = self.wall
+        self.bytes_at = None
         _measuring[0] = 1
         self.first = len(_calls)
 
@@ -1874,6 +1875,15 @@ class Took:
         now, wall = time.monotonic(), time.time()
         self.seconds[stage] = round(now - self.t, 2)
         self.calls[stage] = calls_of(_calls[self.first:], self.wall, wall)
+        # the Files bytes this stage read and the stream served its readers (the streams' own counters, read at each stage's end):
+        # which stage pulls the originals over the stream, measured, not guessed
+        so_far = streams.read_so_far() if streams._open else None
+        if so_far:
+            last = self.bytes_at or {'read': 0, 'served': 0}
+            step = {k: so_far[k] - last[k] for k in ('read', 'served')}
+            if step['read'] or step['served']:
+                self.more.setdefault('files_bytes_by_stage', {})[stage] = step
+            self.bytes_at = so_far
         self.t, self.wall = now, wall
         self.write()
 
