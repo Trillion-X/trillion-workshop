@@ -9,7 +9,7 @@
     "tool:ask-a-small-model-for-a-verdict"
   ],
   "instructions": [
-    "1. Keep each design rule you want judged as a grade_rule row: reads (which part of the page to measure: boxes, link-colours, accent-words, nav-links, controls, focus-ring or hover-card), state (the reading in words), says (what to change), its known cases, and either fails_when (a comparison of the measured numbers) or a question for a small model when the rule is about taste.",
+    "1. Keep each design rule you want judged as a grade_rule row: reads (which part of the page to measure: boxes, link-colours, accent-words, nav-links, controls, focus-ring, hover-card, text-lines, card-pictures, price-rows or elements), state (the reading in words), says (what to change), its known cases, and either fails_when (a comparison of the measured numbers) or a question for a small model when the rule is about taste.",
     "2. Your AI reads those rows and runs tool:ask-the-design-judges-about-a-page on your computer with url, rubrics, widths and, for model rules, providers (where your small model answers).",
     "3. Each rule first answers its own known cases; one that gets any wrong is listed under refused and judges nothing. Then the page is read at each width and every reading is judged.",
     "4. Read findings: each says what to change and where. A rule under refused, or a reading under not_read, is unknown, never a pass."

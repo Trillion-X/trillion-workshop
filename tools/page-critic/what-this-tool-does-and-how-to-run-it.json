@@ -609,7 +609,7 @@
     "label": "Ask the design judges about a page",
     "status": "active",
     "job": "Judge one rendered public page against a person's design rules: measured rules decide by numbers, and a small calibrated model judges only what cannot be measured",
-    "description": "Opens the page (url) in a headless browser at each width given and applies each of the person's grade rules (their grade_rule rows: reads, state, says, and either fails_when or a question). A measured rule reads the rendered page (boxes, link colours against the page's own brand tokens, accent words in a title, navigation links and where they sit, control sizes, focus rings, a hover card followed by a pointer, every shown line of words with whether it is a label beside a heading, cut off or a whole sentence, lists of cards and whether each shows a picture its item has, and rows of priced cards) and decides by its comparison, which can also match the words against a person's voice-law patterns. A model rule writes the reading as one short state and asks a small model one question through tool:ask-a-small-model-for-a-verdict. Every rule must get all of its known cases right before it may judge; one that does not is refused, and a reading that cannot be made is listed, never a pass. The page is only read.",
+    "description": "Opens the page (url) in a headless browser at each width given and applies each of the person's grade rules (their grade_rule rows: reads, state, says, and either fails_when or a question). A measured rule reads the rendered page (boxes, link colours against the page's own brand tokens, accent words in a title, navigation links and where they sit, control sizes, focus rings, a hover card followed by a pointer, every shown element's drawn geometry beside the nav's column, its heading, the words under it and the controls on its row (elements), every shown line of words with whether it is a label beside a heading, cut off or a whole sentence, lists of cards and whether each shows a picture its item has, and rows of priced cards) and decides by its comparison, which can also match the words against a person's voice-law patterns. A model rule writes the reading as one short state and asks a small model one question through tool:ask-a-small-model-for-a-verdict. Every rule must get all of its known cases right before it may judge; one that does not is refused, and a reading that cannot be made is listed, never a pass. The page is only read.",
     "input_schema": {
      "type": "object",
      "additionalProperties": false,
@@ -656,6 +656,10 @@
       "remember_file": {
        "type": "string",
        "description": "Where a model rule's calibration is kept between runs, so it is measured once per model build"
+      },
+      "given": {
+       "type": "object",
+       "description": "Values a rule names under its given rather than reads off the page, by name, like { \"buyer_words\": a buyer-words reader's whole { complete, slots } answer, \"internal_words\": [words] }; a rule's given may derive them (content-words-and-pairs, lower-case-words). A rule whose given value is not handed in is refused, never a pass"
       }
      }
     },

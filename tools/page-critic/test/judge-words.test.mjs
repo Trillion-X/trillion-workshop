@@ -3,7 +3,7 @@
 // passed; a rule that misses a known case is refused.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { judgeWords, lineValues } from '../do-work/judge-words.mjs';
+import { judgeWords, lineValues, measuredFails, contentWordsAndPairs } from '../do-work/judge-words.mjs';
 
 const LINES = { kind: 'text-lines', scopes: ['main'], most_words: 400, joining_words: ['or', 'and', 'but'] };
 const COLON = { id: 'colon', reads: LINES, state: 'The words "{text}".', says: '"{text}" has a colon reveal',
@@ -50,4 +50,31 @@ test('lineValues reads only the words', () => {
   assert.deepEqual(lineValues('  THE   CATALOG ', ['and']), { text: 'THE CATALOG', words: 2, sentence: false, capitals: true, ends_with_ellipsis: false, opens_with_joining_word: false });
   assert.equal(lineValues('and 425 more workflows', ['and']).opens_with_joining_word, true);
   assert.equal(lineValues('along with…', []).ends_with_ellipsis, true);
+});
+
+test('a size comparison holds only between numbers, so a value the page did not give never fails a rule', () => {
+  const gap = { fails_when: [{ value: 'gap_below', op: 'lt', than: 28 }] };
+  assert.equal(measuredFails(gap, { gap_below: 16 }), true);
+  assert.equal(measuredFails(gap, { gap_below: null }), false);
+  assert.equal(measuredFails({ fails_when: [{ value: 'size', op: 'ge', than_value: 'h1' }] }, { size: 64, h1: 64 }), true);
+  assert.equal(measuredFails({ fails_when: [{ value: 'tag', op: 'in', than: ['p', 'li'] }] }, { tag: 'li' }), true);
+});
+
+test('a claim with none of the buyer words fails, and the buyer words are made from the phrases the caller hands in', () => {
+  const slots = { desire: { phrases: [{ words: 'How to get more power from my forehand?' }] }, pain: { phrases: [{ words: 'My arm feels tight when I swing' }] } };
+  const common = { common_words: ['how', 'get', 'more', 'from', 'when', 'feels'] };
+  const words = contentWordsAndPairs(slots, common);
+  assert.ok(words.includes('power') && words.includes('forehand') && words.includes('power forehand'), words.join(','));
+  assert.ok(!words.includes('how') && !words.includes('my'));
+  assert.deepEqual(contentWordsAndPairs({ complete: true, audience: 'players', slots }, common), words, 'the reader\'s whole answer gives the same words');
+  assert.deepEqual(contentWordsAndPairs({ output: { complete: false, slots } }, common), [], 'an answer that is not complete gives no words');
+  const claim = { id: 'claim', reads: { ...LINES, include_headings: true, headings: 'h1' }, state: '{text}', says: '"{text}" uses none of the buyer words',
+    given: { buyer_words: { derive: 'content-words-and-pairs', common_words: ['how', 'get', 'more', 'from', 'when', 'feels'] } },
+    fails_when: [{ value: 'text', op: 'contains_none_of', than_value: 'buyer_words' }],
+    calibration: [{ values: { text: 'Unlock elastic recoil', buyer_words: ['power', 'forehand'] }, expect: true }, { values: { text: 'More power in your forehand', buyer_words: ['power', 'forehand'] }, expect: false }] };
+  const report = judgeWords({ lines: ['Unlock elastic recoil.', 'Get more power from your forehand.'], rubrics: [claim], given: { buyer_words: slots } });
+  assert.deepEqual(report.findings.map(finding => finding.line), [0]);
+  const missing = judgeWords({ lines: ['Unlock elastic recoil.'], rubrics: [claim] });
+  assert.deepEqual(missing.findings, []);
+  assert.match(missing.refused[0].why, /did not hand in buyer_words/);
 });

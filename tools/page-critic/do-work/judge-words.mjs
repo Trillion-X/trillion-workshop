@@ -8,7 +8,7 @@
 //   and fail on the page for the same words.
 //
 //   import { judgeWords } from '.../tools/page-critic/do-work/judge-words.mjs';
-//   judgeWords({ lines: ['The result: a serve that lands.', { text, before, tag?, inside? }], rubrics: [grade_rule facts with id] })
+//   judgeWords({ lines: ['The result: a serve that lands.', { text, before, tag?, inside? }], rubrics: [grade_rule facts with id], given?: { name: value } })
 //   -> { said, findings: [{ rubric, line, state, says }], verdicts, calibration, refused, needs_the_page, needs_a_model, elapsed_ms }
 //
 // Non-negotiable invariants
@@ -30,12 +30,65 @@
 // A measured rule is decided by numbers, never a model: fails_when is a list of comparisons that must all hold, each
 // { value, op, than } (a literal) or { value, op, than_value } (another reading value), or a list of such lists of
 // which any one holding fails. matches tests a reading's text against a regular expression (than, with flags,
-// default case-insensitive).
+// default case-insensitive). A size comparison (lt, gt, le, ge) holds only between two numbers, so a value the page
+// did not give (null: no line under a button) never fails a rule by JavaScript's null-as-zero. contains_any_of and
+// contains_none_of test whether an item of the list b is in the text a as whole words, case-insensitive.
+const numbers = (a, b) => typeof a === 'number' && typeof b === 'number' && Number.isFinite(a) && Number.isFinite(b);
+const escaped = word => String(word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const containsWord = (text, word) => new RegExp(`(^|[^\\p{L}\\p{N}])${escaped(word)}($|[^\\p{L}\\p{N}])`, 'iu').test(text);
 export const OPS = {
-  lt: (a, b) => a < b, gt: (a, b) => a > b, eq: (a, b) => a === b, ne: (a, b) => a !== b,
+  lt: (a, b) => numbers(a, b) && a < b, gt: (a, b) => numbers(a, b) && a > b,
+  le: (a, b) => numbers(a, b) && a <= b, ge: (a, b) => numbers(a, b) && a >= b,
+  eq: (a, b) => a === b, ne: (a, b) => a !== b,
+  in: (a, b) => Array.isArray(b) && b.includes(a),
   not_in: (a, b) => Array.isArray(b) && !b.includes(a),
   matches: (a, b, flags) => typeof a === 'string' && new RegExp(b, flags ?? 'iu').test(a),
+  contains_any_of: (a, b) => typeof a === 'string' && Array.isArray(b) && b.some(word => containsWord(a, word)),
+  contains_none_of: (a, b) => typeof a === 'string' && Array.isArray(b) && !b.some(word => containsWord(a, word)),
 };
+
+// Values a rule is given by its caller rather than read off the page (rule.given names each, like the buyer's words a
+// workflow reads from the pursuit's store). A given value with derive 'content-words-and-pairs' is a set of phrases
+// (strings, { words } objects, lists of them, or an object whose values hold them under phrases) turned into every
+// content word (min_letters or more, lower case, the rule's common_words out) and every two-word run of those words.
+// Answers { values } or { missing: [names the caller did not hand in] }.
+const phraseWords = phrases => {
+  if (typeof phrases === 'string') return [phrases];
+  if (Array.isArray(phrases)) return phrases.flatMap(phraseWords);
+  if (phrases && typeof phrases === 'object') {
+    if (typeof phrases.words === 'string') return [phrases.words];
+    return Object.values(phrases).flatMap(one => phraseWords(one?.phrases ?? one));
+  }
+  return [];
+};
+// A reader's whole answer may be handed in ({ complete, slots }, as a reader of the buyer's words by slot answers, or that
+// answer under output or value): an answer that says it is not complete gives no words, so every claim fails and the page
+// goes back to research.
+const answerOf = given => {
+  for (let at = given, depth = 0; at && typeof at === 'object' && !Array.isArray(at) && depth < 3; at = at.output ?? at.value, depth += 1) {
+    if (Object.hasOwn(at, 'slots')) return at.complete === false ? [] : at.slots;
+  }
+  return given;
+};
+export function contentWordsAndPairs(phrases, { common_words: common = [], min_letters: least = 3 } = {}) {
+  const skip = new Set(common.map(word => String(word).toLowerCase()));
+  const found = new Set();
+  for (const phrase of phraseWords(answerOf(phrases))) {
+    const words = phrase.toLowerCase().split(/[^\p{L}\p{N}']+/u).map(word => word.replace(/^'+|'+$/g, '')).filter(word => word.length >= least && !skip.has(word));
+    for (const [index, word] of words.entries()) { found.add(word); if (index) found.add(`${words[index - 1]} ${word}`); }
+  }
+  return [...found];
+}
+export function givenValues(rule, given = {}) {
+  const values = {}, missing = [];
+  for (const [name, spec] of Object.entries(rule.given ?? {})) {
+    if (given[name] === undefined || given[name] === null) { missing.push(name); continue; }
+    values[name] = spec?.derive === 'content-words-and-pairs' ? contentWordsAndPairs(given[name], spec)
+      : spec?.derive === 'lower-case-words' ? phraseWords(given[name]).map(word => word.toLowerCase())
+      : given[name];
+  }
+  return missing.length ? { missing } : { values };
+}
 const groupsOf = rule => (Array.isArray(rule.fails_when[0]) ? rule.fails_when : [rule.fails_when]);
 
 export function measuredFails(rule, values) {
@@ -75,6 +128,8 @@ export function lineValues(text, joiningWords) {
 export const WORD_VALUES = new Set(['text', 'words', 'sentence', 'capitals', 'ends_with_ellipsis', 'opens_with_joining_word', 'before']);
 
 const namedIn = group => group.flatMap(({ value, than_value: thanValue }) => (thanValue === undefined ? [value] : [value, thanValue]));
+// A value the caller hands in (rule.given) is known at write time as much as on the page.
+const knownWithoutThePage = (rubric, value) => WORD_VALUES.has(value) || Object.hasOwn(rubric.given ?? {}, value);
 // A value the words alone cannot give is said as not read, so a refusal never shows a bare {placeholder}.
 const fill = (template, values) => String(template).replace(/\{(\w+)\}/g, (whole, name) => (values[name] === undefined ? 'not read from the words alone' : String(values[name])));
 const headingTags = reads => String(reads.headings ?? '').split(',').map(tag => tag.trim().toLowerCase()).filter(Boolean);
@@ -84,17 +139,20 @@ const shownTo = (reads, line) => !(
   || (line.tag && (reads.skip_tags ?? []).includes(line.tag))
   || (line.inside ?? []).some(place => (reads.skip_inside ?? []).includes(place)));
 
-export function judgeWords({ lines, rubrics }) {
+export function judgeWords({ lines, rubrics, given }) {
   const started = performance.now();
   if (!Array.isArray(lines)) throw new Error('lines is required: the words to judge, each a string or { text, before }');
   if (!Array.isArray(rubrics)) throw new Error('rubrics is required: the grade_rule rows (their facts, with id)');
   const report = { findings: [], verdicts: [], calibration: [], refused: [], needs_the_page: [], needs_a_model: [] };
   for (const rubric of rubrics) {
+    // A rule given values by its caller (rule.given) that the caller did not hand in decides nothing: it is refused, never a pass.
+    const handed = givenValues(rubric, given);
+    if (handed.missing) { report.refused.push({ rubric: rubric.id, why: `the caller did not hand in ${handed.missing.join(', ')} (rule.given)` }); continue; }
     if (rubric.reads?.kind !== 'text-lines') { report.needs_the_page.push({ rubric: rubric.id, why: `reads.kind ${rubric.reads?.kind} is read off a rendered page` }); continue; }
     if (!Array.isArray(rubric.fails_when)) { report.needs_a_model.push({ rubric: rubric.id, why: 'the rule asks a model' }); continue; }
     const groups = groupsOf(rubric);
-    const wordGroups = groups.filter(group => namedIn(group).every(value => WORD_VALUES.has(value)));
-    const layout = [...new Set(groups.flatMap(namedIn).filter(value => !WORD_VALUES.has(value)))];
+    const wordGroups = groups.filter(group => namedIn(group).every(value => knownWithoutThePage(rubric, value)));
+    const layout = [...new Set(groups.flatMap(namedIn).filter(value => !knownWithoutThePage(rubric, value)))];
     if (layout.length) report.needs_the_page.push({ rubric: rubric.id, why: `the comparison names ${layout.join(', ')}, which only the rendered page gives${wordGroups.length ? '; its groups of word values alone are decided here' : ''}` });
     if (!wordGroups.length) continue;
     const score = measuredCalibration(rubric);
@@ -102,9 +160,9 @@ export function judgeWords({ lines, rubrics }) {
     if (!score.passed) { report.refused.push({ rubric: rubric.id, why: score.why }); continue; }
     const decided = { ...rubric, fails_when: wordGroups };
     for (const [index, line] of lines.entries()) {
-      const given = typeof line === 'string' ? { text: line } : line;
-      if (!shownTo(rubric.reads, given)) continue;
-      const values = { ...lineValues(given.text ?? '', rubric.reads.joining_words ?? []), before: given.before ?? '' };
+      const shown = typeof line === 'string' ? { text: line } : line;
+      if (!shownTo(rubric.reads, shown)) continue;
+      const values = { ...handed.values, ...lineValues(shown.text ?? '', rubric.reads.joining_words ?? []), before: shown.before ?? '' };
       if (!values.words || values.words > (rubric.reads.most_words ?? Infinity)) continue;
       const accepted = !measuredFails(decided, values);
       const row = { rubric: rubric.id, line: index, state: fill(rubric.state, values), decided_by: 'measured', accepted };

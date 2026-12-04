@@ -9,7 +9,7 @@
 //   tools/ask-a-small-model-for-a-verdict's judgeContent, which first scores the model on the rubric's own cases and
 //   refuses a model that misses one. It is the Workshop tool tool:ask-the-design-judges-about-a-page.
 //
-//   echo '{"url": "...", "rubrics": [...], "providers": [...], "remember_file": "...", "open_by"?: {"text", "within", "by"?: "press" or "hover"}}' | node on-this-computer/ask-the-design-judges.mjs
+//   echo '{"url": "...", "rubrics": [...], "providers": [...], "remember_file": "...", "open_by"?: {"text", "within", "by"?: "press" or "hover"}, "given"?: {name: value}}' | node on-this-computer/ask-the-design-judges.mjs
 //   signed in: <vault reader> read proof-sessions | node on-this-computer/ask-the-design-judges.mjs REQUEST.json
 //   with "sign_in": {"kind": "held-session", "descriptor": 0} in the request (the engine's signed-in row mounts it on 4 instead)
 //   prints one JSON line: { said, url, findings: [{ rubric, width, says, state, decided_by, answer?, confidence? }],
@@ -33,6 +33,9 @@
 //      the one navigation control open_by names, to reach a screen that has no address of its own; open_by with by "hover"
 //      rests the pointer on the named link instead, so the copy rules read a card that opens under it (a link preview).
 //   5. However the run ends, the browser ends with it (tools/headless-browser/devtools.mjs).
+//   5a. A value a rule names in its given (rule.given, like the buyer's words a workflow reads from the pursuit's store) comes
+//      from the request's given, shaped by do-work/judge-words.mjs givenValues; a rule whose given value was not handed in is
+//      refused with the names, never a pass.
 //   6. A signed-in page (sign_in: { kind: 'held-session' }) gets only its own origin's cookies from the proof session mounted on
 //      its descriptor (4, or 0 when a vault pipe feeds it); a cookie is never in the input, the answer or a log.
 //
@@ -43,7 +46,7 @@ import { acquireBrowserAdmission } from '../../headless-browser/admission.mjs';
 import { judgeContent } from '../../ask-a-small-model-for-a-verdict/do-work/judge-content.mjs';
 import { rememberedIn } from '../../ask-a-small-model-for-a-verdict/do-work/ask-for-a-verdict.mjs';
 import { readHeldSessions, sessionFor } from '../../check-every-screen-at-every-width/held-session.mjs';
-import { measuredFails, measuredCalibration, lineValues } from '../do-work/judge-words.mjs';
+import { measuredFails, measuredCalibration, lineValues, givenValues } from '../do-work/judge-words.mjs';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const fill = (template, values) => String(template).replace(/\{(\w+)\}/g, (whole, name) => (values[name] === undefined ? whole : String(values[name])));
@@ -351,7 +354,7 @@ const READERS = {
     return { readings };
   },
 
-  // Every shown piece of words inside the scopes: its text, how many words, whether it is a whole sentence, whether it
+  // Every shown piece of words inside the scopes: its text, its tag and the heading or button it is drawn in (in_tag), how many words, whether it is a whole sentence, whether it
   // sits right above or below a heading (a label line), whether its own box cuts it off, and whether it ends in an
   // ellipsis or opens with a joining word. reads: { scopes: [selectors], skip_inside: [selectors], headings: selector,
   // heading_scale, include_headings, skip_tags: [tag names never read as a line], most_words, joining_words: [words], most }
@@ -373,6 +376,7 @@ const READERS = {
       };
       // The words shown before each line, in page order, so a judge can tell whether a thing the line names was introduced.
       const trail = [];
+      const spoken = new Set();
       const lineValues = ${lineValues.toString()};
       for (const scope of inScopes(args.scopes)) for (const element of [scope, ...scope.querySelectorAll('*')]) {
         if (seen.has(element) || !shown(element)) continue;
@@ -382,11 +386,18 @@ const READERS = {
         const before = trail.slice(-args.before_words).join(' ');
         trail.push(...[...element.childNodes].filter(node => node.nodeType === 3).map(node => node.textContent).join(' ').trim().split(/\\s+/).filter(Boolean));
         if ((!args.include_headings && element.closest(args.headings)) || (skip && element.closest(skip)) || (args.skip_tags ?? []).includes(element.tagName.toLowerCase())) continue;
-        const text = words(element); if (!text) continue;
+        // A heading or a button is read as one line, its whole words, however many inner blocks draw them (a headline with one
+        // highlighted word is one claim, not two); in_tag names the heading or button, else the element's own tag.
+        const whole = element.closest('h1, h2, h3, h4, h5, h6, button');
+        if (whole && spoken.has(whole)) continue;
+        if (whole) spoken.add(whole);
+        const unit = whole ?? element;
+        const text = words(unit); if (!text) continue;
         const style = getComputedStyle(element);
         const values = lineValues(text, args.joining_words);
-        const cut = (style.overflow !== 'visible' || style.textOverflow === 'ellipsis' || style.webkitLineClamp !== 'none') && (element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1);
-        out.push({ ...values, tag: element.tagName.toLowerCase(), before, next_to_heading: near(element),
+        const clippedBox = box => { const look = getComputedStyle(box); return (look.overflow !== 'visible' || look.textOverflow === 'ellipsis' || look.webkitLineClamp !== 'none') && (box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1); };
+        const cut = clippedBox(element) || (unit !== element && clippedBox(unit));
+        out.push({ ...values, tag: element.tagName.toLowerCase(), in_tag: unit.tagName.toLowerCase(), before, next_to_heading: near(unit),
           capitals: values.capitals || /^upper/.test(style.textTransform), clipped: cut });
         if (out.length >= args.most) break;
       }
@@ -459,7 +470,117 @@ const READERS = {
     if (!read.length) return { readings: [], why: 'no group of two or more priced blocks' };
     return { readings: read.map(group => ({ values: group, where: group.first })) };
   },
+
+  // Every shown element the selectors name, measured as drawn, with how it sits beside the rest of the page. One reading
+  // per element; a rule compares the values it needs (see ELEMENT_VALUES below for each value's meaning).
+  // reads: { selectors: [selectors], skip_inside?: [selectors], column?: { within: [selectors], parts: selector },
+  //          inside?: selector, controls?: [selectors], reach?: px, most? }
+  async elements(page, reads) {
+    const read = await evaluate(page, inPage(String.raw`
+      const skip = (args.skip_inside ?? []).join(', ');
+      // The part of a box an ancestor that clips (overflow other than visible) lets be seen; null when none of it is.
+      const seenBox = element => {
+        const b = element.getBoundingClientRect();
+        let at = { left: b.left, right: b.right, top: b.top, bottom: b.bottom };
+        for (let up = element.parentElement; up && up !== document.documentElement; up = up.parentElement) {
+          const style = getComputedStyle(up); if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+          const c = up.getBoundingClientRect();
+          if (style.overflowX !== 'visible') at = { ...at, left: Math.max(at.left, c.left), right: Math.min(at.right, c.right) };
+          if (style.overflowY !== 'visible') at = { ...at, top: Math.max(at.top, c.top), bottom: Math.min(at.bottom, c.bottom) };
+        }
+        return at.right - at.left > 0.5 && at.bottom - at.top > 0.5 ? at : null;
+      };
+      const textNodes = element => { const out = []; const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT); for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node.textContent.trim() && shown(node.parentElement)) out.push(node); return out; };
+      const rectsOf = node => { const range = document.createRange(); range.selectNodeContents(node); return [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0); };
+      // Lines drawn: the text's line boxes, a new line wherever a box starts below the middle of the line before it.
+      const linesOf = element => { const tops = textNodes(element).flatMap(node => rectsOf(node).map(rect => ({ top: rect.top, height: rect.height }))).sort((a, b) => a.top - b.top); let lines = 0, last = -Infinity; for (const one of tops) if (one.top >= last) { lines += 1; last = one.top + one.height / 2; } return lines; };
+      // The size the words are drawn at: the largest font size of the element's own words (a heading may draw them in an inner block).
+      const drawnSize = element => Math.max(0, ...textNodes(element).map(node => parseFloat(getComputedStyle(node.parentElement).fontSize)));
+      // Colours compared as the browser paints them, whatever their CSS form.
+      const paint = (() => { const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1; const context = canvas.getContext('2d', { willReadFrequently: true }); return colour => { context.clearRect(0, 0, 1, 1); context.fillStyle = '#000'; context.fillStyle = colour; context.fillRect(0, 0, 1, 1); const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data; return { r, g, b, a: a / 255 }; }; })();
+      const luminance = ({ r, g, b }) => { const l = value => { const v = value / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * l(r) + 0.7152 * l(g) + 0.0722 * l(b); };
+      const contrast = (one, two) => { const a = luminance(one), b = luminance(two); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+      const backdrop = element => { for (let up = element.parentElement; up; up = up.parentElement) { const colour = paint(getComputedStyle(up).backgroundColor); if (colour.a > 0.5) return colour; } return { r: 255, g: 255, b: 255, a: 1 }; };
+      // How far a control's own fill stands out from what is behind it (1 when it has no fill of its own).
+      const fillContrast = element => { const fill = paint(getComputedStyle(element).backgroundColor); const behind = backdrop(element); if (fill.a <= 0.05) return 1; const over = { r: fill.r * fill.a + behind.r * (1 - fill.a), g: fill.g * fill.a + behind.g * (1 - fill.a), b: fill.b * fill.a + behind.b * (1 - fill.a) }; return Math.round(contrast(over, behind) * 100) / 100; };
+      const round = value => Math.round(value);
+      const all = [...new Set(args.selectors.flatMap(selector => [...document.querySelectorAll(selector)]))]
+        .filter(element => shown(element) && !(skip && element.closest(skip)));
+      // The column: from the left edge of the leftmost shown part of the first shown container named to the right edge of its rightmost.
+      let column = null;
+      if (args.column) { const within = firstShown(args.column.within); if (within) { const parts = [...within.querySelectorAll(args.column.parts)].filter(shown).map(part => part.getBoundingClientRect()); if (parts.length) column = { left: Math.min(...parts.map(part => part.left)), right: Math.max(...parts.map(part => part.right)) }; } }
+      const headings = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter(shown);
+      const h1 = headings.find(heading => heading.tagName === 'H1');
+      const h1Size = h1 ? drawnSize(h1) : null;
+      // In page order, the shown blocks of words after the page's h1 (outside it), so the line right under the headline is known.
+      const afterH1 = new Map();
+      if (h1) { let order = 0; const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT); for (let node = walker.nextNode(); node && order < 12; node = walker.nextNode()) { if (!(h1.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) || h1.contains(node) || !shown(node)) continue; if ([...node.childNodes].some(child => child.nodeType === 3 && child.textContent.trim())) { order += 1; const block = node.closest('p, div, li, h2, h3, h4, span') ?? node; if (!afterH1.has(block)) afterH1.set(block, order); if (!afterH1.has(node)) afterH1.set(node, order); } } }
+      const sizesByTag = new Map();
+      for (const element of all) { const size = drawnSize(element); if (!size) continue; const tag = element.tagName; sizesByTag.set(tag, [...(sizesByTag.get(tag) ?? []), size]); }
+      const controls = args.controls ? allShown(args.controls) : all;
+      const control = 'a[href], button, [role=button], input, select, textarea';
+      // What is drawn under a box: the nearest words or picture (never another control) that starts at or below its bottom, across it, within reach.
+      // Read only for a rule that names reach (the page's drawn words and pictures are measured once, then searched per element).
+      const drawn = args.reach === undefined ? [] : [
+        ...textNodes(document.body).filter(node => !node.parentElement.closest(control)).flatMap(node => rectsOf(node).map(rect => ({ owner: node.parentElement, top: rect.top, left: rect.left, right: rect.right, text: node.textContent.trim().slice(0, 60) }))),
+        ...[...document.querySelectorAll('img, svg, video, picture')].filter(picture => shown(picture) && !picture.closest(control)).map(picture => { const rect = picture.getBoundingClientRect(); return { owner: picture, top: rect.top, left: rect.left, right: rect.right, text: 'a picture' }; }),
+      ];
+      const drawnBelow = (element, at) => {
+        let best = null;
+        for (const one of drawn) {
+          if (one.top < at.bottom - 1 || one.top - at.bottom > args.reach || one.left >= at.right || one.right <= at.left || (best && one.top >= best.top)) continue;
+          if (element.contains(one.owner) || one.owner.contains(element)) continue;
+          best = one;
+        }
+        return best;
+      };
+      const out = [];
+      for (const element of all.slice(0, args.most ?? 400)) {
+        const at = seenBox(element); if (!at) continue;
+        const text = (words(element) || element.getAttribute('aria-label') || '').slice(0, 120);
+        const tag = element.tagName.toLowerCase();
+        const size = drawnSize(element);
+        const sizes = sizesByTag.get(element.tagName) ?? [];
+        const heading = headings.filter(one => one !== element && !one.contains(element) && (one.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING)).pop();
+        const below = drawnBelow(element, at);
+        const row = controls.filter(other => { const b = other.getBoundingClientRect(); return b.top < at.bottom && b.bottom > at.top; }).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+        const next = row.find(other => other !== element && !element.contains(other) && other.getBoundingClientRect().left >= at.right - 1);
+        const summary = tag === 'details' ? element.querySelector(':scope > summary') : element.matches('summary') ? element : null;
+        out.push({
+          text, tag, words: text ? text.split(' ').length : 0,
+          lines: linesOf(element), font_size: Math.round(size * 10) / 10,
+          left: round(at.left), right: round(at.right), width: round(at.right - at.left),
+          column_left: column ? round(column.left) : null, column_right: column ? round(column.right) : null,
+          out_left: column ? round(column.left - at.left) : null, out_right: column ? round(at.right - column.right) : null,
+          heading_width: heading ? round(heading.getBoundingClientRect().width) : null,
+          wider_than_heading: heading ? round((at.right - at.left) - heading.getBoundingClientRect().width) : null,
+          has_below: Boolean(below), gap_below: below ? round(below.top - at.bottom) : null, below_text: below?.text ?? '',
+          fill_contrast: fillContrast(element),
+          next_text: next ? (words(next) || next.getAttribute('aria-label') || '').slice(0, 60) : '', next_fill_contrast: next ? fillContrast(next) : 0,
+          row_texts: row.map(other => (words(other) || other.getAttribute('aria-label') || '').slice(0, 40)).join(' | '),
+          h1_size: h1Size === null ? null : Math.round(h1Size * 10) / 10,
+          level_spread: sizes.length ? Math.round((Math.max(...sizes) - Math.min(...sizes)) * 10) / 10 : 0,
+          after_h1: afterH1.get(element) ?? 0,
+          inside: args.inside ? Boolean(element.closest(args.inside)) : null,
+          default_marker: summary ? getComputedStyle(summary).display === 'list-item' : false,
+        });
+      }
+      return out;`, reads));
+    if (!read.length) return { readings: [], why: 'no shown element the selectors name' };
+    return { readings: read.map(values => ({ values, where: values.text.slice(0, 60) || values.tag })) };
+  },
 };
+
+// The values the elements reader gives each element, so a rule row can be written without reading the reader:
+//   text, tag, words; lines (lines of words drawn); font_size (px the words are drawn at); left, right, width (px, the part
+//   not clipped away); column_left, column_right (the column's edges) and out_left, out_right (px the element sticks out of
+//   it on each side, negative when inside); heading_width (the nearest heading before it) and wider_than_heading (px wider
+//   than that heading); has_below, gap_below (px to the nearest words or picture under it that are not a control),
+//   below_text; fill_contrast (how far its own fill stands out from what is behind it, 1 when none); next_text and
+//   next_fill_contrast (the next control to its right on its row, 0 when none); row_texts (every control on its row, joined
+//   by " | "); h1_size (px of the page's h1 words); level_spread (px between the largest and smallest drawn size of the
+//   elements of its tag); after_h1 (1 for the first block of words after the h1, 2 the next, 0 otherwise); inside (whether
+//   it sits inside reads.inside); default_marker (a details or summary drawn with the browser's own disclosure triangle).
 
 // The page is opened once per width and read only after the browser says it has loaded, then left to settle. A width
 // with color_scheme is read with the browser saying that scheme is preferred (prefers-color-scheme), so a page is judged
@@ -483,7 +604,7 @@ async function openAt(page, url, width, settleMs, cookies) {
 // How a measured rule decides (fails_when and its known cases) has one home: ../do-work/judge-words.mjs, which the
 // writers of page words also call before they accept words.
 
-export async function askTheDesignJudges({ url, rubrics, providers, widths, remember_file: rememberFile, settle_ms: settleMs = 1500, browser, sign_in: signIn, open_by: openBy }) {
+export async function askTheDesignJudges({ url, rubrics, providers, widths, remember_file: rememberFile, settle_ms: settleMs = 1500, browser, sign_in: signIn, open_by: openBy, given }) {
   if (typeof url !== 'string' || !/^https?:\/\//.test(url)) throw new Error('url is required: the page to judge, like https://example.com/');
   if (!Array.isArray(rubrics) || !rubrics.length) throw new Error('rubrics is required: the grade_rule rows (their facts) to ask');
   if (!Array.isArray(widths) || !widths.length) throw new Error('widths is required: [{ id, width, height, color_scheme? }], the window sizes to read the page at');
@@ -548,6 +669,9 @@ export async function askTheDesignJudges({ url, rubrics, providers, widths, reme
         const reader = READERS[rubric.reads?.kind];
         if (!reader) { report.refused.push({ rubric: rubric.id, why: `reads.kind must be one of ${Object.keys(READERS).join(', ')}` }); refused.add(rubric.id); continue; }
         const measured = Array.isArray(rubric.fails_when);
+        // A rule given values by its caller (rule.given, like the buyer's words) that the caller did not hand in is refused, never a pass.
+        const handed = givenValues(rubric, given);
+        if (handed.missing) { report.refused.push({ rubric: rubric.id, why: `the caller did not hand in ${handed.missing.join(', ')} (rule.given)` }); refused.add(rubric.id); continue; }
         if (measured && !calibrated.has(rubric.id)) {
           const score = measuredCalibration(rubric);
           report.calibration.push({ rubric: rubric.id, decided_by: 'measured', ...score });
@@ -575,7 +699,8 @@ export async function askTheDesignJudges({ url, rubrics, providers, widths, reme
         // A judge answers one short concept; a reading the rubric does not ask about (reads.ask_only_when names
         // the values it must have, like { count: 1 }) is never sent to it.
         const asked = read.readings.filter(reading => Object.entries(rubric.reads.ask_only_when ?? {}).every(([name, value]) => reading.values[name] === value));
-        for (const reading of asked) {
+        for (const asRead of asked) {
+          const reading = { ...asRead, values: { ...handed.values, ...asRead.values } };
           const state = fill(rubric.state, reading.values);
           let row;
           if (measured) {

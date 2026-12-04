@@ -251,3 +251,105 @@ test('open_by hover rests the pointer on a link so the copy rules read the card 
   assert.deepEqual(missing.not_read.map(entry => entry.rubric), ['price-words']);
   await assert.rejects(judgedPreview({ text: 'serve lesson', within: ['main'], by: 'drag' }), /open_by is/);
 });
+
+// The elements reader, against two planted pages at 1440: one with each layout defect a site owner named on a live home page
+// (Log in with only a secondary pill beside it, a 3-line headline, a section heading as large as the headline and running the
+// page's full width, a button 16 px above its price line, a raw details question), one that keeps every rule.
+const LAYOUT_STYLE = `body { margin: 0; font: 18px/1.5 system-ui; background: #f6f6f5; } header .bar { max-width: 1152px; margin: 0 auto; display: flex; gap: 24px; align-items: center; padding: 18px 0; }
+  header a { color: #0f172a; text-decoration: none; } .pill { padding: 10px 18px; border-radius: 99px; background: #fff; } .primary { padding: 10px 18px; border-radius: 99px; background: #191919; color: #fff !important; }
+  .col { max-width: 1152px; margin: 0 auto; } h1 { font-size: 64px; line-height: 1.05; margin: 0; } .cta { display: inline-block; padding: 16px 24px; background: #191919; color: #fff; text-decoration: none; }`;
+const LAYOUT_BROKEN = `<!doctype html><html><head><title>Planted layout faults</title><style>${LAYOUT_STYLE} .narrow { max-width: 620px; margin: 0 auto; } .wide { font-size: 64px; margin: 40px 0; text-align: center; } .price { margin-top: 16px; }</style></head><body>
+  <header><div class="bar"><a href="/">Brand</a><a href="/c">Courses</a><span style="flex:1"></span><a class="pill" href="/in">Log in</a></div></header>
+  <main><div class="col"><h1 class="narrow">Get more power and pace from your forehand today</h1><p class="narrow">Stop tweaking your wrist.</p>
+  <a class="cta" href="/buy">Fix my swing today</a><p class="price">$29 a month, cancel any time.</p></div>
+  <h2 class="wide">Train with us.</h2>
+  <div class="col"><details><summary>Can I cancel?</summary><p>Yes, any time.</p></details></div></main></body></html>`;
+const LAYOUT_KEPT = `<!doctype html><html><head><title>Planted kept layout</title><style>${LAYOUT_STYLE} h2 { font-size: 40px; } .price { margin-top: 32px; }</style></head><body>
+  <header><div class="bar"><a href="/">Brand</a><a href="/c">Courses</a><span style="flex:1"></span><a class="pill" href="/in">Log in</a><a class="primary" href="/buy">Fix my swing today</a></div></header>
+  <main><div class="col"><h1>Get more power and pace from your forehand.</h1><p>Stop tweaking your wrist.</p>
+  <a class="cta" href="/buy">Fix my swing today</a><p class="price">$29 a month, cancel any time.</p>
+  <h2>Train with us.</h2>
+  <div data-slot="accordion"><div data-slot="accordion-item"><h3><button data-slot="accordion-trigger">Can I cancel?</button></h3></div></div></div></main></body></html>`;
+const ELEMENT_RULES = [
+  { id: 'nav-action', reads: { kind: 'elements', selectors: ['header a'] }, state: '{text} then {next_text}', says: 'x',
+    fails_when: [[{ value: 'text', op: 'matches', than: '^log ?in$' }, { value: 'next_fill_contrast', op: 'lt', than: 3 }], [{ value: 'text', op: 'matches', than: '^go to app$' }, { value: 'row_texts', op: 'matches', than: '(^| \\| )log ?in( \\| |$)' }]],
+    calibration: [{ values: { text: 'Log in', next_fill_contrast: 1 }, expect: true }, { values: { text: 'Log in', next_fill_contrast: 16 }, expect: false }] },
+  { id: 'gap', reads: { kind: 'elements', selectors: ['main a'], reach: 120 }, state: '{text} {gap_below}', says: 'x',
+    fails_when: [{ value: 'fill_contrast', op: 'ge', than: 3 }, { value: 'has_below', op: 'eq', than: true }, { value: 'gap_below', op: 'lt', than: 28 }],
+    calibration: [{ values: { fill_contrast: 16, has_below: true, gap_below: 16 }, expect: true }, { values: { fill_contrast: 16, has_below: true, gap_below: 32 }, expect: false }] },
+  { id: 'column', reads: { kind: 'elements', selectors: ['main h1', 'main h2', 'main p'], column: { within: ['header'], parts: 'a' } }, state: '{tag} {out_left} {out_right} {wider_than_heading}', says: 'x',
+    fails_when: [[{ value: 'out_left', op: 'gt', than: 2 }], [{ value: 'out_right', op: 'gt', than: 2 }], [{ value: 'tag', op: 'in', than: ['p'] }, { value: 'wider_than_heading', op: 'gt', than: 2 }]],
+    calibration: [{ values: { out_left: 144, out_right: 144 }, expect: true }, { values: { out_left: 0, out_right: 0, tag: 'p', wider_than_heading: 0 }, expect: false }] },
+  { id: 'sizes', reads: { kind: 'elements', selectors: ['main h1', 'main h2'] }, state: '{tag} {font_size} {h1_size}', says: 'x',
+    fails_when: [[{ value: 'tag', op: 'eq', than: 'h2' }, { value: 'font_size', op: 'ge', than_value: 'h1_size' }], [{ value: 'level_spread', op: 'gt', than: 1 }]],
+    calibration: [{ values: { tag: 'h2', font_size: 64, h1_size: 64, level_spread: 0 }, expect: true }, { values: { tag: 'h2', font_size: 40, h1_size: 64, level_spread: 0 }, expect: false }] },
+  { id: 'accordion', reads: { kind: 'elements', selectors: ['main details', 'main [data-slot=accordion-item]'], inside: '[data-slot=accordion]', none_means_not_applicable: true }, state: '{text} {inside} {default_marker}', says: 'x',
+    fails_when: [{ value: 'inside', op: 'eq', than: false }], calibration: [{ values: { inside: false }, expect: true }, { values: { inside: true }, expect: false }] },
+  { id: 'lines', reads: { kind: 'elements', selectors: ['main h1', 'main p'] }, state: '{tag} {lines} {after_h1}', says: 'x',
+    fails_when: [[{ value: 'tag', op: 'eq', than: 'h1' }, { value: 'lines', op: 'gt', than: 2 }], [{ value: 'after_h1', op: 'eq', than: 1 }, { value: 'lines', op: 'gt', than: 2 }]],
+    calibration: [{ values: { tag: 'h1', lines: 3, after_h1: 0 }, expect: true }, { values: { tag: 'h1', lines: 2, after_h1: 0 }, expect: false }] },
+];
+
+async function judgedLayout(path, rubrics) {
+  const server = createServer((request, response) => { response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); response.end(request.url === '/kept' ? LAYOUT_KEPT : LAYOUT_BROKEN); });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  try {
+    return await askTheDesignJudges({ url: `http://127.0.0.1:${server.address().port}${path}`, rubrics, widths: [{ id: 'desktop', width: 1440, height: 900 }], settle_ms: 200, browser: chromium.executablePath() });
+  } finally {
+    server.close();
+  }
+}
+
+test('the elements reader finds each planted layout fault, and the kept page has none', { timeout: 600000 }, async () => {
+  const broken = await judgedLayout('/broken', ELEMENT_RULES);
+  const said = rule => broken.findings.filter(finding => finding.rubric === rule).map(finding => finding.state);
+  assert.deepEqual(said('nav-action'), ['Log in then '], 'Log in with nothing filled beside it');
+  assert.deepEqual(said('gap'), ['Fix my swing today 19'], 'a 16 px margin; the words are drawn 19 px under the button');
+  assert.deepEqual(said('column').sort(), ['h2 144 144 820', 'p 0 0 532'], 'the full-width heading, and the price line 532 px wider than the 620 px headline above it');
+  assert.deepEqual(said('sizes'), ['h2 64 64']);
+  assert.equal(said('accordion').length, 1);
+  assert.match(said('accordion')[0], /^Can I cancel\? false true$/);
+  assert.deepEqual(said('lines'), ['h1 3 0']);
+  assert.deepEqual(broken.refused, []);
+  const kept = await judgedLayout('/kept', ELEMENT_RULES);
+  assert.deepEqual(kept.findings, []);
+  assert.deepEqual(kept.refused, []);
+  assert.deepEqual(kept.not_read, []);
+});
+
+test('a rule given values by its caller is refused when they are not handed in, and reads them when they are', { timeout: 600000 }, async () => {
+  const claim = { id: 'claim', reads: { kind: 'elements', selectors: ['main h1'] }, state: '{text}', says: 'x', given: { buyer_words: { derive: 'content-words-and-pairs', common_words: [] } },
+    fails_when: [{ value: 'text', op: 'contains_none_of', than_value: 'buyer_words' }],
+    calibration: [{ values: { text: 'Unlock recoil', buyer_words: ['power'] }, expect: true }, { values: { text: 'More power', buyer_words: ['power'] }, expect: false }] };
+  const without = await judgedLayout('/kept', [claim]);
+  assert.deepEqual(without.findings, []);
+  assert.match(without.refused[0].why, /did not hand in buyer_words/);
+  const server = createServer((request, response) => { response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); response.end(LAYOUT_KEPT); });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  try {
+    const url = `http://127.0.0.1:${server.address().port}/kept`;
+    const widths = [{ id: 'desktop', width: 1440, height: 900 }];
+    const fits = await askTheDesignJudges({ url, rubrics: [claim], widths, settle_ms: 200, browser: chromium.executablePath(), given: { buyer_words: ['I want more power and pace'] } });
+    assert.deepEqual(fits.findings, []);
+    const misses = await askTheDesignJudges({ url, rubrics: [claim], widths, settle_ms: 200, browser: chromium.executablePath(), given: { buyer_words: ['my backhand breaks down'] } });
+    assert.equal(misses.findings.length, 1);
+  } finally {
+    server.close();
+  }
+});
+
+test('a heading whose words sit in several inner blocks is read as one whole line, never as its pieces', { timeout: 600000 }, async () => {
+  const page = `<!doctype html><html><head><title>Split headline</title></head><body><main><h1><div>Get more power from your forehand, <span style="color:#008652">effortlessly.</span></div></h1>
+    <p>Stop tweaking your wrist every time you play.</p><button>Book a call</button></main></body></html>`;
+  const server = createServer((request, response) => { response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); response.end(page); });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  const lines = { id: 'lines', reads: { kind: 'text-lines', scopes: ['main'], skip_inside: [], headings: 'h1, h2', heading_scale: 100, include_headings: true, most_words: 40, joining_words: [], most: 50 },
+    state: '{in_tag}: {text}', says: 'x', fails_when: [{ value: 'in_tag', op: 'eq', than: 'never' }],
+    calibration: [{ values: { in_tag: 'never' }, expect: true }, { values: { in_tag: 'h1' }, expect: false }] };
+  try {
+    const report = await askTheDesignJudges({ url: `http://127.0.0.1:${server.address().port}/`, rubrics: [lines], widths: [{ id: 'desktop', width: 1440, height: 900 }], settle_ms: 200, browser: chromium.executablePath() });
+    assert.deepEqual(report.verdicts.map(verdict => verdict.state), ['h1: Get more power from your forehand, effortlessly.', 'p: Stop tweaking your wrist every time you play.', 'button: Book a call']);
+  } finally {
+    server.close();
+  }
+});
