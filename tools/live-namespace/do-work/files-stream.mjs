@@ -93,6 +93,11 @@ const audioOpenDoublingMs = 100;
 // counts as at most groupMostBytes (a recording with key frames far apart still earns the rest).
 const keyframeLeadBytes = 4 * 1024 * 1024;
 const groupMostBytes = 256 * 1024 * 1024;
+// What a seek to a key frame reads first (or its group, when that is less); after it the request earns more only by taking it: each
+// piece is as long as what the request has taken, then read-ahead follows what it takes. A single-frame decode takes 1 to 4 MiB; a
+// sequential decode ramps to the full window. Why (Dec 3 2026, 11:12 PM CST): every seek asked its whole group (up to 256 MB) as
+// 3 runs of 32 MiB at once, so one frame cost 40 to 100 MB (21 colour frames about 600 MB; four landmark seeks used a 500 MB cap).
+const seekFirstBytes = 1024 * 1024;
 const retrySeconds = 300;
 // One attempt is given up only when no byte has come for this long, not when a slow but moving range passes a fixed total.
 // Dec 1 2026, 9:50 PM CST: a 25 s cap on the whole attempt was met twice in a row, then the third attempt answered: 61 s. A call
@@ -1232,18 +1237,13 @@ export function streamServer({ identities, read, waitSeconds = retrySeconds, cal
           if (held && offset >= held.at && offset < held.at + held.bytes.length) {
             data = held.bytes;
             from = held.at;
-          } else if (group !== null && offset < group && groupBytes <= blockBytes && !cache.has(key) && !inFlight.has(key)) {
-            // A seek to a key frame whose group of pictures is no longer than a block (a smaller copy's: about 50 to 150 KB): the
-            // group's own bytes are read, not the blocks it lies in, which cost two whole blocks when it crossed a block's end
-            // (Dec 3 2026: 20 seeks in a 195 MB copy read 4 MiB each for under 1.3 MB served).
-            ({ at: from, bytes: data } = await exact(record, offset, Math.min(group, end + 1) - offset, who));
-          } else if (cache.has(key) || inFlight.has(key) || useful >= blockEnd - start + 1 || (open && taken >= 2 * blockBytes) ||
-              (group !== null && offset < group)) {
-            // An open range looks ahead half of what it has taken: one that stops at any point has fetched at most half again. In a
-            // seek's group of pictures, the whole group is looked ahead at once.
-            const inGroup = group !== null && offset < group;
-            ahead(record, start, inGroup ? Math.min(end, group - 1) : end, asked,
-              !open || inGroup ? Infinity : Math.floor(Math.max(0, taken - groupBytes) / blockBytes / 2), who);
+          } else if (group !== null && offset < group && taken < seekFirstBytes && !cache.has(key) && !inFlight.has(key)) {
+            // A seek to a key frame: its first bytes only (the group's own bytes when the group is shorter, as a smaller copy's is:
+            // 50 to 150 KB, so a seek costs its group, not two blocks); the rest is earned by what the decoder takes (below).
+            ({ at: from, bytes: data } = await exact(record, offset, Math.min(group - offset, seekFirstBytes, end + 1 - offset), who));
+          } else if (cache.has(key) || inFlight.has(key) || useful >= blockEnd - start + 1 || (open && taken >= 2 * blockBytes)) {
+            // An open range looks ahead half of what it has taken: one that stops at any point has fetched at most half again.
+            ahead(record, start, end, asked, !open ? Infinity : Math.floor(taken / blockBytes / 2), who);
             data = await block(record, start, who);
             from = start;
             if (asked.delete(key)) waiting.delete(key);
