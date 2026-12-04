@@ -1,0 +1,40 @@
+{
+  "start_here": "Say to your AI: \"Read the first byte of my share link https://files.example.com/share/abc123 and tell me its status.\" It answers the status the share host gave, 206 when the link serves its file, and never shows the link's key.",
+  "lists": [],
+  "no_lists_because": "It reads the one share link it is given and answers its status; it reads and writes no list rows.",
+  "workflows": [
+    "workflow:tell-when-a-switched-on-wake-cannot-run-where-it-is"
+  ],
+  "tools": [
+    "tool:read-the-first-byte-of-a-share-link",
+    "tool:tell-when-a-wake-cannot-run-here"
+  ],
+  "instructions": [
+    "1. Make a short share of a small file with your Files (share_file); the link is on your own share host.",
+    "2. Run tool:read-the-first-byte-of-a-share-link with that link as url.",
+    "3. Read the status: 206 means the share route serves the file; another status, or status null with its words, means the route did not serve it, and tool:tell-when-a-wake-cannot-run-here keeps that as a finding."
+  ],
+  "worked_examples": [
+    {
+      "title": "A share route that serves its file",
+      "ask": "Does my share link still serve its file?",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:read-the-first-byte-of-a-share-link",
+            "input": {
+              "url": "https://files.example.com/share/abc123"
+            }
+          }
+        }
+      },
+      "workflow": "workflow:tell-when-a-switched-on-wake-cannot-run-where-it-is",
+      "step": "look",
+      "given": "A 120-second share of a one-kilobyte file, made by share_file on files.example.com.",
+      "hands_back": "{\"status\": 206}"
+    }
+  ]
+}
