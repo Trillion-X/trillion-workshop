@@ -36,6 +36,7 @@ import { appendFileSync, existsSync, linkSync, mkdirSync, readFileSync, realpath
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { askThroughTheEngine, contentKindOf, contentKindStatement } from './content-kind.mjs';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -46,8 +47,14 @@ const IDENT = /^[a-z_][a-z0-9_]*$/;
 const name = (value, what) => { if (!IDENT.test(String(value))) throw new Error(`${what} must be a plain lower-case name, not ${JSON.stringify(value)}.`); return value; };
 
 // The statements that replace one recording's segments in the shape KEEP names (pure, tested).
-export function keepStatements(keep, job, segments, source) {
+// A shape with segment.only_when { fact, in: [...] } keeps its rows only for a recording whose `kind` (the fact's value, read
+// by the content-kind step or found on the recording's row) is in the list; any other recording, or one with no kind, keeps
+// no rows and its earlier rows of this shape are removed.
+export const allowedBy = (seg, kind) => !seg.only_when || (Array.isArray(seg.only_when.in) && seg.only_when.in.includes(kind));
+export function keepStatements(keep, job, segments, source, { kind } = {}) {
   const seg = keep.segment;
+  if (seg.only_when) { name(seg.only_when.fact, 'segment.only_when.fact'); if (!Array.isArray(seg.only_when.in) || !seg.only_when.in.length) throw new Error('segment.only_when needs a non-empty `in` list.'); }
+  const allowed = allowedBy(seg, kind);
   const unit = seg.unit === 'ms' ? 1000 : 1;
   const key = job.identity.slice(3, 19);
   const statements = [];
@@ -55,13 +62,14 @@ export function keepStatements(keep, job, segments, source) {
   if (keep.entry) {
     const e = keep.entry;
     ref = `${e.id_prefix ?? ''}${key}`;
-    statements.push({ sql: `insert into ${name(e.table, 'entry.table')} (${name(e.id, 'entry.id')}, ${name(e.label, 'entry.label')}, ${name(e.media, 'entry.media')}, ${name(e.extra, 'entry.extra')}) values ($1, $2, $3, $4) on conflict (${e.id}) do update set ${e.label} = excluded.${e.label}, ${e.media} = excluded.${e.media}, ${e.extra} = excluded.${e.extra}`,
+    if (allowed) statements.push({ sql: `insert into ${name(e.table, 'entry.table')} (${name(e.id, 'entry.id')}, ${name(e.label, 'entry.label')}, ${name(e.media, 'entry.media')}, ${name(e.extra, 'entry.extra')}) values ($1, $2, $3, $4) on conflict (${e.id}) do update set ${e.label} = excluded.${e.label}, ${e.media} = excluded.${e.media}, ${e.extra} = excluded.${e.extra}`,
       params: [ref, job.name.split('/').at(-1), job.identity, JSON.stringify({ source, timed: true, name: job.name })] });
     statements.push({ sql: `delete from ${name(seg.table, 'segment.table')} where ${name(seg.ref, 'segment.ref')} = $1`, params: [ref] });
   } else {
     const extra = Object.entries(keep.replace_where ?? {}).map(([column], i) => ` and ${name(column, 'replace_where')} = $${i + 2}`).join('');
     statements.push({ sql: `delete from ${name(seg.table, 'segment.table')} where ${name(seg.media, 'segment.media')} = $1${extra}`, params: [job.identity, ...Object.values(keep.replace_where ?? {})] });
   }
+  if (!allowed) return statements.filter(x => /^delete /.test(x.sql));
   const columns = [['id', 'text'], ['text', 'text'], ['start', unit === 1 ? 'float8' : 'text'], ['end', unit === 1 ? 'float8' : 'text'], ['ref', 'text'], ['media', 'text'], ['title', 'text'], ['source', 'text'], ['words', 'text']]
     .filter(([field]) => seg[field] && (field !== 'ref' || ref));
   const valueOf = (field, s, i) => ({ id: `${seg.id_prefix ?? ''}${ref ?? key}~${String(i).padStart(4, '0')}`, text: s.text,
@@ -106,7 +114,8 @@ export const TOOL_PYTHON = join(homedir(), '.local', 'share', 'tool-environments
 
 export async function transcribeRecordings(input, deps = {}) {
   const { jobs, keep, state, computer, cli, videos_at_once: atOnce = 4, read_budget_bytes: budget = Infinity, keep_sound: keepSound,
-    python = TOOL_PYTHON, model = 'auto' } = input;
+    python = TOOL_PYTHON, model = 'auto', content_kind: contentKind } = input;
+  const ask = deps.ask ?? (contentKind ? askThroughTheEngine({ cli, computer: contentKind.ask_computer, run }) : null);
   if (!Array.isArray(jobs) || !keep || !state || !cli) throw new Error('Send cli, state (a folder for done.jsonl), jobs and keep.');
   mkdirSync(state, { recursive: true });
   const doneFile = `${state}/done.jsonl`, failedFile = `${state}/failed.jsonl`;
@@ -254,13 +263,14 @@ export async function transcribeRecordings(input, deps = {}) {
           { sql: "select facts->'damaged' as damaged from things where identity = $1 and facts ? 'damaged' limit 1", params: [job.identity] }], 'rollback')).rows ?? [];
         if (looked[1]?.rows?.[0]?.damaged) { counts.damaged += 1; continue; }
         const kept = looked[0]?.rows?.[0];
-        let readBytes;
+        let readBytes, audioSeconds = null;
         if (kept?.identity) {
           const found = await read.call('find_file', { name_or_identity: kept.identity });
           const parts = [];
           for (let at = 0; at < found.byte_length; at += 32 << 20) parts.push((await read(kept.identity, at, Math.min(32 << 20, found.byte_length - at))).bytes);
           (await import('node:fs')).writeFileSync(wav, Buffer.concat(parts));
           readBytes = found.byte_length;
+          audioSeconds = kept.facts?.seconds ?? null;
           // A sound kept before the compact form (a WAV) is kept again compact, under the same thing; its old name is reported.
           const f = kept.facts ?? {};
           if (keepSound && (f.format ?? 'wav') !== 'flac') {
@@ -274,6 +284,7 @@ export async function transcribeRecordings(input, deps = {}) {
             // A decoder can return a WAV and exit zero after a source connection broke. Never keep a transcript of that prefix.
             if (spent.refusals.has(job.identity)) throw capError();
             readBytes = sound.read_bytes ?? 0;
+            audioSeconds = sound.seconds ?? null;
             if (keepSound) keptSound = keepOnce(wav, job, sound);
           }
           catch (error) {
@@ -289,7 +300,22 @@ export async function transcribeRecordings(input, deps = {}) {
         const segments = heard.segments.map(s => ({ start: s.start, end: s.end, text: String(s.text).trim(),
           words: (s.words ?? []).filter(w => Number.isFinite(w.start) && Number.isFinite(w.end) && String(w.word ?? w.text ?? '').trim())
             .map(w => ({ text: String(w.word ?? w.text).trim(), start: w.start, end: w.end, probability: w.probability ?? null, ...(w.type === 'filler' ? { filler: true } : {}), ...(w.bounded ? { bounded: true } : {}) })) })).filter(s => s.text);
-        await sql(job.owner_db, keepStatements(shape, job, segments, source));
+        // What the recording is (DATA `content_kind`): measured, judged through tool:ask-a-model, written onto its things row in the
+        // same transaction as its keep; a shape with segment.only_when reads it, or the kind its row already has.
+        let kind = null, kindStatement = null;
+        if (contentKind) {
+          const judged = await contentKindOf(contentKind, segments, { ask, seconds: Number(audioSeconds), requestKey: `content-kind-${job.identity.slice(3, 19)}` });
+          kind = judged.content_kind; kindStatement = contentKindStatement(job, judged, contentKind.made_by);
+          counts.content_kinds = counts.content_kinds ?? {}; counts.content_kinds[kind ?? 'none'] = (counts.content_kinds[kind ?? 'none'] ?? 0) + 1;
+        }
+        if (!kind && shape.segment.only_when) {
+          const row = await sql(job.owner_db, [{ sql: 'select facts->>$2 as kind from things where identity = $1 and facts ? $2 limit 1', params: [job.identity, shape.segment.only_when.fact] }], 'rollback').catch(() => null);
+          kind = row?.rows?.[0]?.kind ?? row?.results?.[0]?.rows?.[0]?.kind ?? null;
+        }
+        const statements = keepStatements(shape, job, segments, source, { kind });
+        if (shape.segment.only_when && !allowedBy(shape.segment, kind)) counts.words_not_kept_as_passages = (counts.words_not_kept_as_passages ?? 0) + 1;
+        if (kindStatement) statements.push(kindStatement);
+        await sql(job.owner_db, statements);
         const soundKept = keptSound ? await keptSound : null;   // the WAV stays on disk until its keep has read it
         if (soundKept?.identity) counts.sounds_kept += 1; else if (soundKept?.not_smaller) counts.sounds_not_smaller += 1; else if (keptSound) counts.sounds_not_kept += 1;
         counts.done += 1; counts.read_bytes += readBytes;
