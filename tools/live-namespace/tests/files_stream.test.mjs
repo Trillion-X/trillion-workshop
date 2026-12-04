@@ -4,9 +4,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
+import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boundedSharedReader, roadOf, startDirect, startShared, streamServer, streamVersion } from '../do-work/files-stream.mjs';
@@ -137,16 +137,34 @@ test('an identity of the wrong shape is refused and one not served is not found'
   assert.throws(() => streamServer({ identities: ['/Recordings/a.mp4'], read }), /must match/);
 });
 
-test('the direct road needs FILES_VAULT_READER and the program here; only FILES_ROAD=engine chooses the engine, anything else is refused by name', () => {
+test('the direct road is named by held_value_reader in the run-sql settings of the OS account\'s home; no file is the engine road, a file without one is refused by name', () => {
   const here = process.execPath;
-  assert.equal(roadOf({ FILES_PROGRAM: here, FILES_VAULT_READER: here }).road, 'direct');
-  assert.equal(roadOf({ FILES_PROGRAM: here, FILES_VAULT_READER: here, FILES_ROAD: 'engine' }).road, 'engine');
-  assert.equal(roadOf({ FILES_ROAD: 'engine' }).road, 'engine', 'the engine road needs no reader');
-  assert.throws(() => roadOf({ FILES_PROGRAM: here }), /FILES_VAULT_READER names no vault reader.*FILES_ROAD=engine/, 'no silent engine road when the reader is unset');
-  assert.throws(() => roadOf({ FILES_PROGRAM: here, FILES_VAULT_READER: '/no/such/reader' }), /FILES_VAULT_READER names \/no\/such\/reader, which is not on this computer/);
-  assert.throws(() => roadOf({ FILES_PROGRAM: '/no/such/program', FILES_VAULT_READER: here }), /the Files program \/no\/such\/program is not on this computer/);
-  assert.equal(roadOf({ FILES_PROGRAM: '/no/such/program', FILES_VAULT_READER: here, FILES_ROAD: 'direct' }).road, 'direct', 'FILES_ROAD=direct waits for the build');
-  assert.match(roadOf({ HOME: '/h', XDG_STATE_HOME: '/s', FILES_ROAD: 'engine' }).state, /^\/s\/live-namespace\/reads$/);
+  const homes = mkdtempSync(join(tmpdir(), 'files-road-'));
+  const home = name => { const at = join(homes, name); mkdirSync(join(at, '.config', 'run-sql-in-my-database'), { recursive: true }); return at; };
+  const keep = (at, kept) => writeFileSync(join(at, '.config', 'run-sql-in-my-database', 'settings.json'), JSON.stringify(kept));
+  const withReader = home('with'); keep(withReader, { held_value_reader: ['sh', '/a/reader.sh'], local_reader: ['x'] });
+  const without = home('without'); keep(without, { local_reader: ['x'] });
+  const none = join(homes, 'none');
+  try {
+    const direct = roadOf({ FILES_PROGRAM: here }, withReader);
+    assert.deepEqual([direct.road, direct.reader], ['direct', ['sh', '/a/reader.sh']]);
+    assert.equal(roadOf({ FILES_PROGRAM: here }, none).road, 'engine', 'no settings file: the engine road');
+    assert.throws(() => roadOf({ FILES_PROGRAM: here }, without), /held_value_reader is not set in .*without\/.config\/run-sql-in-my-database\/settings.json/);
+    assert.throws(() => roadOf({ FILES_PROGRAM: '/no/such/program' }, withReader), /the Files program \/no\/such\/program is not on this computer/);
+    // The old environment names choose nothing now, and HOME (a woken run's own folder) is never where the settings are read.
+    assert.equal(roadOf({ FILES_PROGRAM: here, FILES_VAULT_READER: here, FILES_ROAD: 'direct', HOME: withReader }, none).road, 'engine');
+    assert.match(roadOf({ HOME: '/h', XDG_STATE_HOME: '/s' }, none).state, /^\/s\/live-namespace\/reads$/);
+  } finally { rmSync(homes, { recursive: true, force: true }); }
+});
+
+test('the vault reader is looked for in the OS account\'s home even when HOME is a run\'s own folder', () => {
+  const runFolder = mkdtempSync(join(tmpdir(), 'files-run-'));
+  try {
+    const module = 'import { settingsFile } from ' + JSON.stringify(new URL('../do-work/vault-reader.mjs', import.meta.url).href) + '; console.log(settingsFile());';
+    const said = spawnSync(process.execPath, ['--input-type=module', '-e', module], { env: { ...process.env, HOME: runFolder }, encoding: 'utf8' });
+    assert.equal(said.status, 0, said.stderr);
+    assert.equal(said.stdout.trim(), join(userInfo().homedir, '.config', 'run-sql-in-my-database', 'settings.json'));
+  } finally { rmSync(runFolder, { recursive: true, force: true }); }
 });
 
 test('many readers at once read each byte from Files once: read is within 5% of what was served', async () => {
@@ -237,7 +255,7 @@ test('the stream names its version to the program, which refuses an older stream
   // A stand-in program with the real one's rule (src/serve/reads.rs stream_is_current): it starts only for a version it serves.
   const fake = fileURLToPath(new URL('./fixtures/serve-reads-version-check.mjs', import.meta.url));
   const settings = fileURLToPath(new URL('../on-a-computer/send-files-settings.json', import.meta.url));
-  const reader = fileURLToPath(new URL('./fixtures/no-held-value.sh', import.meta.url));
+  const reader = [fileURLToPath(new URL('./fixtures/no-held-value.sh', import.meta.url))];
   const current = await startDirect({ program: fake, reader, state: '/nowhere', settings });
   assert.match(current.base, /^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}\/$/);
   current.run.kill();
@@ -312,7 +330,7 @@ test('every stream on this computer shares one Files program: started once, foun
     renameSync(program + '.new', program);
   };
   build();
-  const road = { program, reader: fileURLToPath(new URL('./fixtures/no-held-value.sh', import.meta.url)), state,
+  const road = { program, reader: [fileURLToPath(new URL('./fixtures/no-held-value.sh', import.meta.url))], state,
     settings: fileURLToPath(new URL('../on-a-computer/send-files-settings.json', import.meta.url)) };
   const pids = [];
   const pidOf = () => JSON.parse(readFileSync(join(state, 'shared-reader.json'), 'utf8')).pid;

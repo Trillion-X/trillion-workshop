@@ -252,17 +252,20 @@ class AbsenceAndFailure(WithSettings):
         self.assertEqual(connected.call_args.args[0], FAKE)
 
     def command(self, reader_body, *argv, stdin=""):
-        """The entry run as a caller runs it, with HOME's settings naming READER_BODY as the vault's reader."""
+        """The entry run as a caller runs it, its settings file (the test's own, set as SETTINGS_FILE before main) naming
+        READER_BODY as the vault's reader. Not HOME: the entry reads its settings from the OS account's home."""
         reader = os.path.join(self.home, "reader.py")
         with open(reader, "w", encoding="utf-8") as handle:
             handle.write("import sys\n" + reader_body)
-        os.makedirs(os.path.join(self.home, ".config", "run-sql-in-my-database"), exist_ok=True)
-        with open(os.path.join(self.home, ".config", "run-sql-in-my-database", "settings.json"), "w", encoding="utf-8") as handle:
+        settings = os.path.join(self.home, "entry-settings.json")
+        with open(settings, "w", encoding="utf-8") as handle:
             json.dump({"held_value_reader": [sys.executable, "-I", reader], "engine_operation_command": ["/bin/false"],
                        "direct_connections": {"vault_read_waits_seconds": [0, 0, 0], "slots": os.path.join(self.home, "slots")}},
                       handle)
-        return subprocess.run([sys.executable, "-I", ENTRY, *argv], input=stdin, capture_output=True, text=True,
-                              env={**os.environ, "HOME": self.home}, timeout=60)
+        entry = ("import sys; sys.path.insert(0, sys.argv[1]); import sql_here; sql_here.SETTINGS_FILE = sys.argv[2]; "
+                 "sys.exit(sql_here.main(sys.argv[3:]))")
+        return subprocess.run([sys.executable, "-I", "-B", "-c", entry, DO_WORK, settings, *argv], input=stdin, capture_output=True,
+                              text=True, timeout=60)
 
     NOT_HELD = "sys.exit(3)\n"
     # A computer's reader (read-a-held-value) with the engine down: exit 2 and its own line on stderr; `names` is never asked.
@@ -345,6 +348,24 @@ class KeptConnections(WithSettings):
                 sql_here._open("made-up-connection", {})
         self.assertEqual(sql_here.slots_in_use(sql_here.rules()), 1)  # `made` still holds its slot; the refused one freed its
         os.close(made.slot)
+
+
+class TheSettingsLiveInTheAccountsHome(unittest.TestCase):
+    """A run the engine wakes sets HOME to its own run folder: the settings are still read from the OS account's home (its
+    passwd entry), by sql_here and sql_reader.py alike (Dec 4 2026)."""
+
+    def test_home_set_to_a_run_folder_still_finds_the_accounts_settings(self):
+        import pwd
+        home = pwd.getpwuid(os.getuid()).pw_dir
+        with tempfile.TemporaryDirectory() as run_folder:
+            environment = {**os.environ, "HOME": run_folder}
+            probe = ("import sys; sys.path.insert(0, sys.argv[1]); import sql_here, sql_reader; "
+                     "print(sql_here.in_account_home('~/.config/x')); print(sql_reader.settings_path())")
+            said = subprocess.run([sys.executable, "-I", "-B", "-c", probe, DO_WORK], env=environment, capture_output=True,
+                                  text=True, check=True).stdout.split("\n")
+            self.assertEqual(said[0], home + "/.config/x")
+            self.assertEqual(said[1], home + "/.config/run-sql-in-my-database/settings.json")
+        self.assertEqual(sql_here.in_account_home("/abs/path"), "/abs/path")
 
 
 if __name__ == "__main__":

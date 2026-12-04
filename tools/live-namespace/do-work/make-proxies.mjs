@@ -20,8 +20,8 @@
  * Usage
  *   node make-proxies.mjs --identity 1f:<hex> [--kind 540p]     make one recording's copy now (at keep time)
  *   node make-proxies.mjs --drain                              make the copies asked for, under the day's budget
- *   FILES_PROXY_STATE names the folder (default ~/.local/state/live-namespace/proxies); FILES_PROGRAM and FILES_VAULT_READER the
- *   direct road, as files-stream.mjs reads them.
+ *   FILES_PROXY_STATE names the folder (default ~/.local/state/live-namespace/proxies); FILES_PROGRAM and this computer's vault
+ *   reader (held_value_reader in the run-sql settings, vault-reader.mjs) the direct road, as files-stream.mjs reads them.
  */
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
@@ -29,6 +29,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { claimPreviewDrain, reserveCallerRead } from './caller-read-budget.mjs';
+import { settingsFile, vaultReader } from './vault-reader.mjs';
 import { proxies, proxyFolder, sameSettings, streamServer } from './files-stream.mjs';
 
 const run = promisify(execFile);
@@ -52,15 +53,15 @@ export function copyArgs(input, out, kind, fps) {
 }
 
 /** Keep a made file in Files by the direct send road; answers {identity, name, bytes}. */
-export async function keepByTheSendRoad(path, folder, environment = process.env) {
-  // No vault reader named: the send road would start with an empty `--reader` and fail with an unreadable message after the copy
-  // was made (Dec 3 2026, 14 copies). Say so before any work.
-  if (!environment.FILES_VAULT_READER) throw new Error('FILES_VAULT_READER names no vault reader, so no copy can be kept');
+export async function keepByTheSendRoad(path, folder, environment = process.env, home = undefined) {
+  // No vault reader named: the send road would fail with an unreadable message after the copy was made (Dec 3 2026, 14 copies).
+  // Say so before any work.
+  if (!vaultReader(home)) throw new Error(`this computer keeps no run-sql settings file ${settingsFile(home)}, so it names no vault reader and no copy can be kept`);
   const identity = '1f:' + (await run('b3sum', ['--no-names', path])).stdout.trim();
   const bytes = statSync(path).size;
   writeFileSync(join(folder, 'list.jsonl'), JSON.stringify({ path, identity, bytes }) + '\n');
   const sender = fileURLToPath(new URL('./send-files-from-this-computer.mjs', import.meta.url));
-  const { stdout } = await run(process.execPath, [sender, '--reader', environment.FILES_VAULT_READER, '--program',
+  const { stdout } = await run(process.execPath, [sender, '--program',
     environment.FILES_PROGRAM || join(environment.HOME, '.local', 'share', 'live-namespace', 'current', 'live-namespace'),
     '--state', join(folder, '..', 'send-files'), '--list', join(folder, 'list.jsonl'), '--priority', 'bulk'], { maxBuffer: 1 << 24, timeout: 1800000 });
   for (const line of stdout.split('\n').filter(text => text.startsWith('{'))) {

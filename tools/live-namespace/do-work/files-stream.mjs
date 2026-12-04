@@ -20,6 +20,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { building, startBuildIfMoved, waitForABuild, waitWhileBuilding } from './build-the-placed-program.mjs';
+import { readOne, settingsFile, vaultReader } from './vault-reader.mjs';
 import { AudioOnlyRefused, audioOnly, indexOf, keyframesOf, readsFor } from './audio-only.mjs';
 import { callerReadBudget, noLimitBytes, proxyFolder, releaseOf, releaseOnStart, reserveCallerRead } from './caller-read-budget.mjs';
 
@@ -243,25 +244,22 @@ export async function followThePlace(environment = process.env) {
 export const directSettings = fileURLToPath(new URL('../on-a-computer/send-files-settings.json', import.meta.url));
 
 /**
- * Which road this computer reads Files on, from one declared setting: `FILES_VAULT_READER` names this computer's vault reader
- * (`<reader> read NAME` writes NAME's value on stdout, for a pipe only), and with it and the Files program here the road is
- * `direct`; `FILES_ROAD=engine` chooses the engine's road. Anything else is refused by name: an unset FILES_VAULT_READER, or
- * one or a program (`FILES_PROGRAM`, else this place's build) that is not on this computer. `FILES_STATE` is the run's own
- * folder.
+ * Which road this computer reads Files on, from one declared setting: this computer's vault reader, `held_value_reader` in the
+ * run-sql tool's settings file in the OS account's own home (vault-reader.mjs). With it the road is `direct`, and the Files program
+ * (`FILES_PROGRAM`, else this place's build) must be here; with no settings file the road is the engine's. A settings file that
+ * names no reader, or a reader with no program here, is refused by name. `FILES_STATE` is the run's own folder.
  * Why (Dec 3 2026, finding direct-road-default-when-the-reader-is-here-2026-12-03): a job that did not set the reader fell
- * silently onto the engine's road and read 2 GB through it with the reader right here. One setting, no default, no silent road.
+ * silently onto the engine's road and read 2 GB through it with the reader right here. Dec 4 2026: the reader was an environment
+ * variable (FILES_VAULT_READER) no step carries, so every run without it refused; the computer's one setting names it now.
  */
-export function roadOf(environment = process.env) {
+export function roadOf(environment = process.env, home = undefined) {
   const program = environment.FILES_PROGRAM || currentProgram;
-  const reader = environment.FILES_VAULT_READER || '';
   const state = environment.FILES_STATE || join(environment.XDG_STATE_HOME || join(homedir(), '.local', 'state'), 'live-namespace', 'reads');
   const settings = environment.FILES_SETTINGS || directSettings;
-  if (environment.FILES_ROAD === 'engine') return { road: 'engine', program, reader, state, settings };
-  if (!reader) throw new Error('FILES_VAULT_READER names no vault reader: set it to this computer\'s held-value reader for the direct road, or FILES_ROAD=engine for the engine\'s road');
-  if (!existsSync(reader)) throw new Error(`FILES_VAULT_READER names ${reader}, which is not on this computer; set FILES_ROAD=engine for the engine's road`);
-  if (!existsSync(program) && environment.FILES_ROAD !== 'direct') throw new Error(`the Files program ${program} is not on this computer (FILES_PROGRAM, else this place's build); set FILES_ROAD=engine for the engine's road`);
-  const road = 'direct';
-  return { road, program, reader, state, settings: environment.FILES_SETTINGS || directSettings };
+  const reader = vaultReader(home);
+  if (!reader) return { road: 'engine', program, reader, state, settings };
+  if (!existsSync(program)) throw new Error(`the Files program ${program} is not on this computer (FILES_PROGRAM, else this place's build), and ${settingsFile(home)} names this computer's vault reader for the direct road`);
+  return { road: 'direct', program, reader, state, settings };
 }
 
 /**
@@ -355,9 +353,7 @@ async function startDirectOnce({ program, reader, state, settings }, { idleSecon
   });
   const readers = attached.map(field => {
     const name = field.service + '-' + field.field;
-    const one = spawn(reader, ['read', name], { stdio: ['ignore', 'pipe', 'ignore'] });
-    one.on('exit', code => { if (code) process.stderr.write('the vault reader gave no value for ' + name + ' (exit ' + code + ')\n'); });
-    return one;
+    return readOne(reader, name, spawn);
   });
   // A shared run (`idleSeconds`) is started on its own: it outlives this process, holds no stdin of it, and writes to its log.
   const run = spawn(program, ['serve-reads', '--state', state, '--settings', settings, '--stream-version', String(streamVersion),
@@ -476,7 +472,7 @@ export function boundedSharedReader(reserveSpan, road, environment) {
 
 /** The reader of this computer's road: direct when the program is here, the engine's door otherwise. */
 export async function readerFor({ cli = existsSync(shellModule) ? shellModule : undefined, invoked } = {}, environment = process.env) {
-  if (environment.FILES_VAULT_READER && environment.FILES_ROAD !== 'engine') await followThePlace(environment);
+  if (vaultReader()) await followThePlace(environment);
   const road = roadOf(environment);
   if (road.road === 'direct') {
     try {
@@ -490,7 +486,7 @@ export async function readerFor({ cli = existsSync(shellModule) ? shellModule : 
       }), { road: 'direct' });
     } catch (error) {
       // A program here that can not start (an older build without serve-reads, no vault answer) leaves the engine's road.
-      if (environment.FILES_ROAD === 'direct' || !cli) throw error;
+      if (!cli) throw error;
       process.stderr.write('files-stream: the direct road did not start (' + error.message + '); reading through the engine\n');
     }
   }
