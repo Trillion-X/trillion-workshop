@@ -114,11 +114,48 @@
         "list": "list:clip-checks",
         "row_type": "record:clip-check",
         "fields": [
-          "clip",
-          "phrases",
-          "frames",
-          "missing_frames",
-          "pass"
+          {
+            "id": "clip",
+            "kind": "text",
+            "label": "Clip",
+            "alike": [
+              "file",
+              "name"
+            ]
+          },
+          {
+            "id": "phrases",
+            "kind": "text",
+            "label": "Phrases required",
+            "alike": [
+              "words",
+              "text"
+            ]
+          },
+          {
+            "id": "frames",
+            "kind": "number",
+            "label": "Frames sampled",
+            "alike": [
+              "count"
+            ]
+          },
+          {
+            "id": "missing_frames",
+            "kind": "number",
+            "label": "Frames missing a phrase",
+            "alike": [
+              "misses"
+            ]
+          },
+          {
+            "id": "pass",
+            "kind": "checkbox",
+            "label": "All frames pass",
+            "alike": [
+              "passed"
+            ]
+          }
         ]
       },
       "rows": [

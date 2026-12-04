@@ -121,11 +121,53 @@
         "list": "list:piece-provenance",
         "row_type": "record:piece-provenance",
         "fields": [
-          "span",
-          "library_table",
-          "library_row_id",
-          "quote",
-          "recorded_at"
+          {
+            "id": "span",
+            "kind": "text",
+            "label": "Span",
+            "alike": [
+              "slide",
+              "section",
+              "position"
+            ]
+          },
+          {
+            "id": "library_table",
+            "kind": "text",
+            "label": "Library table",
+            "alike": [
+              "source table",
+              "collection"
+            ]
+          },
+          {
+            "id": "library_row_id",
+            "kind": "text",
+            "label": "Library row",
+            "alike": [
+              "source id",
+              "reference"
+            ]
+          },
+          {
+            "id": "quote",
+            "kind": "long-text",
+            "label": "Quote",
+            "alike": [
+              "phrase",
+              "text",
+              "words"
+            ]
+          },
+          {
+            "id": "recorded_at",
+            "kind": "date",
+            "label": "Recorded",
+            "alike": [
+              "date",
+              "created"
+            ]
+          }
         ]
       },
       "field_map": {

@@ -8,8 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { OWED_FILE, items, kitFileOf, kitGateProblems, touchedIds } from '../test-helpers/every-item-kit.mjs';
-import { HOST_TOOLS } from '../tools/workflows/read-data/recipe-problems.mjs';
-import { publicRecipes } from '../tools/workflows/read-data/public-recipes.mjs';
+import { rows } from '../test-helpers/tool-rows.mjs';
 import { KIT_TEMPLATE, kitToolkitInput } from '../tools/workflows/read-data/kit-problems.mjs';
 
 const owed = JSON.parse(readFileSync(OWED_FILE, 'utf8'));
@@ -31,17 +30,18 @@ test('an item that is not named as owing a kit and has none is refused, and told
   assert.deepEqual(problems, [`${made} ships with no kit: add ${kitFileOf('workflows', made).replace(/^.*\/tools\//, 'tools/')} (tools/workflows/kit-template.json shows every part).`]);
 });
 
-test('a recipe the Workshop ships in a file of its own owes its kit like a workflow row', () => {
-  const standalone = items().filter(item => item.kind === 'workflow' && item.id === 'workflow:storyboard-a-launch-video');
-  assert.equal(standalone.length, 1, 'recipes/storyboard-a-launch-video.json is an item');
-  assert.deepEqual(standalone[0].problems, [], 'and its kit passes');
+test('workflow items are exactly the recipes its actual row sources offer', () => {
+  const offered = rows().filter(({ payload }) => payload.kind === 'workflow-recipe').map(({payload}) => payload.id).sort();
+  assert.deepEqual(items().filter(item => item.kind === 'workflow').map(item => item.id).sort(), offered);
 });
 
 test('the list of items owing a kit only shrinks: an id with a kit, or gone, must come out', () => {
-  const problems = kitGateProblems({ owed: { ...owed, workflows: [...owed.workflows, 'workflow:quintillion', 'workflow:not-here'] } });
+  const known = withKits().find(item => item.kind === 'tool');
+  assert.ok(known);
+  const problems = kitGateProblems({ owed: { ...owed, tools: [...owed.tools, known.id, 'tool:not-here'] } });
   assert.deepEqual(problems, [
-    'test/items-without-a-kit.json names workflow:quintillion, which now has its kit: take it out.',
-    'test/items-without-a-kit.json names workflow:not-here, which is not a workflow here: take it out.',
+    `test/items-without-a-kit.json names ${known.id}, which now has its kit: take it out.`,
+    'test/items-without-a-kit.json names tool:not-here, which is not a tool here: take it out.',
   ]);
 });
 
@@ -53,18 +53,8 @@ test('an id added to the allowance list since the list a commit or push is compa
   assert.deepEqual(kitGateProblems({ owed: owedWith, before: owed, all: [...items(), made] }), [`test/items-without-a-kit.json gained ${added}: the list only shrinks, so give ${added} its kit instead.`]);
 });
 
-test('a kit that leaves out a workflow its item runs is refused by name', () => {
-  const [recipeItem] = withKits().filter(entry => entry.id === 'workflow:quintillion');
-  assert.deepEqual(recipeItem.problems, []);
-  const kit = JSON.parse(readFileSync(recipeItem.file, 'utf8'));
-  assert.ok(kit.workflows.includes('workflow:grow-the-one-tree'), 'the kit names the workflow its steps run');
-});
-
-test('the kits that exist are whole: the pour tool and the first workflows carry them', () => {
-  const byId = new Map(withKits().map(item => [item.id, item.problems]));
-  for (const id of ['workflow:turn-what-you-said-into-content', 'workflow:answer-comments-and-messages', 'workflow:quintillion', 'tool:pour-example-rows-into-my-list']) {
-    assert.deepEqual(byId.get(id), [], `${id} has a whole kit`);
-  }
+test('the existing pour tool carries its whole kit', () => {
+  assert.deepEqual(withKits().find(item => item.id === 'tool:pour-example-rows-into-my-list')?.problems, []);
 });
 
 test('every kit file belongs to a workflow here: none is left beside a workflow that is gone', () => {
@@ -87,12 +77,13 @@ test('every kit pours its example rows through the pour tool', async () => {
   }
 });
 
-test('every kit installs as one marketplace set of items that are all here (the host\'s own tools too)', () => {
-  // Every recipe file the deploy ships (recipes/*.json) is here too, beside the workflow rows items() reads.
-  const all = new Set([...items().map(item => item.id), ...HOST_TOOLS, ...publicRecipes().map(recipe => recipe.id)]);
+test('every kit names its marketplace components without requiring their installations beside the software', () => {
   for (const item of withKits()) {
     const set = kitToolkitInput(JSON.parse(readFileSync(item.file, 'utf8')), { id: item.id, title: item.id });
-    for (const { kind, id } of set.components) assert.ok(all.has(`${kind}:${id}`), `${item.id}: the set names ${kind}:${id}, which is here`);
+    for (const { kind, id } of set.components) {
+      assert.ok(['tool', 'workflow', 'list'].includes(kind), `${item.id}: recognized component kind ${kind}`);
+      assert.ok(typeof id === 'string' && id.length > 0, `${item.id}: a component has its explicit identifier`);
+    }
   }
 });
 
@@ -117,9 +108,14 @@ test('a file in the workflows folder touches no workflow: a workflow is touched 
   for (const id of owed.workflows) assert.equal(touched.has(id), false, `${id} is not touched by an edit that leaves its recipe as it was`);
 });
 
-test('a workflow whose recipe file is in the change is touched, the others are not', () => {
-  const name = readdirSync(new URL('../tools/workflows/recipes/', import.meta.url)).filter(file => file.endsWith('.json')).sort()[0];
-  const ids = JSON.parse(readFileSync(new URL(`../tools/workflows/recipes/${name}`, import.meta.url), 'utf8')).records.map(({ payload }) => payload.id);
-  const touched = touchedIds({ changed: [`tools/workflows/recipes/${name}`] });
-  assert.deepEqual([...touched].filter(id => id.startsWith('workflow:')).sort(), [...ids].sort());
+test('a workflow is touched through its actual declared publication source', () => {
+  const sources = rows().filter(({ payload }) => payload.kind === 'tool-row-source' && payload.list?.records?.kind === 'workflow-recipe');
+  for (const {payload: source} of sources) {
+    const location = `tools/${source.list.records.package}/${source.list.records.file ?? 'records.json'}`;
+    const path = new URL('../'+location+'/', import.meta.url);
+    const name = readdirSync(path).filter(file => file.endsWith('.json')).sort()[0];
+    const ids = JSON.parse(readFileSync(new URL(name, path), 'utf8')).records.map(({ payload }) => payload.id);
+    const touched = touchedIds({ changed: [location+'/'+name] });
+    assert.deepEqual([...touched].filter(id => id.startsWith('workflow:')).sort(), [...ids].sort());
+  }
 });

@@ -1,15 +1,13 @@
 // docs/intake-2026-11-01.json: every intake item is either tied to a tool row that is here (the tool id is offered by
 // some folder's rows, and the file it names holds each row id it names), or recorded as unreachable with why and what
-// closes it. A recipe an item may concern must be a shipped recipe file.
+// closes it. Historical may_concern references name workflow information, which its publisher can maintain separately.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import test from 'node:test';
 import { json, root, rows } from '../test-helpers/tool-rows.mjs';
-import { publicRecipes } from '../tools/workflows/read-data/public-recipes.mjs';
 
 const ledger = json(join(root, 'docs/intake-2026-11-01.json'));
 const toolIds = new Set(rows().map(({ payload }) => payload.id));
-const recipeIds = new Set(publicRecipes().map(({ id }) => id));
 
 // Every object in a JSON value, so a row id is found wherever its file keeps its rows.
 const objects = value => (value && typeof value === 'object' ? [value, ...Object.values(value).flatMap(objects)] : []);
@@ -27,6 +25,6 @@ test('every intake item is tied to a tool row that is here, or recorded as unrea
       assert.equal(entry.reached, false, `${entry.item} has no tie, so it is recorded as unreachable`);
       assert.ok(entry.unreachable_because, `${entry.item} says why it is unreachable`);
     }
-    for (const id of entry.may_concern) assert.ok(recipeIds.has(id), `${entry.item}: ${id} is a shipped recipe`);
+    for (const id of entry.may_concern) assert.match(id, /^workflow:[a-z0-9][a-z0-9:-]*$/, `${entry.item}: a workflow reference has its explicit identity`);
   }
 });

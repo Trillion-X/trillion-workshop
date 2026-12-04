@@ -1,6 +1,6 @@
 // Every Workshop item ships with its kit (L082, tools/workflows/kit-template.json). The kit of an item is one file beside
 // it: <the item's folder>/kits/<item id without its tool: or workflow: prefix>.json, a tool's in its own tool folder, a
-// workflow's in tools/workflows. One shape, one validator (kitProblems). The items that shipped before kits are named in
+// workflow's beside the publication source that actually offers it. One shape, one validator (kitProblems). The items that shipped before kits are named in
 // test/items-without-a-kit.json, dated; that file may only shrink: an id there that now has a kit, or is gone, must come
 // out, a kit-less item not named there is refused, and a push that adds an id to it is refused (the push gate hands this
 // file the copy of the list at the tip the push lands on). Read by test/every-item-has-its-kit.test.mjs and run by the push
@@ -17,7 +17,6 @@ import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { CARD, root, rows, rowsOf, folders, tools as TOOLS } from './tool-rows.mjs';
 import { KIT_TEMPLATE, answerDraftProblems, kitProblems } from '../tools/workflows/read-data/kit-problems.mjs';
-import { publicRecipes } from '../tools/workflows/read-data/public-recipes.mjs';
 import { pathToFileURL } from 'node:url';
 
 export const OWED_FILE = resolve(root, 'test/items-without-a-kit.json');
@@ -38,9 +37,8 @@ const readKit = file => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8'
 
 /** Every item: workflow recipes and tool rows, each with its id, kind, kit file and kit problems (null when it has no kit file). */
 export function items() {
-  // Every recipe the Workshop ships: every recipes/*.json (read as tool:run-workflow-definition reads them), each rendered from its
-  // workflow_recipes row; each is offered to every person and owes its kit the same.
-  const recipes = publicRecipes();
+  // Read the actual declared row sources; the workflow software is not a publication catalog.
+  const recipes = rows().filter(({ payload }) => payload.kind === 'workflow-recipe');
   const offered = offeringFolders();
   const tools = rows().filter(({ payload }) => payload.kind === 'ai-tool-descriptor').map(({ folder, payload }) => ({ folder: offered.get(payload.id) ?? folder, payload }));
   const make = (kind, item, file, problemsOf) => {
@@ -49,7 +47,7 @@ export function items() {
     return { id, kind, file, item, problems: kit === undefined ? null : problemsOf(kit) };
   };
   return [
-    ...recipes.map(recipe => make('workflow', recipe, kitFileOf('workflows', recipe.id), kit => kitProblems(kit, { recipe }))),
+    ...recipes.map(({ folder, payload: recipe }) => make('workflow', recipe, kitFileOf(offered.get(recipe.id) ?? folder, recipe.id), kit => kitProblems(kit, { recipe }))),
     ...tools.map(({ folder, payload }) => make('tool', payload, kitFileOf(folder, payload.id), kit => kitProblems(kit, { tool: payload }))),
   ];
 }
@@ -59,14 +57,15 @@ export function touchedIds({ changed = [] } = {}) {
   const touched = new Set();
   const offered = offeringFolders();
   // Only a tool is touched through its folder's files: a file in the workflows folder (the kit template, a test) would
-  // otherwise touch every workflow. A workflow is touched when its own recipe file (tools/workflows/recipes/NAME.json) is in
-  // the change; a workflow row is no part of a commit, so a change touches a workflow only through its file.
+  // otherwise touch every workflow. A workflow is touched when a file under its explicitly declared row source changes.
   const inFolder = new Map(rows().filter(({ payload }) => payload.kind === 'ai-tool-descriptor').map(({ folder, payload }) => [payload.id, offered.get(payload.id) ?? folder]));
   for (const [id, folder] of inFolder) {
     if (changed.some(path => path.startsWith(`tools/${folder}/`) && !path.startsWith(`tools/${folder}/kits/`))) touched.add(id);
   }
+  const publications = rows().filter(({ payload }) => payload.kind === 'tool-row-source' && payload.list?.records?.kind === 'workflow-recipe')
+    .map(({ payload }) => `tools/${payload.list.records.package}/${payload.list.records.file ?? 'records.json'}`);
   for (const path of changed) {
-    if (!/^tools\/workflows\/recipes\/[^/]+\.json$/.test(path)) continue;
+    if (!path.endsWith('.json') || !publications.some(source => path === source || path.startsWith(source + '/'))) continue;
     const file = resolve(root, path);
     if (!existsSync(file)) continue;
     for (const { payload } of JSON.parse(readFileSync(file, 'utf8')).records ?? []) if (payload?.id) touched.add(payload.id);
