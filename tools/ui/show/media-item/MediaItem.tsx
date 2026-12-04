@@ -96,7 +96,8 @@ export function MediaItem({ title, description, still, length, onPress, ariaLabe
     <Button type="button" variant="ghost" size="option-row" fullWidth onClick={onPress} aria-label={ariaLabel ?? title} className="items-center gap-3">
       <MediaStill src={still} length={length} />
       <Container layout="vertical" gap="none" flex={1} className="min-w-0">
-        <Text as="span" variant="body" weight="medium" color="strong" truncate>{title}</Text>
+        {/* A title reads whole: it wraps to a second line before it is cut, so a phone shows a lesson's full name. */}
+        <Text as="span" variant="body" weight="medium" color="strong" clamp={2} className="whitespace-normal text-pretty">{title}</Text>
         {description ? <Text as="span" variant="label" color="secondary" truncate>{description}</Text> : null}
       </Container>
       <NamedIcon name="ChevronRight" size="sm" aria-hidden="true" />

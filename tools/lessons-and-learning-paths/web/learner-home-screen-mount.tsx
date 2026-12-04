@@ -294,7 +294,7 @@ function LearnerHome({ input }: { input: HomeInput }) {
                 className="items-center gap-4"
               >
                 <Container layout="vertical" gap="sm" flex={1} className="min-w-0">
-                  <Text as="span" variant="body" weight="medium" color="strong" truncate>{course.title}</Text>
+                  <Text as="span" variant="body" weight="medium" color="strong" clamp={2} className="whitespace-normal text-pretty">{course.title}</Text>
                   <Container layout="horizontal" gap="md" alignItems="center" width="full">
                     <ProgressBar percentage={course.percent} color={PROGRESS_COLOUR} height="0.25rem" className="flex-1" />
                     <Text as="span" variant="label" color="secondary" tabular wrap="nowrap">{fillWords(words.course_done, course)}</Text>
