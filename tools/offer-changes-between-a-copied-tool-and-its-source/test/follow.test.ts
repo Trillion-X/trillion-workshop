@@ -1,0 +1,145 @@
+// tool:keep-tool-copies-in-step: one landing in any copy reaches the other copy and lands there through the copy's own landing
+// command (a stand-in here that lands the named files on main exactly as given, the way land_paths does from an export).
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileDigest, identityOfDigests } from '../../content-identity/read-data/manifest.mjs';
+import { scratch } from '../../add-a-tool-to-a-project/test/fixtures.ts';
+import { follow, remoteOf } from '../do-work/follow.ts';
+import { commitUpstream, git, makeUpstream } from './fixtures.ts';
+
+const name = 'example-screen';
+const folder = `tools/${name}`;
+const file = 'show/card.mjs';
+const path = `${folder}/${file}`;
+const request = 'trillion-workshop/tools/ui/show/controls.mjs';
+const list = 'tools/published-tools.json';
+const raw = [`import { mount } from '${request}';`, '', '', '', 'const label = "First owner";', '', '', '',
+  'export const render = () => mount(label, "Open");', ''].join('\n');
+const inCopy = (text: string) => text.replace(request, '../../ui/show/controls.mjs');
+const published = JSON.stringify({ projection: 'tools/notice-when-something-shows-up/source-projection/workshop.mjs',
+  kinds: ['.mjs'], source_only: ['source-projection'], test_folders: ['test'], tools: [{ folder }] });
+const manifest = JSON.stringify({ repository: 'https://example.test/workshop.git', revision: '0'.repeat(40),
+  package: 'trillion-workshop', paths: ['tools/ui/show/controls.mjs'], test_paths: [] });
+
+/** The stand-in landing owner: lands each --edit PATH=COMMAND's output and each --remove on --repo's main, refusing a file main
+ *  changed since --base (as land_paths does), and says `landed SHA`. */
+const LANDER = `
+const { execFileSync } = require('node:child_process');
+const { mkdirSync, rmSync, writeFileSync } = require('node:fs');
+const { dirname, join } = require('node:path');
+const args = process.argv.slice(2); const get = name => args[args.indexOf(name) + 1];
+const repo = get('--repo'), base = get('--base'), message = get('--message-file');
+const edits = [], removed = [];
+for (let at = 0; at < args.length; at += 1) {
+  if (args[at] === '--edit') { const [path, ...command] = args[at + 1].split('='); edits.push([path, command.join('=')]); }
+  if (args[at] === '--remove') removed.push(args[at + 1]);
+}
+const git = (...words) => execFileSync('git', ['-C', repo, ...words], { encoding: 'utf8' }).trim();
+git('fetch', '-q', 'origin', 'main'); git('checkout', '-q', '-B', 'main', 'origin/main');
+for (const [path] of [...edits, ...removed.map(path => [path])]) {
+  if (git('log', '--format=%H', base + '..origin/main', '--', path)) { console.error('land_paths: ' + path + ' changed on main since ' + base); process.exit(1); }
+}
+for (const [path, command] of edits) {
+  mkdirSync(dirname(join(repo, path)), { recursive: true });
+  writeFileSync(join(repo, path), execFileSync('sh', ['-c', command]));
+}
+for (const path of removed) rmSync(join(repo, path));
+git('add', '-A'); git('-c', 'user.name=Lander', '-c', 'user.email=lander', 'commit', '-q', '-F', message);
+git('push', '-q', 'origin', 'HEAD:refs/heads/main');
+console.log('land_paths: landed ' + git('rev-parse', 'HEAD'));
+`;
+
+/** A source publishing each named tool, a Workshop copy of each (its record line names the projection) and a checkout of each
+ *  repository. */
+function copies(names = [name]) {
+  const at = (one: string) => `tools/${one}`;
+  const files: Record<string, string> = { [list]: published.replace(`[{"folder":"${folder}"}]`, JSON.stringify(names.map(one => ({ folder: at(one) })))) };
+  for (const one of names) Object.assign(files, { [`${at(one)}/${file}`]: raw, [`${at(one)}/workshop-imports.json`]: manifest });
+  const source = makeUpstream(files);
+  const lines = Object.fromEntries(names.map(one => {
+    const digests = { [file]: fileDigest(Buffer.from(inCopy(raw))) };
+    return [one, { at: at(one), from: { repo: source.bare, path: at(one), commit: source.commit }, synced: true, projection: { list },
+      source: { repo: source.bare, path: at(one) }, copied_at_commit: source.commit, copied_at_files_blake3: identityOfDigests(digests),
+      files: digests, needs_tools: [], executable_files: [] }];
+  }));
+  const workshopFiles: Record<string, string> = { 'tools/ui/show/controls.mjs': 'export const mount = (...w) => w.join(" ");\n',
+    'tools/where-each-tool-comes-from.json': `${JSON.stringify({ _what: 'Where each copied tool comes from.', tools: lines }, null, 2)}\n` };
+  for (const one of names) workshopFiles[`${at(one)}/${file}`] = inCopy(raw);
+  const workshop = makeUpstream(workshopFiles);
+  const checkout = (bare: string) => {
+    const dir = scratch('checkout');
+    execFileSync('git', ['clone', '-q', bare, dir]);
+    return dir;
+  };
+  const lander = join(scratch('lander'), 'land.cjs');
+  writeFileSync(lander, LANDER);
+  const state = scratch('follow');
+  const settings = { copies: [{ repo: source.bare, checkout: checkout(source.bare) }, { repo: workshop.bare, checkout: checkout(workshop.bare) }],
+    land: [process.execPath, lander], lane: 'keep-tool-copies-in-step' };
+  return { source, workshop, state, settings };
+}
+
+test('remotes compare by host and path, whatever address names them', () => {
+  assert.equal(remoteOf('https://github.com/Trillion-X/trillion-x.git'), 'github.com/Trillion-X/trillion-x');
+  assert.equal(remoteOf('git@github.com:Trillion-X/trillion-x.git'), 'github.com/Trillion-X/trillion-x');
+  assert.equal(remoteOf('github.com/Trillion-X/trillion-x'), 'github.com/Trillion-X/trillion-x');
+});
+
+test('a source landing reaches the copy and lands on its main in the copy\'s words, and the copy\'s own landing ends the round', async () => {
+  const { source, workshop, state, settings } = copies();
+  const landed = commitUpstream(source, { [path]: raw.replace('First owner', 'New owner') });
+  const done = await follow({ state, ...settings, landed: { remote: source.bare, commit: landed } });
+  assert.deepEqual(done.conflicts, []);
+  assert.deepEqual(done.refused, []);
+  assert.equal(done.landed.length, 1, JSON.stringify(done));
+  assert.equal(done.landed[0].from, 'upstream');
+  assert.equal(git(workshop.bare, 'show', `main:${path}`), inCopy(raw.replace('First owner', 'New owner')).trim());
+  assert.equal(JSON.parse(git(workshop.bare, 'show', 'main:tools/where-each-tool-comes-from.json')).tools[name].copied_at_commit, landed);
+  const again = await follow({ state, ...settings, landed: { remote: workshop.bare, commit: git(workshop.bare, 'rev-parse', 'main') } });
+  assert.deepEqual([again.offers, again.conflicts, again.refused], [[], [], []]);
+});
+
+test('a copy landing is proposed to its source, lands there in the source\'s words, and comes back as a record advance', async () => {
+  const { source, workshop, state, settings } = copies();
+  const landed = commitUpstream(workshop, { [path]: inCopy(raw).replace('"Open"', '"Show balance"') });
+  const done = await follow({ state, ...settings, landed: { remote: workshop.bare, commit: landed } });
+  assert.equal(done.landed.length, 1, JSON.stringify(done));
+  assert.equal(done.landed[0].from, 'proposal');
+  assert.equal(git(source.bare, 'show', `main:${path}`), raw.replace('"Open"', '"Show balance"').trim());
+  const back = await follow({ state, ...settings, landed: { remote: source.bare, commit: git(source.bare, 'rev-parse', 'main') } });
+  assert.equal(back.landed.length, 1, JSON.stringify(back));
+  assert.equal(git(workshop.bare, 'show', `main:${path}`), inCopy(raw).replace('"Open"', '"Show balance"').trim());
+  assert.equal(JSON.parse(git(workshop.bare, 'show', 'main:tools/where-each-tool-comes-from.json')).tools[name].copied_at_commit,
+    git(source.bare, 'rev-parse', 'main'));
+});
+
+test('a conflict lands nothing and is answered with its diff; a landing in no copy reaches nothing', async () => {
+  const { source, workshop, state, settings } = copies();
+  commitUpstream(workshop, { [path]: inCopy(raw).replace('"Open"', '"Workshop title"') });
+  const landed = commitUpstream(source, { [path]: raw.replace('"Open"', '"Source title"') });
+  const before = [git(source.bare, 'rev-parse', 'main'), git(workshop.bare, 'rev-parse', 'main')];
+  const done = await follow({ state, ...settings, landed: { remote: source.bare, commit: landed } });
+  assert.deepEqual(done.landed, []);
+  assert.deepEqual(done.conflicts.map(one => [one.repo, one.tool, one.path]), [[workshop.bare, name, file]]);
+  assert.match(done.conflicts[0].diff, /Workshop title/);
+  assert.deepEqual([git(source.bare, 'rev-parse', 'main'), git(workshop.bare, 'rev-parse', 'main')], before);
+  const elsewhere = await follow({ state, ...settings, landed: { remote: 'https://example.test/other.git', commit: landed } });
+  assert.equal(elsewhere.landed_copy, null);
+  assert.deepEqual(elsewhere.offers, []);
+});
+
+test('one landing that changes two tools lands both copies together, with one record holding both advanced lines', async () => {
+  const other = 'other-screen';
+  const { source, workshop, state, settings } = copies([name, other]);
+  const landed = commitUpstream(source, { [path]: raw.replace('First owner', 'New owner'), [`tools/${other}/${file}`]: raw.replace('"Open"', '"Go"') });
+  const done = await follow({ state, ...settings, landed: { remote: source.bare, commit: landed } });
+  assert.deepEqual(done.refused, []);
+  assert.equal(done.landed.length, 2, JSON.stringify(done));
+  assert.equal(done.landed[0].landed, done.landed[1].landed);
+  const lines = JSON.parse(git(workshop.bare, 'show', 'main:tools/where-each-tool-comes-from.json')).tools;
+  assert.deepEqual([lines[name].copied_at_commit, lines[other].copied_at_commit], [landed, landed]);
+  assert.equal(git(workshop.bare, 'show', `main:tools/${other}/${file}`), inCopy(raw).replace('"Open"', '"Go"').trim());
+});
