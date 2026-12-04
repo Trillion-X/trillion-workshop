@@ -82,14 +82,38 @@
                 "review": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["identity", "bytes", "media_type", "run", "step", "ready"],
+                  "required": [
+                    "identity",
+                    "bytes",
+                    "media_type",
+                    "run",
+                    "step",
+                    "ready"
+                  ],
                   "properties": {
-                    "identity": { "type": "string", "pattern": "^1f:[a-f0-9]{64}$" },
-                    "bytes": { "type": "integer", "minimum": 1 },
-                    "media_type": { "type": "string", "pattern": "^video/[a-z0-9.+-]+$" },
-                    "run": { "type": "string", "minLength": 1 },
-                    "step": { "type": "string", "minLength": 1 },
-                    "ready": { "type": "boolean" }
+                    "identity": {
+                      "type": "string",
+                      "pattern": "^1f:[a-f0-9]{64}$"
+                    },
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "media_type": {
+                      "type": "string",
+                      "pattern": "^video/[a-z0-9.+-]+$"
+                    },
+                    "run": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "step": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "ready": {
+                      "type": "boolean"
+                    }
                   }
                 }
               }
@@ -322,6 +346,19 @@
             "runs": [
               "tool:run-sql-in-my-database"
             ]
+          },
+          "packages": {
+            "node_modules/@noble/hashes": {
+              "version": "2.4.0",
+              "archive": "tgz",
+              "fetch": {
+                "any": {
+                  "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
+                  "blake3": "6af7788e29bad9e404a61eb5b6417187ae3b245b379d2875630631fc7617ebc3",
+                  "checked_against": "https://registry.npmjs.org/@noble/hashes/2.4.0"
+                }
+              }
+            }
           }
         },
         "verify": [

@@ -121,3 +121,16 @@ test('the published card carries the generic reader and needs no workflow packag
   assert.ok(invoke.files.package_files.some(row => row.package === 'records-door' && row.paths.includes('read-data')));
   assert.equal(invoke.files.package_files.some(row => row.package === 'workflows'), false);
 });
+
+// A copied tool has no obligation to install its publisher's shared manifest.
+test('the independent card declares every package its actual run mounts', () => {
+  const card = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-run-it.json', import.meta.url), 'utf8'));
+  const row = card.records.find(one => one.payload?.id === 'tool:merge-changes-from-branches').payload;
+  for (const item of row.invoke.files.package_files) for (const name of item.packages ?? []) {
+    const declaration = row.invoke.packages?.[name];
+    assert.ok(declaration, `The copied card cannot inherit ${name} from its publisher's root`);
+    assert.equal(declaration.archive, 'tgz');
+    assert.match(declaration.fetch.any.blake3, /^[a-f0-9]{64}$/);
+    assert.match(declaration.fetch.any.url, /^https:\/\//);
+  }
+});
