@@ -40,6 +40,7 @@ A record line (keyed by the folder's name):
 | `executable_files` | names of files executable in the source version, kept alongside the content fingerprints |
 | `source` | the reachable source repository and folder: which copy a relative request between source folders reaches |
 | `projected_files` | BLAKE3 of files as written in the project, for each file whose requests of another tool were rewritten |
+| `projection` | `{list}` on a copy its source publishes through its own projection (the Workshop's copies of the engine repository's tools): `list` is the source's list of published tools, whose entry says how the source folder becomes the copy; `files` are then the projected files, and a sync reads both sides through that projection (offer-changes README, "Published copies") |
 
 ## How it runs
 
