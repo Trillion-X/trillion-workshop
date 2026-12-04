@@ -80,7 +80,16 @@ export function runOwnedProcess(command,args,{signal,timeoutMs=600000,startupTim
       if((code!==null&&code!==0)||(closeSignal!=null&&closeSignal!=='SIGKILL'))failure??=Object.assign(new Error('The process lifetime supervisor failed.'),{code:'SUPERVISOR_EXIT_FAILED'});
       if(!failure&&(reportedCode??code)!==0)failure=new Error(stderr.trim()||`Process exited with code ${reportedCode??code}.`);
       try{onTermination?.(termination,{processGroupStopped:own(failure,'processStopped')!==false});}catch{}
-      if(failure){try{Object.defineProperty(failure,'ownerTermination',{value:termination,enumerable:true,configurable:true});}catch{}reject(failure);}else resolve(stdout);
+      if(failure){
+        try{Object.defineProperty(failure,'ownerTermination',{value:termination,enumerable:true,configurable:true});}catch{}
+        // Reuse the output already bounded by maxBytes. A caller diagnosing a failed
+        // compiler can read it explicitly without default error logging exposing it.
+        try{Object.defineProperties(failure,{
+          stdout:{value:stdout,enumerable:false,configurable:true},
+          stderr:{value:stderr,enumerable:false,configurable:true},
+        });}catch{}
+        reject(failure);
+      }else resolve(stdout);
     };
     const stop=error=>{if(failure)return;failure=error;terminationDone=false;kill('SIGTERM');escalation=setTimeout(()=>{kill('SIGKILL');terminationDone=true;finish();},graceMs);};
     const abort=()=>stop(signal.reason instanceof Error?signal.reason:new Error('Work was cancelled.'));

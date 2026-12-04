@@ -9,6 +9,10 @@
 //   live-namespace account-files-bind [show] --state FOLDER [--settings FILE]   bind the origins of the person's files to them
 //   live-namespace rows --state FOLDER (--login-fd N | --sqlite FILE)   MCP over stdio: the person's names rows answered to the files
 //                        run (src/serve/rows.rs), the one run that holds the database login
+//   live-namespace prepare-totals --state FOLDER (--login-fd N | --sqlite FILE)   the one-time install of the database's kept totals
+//                        (src/store/mod.rs `prepare_totals`): one transaction that waits at most 3 s for the counted tables and gives up
+//                        with a named reason, changing nothing. No other command takes a table lock; until this has run, only the
+//                        totals call answers "totals not prepared" and every other call is served. Prints {installed, seconds}
 //   live-namespace send-files --state FOLDER [--settings FILE] --list FILE|- [--in-flight N] [--batch N] [--priority interactive|bulk]   put many files of this
 //                        computer into the person's Files: bytes several at once, rows a batch at once, each identity once
 //                        (src/serve/send_files.rs)
@@ -44,13 +48,14 @@ use std::{
     sync::Arc,
 };
 
-const USAGE: &str = "usage: live-namespace mcp --state FOLDER [--settings FILE] [--computer JSON] | serve-shares --state FOLDER [--settings FILE] | account-files-bind [show] --state FOLDER [--settings FILE] | rows --state FOLDER (--login-fd N | --sqlite FILE) | import-index --from FOLDER --origin ID --state FOLDER (--login-fd N | --sqlite FILE) [--under FOLDER] [--batch N] [--look] | send-files --state FOLDER [--settings FILE] (--list FILE|- [--in-flight N] [--batch N] [--priority interactive|bulk] | --one [--root FOLDER]) | serve-reads --state FOLDER [--settings FILE] --stream-version N [--idle-seconds N]";
+const USAGE: &str = "usage: live-namespace prepare-totals --state FOLDER (--login-fd N | --sqlite FILE) | mcp --state FOLDER [--settings FILE] [--computer JSON] | serve-shares --state FOLDER [--settings FILE] | account-files-bind [show] --state FOLDER [--settings FILE] | rows --state FOLDER (--login-fd N | --sqlite FILE) | import-index --from FOLDER --origin ID --state FOLDER (--login-fd N | --sqlite FILE) [--under FOLDER] [--batch N] [--look] | send-files --state FOLDER [--settings FILE] (--list FILE|- [--in-flight N] [--batch N] [--priority interactive|bulk] | --one [--root FOLDER]) | serve-reads --state FOLDER [--settings FILE] --stream-version N [--idle-seconds N]";
 
 enum Command {
     Serve { state: PathBuf, settings: Option<PathBuf>, computer: Value },
     Shares { state: PathBuf, settings: Option<PathBuf> },
     Bind { show: bool, state: PathBuf, settings: Option<PathBuf> },
     Rows { state: PathBuf, kept: serve::rows::Kept },
+    PrepareTotals { state: PathBuf, kept: serve::rows::Kept },
     Import { from: PathBuf, origin: String, state: PathBuf, kept: serve::rows::Kept, under: Option<String>, batch: usize, look: bool },
     /// `list` none: `--one`, one file named on stdin.
     Send { state: PathBuf, settings: Option<PathBuf>, list: Option<PathBuf>, in_flight: usize, batch: usize, bulk: bool, root: Option<PathBuf> },
@@ -110,6 +115,19 @@ fn parse(args: &[String]) -> Result<Command, String> {
                 }
             }
             Ok(Command::Rows { state: state.ok_or(USAGE)?, kept: kept.ok_or(USAGE)? })
+        }
+        "prepare-totals" => {
+            let (mut state, mut kept) = (None, None);
+            let mut rest = args[1..].iter();
+            while let Some(flag) = rest.next() {
+                match (flag.as_str(), rest.next()) {
+                    ("--state", Some(folder)) => state = Some(PathBuf::from(folder)),
+                    ("--login-fd", Some(fd)) => kept = Some(serve::rows::Kept::Postgres { fd: fd.parse().ok().filter(|fd| *fd >= 3).ok_or(USAGE)? }),
+                    ("--sqlite", Some(file)) => kept = Some(serve::rows::Kept::Sqlite { file: file.clone() }),
+                    _ => return Err(USAGE.into()),
+                }
+            }
+            Ok(Command::PrepareTotals { state: state.ok_or(USAGE)?, kept: kept.ok_or(USAGE)? })
         }
         "import-index" => {
             let (mut from, mut origin, mut state, mut kept, mut under, mut batch, mut look) = (None, None, None, None, None, 2000, false);
@@ -194,6 +212,14 @@ fn run(command: Command) -> Result<(), String> {
             let settings = Settings::read_or_shipped(settings.as_deref()).map_err(|error| error.to_string())?;
             let namespace = Arc::new(Namespace::open(&settings, &state, computer).map_err(|error| error.to_string())?);
             serve::mcp::serve(namespace, BufReader::new(io::stdin()), io::stdout())
+        }
+        Command::PrepareTotals { state, kept } => {
+            std::fs::create_dir_all(&state).map_err(|error| error.to_string())?;
+            let store = serve::rows::open(&kept, &state, false).map_err(|error| error.to_string())?;
+            let started = std::time::Instant::now();
+            let installed = store.prepare_totals().map_err(|error| error.to_string())?;
+            println!("{}", serde_json::json!({"installed": installed, "seconds": started.elapsed().as_secs_f64()}));
+            Ok(())
         }
         Command::Import { from, origin, state, kept, under, batch, look } => {
             // What the export makes is said first; with --look nothing is written.

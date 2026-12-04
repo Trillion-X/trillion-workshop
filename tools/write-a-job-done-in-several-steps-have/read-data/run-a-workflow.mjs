@@ -37,7 +37,7 @@
 import { readFileSync } from 'node:fs';
 import { blake3 } from '@noble/hashes/blake3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { definitionOf } from './workflows.mjs';
+import { definitionOf } from './recipe-definition.mjs';
 import { recipeFromRows } from '../../workflows/read-data/recipe-rows.mjs';
 import { kitFor } from '../../workflows/read-data/kit-for-a-run.mjs';
 import { makeWorkflowDefinitionRunner } from '../../run-a-workflow-definition-on-the-workflow-engine-in-one-call/src/workflow-definition-runner.mjs';

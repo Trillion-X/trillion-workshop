@@ -32,6 +32,18 @@
 # ROLE. A failure there rolls DATABASE's transaction back and the run fails; an old role already gone is passed over, so a
 # second run changes nothing (Dec 2 2026: after a pursuit's databases were renamed, each had two acts-as roles, every login
 # acted as the pre-rename one, and a login unit pointed at the other lost every read).
+# PG_TAKES_FROM=OLD_OWNER gives DATABASE, and everything OLD_OWNER owns in DATABASE, to the role that owns DATABASE (PG_ACTS_AS,
+# else the login), in that one database only: OLD_OWNER keeps every other database it owns and everything it owns there, and keeps
+# its login, rights and memberships. In one transaction in DATABASE: OLD_OWNER's default privileges there are carried to the
+# taker, REASSIGN OWNED moves its objects, every other database and tablespace REASSIGN OWNED moved with them (it also moves
+# shared objects) is given back to OLD_OWNER, and DATABASE is given to the taker; a failure rolls all of it back. It refuses,
+# changing nothing, an OLD_OWNER that is the taker, the login itself or a superuser, and a taker that does not exist. An OLD_OWNER
+# that no longer exists only gives DATABASE to the taker, so a second run changes nothing. Why (Dec 4 2026): after a merge,
+# one company's databases were owned by another company's roles, so one company's rows were the other's to change; the owner
+# moves to the company's own role inside its database, never by a REASSIGN that would also move the other company's databases.
+# PG_MEMBER_OF=ROLE[,ROLE...] (commas, no space) makes the login a member of each ROLE that inherits it and may SET it, and sets
+# nothing else, so a role whose objects move to another keeps its rights on them while its callers move (a bridge). It refuses,
+# changing nothing, a ROLE that is the login itself or does not exist.
 set -eu
 url=$(cat "$CREDENTIALS_DIRECTORY/$SECRET_NAME")
 rest=${url#*://}
@@ -47,8 +59,10 @@ PG_MAKES_DATABASES=${PG_MAKES_DATABASES:-no}
 PG_ACTS_AS=${PG_ACTS_AS:-}
 PG_ROLE_SETTINGS=${PG_ROLE_SETTINGS:-}
 PG_RETIRES=${PG_RETIRES:-}
+PG_TAKES_FROM=${PG_TAKES_FROM:-}
+PG_MEMBER_OF=${PG_MEMBER_OF:-}
 PG_TAKER=${PG_ACTS_AS:-$PG_ROLE}
-export PG_ROLE PG_PASSWORD PG_DATABASE PG_MAKES_ROLES PG_MAKES_DATABASES PG_ACTS_AS PG_ROLE_SETTINGS PG_RETIRES PG_TAKER
+export PG_ROLE PG_PASSWORD PG_DATABASE PG_MAKES_ROLES PG_MAKES_DATABASES PG_ACTS_AS PG_ROLE_SETTINGS PG_RETIRES PG_TAKER PG_TAKES_FROM PG_MEMBER_OF
 psql -X -q -v ON_ERROR_STOP=1 -d postgres -f - <<'SQL'
 \getenv role PG_ROLE
 \getenv password PG_PASSWORD
@@ -119,6 +133,38 @@ SQL
     if [ -n "$other" ]; then retire_in "$other" no; fi
   done
   retire_in "$PG_DATABASE" yes
+fi
+if [ -n "$PG_MEMBER_OF" ]; then
+  psql -X -q -v ON_ERROR_STOP=1 -d postgres -f - <<'SQL'
+\getenv role PG_ROLE
+\getenv member_of PG_MEMBER_OF
+SELECT format('DO $refuse$ BEGIN RAISE EXCEPTION %L; END $refuse$', format('Refused: PG_MEMBER_OF names %s, which %s. Nothing was changed.', r, CASE WHEN r = :'role' THEN 'is this login itself' ELSE 'does not exist' END)) FROM string_to_table(:'member_of', ',') AS r WHERE r = :'role' OR NOT EXISTS (SELECT FROM pg_roles WHERE rolname = r) \gexec
+SELECT format('GRANT %I TO %I WITH INHERIT TRUE, SET TRUE', r, :'role') FROM string_to_table(:'member_of', ',') AS r \gexec
+SQL
+fi
+if [ -n "$PG_TAKES_FROM" ]; then
+  psql -X -q -v ON_ERROR_STOP=1 -d postgres -f - <<'SQL'
+\getenv role PG_ROLE
+\getenv taker PG_TAKER
+\getenv old PG_TAKES_FROM
+\getenv database PG_DATABASE
+SELECT format('DO $refuse$ BEGIN RAISE EXCEPTION %L; END $refuse$', format('Refused: PG_TAKES_FROM names %s, which %s. Nothing was changed.', :'old', CASE WHEN :'old' = :'taker' THEN 'is the role that takes database ' || :'database' WHEN :'old' = :'role' THEN 'is this login itself' ELSE 'is a superuser' END)) WHERE :'old' = :'taker' OR :'old' = :'role' OR EXISTS (SELECT FROM pg_roles WHERE rolname = :'old' AND rolsuper) \gexec
+SELECT format('DO $refuse$ BEGIN RAISE EXCEPTION %L; END $refuse$', format('Refused: PG_TAKES_FROM would give database %s to role %s, which does not exist. Nothing was changed.', :'database', :'taker')) WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'taker') \gexec
+\connect :"database"
+BEGIN;
+SELECT EXISTS (SELECT FROM pg_roles WHERE rolname = :'old') AS old_exists \gset
+\if :old_exists
+CREATE TEMP TABLE owned_elsewhere ON COMMIT DROP AS SELECT 'DATABASE' AS kind, datname AS name FROM pg_database WHERE datdba = (SELECT oid FROM pg_roles WHERE rolname = :'old') AND datname <> :'database'
+  UNION ALL SELECT 'TABLESPACE', spcname FROM pg_tablespace WHERE spcowner = (SELECT oid FROM pg_roles WHERE rolname = :'old');
+CREATE TEMP TABLE default_kinds ON COMMIT DROP AS SELECT * FROM (VALUES ('r', 'r', 'TABLES'), ('S', 's', 'SEQUENCES'), ('f', 'f', 'FUNCTIONS'), ('T', 'T', 'TYPES'), ('n', 'n', 'SCHEMAS')) AS k(objtype, acltype, words);
+SELECT format('ALTER DEFAULT PRIVILEGES FOR ROLE %I%s GRANT %s ON %s TO %s%s', :'taker', CASE WHEN d.defaclnamespace = 0 THEN '' ELSE format(' IN SCHEMA %I', (SELECT nspname FROM pg_namespace WHERE oid = d.defaclnamespace)) END, a.privilege_type, k.words, CASE WHEN a.grantee = 0 THEN 'PUBLIC' WHEN a.grantee = d.defaclrole THEN quote_ident(:'taker') ELSE quote_ident((SELECT rolname FROM pg_roles WHERE oid = a.grantee)) END, CASE WHEN a.is_grantable THEN ' WITH GRANT OPTION' ELSE '' END) FROM pg_default_acl d JOIN default_kinds k ON k.objtype = d.defaclobjtype CROSS JOIN LATERAL aclexplode(d.defaclacl) AS a WHERE d.defaclrole = (SELECT oid FROM pg_roles WHERE rolname = :'old') \gexec
+SELECT format('ALTER DEFAULT PRIVILEGES FOR ROLE %I REVOKE %s ON %s FROM %s', :'taker', b.privilege_type, k.words, CASE WHEN b.grantee = 0 THEN 'PUBLIC' WHEN b.grantee = d.defaclrole THEN quote_ident(:'taker') ELSE quote_ident((SELECT rolname FROM pg_roles WHERE oid = b.grantee)) END) FROM pg_default_acl d JOIN default_kinds k ON k.objtype = d.defaclobjtype CROSS JOIN LATERAL aclexplode(acldefault(k.acltype::"char", d.defaclrole)) AS b WHERE d.defaclrole = (SELECT oid FROM pg_roles WHERE rolname = :'old') AND d.defaclnamespace = 0 AND NOT EXISTS (SELECT FROM aclexplode(d.defaclacl) AS a WHERE a.grantee = b.grantee AND a.privilege_type = b.privilege_type) \gexec
+SELECT format('REASSIGN OWNED BY %I TO %I', :'old', :'taker') \gexec
+SELECT format('ALTER %s %I OWNER TO %I', kind, name, :'old') FROM owned_elsewhere \gexec
+\endif
+SELECT format('ALTER DATABASE %I OWNER TO %I', :'database', :'taker') \gexec
+COMMIT;
+SQL
 fi
 exec psql -X -q -v ON_ERROR_STOP=1 -d postgres -f - <<'SQL'
 \getenv role PG_ROLE

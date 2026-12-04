@@ -18,7 +18,6 @@ import { identityOf, workshopToolVersion } from './typed-operation-contract.mjs'
 
 const object = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const say = (key, values) => settings.words[key].replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ''));
-const PIN = /^1f:[a-f0-9]{64}$/;
 
 /** The pin of a tool definition as it is now. */
 export function pinOf(descriptor) {
@@ -26,13 +25,7 @@ export function pinOf(descriptor) {
 }
 
 /** Every problem with a pin a caller sent; none for a step with no pin. */
-export function pinProblems(pinned, name) {
-  if (pinned === undefined) return [];
-  if (!object(pinned) || !PIN.test(pinned.version ?? '') || !object(pinned.fields) || !Object.values(pinned.fields).every(value => PIN.test(value ?? ''))) {
-    return [`${name} must be { version: "1f:...", fields: { field: "1f:..." } }, as describe_workflow shows it; leave it out and saving fills it in.`];
-  }
-  return [];
-}
+export { pinProblems } from '../../write-a-job-done-in-several-steps-have/read-data/recipe-definition.mjs';
 
 /** Every tool step of a recipe, in either form: { step_id, tool_id, pinned, input }. */
 export function toolStepsOf(row) {

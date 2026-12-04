@@ -290,7 +290,8 @@ async function compareAll(project: string, recordAt: string, record: RecordFile,
         if (!pointer) { computed.push(refused('not-in-registry', `${line.from.registry} holds no tool ${line.from.tool}.`)); continue; }
         upstream = { repo: pointer.repo, path: pointer.path, commit: pointer.commit, ...(pointer.paths ? { paths: pointer.paths } : {}), files_blake3: pointer.files_blake3 };
       } else {
-        upstream = { repo: line.from.repo, path: line.from.path, commit: io.remoteHead(line.from.repo), files_blake3: null };
+        if (line.from.paths !== undefined && (!Array.isArray(line.from.paths) || line.from.paths.length === 0 || !line.from.paths.every(path => isInsidePath(path) && !path.includes('\0')) || new Set(line.from.paths).size !== line.from.paths.length)) throw new BadFrom('The direct copy has invalid selected paths');
+        upstream = { repo: line.from.repo, path: line.from.path, commit: io.remoteHead(line.from.repo), ...(line.from.paths ? { paths: line.from.paths } : {}), files_blake3: null };
       }
     } catch (error) {
       if (error instanceof BadFrom) {
@@ -971,9 +972,29 @@ export async function propose(input: ProposalInput, io: Io = realIo(input.clones
     const placedAs = (path: string, bytes: Buffer): Buffer | null => {
       if (published) {
         return published.list.kinds.some(kind => path.endsWith(kind))
-          ? Buffer.from(projectSourceFile(path, bytes.toString('utf8'), published.manifest, line.at, published.list, origin.path)) : null;
+          ? Buffer.from(projectSourceFile(path, bytes.toString('utf8'), declared(), line.at, published.list, origin.path)) : null;
       }
       return line.projected_files?.[path] ? projectModule(path, bytes, own, one.copies!, originalFolder?.imports).bytes : null;
+    };
+    // A published copy's edit may reach a Workshop file outside every tool the source publishes, one the source has not
+    // imported yet: it goes back as the source's import name (`<package>/<path>`), and the source's workshop-imports.json
+    // declares it in the same proposal, under test_paths for a file of a test folder and paths for any other.
+    const needed = { paths: new Set<string>(), test_paths: new Set<string>() };
+    const declared = () => {
+      const manifest = published!.manifest as { paths: string[]; test_paths: string[] };
+      return { ...manifest, paths: [...manifest.paths, ...[...needed.paths].filter(one => !manifest.paths.includes(one))],
+        test_paths: [...manifest.test_paths, ...[...needed.test_paths].filter(one => !manifest.test_paths.includes(one) && !manifest.paths.includes(one))] };
+    };
+    const outsideOf = (path: string) => (specifier: string): string | null => {
+      if (!published || !isRelative(specifier)) return null;
+      const target = posix.normalize(posix.join(posix.dirname(posix.join(line.at, path)), specifier));
+      // A request of the copy's own tool, or of another tool the source publishes too, is written the same in both.
+      if (target.startsWith('../') || published.list.tools.some((tool: { folder: string }) => target === tool.folder || target.startsWith(`${tool.folder}/`))) return null;
+      const manifest = published.manifest as { package: string; paths: string[]; test_paths: string[] };
+      if (!manifest.paths.includes(target) && !manifest.test_paths.includes(target)) {
+        needed[published.list.test_folders.includes(path.split('/')[0]) ? 'test_paths' : 'paths'].add(target);
+      }
+      return `${manifest.package}/${target}`;
     };
     for (const path of selected) {
       if (!carried(path) || unsupported.some(other => !other || other === path || path.startsWith(other + '/') || other.startsWith(path + '/'))) {
@@ -990,16 +1011,19 @@ export async function propose(input: ProposalInput, io: Io = realIo(input.clones
         continue;
       }
       let intent = local;
-      if (raw && projected && !projected.equals(raw.bytes)) {
-        if (fileDigest(projected) !== (published ? baseDigests[path] : line.projected_files![path])) { conflicts.push(path); continue; }
-        if (local) {
-          const back = local.bytes.equals(projected) ? raw.bytes : inSourceWords(local.bytes, projected, raw.bytes);
-          const stripped = back ? { ok: true as const, bytes: back } : mergeText(local.bytes, projected, raw.bytes, path);
-          if (!stripped.ok) { conflicts.push(path); continue; }
-          const bytes = Buffer.from(stripped.bytes);
-          if (!placedAs(path, bytes)!.equals(local.bytes)) { conflicts.push(path); continue; }
-          intent = { bytes, executable: local.executable };
-        }
+      const pairs = raw && projected && !projected.equals(raw.bytes) ? { projected, raw: raw.bytes } : null;
+      if (pairs && fileDigest(pairs.projected) !== (published ? baseDigests[path] : line.projected_files![path])) { conflicts.push(path); continue; }
+      // A file the copy's words write (its source's were rewritten, or it is a published copy's file of a projected kind) goes
+      // back in the source's words, and is proposed only when those words, put in the copy's words again, are the copy's file.
+      if (local && (pairs || placedAs(path, local.bytes) !== null)) {
+        const back = pairs && local.bytes.equals(pairs.projected) ? pairs.raw : inSourceWords(local.bytes, pairs, outsideOf(path));
+        const stripped = back ? { ok: true as const, bytes: back } : pairs ? mergeText(local.bytes, pairs.projected, pairs.raw, path) : null;
+        if (!stripped?.ok) { conflicts.push(path); continue; }
+        const bytes = Buffer.from(stripped.bytes);
+        let again: Buffer | null;
+        try { again = placedAs(path, bytes); } catch { again = null; }
+        if (!(again ?? bytes).equals(local.bytes)) { conflicts.push(path); continue; }
+        intent = { bytes, executable: local.executable };
       }
       if (intent && isCode(path) && intent.bytes.includes(importRoot)) {
         const sourceImports = new Set((raw ? requestsIn(raw.bytes.toString('utf8')) : []).map(request => request.specifier));
@@ -1016,23 +1040,33 @@ export async function propose(input: ProposalInput, io: Io = realIo(input.clones
       if (!sameFile(proposed, head)) changes.set(path, proposed);
     }
     if (conflicts.length) return { state: 'conflict', paths: conflicts };
+    if (needed.paths.size || needed.test_paths.size) {
+      const kept = current.get('workshop-imports.json');
+      if (!kept) return { state: 'conflict', paths: ['workshop-imports.json'] };
+      const manifest = JSON.parse(kept.bytes.toString('utf8')) as { paths: string[]; test_paths: string[] };
+      for (const key of ['paths', 'test_paths'] as const) {
+        for (const one of [...needed[key]].sort()) if (!manifest.paths.includes(one) && !manifest.test_paths.includes(one)) manifest[key].push(one);
+      }
+      changes.set('workshop-imports.json', { bytes: Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`), executable: kept.executable });
+    }
     if (!changes.size) return { state: 'unchanged' };
     return publishProposal(source.dir, repo, origin.path, parent, changes, proposalScratch);
   });
 }
 
-/** A copy's file in its source's words: each request the copy's words wrote (a specifier of `projected` other than the one
- *  at the same place in `raw`) is spelled back as the source spells it, wherever the copy's file holds it. Null when the
- *  requests of `projected` and `raw` do not pair one to one, or one written request stands for two source requests. The
- *  caller checks that the answer, put in the copy's words again, is the copy's file, so an edit made beside a rewritten
- *  request goes back whole, where a three-way strip of the rewrite would refuse it as overlapping. */
-function inSourceWords(local: Buffer, projected: Buffer, raw: Buffer): Buffer | null {
+/** A copy's file in its source's words: each request the copy's words wrote (a specifier of `pairs.projected` other than the
+ *  one at the same place in `pairs.raw`) is spelled back as the source spells it, wherever the copy's file holds it, and any
+ *  other request `outside` names a source spelling for (a published copy's new request of another Workshop file) is spelled
+ *  that way. Null when the requests of the pair do not pair one to one, or one written request stands for two source
+ *  requests. The caller checks that the answer, put in the copy's words again, is the copy's file, so an edit made beside a
+ *  rewritten request goes back whole, where a three-way strip of the rewrite would refuse it as overlapping. */
+function inSourceWords(local: Buffer, pairs: { projected: Buffer; raw: Buffer } | null, outside: (specifier: string) => string | null): Buffer | null {
   let written: string[];
   let spelled: string[];
   let held: Array<{ specifier: string; start: number; end: number }>;
   try {
-    written = requestsIn(projected.toString('utf8')).map(request => request.specifier);
-    spelled = requestsIn(raw.toString('utf8')).map(request => request.specifier);
+    written = pairs ? requestsIn(pairs.projected.toString('utf8')).map((request: { specifier: string }) => request.specifier) : [];
+    spelled = pairs ? requestsIn(pairs.raw.toString('utf8')).map((request: { specifier: string }) => request.specifier) : [];
     held = requestsIn(local.toString('utf8'));
   } catch {
     return null;
@@ -1044,8 +1078,10 @@ function inSourceWords(local: Buffer, projected: Buffer, raw: Buffer): Buffer | 
     if (back.has(specifier) && back.get(specifier) !== spelled[at]) return null;
     back.set(specifier, spelled[at]);
   }
-  const changes = held.filter(request => back.has(request.specifier))
-    .map(request => ({ start: request.start, end: request.end, specifier: back.get(request.specifier)! }));
+  const changes = held.flatMap(request => {
+    const specifier = back.get(request.specifier) ?? (written.includes(request.specifier) ? null : outside(request.specifier));
+    return specifier ? [{ start: request.start, end: request.end, specifier }] : [];
+  });
   return Buffer.from(replaceRequests(local.toString('utf8'), changes));
 }
 

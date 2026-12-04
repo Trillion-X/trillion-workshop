@@ -653,10 +653,11 @@
               {
                 "package": "write-a-job-done-in-several-steps-have",
                 "paths": [
+                  "read-data/recipe-definition.mjs",
                   "read-data/run-a-workflow.mjs",
-                  "read-data/workflows.mjs",
+                  "read-data/variant-results.json",
                   "read-data/variants.mjs",
-                  "read-data/variant-results.json"
+                  "read-data/workflows.mjs"
                 ],
                 "at": "/opt/write-a-job-done-in-several-steps-have"
               },

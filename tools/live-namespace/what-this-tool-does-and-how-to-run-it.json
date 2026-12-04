@@ -352,24 +352,24 @@
             "live-namespace": {
               "fetch": {
                 "macos-aarch64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f108d472ce4af3880_d20261204_m101608_c005_v0501054_t0026_u01796379368158",
-                  "version": "0.1.32-install-bounded",
-                  "blake3": "a42e3d6c25cfe5d318fa76f87e329b3d4afdc96a72f083a10a62258766a5b8b3",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f112e26aa2b2c0579_d20261204_m103847_c005_v0501049_t0017_u01796380727991",
+                  "version": "0.1.33-install-by-command",
+                  "blake3": "f207596ee8143d896419b75a69fd45dadf3641c16d3caefe64596eaa10856b4d",
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f10862c912cc08f94_d20261204_m101612_c005_v0501032_t0003_u01796379372145"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f115c52dc373c6f53_d20261204_m103851_c005_v0501028_t0055_u01796380731883"
                 },
                 "macos-x86_64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.32-install-bounded in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.33-install-by-command in the B2 downloads store)."
                 },
                 "linux-x86_64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f109b3e5994091b24_d20261204_m101614_c005_v0501044_t0058_u01796379374876",
-                  "version": "0.1.32-install-bounded",
-                  "blake3": "b0c966485b82553a8a557c3761379b16965a0b66d840ac37d49b64e42c0b481f",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f10428e81c12e77f2_d20261204_m103855_c005_v0501035_t0040_u01796380735791",
+                  "version": "0.1.33-install-by-command",
+                  "blake3": "c111d1e53ac9dee461addfef38f921eb83b57f462cf1e4dc1b10ddc30195aa8b",
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f11685ff9657264c7_d20261204_m101620_c005_v0501044_t0006_u01796379380920"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1126a957086f55f0_d20261204_m103901_c005_v0501054_t0025_u01796380741314"
                 },
                 "linux-aarch64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.32-install-bounded in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.33-install-by-command in the B2 downloads store)."
                 }
               },
               "search": "live-namespace"
@@ -642,24 +642,24 @@
             "live-namespace": {
               "fetch": {
                 "macos-aarch64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f108d472ce4af3880_d20261204_m101608_c005_v0501054_t0026_u01796379368158",
-                  "version": "0.1.32-install-bounded",
-                  "blake3": "a42e3d6c25cfe5d318fa76f87e329b3d4afdc96a72f083a10a62258766a5b8b3",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f112e26aa2b2c0579_d20261204_m103847_c005_v0501049_t0017_u01796380727991",
+                  "version": "0.1.33-install-by-command",
+                  "blake3": "f207596ee8143d896419b75a69fd45dadf3641c16d3caefe64596eaa10856b4d",
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f10862c912cc08f94_d20261204_m101612_c005_v0501032_t0003_u01796379372145"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f115c52dc373c6f53_d20261204_m103851_c005_v0501028_t0055_u01796380731883"
                 },
                 "macos-x86_64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.32-install-bounded in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.33-install-by-command in the B2 downloads store)."
                 },
                 "linux-x86_64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f109b3e5994091b24_d20261204_m101614_c005_v0501044_t0058_u01796379374876",
-                  "version": "0.1.32-install-bounded",
-                  "blake3": "b0c966485b82553a8a557c3761379b16965a0b66d840ac37d49b64e42c0b481f",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f10428e81c12e77f2_d20261204_m103855_c005_v0501035_t0040_u01796380735791",
+                  "version": "0.1.33-install-by-command",
+                  "blake3": "c111d1e53ac9dee461addfef38f921eb83b57f462cf1e4dc1b10ddc30195aa8b",
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f11685ff9657264c7_d20261204_m101620_c005_v0501044_t0006_u01796379380920"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1126a957086f55f0_d20261204_m103901_c005_v0501054_t0025_u01796380741314"
                 },
                 "linux-aarch64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.32-install-bounded in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.33-install-by-command in the B2 downloads store)."
                 }
               },
               "search": "live-namespace"
@@ -1018,24 +1018,24 @@
             "live-namespace": {
               "fetch": {
                 "macos-aarch64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f108d472ce4af3880_d20261204_m101608_c005_v0501054_t0026_u01796379368158",
-                  "version": "0.1.32-install-bounded",
-                  "blake3": "a42e3d6c25cfe5d318fa76f87e329b3d4afdc96a72f083a10a62258766a5b8b3",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f112e26aa2b2c0579_d20261204_m103847_c005_v0501049_t0017_u01796380727991",
+                  "version": "0.1.33-install-by-command",
+                  "blake3": "f207596ee8143d896419b75a69fd45dadf3641c16d3caefe64596eaa10856b4d",
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f10862c912cc08f94_d20261204_m101612_c005_v0501032_t0003_u01796379372145"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f115c52dc373c6f53_d20261204_m103851_c005_v0501028_t0055_u01796380731883"
                 },
                 "macos-x86_64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.32-install-bounded in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.33-install-by-command in the B2 downloads store)."
                 },
                 "linux-x86_64": {
-                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f109b3e5994091b24_d20261204_m101614_c005_v0501044_t0058_u01796379374876",
-                  "version": "0.1.32-install-bounded",
-                  "blake3": "b0c966485b82553a8a557c3761379b16965a0b66d840ac37d49b64e42c0b481f",
+                  "url": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f10428e81c12e77f2_d20261204_m103855_c005_v0501035_t0040_u01796380735791",
+                  "version": "0.1.33-install-by-command",
+                  "blake3": "c111d1e53ac9dee461addfef38f921eb83b57f462cf1e4dc1b10ddc30195aa8b",
                   "executable": "live-namespace",
-                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f11685ff9657264c7_d20261204_m101620_c005_v0501044_t0006_u01796379380920"
+                  "checked_against": "https://f005.backblazeb2.com/b2api/v3/b2_download_file_by_id?fileId=4_z64a5ac61469a05f7a329021a_f1126a957086f55f0_d20261204_m103901_c005_v0501054_t0025_u01796380741314"
                 },
                 "linux-aarch64": {
-                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.32-install-bounded in the B2 downloads store)."
+                  "unverified": "No build of this program is published for this system yet: macos-aarch64 and linux-x86_64 are (0.1.33-install-by-command in the B2 downloads store)."
                 }
               },
               "search": "live-namespace"

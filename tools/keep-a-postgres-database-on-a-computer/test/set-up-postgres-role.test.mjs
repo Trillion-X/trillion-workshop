@@ -25,7 +25,7 @@ const sqlIn = (database, text) => { const done = docker(['exec', '-i', container
 const shims = mkdtempSync(join(tmpdir(), 'set-up-postgres-role-shims-'));
 const creds = mkdtempSync(join(tmpdir(), 'set-up-postgres-role-creds-'));
 mkdirSync(shims, { recursive: true });
-writeFileSync(join(shims, 'psql'), `#!/bin/sh\nexec docker exec -i -e PG_ROLE -e PG_PASSWORD -e PG_DATABASE -e PG_MAKES_ROLES -e PG_MAKES_DATABASES -e PG_ACTS_AS -e PG_ROLE_SETTINGS -e PG_RETIRES -e PG_TAKER -e PG_IN -e PG_LAST ${container} psql -U postgres "$@"\n`);
+writeFileSync(join(shims, 'psql'), `#!/bin/sh\nexec docker exec -i -e PG_ROLE -e PG_PASSWORD -e PG_DATABASE -e PG_MAKES_ROLES -e PG_MAKES_DATABASES -e PG_ACTS_AS -e PG_ROLE_SETTINGS -e PG_RETIRES -e PG_TAKER -e PG_TAKES_FROM -e PG_MEMBER_OF -e PG_IN -e PG_LAST ${container} psql -U postgres "$@"\n`);
 chmodSync(join(shims, 'psql'), 0o755);
 
 const run = (database, actsAs, retires = '') => {
@@ -151,3 +151,84 @@ test('set-up-postgres-role retires an old acts-as role into the role named after
 function loginSettingOf(login, database) {
   return sql(`SELECT COALESCE((SELECT s FROM pg_db_role_setting d, unnest(d.setconfig) s WHERE d.setdatabase = (SELECT oid FROM pg_database WHERE datname = '${database}') AND d.setrole = (SELECT oid FROM pg_roles WHERE rolname = '${login}') AND s LIKE 'role=%'), '')`);
 }
+
+// PG_TAKES_FROM (Dec 4 2026): after a merge, a pursuit's databases were owned by another company's role. The pursuit's own role
+// takes the database and everything in it, in that database only: the old owner keeps its other database and all it owns there.
+const runWith = (login, database, env) => {
+  writeFileSync(join(creds, 'login'), `postgresql://${login}:example-password@127.0.0.1/${database}`);
+  return spawnSync('sh', [script], { encoding: 'utf8', env: { PATH: `${shims}:${process.env.PATH}`, CREDENTIALS_DIRECTORY: creds, SECRET_NAME: 'login', ...env } });
+};
+const ownersIn = (database) => sqlAt(database, `SELECT string_agg(DISTINCT pg_get_userbyid(owner), ',' ORDER BY pg_get_userbyid(owner)) FROM (
+    SELECT relowner AS owner FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname IN ('public', 'kept')
+    UNION ALL SELECT nspowner FROM pg_namespace WHERE nspname = 'kept'
+    UNION ALL SELECT proowner FROM pg_proc WHERE proname = 'answer'
+    UNION ALL SELECT typowner FROM pg_type WHERE typname = 'mood') AS o`);
+
+test('set-up-postgres-role gives one database and what is in it to its own role, and leaves the old owner its other database', { skip: haveDocker ? false : `needs Docker with ${image}` }, async (t) => {
+  for (let tries = 0; tries < 40 && docker(['inspect', container]).status === 0; tries++) await new Promise(done => setTimeout(done, 250));
+  assert.equal(docker(['run', '-d', '--rm', '--name', container, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', image]).status, 0);
+  t.after(() => docker(['kill', container]));
+  for (let tries = 0; tries < 60 && docker(['exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres']).status !== 0; tries++) await new Promise(done => setTimeout(done, 500));
+  sql(`CREATE ROLE other_company LOGIN; CREATE ROLE pursuit_owner LOGIN; CREATE ROLE reader_role;
+       CREATE DATABASE pursuit_rows OWNER other_company; CREATE DATABASE other_company_rows OWNER other_company;
+       GRANT pursuit_owner TO other_company WITH INHERIT TRUE, SET TRUE;`);
+  for (const database of ['pursuit_rows', 'other_company_rows']) {
+    sqlAt(database, `SET ROLE other_company;
+      CREATE TABLE public.things (id serial PRIMARY KEY, words text); CREATE VIEW public.recent AS SELECT id FROM public.things;
+      CREATE SEQUENCE public.counter; CREATE SCHEMA kept; CREATE TABLE kept.rows (id int); CREATE TYPE public.mood AS ENUM ('fine');
+      CREATE FUNCTION public.answer() RETURNS int LANGUAGE sql AS 'SELECT 42'; GRANT SELECT ON public.things TO reader_role;
+      ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO reader_role;`);
+  }
+  const before = sqlAt('other_company_rows', `SELECT md5(string_agg(format('%s %s %s', relname, pg_get_userbyid(relowner), relacl), ',' ORDER BY relname)) FROM pg_class WHERE relnamespace IN ('public'::regnamespace, 'kept'::regnamespace)`);
+  const shared = () => sql(`SELECT string_agg(format('%s:%s', datname, pg_get_userbyid(datdba)), ',' ORDER BY datname) FROM pg_database WHERE datname LIKE '%_rows'`);
+
+  // The taker itself, the login itself or a superuser as the old owner is refused before anything moves.
+  for (const [old, why] of [['pursuit_owner', 'is the role that takes database pursuit_rows'], ['postgres', 'is a superuser']]) {
+    const refused = runWith('pursuit_owner', 'pursuit_rows', { PG_TAKES_FROM: old });
+    assert.equal(refused.status, 3, refused.stderr);
+    assert.match(refused.stderr, new RegExp(`PG_TAKES_FROM names ${old}, which ${why}`));
+  }
+  assert.equal(shared(), 'other_company_rows:other_company,pursuit_rows:other_company', 'a refusal moves nothing');
+
+  const taken = runWith('pursuit_owner', 'pursuit_rows', { PG_TAKES_FROM: 'other_company' });
+  assert.equal(taken.status, 0, taken.stderr);
+  assert.equal(shared(), 'other_company_rows:other_company,pursuit_rows:pursuit_owner', 'only the named database changes owner');
+  assert.equal(ownersIn('pursuit_rows'), 'pursuit_owner', 'every table, view, sequence, schema, type and function in it is the taker\'s');
+  assert.equal(ownersIn('other_company_rows'), 'other_company', 'the other database keeps every object the old owner had');
+  assert.equal(sqlAt('other_company_rows', `SELECT md5(string_agg(format('%s %s %s', relname, pg_get_userbyid(relowner), relacl), ',' ORDER BY relname)) FROM pg_class WHERE relnamespace IN ('public'::regnamespace, 'kept'::regnamespace)`), before, 'the other database is untouched, rights included');
+  assert.equal(sqlAt('pursuit_rows', `SELECT has_table_privilege('reader_role', 'public.things', 'SELECT')`), 't', 'a right given on a moved object is kept');
+  assert.match(sqlAt('pursuit_rows', `SELECT string_agg(pg_get_userbyid(defaclrole), ',') FROM pg_default_acl`), /pursuit_owner/, 'the old owner\'s default privileges are carried to the taker');
+  assert.equal(sql(`SELECT rolcanlogin FROM pg_roles WHERE rolname = 'other_company'`), 't', 'the old owner keeps its login');
+  sqlAt('pursuit_rows', `SET ROLE pursuit_owner; CREATE TABLE public.made_after (id int);`);
+  assert.equal(sqlAt('pursuit_rows', `SELECT pg_get_userbyid(relowner) FROM pg_class WHERE relname = 'made_after'`), 'pursuit_owner');
+
+  // A second run changes nothing; an old owner that is gone only keeps the database with the taker.
+  const again = runWith('pursuit_owner', 'pursuit_rows', { PG_TAKES_FROM: 'other_company' });
+  assert.equal(again.status, 0, again.stderr);
+  assert.equal(shared(), 'other_company_rows:other_company,pursuit_rows:pursuit_owner');
+  const gone = runWith('pursuit_owner', 'pursuit_rows', { PG_TAKES_FROM: 'no_such_role' });
+  assert.equal(gone.status, 0, gone.stderr);
+  assert.equal(shared(), 'other_company_rows:other_company,pursuit_rows:pursuit_owner');
+});
+
+test('set-up-postgres-role makes the login a member of each PG_MEMBER_OF role, and refuses itself or a role that does not exist', { skip: haveDocker ? false : `needs Docker with ${image}` }, async (t) => {
+  for (let tries = 0; tries < 40 && docker(['inspect', container]).status === 0; tries++) await new Promise(done => setTimeout(done, 250));
+  assert.equal(docker(['run', '-d', '--rm', '--name', container, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', image]).status, 0);
+  t.after(() => docker(['kill', container]));
+  for (let tries = 0; tries < 60 && docker(['exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres']).status !== 0; tries++) await new Promise(done => setTimeout(done, 500));
+  sql(`CREATE ROLE bridge_login LOGIN; CREATE ROLE new_home; CREATE DATABASE bridge_rows OWNER bridge_login;`);
+  const membership = () => sql(`SELECT coalesce(string_agg(format('%s inherit=%s set=%s', pg_get_userbyid(roleid), inherit_option, set_option), ','), '') FROM pg_auth_members WHERE member = 'bridge_login'::regrole`);
+  for (const [roles, why] of [['bridge_login', 'is this login itself'], ['new_home,missing_role', 'does not exist']]) {
+    const refused = runWith('bridge_login', 'bridge_rows', { PG_MEMBER_OF: roles });
+    assert.equal(refused.status, 3, refused.stderr);
+    assert.match(refused.stderr, new RegExp(`PG_MEMBER_OF names [a-z_]+, which ${why}`));
+    assert.equal(membership(), '', 'a refusal grants nothing');
+  }
+  const granted = runWith('bridge_login', 'bridge_rows', { PG_MEMBER_OF: 'new_home' });
+  assert.equal(granted.status, 0, granted.stderr);
+  assert.equal(membership(), 'new_home inherit=t set=t');
+  assert.equal(sql(`SELECT coalesce(string_agg(s, ','), '') FROM pg_db_role_setting d, unnest(d.setconfig) s WHERE d.setrole = 'bridge_login'::regrole`), '', 'no role setting is made');
+  const again = runWith('bridge_login', 'bridge_rows', { PG_MEMBER_OF: 'new_home' });
+  assert.equal(again.status, 0, again.stderr);
+  assert.equal(membership(), 'new_home inherit=t set=t');
+});

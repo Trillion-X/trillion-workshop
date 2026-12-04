@@ -292,3 +292,17 @@ test('a checkout with no origin that the rules name by its folder holds source: 
   const unnamed = await judgeCall({ call: write(join(plane, 'hook.py')), root: plane, rules: RULES, home });
   assert.equal(unnamed.valid, false, 'without source_checkouts the same checkout is the home folder');
 });
+
+test('a stray folder named .git inside a checkout is not a checkout: the checkout around it still holds its source', async (t) => {
+  const { home, root } = world(t);
+  // Dec 4 2026: a test made <checkout>/.claude/.git/scratch, and every write under .claude was placed in "the home folder".
+  mkdirSync(join(root, 'src', '.git', 'scratch'), { recursive: true });
+  const passed = await judgeCall({ call: write(join(root, 'src', 'reader.mjs')), root, rules: RULES, home });
+  assert.equal(passed.valid, true, JSON.stringify(passed));
+  // A worktree's .git file (gitdir:) still marks a checkout.
+  const linked = join(home, 'code', 'linked');
+  mkdirSync(linked, { recursive: true });
+  writeFileSync(join(linked, '.git'), 'gitdir: /nowhere/worktrees/linked\n');
+  const refused = await judgeCall({ call: write(join(linked, 'a.py')), root: linked, rules: RULES, home });
+  assert.match(JSON.stringify(refused), /no rule declares a source owner|home folder/);
+});
