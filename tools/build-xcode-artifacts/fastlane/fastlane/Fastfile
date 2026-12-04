@@ -92,22 +92,26 @@ platform :mac do
     number = Time.now.utc.strftime("%Y%m%d%H%M")
 
     with_fresh_node_dependencies(app) { sh("npm", "ci", "--no-audit", "--no-fund") }
-    spec = File.join(macos, "project.yml")
+    # An optional deployment spec uses XcodeGen's own include/template rules; the app stays independently usable.
+    spec = o[:spec] ? File.expand_path(o[:spec]) : File.join(macos, "project.yml")
+    UI.user_error!("The configured XcodeGen spec is missing; nothing was built.") unless File.file?(spec)
+    ENV["TRILLION_APPS_SOURCE"] = app
+    ENV["TRILLION_APPS_CONFIGURATION"] = File.dirname(spec)
     export = release["export_options"] ? { export_options: release["export_options"] }
                                        : { export_xcargs: "-allowProvisioningUpdates" }
     flags = "-allowProvisioningUpdates"
     if keychain
       options = release.fetch("export_options").merge("signingCertificate" => identity)
-      data = JSON.parse(sh("xcodegen", "dump", "--spec", spec, "--type", "json", log: false))
+      data = JSON.parse(sh("xcodegen", "dump", "--spec", spec, "--project-root", macos, "--type", "parsed-json", log: false))
       Tempfile.create([".distribution-signing-", ".json"], macos) do |configured|
         configured.write(JSON.generate(use_mac_distribution_signing(data, options, identity)))
         configured.flush
-        sh("xcodegen", "generate", "--spec", configured.path, "--project", macos)
+        sh("xcodegen", "generate", "--spec", configured.path, "--project-root", macos, "--project", macos)
       end
       export = { export_options: options }
       flags = Shellwords.escape("OTHER_CODE_SIGN_FLAGS=--keychain #{keychain.shellescape}")
     else
-      sh("xcodegen", "generate", "--spec", spec, "--project", macos)
+      sh("xcodegen", "generate", "--spec", spec, "--project-root", macos, "--project", macos)
     end
     project = Dir[File.join(macos, "*.xcodeproj")].first
     path = build_mac_app(project: project, scheme: o.fetch(:scheme), configuration: "Release",
