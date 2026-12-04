@@ -29,7 +29,11 @@ implementation. It can exclude the owner's proven original words while still che
 `origin_words` must match the owner's configured labels. A held finding still returns
 `passed: false`. Mechanical and factual rules remain applicable as their own rows specify.
 
-Unicode property expressions use the shared ECMAScript judge; PostgreSQL word-boundary spellings are adapted at this
-boundary. Broken rules and an unavailable Node/shared-judge dependency fail visibly instead of passing unchecked text.
+Unicode property expressions use the shared ECMAScript judge; PostgreSQL word-boundary spellings and bracket atoms
+`[:upper:]`, `[:lower:]`, `[:digit:]`, `[:xdigit:]` and `[:ascii:]` are adapted at this boundary. Case classes use Unicode
+case properties including titlecase, matching the owner's C.UTF-8 locale for the tested ASCII, accented and titlecase
+characters. PostgreSQL character classes outside ASCII depend on locale; this adapter is not a general PostgreSQL regex
+interpreter. Other POSIX classes, collating elements and equivalence classes are refused explicitly. Escaped text is not
+rewritten as a class. Broken rules and an unavailable Node/shared-judge dependency fail visibly instead of passing unchecked text.
 
-Tests: `python3 -I test/test_check_published_words.py`. The exclusion integration case requires the companion shared-judge change in PR426. Apply that dependency before testing or installing this revision. The 18-test combined run verifies the owner-configured origin vocabulary and keeps unverified speech, changed wording and mechanical faults checked.
+Tests: `python3 -I test/test_check_published_words.py`. The exclusion integration case requires the companion shared-judge change in PR426. Apply that dependency before testing or installing this revision. The 21-test combined run verifies the owner-configured origin vocabulary, PostgreSQL bracket handling, and keeps unverified speech, changed wording and mechanical faults checked.

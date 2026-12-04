@@ -85,6 +85,35 @@ class Laws(unittest.TestCase):
         self.assertFalse(out['passed'])
         self.assertEqual([(f['rule'], f['match']) for f in out['failures']], [('capital', 'É'), ('legacy', 'zirble')])
 
+    def test_postgresql_classes_preserve_the_current_colon_rule(self):
+        rule = {'id': 'colon', 'pattern': r"""(^|[.!?]\s+|\n)\s*([^\s:.!?]+\s+){0,5}[^\s:.!?]+:\s+(?![\d[:upper:]][^.!?]*$)[^\s"“']""",
+                'says': 'A made-up colon label rule.'}
+        for text, passes in [('Tip: Relax', True), ('Tip: relax', True), ('Title: 3', True),
+                             ('Tip: Élan', True), ('Tip: Relax.', False), ('Tip: relax.', False)]:
+            with self.subTest(text=text):
+                self.assertEqual(laws({'rules': [rule], 'beats': [{'id': 'b', 'words': text}]})['passed'], passes)
+
+    def test_postgresql_class_conversion_respects_case_brackets_and_escaped_literals(self):
+        cases = [(r'^[[:upper:]]$', '', 'É', False), (r'^[[:upper:]]$', '', 'é', True),
+                 (r'^[[:lower:]]$', '', 'é', False), (r'^[[:lower:]]$', '', 'É', True),
+                 (r'^[[:upper:]]$', '', 'ǅ', False), (r'^[[:lower:]]$', '', 'ǅ', False),
+                 (r'^[^[:upper:]]$', '', 'é', False), (r'^[[:xdigit:][:digit:]]+$', '', '9Fa', False),
+                 (r'^\[\[:upper:\]\]$', '', '[[:upper:]]', False),
+                 (r'^[[:ascii:]]$', '', 'é', True), (r'^[[:digit:]]$', '', '٣', True)]
+        for pattern, flags, text, passes in cases:
+            with self.subTest(pattern=pattern, text=text):
+                out = laws({'rules': [{'id': 'class', 'pattern': pattern, 'flags': flags, 'says': 'Class test.'}],
+                            'beats': [{'id': 'b', 'words': text}]})
+                self.assertEqual(out['passed'], passes, out)
+
+    def test_unsupported_postgresql_classes_are_not_silently_read_as_literal_letters(self):
+        for pattern in [r'[[:unknown:]]', r'[[=o=]]', r'[[.ch.]]']:
+            with self.subTest(pattern=pattern):
+                out = laws({'rules': [{'id': 'class', 'pattern': pattern, 'says': 'Class test.'}],
+                            'beats': [{'id': 'b', 'words': 'A sentence.'}]})
+                self.assertFalse(out['passed'])
+                self.assertIn('shared word judge could not run', out['problems'][0])
+
     def test_recording_origin_is_literal_proof_and_rules_decide_applicability(self):
         rules = [{'id': 'added-only', 'pattern': r'\bzirble\b', 'says': 'A made-up added-copy rule.',
                   'when': {'path': 'origin', 'where': ['added-words', 'unverified-speaker']}},
