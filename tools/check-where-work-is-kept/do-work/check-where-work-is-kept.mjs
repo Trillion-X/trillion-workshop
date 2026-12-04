@@ -11,6 +11,10 @@
 //
 //   { source_repositories: ["owner/name", ...],   a checkout whose origin names one of these holds source
 //     source_checkouts: [{ path, name }],         a checkout with no origin, named by its folder, holds source too
+//     source_checkouts_from: { file, list, path_field, under? },   the same rows read from a declaration the person
+//                                                 keeps: `list` is the dotted key of its rows in `file`, `path_field`
+//                                                 each row's folder (joined to `under`, default ~, unless it starts
+//                                                 there); only folders that are checkouts count
 //     scratch: ".git/scratch",                    the one place under a checkout's .git an AI may write
 //     new_files_refused: [{ why, pattern, except?, list? }],   a NEW file in a checkout whose path matches is refused
 //     list_copies: [{ folder, list }],            folders the list-copy sync writes; an AI writing there is refused
@@ -380,9 +384,42 @@ function declared(origin, rules) {
 // A checkout with no origin that the rules name by its folder (`source_checkouts`: [{ path, name }], `~` the home
 // folder): the name it is placed under, or undefined.
 const realOr = (path) => { try { return realpathSync(path); } catch { return path; } };
+const fromHome = (path, home) => String(path).replace(/^~(?=\/|$)/, home);
+
+// The rows of `source_checkouts_from`: a declaration kept elsewhere (the person's own DATA), read once per process,
+// so a folder declared there holds source with no second list to edit. Each row is { path, name }; a folder that is
+// not a checkout (a pass-through place, a single program file) is skipped. A declaration that cannot be read throws.
+const declarations = new Map();
+function checkoutsDeclaredIn(from, home) {
+  const under = fromHome(from.under ?? '~', home).replace(/\/$/, '');
+  const file = fromHome(from.file, home);
+  const key = `${file}\0${from.list}\0${from.path_field}\0${under}`;
+  if (declarations.has(key)) return declarations.get(key);
+  let rows = JSON.parse(readFileSync(file, 'utf8'));
+  for (const step of String(from.list).split('.')) rows = rows?.[step];
+  if (!Array.isArray(rows)) throw new Error(`${file} has no list at ${from.list}`);
+  const checkouts = rows.map((row) => String(row?.[from.path_field] ?? '')).filter(Boolean)
+    .map((value) => (value === under || value.startsWith(`${under}/`) ? value : join(under, value)).replace(/\/$/, ''))
+    .filter((folder) => isRepository(join(folder, '.git')))
+    .map((folder) => ({ path: folder, name: basename(realOr(folder)) }));
+  declarations.set(key, checkouts);
+  return checkouts;
+}
+
 function declaredCheckout(checkout, rules, home) {
   const real = realOr(checkout);
-  return (rules.source_checkouts ?? []).find((row) => realOr(String(row.path).replace(/^~(?=\/|$)/, home)) === real)?.name;
+  const rows = [...(rules.source_checkouts ?? []), ...(rules.source_checkouts_from ? checkoutsDeclaredIn(rules.source_checkouts_from, home) : [])];
+  return rows.find((row) => realOr(fromHome(row.path, home)) === real)?.name;
+}
+
+// The declared checkout a path is in, inner first: a clone inside a declared checkout's scratch is placed in the
+// declared checkout around it when the clone itself is not declared.
+function declaredCheckoutOf(path, rules, home) {
+  for (let checkout = checkoutOf(path); checkout; checkout = checkoutOf(dirname(checkout))) {
+    const repository = declared(originOf(checkout), rules) ?? declaredCheckout(checkout, rules, home);
+    if (repository) return { checkout, repository };
+  }
+  return null;
 }
 
 const segments = (path) => path.split('/').filter(Boolean);
@@ -410,25 +447,23 @@ function placeOf(text, home) {
 // { verdict: 'pass' | 'refuse' | 'unplaced' | 'not-kept', why, list?, checkout?, repository? }
 export function placePath(path, rules, { home = homedir() } = {}) {
   if (path === '/dev' || path.startsWith('/dev/')) return { verdict: 'not-kept', why: 'a device, which keeps nothing' };
-  const checkout = checkoutOf(path);
-  if (checkout) {
-    const repository = declared(originOf(checkout), rules) ?? declaredCheckout(checkout, rules, home);
-    if (repository) {
-      const relative = path === checkout ? '' : path.slice(checkout.length + 1);
-      const scratch = (rules.scratch ?? '.git/scratch').replace(/\/$/, '');
-      if (relative === scratch || relative.startsWith(`${scratch}/`)) return { verdict: 'pass', why: `${repository}'s scratch`, checkout, repository };
-      if (relative === '.git' || relative.startsWith('.git/')) return { verdict: 'unplaced', why: `inside ${repository}'s .git but not its scratch`, checkout, repository };
-      if (!relative) return { verdict: 'pass', why: `${repository}'s checkout`, checkout, repository };
-      if (spawnSync('git', ['-C', checkout, 'ls-files', '--error-unmatch', '--', relative], { stdio: 'ignore' }).status === 0) {
-        return { verdict: 'pass', why: `${repository}'s tracked source`, checkout, repository };
-      }
-      if (spawnSync('git', ['-C', checkout, 'check-ignore', '-q', '--', relative], { stdio: 'ignore' }).status === 0) {
-        return { verdict: 'unplaced', why: `ignored by ${repository}, so never its source`, checkout, repository };
-      }
-      const refused = (rules.new_files_refused ?? []).find((row) => new RegExp(row.pattern).test(relative) && !(row.except && new RegExp(row.except).test(relative)));
-      if (refused) return { verdict: 'refuse', why: `a new ${refused.why} in ${repository}, which is not its source`, list: refused.list, checkout, repository };
-      return { verdict: 'pass', why: `new source of ${repository}`, checkout, repository };
+  const found = declaredCheckoutOf(path, rules, home);
+  if (found) {
+    const { checkout, repository } = found;
+    const relative = path === checkout ? '' : path.slice(checkout.length + 1);
+    const scratch = (rules.scratch ?? '.git/scratch').replace(/\/$/, '');
+    if (relative === scratch || relative.startsWith(`${scratch}/`)) return { verdict: 'pass', why: `${repository}'s scratch`, checkout, repository };
+    if (relative === '.git' || relative.startsWith('.git/')) return { verdict: 'unplaced', why: `inside ${repository}'s .git but not its scratch`, checkout, repository };
+    if (!relative) return { verdict: 'pass', why: `${repository}'s checkout`, checkout, repository };
+    if (spawnSync('git', ['-C', checkout, 'ls-files', '--error-unmatch', '--', relative], { stdio: 'ignore' }).status === 0) {
+      return { verdict: 'pass', why: `${repository}'s tracked source`, checkout, repository };
     }
+    if (spawnSync('git', ['-C', checkout, 'check-ignore', '-q', '--', relative], { stdio: 'ignore' }).status === 0) {
+      return { verdict: 'unplaced', why: `ignored by ${repository}, so never its source`, checkout, repository };
+    }
+    const refused = (rules.new_files_refused ?? []).find((row) => new RegExp(row.pattern).test(relative) && !(row.except && new RegExp(row.except).test(relative)));
+    if (refused) return { verdict: 'refuse', why: `a new ${refused.why} in ${repository}, which is not its source`, list: refused.list, checkout, repository };
+    return { verdict: 'pass', why: `new source of ${repository}`, checkout, repository };
   }
   const pathParts = segments(path);
   const copy = (rules.list_copies ?? []).find((row) => placeHolds(placeOf(row.folder, home), pathParts));
@@ -436,7 +471,7 @@ export function placePath(path, rules, { home = homedir() } = {}) {
   const place = (rules.refused_places ?? []).map((row) => ({ row, parts: placeOf(row.place, home) }))
     .filter(({ parts }) => placeHolds(parts, pathParts)).sort((a, b) => b.parts.length - a.parts.length)[0];
   if (place) return { verdict: 'refuse', why: place.row.why, list: place.row.list };
-  return { verdict: 'unplaced', why: checkout ? 'in a repository no rule declares a source owner of' : 'in no place the rules name' };
+  return { verdict: 'unplaced', why: checkoutOf(path) ? 'in a repository no rule declares a source owner of' : 'in no place the rules name' };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

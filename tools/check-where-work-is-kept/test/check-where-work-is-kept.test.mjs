@@ -293,6 +293,41 @@ test('a checkout with no origin that the rules name by its folder holds source: 
   assert.equal(unnamed.valid, false, 'without source_checkouts the same checkout is the home folder');
 });
 
+test('a checkout declared in the person\'s own declaration holds source with no second edit; one it does not declare is not source', async (t) => {
+  const { home } = world(t);
+  const checkout = (name) => {
+    const folder = join(home, 'dev', name);
+    mkdirSync(folder, { recursive: true });
+    execFileSync('git', ['-C', folder, 'init', '-q', '-b', 'main'], { stdio: 'pipe' });
+    return folder;
+  };
+  const site = checkout('site');
+  const later = checkout('later');
+  mkdirSync(join(home, 'dev', 'pass-through'), { recursive: true });
+  const declaration = join(home, 'declaration.json');
+  const declare = (...folders) => writeFileSync(declaration, JSON.stringify({ ownership: { roots: folders.map((path_contains) => ({ path_contains, kind: 'source' })) } }));
+  // Rows name folders the way the declaration does: under the home folder, or already absolute there.
+  declare('/dev/site/', '/dev/pass-through/', join(home, 'dev', 'missing'));
+  const rules = { ...RULES, source_repositories: [], source_checkouts_from: { file: declaration, list: 'ownership.roots', path_field: 'path_contains' } };
+  const placed = (file) => judgeCall({ call: write(file), root: site, rules, home });
+  assert.equal((await placed(join(site, 'src', 'page.mjs'))).valid, true, 'a new file in a declared checkout is its source');
+  assert.equal((await placed(join(site, '.git', 'scratch', 'clone', 'x.txt'))).valid, true, 'its scratch passes');
+  assert.equal((await placed(join(site, 'notes.md'))).valid, false, 'its new_files_refused rows still apply');
+  assert.equal((await placed(join(later, 'src', 'page.mjs'))).valid, false, 'an undeclared checkout is the home folder');
+  assert.equal((await placed(join(home, 'dev', 'pass-through', 'x.txt'))).valid, false, 'a declared folder that is not a checkout holds no source');
+  // The declaration gains the second checkout; nothing else is edited and the rules object is the same. A new
+  // process reads the declaration again (each guard run is its own process).
+  declare('/dev/site/', '/dev/later/');
+  const ran = spawnSync(process.execPath, [SCRIPT, '--root', later, '--input-on-stdin'],
+    { input: JSON.stringify({ rules, call: write(join(later, 'src', 'page.mjs')) }), encoding: 'utf8', env: { ...process.env, HOME: home } });
+  const { result } = JSON.parse(ran.stdout.trim().split('\n').at(-1));
+  assert.equal(result.valid, true, ran.stdout);
+  assert.match(result.passed[0].why, /new source of later/);
+  const unreadable = spawnSync(process.execPath, [SCRIPT, '--root', later, '--input-on-stdin'],
+    { input: JSON.stringify({ rules: { ...rules, source_checkouts_from: { ...rules.source_checkouts_from, list: 'ownership.absent' } }, call: write(join(later, 'x.mjs')) }), encoding: 'utf8', env: { ...process.env, HOME: home } });
+  assert.match(unreadable.stdout, /has no list at ownership\.absent/);
+});
+
 test('a stray folder named .git inside a checkout is not a checkout: the checkout around it still holds its source', async (t) => {
   const { home, root } = world(t);
   // Dec 4 2026: a test made <checkout>/.claude/.git/scratch, and every write under .claude was placed in "the home folder".
