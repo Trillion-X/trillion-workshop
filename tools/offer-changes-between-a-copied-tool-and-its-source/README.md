@@ -182,6 +182,12 @@ repository with the checkout its landing owner lands in) and the landing command
    branch commit changed is landed as that commit's blob, made from the branch's parent, so the copy's own push gates review
    it (its tests, the engine's card check) and a file main changed meanwhile is refused, never overwritten.
 
+A copy may name files it makes from its own tree (`made`: each a `path` and the `run` words of the copy's own program). Its
+landing then carries each such file too, as the program prints it when run from an export of the commit the landing makes,
+with `--repo CHECKOUT --base PARENT --ref COMMIT` after its words. The Workshop names its package-files.json this way
+(`node test-helpers/write-package-files.mjs --print`), so a tool row the sync adds arrives with its layout and a tool it
+removes leaves no row. A program that fails lands nothing for that copy, and its words are the refusal.
+
 A conflict makes no branch and lands nothing; it is answered with its diff, and the workflow raises it to the copy's owner
 as a finding. A landing that only advanced a record changes no tool folder and offers nothing, so each round trip ends.
 Which copies take which folders is each copy's own record, never a list kept here.

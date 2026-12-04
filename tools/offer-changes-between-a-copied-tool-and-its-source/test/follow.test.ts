@@ -143,3 +143,34 @@ test('one landing that changes two tools lands both copies together, with one re
   assert.deepEqual([lines[name].copied_at_commit, lines[other].copied_at_commit], [landed, landed]);
   assert.equal(git(workshop.bare, 'show', `main:tools/${other}/${file}`), inCopy(raw).replace('"Open"', '"Go"').trim());
 });
+
+/** The stand-in Workshop's own program that makes a file from its tree: the tool files the landed commit holds, read through
+ *  the checkout's git objects; run from an export of that commit, as the copy's `made` says. */
+const LISTER = `import { execFileSync } from 'node:child_process';
+const at = name => process.argv[process.argv.indexOf(name) + 1];
+process.stdout.write(execFileSync('git', ['-C', at('--repo'), 'ls-tree', '-r', '--name-only', at('--ref'), '--', 'tools']));
+`;
+
+test('a file the copy makes from its tree lands in the same landing as the tools it follows; a program that fails lands nothing', async () => {
+  const { source, workshop, state, settings } = copies();
+  commitUpstream(workshop, { 'list-tools.mjs': LISTER, 'tools-files.txt': 'made before\n' });
+  const made = [{ path: 'tools-files.txt', run: [process.execPath, 'list-tools.mjs'] }];
+  const withMade = { ...settings, copies: [settings.copies[0], { ...settings.copies[1], made }] };
+  const landed = commitUpstream(source, { [`${folder}/show/extra.mjs`]: 'export const extra = 1;\n' });
+  const done = await follow({ state, ...withMade, landed: { remote: source.bare, commit: landed } });
+  assert.deepEqual(done.refused, [], JSON.stringify(done));
+  assert.equal(done.landed.length, 1, JSON.stringify(done));
+  const tip = git(workshop.bare, 'rev-parse', 'main');
+  assert.equal(git(workshop.bare, 'show', `${tip}:tools-files.txt`), git(workshop.bare, 'ls-tree', '-r', '--name-only', tip, '--', 'tools'));
+  assert.match(git(workshop.bare, 'show', `${tip}:tools-files.txt`), /tools\/example-screen\/show\/extra\.mjs/u);
+  assert.deepEqual(git(workshop.bare, 'diff-tree', '--no-commit-id', '--name-only', '-r', tip).split('\n').sort(),
+    ['tools-files.txt', `${folder}/show/extra.mjs`, 'tools/where-each-tool-comes-from.json']);
+
+  const failing = { ...settings, copies: [settings.copies[0], { ...settings.copies[1], made: [{ path: 'tools-files.txt', run: [process.execPath, '-e', 'console.error("cannot make it"); process.exit(3)'] }] }] };
+  const next = commitUpstream(source, { [`${folder}/show/extra.mjs`]: 'export const extra = 2;\n' });
+  const before = git(workshop.bare, 'rev-parse', 'main');
+  const refused = await follow({ state, ...failing, landed: { remote: source.bare, commit: next } });
+  assert.deepEqual(refused.landed, []);
+  assert.match(refused.refused[0]?.said ?? '', /tools-files\.txt could not be made .*cannot make it/su);
+  assert.equal(git(workshop.bare, 'rev-parse', 'main'), before);
+});
