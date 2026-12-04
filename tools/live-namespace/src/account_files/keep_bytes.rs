@@ -197,8 +197,17 @@ impl AccountFiles {
     pub fn keep_bytes_of(&mut self, path: &Path, name: &str, listed: &str, length: u64, pieces: Pieces, sending: &dyn Sending) -> Answer<KeptBytes> {
         let (origin_id, origin) = self.taking_origin()?;
         let mut file = File::open(path).map_err(local)?;
-        if file.metadata().map_err(local)?.len() != length {
-            return Err(AccountFilesError::Invalid("the local file is not the listed length", crate::cause!()));
+        let metadata = file.metadata().map_err(local)?;
+        if metadata.len() != length {
+            // Names itself (Dec 4 2026: a keep was refused with this sentence alone and the list it was given was not kept, so nobody
+            // could say whether the file was rewritten after it was listed): the facts a person needs, kept in the cause the refusal
+            // carries and shown in the answer's `cause.at`.
+            let modified_ms = metadata.modified().ok().and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok()).map(|since| since.as_millis().to_string());
+            let facts = format!(
+                "listed_length={length} length_now={} mtime_now_ms={} identity={listed} path={}",
+                metadata.len(), modified_ms.as_deref().unwrap_or("unknown"), path.display()
+            );
+            return Err(AccountFilesError::Invalid("the local file is not the listed length", crate::refusal_cause::Cause::__caller_detail(module_path!(), facts)));
         }
         let stored_at = now_iso();
         if length == 0 {
@@ -457,6 +466,22 @@ mod tests {
         for (at, key) in keys.iter().enumerate() {
             assert_eq!(puts(&held, key), if at % 2 == 0 { 2 } else { 1 }, "piece {at}");
         }
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// A file whose length is not the listed one is refused with the facts that tell whether it was rewritten after it was listed:
+    /// the listed length, its length now, its modified time now, the identity listed and the path.
+    #[test]
+    fn a_file_that_is_not_the_listed_length_is_refused_naming_what_differs() {
+        let (mut files, _held, path, identity, _keys) = setup("length");
+        let refused = files.keep_bytes_of(&path, "a.bin", &identity, 5 * PIECE + 1, PIECES, &AtOnce);
+        let Err(AccountFilesError::Invalid(words, cause)) = refused else { panic!("{refused:?}") };
+        assert_eq!(words, "the local file is not the listed length");
+        let facts = cause.condition().to_owned();
+        assert!(facts.contains(&format!("listed_length={}", 5 * PIECE + 1)), "{facts}");
+        assert!(facts.contains(&format!("length_now={}", 5 * PIECE)), "{facts}");
+        assert!(facts.contains("mtime_now_ms=") && !facts.contains("mtime_now_ms=unknown"), "{facts}");
+        assert!(facts.contains(&format!("identity={identity}")) && facts.contains(&path.display().to_string()), "{facts}");
         let _ = std::fs::remove_file(&path);
     }
 
