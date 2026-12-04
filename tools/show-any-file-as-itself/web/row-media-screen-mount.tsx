@@ -12,6 +12,9 @@
 //   the contract of the module kind (web/src/workspace/tool-screen.tsx). The fields are the input's, never a fixed name here.
 //   The screen fills its pane and draws no frame of its own, as the other workspace screens do (file-screen.tsx): the pane's
 //   surface is the only card. The player column scrolls inside the pane, and the transcript scrolls in its own column.
+//   When the media ends, the player's end card offers Previous, Replay and Next: Previous and Next open the screens before
+//   and after this one in the page's sidebar, at any depth (open-screen.ts useScreensAround), so after a course's last
+//   lesson comes the next course's first.
 //
 // NON-NEGOTIABLE INVARIANTS
 //   1. The row is read by the id and type the input names, through the records door; nothing here holds row text.
@@ -21,6 +24,7 @@
 //   4. The timed text is the shared converter's (media-playback/read-data/kept-timed-text.ts): the same words the note's
 //      transcript shows, with the same seconds.
 //   5. The player shows no frame of its own and no title of its own: the screen's title is the one title.
+//   7. What comes before and after this screen is the page's own sidebar order; nothing here names a course or a lesson.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 
@@ -33,6 +37,8 @@ import { TranscriptReaderSurface } from '../../transcript-reader/show/Transcript
 import { Spinner } from '../../ui/show/spinner';
 import { MarkdownWords } from '../../ui/show/markdown-block/MarkdownWords';
 import { readRecord } from '#workspace/records-door';
+import { openScreen, useScreensAround, type OfferedScreen } from '#workspace/open-screen';
+import type { PlaybackCompletionStep } from '../../ui/show/playback-completion';
 import { bodyOf, chaptersOf, filesOf, mediaOf, sourceOf } from './row-media.mjs';
 
 type RowMediaInput = {
@@ -59,6 +65,14 @@ type RowValue = Record<string, unknown> | null;
 
 // The pane width (in rem) from which the transcript sits beside the picture rather than under it.
 const BESIDE_FROM_REM = 56;
+// This screen module's key, as a page's rows name it (members-page rows.mjs screenKeyOf): the pair it and its input name
+// the row this pane holds, whose neighbours the end card goes to.
+const SCREEN_KEY = 'show-any-file-as-itself/row-media-screen-mount';
+
+/** A screen the end card can go to: its name, and opening it as the sidebar opens it. */
+const stepTo = (screen: OfferedScreen | null): PlaybackCompletionStep | null => (screen
+  ? { label: typeof screen.label === 'string' && screen.label ? screen.label : screen.id, onSelect: () => openScreen(screen.id) }
+  : null);
 
 /** Whether the element is at least `rem` wide, followed as it resizes (the pane's own width, not the window's). */
 function useAtLeastRem(rem: number): [React.RefCallback<HTMLElement>, boolean] {
@@ -85,6 +99,11 @@ function RowMedia({ input }: { input: RowMediaInput }) {
   const [seek, setSeek] = React.useState<MediaPlaybackSeekRequest | null>(null);
   const [transcriptChoice, setTranscriptChoice] = React.useState<boolean | null>(null);
   const [paneRef, beside] = useAtLeastRem(BESIDE_FROM_REM);
+  const around = useScreensAround(SCREEN_KEY, input as Record<string, unknown>);
+  const completionSteps = React.useMemo(
+    () => (around.before || around.after ? { previous: stepTo(around.before), next: stepTo(around.after) } : undefined),
+    [around],
+  );
   const rowId = input.record_id ?? '';
   const rowType = input.record_type ?? '';
   React.useEffect(() => {
@@ -150,6 +169,7 @@ function RowMedia({ input }: { input: RowMediaInput }) {
                 onSelectTranscript={visible => setTranscriptChoice(Boolean(visible))}
                 onTimeChange={currentTime => setNow(currentTime)}
                 seekRequest={seek}
+                completionSteps={completionSteps}
               />
             ) : null}
             {reader && !beside ? <Container layout="vertical" minWidth="0" className="h-[28rem] w-full shrink-0">{reader}</Container> : null}

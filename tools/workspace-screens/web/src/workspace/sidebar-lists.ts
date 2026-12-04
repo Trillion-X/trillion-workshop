@@ -38,9 +38,19 @@ export type SidebarListsData = { sidebar_collections: SidebarList[]; sidebar_con
 const valueAt = (row: unknown, path: string[]) => path.reduce<unknown>((value, key) => (value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined), row);
 const repeats = (list: SidebarList) => list.settings?.repeats_rows === true;
 
+/** One list as the sidebar draws it: its rows (`items`, in the list's order) and the lists inside it (`collections`). */
+export type SidebarListShown = { id: string; name: string; items: { id: string; label?: unknown }[]; collections: SidebarListShown[] } & Record<string, unknown>;
+
 /** The group graph the sidebar draws: the app's lists, nested as the DATA nests them, over the screens offered. */
 // `scope` is the sidebar's own scope (the group.index the lists are keyed under); a page whose sidebar has another scope passes it.
 export function sidebarCollections(rows: ScreenRow[], data: SidebarListsData, hostPackage: string, decided: DecidedRules = { holds: {}, hidden: [] }, scope = 'sidebar'): unknown {
+  return buildProjectedCollectionsNav({ scope, collections: sidebarListsShown(rows, data, hostPackage, decided) as never });
+}
+
+/** The lists the sidebar draws, in its order, before they become its group graph: each list's rows, then the lists inside
+ *  it. A screen reads its place among the others here (open-screen.ts screensBeforeAndAfter), so what comes before and
+ *  after a screen is what the person sees above and below it in the sidebar. */
+export function sidebarListsShown(rows: ScreenRow[], data: SidebarListsData, hostPackage: string, decided: DecidedRules = { holds: {}, hidden: [] }): SidebarListShown[] {
   const ruled = new Map(Object.entries(decided.holds).map(([id, held]) => [id, new Set(held)]));
   const hidden = new Set(decided.hidden);
   // A row with `listed: false` opens only where something places it (Home's own parts, a decision's tab): no list holds
@@ -118,5 +128,5 @@ export function sidebarCollections(rows: ScreenRow[], data: SidebarListsData, ho
     collections: [...tree.collections, ...shown(list.collections).map(project)],
     };
   };
-  return buildProjectedCollectionsNav({ scope, collections: shown(data.sidebar_collections).map(project) as never });
+  return shown(data.sidebar_collections).map(project) as SidebarListShown[];
 }

@@ -7,12 +7,15 @@
 // NON-NEGOTIABLE INVARIANTS
 //   1. A screen is named by its id in surfaces.json; nothing here lists screens.
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { PLACEABLE_SURFACE_MIME } from '../../../../ui/show/placeable-surface-intent/placeable-surface-intent';
+import { leafBeforeAndAfter } from '../../../../organize-the-sidebar/read-data/leaf-before-and-after.mjs';
 import type { StateAction } from '../../../../ui/show/screen-state';
 import { screenOfAddress } from './addresses.mjs';
 import { answerTarget, readInputValue, useBitfieldData } from './records';
 import type { Mount } from './lazy-screen';
+import { activeRecordsSource } from './records-source';
+import { sidebarListsShown, type ScreenRow, type SidebarListShown, type SidebarListsData } from './sidebar-lists';
 import surfaces from './screens.mjs';
 
 /** One screen this person is offered, as its row reads (src/workspace/screens.mjs `surfaceOfScreenTool`). */
@@ -35,10 +38,16 @@ export function setScreenMountLookup(find: (row: OfferedScreen) => Mount | undef
 export function screenMountFor(row: OfferedScreen): Mount | undefined {
   return mountOfferedScreen(row);
 }
+// The records label holding the lists the page's sidebar draws its screens in (sidebar-lists.ts `sidebar_collections`).
+let SCREEN_LISTS: string | null = null;
+
 /** A page whose screens are another list's rows (a site's members page: `placeable-surface-list::<placement>`) names it
- *  here once, before anything opens, so a screen made of screens finds its pieces among that page's own rows. */
-export function offerScreensFrom(addressLabel: string): void {
+ *  here once, before anything opens, so a screen made of screens finds its pieces among that page's own rows. `listsLabel`
+ *  is the records label holding the lists its sidebar draws them in, so a screen can name the screens before and after it
+ *  (screensBeforeAndAfter). */
+export function offerScreensFrom(addressLabel: string, listsLabel?: string): void {
   SCREEN_LIST = { input: 'placeable-surface-list-by-address-label', params: { addressLabel } };
+  SCREEN_LISTS = listsLabel ?? null;
 }
 // A list's rows arrive as the rows themselves or as catalog entries ({ record, payload }); either is the same screen.
 const offeredFrom = (rows: unknown) => (Array.isArray(rows) && rows.length
@@ -72,6 +81,45 @@ export function surfaceOf(offered: Surface[], entry: string, input: Record<strin
     && Object.entries(surface.surface_input ?? {}).every(([key, value]) => same(input[key], value)));
   const size = (surface: Surface) => Object.keys(surface.surface_input ?? {}).length;
   return matches.reduce<Surface | null>((best, surface) => (!best || size(surface) > size(best) ? surface : best), null)?.id ?? null;
+}
+
+/** The screens around one screen: the one before it and the one after it, each null when there is none. */
+export type ScreensAround = { before: OfferedScreen | null; after: OfferedScreen | null };
+const NOTHING_AROUND: ScreensAround = { before: null, after: null };
+
+/** A list the sidebar draws holds its rows, then the lists inside it; a row is a leaf. */
+const listChildren = (node: SidebarListShown | { id: string }) => ('items' in node ? [...node.items, ...node.collections] : undefined);
+
+/**
+ * The screens before and after screen `id` in the sidebar's own order, at any depth (organize-the-sidebar
+ * leaf-before-and-after): after a course's last lesson comes the next course's first, inside the top-level list that holds
+ * it. Nothing around it when the page named no lists (offerScreensFrom) or the screen is in none.
+ */
+export async function screensBeforeAndAfter(id: string): Promise<ScreensAround> {
+  if (!SCREEN_LISTS) return NOTHING_AROUND;
+  const read = await activeRecordsSource().read([SCREEN_LISTS]);
+  const data = read.records?.[SCREEN_LISTS] as SidebarListsData | undefined;
+  if (!Array.isArray(data?.sidebar_collections)) return NOTHING_AROUND;
+  const rows = offered();
+  const lists = sidebarListsShown(rows as ScreenRow[], { ...data, sidebar_content_host_by_section_id: data.sidebar_content_host_by_section_id ?? {} }, 'sidebar');
+  const around = leafBeforeAndAfter(lists, id, { childrenOf: listChildren, idOf: (node: { id: string }) => node.id });
+  const rowOf = (leaf: { id: string } | null) => (leaf ? rows.find(row => row.id === leaf.id) ?? null : null);
+  return { before: rowOf(around.before), after: rowOf(around.after) };
+}
+
+/** The screens before and after the screen a pane holds, read again when the offered screens change. `entry` is the
+ *  screen module's key and `input` its input, the pair the pane mounted it with (surfaceOf names its row). */
+export function useScreensAround(entry: string, input: Record<string, unknown>): ScreensAround {
+  const rows = useOfferedScreens();
+  const id = useMemo(() => surfaceOf(rows as Surface[], entry, input), [rows, entry, input]);
+  const [around, setAround] = useState<ScreensAround>(NOTHING_AROUND);
+  useEffect(() => {
+    let gone = false;
+    setAround(NOTHING_AROUND);
+    if (id) void screensBeforeAndAfter(id).then(found => { if (!gone) setAround(found); }, () => {});
+    return () => { gone = true; };
+  }, [id, rows]);
+  return around;
 }
 
 /** The target a DATA-described effect opens a screen through (a tour button's `perform`: `{ target: OPEN_SCREEN_TARGET,

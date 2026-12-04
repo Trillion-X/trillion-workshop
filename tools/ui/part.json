@@ -523,7 +523,8 @@
     "show/tooltip/hover-labels.json",
     "show/twenty/record-table.css",
     "show/twenty/theme-light.css",
-    "show/visible-viewport/safe-area-insets.ts"
+    "show/visible-viewport/safe-area-insets.ts",
+    "show/scroll-return/index.ts"
   ],
   "controls_what": "The controls this part draws, each a show-rules `control` (show/show-rules/show-of.ts controlShown). Each row of show/placeable-surface-intent/open-choices.json is also the control `open.<its id>`, and each action a list or record offers is `record.action.<its id>`. The app's own screens declare theirs here too: Your tray (`selection.tray`, src/workspace/tray.json), asking your AI (`ai.*`) and automations (`automations.*`, src/workspace/workflows-screen.tsx).",
   "controls": [

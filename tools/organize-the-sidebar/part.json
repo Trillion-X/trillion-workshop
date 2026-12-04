@@ -104,6 +104,7 @@
     "knowledge-graph-view": "read-data/knowledge-graph-view.ts",
     "label-color": "do-work/label-color.ts",
     "layout-producer-drafts": "do-work/layout-producer-drafts.ts",
+    "leaf-before-and-after": "read-data/leaf-before-and-after.mjs",
     "link-preview": "do-work/link-preview.ts",
     "linkify-html": "read-data/linkify-html.ts",
     "list-block-model": "read-data/list-block-model.ts",

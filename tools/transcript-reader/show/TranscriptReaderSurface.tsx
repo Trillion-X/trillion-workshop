@@ -11,14 +11,40 @@ import {
 } from '../read-data/read-transcript-records';
 import { Dropdown } from '../../ui/show/dropdown';
 import { Button, Container, Input, NamedIcon, SegmentedControl, Text, Textarea } from '../../ui';
+import { ScrollReturn } from '../../ui/show/scroll-return';
 import { clock } from '../read-data/edit-transcript';
 import words from './transcript-tools.json' with { type: 'json' };
 import languages from './transcript-languages.json' with { type: 'json' };
 
-// Auto-follow scrolls the active word into view during playback, but a manual
-// scroll DISENGAGES it durably so it never fights the user. It re-engages only
-// when the user clicks a word/segment. (No timer — a timed resume would yank the
-// viewport back down a second after you scroll up.)
+// Auto-follow keeps the line playing now in the middle of the reader during playback. It scrolls the reader's own list
+// only, never the page or any pane around it. A scroll the person makes inside the reader (wheel, touch, a drag on its
+// scrollbar, a scroll key) pauses it durably, so it never fights them, and the Back to now button rises at the reader's
+// foot. Pressing it, or choosing a word or a passage, scrolls back to the line playing now and follows again. (No timer:
+// a timed resume would yank the reader back a second after they scroll away.)
+
+/** Keys that scroll a focused list: pressing one is the person scrolling. */
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+
+const lessMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+
+/** Where `target` sits in the list `list` from what the person sees: above, below, or in view. */
+function placeInList(list: HTMLElement, target: HTMLElement): 'above' | 'below' | 'in-view' {
+  const shown = list.getBoundingClientRect();
+  const at = target.getBoundingClientRect();
+  if (at.bottom <= shown.top) return 'above';
+  if (at.top >= shown.bottom) return 'below';
+  return 'in-view';
+}
+
+/** Scrolls the list (and only the list) so `target` sits in its middle. */
+function centreInList(list: HTMLElement, target: HTMLElement, smooth: boolean) {
+  const shown = list.getBoundingClientRect();
+  const at = target.getBoundingClientRect();
+  const top = list.scrollTop + (at.top - shown.top) - (list.clientHeight - at.height) / 2;
+  const bounded = Math.max(0, Math.min(top, list.scrollHeight - list.clientHeight));
+  if (Math.abs(bounded - list.scrollTop) < 2) return;
+  list.scrollTo({ top: bounded, behavior: smooth && !lessMotion() ? 'smooth' : 'auto' });
+}
 
 function stopTranscriptEvent(event: React.SyntheticEvent) {
   event.stopPropagation();
@@ -244,7 +270,8 @@ export function TranscriptReaderSurface({
   }
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedSpeaker, setSelectedSpeaker] = React.useState<string | null>(null);
-  const scrollRef = React.useRef<HTMLOListElement | null>(null);
+  // The passages' own scrolling list (a Container drawn as an ordered list; Container types every ref as a div's).
+  const scrollRef = React.useRef<HTMLDivElement | null>(null);
   const autoFollowPausedRef = React.useRef(false);
   const speakers = React.useMemo(() => transcriptSpeakers(segments), [segments]);
   const speakerItems = React.useMemo(() => [
@@ -272,25 +299,56 @@ export function TranscriptReaderSurface({
       const passage = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-transcript-segment]') : null;
       if (!passage?.dataset.transcriptSegment) return;
       event.preventDefault();
-      autoFollowPausedRef.current = true;
+      pauseAutoFollow();
       setEditing(passage.dataset.transcriptSegment);
     };
     list.addEventListener('dblclick', open);
     return () => list.removeEventListener('dblclick', open);
   }, [onReword, view, segments.length]);
 
+  // Whether the person has scrolled away from the line playing now, and where that line is from what they see.
+  const [away, setAway] = React.useState<null | 'up' | 'down'>(null);
+  const activeElement = React.useCallback(
+    () => scrollRef.current?.querySelector<HTMLElement>('[data-transcript-word-active="true"], [data-active-segment="true"]') ?? null,
+    [],
+  );
+  // The arrow on Back to now points at the line playing now: up when it is above what the person sees, else down.
+  const markAway = React.useCallback(() => {
+    const list = scrollRef.current;
+    const active = activeElement();
+    setAway(list && active && placeInList(list, active) === 'above' ? 'up' : 'down');
+  }, [activeElement]);
+
   React.useEffect(() => {
-    if (searchQuery || editing || autoFollowPausedRef.current) return;
-    const active = scrollRef.current?.querySelector('[data-transcript-word-active="true"], [data-active-segment="true"]') as HTMLElement | null;
-    active?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [activeSegmentIndex, currentTimeSeconds, searchQuery, editing]);
+    const list = scrollRef.current;
+    const active = activeElement();
+    if (!list || !active) return;
+    if (autoFollowPausedRef.current) { markAway(); return; }
+    if (searchQuery || editing) return;
+    centreInList(list, active, true);
+  }, [activeSegmentIndex, currentTimeSeconds, searchQuery, editing, activeElement, markAway]);
 
   function pauseAutoFollow() {
+    if (!activeElement()) return;
     autoFollowPausedRef.current = true;
+    markAway();
+  }
+
+  function resumeAutoFollow() {
+    autoFollowPausedRef.current = false;
+    setAway(null);
+  }
+
+  /** Back to now: the line playing now in the middle of the reader, followed again. */
+  function backToNow() {
+    resumeAutoFollow();
+    const list = scrollRef.current;
+    const active = activeElement();
+    if (list && active) centreInList(list, active, true);
   }
 
   function selectTime(seconds: number, segment: TranscriptSegment) {
-    autoFollowPausedRef.current = false;
+    resumeAutoFollow();
     if (onSelectTime) {
       void onSelectTime(seconds, segment);
       return;
@@ -331,7 +389,6 @@ export function TranscriptReaderSurface({
             onClick={(event) => {
               event.preventDefault();
               event.stopPropagation();
-              autoFollowPausedRef.current = false;
               chooseWord(word, event.shiftKey);
               setCaret({ segment: segment.id, word: index });
               selectTime(word.start, segment);
@@ -436,13 +493,19 @@ export function TranscriptReaderSurface({
             if (at) selectTime(chapter.start, at);
           } : undefined} />
       ) : segments.length > 0 ? (
-        <ol
-          className="screen-edge-fade m-0 min-h-0 flex-1 list-none overflow-y-auto px-2 py-2"
+        <Container layout="vertical" gap="none" className="relative min-h-0 flex-1" data-transcript-follow={away ? 'paused' : 'following'}>
+        <Container
+          as="ol"
+          layout="flow"
+          gap="none"
+          className="screen-edge-fade m-0 h-full min-h-0 list-none overflow-y-auto overscroll-contain px-2 py-2"
           data-testid="transcript-segments"
           ref={scrollRef}
           onPointerDown={pauseAutoFollow}
           onTouchMove={pauseAutoFollow}
           onWheel={pauseAutoFollow}
+          onKeyDown={(event: React.KeyboardEvent<HTMLElement>) => { if (SCROLL_KEYS.has(event.key) && event.target === event.currentTarget) pauseAutoFollow(); }}
+          onScroll={() => { if (autoFollowPausedRef.current) markAway(); }}
         >
           {filteredSegments.map((segment) => {
             const active = segmentIsActive(segment, currentTimeSeconds);
@@ -519,7 +582,9 @@ export function TranscriptReaderSurface({
               </p>
             </li>
           );})}
-        </ol>
+        </Container>
+        <ScrollReturn shown={away !== null && !searchQuery} label={words.follow.back} direction={away ?? 'down'} onReturn={backToNow} />
+        </Container>
       ) : (
         <div className="m-3 text-sm text-[var(--text-secondary)]">
           {segments.length === 0

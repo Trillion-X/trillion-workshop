@@ -4,7 +4,7 @@ import { ExpandableTabs } from '../../ui/show/expandable-tabs';
 import { Spinner } from '../../ui/show/spinner';
 import { VirtualList } from '../../ui/show/virtual-list';
 import { InlineTextAction } from '../../ui/show/inline-text-action';
-import { PlaybackCompletion as PlaybackCompletionOverlay } from '../../ui/show/playback-completion';
+import { PlaybackCompletion as PlaybackCompletionOverlay, type PlaybackCompletionSteps } from '../../ui/show/playback-completion';
 import { Dropdown } from '../../ui/show/dropdown';
 import { widestTextWidth } from '../../ui/read-data/widest-text';
 import { LAYER_ORDER } from '../../ui/show/layer-order/layer-order';
@@ -50,7 +50,8 @@ export type MediaPlaybackSurfaceProps = {
   onPlay?: () => void | Promise<void>;
   onSelectTranscript?: (visible?: boolean) => void | Promise<void>;
   onTranscriptVisibleChange?: (visible: boolean) => void | Promise<void>;
-  completionActions?: readonly MediaPlaybackCompletionAction[];
+  /** Where the end card's Previous and Next go (the host's order of things); without it the card offers Replay alone. */
+  completionSteps?: PlaybackCompletionSteps;
   /**
    * Preview cap (seconds). When set, the player pauses itself the instant
    * playback reaches this point and calls onPreviewLimit — the host then reveals
@@ -98,14 +99,6 @@ export type TranscriptPlacement = 'over-media' | 'beside-media';
 export type MediaPlaybackSeekRequest = {
   requestId: number;
   seconds: number;
-};
-
-export type MediaPlaybackCompletionAction = {
-  detail?: string;
-  disabled?: boolean;
-  id: string;
-  label: string;
-  onSelect: () => void | Promise<void>;
 };
 
 export type TimedTextWord = {
@@ -198,11 +191,6 @@ function isYouTubePlayerHandle(value: unknown): value is YouTubePlayerHandle {
 }
 
 function stopMediaEvent(event: React.SyntheticEvent) {
-  event.stopPropagation();
-}
-
-function stopAndPreventMediaEvent(event: React.SyntheticEvent) {
-  event.preventDefault();
   event.stopPropagation();
 }
 
@@ -1418,7 +1406,7 @@ async function togglePlayerFullscreen(wrapper: HTMLElement) {
 type BrowserMediaPlayerProps = {
   captionPlacement?: CaptionPlacement;
   playbackRanges?: readonly {start:number;end:number}[];
-  completionActions?: readonly MediaPlaybackCompletionAction[];
+  completionSteps?: PlaybackCompletionSteps;
   media: MediaSourceRecord;
   onTimeChange?: (currentTime: number, duration: number) => void | Promise<void>;
   onPause?: () => void | Promise<void>;
@@ -1479,7 +1467,7 @@ export function BrowserMediaPlayer({
   preload = 'auto',
   releaseUnplayedSourceWhenIdle = false,
   playbackRanges,
-  completionActions,
+  completionSteps,
   media,
   onPause,
   onPlay,
@@ -1557,7 +1545,9 @@ export function BrowserMediaPlayer({
   const showTranscript = transcriptVisible ?? uncontrolledTranscriptVisible;
   const hasTimedText = Boolean(timedTextSegments?.length);
   const hasEnded = endedMediaId === media.id;
-  const controlsVisible = showControls || !isPlaying;
+  // The end card owns the whole picture while it is open (ui/show/playback-completion.tsx): the controls hide under it, so the
+  // pointer coming onto the player or leaving it never moves the card, and a phone's short picture has room for its buttons.
+  const controlsVisible = (showControls || !isPlaying) && !hasEnded;
 
   const setWrapperElement = React.useCallback((element: HTMLDivElement | null) => {
     wrapperRef.current = element;
@@ -1870,10 +1860,10 @@ export function BrowserMediaPlayer({
           visible={showTranscript && transcriptPlacement !== 'beside-media'}
         />
         <PlaybackCompletionOverlay
-          actions={completionActions}
-          onRestart={restartPlayback}
+          steps={completionSteps}
+          onReplay={restartPlayback}
           title={`${media.label ?? 'Media'} finished`}
-          visible={hasEnded && Boolean(completionActions?.length)}
+          visible={hasEnded && Boolean(completionSteps)}
         />
       </div>
     );
@@ -1913,10 +1903,10 @@ export function BrowserMediaPlayer({
             </button>
           </span>
         ) : null}
-        {showCaptions && captionPlacement === 'over-picture' ? <TimedTextCaptionOverlay controlsVisible={controlsVisible} currentTime={currentTime} onSeek={seekToSeconds} segments={timedTextSegments} storageScope={media.id} /> : null}
+        {showCaptions && captionPlacement === 'over-picture' && !hasEnded ? <TimedTextCaptionOverlay controlsVisible={controlsVisible} currentTime={currentTime} onSeek={seekToSeconds} segments={timedTextSegments} storageScope={media.id} /> : null}
         <PlaybackCompletionOverlay
-          actions={completionActions}
-          onRestart={restartPlayback}
+          steps={completionSteps}
+          onReplay={restartPlayback}
           title={`${media.label ?? 'Media'} finished`}
           visible={hasEnded}
         />
@@ -1958,7 +1948,7 @@ export function BrowserMediaPlayer({
 }
 
 type ControlledEmbedPlayerProps = {
-  completionActions?: readonly MediaPlaybackCompletionAction[];
+  completionSteps?: PlaybackCompletionSteps;
   media: MediaSourceRecord;
   onTimeChange?: (currentTime: number, duration: number) => void | Promise<void>;
   onPause?: () => void | Promise<void>;
@@ -1983,7 +1973,7 @@ function ControlledEmbedPlayer({
   captionLines,
   captionPlacement = 'below-picture',
   captionsStartOn = false,
-  completionActions,
+  completionSteps,
   media,
   onPause,
   onPlay,
@@ -2028,6 +2018,9 @@ function ControlledEmbedPlayer({
   const showTranscript = transcriptVisible ?? uncontrolledTranscriptVisible;
   const hasTimedText = Boolean(timedTextSegments?.length);
   const hasEnded = endedMediaId === media.id;
+  // The end card owns the whole picture while it is open (ui/show/playback-completion.tsx): the controls hide under it, so the
+  // pointer coming onto the player or leaving it never moves the card, and a phone's short picture has room for its buttons.
+  const controlsVisible = showControls && !hasEnded;
 
   const setWrapperElement = React.useCallback((element: HTMLDivElement | null) => {
     wrapperRef.current = element;
@@ -2436,10 +2429,10 @@ function ControlledEmbedPlayer({
           <PlayDisc />
         </button>
       ) : null}
-      {showCaptions ? (
+      {showCaptions && !hasEnded ? (
         // The picture is the whole frame here, so captions placed below it take the picture's bottom edge, above the controls bar.
         <div className={captionPlacement === 'below-picture' ? 'absolute inset-x-0 bottom-16 z-20' : undefined}>
-          <TimedTextCaptionOverlay lines={captionLines} placement={captionPlacement} controlsVisible={showControls} currentTime={currentTime} onSeek={seekToSeconds} segments={timedTextSegments} storageScope={media.id} />
+          <TimedTextCaptionOverlay lines={captionLines} placement={captionPlacement} controlsVisible={controlsVisible} currentTime={currentTime} onSeek={seekToSeconds} segments={timedTextSegments} storageScope={media.id} />
         </div>
       ) : null}
       <FullscreenTimedTextOverlay
@@ -2450,8 +2443,8 @@ function ControlledEmbedPlayer({
         visible={showTranscript && (transcriptPlacement !== 'beside-media' || isFullscreen)}
       />
       <PlaybackCompletionOverlay
-        actions={completionActions}
-        onRestart={restartPlayback}
+        steps={completionSteps}
+        onReplay={restartPlayback}
         title={`${media.label ?? 'Media'} finished`}
         visible={hasEnded}
       />
@@ -2475,7 +2468,7 @@ function ControlledEmbedPlayer({
         popoverContainer={controlPortalContainer}
         progress={part.progress}
         showCaptions={showCaptions}
-        showControls={showControls}
+        showControls={controlsVisible}
         showTranscript={showTranscript}
         volume={volume}
       />
@@ -2599,7 +2592,7 @@ export function MediaPlaybackSurface({
   releaseUnplayedSourceWhenIdle,
   playbackRanges,
   allowEmbeddedDocument = false,
-  completionActions,
+  completionSteps,
   media: mediaProp,
   onTimeChange,
   onPause,
@@ -2647,7 +2640,7 @@ export function MediaPlaybackSurface({
       preload={preload}
       releaseUnplayedSourceWhenIdle={releaseUnplayedSourceWhenIdle}
       playbackRanges={playbackRanges}
-      completionActions={completionActions}
+      completionSteps={completionSteps}
       media={media}
       onPause={onPause}
       onPlay={onPlay}
@@ -2666,7 +2659,7 @@ export function MediaPlaybackSurface({
       captionLines={captionLines}
       captionPlacement={captionPlacement}
       captionsStartOn={captionsStartOn}
-      completionActions={completionActions}
+      completionSteps={completionSteps}
       media={media}
       onPause={onPause}
       onPlay={onPlay}

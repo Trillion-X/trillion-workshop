@@ -39,17 +39,23 @@ export const captionReaderLook = {
   fade: 'linear-gradient(to bottom, transparent 0, black min(8px, 15%), black calc(100% - min(8px, 15%)), transparent 100%)',
 } as const;
 
-/** Completion uses the existing measured transport reservation. A short
- * picture scrolls its actions above that reservation, without hiding controls. */
+/** The end card covers the whole picture: the player hides its controls while the card is open, so the card never
+ * depends on the space they hold and never moves when they would show. A short picture scrolls the card's actions. */
 export const playbackCompletionLook = {
-  overlay: 'absolute inset-x-0 top-0 bottom-[var(--media-playback-controls-inset,0px)] z-30 flex min-h-0 items-center justify-center overflow-hidden bg-background/80 p-2 text-foreground backdrop-blur-sm sm:p-6',
+  overlay: 'absolute inset-0 z-30 flex min-h-0 items-center justify-center overflow-hidden bg-background/80 p-2 text-foreground backdrop-blur-sm sm:p-6',
   card: 'max-h-full w-full max-w-xl overflow-y-auto rounded-2xl border border-input bg-popover p-2 shadow-2xl focus-visible:outline-2 focus-visible:outline-ring sm:p-5',
   title: 'text-base font-semibold leading-tight sm:text-2xl',
-  actions: 'mt-2 grid gap-2 sm:mt-5 sm:grid-cols-3',
-  action: 'min-h-11 w-full whitespace-normal',
-  actionContent: 'flex flex-col items-center justify-center',
+  // Previous, Replay and Next side by side at every width: each keeps its place, and a phone's short picture still holds
+  // all three in one row under the title.
+  actions: 'mt-2 grid-cols-3 sm:mt-5',
+  // Replay alone (a host that knows no order): one button, centred under the title.
+  actionsAlone: 'mt-2 grid-cols-1 justify-items-center sm:mt-5',
+  action: 'min-h-11 w-full min-w-0 whitespace-normal px-2 sm:px-4',
+  actionContent: 'flex min-w-0 max-w-full flex-col items-center justify-center',
   actionLabel: 'flex items-center justify-center gap-2',
-  detail: 'mt-1 block max-w-full truncate text-center text-xs font-medium text-muted-foreground',
+  // The place's name under Previous or Next, in the button's own ink a little quieter, so it reads on every face. A phone's
+  // three buttons are too narrow for it: there the button's spoken name still says where it goes.
+  detail: 'mt-1 hidden max-w-full truncate text-center text-xs font-medium opacity-80 sm:block',
   icon: 'size-4 shrink-0',
 } as const;
 

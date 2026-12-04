@@ -38,6 +38,7 @@ import { Button } from '../button';
 import { CopyButton } from '../copy-button/CopyButton';
 import { Container } from '../container';
 import { NamedIcon } from '../icon';
+import { ScrollReturn } from '../scroll-return';
 import { Text } from '../text';
 import { ReactionRow, type OfferedReaction, type Reaction, type ReactionChoice } from '../reactions/ReactionRow';
 import { groupChat, type ChatEntry, type ChatSpeaker } from './chat-groups';
@@ -274,11 +275,7 @@ export function ChatThread({ entries, markOf, empty, older, ariaLabel, composer,
             ))}
           </Container>
         </Container>
-        <Container gap="none" className="chat-thread-newest" data-shown={away ? 'true' : 'false'}>
-          <Button type="button" variant="secondary" size="icon" aria-label={words.newest} tabIndex={away ? 0 : -1} onClick={() => toBottom(true)}>
-            <NamedIcon name="ArrowDown" size="sm" aria-hidden="true" />
-          </Button>
-        </Container>
+        <ScrollReturn shown={away} label={words.newest} iconOnly onReturn={() => toBottom(true)} />
       </Container>
       {composer ? (
         <Container gap="none" className="chat-compose">

@@ -1,5 +1,5 @@
 {
-  "_what": "Words the transcript reader's note tools say (tools/transcript-reader/show/TranscriptReaderSurface.tsx, src/workspace/note-transcript.tsx): the speaker picker, the moment link, Reprocess in, Copy transcript, Export PDF, Split, Edit words and Chapters.",
+  "_what": "Words the transcript reader's note tools say (tools/transcript-reader/show/TranscriptReaderSurface.tsx, src/workspace/note-transcript.tsx): the speaker picker, the moment link, Reprocess in, Copy transcript, Export PDF, Split, Edit words, Chapters and the button back to the line playing now.",
   "speaker": {
     "open": "Rename {speaker}",
     "heading": "Speakers in this recording",
@@ -62,5 +62,8 @@
     "chapters": "Chapters ({count})",
     "none": "No chapters yet.",
     "play": "Play the chapter {title} from {time}"
+  },
+  "follow": {
+    "back": "Back to now"
   }
 }

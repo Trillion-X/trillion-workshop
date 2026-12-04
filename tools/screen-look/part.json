@@ -104,6 +104,7 @@
     "where-looks-apply.json",
     "show/canvas-edit.css",
     "show/timed-text-style.ts",
+    "show/scroll-return-style.ts",
     "look-readability.json",
     "read-data/look-readability.ts",
     "show/progressive-document.css",

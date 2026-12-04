@@ -132,12 +132,6 @@ button.chat-attachment.chat-attachment:hover { background: var(--surface-hover, 
 .chat-message.chat-message:has([aria-expanded="true"]) .chat-message-tools { opacity: 1; pointer-events: auto; }
 
 /* The round button back to the newest message (28485), only while reading further up. */
-.chat-thread-newest.chat-thread-newest {
-  position: absolute; left: 50%; bottom: 12px; z-index: 2; transform: translateX(-50%) scale(1);
-  transition: opacity 150ms ease, transform 150ms ease;
-}
-.chat-thread-newest.chat-thread-newest > button { width: 36px; height: 36px; border-radius: 999px; box-shadow: 0 6px 20px color-mix(in srgb, var(--shadow-tint) 12%, transparent); }
-.chat-thread-newest.chat-thread-newest[data-shown="false"] { opacity: 0; transform: translateX(-50%) scale(0.6); pointer-events: none; }
 
 /* Under the conversation: what the next message answers, then the one composer, in a column matching the messages. */
 .chat-compose.chat-compose { display: flex; flex-direction: column; gap: 8px; flex: none; width: 100%; max-width: 52rem; margin: 0 auto; padding: 4px 16px 16px; box-sizing: border-box; }
@@ -167,5 +161,5 @@ button.chat-attachment.chat-attachment:hover { background: var(--surface-hover, 
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chat-message-tools.chat-message-tools, .chat-thread-newest.chat-thread-newest { transition: none; }
+  .chat-message-tools.chat-message-tools { transition: none; }
 }
