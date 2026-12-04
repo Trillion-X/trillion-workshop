@@ -1,0 +1,38 @@
+{
+  "steps": [
+    {
+      "id": "install-owned-auth-dependencies",
+      "run": [
+        "/usr/bin/env",
+        "npm",
+        "ci",
+        "--prefix",
+        "{checkout}/tools/better-auth-official",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "scheduled-payment-provider-fixtures",
+      "run": [
+        "/usr/bin/env",
+        "node",
+        "--test",
+        "{checkout}/tools/better-auth-official/test/sell-schedule.test.mjs"
+      ],
+      "seconds": 300
+    },
+    {
+      "id": "existing-payment-consumer-baseline",
+      "run": [
+        "/usr/bin/env",
+        "node",
+        "--test",
+        "{checkout}/tools/better-auth-official/test/sell.test.mjs"
+      ],
+      "seconds": 300
+    }
+  ]
+}
