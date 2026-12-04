@@ -1,0 +1,42 @@
+{
+  "drafted_from": "tool:keep-page-words row in tools/page-critic/what-this-tool-does-and-how-to-run-it.json, do-work/keep-page-words.mjs and test/keep-page-words.test.mjs (a kept write, a refused write, a database the tool does not hold)",
+  "start_here": "Say to your AI: \"Put this heading and body on the bakery page's block 3.\" It runs tool:keep-page-words, which writes the words only when they keep your grade rules.",
+  "lists": [],
+  "no_lists_because": "It makes no list of its own: it reads the site's site_page_sets row and your grade_rule rows, and writes one row into the page-words table of the site's own database.",
+  "workflows": [],
+  "tools": [
+    "tool:keep-page-words"
+  ],
+  "instructions": [
+    "1. Keep a site_page_sets row for the site in your rules store: site, site_database (where its words are kept) and grade_rules_databases (the databases whose grade_rule rows judge them, the agency's first and a client's own after).",
+    "2. Hold both databases' connections in your vault, each under its name followed by -connection.",
+    "3. Your AI calls do_one_thing_in_my_account at @tools with method tools:run and tool tool:keep-page-words, with store, database, site, table, key (the columns that name the row) and values (the columns to write).",
+    "4. Read the answer: kept true and wrote the key when the words were saved; kept false and says (one sentence for each finding) when a rule refused them, and nothing was written. Change the words as says asks and run it again."
+  ],
+  "worked_examples": [
+    {
+      "title": "Words that break a rule are refused and nothing is written",
+      "ask": "Put \"Included: storage for your files.\" on block 2 of the bakery page.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:keep-page-words",
+            "input": {
+              "store": "shop_for_who_runs_it",
+              "database": "shop_for_who_uses_it",
+              "site": "bakery.example",
+              "table": "page_blocks",
+              "key": {"block_order": 2},
+              "values": {"heading": "What you get", "body": "Included: storage for your files."}
+            }
+          }
+        }
+      },
+      "given": "Read from test/keep-page-words.test.mjs: a site row naming shop_for_who_uses_it and one grade rule that refuses a line opening with a label and a colon.",
+      "hands_back": "result {kept: false, says: [\"\\\"Included: storage for your files.\\\" ...\"], wrote: null}"
+    }
+  ]
+}

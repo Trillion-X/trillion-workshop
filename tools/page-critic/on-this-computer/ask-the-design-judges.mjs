@@ -9,7 +9,7 @@
 //   tools/ask-a-small-model-for-a-verdict's judgeContent, which first scores the model on the rubric's own cases and
 //   refuses a model that misses one. It is the Workshop tool tool:ask-the-design-judges-about-a-page.
 //
-//   echo '{"url": "...", "rubrics": [...], "providers": [...], "remember_file": "...", "open_by"?: {"text", "within"}}' | node on-this-computer/ask-the-design-judges.mjs
+//   echo '{"url": "...", "rubrics": [...], "providers": [...], "remember_file": "...", "open_by"?: {"text", "within", "by"?: "press" or "hover"}}' | node on-this-computer/ask-the-design-judges.mjs
 //   signed in: <vault reader> read proof-sessions | node on-this-computer/ask-the-design-judges.mjs REQUEST.json
 //   with "sign_in": {"kind": "held-session", "descriptor": 0} in the request (the engine's signed-in row mounts it on 4 instead)
 //   prints one JSON line: { said, url, findings: [{ rubric, width, says, state, decided_by, answer?, confidence? }],
@@ -22,13 +22,16 @@
 //      model (widths, colours against the look's tokens, control sizes, focus rings, hover-card timing); a rubric with
 //      a question is asked of a small model only for what cannot be measured (motion feel, whether an accent is meant).
 //   1b. A model rule asks the providers its own row names (rubric.providers), else the request's; a line is asked of a
-//      rule once a run, however many widths and colour schemes show it.
+//      rule once a run, however many widths and colour schemes show it, and only after every browser has closed.
+//   1c. Each width's browser is taken through the computer's browser admission (tools/headless-browser/admission.mjs)
+//      and released as soon as the page is read.
 //   2. A rubric whose judge (or whose comparison) did not get every one of its known cases right gives no verdict: it is listed under refused with the
 //      reason, never as a pass.
 //   3. An optional rule applies only when all of the component selectors in its applies_when_present list are shown.
 //      If the rule applies, a reading that cannot be made is listed under not_read, never as a pass.
 //   4. The page is only read. The hover reader moves a pointer over the page; nothing is typed or sent, and the only press is
-//      the one navigation control open_by names, to reach a screen that has no address of its own.
+//      the one navigation control open_by names, to reach a screen that has no address of its own; open_by with by "hover"
+//      rests the pointer on the named link instead, so the copy rules read a card that opens under it (a link preview).
 //   5. However the run ends, the browser ends with it (tools/headless-browser/devtools.mjs).
 //   6. A signed-in page (sign_in: { kind: 'held-session' }) gets only its own origin's cookies from the proof session mounted on
 //      its descriptor (4, or 0 when a vault pipe feeds it); a cookie is never in the input, the answer or a log.
@@ -36,6 +39,7 @@
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { readFileSync } from 'node:fs';
 import { openBrowser } from '../../headless-browser/devtools.mjs';
+import { acquireBrowserAdmission } from '../../headless-browser/admission.mjs';
 import { judgeContent } from '../../ask-a-small-model-for-a-verdict/do-work/judge-content.mjs';
 import { rememberedIn } from '../../ask-a-small-model-for-a-verdict/do-work/ask-for-a-verdict.mjs';
 import { readHeldSessions, sessionFor } from '../../check-every-screen-at-every-width/held-session.mjs';
@@ -362,7 +366,7 @@ const READERS = {
       // The words shown before each line, in page order, so a judge can tell whether a thing the line names was introduced.
       const trail = [];
       const lineValues = ${lineValues.toString()};
-      for (const scope of inScopes(args.scopes)) for (const element of scope.querySelectorAll('*')) {
+      for (const scope of inScopes(args.scopes)) for (const element of [scope, ...scope.querySelectorAll('*')]) {
         if (seen.has(element) || !shown(element)) continue;
         if (![...element.childNodes].some(node => node.nodeType === 3 && node.textContent.trim())) continue;
         seen.add(element);
@@ -472,7 +476,7 @@ export async function askTheDesignJudges({ url, rubrics, providers, widths, reme
   if (!Array.isArray(widths) || !widths.length) throw new Error('widths is required: [{ id, width, height, color_scheme? }], the window sizes to read the page at');
   if (widths.some(width => width.color_scheme !== undefined && !['light', 'dark'].includes(width.color_scheme))) throw new Error('a width\'s color_scheme is light or dark');
   const started = performance.now();
-  if (openBy !== undefined && (typeof openBy?.text !== 'string' || !openBy.text || !Array.isArray(openBy.within) || !openBy.within.length)) throw new Error('open_by is { text, within: [selectors] }: the navigation control to press before reading');
+  if (openBy !== undefined && (typeof openBy?.text !== 'string' || !openBy.text || !Array.isArray(openBy.within) || !openBy.within.length || ![undefined, 'press', 'hover'].includes(openBy.by))) throw new Error('open_by is { text, within: [selectors], by?: "press" or "hover" }: the control to press, or the link to rest the pointer on, before reading');
   if (signIn !== undefined && (signIn?.kind !== 'held-session' || ![undefined, 0, 4].includes(signIn.descriptor))) throw new Error('sign_in is { kind: "held-session", descriptor?: 4 or 0 }: where the proof session is mounted');
   // The page's origin's cookies, read once from the held proof session (check-every-screen-at-every-width/held-session.mjs).
   const cookies = signIn ? sessionFor(await readHeldSessions({ fd: signIn.descriptor ?? 4 }), url) : null;
@@ -481,11 +485,16 @@ export async function askTheDesignJudges({ url, rubrics, providers, widths, reme
   const refused = new Set();
   const calibrated = new Set();
   const answers = new Map();
+  const questions = [];
   for (const width of widths) {
     const widthStarted = performance.now();
     const scheme = width.color_scheme ?? null;
-    const page = await openBrowser(browser || process.env.BROWSER_EXECUTABLE || 'chromium', width);
+    // The browser is taken through the computer's browser admission and held only while the page is read; every model
+    // question is asked after the last width's browser has closed, so model time never holds a browser.
+    const release = await acquireBrowserAdmission();
+    let page;
     try {
+      page = await openBrowser(browser || process.env.BROWSER_EXECUTABLE || 'chromium', width);
       await page.send('Page.enable');
       const answered = await openAt(page, url, width, settleMs, cookies);
       report.answered.push({ width: width.id, color_scheme: scheme, ...answered });
@@ -498,10 +507,19 @@ export async function askTheDesignJudges({ url, rubrics, providers, widths, reme
       }
       // Rules that name the same reader with the same reads share one reading of the page.
       const readings = new Map();
-      // A screen with no address of its own (an app's tab) is reached by pressing its one navigation control, named by
+      // A screen with no address of its own (an app's tab) is reached by pressing its one navigation control, and a card
+      // that opens under a resting pointer (a link preview) by resting the pointer on its link (by: 'hover'), each named by
       // its words inside the given containers; a control that is not there is a refusal for every rule, never a pass.
       if (openBy) {
-        const pressed = await evaluate(page, inPage(`const control = allShown(args.within.map(selector => selector + ' a, ' + selector + ' button')).find(element => words(element) === args.text); if (control) control.click(); return Boolean(control);`, openBy));
+        const found = `const control = allShown(args.within.map(selector => selector + ' a, ' + selector + ' button')).find(element => words(element) === args.text);`;
+        let pressed;
+        if (openBy.by === 'hover') {
+          const at = await evaluate(page, inPage(`${found} if (!control) return null; control.scrollIntoView({ block: 'center' }); const b = control.getBoundingClientRect(); return { x: b.left + Math.min(4, b.width / 2), y: b.top + b.height / 2 };`, openBy));
+          if (at) await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y, pointerType: 'mouse' });
+          pressed = Boolean(at);
+        } else {
+          pressed = await evaluate(page, inPage(`${found} if (control) control.click(); return Boolean(control);`, openBy));
+        }
         if (!pressed) {
           // At a width where the control is folded away the screen cannot be reached: every rule is unknown there.
           for (const rubric of rubrics) if (!rubric.widths || rubric.widths.includes(width.id)) report.not_read.push({ rubric: rubric.id, width: width.id, color_scheme: scheme, why: `open_by: no shown control "${openBy.text}" inside ${openBy.within.join(', ')}` });
@@ -550,29 +568,41 @@ export async function askTheDesignJudges({ url, rubrics, providers, widths, reme
           if (measured) {
             row = { rubric: rubric.id, width: width.id, color_scheme: scheme, state, decided_by: 'measured', accepted: !measuredFails(rubric, reading.values) };
           } else {
-            let verdict;
-            try {
-              // A rule row may name where its own model answers (its providers); the request's providers serve the rest.
-              // One line asked of one rule is asked once a run, whatever width or colour scheme showed it.
-              const asked = `${rubric.id}\n${state}`;
-              if (!answers.has(asked)) answers.set(asked, judgeContent({ rubric, content: state, providers: rubric.providers ?? providers, passes: rubric.passes ?? 1, remember }));
-              verdict = await answers.get(asked);
-            } catch (error) {
-              report.refused.push({ rubric: rubric.id, why: String(error?.message ?? error).slice(0, 400) });
-              refused.add(rubric.id);
-              break;
-            }
-            row = { rubric: rubric.id, width: width.id, color_scheme: scheme, state, decided_by: verdict.answered_by ?? 'model', answer: verdict.answer, confidence: verdict.confidence ?? null, band: verdict.band ?? null, accepted: verdict.accepted };
+            questions.push({ rubric, width: width.id, color_scheme: scheme, state, says: fill(rubric.says, reading.values), where: reading.where });
+            continue;
           }
           report.verdicts.push(row);
           if (!row.accepted) report.findings.push({ ...row, says: fill(rubric.says, reading.values), where: reading.where });
         }
       }
     } finally {
-      page.close();
+      page?.close();
+      await release();
       report.timings.push({ width: width.id, color_scheme: scheme, ms: Math.round(performance.now() - widthStarted) });
     }
   }
+  // Model questions, after every browser has closed. A rule row may name where its own model answers (its providers);
+  // the request's providers serve the rest. One line is asked of one rule once a run, whatever width or colour scheme
+  // showed it; a rule whose model refuses is refused whole, and its other lines are not asked.
+  const modelsStarted = performance.now();
+  for (const question of questions) {
+    const { rubric } = question;
+    if (refused.has(rubric.id)) continue;
+    const key = `${rubric.id}\n${question.state}`;
+    if (!answers.has(key)) answers.set(key, judgeContent({ rubric, content: question.state, providers: rubric.providers ?? providers, passes: rubric.passes ?? 1, remember }));
+    let verdict;
+    try {
+      verdict = await answers.get(key);
+    } catch (error) {
+      report.refused.push({ rubric: rubric.id, why: String(error?.message ?? error).slice(0, 400) });
+      refused.add(rubric.id);
+      continue;
+    }
+    const row = { rubric: rubric.id, width: question.width, color_scheme: question.color_scheme, state: question.state, decided_by: verdict.answered_by ?? 'model', answer: verdict.answer, confidence: verdict.confidence ?? null, band: verdict.band ?? null, accepted: verdict.accepted };
+    report.verdicts.push(row);
+    if (!row.accepted) report.findings.push({ ...row, says: question.says, where: question.where });
+  }
+  if (questions.length) report.timings.push({ models: answers.size, ms: Math.round(performance.now() - modelsStarted) });
   report.elapsed_ms = Math.round(performance.now() - started);
   report.said = report.findings.length
     ? `${report.findings.length} design finding(s) on ${url}; ${report.refused.length} judge(s) refused, ${report.not_read.length} reading(s) not made.`

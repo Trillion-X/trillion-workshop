@@ -1,0 +1,11 @@
+{
+  "what_this_is": "The settings of the page-words gate (do-work/gate-page-words.mjs): how many words before a line it carries, and where a JSON value's words are drawn on a page.",
+  "before_words": 60,
+  "places": {
+    "title": { "tag": "h1" },
+    "headline": { "tag": "h1" },
+    "heading": { "tag": "h2" },
+    "items": { "tag": "li" },
+    "quote": { "inside": ["blockquote"] }
+  }
+}

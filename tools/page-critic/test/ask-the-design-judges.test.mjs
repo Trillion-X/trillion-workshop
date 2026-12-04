@@ -222,3 +222,32 @@ test('a page that answers 404 has every rule unknown there, never a pass or a fi
   assert.deepEqual(report.not_read.map(entry => [entry.rubric, entry.why]), SCHEME_RULES.map(rule => [rule.id, 'the page answered HTTP 404']));
   assert.deepEqual(report.answered, [{ width: 'desktop', color_scheme: 'light', status: 404 }]);
 });
+
+// A link preview: its card is drawn only while a pointer rests on the link, so copy inside it is read only with open_by hover.
+const PREVIEW = `<!doctype html><html><head><title>Preview</title><style>
+  body { margin: 0; font: 16px/1.5 system-ui; } .card { position: absolute; top: 120px; left: 20px; width: 320px; padding: 12px; background: #fff; }
+</style></head><body><main><h1>Serve</h1><p>Read the <a href="/lesson" data-link-preview>serve lesson</a> first.</p></main>
+<script>const link = document.querySelector('a'); link.addEventListener('mouseenter', () => { const card = document.createElement('div'); card.className = 'card'; card.textContent = 'Or pay $1,999 once for life'; document.body.append(card); });</script></body></html>`;
+// The card is drawn on the body, outside main, so the rule names it among its scopes, as a portalled link preview is.
+const PREVIEW_RULE = { id: 'price-words', reads: { ...LINES, scopes: ['main', '.card'], skip_tags: [] }, state: '{text}', says: '{text}', fails_when: [{ value: 'text', op: 'matches', than: 'once for life' }],
+  calibration: [{ values: { text: 'Or pay $1,999 once for life' }, expect: true }, { values: { text: '$1,999 for lifetime access' }, expect: false }] };
+
+async function judgedPreview(openBy) {
+  const server = createServer((request, response) => { response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); response.end(PREVIEW); });
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  try {
+    return await askTheDesignJudges({ url: `http://127.0.0.1:${server.address().port}/`, rubrics: [PREVIEW_RULE], widths: [WIDTHS[0]], settle_ms: 200, browser: chromium.executablePath(), open_by: openBy });
+  } finally {
+    server.close();
+  }
+}
+
+test('open_by hover rests the pointer on a link so the copy rules read the card it opens; a missing link is unknown, never a pass', { timeout: 120000 }, async () => {
+  assert.deepEqual((await judgedPreview(undefined)).findings, []);
+  const opened = await judgedPreview({ text: 'serve lesson', within: ['main'], by: 'hover' });
+  assert.deepEqual(opened.findings.map(finding => finding.state), ['Or pay $1,999 once for life']);
+  const missing = await judgedPreview({ text: 'backhand lesson', within: ['main'], by: 'hover' });
+  assert.deepEqual(missing.findings, []);
+  assert.deepEqual(missing.not_read.map(entry => entry.rubric), ['price-words']);
+  await assert.rejects(judgedPreview({ text: 'serve lesson', within: ['main'], by: 'drag' }), /open_by is/);
+});

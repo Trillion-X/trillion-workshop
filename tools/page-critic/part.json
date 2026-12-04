@@ -1,3 +1,3 @@
 {
-  "public": ["do-work/critique-a-page.mjs", "on-this-computer/ask-the-design-judges.mjs", "read-data/page-craft-rules.json"]
+  "public": ["do-work/critique-a-page.mjs", "do-work/gate-page-words.mjs", "do-work/judge-words.mjs", "do-work/keep-page-words.mjs", "on-this-computer/ask-the-design-judges.mjs", "on-this-computer/gate-page-words.mjs", "read-data/page-craft-rules.json", "read-data/page-words.json"]
 }

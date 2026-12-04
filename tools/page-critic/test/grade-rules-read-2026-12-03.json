@@ -1,0 +1,872 @@
+{
+ "what_this_is": "Real grade_rule rows of the pursuit's page rules (things, kind grade_rule), read Dec 3 2026 10:30 PM CST, so the gate's tests judge with the owner's own comparisons and known cases; the owner's name is a stand-in (Dana), since no shipped file names a person.",
+ "rows": [
+  {
+   "id": "grade_rule:page-control-too-small-to-press",
+   "facts": {
+    "id": "page-control-too-small-to-press",
+    "says": "The control \"{text}\" is {width} by {height} px; give it at least 24 by 24 px (44 where there is room).",
+    "tool": "tool:ask-the-design-judges-about-a-page",
+    "reads": {
+     "kind": "controls",
+     "controls": [
+      "main a",
+      "main button",
+      "nav a",
+      "nav button",
+      "header a",
+      "header button"
+     ]
+    },
+    "state": "A pressable control \"{text}\" is {width} by {height} px.",
+    "judges": "rendered-page",
+    "widths": [
+     "phone"
+    ],
+    "decided_by": "measured",
+    "fails_when": [
+     {
+      "op": "lt",
+      "than": 24,
+      "value": "smaller"
+     }
+    ],
+    "calibration": [
+     {
+      "expect": true,
+      "values": {
+       "smaller": 18
+      }
+     },
+     {
+      "expect": false,
+      "values": {
+       "smaller": 24
+      }
+     },
+     {
+      "expect": false,
+      "values": {
+       "smaller": 44
+      }
+     },
+     {
+      "expect": true,
+      "values": {
+       "smaller": 0
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "grade_rule:page-copy-cut-off",
+   "facts": {
+    "id": "page-copy-cut-off",
+    "law": "Copywriting laws 5 and 32: complete conversational sentences, never telegraph fragments; if the opening words cannot stand as a spoken clause the copy is a fragment.",
+    "says": "\"{text}\" is cut off or clipped (box cut: {clipped}, ellipsis: {ends_with_ellipsis}, opens with a joining word: {opens_with_joining_word}). Write the whole sentence a person would say.",
+    "tool": "tool:ask-the-design-judges-about-a-page",
+    "reads": {
+     "kind": "text-lines",
+     "most": 600,
+     "scopes": [
+      "main"
+     ],
+     "headings": "h1, h2, h3, h4",
+     "most_words": 30,
+     "skip_inside": [
+      "nav",
+      "footer",
+      "header",
+      "[role=dialog]",
+      ".source-citation__panel",
+      ".consent-banner"
+     ],
+     "heading_scale": 1.2,
+     "joining_words": [
+      "or",
+      "and",
+      "but",
+      "plus",
+      "with"
+     ],
+     "include_headings": false
+    },
+    "state": "The line \"{text}\": its box cuts it off: {clipped}; ends in an ellipsis: {ends_with_ellipsis}; opens with a joining word: {opens_with_joining_word}; a whole sentence: {sentence}.",
+    "judges": "rendered-page",
+    "widths": [
+     "phone",
+     "desktop"
+    ],
+    "decided_by": "measured",
+    "fails_when": [
+     [
+      {
+       "op": "eq",
+       "than": true,
+       "value": "clipped"
+      }
+     ],
+     [
+      {
+       "op": "eq",
+       "than": true,
+       "value": "ends_with_ellipsis"
+      }
+     ],
+     [
+      {
+       "op": "eq",
+       "than": true,
+       "value": "opens_with_joining_word"
+      },
+      {
+       "op": "eq",
+       "than": false,
+       "value": "sentence"
+      }
+     ]
+    ],
+    "law_source": "skills row record:agent-skill:documents~%2F.agents%2Fskills%2Fowners-copywriting-laws%2FSKILL.md",
+    "calibration": [
+     {
+      "expect": true,
+      "source": "live on ethosschooloftennis.com, Dec 3 2026 3 PM CST review: course page pay link",
+      "values": {
+       "text": "Or pay $1,999 once for life",
+       "clipped": false,
+       "sentence": false,
+       "ends_with_ellipsis": false,
+       "opens_with_joining_word": true
+      }
+     },
+     {
+      "expect": true,
+      "source": "live on ethosschooloftennis.com, Dec 3 2026 3 PM CST review",
+      "values": {
+       "text": "You get it with Ethös Tennis Membership: Forehand, along with…",
+       "clipped": false,
+       "sentence": false,
+       "ends_with_ellipsis": true,
+       "opens_with_joining_word": false
+      }
+     },
+     {
+      "expect": true,
+      "values": {
+       "text": "Forehand Method 2.0: The Installation Sys",
+       "clipped": true,
+       "sentence": false,
+       "ends_with_ellipsis": false,
+       "opens_with_joining_word": false
+      }
+     },
+     {
+      "expect": false,
+      "values": {
+       "text": "Join for $249 a month →",
+       "clipped": false,
+       "sentence": false,
+       "ends_with_ellipsis": false,
+       "opens_with_joining_word": false
+      }
+     },
+     {
+      "expect": false,
+      "source": "the fixed shape: the whole sentence",
+      "values": {
+       "text": "Or pay $1,999 once and keep every course for life.",
+       "clipped": false,
+       "sentence": true,
+       "ends_with_ellipsis": false,
+       "opens_with_joining_word": true
+      }
+     },
+     {
+      "expect": false,
+      "values": {
+       "text": "A harder serve that lands more often.",
+       "clipped": false,
+       "sentence": true,
+       "ends_with_ellipsis": false,
+       "opens_with_joining_word": false
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "grade_rule:page-copy-flat-status-report",
+   "facts": {
+    "id": "page-copy-flat-status-report",
+    "law": "Copywriting law 3: no flat status-report declaratives on a vision or sales surface.",
+    "says": "\"{text}\" reads like an internal status update. Sell the idea or show it; do not narrate its status.",
+    "tool": "tool:ask-the-design-judges-about-a-page",
+    "reads": {
+     "kind": "text-lines",
+     "most": 600,
+     "scopes": [
+      "main"
+     ],
+     "headings": "h1, h2, h3, h4",
+     "most_words": 60,
+     "skip_inside": [
+      "nav",
+      "footer",
+      "header",
+      "[role=dialog]",
+      ".source-citation__panel",
+      ".consent-banner",
+      "figure",
+      "blockquote",
+      "q",
+      "[role=log]",
+      "[role=feed]",
+      ".chat-thread-column"
+     ],
+     "ask_only_when": {
+      "sentence": true
+     },
+     "heading_scale": 1.2,
+     "joining_words": [
+      "or",
+      "and",
+      "but",
+      "plus",
+      "with"
+     ],
+     "include_headings": true
+    },
+    "state": "The words \"{text}\".",
+    "judges": "rendered-page",
+    "passes": 1,
+    "widths": [
+     "desktop"
+    ],
+    "question": "Does this line narrate the status of the product (it works, it is live, it is built) instead of selling what the person gets?",
+    "providers": [
+     {
+      "via": "hosted-classifier",
+      "label": "decider-2b on this mac",
+      "model": "Mapika/decider-2b",
+      "samples": 1,
+      "endpoint": "http://127.0.0.1:8099/v1/systemone",
+      "needs_no_key": true,
+      "timeout_seconds": 30,
+      "accepts_characters": 110000,
+      "calibration_timeout_seconds": 60
+     }
+    ],
+    "decided_by": "model",
+    "law_source": "skills row record:agent-skill:documents~%2F.agents%2Fskills%2Fowners-copywriting-laws%2FSKILL.md (law 3)",
+    "calibration": [
+     {
+      "expect": true,
+      "source": "the skill law's own BAD/GOOD example (not page copy)",
+      "content": "The words \"The House model already works.\"."
+     },
+     {
+      "expect": true,
+      "source": "the skill law's own BAD/GOOD example (not page copy)",
+      "content": "The words \"The feature is now live in production.\"."
+     },
+     {
+      "expect": true,
+      "source": "the skill law's own BAD/GOOD example (not page copy)",
+      "content": "The words \"This is a real database of forty candidates.\"."
+     },
+     {
+      "expect": false,
+      "source": "the skill law's own BAD/GOOD example (not page copy)",
+      "content": "The words \"Members share a home the way the best builder houses already do, so each House can carry its own weight.\"."
+     },
+     {
+      "expect": false,
+      "source": "the skill law's own BAD/GOOD example (not page copy)",
+      "content": "The words \"You can hand off a whole task and come back to it finished.\"."
+     },
+     {
+      "expect": false,
+      "source": "the skill law's own BAD/GOOD example (not page copy)",
+      "content": "The words \"Every forehand, backhand and serve lesson, First Principles of Tennis, the member community and your AI coach.\"."
+     }
+    ],
+    "answer_shape": {
+     "kind": "one-of",
+     "options": [
+      {
+       "name": "sells-or-shows",
+       "description": "the line says what the person gets or shows the thing"
+      },
+      {
+       "name": "status-report",
+       "description": "the line only says that something already works, is live or is built"
+      }
+     ],
+     "yes_when": [
+      "status-report"
+     ]
+    },
+    "accept_when_answer_in": [
+     "sells-or-shows"
+    ]
+   }
+  },
+  {
+   "id": "grade_rule:page-copy-label-line",
+   "facts": {
+    "id": "page-copy-label-line",
+    "law": "Copywriting laws: no eyebrows, labels or badges that add no information; if a unit does not deserve a header it does not exist (law 2, numbered-eyebrow ban).",
+    "says": "\"{text}\" is a label line stuck {next_to_heading} (an eyebrow, a count or a tag). Say it in the heading or a real sentence, or remove it.",
+    "tool": "tool:ask-the-design-judges-about-a-page",
+    "reads": {
+     "kind": "text-lines",
+     "most": 600,
+     "scopes": [
+      "main"
+     ],
+     "headings": "h1, h2, h3, h4",
+     "skip_tags": [
+      "li",
+      "a",
+      "button",
+      "label",
+      "option",
+      "time"
+     ],
+     "most_words": 14,
+     "skip_inside": [
+      "nav",
+      "footer",
+      "header",
+      "[role=dialog]",
+      ".source-citation__panel",
+      ".consent-banner",
+      "button",
+      "form"
+     ],
+     "heading_scale": 1.2,
+     "joining_words": [
+      "or",
+      "and",
+      "but",
+      "plus",
+      "with"
+     ],
+     "include_headings": false
+    },
+    "state": "A {words}-word line \"{text}\" sits {next_to_heading}; a whole sentence: {sentence}; uppercase: {capitals}.",
+    "judges": "rendered-page",
+    "widths": [
+     "desktop"
+    ],
+    "decided_by": "measured",
+    "fails_when": [
+     [
+      {
+       "op": "ne",
+       "than": "none",
+       "value": "next_to_heading"
+      },
+      {
+       "op": "eq",
+       "than": false,
+       "value": "sentence"
+      }
+     ],
+     [
+      {
+       "op": "eq",
+       "than": true,
+       "value": "capitals"
+      },
+      {
+       "op": "eq",
+       "than": false,
+       "value": "sentence"
+      }
+     ]
+    ],
+    "law_source": "skills row record:agent-skill:documents~%2F.agents%2Fskills%2Fowners-copywriting-laws%2FSKILL.md",
+    "calibration": [
+     {
+      "expect": true,
+      "source": "live on ethosschooloftennis.com, Dec 3 2026 3 PM CST review: /courses card eyebrow",
+      "values": {
+       "text": "Fundamentals",
+       "capitals": false,
+       "sentence": false,
+       "next_to_heading": "above a heading"
+      }
+     },
+     {
+      "expect": true,
+      "source": "live on ethosschooloftennis.com, Dec 3 2026 3 PM CST review: \"Fundamentals course · 47 lessons\"",
+      "values": {
+       "text": "47 lessons",
+       "capitals": false,
+       "sentence": false,
+       "next_to_heading": "below a heading"
+      }
+     },
+     {
+      "expect": true,
+      "source": "live on ethosschooloftennis.com, Dec 3 2026 3 PM CST review: /courses/federer-masterclass",
+      "values": {
+       "text": "MASTERCLASS COURSE · 1 LESSON",
+       "capitals": true,
+       "sentence": false,
+       "next_to_heading": "above a heading"
+      }
+     },
+     {
+      "expect": true,
+      "source": "live on ethosschooloftennis.com, Dec 3 2026 3 PM CST review",
+      "values": {
+       "text": "You get it with Ethös Tennis Membership: Forehand, along with…",
+       "capitals": false,
+       "sentence": false,
+       "next_to_heading": "below a heading"
+      }
+     },
+     {
+      "expect": false,
+      "source": "the fixed shape: a real sentence under a title",
+      "values": {
+       "text": "How every tennis stroke works, from the 5 Axioms up.",
+       "capitals": false,
+       "sentence": true,
+       "next_to_heading": "below a heading"
+      }
+     },
+     {
+      "expect": false,
+      "values": {
+       "text": "Free videos",
+       "capitals": false,
+       "sentence": false,
+       "next_to_heading": "none"
+      }
+     },
+     {
+      "expect": true,
+      "values": {
+       "text": "FAQ",
+       "capitals": true,
+       "sentence": false,
+       "next_to_heading": "none"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "grade_rule:page-copy-voice-colon-reveal",
+   "facts": {
+    "id": "page-copy-voice-colon-reveal",
+    "says": "\"{text}\" breaks a voice law: No colon reveals and no label lines (a short label or setup of up to 6 words, then a colon). A colon inside a long sentence of his is fine: his direct words outrank a punctuation detector (voice-corrections-2026-10-25).",
+    "tool": "tool:ask-the-design-judges-about-a-page",
+    "reads": {
+     "kind": "text-lines",
+     "most": 600,
+     "scopes": [
+      "main"
+     ],
+     "headings": "h1, h2, h3, h4",
+     "most_words": 400,
+     "skip_inside": [
+      "nav",
+      "footer",
+      "header",
+      "[role=dialog]",
+      ".source-citation__panel",
+      ".consent-banner",
+      "figure",
+      "blockquote",
+      "q",
+      "[role=log]",
+      "[role=feed]",
+      ".chat-thread-column"
+     ],
+     "heading_scale": 1.2,
+     "joining_words": [
+      "or",
+      "and",
+      "but",
+      "plus",
+      "with"
+     ],
+     "include_headings": true
+    },
+    "state": "The words \"{text}\".",
+    "judges": "rendered-page",
+    "widths": [
+     "desktop"
+    ],
+    "decided_by": "measured",
+    "fails_when": [
+     {
+      "op": "matches",
+      "than": "(^|[.!?]\\s+|\\n)\\s*([^\\s:.!?]+\\s+){0,5}[^\\s:.!?]+:\\s+[^\\s\"“']",
+      "value": "text"
+     }
+    ],
+    "law_source": "public.voice_law_patterns id colon-reveal (law record:check:voice-no-colon-reveals-and-no-noun-2f56fc)",
+    "calibration": [
+     {
+      "expect": true,
+      "values": {
+       "text": "The result: a serve that lands."
+      }
+     },
+     {
+      "expect": false,
+      "values": {
+       "text": "I changed the toss and the serve started landing in the box."
+      }
+     }
+    ],
+    "voice_scope": "Only my own words: quoted people (a figure, blockquote or q, like a member testimonial) and member posts with their bylines (a log, a feed, the app chat thread) are not judged by my voice laws."
+   }
+  },
+  {
+   "id": "grade_rule:page-copy-voice-em-dash",
+   "facts": {
+    "id": "page-copy-voice-em-dash",
+    "says": "\"{text}\" breaks a voice law: No em-dashes. Ever.",
+    "tool": "tool:ask-the-design-judges-about-a-page",
+    "reads": {
+     "kind": "text-lines",
+     "most": 600,
+     "scopes": [
+      "main"
+     ],
+     "headings": "h1, h2, h3, h4",
+     "most_words": 400,
+     "skip_inside": [
+      "nav",
+      "footer",
+      "header",
+      "[role=dialog]",
+      ".source-citation__panel",
+      ".consent-banner",
+      "figure",
+      "blockquote",
+      "q",
+      "[role=log]",
+      "[role=feed]",
+      ".chat-thread-column"
+     ],
+     "heading_scale": 1.2,
+     "joining_words": [
+      "or",
+      "and",
+      "but",
+      "plus",
+      "with"
+     ],
+     "include_headings": true
+    },
+    "state": "The words \"{text}\".",
+    "judges": "rendered-page",
+    "widths": [
+     "desktop"
+    ],
+    "decided_by": "measured",
+    "fails_when": [
+     {
+      "op": "matches",
+      "than": "—|\\s–\\s|\\s--\\s",
+      "value": "text"
+     }
+    ],
+    "law_source": "public.voice_law_patterns id em-dash (law record:check:voice-no-em-dashes-ever-0ef6d9)",
+    "calibration": [
+     {
+      "expect": true,
+      "values": {
+       "text": "The toss decides it — always."
+      }
+     },
+     {
+      "expect": false,
+      "values": {
+       "text": "The toss decides where it lands."
+      }
+     }
+    ],
+    "voice_scope": "Only my own words: quoted people (a figure, blockquote or q, like a member testimonial) and member posts with their bylines (a log, a feed, the app chat thread) are not judged by my voice laws."
+   }
+  },
+  {
+   "id": "grade_rule:page-copy-voice-first-person-i-never-my-name",
+   "facts": {
+    "id": "page-copy-voice-first-person-i-never-my-name",
+    "says": "\"{text}\" breaks a voice law: Write as me, in the first person: I, me, my. Never call me Dana, Dana Reyes, he, him or his. Anything written in my voice or for my channels says \"I\". A violation every time (Dana, Dec 2 2026).",
+    "tool": "tool:ask-the-design-judges-about-a-page",
+    "reads": {
+     "kind": "text-lines",
+     "most": 600,
+     "scopes": [
+      "main"
+     ],
+     "headings": "h1, h2, h3, h4",
+     "most_words": 400,
+     "skip_inside": [
+      "nav",
+      "footer",
+      "header",
+      "[role=dialog]",
+      ".source-citation__panel",
+      ".consent-banner",
+      "figure",
+      "blockquote",
+      "q",
+      "[role=log]",
+      "[role=feed]",
+      ".chat-thread-column"
+     ],
+     "heading_scale": 1.2,
+     "joining_words": [
+      "or",
+      "and",
+      "but",
+      "plus",
+      "with"
+     ],
+     "include_headings": true
+    },
+    "state": "The words \"{text}\".",
+    "judges": "rendered-page",
+    "widths": [
+     "desktop"
+    ],
+    "decided_by": "measured",
+    "fails_when": [
+     {
+      "op": "matches",
+      "than": "\\bDana('s)?\\b|\\bReyes('s)?\\b",
+      "value": "text"
+     }
+    ],
+    "law_source": "public.voice_law_patterns id first-person-i-never-my-name (law record:check:voice-first-person-i-never-third-person-of-me)",
+    "calibration": [
+     {
+      "expect": true,
+      "values": {
+       "text": "Dana teaches every lesson himself."
+      }
+     },
+     {
+      "expect": false,
+      "values": {
+       "text": "I teach every lesson myself."
+      }
+     }
+    ],
+    "voice_scope": "Only my own words: quoted people (a figure, blockquote or q, like a member testimonial) and member posts with their bylines (a log, a feed, the app chat thread) are not judged by my voice laws."
+   }
+  },
+  {
+   "id": "grade_rule:page-copy-voice-no-bare-urls",
+   "facts": {
+    "id": "page-copy-voice-no-bare-urls",
+    "law": "Voice law no-bare-urls (public.voice_law_patterns id no-bare-urls, website channel) and copywriting law 43: put proof links on the words they prove; never dump the URL or path as text. Only its web-address and site-path alternatives are measured here; a bare domain shown as a card label is not.",
+    "says": "\"{text}\" shows a web address or site path as text. Put the link on the words it proves.",
+    "tool": "tool:ask-the-design-judges-about-a-page",
+    "reads": {
+     "kind": "text-lines",
+     "most": 600,
+     "scopes": [
+      "main"
+     ],
+     "headings": "h1, h2, h3, h4",
+     "most_words": 400,
+     "skip_inside": [
+      "nav",
+      "footer",
+      "header",
+      "[role=dialog]",
+      ".source-citation__panel",
+      ".consent-banner",
+      "figure",
+      "blockquote",
+      "q",
+      "[role=log]",
+      "[role=feed]",
+      ".chat-thread-column"
+     ],
+     "heading_scale": 1.2,
+     "joining_words": [
+      "or",
+      "and",
+      "but",
+      "plus",
+      "with"
+     ],
+     "include_headings": true
+    },
+    "state": "The words \"{text}\".",
+    "judges": "rendered-page",
+    "widths": [
+     "desktop"
+    ],
+    "decided_by": "measured",
+    "fails_when": [
+     {
+      "op": "matches",
+      "than": "(?:\\bhttps?://|\\bwww\\.)[^\\s)\\]]+|(?<![\\w/.])/(?:courses|articles|lessons|community)/[\\w/-]+",
+      "value": "text"
+     }
+    ],
+    "law_source": "public.voice_law_patterns id no-bare-urls (website channel); skills row record:agent-skill:documents~%2F.agents%2Fskills%2Fowners-copywriting-laws%2FSKILL.md (law 43)",
+    "calibration": [
+     {
+      "expect": true,
+      "values": {
+       "text": "Read it at https://example.com/serve-guide for the full story."
+      }
+     },
+     {
+      "expect": true,
+      "values": {
+       "text": "See www.example.com for the plan."
+      }
+     },
+     {
+      "expect": true,
+      "values": {
+       "text": "The lesson is at /courses/forehand-method."
+      }
+     },
+     {
+      "expect": true,
+      "values": {
+       "text": "Details: /articles/the-serve-toss"
+      }
+     },
+     {
+      "expect": false,
+      "values": {
+       "text": "Read the serve guide for the full story."
+      }
+     },
+     {
+      "expect": false,
+      "values": {
+       "text": "Join the member community to post clips."
+      }
+     },
+     {
+      "expect": false,
+      "values": {
+       "text": "Every forehand course: Forehand Method 2.0, the diagnostic library and the Federer masterclass."
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "grade_rule:page-subhead-over-25-words",
+   "facts": {
+    "id": "page-subhead-over-25-words",
+    "law": "Construct landing guide: the line under the headline says who it is for, how it works and the proof or the edge, in under 25 words.",
+    "says": "The line under the title is {words} words: \"{text}\". Cut it to 25 words or fewer.",
+    "tool": "tool:ask-the-design-judges-about-a-page",
+    "reads": {
+     "kind": "text-lines",
+     "most": 600,
+     "scopes": [
+      "main"
+     ],
+     "headings": "h1",
+     "most_words": 120,
+     "skip_inside": [
+      "nav",
+      "footer",
+      "header",
+      "[role=dialog]",
+      ".source-citation__panel",
+      ".consent-banner",
+      "figure",
+      "blockquote",
+      "q",
+      "[role=log]",
+      "[role=feed]",
+      ".chat-thread-column"
+     ],
+     "heading_scale": 100,
+     "joining_words": [
+      "or",
+      "and",
+      "but",
+      "plus",
+      "with"
+     ],
+     "include_headings": false
+    },
+    "state": "The line \"{text}\" ({words} words) sits {next_to_heading}.",
+    "judges": "rendered-page",
+    "widths": [
+     "desktop"
+    ],
+    "decided_by": "measured",
+    "fails_when": [
+     {
+      "op": "eq",
+      "than": "below a heading",
+      "value": "next_to_heading"
+     },
+     {
+      "op": "gt",
+      "than": 25,
+      "value": "words"
+     }
+    ],
+    "law_source": "library rows record:library:construct-landing:subhead-under-25-words",
+    "calibration": [
+     {
+      "expect": true,
+      "values": {
+       "text": "A very long line under the headline that keeps going.",
+       "words": 41,
+       "next_to_heading": "below a heading"
+      }
+     },
+     {
+      "expect": false,
+      "values": {
+       "text": "Short line.",
+       "words": 2,
+       "next_to_heading": "below a heading"
+      }
+     },
+     {
+      "expect": false,
+      "values": {
+       "text": "A long paragraph far from the title.",
+       "words": 41,
+       "next_to_heading": "none"
+      }
+     },
+     {
+      "expect": false,
+      "values": {
+       "text": "Exactly twenty-five words.",
+       "words": 25,
+       "next_to_heading": "below a heading"
+      }
+     },
+     {
+      "expect": true,
+      "values": {
+       "text": "Twenty-six words.",
+       "words": 26,
+       "next_to_heading": "below a heading"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

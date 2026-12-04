@@ -651,7 +651,7 @@
       },
       "open_by": {
        "type": "object",
-       "description": "{ \"text\", \"within\": [selectors] }: press the one navigation control with these words before reading, for an app screen that has no address of its own"
+       "description": "{ \"text\", \"within\": [selectors], \"by\"?: \"press\" or \"hover\" }: press the one navigation control with these words before reading, for an app screen that has no address of its own; with by hover, rest the pointer on the link with these words instead, so the copy rules read the card it opens (a link preview)"
       },
       "remember_file": {
        "type": "string",
@@ -709,6 +709,397 @@
     "licence_class": "licence:maker-own",
     "maker": "maker:page-critic",
     "listed_on": "2026-12-03T11:30:00Z"
+   }
+  },
+  {
+   "id": "package::page-critic::tool::keep-page-words",
+   "address": "package::page-critic::tool::keep-page-words",
+   "path": [
+    "current-item",
+    "published-record"
+   ],
+   "payload": {
+    "kind": "ai-tool-descriptor",
+    "id": "tool:keep-page-words",
+    "label": "Keep page words",
+    "listed_on": "2026-12-03T12:00:00Z",
+    "status": "active",
+    "job": "Write the words a site's page shows into the site's own database, only when they keep the owner's grade rules",
+    "description": "Writes one row of page words (values: column to words) into one table of a site's own database (database), the row named by key, as one upsert, and only when every value passes the site's measured word rules. The site's row in the account's rules store (store; its site_page_sets row for site) names the site's database and the databases whose grade_rule rows judge its words; a later database's rule replaces an earlier one with the same id. A value that breaks a rule is refused: the answer is kept false with says, one sentence for each finding, wrote null, and nothing is written. A rule that needs the rendered page or a model is left for the rendered-page judge (left_for_the_page), never passed as kept; a rule that gets its own known cases wrong refuses the write. It holds two connections only, database and store (each held as its name followed by -connection): a site whose row names any other database is refused by that name, and no word is written. This is the one road for a caller with no database login to put words on a page; the SQL tool's remote door refuses raw writes to declared page-word tables and names this tool.",
+    "input_schema": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "store",
+      "database",
+      "site",
+      "table",
+      "key",
+      "values"
+     ],
+     "properties": {
+      "store": {
+       "type": "string",
+       "minLength": 1,
+       "description": "The account's database that keeps its site_page_sets rows, such as shop_for_who_runs_it. Held as its name followed by -connection."
+      },
+      "database": {
+       "type": "string",
+       "minLength": 1,
+       "description": "The site's own database, where the words are written, such as shop_for_who_uses_it. It must be the site_database the site's row names. Held as its name followed by -connection."
+      },
+      "site": {
+       "type": "string",
+       "minLength": 1,
+       "description": "The site whose page shows the words, as its site_page_sets row names it, such as bakery.example."
+      },
+      "table": {
+       "type": "string",
+       "pattern": "^[a-z_][a-z0-9_]*$",
+       "description": "The table the words are kept in, such as page_blocks."
+      },
+      "key": {
+       "type": "object",
+       "minProperties": 1,
+       "description": "The columns that name the row, { column: value }; the row is made, or its words replaced."
+      },
+      "values": {
+       "type": "object",
+       "minProperties": 1,
+       "description": "The columns to write, { column: words }. Every value is judged."
+      }
+     }
+    },
+    "output_schema": {
+     "type": "object",
+     "required": [
+      "kept",
+      "says",
+      "wrote"
+     ],
+     "properties": {
+      "kept": {
+       "type": "boolean"
+      },
+      "says": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "findings": {
+       "type": "array"
+      },
+      "refused": {
+       "type": "array"
+      },
+      "decided_by": {
+       "type": "array"
+      },
+      "left_for_the_page": {
+       "type": "array"
+      },
+      "lines": {
+       "type": "integer"
+      },
+      "site": {
+       "type": "string"
+      },
+      "table": {
+       "type": "string"
+      },
+      "wrote": {
+       "type": [
+        "object",
+        "null"
+       ]
+      }
+     }
+    },
+    "invoke": {
+     "kind": "container",
+     "max_run_ms": 60000,
+     "may_reach": [],
+     "workdir": "/opt/page-critic",
+     "stdout": "json",
+     "run": [
+      "node",
+      "/opt/page-critic/do-work/keep-page-words.mjs"
+     ],
+     "files": {
+      "package_files": [
+       {
+        "package": "page-critic",
+        "paths": [
+         "do-work",
+         "read-data"
+        ],
+        "at": "/opt/page-critic"
+       },
+       {
+        "package": "run-sql-in-my-database",
+        "paths": [
+         "do-work",
+         "read-data",
+         "what-this-tool-does-and-how-to-run-it.json"
+        ],
+        "at": "/opt/run-sql-in-my-database"
+       },
+       {
+        "packages": [
+         "pg"
+        ],
+        "at": "/opt/node_modules/pg"
+       },
+       {
+        "packages": [
+         "pg-connection-string"
+        ],
+        "at": "/opt/node_modules/pg-connection-string"
+       },
+       {
+        "packages": [
+         "pg-pool"
+        ],
+        "at": "/opt/node_modules/pg-pool"
+       },
+       {
+        "packages": [
+         "pg-protocol"
+        ],
+        "at": "/opt/node_modules/pg-protocol"
+       },
+       {
+        "packages": [
+         "pg-types"
+        ],
+        "at": "/opt/node_modules/pg-types"
+       },
+       {
+        "packages": [
+         "pg-int8"
+        ],
+        "at": "/opt/node_modules/pg-int8"
+       },
+       {
+        "packages": [
+         "postgres-array"
+        ],
+        "at": "/opt/node_modules/postgres-array"
+       },
+       {
+        "packages": [
+         "postgres-bytea"
+        ],
+        "at": "/opt/node_modules/postgres-bytea"
+       },
+       {
+        "packages": [
+         "postgres-date"
+        ],
+        "at": "/opt/node_modules/postgres-date"
+       },
+       {
+        "packages": [
+         "postgres-interval"
+        ],
+        "at": "/opt/node_modules/postgres-interval"
+       },
+       {
+        "packages": [
+         "xtend"
+        ],
+        "at": "/opt/node_modules/xtend"
+       },
+       {
+        "packages": [
+         "pgpass"
+        ],
+        "at": "/opt/node_modules/pgpass"
+       },
+       {
+        "packages": [
+         "split2"
+        ],
+        "at": "/opt/node_modules/split2"
+       }
+      ]
+     },
+     "packages": {
+      "pg": {
+       "version": "8.23.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg/-/pg-8.23.1.tgz",
+         "blake3": "d9fa473dbb66d6ebb3f9ed639504645825d90f0e581940545e394b97d540b827",
+         "checked_against": "https://registry.npmjs.org/pg/8.23.1"
+        }
+       }
+      },
+      "pg-connection-string": {
+       "version": "2.14.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-connection-string/-/pg-connection-string-2.14.1.tgz",
+         "blake3": "3ebf322e73fbb3789b12506529485c3d34d2e0b496fa8b57ae0237dbfd605965",
+         "checked_against": "https://registry.npmjs.org/pg-connection-string/2.14.1"
+        }
+       }
+      },
+      "pg-pool": {
+       "version": "3.14.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-pool/-/pg-pool-3.14.0.tgz",
+         "blake3": "936d28ee7461005bc3b8fdb2003e6333a7079d654e21fa3f83fb85f1fe08cd1e",
+         "checked_against": "https://registry.npmjs.org/pg-pool/3.14.0"
+        }
+       }
+      },
+      "pg-protocol": {
+       "version": "1.16.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-protocol/-/pg-protocol-1.16.1.tgz",
+         "blake3": "3604bc8340c62cb2451d63bf49496831fcf157a0da3c759f3794f64223a4bbb4",
+         "checked_against": "https://registry.npmjs.org/pg-protocol/1.16.1"
+        }
+       }
+      },
+      "pg-types": {
+       "version": "2.2.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-types/-/pg-types-2.2.0.tgz",
+         "blake3": "6c9524b7c592b94d3aad0399acf47ddf22c1eb53a24b9ae3ab14d4180a572945",
+         "checked_against": "https://registry.npmjs.org/pg-types/2.2.0"
+        }
+       }
+      },
+      "pg-int8": {
+       "version": "1.0.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-int8/-/pg-int8-1.0.1.tgz",
+         "blake3": "8f4971d42324eae73a49354f8e120dce0a6a95e159316a753558fc4644512efa",
+         "checked_against": "https://registry.npmjs.org/pg-int8/1.0.1"
+        }
+       }
+      },
+      "postgres-array": {
+       "version": "2.0.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-array/-/postgres-array-2.0.0.tgz",
+         "blake3": "71fc338a8920999897cbaf581dc843d4ff3a910fe478f863b12c8a5da3dc0836",
+         "checked_against": "https://registry.npmjs.org/postgres-array/2.0.0"
+        }
+       }
+      },
+      "postgres-bytea": {
+       "version": "1.0.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-bytea/-/postgres-bytea-1.0.1.tgz",
+         "blake3": "d1b058156ca51001e64ebe0efea72ef9befe365ba66b4731f5b591052f060553",
+         "checked_against": "https://registry.npmjs.org/postgres-bytea/1.0.1"
+        }
+       }
+      },
+      "postgres-date": {
+       "version": "1.0.7",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-date/-/postgres-date-1.0.7.tgz",
+         "blake3": "005396786ab1c87c62c9f2422040e90711000bdf26d3d673e1073b9972e1a079",
+         "checked_against": "https://registry.npmjs.org/postgres-date/1.0.7"
+        }
+       }
+      },
+      "postgres-interval": {
+       "version": "1.2.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-interval/-/postgres-interval-1.2.0.tgz",
+         "blake3": "24a6078fab15e22e6ffc864acab92746d6bfcb0ee9569b0c2bed3d1fc12856f2",
+         "checked_against": "https://registry.npmjs.org/postgres-interval/1.2.0"
+        }
+       }
+      },
+      "xtend": {
+       "version": "4.0.2",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/xtend/-/xtend-4.0.2.tgz",
+         "blake3": "3ac366571ec5d13e6beb846cd1eeb69193d47d833a19f6cada5ccdd0fcb0a8be",
+         "checked_against": "https://registry.npmjs.org/xtend/4.0.2"
+        }
+       }
+      },
+      "pgpass": {
+       "version": "1.0.5",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pgpass/-/pgpass-1.0.5.tgz",
+         "blake3": "d0f6f693abc27625c5ef62c1e75aa91cf0cf2769f74908bbdc541f748ad67a2d",
+         "checked_against": "https://registry.npmjs.org/pgpass/1.0.5"
+        }
+       }
+      },
+      "split2": {
+       "version": "4.2.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/split2/-/split2-4.2.0.tgz",
+         "blake3": "5e0899c8843b75de6d7326c029931a636b3d19e854d05e53967ffde6d6b92005",
+         "checked_against": "https://registry.npmjs.org/split2/4.2.0"
+        }
+       }
+      }
+     },
+     "key": [
+      {
+       "secret_name_from_input": "database",
+       "held_suffix": "-connection",
+       "fd": 3,
+       "only_when": {
+        "input": "database",
+        "present": true
+       }
+      },
+      {
+       "secret_name_from_input": "store",
+       "held_suffix": "-connection",
+       "fd": 4,
+       "only_when": {
+        "input": "store",
+        "present": true
+       }
+      }
+     ]
+    },
+    "placements": [
+     "placement:deployed-container"
+    ],
+    "licence_class": "licence:maker-own",
+    "maker": "maker:page-critic",
+    "needs": {
+     "expected_seconds": 5,
+     "memory_mb": 256
+    }
    }
   }
  ]
