@@ -21,8 +21,8 @@
 //      none-changed. Changes on both sides of different files are both-clean (each side gets the other's).
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
-import type { Hex64 } from '../../add-a-tool-to-a-project/read-data/registry.ts';
-import type { FileMap } from '../../add-a-tool-to-a-project/read-data/fetch-folder.ts';
+// Callers supply digest maps. Their storage and copying implementations are not dependencies of this algebra.
+type FileMap = Readonly<Record<string, string>>;
 
 export type Verdict = 'same' | 'project-only' | 'upstream-only' | 'both-clean' | 'both-conflict' | 'deleted-project'
   | 'deleted-upstream' | 'renamed-project' | 'renamed-upstream';
@@ -32,7 +32,7 @@ export type Rename = { from: string; to: string; side: 'project' | 'upstream' };
 export type Classified = { files: Record<string, Verdict>; renames: Rename[]; tool: ToolVerdict };
 
 /** One file's verdict from its three hashes (invariant 1). */
-export function classifyFile(b: Hex64 | null, l: Hex64 | null, u: Hex64 | null): FileVerdict {
+export function classifyFile(b: string | null, l: string | null, u: string | null): FileVerdict {
   if (l === u) return 'same';
   if (u === b) return l === null ? 'deleted-project' : 'project-only';
   if (l === b) return u === null ? 'deleted-upstream' : 'upstream-only';
