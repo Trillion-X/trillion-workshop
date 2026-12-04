@@ -73,7 +73,7 @@ import { classifyTool, type Rename, type ToolVerdict, type Verdict } from '../re
 import { mergeText, threeWayDiff } from '../read-data/merge-text.ts';
 import { githubReviewedSelection, type ReviewedGitHubPolicy } from '../read-data/github-reviewed-edit.ts';
 import { checkPublished, projectFolder, projectSourceFile } from '../../notice-when-something-shows-up/read-data/workshop-projection.mjs';
-import { isTestFile, missingTargets, projectCopy, projectModule, type CopyPlace } from '../../add-a-tool-to-a-project/read-data/project-files.ts';
+import { isTestFile, missingTargets, projectCopy, projectModule, testReach, type CopyPlace } from '../../add-a-tool-to-a-project/read-data/project-files.ts';
 
 export type ToolState = ToolVerdict | 'forked' | 'skipped' | 'refused' | 'local-edit';
 export type Why = 'made-here' | 'not-in-registry' | 'bad-from' | 'fetch-refused' | 'identity-mismatch' | 'no-base'
@@ -240,6 +240,25 @@ function publishedCopy(at: CommitReader, path: string, list: string, distributio
 }
 
 /** Compares every tool the record names (only those in `only`, when given). Shared by plan and apply. */
+/** `fetched` without the test files that import anything the project will not hold (testReach), the way the add leaves them
+ *  out: leaving one out can leave out another that imports it, so this runs until no test changes. */
+function reachableTests(fetched: Fetched, source: string, held: (folder: string) => ReadonlySet<string> | null): Fetched {
+  const all = new Set(fetched.files.map(([path]) => path));
+  const kept = new Set(all);
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const [file, bytes] of fetched.files) {
+      if (!kept.has(file) || !isTestFile(file)) continue;
+      if (testReach(file, bytes, source, kept, all, held, fetched.imports) === null) continue;
+      kept.delete(file);
+      changed = true;
+    }
+  }
+  if (kept.size === all.size) return fetched;
+  const digests = Object.fromEntries(Object.entries(fetched.digests).filter(([path]) => kept.has(path)));
+  return { ...fetched, files: fetched.files.filter(([path]) => kept.has(path)), digests, files_blake3: identityOfDigests(digests) };
+}
+
 async function compareAll(project: string, recordAt: string, record: RecordFile, only: string[] | undefined, io: Io, scratch: string): Promise<Computed[]> {
   const registries = new Map<string, Promise<Registry>>();
   const root = importRootOf(recordAt);
@@ -330,6 +349,11 @@ async function compareAll(project: string, recordAt: string, record: RecordFile,
       return position?.repo === upstream.repo ? [{ name: other, at: otherLine.at, source: position.path }] : [];
     });
     const own = { at: line.at, source: upstream.path, root };
+    const holds = new Map(copies.map(copy => [copy.source, new Set(Object.keys(record.tools[copy.name]?.files ?? {}))]));
+    // A test file comes in only when everything it imports is in the project, as tool:add-a-tool-to-a-project brings one
+    // (project-files.ts invariant 2b, testReach): a sync brings what an add of this version brings, so a test that imports a
+    // test helper of the source repository, or a tool the project holds no copy of, is left out, never carried half way.
+    if (!line.projection) fetched = reachableTests(fetched, upstream.path, folder => holds.get(folder) ?? null);
     // A published copy is already in its place's words (the source's projection wrote every request): it is taken as it is
     // and needs no other copy.
     const placed = line.projection ? { files: fetched.files, projected: {}, reached: [], unplaced: [] } : projectCopy(fetched, own, copies);
@@ -337,7 +361,6 @@ async function compareAll(project: string, recordAt: string, record: RecordFile,
     // imports another tool never makes that tool a need of the line, so a root tool's test (content-identity's, which
     // compares with workflows) does not pull a whole tree of tools into every copy that needs the root.
     const needs = line.projection ? [] : projectCopy({ ...fetched, files: fetched.files.filter(([path]) => !isTestFile(path)) }, own, copies).reached;
-    const holds = new Map(copies.map(copy => [copy.source, new Set(Object.keys(record.tools[copy.name]?.files ?? {}))]));
     const missing = line.projection ? [] : missingTargets(fetched.files, upstream.path, folder => holds.get(folder) ?? null, fetched.imports);
     if (missing.length) {
       computed.push(refused('import-target-missing', `${upstream.path} at ${upstream.commit} names ${missing.map(one => one.target).join(', ')}, which its tool's copy does not hold (first: ${missing[0].file} imports ${missing[0].request}); nothing is brought for ${name}.`));

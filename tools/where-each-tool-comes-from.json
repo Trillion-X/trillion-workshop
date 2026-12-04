@@ -598,7 +598,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/offer-changes-between-a-copied-tool-and-its-source",
-        "commit": "94ed991f151745e5deb9f9a1309632cec84235d2"
+        "commit": "0bde0806875c9d907003d77cc46b56d942786e2b"
       },
       "synced": true,
       "projection": {
@@ -608,12 +608,12 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/offer-changes-between-a-copied-tool-and-its-source"
       },
-      "copied_at_commit": "94ed991f151745e5deb9f9a1309632cec84235d2",
-      "copied_at_files_blake3": "6bdf731cd6113adc8fc9000216ff528c1f5966c5ed311474955ad1b72d511e82",
+      "copied_at_commit": "0bde0806875c9d907003d77cc46b56d942786e2b",
+      "copied_at_files_blake3": "817ddd5c2536965757894a3a23b9da5b99b1c36d18a02d17fedf24018bbdc08e",
       "files": {
         "README.md": "21777897e49b3b7240813191bd84891678b64fc5d9719e4fd15f9582ae00c4a1",
         "do-work/follow.ts": "cd5099bceafc6c95b876dd4a0a41cbc5d58df15aa3eb63a48b58edad18ec1d93",
-        "do-work/sync.ts": "49c11422f3a91195396268a3cac5bddc10857a6d454ae45bc1b459f059cc2447",
+        "do-work/sync.ts": "4bfeb557763fa4a52c1cec55c93c0801fa43f9452810648dc331a8f1f6e3eb3c",
         "kits/keep-tool-copies-in-step.json": "c449f56428ef563eb270b8075772fd2f24e387f556762b487431d7b0e638c54f",
         "kits/offer-changes-between-a-copied-tool-and-its-source.json": "1f41f1b10f3743c47f207bae3461876d07a72e1d0d7fd2348a580284436c9893",
         "moved-from.json": "8fa9a6782e672f5e37f862245d8ad919de212af310572ca558a972d7ead4e4e7",
@@ -628,6 +628,7 @@
         "test/follow.test.ts": "fbd13db2b08eed45e0feac8de2a2158479401f16955c7f5613e852d24bede27f",
         "test/git-access.test.ts": "dbea52d91287ff2e200b278aab2ee730510b6211a4c44ebccb91877b02115031",
         "test/golden.test.ts": "861d549fa0abf431ae55334cab984a59c928895af2b6ca52bfc8ef3c44c0feb1",
+        "test/left-out-tests.test.ts": "1c0378d5209cac10286e44de3e60ed3dba104ea53d7723332681565d161bb95b",
         "test/project-layout.test.ts": "e61a1304e5f495bd5998d055f268ec0a10e097aa8a8b55b54017b6650fcb6980",
         "test/projected-copy.test.ts": "2bc130c86c6aa73e591842706c8942b055f8c2a2ffcfcf34194da98e933ffb66",
         "test/propose.test.ts": "7bd98bac6743058815271da946c138cdbb4264eed7a7f0b86d0a39475e9ac9ef",
