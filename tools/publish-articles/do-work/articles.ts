@@ -9,6 +9,7 @@
 //   1. Only a row whose status is `published` and whose published_at has passed is answered. A draft is never read here.
 //   2. Table and column names live in TABLES below and nowhere else.
 //   3. Markdown is turned into data (sections of paragraphs, lists and quotes); no HTML is made here, so none can be injected.
+//   5. A date in words is the day in the site owner's time zone (siteTimeZone), never the day in UTC.
 //   4. An article's reading minutes are counted here from the words it answers (READING_WORDS_PER_MINUTE), so a page and an
 //      AI's call name the same length.
 //
@@ -18,6 +19,7 @@ import type { Reader } from '../../run-sql-in-my-database/do-work/serve-a-read.t
 export const TABLES = {
   articles: 'articles',
   courses: 'courses',
+  look: 'site_look',
   published: "status = 'published' AND published_at IS NOT NULL AND published_at <= now()",
 } as const;
 
@@ -33,8 +35,10 @@ export type Article = {
   sections: Section[]; short_version: { text: string }[]; sources: Source[]; related: Card[]; reading_minutes: number;
   published_at: string | null; updated_at: string | null;
 };
-export type ArticleListAnswer = { articles: Card[] };
-export type ArticleAnswer = { article: Article | null };
+// `time_zone` is the site owner's time zone (site_look `site.time_zone`, an IANA name): every date a page shows in words is the day
+// in that zone, so a page published at 8:49 PM CST on December 3 says December 3, not December 4 (the day in UTC).
+export type ArticleListAnswer = { articles: Card[]; time_zone: string };
+export type ArticleAnswer = { article: Article | null; time_zone: string };
 
 const iso = (value: unknown): string | null => (value instanceof Date ? value.toISOString() : typeof value === 'string' && value ? value : null);
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
@@ -85,6 +89,13 @@ export function readingMinutes(sections: readonly Section[], shortVersion: reado
   return Math.max(1, Math.round(words / READING_WORDS_PER_MINUTE));
 }
 
+/** The site owner's time zone, from its settings row; UTC only when the row is missing or names no real zone. */
+export async function siteTimeZone(rows: (sql: string, params?: unknown[]) => Promise<Record<string, unknown>[]>): Promise<string> {
+  const [row] = await rows(`SELECT value FROM ${TABLES.look} WHERE name = 'site.time_zone'`);
+  const zone = text(row?.value).trim();
+  try { new Intl.DateTimeFormat('en-US', { timeZone: zone || 'UTC' }); return zone || 'UTC'; } catch { return 'UTC'; }
+}
+
 const cardOf = (row: Record<string, unknown>): Card => ({
   slug: text(row.slug), title: text(row.title), description: text(row.description), category: text(row.category), published_at: iso(row.published_at),
 });
@@ -93,12 +104,13 @@ export const readArticleList: Reader<{ database: string; limit?: number }, Artic
   const limit = Number.isInteger(input.limit) && input.limit! > 0 && input.limit! <= 500 ? input.limit : 100;
   const found = await rows(
     `SELECT slug, title, description, category, published_at FROM ${TABLES.articles} WHERE ${TABLES.published} AND listed IS NOT FALSE ORDER BY published_at DESC, slug LIMIT $1`, [limit]);
-  return { articles: found.map(cardOf) };
+  return { articles: found.map(cardOf), time_zone: await siteTimeZone(rows) };
 };
 
 export const readArticle: Reader<{ database: string; slug: string }, ArticleAnswer> = async (input, rows) => {
   const [row] = await rows(`SELECT * FROM ${TABLES.articles} WHERE slug = $1 AND ${TABLES.published}`, [input.slug]);
-  if (!row) return { article: null };
+  const time_zone = await siteTimeZone(rows);
+  if (!row) return { article: null, time_zone };
   const stored = list<Section>(row.sections);
   const sections = stored.length ? stored : toSections(text(row.body_markdown));
   const shortVersion = list<{ text: string }>(row.short_version);
@@ -109,6 +121,7 @@ export const readArticle: Reader<{ database: string; slug: string }, ArticleAnsw
   const courseSlug = text(row.course_slug);
   const [course] = courseSlug ? await rows(`SELECT slug, title FROM ${TABLES.courses} WHERE slug = $1`, [courseSlug]) : [];
   return {
+    time_zone,
     article: {
       ...cardOf(row),
       image: text(row.image) || text(row.picture) || null,

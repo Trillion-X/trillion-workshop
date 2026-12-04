@@ -22,14 +22,15 @@ import { Text as Words } from '../../ui/show/text/Text.tsx';
 import { CitedVideo, SOURCE_CITATION_CSS } from '../../ui/show/source-citation/CitedVideo.tsx';
 import { ThingLink } from '../../ui/show/source-citation/ThingLink.tsx';
 
-export type ArticleProps = ArticleAnswer & {
+export type ArticleProps = Omit<ArticleAnswer, 'time_zone'> & {
+  time_zone?: string;
   base_path?: string; course_path?: string; not_found?: string; cited_path?: string; link_preview_path?: string;
   course_preview?: { image?: string; price?: string; action?: string };
 };
 
 export function View({
   article, base_path = '/articles', course_path = '/courses', not_found = '', cited_path = '/target/cited-video',
-  link_preview_path, course_preview,
+  link_preview_path, course_preview, time_zone,
 }: ArticleProps) {
   if (!article) return <SectionShell paddingY="hero" size="narrow"><Text color="muted">{not_found}</Text></SectionShell>;
   const cites = new Map(article.sources.filter(source => source.passage).map(source => [source.n, { passage: source.passage!, title: source.title, excerpt: source.excerpt }]));
@@ -52,7 +53,7 @@ export function View({
       {course_preview?.price ? <Text>{course_preview.price}</Text> : null}
     </Card>
   ) : null;
-  const date = dateWords(article.published_at);
+  const date = dateWords(article.published_at, time_zone);
   const facts = [
     article.category ? <Text as="span" key="category">{article.category}</Text> : null,
     date ? <Text as="time" key="date" dateTime={article.published_at}>{date}</Text> : null,
@@ -111,7 +112,7 @@ export function View({
         {article.related.length ? (
           <Text as="nav" aria-label="Other articles">
             <Text as="h2" className="article-reading__label">Read next</Text>
-            <ArticleCards articles={article.related} base_path={base_path} label="Other articles" level="h3" link_preview_path={link_preview_path} />
+            <ArticleCards articles={article.related} base_path={base_path} label="Other articles" level="h3" link_preview_path={link_preview_path} time_zone={time_zone} />
           </Text>
         ) : null}
         {article.course && courseHref && courseCard ? (

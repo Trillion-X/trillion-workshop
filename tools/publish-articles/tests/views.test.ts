@@ -87,6 +87,18 @@ test('a list card names its category and date under its description', () => {
   assert.match(html, /\.article-reading \{/);
 });
 
+// 8:49 PM CST on December 3 is already December 4 in UTC; the owner's day is the one the page names.
+test('a published date is the day in the site owner\'s time zone, not the day in UTC', () => {
+  const late = '2026-12-04T02:49:00Z';
+  const list = (time_zone?: string) => draw('list', { heading: 'All articles', time_zone, articles: [{ slug: 'x', title: 'T', description: 'D', category: 'Technique', published_at: late }] });
+  assert.ok(list('America/Chicago').includes('Technique · December 3, 2026'));
+  assert.ok(list('UTC').includes('Technique · December 4, 2026'));
+  assert.ok(list().includes('Technique · December 4, 2026'));
+  assert.ok(list('Not/AZone').includes('Technique · December 4, 2026'));
+  const html = draw('article', { article: { ...article, published_at: late }, time_zone: 'America/Chicago' });
+  assert.ok(html.includes('December 3, 2026</time>') && html.includes('dateTime="2026-12-04T02:49:00Z"'));
+});
+
 test('a missing article draws only the not-found words', () => {
   assert.ok(draw('article', { article: null, not_found: 'Gone' }).includes('Gone'));
 });

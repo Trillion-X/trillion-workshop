@@ -49,13 +49,23 @@ test('an article answers sections, related cards and its course; a missing slug 
   assert.equal(article?.reading_minutes, 1);
   assert.deepEqual(article?.sections, [{ heading: 'H', paragraphs: [{ text: 'Words' }] }]);
   assert.deepEqual(article?.related.map(card => card.slug), ['b']);
-  assert.deepEqual(seen[1].params, [['b', 'c'], 'a']);
+  assert.deepEqual(seen.find(one => one.sql.includes('slug = ANY'))?.params, [['b', 'c'], 'a']);
   assert.ok(seen.every(one => !one.sql.includes('FROM articles') || one.sql.includes("status = 'published'")), 'every article read is published-only');
-  assert.deepEqual(await readArticle({ database: 'd', slug: 'none' }, async () => []), { article: null });
+  assert.deepEqual(await readArticle({ database: 'd', slug: 'none' }, async () => []), { article: null, time_zone: 'UTC' });
 });
 
 test('the stored sections win over the markdown', async () => {
   const stored = [{ heading: 'Own', paragraphs: [{ text: 'T' }] }];
   const { article } = await readArticle({ database: 'd', slug: 'a' }, rowsFor({ [TABLES.articles]: [{ slug: 'a', title: 'A', sections: stored, body_markdown: 'ignored' }] }));
   assert.deepEqual(article?.sections, stored);
+});
+
+test('the answers carry the site owner\'s time zone from its settings row, and UTC only when the row is missing or names no zone', async () => {
+  const lookRow = (value: string) => ({ site_look: [{ value }] });
+  const card = { slug: 'a', title: 'A', description: 'd', category: 'c', published_at: new Date('2026-12-04T02:49:00Z') };
+  assert.equal((await readArticleList({ database: 'd' }, rowsFor({ [TABLES.articles]: [card], ...lookRow('America/Chicago') }))).time_zone, 'America/Chicago');
+  assert.equal((await readArticle({ database: 'd', slug: 'a' }, rowsFor({ [TABLES.articles]: [{ ...card, body_markdown: 'x' }], ...lookRow('America/Chicago') }))).time_zone, 'America/Chicago');
+  assert.equal((await readArticle({ database: 'd', slug: 'zz' }, rowsFor({ ...lookRow('America/Chicago') }))).time_zone, 'America/Chicago');
+  assert.equal((await readArticleList({ database: 'd' }, rowsFor({ [TABLES.articles]: [card] }))).time_zone, 'UTC');
+  assert.equal((await readArticleList({ database: 'd' }, rowsFor({ [TABLES.articles]: [card], ...lookRow('Not/AZone') }))).time_zone, 'UTC');
 });
