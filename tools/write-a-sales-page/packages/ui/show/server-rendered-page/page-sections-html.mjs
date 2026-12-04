@@ -123,14 +123,12 @@ function itemHtml(item) {
 /** One section. Every part is optional; a section holding nothing renders
  *  nothing rather than an empty box with spacing around it. */
 export function sectionHtml(section) {
-  const eyebrow = textOrNull(section?.eyebrow);
   const heading = textOrNull(section?.heading);
   const body = textOrNull(section?.body);
   const items = list(section?.items).map(itemHtml).join('');
   const fields = list(section?.fields).map(fieldHtml).join('');
   const actions = list(section?.actions).map(actionHtml).join('');
-  const inner = (eyebrow ? `<p class="page-eyebrow">${escapeHtml(eyebrow)}</p>` : '')
-    + (heading ? `<h2 class="page-heading">${escapeHtml(heading)}</h2>` : '')
+  const inner = (heading ? `<h2 class="page-heading">${escapeHtml(heading)}</h2>` : '')
     + (body ? `<p class="page-body">${escapeHtml(body)}</p>` : '')
     + (items ? `<ul class="page-items">${items}</ul>` : '')
     + (fields ? `<div class="page-fields">${fields}</div>` : '')
@@ -212,7 +210,6 @@ body{font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Helve
 line-height:1.6;-webkit-font-smoothing:antialiased}
 .page-section{max-width:46rem;margin:0 auto;padding:5rem 1.5rem;border-bottom:1px solid var(--page-line)}
 .page-section:last-child{border-bottom:0}
-.page-eyebrow{margin:0 0 1rem;font-size:.8125rem;text-transform:uppercase;color:var(--page-soft)}
 .page-heading{margin:0 0 1.25rem;font-size:2rem;line-height:1.25;font-weight:650}
 .page-body{margin:0;font-size:1.125rem;color:var(--page-soft);max-width:38rem}
 .page-items{margin:2.5rem 0 0;padding:0;list-style:none;display:grid;gap:2rem}

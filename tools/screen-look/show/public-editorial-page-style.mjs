@@ -31,13 +31,6 @@ body:has(.public-sales-page[data-layout="article"])::after {
 .public-sales-page[data-layout="article"] .public-sales-page__body {
   width: min(100%, 820px); margin: 0 auto; padding: clamp(126px, 11vw, 156px) 28px 112px;
 }
-.public-sales-page[data-layout="article"] .public-sales-page__eyebrow {
-  display: inline-flex; align-items: center; margin: 0 0 22px; padding: 7px 12px;
-  border: 1px solid color-mix(in srgb, var(--sales-accent, #008652) 22%, transparent);
-  border-radius: 999px; background: color-mix(in srgb, var(--sales-accent, #008652) 7%, white);
-  color: var(--sales-accent, #008652); font-size: .8rem; font-weight: 700;
-  letter-spacing: .02em; line-height: 1.2;
-}
 .public-sales-page[data-layout="article"] h1 {
   margin: 0 0 30px; max-width: 18ch; font-size: clamp(2.7rem, 6vw, 4.3rem);
   line-height: 1.12; font-weight: 720;

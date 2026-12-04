@@ -8,7 +8,6 @@ const articles = Array.from({ length: 7 }, (_, index) => ({
   route_path: `/article/story-${index + 1}`,
   title: `Story ${index + 1}`,
   meta_description: `A useful summary for story ${index + 1}.`,
-  eyebrow: 'Gardening',
   schema: { '@type': 'Article' },
   image_url: `/assets/story-${index + 1}.jpg`,
 }));
@@ -29,7 +28,6 @@ test('collection and related cards discover an eighth reviewed Article from the 
     route_path: '/article/story-8',
     title: 'Story 8',
     meta_description: 'A fresh summary for the newly published article.',
-    eyebrow: 'Gardening',
     image_url: '/assets/story-8.jpg',
     source_refs: ['lesson:shared'],
     schema: { '@type': 'Article' },
@@ -42,11 +40,11 @@ test('collection and related cards discover an eighth reviewed Article from the 
   assert.equal(collectionCards.length, 8);
   assert.deepEqual(collectionCards[0], {
     id: 'article:1', title: 'Story 1', text: 'A useful summary for story 1.',
-    eyebrow: 'Gardening', href: '/article/story-1', action: 'Read article', thumbnail_url: '/assets/story-1.jpg',
+    href: '/article/story-1', action: 'Read article', thumbnail_url: '/assets/story-1.jpg',
   });
   assert.deepEqual(collectionCards[7], {
     id: 'article:8', title: 'Story 8', text: 'A fresh summary for the newly published article.',
-    eyebrow: 'Gardening', href: '/article/story-8', action: 'Read article', thumbnail_url: '/assets/story-8.jpg',
+    href: '/article/story-8', action: 'Read article', thumbnail_url: '/assets/story-8.jpg',
   });
 
   const existingArticle = { ...articles[0], source_refs: ['lesson:shared'], blocks: [{ kind: 'card-grid', items: [] }] };

@@ -12,8 +12,6 @@ function cardFor(page) {
     title: page.title,
     ...(page.discovery_description || page.meta_description
       ? { text: page.discovery_description || page.meta_description } : {}),
-    ...(page.discovery_eyebrow || page.eyebrow
-      ? { eyebrow: page.discovery_eyebrow || page.eyebrow } : {}),
     href, action: 'Read article',
     ...(page.image_url ? { thumbnail_url: page.image_url } : {}),
   };
@@ -35,8 +33,7 @@ function relatedScore(current, candidate) {
     .filter((ref) => refs.has(ref)).length;
   const sharedTopics = Array.isArray(current.topics) && Array.isArray(candidate.topics)
     ? candidate.topics.filter((topic) => current.topics.includes(topic)).length : 0;
-  return sharedSources * 4 + sharedTopics * 2
-    + (current.eyebrow && current.eyebrow === candidate.eyebrow ? 1 : 0);
+  return sharedSources * 4 + sharedTopics * 2;
 }
 
 function replaceCardGrid(page, cards) {
