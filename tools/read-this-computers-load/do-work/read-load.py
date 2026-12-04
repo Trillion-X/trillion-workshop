@@ -9,8 +9,8 @@
 #
 # Request (stdin, one JSON object, the row fills it): {"computer": {"id", "label", ...}}, the computer this run is on.
 # The host it names is that computer's label, else its id, so a reading names the computer the way its record does.
-# The top processes are those whose CPU time this account may read (libproc, measured over SAMPLE_SECONDS); another
-# account's processes (root's) are not readable without set-user-id, and are left out.
+# The top processes are those whose CPU time this account may read (libproc on Darwin, /proc on Linux, measured over
+# SAMPLE_SECONDS). Linux reads only this account's processes. No program is elevated and no command lines are read.
 import ctypes, ctypes.util, datetime, json, os, re, subprocess, sys, time
 
 SAMPLE_SECONDS = 1.0
@@ -36,6 +36,10 @@ def computer_name(request):
 
 
 def memory_pressure_free_pct():
+    # Apple's pressure measure is not Linux's MemAvailable. Keep unavailable values null rather than substituting a
+    # differently defined number into an existing historical series.
+    if sys.platform != "darwin":
+        return None
     try:
         out = subprocess.run(["/usr/bin/memory_pressure", "-Q"], capture_output=True, text=True, timeout=20).stdout
     except (OSError, subprocess.SubprocessError):
@@ -55,31 +59,88 @@ def cpu_times(libproc):
             continue
         if libproc.proc_name(pid, name, ctypes.sizeof(name)) <= 0:
             continue
-        times[pid] = (name.value.decode("utf-8", "replace"), info.user_time + info.system_time)
+        times[pid] = (name.value.decode("utf-8", "replace"), info.user_time + info.system_time, info.proc_start_abstime)
     return times
 
 
-def top_cpu_names():
-    libproc = ctypes.CDLL(ctypes.util.find_library("proc") or "/usr/lib/libproc.dylib")
-    before = cpu_times(libproc)
-    time.sleep(SAMPLE_SECONDS)
-    after = cpu_times(libproc)
-    used = sorted(((spent - before[pid][1], name) for pid, (name, spent) in after.items() if pid in before), reverse=True)
+def linux_cpu_times(folder="/proc"):
+    """pid -> (name, user+system ticks, start ticks), from the kernel's process table, never process arguments.
+
+    /proc/PID/stat fields 14, 15 and 22: https://www.man7.org/linux/man-pages/man5/proc_pid_stat.5.html
+    A command name may contain spaces and closing parentheses; the last ')' ends field 2. A process can exit or
+    become unreadable between the directory entry and the stat read. It then contributes no comparison.
+    """
+    times, own, uid = {}, os.getpid(), os.geteuid()
+    with os.scandir(folder) as entries:
+        for entry in entries:
+            if not entry.name.isdecimal() or int(entry.name) == own:
+                continue
+            try:
+                if entry.stat(follow_symlinks=False).st_uid != uid:
+                    continue
+                with open(os.path.join(entry.path, "stat"), encoding="utf-8", errors="replace") as source:
+                    line = source.read()
+                start, end = line.index("("), line.rindex(")")
+                fields = line[end + 1:].split()
+                times[int(entry.name)] = (line[start + 1:end], int(fields[11]) + int(fields[12]), int(fields[19]))
+            except (OSError, ValueError, IndexError):
+                continue
+    return times
+
+
+def linux_memory(folder="/proc"):
+    """The kernel's memory figures, separately named from Darwin pressure and never guessed when absent.
+
+    MemAvailable estimates memory usable without swapping: https://docs.kernel.org/filesystems/proc.html
+    These are the figures visible in this run's /proc, which can be a container's view rather than its host's limit.
+    """
+    values = {}
+    try:
+        with open(os.path.join(folder, "meminfo"), encoding="ascii") as source:
+            for line in source:
+                found = re.fullmatch(r"(MemTotal|MemAvailable):\s+(\d+) kB\s*", line)
+                if found:
+                    values[found.group(1)] = int(found.group(2)) * 1024
+    except OSError:
+        pass
+    return {"memory_total_bytes": values.get("MemTotal"), "memory_available_bytes": values.get("MemAvailable")}
+
+
+def ranked_cpu_names(before, after):
+    # A reused pid is a different process. A decreasing counter is not activity to attribute to the new process.
+    used = sorted(((spent - before[pid][1], name) for pid, (name, spent, started) in after.items()
+                   if pid in before and started == before[pid][2] and spent >= before[pid][1]), reverse=True)
     return [os.path.basename(name) for _, name in used[:TOP]]
+
+
+def top_cpu_names():
+    if sys.platform.startswith("linux"):
+        read = linux_cpu_times
+    elif sys.platform == "darwin":
+        libproc = ctypes.CDLL(ctypes.util.find_library("proc") or "/usr/lib/libproc.dylib")
+        read = lambda: cpu_times(libproc)
+    else:
+        raise SystemExit(json.dumps({"error": "This load sampler supports macOS and Linux; this computer needs a reader for its operating system."}))
+    before = read()
+    time.sleep(SAMPLE_SECONDS)
+    return ranked_cpu_names(before, read())
 
 
 def main():
     text = sys.stdin.read()
     request = json.loads(text) if text.strip() else {}
     host = computer_name(request)
-    print(json.dumps({
+    answer = {
         "read_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "host": host,
         "cores": os.cpu_count(),
         "load_1m": round(os.getloadavg()[0], 2),
         "memory_pressure_free_pct": memory_pressure_free_pct(),
         "top_cpu_names": top_cpu_names(),
-    }))
+    }
+    if sys.platform.startswith("linux"):
+        answer.update(linux_memory())
+    print(json.dumps(answer))
 
 
 if __name__ == "__main__":

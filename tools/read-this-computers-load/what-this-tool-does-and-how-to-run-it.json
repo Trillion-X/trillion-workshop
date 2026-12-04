@@ -15,7 +15,7 @@
         "id": "tool:read-this-computers-load",
         "label": "Read this computer's load",
         "job": "Sample this computer's 1-minute load, its core count, its memory pressure and the names of the five processes of this account using the most CPU, read-only, and say what it read",
-        "description": "Runs on the person's own computer and reads only: the load average, the core count, the memory pressure's free percentage and the names (no paths, no arguments, no users) of the five processes using the most CPU over one second, among those this account may read (another account's processes, root's among them, are not readable without a set-user-id program, which a contained run may not start). The host it names is the label of the computer this run is on, else its id. It changes nothing. The recipe workflow:sample-this-computers-load runs it every five minutes and keeps the load as a load_1m row.",
+        "description": "Runs on the person's macOS or Linux computer and reads only: the load average, the core count, and the names (no paths, no arguments, no users) of the five processes using the most CPU over one second, among those this account may read. On macOS it reads memory pressure and uses libproc without a set-user-id program. On Linux it reads this account's processes from /proc, returns null for the macOS-only memory pressure value, and separately reports memory_total_bytes and memory_available_bytes from the kernel's visible MemTotal and MemAvailable figures (not a container memory limit). A reused process id is never compared with the previous process. The host it names is the label of the computer this run is on, else its id. It changes nothing. The recipe workflow:sample-this-computers-load runs it every five minutes and keeps the load as a load_1m row.",
         "status": "active",
         "input_schema": {
           "type": "object",
@@ -50,6 +50,14 @@
                 "integer",
                 "null"
               ]
+            },
+            "memory_total_bytes": {
+              "type": ["integer", "null"],
+              "description": "Linux MemTotal in bytes, as visible in this run's /proc; null if it cannot be read. Not the container memory limit."
+            },
+            "memory_available_bytes": {
+              "type": ["integer", "null"],
+              "description": "Linux MemAvailable in bytes, as visible in this run's /proc; null if it cannot be read. Distinct from macOS memory pressure."
             },
             "top_cpu_names": {
               "type": "array",

@@ -15,6 +15,7 @@ const card = JSON.parse(readFileSync(new URL('../what-this-tool-does-and-how-to-
 const [row] = card.records.map(record => record.payload);
 const program = fileURLToPath(new URL('../do-work/read-load.py', import.meta.url));
 const onMac = process.platform === 'darwin';
+const onLinux = process.platform === 'linux';
 
 test('the row is one the engine runs and answers, with the computer it runs on filled in, never a hand-back', () => {
   assert.equal(row.id, 'tool:read-this-computers-load');
@@ -77,7 +78,7 @@ test('inside the boundary a Mac container run has, it answers one line of the ro
   assert.ok(!Number.isNaN(Date.parse(answer.read_at)));
 });
 
-test('a computer with no label is named by its id; a request naming no computer is refused, not answered with a made-up host', { skip: !onMac && 'macOS only' }, () => {
+test('a computer with no label is named by its id; a request naming no computer is refused, not answered with a made-up host', { skip: !onMac && !onLinux && 'macOS or Linux only' }, () => {
   const unlabelled = sample({ computer: { id: 'f0f0f0f0f0f0f0f0', label: null } }, { contained: false });
   assert.equal(unlabelled.status, 0, unlabelled.stderr);
   assert.equal(JSON.parse(unlabelled.stdout).host, 'f0f0f0f0f0f0f0f0');
@@ -86,4 +87,67 @@ test('a computer with no label is named by its id; a request naming no computer 
     assert.notEqual(refused.status, 0);
     assert.match(refused.stdout + refused.stderr, /names no computer/);
   }
+});
+
+test('Linux answers an actual sample without loading a Darwin library and keeps Linux memory distinct from pressure', { skip: !onLinux && 'Linux only' }, () => {
+  const ran = sample({ computer: { id: 'linux-test', label: 'A Linux computer' } }, { contained: false });
+  assert.equal(ran.status, 0, ran.stderr);
+  const lines = ran.stdout.trim().split('\n');
+  assert.equal(lines.length, 1);
+  const answer = JSON.parse(lines[0]);
+  assert.equal(answer.host, 'A Linux computer');
+  assert.equal(answer.memory_pressure_free_pct, null);
+  assert.ok(Number.isInteger(answer.cores) && answer.cores > 0);
+  assert.ok(answer.load_1m >= 0);
+  assert.ok(Array.isArray(answer.top_cpu_names) && answer.top_cpu_names.length <= 5);
+  assert.ok(answer.top_cpu_names.every(name => typeof name === 'string' && name.length > 0 && !name.includes('/')));
+  assert.ok(!Number.isNaN(Date.parse(answer.read_at)));
+  for (const key of ['memory_total_bytes', 'memory_available_bytes']) {
+    assert.ok(answer[key] === null || Number.isInteger(answer[key]) && answer[key] >= 0);
+  }
+  assert.ok(answer.memory_total_bytes === null || answer.memory_available_bytes === null || answer.memory_available_bytes <= answer.memory_total_bytes);
+});
+
+test('Linux process sampling handles process names, exits, reused ids and missing measurements without leaking handles', () => {
+  const checked = spawnSync('python3', ['-I', '-c', `
+import importlib.util, os, pathlib, sys, tempfile
+spec = importlib.util.spec_from_file_location('load_sampler', sys.argv[1])
+sampler = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sampler)
+with tempfile.TemporaryDirectory() as temporary:
+    root = pathlib.Path(temporary)
+    pid = os.getpid() + 10000
+    folder = root / str(pid)
+    folder.mkdir()
+    fields = ['S'] + ['0'] * 19
+    fields[11], fields[12], fields[19] = '14', '6', '100'
+    (folder / 'stat').write_text(str(pid) + ' (worker ) with spaces) ' + ' '.join(fields))
+    (root / str(pid + 1)).mkdir()  # Exited before its stat was read.
+    (root / str(pid + 2)).mkdir()
+    (root / str(pid + 2) / 'stat').write_text('incomplete')
+    before = sampler.linux_cpu_times(temporary)
+    assert before == {pid: ('worker ) with spaces', 20, 100)}, before
+    assert sampler.ranked_cpu_names(before, {pid: ('another', 1000, 101)}) == []
+    assert sampler.ranked_cpu_names(before, {pid: ('decreased', 19, 100)}) == []
+    assert sampler.ranked_cpu_names(before, {pid: ('worker ) with spaces', 24, 100)}) == ['worker ) with spaces']
+    assert sampler.ranked_cpu_names(before, {}) == []
+    assert sampler.linux_memory(temporary) == {'memory_total_bytes': None, 'memory_available_bytes': None}
+    (root / 'meminfo').write_text('MemTotal: 8000 kB\\nMemFree: 3000 kB\\n')
+    assert sampler.linux_memory(temporary) == {'memory_total_bytes': 8192000, 'memory_available_bytes': None}
+    (root / 'meminfo').write_text('MemTotal: 8000 kB\\nMemAvailable: 5000 kB\\n')
+    assert sampler.linux_memory(temporary) == {'memory_total_bytes': 8192000, 'memory_available_bytes': 5120000}
+    if os.path.isdir('/proc/self/fd'):
+        count = len(os.listdir('/proc/self/fd'))
+        for unused in range(100):
+            sampler.linux_cpu_times(temporary)
+            sampler.linux_memory(temporary)
+        assert len(os.listdir('/proc/self/fd')) == count
+    try:
+        sampler.linux_cpu_times(str(root / 'absent'))
+    except OSError:
+        pass
+    else:
+        raise AssertionError('An unreadable process table must not report an empty successful sample')
+`, program], { encoding: 'utf8', timeout: 10_000 });
+  assert.equal(checked.status, 0, checked.stdout + checked.stderr);
 });
