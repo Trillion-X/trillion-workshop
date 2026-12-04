@@ -18,7 +18,9 @@ verdicts  Reads the judge's verdicts ({verdicts: [{id, verdict: pass|redo, why}]
           object) over the align answer and writes the per-line rows and the card: the lines to film again, in script order,
           with the words to say, and the same lines for the voice clone. A line with no verdict stays `waiting_for_judge`;
           nothing passes on silence.
-          request = {mode: "verdicts", aligned: (the align answer), model: (the model answer)}
+          With `judge_pending_passes: true` (the fallback when no model answers) a line that passed every measured bar and has no
+          verdict is `judge_pending`: usable by a cut, never `good`, and counted apart; it is not on the card.
+          request = {mode: "verdicts", aligned: (the align answer), model: (the model answer), judge_pending_passes?: bool}
 Prints one JSON answer; exits 0 for a judged request, 2 for a request that is not JSON or names no mode."""
 import difflib
 import json
@@ -193,7 +195,9 @@ def verdicts(req):
         r = dict(r)
         if r["verdict"] == "judge":
             v = seen.get(r["id"])
-            if v is None:
+            if v is None and req.get("judge_pending_passes"):
+                r.update(verdict="judge_pending", why="every measured bar passed; no delivery verdict yet (no model answered)")
+            elif v is None:
                 r.update(verdict="waiting_for_judge", why="no delivery verdict yet")
             elif v["verdict"] == "pass":
                 r.update(verdict="good", why=v.get("why") or "judged good")
@@ -201,7 +205,7 @@ def verdicts(req):
                 r.update(verdict="redo", why=v.get("why") or "judged redo")
         final.append(r)
     card = [{"line": r["id"], "say": r["say"], "why": r["why"], "verdict": r["verdict"]} for r in final if r["verdict"] in ("redo", "missing")]
-    count = {k: sum(1 for r in final if r["verdict"] == k) for k in ("good", "redo", "missing", "waiting_for_judge")}
+    count = {k: sum(1 for r in final if r["verdict"] == k) for k in ("good", "judge_pending", "redo", "missing", "waiting_for_judge")}
     return {"passed": not problems, "problems": problems, "rows": final, "card": card, "clone": [c["line"] for c in card], "counts": count}
 
 

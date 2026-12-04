@@ -31,6 +31,15 @@ class T(unittest.TestCase):
         self.assertEqual(good["rows"][0]["verdict"], "good")
         self.assertEqual(good["counts"]["good"], 1)
 
+    def test_the_fallback_passes_only_measured_clean_lines_as_judge_pending(self):
+        rec = {"identity": "1f:" + "e" * 64, "words": words("so if you're trying to get more power on your forehand watch these two swings", 5) + words("Where does forehand come", 60)}
+        a = run({"mode": "align", "lines": [LINES[0], LINES[2]], "recordings": [rec]})
+        v = run({"mode": "verdicts", "aligned": a, "judge_pending_passes": True})
+        self.assertEqual([r["verdict"] for r in v["rows"]], ["judge_pending", "redo"])
+        self.assertEqual([c["line"] for c in v["card"]], ["c"])
+        self.assertEqual(v["counts"]["judge_pending"], 1)
+        self.assertEqual(v["counts"]["good"], 0)
+
     def test_a_stumble_a_restart_and_a_dropped_word_are_each_redo_with_the_measure(self):
         text = "I want you to look at where the movement starts in my hips"
         stumble = words("I want you to pay attention to the other than my arm that's creating movement", 40)
