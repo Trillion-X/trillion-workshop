@@ -109,6 +109,11 @@ export { clientOptions };
 export const MECHANISM_REF = "package::notice-when-something-shows-up::mechanism::row-changes";
 const NAME = /^[a-z_][a-z0-9_]*$/;
 const HELD_BACK_LOOK_LIMIT = 64;
+// The most changes one live read tells as a range. The read walks the (txid, position) index from the place and stops here,
+// so a poll reads at most this many index entries, whatever the place (Dec 4 2026: unbounded, a null or old place made every
+// poll count the whole change table, 13,036 full reads a day of trillion_x_pursuits_for_who_runs_it.row_changes). A full
+// range is read again at once, so a backlog is told as several ranges in order with no wait between them.
+export const RANGE_LIMIT = 4096;
 const REPLAY_PLACE = /^(\d+):(\d+)$/;
 const XID_MAX = 2n ** 64n - 1n;
 const POSITION_MAX = 2n ** 63n - 1n;
@@ -224,13 +229,16 @@ async function replayStart(client, own) {
 const afterPlaceSql = `(c.txid, c.position) > (coalesce($1::xid8, '0'::xid8), coalesce($2::bigint, 0))`;
 const throughPlaceSql = " AND (c.txid, c.position) <= ($3::xid8, $4::bigint)";
 
-/** One read's range: how many changes lie after the place and below the horizon, and the newest of them (no row when there
- *  are none). One horizon serves both (the CTE is read once), so the count is exactly the changes up to that newest one. */
-export const rangeSql = (table, bounded = false) => `WITH h AS (SELECT ${horizonSql} AS horizon)
-SELECT (SELECT count(*) FROM ${table} c WHERE c.txid < (SELECT horizon FROM h) AND ${afterPlaceSql}${bounded ? throughPlaceSql : ""})::text AS count,
+/** One read's range: the first changes after the place and below the horizon (at most `limit` of them when one is given:
+ *  the live read gives RANGE_LIMIT), their count and the last of them (no row when there are none). The changes are one
+ *  index walk from the place (the CTE is read once), so the count is exactly the changes up to that last one. A replay reads
+ *  its whole window, as it always has. */
+export const rangeSql = (table, bounded = false, limit = null) => `WITH h AS (SELECT ${horizonSql} AS horizon),
+w AS (SELECT c.txid, c.position FROM ${table} c WHERE c.txid < (SELECT horizon FROM h) AND ${afterPlaceSql}${bounded ? throughPlaceSql : ""}
+  ORDER BY c.txid, c.position${limit === null ? "" : ` LIMIT ${Number(limit)}`})
+SELECT (SELECT count(*) FROM w)::text AS count,
   newest.txid::text AS txid, newest.position::text AS position, current_database() AS database
-FROM (SELECT c.txid, c.position FROM ${table} c WHERE c.txid < (SELECT horizon FROM h) AND ${afterPlaceSql}${bounded ? throughPlaceSql : ""}
-  ORDER BY c.txid DESC, c.position DESC LIMIT 1) newest`;
+FROM (SELECT w.txid, w.position FROM w ORDER BY w.txid DESC, w.position DESC LIMIT 1) newest`;
 
 /** A dry run's count: the changes after a place and below the horizon, per table, read and told nowhere. */
 export const countSinceSql = (table, bounded = false) => `SELECT c.table_name, count(*)::int AS changes FROM ${table} c
@@ -252,8 +260,8 @@ function rangeParams(after, through) {
   return params;
 }
 
-async function readRange(client, table, after, through = null) {
-  const row = (await client.query(rangeSql(table, through !== null), rangeParams(after, through))).rows?.[0];
+async function readRange(client, table, after, through = null, limit = null) {
+  const row = (await client.query(rangeSql(table, through !== null, limit), rangeParams(after, through))).rows?.[0];
   return row ? { count: Number(row.count), through: placeOf(row), database: row.database } : null;
 }
 
@@ -385,7 +393,7 @@ export async function watchForTransitions(settings, handlers) {
     }
     while (!signal?.aborted) {
       notified = false;
-      const range = await readRange(client, own.table, state.after);
+      const range = await readRange(client, own.table, state.after, null, RANGE_LIMIT);
       if (range && !signal?.aborted) {
         const next = { ...state, after: range.through };
         const told = await handlers.onTransition(rangeTransition(range, state.after, next, { own, readWith }));
@@ -396,7 +404,7 @@ export async function watchForTransitions(settings, handlers) {
       }
       if (signal?.aborted) return;
       held = await lookForHeldBack(client, own, held, handlers);
-      if (notified) continue;
+      if (notified || (range && range.count >= RANGE_LIMIT)) continue;
       await new Promise((resolve) => {
         const timer = setTimeout(resolve, own.look_again_ms);
         wake = () => { clearTimeout(timer); resolve(); };

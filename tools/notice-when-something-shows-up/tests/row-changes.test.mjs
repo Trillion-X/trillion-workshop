@@ -1,11 +1,11 @@
 // The row-changes leaf: each read tells one range (after, through, count) of the changes it found, in (txid, position)
 // order below the horizon; a refused range is read again from the same place, the kept place resumed after a restart, a
-// NOTIFY waking it before look_again. Over a stand-in client and over a real change table (PGlite), 2,000 and 200,000
-// changes each one fact. Made-up rows.
+// NOTIFY waking it before look_again. Over a stand-in client and over a real change table (PGlite): 2,000 changes are one
+// fact, and 200,000 are ranges of at most RANGE_LIMIT, told back to back in order. Made-up rows.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
-import { beforeSql, clientOptions, countSinceSql, describeMechanism, firstSinceSql, heldBackSql, heldBackWords, nowSql, rangeKey, rangeSql, readSettings, watchForTransitions } from '../do-work/mechanisms/row-changes.mjs';
+import { RANGE_LIMIT, beforeSql, clientOptions, countSinceSql, describeMechanism, firstSinceSql, heldBackSql, heldBackWords, nowSql, rangeKey, rangeSql, readSettings, watchForTransitions } from '../do-work/mechanisms/row-changes.mjs';
 import { factOf } from '../do-work/tell-the-engine.mjs';
 import { THIS_TOOL, troublePayload } from '../do-work/emit-arrival-fact.mjs';
 
@@ -98,8 +98,10 @@ test('it declares its fields and reads its settings, refusing a table name that 
   assert.match(rangeSql('row_changes'), /WITH h AS \(SELECT coalesce\(\(SELECT min\(x\) FROM pg_snapshot_xip\(pg_current_snapshot\(\)\) x/, 'the horizon is this database\'s own');
   assert.match(rangeSql('row_changes'), /a\.datname <> current_database\(\)\)\),\s+pg_snapshot_xmax\(pg_current_snapshot\(\)\)\)/, 'only a transaction placed in another database is left out');
   assert.doesNotMatch(rangeSql('row_changes'), /pg_snapshot_xmin/, 'never the server\'s horizon');
-  assert.equal(rangeSql('row_changes').match(/\(SELECT horizon FROM h\)/g).length, 2, 'the count and the newest change are read against one horizon');
-  assert.match(rangeSql('row_changes'), /ORDER BY c\.txid DESC, c\.position DESC LIMIT 1/);
+  assert.equal(rangeSql('row_changes').match(/\(SELECT horizon FROM h\)/g).length, 1, 'the count and the last change are read from one window under one horizon');
+  assert.match(rangeSql('row_changes'), /ORDER BY w\.txid DESC, w\.position DESC LIMIT 1/);
+  assert.doesNotMatch(rangeSql('row_changes'), /c\.position LIMIT \d+/, 'a replay reads its whole window');
+  assert.match(rangeSql('row_changes', false, RANGE_LIMIT), new RegExp(`ORDER BY c\\.txid, c\\.position LIMIT ${RANGE_LIMIT}\\)`), 'a live read walks the index from its place and stops at RANGE_LIMIT');
   assert.equal(rangeKey('p', { txid: '9', position: '3' }), 'p:9:3');
   assert.equal(rangeKey('p', { txid: '9', position: '3' }, { replay: true, after: null }), 'p:9:3:after:start');
 });
@@ -245,7 +247,7 @@ test('a bounded replay with a missing end refuses before it tells a partial rang
 });
 
 for (const n of [2000, 200000]) {
-  test(`${n.toLocaleString('en-US')} changes in the change table are exactly 1 fact, with the right after, through and count`, async () => {
+  test(`${n.toLocaleString('en-US')} changes in the change table are told as ranges of at most RANGE_LIMIT, back to back, with the right after, through and count`, async () => {
     const { db, stand } = await realTable(n);
     try {
       const told = [];
@@ -256,10 +258,17 @@ for (const n of [2000, 200000]) {
       });
       await done;
       const last = `${100 + Math.floor((n - 1) / 1000)}:${n}`;
-      assert.equal(told.length, 1, 'one fact, and the read after it finds nothing new');
-      assert.deepEqual(rangeOf(told[0]), ['', last, String(n)]);
-      assert.equal(told[0].event_key, `postgres:${last}`);
-      assert.ok(Object.values(told[0].detail).every(value => Buffer.byteLength(value) <= 1024));
+      const placeOfPosition = position => `${100 + Math.floor((position - 1) / 1000)}:${position}`;
+      assert.equal(told.length, Math.ceil(n / RANGE_LIMIT), 'one fact per RANGE_LIMIT changes, and the read after the last finds nothing new');
+      told.forEach((transition, index) => {
+        const through = Math.min(n, (index + 1) * RANGE_LIMIT);
+        assert.deepEqual(rangeOf(transition), [index === 0 ? '' : placeOfPosition(index * RANGE_LIMIT), placeOfPosition(through),
+          String(through - index * RANGE_LIMIT)], `range ${index} starts where the one before it ended`);
+        assert.ok(Object.values(transition.detail).every(value => Buffer.byteLength(value) <= 1024));
+      });
+      assert.equal(told.at(-1).event_key, `postgres:${last}`);
+      const capped = (await db.query(rangeSql('row_changes', false, RANGE_LIMIT), [null, null])).rows;
+      assert.equal(capped[0].count, String(Math.min(n, RANGE_LIMIT)), 'a live read from no place reads at most RANGE_LIMIT changes');
       const from = (await db.query(rangeSql('row_changes'), ['150', '50000'])).rows;
       if (n === 200000) assert.deepEqual(from, [{ count: String(n - 50000), txid: '299', position: String(n), database: 'postgres' }], 'a kept place counts only what comes after it');
     } finally {
