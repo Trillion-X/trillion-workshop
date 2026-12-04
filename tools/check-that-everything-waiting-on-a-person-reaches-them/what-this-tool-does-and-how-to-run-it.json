@@ -19,9 +19,6 @@
         "description": "Give cards: { sections: [{ id, batch?, finish?, cards: [{ id, title, does_in?, finish?, response?, detail?, source_reference? }] }], finishes?, origin?, served? }. Returns checked, without_control and broken (each { id, title, why }). A card that opens its own place passes only when its source_reference is a screen the catalog serves, or, for a calendar task, when served names tool:serve-the-task-pages. Pure: it reads nothing and holds no key, so served is the caller's word; the workflow takes it from the task_pages row (served means the task_pages row says so; whether the page answers is the page owner's check). Gap: a task's own entry on the page is not proven; the page is judged as served, not each task on it. A card whose id starts with check: is never counted.",
         "input_schema": {
           "type": "object",
-          "required": [
-            "sections"
-          ],
           "additionalProperties": false,
           "properties": {
             "origin": {
@@ -33,8 +30,48 @@
             },
             "sections": {
               "type": "array"
+            },
+            "served": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The tools whose page the probe found answering: a calendar task is placed by its database's task page only when that page is served (both forms)."
+            },
+            "database": {
+              "type": "string",
+              "description": "Counts form: the database the counts were read from."
+            },
+            "waiting": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Counts form: how many things wait on a person; given, the input is judged by its counts (the workflow's SQL does the counting), not by cards."
+            },
+            "unplaced": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Counts form: of those, how many have no task-record source, so no task page places them."
+            },
+            "examples": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Counts form: ids of things without a control; at most five are answered."
             }
-          }
+          },
+          "anyOf": [
+            {
+              "required": [
+                "sections"
+              ]
+            },
+            {
+              "required": [
+                "waiting"
+              ]
+            }
+          ]
         },
         "output_schema": {
           "type": "object",

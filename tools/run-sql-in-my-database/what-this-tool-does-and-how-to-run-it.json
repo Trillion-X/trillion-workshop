@@ -142,6 +142,14 @@
                     "pattern": "^[^.\\s]+\\.[^.\\s]+$"
                   },
                   "description": "For a recipe that grants per table (may-read-under-row-rules), with create or drop: each table the login may read, as schema.table (consent_proof.clip). Each gets SELECT and its schema USAGE, and nothing else in that schema; use_binding may not be named. A table not named here is not granted."
+                },
+                "writes": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object"
+                  },
+                  "description": "For a recipe that grants per write (may-write-named-columns-under-a-use), with create or drop: each entry a table with the column rights it names, { table: schema.table, select?, insert?, update?: [column], delete?: true, rows?: { key: column }, keeps_out?: { column: [key] } }, or one function { function: 'schema.name(argument types)' } alone. Each entry is checked by do-work/run-sql.mjs (writesOf)."
                 }
               }
             },
