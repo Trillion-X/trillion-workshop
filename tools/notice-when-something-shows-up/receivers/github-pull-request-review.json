@@ -26,7 +26,6 @@
       "base_branch": "pull_request.base.ref",
       "reviewed_commit": "review.commit_id",
       "tool": {"path": "review.body", "json": "offer_back.tool"},
-      "projection_base": {"path": "review.body", "json": "offer_back.projection_base"},
       "paths": {"path": "review.body", "json": "offer_back.paths"}
     }
   },
