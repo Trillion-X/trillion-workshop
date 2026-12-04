@@ -270,7 +270,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/live-namespace",
-        "commit": "b870f1d52c3761c0e38334aff48dd821f69cd4d3"
+        "commit": "5cead6d85cfb28d27ecca1c1d106924b8693ceb2"
       },
       "synced": true,
       "projection": {
@@ -280,8 +280,8 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/live-namespace"
       },
-      "copied_at_commit": "b870f1d52c3761c0e38334aff48dd821f69cd4d3",
-      "copied_at_files_blake3": "6ff5d5dd0027250c93ef8952a5725350e0bdb7ecdf37cec849335a4ae62a0caf",
+      "copied_at_commit": "5cead6d85cfb28d27ecca1c1d106924b8693ceb2",
+      "copied_at_files_blake3": "1a9d7c1fb7453a5d529e46b1cdc9e7a133ff757dcf79c15ef5e895b82e3d4fc1",
       "files": {
         "Cargo.lock": "4e3437cf69c56c8b08a24559fa2ce5ec7e0d7785ac0cfdede88272349931ee3b",
         "Cargo.toml": "d4a25ec125009136bceb097111bd0a9c1b24ae6582cabfb45679c98ff3329c18",
@@ -302,6 +302,7 @@
         "do-work/files-stream.mjs": "6fa1d53e85d07b48ab2bb5676b44cc99c5650854b02decd95f5862c47723fc42",
         "do-work/find-references-to-a-files-name.json": "c40c859b63ad4adf73cd0274f13ae2e8c5e8e01da2da52fee4754c0daf305bd5",
         "do-work/find-references-to-a-files-name.py": "5379791700a5ad7509c07fc3d7c699dd894c7e7e705508f9869a8e5eb8c506bd",
+        "do-work/keep_first.py": "603a8613d10ad8e589cbefbdb8956b3737354cda41c09ea64e5f7d44b7c172e5",
         "do-work/make-proxies.mjs": "1f65e99d019d207ab8e585e2b8db9a0f5c346e8bc8b0ebd0b178b77445d62dd6",
         "do-work/proxies.json": "83801338e4ba9980a421344bed53bf24a683b197d6d8ff2ded086d13bba346cf",
         "do-work/send-a-file-to-namespace-browser.mjs": "9430bd21dc242fcf6da6bc622ee2ef3a4600ccae540e05d3829ad03019ad96b4",
