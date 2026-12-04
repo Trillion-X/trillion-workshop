@@ -27,6 +27,8 @@
 //      stamp matches its words now is never described again; one whose words or describer changed is described once more; one
 //      that holds the fields but no stamp is stamped without asking a model (stampRows). So a run asks a model only about
 //      what changed, and a run with nothing changed asks none.
+//   6. The writer reads the source content, never the description it is replacing. The source column types identify
+//      the same derived columns the writer owns (invariant 2); text source columns of those names remain readable.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { existsSync, readFileSync } from 'node:fs';
@@ -55,15 +57,34 @@ export const isStale = (row, reading = READING) => {
   return Boolean(stamp && typeof stamp === 'object' && (stamp.words !== wordsKey(row, reading) || stamp.describer !== reading.describer_version));
 };
 
-/** Written back source by source: the column types are read once per table; one statement per row, 200 to a call (writeRows).
+const sourceKey = source => `${source.database}.${source.schema ?? 'public'}.${source.table}`;
+async function sourceColumns(source, { read, columnsBySource }) {
+  const schema = source.schema ?? 'public';
+  for (const part of [schema, source.table]) if (!IDENT.test(part)) throw new Error(`${part} is not a plain name`);
+  const key = sourceKey(source);
+  if (!columnsBySource.has(key)) columnsBySource.set(key, Object.fromEntries((await read({ database: source.database, pin: source.pin ?? null,
+    sql: `SELECT column_name AS c, data_type AS t FROM information_schema.columns WHERE table_schema = '${schema}' AND table_name = '${source.table}'` })).map(row => [row.c, row.t])));
+  return columnsBySource.get(key);
+}
+
+/** The model's source row, excluding only the columns this describer owns. A table's original text `needs`, for example,
+ *  stays present when its derived `crossing_needs` is removed. The original row and the words used by its stamp are unchanged. */
+export function descriptionInputRow(row, columns) {
+  const derived = new Set([STAMP, ...FIELDS.map(field => `crossing_${field}`),
+    ...FIELDS.filter(field => !columns[field] || columns[field] === 'jsonb')]);
+  return Object.fromEntries(Object.entries(row).filter(([field]) => !derived.has(field)));
+}
+
+/** Written back source by source: the column types are read afresh once per table after the model call, so a schema change
+ *  while it was answering cannot let a derived value overwrite a new source column; one statement per row, 200 to a call (writeRows).
  *  items: [{ id, idField, rawId, fields | null, stamp }]; an item with no fields only gets its stamp. -> { <source>: n } */
 async function writeBack(groups, { read, write }) {
   const written = {};
+  const columnsBySource = new Map();
   for (const [key, { source, items }] of groups) {
     const schema = source.schema ?? 'public';
     for (const part of [schema, source.table, ...items.map(item => item.idField)]) if (!IDENT.test(part)) throw new Error(`${part} is not a plain name`);
-    const columns = Object.fromEntries((await read({ database: source.database, pin: source.pin ?? null,
-      sql: `SELECT column_name AS c, data_type AS t FROM information_schema.columns WHERE table_schema = '${schema}' AND table_name = '${source.table}'` })).map(row => [row.c, row.t]));
+    const columns = await sourceColumns(source, { read, columnsBySource });
     if (columns[STAMP] && columns[STAMP] !== 'jsonb') throw new Error(`${source.table}.${STAMP} is not jsonb`);
     const columnOf = field => (!columns[field] || columns[field] === 'jsonb' ? field : `crossing_${field}`);
     const statements = [...FIELDS.map(columnOf), STAMP].filter(column => !columns[column]).map(column => ({ sql: `ALTER TABLE "${schema}"."${source.table}" ADD COLUMN IF NOT EXISTS ${column} jsonb` }));
@@ -117,7 +138,13 @@ export async function describeRows({ sources, describe }, { read, write, propose
   const writeModel = propose ? null : writer(describe.models.writing);
   const proposeRows = propose ?? makeProposer({ lexicon, conventions, write: writeModel, embed });
   const settleRows = settle ?? makeSettler({ lexicon, conventions, embed, judge: askingJudge(writeModel, conventions) });
-  const proposed = await proposeRows(todo.map(item => ({ ...item.row, id: item.id })), { concurrency: describe?.concurrency ?? 4 });
+  const columnsBySource = new Map();
+  const sourceRows = [];
+  for (const item of todo) {
+    const columns = await sourceColumns(item.source, { read, columnsBySource });
+    sourceRows.push({ ...descriptionInputRow(item.row, columns), id: item.id });
+  }
+  const proposed = await proposeRows(sourceRows, { concurrency: describe?.concurrency ?? 4 });
   const notDescribed = [...deferred, ...(proposed.unread ?? []).map(id => ({ id: String(id?.id ?? id), why: 'the writer did not read it' }))];
   const settled = await settleRows(proposed.proposed.filter(item => item.proposed).map(({ row, proposed: answer }) => ({ id: String(row.id), proposed: answer })));
   let termsAdded = 0;
