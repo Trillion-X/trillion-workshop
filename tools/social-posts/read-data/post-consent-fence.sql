@@ -35,4 +35,3 @@ ALTER POLICY consent_fence ON public.post
   WITH CHECK (public.material_allowed_post(value, public.run_purpose(), public.run_surface()));
 END
 $apply$;
-
