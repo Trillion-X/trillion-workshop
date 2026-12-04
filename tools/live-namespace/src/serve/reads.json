@@ -1,5 +1,5 @@
 {
   "_what": "DATA of `live-namespace serve-reads` (src/serve/reads.rs). `least_stream_version` is the oldest Files stream (do-work/files-stream.mjs, its `streamVersion`) this program serves: a stream that names an older version, or none (every copy made before the version existed), is refused before any byte is read, with `current_from` saying where the current stream is. Why: on Dec 2 2026 at 10:07 AM CST a stale scratch copy of the stream, made before 293e16a96, ran again and fetched up to 72 MiB from the byte store for each 1 KiB a decoder asked. Raise it whenever a stream change must reach every caller. Raised to 6 on Dec 2 2026 (files-reader lane): stream 6 asks each span as a relay and tells, by caller label, the bytes it read and handed on (`delivered`), and probes a shared run with `alive`; streams before it are refused, so every reader row counts deliveries the same way.",
-  "least_stream_version": 6,
+  "least_stream_version": 7,
   "current_from": "tools/live-namespace/do-work/files-stream.mjs of Workshop main; any copy at the current streamVersion may read, wherever it lives"
 }
