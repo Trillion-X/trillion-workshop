@@ -96,15 +96,16 @@ test('exists: each value is looked up by its catalog\'s reader, in the database 
   assert.match(run.error_message, /Each workflow exists \("workflow:made-up-z"\)/);
 });
 
-test('exists: a reader that fails counts its value as not found', async () => {
+test('exists: an unreachable reader fails the lookup without claiming the record is absent', async () => {
   const answer = { workflows: ['workflow:made-up-a'] };
   const run = await judged(exists, keptIn, answer, hostFor(answer, () => { throw new Error('the database is not reachable'); }));
   assert.equal(run.status, 'failed');
-  assert.match(run.error_message, /Each workflow exists \("workflow:made-up-a"\)/);
+  assert.match(run.error_message, /the database is not reachable/);
+  assert.doesNotMatch(run.error_message, /Each workflow exists \("workflow:made-up-a"\)/);
 });
 
 test('a catalog with no reader yet is read at its address, as before readers', async () => {
-  const rows = { 'list-row': { 'drafts/one': {} } };
+  const rows = { 'list-row': { 'drafts/one': { id: 'drafts/one', found: true } } };
   const check = [{ kind: 'exists', says: 'Each draft is a row', path: ['this', 'rows', '*'], catalog: 'list-row' }];
   const byAddress = answer => ({ ...hostFor(answer), read: async from => {
     const { catalog, id } = JSON.parse(from);
@@ -118,7 +119,7 @@ test('a catalog with no reader yet is read at its address, as before readers', a
 });
 
 // Lane jobs look things up by address: a host answers each read ({"catalog", "id"} → the thing, or a refusal).
-const known = { tool: { 'tool:made-up-a': {}, 'tool:made-up-b': {} }, 'ran-job': { 'job-north': { taker: 'ai:one' }, 'job-south': { taker: 'ai:two' }, 'job-east': { taker: 'ai:one' } } };
+const known = { tool: { 'tool:made-up-a': {}, 'tool:made-up-b': {} }, 'ran-task': { 'job-north': { taker: 'ai:one' }, 'job-south': { taker: 'ai:two' }, 'job-east': { taker: 'ai:one' } } };
 const host = { read: async from => {
   const { catalog, id } = JSON.parse(from);
   const found = known[catalog]?.[id];
