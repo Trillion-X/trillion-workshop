@@ -278,6 +278,56 @@ class ProgressionStage(unittest.TestCase):
         self.assertEqual(self.calls.count("whole_movement_check.py"), 1)
         self.assertEqual(len(m.read(got["record"])["dropped"]), 47)
 
+    def test_without_the_landmark_sheet_no_sync_names_a_recording(self):
+        """job.landmark_sheet false: the plan's sync, like the 0-byte timing, names no clip, so no sheet reads pictures."""
+        specs = []
+        timed = self.fake_run_json
+
+        def recording_specs(cmd, env=None, input_text=None):
+            if os.path.basename(cmd[1]) == "phase_sync.py":
+                specs.append(m.read(self.arg(cmd, "--spec")))
+            return timed(cmd, env, input_text)
+        m.run_json = recording_specs
+        m.progression({**self.job, "landmark_sheet": False})
+        self.assertTrue(specs)
+        self.assertTrue(all("clip" not in s["target"] and "clip" not in s["reference"] for s in specs))
+        specs.clear()
+        m.progression(self.job)                                       # the sheet stays the default
+        self.assertTrue(any("clip" in s["target"] for s in specs))
+
+    def test_a_too_short_progression_is_reported_not_failed_when_asked(self):
+        p = {**self.job["progression"], "seconds": [30, 50], "when_too_short": "report"}
+        got = m.progression({**self.job, "progression": p})
+        self.assertFalse(got["rendered"])
+        self.assertIn("outside 30–50 s", got["why"])
+        self.assertIsNone(self.rendered)                              # nothing rendered, nothing to keep
+        with self.assertRaisesRegex(ValueError, "outside 30–50 s"):   # without the setting it still fails the stage
+            m.progression({**self.job, "progression": {**p, "when_too_short": None}})
+
+    def test_a_made_progression_is_kept_by_day_and_names_its_run(self):
+        import types
+        kept = []
+        fake = types.ModuleType("files_road")
+        fake.keep = lambda call, path, name, mime: kept.append((path, name, mime)) or "1f:" + "c" * 64
+        saved = sys.modules.get("files_road")
+        sys.modules["files_road"] = fake
+        try:
+            job = {**self.job, "call": ["an-engine", "run-an-operation"], "thing_owner": "owner-a", "run": "run-1",
+                   "progression": {**self.job["progression"], "keep": True}}
+            got = m.progression(job)
+        finally:
+            if saved is None:
+                sys.modules.pop("files_road", None)
+            else:
+                sys.modules["files_road"] = saved
+        self.assertTrue(got["rendered"])
+        self.assertEqual(len(kept), 1)
+        self.assertRegex(kept[0][1], r"^/\d{4}-\d{2}-\d{2}/[^/]+\.mp4$")   # /{day}/{file name}, no folders
+        thing = got["things"][0]
+        self.assertEqual((thing["kind"], thing["owner"], thing["facts"]["run"]), ("progression_video", "owner-a", "run-1"))
+        self.assertEqual([s["date"] for s in thing["facts"]["swings"]], got["dates"])
+        self.assertEqual(m.read(got["record"])["kept"]["identity"], "1f:" + "c" * 64)
+
     def test_no_progression_does_nothing(self):
         del self.job["progression"]
         self.assertEqual(m.progression(self.job), {"skipped": "the job has no progression"})
