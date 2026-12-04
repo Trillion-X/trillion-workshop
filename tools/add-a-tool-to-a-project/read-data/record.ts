@@ -38,6 +38,9 @@ export type ToolRecord = {
   synced: boolean;
   copied_at_commit?: string;
   copied_at_files_blake3?: Hex64;
+  /** The fetched source pin when tests outside the runtime closure were omitted. files and copied_at_files_blake3
+   *  describe only the retained baseline; this pin lets a repeated registry add verify the original source version. */
+  source_files_blake3?: Hex64;
   closure_blake3?: Hex64;
   needs_tools?: string[];
   files?: FileMap;

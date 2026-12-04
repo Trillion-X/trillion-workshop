@@ -1,0 +1,60 @@
+// A new tool can use an existing dependency whose runtime files are unchanged at the newer source commit.
+// It cannot use a changed dependency, another source, or an edited copy merely because the folder name matches.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { add } from '../do-work/add.ts';
+import { emptyProject, makeRepo, standInTool } from './fixtures.ts';
+
+function land(repo: string, files: Record<string, string>): string {
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(repo, path)), { recursive: true });
+    writeFileSync(join(repo, path), text);
+  }
+  execFileSync('git', ['-C', repo, 'add', '-A']);
+  execFileSync('git', ['-C', repo, '-c', 'user.name=Example', '-c', 'user.email=maker@example.com', 'commit', '-qm', 'a new tool']);
+  return execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+}
+
+for (const changed of [false, true]) test(`a newer source with ${changed ? 'changed' : 'identical'} dependency runtime files ${changed ? 'requires a sync' : 'reuses the recorded copy'}`, async () => {
+  const { repo, commit } = makeRepo(standInTool('helper'));
+  const project = emptyProject();
+  const first = await add({ project, tool: 'helper', from: { repo, path: 'tools/helper', commit }, prepare: false });
+  assert.deepEqual(first.refused, []);
+  const recordFile = join(project, 'where-each-tool-comes-from.json');
+  const before = readFileSync(recordFile, 'utf8');
+  const helper = JSON.parse(before).tools.helper;
+  const next = land(repo, { ...standInTool('greet', {}, ['helper']), ...(changed ? { 'tools/helper/do-work/x.mjs': 'export const name = "changed helper";\n' } : {}) });
+  const result = await add({ project, tool: 'greet', from: { repo, path: 'tools/greet', commit: next }, prepare: false });
+  if (changed) {
+    assert.equal(result.refused.length, 1);
+    assert.equal(result.refused[0].why, 'other-version-present');
+    assert.equal(readFileSync(recordFile, 'utf8'), before);
+    assert.equal(existsSync(join(project, 'greet')), false);
+  } else {
+    assert.deepEqual(result.refused, []);
+    assert.deepEqual(result.added.map(one => one.tool), ['greet']);
+    assert.deepEqual(result.already, ['helper']);
+    assert.deepEqual(JSON.parse(readFileSync(recordFile, 'utf8')).tools.helper, helper, 'its own source pin and copy record stay unchanged');
+    assert.ok(existsSync(join(project, 'greet', 'do-work', 'x.mjs')));
+  }
+});
+
+test('an edited existing dependency refuses the new tool without changing either copy or the record', async () => {
+  const { repo, commit } = makeRepo(standInTool('helper'));
+  const project = emptyProject();
+  await add({ project, tool: 'helper', from: { repo, path: 'tools/helper', commit }, prepare: false });
+  const recordFile = join(project, 'where-each-tool-comes-from.json');
+  const before = readFileSync(recordFile, 'utf8');
+  const file = join(project, 'helper', 'do-work', 'x.mjs');
+  const edit = 'export const name = "my independent edit";\n';
+  writeFileSync(file, edit);
+  const next = land(repo, standInTool('greet', {}, ['helper']));
+  const result = await add({ project, tool: 'greet', from: { repo, path: 'tools/greet', commit: next }, prepare: false });
+  assert.equal(result.refused[0].why, 'edited-copy');
+  assert.equal(readFileSync(recordFile, 'utf8'), before);
+  assert.equal(readFileSync(file, 'utf8'), edit);
+  assert.equal(existsSync(join(project, 'greet')), false);
+});
