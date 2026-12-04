@@ -69,3 +69,10 @@ test('the call to action block draws its size, corner, arrow and room from the l
   assert.match(html, /items-center/);
   assert.match(html, /<svg/);
 });
+
+test('the section right under a hero takes no top padding, so the lead and the first words are one padding apart', async () => {
+  const html = await renderAView(entry, { heading: 'How my courses compare', lead: 'Side by side.', padding: 'compact' });
+  assert.match(html, /^<section class="bitfield-section-shell bitfield-section-padding-compact bitfield-hero-section"/);
+  const css = (await import('node:fs')).readFileSync(new URL('../show/marketing-page/MarketingPagePrimitives.tsx', import.meta.url), 'utf8');
+  assert.match(css, /\.bitfield-hero-section \+ \.bitfield-section-shell \{ padding-top: 0; \}/);
+});
