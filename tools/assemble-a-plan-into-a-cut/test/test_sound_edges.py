@@ -177,6 +177,16 @@ class SoundEdges(unittest.TestCase):
         self.assertEqual(p.__dict__['_cut_room_lines'][tuple((s['clip'], s['from'], s['to']) for s in whole)], line, 'read once, kept')
         self.assertGreaterEqual(again, 0.0)
 
+    def test_a_word_the_span_plays_most_of_is_the_spans_word_and_one_it_plays_a_sliver_of_is_not(self):
+        # Dec 3 2026: the plan's from was 0.04 s into "and" (4.58 to 4.80): the cut played 0.18 s of it and its word list left it out
+        word = {'text': 'and', 'start': 4.58, 'end': 4.80}
+        self.assertTrue(cut.plays_word(word, {'from': 4.62, 'to': 7.9}), 'most of the word is played')
+        self.assertFalse(cut.plays_word(word, {'from': 4.72, 'to': 7.9}), 'a sliver of the word is not a word the cut says')
+        self.assertTrue(cut.plays_word(word, {'from': 3.0, 'to': 4.70}), 'the front half played at the span\'s end counts')
+        self.assertFalse(cut.plays_word(word, {'from': 3.0, 'to': 4.62}), 'a sliver at the span\'s end does not')
+        self.assertTrue(cut.plays_word({**word, 'start_heard': 4.55, 'end_heard': 4.80}, {'from': 4.55, 'to': 5.0}), 'a word wholly inside is played')
+        self.assertFalse(cut.plays_word(word, {'from': 5.0, 'to': 6.0}), 'a word outside is not')
+
     def test_with_the_word_timers_own_edges_the_same_join_measures_short(self):
         d = self.folder / 'whisper'
         d.mkdir()

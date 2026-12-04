@@ -572,6 +572,16 @@ def breath_pauses(p, segs, piece, edge, rules, srcs=None):
     return out
 
 
+def plays_word(w, s):
+    """whether a recorded span says word w: the span plays at least half of the word's sound (its timer times, sound-bounded
+    start and end), so a plan that cuts a few hundredths into the front or back of a word does not lose a word the cut plays
+    most of (Dec 3 2026, a rotation cut: from 4.62 s was 0.04 s into "and" (4.58 to 4.80), the cut played 0.18 s of it, and the
+    edit's word list left it out while the sound said it)"""
+    lo, hi = w.get('start_heard', w['start']), w.get('end_heard', w['end'])
+    played = min(hi, s['to']) - max(lo, s['from'])
+    return played > 0 and played >= 0.5 * (hi - lo) - 1e-9
+
+
 def cut_room_line(p, segs, piece, rules, srcs):
     """the level the measure step's breath check reads quiet under for this cut: room_and_quiet.room_line over the sound of every
     recorded span the cut plays (each at the piece level, 10 ms levels), outside the words heard in them. Read once per layout."""
@@ -1124,8 +1134,7 @@ def build(req, plan_file, make=True):
             gev, gov = own[i]
             ev, ov = ev + gev, max(ov, gov)
             # which words are the span's is read from the word timer's own times; their edges from the sound
-            words = [w for w in edged_words(p, s, rules, srcs, 'captions')
-                     if w.get('start_heard', w['start']) >= s['from'] - 0.02 and w.get('end_heard', w['end']) <= s['to'] + 0.02]
+            words = [w for w in edged_words(p, s, rules, srcs, 'captions') if plays_word(w, s)]
             if s['clip'] in sound_only:
                 cev, cov = g.captions(words, a, dur, stills[i], ends_cut=i == len(segs) - 1)
                 caps += renderer.prefixed(cev, t_start, sid)
@@ -1867,7 +1876,6 @@ class Took:
         self.seconds, self.t, self.file, self.more = {}, time.monotonic(), None, {}
         self.wall, self.calls = time.time(), {}
         self.started_wall = self.wall
-        self.bytes_at = None
         _measuring[0] = 1
         self.first = len(_calls)
 
@@ -1875,15 +1883,6 @@ class Took:
         now, wall = time.monotonic(), time.time()
         self.seconds[stage] = round(now - self.t, 2)
         self.calls[stage] = calls_of(_calls[self.first:], self.wall, wall)
-        # the Files bytes this stage read and the stream served its readers (the streams' own counters, read at each stage's end):
-        # which stage pulls the originals over the stream, measured, not guessed
-        so_far = streams.read_so_far() if streams._open else None
-        if so_far:
-            last = self.bytes_at or {'read': 0, 'served': 0}
-            step = {k: so_far[k] - last[k] for k in ('read', 'served')}
-            if step['read'] or step['served']:
-                self.more.setdefault('files_bytes_by_stage', {})[stage] = step
-            self.bytes_at = so_far
         self.t, self.wall = now, wall
         self.write()
 
