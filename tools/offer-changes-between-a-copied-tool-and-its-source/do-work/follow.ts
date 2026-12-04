@@ -17,6 +17,11 @@
 //   `conflicts` with each file's diff, for the caller to raise to the copy's owner. A refused landing is answered under
 //   `refused` with the landing command's words.
 //
+//   A tool the landed copy newly publishes (a folder its landing added to a list of published tools that another copy's
+//   projection lines name) is a new line in that copy: the line is landed first, alone, holding no files (an empty base, so
+//   every file of the tool is the source's change), and the tool then comes as any upstream change. A name the copy already
+//   uses for another folder is refused (name-taken), never overwritten.
+//
 //   A copy may name files it makes from its own tree (`made`: each a `path` and the `run` command, one word per item, of the
 //   copy's own program): its landing then also carries each such file as that program makes it for the landed tree, so a file
 //   that follows the tools (the Workshop's package-files.json: the files each tool row is laid out with) never arrives behind them.
@@ -35,19 +40,22 @@
 //      landed as that commit's blob (--edit PATH='git -C CHECKOUT cat-file blob BLOB'), made from the branch's parent
 //      (--base PARENT), so a main that changed the file since is refused by the landing owner, never overwritten; a removed
 //      file by --remove. A copy's branches made on one main commit land together in one landing, with the record they each
-//      advance landed once holding every branch's lines. Nothing is exported or copied. This tool never pushes a main branch, never forces, and never writes
+//      advance landed once holding every branch's lines. No file is copied into a checkout. This tool never pushes a main branch, never forces, and never writes
 //      in a checkout's working tree.
 //   4. The landing command is the caller's DATA (the workflow row that wakes this tool), never built from a landing's words.
 //   5. A made file is the copy's own program's answer, run from an export of the commit the landing would make (its parent plus
 //      every landed change) with `--repo CHECKOUT --base PARENT --ref COMMIT` after its `run` words, and landed in the same landing.
 //      A program that fails lands nothing for that copy: its words are the refusal. No made file is ever written by hand or
 //      left for a later landing.
+//   6. A new line is only ever added by a landing that published its folder in the landed copy's list, and only to a copy that
+//      already takes that list's tools; its first landing changes the record alone, through the same landing command.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { identityOfDigests } from '../../content-identity/read-data/manifest.mjs';
 import { RECORD_FILE, type RecordFile, type ToolRecord } from '../../add-a-tool-to-a-project/read-data/record.ts';
 import { apply, plan, propose, recordBytes, type ApplyResult, type ProposalResult } from './sync.ts';
 
@@ -85,14 +93,47 @@ function git(dir: string, args: string[], input?: Buffer, env: Record<string, st
 }
 const text = (dir: string, args: string[], env: Record<string, string> = {}) => git(dir, args, undefined, env).toString('utf8').trim();
 
-/** The copy's record as its main holds it now (fetched into its checkout's remote-tracking ref, never its working tree). */
-function recordOf(copy: Copy): RecordFile | null {
+/** The copy's record as its main holds it now (fetched into its checkout's remote-tracking ref, never its working tree), with
+ *  its path and the main commit it was read at. */
+function recordOf(copy: Copy): { path: string; tip: string; record: RecordFile } | null {
   const branch = copy.branch ?? 'main';
   git(copy.checkout, ['fetch', '-q', 'origin', `refs/heads/${branch}:refs/remotes/origin/${branch}`]);
-  const names = text(copy.checkout, ['ls-tree', '-r', '--name-only', `refs/remotes/origin/${branch}`]).split('\n')
+  const tip = text(copy.checkout, ['rev-parse', `refs/remotes/origin/${branch}`]);
+  const names = text(copy.checkout, ['ls-tree', '-r', '--name-only', tip]).split('\n')
     .filter(path => path === RECORD_FILE || path.endsWith(`/${RECORD_FILE}`));
   if (names.length !== 1) return null;
-  return JSON.parse(text(copy.checkout, ['show', `refs/remotes/origin/${branch}:${names[0]}`])) as RecordFile;
+  return { path: names[0], tip, record: JSON.parse(text(copy.checkout, ['show', `${tip}:${names[0]}`])) as RecordFile };
+}
+
+/** The lines `copy` lacks for folders the landed commit newly publishes: each list of published tools that the landing changed
+ *  and that the copy's projection lines from the landed copy name, read at the landed commit and at its first parent. */
+function newlyPublished(copy: Copy, record: RecordFile, landed: Copy, commit: string, changed: string[]): { lines: Record<string, ToolRecord>; taken: string[] } {
+  const lines: Record<string, ToolRecord> = {};
+  const taken: string[] = [];
+  const lists = new Set(Object.values(record.tools).flatMap(line => {
+    const source = sourceOf(line);
+    return line.projection && source && remoteOf(source.repo) === remoteOf(landed.repo) && changed.includes(line.projection.list) ? [line.projection.list] : [];
+  }));
+  const folders = (at: string, list: string): string[] => {
+    const read = spawnSync('git', ['-C', landed.checkout, 'show', `${at}:${list}`], { encoding: 'utf8', maxBuffer: 1 << 30 });
+    return read.status === 0 ? (JSON.parse(read.stdout).tools ?? []).map((tool: { folder: string }) => tool.folder) : [];
+  };
+  const held = new Set(Object.values(record.tools).flatMap(line => {
+    const source = sourceOf(line);
+    return source && remoteOf(source.repo) === remoteOf(landed.repo) ? [source.path] : [];
+  }));
+  for (const list of [...lists].sort()) {
+    const before = new Set(folders(`${commit}^`, list));
+    for (const folder of folders(commit, list)) {
+      if (before.has(folder) || held.has(folder)) continue;
+      const name = folder.slice(folder.lastIndexOf('/') + 1);
+      if (record.tools[name] || lines[name]) { taken.push(name); continue; }
+      lines[name] = { at: folder, from: { repo: landed.repo, path: folder, commit }, synced: true, projection: { list },
+        source: { repo: landed.repo, path: folder }, copied_at_commit: commit, copied_at_files_blake3: identityOfDigests({}),
+        files: {}, needs_tools: [], executable_files: [] };
+    }
+  }
+  return { lines, taken };
 }
 
 /** Where a record line's copy comes from now: its source repository and folder (a direct line's, or the source it was taken from). */
@@ -222,6 +263,27 @@ async function landTogether(input: FollowInput, copy: Copy, offers: Offer[], par
   return { said: run.words.trim().slice(-3000) || `the landing command ended with ${run.status}` };
 }
 
+/** Lands new record lines in `copy`, alone: the record at its main with `lines` added, through the copy's landing command. */
+async function landLines(input: FollowInput, copy: Copy, read: { path: string; tip: string; record: RecordFile }, lines: Record<string, ToolRecord>, state: string): Promise<{ landed: string } | { said: string }> {
+  const scratch = mkdtempSync(join(state, 'lines-'));
+  try {
+    const blob = git(copy.checkout, ['hash-object', '-w', '--stdin'], recordBytes(scratch, { ...read.record, tools: { ...read.record.tools, ...lines } })).toString('utf8').trim();
+    const names = Object.keys(lines).sort();
+    const message = join(scratch, 'message.txt');
+    writeFileSync(message, `${names.join(', ')}: copied from ${remoteOf(input.landed.remote)}, which publishes ${names.length === 1 ? 'it' : 'them'} from ${input.landed.commit}\n\n`
+      + `${names.length === 1 ? 'Its record line' : 'Their record lines'} first, holding no files; the files come next as the source's change.\n`
+      + `Landed by tool:keep-tool-copies-in-step after the landing of ${input.landed.commit}.\n`);
+    const [command, ...args] = input.land;
+    const run = await landing(command, [...args, '--repo', copy.checkout, '--lane', input.lane ?? 'keep-tool-copies-in-step',
+      '--base', read.tip, '--message-file', message, '--edit', `${read.path}=git -C ${quote(copy.checkout)} cat-file blob ${blob}`, read.path]);
+    const landed = /\blanded ([0-9a-f]{40})\b/u.exec(run.words)?.[1];
+    if (run.status === 0 && landed) return { landed };
+    return { said: run.words.trim().slice(-3000) || `the landing command ended with ${run.status}` };
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
 export async function follow(input: FollowInput): Promise<FollowResult> {
   if (!input?.landed || typeof input.landed.remote !== 'string' || !COMMIT.test(input.landed.commit ?? '')) throw new Error('landed names the remote and the full commit that landed.');
   if (!Array.isArray(input.copies) || !input.copies.every(copy => typeof copy?.repo === 'string' && typeof copy.checkout === 'string')) throw new Error('copies names each copy repository and its checkout.');
@@ -244,8 +306,20 @@ export async function follow(input: FollowInput): Promise<FollowResult> {
   // 1. Downstream: every other copy's lines whose source folder this landing changed.
   for (const copy of input.copies) {
     if (copy === landedCopy) continue;
-    const record = recordOf(copy);
-    if (!record) continue;
+    const read = recordOf(copy);
+    if (!read) continue;
+    let record = read.record;
+    // A tool the landing newly published reaches the copy as a new line, landed alone before the tool's files come.
+    const fresh = newlyPublished(copy, record, landedCopy, input.landed.commit, changed);
+    for (const name of fresh.taken) result.refused.push({ repo: copy.repo, tools: [name], why: 'name-taken', said: `${copy.repo} already has a line named ${name} for another folder; the newly published tool is not copied there.` });
+    if (Object.keys(fresh.lines).length) {
+      const seeded = await landLines(input, copy, read, fresh.lines, state);
+      if ('said' in seeded) {
+        result.refused.push({ repo: copy.repo, tools: Object.keys(fresh.lines).sort(), why: 'landing-refused', said: seeded.said });
+      } else {
+        record = recordOf(copy)?.record ?? record;
+      }
+    }
     const only = Object.entries(record.tools).filter(([, line]) => {
       const source = sourceOf(line);
       // A published copy also moves when its source's list of published tools (how its files are projected) changed.
@@ -266,7 +340,7 @@ export async function follow(input: FollowInput): Promise<FollowResult> {
   }
 
   // 2. Upstream: the landed copy's own edits of the folders this landing changed, offered to each folder's source.
-  const record = recordOf(landedCopy);
+  const record = recordOf(landedCopy)?.record;
   const own = record ? Object.entries(record.tools).filter(([, line]) => sourceOf(line) && inside(line.at, changed)).map(([name]) => name).sort() : [];
   if (record && own.length) {
     const at = { state, repo: landedCopy.repo, branch: landedCopy.branch ?? 'main' };

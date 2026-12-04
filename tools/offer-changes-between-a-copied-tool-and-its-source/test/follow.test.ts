@@ -174,3 +174,23 @@ test('a file the copy makes from its tree lands in the same landing as the tools
   assert.match(refused.refused[0]?.said ?? '', /tools-files\.txt could not be made .*cannot make it/su);
   assert.equal(git(workshop.bare, 'rev-parse', 'main'), before);
 });
+
+test('a tool the source newly publishes arrives in the copy as a new line, then its files with the made file, in its words', async () => {
+  const { source, workshop, state, settings } = copies();
+  commitUpstream(workshop, { 'list-tools.mjs': LISTER, 'tools-files.txt': 'made before\n' });
+  const withMade = { ...settings, copies: [settings.copies[0], { ...settings.copies[1], made: [{ path: 'tools-files.txt', run: [process.execPath, 'list-tools.mjs'] }] }] };
+  const fresh = 'new-screen';
+  const landed = commitUpstream(source, { [`tools/${fresh}/${file}`]: raw.replace('First owner', 'Fresh owner'),
+    [`tools/${fresh}/workshop-imports.json`]: manifest,
+    [list]: published.replace(`[{"folder":"${folder}"}]`, JSON.stringify([{ folder }, { folder: `tools/${fresh}` }])) });
+  const done = await follow({ state, ...withMade, landed: { remote: source.bare, commit: landed } });
+  assert.deepEqual(done.refused, [], JSON.stringify(done));
+  assert.deepEqual(done.landed.map(one => one.tools), [[fresh]], JSON.stringify(done));
+  const tip = git(workshop.bare, 'rev-parse', 'main');
+  assert.equal(git(workshop.bare, 'show', `${tip}:tools/${fresh}/${file}`), inCopy(raw.replace('First owner', 'Fresh owner')).trim());
+  assert.equal(git(workshop.bare, 'ls-tree', '-r', '--name-only', tip, '--', `tools/${fresh}`), `tools/${fresh}/${file}`);
+  const line = JSON.parse(git(workshop.bare, 'show', `${tip}:tools/where-each-tool-comes-from.json`)).tools[fresh];
+  assert.deepEqual([line.at, line.copied_at_commit, line.projection], [`tools/${fresh}`, landed, { list }]);
+  assert.match(git(workshop.bare, 'show', `${tip}:tools-files.txt`), /tools\/new-screen\/show\/card\.mjs/u);
+  assert.equal(git(workshop.bare, 'log', '-1', '--format=%s', `${tip}^`), `${fresh}: copied from ${source.bare.replace(/\.git$/u, '')}, which publishes it from ${landed}`);
+});
