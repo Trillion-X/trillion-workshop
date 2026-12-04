@@ -107,14 +107,7 @@ body:has(.public-sales-page[data-layout="article"])::after {
 .public-sales-page[data-layout="article"] .source-citation:not([data-citation-dismissed="true"]) .source-citation__toggle:checked ~ .source-citation__panel,
 .public-sales-page[data-layout="article"] .source-citation:not([data-citation-dismissed="true"]):has(.source-citation__toggle:focus-visible) > .source-citation__panel,
 .public-sales-page[data-layout="article"] .source-citation:not([data-citation-dismissed="true"]):has(.source-citation__panel :focus) > .source-citation__panel { display: flex; flex-direction: column; gap: 7px; }
-.public-sales-page[data-layout="article"] .source-citation__close {
-  position: absolute; top: 6px; right: 6px; display: inline-flex; align-items: center; justify-content: center;
-  width: 40px; height: 40px; border: 0;
-  padding: 8px; border-radius: 8px; background: transparent; color: #64748b; cursor: pointer;
-  font: inherit;
-}
-.public-sales-page[data-layout="article"] .source-citation__close:hover { background: rgba(239,68,68,.1); color: #dc2626; }
-.public-sales-page[data-layout="article"] .source-citation__close:focus-visible { outline: 3px solid var(--sales-accent, #008652); outline-offset: 2px; }
+.public-sales-page[data-layout="article"] .source-citation__close { position: absolute; top: 6px; right: 6px; }
 .public-sales-page[data-layout="article"] .source-citation__thumbnail { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 10px; background: #e9ece8; }
 .public-sales-page[data-layout="article"] .source-citation__player { display: block; position: relative; width: 100%; overflow: hidden; border-radius: 10px; background: #111; }
 .public-sales-page[data-layout="article"] .source-citation__preview { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 0; background: #111; }
@@ -158,6 +151,5 @@ body:has(.public-sales-page[data-layout="article"])::after {
     position: fixed; inset: auto 12px 12px; width: auto; max-height: min(72vh, 560px); overflow-y: auto;
     padding: 52px 18px 18px; border-radius: 18px; box-shadow: 0 24px 70px rgba(15,23,42,.28);
   }
-  .public-sales-page[data-layout="article"] .source-citation__close { width: 44px; height: 44px; top: 6px; right: 6px; padding: 12px; }
 }
 `;

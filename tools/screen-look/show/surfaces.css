@@ -117,8 +117,6 @@
 .step-overlay__top p { margin: 0; max-width: 56ch; color: var(--text-secondary); font: 400 1rem/1.5 var(--font-body); }
 .step-overlay__top .step-overlay__waiting { display: flex; align-items: center; gap: 12px; box-sizing: border-box; max-width: 56ch; margin-top: 18px; padding: 12px 14px; border: 1px solid var(--border-primary); border-radius: var(--radius-control, 12px); background: var(--glass-bg-secondary); color: var(--text-secondary); font: 500 .9rem/1.45 var(--font-body); }
 .step-overlay__waiting .loading-mark { flex: none; }
-.step-overlay__close { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--border-primary); border-radius: 50%; background: var(--paper); color: var(--text-primary); font: 26px/1 var(--font-body); cursor: pointer; }
-.step-overlay__close:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* As many plans side by side as fit, each at least a readable width. */
 .step-overlay__panel .comparison-table { margin-top: 28px; }
 .step-overlay__message { margin: 16px 0 0; font: 500 1rem/1.45 var(--font-body); }

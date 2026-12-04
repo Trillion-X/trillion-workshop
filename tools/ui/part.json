@@ -103,6 +103,7 @@
     "show/breadcrumb/mount-breadcrumb.tsx",
     "show/browsing-surface-presentation-value/browsing-surface-presentation-value.ts",
     "show/button/Button.tsx",
+    "show/button/CloseButton.tsx",
     "show/button/index.ts",
     "show/canvas-minimap/index.ts",
     "show/canvas-node/index.ts",

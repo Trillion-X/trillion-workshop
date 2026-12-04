@@ -4,3 +4,5 @@
 
 export { Button, buttonVariants } from './Button';
 export type { ButtonProps } from './Button';
+export { CloseButton } from './CloseButton';
+export type { CloseButtonProps } from './CloseButton';

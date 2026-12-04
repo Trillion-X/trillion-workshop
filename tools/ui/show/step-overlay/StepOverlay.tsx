@@ -20,6 +20,7 @@ import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { LAYER_ORDER } from '../layer-order/layer-order';
 import { LoadingMark } from '../loading-mark/LoadingMark.tsx';
+import { CloseButton } from '../button/CloseButton.tsx';
 
 export type StepOverlayProps = {
   title: string;
@@ -76,7 +77,7 @@ export function StepOverlay({ title, description, onClose, closeLabel = 'Close',
             {description ? <p>{description}</p> : null}
             {waiting ? <p className="step-overlay__waiting" role="status"><LoadingMark size="sm" /><span>{waiting}</span></p> : null}
           </div>
-          {onClose ? <button type="button" className="step-overlay__close" onClick={onClose} aria-label={closeLabel}>×</button> : null}
+          {onClose ? <CloseButton label={closeLabel} onClick={onClose} /> : null}
         </div>
         {mount ? <MountedBody mount={mount} /> : null}
         {children}

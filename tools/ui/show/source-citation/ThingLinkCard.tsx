@@ -3,6 +3,7 @@
 import React, { useId, useRef, useState } from 'react';
 import { PreviewCard } from '@base-ui/react/preview-card';
 import { Button } from '../button/Button.tsx';
+import { CloseButton } from '../button/CloseButton.tsx';
 import { Text } from '../text/Text.tsx';
 
 type ThingLinkCardProps<Answer> = {
@@ -123,7 +124,9 @@ export function ThingLinkCard<Answer>({
             <Text as="span" className="source-citation__card">
               {answer != null ? (
                 <>
-                  <Button className="source-citation__close" variant="plain" size="icon" aria-label={closeLabel(answer)} onClick={() => close(true)}>×</Button>
+                  <Text as="span" className="source-citation__head">
+                    <CloseButton label={closeLabel(answer)} onClick={() => close(true)} />
+                  </Text>
                   {children(answer)}
                 </>
               ) : (

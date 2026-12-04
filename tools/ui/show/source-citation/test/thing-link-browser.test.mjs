@@ -106,6 +106,18 @@ test('the cited lesson card holds the diagonal pointer path, dismisses, and open
     return panel.getBoundingClientRect().toJSON();
   })()`, 'hover did not open the lesson preview');
   const play = await evaluate(whoseBox('.source-citation__play'));
+  // The close is the shared icon Button (an X drawn by the icon set, never a typed glyph) in the card's own header row,
+  // above the picture, not laid over it.
+  const closer = await evaluate(`(() => {
+    const button = document.querySelector('[role=dialog] .source-citation__head button');
+    const still = document.querySelector('[role=dialog] .source-citation__still');
+    if (!button || !still) return null;
+    const box = button.getBoundingClientRect();
+    // Its size is the Button's icon face, which this fixture does not load; the release pictures show it.
+    return { label: button.getAttribute('aria-label'), icon: Boolean(button.querySelector('svg')), words: button.textContent.trim(),
+      above: box.bottom <= still.getBoundingClientRect().top };
+  })()`);
+  assert.deepEqual(closer, { label: 'Close preview', icon: true, words: '', above: true });
   assert.equal(await evaluate('getComputedStyle(document.querySelector("[role=dialog]")).backgroundColor'), 'rgb(235, 235, 235)');
   assert.ok(popup.top > link.bottom, 'the preview must have a gap between the trigger and card');
   for (let step = 1; step <= 10; step++) {

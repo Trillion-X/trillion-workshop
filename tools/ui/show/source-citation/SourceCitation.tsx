@@ -1,6 +1,7 @@
 import React, { useCallback, useId, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { PlaybackControls } from '../../../media-playback/show/PlaybackControls';
+import { CloseButton } from '../button/CloseButton.tsx';
 
 export type SourceCitationProps = {
   number: string;
@@ -182,11 +183,7 @@ export function SourceCitation({
         <span>{number}</span>
       </label>
       <span className="source-citation__panel" id={`${controlId}-panel`}>
-        <button className="source-citation__close" type="button" aria-label="Close source details">
-          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" width="18" height="18">
-            <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          </svg>
-        </button>
+        <CloseButton className="source-citation__close" label="Close source details" />
         {previewUrl ? (
           <span className="source-citation__preview-mount" data-source-citation-preview="" data-preview-url={previewUrl} data-preview-title={title} data-preview-thumbnail={thumbnailUrl}>
             <SourceCitationVideo previewUrl={previewUrl} title={title} thumbnailUrl={thumbnailUrl} />

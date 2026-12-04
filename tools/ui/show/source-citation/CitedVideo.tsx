@@ -217,7 +217,7 @@ export const SOURCE_CITATION_CSS = `
 .source-citation__card > :nth-child(3) { animation-delay: calc(var(--motion-instant) * 2); }
 .source-citation__card > :nth-child(4) { animation-delay: calc(var(--motion-instant) * 3); }
 .source-citation__card > :nth-child(n+5) { animation-delay: calc(var(--motion-instant) * 4); }
-.source-citation__close { position: absolute; top: 4px; right: 4px; z-index: 2; animation: none; }
+.source-citation__head { display: flex; justify-content: flex-end; margin: -6px -6px -2px 0; animation: none; }
 .source-citation__still { position: relative; display: block; width: 100%; aspect-ratio: 16/9; overflow: hidden; border-radius: var(--radius-control, var(--radius-card)); background: var(--bg-primary, var(--surface-base)); }
 .source-citation__still--locked .source-citation__thumbnail { filter: blur(8px) brightness(.7); }
 .source-citation__thumbnail { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale var(--motion-slow) var(--ease-enter); }

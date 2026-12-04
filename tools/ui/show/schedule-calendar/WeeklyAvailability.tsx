@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { ActionMenu, Button, Container, Input, Select, SelectItem, SelectPopup, SelectTrigger, SelectValue, Switch, Text } from '../../index';
+import { CloseButton } from '../button/CloseButton.tsx';
 import { carveBreak, readScheduleDescription, type DescriptionIssue } from './schedule-description.mjs';
 
 export interface WeeklyAvailabilityInterval {
@@ -317,8 +318,8 @@ export function WeeklyAvailability({ schedules, workScheduleId = null, initialDa
                   <SelectTrigger aria-label={fill(words.end, { day: label, interval: String(index + 1) })}><SelectValue>{timeLabel(interval.end_minute)}</SelectValue></SelectTrigger>
                   <SelectPopup>{timeOptions.filter(option => Number(option.value) > 0).map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectPopup>
                 </Select>
-                <Button size="xs" variant="ghost" className="weekly-availability-remove" aria-label={fill(words.removeInterval, { day: label, interval: String(index + 1) })}
-                  onClick={() => updateDay(weekday, value => ({ ...value, intervals: value.intervals.filter((_, rowIndex) => rowIndex !== index) }))}>×</Button>
+                <CloseButton className="weekly-availability-remove" label={fill(words.removeInterval, { day: label, interval: String(index + 1) })}
+                  onClick={() => updateDay(weekday, value => ({ ...value, intervals: value.intervals.filter((_, rowIndex) => rowIndex !== index) }))} />
               </Container></React.Fragment>)}
               {available ? <Button size="xs" variant="ghost" className="weekly-availability-add-break" disabled={carveBreak(day.intervals) === day.intervals}
                 onClick={() => updateDay(weekday, value => ({ ...value, intervals: carveBreak(value.intervals) }))}>{fill(words.addBreak, { day: label })}</Button> : null}

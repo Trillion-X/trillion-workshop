@@ -60,6 +60,7 @@
 import * as React from 'react';
 import { cn } from '../cn';
 import { Button } from '../coss/ui/button';
+import { CloseButton } from '../button/CloseButton.tsx';
 import { ColorDot } from '../color-dot';
 import { durationAtDelta, minuteAtOffset } from '../schedule-calendar/schedule-placement.mjs';
 import { neighborKey } from './neighbor.mjs';
@@ -793,7 +794,7 @@ export function HourGrid({
                 }}
               >
                 <span className="hour-grid-range-label">{range.label}</span>
-                {onRemoveRange ? <Button size="icon-xs" variant="ghost" className="hour-grid-range-remove" aria-label={range.removeLabel} onClick={() => onRemoveRange(lane.key, range.key)}>×</Button> : null}
+                {onRemoveRange ? <CloseButton size="icon-xs" className="hour-grid-range-remove" label={range.removeLabel} onClick={() => onRemoveRange(lane.key, range.key)} /> : null}
               </div>
             ))}
             {dragRange && dragRange.laneKey === lane.key ? (
