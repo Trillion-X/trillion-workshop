@@ -172,6 +172,49 @@ export async function filesReader(cli = shellModule, invoked) {
 }
 
 /**
+ * The Files road of a tool's own run on an engine computer (a container row run for a door caller or a workflow): the run's files
+ * right, which the engine hands the run on a private descriptor as one JSON line { url, capability, files_resource, tools_resource? }
+ * (workflows/read-data/host-actions.mjs reads the same line; trillion-rust account_rights/run_capability.rs writes it), held by the
+ * engine to the operations and folder the row's `stored` list names. Each span is one `read_file_span` with `raw: true` at the
+ * run's own door, so the bytes arrive as they are and are checked by the same range reader as the engine road's. The capability
+ * is a bearer: it is never printed, logged or returned, and a 401 (the run ended) is final.
+ */
+export function capabilityReader(route) {
+  if (typeof route?.url !== 'string' || !route.url || typeof route.capability !== 'string' || !route.capability ||
+      typeof route.files_resource !== 'string' || !route.files_resource) {
+    throw new Error('This run was not handed a files right');
+  }
+  const ask = async (identity, from, length, signal) => {
+    const response = await fetch(route.url, { method: 'POST', redirect: 'error', signal, headers: {
+      authorization: 'Bearer ' + route.capability,
+      accept: 'application/json, text/event-stream, application/octet-stream',
+      'content-type': 'application/json',
+      'mcp-protocol-version': '2025-06-18',
+    }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: {
+      name: 'do_one_thing_in_my_account', arguments: {
+        address: route.tools_resource ?? '@tools', method: 'tools:run', request_key: randomUUID(),
+        input: { tool: route.files_resource, call: { name: 'read_file_span',
+          arguments: { name_or_identity: identity, offset: from, length, raw: true } } },
+      },
+    } }) });
+    if (response.status === 401) {
+      await response.body?.cancel();
+      throw Object.assign(new Error("This run's files right has ended"), { permanent: true });
+    }
+    return response;
+  };
+  // A refusal's code, from a plain JSON answer or the server-sent events of one (the door answers either).
+  const codeOf = body => {
+    const text = String(body ?? '').trim();
+    const replies = text.startsWith('{') ? [JSON.parse(text)]
+      : text.split('\n').filter(line => line.startsWith('data:')).map(line => JSON.parse(line.slice(5)));
+    const answer = replies[0]?.result?.structuredContent;
+    return answer?.code ?? answer?.result?.code ?? answer?.result?.structuredContent?.code ?? replies[0]?.error?.code;
+  };
+  return Object.assign(rangeReader(ask, codeOf), { road: 'capability' });
+}
+
+/**
  * The one Files program every reader on this computer runs: the build `current` names, which follows the Workshop place by itself
  * (build-the-placed-program.mjs: each placed tools/live-namespace built once, kept under its tree in
  * ~/.local/share/live-namespace/builds/, `current` moved to it once it is ready).
