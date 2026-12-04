@@ -6,7 +6,8 @@
         "reason": "Astral publishes the pinned standalone CPython build and its release checksum at this upstream.",
         "urls": [
           "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS",
-          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz"
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
+          "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz"
         ]
       }
     ]

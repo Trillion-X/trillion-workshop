@@ -4175,6 +4175,186 @@
    "at": "/opt/keep-the-last-good-answer"
   }
  ],
+ "tool:ask-for-my-swing-analysis": [
+  {
+   "package": "analyze-a-learners-swing",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/analyze-a-learners-swing"
+  },
+  {
+   "package": "coach-a-learner-from-the-courses-they-hold",
+   "paths": [
+    "do-work",
+    "read-data"
+   ],
+   "at": "/opt/coach-a-learner-from-the-courses-they-hold"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "package": "paid-access",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/paid-access"
+  },
+  {
+   "package": "formula-engine",
+   "paths": [
+    "rules",
+    "built-stored-bytes/formula-engine"
+   ],
+   "at": "/opt/formula-engine"
+  },
+  {
+   "packages": [
+    "pg"
+   ],
+   "at": "/opt/node_modules/pg"
+  },
+  {
+   "packages": [
+    "pg-connection-string"
+   ],
+   "at": "/opt/node_modules/pg-connection-string"
+  },
+  {
+   "packages": [
+    "pg-pool"
+   ],
+   "at": "/opt/node_modules/pg-pool"
+  },
+  {
+   "packages": [
+    "pg-protocol"
+   ],
+   "at": "/opt/node_modules/pg-protocol"
+  },
+  {
+   "packages": [
+    "pg-types"
+   ],
+   "at": "/opt/node_modules/pg-types"
+  },
+  {
+   "packages": [
+    "pg-int8"
+   ],
+   "at": "/opt/node_modules/pg-int8"
+  },
+  {
+   "packages": [
+    "postgres-array"
+   ],
+   "at": "/opt/node_modules/postgres-array"
+  },
+  {
+   "packages": [
+    "postgres-bytea"
+   ],
+   "at": "/opt/node_modules/postgres-bytea"
+  },
+  {
+   "packages": [
+    "postgres-date"
+   ],
+   "at": "/opt/node_modules/postgres-date"
+  },
+  {
+   "packages": [
+    "postgres-interval"
+   ],
+   "at": "/opt/node_modules/postgres-interval"
+  },
+  {
+   "packages": [
+    "xtend"
+   ],
+   "at": "/opt/node_modules/xtend"
+  },
+  {
+   "packages": [
+    "pgpass"
+   ],
+   "at": "/opt/node_modules/pgpass"
+  },
+  {
+   "packages": [
+    "split2"
+   ],
+   "at": "/opt/node_modules/split2"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-retry.mjs",
+    "do-work/send-window.mjs",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "live-namespace",
+   "paths": [
+    "do-work/audio-only.mjs",
+    "do-work/build-the-placed-program.mjs",
+    "do-work/caller-read-budget.mjs",
+    "do-work/files-stream.mjs",
+    "do-work/proxies.json",
+    "on-a-computer/send-files-settings.json"
+   ],
+   "at": "/opt/live-namespace"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/large-file.json",
+    "read-data/raw-pieces.mjs"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "read-data/host-actions.mjs",
+    "read-data/large-file.json",
+    "read-data/whole-file.mjs"
+   ],
+   "at": "/opt/workflows"
+  }
+ ],
  "tool:ask-people-for-words": [
   {
    "package": "gather-words-from-people",
@@ -8824,6 +9004,245 @@
   }
  ],
  "tool:check-an-email-sending-domain": [],
+ "tool:check-an-uploaded-swing": [
+  {
+   "package": "analyze-a-learners-swing",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/analyze-a-learners-swing"
+  },
+  {
+   "package": "coach-a-learner-from-the-courses-they-hold",
+   "paths": [
+    "do-work",
+    "read-data"
+   ],
+   "at": "/opt/coach-a-learner-from-the-courses-they-hold"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "package": "paid-access",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/paid-access"
+  },
+  {
+   "package": "formula-engine",
+   "paths": [
+    "rules",
+    "built-stored-bytes/formula-engine"
+   ],
+   "at": "/opt/formula-engine"
+  },
+  {
+   "packages": [
+    "pg"
+   ],
+   "at": "/opt/node_modules/pg"
+  },
+  {
+   "packages": [
+    "pg-connection-string"
+   ],
+   "at": "/opt/node_modules/pg-connection-string"
+  },
+  {
+   "packages": [
+    "pg-pool"
+   ],
+   "at": "/opt/node_modules/pg-pool"
+  },
+  {
+   "packages": [
+    "pg-protocol"
+   ],
+   "at": "/opt/node_modules/pg-protocol"
+  },
+  {
+   "packages": [
+    "pg-types"
+   ],
+   "at": "/opt/node_modules/pg-types"
+  },
+  {
+   "packages": [
+    "pg-int8"
+   ],
+   "at": "/opt/node_modules/pg-int8"
+  },
+  {
+   "packages": [
+    "postgres-array"
+   ],
+   "at": "/opt/node_modules/postgres-array"
+  },
+  {
+   "packages": [
+    "postgres-bytea"
+   ],
+   "at": "/opt/node_modules/postgres-bytea"
+  },
+  {
+   "packages": [
+    "postgres-date"
+   ],
+   "at": "/opt/node_modules/postgres-date"
+  },
+  {
+   "packages": [
+    "postgres-interval"
+   ],
+   "at": "/opt/node_modules/postgres-interval"
+  },
+  {
+   "packages": [
+    "xtend"
+   ],
+   "at": "/opt/node_modules/xtend"
+  },
+  {
+   "packages": [
+    "pgpass"
+   ],
+   "at": "/opt/node_modules/pgpass"
+  },
+  {
+   "packages": [
+    "split2"
+   ],
+   "at": "/opt/node_modules/split2"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/find_strokes.py",
+    "do-work/analyze_a_swing.py",
+    "do-work/phase_sync.py",
+    "do-work/phase-sync.json",
+    "do-work/swing_landmarks.py",
+    "do-work/whole_swing_map.py",
+    "do-work/author_comparison_edl.py",
+    "do-work/comparison-variants.json",
+    "do-work/process-scripts/perception",
+    "do-work/process-scripts/match/swing_state.py",
+    "do-work/process-scripts/match/pose_schema.py",
+    "read-data"
+   ],
+   "at": "/opt/track-and-compare-movement",
+   "exclude": [
+    "__pycache__"
+   ]
+  },
+  {
+   "package": "live-namespace",
+   "paths": [
+    "do-work/files-stream.mjs",
+    "do-work/audio-only.mjs",
+    "do-work/build-the-placed-program.mjs",
+    "do-work/caller-read-budget.mjs",
+    "do-work/proxies.json"
+   ],
+   "at": "/opt/live-namespace"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "read-data/host-actions.mjs",
+    "read-data/whole-file.mjs",
+    "read-data/large-file.json"
+   ],
+   "at": "/opt/workflows"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/raw-pieces.mjs",
+    "read-data/large-file.json"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "send-settings.json",
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-window.mjs",
+    "do-work/send-retry.mjs"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "numpy",
+    "onnxruntime",
+    "flatbuffers",
+    "packaging",
+    "protobuf",
+    "sympy",
+    "mpmath",
+    "coloredlogs",
+    "humanfriendly"
+   ],
+   "at": "/opt/python-packages"
+  },
+  {
+   "package": "live-namespace",
+   "paths": [
+    "on-a-computer/send-files-settings.json"
+   ],
+   "at": "/opt/live-namespace"
+  },
+  {
+   "package": "record-voice-and-meetings",
+   "paths": [
+    "read-data/content-media-evidence.ts"
+   ],
+   "at": "/opt/record-voice-and-meetings"
+  },
+  {
+   "packages": [
+    "node_modules/react"
+   ],
+   "at": "/opt/node_modules/react"
+  },
+  {
+   "packages": [
+    "numpy"
+   ],
+   "at": "/opt/track-and-compare-movement/do-work"
+  }
+ ],
  "tool:check-challenge-definitions": [
   {
    "package": "challenges",
@@ -28255,6 +28674,186 @@
   }
  ],
  "tool:line-up-two-movements": [],
+ "tool:link-lessons-to-my-swing-differences": [
+  {
+   "package": "analyze-a-learners-swing",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/analyze-a-learners-swing"
+  },
+  {
+   "package": "coach-a-learner-from-the-courses-they-hold",
+   "paths": [
+    "do-work",
+    "read-data"
+   ],
+   "at": "/opt/coach-a-learner-from-the-courses-they-hold"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "package": "paid-access",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/paid-access"
+  },
+  {
+   "package": "formula-engine",
+   "paths": [
+    "rules",
+    "built-stored-bytes/formula-engine"
+   ],
+   "at": "/opt/formula-engine"
+  },
+  {
+   "packages": [
+    "pg"
+   ],
+   "at": "/opt/node_modules/pg"
+  },
+  {
+   "packages": [
+    "pg-connection-string"
+   ],
+   "at": "/opt/node_modules/pg-connection-string"
+  },
+  {
+   "packages": [
+    "pg-pool"
+   ],
+   "at": "/opt/node_modules/pg-pool"
+  },
+  {
+   "packages": [
+    "pg-protocol"
+   ],
+   "at": "/opt/node_modules/pg-protocol"
+  },
+  {
+   "packages": [
+    "pg-types"
+   ],
+   "at": "/opt/node_modules/pg-types"
+  },
+  {
+   "packages": [
+    "pg-int8"
+   ],
+   "at": "/opt/node_modules/pg-int8"
+  },
+  {
+   "packages": [
+    "postgres-array"
+   ],
+   "at": "/opt/node_modules/postgres-array"
+  },
+  {
+   "packages": [
+    "postgres-bytea"
+   ],
+   "at": "/opt/node_modules/postgres-bytea"
+  },
+  {
+   "packages": [
+    "postgres-date"
+   ],
+   "at": "/opt/node_modules/postgres-date"
+  },
+  {
+   "packages": [
+    "postgres-interval"
+   ],
+   "at": "/opt/node_modules/postgres-interval"
+  },
+  {
+   "packages": [
+    "xtend"
+   ],
+   "at": "/opt/node_modules/xtend"
+  },
+  {
+   "packages": [
+    "pgpass"
+   ],
+   "at": "/opt/node_modules/pgpass"
+  },
+  {
+   "packages": [
+    "split2"
+   ],
+   "at": "/opt/node_modules/split2"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-retry.mjs",
+    "do-work/send-window.mjs",
+    "send-settings.json"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data/blake3.mjs",
+    "read-data/identity.mjs"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "package": "live-namespace",
+   "paths": [
+    "do-work/audio-only.mjs",
+    "do-work/build-the-placed-program.mjs",
+    "do-work/caller-read-budget.mjs",
+    "do-work/files-stream.mjs",
+    "do-work/proxies.json",
+    "on-a-computer/send-files-settings.json"
+   ],
+   "at": "/opt/live-namespace"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/large-file.json",
+    "read-data/raw-pieces.mjs"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "read-data/host-actions.mjs",
+    "read-data/large-file.json",
+    "read-data/whole-file.mjs"
+   ],
+   "at": "/opt/workflows"
+  }
+ ],
  "tool:link-signal-on-this-computer": [
   {
    "package": "pull-from-connected-accounts",
@@ -35177,6 +35776,245 @@
     "node_modules/@noble/hashes"
    ],
    "at": "/opt/node_modules/@noble/hashes"
+  }
+ ],
+ "tool:measure-an-asked-swing": [
+  {
+   "package": "analyze-a-learners-swing",
+   "paths": [
+    "do-work"
+   ],
+   "at": "/opt/analyze-a-learners-swing"
+  },
+  {
+   "package": "coach-a-learner-from-the-courses-they-hold",
+   "paths": [
+    "do-work",
+    "read-data"
+   ],
+   "at": "/opt/coach-a-learner-from-the-courses-they-hold"
+  },
+  {
+   "package": "run-sql-in-my-database",
+   "paths": [
+    "do-work/through-the-run-proxy.mjs"
+   ],
+   "at": "/opt/run-sql-in-my-database"
+  },
+  {
+   "package": "paid-access",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/paid-access"
+  },
+  {
+   "package": "formula-engine",
+   "paths": [
+    "rules",
+    "built-stored-bytes/formula-engine"
+   ],
+   "at": "/opt/formula-engine"
+  },
+  {
+   "packages": [
+    "pg"
+   ],
+   "at": "/opt/node_modules/pg"
+  },
+  {
+   "packages": [
+    "pg-connection-string"
+   ],
+   "at": "/opt/node_modules/pg-connection-string"
+  },
+  {
+   "packages": [
+    "pg-pool"
+   ],
+   "at": "/opt/node_modules/pg-pool"
+  },
+  {
+   "packages": [
+    "pg-protocol"
+   ],
+   "at": "/opt/node_modules/pg-protocol"
+  },
+  {
+   "packages": [
+    "pg-types"
+   ],
+   "at": "/opt/node_modules/pg-types"
+  },
+  {
+   "packages": [
+    "pg-int8"
+   ],
+   "at": "/opt/node_modules/pg-int8"
+  },
+  {
+   "packages": [
+    "postgres-array"
+   ],
+   "at": "/opt/node_modules/postgres-array"
+  },
+  {
+   "packages": [
+    "postgres-bytea"
+   ],
+   "at": "/opt/node_modules/postgres-bytea"
+  },
+  {
+   "packages": [
+    "postgres-date"
+   ],
+   "at": "/opt/node_modules/postgres-date"
+  },
+  {
+   "packages": [
+    "postgres-interval"
+   ],
+   "at": "/opt/node_modules/postgres-interval"
+  },
+  {
+   "packages": [
+    "xtend"
+   ],
+   "at": "/opt/node_modules/xtend"
+  },
+  {
+   "packages": [
+    "pgpass"
+   ],
+   "at": "/opt/node_modules/pgpass"
+  },
+  {
+   "packages": [
+    "split2"
+   ],
+   "at": "/opt/node_modules/split2"
+  },
+  {
+   "packages": [
+    "node_modules/@noble/hashes"
+   ],
+   "paths": [
+    "LICENSE",
+    "package.json",
+    "blake3.js",
+    "blake2.js",
+    "_blake.js",
+    "_md.js",
+    "_u64.js",
+    "utils.js"
+   ],
+   "at": "/opt/node_modules/@noble/hashes"
+  },
+  {
+   "package": "track-and-compare-movement",
+   "paths": [
+    "do-work/find_strokes.py",
+    "do-work/analyze_a_swing.py",
+    "do-work/phase_sync.py",
+    "do-work/phase-sync.json",
+    "do-work/swing_landmarks.py",
+    "do-work/whole_swing_map.py",
+    "do-work/author_comparison_edl.py",
+    "do-work/comparison-variants.json",
+    "do-work/process-scripts/perception",
+    "do-work/process-scripts/match/swing_state.py",
+    "do-work/process-scripts/match/pose_schema.py",
+    "read-data"
+   ],
+   "at": "/opt/track-and-compare-movement",
+   "exclude": [
+    "__pycache__"
+   ]
+  },
+  {
+   "package": "live-namespace",
+   "paths": [
+    "do-work/files-stream.mjs",
+    "do-work/audio-only.mjs",
+    "do-work/build-the-placed-program.mjs",
+    "do-work/caller-read-budget.mjs",
+    "do-work/proxies.json"
+   ],
+   "at": "/opt/live-namespace"
+  },
+  {
+   "package": "workflows",
+   "paths": [
+    "read-data/host-actions.mjs",
+    "read-data/whole-file.mjs",
+    "read-data/large-file.json"
+   ],
+   "at": "/opt/workflows"
+  },
+  {
+   "package": "records-door",
+   "paths": [
+    "read-data/raw-pieces.mjs",
+    "read-data/large-file.json"
+   ],
+   "at": "/opt/records-door"
+  },
+  {
+   "package": "browse-and-upload-my-files",
+   "paths": [
+    "send-settings.json",
+    "do-work/send-a-file-to-a-namespace.mjs",
+    "do-work/send-window.mjs",
+    "do-work/send-retry.mjs"
+   ],
+   "at": "/opt/browse-and-upload-my-files"
+  },
+  {
+   "package": "content-identity",
+   "paths": [
+    "read-data"
+   ],
+   "at": "/opt/content-identity"
+  },
+  {
+   "packages": [
+    "numpy",
+    "onnxruntime",
+    "flatbuffers",
+    "packaging",
+    "protobuf",
+    "sympy",
+    "mpmath",
+    "coloredlogs",
+    "humanfriendly"
+   ],
+   "at": "/opt/python-packages"
+  },
+  {
+   "package": "live-namespace",
+   "paths": [
+    "on-a-computer/send-files-settings.json"
+   ],
+   "at": "/opt/live-namespace"
+  },
+  {
+   "package": "record-voice-and-meetings",
+   "paths": [
+    "read-data/content-media-evidence.ts"
+   ],
+   "at": "/opt/record-voice-and-meetings"
+  },
+  {
+   "packages": [
+    "node_modules/react"
+   ],
+   "at": "/opt/node_modules/react"
+  },
+  {
+   "packages": [
+    "numpy"
+   ],
+   "at": "/opt/track-and-compare-movement/do-work"
   }
  ],
  "tool:measure-first-frame": [

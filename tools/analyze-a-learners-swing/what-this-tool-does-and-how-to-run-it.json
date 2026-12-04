@@ -1,0 +1,1912 @@
+{
+ "kind": "package-set-records",
+ "record_set": "analyze-a-learners-swing-tool-rows",
+ "third_party_github_release_downloads": [
+  {
+   "repository": "astral-sh/python-build-standalone",
+   "reason": "Astral publishes the pinned standalone CPython builds the measure step runs its movement programs with, and their release checksums, at this upstream.",
+   "urls": [
+    "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS",
+    "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
+    "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz"
+   ]
+  }
+ ],
+ "what_this_is": "The four Workshop rows of a learner's swing analysis on the school's own computer: the learner's ask (admitted by the team share grant's grant_person), and the two steps of the school's workflow that measure the swing with the movement tools' own programs, reading the recordings from Files as byte ranges, and link the lessons that teach each difference. Generic code; the school's values are only in its own settings row.",
+ "records": [
+  {
+   "payload": {
+    "kind": "ai-tool-descriptor",
+    "id": "tool:ask-for-my-swing-analysis",
+    "label": "Ask for my swing analysis",
+    "job": "Have my school's computer measure one of my uploaded swings against a reference swing my plan opens",
+    "description": "Takes the id of one of the caller's own uploaded swing videos and the id of a reference swing a course the caller holds opens, and asks the school's computer to measure the swing against it. The caller is admitted as the coach admits them (grant_person, filled by the engine from the team share grant; a verified email; the school's AI coach access, read fresh); the video must be the caller's own, finished and inside the school's size and length limits, and the reference must be published in a course the caller holds. Nothing else may be given: no path, no file identity, no address. Adds one swing analysis row in the asked state, kept for the caller, and answers its id; the school's workflow measures it, and tool:read-my-swing-analyses reads the result.",
+    "status": "active",
+    "input_schema": {
+     "type": "object",
+     "required": [
+      "grant_person",
+      "video_id",
+      "reference_id"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "grant_person": {
+       "type": "string",
+       "description": "The caller's id, <issuer tag>_<sub>, filled in by the engine from the team share grant (identity self). Not typed by the learner."
+      },
+      "video_id": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300,
+       "description": "The id of one of my uploaded swing videos."
+      },
+      "reference_id": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300,
+       "description": "The id of a reference swing a course I hold opens."
+      }
+     }
+    },
+    "output_schema": {
+     "type": "object",
+     "required": [
+      "analysis",
+      "state"
+     ],
+     "properties": {
+      "analysis": {
+       "type": "string"
+      },
+      "state": {
+       "type": "string"
+      }
+     }
+    },
+    "invoke": {
+     "kind": "container",
+     "may_reach": [],
+     "workdir": "/opt/analyze-a-learners-swing",
+     "stdout": "json",
+     "run": [
+      "node",
+      "/opt/analyze-a-learners-swing/do-work/run.mjs",
+      "askForMySwingAnalysis"
+     ],
+     "stdin": {
+      "fill": {
+       "from": "input"
+      }
+     },
+     "key": [
+      {
+       "secret_name": "coach-sign-ins-connection",
+       "fd": 4
+      },
+      {
+       "secret_name": "coach-access-connection",
+       "fd": 5
+      },
+      {
+       "secret_name": "coach-lessons-connection",
+       "fd": 6
+      },
+      {
+       "secret_name": "coach-swing-analyses-connection",
+       "fd": 7
+      }
+     ],
+     "files": {
+      "package_files": [
+       {
+        "package": "analyze-a-learners-swing",
+        "paths": [
+         "do-work"
+        ],
+        "at": "/opt/analyze-a-learners-swing"
+       },
+       {
+        "package": "coach-a-learner-from-the-courses-they-hold",
+        "paths": [
+         "do-work",
+         "read-data"
+        ],
+        "at": "/opt/coach-a-learner-from-the-courses-they-hold"
+       },
+       {
+        "package": "run-sql-in-my-database",
+        "paths": [
+         "do-work/through-the-run-proxy.mjs"
+        ],
+        "at": "/opt/run-sql-in-my-database"
+       },
+       {
+        "package": "paid-access",
+        "paths": [
+         "read-data"
+        ],
+        "at": "/opt/paid-access"
+       },
+       {
+        "package": "formula-engine",
+        "paths": [
+         "rules",
+         "built-stored-bytes/formula-engine"
+        ],
+        "at": "/opt/formula-engine"
+       },
+       {
+        "packages": [
+         "pg"
+        ],
+        "at": "/opt/node_modules/pg"
+       },
+       {
+        "packages": [
+         "pg-connection-string"
+        ],
+        "at": "/opt/node_modules/pg-connection-string"
+       },
+       {
+        "packages": [
+         "pg-pool"
+        ],
+        "at": "/opt/node_modules/pg-pool"
+       },
+       {
+        "packages": [
+         "pg-protocol"
+        ],
+        "at": "/opt/node_modules/pg-protocol"
+       },
+       {
+        "packages": [
+         "pg-types"
+        ],
+        "at": "/opt/node_modules/pg-types"
+       },
+       {
+        "packages": [
+         "pg-int8"
+        ],
+        "at": "/opt/node_modules/pg-int8"
+       },
+       {
+        "packages": [
+         "postgres-array"
+        ],
+        "at": "/opt/node_modules/postgres-array"
+       },
+       {
+        "packages": [
+         "postgres-bytea"
+        ],
+        "at": "/opt/node_modules/postgres-bytea"
+       },
+       {
+        "packages": [
+         "postgres-date"
+        ],
+        "at": "/opt/node_modules/postgres-date"
+       },
+       {
+        "packages": [
+         "postgres-interval"
+        ],
+        "at": "/opt/node_modules/postgres-interval"
+       },
+       {
+        "packages": [
+         "xtend"
+        ],
+        "at": "/opt/node_modules/xtend"
+       },
+       {
+        "packages": [
+         "pgpass"
+        ],
+        "at": "/opt/node_modules/pgpass"
+       },
+       {
+        "packages": [
+         "split2"
+        ],
+        "at": "/opt/node_modules/split2"
+       },
+       {
+        "packages": [
+         "node_modules/@noble/hashes"
+        ],
+        "paths": [
+         "LICENSE",
+         "package.json",
+         "blake3.js",
+         "blake2.js",
+         "_blake.js",
+         "_md.js",
+         "_u64.js",
+         "utils.js"
+        ],
+        "at": "/opt/node_modules/@noble/hashes"
+       }
+      ]
+     },
+     "packages": {
+      "pg": {
+       "version": "8.23.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg/-/pg-8.23.1.tgz",
+         "blake3": "d9fa473dbb66d6ebb3f9ed639504645825d90f0e581940545e394b97d540b827",
+         "checked_against": "https://registry.npmjs.org/pg/8.23.1"
+        }
+       }
+      },
+      "pg-connection-string": {
+       "version": "2.14.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-connection-string/-/pg-connection-string-2.14.1.tgz",
+         "blake3": "3ebf322e73fbb3789b12506529485c3d34d2e0b496fa8b57ae0237dbfd605965",
+         "checked_against": "https://registry.npmjs.org/pg-connection-string/2.14.1"
+        }
+       }
+      },
+      "pg-pool": {
+       "version": "3.14.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-pool/-/pg-pool-3.14.0.tgz",
+         "blake3": "936d28ee7461005bc3b8fdb2003e6333a7079d654e21fa3f83fb85f1fe08cd1e",
+         "checked_against": "https://registry.npmjs.org/pg-pool/3.14.0"
+        }
+       }
+      },
+      "pg-protocol": {
+       "version": "1.16.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-protocol/-/pg-protocol-1.16.1.tgz",
+         "blake3": "3604bc8340c62cb2451d63bf49496831fcf157a0da3c759f3794f64223a4bbb4",
+         "checked_against": "https://registry.npmjs.org/pg-protocol/1.16.1"
+        }
+       }
+      },
+      "pg-types": {
+       "version": "2.2.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-types/-/pg-types-2.2.0.tgz",
+         "blake3": "6c9524b7c592b94d3aad0399acf47ddf22c1eb53a24b9ae3ab14d4180a572945",
+         "checked_against": "https://registry.npmjs.org/pg-types/2.2.0"
+        }
+       }
+      },
+      "pg-int8": {
+       "version": "1.0.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-int8/-/pg-int8-1.0.1.tgz",
+         "blake3": "8f4971d42324eae73a49354f8e120dce0a6a95e159316a753558fc4644512efa",
+         "checked_against": "https://registry.npmjs.org/pg-int8/1.0.1"
+        }
+       }
+      },
+      "postgres-array": {
+       "version": "2.0.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-array/-/postgres-array-2.0.0.tgz",
+         "blake3": "71fc338a8920999897cbaf581dc843d4ff3a910fe478f863b12c8a5da3dc0836",
+         "checked_against": "https://registry.npmjs.org/postgres-array/2.0.0"
+        }
+       }
+      },
+      "postgres-bytea": {
+       "version": "1.0.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-bytea/-/postgres-bytea-1.0.1.tgz",
+         "blake3": "d1b058156ca51001e64ebe0efea72ef9befe365ba66b4731f5b591052f060553",
+         "checked_against": "https://registry.npmjs.org/postgres-bytea/1.0.1"
+        }
+       }
+      },
+      "postgres-date": {
+       "version": "1.0.7",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-date/-/postgres-date-1.0.7.tgz",
+         "blake3": "005396786ab1c87c62c9f2422040e90711000bdf26d3d673e1073b9972e1a079",
+         "checked_against": "https://registry.npmjs.org/postgres-date/1.0.7"
+        }
+       }
+      },
+      "postgres-interval": {
+       "version": "1.2.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-interval/-/postgres-interval-1.2.0.tgz",
+         "blake3": "24a6078fab15e22e6ffc864acab92746d6bfcb0ee9569b0c2bed3d1fc12856f2",
+         "checked_against": "https://registry.npmjs.org/postgres-interval/1.2.0"
+        }
+       }
+      },
+      "xtend": {
+       "version": "4.0.2",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/xtend/-/xtend-4.0.2.tgz",
+         "blake3": "3ac366571ec5d13e6beb846cd1eeb69193d47d833a19f6cada5ccdd0fcb0a8be",
+         "checked_against": "https://registry.npmjs.org/xtend/4.0.2"
+        }
+       }
+      },
+      "pgpass": {
+       "version": "1.0.5",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pgpass/-/pgpass-1.0.5.tgz",
+         "blake3": "d0f6f693abc27625c5ef62c1e75aa91cf0cf2769f74908bbdc541f748ad67a2d",
+         "checked_against": "https://registry.npmjs.org/pgpass/1.0.5"
+        }
+       }
+      },
+      "split2": {
+       "version": "4.2.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/split2/-/split2-4.2.0.tgz",
+         "blake3": "5e0899c8843b75de6d7326c029931a636b3d19e854d05e53967ffde6d6b92005",
+         "checked_against": "https://registry.npmjs.org/split2/4.2.0"
+        }
+       }
+      }
+     }
+    },
+    "result_selector": "$",
+    "needs": {
+     "expected_seconds": 5,
+     "memory_mb": 256
+    },
+    "maker": "maker:analyze-a-learners-swing",
+    "licence_class": "licence:maker-own",
+    "placements": [
+     "placement:deployed-container"
+    ],
+    "provenance": {
+     "source": "tools/track-and-compare-movement (pose_estimate_onnx.py, find_strokes.py, analyze_a_swing.py: the movement tools' own programs, run unchanged), tools/coach-a-learner-from-the-courses-they-hold (admit, resolveMySwingForAnalysis, searchWhatMyCoachTeaches), tools/live-namespace files-stream.mjs (streamServer, capabilityReader)"
+    }
+   }
+  },
+  {
+   "payload": {
+    "kind": "ai-tool-descriptor",
+    "id": "tool:measure-an-asked-swing",
+    "label": "Measure an asked swing on the school's computer",
+    "job": "Measure a learner's asked swing against its reference with the movement tools: poses, line-up, side by side and differences",
+    "description": "A step of the school's swing analysis workflow, run by the school's own engine for one asked analysis row. It admits the row's learner again (fresh paid access), resolves their own uploaded swing and the reference by the coach's resolver, serves both recordings from Files to the movement tools as byte ranges (never copied to a disk, only those two), reads each recording's poses with pose_estimate_onnx.py under the school's stream limits, finds the learner's strongest stroke with find_strokes.py, and lines it up with the reference, plans the side-by-side edit and measures the differences with analyze_a_swing.py. Each stage runs under the school's CPU, memory and time ceilings, and its CPU seconds, wall seconds and peak memory are kept as the run's cost (no GPU is used). The row gets only derived facts: landmark seconds, the edit by source roles, channel distances, the learner's pose track kept in Files by identity, and the cost; state measured. A refusal the learner should read (access ended, no swing found, a limit) is kept on the row, state failed.",
+    "status": "active",
+    "input_schema": {
+     "type": "object",
+     "required": [
+      "analysis"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "analysis": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300,
+       "description": "The swing analysis row the school's workflow was started for."
+      }
+     }
+    },
+    "output_schema": {
+     "type": "object",
+     "required": [
+      "analysis",
+      "state"
+     ],
+     "properties": {
+      "analysis": {
+       "type": "string"
+      },
+      "state": {
+       "type": "string"
+      },
+      "differences": {
+       "type": "object"
+      },
+      "cost": {
+       "type": [
+        "object",
+        "null"
+       ]
+      },
+      "refusal": {
+       "type": "string"
+      }
+     }
+    },
+    "invoke": {
+     "kind": "container",
+     "may_reach": [],
+     "workdir": "/opt/analyze-a-learners-swing",
+     "stdout": "json",
+     "run": [
+      "node",
+      "/opt/analyze-a-learners-swing/do-work/run.mjs",
+      "measureAnAskedSwing"
+     ],
+     "stdin": {
+      "fill": {
+       "from": "input"
+      }
+     },
+     "key": [
+      {
+       "secret_name": "coach-sign-ins-connection",
+       "fd": 4
+      },
+      {
+       "secret_name": "coach-access-connection",
+       "fd": 5
+      },
+      {
+       "secret_name": "coach-lessons-connection",
+       "fd": 6
+      },
+      {
+       "secret_name": "coach-swing-analyses-connection",
+       "fd": 7
+      }
+     ],
+     "files": {
+      "package_files": [
+       {
+        "package": "analyze-a-learners-swing",
+        "paths": [
+         "do-work"
+        ],
+        "at": "/opt/analyze-a-learners-swing"
+       },
+       {
+        "package": "coach-a-learner-from-the-courses-they-hold",
+        "paths": [
+         "do-work",
+         "read-data"
+        ],
+        "at": "/opt/coach-a-learner-from-the-courses-they-hold"
+       },
+       {
+        "package": "run-sql-in-my-database",
+        "paths": [
+         "do-work/through-the-run-proxy.mjs"
+        ],
+        "at": "/opt/run-sql-in-my-database"
+       },
+       {
+        "package": "paid-access",
+        "paths": [
+         "read-data"
+        ],
+        "at": "/opt/paid-access"
+       },
+       {
+        "package": "formula-engine",
+        "paths": [
+         "rules",
+         "built-stored-bytes/formula-engine"
+        ],
+        "at": "/opt/formula-engine"
+       },
+       {
+        "packages": [
+         "pg"
+        ],
+        "at": "/opt/node_modules/pg"
+       },
+       {
+        "packages": [
+         "pg-connection-string"
+        ],
+        "at": "/opt/node_modules/pg-connection-string"
+       },
+       {
+        "packages": [
+         "pg-pool"
+        ],
+        "at": "/opt/node_modules/pg-pool"
+       },
+       {
+        "packages": [
+         "pg-protocol"
+        ],
+        "at": "/opt/node_modules/pg-protocol"
+       },
+       {
+        "packages": [
+         "pg-types"
+        ],
+        "at": "/opt/node_modules/pg-types"
+       },
+       {
+        "packages": [
+         "pg-int8"
+        ],
+        "at": "/opt/node_modules/pg-int8"
+       },
+       {
+        "packages": [
+         "postgres-array"
+        ],
+        "at": "/opt/node_modules/postgres-array"
+       },
+       {
+        "packages": [
+         "postgres-bytea"
+        ],
+        "at": "/opt/node_modules/postgres-bytea"
+       },
+       {
+        "packages": [
+         "postgres-date"
+        ],
+        "at": "/opt/node_modules/postgres-date"
+       },
+       {
+        "packages": [
+         "postgres-interval"
+        ],
+        "at": "/opt/node_modules/postgres-interval"
+       },
+       {
+        "packages": [
+         "xtend"
+        ],
+        "at": "/opt/node_modules/xtend"
+       },
+       {
+        "packages": [
+         "pgpass"
+        ],
+        "at": "/opt/node_modules/pgpass"
+       },
+       {
+        "packages": [
+         "split2"
+        ],
+        "at": "/opt/node_modules/split2"
+       },
+       {
+        "packages": [
+         "node_modules/@noble/hashes"
+        ],
+        "paths": [
+         "LICENSE",
+         "package.json",
+         "blake3.js",
+         "blake2.js",
+         "_blake.js",
+         "_md.js",
+         "_u64.js",
+         "utils.js"
+        ],
+        "at": "/opt/node_modules/@noble/hashes"
+       },
+       {
+        "package": "track-and-compare-movement",
+        "paths": [
+         "do-work/find_strokes.py",
+         "do-work/analyze_a_swing.py",
+         "do-work/phase_sync.py",
+         "do-work/phase-sync.json",
+         "do-work/swing_landmarks.py",
+         "do-work/whole_swing_map.py",
+         "do-work/author_comparison_edl.py",
+         "do-work/comparison-variants.json",
+         "do-work/process-scripts/perception",
+         "do-work/process-scripts/match/swing_state.py",
+         "do-work/process-scripts/match/pose_schema.py",
+         "read-data"
+        ],
+        "at": "/opt/track-and-compare-movement",
+        "exclude": [
+         "__pycache__"
+        ]
+       },
+       {
+        "package": "live-namespace",
+        "paths": [
+         "do-work/files-stream.mjs",
+         "do-work/audio-only.mjs",
+         "do-work/build-the-placed-program.mjs",
+         "do-work/caller-read-budget.mjs",
+         "do-work/proxies.json"
+        ],
+        "at": "/opt/live-namespace"
+       },
+       {
+        "package": "workflows",
+        "paths": [
+         "read-data/host-actions.mjs",
+         "read-data/whole-file.mjs",
+         "read-data/large-file.json"
+        ],
+        "at": "/opt/workflows"
+       },
+       {
+        "package": "records-door",
+        "paths": [
+         "read-data/raw-pieces.mjs",
+         "read-data/large-file.json"
+        ],
+        "at": "/opt/records-door"
+       },
+       {
+        "package": "browse-and-upload-my-files",
+        "paths": [
+         "send-settings.json",
+         "do-work/send-a-file-to-a-namespace.mjs",
+         "do-work/send-window.mjs",
+         "do-work/send-retry.mjs"
+        ],
+        "at": "/opt/browse-and-upload-my-files"
+       },
+       {
+        "package": "content-identity",
+        "paths": [
+         "read-data"
+        ],
+        "at": "/opt/content-identity"
+       },
+       {
+        "packages": [
+         "numpy",
+         "onnxruntime",
+         "flatbuffers",
+         "packaging",
+         "protobuf",
+         "sympy",
+         "mpmath",
+         "coloredlogs",
+         "humanfriendly"
+        ],
+        "at": "/opt/python-packages"
+       }
+      ]
+     },
+     "packages": {
+      "pg": {
+       "version": "8.23.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg/-/pg-8.23.1.tgz",
+         "blake3": "d9fa473dbb66d6ebb3f9ed639504645825d90f0e581940545e394b97d540b827",
+         "checked_against": "https://registry.npmjs.org/pg/8.23.1"
+        }
+       }
+      },
+      "pg-connection-string": {
+       "version": "2.14.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-connection-string/-/pg-connection-string-2.14.1.tgz",
+         "blake3": "3ebf322e73fbb3789b12506529485c3d34d2e0b496fa8b57ae0237dbfd605965",
+         "checked_against": "https://registry.npmjs.org/pg-connection-string/2.14.1"
+        }
+       }
+      },
+      "pg-pool": {
+       "version": "3.14.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-pool/-/pg-pool-3.14.0.tgz",
+         "blake3": "936d28ee7461005bc3b8fdb2003e6333a7079d654e21fa3f83fb85f1fe08cd1e",
+         "checked_against": "https://registry.npmjs.org/pg-pool/3.14.0"
+        }
+       }
+      },
+      "pg-protocol": {
+       "version": "1.16.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-protocol/-/pg-protocol-1.16.1.tgz",
+         "blake3": "3604bc8340c62cb2451d63bf49496831fcf157a0da3c759f3794f64223a4bbb4",
+         "checked_against": "https://registry.npmjs.org/pg-protocol/1.16.1"
+        }
+       }
+      },
+      "pg-types": {
+       "version": "2.2.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-types/-/pg-types-2.2.0.tgz",
+         "blake3": "6c9524b7c592b94d3aad0399acf47ddf22c1eb53a24b9ae3ab14d4180a572945",
+         "checked_against": "https://registry.npmjs.org/pg-types/2.2.0"
+        }
+       }
+      },
+      "pg-int8": {
+       "version": "1.0.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-int8/-/pg-int8-1.0.1.tgz",
+         "blake3": "8f4971d42324eae73a49354f8e120dce0a6a95e159316a753558fc4644512efa",
+         "checked_against": "https://registry.npmjs.org/pg-int8/1.0.1"
+        }
+       }
+      },
+      "postgres-array": {
+       "version": "2.0.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-array/-/postgres-array-2.0.0.tgz",
+         "blake3": "71fc338a8920999897cbaf581dc843d4ff3a910fe478f863b12c8a5da3dc0836",
+         "checked_against": "https://registry.npmjs.org/postgres-array/2.0.0"
+        }
+       }
+      },
+      "postgres-bytea": {
+       "version": "1.0.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-bytea/-/postgres-bytea-1.0.1.tgz",
+         "blake3": "d1b058156ca51001e64ebe0efea72ef9befe365ba66b4731f5b591052f060553",
+         "checked_against": "https://registry.npmjs.org/postgres-bytea/1.0.1"
+        }
+       }
+      },
+      "postgres-date": {
+       "version": "1.0.7",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-date/-/postgres-date-1.0.7.tgz",
+         "blake3": "005396786ab1c87c62c9f2422040e90711000bdf26d3d673e1073b9972e1a079",
+         "checked_against": "https://registry.npmjs.org/postgres-date/1.0.7"
+        }
+       }
+      },
+      "postgres-interval": {
+       "version": "1.2.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-interval/-/postgres-interval-1.2.0.tgz",
+         "blake3": "24a6078fab15e22e6ffc864acab92746d6bfcb0ee9569b0c2bed3d1fc12856f2",
+         "checked_against": "https://registry.npmjs.org/postgres-interval/1.2.0"
+        }
+       }
+      },
+      "xtend": {
+       "version": "4.0.2",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/xtend/-/xtend-4.0.2.tgz",
+         "blake3": "3ac366571ec5d13e6beb846cd1eeb69193d47d833a19f6cada5ccdd0fcb0a8be",
+         "checked_against": "https://registry.npmjs.org/xtend/4.0.2"
+        }
+       }
+      },
+      "pgpass": {
+       "version": "1.0.5",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pgpass/-/pgpass-1.0.5.tgz",
+         "blake3": "d0f6f693abc27625c5ef62c1e75aa91cf0cf2769f74908bbdc541f748ad67a2d",
+         "checked_against": "https://registry.npmjs.org/pgpass/1.0.5"
+        }
+       }
+      },
+      "split2": {
+       "version": "4.2.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/split2/-/split2-4.2.0.tgz",
+         "blake3": "5e0899c8843b75de6d7326c029931a636b3d19e854d05e53967ffde6d6b92005",
+         "checked_against": "https://registry.npmjs.org/split2/4.2.0"
+        }
+       }
+      }
+     },
+     "programs": {
+      "ffmpeg": {
+       "fetch": {
+        "macos-aarch64": {
+         "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "9220d549857e4d4012133fde5f4ddbeb0576e5385e59ad5d917e1f3dfeb79d23",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip.sha256"
+        },
+        "macos-x86_64": {
+         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+        },
+        "linux-x86_64": {
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffmpeg.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "540eb26b7b7989b0dc0f1bbe18b580ad4ff652c502c7ed2348771c5bd90457a6",
+         "bytes": 33326445,
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffmpeg.zip.sha256"
+        },
+        "linux-aarch64": {
+         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+        }
+       },
+       "search": "ffmpeg",
+       "search_path": [
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+        "/opt/local/bin"
+       ]
+      },
+      "ffprobe": {
+       "fetch": {
+        "macos-aarch64": {
+         "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "6f4839c66c9bde7e8a02fe19d87059265ccd8dcb49b2ce8c6fd8e827b9e6c1e7",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip.sha256"
+        },
+        "macos-x86_64": {
+         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+        },
+        "linux-x86_64": {
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffprobe.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "2b7f5ab6ef1f356a1d9ddbd84ad8d0aa1e02b4e5ea4078dc30d0322e0cb80591",
+         "bytes": 33223234,
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffprobe.zip.sha256"
+        },
+        "linux-aarch64": {
+         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+        }
+       },
+       "search": "ffprobe",
+       "search_path": [
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+        "/opt/local/bin"
+       ]
+      },
+      "python3": {
+       "fetch": {
+        "macos-aarch64": {
+         "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
+         "version": "3.12.16",
+         "blake3": "f2a7071462ed27b59d27daec8df408411adb3bae3195feb1791d3b39e982b286",
+         "executable": "bin/python3.12",
+         "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
+        },
+        "macos-x86_64": {
+         "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+        },
+        "linux-x86_64": {
+         "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz",
+         "version": "3.12.16",
+         "blake3": "3e1c73bcd22f93f0ba3b0f54d176cc1a44998e82800576df0fc6b01da99d674d",
+         "bytes": 68163679,
+         "executable": "bin/python3.12",
+         "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
+        },
+        "linux-aarch64": {
+         "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+        }
+       },
+       "search": "python3",
+       "runtime_read_dirs": [
+        "../lib",
+        {
+         "from_program": "../lib/{executable_name}/site-packages"
+        }
+       ],
+       "runtime_programs": [
+        "../Resources/Python.app/Contents/MacOS/Python"
+       ]
+      }
+     }
+    },
+    "result_selector": "$",
+    "needs": {
+     "expected_seconds": 300,
+     "memory_mb": 3072,
+     "network_egress": false
+    },
+    "maker": "maker:analyze-a-learners-swing",
+    "licence_class": "licence:maker-own",
+    "placements": [
+     "placement:deployed-container"
+    ],
+    "provenance": {
+     "source": "tools/track-and-compare-movement (pose_estimate_onnx.py, find_strokes.py, analyze_a_swing.py: the movement tools' own programs, run unchanged), tools/coach-a-learner-from-the-courses-they-hold (admit, resolveMySwingForAnalysis, searchWhatMyCoachTeaches), tools/live-namespace files-stream.mjs (streamServer, capabilityReader)"
+    },
+    "stored": [
+     {
+      "files": "/",
+      "operations": [
+       "find_file",
+       "read_file_span",
+       "write_file_start",
+       "write_file_piece",
+       "write_file_finish"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "payload": {
+    "kind": "ai-tool-descriptor",
+    "id": "tool:link-lessons-to-my-swing-differences",
+    "label": "Link lessons to a measured swing's differences",
+    "job": "Find, for each part of a measured swing that differs from the reference, a lesson the learner holds that teaches it",
+    "description": "A step of the school's swing analysis workflow after the measure step. For each measured difference that did not pass, it searches the lessons the row's learner holds with the words the school's settings give that part of the swing (swing_analysis.lesson_words), through the coach's own search, which admits the learner again; the first lesson found is kept as that difference's lesson, and the row's state becomes done. Only lessons of courses the learner holds are linked; the history reader checks access again before it shows a link.",
+    "status": "active",
+    "input_schema": {
+     "type": "object",
+     "required": [
+      "analysis"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "analysis": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300,
+       "description": "The swing analysis row the school's workflow was started for."
+      }
+     }
+    },
+    "output_schema": {
+     "type": "object",
+     "required": [
+      "analysis",
+      "state",
+      "lessons_by_difference"
+     ],
+     "properties": {
+      "analysis": {
+       "type": "string"
+      },
+      "state": {
+       "type": "string"
+      },
+      "lessons_by_difference": {
+       "type": "object"
+      }
+     }
+    },
+    "invoke": {
+     "kind": "container",
+     "may_reach": [],
+     "workdir": "/opt/analyze-a-learners-swing",
+     "stdout": "json",
+     "run": [
+      "node",
+      "/opt/analyze-a-learners-swing/do-work/run.mjs",
+      "linkLessonsToMyDifferences"
+     ],
+     "stdin": {
+      "fill": {
+       "from": "input"
+      }
+     },
+     "key": [
+      {
+       "secret_name": "coach-sign-ins-connection",
+       "fd": 4
+      },
+      {
+       "secret_name": "coach-access-connection",
+       "fd": 5
+      },
+      {
+       "secret_name": "coach-lessons-connection",
+       "fd": 6
+      },
+      {
+       "secret_name": "coach-swing-analyses-connection",
+       "fd": 7
+      }
+     ],
+     "files": {
+      "package_files": [
+       {
+        "package": "analyze-a-learners-swing",
+        "paths": [
+         "do-work"
+        ],
+        "at": "/opt/analyze-a-learners-swing"
+       },
+       {
+        "package": "coach-a-learner-from-the-courses-they-hold",
+        "paths": [
+         "do-work",
+         "read-data"
+        ],
+        "at": "/opt/coach-a-learner-from-the-courses-they-hold"
+       },
+       {
+        "package": "run-sql-in-my-database",
+        "paths": [
+         "do-work/through-the-run-proxy.mjs"
+        ],
+        "at": "/opt/run-sql-in-my-database"
+       },
+       {
+        "package": "paid-access",
+        "paths": [
+         "read-data"
+        ],
+        "at": "/opt/paid-access"
+       },
+       {
+        "package": "formula-engine",
+        "paths": [
+         "rules",
+         "built-stored-bytes/formula-engine"
+        ],
+        "at": "/opt/formula-engine"
+       },
+       {
+        "packages": [
+         "pg"
+        ],
+        "at": "/opt/node_modules/pg"
+       },
+       {
+        "packages": [
+         "pg-connection-string"
+        ],
+        "at": "/opt/node_modules/pg-connection-string"
+       },
+       {
+        "packages": [
+         "pg-pool"
+        ],
+        "at": "/opt/node_modules/pg-pool"
+       },
+       {
+        "packages": [
+         "pg-protocol"
+        ],
+        "at": "/opt/node_modules/pg-protocol"
+       },
+       {
+        "packages": [
+         "pg-types"
+        ],
+        "at": "/opt/node_modules/pg-types"
+       },
+       {
+        "packages": [
+         "pg-int8"
+        ],
+        "at": "/opt/node_modules/pg-int8"
+       },
+       {
+        "packages": [
+         "postgres-array"
+        ],
+        "at": "/opt/node_modules/postgres-array"
+       },
+       {
+        "packages": [
+         "postgres-bytea"
+        ],
+        "at": "/opt/node_modules/postgres-bytea"
+       },
+       {
+        "packages": [
+         "postgres-date"
+        ],
+        "at": "/opt/node_modules/postgres-date"
+       },
+       {
+        "packages": [
+         "postgres-interval"
+        ],
+        "at": "/opt/node_modules/postgres-interval"
+       },
+       {
+        "packages": [
+         "xtend"
+        ],
+        "at": "/opt/node_modules/xtend"
+       },
+       {
+        "packages": [
+         "pgpass"
+        ],
+        "at": "/opt/node_modules/pgpass"
+       },
+       {
+        "packages": [
+         "split2"
+        ],
+        "at": "/opt/node_modules/split2"
+       },
+       {
+        "packages": [
+         "node_modules/@noble/hashes"
+        ],
+        "paths": [
+         "LICENSE",
+         "package.json",
+         "blake3.js",
+         "blake2.js",
+         "_blake.js",
+         "_md.js",
+         "_u64.js",
+         "utils.js"
+        ],
+        "at": "/opt/node_modules/@noble/hashes"
+       }
+      ]
+     },
+     "packages": {
+      "pg": {
+       "version": "8.23.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg/-/pg-8.23.1.tgz",
+         "blake3": "d9fa473dbb66d6ebb3f9ed639504645825d90f0e581940545e394b97d540b827",
+         "checked_against": "https://registry.npmjs.org/pg/8.23.1"
+        }
+       }
+      },
+      "pg-connection-string": {
+       "version": "2.14.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-connection-string/-/pg-connection-string-2.14.1.tgz",
+         "blake3": "3ebf322e73fbb3789b12506529485c3d34d2e0b496fa8b57ae0237dbfd605965",
+         "checked_against": "https://registry.npmjs.org/pg-connection-string/2.14.1"
+        }
+       }
+      },
+      "pg-pool": {
+       "version": "3.14.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-pool/-/pg-pool-3.14.0.tgz",
+         "blake3": "936d28ee7461005bc3b8fdb2003e6333a7079d654e21fa3f83fb85f1fe08cd1e",
+         "checked_against": "https://registry.npmjs.org/pg-pool/3.14.0"
+        }
+       }
+      },
+      "pg-protocol": {
+       "version": "1.16.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-protocol/-/pg-protocol-1.16.1.tgz",
+         "blake3": "3604bc8340c62cb2451d63bf49496831fcf157a0da3c759f3794f64223a4bbb4",
+         "checked_against": "https://registry.npmjs.org/pg-protocol/1.16.1"
+        }
+       }
+      },
+      "pg-types": {
+       "version": "2.2.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-types/-/pg-types-2.2.0.tgz",
+         "blake3": "6c9524b7c592b94d3aad0399acf47ddf22c1eb53a24b9ae3ab14d4180a572945",
+         "checked_against": "https://registry.npmjs.org/pg-types/2.2.0"
+        }
+       }
+      },
+      "pg-int8": {
+       "version": "1.0.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-int8/-/pg-int8-1.0.1.tgz",
+         "blake3": "8f4971d42324eae73a49354f8e120dce0a6a95e159316a753558fc4644512efa",
+         "checked_against": "https://registry.npmjs.org/pg-int8/1.0.1"
+        }
+       }
+      },
+      "postgres-array": {
+       "version": "2.0.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-array/-/postgres-array-2.0.0.tgz",
+         "blake3": "71fc338a8920999897cbaf581dc843d4ff3a910fe478f863b12c8a5da3dc0836",
+         "checked_against": "https://registry.npmjs.org/postgres-array/2.0.0"
+        }
+       }
+      },
+      "postgres-bytea": {
+       "version": "1.0.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-bytea/-/postgres-bytea-1.0.1.tgz",
+         "blake3": "d1b058156ca51001e64ebe0efea72ef9befe365ba66b4731f5b591052f060553",
+         "checked_against": "https://registry.npmjs.org/postgres-bytea/1.0.1"
+        }
+       }
+      },
+      "postgres-date": {
+       "version": "1.0.7",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-date/-/postgres-date-1.0.7.tgz",
+         "blake3": "005396786ab1c87c62c9f2422040e90711000bdf26d3d673e1073b9972e1a079",
+         "checked_against": "https://registry.npmjs.org/postgres-date/1.0.7"
+        }
+       }
+      },
+      "postgres-interval": {
+       "version": "1.2.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-interval/-/postgres-interval-1.2.0.tgz",
+         "blake3": "24a6078fab15e22e6ffc864acab92746d6bfcb0ee9569b0c2bed3d1fc12856f2",
+         "checked_against": "https://registry.npmjs.org/postgres-interval/1.2.0"
+        }
+       }
+      },
+      "xtend": {
+       "version": "4.0.2",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/xtend/-/xtend-4.0.2.tgz",
+         "blake3": "3ac366571ec5d13e6beb846cd1eeb69193d47d833a19f6cada5ccdd0fcb0a8be",
+         "checked_against": "https://registry.npmjs.org/xtend/4.0.2"
+        }
+       }
+      },
+      "pgpass": {
+       "version": "1.0.5",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pgpass/-/pgpass-1.0.5.tgz",
+         "blake3": "d0f6f693abc27625c5ef62c1e75aa91cf0cf2769f74908bbdc541f748ad67a2d",
+         "checked_against": "https://registry.npmjs.org/pgpass/1.0.5"
+        }
+       }
+      },
+      "split2": {
+       "version": "4.2.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/split2/-/split2-4.2.0.tgz",
+         "blake3": "5e0899c8843b75de6d7326c029931a636b3d19e854d05e53967ffde6d6b92005",
+         "checked_against": "https://registry.npmjs.org/split2/4.2.0"
+        }
+       }
+      }
+     }
+    },
+    "result_selector": "$",
+    "needs": {
+     "expected_seconds": 10,
+     "memory_mb": 256
+    },
+    "maker": "maker:analyze-a-learners-swing",
+    "licence_class": "licence:maker-own",
+    "placements": [
+     "placement:deployed-container"
+    ],
+    "provenance": {
+     "source": "tools/track-and-compare-movement (pose_estimate_onnx.py, find_strokes.py, analyze_a_swing.py: the movement tools' own programs, run unchanged), tools/coach-a-learner-from-the-courses-they-hold (admit, resolveMySwingForAnalysis, searchWhatMyCoachTeaches), tools/live-namespace files-stream.mjs (streamServer, capabilityReader)"
+    }
+   }
+  },
+  {
+   "payload": {
+    "kind": "ai-tool-descriptor",
+    "id": "tool:check-an-uploaded-swing",
+    "label": "Check an uploaded swing on the school's computer",
+    "job": "Read a learner's uploaded swing video the way its analysis will, and admit it when it is inside the school's limits",
+    "description": "A step of the school's upload workflow, run by the school's own engine for one learner's upload row in the receiving state (the school's site writes it once the bytes are in Files). It reads the recording's length in bytes from Files and its header through a local range server with the movement tools' own bounded probe (window_frames StreamLimits: MP4 family only, no other protocol, width, height, frame rate, duration and decoder pixels capped), under the school's stage ceilings. Inside the school's size and length limits the row becomes ready with its measured facts; otherwise refused, with the learner's words. Nothing of the recording but those facts is kept.",
+    "status": "active",
+    "input_schema": {
+     "type": "object",
+     "required": [
+      "video"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "video": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300,
+       "description": "The upload row the school's workflow was started for."
+      }
+     }
+    },
+    "output_schema": {
+     "type": "object",
+     "required": [
+      "video",
+      "state"
+     ],
+     "properties": {
+      "video": {
+       "type": "string"
+      },
+      "state": {
+       "type": "string"
+      },
+      "duration_s": {
+       "type": "number"
+      },
+      "byte_length": {
+       "type": "integer"
+      },
+      "refusal": {
+       "type": "string"
+      }
+     }
+    },
+    "invoke": {
+     "kind": "container",
+     "may_reach": [],
+     "workdir": "/opt/analyze-a-learners-swing",
+     "stdout": "json",
+     "run": [
+      "node",
+      "/opt/analyze-a-learners-swing/do-work/run.mjs",
+      "checkAnUploadedSwing"
+     ],
+     "stdin": {
+      "fill": {
+       "from": "input"
+      }
+     },
+     "key": [
+      {
+       "secret_name": "coach-sign-ins-connection",
+       "fd": 4
+      },
+      {
+       "secret_name": "coach-access-connection",
+       "fd": 5
+      },
+      {
+       "secret_name": "coach-lessons-connection",
+       "fd": 6
+      },
+      {
+       "secret_name": "coach-swing-analyses-connection",
+       "fd": 7
+      }
+     ],
+     "files": {
+      "package_files": [
+       {
+        "package": "analyze-a-learners-swing",
+        "paths": [
+         "do-work"
+        ],
+        "at": "/opt/analyze-a-learners-swing"
+       },
+       {
+        "package": "coach-a-learner-from-the-courses-they-hold",
+        "paths": [
+         "do-work",
+         "read-data"
+        ],
+        "at": "/opt/coach-a-learner-from-the-courses-they-hold"
+       },
+       {
+        "package": "run-sql-in-my-database",
+        "paths": [
+         "do-work/through-the-run-proxy.mjs"
+        ],
+        "at": "/opt/run-sql-in-my-database"
+       },
+       {
+        "package": "paid-access",
+        "paths": [
+         "read-data"
+        ],
+        "at": "/opt/paid-access"
+       },
+       {
+        "package": "formula-engine",
+        "paths": [
+         "rules",
+         "built-stored-bytes/formula-engine"
+        ],
+        "at": "/opt/formula-engine"
+       },
+       {
+        "packages": [
+         "pg"
+        ],
+        "at": "/opt/node_modules/pg"
+       },
+       {
+        "packages": [
+         "pg-connection-string"
+        ],
+        "at": "/opt/node_modules/pg-connection-string"
+       },
+       {
+        "packages": [
+         "pg-pool"
+        ],
+        "at": "/opt/node_modules/pg-pool"
+       },
+       {
+        "packages": [
+         "pg-protocol"
+        ],
+        "at": "/opt/node_modules/pg-protocol"
+       },
+       {
+        "packages": [
+         "pg-types"
+        ],
+        "at": "/opt/node_modules/pg-types"
+       },
+       {
+        "packages": [
+         "pg-int8"
+        ],
+        "at": "/opt/node_modules/pg-int8"
+       },
+       {
+        "packages": [
+         "postgres-array"
+        ],
+        "at": "/opt/node_modules/postgres-array"
+       },
+       {
+        "packages": [
+         "postgres-bytea"
+        ],
+        "at": "/opt/node_modules/postgres-bytea"
+       },
+       {
+        "packages": [
+         "postgres-date"
+        ],
+        "at": "/opt/node_modules/postgres-date"
+       },
+       {
+        "packages": [
+         "postgres-interval"
+        ],
+        "at": "/opt/node_modules/postgres-interval"
+       },
+       {
+        "packages": [
+         "xtend"
+        ],
+        "at": "/opt/node_modules/xtend"
+       },
+       {
+        "packages": [
+         "pgpass"
+        ],
+        "at": "/opt/node_modules/pgpass"
+       },
+       {
+        "packages": [
+         "split2"
+        ],
+        "at": "/opt/node_modules/split2"
+       },
+       {
+        "packages": [
+         "node_modules/@noble/hashes"
+        ],
+        "paths": [
+         "LICENSE",
+         "package.json",
+         "blake3.js",
+         "blake2.js",
+         "_blake.js",
+         "_md.js",
+         "_u64.js",
+         "utils.js"
+        ],
+        "at": "/opt/node_modules/@noble/hashes"
+       },
+       {
+        "package": "track-and-compare-movement",
+        "paths": [
+         "do-work/find_strokes.py",
+         "do-work/analyze_a_swing.py",
+         "do-work/phase_sync.py",
+         "do-work/phase-sync.json",
+         "do-work/swing_landmarks.py",
+         "do-work/whole_swing_map.py",
+         "do-work/author_comparison_edl.py",
+         "do-work/comparison-variants.json",
+         "do-work/process-scripts/perception",
+         "do-work/process-scripts/match/swing_state.py",
+         "do-work/process-scripts/match/pose_schema.py",
+         "read-data"
+        ],
+        "at": "/opt/track-and-compare-movement",
+        "exclude": [
+         "__pycache__"
+        ]
+       },
+       {
+        "package": "live-namespace",
+        "paths": [
+         "do-work/files-stream.mjs",
+         "do-work/audio-only.mjs",
+         "do-work/build-the-placed-program.mjs",
+         "do-work/caller-read-budget.mjs",
+         "do-work/proxies.json"
+        ],
+        "at": "/opt/live-namespace"
+       },
+       {
+        "package": "workflows",
+        "paths": [
+         "read-data/host-actions.mjs",
+         "read-data/whole-file.mjs",
+         "read-data/large-file.json"
+        ],
+        "at": "/opt/workflows"
+       },
+       {
+        "package": "records-door",
+        "paths": [
+         "read-data/raw-pieces.mjs",
+         "read-data/large-file.json"
+        ],
+        "at": "/opt/records-door"
+       },
+       {
+        "package": "browse-and-upload-my-files",
+        "paths": [
+         "send-settings.json",
+         "do-work/send-a-file-to-a-namespace.mjs",
+         "do-work/send-window.mjs",
+         "do-work/send-retry.mjs"
+        ],
+        "at": "/opt/browse-and-upload-my-files"
+       },
+       {
+        "package": "content-identity",
+        "paths": [
+         "read-data"
+        ],
+        "at": "/opt/content-identity"
+       },
+       {
+        "packages": [
+         "numpy",
+         "onnxruntime",
+         "flatbuffers",
+         "packaging",
+         "protobuf",
+         "sympy",
+         "mpmath",
+         "coloredlogs",
+         "humanfriendly"
+        ],
+        "at": "/opt/python-packages"
+       }
+      ]
+     },
+     "packages": {
+      "pg": {
+       "version": "8.23.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg/-/pg-8.23.1.tgz",
+         "blake3": "d9fa473dbb66d6ebb3f9ed639504645825d90f0e581940545e394b97d540b827",
+         "checked_against": "https://registry.npmjs.org/pg/8.23.1"
+        }
+       }
+      },
+      "pg-connection-string": {
+       "version": "2.14.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-connection-string/-/pg-connection-string-2.14.1.tgz",
+         "blake3": "3ebf322e73fbb3789b12506529485c3d34d2e0b496fa8b57ae0237dbfd605965",
+         "checked_against": "https://registry.npmjs.org/pg-connection-string/2.14.1"
+        }
+       }
+      },
+      "pg-pool": {
+       "version": "3.14.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-pool/-/pg-pool-3.14.0.tgz",
+         "blake3": "936d28ee7461005bc3b8fdb2003e6333a7079d654e21fa3f83fb85f1fe08cd1e",
+         "checked_against": "https://registry.npmjs.org/pg-pool/3.14.0"
+        }
+       }
+      },
+      "pg-protocol": {
+       "version": "1.16.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-protocol/-/pg-protocol-1.16.1.tgz",
+         "blake3": "3604bc8340c62cb2451d63bf49496831fcf157a0da3c759f3794f64223a4bbb4",
+         "checked_against": "https://registry.npmjs.org/pg-protocol/1.16.1"
+        }
+       }
+      },
+      "pg-types": {
+       "version": "2.2.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-types/-/pg-types-2.2.0.tgz",
+         "blake3": "6c9524b7c592b94d3aad0399acf47ddf22c1eb53a24b9ae3ab14d4180a572945",
+         "checked_against": "https://registry.npmjs.org/pg-types/2.2.0"
+        }
+       }
+      },
+      "pg-int8": {
+       "version": "1.0.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pg-int8/-/pg-int8-1.0.1.tgz",
+         "blake3": "8f4971d42324eae73a49354f8e120dce0a6a95e159316a753558fc4644512efa",
+         "checked_against": "https://registry.npmjs.org/pg-int8/1.0.1"
+        }
+       }
+      },
+      "postgres-array": {
+       "version": "2.0.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-array/-/postgres-array-2.0.0.tgz",
+         "blake3": "71fc338a8920999897cbaf581dc843d4ff3a910fe478f863b12c8a5da3dc0836",
+         "checked_against": "https://registry.npmjs.org/postgres-array/2.0.0"
+        }
+       }
+      },
+      "postgres-bytea": {
+       "version": "1.0.1",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-bytea/-/postgres-bytea-1.0.1.tgz",
+         "blake3": "d1b058156ca51001e64ebe0efea72ef9befe365ba66b4731f5b591052f060553",
+         "checked_against": "https://registry.npmjs.org/postgres-bytea/1.0.1"
+        }
+       }
+      },
+      "postgres-date": {
+       "version": "1.0.7",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-date/-/postgres-date-1.0.7.tgz",
+         "blake3": "005396786ab1c87c62c9f2422040e90711000bdf26d3d673e1073b9972e1a079",
+         "checked_against": "https://registry.npmjs.org/postgres-date/1.0.7"
+        }
+       }
+      },
+      "postgres-interval": {
+       "version": "1.2.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/postgres-interval/-/postgres-interval-1.2.0.tgz",
+         "blake3": "24a6078fab15e22e6ffc864acab92746d6bfcb0ee9569b0c2bed3d1fc12856f2",
+         "checked_against": "https://registry.npmjs.org/postgres-interval/1.2.0"
+        }
+       }
+      },
+      "xtend": {
+       "version": "4.0.2",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/xtend/-/xtend-4.0.2.tgz",
+         "blake3": "3ac366571ec5d13e6beb846cd1eeb69193d47d833a19f6cada5ccdd0fcb0a8be",
+         "checked_against": "https://registry.npmjs.org/xtend/4.0.2"
+        }
+       }
+      },
+      "pgpass": {
+       "version": "1.0.5",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/pgpass/-/pgpass-1.0.5.tgz",
+         "blake3": "d0f6f693abc27625c5ef62c1e75aa91cf0cf2769f74908bbdc541f748ad67a2d",
+         "checked_against": "https://registry.npmjs.org/pgpass/1.0.5"
+        }
+       }
+      },
+      "split2": {
+       "version": "4.2.0",
+       "archive": "tgz",
+       "fetch": {
+        "any": {
+         "url": "https://registry.npmjs.org/split2/-/split2-4.2.0.tgz",
+         "blake3": "5e0899c8843b75de6d7326c029931a636b3d19e854d05e53967ffde6d6b92005",
+         "checked_against": "https://registry.npmjs.org/split2/4.2.0"
+        }
+       }
+      }
+     },
+     "programs": {
+      "ffmpeg": {
+       "fetch": {
+        "macos-aarch64": {
+         "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "9220d549857e4d4012133fde5f4ddbeb0576e5385e59ad5d917e1f3dfeb79d23",
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip.sha256"
+        },
+        "macos-x86_64": {
+         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+        },
+        "linux-x86_64": {
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffmpeg.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "540eb26b7b7989b0dc0f1bbe18b580ad4ff652c502c7ed2348771c5bd90457a6",
+         "bytes": 33326445,
+         "executable": "ffmpeg",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffmpeg.zip.sha256"
+        },
+        "linux-aarch64": {
+         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+        }
+       },
+       "search": "ffmpeg",
+       "search_path": [
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+        "/opt/local/bin"
+       ]
+      },
+      "ffprobe": {
+       "fetch": {
+        "macos-aarch64": {
+         "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "6f4839c66c9bde7e8a02fe19d87059265ccd8dcb49b2ce8c6fd8e827b9e6c1e7",
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffprobe.zip.sha256"
+        },
+        "macos-x86_64": {
+         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+        },
+        "linux-x86_64": {
+         "url": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffprobe.zip",
+         "version": "9.0.2",
+         "archive": "zip",
+         "blake3": "2b7f5ab6ef1f356a1d9ddbd84ad8d0aa1e02b4e5ea4078dc30d0322e0cb80591",
+         "bytes": 33223234,
+         "executable": "ffprobe",
+         "checked_against": "https://ffmpeg.martin-riedl.de/download/linux/amd64/1789931100_9.0.2/ffprobe.zip.sha256"
+        },
+        "linux-aarch64": {
+         "unverified": "No pinned download yet: no publisher of a gzip tar of ffmpeg for this system was read and checked from where this row was written."
+        }
+       },
+       "search": "ffprobe",
+       "search_path": [
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+        "/opt/local/bin"
+       ]
+      },
+      "python3": {
+       "fetch": {
+        "macos-aarch64": {
+         "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-aarch64-apple-darwin-install_only.tar.gz",
+         "version": "3.12.16",
+         "blake3": "f2a7071462ed27b59d27daec8df408411adb3bae3195feb1791d3b39e982b286",
+         "executable": "bin/python3.12",
+         "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
+        },
+        "macos-x86_64": {
+         "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+        },
+        "linux-x86_64": {
+         "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz",
+         "version": "3.12.16",
+         "blake3": "3e1c73bcd22f93f0ba3b0f54d176cc1a44998e82800576df0fc6b01da99d674d",
+         "bytes": 68163679,
+         "executable": "bin/python3.12",
+         "checked_against": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/SHA256SUMS"
+        },
+        "linux-aarch64": {
+         "unverified": "No pinned download yet: the python-build-standalone release page was not readable from where this row was written, so no archive address or checksum was checked."
+        }
+       },
+       "search": "python3",
+       "runtime_read_dirs": [
+        "../lib",
+        {
+         "from_program": "../lib/{executable_name}/site-packages"
+        }
+       ],
+       "runtime_programs": [
+        "../Resources/Python.app/Contents/MacOS/Python"
+       ]
+      }
+     }
+    },
+    "result_selector": "$",
+    "needs": {
+     "expected_seconds": 30,
+     "memory_mb": 512,
+     "network_egress": false
+    },
+    "maker": "maker:analyze-a-learners-swing",
+    "licence_class": "licence:maker-own",
+    "placements": [
+     "placement:deployed-container"
+    ],
+    "provenance": {
+     "source": "tools/track-and-compare-movement (pose_estimate_onnx.py, find_strokes.py, analyze_a_swing.py: the movement tools' own programs, run unchanged), tools/coach-a-learner-from-the-courses-they-hold (admit, resolveMySwingForAnalysis, searchWhatMyCoachTeaches), tools/live-namespace files-stream.mjs (streamServer, capabilityReader)"
+    },
+    "stored": [
+     {
+      "files": "/",
+      "operations": [
+       "find_file",
+       "read_file_span"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

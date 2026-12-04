@@ -1,0 +1,37 @@
+{
+  "start_here": "Say to your AI: \"Analyze my latest swing against the forehand reference.\" It asks your school's computer to measure your own uploaded swing against a reference swing from a course you hold.",
+  "no_lists_because": "The swings and references are the school's own rows, read through the engine for the learner who holds them; the person keeps no list of their own for this job.",
+  "lists": [],
+  "workflows": [],
+  "tools": [
+    "tool:ask-for-my-swing-analysis",
+    "tool:read-my-swing-analyses"
+  ],
+  "instructions": [
+    "1. Upload one whole swing on your school's student page first; your AI is given its id.",
+    "2. Say which reference to compare against (one of the references your courses open).",
+    "3. Ask your AI to read your swing analyses a few minutes later: it shows the measured differences and the lessons that teach them."
+  ],
+  "worked_examples": [
+    {
+      "title": "A learner asks for an analysis of their own uploaded swing",
+      "ask": "Analyze my swing video-a against reference-a.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "address": "@tools",
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:ask-for-my-swing-analysis",
+            "input": {
+              "video_id": "video-a",
+              "reference_id": "reference-a"
+            }
+          }
+        }
+      },
+      "hands_back": "{\"analysis\": \"swing_analysis:6f1c0b0e-3a51-4d6e-9a43-2f7d1a9e5c21\", \"state\": \"asked\"}"
+    }
+  ]
+}

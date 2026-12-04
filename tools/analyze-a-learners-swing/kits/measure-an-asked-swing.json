@@ -1,0 +1,35 @@
+{
+  "start_here": "The school's swing analysis workflow runs this step for each asked analysis; a person does not run it by hand.",
+  "no_lists_because": "It reads the school's own analysis row and the learner's own uploaded swing; nothing is kept in a list of the person's own.",
+  "lists": [],
+  "workflows": [],
+  "tools": [
+    "tool:measure-an-asked-swing"
+  ],
+  "instructions": [
+    "1. The school sets swing_analysis.measure in its coach settings row: stream limits, stage ceilings, the pose model's Files identity and the stroke finder's thresholds.",
+    "2. The workflow passes the asked analysis id.",
+    "3. The row moves to measured with the differences and the cost, or to failed with the learner's words."
+  ],
+  "worked_examples": [
+    {
+      "title": "The workflow measures one asked analysis",
+      "ask": "Measure analysis swing_analysis:1234.",
+      "mcp": {
+        "server": "{cli}",
+        "tool": "do_one_thing_in_my_account",
+        "input": {
+          "address": "@tools",
+          "method": "tools:run",
+          "input": {
+            "tool": "tool:measure-an-asked-swing",
+            "input": {
+              "analysis": "swing_analysis:1234"
+            }
+          }
+        }
+      },
+      "hands_back": "{\"state\": \"measured\", \"differences\": {\"channels\": {\"swing_arc\": {\"dist\": 0.374, \"pass\": false, \"label\": \"swing path\"}}, \"met\": 4, \"measured\": 7}, \"cost\": {\"cpu_seconds\": 239.103, \"gpu_seconds\": 0}}"
+    }
+  ]
+}
