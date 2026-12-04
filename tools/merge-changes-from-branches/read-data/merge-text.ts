@@ -6,13 +6,14 @@
 //   changed from the base, written by `git diff --no-index` (the diff people read).
 //
 // NON-NEGOTIABLE INVARIANTS
-//   1. Any non-zero exit of git merge-file is a conflict (it answers the number of conflicts, or -1 on an error), and its
-//      stdout, which then holds conflict markers, is never returned or written.
+//   1. git merge-file answers 0 for a clean merge, 1..127 for conflicts, and a negative error (255 as a process status).
+//      A failed start, signal, fatal status, or launcher failure without conflict output is an operational error, never
+//      evidence that the person's edits conflict. Its stderr is retained. Conflicted stdout is never returned or written.
 //   2. A file holding a NUL byte on any side is binary: it is never merged, only refused with a diff.
 //   3. The temp folder is made under the process's temp folder and removed before the answer returns.
 //
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
-import { spawnSync } from 'node:child_process';
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -20,6 +21,14 @@ import { dirname, join } from 'node:path';
 export type Merged = { ok: true; bytes: Uint8Array } | { ok: false; diff: string };
 
 const hasNul = (bytes: Uint8Array): boolean => bytes.includes(0);
+
+/** Keep the program's actual failure visible; a missing or refused Git must not manufacture an editing conflict. */
+function gitFailed(command: string, done: SpawnSyncReturns<Buffer>): Error {
+  if (done.error) return done.error;
+  const ended = done.signal ? `signal ${done.signal}` : `exit ${done.status}`;
+  const why = done.stderr?.toString('utf8').trim();
+  return new Error(`git ${command} failed (${ended})${why ? `: ${why}` : ''}`);
+}
 
 /** Runs `work` in a fresh temp folder that is removed afterwards. */
 function inTempFolder<T>(work: (folder: string) => T): T {
@@ -41,7 +50,7 @@ function sideDiff(folder: string, path: string, base: Uint8Array | null, side: U
   const from = write(`base-for-${label}`, base);
   const to = write(label, side);
   const done = spawnSync('git', ['diff', '--no-index', '--no-color', '--text', '--no-prefix', '--', from, to], { cwd: folder, maxBuffer: 1 << 28 });
-  if (done.status !== 0 && done.status !== 1) throw new Error(`git diff refused: ${done.stderr.toString('utf8').trim()}`);
+  if (done.error || (done.status !== 0 && done.status !== 1)) throw gitFailed('diff', done);
   return done.stdout.toString('utf8').split(`base-for-${label}/`).join('base/');
 }
 
@@ -60,8 +69,17 @@ export function mergeText(ours: Uint8Array, base: Uint8Array, theirs: Uint8Array
       return at;
     });
     const done = spawnSync('git', ['merge-file', '-p', ...names], { maxBuffer: 1 << 28 });
-    if (done.error) throw done.error;
-    if (done.status !== 0) return { ok: false, diff: threeWayDiff(path, base, ours, theirs) };
+    if (done.error || done.status === null || done.status < 0 || done.status > 127) throw gitFailed('merge-file', done);
+    if (done.status !== 0) {
+      // Git's default conflict output brackets every conflict. Apple's git launcher can instead exit 1 before Git
+      // starts, so the number alone is not evidence of a conflict. No favor/union option is used by this call.
+      const output = done.stdout.toString('utf8');
+      if (!/^<<<<<<<(?: |$)/m.test(output) || !/^=======$/m.test(output) || !/^>>>>>>>(?: |$)/m.test(output)) {
+        throw gitFailed('merge-file', done);
+      }
+      return { ok: false, diff: threeWayDiff(path, base, ours, theirs) };
+    }
     return { ok: true, bytes: new Uint8Array(done.stdout) };
   });
 }
+
