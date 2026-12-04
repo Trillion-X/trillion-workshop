@@ -71,8 +71,8 @@
       "work_mcp": { "insert_at": 1, "args": ["--mcp-config", "{mcp_config}", "--strict-mcp-config"] },
       "turn": {
         "task_context": true,
-        "start": ["claude", "-p", "--session-id", "{session}", "--permission-mode", "bypassPermissions"],
-        "resume": ["claude", "-p", "--resume", "{session}", "--permission-mode", "bypassPermissions"],
+        "start": ["claude", "-p", "--session-id", "{session}"],
+        "resume": ["claude", "-p", "--resume", "{session}"],
         "stdin": "{prompt}",
         "session": { "mint": "uuid" },
         "reply": { "from": "stdout" }
