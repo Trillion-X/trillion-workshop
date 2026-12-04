@@ -221,7 +221,7 @@
       "from": {
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/files-on-every-device",
-        "commit": "32593b39e8dda209868bae7e6b77e18175d3b7b5"
+        "commit": "4f59af52e8cd44a9386e726b8d47817ab7e4535d"
       },
       "synced": true,
       "projection": {
@@ -231,8 +231,8 @@
         "repo": "https://github.com/Trillion-X/trillion-x.git",
         "path": "tools/files-on-every-device"
       },
-      "copied_at_commit": "32593b39e8dda209868bae7e6b77e18175d3b7b5",
-      "copied_at_files_blake3": "b0bed623e03965e9bf79b8ca2c986a1c828f427b22a8b97045367e2f47cdaa59",
+      "copied_at_commit": "4f59af52e8cd44a9386e726b8d47817ab7e4535d",
+      "copied_at_files_blake3": "3ce5c7e75da22f278061ae3d4ee6a4fc2e9774564befd01097dffef27425d1c4",
       "files": {
         "README.md": "9af8c182667dad7d1a1c452b80ea32e370658aaa6242eaa751bc89be747184f4",
         "core/Cargo.lock": "844d381f593a9e9fec3715ed10de549da638d9cfe29ce7e327dbddd78685cf26",
@@ -260,10 +260,22 @@
         "core/tests/numbers.rs": "8dbec6c1ee874b806239bca213fbc49a060d4338d72595ce17b88e1748c2be6a",
         "core/tests/real_store.rs": "e243cf2b9a6678a06fad718b36a9797e07ae6e3d28de614ac209ff81a1820b69",
         "core/tests/sim/mod.rs": "404834fe9a1592e89827a035b54c9b16ebaf4e7576abb7b1dee7d8f52d78dec0",
+        "do-work/empty_a_drive_into_files.py": "e63dc846df8eaf4810e7d2cdbad75ac8039b21a763160e4d0fb688f7fd90967a",
+        "do-work/find_media_files_does_not_hold.py": "691b9223b0cb82fba532757ab3f75b88f445813c7bfe1cb5228a93f335faa3fd",
+        "do-work/keep_phone_clips.py": "2c2aca28c511feb359ac1ade0be7c994aa354e76b88601d3b016fd9ea6a28bc1",
+        "do-work/keep_what_is_plugged_in.py": "267dc40fc82d7709ab6cdcfa7ee9500e430e2b46160a374e87a7458003ceb1c8",
+        "do-work/media-arrives-edits/add-media-list-package-files.py": "2712501641cf0f05de46cbd5a43ccaec6be929e6f4541ac25ae6c133cf072a04",
+        "do-work/media-arrives-edits/add-media-list-readme.py": "1710e1f461d500f017e253f26c779ec57e06ff0a213ea198e8504a757615b650",
+        "do-work/media-arrives-edits/add-media-list-row.py": "082451986ce200fd274f03a629ddf21ea1153b35e37a1e98ba13cd28e7865a2c",
+        "do-work/media-arrives-edits/set-fast-send-window.py": "f6b3983701426aa0d6f17974fa4dc34db4e5159b625fd9a9914896b040048cac",
+        "do-work/media-arrives-edits/set-put-places.py": "5b0399dba18fd25aa73c2f6a1e337faf628a7923bfc133a72ce2a06f6058bcc3",
+        "do-work/phone-media.swift": "87cc2be4f9202ee66d6bd3febad78f35f802f7661c5ac6bf37d7a737e0748710",
         "part.json": "6105966b36ca18db159dd6e037a571f7846d84285f7c91c932d5596dbf524717"
       },
       "needs_tools": [],
-      "executable_files": []
+      "executable_files": [
+        "do-work/find_media_files_does_not_hold.py"
+      ]
     },
     "live-namespace": {
       "at": "tools/live-namespace",
