@@ -4,7 +4,8 @@
 pointer names, at the place the project's own layout wants it. After the copy the folder is the project's: a person or
 an AI reads and edits it like the rest of the project's code. A later sync (`tool:offer-changes-between-a-copied-tool-and-its-source`) merges
 three ways from the record this tool writes, and `tool:keep-tool-copies-in-step` carries a change landed in either the
-copy or its source to the other on each landing (`workflow:keep-tool-copies-in-step`).
+copy or its source to the other on each landing (`workflow:keep-tool-copies-in-step`). A copy kept in a registry is itself
+the source of every copy made from that registry's pointer, so a change reaches those copies the same way.
 
 ## The folder contract
 
