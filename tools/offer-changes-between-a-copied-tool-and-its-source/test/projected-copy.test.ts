@@ -84,6 +84,17 @@ test('an edit made in the published copy is offered to its source in the source\
     source_repo: source.bare, source_branch: 'main', paths: [file] }), { ...proposal, created: false });
 });
 
+test('an edit made on the line after a request the projection wrote goes back to the source with the source\'s request', async () => {
+  const { source, workshop, state } = copies();
+  const beside = (text: string, request: string) => text.replace(`'${request}';\n`, `'${request}';\n// The controls are the shared screen parts.\n`);
+  const edited = commitUpstream(workshop, { [path]: beside(inCopy(raw), placed) });
+  const proposal = await propose({ state, repo: workshop.bare, tool: name, project_commit: edited,
+    source_repo: source.bare, source_branch: 'main', paths: [file] });
+  assert.equal(proposal.state, 'proposed', JSON.stringify(proposal));
+  if (proposal.state !== 'proposed') return;
+  assert.equal(git(source.bare, 'show', `${proposal.commit}:${path}`), beside(raw, request).trim());
+});
+
 test('one line changed in both copies is refused on both roads and moves no branch', async () => {
   const { source, workshop, state } = copies();
   commitUpstream(source, { [path]: raw.replace('"Open"', '"Source title"') });
