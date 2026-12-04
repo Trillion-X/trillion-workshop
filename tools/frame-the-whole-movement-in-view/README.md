@@ -6,7 +6,7 @@ Keeps a vertical video's whole movement inside the picture, by measurement. The 
 
 | Command | Reads | Writes | Does |
 |---|---|---|---|
-| `measure` | the source video, shots (`start`, `end`, `slow`) | `out/boxes.json` | detects the subject (largest subject-class box) and the implement near it (implement-class boxes within `near_px`) on every sampled frame of each shot |
+| `measure` | the source video, shots (`start`, `end`, `slow`), optional `read` | `out/boxes.json` | detects the subject (largest subject-class box) and the implement near it (implement-class boxes within `near_px`) on every sampled frame of each shot; `read` is a smaller copy on the same times (the Files stream's `?for=framing`), decoded instead when it is no larger than half the source and of its shape, the boxes still in the source's pixels |
 | `choose` | `out/boxes.json`, `layouts` in the order to try, `output`, `margin`, `follow_window_frames`, `max_zoom` | `out/framing.json` | for each shot, every layout's window and the frames whose box crosses its edge; the picked layout is the first in order with 0 such frames |
 | `gate` | `out/framing.json` | nothing | exits 1 unless every shot is picked with 0 frames out of view; the workflow goes back to `choose` on that failure |
 
