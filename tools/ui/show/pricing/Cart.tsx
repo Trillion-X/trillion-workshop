@@ -44,7 +44,8 @@ import { cartItemFields, type CartFieldItem } from './cart-fields.ts';
 /** A change the buyer can make: the words of its button and the cart it makes. */
 export type CartChange = { label: string; items: readonly CartFieldItem[] };
 
-/** One line of the cart, in the page's words. `remove` takes it out. */
+/** One line of the cart, in the page's words: its name and price are one heading, and `option` and `detail`, drawn under
+ *  it, are whole sentences (such as "You pay once and keep it for good."), never a label. `remove` takes it out. */
 export type CartLine = { id: string; name: string; option?: string; price: string; cadence?: string; detail?: string; remove?: CartChange };
 
 /** One choice that changes the cart: `sentence` says it whole, in the page's words (what it is, why, and its price, such as
@@ -87,11 +88,12 @@ function Change({ to, change, variant }: { to: string; change: CartChange; varia
   );
 }
 
-/** The price of a line: the amount, then what it is per. Under the name on a phone, beside it from `sm` up. */
+/** The price of a line, inside the line's heading so the name and its price read as one: the amount, then what it is per.
+ *  Under the name on a phone, beside it from `sm` up. */
 function Price({ price, cadence }: { price?: string; cadence?: string }) {
   if (!price) return null;
   return (
-    <Text as="p" variant="heading-lg" tabular className="text-pretty sm:text-end">
+    <Text as="span" tabular className="text-pretty sm:text-end">
       {price}
       {cadence ? <Text as="span" color="muted">{cadence}</Text> : null}
     </Text>
@@ -117,23 +119,23 @@ export function View({ heading, lead, linesHeading, choicesHeading, dueHeading, 
             <Text as="h2" variant="heading-xl" id={linesId}>{linesHeading}</Text>
             <Text as="ul" className="m-0 grid list-none gap-4 p-0" role="list">
               {lines.map(line => (
-                <Text as="li" key={line.id} className="grid min-w-0 items-start gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto]" data-cart-line={line.id}>
-                  <Text as="div" className="grid min-w-0 gap-1">
-                    <Text as="h3" variant="heading-lg" className="break-words">{line.name}</Text>
-                    {line.option ? <Text as="p" color="muted">{line.option}</Text> : null}
-                    {line.detail ? <Text as="p" color="muted">{line.detail}</Text> : null}
+                <Text as="li" key={line.id} className="grid min-w-0 gap-1" data-cart-line={line.id}>
+                  <Text as="h3" variant="heading-lg" className="grid min-w-0 gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto]">
+                    <Text as="span" className="break-words">{line.name}</Text>
+                    <Price price={line.price} cadence={line.cadence} />
                   </Text>
-                  <Price price={line.price} cadence={line.cadence} />
-                  {line.remove ? <Text as="div" className="justify-self-start sm:col-start-2 sm:justify-self-end"><Change to={change} change={line.remove} variant="plain" /></Text> : null}
+                  {line.option ? <Text as="p" color="muted">{line.option}</Text> : null}
+                  {line.detail ? <Text as="p" color="muted">{line.detail}</Text> : null}
+                  {line.remove ? <Text as="div" className="justify-self-start sm:justify-self-end"><Change to={change} change={line.remove} variant="plain" /></Text> : null}
                 </Text>
               ))}
             </Text>
           </Card>
           {confirm && confirmFields ? (
             <Card as="section" aria-label={dueHeading} layout="stack" padding="lg" data-cart-due>
-              <Text as="div" className="flex items-baseline justify-between gap-3">
-                <Text as="h2" variant="heading-lg">{dueHeading}</Text>
-                <Text as="p" variant="heading-2xl" tabular>{due}</Text>
+              <Text as="h2" variant="heading-lg" className="flex flex-wrap items-baseline justify-between gap-3">
+                <Text as="span">{dueHeading}</Text>
+                <Text as="span" variant="heading-2xl" tabular>{due}</Text>
               </Text>
               {repeat ? <Text as="p" color="muted">{repeat}</Text> : null}
               <Form method="post" action={confirm.action} hiddenFields={confirmFields} onSubmit={attempt ? event => stampAttempt(attempt, event) : undefined}>

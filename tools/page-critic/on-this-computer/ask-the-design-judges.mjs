@@ -254,7 +254,7 @@ const READERS = {
         if (hiddenLabel(element)) continue;
         const before = trail.slice(-args.before_words).join(' ');
         trail.push(...[...element.childNodes].filter(node => node.nodeType === 3).map(node => node.textContent).join(' ').trim().split(/\\s+/).filter(Boolean));
-        if ((!args.include_headings && element.matches(args.headings)) || (skip && element.closest(skip)) || (args.skip_tags ?? []).includes(element.tagName.toLowerCase())) continue;
+        if ((!args.include_headings && element.closest(args.headings)) || (skip && element.closest(skip)) || (args.skip_tags ?? []).includes(element.tagName.toLowerCase())) continue;
         const text = words(element); if (!text) continue;
         const style = getComputedStyle(element);
         const values = lineValues(text, args.joining_words);
