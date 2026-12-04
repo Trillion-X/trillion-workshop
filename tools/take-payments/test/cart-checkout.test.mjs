@@ -302,3 +302,36 @@ test('the scheduled SQL and one-at-a-time keeper converge on one row and keep it
     await db.close();
   }
 });
+
+test('a cart of the bundle monthly and an add-on grants every offer by its own option; its end or its full refund ends all of them', async () => {
+  const bundle = { id: 'offer:bundle', label: 'All three', for_sale: true, access_refs: ['access:backhand', 'access:serve', 'access:forehand'],
+    price_options: [monthly('bundle')] };
+  const rows = [bundle, coach];
+  const cart = { ...shared, offers: rows, items: [
+    { offerId: 'offer:bundle', priceOptionId: 'price:bundle:monthly' },
+    { offerId: 'offer:ai-coach', priceOptionId: 'price:ai-coach:monthly' },
+  ] };
+  assert.deepEqual(priceACart(cart).amountDueTodayCents, '29800');
+  const { requests, send } = stand();
+  await startAStripeCartCheckout(cart, { send });
+  const form = formOf(requests[0]);
+  const metadata = metadataOf(form);
+  const subscriptionMetadata = metadataOf(form, 'subscription_data[metadata]');
+  const invoicePayer = 'pi_nochargebundle001';
+  const session = {
+    id: providerSession, created: paidAt, mode: 'subscription', payment_intent: null, invoice: 'in_nochargebundle001',
+    subscription: subscriptionId, status: 'complete', customer_details: { email }, payment_status: 'paid', amount_total: 29800, currency: 'usd', metadata,
+  };
+  const paid = mapped(eventOf(session), invoicePayer);
+  const renewal = mapped(eventOf({ id: 'in_nochargebundle002', billing_reason: 'subscription_cycle', amount_paid: 29800, currency: 'usd', customer_email: email,
+    parent: { subscription_details: { subscription: subscriptionId, metadata: subscriptionMetadata } } }, 'invoice.paid', paidAt + 30 * 86400), 'pi_nochargebundle002');
+  const everything = ['access:ai-coach', 'access:backhand', 'access:forehand', 'access:serve'];
+  assert.deepEqual(access([paid], 1, rows).held_access_refs, everything);
+  assert.deepEqual(access([paid, renewal], 31, rows).held_access_refs, everything);
+  const ended = mapped(eventOf({ id: subscriptionId, currency: 'usd', metadata: subscriptionMetadata }, 'customer.subscription.deleted', paidAt + 40 * 86400));
+  assert.deepEqual(access([paid, renewal, ended], 41, rows).held_access_refs, []);
+  const refundOf = amount => mapped(eventOf({ id: 'ch_nochargebundle001', amount_refunded: amount, amount, payment_intent: invoicePayer, currency: 'usd' }, 'charge.refunded', paidAt + 3600));
+  assert.deepEqual(access([paid, refundOf(29800)], 1, rows).held_access_refs, []);
+  assert.deepEqual(access([paid, renewal, refundOf(29800)], 31, rows).held_access_refs, []);
+  assert.deepEqual(access([paid, refundOf(4900)], 1, rows).held_access_refs, everything);
+});

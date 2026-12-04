@@ -16,7 +16,7 @@
 //      items.<n>.offerId, items.<n>.priceOptionId, items.<n>.customerSelectedAmountCents) with the page's own fields (its
 //      agreement fields) and the attempt fields PricingCard posts (attempt.ts) to `confirm.action`, method post.
 //   4. An empty cart draws its words and no confirm; a cart the page gives no `confirm` (one the checkout refused, its
-//      reason in `error`) draws its lines and its choices to change it, and no confirm.
+//      reason in `error`) draws its lines and its choices to change it, and no amount due and no confirm.
 //   5. Built from shared parts (Text, Card, Button, Form); no raw interactive HTML, no inline styling.
 //
 // DESIGN SOURCES (pull-ui-components-from-design-sources order)
@@ -109,14 +109,14 @@ export function View({ heading, lead, linesHeading, choicesHeading, dueHeading, 
       </Text>
       {error ? <Text as="p" role="alert" color="error">{error}</Text> : null}
       {lines.length === 0 ? <Text as="p" color="muted">{empty}</Text> : (
-        <Text as="div" className="grid items-start gap-4 md:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+        <Text as="div" className={confirm && confirmFields ? 'grid items-start gap-4 md:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]' : 'grid items-start gap-4'}>
           <Card as="section" aria-labelledby={linesId} layout="stack" padding="lg">
             <Text as="h2" variant="heading-xl" id={linesId}>{linesHeading}</Text>
             <Text as="ul" className="m-0 grid list-none gap-4 p-0" role="list">
               {lines.map(line => (
                 <Text as="li" key={line.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1" data-cart-line={line.id}>
                   <Text as="div" className="grid min-w-0 gap-1">
-                    <Text as="h3" variant="heading-lg" className="truncate">{line.name}</Text>
+                    <Text as="h3" variant="heading-lg" className="break-words">{line.name}</Text>
                     {line.option ? <Text as="p" color="muted">{line.option}</Text> : null}
                     {line.detail ? <Text as="p" color="muted">{line.detail}</Text> : null}
                   </Text>
@@ -126,43 +126,41 @@ export function View({ heading, lead, linesHeading, choicesHeading, dueHeading, 
               ))}
             </Text>
           </Card>
-          <Card as="section" aria-label={dueHeading} layout="stack" padding="lg" data-cart-due>
-            <Text as="div" className="flex items-baseline justify-between gap-3">
-              <Text as="h2" variant="heading-lg">{dueHeading}</Text>
-              <Text as="p" variant="heading-2xl" tabular>{due}</Text>
-            </Text>
-            {repeat ? <Text as="p" color="muted">{repeat}</Text> : null}
-            {confirm && confirmFields ? (
+          {confirm && confirmFields ? (
+            <Card as="section" aria-label={dueHeading} layout="stack" padding="lg" data-cart-due>
+              <Text as="div" className="flex items-baseline justify-between gap-3">
+                <Text as="h2" variant="heading-lg">{dueHeading}</Text>
+                <Text as="p" variant="heading-2xl" tabular>{due}</Text>
+              </Text>
+              {repeat ? <Text as="p" color="muted">{repeat}</Text> : null}
               <Form method="post" action={confirm.action} hiddenFields={confirmFields} onSubmit={attempt ? event => stampAttempt(attempt, event) : undefined}>
                 <Button type="submit" variant="primary" size="lg" fullWidth data-cart-confirm>{confirm.label}</Button>
               </Form>
-            ) : null}
-            {footnote ? <Text as="p" variant="caption" color="muted">{footnote}</Text> : null}
-          </Card>
+              {footnote ? <Text as="p" variant="caption" color="muted">{footnote}</Text> : null}
+            </Card>
+          ) : null}
         </Text>
       )}
       {choices.length > 0 ? (
-        <Text as="section" aria-labelledby={choicesId} className="grid gap-3">
+        <Card as="section" aria-labelledby={choicesId} layout="stack" padding="lg" data-cart-choices>
           <Text as="h2" variant="heading-xl" id={choicesId}>{choicesHeading}</Text>
-          <Text as="ul" className="m-0 grid list-none gap-3 p-0" role="list">
+          <Text as="ul" className="m-0 grid list-none p-0" role="list">
             {choices.map(choice => (
-              <Text as="li" key={choice.id} data-cart-choice={choice.id}>
-                <Card variant="outline" padding="lg" className="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-                  <Text as="div" className="grid min-w-0 gap-1">
-                    {choice.label ? <Text as="p" variant="caption" weight="medium" color="muted" data-cart-choice-label>{choice.label}</Text> : null}
-                    <Text as="h3" variant="heading-lg">{choice.name}</Text>
-                    {choice.option ? <Text as="p" color="muted">{choice.option}</Text> : null}
-                    {choice.detail ? <Text as="p" color="muted">{choice.detail}</Text> : null}
-                  </Text>
-                  <Text as="div" className="flex flex-wrap items-center justify-end gap-3">
-                    <Price price={choice.price} cadence={choice.cadence} />
-                    <Change to={change} change={choice.take} variant="secondary" />
-                  </Text>
-                </Card>
+              <Text as="li" key={choice.id} className="grid items-center gap-x-4 gap-y-2 border-t border-border py-4 first:border-t-0 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto]" data-cart-choice={choice.id}>
+                <Text as="div" className="grid min-w-0 gap-1">
+                  {choice.label ? <Text as="p" variant="caption" weight="medium" color="muted" data-cart-choice-label>{choice.label}</Text> : null}
+                  <Text as="h3" variant="heading-lg">{choice.name}</Text>
+                  {choice.option ? <Text as="p" color="muted">{choice.option}</Text> : null}
+                  {choice.detail ? <Text as="p" color="muted">{choice.detail}</Text> : null}
+                </Text>
+                <Text as="div" className="flex flex-nowrap items-center justify-between gap-3 sm:justify-end">
+                  <Price price={choice.price} cadence={choice.cadence} />
+                  <Change to={change} change={choice.take} variant="secondary" />
+                </Text>
               </Text>
             ))}
           </Text>
-        </Text>
+        </Card>
       ) : null}
       {back ? <Button variant="plain" href={back.href} className="justify-self-start">{back.label}</Button> : null}
     </Text>

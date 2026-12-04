@@ -69,7 +69,7 @@ export function observedLifecycleFactSet({ effects, lifecycle }) {
     episodes.set(ref, episode);
     const material = effect.material;
     if (transition.to === 'active' && Array.isArray(material?.order_lines) && !orders.has(ref)) {
-      orders.set(ref, { lines: material.order_lines, amount: Number(material.amount_due_today_cents), currency: material.currency, at: occurredAt(effect), subject: effect.subject });
+      orders.set(ref, { lines: material.order_lines, amount: Number(material.amount_due_today_cents), currency: material.currency, at: occurredAt(effect), subject: effect.subject, payment: present(material.provider_object_ref) ? String(material.provider_object_ref) : null });
     }
     if (transition.to === 'ended') {
       const ended = reversals.get(ref) ?? [];
@@ -79,7 +79,10 @@ export function observedLifecycleFactSet({ effects, lifecycle }) {
   }
   for (const [ref, paid] of orders) {
     const episode = episodes.get(ref);
-    const refund = reversals.get(ref)?.find(event => event.full || (event.currency === paid.currency && event.amount >= paid.amount));
+    // An order that repeats is an episode of its subscription, while a refund of the payment that bought it names that
+    // payment: both are read, so reversing the whole payment ends the whole order either way.
+    const reversed = [...(reversals.get(ref) ?? []), ...(paid.payment && paid.payment !== ref ? reversals.get(paid.payment) ?? [] : [])];
+    const refund = reversed.find(event => event.full || (event.currency === paid.currency && event.amount >= paid.amount));
     episode.order_lines = paid.lines;
     // What the episode's own effects say of it (a subscription renewed or ended) is what its repeating lines follow; the
     // order as a whole ends only when its payment is reversed.

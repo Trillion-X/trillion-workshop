@@ -53,6 +53,7 @@ test('an empty cart has no post, and a refused cart shows its reason, its lines 
   const refused = await renderAView(file, { ...cart, confirm: undefined, error: 'These cannot be paid together.' });
   assert.match(refused, /role="alert"[^>]*>These cannot be paid together\./);
   assert.doesNotMatch(refused, /method="post"/);
+  assert.doesNotMatch(refused, /data-cart-due|Due today/);
   assert.match(refused, /Switch to all three/);
   assert.match(refused, /Remove Forehand/);
 });

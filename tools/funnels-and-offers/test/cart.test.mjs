@@ -102,6 +102,6 @@ test('mixed intervals, an offer not for sale, an unknown price and a doubled off
   assert.deepEqual(retired.lines.map(line => line.offer_id), ['offer:forehand']);
   assert.match(read([{ offerId: 'offer:forehand', priceOptionId: 'price:nope' }]).refused, /not published/);
   assert.match(read([forehandMonthly, forehandMonthly]).refused, /each offer once/);
-  assert.match(read([]).refused, /between one and/);
+  assert.deepEqual(read([]), { lines: [], choices: [], totals: null, refused: null });
   assert.match(readACart().refused, /between one and/);
 });

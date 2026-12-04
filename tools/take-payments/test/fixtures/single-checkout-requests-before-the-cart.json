@@ -1,0 +1,152 @@
+{
+ "monthly provider price": [
+  {
+   "operation_id": "operation:create-session",
+   "method": "POST",
+   "url": "https://api.stripe.com/v1/checkout/sessions",
+   "headers": {
+    "Stripe-Version": "2026-05-27.dahlia",
+    "Content-Type": "application/x-www-form-urlencoded",
+    "Idempotency-Key": "checkout-session:create:attempt-000000000001:239e732e25fe85bd"
+   },
+   "auth": {
+    "scheme": "bearer",
+    "credential_ref": "stripe-api-key"
+   },
+   "api_version": "2026-05-27.dahlia",
+   "body": "mode=subscription&success_url=https%3A%2F%2Fbakery.example%2Fok&cancel_url=https%3A%2F%2Fbakery.example%2Fno&line_items%5B0%5D%5Bprice%5D=price_box_monthly&line_items%5B0%5D%5Bquantity%5D=1&customer_email=ana%40example.com&client_reference_id=attempt-000000000001&metadata%5Boffer_id%5D=offer%3Abox&metadata%5Bcheckout_attempt_id%5D=attempt-000000000001&metadata%5Bunit_count%5D=1&metadata%5Bprice_option_id%5D=price%3Abox%3Amonthly&metadata%5Bvalidated_amount_cents%5D=9900&metadata%5Bcadence%5D=month&metadata%5Binitial_amount_cents%5D=9900&subscription_data%5Bmetadata%5D%5Boffer_id%5D=offer%3Abox&subscription_data%5Bmetadata%5D%5Bcheckout_attempt_id%5D=attempt-000000000001&subscription_data%5Bmetadata%5D%5Bunit_count%5D=1&subscription_data%5Bmetadata%5D%5Bprice_option_id%5D=price%3Abox%3Amonthly&subscription_data%5Bmetadata%5D%5Bvalidated_amount_cents%5D=9900&subscription_data%5Bmetadata%5D%5Bcadence%5D=month&subscription_data%5Bmetadata%5D%5Binitial_amount_cents%5D=9900&subscription_data%5Bmetadata%5D%5Bcustomer_email%5D=ana%40example.com",
+   "idempotency_key": "checkout-session:create:attempt-000000000001:239e732e25fe85bd"
+  }
+ ],
+ "monthly with a once code (coupon)": [
+  {
+   "operation_id": "operation:create-coupon",
+   "method": "POST",
+   "url": "https://api.stripe.com/v1/coupons",
+   "headers": {
+    "Stripe-Version": "2026-05-27.dahlia",
+    "Content-Type": "application/x-www-form-urlencoded",
+    "Idempotency-Key": "checkout-coupon:adj:friend:2500:usd"
+   },
+   "auth": {
+    "scheme": "bearer",
+    "credential_ref": "stripe-api-key"
+   },
+   "api_version": "2026-05-27.dahlia",
+   "body": "amount_off=2500&currency=usd&duration=once&metadata%5Badjustment_id%5D=adj%3Afriend",
+   "idempotency_key": "checkout-coupon:adj:friend:2500:usd"
+  },
+  {
+   "operation_id": "operation:create-session",
+   "method": "POST",
+   "url": "https://api.stripe.com/v1/checkout/sessions",
+   "headers": {
+    "Stripe-Version": "2026-05-27.dahlia",
+    "Content-Type": "application/x-www-form-urlencoded",
+    "Idempotency-Key": "checkout-session:create:attempt-000000000001:499ff8c3d6f8b395"
+   },
+   "auth": {
+    "scheme": "bearer",
+    "credential_ref": "stripe-api-key"
+   },
+   "api_version": "2026-05-27.dahlia",
+   "body": "mode=subscription&success_url=https%3A%2F%2Fbakery.example%2Fok&cancel_url=https%3A%2F%2Fbakery.example%2Fno&line_items%5B0%5D%5Bprice%5D=price_box_monthly&line_items%5B0%5D%5Bquantity%5D=1&discounts%5B0%5D%5Bcoupon%5D=coupon_1&customer_email=ana%40example.com&client_reference_id=attempt-000000000001&metadata%5Boffer_id%5D=offer%3Abox&metadata%5Bcheckout_attempt_id%5D=attempt-000000000001&metadata%5Bunit_count%5D=1&metadata%5Bprice_option_id%5D=price%3Abox%3Amonthly&metadata%5Bvalidated_amount_cents%5D=7400&metadata%5Bcadence%5D=month&metadata%5Binitial_amount_cents%5D=7400&subscription_data%5Bmetadata%5D%5Boffer_id%5D=offer%3Abox&subscription_data%5Bmetadata%5D%5Bcheckout_attempt_id%5D=attempt-000000000001&subscription_data%5Bmetadata%5D%5Bunit_count%5D=1&subscription_data%5Bmetadata%5D%5Bprice_option_id%5D=price%3Abox%3Amonthly&subscription_data%5Bmetadata%5D%5Bvalidated_amount_cents%5D=7400&subscription_data%5Bmetadata%5D%5Bcadence%5D=month&subscription_data%5Bmetadata%5D%5Binitial_amount_cents%5D=7400&subscription_data%5Bmetadata%5D%5Bcustomer_email%5D=ana%40example.com",
+   "idempotency_key": "checkout-session:create:attempt-000000000001:499ff8c3d6f8b395"
+  }
+ ],
+ "monthly with a percent code": [
+  {
+   "operation_id": "operation:create-session",
+   "method": "POST",
+   "url": "https://api.stripe.com/v1/checkout/sessions",
+   "headers": {
+    "Stripe-Version": "2026-05-27.dahlia",
+    "Content-Type": "application/x-www-form-urlencoded",
+    "Idempotency-Key": "checkout-session:create:attempt-000000000001:5303909cd88521aa"
+   },
+   "auth": {
+    "scheme": "bearer",
+    "credential_ref": "stripe-api-key"
+   },
+   "api_version": "2026-05-27.dahlia",
+   "body": "mode=subscription&success_url=https%3A%2F%2Fbakery.example%2Fok&cancel_url=https%3A%2F%2Fbakery.example%2Fno&line_items%5B0%5D%5Bprice_data%5D%5Bcurrency%5D=usd&line_items%5B0%5D%5Bprice_data%5D%5Bproduct_data%5D%5Bname%5D=Bread%20box&line_items%5B0%5D%5Bprice_data%5D%5Bunit_amount%5D=4950&line_items%5B0%5D%5Bprice_data%5D%5Brecurring%5D%5Binterval%5D=month&line_items%5B0%5D%5Bquantity%5D=1&customer_email=ana%40example.com&client_reference_id=attempt-000000000001&metadata%5Boffer_id%5D=offer%3Abox&metadata%5Bcheckout_attempt_id%5D=attempt-000000000001&metadata%5Bunit_count%5D=1&metadata%5Bprice_option_id%5D=price%3Abox%3Amonthly&metadata%5Bvalidated_amount_cents%5D=4950&metadata%5Bcadence%5D=month&metadata%5Binitial_amount_cents%5D=4950&subscription_data%5Bmetadata%5D%5Boffer_id%5D=offer%3Abox&subscription_data%5Bmetadata%5D%5Bcheckout_attempt_id%5D=attempt-000000000001&subscription_data%5Bmetadata%5D%5Bunit_count%5D=1&subscription_data%5Bmetadata%5D%5Bprice_option_id%5D=price%3Abox%3Amonthly&subscription_data%5Bmetadata%5D%5Bvalidated_amount_cents%5D=4950&subscription_data%5Bmetadata%5D%5Bcadence%5D=month&subscription_data%5Bmetadata%5D%5Binitial_amount_cents%5D=4950&subscription_data%5Bmetadata%5D%5Bcustomer_email%5D=ana%40example.com",
+   "idempotency_key": "checkout-session:create:attempt-000000000001:5303909cd88521aa"
+  }
+ ],
+ "lifetime": [
+  {
+   "operation_id": "operation:create-session",
+   "method": "POST",
+   "url": "https://api.stripe.com/v1/checkout/sessions",
+   "headers": {
+    "Stripe-Version": "2026-05-27.dahlia",
+    "Content-Type": "application/x-www-form-urlencoded",
+    "Idempotency-Key": "checkout-session:create:attempt-000000000001:81282a0f37932271"
+   },
+   "auth": {
+    "scheme": "bearer",
+    "credential_ref": "stripe-api-key"
+   },
+   "api_version": "2026-05-27.dahlia",
+   "body": "mode=payment&success_url=https%3A%2F%2Fbakery.example%2Fok&cancel_url=https%3A%2F%2Fbakery.example%2Fno&line_items%5B0%5D%5Bprice_data%5D%5Bcurrency%5D=usd&line_items%5B0%5D%5Bprice_data%5D%5Bproduct_data%5D%5Bname%5D=Bread%20box&line_items%5B0%5D%5Bprice_data%5D%5Bunit_amount%5D=99900&line_items%5B0%5D%5Bquantity%5D=1&payment_intent_data%5Bmetadata%5D%5Bsold_through%5D=checkout_session&customer_email=ana%40example.com&client_reference_id=attempt-000000000001&metadata%5Bjourney_visitor%5D=v1&metadata%5Boffer_id%5D=offer%3Abox&metadata%5Bcheckout_attempt_id%5D=attempt-000000000001&metadata%5Bunit_count%5D=1&metadata%5Bprice_option_id%5D=price%3Abox%3Alife&metadata%5Bvalidated_amount_cents%5D=99900&metadata%5Bcadence%5D=one_time",
+   "idempotency_key": "checkout-session:create:attempt-000000000001:81282a0f37932271"
+  }
+ ],
+ "trial": [
+  {
+   "operation_id": "operation:create-session",
+   "method": "POST",
+   "url": "https://api.stripe.com/v1/checkout/sessions",
+   "headers": {
+    "Stripe-Version": "2026-05-27.dahlia",
+    "Content-Type": "application/x-www-form-urlencoded",
+    "Idempotency-Key": "checkout-session:create:attempt-000000000001:9272579888b753eb"
+   },
+   "auth": {
+    "scheme": "bearer",
+    "credential_ref": "stripe-api-key"
+   },
+   "api_version": "2026-05-27.dahlia",
+   "body": "mode=subscription&success_url=https%3A%2F%2Fbakery.example%2Fok&cancel_url=https%3A%2F%2Fbakery.example%2Fno&line_items%5B0%5D%5Bprice_data%5D%5Bcurrency%5D=usd&line_items%5B0%5D%5Bprice_data%5D%5Bproduct_data%5D%5Bname%5D=Bread%20box&line_items%5B0%5D%5Bprice_data%5D%5Bunit_amount%5D=9900&line_items%5B0%5D%5Bprice_data%5D%5Brecurring%5D%5Binterval%5D=year&line_items%5B0%5D%5Bquantity%5D=1&customer_email=ana%40example.com&client_reference_id=attempt-000000000001&metadata%5Boffer_id%5D=offer%3Abox&metadata%5Bcheckout_attempt_id%5D=attempt-000000000001&metadata%5Bunit_count%5D=1&metadata%5Bprice_option_id%5D=price%3Abox%3Atrial&metadata%5Bvalidated_amount_cents%5D=9900&metadata%5Bcadence%5D=year&subscription_data%5Btrial_period_days%5D=7&subscription_data%5Bmetadata%5D%5Boffer_id%5D=offer%3Abox&subscription_data%5Bmetadata%5D%5Bcheckout_attempt_id%5D=attempt-000000000001&subscription_data%5Bmetadata%5D%5Bunit_count%5D=1&subscription_data%5Bmetadata%5D%5Bprice_option_id%5D=price%3Abox%3Atrial&subscription_data%5Bmetadata%5D%5Bvalidated_amount_cents%5D=9900&subscription_data%5Bmetadata%5D%5Bcadence%5D=year&subscription_data%5Bmetadata%5D%5Bcustomer_email%5D=ana%40example.com",
+   "idempotency_key": "checkout-session:create:attempt-000000000001:9272579888b753eb"
+  }
+ ],
+ "installments": [
+  {
+   "operation_id": "operation:create-session",
+   "method": "POST",
+   "url": "https://api.stripe.com/v1/checkout/sessions",
+   "headers": {
+    "Stripe-Version": "2026-05-27.dahlia",
+    "Content-Type": "application/x-www-form-urlencoded",
+    "Idempotency-Key": "checkout-session:create:attempt-000000000001:9e79889d2794dae7"
+   },
+   "auth": {
+    "scheme": "bearer",
+    "credential_ref": "stripe-api-key"
+   },
+   "api_version": "2026-05-27.dahlia",
+   "body": "mode=subscription&success_url=https%3A%2F%2Fbakery.example%2Fok&cancel_url=https%3A%2F%2Fbakery.example%2Fno&line_items%5B0%5D%5Bprice_data%5D%5Bcurrency%5D=usd&line_items%5B0%5D%5Bprice_data%5D%5Bproduct_data%5D%5Bname%5D=Bread%20box&line_items%5B0%5D%5Bprice_data%5D%5Bunit_amount%5D=3300&line_items%5B0%5D%5Bprice_data%5D%5Brecurring%5D%5Binterval%5D=month&line_items%5B0%5D%5Bquantity%5D=1&customer_email=ana%40example.com&client_reference_id=attempt-000000000001&metadata%5Boffer_id%5D=offer%3Abox&metadata%5Bcheckout_attempt_id%5D=attempt-000000000001&metadata%5Bunit_count%5D=1&metadata%5Bprice_option_id%5D=price%3Abox%3Athree&metadata%5Bvalidated_amount_cents%5D=3300&metadata%5Bcadence%5D=month&subscription_data%5Bmetadata%5D%5Boffer_id%5D=offer%3Abox&subscription_data%5Bmetadata%5D%5Bcheckout_attempt_id%5D=attempt-000000000001&subscription_data%5Bmetadata%5D%5Bunit_count%5D=1&subscription_data%5Bmetadata%5D%5Bprice_option_id%5D=price%3Abox%3Athree&subscription_data%5Bmetadata%5D%5Bvalidated_amount_cents%5D=3300&subscription_data%5Bmetadata%5D%5Bcadence%5D=month&subscription_data%5Bmetadata%5D%5Bcustomer_email%5D=ana%40example.com&subscription_data%5Bmetadata%5D%5Binstallment_count%5D=3&subscription_data%5Bmetadata%5D%5Binstallments_paid%5D=0",
+   "idempotency_key": "checkout-session:create:attempt-000000000001:9e79889d2794dae7"
+  }
+ ],
+ "chosen amount": [
+  {
+   "operation_id": "operation:create-session",
+   "method": "POST",
+   "url": "https://api.stripe.com/v1/checkout/sessions",
+   "headers": {
+    "Stripe-Version": "2026-05-27.dahlia",
+    "Content-Type": "application/x-www-form-urlencoded",
+    "Idempotency-Key": "checkout-session:create:attempt-000000000001:0b199a7ffed7a82d"
+   },
+   "auth": {
+    "scheme": "bearer",
+    "credential_ref": "stripe-api-key"
+   },
+   "api_version": "2026-05-27.dahlia",
+   "body": "mode=payment&success_url=https%3A%2F%2Fbakery.example%2Fok&cancel_url=https%3A%2F%2Fbakery.example%2Fno&line_items%5B0%5D%5Bprice_data%5D%5Bcurrency%5D=usd&line_items%5B0%5D%5Bprice_data%5D%5Bproduct_data%5D%5Bname%5D=Bread%20box&line_items%5B0%5D%5Bprice_data%5D%5Bunit_amount%5D=1777&line_items%5B0%5D%5Bquantity%5D=1&payment_intent_data%5Bmetadata%5D%5Bsold_through%5D=checkout_session&customer_email=ana%40example.com&client_reference_id=attempt-000000000001&metadata%5Boffer_id%5D=offer%3Abox&metadata%5Bcheckout_attempt_id%5D=attempt-000000000001&metadata%5Bunit_count%5D=1&metadata%5Bprice_option_id%5D=price%3Abox%3Atip&metadata%5Bvalidated_amount_cents%5D=1777&metadata%5Bcadence%5D=one_time",
+   "idempotency_key": "checkout-session:create:attempt-000000000001:0b199a7ffed7a82d"
+  }
+ ]
+}

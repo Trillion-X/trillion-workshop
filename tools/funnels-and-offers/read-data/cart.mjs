@@ -16,7 +16,8 @@
 //                amount_due_today_cents, repeats, replaces, items, totals }: `items` is the cart once the choice is taken,
 //              `replaces` the line a swap takes out (null for an add).
 //   totals     { currency, payment_mode, interval, amount_due_today_cents, recurring_amount_cents }, null when refused.
-//   refused    why these items cannot be one checkout (an offer not for sale, two intervals, ...), else null.
+//   refused    why these items cannot be one checkout (an offer not for sale, two intervals, ...), else null. An empty
+//              cart is not refused: it has no lines, no choices and no totals.
 //
 // NON-NEGOTIABLE INVARIANTS
 //   1. Whether a choice swaps or adds is DATA: the leads_to entry's own `in_cart` ("swap" replaces the item it leads from,
@@ -97,6 +98,8 @@ function itemsAfter(items, link, target) {
 export function readACart({ offers: rows, items, held_offers: heldOffers = [], held_access_refs: heldAccessRefs = [], suggestions = [] } = {}) {
   const raw = (Array.isArray(rows) ? rows : []).map(row => ({ kind: 'commercial-offer', ...row }));
   const offers = readCheckoutOffers(raw, { suggestionLists: suggestionListsFrom(raw, suggestions) });
+  // An empty cart (the buyer took everything out) is a cart with nothing in it, not a refusal.
+  if (Array.isArray(items) && items.length === 0) return { lines: [], choices: [], totals: null, refused: null };
   const cart = priceTheCart(offers, items);
   const lines = cart.items.flatMap((item, index) => {
     const quote = cart.quotes[index];
