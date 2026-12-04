@@ -63,7 +63,8 @@ class ProgressionStage(unittest.TestCase):
         self.saved = (m.run_json, m.subprocess.run, m.ensure_media)
         m.run_json = self.fake_run_json
         m.subprocess.run = self.fake_run
-        m.ensure_media = lambda job, clip: clip["path"]
+        self.media_read = []                       # every recording whose bytes a stage asked for
+        m.ensure_media = lambda job, clip: self.media_read.append(clip["path"]) or clip["path"]
 
     def tearDown(self):
         m.run_json, m.subprocess.run, m.ensure_media = self.saved
@@ -220,7 +221,8 @@ class ProgressionStage(unittest.TestCase):
                    "reference": {"identity": REF_B["identity"], "window": 2},
                    "targets": [{"identity": TARGETS[0]["identity"]}]}
         took = m.progression({**self.job, "progression": options})
-        self.assertEqual(self.sync_settings, [{"landmarks": {"contact_off_s": 0.35}, "pose_map": {"use": False}}])
+        # the 0-byte timing and the plan ask phase_sync with the same settings
+        self.assertEqual(self.sync_settings, [{"landmarks": {"contact_off_s": 0.35}, "pose_map": {"use": False}}] * 2)
         self.assertEqual(m.read(took["record"])["sync_method"], "landmarks")
 
     def test_unknown_sync_method_fails_before_heavy_work(self):
@@ -244,6 +246,37 @@ class ProgressionStage(unittest.TestCase):
         got = m.progression({**self.job, "progression": options})
         self.assertEqual(got["dates"], [DATES[1]])
         self.assertTrue(m.read(got["record"])["same_camera_angle"])
+
+    def test_only_a_swing_whose_saved_timing_holds_reads_bytes(self):
+        """48 candidate swings with one reference: each is timed from its saved poses first (no clip in the spec), and
+        only the one whose timing holds reads its recordings, is framed and rendered."""
+        many = [{"path": f"/m{i}.mp4", "identity": "1f:" + f"{i:064x}", "people": ["Ada Lane"],
+                 "date": f"20{20 + i // 12:02d}-{1 + i % 12:02d}-15"} for i in range(48)]
+        self.job["targets"] = many
+        pairs = [pair(t, REF_A, 0, 0.5) for t in many]
+        with open(os.path.join(self.work, "pairs.json"), "w") as f:
+            json.dump({"pairs": pairs, "refused": []}, f)
+        measured(self.job, pairs)
+        m._MEASURED.clear()
+        keep = many[17]
+        self.refuse_sync = {(m.kp_of(self.job, "targets", m.key(t)), 10.0) for t in many if t is not keep}
+        specs = []
+        timed = self.fake_run_json
+
+        def recording_specs(cmd, env=None, input_text=None):
+            if os.path.basename(cmd[1]) == "phase_sync.py":
+                specs.append(m.read(self.arg(cmd, "--spec")))
+            return timed(cmd, env, input_text)
+        m.run_json = recording_specs
+        got = m.progression({**self.job, "progression": {**self.job["progression"], "count": 60, "seconds": None}})
+        self.assertEqual(got["dates"], [keep["date"]])
+        self.assertEqual(sorted(set(self.media_read)), sorted({keep["path"], REF_A["path"]}))   # 1 of 48 read bytes
+        timing = [s for s in specs if "clip" not in s["target"]]
+        self.assertEqual(len(timing), 48)                              # every candidate timed from saved poses
+        self.assertTrue(all("clip" not in s["reference"] for s in timing))
+        self.assertEqual(len(specs) - len(timing), 1)                  # the sheet's sync only for the one shown
+        self.assertEqual(self.calls.count("whole_movement_check.py"), 1)
+        self.assertEqual(len(m.read(got["record"])["dropped"]), 47)
 
     def test_no_progression_does_nothing(self):
         del self.job["progression"]

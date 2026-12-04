@@ -962,6 +962,38 @@ def kp_of(job, index, k):
     return os.path.join(job["work"], f"{index}-index", "_work", f"{k}.kp.json")
 
 
+def sync_spec_of(job, pair, sync_method=None, clips=True):
+    """A pair's saved contacts and its phase_sync spec: each side's pose track and measured contact (measure: a
+    person's mark, else contact_moment.py). With `clips` each side names its video, which only the landmark sheet
+    reads; without them the spec reads nothing but the saved poses, so its timing costs no Files bytes."""
+    T, R = by_key(job, "targets"), by_key(job, "references")
+    contacts = {"target": swing_of(job, "targets", pair["target"], pair["target_window"])["contact"],
+                "reference": swing_of(job, "references", pair["reference"], pair["reference_window"])["contact"]}
+    # each side's window comes from its own swing landmarks (phase_sync); the clips make its landmark sheet
+    spec = {"fps": 30, "target": {"kp": kp_of(job, "targets", pair["target"]), "contact": contacts["target"]["time"]},
+            "reference": {"kp": kp_of(job, "references", pair["reference"]), "contact": contacts["reference"]["time"]}}
+    if clips:
+        spec["target"]["clip"], spec["reference"]["clip"] = T[pair["target"]]["path"], R[pair["reference"]]["path"]
+    if "mark" in (contacts["target"]["source"], contacts["reference"]["source"]):
+        # a person's mark is the contact; the fastest hands can come before it (measured Nov 26 2026: 0.127 s
+        # on a student's phone clip), so the fastest-moment check only asks for the same swing
+        spec["settings"] = {"landmarks": {"contact_off_s": 0.35}}
+    if sync_method is not None:
+        spec.setdefault("settings", {})["pose_map"] = {"use": sync_method == "pose"}
+    return contacts, spec
+
+
+def timing_refused(job, pair, base, sync_method=None):
+    """Why the pair's phase timing is refused, from its saved poses and contacts alone (no clip, no sheet: 0 Files
+    bytes), or None when it holds. The same phase_sync, settings and bounds the plan uses, asked before any read."""
+    _, spec = sync_spec_of(job, pair, sync_method, clips=False)
+    with open(base + ".timing-spec.json", "w") as f:
+        json.dump(spec, f, indent=1)
+    got = run_json([sys.executable, os.path.join(HERE, "phase_sync.py"), "--spec", base + ".timing-spec.json",
+                    "--out", base + ".timing.json"])
+    return got["error"] if "error" in got else None
+
+
 def plan_pair(job, pair, base, media, steps, *, sync_method=None):
     """One pair's plan, written beside `base` for author_comparison_edl.py: each side's measured contact (measure:
     a person's mark, else contact_moment.py), the phase sync of the reference to the target (phase_sync.py; refused = contact only), the
@@ -970,19 +1002,9 @@ def plan_pair(job, pair, base, media, steps, *, sync_method=None):
     T, R = by_key(job, "targets"), by_key(job, "references")
     t, r = T[pair["target"]], R[pair["reference"]]
     ensure_media(job, t), ensure_media(job, r)
-    contacts = {"target": swing_of(job, "targets", pair["target"], pair["target_window"])["contact"],
-                "reference": swing_of(job, "references", pair["reference"], pair["reference_window"])["contact"]}
+    contacts, sync_spec = sync_spec_of(job, pair, sync_method, clips=True)
     steps["contact"] = contacts
     tc, rc = contacts["target"]["time"], contacts["reference"]["time"]
-    # each side's window comes from its own swing landmarks (phase_sync); the clips make its landmark sheet
-    sync_spec = {"fps": 30, "target": {"kp": kp_of(job, "targets", pair["target"]), "contact": tc, "clip": t["path"]},
-                 "reference": {"kp": kp_of(job, "references", pair["reference"]), "contact": rc, "clip": r["path"]}}
-    if "mark" in (contacts["target"]["source"], contacts["reference"]["source"]):
-        # a person's mark is the contact; the fastest hands can come before it (measured Nov 26 2026: 0.127 s
-        # on a student's phone clip), so the fastest-moment check only asks for the same swing
-        sync_spec["settings"] = {"landmarks": {"contact_off_s": 0.35}}
-    if sync_method is not None:
-        sync_spec.setdefault("settings", {})["pose_map"] = {"use": sync_method == "pose"}
     with open(base + ".sync-spec.json", "w") as f:
         json.dump(sync_spec, f, indent=1)
     with files_stream.input_spec(job, base + ".sync-spec.json") as sync_input:
@@ -1193,6 +1215,12 @@ def progression(job):
     def plan(pair):
         """A swing is shown only when its sync holds and both cells hold the whole movement (the render rules)."""
         base = os.path.join(folder, f"{pair['target']}-{pair['target_window']}-vs-{pair['reference']}-{pair['reference_window']}")
+        # the phase timing first, from saved poses (0 bytes): only a swing whose timing holds reads its recordings'
+        # byte ranges for the landmark sheet, framing and render (Dec 3 2026: 48 swings were planned with their
+        # pictures read, 2 GB, and 47 of them then refused on timing the saved poses already decided)
+        refused = timing_refused(job, pair, base, sync_method)
+        if refused:
+            return None, f"sync refused: {refused}"
         steps = {}
         try:
             spec = plan_pair(job, pair, base, media, steps, sync_method=sync_method)
