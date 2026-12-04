@@ -125,6 +125,21 @@ A record line (keyed by the folder's name):
 
 The card is `what-this-tool-does-and-how-to-run-it.json` and nothing else; its top-level `prepare` is the one fact read.
 
+## Module requests for independently installed Node tools
+
+An ordinary new project can give `module_requests: "relative"` to the same add operation. Each module request between
+copies is then written as the relative path between their recorded `at` locations, using the same calculation already
+used for literal file URLs. Node can run that copied layout after it is staged outside the source project, without
+the project's import map, a resolver hook, Workshop, or a fixed parent folder. The declared package layout must still
+carry the actual files the program uses.
+
+The choice is kept in the project's record and in each new copy's projection provenance. Normal synchronization,
+dependency additions, import-name maintenance and reverse source proposals preserve it. An existing project's choice
+cannot be switched by another add, and a setting that disagrees with its recorded baselines refuses before writing.
+The existing `names` behavior remains the default; projects that use their copy import map or the documented Node
+hook retain that behavior. The source file digests remain the source's bytes, while `projected_files` identifies any
+bytes changed for this project's layout.
+
 ## Invariants
 
 - The run holds `use-git-in-a-folder` on the granted folder: the same folder for change, plus starting the system git that reads

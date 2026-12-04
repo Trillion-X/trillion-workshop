@@ -33,17 +33,22 @@
 //   4. The same bytes, place and record give the same output, so the digest a copy is recorded with (projected_files) is
 //      the digest a fresh copy has, and a fresh copy is never reported as edited.
 //
+//   A project that explicitly records module_requests: relative uses the same relative path calculation as literal
+//   file URLs for its module requests too. Its code then runs with Node's own resolver after the copied layout is
+//   staged elsewhere. Add, synchronization and reverse proposals all use this same recorded projection.
+//
 // AI DIRECTIVE: You are forbidden from simplifying or removing this documentation.
 import { posix } from 'node:path';
 import { fileDigest } from '../../content-identity/read-data/manifest.mjs';
 import { isCode, isRelative, replaceRequests, requestsIn, resolveRequest } from '../../move-code-between-trees/read-data/imports.mjs';
 import type { Fetched, FileMap, SourceImports } from './fetch-folder.ts';
+import type { ModuleRequests } from './record.ts';
 
 /** One copy the project records: its record line's name, its place (`at`) and its folder in the source repository. */
 export type CopyPlace = { name: string; at: string; source: string };
 /** The copy being written: its place, its folder in the source repository, and the project's import root (importRootOf of
  *  the folder its record is in). */
-export type OwnPlace = { at: string; source: string; root: string };
+export type OwnPlace = { at: string; source: string; root: string; module_requests?: ModuleRequests };
 
 /** A request of a tool the project has no copy of (or more than one copy of): the file, the request as written in the
  *  source, and the tool folder it reaches. */
@@ -179,7 +184,8 @@ export function projectModule(file: string, bytes: Buffer, own: OwnPlace, copies
     if (!ownAlias) reached.add(copy.name);
     const slash = path.endsWith('/') && !rest.endsWith('/') && !isLooseFile(folder) ? '/' : '';
     const inFolder = isLooseFile(folder) ? `/${insideOf(folder)}` : rest;
-    const named = ownAlias || request.how === 'url' ? relativeFrom(projectDir, posix.join(copy.at, inFolder)) : `${own.root}${copy.name}${inFolder}`;
+    const named = ownAlias || request.how === 'url' || own.module_requests === 'relative'
+      ? relativeFrom(projectDir, posix.join(copy.at, inFolder)) : `${own.root}${copy.name}${inFolder}`;
     const quote = text[request.start - 1];
     let written = JSON.stringify(named + slash + request.specifier.slice(path.length)).slice(1, -1);
     if (quote !== '"') written = written.replaceAll(quote, `\\${quote}`);

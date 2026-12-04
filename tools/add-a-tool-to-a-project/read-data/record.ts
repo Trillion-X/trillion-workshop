@@ -31,6 +31,7 @@ const WHAT = 'Where each copied tool folder of this project lives (at), where it
   + 'so sync can merge three ways. Written only by tool:add-a-tool-to-a-project and tool:offer-changes-between-a-copied-tool-and-its-source.';
 
 export type FromWhere = { registry: string; tool: string } | { repo: string; path: string; commit: string; paths?: string[] } | 'made-here';
+export type ModuleRequests = 'names' | 'relative';
 export type ToolRecord = {
   /** The copy's folder, relative to the project's top (placeOf), e.g. "src/components/ui/ui". */
   at: string;
@@ -48,6 +49,8 @@ export type ToolRecord = {
   source?: { repo: string; path: string };
   /** Digests of the files whose requests of other tools were written by import name (read-data/project-files.ts). */
   projected_files?: FileMap;
+  /** The projection that produced this copy's baseline. Missing means the original named-import projection. */
+  module_requests?: ModuleRequests;
   /** Files executable in the source version. An empty list records that all files were non-executable. */
   executable_files?: string[];
   /** A copy its source publishes through the source's own projection: `list` names the source repository's list of published
@@ -55,7 +58,7 @@ export type ToolRecord = {
    *  (notice-when-something-shows-up/source-projection/workshop.mjs projectFolder). `files` are then the projected files. */
   projection?: { list: string };
 };
-export type RecordFile = { _what: string; registry?: string; tools: Record<string, ToolRecord>; [other: string]: unknown };
+export type RecordFile = { _what: string; registry?: string; module_requests?: ModuleRequests; tools: Record<string, ToolRecord>; [other: string]: unknown };
 export type ReadRecord = { expected: string; record: RecordFile };
 
 /** Refused because the record changed between this run's read and its write. */
@@ -63,6 +66,20 @@ export class RecordChanged extends Error {}
 
 /** Refused because a project holds more than one record, or a path to a place is not one inside the project. */
 export class BadPlace extends Error {}
+
+/** The project's declared projection and its recorded baselines must agree. Changing a setting alone cannot rewrite
+ *  an existing customer's imports or reinterpret the bytes used for three-way synchronization. */
+export function moduleRequestsOf(record: RecordFile): ModuleRequests {
+  const mode = record.module_requests ?? 'names';
+  if (mode !== 'names' && mode !== 'relative') throw new BadPlace('module_requests is names or relative.');
+  for (const [name, line] of Object.entries(record.tools)) {
+    if (line.from === 'made-here' || line.projection) continue;
+    if ((line.module_requests ?? 'names') !== mode) {
+      throw new BadPlace(`The project's ${mode} module_requests disagrees with ${name}'s recorded ${line.module_requests ?? 'names'} projection; no copy is rewritten.`);
+    }
+  }
+  return mode;
+}
 
 /**
  * A folder inside the project, relative to its top, as a line's `at` and an add's `into` name it: posix words with no
@@ -108,6 +125,7 @@ export function readProjectRecord(folder: string): ReadRecord {
   if (record === null || typeof record !== 'object' || typeof record.tools !== 'object' || record.tools === null) {
     throw new Error(`${join(folder, RECORD_FILE)} has no tools object.`);
   }
+  moduleRequestsOf(record);
   return { expected: identityOfText(text), record };
 }
 
@@ -151,6 +169,7 @@ function withLock<T>(folder: string, work: () => T): T {
  * `record` over it by rename. Refused with RecordChanged, with nothing placed and nothing written, when the record moved.
  */
 export function writeProjectRecord(folder: string, record: RecordFile, expected: string, place: () => void): void {
+  moduleRequestsOf(record);
   withLock(folder, () => {
     const file = join(folder, RECORD_FILE);
     if (identityOfText(liveText(file)) !== expected) throw new RecordChanged(`${file} changed after this add read it.`);
