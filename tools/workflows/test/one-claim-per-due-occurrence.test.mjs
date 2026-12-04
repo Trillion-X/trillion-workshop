@@ -40,7 +40,7 @@ async function fixture(t) {
   t.after(async () => { await Promise.all(clients.map((client) => client.end())); });
   const main = await open();
   await main.query(RUNS_TABLE);
-  await main.query('CREATE TABLE workflow_recipes (recipe text PRIMARY KEY, definition jsonb, kept_at timestamptz DEFAULT now(), wakes jsonb, fires_when jsonb)');
+  await main.query('CREATE TABLE workflow_recipes (recipe text PRIMARY KEY, definition jsonb, kept_at timestamptz DEFAULT now(), wakes jsonb, fires_when jsonb, flags jsonb)');
   await main.query('INSERT INTO workflow_recipes (recipe, definition, wakes) VALUES ($1, $2, $3)', [RECIPE,
     { id: RECIPE, steps: [{ id: 'measure', kind: 'ask' }] },
     JSON.stringify([{ id: 'every-five-minutes', on: { fact: { kind: 'due-time', match: { schedule_id: SCHEDULE } } }, switched_on: true }])]);
@@ -110,21 +110,25 @@ test('many computers told one occurrence at once: exactly one holds it', async (
   assert.equal(rows.filter((row) => row.status === 'let-go').length, 4);
 });
 
-test('the same computer asked again for its own claim runs it; another occurrence and a pick that is no schedule claim nothing of each other', async (t) => {
+test('the same computer asked again for its own claim runs it; another occurrence claims nothing of it; one row change told on two computers starts once', async (t) => {
   const { main } = await fixture(t);
   await main.query(ask({ run: 'run-1', computer: 'mac', factId: 'due-4' }));
   const again = (await main.query(ask({ run: 'run-1-again', computer: 'mac', factId: 'due-4' }))).rows;
   assert.equal(again[0].skip, null, 'a run made again on the computer that holds the claim goes on');
   const next = (await main.query(ask({ run: 'run-2', computer: 'mac', factId: 'due-5' }))).rows;
   assert.equal(next[0].skip, null);
+  // Dec 3 2026: one landing's change was routed on the Mac and on Elestio, and each started the publish run. The fact id
+  // (change key, workflow and condition) is the same on every computer, so the claim keyed by it lets one start.
+  const told = [];
   for (const run of ['run-3', 'run-4']) {
-    const { rows } = await main.query(ask({ run, computer: run, factId: 'change-1', pickedBy: 'condition:a-row-changed' }));
-    assert.equal(rows[0].skip, null, 'a run a row change chose is not a due occurrence and claims nothing');
+    told.push((await main.query(ask({ run, computer: run, factId: 'change-1:workflow:x:on', pickedBy: null, condition: null }))).rows[0]);
   }
+  assert.equal(told[0].skip, null, 'the first computer told the change starts it');
+  assert.match(told[1].skip, /run-3 claimed .* first, so run-4 did not run it/, 'the second lets it go, naming the holder');
   const rows = await rowsOf(main);
   assert.deepEqual(rows.map((row) => [row.run_id, row.status, row.claim]), [
     ['run-1', 'started', `${RECIPE}|due-4`], ['run-1-again', 'started', null], ['run-2', 'started', `${RECIPE}|due-5`],
-    ['run-3', 'started', null], ['run-4', 'started', null],
+    ['run-3', 'started', `${RECIPE}|change-1:workflow:x:on`], ['run-4', 'let-go', null],
   ]);
 });
 
@@ -137,4 +141,31 @@ test('a row a condition chose is read with that condition\'s input, and a schedu
   assert.equal(chosenBy[0].skip, null);
   const scheduled = (await main.query(ask({ run: 'run-due', computer: 'mac', factId: 'due-9' }))).rows;
   assert.equal(scheduled[0].input, null, 'a start no condition chose reads no condition input');
+});
+
+// A workflow whose steps run only on one computer names it in its row's flags.runs_on, and every other computer's start
+// ends skipped naming it, holding no claim (Dec 3 2026: workflow:move-places-after-a-workshop-landing's steps are programs
+// on the Mac; Elestio's router chose it too, and workflow:publish-engine-tools-to-the-workshop failed there 9 times).
+test('a row that names the computer it runs on starts only there, and a start skipped elsewhere holds no claim', async (t) => {
+  const { main } = await fixture(t);
+  const runsOn = (flags) => main.query('UPDATE workflow_recipes SET flags = $2 WHERE recipe = $1', [RECIPE, flags === undefined ? null : JSON.stringify(flags)]);
+  const start = async (run, computer, factId) => (await main.query(ask({ run, computer, factId, pickedBy: null }))).rows[0].skip;
+  await runsOn({ runs_on: 'mac', state: 'On' });
+  assert.equal(await start('elsewhere-first', 'server', 'change-1'), "it runs only on mac (its row's flags.runs_on), not on server", 'another computer told it first: skipped by name');
+  assert.equal(await start('named-after', 'mac', 'change-1'), null, 'the named computer still starts the same change: the skip held no claim');
+  assert.equal(await start('named-first', 'mac', 'change-2'), null, 'the named computer first');
+  assert.match(await start('elsewhere-after', 'server', 'change-2'), /^it runs only on mac/, 'and another after it is skipped by the same rule, not let go');
+  await runsOn({ runs_on: '', state: 'On' });
+  assert.equal(await start('empty-name', 'server', 'change-3'), null, 'an empty runs_on names no computer: it runs anywhere');
+  await runsOn(['runs_on']);
+  assert.equal(await start('flags-not-an-object', 'server', 'change-4'), null, 'flags that are not an object name no computer');
+  await runsOn(undefined);
+  assert.equal(await start('no-flags', 'server', 'change-5'), null, 'a row with no flags runs wherever it is chosen, as before');
+  const rows = await rowsOf(main);
+  assert.deepEqual(rows.map((row) => [row.run_id, row.computer, row.status, row.claim]), [
+    ['elsewhere-after', 'server', 'skipped', null], ['elsewhere-first', 'server', 'skipped', null],
+    ['empty-name', 'server', 'started', `${RECIPE}|change-3`], ['flags-not-an-object', 'server', 'started', `${RECIPE}|change-4`],
+    ['named-after', 'mac', 'started', `${RECIPE}|change-1`], ['named-first', 'mac', 'started', `${RECIPE}|change-2`],
+    ['no-flags', 'server', 'started', `${RECIPE}|change-5`],
+  ]);
 });
